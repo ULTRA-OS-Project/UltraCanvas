@@ -21,6 +21,7 @@
   "5 s clip": "Клип 5 с",
   "A download is still running — quit anyway?": "Скачивание ещё выполняется — всё равно выйти?",
   "A download is still waiting — quit anyway?": "Скачивание ещё ожидает в очереди — всё равно выйти?",
+  "A drawing program's own document - a Xara, CorelDRAW, Illustrator or CAD drawing, a layered image - is worked on rather than looked at: with \"Start the registered program\" chosen it opens in the program registered for it, and in UltraViewer only when there is none.": "Собственный документ программы для рисования - рисунок Xara, CorelDRAW, Illustrator или чертёж CAD, изображение со слоями - предназначен для работы, а не только для просмотра: если выбрано «Запустить зарегистрированную программу», он открывается в зарегистрированной для него программе, а в UltraViewer - только когда такой программы нет.",
   "a file": "файла",
   "A file cannot replace a folder. ": "Файл не может заменить папку. ",
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Файл, просто открытый в другой программе, — а в такой системе это ничего не блокирует — помечается буквой O и не получает замка.",

@@ -1,3 +1,27 @@
+#### 2026-12-18 *0.9.727*
+- **FileLoader reads the system's list of recent files.**
+  `UltraCanvasFileLoader::ListSystemRecentFiles(maxItems)` is
+  `NotifyRecentFile`'s other direction: the files this person used lately in
+  any program, newest first, as `SystemRecentFile` entries (path, last used,
+  folder or file). On Windows it resolves the shortcuts of the Recent folder
+  (`FOLDERID_Recent`) through the shell, without looking for their targets;
+  on Linux it reads `recently-used.xbel` under `$XDG_DATA_HOME` with GLib's
+  bookmark-file parser, leaving out what is not a local file or was marked
+  private; on macOS it asks Spotlight for everything with a "last used" date
+  in the last 90 days. Android, iOS and the browser have no such list and
+  answer with none. The call blocks and uses nothing of the window system,
+  so it is made on a worker thread. UltraFiler's History view is its first
+  user (`Docs/Modules/FileLoader/README.md`, *The System's Recent Files*).
+
+#### 2026-12-18 *0.9.726*
+- **TabbedContainer: the overflow list can show the tabs in another order
+  than the strip's.** `SetOverflowListOrder(OverflowListOrder)` orders the
+  overflow button's plain list and its search popup as the tabs stand in
+  the strip (`TabOrder`, the default and the old behaviour), with the tab
+  used last first (`RecentFirst` - each `SetActiveTab` and `AddTab` stamps
+  the tab's new `TabData::lastUsedSerial`), or by title (`Alphabetical`).
+  `GetOverflowListIndices()` returns the visible tabs in that order.
+
 #### 2026-12-18 *0.9.725*
 - **`UltraCanvasLauncherCounts`: the numbers other programs put on their
   icons, for a taskbar to draw.** On Linux every program that shows an

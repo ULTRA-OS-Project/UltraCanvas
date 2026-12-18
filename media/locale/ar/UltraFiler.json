@@ -21,6 +21,7 @@
   "5 s clip": "مقطع 5 ث",
   "A download is still running — quit anyway?": "عملية تنزيل لا تزال جارية — هل تريد الإنهاء على أي حال؟",
   "A download is still waiting — quit anyway?": "عملية تنزيل لا تزال في الانتظار — هل تريد الإنهاء على أي حال؟",
+  "A drawing program's own document - a Xara, CorelDRAW, Illustrator or CAD drawing, a layered image - is worked on rather than looked at: with \"Start the registered program\" chosen it opens in the program registered for it, and in UltraViewer only when there is none.": "مستند برنامج الرسم الخاص به - رسم Xara أو CorelDRAW أو Illustrator أو CAD، أو صورة متعددة الطبقات - يُعمل عليه ولا يُكتفى بعرضه: عند اختيار «تشغيل البرنامج المسجَّل» يُفتح في البرنامج المسجَّل له، ولا يُفتح في UltraViewer إلا إذا لم يوجد برنامج.",
   "a file": "ملف",
   "A file cannot replace a folder. ": "لا يمكن لملف أن يحل محل مجلد. ",
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "أما الملف المفتوح في مكان آخر فحسب - وهو أمر لا يمنع شيئًا على هذا النوع من الأنظمة - فيُعلَّم بالحرف O بدلاً من ذلك، ولا يحمل قفلاً.",

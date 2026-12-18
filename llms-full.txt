@@ -2405,6 +2405,16 @@ UltraAI's `ISpeechToText`: `RegisterUltraAISpeechTranscription()` in
 `UltraAI_UI`, a video's sound taken out with VideoFX; `GetSpeechTranscriber`
 for the one before). UltraClipboard's *Extract text* uses it.
 
+The system's own list of recently used files, both ways:
+`UltraCanvasFileLoader::NotifyRecentFile(path)` adds to it (the file dialogs
+do, for what they return), and `ListSystemRecentFiles(maxItems)` reads it -
+`SystemRecentFile` entries (path, last used, folder or file), newest first,
+of what was used in any program: the Recent folder's shortcuts on Windows,
+`recently-used.xbel` on Linux, Spotlight's "last used" on macOS, empty on
+Android, iOS and in the browser. Blocking, so called on a worker thread; the
+entries are not checked against the disk. UltraFiler's History view merges it
+with its own record.
+
 ### **4. Plug-ins for File Types**
 
 Per-format plug-ins under `UltraCanvas/Plugins/` (Charts, Diagrams, Text,
@@ -36068,7 +36078,7 @@ if (filer->DetailViewEnabledFor(entry)) { /* open the pane */ }
 | `PDF` | PDF | pdf | the first page, rendered by the PDF plugin (`ULTRACANVAS_PLUGIN_PDF`) and outlined as a sheet of paper |
 | `Text` | Text | txt, log, ini, conf, json, xml, yaml, and every source-text extension the syntax highlighter knows (`SyntaxTokenizer::GetLanguageExtensions()`: Swift, Rust, SQL, Go, Kotlin, Java, PHP, Lua, Ruby, C#, CSS, Pascal, R, Scala, MATLAB (.m), VBA (.vba, .cls, .frm), the assemblers, ...; .bas is BASIC; the shared extensions .cls (VBA / LaTeX), .m (MATLAB / Objective-C) and .pl (Perl / Prolog) are named after what their first lines say, else after the first-named default, and their switch names both languages; binary members of a language's list - .mat, .mlx, .svgz - excluded; the widget's table and registered plugins claim an extension first) | a miniature page holding the first lines of the file; each extension has its own switch under Text, and a source file's type is named after its language ("Swift Text") |
 | `Docs` | Docs | odt, doc, docx, pptx (and pptm, ppsx, ppsm, potx, potm), odp (and otp, fodp), rtf, md, html, tex, and the e-book containers | a **word-processing document shows its first page** - odt, doc and docx laid out with their fonts, pictures, colours, header and footer, as they print (see [Document pages](#document-pages)); the others the same page of text, with tex read through the rich-document reader (a `.tex` shows its title and sections, not its markup), a PowerPoint or OpenDocument deck as its slides' text - each slide's number and title, then its bullets, tables and notes ([UltraCanvasPresentationPptx](UltraCanvasPresentationPptx.md), [UltraCanvasPresentationOdp](UltraCanvasPresentationOdp.md)) - and HTML stripped of its tags. A password-protected `.docx` or `.pptx` cannot be read without its password and keeps its type glyph. An **e-book shows its cover** (epub, and the Mobipocket / Kindle mobi, prc, azw, azw3), the way Finder shows a folder of books — see [E-book covers](#e-book-covers) |
-| `Spreadsheets` | Spreadsheets | ods, xlsx, xls, csv, tsv | the first cells of the first sheet as a small grid. An `.xls` is read by the [legacy workbook reader](UltraCanvasSpreadsheetXls.md) (Excel 97-2003 and 5.0/95), and so is what else is saved under the name — an HTML table, an Excel 2003 XML file; an `.xlsx` renamed `.xls` previews as one, and delimited text as CSV. An encrypted workbook, or a binary one above 32 MB (it is read whole), keeps its glyph. The grid's column widths follow the content: a column is as wide as its widest shown cell, floored at about six characters so text stays recognizable — unless its own content is narrower (a column of one-digit values takes only what it needs). Columns that then no longer fit are clipped at the right edge instead of squeezing every column down to a letter |
+| `Spreadsheets` | Spreadsheets | ods, xlsx, xls, csv, tsv | the first cells of the first sheet as a small grid. An `.xls` is read by the [legacy workbook reader](UltraCanvasSpreadsheetXls.md) (Excel 97-2003 and 5.0/95), and so is what else is saved under the name — an HTML table, an Excel 2003 XML file; an `.xlsx` renamed `.xls` previews as one, and delimited text as CSV. A `.csv`'s separator is detected: tab, `;`, `,` or `|`, whichever every one of the first rows holds outside quotes (`;` before `,`, so `18.02.2026;-34,90;EUR` is three cells), or the one an Excel `sep=;` first line names; a quoted value keeps its separators and line breaks in its cell. Each cell of an `.ods` / `.xlsx` keeps its column — empty, repeated (`table:number-columns-repeated`) and covered cells included. An encrypted workbook, or a binary one above 32 MB (it is read whole), keeps its glyph. The grid's column widths follow the content: a column is as wide as its widest shown cell (at most about 10 characters, a date), the columns together as wide as the page; squeezed, a column keeps about six characters so text stays recognizable — unless its own content is narrower (a column of one-digit values takes only what it needs). Columns that do not fit with that are left out instead of squeezing every column down to a letter, so a small tile shows fewer columns. A value runs on over the empty cells to its right, as in a sheet; the lines sit on whole pixels and each value is centred in its row and clipped to its cell |
 | `Videos` | Videos | mp4, mkv, avi, mov, webm, wmv | the poster frame, when a video backend is available |
 | `Audio` | Audio | mp3, flac, wav, ogg, m4a, m4b, aac, opus | **nothing** — no thumbnail producer here reads cover art yet, so the Thumbnails switches report audio as unsupported. The Detail view switches are the point of this kind: a host's viewer does play the file |
 | `Fonts` | Fonts | ttf, ttc, otf, otc, woff, woff2, pfa, pfb, bdf, pcf, fon, fnt | a card with a line of the font's own glyphs, rasterized by FreeType — see [`UltraCanvasFontFile.md`](UltraCanvasFontFile.md). The font does not have to be installed, so a folder of downloaded fonts previews like a folder of photos; a symbol or icon face shows its own first glyphs instead. Its Detail view opens the glyph browser ([`UltraCanvasFontViewer`](UltraCanvasFontViewer.md)) — every glyph in the file, scrolling, with a picker for the ranges it covers. woff / woff2 report as unsupported for thumbnails unless the installed FreeType was built with zlib / Brotli |
@@ -85733,6 +85743,7 @@ FILE: Docs/UltraCanvas/UltraCanvasTabExamples.md
   - [TabStyle](#tabstyle)
   - [TabCloseMode](#tabclosemode)
   - [OverflowDropdownPosition](#overflowdropdownposition)
+  - [OverflowListOrder](#overflowlistorder)
   - [NewTabButtonPosition](#newtabbuttonposition)
   - [NewTabButtonShape](#newtabbuttonshape)
 - [TabData Structure](#tabdata-structure)
@@ -85881,6 +85892,18 @@ enum class OverflowDropdownPosition {
 > enabling it emits the warning "Overflow dropdown not supported for vertical
 > tabs". Use tab scrolling for vertical layouts instead.
 
+### OverflowListOrder
+The order of the tabs in the overflow button's list and in its search popup.
+The strip itself always keeps its own order.
+
+```cpp
+enum class OverflowListOrder {
+    TabOrder,       // As the tabs stand in the strip (default)
+    RecentFirst,    // The tab used last first; a newly added tab counts as used
+    Alphabetical    // By title, letter case ignored
+};
+```
+
 ### NewTabButtonPosition
 Where the optional "+" button sits in the tab bar.
 
@@ -85929,6 +85952,7 @@ struct TabData {
     Color badgeBackgroundColor = Color(220, 50, 50);
     std::shared_ptr<UltraCanvasUIElement> content = nullptr; // Tab content
     void* userData = nullptr;                 // Custom user data
+    uint64_t lastUsedSerial = 0;              // When last opened or added (OverflowListOrder::RecentFirst)
 
     TabData(const std::string& tabTitle);
 };
@@ -86031,6 +86055,9 @@ void SetDropdownSearchEnabled(bool enabled);       // Default: true
 void SetDropdownSearchThreshold(int threshold);    // Default: 5 (min 1)
 void ClearDropdownSearch();
 bool UsesDropdownSearch() const;                   // What the overflow button opens next
+void SetOverflowListOrder(OverflowListOrder order); // Default: TabOrder
+OverflowListOrder GetOverflowListOrder() const;
+std::vector<int> GetOverflowListIndices() const;   // The visible tabs, in the list's order
 ```
 
 The overflow button opens one of two lists of the visible tabs:
@@ -86048,6 +86075,16 @@ The overflow button opens one of two lists of the visible tabs:
 auto tabs = CreateTabbedContainerWithDropdown("docs", 0, 0, 800, 600,
                                               OverflowDropdownPosition::Right);
 tabs->SetDropdownSearchThreshold(8);   // a plain menu up to 7 tabs, search from 8
+```
+
+Both lists show the tabs in the order `SetOverflowListOrder` chose: as they
+stand in the strip (`TabOrder`, the default), the tab used last first
+(`RecentFirst` - every `SetActiveTab` and every `AddTab` moves a tab to the
+top), or by title (`Alphabetical`). A text editor with many files open wants
+`RecentFirst`: the file just left is one entry down.
+
+```cpp
+tabs->SetOverflowListOrder(OverflowListOrder::RecentFirst);
 ```
 
 #### New Tab Button
@@ -105275,6 +105312,7 @@ FILE: Docs/Modules/FileLoader/README.md
   - [Transparent Decompression](#transparent-decompression)
   - [Runtime Format Inventory](#runtime-format-inventory)
   - [A Dialog's File Types](#a-dialogs-file-types)
+  - [The System's Recent Files](#the-systems-recent-files)
   - [Extensible Plugin Architecture](#extensible-plugin-architecture)
 - [Supported Formats](#supported-formats)
 - [Why FileLoader?](#why-fileloader)
@@ -105791,6 +105829,56 @@ whose platform backend reads only MP4, MOV and 3GP. The other way round, it
 hands its engine the framework's image reader (`UCImageRaster`, through
 `VideoFX_SetPictureReader`) for the picture types FileLoader reads and FFmpeg
 does not open whole, so a phone's HEIC comes in as the whole photo.
+
+### The System's Recent Files
+Every desktop keeps a list of the files its user worked with lately, whatever
+the program: Explorer's *Recent* on Windows, the *Recent* view of a Linux
+file manager, Finder's *Recents*. FileLoader writes to it and reads it.
+
+`NotifyRecentFile(path)` tells the system a file was used - the Open and Save
+dialogs do it for what they return, unless the options say
+`SetRegisterAsRecent(false)`. `ListSystemRecentFiles(maxItems)` is the other
+direction: what the list holds, newest first, as `SystemRecentFile` entries
+(`path`, `lastUsed` in seconds since the epoch, `isDirectory`). That is what
+an application's own history cannot know - a document saved from a word
+processor, a download, a picture a messenger wrote:
+
+| Platform | Where the list comes from |
+|---|---|
+| Windows | the shortcuts of the Recent folder (`FOLDERID_Recent`), which Explorer's *Home > Recent* is drawn from; the folders opened in Explorer are among them, with `isDirectory` set |
+| Linux | the freedesktop list, `recently-used.xbel` under `$XDG_DATA_HOME`, which GTK, Qt / KDE and the file managers write; entries a program marked private are left out |
+| macOS | Spotlight's "last used" date of the last 90 days, the query behind Finder's *Recents*; applications are listed as they were started |
+| Android, iOS, the browser | no such list: the answer is empty |
+
+The call reads a folder of shortcuts, parses a file or asks Spotlight, so it
+blocks: make it on a worker thread and hand the answer to the UI thread. An
+entry is what the list says, not what the disk holds - its file may have been
+moved or deleted, or sit on a share that is gone - so check it before showing
+it, on that same worker: a share that is gone answers slowly.
+
+<!-- doc-check: void ShowRecent(const std::vector<std::string>& paths); -->
+```cpp
+#include "UltraCanvasFileLoader.h"
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasPathUtf8.h"
+#include <filesystem>
+#include <thread>
+
+std::thread([]() {
+    std::vector<std::string> paths;
+    for (const SystemRecentFile& entry : UltraCanvasFileLoader::ListSystemRecentFiles(50)) {
+        std::error_code ec;
+        if (entry.isDirectory) continue;                               // files only
+        if (!std::filesystem::exists(PathFromUtf8(entry.path), ec) || ec) continue;
+        paths.push_back(entry.path);
+    }
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+        app->PostToUIThread([paths]() { ShowRecent(paths); });
+}).detach();
+```
+
+UltraFiler's History view is filled this way: its own record of what was
+opened through it, merged with this list (`Apps/UltraFiler/UltraFilerSystemRecents.h`).
 
 ### Extensible Plugin Architecture
 Add support for proprietary or specialized graphics formats without modifying
@@ -127342,27 +127430,6 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/program-numbers-on-buttons.md
-==============================================================================
-
-- **A program's unread messages show on its taskbar button.** The number
-  ChatCube or Telegram puts on its icon for a panel (on Linux the Unity
-  launcher API that KDE Plasma and Dash to Dock show), or publishes as a
-  desktop notice (ChatCube and UltraMail, also on Windows), is now drawn in
-  red on its running button. The count of an application's windows, shown
-  when it has several, is grey now, so the two are told apart; the
-  program's number takes its place while there is one. A count published
-  as a total of other programs' counts - UltraNotifications' unread
-  notifications - stays on the bell alone and never shows on its publisher's
-  button, since those programs already show their own numbers.
-- **A pinned program's number is on its pin** while it has no running
-  button - ChatCube with only its tray icon left still shows its unread
-  messages.
-- **A Chat item on the info panel**, beside Email, where ChatCube is
-  installed: its unread messages as a count, a click opens it. It can be
-  switched off like the others (UOS-Settings > Desktop > Info bar).
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
