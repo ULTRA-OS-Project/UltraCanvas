@@ -106,11 +106,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetHoveredTabBorderColor` | `void SetHoveredTabBorderColor(const Color& c)` |  |
 | `SetOverflowDropdownPosition` | `void SetOverflowDropdownPosition(OverflowDropdownPosition position)` |  |
 | `SetOverflowDropdownWidth` | `void SetOverflowDropdownWidth(int width)` |  |
+| `SetOverflowListOrder` | `void SetOverflowListOrder(OverflowListOrder order)` | The order of the tabs in the overflow list and its search popup. |
 | `SetDropdownSearchEnabled` | `void SetDropdownSearchEnabled(bool enabled)` |  |
 | `SetDropdownSearchThreshold` | `void SetDropdownSearchThreshold(int threshold)` |  |
 | `ClearDropdownSearch` | `void ClearDropdownSearch()` |  |
-| `SetOverflowListOrder` | `void SetOverflowListOrder(OverflowListOrder order)` | The order of the tabs in the overflow list and its search popup: `TabOrder` (default), `RecentFirst` (the tab used last first) or `Alphabetical`. |
-| `GetOverflowListIndices` | `std::vector<int> GetOverflowListIndices() const` | The visible tabs' indices in the overflow list's order. |
 | `SetNewTabButtonPosition` | `void SetNewTabButtonPosition(NewTabButtonPosition position)` |  |
 | `SetShowNewTabButton` | `void SetShowNewTabButton(bool show)` |  |
 | `SetContentHost` | `void SetContentHost(const std::shared_ptr<UltraCanvasContainer>& host)` | Shows the tab pages inside `host` instead of inside this element, so the tab strip can live apart from the pages it switches (a browser's tabs above its toolbars, for instance). Pages that were already added move over; pass nullptr to take them back. The host displays exactly one page at a time -- the active tab's, … |
@@ -184,6 +183,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetHoveredTabBorderColor` | `Color GetHoveredTabBorderColor() const` |  |
 | `GetPillBounds` | `Rect2Di GetPillBounds(int index)` | The capsule drawn for a tab in TabStyle::Pill: its slot (GetTabBounds) inset by pillInsetX / pillInsetY. Empty for a tab that is not shown. |
 | `GetOverflowDropdownPosition` | `OverflowDropdownPosition GetOverflowDropdownPosition() const` |  |
+| `GetOverflowListOrder` | `OverflowListOrder GetOverflowListOrder() const` |  |
+| `GetOverflowListIndices` | `std::vector<int> GetOverflowListIndices() const` | The visible tabs' indices in the order the overflow list shows them. |
 | `IsDropdownSearchEnabled` | `bool IsDropdownSearchEnabled() const` |  |
 | `GetDropdownSearchThreshold` | `int GetDropdownSearchThreshold() const` |  |
 | `GetDropdownSearchText` | `std::string GetDropdownSearchText() const` |  |
@@ -351,6 +352,8 @@ Fields set directly (often the element's style or state struct).
 | `showOverflowDropdown` | `bool showOverflowDropdown = false` |  |
 | `overflowDropdownVisible` | `bool overflowDropdownVisible = false` |  |
 | `overflowDropdownWidth` | `int overflowDropdownWidth = 24` |  |
+| `overflowListOrder` | `OverflowListOrder overflowListOrder = OverflowListOrder::TabOrder` |  |
+| `tabUseCounter` | `uint64_t tabUseCounter = 0` | hands out TabData::lastUsedSerial |
 | `overflowButton` | `std::shared_ptr<UltraCanvasButton> overflowButton = nullptr` |  |
 | `searchAutoComplete` | `std::shared_ptr<UltraCanvasAutoComplete> searchAutoComplete = nullptr` |  |
 | `overflowListMenu` | `std::shared_ptr<UltraCanvasMenu> overflowListMenu = nullptr` | The plain list the overflow button opens when the search popup is not used: one Radio entry per visible tab, the active one checked. |
@@ -431,6 +434,16 @@ Fields set directly (often the element's style or state struct).
 | `Left` | Dropdown at left side of tabs |
 | `Right` | Dropdown at right side of tabs |
 
+### enum `OverflowListOrder`
+
+The order of the tabs in the overflow button's list and in its search popup. The strip itself always keeps its own order.
+
+| Value | Meaning |
+|---|---|
+| `TabOrder` | As the tabs stand in the strip (the default) |
+| `RecentFirst` | The tab used last first, then back in time; a new tab counts as used |
+| `Alphabetical` | By title, letter case ignored |
+
 ### enum `NewTabButtonPosition`
 
 | Value | Meaning |
@@ -472,6 +485,7 @@ The "+" is not a full-height block of the tab bar: it is a small shape centred i
 | `badgeBackgroundColor` | `Color badgeBackgroundColor = Color(220, 50, 50)` |  |
 | `content` | `std::shared_ptr<UltraCanvasUIElement> content = nullptr` |  |
 | `userData` | `void* userData = nullptr` |  |
+| `lastUsedSerial` | `uint64_t lastUsedSerial = 0` | When the tab was last opened or added, on the container's own counter (OverflowListOrder::RecentFirst sorts by it). |
 
 ### struct `TabTransferData`
 
