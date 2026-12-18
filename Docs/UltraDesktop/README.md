@@ -548,7 +548,7 @@ UOS-Settings is followed within a second.
     UltraPassword, SmartHome Center, UltraTexter, UltraAccount,
     UltraFeedback and the UltraCanvas demo, in that order - as a group of
     their own. An application is recognised by its name ("Ultra Store" too)
-    or its program (`ultrastore`, `UltraAIApp.exe`, `Texter.exe` for
+    or its program (`UltraStore`, `UltraAIApp.exe`, `Texter.exe` for
     UltraTexter), not by one of its actions (*Snip an area*) and not by a
     name that merely begins the same (UltraFeedback Admin); it stays in its
     own category as well. *Recent* leaves the suite's applications out

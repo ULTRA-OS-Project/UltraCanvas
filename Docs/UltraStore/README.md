@@ -3,7 +3,7 @@
 The ULTRA OS app store: one place that lists the UltraCanvas applications,
 installs the right build for the machine with the shared libraries it needs,
 keeps everything up to date and takes it away again. One program,
-`ultrastore`: the window when started plainly, the commands below when given
+`UltraStore`: the window when started plainly, the commands below when given
 one.
 
 This page is the design and the record of the decisions behind it. 0.1.0
@@ -56,7 +56,7 @@ Apps/UltraStore/
     AssetCache.h/.cpp           icons and screenshots, fetched once into the cache
     StoreSettings.h/.cpp        channel, language, servers, trusted keys, the window's size (UltraCanvasAppSettings)
     UltraStoreBuiltin.h.in      -> the compiled-in keys (keys/*.pub) and servers (ULTRASTORE_SERVERS)
-  cli/Commands.h/.cpp           ultrastore <command>
+  cli/Commands.h/.cpp           UltraStore <command>
   ui/                           the window: StoreWindow (shell, pages, details), StoreJobs (the
                                 worker thread and the Downloads panel), StoreSettingsPage, StoreTheme, main
   keys/                         the public keys a build trusts out of the box (README.md there)
@@ -243,7 +243,7 @@ to, the region of the system's language (`de-AT` is Austria). The last is a
 guess, which is why the first two go before it and why the Settings field
 shows what an empty one gives. With none of the three the store sends
 nothing and the service reckons with the seller's country.
-`ultrastore buy ... --country <CC>` says it on the command line.
+`UltraStore buy ... --country <CC>` says it on the command line.
 
 **The licence** is `ULIC1.<payload>.<signature>`: the licence id, the app,
 the order, the day and what the purchase includes, signed Ed25519 with the
@@ -276,7 +276,7 @@ const bool unlocked = licence && licence.Value().app == "org.example.app";
 `FindLicenceFile` looks in the executable's folder and up to three above
 it (the version folder, then `apps/<id>/`); `ReadLicenceFile` fails
 `NotFound` without a file and `SignatureInvalid` for a token another key
-signed. `ultrastore licence <app-id> [--key <hex>]` shows one purchase and,
+signed. `UltraStore licence <app-id> [--key <hex>]` shows one purchase and,
 with the key, verifies the file the way the app does.
 
 **The catalog names the service**: `payment_url` (the service's base,
@@ -301,8 +301,8 @@ instead of *Buy*, and on its details page the receipt number, the day and
 a *Receipt* button that opens the receipt in the browser, as a page in
 the look of the service's other pages (the service's README, *The
 pages*).
-`ultrastore buy <catalog.json> <app-id> [--code <CODE>]` does the same from
-the command line, and `ultrastore licences` lists what was bought (with a
+`UltraStore buy <catalog.json> <app-id> [--code <CODE>]` does the same from
+the command line, and `UltraStore licences` lists what was bought (with a
 subscription's day; `--sync <catalog.json>` asks the service about each
 first).
 
@@ -313,9 +313,9 @@ buyer cancels. The licence carries the day it is valid until
 (`valid_until`: the paid period plus the service's grace days, during
 which Skrill retries a failed renewal), each renewal re-issues it with a
 later day, and the store takes the new token when it refreshes the
-catalog (the engine's `SyncLicences`, after every catalog fetch; `ultrastore
+catalog (the engine's `SyncLicences`, after every catalog fetch; `UltraStore
 licences --sync <catalog.json>` by hand). An app checks the day after
-verifying its file, `Licence::ValidOn` with today's date. `ultrastore
+verifying its file, `Licence::ValidOn` with today's date. `UltraStore
 unsubscribe <catalog.json> <app-id>` ends a subscription (the service
 tells Skrill); the licence lasts until the paid period ends. The window's
 side of a subscription - the day on the details page, a *Cancel
@@ -359,7 +359,7 @@ the catalog: they go through the framework's `Tr` (UltraLocalisation), from
 language the desktop or `Language.conf` picks - every page, button, fact,
 price, date (the language's month names and order), size unit and the
 messages of the core (a refused install, a catalog that does not verify, a
-failed download) the window shows. The command line (`ultrastore list`,
+failed download) the window shows. The command line (`UltraStore list`,
 `install` ...) stays English: its output is read by scripts and logs, and it
 runs before any language is loaded.
 
@@ -407,7 +407,7 @@ something off the price. The scheme is decided as follows.
   (`code.value`, `code.enteredAt`) and stays **in force for 90 days**
   (`StoreSettings::kCodeDays`; 30 until 2026-11, raised to the one window a
   link and a code share in UltraAffiliates): a buyer who arrived through a
-  partner's link and buys within that time credits the partner. `ultrastore code
+  partner's link and buys within that time credits the partner. `UltraStore code
   <CODE>` does the same from the command line; `code clear` forgets it.
 - **Links.** `ultrastore://code/<CODE>` opens the store with the code and
   `ultrastore://app/<id>?code=<CODE>` an app's details with it; the store
@@ -453,11 +453,11 @@ the admin backend until it exists: `GenerateSigningKey`, `PublicKeyOfSeed`,
   database encrypted with a passphrase (Argon2id + XChaCha20-Poly1305, the
   UltraPassword vault's scheme), unlocked for the moment of signing. The
   seed never leaves that machine; a second machine means a second key, which
-  the store trusts beside the first. `ultrastore keygen` does the same for a
+  the store trusts beside the first. `UltraStore keygen` does the same for a
   development pair.
 - **How the public keys reach the store.** Two ways, both needed. The public
   key is committed to the repository (`Apps/UltraStore/keys/<name>.pub`,
-  hex) and compiled into `ultrastore`, so a fresh install trusts the right
+  hex) and compiled into `UltraStore`, so a fresh install trusts the right
   key with nothing fetched. And the catalog carries `trusted_keys` (schema
   2): the public keys that may sign the catalogs after it, signed along
   with everything else. `CatalogClient` keeps the list of the last accepted
@@ -645,7 +645,7 @@ with UltraAI into every official language; and `publish` builds the
 catalog with the next sequence, lays the packages and the media out beside
 it, signs the exact bytes and verifies them with this store's own
 `ParseCatalog` and `VerifyCatalogSignature` before recording the sequence.
-`ultrastore sign`, `sha256`, `keygen` and `pubkey` remain as the hand
+`UltraStore sign`, `sha256`, `keygen` and `pubkey` remain as the hand
 tools. Its upload to the host is a later step; the publish folder is the
 server's document root until then.
 
@@ -684,7 +684,7 @@ where the store is missing the page offers its download
 (`web.store_download_url`). The brief it was built from, with what the
 build found different, is [`WebstoreBrief.md`](WebstoreBrief.md).
 
-`ultrastore` started plainly (or with `--catalog`, `--root`, `--channel`)
+`UltraStore` started plainly (or with `--catalog`, `--root`, `--channel`)
 opens the window; `Apps/UltraStore/ui/`. It follows the UltraStore shop
 design (the canvas *UltraStore Shop Design*, 2026-11-05): a white ground,
 ink text, the UltraStore blue of the app icon as the one accent, Manrope
@@ -769,7 +769,7 @@ catalog's (`ResolveCatalogUrl`); `AssetCache` fetches each once into
 `cache/assets/<sha256 of the url><extension>` on a second thread and the
 cards get them when they arrive; offline, from the cache.
 
-**A local catalog.** `ultrastore --catalog <catalog.json>` shows that file
+**A local catalog.** `UltraStore --catalog <catalog.json>` shows that file
 instead of the servers' (no signature check, Refresh does nothing), with
 `--root <dir>` for a store folder of its own: how the window is tried
 against a catalog served from `python3 -m http.server`, and how a creator
@@ -785,37 +785,37 @@ point at Settings, where a server and a key are entered by hand.
 ## The command line
 
 ```
-ultrastore [--catalog <catalog.json>] [--root <dir>] [--channel beta]   the window
-ultrastore platform                                      what this machine is
-ultrastore list <catalog.json> [--channel beta] [--lang de]
-ultrastore resolve <catalog.json> <app-id> [--installed <id>@<version> ...]
-ultrastore verify <catalog.json> <catalog.json.sig> --key <hex> [--key <hex>]
-ultrastore fetch <base-url> --key <hex> [--cache <dir>]
-ultrastore keygen | pubkey <seed-hex> | sign <catalog.json> <seed-hex> [-o <sig>] | sha256 <file>
-ultrastore install <catalog.json> <app-id> [--channel beta] [--root <dir>]
-ultrastore update <catalog.json> [<app-id>] [--root <dir>]
-ultrastore remove <app-id> [--root <dir>]
-ultrastore installed [--root <dir>]
-ultrastore gc [--root <dir>]
-ultrastore buy <catalog.json> <app-id> [--code <CODE>] [--root <dir>]   through the payment service
-ultrastore licences [--sync <catalog.json>] [--root <dir>]  the apps bought here; --sync asks the payment service about each
-ultrastore unsubscribe <catalog.json> <app-id> [--root <dir>]   ends a subscription
-ultrastore report <catalog.json> <app-id> <kind> <text>   a problem with an app to the catalog's marketplace service
-ultrastore reports <catalog.json>                         what became of the reports sent from this machine
-ultrastore licence <app-id> [--root <dir>] [--key <hex>]    one purchase's terms; with the key, the licence file verified
-ultrastore code [<CODE> | clear] [--cache <dir>]          the code in force
-ultrastore account signup <email> [--country DE] [--year 1990] [--marketing]   an account at the catalog's account service; the password from ULTRASTORE_PASSWORD or stdin
-ultrastore account verify <email> <code>                  the mailed code; this machine signed in, its licences attached
-ultrastore account signin <email> [--totp <code> | --recovery <code>]
-ultrastore account signout [--everywhere] | me | devices | licences | notices | sync
-ultrastore --version | --help
+UltraStore [--catalog <catalog.json>] [--root <dir>] [--channel beta]   the window
+UltraStore platform                                      what this machine is
+UltraStore list <catalog.json> [--channel beta] [--lang de]
+UltraStore resolve <catalog.json> <app-id> [--installed <id>@<version> ...]
+UltraStore verify <catalog.json> <catalog.json.sig> --key <hex> [--key <hex>]
+UltraStore fetch <base-url> --key <hex> [--cache <dir>]
+UltraStore keygen | pubkey <seed-hex> | sign <catalog.json> <seed-hex> [-o <sig>] | sha256 <file>
+UltraStore install <catalog.json> <app-id> [--channel beta] [--root <dir>]
+UltraStore update <catalog.json> [<app-id>] [--root <dir>]
+UltraStore remove <app-id> [--root <dir>]
+UltraStore installed [--root <dir>]
+UltraStore gc [--root <dir>]
+UltraStore buy <catalog.json> <app-id> [--code <CODE>] [--root <dir>]   through the payment service
+UltraStore licences [--sync <catalog.json>] [--root <dir>]  the apps bought here; --sync asks the payment service about each
+UltraStore unsubscribe <catalog.json> <app-id> [--root <dir>]   ends a subscription
+UltraStore report <catalog.json> <app-id> <kind> <text>   a problem with an app to the catalog's marketplace service
+UltraStore reports <catalog.json>                         what became of the reports sent from this machine
+UltraStore licence <app-id> [--root <dir>] [--key <hex>]    one purchase's terms; with the key, the licence file verified
+UltraStore code [<CODE> | clear] [--cache <dir>]          the code in force
+UltraStore account signup <email> [--country DE] [--year 1990] [--marketing]   an account at the catalog's account service; the password from ULTRASTORE_PASSWORD or stdin
+UltraStore account verify <email> <code>                  the mailed code; this machine signed in, its licences attached
+UltraStore account signin <email> [--totp <code> | --recovery <code>]
+UltraStore account signout [--everywhere] | me | devices | licences | notices | sync
+UltraStore --version | --help
 ```
 
 ## Building and testing
 
 ```
 cmake -S . -B build -DBUILD_ULTRASTORE=ON -DULTRACANVAS_BUILD_ULTRASTORE_TESTS=ON
-cmake --build build --target ultrastore UltraStoreCoreTests
+cmake --build build --target UltraStore UltraStoreCoreTests
 (cd build && ctest -R '^UltraStoreCore$' --output-on-failure)
 ```
 
@@ -827,10 +827,10 @@ servers in; every `Apps/UltraStore/keys/*.pub` is compiled in as a trusted
 key (the generated `UltraStoreBuiltin.h`).
 
 The window is tried end to end against a catalog of one's own: zip a small
-program, `ultrastore sha256` it, write a catalog.json with
+program, `UltraStore sha256` it, write a catalog.json with
 `http://127.0.0.1:8765/...` URLs, serve the folder with
 `python3 -m http.server 8765`, and start
-`ultrastore --catalog catalog.json --root /tmp/store`.
+`UltraStore --catalog catalog.json --root /tmp/store`.
 
 The web store builds natively with the demos, `-DBUILD_WASM_DEMOS=ON`, as
 `ultrastore-web <publish folder> [page]`, over a folder the admin backend
@@ -968,7 +968,7 @@ verified; `POST /v1/maintenance` for the daily timer. The store's side
 (`Apps/UltraStore/core/Account.h`): the session file, the client, the
 licences kept in step both ways (`SyncLicencesWithAccount`); the window's
 *Sign in* pill, the sign-in page with its steps and the account page with
-its rail (`ui/StoreAccountPage.cpp`); `ultrastore account`. The admin backend's publish
+its rail (`ui/StoreAccountPage.cpp`); `UltraStore account`. The admin backend's publish
 writes `account_url` from the setting `account.url`. What comes next: the
 payment service told the account at checkout (an order on the account
 without the store attaching the licence), passkeys, the avatar, the
@@ -1065,7 +1065,7 @@ UltraMail on it (`UltraCanvas-runtime-store-<os>-<arch>`).
 1. **0.1.0** core and command line (this page).
 2. **0.2.0** UltraInstaller: download manager on UltraNet, unpacking through
    VirtualFS / libarchive, the registry on UltraDatabase, garbage collection;
-   `ultrastore install / update / remove / installed / gc`.
+   `UltraStore install / update / remove / installed / gc`.
 3. **The framework's missing widgets** (card with button child, sidebar
    navigation, collapsible bottom panel, single-select chip group), with
    component docs (framework 0.9.409).
@@ -1084,15 +1084,15 @@ UltraMail on it (`UltraCanvas-runtime-store-<os>-<arch>`).
    report, the licence, the receipt, the signed URLs for `restricted/`, the
    sales for the admin backend; the store's *Buy* through it, the licence
    in the registry and on the details page, the restricted package through
-   the signed URL, `ultrastore buy` and `licences`; the catalog naming the
+   the signed URL, `UltraStore buy` and `licences`; the catalog naming the
    service (`payment_url`, `licence_key`).
    After the purchase: the update period in the licence and held to by the
    store (*Buy update*), the licence file for the app (`FindLicenceFile`,
-   `ReadLicenceFile`, `ultrastore licence`), the open order resumed at
+   `ReadLicenceFile`, `UltraStore licence`), the open order resumed at
    the next start. Subscriptions (monthly and yearly apps through
    recurring billing, the licence valid until a day, renewed and synced),
    refunds through Skrill's API and chargebacks, both taking the licence
-   back; `ultrastore licences --sync`, `unsubscribe`. Next: a run against
+   back; `UltraStore licences --sync`, `unsubscribe`. Next: a run against
    the Skrill sandbox once the credentials are in the environment; the
    window's side of a subscription. The admin's `sale sync` went with the
    payment service (2026-12-04): the portal keeps the sales.
@@ -1114,7 +1114,7 @@ UltraMail on it (`UltraCanvas-runtime-store-<os>-<arch>`).
    with the password and the second factor, the devices, the licences
    attached with their seats, the notices, the archive and the deletion,
    the operator's users API with its audit log; the store's *Sign in* and
-   account page with the licences kept in step both ways, `ultrastore
+   account page with the licences kept in step both ways, `UltraStore
    account`; the catalog's `account_url`. Next: the payment service told the account at
    checkout, passkeys, the avatar, the merchant's message relayed to a
    buyer through the marketplace service.

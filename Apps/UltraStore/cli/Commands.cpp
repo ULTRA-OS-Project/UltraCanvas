@@ -1,45 +1,46 @@
 // Apps/UltraStore/cli/Commands.cpp
-// ultrastore - the store from the command line. The same program opens the
+// UltraStore - the store from the command line. The same program opens the
 // window when it is started without a command (ui/main.cpp; one program, as
 // UltraFIBU and UltraPress are, because a case-insensitive file system cannot
-// tell `ultrastore` from `UltraStore`). The window's options are in the usage
-// below so `ultrastore --help` describes the whole program.
+// hold a lower-case command beside the window; `ultrastore` until 2026-12). The window's options are in the usage
+// below so `UltraStore --help` describes the whole program.
 //
-//   ultrastore platform                       what this machine is
-//   ultrastore list <catalog.json> [--channel beta] [--lang de]
+//   UltraStore platform                       what this machine is
+//   UltraStore list <catalog.json> [--channel beta] [--lang de]
 //                                             the apps, with the package this machine gets
-//   ultrastore resolve <catalog.json> <app-id> [--installed id@version ...]
+//   UltraStore resolve <catalog.json> <app-id> [--installed id@version ...]
 //                                             the install plan for an app
-//   ultrastore verify <catalog.json> <catalog.json.sig> --key <hex> [--key <hex>]
+//   UltraStore verify <catalog.json> <catalog.json.sig> --key <hex> [--key <hex>]
 //                                             checks the signature and parses
-//   ultrastore fetch <base-url> --key <hex> [--cache <dir>]
+//   UltraStore fetch <base-url> --key <hex> [--cache <dir>]
 //                                             refreshes the cache from a server
-//   ultrastore keygen                         a new signing seed and its public key
-//   ultrastore pubkey <seed-hex>              the public key of a seed
-//   ultrastore sign <catalog.json> <seed-hex> [-o catalog.json.sig]
+//   UltraStore keygen                         a new signing seed and its public key
+//   UltraStore pubkey <seed-hex>              the public key of a seed
+//   UltraStore sign <catalog.json> <seed-hex> [-o catalog.json.sig]
 //                                             signs a catalog (the admin side)
-//   ultrastore sha256 <file>                  a package's hash for the catalog
-//   ultrastore install <catalog.json> <app-id> [--channel beta] [--root <dir>]
+//   UltraStore sha256 <file>                  a package's hash for the catalog
+//   UltraStore install <catalog.json> <app-id> [--channel beta] [--root <dir>]
 //                                             downloads, verifies and unpacks the app
 //                                             with the components it needs
-//   ultrastore update <catalog.json> [<app-id>] [--root <dir>]
+//   UltraStore update <catalog.json> [<app-id>] [--root <dir>]
 //                                             moves an app (or every app) to its newest release
-//   ultrastore remove <app-id> [--root <dir>] removes an app and what only it needed
-//   ultrastore installed [--root <dir>]       what is installed
-//   ultrastore gc [--root <dir>]              removes components nothing depends on
-//   ultrastore account signup <email> [--country DE] [--year 1990] [--marketing]
+//   UltraStore remove <app-id> [--root <dir>] removes an app and what only it needed
+//   UltraStore installed [--root <dir>]       what is installed
+//   UltraStore gc [--root <dir>]              removes components nothing depends on
+//   UltraStore account signup <email> [--country DE] [--year 1990] [--marketing]
 //                                             an account: the password asked for, a code mailed
-//   ultrastore account verify <email> <code>  the code; this machine signed in
-//   ultrastore account signin <email> [--totp <code> | --recovery <code>]
-//   ultrastore account signout [--everywhere] | me | devices | licences | notices | sync
+//   UltraStore account verify <email> <code>  the code; this machine signed in
+//   UltraStore account signin <email> [--totp <code> | --recovery <code>]
+//   UltraStore account signout [--everywhere] | me | devices | licences | notices | sync
 //                                             the account signed in on this machine (--root)
-//   ultrastore --version | --help
+//   UltraStore --version | --help
 //
-//   ultrastore [--catalog <catalog.json>] [--root <dir>] [--channel beta]
+//   UltraStore [--catalog <catalog.json>] [--root <dir>] [--channel beta]
 //                                             the window (no command)
 //
 // --root is the store's folder; without it UltraCanvasLocalDataFolderRoot()/UltraStore.
 //
+// Version: 0.8.1 - the program is UltraStore in the usage and --version (was ultrastore)
 // Version: 0.8.0 - account: signup, verify, signin, signout, me, devices, licences, notices, sync
 // Version: 0.7.0 - report, reports: a problem to the marketplace service, the outcomes
 // Version: 0.6.0 - licences --sync, unsubscribe; a subscription's day on licence
@@ -88,43 +89,43 @@ using namespace UltraStore;
 
 int UltraStore::Cli::Usage(FILE* to) {
     std::fprintf(to,
-        "ultrastore %s - the ULTRA OS app store\n"
+        "UltraStore %s - the ULTRA OS app store\n"
         "\n"
-        "  ultrastore [--catalog <catalog.json>] [--root <dir>] [--channel stable|beta]\n"
+        "  UltraStore [--catalog <catalog.json>] [--root <dir>] [--channel stable|beta]\n"
         "                                     the window; --catalog shows a local catalog instead of the servers'\n"
         "\n"
-        "  ultrastore platform\n"
-        "  ultrastore list <catalog.json> [--channel stable|beta] [--lang en|de]\n"
-        "  ultrastore resolve <catalog.json> <app-id> [--channel beta] [--installed <id>@<version> ...]\n"
-        "  ultrastore verify <catalog.json> <catalog.json.sig> --key <hex> [--key <hex>]\n"
-        "  ultrastore fetch <base-url> --key <hex> [--key <hex>] [--cache <dir>]\n"
-        "  ultrastore keygen\n"
-        "  ultrastore pubkey <seed-hex>\n"
-        "  ultrastore sign <catalog.json> <seed-hex> [-o <catalog.json.sig>]\n"
-        "  ultrastore sha256 <file>\n"
-        "  ultrastore install <catalog.json> <app-id> [--channel stable|beta] [--root <dir>]\n"
-        "  ultrastore update <catalog.json> [<app-id>] [--root <dir>]\n"
-        "  ultrastore remove <app-id> [--root <dir>]\n"
-        "  ultrastore installed [--root <dir>]\n"
-        "  ultrastore gc [--root <dir>]\n"
-        "  ultrastore buy <catalog.json> <app-id> [--code <CODE>] [--country <CC>] [--root <dir>]\n"
+        "  UltraStore platform\n"
+        "  UltraStore list <catalog.json> [--channel stable|beta] [--lang en|de]\n"
+        "  UltraStore resolve <catalog.json> <app-id> [--channel beta] [--installed <id>@<version> ...]\n"
+        "  UltraStore verify <catalog.json> <catalog.json.sig> --key <hex> [--key <hex>]\n"
+        "  UltraStore fetch <base-url> --key <hex> [--key <hex>] [--cache <dir>]\n"
+        "  UltraStore keygen\n"
+        "  UltraStore pubkey <seed-hex>\n"
+        "  UltraStore sign <catalog.json> <seed-hex> [-o <catalog.json.sig>]\n"
+        "  UltraStore sha256 <file>\n"
+        "  UltraStore install <catalog.json> <app-id> [--channel stable|beta] [--root <dir>]\n"
+        "  UltraStore update <catalog.json> [<app-id>] [--root <dir>]\n"
+        "  UltraStore remove <app-id> [--root <dir>]\n"
+        "  UltraStore installed [--root <dir>]\n"
+        "  UltraStore gc [--root <dir>]\n"
+        "  UltraStore buy <catalog.json> <app-id> [--code <CODE>] [--country <CC>] [--root <dir>]\n"
         "                                     through the catalog's payment service: the browser pays, the licence is kept;\n"
         "                                     the country (two letters; default: the settings', else the system's) decides the VAT\n"
-        "  ultrastore licences [--root <dir>]  the apps bought here\n"        "  ultrastore licence <app-id> [--root <dir>] [--key <hex>]\n"
+        "  UltraStore licences [--root <dir>]  the apps bought here\n"        "  UltraStore licence <app-id> [--root <dir>] [--key <hex>]\n"
         "                                     one purchase: its terms, and the licence file checked against the key\n"
-        "  ultrastore code [<CODE> | clear] [--cache <dir>]\n"
+        "  UltraStore code [<CODE> | clear] [--cache <dir>]\n"
         "                                     the discount or partner code in force (90 days), checked against the cached catalog\n"
-        "  ultrastore ultrastore://code/<CODE>  the same, from a QR code or a page: opens the window with it\n"
-        "  ultrastore ultrastore://r/<handle>[/<app-id>]\n"
+        "  UltraStore ultrastore://code/<CODE>  the same, from a QR code or a page: opens the window with it\n"
+        "  UltraStore ultrastore://r/<handle>[/<app-id>]\n"
         "                                     an affiliate's link: the window reports it to the payment service and a purchase within 90 days credits them\n"
-        "  ultrastore account signup <email> [--country DE] [--year 1990] [--marketing] [--url <service>] [--root <dir>]\n"
+        "  UltraStore account signup <email> [--country DE] [--year 1990] [--marketing] [--url <service>] [--root <dir>]\n"
         "                                     an account at the catalog's account service: the password from ULTRASTORE_PASSWORD or a line on stdin, a code mailed\n"
-        "  ultrastore account verify <email> <code> [--url <service>] [--root <dir>]\n"
+        "  UltraStore account verify <email> <code> [--url <service>] [--root <dir>]\n"
         "                                     the mailed code; this machine is signed in and its licences go up to the account\n"
-        "  ultrastore account signin <email> [--totp <code> | --recovery <code>] [--url <service>] [--root <dir>]\n"
-        "  ultrastore account signout [--everywhere] | me | devices | licences | notices | sync   [--root <dir>]\n"
+        "  UltraStore account signin <email> [--totp <code> | --recovery <code>] [--url <service>] [--root <dir>]\n"
+        "  UltraStore account signout [--everywhere] | me | devices | licences | notices | sync   [--root <dir>]\n"
         "                                     the account this machine is signed in to; sync brings the licences in step\n"
-        "  ultrastore --version | --help\n",
+        "  UltraStore --version | --help\n",
         ULTRASTORE_VERSION);
     return to == stdout ? 0 : 2;
 }
@@ -562,7 +563,7 @@ int CmdLicence(const std::vector<std::string>& args) {
                 l.issuedAt.c_str(), l.orderId.c_str(), l.licenceId.c_str(), terms ? terms.Value().UpdateTerms().c_str() : "(not readable)");
     if (terms && !terms.Value().validUntil.empty()) {
         std::printf("a subscription: valid until %s%s\n", terms.Value().validUntil.c_str(),
-                    terms.Value().ValidOn(NowIso8601Utc().substr(0, 10)) ? "" : " (ended; ultrastore licences --sync fetches a renewal)");
+                    terms.Value().ValidOn(NowIso8601Utc().substr(0, 10)) ? "" : " (ended; UltraStore licences --sync fetches a renewal)");
     }
     const std::string file = LicenceFilePath(engine.Root(), pos[1]);
     const std::string key = Option(args, "--key");
@@ -621,7 +622,7 @@ int CmdReport(const std::vector<std::string>& args) {
     if (!sent) return Fail(sent.error);
     settings.RememberReport({sent.Value().id, sent.Value().secret, pos[2], pos[3], NowIso8601Utc().substr(0, 10), "open", ""});
     if (!settings.Save()) std::fprintf(stderr, "warning: the settings file could not be written; `reports` will not know this one\n");
-    std::printf("reported %s as %s; the outcome: ultrastore reports %s\n", pos[2].c_str(), sent.Value().id.c_str(), pos[1].c_str());
+    std::printf("reported %s as %s; the outcome: UltraStore reports %s\n", pos[2].c_str(), sent.Value().id.c_str(), pos[1].c_str());
     return 0;
 }
 
@@ -711,7 +712,7 @@ int CmdAccount(const std::vector<std::string>& args) {
         const auto r = client.SignUp(pos[2], password, Option(args, "--country"), std::atoi(Option(args, "--year", "0").c_str()),   // locale-ok: digits only
                                      StoreSettings::Load().Language(), std::find(args.begin(), args.end(), "--marketing") != args.end());
         if (!r) return Fail(r.error);
-        std::printf("a code was mailed to %s: ultrastore account verify %s <code>\n", pos[2].c_str(), pos[2].c_str());
+        std::printf("a code was mailed to %s: UltraStore account verify %s <code>\n", pos[2].c_str(), pos[2].c_str());
         return 0;
     }
     auto keep = [&](const SignedIn& s) -> int {
@@ -722,7 +723,7 @@ int CmdAccount(const std::vector<std::string>& args) {
         StoreEngine engine(root);
         if (engine.Open()) {
             const auto sync = SyncLicencesWithAccount(engine.Registry(), client, session.token, "");
-            if (sync) std::printf("%zu licence(s) attached to the account; `ultrastore account sync` fetches the account's with a catalog\n", sync.Value().attached.size());
+            if (sync) std::printf("%zu licence(s) attached to the account; `UltraStore account sync` fetches the account's with a catalog\n", sync.Value().attached.size());
         }
         return 0;
     };
@@ -738,7 +739,7 @@ int CmdAccount(const std::vector<std::string>& args) {
         if (!r) return Fail(r.error);
         return keep(r.Value());
     }
-    if (!session.SignedIn()) return Fail("Not signed in on this machine: ultrastore account signin <email>");
+    if (!session.SignedIn()) return Fail("Not signed in on this machine: UltraStore account signin <email>");
     if (what == "signout") {
         if (std::find(args.begin(), args.end(), "--everywhere") != args.end()) {
             if (const auto r = client.SignOutOthers(session.token); !r) return Fail(r.error);
@@ -836,7 +837,7 @@ int CmdCode(const std::vector<std::string>& args) {
     }
     CatalogClient client(config);
     const Result<Catalog> cached = client.LoadCached();
-    if (!cached) return Fail(Error{cached.error.code, "No catalog to check the code against: run `ultrastore fetch` first", cached.error.message});
+    if (!cached) return Fail(Error{cached.error.code, "No catalog to check the code against: run `UltraStore fetch` first", cached.error.message});
     const CodeCheck check = CheckCode(cached.Value(), pos[1], today);
     if (!check.Ok()) return Fail(check.message);
     settings.code = check.code->code;
@@ -852,7 +853,7 @@ int UltraStore::Cli::Run(const std::vector<std::string>& args) {
     if (args.empty()) return Usage(stderr);
     const std::string& cmd = args[0];
     if (cmd == "--help" || cmd == "-h" || cmd == "help") return Usage(stdout);
-    if (cmd == "--version" || cmd == "-V") { std::printf("ultrastore %s\n", ULTRASTORE_VERSION); return 0; }
+    if (cmd == "--version" || cmd == "-V") { std::printf("UltraStore %s\n", ULTRASTORE_VERSION); return 0; }
     if (cmd == "platform") return CmdPlatform();
     if (cmd == "list")     return CmdList(args);
     if (cmd == "resolve")  return CmdResolve(args);
