@@ -136,8 +136,7 @@ namespace UltraCanvas {
             bool resolved = false;
             IPersistFile* persist = nullptr;
             if (SUCCEEDED(shellLink->QueryInterface(IID_PPV_ARGS(&persist))) && persist) {
-                if (SUCCEEDED(persist->Load(linkPath.c_str(),
-                                            STGM_READ | STGM_SHARE_DENY_NONE))) {
+                if (SUCCEEDED(persist->Load(linkPath.c_str(), STGM_READ))) {
                     WIN32_FIND_DATAW found{};
                     buffer[0] = L'\0';
                     if (shellLink->GetPath(buffer.data(), static_cast<int>(buffer.size()),

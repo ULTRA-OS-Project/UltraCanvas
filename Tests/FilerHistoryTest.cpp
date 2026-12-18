@@ -905,7 +905,13 @@ void TestListSystemRecentFiles() {
         std::time_t usedAt = 0;
         for (int attempt = 0; attempt < 20 && !found; ++attempt) {
             for (const SystemRecentFile& entry : UltraCanvasFileLoader::ListSystemRecentFiles()) {
-                if (UltraFilerHistory::PathKey(entry.path) != wanted) continue;
+                // By spelling, or as the same file under another one: a
+                // runner's temporary folder is often given in its short
+                // 8.3 form ("RUNNER~1"), which the shell writes out in full.
+                std::error_code same;
+                if (UltraFilerHistory::PathKey(entry.path) != wanted &&
+                    !(std::filesystem::equivalent(PathFromUtf8(entry.path), file, same) && !same))
+                    continue;
                 found = true;
                 asFile = !entry.isDirectory;
                 usedAt = entry.lastUsed;
