@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.30 - a file's name in the body's own weight, no longer bold
 // Version: 0.2.29 - a message's reactions under its words: a pill per emoji with its count, in rows
 // Version: 0.2.28 - messages chosen to be forwarded: a box in a gutter left of each row, ticked and the
 //                   row tinted when chosen (SetChoosing); Forward in the hover bar
@@ -863,10 +864,9 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     // A sticker with no picture to show (an animated emoji whose preview has
     // not come, or has none that can be drawn) is its emoji, large.
     const float bodyFont = m.type == UltraIMMessageType::Sticker && !picture ? kStickerEmojiFont : kBodyFont;
-    // Measure the text as it will be drawn: a file's name is bold, and
-    // measured so, or it runs out of its bubble.
+    // Measured as it is drawn - in the body's own weight, a file's name too.
     ctx->SetFontSize(bodyFont);
-    ctx->SetFontWeight(m.type == UltraIMMessageType::File ? FontWeight::Bold : FontWeight::Normal);
+    ctx->SetFontWeight(FontWeight::Normal);
     ctx->SetTextWrap(TextWrap::WrapWordChar);
     const Size2Di textSize = text.empty() ? Size2Di(0, 0) : ctx->GetTextDimensions(text, Size2Di(maxText, 0));
     // The time, then for our own message its state: a word, or ticks drawn
@@ -1081,7 +1081,7 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     }
     if (!text.empty()) {
         ctx->SetFontSize(bodyFont);
-        ctx->SetFontWeight(m.type == UltraIMMessageType::File ? FontWeight::Bold : FontWeight::Normal);
+        ctx->SetFontWeight(FontWeight::Normal);
         ctx->SetTextWrap(TextWrap::WrapWordChar);
         ctx->SetTextAlignment(TextAlignment::Left);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
