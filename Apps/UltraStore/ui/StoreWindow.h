@@ -25,7 +25,13 @@
 //    name, the facts, the actions, what this machine downloads, the
 //    screenshots, the description, what is new and the version history,
 //    what it installs, the information column with the links, more from
-//    the same publisher.
+//    the same publisher. A screenshot clicked opens it at full size.
+//  - Screenshot: one screenshot of the app page at the window's size, to
+//    zoom and pan, with the previous and the next one (the arrow keys).
+//
+// The way back: every page shown goes on a history, and the arrow at the
+// left of the header (Alt+Left, the mouse's back button, Escape on a
+// screenshot) shows the one before it.
 //  - Settings (StoreSettingsPage.cpp): channel, language, servers, the keys
 //    the user trusts beside the compiled-in ones, the machine the store
 //    detected, the catalog's state, the store folder.
@@ -44,6 +50,7 @@
 //
 // Pictures (icons, screenshots) come through AssetCache on a second thread
 // and are set on the cards when they arrive.
+// Version: 0.9.0 - the way back (the header's arrow, the history of the pages shown); a screenshot at full size
 // Version: 0.8.0 - Sign in with the ULTRA OS account (the portal's, UltraAccountCore): the pill always there, the
 //                  browser sign-in on a thread, the account page for it
 // Version: 0.7.0 - the design's unit: RebuildShell when it changes, a fifth header level, the least and first window sizes at the unit
@@ -78,6 +85,7 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasImageElement.h"
+#include "UltraCanvasImageViewer.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
@@ -159,6 +167,17 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildScrollPage(const std::string& id,
                                                                        std::shared_ptr<UltraCanvas::UltraCanvasContainer>& body);
     void ShowPage(const std::string& id);
+    // The history: what a page shown looked like, so Back shows it again.
+    struct NavState {
+        std::string page;
+        std::string details;   // the app of an app page or a screenshot
+        std::string before;    // the section the app page was opened from
+        int shot = -1;         // the screenshot shown
+        bool operator==(const NavState& o) const { return page == o.page && details == o.details && shot == o.shot; }
+    };
+    void GoBack();
+    void UpdateBackButton();
+    bool OnWindowEvent(const UltraCanvas::UCEvent& event);   // Alt+Left, the mouse's back button, the screenshot's keys
     void LayoutForSize(float width, float height);
     void SetStatus(const std::string& text, bool isError = false);
     void Alert(const std::string& message, bool isError = true);
@@ -225,6 +244,13 @@ private:
     // outcomes of the reports about the app are shown above it.
     void SendReportNow(const std::string& appId);
     void HideDetails();
+    // A screenshot of the app page at full size, the index into the app's
+    // screenshots; StepShot shows the previous (-1) or the next (+1).
+    void BuildShotPage();
+    void ShowShot(int index);
+    void StepShot(int delta);
+    void RebuildShot();
+    std::vector<std::string> ShotUrls() const;   // the app page's screenshots, resolved
     void RebuildDetails();
     std::string StateLine(const AppListing& l) const;
     // The facts under an app's name: the trial, the licence, the age, the
@@ -398,6 +424,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> root_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> header_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> backButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> logoButton_;
     std::map<std::string, std::shared_ptr<UltraCanvas::UltraCanvasButton>> navButtons_;   // page id -> pill
     std::shared_ptr<UltraCanvas::UltraCanvasBadge> updatesBadge_;
@@ -424,6 +451,10 @@ private:
     std::map<std::string, std::shared_ptr<UltraCanvas::UltraCanvasContainer>> pages_;
     std::string currentPage_ = "discover";
     std::string pageBeforeDetails_ = "discover";
+    std::vector<NavState> history_;          // the pages shown before this one, the last on top
+    NavState shown_;                         // the page shown now, as the history keeps it
+    bool goingBack_ = false;                 // ShowPage from GoBack: nothing goes on the history
+    static constexpr size_t kHistoryLength = 50;
 
     // Discover
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> discoverBody_;
@@ -454,6 +485,11 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> reportKind_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> reportText_;
     bool reportOpen_ = false;
+    // Screenshot
+    std::shared_ptr<UltraCanvas::UltraCanvasZoomPanImage> shotImage_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> shotTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> shotPrev_, shotNext_;
+    int shotIndex_ = 0;
     // The account
     AccountSession account_;                 // this machine's session, from <root>/account.json
     std::optional<Me> me_;                   // as last fetched
