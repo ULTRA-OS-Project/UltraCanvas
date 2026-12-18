@@ -1,5 +1,7 @@
 // core/UltraCanvasTabbedContainer.cpp
 // Enhanced tabbed container component with overflow dropdown and search functionality
+// Version: 2.14.0 - the overflow list and its search popup follow SetOverflowListOrder; every tab
+//                  carries when it was last opened or added (lastUsedSerial)
 // Version: 2.13.0 - FocusTabStrip, the focus ring round the open tab while the strip has the keyboard
 // Version: 2.12.0 - SetIconAfterTitle: the icon drawn at the tab's right end, after the title
 // Version: 2.11.1 - tab titles and the drag ghost's title are centred on their capitals
@@ -141,6 +143,42 @@ namespace UltraCanvas {
         InvalidateTabbar();
     }
 
+    void UltraCanvasTabbedContainer::SetOverflowListOrder(OverflowListOrder order) {
+        if (overflowListOrder == order) return;
+        overflowListOrder = order;
+        HideOverflowListMenu();      // an open list would show the old order
+        UpdateOverflowDropdown();
+    }
+
+    std::vector<int> UltraCanvasTabbedContainer::GetOverflowListIndices() const {
+        std::vector<int> indices;
+        for (int i = 0; i < (int)tabs.size(); i++) {
+            if (tabs[i]->visible) indices.push_back(i);
+        }
+        switch (overflowListOrder) {
+            case OverflowListOrder::RecentFirst:
+                std::stable_sort(indices.begin(), indices.end(), [this](int a, int b) {
+                    return tabs[a]->lastUsedSerial > tabs[b]->lastUsedSerial;
+                });
+                break;
+            case OverflowListOrder::Alphabetical: {
+                auto lower = [](const std::string& s) {
+                    std::string out = s;
+                    for (auto& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                    return out;
+                };
+                std::stable_sort(indices.begin(), indices.end(), [&](int a, int b) {
+                    return lower(tabs[a]->title) < lower(tabs[b]->title);
+                });
+                break;
+            }
+            case OverflowListOrder::TabOrder:
+            default:
+                break;
+        }
+        return indices;
+    }
+
     void UltraCanvasTabbedContainer::SetDropdownSearchEnabled(bool enabled) {
         enableDropdownSearch = enabled;
         if (!enabled) {
@@ -172,6 +210,7 @@ namespace UltraCanvas {
     int UltraCanvasTabbedContainer::AddTab(const std::string &title, std::shared_ptr<UltraCanvasUIElement> content) {
         auto tab = std::make_unique<TabData>(title);
         tab->content = content;
+        tab->lastUsedSerial = ++tabUseCounter;   // a new tab counts as used
 
         if (content) {
             AttachTabContent(content);
@@ -275,6 +314,7 @@ namespace UltraCanvas {
 
         int oldIndex = activeTabIndex;
         activeTabIndex = index;
+        tabs[index]->lastUsedSerial = ++tabUseCounter;
         if (oldIndex != index && GetAccessibleNameOverride().empty()) {
             NotifyAccessibility(AccessibilityEventType::NameChanged);   // named after the open tab
         }
@@ -559,8 +599,7 @@ namespace UltraCanvas {
             HideOverflowListMenu();
         }
         overflowListMenu->Clear();
-        for (int i = 0; i < (int)tabs.size(); i++) {
-            if (!tabs[i]->visible) continue;
+        for (int i : GetOverflowListIndices()) {
             MenuItemData item = MenuItemData::Radio(tabs[i]->title, 1, i == activeTabIndex,
                                                     [this, i]() { SetActiveTab(i); });
             item.enabled = tabs[i]->enabled;
@@ -623,8 +662,7 @@ namespace UltraCanvas {
     void UltraCanvasTabbedContainer::PopulateSearchAutoComplete() {
         if (!searchAutoComplete) return;
         std::vector<AutoCompleteItem> items;
-        for (int i = 0; i < (int)tabs.size(); i++) {
-            if (!tabs[i]->visible) continue;
+        for (int i : GetOverflowListIndices()) {
             std::string displayTitle = tabs[i]->title;
             if (!tabs[i]->enabled) {
                 displayTitle = "[" + displayTitle + "]";
