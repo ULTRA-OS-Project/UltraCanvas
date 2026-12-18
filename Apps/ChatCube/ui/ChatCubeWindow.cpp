@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.43 - Telegram's mark on its chats (the list, the header) is its logo in its colours
+//                   (media/icons/chatcube/telegram-logo.png), as ChatCube's own is
 // Version: 0.3.42 - video previews: a video without a preview picture fetched in the background for
 //                   one as Handling > Video previews allows (FetchVideoForPreview, two at a time, the
 //                   open chat's only); a preview picture that is a clip itself (Telegram's MPEG-4
@@ -6311,6 +6313,11 @@ void ChatCubeWindow::UpdateNetworkMarks() {
         mark.name = name;
         if (id == providerId_) {
             mark.icon = NormalizePath(GetResourcesDir() + "media/appicon/ChatCube.png");
+            mark.mask = false;
+        } else if (id == telegramProviderId_) {
+            // Telegram's own logo, in its colours (a 256-pixel picture, sharp
+            // on a high-density screen too); its outline stays for the menus.
+            mark.icon = NormalizePath(GetResourcesDir() + "media/icons/chatcube/telegram-logo.png");
             mark.mask = false;
         } else {
             mark.icon = IconPath(id);

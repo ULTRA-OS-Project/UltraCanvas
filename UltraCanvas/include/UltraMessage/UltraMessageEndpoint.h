@@ -2,6 +2,7 @@
 // C++ convenience layer over the UltraMsg_* API: an RAII endpoint whose
 // subscriptions die with it, plus typed helpers for the well-known topics so
 // no application builds the feed's JSON by hand.
+// Version: 0.1.1 - SystemNotification::appIcon: the application's own icon, apart from the picture
 // Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -154,7 +155,14 @@ struct SystemNotification {
     std::string category;       // freedesktop vocabulary: "im.received", "email.arrived", ...
     std::string summary;
     std::string body;
+    // The notification's picture: a path, file:// URI or icon name - the
+    // sender's portrait of a message, the application's logo otherwise.
     std::string icon;
+    // The application's own icon (a PNG or .ico path), when `icon` shows
+    // something else: Windows registers it as the application's icon for
+    // its toasts' heading, and a balloon shows it when the picture is a
+    // file it cannot draw. "" = `icon` serves for both.
+    std::string appIcon;
     std::string urgency = "normal"; // "low" | "normal" | "critical"
     std::vector<NotificationAction> actions;
     std::string origin = "ultramessage";
