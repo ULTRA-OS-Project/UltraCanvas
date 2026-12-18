@@ -1,7 +1,9 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
 // Version: 2.17.0 - View > Tab List Order: the tab bar's drop-down list with the tab used last
-//                   first (the default), in the bar's order or alphabetical; kept in config.ini
+//                   first (the default), in the bar's order or alphabetical; kept in config.ini.
+//                   It and Dark Mode: Document Background reach every open window at once
+//                   (onSharedSettingsChanged, ApplySharedSettings)
 // Version: 2.16.1 - a window after the first (New Window) opens over the editor it came from, on
 //                   its monitor
 // Version: 2.16.0 - LineCountOf (a host asks whether a file it handed over was read)
@@ -4907,6 +4909,21 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         config.tabListOrder = order;
         SaveConfig();
         ApplyTabListOrder();
+        if (onSharedSettingsChanged) onSharedSettingsChanged();
+    }
+
+    void UltraCanvasTextEditor::ApplySharedSettings(const TextEditorConfig& from) {
+        if (config.tabListOrder != from.tabListOrder) {
+            config.tabListOrder = from.tabListOrder;
+            ApplyTabListOrder();
+        }
+        if (config.darkDocumentBackground != from.darkDocumentBackground) {
+            config.darkDocumentBackground = from.darkDocumentBackground;
+            for (size_t i = 0; i < documents.size(); i++) {
+                ApplyThemeToDocument(static_cast<int>(i));
+            }
+            RequestRedraw();
+        }
     }
 
     void UltraCanvasTextEditor::ApplyTabListOrder() {
@@ -4927,6 +4944,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             ApplyThemeToDocument(static_cast<int>(i));
         }
         RequestRedraw();
+        if (onSharedSettingsChanged) onSharedSettingsChanged();
     }
 
     void UltraCanvasTextEditor::ApplyThemeToDocument(int docIndex) {

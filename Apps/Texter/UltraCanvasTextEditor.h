@@ -1,7 +1,9 @@
 // Apps/Texter/UltraCanvasTextEditor.h
 // Complete text editor application with multi-file tabs, autosave, and enhanced features
 // Version: 2.11.0 - TextEditorConfig::tabListOrder, SetTabListOrder, BuildTabListOrderMenuItems
-//                   (View > Tab List Order: the order of the tab bar's drop-down list)
+//                   (View > Tab List Order: the order of the tab bar's drop-down list);
+//                   onSharedSettingsChanged and ApplySharedSettings, so the tab list order and
+//                   the dark document background reach every open window at once
 // Version: 2.10.0 - LineCountOf: how many lines the tab holding a file has (a host that handed
 //                   Texter a file asks it - MobilePC's emulator test)
 // Version: 2.9.3 - ScreenPointFromEvent and ContentContainsScreenPoint: where a dragged-out tab
@@ -967,6 +969,17 @@ namespace UltraCanvas {
         /// @param screenX Screen X where the drag ended
         /// @param screenY Screen Y where the drag ended
         std::function<void(std::shared_ptr<DocumentTab> doc, int screenX, int screenY)> onTabDraggedOut;
+
+        /// Called after View > Tab List Order or View > Dark Mode: Document
+        /// Background changed in this window (and was saved), so that the
+        /// program's other windows follow at once (TexterWindowManager).
+        std::function<void()> onSharedSettingsChanged;
+
+        /// Takes those two settings from another window's configuration and
+        /// shows them, without saving: the window that changed them saved them,
+        /// and this one's later saves now write the same values, not stale ones.
+        void ApplySharedSettings(const TextEditorConfig& from);
+        const TextEditorConfig& GetConfig() const { return config; }
 
         /// A point of the screen as an event gives it (UCEvent::pointerGlobal,
         /// the screenX / screenY of onTabDraggedOut: this window's logical
