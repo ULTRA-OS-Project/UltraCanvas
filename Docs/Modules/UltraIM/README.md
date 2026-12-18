@@ -880,6 +880,13 @@ process.
   reported `Sent` under its client message id once TDLib has sent it, then
   `Read` when the other side's read mark passes it; typing, presence, unread
   counts; `FetchMessages` pages back with `getChatHistory`.
+- **Reactions:** a message's `reactions` are its emoji and how many chose
+  each, from its `interaction_info` (a channel post's 🔥 83, ❤️ 24, ...):
+  the paid one (Telegram Stars) as ⭐ and first, then the most chosen. A
+  Premium custom emoji has no character to name it and is left out.
+  `updateMessageInteractionInfo` brings a `MessageUpdate` when they change
+  (not when only the views or replies do). Reacting from here is not
+  possible yet.
 - **Search:** one chat at a time, by Telegram's own search
   (`searchChatMessages`, with its filters for photos, videos, documents and
   links): the whole history, without downloading it, and matched as

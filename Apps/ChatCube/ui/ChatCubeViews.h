@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.24 - the class comment names the reactions under a message
 // Version: 0.2.23 - MessageBubbleDelegate::SetChoosing: a box beside each message while messages are
 //                   chosen to be forwarded; MessageAction::Forward
 // Version: 0.2.22 - MessageBubbleDelegate::TextRangeRect: where part of a row's words was painted;
@@ -170,7 +171,8 @@ private:
 // sender's name and avatar in groups; a photo as its picture, a video as its
 // preview picture under a play mark with its length, a file as its name and
 // size (a picture still on its way is a box that says so); the caption under
-// the picture; the time and, for own messages, the ticks
+// the picture; the reactions under the words as pills (emoji and count,
+// wrapping onto more rows); the time and, for own messages, the ticks
 //   ...  sending   ✓ sent   ✓✓ delivered   ✓✓ (green) read   ! failed
 // GetRowHeight has no render context, so a bubble's height is measured when
 // it is painted and cached per message and width; when a measurement differs

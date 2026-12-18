@@ -340,6 +340,14 @@ instead.
    this computer yet is fetched first. They go as new messages from you:
    the networks are not told they were forwarded.
 
+   **Reactions** that people left on a message are shown under its words,
+   one small pill per emoji with how many chose it (👍 116 · ❤️ 5), the
+   pills wrapping onto a second row when there are many. A Telegram
+   channel's posts show their readers' reactions this way, Telegram's paid
+   star (⭐) first and then the most chosen; they change as people react.
+   A Premium custom emoji, which has no character of its own, is left out,
+   and ChatCube does not add reactions of its own yet.
+
    A web address in a message (`https://…`, `http://…`, or one that starts
    with `www.`) is shown as a link - in the accent colour, underlined - and a
    click on it, or a tap, opens it in your browser. The punctuation that

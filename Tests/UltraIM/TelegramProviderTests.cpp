@@ -14,6 +14,8 @@
 // the ones no longer used taken out of TDLib's database; a kind TDLib has
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
+// Version: 0.1.13 - reactions: each emoji and its count, the paid star first, a custom emoji left out, and
+//                   taken back again
 // Version: 0.1.12 - UltraIMSendOptions::picture: the original goes as a file, a prepared picture as it is
 // Version: 0.1.11 - pictures as Telegram takes them: the JPEG the application makes of a camera's picture
 //                   with its size, a small PNG as it is, a strip and an animation as files, and a photo
@@ -30,7 +32,7 @@
 // Version: 0.1.2 - the code asked for another way
 // Version: 0.1.1 - the step timeout
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -268,6 +270,24 @@ std::string CreateSupergroup(int64_t owner, const std::string& title, const std:
     for (int64_t m : members) ids.Append(TdObject(m));
     r.Set("member_ids", ids);
     return std::to_string(TdInt(TdJsonLibrary::Instance().Execute(r)["id"]));
+}
+
+// Reactions on a message, as its readers leave them (the fake's own
+// request): each emoji with its count, "paid" for the paid star and
+// "custom" for a custom emoji. The fake's answer.
+TdObject SetReactions(const std::string& messageId, const std::vector<std::pair<std::string, int>>& reactions) {
+    TdObject r = TdObject::MakeObject();
+    r.Set("@type", TdObject("fakeSetReactions"));
+    r.Set("message_id", TdObject(static_cast<int64_t>(std::stoll(messageId))));
+    TdObject list = TdObject::MakeArray();
+    for (const auto& e : reactions) {
+        TdObject one = TdObject::MakeObject();
+        one.Set("emoji", TdObject(e.first));
+        one.Set("count", TdObject(static_cast<int64_t>(e.second)));
+        list.Append(one);
+    }
+    r.Set("reactions", list);
+    return TdJsonLibrary::Instance().Execute(r);
 }
 
 // A file to send: a few bytes under `base`.
@@ -517,6 +537,29 @@ void TestTelegram() {
     CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
         return e.type == UltraIMEventType::MessageUpdate && e.message.clientMessageId == "alice-1";
     }));
+    // Reactions, as a channel's readers leave them: each emoji with its
+    // count, the paid star first and then the most chosen, a custom emoji
+    // left out; and gone again when they are taken back.
+    {
+        const std::string star = "\xE2\xAD\x90", heart = "\xE2\x9D\xA4\xEF\xB8\x8F",
+                          thumbs = "\xF0\x9F\x91\x8D";
+        CHECK(TdType(SetReactions(got.message.messageId, {{thumbs, 3}, {"custom", 9}, {heart, 5}, {"paid", 2}})) == "ok");
+        const std::vector<std::pair<std::string, int>> expected = {{star, 2}, {heart, 5}, {thumbs, 3}};
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == got.message.messageId &&
+                   e.message.reactions == expected && e.message.text == "hi bob!";
+        }));
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == sent.message.messageId &&
+                   e.message.reactions == expected;
+        }));
+        CHECK(TdType(SetReactions(got.message.messageId, {})) == "ok");
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == got.message.messageId &&
+                   e.message.reactions.empty();
+        }));
+        CHECK(TdType(SetReactions("1", {{thumbs, 1}})) != "ok");     // no such message
+    }
     UltraIMSendOptions o2;
     o2.clientMessageId = "alice-2";
     CHECK(alice->SendText(dm.conversationId, "oops", o2));
