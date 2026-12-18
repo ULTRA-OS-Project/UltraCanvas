@@ -1,5 +1,7 @@
 // Plugins/UltraIM/mastodon/MastodonProvider.cpp
 // Mastodon - the direct messages of a Mastodon server as UltraIM conversations
+// Version: 0.1.3 - a video's preview picture: the frame the server made (preview_url), fetched by itself
+//                  into the media folder as the message's thumbnailPath (QueueMedia)
 // Version: 0.1.2 - reactions: a status's favourites as a star and its emoji reactions (pleroma.emoji_reactions,
 //                  emoji_reactions; a custom emoji as :name:); a MessageUpdate when a thread's last status's change
 // Version: 0.1.1 - the accounts' pictures: avatar_static fetched into the media folder, on the chats,
@@ -663,6 +665,17 @@ bool MastodonProvider::MessageFrom(const JSONValue& status, const std::string& k
         out.attachment.width = static_cast<int>(original["width"].GetInteger(0));
         out.attachment.height = static_cast<int>(original["height"].GetInteger(0));
         out.attachment.durationSeconds = original["duration"].GetNumber(0.0);
+        // A video's preview picture: the frame the server made of it, a
+        // small picture fetched by itself (QueueMedia) - here already, it
+        // is the message's at once.
+        const std::string preview = m["preview_url"].GetString();
+        if (out.type == UltraIMMessageType::Video && !preview.empty()) {
+            previewUrls_[id] = preview;
+            const std::string path = MediaPath(preview, FileNameOf(preview));
+            std::error_code ec;
+            if (std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(path), ec))
+                out.attachment.thumbnailPath = path;
+        }
         if (media.size() > 1) out.text += (out.text.empty() ? "" : "\n") + std::string("+") + std::to_string(media.size() - 1);
     }
     return true;
@@ -944,6 +957,36 @@ std::vector<UltraIMMessage> MastodonProvider::ThreadOf(Chat& chat, std::set<std:
 }
 
 void MastodonProvider::QueueMedia(const UltraIMMessage& message) {
+    // A video's preview picture comes by itself, the video when asked.
+    if (message.type == UltraIMMessageType::Video && message.attachment.thumbnailPath.empty()) {
+        std::string url;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            auto it = previewUrls_.find(message.messageId);
+            if (it != previewUrls_.end()) url = it->second;
+        }
+        if (url.empty()) return;
+        Enqueue([this, message, url]() {
+            const std::string path = MediaPath(url, FileNameOf(url));
+            std::error_code ec;
+            if (!std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(path), ec) && !Download(url, path)) return;
+            UltraIMMessage updated = message;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                auto it = byId_.find(message.messageId);
+                if (it != byId_.end()) updated = it->second;
+                updated.attachment.thumbnailPath = path;
+                byId_[message.messageId] = updated;
+            }
+            UltraIMEvent e;
+            e.type = UltraIMEventType::MessageUpdate;
+            e.providerId = providerId_;
+            e.conversationId = updated.conversationId;
+            e.message = updated;
+            Emit(e);
+        });
+        return;
+    }
     // A picture comes by itself (its file); the rest when asked.
     if (message.type != UltraIMMessageType::Image || message.attachment.remoteUrl.empty()) return;
     Enqueue([this, message]() {

@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.31 - IsVideoClipFile
 // Version: 0.2.30 - a file's name in the body's own weight, no longer bold
 // Version: 0.2.29 - a message's reactions under its words: a pill per emoji with its count, in rows
 // Version: 0.2.28 - messages chosen to be forwarded: a box in a gutter left of each row, ticked and the
@@ -69,6 +70,7 @@
 #include "UltraCanvasDrawnMarks.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasMapView.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTextUtils.h"
 #include "UltraCanvasTooltipManager.h"
@@ -78,7 +80,9 @@
 #include <cmath>
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <ctime>
+#include <fstream>
 #include <limits>
 
 using namespace UltraCanvas;
@@ -309,6 +313,20 @@ namespace {
 bool      g_clock24 = true;
 DateStyle g_dateStyle = DateStyle::DayMonthYear;
 } // namespace
+
+bool IsVideoClipFile(const std::string& path) {
+    unsigned char head[12] = {};
+    std::ifstream in(PathFromUtf8(path), std::ios::binary);
+    if (!in) return false;
+    in.read(reinterpret_cast<char*>(head), sizeof(head));
+    const size_t n = static_cast<size_t>(in.gcount());
+    // MP4 / QuickTime: a box whose type is "ftyp" (or "moov", "mdat", "wide"
+    // in an old QuickTime file); WebM / Matroska: EBML's mark.
+    const bool box = n >= 8 && (std::memcmp(head + 4, "ftyp", 4) == 0 || std::memcmp(head + 4, "moov", 4) == 0 ||
+                                std::memcmp(head + 4, "mdat", 4) == 0 || std::memcmp(head + 4, "wide", 4) == 0);
+    const bool ebml = n >= 4 && head[0] == 0x1A && head[1] == 0x45 && head[2] == 0xDF && head[3] == 0xA3;
+    return box || ebml;
+}
 
 void SetDateTimeStyle(bool clock24, DateStyle dateStyle) {
     g_clock24 = clock24;

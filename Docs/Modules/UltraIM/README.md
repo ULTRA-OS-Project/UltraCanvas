@@ -1020,8 +1020,11 @@ The provider turns that into chats:
 - **Media:** pictures, videos and sound, uploaded (`POST /api/v2/media`,
   `TransferProgress` as it goes), waited for while the server processes
   them, then sent; a picture received comes by itself, the rest when asked
-  (`DownloadAttachment`). Mastodon takes no other file: `SendFile` with one
-  answers `CapabilityMissing`.
+  (`DownloadAttachment`). A video's preview picture - the frame the server
+  made of it (`preview_url`) - comes by itself into the media folder, as the
+  message's `thumbnailPath` (a `MessageUpdate`), and is there at once when
+  the thread is read again. Mastodon takes no other file: `SendFile` with
+  one answers `CapabilityMissing`.
 - **Reactions:** a status's favourites as a star (⭐ and how many,
   Mastodon's own way to like one), and the emoji reactions Pleroma and
   Akkoma (`pleroma.emoji_reactions`) and some Mastodon forks
@@ -1042,7 +1045,8 @@ sign-in and a refused one, the browser sign-in with PKCE and the session
 kept, a chat opened before its first message, texts both ways, several
 statuses between two looks in order, a reply, an edit, a delete seen by both
 sides, reactions (a favourite and Pleroma's emoji reactions, left and
-taken back), a picture and a video byte for byte, a file refused, search,
+taken back), a picture and a video byte for byte (the video's preview, the
+server's frame, by itself), a file refused, search,
 read, a group, a second thread in the same chat, leaving. Skips without
 python3.
 

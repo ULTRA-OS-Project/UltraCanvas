@@ -7,7 +7,8 @@ favourited, and reacted to with an emoji as Pleroma and Akkoma do:
 PUT / DELETE /api/v1/pleroma/statuses/<id>/reactions/<emoji>, shown in
 pleroma.emoji_reactions),
 conversations (read, removed), and media (an upload that is processed: a
-picture at once, a video or sound after one look).
+picture at once, a video or sound after one look; a video's preview_url
+a frame "the server made", GET /previews/<id>/small.jpg).
 
 Standard library only. Prints {"url": "http://127.0.0.1:<port>"} once it
 listens; runs until it is killed.
@@ -72,11 +73,20 @@ def avatar_bytes(name):
     return b"\x89PNG\r\n\x1a\n" + (name.encode() * 40)
 
 
+def preview_bytes(media_id):
+    # The frame the server made of a video: a JPEG's start, then the id.
+    return b"\xff\xd8\xff\xe0" + ("preview-" + media_id).encode() * 20
+
+
 def media_json(m):
     ready = m["type"] == "image" or m["looks"] > 0
     url = BASE + "/media/" + m["id"] + "/" + m["name"] if ready else None
     meta = {"original": {"width": 64, "height": 48}} if m["type"] == "image" else {"original": {"duration": 2.5}}
-    return {"id": m["id"], "type": m["type"], "url": url, "remote_url": None, "meta": meta}
+    # A picture is its own preview; a video's is a frame the server made.
+    preview = None
+    if ready:
+        preview = url if m["type"] == "image" else BASE + "/previews/" + m["id"] + "/small.jpg"
+    return {"id": m["id"], "type": m["type"], "url": url, "preview_url": preview, "remote_url": None, "meta": meta}
 
 
 def status_json(s):
@@ -208,6 +218,9 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"^/avatars/([a-z]+)\.png$", path)
         if method == "GET" and m:
             return self.reply(200, avatar_bytes(m.group(1)))
+        m = re.match(r"^/previews/(\d+)/small\.jpg$", path)
+        if method == "GET" and m:
+            return self.reply(200, preview_bytes(m.group(1))) if m.group(1) in MEDIA else self.error(404, "Record not found")
         m = re.match(r"^/media/(\d+)/(.+)$", path)
         if method == "GET" and m:
             media = MEDIA.get(m.group(1))

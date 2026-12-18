@@ -37,6 +37,8 @@
 // (http://127.0.0.1:47819/callback). The access token is kept in UltraVault;
 // credentials.accessToken signs in with one directly.
 //
+// Version: 0.1.3 - a video's preview picture: the server's (preview_url) fetched into the media folder
+//                  (previewUrls_, QueueMedia)
 // Version: 0.1.2 - reactions: favourites (a star) and emoji reactions on a status
 // Version: 0.1.1 - the accounts' pictures fetched and shown (QueueAvatar, AvatarOf)
 // Version: 0.1.0
@@ -233,6 +235,7 @@ private:
     std::map<std::string, UltraIMMessage> byId_;        // status id -> message (for edit, delete, download)
     std::map<std::string, std::string> avatars_;        // account id -> its picture's file
     std::set<std::string> avatarAsked_;                 // "id url" fetched or on its way
+    std::map<std::string, std::string> previewUrls_;    // status id -> its video's preview picture (preview_url)
 
     // The worker.
     std::mutex workMutex_;

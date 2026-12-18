@@ -15,6 +15,9 @@
 //   | Messages       |                                                    |
 //   |   Sending      |                                                    |
 //   |   Typing       | | notes: what the choice is about                  |
+//   | Handling       |                                                    |
+//   |   Transfer images                                                   |
+//   |   Video previews                                                    |
 //   | Networks       |                                                    |
 //   |   Accounts     |                                                    |
 //   |   Local network|                                                    |
@@ -29,12 +32,13 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.1.5 - Handling > Video previews
 // Version: 0.1.4 - Handling > Transfer images
 // Version: 0.1.3 - Display > Mouse pointer magnification glass
 // Version: 0.1.2 - General > Startup: manually, or when the computer starts
 // Version: 0.1.1 - the look applies at once too
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

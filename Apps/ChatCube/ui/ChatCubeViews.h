@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.25 - IsVideoClipFile: whether a file is a video clip by its first bytes
 // Version: 0.2.24 - the class comment names the reactions under a message
 // Version: 0.2.23 - MessageBubbleDelegate::SetChoosing: a box beside each message while messages are
 //                   chosen to be forwarded; MessageAction::Forward
@@ -73,6 +74,11 @@ namespace ChatCube {
 std::string FormatTime(int64_t timestampMs);
 std::string FormatDate(int64_t timestampMs);
 void SetDateTimeStyle(bool clock24, DateStyle dateStyle);
+// Whether a file is a video clip - MP4 / QuickTime or WebM / Matroska - by
+// its first bytes, whatever its name: a preview picture a network gives
+// that is one (a Telegram sender's MPEG-4 preview) cannot be drawn, a frame
+// of it can. False for a file that cannot be read.
+bool IsVideoClipFile(const std::string& path);
 // "0:12" / "1:05:09" for a video's or a voice message's length.
 std::string FormatDuration(double seconds);
 // "840 bytes" / "12 KB" / "1.2 MB" for a file's size.

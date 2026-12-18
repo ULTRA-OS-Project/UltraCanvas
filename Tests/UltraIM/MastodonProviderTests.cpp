@@ -8,6 +8,7 @@
 // for byte, a file Mastodon does not take, search, read, a group, the
 // accounts' pictures (and none for the server's grey stand-in), leaving.
 // Skips without python3, unless ULTRAIM_TEST_MASTODON_REQUIRED is set.
+// Version: 0.1.4 - a video's preview picture: the server's frame (preview_url) comes by itself
 // Version: 0.1.3 - reactions: favourites (a star) and Pleroma's emoji reactions on a thread's last status
 // Version: 0.1.2 - the browser sign-in's callback port is a free one below the
 //                  ephemeral range, and a failed sign-in prints its reason
@@ -23,6 +24,7 @@
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -531,6 +533,20 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
     CHECK(e.message.attachment.durationSeconds > 2.0);
     UltraIMAttachment clip;
     const std::string clipId = e.message.messageId;
+    // Its preview picture, the frame the server made, comes by itself; the
+    // video waits to be asked for.
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& x) {
+        return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == clipId &&
+               !x.message.attachment.thumbnailPath.empty();
+    }, &e));
+    {
+        const auto preview = ReadBytes(e.message.attachment.thumbnailPath);
+        const std::string expected = "\xff\xd8\xff\xe0preview-";
+        CHECK(preview.size() > expected.size() &&
+              std::equal(expected.begin(), expected.end(), preview.begin(),
+                         [](char a, uint8_t b) { return static_cast<uint8_t>(a) == b; }));
+        CHECK(!e.message.attachment.isDownloaded);
+    }
     CHECK(WaitAttachment([&](UltraIMAttachmentCallback cb) { bob->DownloadAttachment(withAlice, clipId, cb); }, clip));
     CHECK(clip.isDownloaded && ReadBytes(clip.localPath) == webmBytes);
 

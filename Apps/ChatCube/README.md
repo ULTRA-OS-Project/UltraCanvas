@@ -373,8 +373,17 @@ instead.
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at
    once and the file goes in the background. A video shows its preview
-   picture and length - one ChatCube makes itself when the sender sent none -
-   and plays in a player over the field when clicked; a song (MP3, OGG, M4A,
+   picture and length and plays in a player over the field when clicked.
+   The picture is the one the network sends (Telegram, Matrix and Mastodon
+   make one on the server or the sender's device; ChatCube Direct carries
+   the one the sender's ChatCube made, since its relay only ever sees the
+   video encrypted). A video without one gets one made here from its frame:
+   at no cost when the video is here already (one you sent or played), and
+   otherwise fetched in the background for it when *Settings > Handling >
+   Video previews* allows its size - videos up to 10 MB by default, or up
+   to 50 MB, every video, or none. A preview that is a short clip itself
+   (a Telegram sender may give an MPEG-4 one) becomes a picture the same
+   way; a song (MP3, OGG, M4A,
    FLAC, WAV ...) plays in its bubble like a voice message.
 
    The field over the messages searches the chat: what you type finds the
@@ -456,7 +465,10 @@ instead.
    messages are not counted on the taskbar or in the title either.
    *Handling > Transfer images*: whether a picture is sent as an optimized
    copy without asking (the default), after asking with both sizes shown, or
-   always as the original file.
+   always as the original file. *Handling > Video previews*: which videos
+   that came without a preview picture are fetched in the background to
+   show one - never, up to 10 MB (the default), up to 50 MB or every video
+   (one whose size the network does not say counts as large).
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are

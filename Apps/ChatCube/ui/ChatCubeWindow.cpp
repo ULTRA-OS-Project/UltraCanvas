@@ -1,5 +1,10 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.42 - video previews: a video without a preview picture fetched in the background for
+//                   one as Handling > Video previews allows (FetchVideoForPreview, two at a time, the
+//                   open chat's only); a preview picture that is a clip itself (Telegram's MPEG-4
+//                   ones) made a picture of (IsVideoClip); turning the setting up asks for the open
+//                   chat's videos again
 // Version: 0.3.41 - forwarding messages: Forward in the message menu and the hover bar chooses messages
 //                   (StartForwarding, the bar in the field's place), ChatCubeForwardWindow asks where
 //                   to, ForwardMessages sends them (files fetched first) and the words typed after
@@ -6744,7 +6749,13 @@ void ChatCubeWindow::CloseVideoPlayer() {
 }
 
 void ChatCubeWindow::EnsureVideoPreview(const UltraIMMessage& m) {
-    if (m.type != UltraIMMessageType::Video || !m.attachment.thumbnailPath.empty()) return;
+    if (m.type != UltraIMMessageType::Video) return;
+    const UltraIMAttachment& a = m.attachment;
+    // A preview the network gave that is a short clip itself (a Telegram
+    // sender may give an MPEG-4 one): nothing draws it, a frame of it is
+    // made the picture.
+    const bool clipPreview = !a.thumbnailPath.empty() && IsVideoClip(a.thumbnailPath);
+    if (!a.thumbnailPath.empty() && !clipPreview) return;
     // Made before (the chat loaded again, a search's results): at once.
     const auto apply = [this](const std::string& id, const UltraIMAttachment& found) {
         const UltraIMMessage* shown = messages_->FindMessage(id);
@@ -6764,21 +6775,28 @@ void ChatCubeWindow::EnsureVideoPreview(const UltraIMMessage& m) {
         apply(m.clientMessageId, made->second);
         return;
     }
-    if (!m.attachment.isDownloaded || m.attachment.localPath.empty() || !previewAsked_.insert(m.clientMessageId).second)
+    // The video's own file, else the clip that stands for it; neither here:
+    // the video fetched for it, when the setting allows.
+    const bool own = a.isDownloaded && !a.localPath.empty();
+    if (!own && !clipPreview) {
+        FetchVideoForPreview(m);
         return;
+    }
+    if (!previewAsked_.insert(m.clientMessageId).second) return;
     const std::string id = m.clientMessageId;
-    const std::string path = m.attachment.localPath;
-    previewQueue_->Post([this, id, path, apply]() {
+    const std::string path = own ? a.localPath : a.thumbnailPath;
+    previewQueue_->Post([this, id, path, own, apply]() {
         UltraIMAttachment found;
         VideoFileInfo facts;
-        if (ReadVideoFileInfo(path, facts)) {
+        // The size and length are the video's: a preview clip's are not.
+        if (own && ReadVideoFileInfo(path, facts)) {
             found.durationSeconds = facts.duration;
             found.width = facts.displayWidth > 0 ? facts.displayWidth : facts.width;
             found.height = facts.displayHeight > 0 ? facts.displayHeight : facts.height;
         }
         int w = 0, h = 0;
         found.thumbnailPath = UltraIM_MakePreview(path, "video/mp4", 320, w, h);
-        if (found.width <= 0 || found.height <= 0) {
+        if (own && (found.width <= 0 || found.height <= 0)) {
             found.width = w;
             found.height = h;
         }
@@ -6788,6 +6806,72 @@ void ChatCubeWindow::EnsureVideoPreview(const UltraIMMessage& m) {
             apply(id, found);
         });
     });
+}
+
+void ChatCubeWindow::FetchVideoForPreview(const UltraIMMessage& m) {
+    const long long limit = VideoPreviewLimit(settings_.videoPreviews);
+    if (limit == 0) return;
+    // Ours on its way, or one that did not go: its file is ours, not theirs to fetch.
+    if (m.deliveryStatus == UltraIMDeliveryStatus::Sending || m.deliveryStatus == UltraIMDeliveryStatus::Failed) return;
+    // A size the network does not say counts as large.
+    if (limit > 0 && (m.attachment.fileSizeBytes <= 0 || m.attachment.fileSizeBytes > limit)) return;
+    const std::string provider = m.providerId.empty() ? activeProvider_ : m.providerId;
+    if (provider.empty() || m.messageId.empty()) return;
+    if (!videoFetchAsked_.insert(provider + "/" + m.clientMessageId).second) return;
+    videoFetchWaiting_.push_back({provider, m});
+    NextVideoFetch();
+}
+
+void ChatCubeWindow::NextVideoFetch() {
+    constexpr int kAtOnce = 2;
+    while (videoFetchesRunning_ < kAtOnce && !videoFetchWaiting_.empty()) {
+        // The latest asked first: a chat opens at its end, and the list
+        // asks from the oldest down.
+        VideoFetch next = std::move(videoFetchWaiting_.back());
+        videoFetchWaiting_.pop_back();
+        const std::string key = next.provider + "/" + next.message.clientMessageId;
+        // A chat left meanwhile: its videos wait until it is open again.
+        if (next.message.conversationId != activeConversation_ || next.provider != activeProvider_ ||
+            settings_.videoPreviews == VideoPreviews::Off) {
+            videoFetchAsked_.erase(key);
+            continue;
+        }
+        ++videoFetchesRunning_;
+        const UltraIMMessage m = next.message;
+        std::weak_ptr<bool> alive = alive_;
+        UltraIM_DownloadAttachment(next.provider, m.conversationId, m.messageId,
+                                   [this, alive, m](const UltraIMResult& r, const UltraIMAttachment& fetched) {
+            auto stillAlive = alive.lock();
+            if (!stillAlive || !*stillAlive) return;
+            --videoFetchesRunning_;
+            // One that cannot be fetched is not asked for again (until ChatCube starts again).
+            if (r && !fetched.localPath.empty()) {
+                UltraIMMessage here = m;
+                here.attachment.localPath = fetched.localPath;
+                here.attachment.isDownloaded = true;
+                // The row knows its file is here: a click plays it at once.
+                if (const UltraIMMessage* shown = messages_->FindMessage(m.clientMessageId)) {
+                    UltraIMMessage updated = *shown;
+                    updated.attachment.localPath = fetched.localPath;
+                    updated.attachment.isDownloaded = true;
+                    messages_->Upsert(updated);
+                }
+                EnsureVideoPreview(here);
+            }
+            NextVideoFetch();
+        });
+    }
+}
+
+bool ChatCubeWindow::IsVideoClip(const std::string& path) {
+    auto known = videoClipFiles_.find(path);
+    if (known != videoClipFiles_.end()) return known->second;
+    // Not here yet: asked again once it is.
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(PathFromUtf8(path), ec)) return false;
+    const bool clip = IsVideoClipFile(path);
+    videoClipFiles_[path] = clip;
+    return clip;
 }
 
 void ChatCubeWindow::OnUI(std::function<void()> f) {
@@ -7760,6 +7844,16 @@ void ChatCubeWindow::ApplySettings() {
         }
     }
     if (conversationList_) conversationList_->RequestRedraw();
+    // Handling > Video previews: the open chat's videos without a picture
+    // asked for again under the new choice (those already asked stay so).
+    if (messages_ && !activeConversation_.empty() && settings_.videoPreviews != VideoPreviews::Off) {
+        std::vector<UltraIMMessage> videos;
+        for (const MessageRow& row : messages_->Rows()) {
+            if (row.kind == MessageRow::Kind::Message && row.message.type == UltraIMMessageType::Video)
+                videos.push_back(row.message);
+        }
+        for (const UltraIMMessage& m : videos) EnsureVideoPreview(m);
+    }
     // The taskbar's number, on or off (Messages > New messages).
     UpdateUnreadSignals();
     if (window_) window_->RequestRedraw();

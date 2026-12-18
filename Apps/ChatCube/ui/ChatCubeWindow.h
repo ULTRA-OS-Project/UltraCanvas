@@ -129,6 +129,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.44 - FetchVideoForPreview / NextVideoFetch: a video without a preview picture fetched
+//                   in the background for one, as Handling > Video previews allows; IsVideoClip: a
+//                   preview that is a clip itself is made a picture of
 // Version: 0.3.43 - forwarding: the message menu's and the hover bar's Forward chooses messages (a box
 //                   beside each, the one it was asked on ticked; a bar with the count in the field's
 //                   place), the bar's Forward opens ChatCubeForwardWindow (the network, then the chats),
@@ -751,10 +754,22 @@ private:
     // A search's kind (the chips over the chat): everything, or pictures,
     // videos, audio, files or links only.
     void SetSearchKind(UltraIMSearchKind kind);
-    // A video here without a preview picture (its sender's ChatCube made
-    // none): one made from the file, in the background, with the clip's
-    // size and length - once per message.
+    // A video without a preview picture (its sender's ChatCube made none,
+    // the network has none) or with one that is a short clip itself (an
+    // MPEG-4 preview a Telegram sender gave): a picture made from the file
+    // here - the video's own, else the clip - in the background, with the
+    // video's size and length, once per message. A video not here is fetched
+    // for it first when Handling > Video previews allows its size
+    // (FetchVideoForPreview).
     void EnsureVideoPreview(const UltraIMMessage& message);
+    // A video of the open chat fetched in the background for its preview
+    // picture, as Handling > Video previews allows: two at a time, the
+    // latest asked first, none of a chat no longer open.
+    void FetchVideoForPreview(const UltraIMMessage& message);
+    void NextVideoFetch();
+    // Whether a file is a video clip (MP4 / QuickTime, WebM / Matroska) by
+    // its first bytes - a preview picture that is one cannot be drawn.
+    bool IsVideoClip(const std::string& path);
     // Runs `f` on the UI thread, unless the window has gone meanwhile.
     void OnUI(std::function<void()> f);
     void PlayVoice(const std::string& clientId, const std::string& path);
@@ -1249,6 +1264,14 @@ private:
     std::unique_ptr<SendQueue> previewQueue_ = std::make_unique<SendQueue>();   // previews of videos received
     std::set<std::string>      previewAsked_;
     std::map<std::string, UltraIMAttachment> previewsMade_;   // client id -> what was learned of its video
+    struct VideoFetch {
+        std::string    provider;
+        UltraIMMessage message;
+    };
+    std::deque<VideoFetch>      videoFetchWaiting_;   // videos to fetch for their picture, the latest last
+    std::set<std::string>       videoFetchAsked_;     // "<provider>/<client id>" fetched or on its way
+    int                         videoFetchesRunning_ = 0;
+    std::map<std::string, bool> videoClipFiles_;      // preview file -> whether it is a clip
     std::string playingVoice_;          // the client id of the voice message playing
     std::string pausedVoice_;           // the one paused in voicePlayer_, to go on with
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> attachmentStrip_;
