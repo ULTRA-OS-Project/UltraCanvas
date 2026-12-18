@@ -12,3 +12,8 @@
   window at its size: the wheel zooms, a drag pans, a double-click fits it
   again; the arrows (and the Left and Right keys) step to the previous and
   the next, and *Back to the app* or Escape returns.
+- **The featured app says what it is.** The hero on Discover has its
+  description in the middle now, on a white card between the text and the
+  screenshot: *About this app*, the first three lines or so (cut at a
+  word), and *Read more* for the app page. In a window too narrow for three
+  columns the card goes under the text and the screenshot, full width.

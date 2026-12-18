@@ -1,6 +1,8 @@
 // Apps/UltraStore/ui/StoreWindow.cpp
 // The shell, the pages and the app page after the shop design; the jobs are
 // in StoreJobs.cpp, the settings page in StoreSettingsPage.cpp.
+// Version: 0.9.1 - the featured app's description in the middle of the hero, About this app and Read more, under
+//                  the text and the screenshot when the window has no room for three columns
 // Version: 0.9.0 - the way back: the header's arrow, Alt+Left and the mouse's back button through the history of
 //                  the pages shown; a screenshot at full size (zoom, pan, the previous and the next); the cards
 //                  and the rows of "New and updated" grow to a most and wrap into more columns in a wider window
@@ -66,6 +68,8 @@ constexpr size_t kNewAndUpdatedCount = 8;   // the numbered list of Discover, in
 constexpr size_t kFreeEssentialsCount = 8;
 constexpr size_t kMoreFromPublisherCount = 4;
 constexpr size_t kVersionHistoryCount = 5;
+constexpr size_t kHeroDescriptionBytes = 260;   // about three lines of the hero's description
+constexpr float kHeroThreeColumns = 1370.0f;    // the design's pixels the window needs for text, description and screenshot side by side
 
 bool ReadWholeFile(const std::string& path, std::string& out) {
     std::ifstream in(PathFromUtf8(path), std::ios::binary);
@@ -109,6 +113,16 @@ std::string PrettyDate(const std::string& iso) {
 std::string Shorten(const std::string& text, size_t bytes) {
     if (text.size() <= bytes + 2) return text;
     return text.substr(0, utf8_align_boundary(text, bytes)) + "…";
+}
+
+// The first `bytes` of a text, cut at the last space before them, and "…".
+std::string ShortenAtWord(const std::string& text, size_t bytes) {
+    if (text.size() <= bytes + 2) return text;
+    std::string cut = text.substr(0, utf8_align_boundary(text, bytes));
+    const size_t space = cut.find_last_of(" \n");
+    if (space != std::string::npos && space > bytes / 2) cut.erase(space);
+    while (!cut.empty() && (cut.back() == ',' || cut.back() == ';' || cut.back() == ':')) cut.pop_back();
+    return cut + "…";
 }
 
 // What a component is, as a person reads it.
@@ -813,8 +827,19 @@ bool StoreWindow::OnWindowEvent(const UCEvent& event) {
     return false;
 }
 
+void StoreWindow::PlaceHeroAbout(float width) {
+    auto about = heroAbout_.lock();
+    if (!about) return;
+    const int order = width >= Theme::Px(kHeroThreeColumns) ? 1 : 3;
+    if (heroAboutOrder_ == order) return;
+    heroAboutOrder_ = order;
+    about->layoutItem.SetFlexOrder(order);
+    if (auto* parent = about->GetParentContainer()) parent->InvalidateLayout();
+}
+
 void StoreWindow::LayoutForSize(float width, float height) {
     if (!root_) return;
+    PlaceHeroAbout(width);
     root_->SetElementAbsolutePosition(Point2Df(0.0f, 0.0f));
     root_->SetElementSize(Size2Df(std::max(static_cast<float>(MinWidth()), width), std::max(static_cast<float>(MinHeight()), height)));
     root_->InvalidateLayout();
@@ -1274,6 +1299,40 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeHero(const AppListing& l)
     text->AddChild(facts);
     hero->AddChild(text);
 
+    // The description in the middle, on a white card: About this app, the
+    // first three lines or so, Read more for the app page. Where three
+    // columns do not fit, it goes under the text and the screenshot
+    // (LayoutForSize sets its order).
+    const std::string description = app.description.Text(lang_);
+    if (!description.empty()) {
+        auto about = Theme::Column("usH.about", Theme::kInnerGap + 2.0f);
+        Theme::Fill(about, Theme::Panel);
+        Theme::Frame(about, 1.0f, Theme::Border, 16.0f);
+        about->SetPadding(Theme::Px(22.0f), Theme::Px(26.0f));
+        about->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(Theme::Px(360)));
+        about->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
+        about->AddChild(Theme::Eyebrow("usH.about.title", Tr("About this app")));
+        about->AddChild(Theme::Text("usH.about.text", ShortenAtWord(description, kHeroDescriptionBytes), 15.0f, FontWeight::Normal, Theme::TextBody));
+        auto more = Theme::Button("usH.about.more", Tr("Read more") + " →", 120, Theme::ButtonKind::Ghost, 32);
+        UltraCanvasThemeFollow::Style(more, "link", [](UltraCanvasButton& b, const UltraCanvasTheme&) {
+            ButtonStyle st = Theme::ButtonStyleFor(Theme::ButtonKind::Ghost, 32);
+            st.normalTextColor = st.hoverTextColor = st.pressedTextColor = Theme::AccentSoftText();
+            st.fontWeight = FontWeight::Bold;
+            b.SetStyle(st);
+        });
+        more->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::Px(32)));
+        more->SetPadding(0, Theme::Px(4.0f), 0, 0);   // the link's text under the description's first letter
+        const std::string id = app.id;
+        more->onClick = [this, id]() { ShowDetails(id); };
+        auto moreRow = Theme::Row("usH.about.moreRow", 0);
+        moreRow->AddChild(more);
+        about->AddChild(moreRow);
+        hero->AddChild(about);
+        heroAbout_ = about;
+        heroAboutOrder_ = 0;
+        PlaceHeroAbout(root_ ? root_->GetWidth() : 0.0f);
+    }
+
     // The first screenshot on the right, where the design has the app's
     // picture; nothing when the app has none.
     if (!app.screenshots.empty()) {
@@ -1283,6 +1342,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeHero(const AppListing& l)
             Theme::Fill(shot, Theme::Panel);
             Theme::Frame(shot, 1.0f, Theme::Border, Theme::kRowRadius);
             shot->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
+            shot->layoutItem.SetFlexOrder(2);
             hero->AddChild(shot);
         }
     }

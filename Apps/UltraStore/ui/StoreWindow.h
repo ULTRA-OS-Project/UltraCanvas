@@ -231,6 +231,11 @@ private:
     // A compact row of "More from the publisher".
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeAppLink(const AppListing& l, const std::string& id);
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeHero(const AppListing& l);
+    // The hero's description: between the text and the screenshot when the
+    // window holds three columns, else under them.
+    void PlaceHeroAbout(float width);
+    std::weak_ptr<UltraCanvas::UltraCanvasContainer> heroAbout_;
+    int heroAboutOrder_ = 0;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeCategoryPills();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeWhyStrip();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeCodeRow();
