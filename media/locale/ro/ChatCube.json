@@ -536,6 +536,7 @@
     "few": "cele mai noi {n} găsite",
     "other": "cele mai noi {n} găsite"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "Numărul apare pe butonul din bara de activități pe Windows, pe pictograma din Dock pe macOS și, pe Linux, pe pictograma ChatCube într-un panou sau dock care afișează numere (KDE Plasma, Dash to Dock); îl indică și titlul, „(3) ChatCube”.",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "Copia optimizată ajunge mai repede și pe ecran arată la fel; originalul păstrează fiecare pixel. Opțiunea Setări > Gestionare > Transferul imaginilor stabilește dacă se pune această întrebare.",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "Copia optimizată este un JPEG de cel mult 2560 de pixeli pe latură: o fotografie de 14 MB de la o cameră ajunge la mai puțin de 1 MB și sosește într-o clipă. Fișierul dumneavoastră nu este modificat niciodată, iar o imagine pe care copia nu ar micșora-o este trimisă așa cum este.",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "Originalul este trimis octet cu octet - fiecare pixel și tot ce a scris camera în fișier. Către Telegram este trimis atunci ca fișier, nu ca fotografie: Telegram comprimă din nou fiecare fotografie.",
@@ -559,7 +560,6 @@
   "The sign-in window could not be opened.": "Fereastra de conectare nu a putut fi deschisă.",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "Sunetul se redă pentru un mesaj dintr-un alt chat sau când ChatCube nu este în prim-plan. Notificarea și butonul din bara de activități doar când ChatCube nu este în prim-plan; un clic pe notificare deschide chatul.",
   "The sticker could not be prepared.": "Autocolantul nu a putut fi pregătit.",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "Bara de activități afișează numărul pe buton pe Windows și pe pictograma din Dock pe macOS; pe Linux îl indică titlul, „(3) ChatCube”, iar panoul marchează fereastra.",
   "The text is on the clipboard.": "Textul este în clipboard.",
   "The two new passwords are not the same.": "Cele două parole noi nu sunt identice.",
   "The two passwords are not the same.": "Cele două parole nu sunt identice.",

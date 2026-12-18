@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.32.0 - an info item "chat": ChatCube's unread messages
 // Version: 0.31.0 - a widget kind "ultranews" (ULTRA OS News), on the first board
 // Version: 0.30.0 - toolOrder, toolUses, NoteToolUsed, OrderTools
 // Version: 0.29.0 - a widget card's place and size (x, y, width, height)
@@ -663,6 +664,7 @@ std::string StartupProgramName(const StartupProgram& program) {
 std::string InfoItemLabel(const InfoItem& item) {
     const std::string id = item.id;
     if (id == "mail") return Tr("Email - the unread count from UltraMail");
+    if (id == "chat") return Tr("Chat - the unread messages from ChatCube");
     if (id == "notifications") return Tr("Notifications - the unread count from UltraNotifications");
     if (id == "upload") return Tr("Upload - the traffic going out");
     if (id == "download") return Tr("Download - the traffic coming in");
@@ -680,6 +682,7 @@ std::string InfoItemLabel(const InfoItem& item) {
 
 std::string InfoItemTitle(const std::string& id) {
     if (id == "mail") return Tr("Email");
+    if (id == "chat") return Tr("Chat");
     if (id == "notifications") return Tr("Notifications");
     if (id == "upload") return Tr("Upload");
     if (id == "download") return Tr("Download");
@@ -718,6 +721,7 @@ void DesktopSettings::SetStartsWithDesktop(const std::string& program, bool star
 const std::vector<InfoItem>& DesktopSettings::InfoItems() {
     static const std::vector<InfoItem> items = {
         {"mail", "Email - the unread count from UltraMail"},
+        {"chat", "Chat - the unread messages from ChatCube"},
         {"notifications", "Notifications - the unread count from UltraNotifications"},
         {"upload", "Upload - the traffic going out"},
         {"download", "Download - the traffic coming in"},

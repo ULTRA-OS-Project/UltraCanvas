@@ -325,6 +325,41 @@ program has a short timeout and clicks expect no reply, so a hung program
 holds up nothing but its own icon. `Stop()` closes the connection, which
 releases the names at once.
 
+### The numbers programs put on their icons
+
+<!-- doc-check: std::atomic<bool> countsDirty; DesktopWindowInfo window; -->
+
+`UltraCanvasLauncherCounts` hears the number a program asks a panel or dock
+to show on its icon - unread messages, a download's count - so a taskbar can
+draw it on the program's button. On Linux the programs send it as
+`com.canonical.Unity.LauncherEntry.Update(app_uri, {count, count-visible})`
+on the session bus (the Unity launcher API, which KDE Plasma, the GNOME Dash
+to Dock / Ubuntu Dock, Plank and Latte show, and which
+`UltraCanvasWindowBase::SetBadgeCount` sends for an UltraCanvas
+application). Listening takes nothing from another panel: every listener
+hears the same signal.
+
+```cpp
+UltraCanvasLauncherCounts counts;   // a member: Stop() runs in its destructor
+std::string error;
+if (!counts.Start([this]() { countsDirty.store(true); }, &error)) {   // the listener's thread!
+    debugOutput << "No numbers on the icons: " << error << std::endl;
+}
+// On the UI thread, when countsDirty was set:
+const int unread = counts.CountFor(window);   // 0: none shown
+```
+
+| Call | Meaning |
+|---|---|
+| `Start(onChanged, &error)` | Listens on a thread of its own (a `GMainContext` of its own). False, saying why, without a D-Bus session bus (it never autolaunches one) and where programs publish no such number (Windows and macOS draw it themselves). `onChanged` runs on the listener's thread and must only hand the news over. |
+| `Stop()` | Joins, so no callback runs after it returns; the numbers go. `IsRunning()`. |
+| `Counts()` | The numbers shown now, by desktop entry (`"ChatCube.desktop"`), hidden (`count-visible` false) and zero ones left out. Any thread. |
+| `CountFor(window)` | A `DesktopWindowInfo`'s program's number, 0 for none: the entry named after its class or instance (any case, also as the last part of a reverse-DNS name, `org.gnome.Nautilus`), or the entry whose `StartupWMClass=` is its class, read from the applications folders the first time. Any thread. |
+
+A program's number goes when its connection leaves the bus (`NameOwnerChanged`),
+so a program that crashed leaves no number behind. An `Update` that names
+only one of `count` and `count-visible` changes only that one.
+
 ### The end of the session, and the lock
 
 | Call | Meaning |
@@ -373,9 +408,23 @@ mail icon. The transport is one small JSON file per application in
 `$XDG_CACHE_HOME`, else `~/.cache`), written atomically, so a publisher needs
 no link to the desktop and the desktop none to the publisher.
 
-`PublishNotice(app, count, text)`, `RemoveNotice(app)`, `ReadNotices()`,
+`PublishNotice(app, count, text, kind)`, `RemoveNotice(app)`, `ReadNotices()`,
 `ReadNotice(app)` (a `DesktopNotice { application, count, text,
-updatedUnixSeconds }`; `updatedUnixSeconds` 0 means nobody published).
+updatedUnixSeconds, kind }`; `updatedUnixSeconds` 0 means nobody published).
+
+`kind` says what the count is. `DesktopNoticeKind::OwnCount`, the default, is
+the publisher's own number: its unread mail or messages, which the desktop
+also puts on the publisher's taskbar button. `DesktopNoticeKind::TotalOfOthers`
+is a total of other programs' counts, such as UltraNotifications' unread
+notifications from every program; the desktop shows it where it has a place
+for it (the bell) but never on the publisher's button, because each of those
+programs already shows its own number. A file written before the kind
+existed reads as `OwnCount`.
+
+```cpp
+UltraCanvasDesktopShell::PublishNotice("UltraMail", 14, "14 unread, 3 today");
+UltraCanvasDesktopShell::PublishNotice("UltraNotifications", 9, "", DesktopNoticeKind::TotalOfOthers);
+```
 
 ### The monitor
 

@@ -530,6 +530,7 @@
   "the newest {n} found": {
     "other": "找到最新的 {n} 条"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "数字显示在 Windows 的任务栏按钮上、macOS 的程序坞图标上，以及 Linux 上能显示数字的面板或程序坞（KDE Plasma、Dash to Dock）中的 ChatCube 图标上；标题中也会显示，如“(3) ChatCube”。",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "优化副本送达更快，在屏幕上看起来一样；原图保留每一个像素。是否询问由“设置 > 处理 > 传输图片”决定。",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "优化副本是每边最多 2560 像素的 JPEG：相机拍摄的 14 MB 图片会变成不到 1 MB，转眼即可送达。您自己的文件永远不会被更改；如果副本不会让图片变小，则按原样发送。",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "原图逐字节发送 - 包括每一个像素，以及相机写入文件的所有信息。发往 Telegram 时，它会作为文件而非照片发送：Telegram 会再次压缩每张照片。",
@@ -553,7 +554,6 @@
   "The sign-in window could not be opened.": "无法打开登录窗口。",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "收到其他聊天中的消息，或 ChatCube 不在前台时，会播放声音。通知和任务栏按钮提醒仅在 ChatCube 不在前台时出现；单击通知即可打开该聊天。",
   "The sticker could not be prepared.": "无法准备贴纸。",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "Windows 上数字显示在任务栏按钮上，macOS 上显示在程序坞图标上；Linux 上则显示在标题中，如“(3) ChatCube”，面板也会标记该窗口。",
   "The text is on the clipboard.": "文本已复制到剪贴板。",
   "The two new passwords are not the same.": "两次输入的新密码不一致。",
   "The two passwords are not the same.": "两次输入的密码不一致。",

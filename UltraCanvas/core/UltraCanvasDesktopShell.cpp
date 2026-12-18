@@ -6,6 +6,8 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.19.0 - a notice's kind ("kind": "own" / "total-of-others" in its file)
+// Version: 1.18.0 - UltraCanvasLauncherCounts: the fallback where programs publish no numbers
 // Version: 1.17.1 - a file's change time as a long long in the icon cache key: std::to_string
 //                   was ambiguous with Windows' file clock
 // Version: 1.17.0 - LaunchApplication with DesktopLaunchOptions (as administrator, a Windows
@@ -176,6 +178,8 @@ namespace {
         out.count = static_cast<int>(root.Get("count").GetInteger(0));
         out.text = root.Get("text").GetString();
         out.updatedUnixSeconds = root.Get("updated").GetInteger(0);
+        out.kind = root.Get("kind").GetString() == "total-of-others" ? DesktopNoticeKind::TotalOfOthers
+                                                                     : DesktopNoticeKind::OwnCount;
         if (out.application.empty()) out.application = PathToUtf8(file.stem());
         return true;
     }
@@ -1284,7 +1288,7 @@ std::string UltraCanvasDesktopShell::NoticesDirectory() {
 }
 
 bool UltraCanvasDesktopShell::PublishNotice(const std::string& application, int count,
-                                            const std::string& text) {
+                                            const std::string& text, DesktopNoticeKind kind) {
     if (application.empty()) return false;
     std::error_code ec;
     const fs::path dir = PathFromUtf8(NoticesDirectory());
@@ -1296,6 +1300,7 @@ bool UltraCanvasDesktopShell::PublishNotice(const std::string& application, int 
     root.Set("count", count);
     root.Set("text", text);
     root.Set("updated", static_cast<int64_t>(std::time(nullptr)));
+    root.Set("kind", kind == DesktopNoticeKind::TotalOfOthers ? "total-of-others" : "own");
     JSONSerializeOptions options;
     options.pretty = true;
 
@@ -1520,6 +1525,26 @@ bool UltraCanvasTrayHost::ActivateMenuItem(const std::string& id, int32_t itemId
     if (!running.load() || !impl->state) return false;
     return DesktopShellBackend::TrayHostMenuActivate(impl->state, id, itemId);
 }
+
+// ===== THE NUMBERS PROGRAMS PUT ON THEIR ICONS =====
+// The listener is OS/Linux/UltraCanvasLinuxLauncherEntry.cpp; elsewhere
+// there is nothing to hear.
+
+#ifndef ULTRACANVAS_LAUNCHER_COUNTS_NATIVE
+struct UltraCanvasLauncherCounts::Impl {};
+
+UltraCanvasLauncherCounts::UltraCanvasLauncherCounts() : impl(std::make_unique<Impl>()) {}
+UltraCanvasLauncherCounts::~UltraCanvasLauncherCounts() { Stop(); }
+
+bool UltraCanvasLauncherCounts::Start(ChangedCallback, std::string* error) {
+    if (error) *error = "Programs do not publish numbers for their icons on this system.";
+    return false;
+}
+
+void UltraCanvasLauncherCounts::Stop() { running.store(false); }
+std::map<std::string, int> UltraCanvasLauncherCounts::Counts() const { return {}; }
+int UltraCanvasLauncherCounts::CountFor(const DesktopWindowInfo&) const { return 0; }
+#endif // !ULTRACANVAS_LAUNCHER_COUNTS_NATIVE
 
 // ===== FALLBACK BACKEND =====
 

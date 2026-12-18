@@ -20,6 +20,7 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.8.1 - Messages > New messages: on Linux the number is on ChatCube's icon in the panel or dock
 // Version: 0.8.0 - a narrow window (a phone): the pages' list fills it, a page opens in its place
 //                   under a way back, the texts and controls as wide as the window has room for;
 //                   General > Startup and the magnification glass not offered on a phone
@@ -868,8 +869,9 @@ std::shared_ptr<UltraCanvasContainer> BuildAlertsPage(State* d) {
             "notification and the taskbar button only while ChatCube is not in front; a click on the "
             "notification opens the chat."));
     AddNote(parts, "cc-set-alert-note2",
-            Tr("The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux "
-            "the title says it, \"(3) ChatCube\", and the panel marks the window."));
+            Tr("The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on "
+            "ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it "
+            "too, \"(3) ChatCube\"."));
     AddNote(parts, "cc-set-alert-note3",
             Tr("Nothing is announced during a call, nor for a chat muted with Mute in its menu (a right-click "
             "in the list); a muted chat's messages are not counted on the taskbar either."));

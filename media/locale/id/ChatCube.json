@@ -530,6 +530,7 @@
   "the newest {n} found": {
     "other": "{n} terbaru ditemukan"
   },
+  "The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it too, \"(3) ChatCube\".": "Jumlahnya tampil pada tombol bilah tugas di Windows, pada ikon Dock di macOS, dan di Linux pada ikon ChatCube di panel atau dok yang menampilkan angka (KDE Plasma, Dash to Dock); judul juga menyebutkannya, \"(3) ChatCube\".",
   "The optimized copy arrives faster and looks the same on a screen; the original keeps every pixel. Settings > Handling > Transfer images decides whether this is asked.": "Salinan yang dioptimalkan tiba lebih cepat dan terlihat sama di layar; yang asli mempertahankan setiap piksel. Pengaturan > Penanganan > Transfer gambar menentukan apakah pertanyaan ini diajukan.",
   "The optimized copy is a JPEG of at most 2560 pixels a side: a camera's picture of 14 MB becomes less than 1 MB and arrives in a moment. Your own file is never changed, and a picture the copy would not make smaller goes as it is.": "Salinan yang dioptimalkan adalah JPEG dengan setiap sisi maksimal 2560 piksel: foto kamera berukuran 14 MB menjadi kurang dari 1 MB dan tiba dalam sekejap. File Anda sendiri tidak pernah diubah, dan gambar yang tidak bisa diperkecil oleh salinan dikirim apa adanya.",
   "The original goes byte for byte - every pixel, and whatever the camera wrote into the file. To Telegram it then goes as a file, not as a photo: Telegram compresses every photo again.": "Yang asli dikirim byte demi byte - setiap piksel, dan apa pun yang ditulis kamera ke dalam file. Ke Telegram, gambar itu lalu dikirim sebagai file, bukan sebagai foto: Telegram mengompresi ulang setiap foto.",
@@ -553,7 +554,6 @@
   "The sign-in window could not be opened.": "Jendela masuk tidak dapat dibuka.",
   "The sound plays for a message in another chat, or while ChatCube is not in front. The notification and the taskbar button only while ChatCube is not in front; a click on the notification opens the chat.": "Suara diputar untuk pesan di obrolan lain, atau saat ChatCube tidak berada di depan. Notifikasi dan tombol bilah tugas hanya saat ChatCube tidak berada di depan; klik pada notifikasi membuka obrolannya.",
   "The sticker could not be prepared.": "Stiker tidak dapat disiapkan.",
-  "The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux the title says it, \"(3) ChatCube\", and the panel marks the window.": "Bilah tugas menampilkan jumlahnya pada tombol di Windows dan pada ikon Dock di macOS; di Linux judul menyebutkannya, \"(3) ChatCube\", dan panel menandai jendelanya.",
   "The text is on the clipboard.": "Teks ada di papan klip.",
   "The two new passwords are not the same.": "Kedua kata sandi baru tidak sama.",
   "The two passwords are not the same.": "Kedua kata sandi tidak sama.",

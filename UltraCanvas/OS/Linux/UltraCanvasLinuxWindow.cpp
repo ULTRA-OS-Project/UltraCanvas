@@ -1,5 +1,7 @@
 // OS/Linux/UltraCanvasLinuxWindow.cpp
 // Complete Linux window implementation with all methods
+// Version: 1.15.0 - SetBadgeCount: the number on the application's icon in the panel or dock
+//                   (com.canonical.Unity.LauncherEntry, UltraCanvasLinuxLauncherEntry.cpp)
 // Version: 1.14.0 - RequestAttention: the ICCCM urgency hint, and _NET_WM_STATE_DEMANDS_ATTENTION
 //                   asked of the window manager while the window is mapped
 // Version: 1.13.0 - GetWindowPosition is the corner of the window manager's frame (_NET_FRAME_EXTENTS
@@ -38,6 +40,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / ParseFloatClassic - dot-decimal, non-throwing
 #include "UltraCanvasLinuxWindow.h"
+#include "UltraCanvasLinuxLauncherEntry.h"
 #include "UltraCanvasFileDragIcon.h"   // kDragMimeType of a save drag
 #include "UltraCanvasImage.h"
 #include "../libspecific/Cairo/RenderContextCairo.h"
@@ -1389,6 +1392,11 @@ namespace UltraCanvas {
                        SubstructureRedirectMask | SubstructureNotifyMask, &event);
         }
         XFlush(display);
+    }
+
+    void UltraCanvasLinuxWindow::SetBadgeCount(int count) {
+        auto application = UltraCanvasApplication::GetInstance();
+        LinuxLauncherEntry::SetCount(application ? application->GetAppName() : std::string(), count);
     }
 
     void UltraCanvasLinuxWindow::SetAlwaysOnTop(bool onTop) {

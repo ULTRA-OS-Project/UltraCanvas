@@ -1446,17 +1446,69 @@ else()
     message(STATUS "  HostedAppsTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== LAUNCHER COUNTS TEST =====
+# The numbers programs put on their icons, on a real session bus:
+# UltraCanvasLauncherCounts (what UltraDesktop's taskbar hears) and
+# SetBadgeCount's signal (LinuxLauncherEntry::SetCount) - arriving, found by
+# class and StartupWMClass=, partial updates, a program leaving the bus, and
+# Stop joining with no callback after it. Built from the one source file
+# with GIO, no UltraCanvas library; ctest runs it under dbus-run-session, so
+# the bus is a private one. Linux and the BSDs only.
+if(UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(LAUNCHER_COUNTS_GIO QUIET gio-2.0)
+    endif()
+    if(LAUNCHER_COUNTS_GIO_FOUND)
+        message(STATUS "  Building LauncherCountsTest...")
+        add_executable(LauncherCountsTest
+            ${CMAKE_CURRENT_SOURCE_DIR}/LauncherCountsTest.cpp
+            ${ULTRACANVAS_ROOT}/UltraCanvas/OS/Linux/UltraCanvasLinuxLauncherEntry.cpp
+        )
+        target_include_directories(LauncherCountsTest PRIVATE
+            ${ULTRACANVAS_INCLUDE_DIR}
+            ${ULTRACANVAS_ROOT}/UltraCanvas/OS/Linux
+            ${LAUNCHER_COUNTS_GIO_INCLUDE_DIRS})
+        target_compile_features(LauncherCountsTest PRIVATE cxx_std_20)
+        find_package(Threads REQUIRED)
+        target_link_directories(LauncherCountsTest PRIVATE ${LAUNCHER_COUNTS_GIO_LIBRARY_DIRS})
+        target_link_libraries(LauncherCountsTest PRIVATE ${LAUNCHER_COUNTS_GIO_LIBRARIES} Threads::Threads)
+        set_target_properties(LauncherCountsTest PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        # A private bus of its own; without dbus-run-session the test needs
+        # the session's and says SKIP when there is none.
+        find_program(DBUS_RUN_SESSION_PROGRAM dbus-run-session)
+        if(DBUS_RUN_SESSION_PROGRAM)
+            add_test(NAME LauncherCountsTest
+                     COMMAND ${DBUS_RUN_SESSION_PROGRAM} -- $<TARGET_FILE:LauncherCountsTest>
+                     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+            set_tests_properties(LauncherCountsTest PROPERTIES
+                ENVIRONMENT "ULTRACANVAS_TEST_DBUS_REQUIRED=1" TIMEOUT 60)
+        else()
+            add_test(NAME LauncherCountsTest COMMAND LauncherCountsTest
+                     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+            set_tests_properties(LauncherCountsTest PROPERTIES TIMEOUT 60)
+        endif()
+        message(STATUS "    Test registered: LauncherCountsTest")
+    else()
+        message(STATUS "  LauncherCountsTest skipped (gio-2.0 not found)")
+    endif()
+endif()
+
 # ===== ULTRADESKTOP APP CATEGORIES TEST =====
 # Where UltraDesktop's Apps window puts an application: freedesktop
 # Categories=, Windows shortcuts by name and folder (English and German), the
 # Games kinds, the split above the threshold, Recent from the history; and the
-# history, view and threshold kept across a save of the desktop's settings.
+# history, view and threshold kept across a save of the desktop's settings;
+# a program's number on its taskbar button (UltraDesktopProgramNumbers).
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopAppCategoriesTest...")
     add_executable(UltraDesktopAppCategoriesTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopAppCategoriesTest.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopAppCatalogue.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopAppCategories.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopProgramNumbers.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
     )
     target_include_directories(UltraDesktopAppCategoriesTest PRIVATE
