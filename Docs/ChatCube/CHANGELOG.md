@@ -1,3 +1,50 @@
+#### 2026-12-18 *0.1.61*
+- **A file's name in a message is no longer bold.** A file sent or
+  received shows its name and size in the same weight as a message's
+  words, as a picture's caption does.
+- **Reactions are shown under a message.** Each emoji people reacted
+  with is a small pill under the message's words, with how many chose it
+  (👍 116, ❤️ 5), the most chosen first; many pills wrap onto further rows,
+  and they follow along as people react. Every network that has reactions
+  shows them:
+  - **Telegram**: a channel's posts show their readers' reactions,
+    Telegram's paid star (⭐) first; a Premium custom emoji is left out.
+  - **Matrix, Signal, XMPP** (XEP-0444) and **IRC** (IRCv3 servers): the
+    reactions people send from their own apps.
+  - **Mattermost** and **Zulip**: the reactions on a post or message; an
+    emoji the server made itself shows by its name (`:partyparrot:`).
+  - **Mastodon**: a status's favourites as ⭐, and on Pleroma or Akkoma its
+    emoji reactions.
+
+  ChatCube Direct has no reactions, and reacting from ChatCube is not
+  there yet.
+- **A notification on Windows shows ChatCube's icon, not UltraDesktop's.**
+  A new message's notification carries the sender's picture and ChatCube's
+  own icon apart: where Windows shows it as a balloon and cannot draw the
+  picture (a JPEG), it shows ChatCube's icon instead of that of the program
+  hosting the notifications, and a toast is headed with ChatCube's icon, not
+  the picture of the first person who wrote.
+- **Telegram's chats carry Telegram's logo.** The mark at an avatar's
+  corner in the chat list, and before the name over an open chat, is now
+  Telegram's blue logo in its own colours, like ChatCube's own mark, not a
+  one-colour outline. It is a 256-pixel picture, so it is sharp on a
+  high-density (Retina) screen too.
+- **Video previews: a video without a picture gets one.** A video that
+  came without a preview picture showed only a grey box. ChatCube now
+  makes one from the video's own frame: at no cost when the video is on
+  this computer already, and otherwise by fetching the video in the
+  background when the new *Settings > Handling > Video previews* allows its
+  size - videos up to 10 MB by default, or up to 50 MB, every video, or
+  none (one whose size the network does not say counts as large). Two
+  videos are fetched at a time, the open chat's only, the newest first; a
+  video fetched for its picture stays, so playing it starts at once.
+- **A preview that is a clip becomes a picture.** Telegram lets a sender
+  give a video an MPEG-4 preview, which showed as a grey box: a frame of it
+  is now the picture.
+- **Mastodon videos show the server's preview picture.** The frame the
+  Mastodon server makes of every video is fetched with the message,
+  without fetching the video.
+
 #### 2026-12-18 *0.1.60*
 - **Messages can be forwarded.** *Forward* is in a message's right-click
   menu (press and hold on a phone) and among the small buttons over it.
