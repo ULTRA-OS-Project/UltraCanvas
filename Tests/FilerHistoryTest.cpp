@@ -671,9 +671,12 @@ void TestSystemRecentsJoinTheLists() {
     CheckEq(reloaded.Paths(FilerHistoryKind::File).size(), 2u,
             "after a restart only what UltraFiler recorded is there until the system is asked again");
 
-    CheckEq(UltraFilerHistory::PathKey("/home/user/docs/"), "/home/user/docs",
+    // Compared key against key: on Windows a key is spelled with
+    // backslashes, whichever way the path was.
+    CheckEq(UltraFilerHistory::PathKey("/home/user/docs/"),
+            UltraFilerHistory::PathKey("/home/user/docs"),
             "a trailing separator does not make a second folder");
-    CheckEq(UltraFilerHistory::PathKey("/"), "/", "the root keeps its separator");
+    CheckEq(UltraFilerHistory::PathKey("/").size(), 1u, "the root keeps its separator");
 #if defined(_WIN32) || defined(_WIN64)
     CheckEq(UltraFilerHistory::PathKey("C:/Users/Me/Report.docx"),
             UltraFilerHistory::PathKey("c:\\users\\me\\report.docx"),
