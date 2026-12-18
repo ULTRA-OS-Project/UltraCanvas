@@ -1,7 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeGroupWindow.cpp
 // The group editor - see the header.
+// Version: 0.1.1 - opens centred on the main window through its parent (Create), not at a place worked
+//                  out by hand from the main window's position
 // Version: 0.1.0
-// Last Modified: 2026-11-16
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeGroupWindow.h"
@@ -17,7 +19,6 @@
 #include "UltraIM/UltraIMCore.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
-#include <algorithm>
 
 using namespace UltraCanvas;
 
@@ -142,13 +143,9 @@ void ChatCubeGroupWindow::Build(UltraCanvasWindowBase* host) {
     wc.resizable = true;
     wc.type = WindowType::Standard;
     wc.backgroundColor = L().ground;
-    if (host) {
-        wc.parentWindow = host;
-        int hx = 0, hy = 0;
-        host->GetWindowPosition(hx, hy);
-        wc.x = hx + std::max(0, (static_cast<int>(host->GetWidth()) - kWindowWidth) / 2);
-        wc.y = hy + 20;
-    }
+    // Over the main window, centred on it and on its monitor: Create does
+    // that for a window with a parent and no place of its own.
+    wc.parentWindow = host;
     window_ = CreateWindow(wc);
     if (!window_ || !window_->IsCreated()) {
         window_.reset();

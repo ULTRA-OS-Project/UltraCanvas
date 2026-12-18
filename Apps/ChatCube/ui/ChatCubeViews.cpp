@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.28 - messages chosen to be forwarded: a box in a gutter left of each row, ticked and the
+//                   row tinted when chosen (SetChoosing); Forward in the hover bar
 // Version: 0.2.27 - the hover bar stands on the bubble's top edge from above, over its padding only (never
 //                   over the words or a link in them), or under its foot when there is no room above;
 //                   TextRangeRect
@@ -62,6 +64,7 @@
 #include "ChatCubeLottie.h"
 
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasDrawnMarks.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasMapView.h"
 #include "UltraCanvasRenderContext.h"
@@ -85,6 +88,8 @@ namespace {
 // ---- bubble geometry ---------------------------------------------------------
 constexpr int   kRowPadV = 4;
 constexpr int   kRowPadH = 16;
+constexpr int   kChooseGutter = 44;   // the boxes' column while messages are chosen
+constexpr int   kChooseBox = 18;
 constexpr int   kBubblePadH = 12;
 constexpr int   kBubblePadV = 8;
 constexpr int   kBubbleMaxWidth = 480;
@@ -779,10 +784,35 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     const auto* messages = dynamic_cast<const MessageListModel*>(model);
     if (!ctx || !messages || row < 0 || row >= messages->GetRowCount()) return;
     const MessageRow& r = messages->Rows()[static_cast<size_t>(row)];
-    const Rect2Di& cell = option.rect;
+    // While messages are being chosen (to forward them) each row has a box
+    // in a gutter at its left, and the bubbles are laid out in what is left;
+    // what is kept of where they were painted stays relative to the row.
+    const Rect2Di& rowRect = option.rect;
+    Rect2Di cell = rowRect;
+    if (choosing_) {
+        cell.x += kChooseGutter;
+        cell.width -= kChooseGutter;
+    }
     if (cell.width > 0 && cell.width != viewWidth_) SetViewWidth(cell.width);
 
     const Look look = CurrentLook();
+    if (choosing_ && r.kind == MessageRow::Kind::Message &&
+        r.message.type != UltraIMMessageType::SystemEvent) {
+        const bool chosen = chosen_.count(r.message.clientMessageId) > 0;
+        if (chosen) ctx->DrawFilledRectangle(Rect2Dd(rowRect.x, rowRect.y, rowRect.width, rowRect.height),
+                                             Color(look.accent.r, look.accent.g, look.accent.b, 28));
+        // The box, centred in the gutter: filled with the accent and ticked
+        // when chosen, an outline when not.
+        const double side = kChooseBox;
+        const Rect2Dd box(rowRect.x + (kChooseGutter - side) / 2.0, rowRect.y + (rowRect.height - side) / 2.0,
+                          side, side);
+        if (chosen) {
+            ctx->DrawFilledRectangle(box, look.accent, 0.0f, Colors::Transparent, 4.0f);
+            DrawTickMark(ctx, Point2Dd(box.x + side / 2.0, box.y + side / 2.0), side * 0.8, Colors::White);
+        } else {
+            ctx->DrawFilledRectangle(box, look.panel, 1.5f, look.lineStrong, 4.0f);
+        }
+    }
     if (r.kind == MessageRow::Kind::DateSeparator) {
         ctx->SetFontSize(kMetaFont + 0.5f);
         ctx->SetFontWeight(FontWeight::Bold);
@@ -880,7 +910,7 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
 
     const double left = m.isOwn ? cell.x + cell.width - kRowPadH - bubbleWidth : cell.x + kRowPadH + inset;
     const Rect2Dd bubble(left, cell.y + kRowPadV, bubbleWidth, bubbleHeight);
-    bubble_[m.clientMessageId] = Rect2Di(static_cast<int>(bubble.x - cell.x), static_cast<int>(bubble.y - cell.y),
+    bubble_[m.clientMessageId] = Rect2Di(static_cast<int>(bubble.x - rowRect.x), static_cast<int>(bubble.y - cell.y),
                                          bubbleWidth, bubbleHeight);
     // Ours on the accent's tint with no border; theirs on the panel with a
     // hairline, so both sit on the ground without a frame around them.
@@ -990,13 +1020,13 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
                                             kMetaHeight), 1, kBadgeInk);
             }
         }
-        media_[m.clientMessageId] = Rect2Di(static_cast<int>(box.x - cell.x), static_cast<int>(box.y - cell.y),
+        media_[m.clientMessageId] = Rect2Di(static_cast<int>(box.x - rowRect.x), static_cast<int>(box.y - cell.y),
                                             pictureSize.width, pictureSize.height);
         y += pictureHeight;
     }
     if (m.type == UltraIMMessageType::File || voice) {
         // The whole bubble opens the file, its picture included.
-        media_[m.clientMessageId] = Rect2Di(static_cast<int>(bubble.x - cell.x), static_cast<int>(bubble.y - cell.y),
+        media_[m.clientMessageId] = Rect2Di(static_cast<int>(bubble.x - rowRect.x), static_cast<int>(bubble.y - cell.y),
                                             bubbleWidth, bubbleHeight);
     }
     if (voice) {
@@ -1070,7 +1100,7 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
                 painted.layout = std::move(layout);
                 painted.key = key;
             }
-            painted.box = Rect2Di(static_cast<int>(textRect.x - cell.x), static_cast<int>(textRect.y - cell.y),
+            painted.box = Rect2Di(static_cast<int>(textRect.x - rowRect.x), static_cast<int>(textRect.y - cell.y),
                                   textSize.width, textSize.height);
             ctx->DrawTextLayout(*painted.layout, textRect.TopLeft());
             // The words of the messages painted lately are kept; older ones
@@ -1188,6 +1218,7 @@ std::string ActionWords(MessageAction action) {
         case MessageAction::Copy:   return Tr("Copy text");
         case MessageAction::Delete: return Tr("Delete");
         case MessageAction::Download: return Tr("Download the file");
+        case MessageAction::Forward: return TrC("message", "Forward");
     }
     return std::string();
 }
@@ -1255,6 +1286,24 @@ void PaintActionGlyph(IRenderContext* ctx, MessageAction action, const Rect2Di& 
             ctx->DrawLine(Point2Dd(cx - r * 1.1, cy + r * 1.1), Point2Dd(cx + r * 1.1, cy + r * 1.1));
             ctx->DrawLine(Point2Dd(cx + r * 1.1, cy + r * 1.1), Point2Dd(cx + r * 1.1, cy + r * 0.5));
             break;
+        case MessageAction::Forward: {
+            // Reply's arrow turned round: pointing on to the right, its shaft
+            // bending down from the left.
+            const double tipX = cx + r * 1.2, tipY = cy - r * 0.3;
+            ctx->DrawLine(Point2Dd(tipX, tipY), Point2Dd(tipX - r * 0.7, tipY - r * 0.7));
+            ctx->DrawLine(Point2Dd(tipX, tipY), Point2Dd(tipX - r * 0.7, tipY + r * 0.7));
+            const double bend = r * 0.9;
+            const Point2Dd centre(cx - r * 0.3, tipY + bend);
+            ctx->DrawLine(Point2Dd(tipX, tipY), Point2Dd(centre.x, tipY));
+            Point2Dd last(centre.x, tipY);
+            for (int i = 1; i <= 8; ++i) {
+                const double t = 3.14159265358979 / 2.0 * i / 8.0;
+                const Point2Dd p(centre.x - bend * std::sin(t), centre.y - bend * std::cos(t));
+                ctx->DrawLine(last, p);
+                last = p;
+            }
+            break;
+        }
     }
 }
 
@@ -1302,8 +1351,8 @@ int MessageListView::RowAt(int y) const {
 }
 
 std::vector<MessageAction> MessageListView::BarActions(int row) const {
-    static const MessageAction kOrder[] = {MessageAction::Reply, MessageAction::Edit, MessageAction::Copy,
-                                           MessageAction::Download, MessageAction::Delete};
+    static const MessageAction kOrder[] = {MessageAction::Reply, MessageAction::Forward, MessageAction::Edit,
+                                           MessageAction::Copy, MessageAction::Download, MessageAction::Delete};
     std::vector<MessageAction> actions;
     for (MessageAction a : kOrder) {
         const bool shown = actionShown ? actionShown(row, a) : a != MessageAction::Download;

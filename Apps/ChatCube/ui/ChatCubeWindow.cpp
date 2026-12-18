@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.41 - forwarding messages: Forward in the message menu and the hover bar chooses messages
+//                   (StartForwarding, the bar in the field's place), ChatCubeForwardWindow asks where
+//                   to, ForwardMessages sends them (files fetched first) and the words typed after
 // Version: 0.3.40 - the unread count published as a desktop notice too ("ChatCube",
 //                   UltraCanvasDesktopShell::PublishNotice) for UltraDesktop, taken back on closing
 // Version: 0.3.39 - a click on a message that was not sent shows its report after the double-click time
@@ -118,7 +121,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -165,6 +168,7 @@
 #include "Plugins/QRCode/UltraCanvasQRCode.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -1650,6 +1654,11 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->onScrolled = [this](bool atEnd) { OnMessagesScrolled(atEnd); };
     // A click on a picture, or on a file's bubble, opens it.
     messageList_->onCellClicked = [this](int row, int, const Point2Di& posInCell) {
+        // Choosing what to forward: a click ticks the message, or takes the tick away.
+        if (forwarding_) {
+            ToggleForwardChoice(row);
+            return;
+        }
         // Our message that was not sent: the report, why.
         const auto& all = messages_->Rows();
         Rect2Di bubble;
@@ -1679,6 +1688,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     // A double click on one of our own messages changes it; on other words
     // it selects the word under it, as in any text.
     messageList_->onCellDoubleClicked = [this](int row, int, const Point2Di& at) {
+        if (forwarding_) return;
         const auto& rows = messages_->Rows();
         if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
             return;
@@ -1689,10 +1699,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         else SelectMessageWord(row, at);
     };
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
+        if (forwarding_) return;
         ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y);
     };
     // A message's words: a link opens, a drag selects part of them.
     messageList_->onCellPressed = [this](int row, int, const Point2Di& at, const UCEvent& event) {
+        // Choosing what to forward: the press is a click on the row (onCellClicked).
+        if (forwarding_) return false;
         return PressMessageText(row, at, event);
     };
     messageList_->onCellDragged = [this](int row, int, const Point2Di& at) { DragMessageText(row, at); };
@@ -1710,6 +1723,11 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     };
     // Ctrl+C (Cmd+C) copies the words selected; Escape lets them go.
     messageList_->onKeyDown = [this](const UCEvent& e) {
+        // Escape ends choosing what to forward.
+        if (forwarding_ && e.type == UCEventType::KeyDown && e.virtualKey == UCKeys::Escape) {
+            EndForwarding();
+            return true;
+        }
         if (e.type != UCEventType::KeyDown || selectedTextId_.empty()) return false;
         if (e.virtualKey == UCKeys::C && (e.ctrl || e.meta) && !e.alt && !e.shift) return CopyMessageSelection();
         if (e.virtualKey == UCKeys::Escape) {
@@ -1719,7 +1737,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         }
         return false;
     };
-    // Over the bubble under the pointer: Reply, Edit, Copy, Download (a
+    // Over the bubble under the pointer: Reply, Forward, Edit, Copy, Download (a
     // message with a file) and Delete as icons, as UltraFiler shows its icon
     // menu over a file.
     messageList_->SetBubbles(bubbles_);
@@ -1928,6 +1946,23 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     selectBar_->AddChild(selectDone);
     selectBar_->SetVisible(false);
     composer->AddChild(selectBar_);
+    // Choosing messages to forward: in place of the field, x, how many, Forward.
+    forwardBar_ = MakeRow("cc-forward-bar", 8);
+    forwardBar_->SetPadding(2, 4, 2, 4);
+    forwardBar_->layout.SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    auto forwardCancel = MakeIconButton("cc-forward-cancel", "close", "", kIconButton, false, true);
+    forwardCancel->SetTooltip(Tr("Stop choosing messages"));
+    forwardCancel->SetOnClick([this]() { EndForwarding(); });
+    forwardBar_->AddChild(forwardCancel);
+    forwardCount_ = MakeLabel("cc-forward-count", "", 11.0f);
+    forwardCount_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    forwardBar_->AddChild(forwardCount_);
+    forwardGo_ = MakeIconButton("cc-forward-go", "forward", TrC("message", "Forward"), 120, true, false);
+    forwardGo_->SetTooltip(Tr("Forward the messages chosen to other chats"));
+    forwardGo_->SetOnClick([this]() { OpenForwardWindow(); });
+    forwardBar_->AddChild(forwardGo_);
+    forwardBar_->SetVisible(false);
+    composer->AddChild(forwardBar_);
     auto composerRow = std::make_shared<UltraCanvasContainer>("cc-composer-row");
     composerRow_ = composerRow;
     composerRow->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::End);
@@ -3371,6 +3406,7 @@ void ChatCubeWindow::AskToLeave(const std::string& conversationId) {
 }
 
 void ChatCubeWindow::CloseConversationView() {
+    EndForwarding();
     KeepShownMessages();
     FinishVoiceRecording(false);
     CloseVideoRecorder(false);
@@ -4552,6 +4588,7 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
         ClearComposerMode();
         ClearSearch(false);
         EndSelectText();
+        EndForwarding();
         ClearMessageSelection();
     }
     activeConversation_ = conversationId;
@@ -6828,6 +6865,10 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Reply"), [this, message]() { StartReply(message); }));
         ++entries;
     }
+    if (CanForward(message)) {
+        messageMenu_->AddItem(MenuItemData::Action(TrC("message", "Forward"), [this, message]() { StartForwarding(message); }));
+        ++entries;
+    }
     if (CanEdit(message)) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Edit"), [this, message]() { StartEdit(message); }));
         ++entries;
@@ -7014,6 +7055,278 @@ void ChatCubeWindow::EndSelectText() {
     if (window_) window_->RequestRedraw();
 }
 
+// ============================================================================
+// FORWARDING
+// ============================================================================
+
+bool ChatCubeWindow::CanForward(const UltraIMMessage& message) const {
+    switch (message.type) {
+        case UltraIMMessageType::SystemEvent:
+            return false;
+        case UltraIMMessageType::Text:
+            return !message.text.empty();
+        case UltraIMMessageType::Sticker:
+            // Its picture goes, where it is one (an animation, not).
+            return message.attachment.isDownloaded && IsPictureFile(message.attachment.localPath);
+        default: {
+            // A file goes from this computer, or is fetched from the network first.
+            const bool here = message.attachment.isDownloaded && !message.attachment.localPath.empty();
+            const bool sent = message.deliveryStatus != UltraIMDeliveryStatus::Sending &&
+                              message.deliveryStatus != UltraIMDeliveryStatus::Failed;
+            return here || sent;
+        }
+    }
+}
+
+void ChatCubeWindow::StartForwarding(const UltraIMMessage& message) {
+    if (!CanForward(message) || activeConversation_.empty()) return;
+    // One bar at a time in the field's place.
+    EndSelectText();
+    ClearMessageSelection();
+    FinishVoiceRecording(false);
+    forwarding_ = true;
+    forwardChosen_ = {message.clientMessageId};
+    bubbles_->SetChoosing(true, forwardChosen_);
+    messageList_->SetActionBarEnabled(false);
+    composerRow_->SetVisible(false);
+    forwardBar_->SetVisible(true);
+    UpdateForwardBar();
+    messageList_->RequestRedraw();
+    if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeWindow::EndForwarding() {
+    if (!forwarding_) return;
+    forwarding_ = false;
+    forwardChosen_.clear();
+    bubbles_->SetChoosing(false);
+    messageList_->SetActionBarEnabled(true);
+    forwardBar_->SetVisible(false);
+    composerRow_->SetVisible(true);
+    messageList_->RequestRedraw();
+    if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeWindow::ToggleForwardChoice(int row) {
+    const auto& rows = messages_->Rows();
+    if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
+        return;
+    const UltraIMMessage& m = rows[static_cast<size_t>(row)].message;
+    if (!CanForward(m)) {
+        SetStatus(Tr("This message cannot be forwarded."));
+        return;
+    }
+    if (!forwardChosen_.erase(m.clientMessageId)) forwardChosen_.insert(m.clientMessageId);
+    bubbles_->SetChoosing(true, forwardChosen_);
+    UpdateForwardBar();
+    messageList_->RequestRedraw();
+}
+
+void ChatCubeWindow::UpdateForwardBar() {
+    const size_t n = ChosenMessages().size();
+    forwardCount_->SetText(n ? TrN("{n} selected", "{n} selected", static_cast<long long>(n))
+                             : Tr("Click the messages to forward"));
+    forwardGo_->SetDisabled(n == 0);
+    if (window_) window_->RequestRedraw();
+}
+
+std::vector<UltraIMMessage> ChatCubeWindow::ChosenMessages() const {
+    std::vector<UltraIMMessage> chosen;
+    for (const MessageRow& r : messages_->Rows())
+        if (r.kind == MessageRow::Kind::Message && forwardChosen_.count(r.message.clientMessageId))
+            chosen.push_back(r.message);
+    return chosen;
+}
+
+std::string ChatCubeWindow::ForwardPreview(const std::vector<UltraIMMessage>& messages) const {
+    if (messages.empty()) return std::string();
+    // The first one's words (or what it is), cut short.
+    const UltraIMMessage& first = messages.front();
+    std::string words = first.text;
+    if (first.type == UltraIMMessageType::File && !first.attachment.fileName.empty()) words = first.attachment.fileName;
+    if (first.type != UltraIMMessageType::Text) {
+        std::string kind = MessageKindWords(first);
+        if (!kind.empty()) kind[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(kind[0])));
+        words = words.empty() ? kind : kind + " - " + words;
+    }
+    constexpr size_t kShown = 140;
+    if (words.size() > kShown) {
+        size_t cut = kShown;
+        while (cut > 0 && (static_cast<unsigned char>(words[cut]) & 0xC0) == 0x80) --cut;   // not inside a character
+        words = words.substr(0, cut) + "\xE2\x80\xA6";
+    }
+    if (messages.size() == 1) return words;
+    return TrF("{0} and {1} more", words, messages.size() - 1);
+}
+
+void ChatCubeWindow::OpenForwardWindow() {
+    const std::vector<UltraIMMessage> chosen = ChosenMessages();
+    if (chosen.empty() || !window_) return;
+    // The networks signed in to that have a chat to send to, in the sidebar's order.
+    std::vector<ChatCubeForwardWindow::Network> networks;
+    for (const auto& n : Networks()) {
+        const std::string& id = n.first;
+        if (!NetworkConnected(id)) continue;
+        const bool hasChats = std::any_of(conversations_->All().begin(), conversations_->All().end(),
+                                          [this, &id](const UltraIMConversation& c) {
+            return (c.providerId.empty() ? providerId_ : c.providerId) == id;
+        });
+        if (hasChats) networks.push_back({id, NetworkName(id)});
+    }
+    if (networks.empty()) {
+        SetStatus(Tr("There is no chat to forward to."));
+        return;
+    }
+    if (!forwardWindow_) {
+        forwardWindow_ = std::make_unique<ChatCubeForwardWindow>();
+        // A network's chats as the list has them: pinned first, then the newest.
+        forwardWindow_->chatsOf = [this](const std::string& providerId) {
+            std::vector<ChatCubeForwardWindow::Chat> chats;
+            for (const UltraIMConversation& c : conversations_->All()) {
+                if ((c.providerId.empty() ? providerId_ : c.providerId) != providerId) continue;
+                std::string title = c.title.empty() ? c.directContactId : c.title;
+                chats.push_back({c.conversationId, title, c.isGroup});
+            }
+            return chats;
+        };
+    }
+    // What goes is what was chosen when the window opened.
+    forwardWindow_->onSend = [this, chosen](const std::string& providerId, const std::vector<std::string>& targets,
+                                            const std::string& note) {
+        EndForwarding();
+        ForwardMessages(providerId, targets, chosen, note);
+    };
+    forwardWindow_->Show(window_.get(), std::move(networks), ForwardPreview(chosen));
+}
+
+void ChatCubeWindow::ForwardMessages(const std::string& providerId, const std::vector<std::string>& conversationIds,
+                                     const std::vector<UltraIMMessage>& messages, const std::string& note) {
+    if (conversationIds.empty() || (messages.empty() && note.empty())) return;
+    // Where the messages are: a file not here yet is fetched from there.
+    const std::string source = activeProvider_;
+    UltraIMProviderInfo info;
+    UltraIM_GetProviderInfo(providerId, info);
+    const bool voiceNotes = UltraIM_HasCapability(info.capabilities, UltraIMCapabilityFlags::VoiceNotes);
+    const std::string me = info.localUserId;
+
+    struct Run {
+        std::vector<UltraIMMessage> messages;
+        size_t next = 0;
+        int skipped = 0;                    // not sent at all: no file to send
+        std::atomic<int> failed{0};         // a send a network refused (on the send thread)
+    };
+    auto run = std::make_shared<Run>();
+    run->messages = messages;
+    SetStatus(Tr("Forwarding\xE2\x80\xA6"));
+
+    // One message (`path`: its file, "" for a text) to every chat, in the
+    // send queue's order. A chat open here shows it at once, as anything sent.
+    auto post = [this, providerId, conversationIds, voiceNotes, me, run](const UltraIMMessage& m,
+                                                                        const std::string& path) {
+        for (const std::string& target : conversationIds) {
+            UltraIMSendOptions options;
+            options.clientMessageId = UltraIM_NewClientMessageId();
+            options.durationSeconds = m.attachment.durationSeconds;
+            if (target == activeConversation_ && providerId == activeProvider_) {
+                UltraIMMessage shown;
+                shown.providerId = providerId;
+                shown.conversationId = target;
+                shown.clientMessageId = options.clientMessageId;
+                shown.messageId = options.clientMessageId;
+                shown.senderId = me;
+                shown.type = path.empty() ? UltraIMMessageType::Text : m.type;
+                shown.text = m.type == UltraIMMessageType::File ? std::string() : m.text;
+                if (!path.empty()) {
+                    shown.attachment = m.attachment;
+                    shown.attachment.localPath = path;
+                    shown.attachment.isDownloaded = true;
+                }
+                shown.timestampMs = NowMs();
+                shown.isOwn = true;
+                shown.deliveryStatus = UltraIMDeliveryStatus::Sending;
+                const int rowsBefore = messages_->GetRowCount();
+                messages_->Upsert(shown);
+                FollowNewMessage(messages_->GetRowCount() > rowsBefore);
+            }
+            const UltraIMMessageType kind = m.type;
+            const std::string text = m.text;
+            sendQueue_->Post([this, providerId, target, kind, text, path, options, voiceNotes, run]() {
+                UltraIMResult r;
+                if (path.empty()) r = UltraIM_SendText(providerId, target, text, options);
+                else if (kind == UltraIMMessageType::Image || kind == UltraIMMessageType::Sticker)
+                    r = UltraIM_SendImage(providerId, target, path, text, options);
+                else if (kind == UltraIMMessageType::Video) r = UltraIM_SendVideo(providerId, target, path, text, options);
+                else if (kind == UltraIMMessageType::Audio && voiceNotes)
+                    r = UltraIM_SendVoiceNote(providerId, target, path, options);
+                else r = UltraIM_SendFile(providerId, target, path, options);
+                if (r) return;
+                ++run->failed;
+                OnUI([this, id = options.clientMessageId, why = r.message, providerId, target]() {
+                    NoteSendFailure(id, providerId, target, why);
+                    messages_->UpdateStatus(id, UltraIMDeliveryStatus::Failed);
+                });
+            });
+        }
+    };
+
+    // The messages one after the other, waiting only for a file to be
+    // fetched; then the words typed with them, then what came of it.
+    auto step = std::make_shared<std::function<void()>>();
+    std::weak_ptr<std::function<void()>> weakStep = step;
+    std::weak_ptr<bool> alive = alive_;
+    const size_t chats = conversationIds.size();
+    *step = [this, run, post, weakStep, alive, source, note, providerId, chats]() {
+        auto locked = alive.lock();
+        if (!locked || !*locked) return;
+        while (run->next < run->messages.size()) {
+            const UltraIMMessage m = run->messages[run->next++];
+            if (m.type == UltraIMMessageType::Text) {
+                post(m, std::string());
+                continue;
+            }
+            if (m.attachment.isDownloaded && !m.attachment.localPath.empty()) {
+                post(m, m.attachment.localPath);
+                continue;
+            }
+            auto again = weakStep.lock();
+            if (!again) return;
+            const std::string name = m.attachment.fileName.empty() ? Tr("the file") : m.attachment.fileName;
+            SetStatus(TrF("Fetching {0}\xE2\x80\xA6", name));
+            UltraIM_DownloadAttachment(source, m.conversationId, m.messageId,
+                                       [this, run, post, again, alive, m](const UltraIMResult& r,
+                                                                          const UltraIMAttachment& fetched) {
+                auto stillAlive = alive.lock();
+                if (!stillAlive || !*stillAlive) return;
+                if (r && !fetched.localPath.empty()) post(m, fetched.localPath);
+                else ++run->skipped;
+                (*again)();
+            });
+            return;
+        }
+        if (!note.empty()) {
+            UltraIMMessage words;
+            words.type = UltraIMMessageType::Text;
+            words.text = note;
+            post(words, std::string());
+        }
+        // Behind the last send: what came of it.
+        const size_t count = run->messages.size();
+        sendQueue_->Post([this, run, count, chats]() {
+            OnUI([this, run, count, chats]() {
+                const int failed = run->failed.load();
+                if (run->skipped == 0 && failed == 0) {
+                    SetStatus(count ? TrN("Forwarded to {n} chat.", "Forwarded to {n} chats.", static_cast<long long>(chats))
+                                    : TrN("Sent to {n} chat.", "Sent to {n} chats.", static_cast<long long>(chats)));
+                } else {
+                    SetStatus(TrF("Forwarded, but {0} could not be fetched and {1} sends failed - click a message "
+                                  "that was not sent for the details.", run->skipped, failed));
+                }
+            });
+        });
+    };
+    (*step)();
+}
+
 void ChatCubeWindow::OpenLink(const std::string& url) {
     // FindLinks makes http and https addresses only; anything else (a file,
     // a program's own scheme) is not opened from a message.
@@ -7037,6 +7350,7 @@ bool ChatCubeWindow::MessageActionAllowed(int row, MessageAction action) const {
         case MessageAction::Reply:  return CanReply(message);
         case MessageAction::Edit:   return CanEdit(message);
         case MessageAction::Copy:   return !message.text.empty();
+        case MessageAction::Forward: return CanForward(message);
         case MessageAction::Download: {
             // Here already, or on the network to fetch it from.
             const bool here = message.attachment.isDownloaded && !message.attachment.localPath.empty();
@@ -7074,6 +7388,9 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
     switch (action) {
         case MessageAction::Reply:
             StartReply(message);
+            return;
+        case MessageAction::Forward:
+            StartForwarding(message);
             return;
         case MessageAction::Edit:
             StartEdit(message);

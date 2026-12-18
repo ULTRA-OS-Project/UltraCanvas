@@ -4,6 +4,8 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.23 - MessageBubbleDelegate::SetChoosing: a box beside each message while messages are
+//                   chosen to be forwarded; MessageAction::Forward
 // Version: 0.2.22 - MessageBubbleDelegate::TextRangeRect: where part of a row's words was painted;
 //                   the hover bar stands on the bubble's edge, off its words (kActionOverlap)
 // Version: 0.2.21 - MessageBubbleDelegate::CharIndexAt (the character a double-click's word is around),
@@ -42,7 +44,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -228,6 +230,16 @@ public:
     // range selects nothing. The list is not repainted by this.
     void SetTextSelection(const std::string& clientId, int begin, int end);
 
+    // Messages being chosen, to forward them: every message row has a box in
+    // a gutter at its left (the bubbles laid out in the rest), ticked and the
+    // row tinted for those in `chosen` (client ids). Off: no gutter. The
+    // list is not repainted by this.
+    void SetChoosing(bool choosing, std::set<std::string> chosen = {}) {
+        choosing_ = choosing;
+        chosen_ = choosing ? std::move(chosen) : std::set<std::string>();
+    }
+    bool IsChoosing() const { return choosing_; }
+
 private:
     // A message's words as last painted (TextIndexAt, LinkAt).
     struct PaintedText {
@@ -255,11 +267,14 @@ private:
     int selectedBegin_ = 0;
     int selectedEnd_ = 0;
     bool animating_ = false;
+    bool choosing_ = false;                              // SetChoosing
+    std::set<std::string> chosen_;
 };
 
 // What the hover action bar over a message offers.
 // Download is shown on a message that carries a file only (actionShown).
-enum class MessageAction { Reply, Edit, Copy, Delete, Download };
+// Forward starts choosing the messages to forward, this one chosen.
+enum class MessageAction { Reply, Edit, Copy, Delete, Download, Forward };
 
 // The list the messages are shown in: an UltraCanvasListView that says when
 // its rows were scrolled - by the reader (the wheel, the scrollbar, a finger,
@@ -288,7 +303,7 @@ public:
 
     // ---- the hover action bar --------------------------------------------
     // Over the top right corner of the bubble under the pointer, as a
-    // tooltip sits: Reply, Edit, Copy, Download (a message with a file) and
+    // tooltip sits: Reply, Forward, Edit, Copy, Download (a message with a file) and
     // Delete as small icons, like UltraFiler's icon menu over a file. A button the message does not allow
     // (actionEnabled false) is greyed and does nothing; a press on one calls
     // onMessageAction with the row and where the button is in the window
