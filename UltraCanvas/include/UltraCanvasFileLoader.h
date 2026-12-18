@@ -290,7 +290,8 @@ namespace UltraCanvas {
         //
         // An entry is what the list says, not what the disk holds: its file
         // may have been moved, deleted or sit on a share that is gone - the
-        // caller checks before it shows one. Nothing here touches a target.
+        // caller checks before it shows one, and does that off the UI
+        // thread as well, since a share that is gone answers slowly.
         //
         // Blocking: a folder of a few hundred shortcuts is read, or a file
         // parsed, or Spotlight asked. Call it off the UI thread; it uses

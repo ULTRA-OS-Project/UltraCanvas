@@ -31,15 +31,19 @@ namespace UltraCanvas {
 
     namespace {
 
-        // A path as the file system spells it (UTF-8, decomposed where the
-        // volume stores names that way) - what open() and std::filesystem
-        // take back unchanged.
-        std::string FileSystemPathOf(CFStringRef path) {
+        // The path in UTF-8, character for character as Spotlight has it -
+        // which is how the volume spells the name. Deliberately not the
+        // "file system representation": that one decomposes every accented
+        // letter, and on APFS a name written precomposed stays precomposed,
+        // so the decomposed spelling would be a second string for the same
+        // file wherever paths are compared.
+        std::string Utf8PathOf(CFStringRef path) {
             if (!path) return std::string();
-            const CFIndex capacity = CFStringGetMaximumSizeOfFileSystemRepresentation(path);
-            if (capacity <= 0) return std::string();
+            const CFIndex capacity = CFStringGetMaximumSizeForEncoding(
+                    CFStringGetLength(path), kCFStringEncodingUTF8) + 1;
+            if (capacity <= 1) return std::string();
             std::string out(static_cast<size_t>(capacity), '\0');
-            if (!CFStringGetFileSystemRepresentation(path, out.data(), capacity))
+            if (!CFStringGetCString(path, out.data(), capacity, kCFStringEncodingUTF8))
                 return std::string();
             out.resize(std::strlen(out.c_str()));
             return out;
@@ -147,7 +151,7 @@ namespace UltraCanvas {
             if (!pathValue) continue;
             std::string path;
             if (CFGetTypeID(pathValue) == CFStringGetTypeID())
-                path = FileSystemPathOf(static_cast<CFStringRef>(pathValue));
+                path = Utf8PathOf(static_cast<CFStringRef>(pathValue));
             CFRelease(pathValue);
             if (path.empty() || path[0] != '/') continue;
 

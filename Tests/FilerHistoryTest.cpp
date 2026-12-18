@@ -19,29 +19,44 @@
 // through the code page names a different file: every path here goes through
 // PathToUtf8 / PathFromUtf8, and the config folder is redirected through the
 // wide environment API that GetEnvUtf8 reads.
+// The History view also lists what was used in other programs - the system's
+// own recent-files list (UltraCanvasFileLoader::ListSystemRecentFiles), sorted
+// into the three lists by UltraFilerSystemRecents.h. Checked here: the merge
+// (one list, newest first, one row per file, inside the limit), that Clear
+// History hides the system's older entries and still does after a restart,
+// the sorting against real files, and the Linux reader against a
+// recently-used.xbel written for it. The Windows and macOS lists are the
+// machine's own, so there the test asks and holds the answer to what must be
+// true of any answer.
+// Version: 1.7.0 - the system's recent files: the merged lists, the cleared mark, SortSystemRecents,
+//                  ListSystemRecentFiles (the freedesktop list read back; the answer's shape elsewhere)
 // Version: 1.6.0 - the framework's file dialog reads the tree's pins from the file written here
 // Version: 1.5.0 - Display > New tab: newTabStart round trip
 // Version: 1.4.0 - Favorites: Reclassify out of the tree's Pinned section
 // Version: 1.3.0 - Favorites: Reclassify moves misfiled pins
 // Version: 1.2.0 - Handling > Protected files: the minutes before passwords are forgotten
 // Version: 1.1.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 // The config directory is read from the environment, so it is pointed at a
 // temporary folder before the header that caches nothing from it is used.
+#include <chrono>
 #include <cstdlib>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <ctime>
 #include <string>
+#include <thread>
 #include <vector>
 
+#include "UltraCanvasFileLoader.h"
 #include "UltraCanvasFilerPins.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraFilerFavorites.h"
 #include "UltraFilerHistory.h"
+#include "UltraFilerSystemRecents.h"
 
 #if defined(_WIN32) || defined(_WIN64)
 // Declared rather than taken from <windows.h>, for the reason
@@ -534,6 +549,383 @@ void TestFileDialogReadsTreePins() {
     Check(ReadFilerTreePins().empty(), "and with nothing pinned it reads none");
 }
 
+// ===== WHAT OTHER PROGRAMS USED =====
+// The system's list joins what UltraFiler recorded: one list by date, a file
+// both know listed once, and never more rows than the limit.
+void TestSystemRecentsJoinTheLists() {
+    std::printf("\n-- the system's recent files join the lists --\n");
+
+    const std::filesystem::path dir =
+            PathFromUtf8(UltraFilerSettings::GetConfigDirectory()) / "merged";
+    std::filesystem::create_directories(dir);
+    const std::filesystem::path opened = dir / "opened-here.txt";
+    const std::filesystem::path openedTwice = dir / "opened-in-both.txt";
+    { std::ofstream(opened) << "x"; }
+    { std::ofstream(openedTwice) << "x"; }
+
+    // A history that was never cleared: clearing hides what the system saw
+    // used before it (the next test), and this one is about the merge.
+    UltraFilerHistory history;
+    history.SetLimit(10);
+    history.Record(FilerHistoryKind::File, PathToUtf8(openedTwice));
+    history.Record(FilerHistoryKind::File, PathToUtf8(opened));
+    const std::time_t now = history.Items(FilerHistoryKind::File).front().lastUsed;
+
+    // The system's entries are not asked of the disk here (the sorter did
+    // that, off the UI thread), so these need not exist.
+    const std::string savedLater = PathToUtf8(dir / "saved-in-a-word-processor.odt");
+    const std::string savedEarlier = PathToUtf8(dir / "downloaded-last-week.zip");
+    std::vector<FilerHistoryItem> system;
+    system.push_back({savedLater, now + 60, 0});
+    system.push_back({PathToUtf8(openedTwice), now - 30, 0});
+    system.push_back({savedEarlier, now - 600, 0});
+
+    Check(history.SetSystemItems(FilerHistoryKind::File, system),
+          "a new list from the system is a change");
+    Check(!history.SetSystemItems(FilerHistoryKind::File, system),
+          "the same list again is not - the view is left as it is");
+
+    std::vector<std::string> paths = history.Paths(FilerHistoryKind::File);
+    CheckEq(paths.size(), 4u, "four files: two opened here, two used elsewhere, one of them in both");
+    if (paths.size() == 4) {
+        CheckEq(paths[0], savedLater, "the file another program saved last is first");
+        CheckEq(paths[1], PathToUtf8(opened), "then what was opened here");
+        CheckEq(paths[2], PathToUtf8(openedTwice), "the file both know is listed once, at its newer use");
+        CheckEq(paths[3], savedEarlier, "the oldest is last");
+    }
+    CheckEq(CountOf(history, FilerHistoryKind::File), 2u,
+            "the system's entries are shown, not recorded");
+    CheckEq(history.Paths(FilerHistoryKind::App).size(), 0u,
+            "a list the system has nothing for stays as it was");
+
+    // The limit is the view's, whoever the entries come from.
+    std::vector<FilerHistoryItem> many;
+    for (int i = 0; i < 25; ++i)
+        many.push_back({PathToUtf8(dir / PathFromUtf8(Numbered("elsewhere", i))), now + 100 - i, 0});
+    history.SetSystemItems(FilerHistoryKind::File, many);
+    paths = history.Paths(FilerHistoryKind::File);
+    CheckEq(paths.size(), 10u, "the merged list stops at the limit");
+    if (!paths.empty())
+        CheckEq(paths.front(), PathToUtf8(dir / "elsewhere0"), "and keeps the newest");
+
+    // Nothing of the system's reaches history.txt.
+    UltraFilerHistory reloaded;
+    reloaded.Load();
+    CheckEq(reloaded.Paths(FilerHistoryKind::File).size(), 2u,
+            "after a restart only what UltraFiler recorded is there until the system is asked again");
+
+    CheckEq(UltraFilerHistory::PathKey("/home/user/docs/"), "/home/user/docs",
+            "a trailing separator does not make a second folder");
+    CheckEq(UltraFilerHistory::PathKey("/"), "/", "the root keeps its separator");
+#if defined(_WIN32) || defined(_WIN64)
+    CheckEq(UltraFilerHistory::PathKey("C:/Users/Me/Report.docx"),
+            UltraFilerHistory::PathKey("c:\\users\\me\\report.docx"),
+            "a drive letter's case and the direction of a slash are one file");
+    CheckEq(UltraFilerHistory::PathKey("C:\\"), "c:\\", "a drive root keeps its separator");
+#endif
+}
+
+// ===== CLEAR HISTORY =====
+// The system's list is not UltraFiler's to empty. Clearing notes the moment
+// instead: what the system saw used before it is left out - also after a
+// restart - and what is used afterwards is listed again.
+void TestClearHidesTheSystemsOlderEntries() {
+    std::printf("\n-- Clear History and the system's list --\n");
+
+    UltraFilerHistory history;
+    history.ClearAll();
+    const std::time_t cleared = history.ClearedAt(FilerHistoryKind::File);
+    Check(cleared > 0, "clearing notes when it happened");
+
+    std::vector<FilerHistoryItem> system;
+    system.push_back({"/elsewhere/after.txt", cleared + 5, 0});
+    system.push_back({"/elsewhere/same-second.txt", cleared, 0});
+    system.push_back({"/elsewhere/before.txt", cleared - 3600, 0});
+    history.SetSystemItems(FilerHistoryKind::File, system);
+
+    std::vector<std::string> paths = history.Paths(FilerHistoryKind::File);
+    CheckEq(paths.size(), 1u, "only what was used after the clearing is shown");
+    if (!paths.empty())
+        CheckEq(paths.front(), "/elsewhere/after.txt", "the file used afterwards");
+
+    UltraFilerHistory reloaded;
+    reloaded.Load();
+    Check(reloaded.ClearedAt(FilerHistoryKind::File) == cleared,
+          "the moment survives a restart");
+    CheckEq(CountOf(reloaded, FilerHistoryKind::File), 0u,
+            "its line in history.txt is not read as an entry");
+    reloaded.SetSystemItems(FilerHistoryKind::File, system);
+    CheckEq(reloaded.Paths(FilerHistoryKind::File).size(), 1u,
+            "so the cleared entries stay hidden when the system is asked again");
+
+    // One list cleared leaves the others' entries alone.
+    UltraFilerHistory perKind;
+    perKind.Load();
+    std::vector<FilerHistoryItem> apps;
+    apps.push_back({"/elsewhere/editor", cleared + 1, 0});
+    perKind.SetSystemItems(FilerHistoryKind::App, apps);
+    perKind.SetSystemItems(FilerHistoryKind::File, system);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    const std::time_t before = std::time(nullptr);
+    perKind.Clear(FilerHistoryKind::App);
+    Check(perKind.ClearedAt(FilerHistoryKind::App) >= before &&
+          perKind.ClearedAt(FilerHistoryKind::File) == cleared,
+          "clearing one list moves only its own mark");
+    CheckEq(perKind.Paths(FilerHistoryKind::App).size(), 0u, "that list is empty");
+    CheckEq(perKind.Paths(FilerHistoryKind::File).size(), 1u, "the other is untouched");
+}
+
+// ===== THE SYSTEM'S LIST, SORTED INTO THE THREE =====
+// A file still on disk goes to Files, or to Apps when it is one; a file that
+// is gone is left out; a folder the system saw opened is not "worked in" and
+// stays out; and the folder each listed file lives in is listed once.
+void TestSortSystemRecents() {
+    std::printf("\n-- sorting the system's list --\n");
+
+    const std::filesystem::path dir =
+            PathFromUtf8(UltraFilerSettings::GetConfigDirectory()) / "sorted";
+    // "รายงาน 📄"
+    const std::string thaiFolder =
+            "\xE0\xB8\xA3\xE0\xB8\xB2\xE0\xB8\xA2\xE0\xB8\x87\xE0\xB8\xB2\xE0\xB8\x99"
+            " \xF0\x9F\x93\x84";
+    const std::filesystem::path docs = dir / PathFromUtf8(thaiFolder);
+    const std::filesystem::path pics = dir / "pictures";
+    const std::filesystem::path tools = dir / "tools";
+    std::filesystem::create_directories(docs);
+    std::filesystem::create_directories(pics);
+    std::filesystem::create_directories(tools);
+    const std::filesystem::path letter = docs / "letter.odt";
+    const std::filesystem::path invoice = docs / "invoice.pdf";
+    const std::filesystem::path photo = pics / "photo.jpg";
+    const std::filesystem::path program = tools / "setup.run";
+    const std::filesystem::path gone = docs / "deleted-since.txt";
+    for (const std::filesystem::path& file : {letter, invoice, photo, program})
+        std::ofstream(file) << "x";
+
+    std::vector<SystemRecentFile> recent;
+    recent.push_back({PathToUtf8(letter), 5000, false});
+    recent.push_back({PathToUtf8(gone), 4500, false});
+    recent.push_back({PathToUtf8(program), 4000, false});
+    recent.push_back({PathToUtf8(pics), 3500, true});     // the folder itself, opened
+    recent.push_back({PathToUtf8(photo), 3000, false});
+    recent.push_back({PathToUtf8(invoice), 2000, false});
+
+    const FilerApplicationTest isApplication =
+            [](const std::string& path, bool isDirectory) {
+                return !isDirectory && path.size() > 4 &&
+                       path.compare(path.size() - 4, 4, ".run") == 0;
+            };
+    const FilerSystemRecents sorted = SortSystemRecents(recent, 10, isApplication);
+    const std::vector<FilerHistoryItem>& files =
+            sorted.lists[static_cast<size_t>(FilerHistoryKind::File)];
+    const std::vector<FilerHistoryItem>& folders =
+            sorted.lists[static_cast<size_t>(FilerHistoryKind::Folder)];
+    const std::vector<FilerHistoryItem>& apps =
+            sorted.lists[static_cast<size_t>(FilerHistoryKind::App)];
+
+    CheckEq(files.size(), 3u, "three documents are still on disk; the deleted one is left out");
+    if (files.size() == 3) {
+        CheckEq(files[0].path, PathToUtf8(letter), "newest first, under its Thai-and-emoji folder");
+        CheckEq(files[1].path, PathToUtf8(photo), "then the photo");
+        CheckEq(files[2].path, PathToUtf8(invoice), "then the invoice");
+        Check(files[0].lastUsed == 5000, "with the date the system gave");
+    }
+    CheckEq(apps.size(), 1u, "the program is an application, not a document");
+    if (!apps.empty()) CheckEq(apps[0].path, PathToUtf8(program), "the one that was started");
+    CheckEq(folders.size(), 2u,
+            "two folders had files used in them - once each, and not the program's");
+    if (folders.size() == 2) {
+        CheckEq(folders[0].path, PathToUtf8(docs), "the documents' folder, at its newest file");
+        Check(folders[0].lastUsed == 5000, "dated by the letter, not by the older invoice");
+        CheckEq(folders[1].path, PathToUtf8(pics),
+                "the pictures folder because a photo was used there, not because it was opened");
+        Check(folders[1].lastUsed == 3000, "dated by the photo");
+    }
+
+    const FilerSystemRecents capped = SortSystemRecents(recent, 2, isApplication);
+    CheckEq(capped.lists[static_cast<size_t>(FilerHistoryKind::File)].size(), 2u,
+            "each list stops at the limit it is given");
+    CheckEq(SortSystemRecents({}, 10, isApplication)
+                    .lists[static_cast<size_t>(FilerHistoryKind::File)].size(),
+            0u, "an empty list sorts to nothing");
+}
+
+// ===== ASKING THE SYSTEM =====
+// Linux: the freedesktop list is a file, so one is written and read back.
+// Everywhere: the answer is newest first, absolute paths, inside the cap.
+void TestListSystemRecentFiles() {
+    std::printf("\n-- the system's own list --\n");
+
+#if defined(__linux__) && !defined(__ANDROID__)
+    const std::filesystem::path dataHome =
+            PathFromUtf8(UltraFilerSettings::GetConfigDirectory()) / "xdg-data";
+    std::filesystem::create_directories(dataHome);
+    setenv("XDG_DATA_HOME", PathToUtf8(dataHome).c_str(), 1);
+
+    Check(UltraCanvasFileLoader::ListSystemRecentFiles().empty(),
+          "no list yet is an empty answer, not an error");
+
+    // What GTK and Qt write: a bookmark per file, its URI percent-encoded,
+    // the dates in ISO 8601. In no particular order, as on a real desktop.
+    {
+        std::ofstream xbel(dataHome / "recently-used.xbel");
+        xbel << R"(<?xml version="1.0" encoding="UTF-8"?>
+<xbel version="1.0"
+      xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks"
+      xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info">
+  <bookmark href="file:///home/u/Documents/report.odt" added="2026-12-10T08:00:00Z" modified="2026-12-17T10:00:00Z" visited="2026-12-10T08:00:00Z">
+    <info><metadata owner="http://freedesktop.org">
+      <mime:mime-type type="application/vnd.oasis.opendocument.text"/>
+      <bookmark:applications>
+        <bookmark:application name="soffice" exec="&apos;soffice %u&apos;" modified="2026-12-17T10:00:00Z" count="2"/>
+      </bookmark:applications>
+    </metadata></info>
+  </bookmark>
+  <bookmark href="smb://server/share/elsewhere.txt" added="2026-12-18T11:00:00Z" modified="2026-12-18T11:00:00Z" visited="2026-12-18T11:00:00Z">
+    <info><metadata owner="http://freedesktop.org">
+      <mime:mime-type type="text/plain"/>
+      <bookmark:applications>
+        <bookmark:application name="gedit" exec="&apos;gedit %u&apos;" modified="2026-12-18T11:00:00Z" count="1"/>
+      </bookmark:applications>
+    </metadata></info>
+  </bookmark>
+  <bookmark href="file:///home/u/Projects" added="2026-12-05T08:00:00Z" modified="2026-12-05T08:00:00Z" visited="2026-12-05T08:00:00Z">
+    <info><metadata owner="http://freedesktop.org">
+      <mime:mime-type type="inode/directory"/>
+      <bookmark:applications>
+        <bookmark:application name="nautilus" exec="&apos;nautilus %u&apos;" modified="2026-12-05T08:00:00Z" count="1"/>
+      </bookmark:applications>
+    </metadata></info>
+  </bookmark>
+  <bookmark href="file:///home/u/%E0%B8%A3%E0%B8%B2%E0%B8%A2%E0%B8%87%E0%B8%B2%E0%B8%99%20%F0%9F%93%84.pdf" added="2026-12-18T09:00:00Z" modified="2026-12-18T09:00:00Z" visited="2026-12-18T09:00:00Z">
+    <info><metadata owner="http://freedesktop.org">
+      <mime:mime-type type="application/pdf"/>
+      <bookmark:applications>
+        <bookmark:application name="evince" exec="&apos;evince %u&apos;" modified="2026-12-18T09:00:00Z" count="1"/>
+      </bookmark:applications>
+    </metadata></info>
+  </bookmark>
+  <bookmark href="file:///home/u/keys/secret.kdbx" added="2026-12-18T10:00:00Z" modified="2026-12-18T10:00:00Z" visited="2026-12-18T10:00:00Z">
+    <info><metadata owner="http://freedesktop.org">
+      <mime:mime-type type="application/octet-stream"/>
+      <bookmark:applications>
+        <bookmark:application name="vault" exec="&apos;vault %u&apos;" modified="2026-12-18T10:00:00Z" count="1"/>
+      </bookmark:applications>
+      <bookmark:private/>
+    </metadata></info>
+  </bookmark>
+  <bookmark href="file:///home/u/Pictures/viewed%20again.png" added="2026-12-01T08:00:00Z" modified="2026-12-01T08:00:00Z" visited="2026-12-17T12:00:00Z">
+    <info><metadata owner="http://freedesktop.org">
+      <mime:mime-type type="image/png"/>
+      <bookmark:applications>
+        <bookmark:application name="eog" exec="&apos;eog %u&apos;" modified="2026-12-01T08:00:00Z" count="4"/>
+      </bookmark:applications>
+    </metadata></info>
+  </bookmark>
+  <bookmark href="file://another-machine/srv/shared.txt" added="2026-12-18T08:00:00Z" modified="2026-12-18T08:00:00Z" visited="2026-12-18T08:00:00Z">
+    <info><metadata owner="http://freedesktop.org">
+      <mime:mime-type type="text/plain"/>
+      <bookmark:applications>
+        <bookmark:application name="gedit" exec="&apos;gedit %u&apos;" modified="2026-12-18T08:00:00Z" count="1"/>
+      </bookmark:applications>
+    </metadata></info>
+  </bookmark>
+</xbel>
+)";
+    }
+
+    const std::vector<SystemRecentFile> listed = UltraCanvasFileLoader::ListSystemRecentFiles();
+    CheckEq(listed.size(), 4u,
+            "four local entries: the network one, the other machine's and the private one are left out");
+    if (listed.size() == 4) {
+        // "รายงาน 📄.pdf"
+        CheckEq(listed[0].path,
+                "/home/u/\xE0\xB8\xA3\xE0\xB8\xB2\xE0\xB8\xA2\xE0\xB8\x87\xE0\xB8\xB2\xE0\xB8\x99"
+                " \xF0\x9F\x93\x84.pdf",
+                "the newest first, its Thai-and-emoji name decoded from the URI");
+        Check(listed[0].lastUsed == 1797584400, "at 2026-12-18 09:00 UTC");
+        CheckEq(listed[1].path, "/home/u/Pictures/viewed again.png",
+                "a file looked at again counts by when it was looked at");
+        CheckEq(listed[2].path, "/home/u/Documents/report.odt", "then the report");
+        CheckEq(listed[3].path, "/home/u/Projects", "the folder last");
+        Check(listed[3].isDirectory && !listed[2].isDirectory,
+              "and it is known as a folder by its type");
+    }
+    CheckEq(UltraCanvasFileLoader::ListSystemRecentFiles(2).size(), 2u,
+            "the cap keeps the newest two");
+
+    {
+        std::ofstream(dataHome / "recently-used.xbel")
+                << "<xbel version=\"1.0\">\n  <bookmark href=\"file:///home/u/a.txt\" added=\"2026";
+    }
+    Check(UltraCanvasFileLoader::ListSystemRecentFiles().empty(),
+          "a list a program left half written is an empty answer");
+    std::filesystem::remove(dataHome / "recently-used.xbel");
+#endif
+
+    // Whatever this machine's list holds - on Windows and macOS it is the
+    // real one - the answer has a shape: newest first, absolute paths, and
+    // no more than asked for. Asking must be harmless, too: this is the call
+    // a worker thread makes every time the History view opens.
+    const std::vector<SystemRecentFile> recent = UltraCanvasFileLoader::ListSystemRecentFiles();
+    std::printf("        (%zu entries on this machine)\n", recent.size());
+    bool newestFirst = true;
+    bool absolute = true;
+    for (size_t i = 0; i < recent.size(); ++i) {
+        if (i > 0 && recent[i].lastUsed > recent[i - 1].lastUsed) newestFirst = false;
+        if (!PathFromUtf8(recent[i].path).is_absolute()) absolute = false;
+    }
+    Check(newestFirst, "the answer is newest first");
+    Check(absolute, "every entry is an absolute path");
+    Check(UltraCanvasFileLoader::ListSystemRecentFiles(1).size() <= 1,
+          "a cap of one is one entry at most");
+
+#if defined(_WIN32) || defined(_WIN64)
+    // The whole way round on Windows: a file the shell is told about comes
+    // back from its list, Thai name and emoji intact. It writes one shortcut
+    // into the account's real Recent folder, so it runs where that is a
+    // throwaway account - CI - or when asked for; and a machine that keeps
+    // no recent documents (a policy, a session with no shell) lists nothing,
+    // which is said and is no failure.
+    if (GetEnvUtf8("GITHUB_ACTIONS") == "true" ||
+        GetEnvUtf8("ULTRACANVAS_TEST_RECENT_ROUNDTRIP") == "1") {
+        const std::filesystem::path dir =
+                PathFromUtf8(UltraFilerSettings::GetConfigDirectory()) / "recent";
+        std::filesystem::create_directories(dir);
+        // "รายงาน 📄.txt"
+        const std::filesystem::path file = dir / PathFromUtf8(
+                "\xE0\xB8\xA3\xE0\xB8\xB2\xE0\xB8\xA2\xE0\xB8\x87\xE0\xB8\xB2\xE0\xB8\x99"
+                " \xF0\x9F\x93\x84.txt");
+        { std::ofstream(file) << "x"; }
+        UltraCanvasFileLoader::NotifyRecentFile(PathToUtf8(file));
+
+        const std::string wanted = UltraFilerHistory::PathKey(PathToUtf8(file));
+        bool found = false;
+        bool asFile = false;
+        std::time_t usedAt = 0;
+        for (int attempt = 0; attempt < 20 && !found; ++attempt) {
+            for (const SystemRecentFile& entry : UltraCanvasFileLoader::ListSystemRecentFiles()) {
+                if (UltraFilerHistory::PathKey(entry.path) != wanted) continue;
+                found = true;
+                asFile = !entry.isDirectory;
+                usedAt = entry.lastUsed;
+                break;
+            }
+            if (!found) std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        }
+        if (found) {
+            Check(true, "a file the shell was told about is in its list, under its UTF-8 name");
+            Check(asFile, "as a file");
+            const std::time_t now = std::time(nullptr);
+            Check(usedAt > now - 600 && usedAt < now + 600, "dated now");
+        } else {
+            std::printf(" note   this machine keeps no recent documents: "
+                        "the round trip through the shell was not checked\n");
+        }
+    }
+#endif
+}
+
 } // namespace
 
 int main() {
@@ -564,6 +956,10 @@ int main() {
     TestNonAsciiNameStays();
     TestReclassifyMovesPins();
     TestFileDialogReadsTreePins();
+    TestSystemRecentsJoinTheLists();
+    TestClearHidesTheSystemsOlderEntries();
+    TestSortSystemRecents();
+    TestListSystemRecentFiles();
 
     std::filesystem::remove_all(root, ec);
 

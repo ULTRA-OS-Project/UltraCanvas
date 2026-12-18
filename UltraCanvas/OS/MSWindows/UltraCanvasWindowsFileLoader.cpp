@@ -32,7 +32,11 @@
 #include <shobjidl.h>   // IShellLinkW
 
 #include <algorithm>
+#include <ctime>
+#include <cwchar>
 #include <set>
+#include <string>
+#include <vector>
 
 namespace UltraCanvas {
 

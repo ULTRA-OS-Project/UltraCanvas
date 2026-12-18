@@ -2202,6 +2202,16 @@ UltraAI's `ISpeechToText`: `RegisterUltraAISpeechTranscription()` in
 `UltraAI_UI`, a video's sound taken out with VideoFX; `GetSpeechTranscriber`
 for the one before). UltraClipboard's *Extract text* uses it.
 
+The system's own list of recently used files, both ways:
+`UltraCanvasFileLoader::NotifyRecentFile(path)` adds to it (the file dialogs
+do, for what they return), and `ListSystemRecentFiles(maxItems)` reads it -
+`SystemRecentFile` entries (path, last used, folder or file), newest first,
+of what was used in any program: the Recent folder's shortcuts on Windows,
+`recently-used.xbel` on Linux, Spotlight's "last used" on macOS, empty on
+Android, iOS and in the browser. Blocking, so called on a worker thread; the
+entries are not checked against the disk. UltraFiler's History view merges it
+with its own record.
+
 ### **4. Plug-ins for File Types**
 
 Per-format plug-ins under `UltraCanvas/Plugins/` (Charts, Diagrams, Text,
