@@ -582,6 +582,17 @@ as the read-me inside the image says.
 `Docs/UltraCanvas/UltraCanvasMacBundle.md` explains the bundle layout, the
 `Info.plist`, icons, and how web locations and aliases are handled.
 
+**One application on its own, for a download page:**
+`./package-macos.sh --dmg --store-app <App>` (UltraMail, say) cuts the
+application out of the suite with a `Contents/Frameworks/` of its own and
+puts it in a disk image of its own beside the bundle,
+`dist-store-macos/<App>-MacOS-<version>-<arch>.dmg` (`-unsigned` with
+`--no-sign`); `<version>` is the application's own, from its changelog. Its
+user drags the one app to Applications. CI makes UltraMail's on every macOS
+row it builds and uploads it as the `UltraMail-MacOS-<arch>` artifact
+(`-unsigned` off a release build): arm64 always, x86_64 when the run builds
+the Intel row (the `ci:intel` label, or a dispatch with `intel` set).
+
 An app runs on the oldest macOS that *all* of its binaries allow, and that
 includes the libraries in the suite's shared `Frameworks/`: macOS refuses to
 load a library built for a newer version than its own. Homebrew builds its
