@@ -919,6 +919,19 @@ process.
   (TGS, WebM) as its emoji.
   A video or a document sent goes with the preview picture the application
   makes (`inputThumbnail`).
+  A media message's file sits where the TDLib in use reads it. From 1.8.65
+  that is inside an object of its own (`inputPhoto`, `inputVideo`,
+  `inputDocument`, `inputVoiceNote`, the file under the same name as that
+  object, with its size, preview picture or length beside it); before, the
+  file itself is in the content. The provider picks the layout from the
+  library's version when it loads it (`Request::NestedMediaFor`, logged on
+  the debug stream), the newer one when the version cannot be read. Each
+  layout reads the other's file as missing: TDLib 1.8.69, the one the build
+  ships, answered every photo, video, file and voice note sent in the
+  earlier layout with `400 InputFile is not specified`. TDLib parses a file
+  put where it reads none, so `TelegramTdlibTests` makes each file a media
+  request names a kind TDLib does not know, in turn, and checks that the
+  request then no longer parses.
 - **Not yet:** secret chats (end-to-end encrypted; listed, marked encrypted,
   not opened), calls, e-mail sign-in, playing animated stickers, voice notes
   recorded here.
