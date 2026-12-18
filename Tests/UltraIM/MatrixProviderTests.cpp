@@ -13,6 +13,7 @@
 // python3), unless ULTRAIM_TEST_MATRIX_REQUIRED is set (CI); the nio part
 // skips without matrix-nio[e2e] in that python, unless
 // ULTRAIM_TEST_MATRIX_NIO_REQUIRED is set.
+// Version: 0.2.7 - reactions: m.reaction counted on the message per key, and taken away by a redaction
 // Version: 0.2.6 - Bob's profile picture (avatar_url) as a thumbnail on the chat, the contacts, his messages
 // Version: 0.2.5 - the group renamed, Bob kicked, invited back, and leaving it
 // Version: 0.2.4 - what can be deleted (one's own, for everyone only)
@@ -20,7 +21,7 @@
 // Version: 0.2.2 - the same in a room created unencrypted, so both paths run in one build
 // Version: 0.2.1 - a picture, a video and a file each way
 // Version: 0.2.0
-// Last Modified: 2026-11-12
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "MatrixHttp.h"
@@ -880,6 +881,48 @@ void TestEndToEnd() {
         return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == helloId &&
                e.message.text == "hello bob!" && e.message.isEdited;
     }));
+    // Reactions (m.reaction, sent here as another client of Bob's would):
+    // counted on the message per key, and gone again when redacted.
+    {
+        MatrixHttp raw;
+        raw.SetBaseUrl(hs.url);
+        UltraCanvas::JSONValue login = UltraCanvas::JSONValue::MakeObject();
+        login.Set("type", UltraCanvas::JSONValue("m.login.password"));
+        login.Set("user", UltraCanvas::JSONValue("bob"));
+        login.Set("password", UltraCanvas::JSONValue("bob-pass"));
+        MatrixResponse in = raw.Await("POST", "/_matrix/client/v3/login", &login, 15000);
+        CHECK(in.Ok());
+        raw.SetToken(in.body["access_token"].GetString());
+        const std::string thumbs = "\xF0\x9F\x91\x8D", heart = "\xE2\x9D\xA4\xEF\xB8\x8F";
+        auto react = [&](const std::string& key, const std::string& txn) {
+            UltraCanvas::JSONValue relates = UltraCanvas::JSONValue::MakeObject();
+            relates.Set("rel_type", UltraCanvas::JSONValue("m.annotation"));
+            relates.Set("event_id", UltraCanvas::JSONValue(helloId));
+            relates.Set("key", UltraCanvas::JSONValue(key));
+            UltraCanvas::JSONValue content = UltraCanvas::JSONValue::MakeObject();
+            content.Set("m.relates_to", relates);
+            MatrixResponse sent = raw.Await("PUT", "/_matrix/client/v3/rooms/" + PathSegment(dm.conversationId) +
+                                                       "/send/m.reaction/" + txn, &content, 15000);
+            CHECK(sent.Ok());
+            return sent.body["event_id"].GetString();
+        };
+        const std::string thumbsId = react(thumbs, "react-1");
+        react(heart, "react-2");
+        const std::vector<std::pair<std::string, int>> both = {{thumbs, 1}, {heart, 1}};
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == helloId &&
+                   e.message.reactions == both && e.message.text == "hello bob!";
+        }, nullptr, 30));
+        UltraCanvas::JSONValue why = UltraCanvas::JSONValue::MakeObject();
+        CHECK(raw.Await("PUT", "/_matrix/client/v3/rooms/" + PathSegment(dm.conversationId) + "/redact/" +
+                                   PathSegment(thumbsId) + "/react-3", &why, 15000).Ok());
+        const std::vector<std::pair<std::string, int>> left = {{heart, 1}};
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == helloId &&
+                   e.message.reactions == left;
+        }, nullptr, 30));
+        raw.Await("POST", "/_matrix/client/v3/logout", nullptr, 15000);
+    }
     UltraIMSendOptions o2;
     o2.clientMessageId = "alice-2";
     CHECK(alice->SendText(dm.conversationId, "oops", o2));

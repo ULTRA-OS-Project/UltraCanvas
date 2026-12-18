@@ -1,10 +1,13 @@
 // Plugins/UltraIM/zulip/ZulipProvider.cpp
 // Zulip - the streams and direct messages of a Zulip organization as UltraIM conversations
+// Version: 0.2.1 - reactions: a message's reactions (its emoji_code as the character; the organization's own
+//                  emoji as :name:) counted per emoji, and the queue's "reaction" events adding and taking
+//                  them away (a MessageUpdate)
 // Version: 0.2.0 - typing indicators both ways (POST /api/v1/typing, the queue's "typing" events; a
 //                  typist's start told again every typingRefreshMs until their stop, message or expiry); a
 //                  message deleted here before the queue's echo of it came is not received again
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "ZulipProvider.h"
@@ -22,6 +25,7 @@
 #include <charconv>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <system_error>
 
@@ -228,6 +232,57 @@ bool HasFlag(const std::vector<JSONValue>& flags, const char* flag) {
         if (f.GetString() == flag) return true;
     }
     return false;
+}
+
+// What a reaction is shown by: a Unicode emoji's character, from its
+// emoji_code ("1f44d", "1f1fa-1f1f8": the code points in hex); the
+// organization's own emoji (realm_emoji) and Zulip's (zulip_extra_emoji)
+// have none, and are shown by their name, as :name:.
+std::string ReactionEmoji(const JSONValue& reaction) {
+    const std::string name = reaction["emoji_name"].GetString();
+    const std::string code = reaction["emoji_code"].GetString();
+    if (reaction["reaction_type"].GetString("unicode_emoji") != "unicode_emoji" || code.empty())
+        return name.empty() ? std::string() : ":" + name + ":";
+    std::string out;
+    size_t at = 0;
+    while (at < code.size()) {
+        size_t end = code.find('-', at);
+        if (end == std::string::npos) end = code.size();
+        char* stop = nullptr;
+        const std::string part = code.substr(at, end - at);
+        const unsigned long cp = std::strtoul(part.c_str(), &stop, 16);
+        if (part.empty() || *stop != '\0' || cp == 0 || cp > 0x10FFFF) return ":" + name + ":";
+        if (cp < 0x80) {
+            out += static_cast<char>(cp);
+        } else if (cp < 0x800) {
+            out += static_cast<char>(0xC0 | (cp >> 6));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        } else if (cp < 0x10000) {
+            out += static_cast<char>(0xE0 | (cp >> 12));
+            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        } else {
+            out += static_cast<char>(0xF0 | (cp >> 18));
+            out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+            out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (cp & 0x3F));
+        }
+        at = end + 1;
+    }
+    return out;
+}
+
+// One reaction more (`by` 1) or less (-1) of an emoji on a message's list:
+// the most chosen first, otherwise in the order they were first left.
+void CountReaction(std::vector<std::pair<std::string, int>>& reactions, const std::string& emoji, int by) {
+    if (emoji.empty()) return;
+    auto same = std::find_if(reactions.begin(), reactions.end(), [&emoji](const auto& r) { return r.first == emoji; });
+    if (same == reactions.end()) {
+        if (by > 0) reactions.emplace_back(emoji, by);
+    } else if ((same->second += by) <= 0) {
+        reactions.erase(same);
+    }
+    std::stable_sort(reactions.begin(), reactions.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
 }
 
 std::string FormEncode(const std::vector<std::pair<std::string, std::string>>& params) {
@@ -733,7 +788,7 @@ void ZulipProvider::WaitEvents(int ms) {
 
 bool ZulipProvider::RegisterQueue() {
     const ZulipResponse r = Request("POST", "/api/v1/register",
-                                    {{"event_types", "[\"message\",\"update_message\",\"delete_message\",\"typing\"]"},
+                                    {{"event_types", "[\"message\",\"update_message\",\"delete_message\",\"typing\",\"reaction\"]"},
                                      {"apply_markdown", "false"},
                                      {"client_gravatar", "false"}},
                                     30000);
@@ -883,6 +938,29 @@ void ZulipProvider::HandleEvent(const JSONValue& event) {
         e.providerId = providerId_;
         e.conversationId = edited.conversationId;
         e.message = edited;
+        Emit(e);
+        return;
+    }
+    if (type == "reaction") {
+        // Someone's reaction left or taken back: the message, when it is
+        // here, counts again.
+        const int64_t id = event["message_id"].GetInteger();
+        const std::string emoji = ReactionEmoji(event);
+        const std::string op = event["op"].GetString();
+        if (emoji.empty() || (op != "add" && op != "remove")) return;
+        UltraIMEvent e;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            auto it = byId_.find(id);
+            if (it == byId_.end()) return;      // not shown here: read with its reactions when it is
+            CountReaction(it->second.reactions, emoji, op == "add" ? 1 : -1);
+            Chat* chat = ChatOf(it->second.conversationId);
+            if (chat && chat->hasLast && chat->last.messageId == it->second.messageId) chat->last = it->second;
+            e.message = it->second;
+        }
+        e.type = UltraIMEventType::MessageUpdate;
+        e.providerId = providerId_;
+        e.conversationId = e.message.conversationId;
         Emit(e);
         return;
     }
@@ -1271,6 +1349,7 @@ bool ZulipProvider::MessageFrom(const JSONValue& message, UltraIMMessage& out) {
     linkLines_[id] = linkLine;
     out.timestampMs = message["timestamp"].GetInteger() * 1000;
     out.isEdited = message["last_edit_timestamp"].GetInteger() > 0;
+    for (const JSONValue& r : message["reactions"].GetElements()) CountReaction(out.reactions, ReactionEmoji(r), 1);
     out.deliveryStatus = out.isOwn ? UltraIMDeliveryStatus::Sent : UltraIMDeliveryStatus::Delivered;
     return true;
 }
