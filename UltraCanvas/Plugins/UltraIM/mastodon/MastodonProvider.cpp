@@ -1,9 +1,11 @@
 // Plugins/UltraIM/mastodon/MastodonProvider.cpp
 // Mastodon - the direct messages of a Mastodon server as UltraIM conversations
+// Version: 0.1.2 - reactions: a status's favourites as a star and its emoji reactions (pleroma.emoji_reactions,
+//                  emoji_reactions; a custom emoji as :name:); a MessageUpdate when a thread's last status's change
 // Version: 0.1.1 - the accounts' pictures: avatar_static fetched into the media folder, on the chats,
 //                  contacts and messages (avatarPath, senderAvatarPath)
 // Version: 0.1.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "MastodonProvider.h"
@@ -160,6 +162,31 @@ bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out) {
     while ((n = std::fread(buffer, 1, sizeof(buffer), f)) > 0) out.insert(out.end(), buffer, buffer + n);
     std::fclose(f);
     return true;
+}
+
+// A status's reactions: its favourites as a star (Mastodon's own way to
+// like one), then the emoji reactions of Pleroma and Akkoma
+// (pleroma.emoji_reactions) or of the Mastodon forks that have them
+// (emoji_reactions) - a custom emoji, a picture with a URL, by its :name: -
+// the most chosen first.
+std::vector<std::pair<std::string, int>> ReactionsOf(const JSONValue& status) {
+    std::vector<std::pair<std::string, int>> out;
+    const auto add = [&out](const std::string& emoji, int count) {
+        if (emoji.empty() || count <= 0) return;
+        auto same = std::find_if(out.begin(), out.end(), [&emoji](const auto& e) { return e.first == emoji; });
+        if (same != out.end()) same->second += count;
+        else out.emplace_back(emoji, count);
+    };
+    add("\xE2\xAD\x90", static_cast<int>(status["favourites_count"].GetInteger(0)));
+    const JSONValue& pleroma = status["pleroma"]["emoji_reactions"];
+    const JSONValue& list = pleroma.IsArray() ? pleroma : status["emoji_reactions"];
+    for (const JSONValue& r : list.GetElements()) {
+        const std::string name = r["name"].GetString();
+        const bool custom = !r["url"].GetString().empty();
+        add(custom ? ":" + name + ":" : name, static_cast<int>(r["count"].GetInteger(0)));
+    }
+    std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    return out;
 }
 
 } // namespace
@@ -617,6 +644,7 @@ bool MastodonProvider::MessageFrom(const JSONValue& status, const std::string& k
     out.text = TextOf(status);
     out.timestampMs = ParseTime(status["created_at"].GetString());
     out.isEdited = !status["edited_at"].GetString().empty();
+    out.reactions = ReactionsOf(status);
     out.replyTo.messageId = status["in_reply_to_id"].GetString();
     out.deliveryStatus = out.isOwn ? UltraIMDeliveryStatus::Sent : UltraIMDeliveryStatus::Delivered;
     const auto media = status["media_attachments"].GetElements();
@@ -765,7 +793,18 @@ void MastodonProvider::Poll(bool first) {
                     threadsToRead.push_back({key, previous});
                     viaThread = true;
                 }
-            } else if (!first && statusId == oldHead && edited != oldEdited) {
+            } else if (!first &&
+                       ((statusId == oldHead && edited != oldEdited) ||
+                        (byId_.count(statusId) ? byId_[statusId].reactions : decltype(m.reactions)()) != m.reactions)) {
+                // Edited, or reacted to (also one of ours that became the
+                // thread's last since the last look).
+                // Its picture or file stays where it was fetched.
+                auto have = byId_.find(statusId);
+                if (have != byId_.end() && have->second.attachment.remoteUrl == m.attachment.remoteUrl) {
+                    m.attachment.localPath = have->second.attachment.localPath;
+                    m.attachment.isDownloaded = have->second.attachment.isDownloaded;
+                    m.attachment.thumbnailPath = have->second.attachment.thumbnailPath;
+                }
                 UltraIMEvent e;
                 e.type = UltraIMEventType::MessageUpdate;
                 e.providerId = providerId_;
@@ -778,7 +817,9 @@ void MastodonProvider::Poll(bool first) {
             }
             if (!viaThread) seen_.insert(statusId);
             keyOfStatus_[statusId] = key;
-            if (!byId_.count(statusId) || byId_[statusId].isEdited != m.isEdited || edited != oldEdited) byId_[statusId] = m;
+            if (!byId_.count(statusId) || byId_[statusId].isEdited != m.isEdited || edited != oldEdited ||
+                byId_[statusId].reactions != m.reactions)
+                byId_[statusId] = m;
             if (chat.lastStatusId.empty() || !IdLess(statusId, chat.lastStatusId)) {
                 if (statusId != chat.lastStatusId) changed = true;
                 chat.lastStatusId = statusId;

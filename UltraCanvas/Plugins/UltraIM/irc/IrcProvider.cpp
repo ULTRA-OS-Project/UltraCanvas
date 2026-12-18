@@ -1,8 +1,10 @@
 // Plugins/UltraIM/irc/IrcProvider.cpp
 // IRC - the channels and private messages of an IRC network as UltraIM conversations
+// Version: 0.1.2 - reactions: a TAGMSG's +draft/react / +draft/unreact on the message its +draft/reply names,
+//                  counted per emoji (each person's each emoji once); a MessageUpdate
 // Version: 0.1.1 - SignOut sets Disconnected before it answers the pending joins and whois
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "IrcProvider.h"
@@ -65,6 +67,21 @@ std::string SnippetOf(const std::string& text) {
     std::replace(s.begin(), s.end(), '\n', ' ');
     return s;
 }
+
+// A message's reactions from who reacted with what: each emoji with how
+// many chose it, the most chosen first, else in the order they came.
+std::vector<std::pair<std::string, int>> CountReactions(const std::vector<std::pair<std::string, std::string>>& who) {
+    std::vector<std::pair<std::string, int>> out;
+    for (const auto& [person, emoji] : who) {
+        auto same = std::find_if(out.begin(), out.end(), [&emoji](const auto& e) { return e.first == emoji; });
+        if (same != out.end()) ++same->second;
+        else out.emplace_back(emoji, 1);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    return out;
+}
+
+constexpr size_t kReactedMessagesCap = 5000;    // messages whose reactions are kept
 
 } // namespace
 
@@ -1500,6 +1517,37 @@ void IrcProvider::OnNick(const IrcMessage& m) {
 }
 
 void IrcProvider::OnTagmsg(const IrcMessage& m) {
+    // A reaction (+draft/react, taken back by +draft/unreact) on the message
+    // its +draft/reply names - ours from another client of ours too.
+    const std::string react = m.Tag("+draft/react"), unreact = m.Tag("+draft/unreact");
+    const std::string on = m.Tag("+draft/reply");
+    if ((!react.empty() || !unreact.empty()) && !on.empty()) {
+        const std::string target = m.Param(0);
+        const std::string id = IsChannelName(target) || IsMe(m.nick) ? Fold(target) : Fold(m.nick);
+        const std::string who = Fold(m.nick);
+        auto& list = reactors_[on];
+        const std::string emoji = !react.empty() ? react : unreact;
+        list.erase(std::remove_if(list.begin(), list.end(),
+                                  [&](const auto& x) { return x.first == who && x.second == emoji; }),
+                   list.end());
+        if (!react.empty()) list.emplace_back(who, react);
+        const std::vector<std::pair<std::string, int>> counted = CountReactions(list);
+        if (list.empty()) reactors_.erase(on);
+        if (reactors_.size() > kReactedMessagesCap) reactors_.erase(reactors_.begin());
+        Chat* chat = FindChat(id);
+        if (!chat) return;
+        for (UltraIMMessage& h : chat->history) {
+            if (h.messageId != on) continue;
+            h.reactions = counted;
+            UltraIMEvent e;
+            e.type = UltraIMEventType::MessageUpdate;
+            e.conversationId = id;
+            e.message = h;
+            Queue(e);
+            break;
+        }
+        return;
+    }
     if (IsMe(m.nick)) return;
     std::string typing = m.Tag("+typing");
     if (typing.empty()) typing = m.Tag("+draft/typing");
@@ -1790,10 +1838,13 @@ void IrcProvider::Remember(Chat& chat, const UltraIMMessage& message) {
     for (const UltraIMMessage& h : chat.history) {
         if (h.messageId == message.messageId) return;
     }
+    UltraIMMessage kept = message;
+    auto reacted = reactors_.find(message.messageId);
+    if (reacted != reactors_.end()) kept.reactions = CountReactions(reacted->second);
     // In time order (history pages arrive after newer messages).
     auto at = chat.history.end();
     while (at != chat.history.begin() && (at - 1)->timestampMs > message.timestampMs) --at;
-    chat.history.insert(at, message);
+    chat.history.insert(at, kept);
     if (chat.history.size() > kHistoryKept) chat.history.erase(chat.history.begin());
 }
 

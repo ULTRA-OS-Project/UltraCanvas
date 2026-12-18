@@ -21,6 +21,10 @@
 //     conversation whose last status changed brings every status of its
 //     threads not seen yet (a status that answers nothing starts a thread;
 //     a chat is its threads together, the newest eight read);
+//   - a status's reactions: its favourites as a star (Mastodon's own), and
+//     the emoji reactions Pleroma, Akkoma (pleroma.emoji_reactions) and some
+//     Mastodon forks (emoji_reactions) keep - a custom emoji as :name:; a
+//     change of them on a thread's last status is seen by the polling;
 //   - edit (PUT /api/v1/statuses/:id, Mastodon 4.0+), delete for everyone,
 //     read (POST /api/v1/conversations/:id/read), leave (the conversation
 //     taken off the list); no typing, read receipts, presence or calls - the
@@ -33,9 +37,10 @@
 // (http://127.0.0.1:47819/callback). The access token is kept in UltraVault;
 // credentials.accessToken signs in with one directly.
 //
+// Version: 0.1.2 - reactions: favourites (a star) and emoji reactions on a status
 // Version: 0.1.1 - the accounts' pictures fetched and shown (QueueAvatar, AvatarOf)
 // Version: 0.1.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -342,11 +342,15 @@ instead.
 
    **Reactions** that people left on a message are shown under its words,
    one small pill per emoji with how many chose it (👍 116 · ❤️ 5), the
-   pills wrapping onto a second row when there are many. A Telegram
-   channel's posts show their readers' reactions this way, Telegram's paid
-   star (⭐) first and then the most chosen; they change as people react.
-   A Premium custom emoji, which has no character of its own, is left out,
-   and ChatCube does not add reactions of its own yet.
+   most chosen first, the pills wrapping onto a second row when there are
+   many; they change as people react. Every network that has reactions
+   shows them (see the table under *The networks at a glance*): a Telegram
+   channel's posts their readers' reactions, Telegram's paid star (⭐)
+   first; a Mastodon status its favourites as ⭐ (and on Pleroma or Akkoma
+   its emoji reactions). An emoji a server made itself (a Mattermost or
+   Zulip custom emoji) shows by its name, `:partyparrot:`; a Telegram
+   Premium custom emoji is left out. ChatCube does not add reactions of its
+   own yet.
 
    A web address in a message (`https://…`, `http://…`, or one that starts
    with `www.`) is shown as a link - in the accent colour, underlined - and a
@@ -466,17 +470,17 @@ instead.
 What each network does in ChatCube - ✓ yes, – not there (the network has
 no such thing, or ChatCube does not do it yet):
 
-| Network | Sign-in | Files | Edit, delete | Replies | Typing | Read ticks | Groups | Calls | End-to-end | Search |
-|---|---|---|---|---|---|---|---|---|---|---|
-| ChatCube Direct | your key on this computer | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ voice, video | ✓ | ✓ |
-| Matrix | homeserver, user, password | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ rooms | – | ✓ encrypted rooms | ✓ |
-| Telegram | phone number, code | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | – | ✓ |
-| Mastodon | the server's page in the browser | pictures, videos, sound | ✓ | ✓ | – | – | ✓ several people | – | – | ✓ |
-| Mattermost | server, user, password (MFA) | ✓ | ✓ | ✓ threads | ✓ | – | ✓ channels | – | – | ✓ |
-| Zulip | organization, e-mail, password | ✓ | ✓ | – (quotes) | ✓ | – | ✓ stream topics | – | – | ✓ |
-| Signal | QR code (signal-cli) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | what this ChatCube saw |
-| XMPP | address, password | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ rooms | – | – (TLS to the server) | ✓ |
-| IRC | server, nickname | – | – | ✓ | ✓ | – | ✓ channels | – | – | ✓ |
+| Network | Sign-in | Files | Edit, delete | Replies | Reactions shown | Typing | Read ticks | Groups | Calls | End-to-end | Search |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ChatCube Direct | your key on this computer | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ voice, video | ✓ | ✓ |
+| Matrix | homeserver, user, password | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ rooms | – | ✓ encrypted rooms | ✓ |
+| Telegram | phone number, code | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | – | ✓ |
+| Mastodon | the server's page in the browser | pictures, videos, sound | ✓ | ✓ | favourites (⭐); emoji on Pleroma, Akkoma | – | – | ✓ several people | – | – | ✓ |
+| Mattermost | server, user, password (MFA) | ✓ | ✓ | ✓ threads | ✓ | ✓ | – | ✓ channels | – | – | ✓ |
+| Zulip | organization, e-mail, password | ✓ | ✓ | – (quotes) | ✓ | ✓ | – | ✓ stream topics | – | – | ✓ |
+| Signal | QR code (signal-cli) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | what this ChatCube saw |
+| XMPP | address, password | ✓ | ✓ | ✓ | ✓ (XEP-0444) | ✓ | ✓ | ✓ rooms | – | – (TLS to the server) | ✓ |
+| IRC | server, nickname | – | – | ✓ | ✓ (IRCv3 servers) | ✓ | – | ✓ channels | – | – | ✓ |
 
 What to type in *Add* for each: a ChatCube ID; `@name:server` (Matrix);
 `@user`, `+49 …` or a t.me link (Telegram); `@user@server` (Mastodon);

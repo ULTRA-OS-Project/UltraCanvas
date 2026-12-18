@@ -691,6 +691,12 @@ other over mDNS alone, which skips without a responder unless
   `Sent` when the server took it, `Read` when someone's read receipt covers
   it. Typing, presence of the other person in a direct chat, unread counts.
   `FetchMessages` pages older history back with `/messages`.
+- **Reactions:** the `m.reaction` events (`m.annotation`) on a message,
+  counted per key - from the sync, the history paged back and encrypted
+  rooms - fill its `reactions`, the most sent first; a redaction of one takes
+  it away, and a server that bundles the counts
+  (`unsigned.m.relations.m.annotation`) is read too. Each change is a
+  `MessageUpdate`. Reacting from here is not possible yet.
 - **Search:** one room at a time, by reading its history back (`/messages`,
   decrypted here) and matching on this device - the homeserver's own search
   cannot read an encrypted room and finds whole words only, so this gives
@@ -754,7 +760,8 @@ without one unless `ULTRAIM_TEST_MATRIX_REQUIRED` is set (CI). It sends a
 picture, a video and a file each way and reads them back byte for byte -
 through the encrypted format when vodozemac is built in, and once more
 through a room created unencrypted (`SetCreateEncrypted(false)`), so both
-paths run in one build. Its
+paths run in one build, and counts reactions another client leaves, one of
+them redacted again. Its
 encryption part checks the server holds only ciphertext, a second device
 (keys from then on, earlier ones by import), signing in again on the same
 device, and an encrypted room with
@@ -1015,6 +1022,12 @@ The provider turns that into chats:
   them, then sent; a picture received comes by itself, the rest when asked
   (`DownloadAttachment`). Mastodon takes no other file: `SendFile` with one
   answers `CapabilityMissing`.
+- **Reactions:** a status's favourites as a star (⭐ and how many,
+  Mastodon's own way to like one), and the emoji reactions Pleroma and
+  Akkoma (`pleroma.emoji_reactions`) and some Mastodon forks
+  (`emoji_reactions`) keep - a custom emoji by its `:name:`. The polling
+  sees them change on a thread's last status (a `MessageUpdate`); on an
+  older one they show when the thread is read again.
 - **Edit** (`PUT /api/v1/statuses/:id`, Mastodon 4.0+), **delete** (one's
   own, for everyone), **read** (`POST /api/v1/conversations/:id/read`),
   **leave** (the conversations taken off the list - the statuses stay).
@@ -1028,8 +1041,10 @@ OAuth that approves at once, media processed after one look): a token
 sign-in and a refused one, the browser sign-in with PKCE and the session
 kept, a chat opened before its first message, texts both ways, several
 statuses between two looks in order, a reply, an edit, a delete seen by both
-sides, a picture and a video byte for byte, a file refused, search, read, a
-group, a second thread in the same chat, leaving. Skips without python3.
+sides, reactions (a favourite and Pleroma's emoji reactions, left and
+taken back), a picture and a video byte for byte, a file refused, search,
+read, a group, a second thread in the same chat, leaving. Skips without
+python3.
 
 ## Provider: Mattermost
 
@@ -1065,6 +1080,11 @@ UltraCrypt.
   any type, uploaded with `TransferProgress` and fetched with the token;
   pictures come by themselves. The client id goes as `pending_post_id`, so
   our own post is not received back.
+- **Reactions**: a post's `metadata.reactions`, counted per emoji - its
+  Mattermost name (`+1`, `heart`, `tada`) shown as the character, a custom
+  emoji (or a name not in the provider's table) as `:name:` - the most chosen
+  first. A reaction changes the post, so the polling brings it as a
+  `MessageUpdate`.
 - **Edit, delete** (one's own, for everyone), **read**, **people** -
   `AddContact` takes `@user`, `user`, an e-mail or a user id; `CreateGroup`
   2-7 people (a group message, its title the members') - **leave** (a
@@ -1085,7 +1105,8 @@ Tests: `Tests/UltraIM/MattermostProviderTests.cpp` against
 channels, passwords, personal access tokens, an MFA user): every sign-in
 path including MFA and a session the server ended, channels and direct
 messages, several posts between two looks in order, thread replies, edit and
-delete seen by the other side, a picture, a PDF and a voice note byte for
+delete seen by the other side, reactions left and taken back (a custom emoji
+by its name), a picture, a PDF and a voice note byte for
 byte, search, unread and read, group messages, hiding and leaving. Skips
 without python3 unless `ULTRAIM_TEST_MATTERMOST_REQUIRED` is set.
 
@@ -1112,6 +1133,10 @@ without python3 unless `ULTRAIM_TEST_MATTERMOST_REQUIRED` is set.
 - **Messages**: the raw markdown (`apply_markdown=false`). An upload's link
   (`/user_uploads/...`) is the attachment - of any type, sent with
   `TransferProgress`, fetched with the key; pictures come by themselves.
+- **Reactions**: a message's `reactions`, counted per emoji - a Unicode
+  emoji's character from its `emoji_code`, the organization's own emoji and
+  Zulip's by `:name:` - the most chosen first; the event queue's `reaction`
+  events (`add`, `remove`) change them (`MessageUpdate`).
 - **Edit, delete** (one's own, for everyone), **read** (the `read` flag),
   **people** (`AddContact` an e-mail or a user id, `CreateGroup` a group
   direct message), **leave** (a topic muted, a direct message hidden on this
@@ -1128,7 +1153,8 @@ without python3 unless `ULTRAIM_TEST_MATTERMOST_REQUIRED` is set.
 Tests: `Tests/UltraIM/ZulipProviderTests.cpp` against `zulip_fake_server.py`
 (standard-library python, with a real long-poll): password and API-key
 sign-in and the session kept, direct, group direct and stream-topic
-messages both ways, edit and delete seen by the other side, uploads byte
+messages both ways, edit and delete seen by the other side, reactions
+(a flag, the organization's own emoji) left and taken back, uploads byte
 for byte, read, search, a lost event queue registered again without losing
 a message, leaving, and a shutdown that does not wait for an open long-poll.
 Skips without python3 unless `ULTRAIM_TEST_ZULIP_REQUIRED` is set.
@@ -1196,21 +1222,26 @@ signal-cli is not bundled.
   (`+4915112345678`), or their ACI when Signal gives none; a group's is
   `group:` + its id. A message's id is `<author>|<timestamp>`.
 - **News by polling** `receive`: texts, attachments, replies (quotes),
-  edits, remote deletes, delivery and read receipts, typing, and what the
-  phone sends (sync copies, `isOwn`).
+  edits, remote deletes, reactions, delivery and read receipts, typing, and
+  what the phone sends (sync copies, `isOwn`).
+- **Reactions**: a data message's `reaction` (the phone's own too, by its
+  sync copy) on the message its target author and timestamp name: one per
+  person - a new one takes the place of theirs, `isRemove` takes it back -
+  counted per emoji in the message's `reactions` (`MessageUpdate`).
 - **History**: signal-cli keeps none - `FetchMessages` and `SearchMessages`
   cover what this session received and sent.
 - **People**: `AddContact` takes an international number or a Signal
   username (`name.01`); `CreateGroup` makes a group; `LeaveConversation`
   leaves a group or hides a 1:1 chat until its next message.
-- **Not here**: calls, stickers, reactions; no upload progress (signal-cli
+- **Not here**: calls, stickers, sending reactions; no upload progress (signal-cli
   tells none).
 
 Tests: `Tests/UltraIM/SignalProviderTests.cpp` against
 `signal_fake_daemon.py` (standard-library python speaking signal-cli's
 JSON-RPC): no signal-cli (`CapabilityMissing`), linking by QR (a link that
 expires and a new one), the link kept, texts both ways and one typed on the
-phone, a reply, an edit, a remote delete, receipts, typing, a picture, a
+phone, a reply, an edit, reactions from the phones (one in place of
+another, one taken back), a remote delete, receipts, typing, a picture, a
 file and a voice note byte for byte, history and search, a group made and
 left, and a daemon the provider starts and stops itself; the proxy setting
 as Java options for every kind of setting, the daemon started again when
@@ -1310,6 +1341,11 @@ tinyxml2's, cut into elements from the TCP byte stream by `XmppSplitter`.
   markers (XEP-0333, sent by `MarkRead`), chat states (XEP-0085), edits
   (XEP-0308), retractions (XEP-0424), replies (XEP-0461), carbons
   (XEP-0280), files by HTTP File Upload (XEP-0363).
+- **Reactions** (XEP-0444): each person's set on a message (a new
+  `<reactions>` takes the place of theirs, an empty one takes them back) -
+  live, from our other clients by their carbons, and in the archive's pages
+  - counted per emoji in its `reactions` (`MessageUpdate`). In a room a
+  person is their nickname there.
 - **Kept simple**: a subscription request is approved and asked back; a
   room invitation is accepted and bookmarked.
 - **Not here**: OMEMO (messages are protected between each client and its
@@ -1327,7 +1363,8 @@ by the unanswered ping;
 SCRAM-SHA-256,
 SCRAM-SHA-1 and PLAIN (nothing kept), plain `ws://` to another computer
 refused, the WebSocket found from host-meta, the kept keys and a changed
-password, 1:1 and room messages both ways, carbons, receipts, markers,
+password, 1:1 and room messages both ways, carbons, reactions from another
+client (the set replaced, then emptied), receipts, markers,
 typing, a correction, a retraction, a reply, the archive paged and searched,
 uploads with progress, a dropped connection reconnecting. Skips without
 python3 unless `ULTRAIM_TEST_XMPP_REQUIRED` is set (the TLS parts without
@@ -1366,7 +1403,10 @@ openssl).
   this session saw); mIRC formatting removed, Latin-1 read when it is not
   UTF-8; `/me` as an ACTION; long messages split at 512 bytes (one
   `MessageUpdate` once every part has echoed); replies by `+draft/reply`,
-  typing by `+typing`, echo-message and labeled-response matched; CTCP
+  typing by `+typing`, reactions by `+draft/react` (and `+draft/unreact`)
+  on a TAGMSG with the `+draft/reply` of the message they are on - each
+  person's each emoji once, counted per emoji (`MessageUpdate`) -
+  echo-message and labeled-response matched; CTCP
   VERSION, PING, TIME, CLIENTINFO answered.
 - **People**: `AddContact` takes `#chan` (with a key), `irc:`/`irc://`
   forms, or a nick (checked by WHOIS); `CreateGroup` joins
@@ -1381,7 +1421,8 @@ one with no IRCv3): line parsing, case folding and splitting, TLS with the
 test's CA file and an untrusted certificate refused, SASL, a wrong password,
 anonymous sign-in, nicks in use, channels and private chats both ways,
 echo-message, server-time, formatting, Latin-1, ACTION, a long message
-split, a reply, typing, away, CHATHISTORY and paging, WHOIS, an invite-only
+split, a reply, reactions from another client (one taken back), typing,
+away, CHATHISTORY and paging, WHOIS, an invite-only
 channel refused, the stored session resumed, a dropped connection rejoined
 with what came meanwhile. Skips without python3 and openssl
 unless `ULTRAIM_TEST_IRC_REQUIRED` is set.

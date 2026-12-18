@@ -2,7 +2,10 @@
 """A small Mastodon in memory, for MastodonProviderTests: the part of the REST
 API the UltraIM Mastodon provider uses - app registration and OAuth (the
 consent page approves at once, as --oauth-user), the account, lookup and
-search, direct statuses (posted, read, edited, deleted, their context),
+search, direct statuses (posted, read, edited, deleted, their context,
+favourited, and reacted to with an emoji as Pleroma and Akkoma do:
+PUT / DELETE /api/v1/pleroma/statuses/<id>/reactions/<emoji>, shown in
+pleroma.emoji_reactions),
 conversations (read, removed), and media (an upload that is processed: a
 picture at once, a video or sound after one look).
 
@@ -80,6 +83,15 @@ def status_json(s):
     out = {k: v for k, v in s.items() if not k.startswith("_")}
     out["account"] = account_json(s["_author"])
     out["media_attachments"] = [media_json(MEDIA[i]) for i in s["_media"]]
+    out["favourites_count"] = len(s.get("_favourites", []))
+    reactions = []
+    for who, emoji in s.get("_reactions", []):
+        same = [r for r in reactions if r["name"] == emoji]
+        if same:
+            same[0]["count"] += 1
+        else:
+            reactions.append({"name": emoji, "count": 1, "me": False})
+    out["pleroma"] = {"emoji_reactions": reactions}
     return out
 
 
@@ -307,6 +319,28 @@ class Handler(BaseHTTPRequestHandler):
             for r in s["_recipients"]:
                 HIDDEN.discard((r, s["_thread"]))
                 UNREAD[(r, s["_thread"])] = r != user
+            return self.reply(200, status_json(s))
+        m = re.match(r"^/api/v1/statuses/(\d+)/(favourite|unfavourite)$", path)
+        if m and method == "POST":
+            s = STATUSES.get(m.group(1))
+            if not s or not visible(s, user):
+                return self.error(404, "Record not found")
+            favourites = s.setdefault("_favourites", [])
+            if m.group(2) == "favourite" and user not in favourites:
+                favourites.append(user)
+            elif m.group(2) == "unfavourite" and user in favourites:
+                favourites.remove(user)
+            return self.reply(200, status_json(s))
+        m = re.match(r"^/api/v1/pleroma/statuses/(\d+)/reactions/([^/]+)$", path)
+        if m and method in ("PUT", "DELETE"):
+            s = STATUSES.get(m.group(1))
+            if not s or not visible(s, user):
+                return self.error(404, "Record not found")
+            emoji = urllib.parse.unquote(m.group(2))
+            reactions = [r for r in s.get("_reactions", []) if r != (user, emoji)]
+            if method == "PUT":
+                reactions.append((user, emoji))
+            s["_reactions"] = reactions
             return self.reply(200, status_json(s))
         m = re.match(r"^/api/v1/statuses/(\d+)(/context)?$", path)
         if m:
