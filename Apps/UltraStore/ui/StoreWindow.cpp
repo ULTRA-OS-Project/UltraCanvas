@@ -1413,8 +1413,7 @@ void StoreWindow::RebuildDiscover() {
                 auto section = Theme::Section("usD.new", Tr("New and updated"), Tr("Fresh releases from the signed catalog, newest first."));
                 // As many columns as the window holds, each row no wider
                 // than a row reads well; numbered along the lines.
-                auto rows = MakeGrid("usD.new.rows");
-                rows->layout.SetFlexAlignItems(CSSLayout::AlignItems::Start);
+                auto rows = MakeGrid("usD.new.rows");   // the rows of a line as tall as its tallest
                 for (size_t i = 0; i < apps.size(); ++i) {
                     auto row = MakeAppRow(apps[i], "usDN" + std::to_string(i), static_cast<int>(i) + 1);
                     GridTile(row, Theme::kCardWidth + 100.0f, Theme::kCardWidth + 260.0f);
