@@ -1996,19 +1996,20 @@ namespace UltraCanvas {
         // Spreadsheet-shaped preview lines ('\t' between the cells) drawn as
         // a grid in `inner`, `rows` rows of `lineH` in the context's current
         // font. A column is as wide as its longest value asks (at most
-        // kMaxCellChars characters), the columns together as wide as the
-        // page. Squeezed, a column keeps kMinCellChars characters - or all
-        // of a narrower content; a column that cannot get that is left out
-        // with those after it, so a small tile shows fewer columns rather
-        // than one letter of every one. A value runs on over the empty cells
-        // to its right. Grid lines
+        // kMaxCellChars characters); spare room is shared out so the columns
+        // fill the page. Columns too many for the page keep their widths
+        // from the left and the last one is cut at the edge - only if it
+        // still shows kMinCellChars characters (or all of a narrower
+        // content), otherwise it is left out with those after it, so a small
+        // tile shows fewer columns rather than one letter of every one. A value runs on over the empty cells
+        // to its right, the column lines it crosses left out. Grid lines
         // sit on whole pixels and every value is centred in its row and
         // clipped to its cell, so no value runs over a line.
         void DrawPreviewCellGrid(IRenderContext* ctx, const Rect2Dd& inner,
                                  const std::vector<std::string>& lines, size_t rows,
                                  double lineH, const Color& ink, const Color& inkMuted) {
             constexpr size_t kMinCellChars = 6;
-            constexpr size_t kMaxCellChars = 16;
+            constexpr size_t kMaxCellChars = 10;   // a date: "26.02.2026"
             rows = std::min(rows, lines.size());
             std::vector<std::vector<std::string>> cells(rows);
             size_t columns = 0;
@@ -2030,35 +2031,43 @@ namespace UltraCanvas {
             const double charW = std::max(1.0, ctx->GetTextLineWidth("0000000000") / 10.0);
             const double pad = 4.0;   // 2 px either side of a value
             // What each column asks (its widest value) and the least it gets.
+            // A value is measured, not counted: "26.02.2026" is narrower
+            // than ten digits, and a column sized by count cut it. The last
+            // value of a row that ends before the last column runs on over
+            // the empty cells after it (below), so it does not widen its
+            // column - a title in A1 leaves column A as wide as the table
+            // under it.
             std::vector<double> want(columns, charW + pad), least(columns);
             for (const auto& row : cells) {
+                size_t lastValue = row.size();
+                for (size_t c = row.size(); c-- > 0;)
+                    if (!row[c].empty()) { lastValue = c; break; }
                 for (size_t c = 0; c < row.size(); ++c) {
-                    size_t chars = 0;
-                    for (unsigned char b : row[c]) chars += (b & 0xC0) != 0x80;
-                    chars = std::min(std::max<size_t>(chars, 1), kMaxCellChars);
-                    want[c] = std::max(want[c], chars * charW + pad);
+                    if (row[c].empty()) continue;
+                    if (c == lastValue && c + 1 < columns) continue;
+                    const double w = std::min<double>(ctx->GetTextLineWidth(row[c]),
+                                                      kMaxCellChars * charW);
+                    want[c] = std::max(want[c], std::ceil(w) + pad);
                 }
             }
             for (size_t c = 0; c < columns; ++c)
                 least[c] = std::min(want[c], kMinCellChars * charW + pad);
-            // As many columns as their least lets fit, at least one.
+            // As in a sheet the columns keep their widths from the left; the
+            // last one shown is cut at the page's edge, and only if it still
+            // gets its least (a column that would not is left out, with
+            // those after it).
             size_t shown = 0;
-            double leastSum = 0, wantSum = 0;
-            while (shown < columns && (shown == 0 || leastSum + least[shown] <= inner.width)) {
-                leastSum += least[shown];
-                wantSum += want[shown];
+            double used = 0;
+            while (shown < columns && (shown == 0 || used + least[shown] <= inner.width)) {
+                used += want[shown];
                 ++shown;
             }
-            std::vector<double> width(shown);
-            if (wantSum <= inner.width) {
-                for (size_t c = 0; c < shown; ++c) width[c] = want[c] * inner.width / wantSum;
+            std::vector<double> width(want.begin(), want.begin() + static_cast<long>(shown));
+            if (used <= inner.width) {
+                // Room to spare: every column a share of it.
+                for (double& w : width) w *= inner.width / used;
             } else {
-                // Every column keeps its least; what is left goes to the
-                // columns by how much more they ask.
-                const double spare = std::max(0.0, inner.width - leastSum);
-                const double more = wantSum - leastSum;
-                for (size_t c = 0; c < shown; ++c)
-                    width[c] = least[c] + (more > 0 ? (want[c] - least[c]) * spare / more : 0.0);
+                width.back() = std::max(1.0, inner.width - (used - want[shown - 1]));
             }
             std::vector<int> edge(shown + 1);
             double x = inner.x;
@@ -2072,31 +2081,50 @@ namespace UltraCanvas {
             for (size_t r = 0; r <= rows; ++r)
                 rowTop[r] = static_cast<int>(std::lround(inner.y + r * lineH));
 
+            // Where each value ends: as in a sheet, it runs on over the empty
+            // cells to its right (a title row over the table below it), and
+            // the column lines it crosses are left out in its row.
+            std::vector<std::vector<size_t>> spanEnd(rows, std::vector<size_t>(shown));
+            std::vector<std::vector<bool>> crossed(rows, std::vector<bool>(shown + 1, false));
+            for (size_t r = 0; r < rows; ++r) {
+                for (size_t c = 0; c < shown; ++c) {
+                    size_t end = c + 1;
+                    if (c < cells[r].size() && !cells[r][c].empty()) {
+                        while (end < shown && (end >= cells[r].size() || cells[r][end].empty())) ++end;
+                        // Only as far as the value reaches.
+                        const int reach = edge[c] + 3 + ctx->GetTextLineWidth(cells[r][c]);
+                        size_t last = c + 1;
+                        while (last < end && edge[last] < reach) ++last;
+                        end = last;
+                        for (size_t k = c + 1; k < end; ++k) crossed[r][k] = true;
+                    }
+                    spanEnd[r][c] = end;
+                }
+            }
+
             ctx->SetStrokePaint(Color(0, 0, 0, 28));
             ctx->SetStrokeWidth(1.0f);
-            for (size_t c = 1; c < shown; ++c)
-                ctx->DrawLine(Point2Dd(edge[c] + 0.5, rowTop[0]),
-                              Point2Dd(edge[c] + 0.5, rowTop[rows]));
+            for (size_t r = 0; r < rows; ++r)
+                for (size_t c = 1; c < shown; ++c)
+                    if (!crossed[r][c])
+                        ctx->DrawLine(Point2Dd(edge[c] + 0.5, rowTop[r]),
+                                      Point2Dd(edge[c] + 0.5, rowTop[r + 1]));
             for (size_t r = 1; r <= rows; ++r)
                 ctx->DrawLine(Point2Dd(edge[0], rowTop[r] - 0.5),
                               Point2Dd(edge[shown], rowTop[r] - 0.5));
 
-            const int textH = ctx->GetTextLineHeight("Ag");
             const auto measure = [ctx](const std::string& t) { return ctx->GetTextLineWidth(t); };
             for (size_t r = 0; r < rows; ++r) {
                 const int top = rowTop[r];
                 const int height = rowTop[r + 1] - top - 1;   // above the row's line
-                const double ty = top + (height - textH) / 2.0;
+                // Capitals centred in the row, the same in every font.
+                const int ty = ctx->TextTopCentredOnCaps(Rect2Dd(edge[0], top, 1, height));
                 ctx->SetTextPaint(r == 0 ? ink : inkMuted);
                 for (size_t c = 0; c < shown && c < cells[r].size(); ++c) {
                     const std::string& value = cells[r][c];
                     if (value.empty()) continue;
-                    // As in a sheet, a value runs on over the empty cells
-                    // to its right (a title row over the table below it).
-                    size_t end = c + 1;
-                    while (end < shown && (end >= cells[r].size() || cells[r][end].empty())) ++end;
                     const int left = edge[c] + 1;
-                    const int cellW = edge[end] - left;
+                    const int cellW = edge[spanEnd[r][c]] - left;
                     if (cellW < 3) continue;
                     // Cut, not ellipsized: in a tile-sized grid the "…"
                     // would be all that is left of the value.
@@ -2133,7 +2161,9 @@ namespace UltraCanvas {
             const Rect2Dd page((pw - pageW) / 2.0, 1.0, pageW, pageH);
             ctx->DrawFilledRectangle(page, Colors::White, 1.0f, Color(170, 170, 170, 255));
             const double margin = std::max(2.0, pageW * 0.08);
-            const double fontSize = std::max(4.0, pageH / 16.0);
+            // A grid takes the smaller type of a sheet, so a few columns fit
+            // across the page as they do on a tile.
+            const double fontSize = std::max(4.0, pageH / (tabular ? 24.0 : 16.0));
             const double lineHeight = fontSize * 1.3;
             ctx->ClipRect(Rect2Dd(page.x + margin, page.y + margin, page.width - 2 * margin,
                                   page.height - 2 * margin));
