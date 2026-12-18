@@ -17,6 +17,7 @@
   - [Transparent Decompression](#transparent-decompression)
   - [Runtime Format Inventory](#runtime-format-inventory)
   - [A Dialog's File Types](#a-dialogs-file-types)
+  - [The System's Recent Files](#the-systems-recent-files)
   - [Extensible Plugin Architecture](#extensible-plugin-architecture)
 - [Supported Formats](#supported-formats)
 - [Why FileLoader?](#why-fileloader)
@@ -533,6 +534,56 @@ whose platform backend reads only MP4, MOV and 3GP. The other way round, it
 hands its engine the framework's image reader (`UCImageRaster`, through
 `VideoFX_SetPictureReader`) for the picture types FileLoader reads and FFmpeg
 does not open whole, so a phone's HEIC comes in as the whole photo.
+
+### The System's Recent Files
+Every desktop keeps a list of the files its user worked with lately, whatever
+the program: Explorer's *Recent* on Windows, the *Recent* view of a Linux
+file manager, Finder's *Recents*. FileLoader writes to it and reads it.
+
+`NotifyRecentFile(path)` tells the system a file was used - the Open and Save
+dialogs do it for what they return, unless the options say
+`SetRegisterAsRecent(false)`. `ListSystemRecentFiles(maxItems)` is the other
+direction: what the list holds, newest first, as `SystemRecentFile` entries
+(`path`, `lastUsed` in seconds since the epoch, `isDirectory`). That is what
+an application's own history cannot know - a document saved from a word
+processor, a download, a picture a messenger wrote:
+
+| Platform | Where the list comes from |
+|---|---|
+| Windows | the shortcuts of the Recent folder (`FOLDERID_Recent`), which Explorer's *Home > Recent* is drawn from; the folders opened in Explorer are among them, with `isDirectory` set |
+| Linux | the freedesktop list, `recently-used.xbel` under `$XDG_DATA_HOME`, which GTK, Qt / KDE and the file managers write; entries a program marked private are left out |
+| macOS | Spotlight's "last used" date of the last 90 days, the query behind Finder's *Recents*; applications are listed as they were started |
+| Android, iOS, the browser | no such list: the answer is empty |
+
+The call reads a folder of shortcuts, parses a file or asks Spotlight, so it
+blocks: make it on a worker thread and hand the answer to the UI thread. An
+entry is what the list says, not what the disk holds - its file may have been
+moved or deleted, or sit on a share that is gone - so check it before showing
+it, on that same worker: a share that is gone answers slowly.
+
+<!-- doc-check: void ShowRecent(const std::vector<std::string>& paths); -->
+```cpp
+#include "UltraCanvasFileLoader.h"
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasPathUtf8.h"
+#include <filesystem>
+#include <thread>
+
+std::thread([]() {
+    std::vector<std::string> paths;
+    for (const SystemRecentFile& entry : UltraCanvasFileLoader::ListSystemRecentFiles(50)) {
+        std::error_code ec;
+        if (entry.isDirectory) continue;                               // files only
+        if (!std::filesystem::exists(PathFromUtf8(entry.path), ec) || ec) continue;
+        paths.push_back(entry.path);
+    }
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+        app->PostToUIThread([paths]() { ShowRecent(paths); });
+}).detach();
+```
+
+UltraFiler's History view is filled this way: its own record of what was
+opened through it, merged with this list (`Apps/UltraFiler/UltraFilerSystemRecents.h`).
 
 ### Extensible Plugin Architecture
 Add support for proprietary or specialized graphics formats without modifying

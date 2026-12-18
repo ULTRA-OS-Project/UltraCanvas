@@ -65,6 +65,12 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.64.0 - a drawing program's own document (a .xar, a .cdr, a CAD drawing, a layered
+//                  image) starts the program registered for it instead of UltraViewer, when
+//                  "Start the registered program" is chosen (OpenInUltraViewer, UltraFilerOpenRules.h)
+// Version: 1.63.0 - the History lists what was used in other programs: the system's own recent
+//                  files, read on a worker thread and merged with the recorded lists
+//                  (RefreshSystemRecents, UltraFilerSystemRecents.h)
 // Version: 1.62.0 - a drive card on the Computer page has a context menu: Open, Open in new tab,
 //                  Copy path, Pin, Safely remove (USB sticks, cards, external disks), Eject (RAM
 //                  discs), Configure / Remove (remote drives), Open prompt, Attributes, Refresh
@@ -211,7 +217,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -1252,6 +1258,42 @@ namespace {
 #endif
     }
 
+    // The extensions (lowercase, no dot) of what is started rather than
+    // opened: programs, scripts the system runs, installers and packages.
+    bool IsApplicationExtension(const std::string& extension) {
+        static const char* const kAppExtensions[] = {
+            "exe", "msi", "com", "bat", "cmd", "appimage", "desktop",
+            "app", "apk", "deb", "rpm", "flatpakref", "snap", "run"};
+        for (const char* ext : kAppExtensions)
+            if (extension == ext) return true;
+        return false;
+    }
+
+    // The same question for an entry of the system's own recent-files list
+    // (UltraFilerSystemRecents.h): a path with no FilerEntry behind it, asked
+    // on a worker thread. Answered by the name - a bundle that is an
+    // application, one of the extensions above - and on the Unixes by the
+    // execute bit of a file with no extension. Not on Windows, where every
+    // file reads as executable and a "LICENSE" would be filed as a program.
+    bool IsApplicationPath(const std::string& path, bool isDirectory) {
+        if (isDirectory) return IsLaunchableBundlePath(path);
+        std::string extension = PathToUtf8(PathFromUtf8(path).extension());
+        if (!extension.empty() && extension.front() == '.') extension.erase(0, 1);
+        for (char& c : extension)
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        if (IsApplicationExtension(extension)) return true;
+#if defined(_WIN32) || defined(_WIN64)
+        return false;
+#else
+        if (!extension.empty()) return false;
+        std::error_code ec;
+        const fs::perms p = fs::status(UltraCanvas::PathFromUtf8(path), ec).permissions();
+        if (ec) return false;
+        return (p & (fs::perms::owner_exec | fs::perms::group_exec |
+                     fs::perms::others_exec)) != fs::perms::none;
+#endif
+    }
+
     bool IsApplicationEntry(const FilerEntry& e) {
         if (IsLaunchableBundle(e)) return true;
         if (e.isDirectory) return false;
@@ -1260,11 +1302,7 @@ namespace {
         // is), one to a document does not.
         if (e.isShortcut) return e.category == FilerFileCategory::Executable;
         if (e.category == FilerFileCategory::Executable) return true;
-        static const char* const kAppExtensions[] = {
-            "exe", "msi", "com", "bat", "cmd", "appimage", "desktop",
-            "app", "apk", "deb", "rpm", "flatpakref", "snap", "run"};
-        for (const char* ext : kAppExtensions)
-            if (e.extension == ext) return true;
+        if (IsApplicationExtension(e.extension)) return true;
         if (!e.extension.empty()) return false;
         std::error_code ec;
         const fs::perms p = fs::status(UltraCanvas::PathFromUtf8(e.path), ec).permissions();
@@ -1693,7 +1731,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     folderPreview->SetActivateOpensWithDefaultApp(true);
     // A double-click in the pane opens the file with the system's program -
     // except a picture, audio file or video, which goes to UltraViewer the
-    // way it does in the main display (Settings > Handling > Opening files).
+    // way it does in the main display (Settings > Handling > Opening files;
+    // a drawing program's own document goes to that program there, and so
+    // here).
     // An installed onFileActivated takes over from the widget's own launch,
     // so the rest is handed back to it - a macOS application bundle (a
     // directory the widget activates rather than enters) included.
@@ -1755,6 +1795,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // list longer than the limit allows is then trimmed as the file is read,
     // rather than after the first entry is recorded into it.
     history.Load();
+    // What other programs used lately is the system's to say, and is asked
+    // now, in the background, so the History view has it when it first opens.
+    RefreshSystemRecents();
     favorites.Load();
     // Applications pinned before FavoriteKindOf knew them are filed under
     // Folders: move them to Apps, where the heart toggle now looks for them
@@ -2246,20 +2289,26 @@ bool UltraFilerWindow::HasRegisteredApplication(const std::string& path) {
 bool UltraFilerWindow::OpenInUltraViewer(const FilerEntry& entry) {
     if (!settings.mediaOpensInUltraViewer) return false;
     if (entry.isDirectory || entry.isShortcut) return false;
-    switch (entry.category) {
-        case FilerFileCategory::Image:
-        case FilerFileCategory::Vector:
-        case FilerFileCategory::Audio:
-        case FilerFileCategory::Video:
-            break;
-        default:
-            return false;
-    }
+    // A picture, an audio file or a video - or a drawing program's own
+    // document, which is a different thing to open (UltraFilerOpenRules.h).
+    const FilerMediaUse use = MediaUseOf(entry.category, entry.extension);
+    if (use == FilerMediaUse::NotMedia) return false;
     // Only a file on the disk: an entry inside an archive or on a remote
     // drive is a path no other program can open - those stay with the
     // preview, which reads them itself.
     std::error_code ec;
     if (!fs::is_regular_file(UltraCanvas::PathFromUtf8(entry.path), ec) || ec)
+        return false;
+    // A Xara, CorelDRAW or CAD drawing, a layered image: worked on, in the
+    // program this system opens it with. With "Start the registered program"
+    // chosen that program comes first - the callers start it once this says
+    // no - and the viewer shows the file only when nothing is registered for
+    // it. The registered program is asked for only where the answer decides
+    // something: it is a cache read, but one a photo has no use for.
+    const bool hasProgram = use == FilerMediaUse::WorkedOn &&
+                            settings.doubleClickOpensRegisteredApp &&
+                            HasRegisteredApplication(entry.path);
+    if (!UltraViewerTakes(use, true, settings.doubleClickOpensRegisteredApp, hasProgram))
         return false;
 
     std::string error;
@@ -7940,7 +7989,9 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
         // Settings > Handling > Opening files: pictures, audio and video go to
         // UltraViewer first - ahead of the registered program and of the
         // preview. Falls through when UltraViewer is off, missing, or the
-        // entry is not a media file on the disk.
+        // entry is not a media file on the disk - and for a drawing program's
+        // own document (a .xar, a .cdr, a layered image) that has a
+        // registered program, which is started just below.
         if (OpenInUltraViewer(entry)) return;
         if (settings.doubleClickOpensRegisteredApp) {
             std::error_code ec;
@@ -8420,6 +8471,65 @@ void UltraFilerWindow::RefreshHistoryTabs() {
     for (int i = 0; i < HistoryTabCount; ++i) {
         if (historyFilers[i]) historyFilers[i]->ShowFileList(history.Paths(kinds[i]));
     }
+    // The lists above hold what the system said the last time it was asked;
+    // what was used in another program since then arrives in a moment.
+    RefreshSystemRecents();
+}
+
+void UltraFilerWindow::RefreshSystemRecents() {
+    // One reading at a time; a request made during one is served when it
+    // lands, so the newest state of the system's list is what ends up shown.
+    if (systemRecentBusy) {
+        systemRecentPending = true;
+        return;
+    }
+    systemRecentBusy = true;
+
+    auto alive = probeAlive;
+    const size_t limit = history.Limit();
+    // Detached, not joined at shutdown: an entry on a share that is gone can
+    // hold the system up for many seconds, and closing the window must not
+    // wait for that. The thread reaches the window only through
+    // PostToUIThread, guarded by the alive flag.
+    std::thread([this, alive, limit]() {
+        FilerSystemRecents sorted;
+        try {
+            // More than one list's worth is asked for: entries whose file is
+            // gone fall out, and the applications share the count.
+            sorted = SortSystemRecents(
+                    UltraCanvasFileLoader::ListSystemRecentFiles(limit * 3 + 100),
+                    limit, IsApplicationPath);
+        } catch (const std::exception&) {
+            // An exception leaving a std::thread ends the process; a reading
+            // that failed is a reading with nothing to add.
+            sorted = FilerSystemRecents();
+        }
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        auto result = std::make_shared<FilerSystemRecents>(std::move(sorted));
+        app->PostToUIThread([this, alive, result]() {
+            if (!alive->load()) return;   // window destroyed meanwhile
+            systemRecentBusy = false;
+            static const FilerHistoryKind kinds[HistoryTabCount] = {
+                FilerHistoryKind::File, FilerHistoryKind::Folder, FilerHistoryKind::App};
+            bool changed = false;
+            for (int i = 0; i < HistoryTabCount; ++i) {
+                // Only a list that differs is shown again: showing one
+                // scrolls it back to its top and drops its selection.
+                if (!history.SetSystemItems(
+                            kinds[i], std::move(result->lists[static_cast<size_t>(kinds[i])])))
+                    continue;
+                changed = true;
+                if (historyShown && historyFilers[i])
+                    historyFilers[i]->ShowFileList(history.Paths(kinds[i]));
+            }
+            if (changed && historyShown) UpdateStatusBar();
+            if (systemRecentPending) {
+                systemRecentPending = false;
+                RefreshSystemRecents();
+            }
+        });
+    }).detach();
 }
 
 void UltraFilerWindow::RecordEntryInHistory(const FilerEntry& entry) {
