@@ -162,9 +162,11 @@ on:
 # that builds nothing (the gate's `if`), in a group of its own: until
 # 2026-12-16 it shared the branch's group and cancelled the pull request's
 # build in progress, which then started again from nothing. The Build reads
-# `ci:distro`, `ci:macos-intel` (called `ci:intel` until 2026-12-19, named
-# now as the one-row dispatch input is; the label was renamed on GitHub, so
-# the pull requests that carried it carry the new name) and the `ci:<app>` of
+# `ci:distro`, the one-row labels `ci:macos-arm64`, `ci:macos-intel`
+# (called `ci:intel` until 2026-12-19, named now as the one-row dispatch input
+# is; the label was renamed on GitHub, so the pull requests that carried it
+# carry the new name), `ci:linux-x86_64`, `ci:linux-arm64`,
+# `ci:windows-x86_64`, `ci:windows-arm64`, and the `ci:<app>` of
 # .github/ci-apps.json, so a
 # new `ci:<app>` needs nothing here; a new label for another workflow joins
 # the two named here (and the gate's `if`).
@@ -331,6 +333,8 @@ jobs:
           ALL_ROWS: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:distro') }}
           WITH_INTEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:macos-intel') || inputs.intel == true }}
           WITH_WINDOWS_ARM: ${{ contains(github.event.pull_request.labels.*.name, 'ci:distro') || inputs.release == true || inputs.windows_arm == true }}
+          # The pull request's labels, for the one-row labels (below).
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           # The rows a dispatch picked (see run-name), or the warm-up's one.
           PICKED: ${{ github.event_name == 'schedule' && ' macos-intel' || format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '') }}
         run: |
@@ -374,7 +378,7 @@ jobs:
           # which main and ci:distro add; Windows ARM, which a release
           # dispatch, ci:distro or the `windows_arm` input adds; and the
           # Intel row, which only ci:macos-intel or the `intel` input adds (see
-          # above).
+          # above). Each row's own label adds it too (below).
           standard = {"ubuntu-22.04", "windows-latest", "macos-15"}
           keep = set(standard)
           if sys.argv[1] == "true":
@@ -389,6 +393,20 @@ jobs:
               keep.add("windows-11-arm")
           if sys.argv[2] == "true":
               keep.add("macos-15-intel")
+          # The one-row labels, named as the dispatch's one-row inputs:
+          # each ADDS its row to a pull request's build (ci:macos-intel the
+          # Intel row, ci:linux-arm64 Linux arm64 without the rest of
+          # ci:distro, ci:macos-arm64 macOS arm64 on a pull request that
+          # changes only catalogues). A pull request's standard rows are
+          # what it is checked against, so a label never takes one away;
+          # ci:linux-x86_64 and ci:windows-x86_64 name rows it always builds.
+          by_label = {"ci:macos-arm64": "macos-15", "ci:macos-intel": "macos-15-intel",
+                      "ci:linux-x86_64": "ubuntu-22.04", "ci:linux-arm64": "ubuntu-22.04-arm",
+                      "ci:windows-x86_64": "windows-latest", "ci:windows-arm64": "windows-11-arm"}
+          import os
+          for label in json.loads(os.environ.get("LABELS") or "[]") or []:
+              if label in by_label:
+                  keep.add(by_label[label])
           # The scheduled cache warm-up (the Intel row), or a dispatch with
           # one-row inputs set: those rows and nothing else. Their left-out
           # rows are not reported either (build-skipped).
@@ -457,7 +475,7 @@ jobs:
   # request. Branch protection knows the rows by their names
   # (`build (<os>, Release)`), and a required one that never reports holds
   # the pull request back for good; this one says "skipped - add ci:distro"
-  # (or ci:macos-intel) instead. The Intel and Windows ARM rows report so on main
+  # (or the row's own label, ci:macos-intel, ci:linux-arm64, ...) instead. The Intel and Windows ARM rows report so on main
   # too. It builds
   # nothing, and it runs only where rows were left out.
   build-skipped:
@@ -477,11 +495,11 @@ jobs:
           if [ "${{ matrix.os }}" = macos-15-intel ]; then
             echo "::notice::${{ matrix.os }} is built only when asked for - label the pull request ci:macos-intel (or dispatch with intel set) to build it."
           elif [ "${{ matrix.os }}" = macos-15 ]; then
-            echo "::notice::${{ matrix.os }} is left out of a pull request that changes only locale catalogues and changelog fragments - add the label ci:distro to build it here."
+            echo "::notice::${{ matrix.os }} is left out of a pull request that changes only locale catalogues and changelog fragments - add the label ci:macos-arm64 (or ci:distro) to build it here."
           elif [ "${{ matrix.os }}" = windows-11-arm ]; then
-            echo "::notice::${{ matrix.os }} is built on release dispatches and on a pull request labelled ci:distro (or a dispatch with windows_arm set) - add the label to build it here."
+            echo "::notice::${{ matrix.os }} is built on release dispatches and on a pull request labelled ci:windows-arm64 or ci:distro (or a dispatch with windows_arm set) - add a label to build it here."
           else
-            echo "::notice::${{ matrix.os }} is built on main and on a pull request labelled ci:distro - add the label to build it here."
+            echo "::notice::${{ matrix.os }} is built on main and on a pull request labelled ci:linux-arm64 or ci:distro - add a label to build it here."
           fi
 
   build:

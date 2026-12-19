@@ -532,7 +532,13 @@ for `ci:distro` when a change touches what only those rows would catch - a
 platform layer, the packaging, a bundled library, or code that behaves
 differently by platform (rule 8 of *Branch and pull-request rules*) - with
 `ci:macos-intel` as well where it touches macOS, and add `ci:distro` when the
-user asks for a "distro build" with a pull request. A left-out row reports
+user asks for a "distro build" with a pull request. One row alone is its
+own label, named as the dispatch's one-row inputs: `ci:macos-arm64`,
+`ci:macos-intel`, `ci:linux-x86_64`, `ci:linux-arm64`, `ci:windows-x86_64`,
+`ci:windows-arm64` - each ADDS its row to the pull request's build (Linux
+arm64 without Windows ARM, say, or macOS arm64 on a catalogue-only pull
+request) and never takes a standard row away; the x86_64 Linux and Windows
+ones name rows a pull request always builds. A left-out row reports
 under its own name, so a required check never waits on it - and it reports
 **success** after a few seconds, with a notice that it was not built: a
 green row is not a build unless it ran for minutes.
@@ -1538,7 +1544,8 @@ For assistants:
    `ci:distro` label, Windows ARM only on a release dispatch or with
    `ci:distro`, and macOS Intel only with the `ci:macos-intel`
    label (or a dispatch with `intel` set) - not on `main` either (*Building
-   and testing*). Add `ci:distro` when you open the PR (or right after -
+   and testing*). Each row also has a label of its own that adds it alone
+   (`ci:linux-arm64`, `ci:windows-arm64`, `ci:macos-arm64`, ...). Add `ci:distro` when you open the PR (or right after -
    adding it starts a run with those rows), and `ci:macos-intel` as well when the
    change touches macOS, whenever the change:
 

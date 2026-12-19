@@ -16,3 +16,9 @@
 - **CI: the `ci:intel` label is now `ci:macos-intel`**, named as the
   `macos-intel` dispatch input is. The label was renamed on GitHub, so a pull
   request that carried it carries the new name.
+- **CI: a label per row.** `ci:macos-arm64`, `ci:macos-intel`,
+  `ci:linux-x86_64`, `ci:linux-arm64`, `ci:windows-x86_64` and
+  `ci:windows-arm64`, named as the one-row dispatch inputs, each add their row
+  to a pull request's build - Linux arm64 without the Windows ARM row
+  `ci:distro` brings along, say. A label never takes away a row a pull request
+  always builds.
