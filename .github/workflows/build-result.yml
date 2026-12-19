@@ -123,8 +123,10 @@ jobs:
     # Not for build.yml's scheduled Intel cache warm-up: it builds one row of
     # main's head, and as that commit's newest Build run it would set the
     # commit's "Build result" from that row alone - green over a push build
-    # that failed. The push's run speaks for the commit.
-    if: github.event.workflow_run.event != 'schedule'
+    # that failed. The push's run speaks for the commit. A dispatch with
+    # build.yml's `intel_only` input builds that one row as well, and is
+    # left out the same way (build.yml names such a run so).
+    if: github.event.workflow_run.event != 'schedule' && github.event.workflow_run.display_title != 'Build - macOS Intel only'
     runs-on: ubuntu-22.04   # the pool the build legs use (see build.yml)
     timeout-minutes: 5      # seconds of API calls; a hung call must not hold the run's next event
     steps:
@@ -170,7 +172,8 @@ jobs:
             newest_id=$(gh api \
               "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?head_sha=$SHA&per_page=100" \
               --jq '.workflow_runs' | jq -r --argjson own "$event_run" '
-                [ ([ .[] | select(.id != $own.id and .event != "schedule") ]
+                [ ([ .[] | select(.id != $own.id and .event != "schedule"
+                                           and .display_title != "Build - macOS Intel only") ]
                    + [ first(.[] | select(.id == $own.id
                                           and (.run_attempt > $own.run_attempt
                                                or (.run_attempt == $own.run_attempt
