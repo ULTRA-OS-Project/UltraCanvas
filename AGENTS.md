@@ -504,7 +504,7 @@ a release build it builds and tests but skips its half-hour installer, the
 MSIX and UltraCanvasStart. The sixth, macOS Intel, is not built on main
 either, only when asked for: a pull request labelled `ci:intel`, or a Build dispatch
 with its `intel` input (a release dispatch with it set is the only release
-that carries x86_64 macOS archives). A Build dispatch with `intel_only` builds
+that carries x86_64 macOS archives). A Build dispatch with `macos-intel` builds
 that row and nothing else - an x86_64 macOS disk image of a branch or of
 main, uploaded as the run's `UCDemo-MacOS-<version>-x86_64-unsigned`
 artifact; it is never a release, and build-result.yml leaves it out of a

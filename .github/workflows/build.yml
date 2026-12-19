@@ -1,9 +1,9 @@
 name: Build
-# An Intel-only dispatch is named so (see the `intel_only` input): build-result.yml
+# An Intel-only dispatch is named so (see the `macos-intel` input): build-result.yml
 # leaves such a run out of a commit's "Build result", as it does the scheduled
 # warm-up - one row must not speak for the commit. Any other run keeps
 # GitHub's own name (a run-name that is empty falls back to it).
-run-name: ${{ inputs.intel_only == true && 'Build - macOS Intel only' || '' }}
+run-name: ${{ inputs.macos-intel == true && 'Build - macos-intel' || '' }}
 
 on:
   # Exactly one 3-OS build per commit. `pull_request` already covers feature
@@ -92,7 +92,7 @@ on:
       # warm-up builds, asked for by hand: an x86_64 macOS disk image of a
       # branch or of main without holding five other runners for it. Not
       # with `release` (a release carries every platform; the gate refuses).
-      intel_only:
+      macos-intel:
         description: "Build ONLY the macOS Intel row (not with release)"
         type: boolean
         default: false
@@ -124,7 +124,7 @@ on:
 # run (switched off, see `on:`) has a group of its own for the same reason: sharing main's, it would
 # replace a push's release build that was waiting behind another; the
 # Intel cache warm-up (the schedule) keeps that group for the same reason.
-# An `intel_only` dispatch has a group of its own too: it shares nothing with
+# A `macos-intel` dispatch has a group of its own too: it shares nothing with
 # the branch's pull-request build, and in the shared group the pull request
 # opened on the branch cancelled it (and it would have cancelled the pull
 # request's build in its turn).
@@ -138,7 +138,7 @@ on:
 # new `ci:<app>` needs nothing here; a new label for another workflow joins
 # the two named here (and the gate's `if`).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ inputs.intel_only == true && '-intel-only' || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator') && '-other-label' || '' }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ inputs.macos-intel == true && '-macos-intel' || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator') && '-other-label' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -183,10 +183,10 @@ jobs:
             exit 1
           fi
       - name: An Intel-only build is not a release
-        if: inputs.intel_only == true && inputs.release == true
+        if: inputs.macos-intel == true && inputs.release == true
         shell: bash
         run: |
-          echo "::error::intel_only builds one row; a release carries every platform - set one or the other"
+          echo "::error::macos-intel builds one row; a release carries every platform - set one or the other"
           exit 1
       - id: check
         shell: bash
@@ -300,7 +300,7 @@ jobs:
           ALL_ROWS: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:distro') }}
           WITH_INTEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:intel') || inputs.intel == true }}
           WITH_WINDOWS_ARM: ${{ contains(github.event.pull_request.labels.*.name, 'ci:distro') || inputs.release == true || inputs.windows_arm == true }}
-          INTEL_ONLY: ${{ github.event_name == 'schedule' || inputs.intel_only == true }}
+          INTEL_ONLY: ${{ github.event_name == 'schedule' || inputs.macos-intel == true }}
         run: |
           python3 - "$ALL_ROWS" "$WITH_INTEL" "$WITH_WINDOWS_ARM" "$INTEL_ONLY" >> "$GITHUB_OUTPUT" <<'PY'
           import json, re, subprocess, sys
@@ -357,7 +357,7 @@ jobs:
               keep.add("windows-11-arm")
           if sys.argv[2] == "true":
               keep.add("macos-15-intel")
-          # The scheduled cache warm-up, or a dispatch with `intel_only`: the
+          # The scheduled cache warm-up, or a dispatch with `macos-intel`: the
           # Intel row and nothing else.
           # Its left-out rows are not reported either (build-skipped).
           intel_only = sys.argv[4] == "true"
@@ -4268,9 +4268,9 @@ jobs:
   android-check:
     name: Android backend check
     needs: gate
-    # Not for the Intel cache warm-up or an `intel_only` dispatch, which
+    # Not for the Intel cache warm-up or a `macos-intel` dispatch, which
     # build the Intel row alone.
-    if: needs.gate.outputs.pending == 'false' && github.event_name != 'schedule' && inputs.intel_only != true
+    if: needs.gate.outputs.pending == 'false' && github.event_name != 'schedule' && inputs.macos-intel != true
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # The whole job, not only its apt step: without one only GitHub's 6-hour
     # default applied, and on 2026-10-07 a hung apt held PR #720's checks for
