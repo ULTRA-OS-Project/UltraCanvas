@@ -135,9 +135,12 @@ on:
 # A newer push cancels a pull request's run in progress; on main nothing is
 # cancelled, so the weekly run and a push's run each finish (as build.yml).
 # A label other than ci:emulator gets a group of its own: its run, all
-# skipped, must not cancel the pull request's build in progress.
+# skipped, must not cancel the pull request's build in progress. So does a
+# run started by hand (Run workflow - the Android-only build, as build.yml's
+# one-row inputs are for the desktop rows): in the branch's group a push to
+# its pull request cancelled it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci:emulator' && '-other-label' || '' }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci:emulator' && '-other-label' || '' }}${{ github.event_name == 'workflow_dispatch' && '-dispatch' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:

@@ -591,7 +591,7 @@ puts it in a disk image of its own beside the bundle,
 user drags the one app to Applications. CI makes UltraMail's on every macOS
 row it builds and uploads it as the `UltraMail-MacOS-<arch>` artifact
 (`-unsigned` off a release build): arm64 always, x86_64 when the run builds
-the Intel row (the `ci:intel` label, or a dispatch with `intel` set).
+the Intel row (the `ci:macos-intel` label, or a dispatch with `intel` set).
 
 An app runs on the oldest macOS that *all* of its binaries allow, and that
 includes the libraries in the suite's shared `Frameworks/`: macOS refuses to
