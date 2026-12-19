@@ -502,7 +502,7 @@ not a plain push to main), with
 the `ci:distro` label, and on a dispatch with the `windows_arm` input; outside
 a release build it builds and tests but skips its half-hour installer, the
 MSIX and UltraCanvasStart. The sixth, macOS Intel, is not built on main
-either, only when asked for: a pull request labelled `ci:intel`, or a Build dispatch
+either, only when asked for: a pull request labelled `ci:macos-intel`, or a Build dispatch
 with its `intel` input (a release dispatch with it set is the only release
 that carries x86_64 macOS archives). One platform alone is a Build
 dispatch with its one-row input: `macos-arm64`, `macos-intel`,
@@ -523,7 +523,7 @@ Rosetta runs its tests, and a step reads the architecture back from what
 was built. It is still a second whole macOS build on the scarce macOS
 runners, so it stays opt-in. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
 that row alone to keep its ccache and vcpkg libraries warm - a pull request
-restores only main's caches, and without it every `ci:intel` run started
+restores only main's caches, and without it every `ci:macos-intel` run started
 cold, about three and a half hours; build-result.yml leaves those runs out
 of a commit's "Build result". The `ci:distro` label asks for Linux arm64 and Windows ARM on a pull
 request (the distribution build); adding either label starts a run with its
@@ -531,7 +531,7 @@ rows. Ask
 for `ci:distro` when a change touches what only those rows would catch - a
 platform layer, the packaging, a bundled library, or code that behaves
 differently by platform (rule 8 of *Branch and pull-request rules*) - with
-`ci:intel` as well where it touches macOS, and add `ci:distro` when the
+`ci:macos-intel` as well where it touches macOS, and add `ci:distro` when the
 user asks for a "distro build" with a pull request. A left-out row reports
 under its own name, so a required check never waits on it - and it reports
 **success** after a few seconds, with a notice that it was not built: a
@@ -1536,10 +1536,10 @@ For assistants:
    on Apple silicon (not macOS when it changes only locale catalogues and
    changelog fragments); Linux arm64 is built only on `main` or with the
    `ci:distro` label, Windows ARM only on a release dispatch or with
-   `ci:distro`, and macOS Intel only with the `ci:intel`
+   `ci:distro`, and macOS Intel only with the `ci:macos-intel`
    label (or a dispatch with `intel` set) - not on `main` either (*Building
    and testing*). Add `ci:distro` when you open the PR (or right after -
-   adding it starts a run with those rows), and `ci:intel` as well when the
+   adding it starts a run with those rows), and `ci:macos-intel` as well when the
    change touches macOS, whenever the change:
 
    - touches a platform layer (`UltraCanvas/OS/<Platform>/`), the

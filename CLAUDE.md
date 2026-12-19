@@ -73,7 +73,7 @@ Quick pointers:
 - A pull request whose change is platform-specific (a platform layer,
   packaging, a bundled library, or code that behaves differently on Windows /
   macOS / ARM - file names, paths, `#ifdef _WIN32`) gets the `ci:distro`
-  label (and `ci:intel` when it touches macOS), or Linux arm64, Windows ARM
+  label (and `ci:macos-intel` when it touches macOS), or Linux arm64, Windows ARM
   (and macOS Intel) are not built; a left-out row still
   reads green in seconds, so count only the rows that built - see rule 8 of
   *Branch and pull-request rules* in `AGENTS.md`; an Android change also gets

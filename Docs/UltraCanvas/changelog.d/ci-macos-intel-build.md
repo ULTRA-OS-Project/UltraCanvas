@@ -13,3 +13,6 @@
   branch's pull request.** android-build.yml's Run workflow (the Android-only
   build; iOS has its own) shared the branch's concurrency group with the pull
   request's run.
+- **CI: the `ci:intel` label is now `ci:macos-intel`**, named as the
+  `macos-intel` dispatch input is. The label was renamed on GitHub, so a pull
+  request that carried it carries the new name.

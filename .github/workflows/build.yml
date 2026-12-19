@@ -31,7 +31,7 @@ on:
       - main
       - 'claude/**'
     # The default types plus `labeled`: adding the `ci:distro` label (every
-    # row) or the `ci:intel` one (the macOS Intel row) to a pull request
+    # row) or the `ci:macos-intel` one (the macOS Intel row) to a pull request
     # starts a run with those rows (the gate reads the labels), without a
     # push to carry it. Any other label added starts a run too - GitHub
     # cannot filter by label here - which skips every job and cancels
@@ -50,9 +50,9 @@ on:
   # (the gate's `matrix` step), twice a week, to keep that row's caches
   # warm. Only a run on main saves ccache, and since 2026-11-25 main never
   # builds the Intel row - so no Intel ccache existed at all, and the vcpkg
-  # libraries a `ci:intel` pull request built were saved in that pull
+  # libraries a `ci:macos-intel` pull request built were saved in that pull
   # request's own cache scope, which no other pull request can read. Every
-  # `ci:intel` run therefore started cold: #1472 on 2026-12-04 spent 85
+  # `ci:macos-intel` run therefore started cold: #1472 on 2026-12-04 spent 85
   # minutes building the bundled libraries from source and then about two
   # hours compiling (110-127 minutes in the Intel runs before it), against
   # about 13 minutes of compiling with a warm ccache (2026-10-13). This run
@@ -162,7 +162,10 @@ on:
 # that builds nothing (the gate's `if`), in a group of its own: until
 # 2026-12-16 it shared the branch's group and cancelled the pull request's
 # build in progress, which then started again from nothing. The Build reads
-# `ci:distro`, `ci:intel` and the `ci:<app>` of .github/ci-apps.json, so a
+# `ci:distro`, `ci:macos-intel` (called `ci:intel` until 2026-12-19, named
+# now as the one-row dispatch input is; the label was renamed on GitHub, so
+# the pull requests that carried it carry the new name) and the `ci:<app>` of
+# .github/ci-apps.json, so a
 # new `ci:<app>` needs nothing here; a new label for another workflow joins
 # the two named here (and the gate's `if`).
 concurrency:
@@ -280,7 +283,7 @@ jobs:
       # packaging scripts) is still checked before anything is released.
       #
       # macOS Intel builds only when asked for, on main as well (since
-      # 2026-11-25): a pull request labelled `ci:intel`, or a dispatch with
+      # 2026-11-25): a pull request labelled `ci:macos-intel`, or a dispatch with
       # the `intel` input - and the scheduled cache warm-up, which builds
       # that row and nothing else (see `on:`). Its runner compiles five to ten times slower than
       # the rest and is the scarcest - 88 to 198 minutes a run, and up to
@@ -291,7 +294,7 @@ jobs:
       # A pull request that changes what only those rows would catch - a
       # platform layer, the packaging, a bundled library - asks for them
       # with `ci:distro` (Linux arm64 and Windows ARM, unpackaged) and
-      # `ci:intel` (the Intel row): adding a label starts a run with its
+      # `ci:macos-intel` (the Intel row): adding a label starts a run with its
       # rows (the `labeled` event above), so the failure shows on the pull
       # request rather than on main.
       #
@@ -326,7 +329,7 @@ jobs:
         shell: bash
         env:
           ALL_ROWS: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:distro') }}
-          WITH_INTEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:intel') || inputs.intel == true }}
+          WITH_INTEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:macos-intel') || inputs.intel == true }}
           WITH_WINDOWS_ARM: ${{ contains(github.event.pull_request.labels.*.name, 'ci:distro') || inputs.release == true || inputs.windows_arm == true }}
           # The rows a dispatch picked (see run-name), or the warm-up's one.
           PICKED: ${{ github.event_name == 'schedule' && ' macos-intel' || format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '') }}
@@ -370,7 +373,7 @@ jobs:
           # The rows a pull request builds without a label; Linux arm64,
           # which main and ci:distro add; Windows ARM, which a release
           # dispatch, ci:distro or the `windows_arm` input adds; and the
-          # Intel row, which only ci:intel or the `intel` input adds (see
+          # Intel row, which only ci:macos-intel or the `intel` input adds (see
           # above).
           standard = {"ubuntu-22.04", "windows-latest", "macos-15"}
           keep = set(standard)
@@ -454,7 +457,7 @@ jobs:
   # request. Branch protection knows the rows by their names
   # (`build (<os>, Release)`), and a required one that never reports holds
   # the pull request back for good; this one says "skipped - add ci:distro"
-  # (or ci:intel) instead. The Intel and Windows ARM rows report so on main
+  # (or ci:macos-intel) instead. The Intel and Windows ARM rows report so on main
   # too. It builds
   # nothing, and it runs only where rows were left out.
   build-skipped:
@@ -472,7 +475,7 @@ jobs:
         shell: bash
         run: |
           if [ "${{ matrix.os }}" = macos-15-intel ]; then
-            echo "::notice::${{ matrix.os }} is built only when asked for - label the pull request ci:intel (or dispatch with intel set) to build it."
+            echo "::notice::${{ matrix.os }} is built only when asked for - label the pull request ci:macos-intel (or dispatch with intel set) to build it."
           elif [ "${{ matrix.os }}" = macos-15 ]; then
             echo "::notice::${{ matrix.os }} is left out of a pull request that changes only locale catalogues and changelog fragments - add the label ci:distro to build it here."
           elif [ "${{ matrix.os }}" = windows-11-arm ]; then
@@ -3788,7 +3791,7 @@ jobs:
       # as the installer above is Windows'. package-macos.sh --store-app
       # --dmg makes it from the bundle it cut out of the suite (the one the
       # store archive zips), into dist-store-macos/ - one per macOS row, so
-      # arm64 and, with ci:intel or the `intel` input, x86_64. Signed and
+      # arm64 and, with ci:macos-intel or the `intel` input, x86_64. Signed and
       # notarized on a release build; ad hoc and named *-unsigned anywhere
       # else, as the suite's image is (see "Package (macOS)").
       - name: Upload UltraMail's disk image (macOS)
