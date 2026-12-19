@@ -504,11 +504,18 @@ a release build it builds and tests but skips its half-hour installer, the
 MSIX and UltraCanvasStart. The sixth, macOS Intel, is not built on main
 either, only when asked for: a pull request labelled `ci:intel`, or a Build dispatch
 with its `intel` input (a release dispatch with it set is the only release
-that carries x86_64 macOS archives). A Build dispatch with `macos-intel` builds
-that row and nothing else - an x86_64 macOS disk image of a branch or of
-main, uploaded as the run's `UCDemo-MacOS-<version>-x86_64-unsigned`
-artifact; it is never a release, and build-result.yml leaves it out of a
-commit's "Build result" like the scheduled warm-up. It is built on the Apple silicon
+that carries x86_64 macOS archives). One platform alone is a Build
+dispatch with its one-row input: `macos-arm64`, `macos-intel`,
+`linux-x86_64`, `linux-arm64`, `windows-x86_64`, `windows-arm64` - the rows
+ticked and nothing else (the other inputs' rows do not apply), e.g. an
+x86_64 macOS disk image of a branch or of main, uploaded as the run's
+`UCDemo-MacOS-<version>-x86_64-unsigned` artifact. Such a run is named
+"Build - <rows>", has a concurrency group of its own, is never a release
+(the gate refuses `release` with it) and is left out of a commit's "Build
+result" like the scheduled warm-up; Windows arm64 builds and tests there
+but does not package. Android and iOS are their own workflows
+(android-build.yml, ios-build.yml): Run workflow on either builds that
+platform alone. It is built on the Apple silicon
 runner, not on GitHub's Intel one (which ends in 2027, has no Homebrew
 bottles any more, and took up to three hours a run): the row is told its
 architecture (`UC_MACOS_ARCH`, CMake's `CMAKE_APPLE_SILICON_PROCESSOR`),

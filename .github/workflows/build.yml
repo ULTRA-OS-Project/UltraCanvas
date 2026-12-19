@@ -1,9 +1,12 @@
 name: Build
-# An Intel-only dispatch is named so (see the `macos-intel` input): build-result.yml
-# leaves such a run out of a commit's "Build result", as it does the scheduled
-# warm-up - one row must not speak for the commit. Any other run keeps
+# A dispatch that picks its rows (the one-row inputs below: `macos-arm64`,
+# `macos-intel`, `linux-x86_64`, `linux-arm64`, `windows-x86_64`,
+# `windows-arm64`) is named after them - "Build - macos-intel", "Build -
+# linux-arm64 windows-arm64": build-result.yml leaves a dispatch named
+# "Build - ..." out of a commit's "Build result", as it does the scheduled
+# warm-up - some rows must not speak for the commit. Any other run keeps
 # GitHub's own name (a run-name that is empty falls back to it).
-run-name: ${{ inputs.macos-intel == true && 'Build - macos-intel' || '' }}
+run-name: ${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('Build -{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '') || '' }}
 
 on:
   # Exactly one 3-OS build per commit. `pull_request` already covers feature
@@ -88,12 +91,36 @@ on:
         description: "Build the macOS Intel row too"
         type: boolean
         default: false
-      # The macOS Intel row and nothing else - what the scheduled cache
-      # warm-up builds, asked for by hand: an x86_64 macOS disk image of a
-      # branch or of main without holding five other runners for it. Not
-      # with `release` (a release carries every platform; the gate refuses).
+      # The one-row inputs: a dispatch with any of them set builds exactly
+      # the rows set and nothing else (the `intel`, `windows_arm` and
+      # default rows do not apply) - one platform's package of a branch or
+      # of main without holding the other runners for it. `macos-intel` is
+      # what the scheduled cache warm-up builds. Not with `release` (a
+      # release carries every platform; the gate refuses). Windows arm64
+      # builds and tests but does not package outside a release
+      # (SKIP_WINDOWS_PACKAGE in the build job).
+      macos-arm64:
+        description: "Build ONLY the picked rows: macOS arm64 (not with release)"
+        type: boolean
+        default: false
       macos-intel:
-        description: "Build ONLY the macOS Intel row (not with release)"
+        description: "Build ONLY the picked rows: macOS Intel x86_64"
+        type: boolean
+        default: false
+      linux-x86_64:
+        description: "Build ONLY the picked rows: Linux x86_64"
+        type: boolean
+        default: false
+      linux-arm64:
+        description: "Build ONLY the picked rows: Linux arm64"
+        type: boolean
+        default: false
+      windows-x86_64:
+        description: "Build ONLY the picked rows: Windows x86_64"
+        type: boolean
+        default: false
+      windows-arm64:
+        description: "Build ONLY the picked rows: Windows arm64 (no installer outside a release)"
         type: boolean
         default: false
       # The Windows ARM row, which a release dispatch builds anyway (see the
@@ -124,7 +151,8 @@ on:
 # run (switched off, see `on:`) has a group of its own for the same reason: sharing main's, it would
 # replace a push's release build that was waiting behind another; the
 # Intel cache warm-up (the schedule) keeps that group for the same reason.
-# A `macos-intel` dispatch has a group of its own too: it shares nothing with
+# A dispatch that picks its rows (`macos-intel` and the other one-row inputs)
+# has a group of its own too, named after the rows: it shares nothing with
 # the branch's pull-request build, and in the shared group the pull request
 # opened on the branch cancelled it (and it would have cancelled the pull
 # request's build in its turn).
@@ -138,7 +166,7 @@ on:
 # new `ci:<app>` needs nothing here; a new label for another workflow joins
 # the two named here (and the gate's `if`).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ inputs.macos-intel == true && '-macos-intel' || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator') && '-other-label' || '' }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && '-macos-arm64' || '', inputs.macos-intel && '-macos-intel' || '', inputs.linux-x86_64 && '-linux-x86_64' || '', inputs.linux-arm64 && '-linux-arm64' || '', inputs.windows-x86_64 && '-windows-x86_64' || '', inputs.windows-arm64 && '-windows-arm64' || '') || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator') && '-other-label' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -182,11 +210,11 @@ jobs:
             echo "::error::${{ inputs.sha }} is not on main - refusing to build it"
             exit 1
           fi
-      - name: An Intel-only build is not a release
-        if: inputs.macos-intel == true && inputs.release == true
+      - name: A build of picked rows is not a release
+        if: inputs.release == true && (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64)
         shell: bash
         run: |
-          echo "::error::macos-intel builds one row; a release carries every platform - set one or the other"
+          echo "::error::the one-row inputs (macos-intel, linux-arm64, ...) build some rows; a release carries every platform - set one or the other"
           exit 1
       - id: check
         shell: bash
@@ -300,9 +328,10 @@ jobs:
           ALL_ROWS: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:distro') }}
           WITH_INTEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:intel') || inputs.intel == true }}
           WITH_WINDOWS_ARM: ${{ contains(github.event.pull_request.labels.*.name, 'ci:distro') || inputs.release == true || inputs.windows_arm == true }}
-          INTEL_ONLY: ${{ github.event_name == 'schedule' || inputs.macos-intel == true }}
+          # The rows a dispatch picked (see run-name), or the warm-up's one.
+          PICKED: ${{ github.event_name == 'schedule' && ' macos-intel' || format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '') }}
         run: |
-          python3 - "$ALL_ROWS" "$WITH_INTEL" "$WITH_WINDOWS_ARM" "$INTEL_ONLY" >> "$GITHUB_OUTPUT" <<'PY'
+          python3 - "$ALL_ROWS" "$WITH_INTEL" "$WITH_WINDOWS_ARM" "$PICKED" >> "$GITHUB_OUTPUT" <<'PY'
           import json, re, subprocess, sys
 
           def locale_only():
@@ -357,13 +386,17 @@ jobs:
               keep.add("windows-11-arm")
           if sys.argv[2] == "true":
               keep.add("macos-15-intel")
-          # The scheduled cache warm-up, or a dispatch with `macos-intel`: the
-          # Intel row and nothing else.
-          # Its left-out rows are not reported either (build-skipped).
-          intel_only = sys.argv[4] == "true"
-          if intel_only:
-              keep = {"macos-15-intel"}
-          skipped = [] if intel_only else [r["os"] for r in rows if r["os"] not in keep]
+          # The scheduled cache warm-up (the Intel row), or a dispatch with
+          # one-row inputs set: those rows and nothing else. Their left-out
+          # rows are not reported either (build-skipped).
+          by_input = {"macos-arm64": "macos-15", "macos-intel": "macos-15-intel",
+                      "linux-x86_64": "ubuntu-22.04", "linux-arm64": "ubuntu-22.04-arm",
+                      "windows-x86_64": "windows-latest", "windows-arm64": "windows-11-arm"}
+          picked = {by_input[n] for n in sys.argv[4].split()}
+          if picked:
+              keep = picked
+              print("::notice::Picked rows only: " + ", ".join(sorted(picked)), file=sys.stderr)
+          skipped = [] if picked else [r["os"] for r in rows if r["os"] not in keep]
           rows = [r for r in rows if r["os"] in keep]
           print("os=" + json.dumps([r["os"] for r in rows]))
           print("include=" + json.dumps(rows))
@@ -4268,9 +4301,10 @@ jobs:
   android-check:
     name: Android backend check
     needs: gate
-    # Not for the Intel cache warm-up or a `macos-intel` dispatch, which
-    # build the Intel row alone.
-    if: needs.gate.outputs.pending == 'false' && github.event_name != 'schedule' && inputs.macos-intel != true
+    # Not for the Intel cache warm-up or a dispatch that picked its rows
+    # (`macos-intel` and the other one-row inputs): those build what was
+    # asked for and nothing else.
+    if: needs.gate.outputs.pending == 'false' && github.event_name != 'schedule' && !(inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64)
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # The whole job, not only its apt step: without one only GitHub's 6-hour
     # default applied, and on 2026-10-07 a hung apt held PR #720's checks for

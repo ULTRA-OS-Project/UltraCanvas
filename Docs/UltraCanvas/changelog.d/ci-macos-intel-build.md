@@ -1,10 +1,15 @@
-- **CI: a Build dispatch can build macOS Intel alone.** The new `macos-intel`
-  input of the Build workflow builds the `macos-15-intel` row and nothing else
-  (what the twice-weekly cache warm-up builds), so an x86_64 macOS disk image
-  of a branch or of `main` no longer holds five other runners: before, the
-  `intel` input added the row to Linux x86_64 and arm64, Windows x86_64 and
-  macOS arm64. It cannot be combined with `release` (the gate refuses), the
-  Android check is skipped, and the run - named "Build - macos-intel" -
-  is left out of the commit's "Build result", as the warm-up is, and has a
-  concurrency group of its own, so the branch's pull-request build neither
-  cancels it nor is cancelled by it.
+- **CI: a Build dispatch can build one platform alone.** Six new inputs of the
+  Build workflow - `macos-arm64`, `macos-intel`, `linux-x86_64`,
+  `linux-arm64`, `windows-x86_64`, `windows-arm64` - build exactly the rows
+  ticked and nothing else, so an x86_64 macOS disk image of a branch or of
+  `main` no longer holds five other runners: before, the `intel` input added
+  the Intel row to Linux x86_64 and arm64, Windows x86_64 and macOS arm64.
+  They cannot be combined with `release` (the gate refuses), the Android
+  check is skipped, and the run - named "Build - <rows>", e.g. "Build -
+  macos-intel" - is left out of the commit's "Build result", as the scheduled
+  Intel warm-up is, and has a concurrency group of its own, so the branch's
+  pull-request build neither cancels it nor is cancelled by it.
+- **CI: an Android build started by hand is no longer cancelled by its
+  branch's pull request.** android-build.yml's Run workflow (the Android-only
+  build; iOS has its own) shared the branch's concurrency group with the pull
+  request's run.
