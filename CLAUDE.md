@@ -79,7 +79,8 @@ Quick pointers:
   reads green in seconds, so count only the rows that built - see rule 8 of
   *Branch and pull-request rules* in `AGENTS.md`; an Android change also gets
   `ci:emulator` (x86_64 and the emulator jobs, which a pull request
-  otherwise skips)
+  otherwise skips), and an iOS change `ci:ios` (the iOS build, which a
+  pull request otherwise skips)
 - Apps listed in `.github/ci-apps.json` (UltraFIBU, UltraClaude, and the
   `admin` group) are outside the standard build: a pull request that changes
   one gets the label `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`,

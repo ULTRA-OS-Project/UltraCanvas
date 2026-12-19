@@ -22,3 +22,10 @@
   to a pull request's build - Linux arm64 without the Windows ARM row
   `ci:distro` brings along, say. A label never takes away a row a pull request
   always builds.
+- **CI: a `ci:ios` label builds iOS on a pull request.** ios-build.yml ran on
+  `main` and by hand only, since its two jobs take two of the scarce macOS
+  runners; a pull request labelled `ci:ios` now builds it on each push, and
+  adding the label starts a run (as `ci:wasm` does for the WebAssembly build).
+  Unlabelled pull-request runs skip the job in a concurrency group of their
+  own, a run started by hand is no longer cancelled by its branch's pull
+  request, and the Build ignores the label as it does `ci:wasm`.

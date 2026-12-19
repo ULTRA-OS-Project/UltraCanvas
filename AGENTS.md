@@ -542,7 +542,7 @@ ones name rows a pull request always builds. A left-out row reports
 under its own name, so a required check never waits on it - and it reports
 **success** after a few seconds, with a notice that it was not built: a
 green row is not a build unless it ran for minutes.
-A label the Build does not read - `ci:wasm`, `ci:emulator`, or one that
+A label the Build does not read - `ci:wasm`, `ci:emulator`, `ci:ios`, or one that
 does not start with `ci:` - starts a Build run too (GitHub cannot filter by
 label), but that run skips every job, cancels nothing (a concurrency group
 of its own) and never sets "Build result"; the pull request's build goes on.
@@ -585,10 +585,11 @@ that cannot have caused it is that, not the change.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; the x86_64 build, ChatCube's two and the three emulator jobs run
 on main (a push, the weekly run, a dispatch).
-The iOS build (`ios-build.yml`) runs on main only, not on pull requests: a
-pull request that changes the iOS backend, its sysroot or the demo's
-branches for it starts it by hand against its branch (Actions tab -> *Run
-workflow*) and says in the pull request that it did.
+The iOS build (`ios-build.yml`) runs on main and on a pull request labelled
+`ci:ios` - on each push; adding the label starts a run. It takes two macOS
+runners, the scarcest, so it is not on every pull request: label one that
+changes the iOS backend, its sysroot or the demo's branches for it. (By
+hand: Actions tab -> *Run workflow*, against any branch.)
 The WebAssembly build (`wasm-build.yml`) runs on main and on a pull request
 labelled `ci:wasm` - every variant, on each push; adding the label starts a
 run. Label a pull request `ci:wasm` when it changes the browser build: the
