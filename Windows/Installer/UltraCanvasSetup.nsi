@@ -302,7 +302,7 @@ FunctionEnd
 ; not close.
 !define UC_KEEP_OPEN "'UltraDesktop','UltraCanvasShellGuard'"
 !define UC_PROGRAMS_KEPT StartDesktopAgain
-!include "${__FILEDIR__}/UltraCanvasClosePrograms.nsh"
+!include "${__FILEDIR__}\UltraCanvasClosePrograms.nsh"
 
 ; The desktop CloseRunningDesktop closed, started the way it ran: what the
 ; sign-in starts (the shell setting, the Run entry), or the desktop alone.

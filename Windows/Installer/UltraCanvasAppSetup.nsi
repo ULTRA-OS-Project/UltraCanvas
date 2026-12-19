@@ -228,7 +228,7 @@ FunctionEnd
 ; Every program running from the folder, closed before its files are
 ; replaced or removed: AskToClosePrograms, CloseRunningPrograms and
 ; ProgramsClosed, and the uninstaller's "un." ones.
-!include "${__FILEDIR__}/UltraCanvasClosePrograms.nsh"
+!include "${__FILEDIR__}\UltraCanvasClosePrograms.nsh"
 
 ; ===== UNINSTALL =====
 Section "Uninstall"
