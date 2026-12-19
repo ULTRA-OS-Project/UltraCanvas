@@ -23,6 +23,16 @@
 ;     UltraDesktop itself quits when started a second time
 ;     (UltraCanvasSingleInstance), so the finish page's choice never opens
 ;     another.
+;   - Every other program of the installation is closed as well before the
+;     files are copied, and before the uninstaller removes them: a running
+;     program holds its .exe and cannot be replaced ("Error opening file for
+;     writing"). Those with a window are named first (OK closes them, Cancel
+;     stops setup, with nothing closed yet) and asked to close, so what they
+;     keep is saved; the background ones UltraDesktop starts with itself
+;     (UltraClipboard --background, ...) are ended - the desktop started again
+;     starts them again. Only programs from this folder: the same application
+;     installed elsewhere keeps running. One still holding its file after
+;     that is named, with Retry and Cancel.
 ;   - "UltraDesktop" works in Run boxes (App Paths): Task Manager's "Run new
 ;     task" is the way back for a desktop that stopped responding
 ;     (UltraDesktop --restore-desktop).
@@ -44,6 +54,13 @@
 ;   UC_REMOVE     the generated list of what to remove (Delete / RMDir lines)
 ;   UC_LICENSE    the licence text shown before installing
 ;   UC_ICON       optional: the installer's icon (.ico)
+; Version: 0.6.0 - every program running from the folder is closed before the
+;                  files are copied or removed, not only UltraDesktop: a
+;                  second install no longer stops at "Error opening file for
+;                  writing" on UltraClipboard.exe (started in the background
+;                  by the desktop) or on any other open program
+;                  (UltraCanvasClosePrograms.nsh, shared with the
+;                  single-application installer)
 ; Version: 0.5.3 - the uninstaller removes the activator classes in the
 ;                  64-bit registry view, where the programs wrote them
 ; Version: 0.5.2 - the uninstaller also closes a desktop still running (one
@@ -60,7 +77,7 @@
 ; Version: 0.2.0 - instead of Explorer: the shell setting cleared on uninstall,
 ;                  the guard waited for; App Paths for UltraDesktop
 ; Version: 0.1.0
-; Last Modified: 2026-12-16
+; Last Modified: 2026-12-19
 ; Author: UltraCanvas Framework / ULTRA OS
 
 Unicode true
@@ -137,7 +154,11 @@ VIAddVersionKey "LegalCopyright" "${PUBLISHER}"
 
 ; ===== INSTALL =====
 Section "${PRODUCT}"
+  ; Asked before anything is closed, so Cancel leaves everything running.
+  Call AskToClosePrograms
   Call CloseRunningDesktop
+  Call CloseRunningPrograms
+  Call ProgramsClosed
   SetOutPath "$INSTDIR"
   File /r "${UC_DIST}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -275,6 +296,14 @@ FunctionEnd
 !insertmacro DESKTOP_PROCESS_FUNCTIONS ""
 !insertmacro DESKTOP_PROCESS_FUNCTIONS "un."
 
+; Every other program of the folder (UltraCanvasClosePrograms.nsh): the
+; desktop is not named among the open ones - CloseRunningDesktop closes it
+; and starts it again, as it does when setup stops on a program that would
+; not close.
+!define UC_KEEP_OPEN "'UltraDesktop','UltraCanvasShellGuard'"
+!define UC_PROGRAMS_KEPT StartDesktopAgain
+!include "${__FILEDIR__}\UltraCanvasClosePrograms.nsh"
+
 ; The desktop CloseRunningDesktop closed, started the way it ran: what the
 ; sign-in starts (the shell setting, the Run entry), or the desktop alone.
 Function StartDesktopAgain
@@ -312,6 +341,10 @@ Section "Uninstall"
   ; their notification activators in the other one. The rest of HKCU is
   ; the same in both views.
   SetRegView 64
+
+  ; The open programs named before anything changes: Cancel leaves them
+  ; and the installation as they are.
+  Call un.AskToClosePrograms
 
   ; The Windows desktop first, whatever else fails: no start at sign-in,
   ; the taskbar as it was before the switch. A desktop the sign-in started
@@ -372,6 +405,10 @@ Section "Uninstall"
   ; above does not close, or one that hung - holds its files: closed like
   ; setup does, now that no guard is left to start it again.
   Call un.EndDesktop
+  ; And every other program of the folder - UltraClipboard in the
+  ; background among them - whose files would otherwise stay behind.
+  Call un.CloseRunningPrograms
+  Call un.ProgramsClosed
 
   RMDir /r "$SMPROGRAMS\${PRODUCT}"
 
