@@ -14,5 +14,10 @@
   - one still running after that (PowerShell missing, a program that would
     not end) is named with Retry and Cancel instead of Windows' file error.
   The uninstaller left such a program's files behind; it closes them too.
-  CI installs the suite a second time over a background UltraClipboard and
-  an open UOS-Settings, and uninstalls with them running.
+  The single-application installer (`UltraCanvasAppSetup.nsi`, UltraMail's
+  download) does the same instead of only Retry / Cancel until the program
+  was closed by hand: both include `UltraCanvasClosePrograms.nsh`. Setup
+  itself, and an uninstaller run in place (`_?=`), is never among the
+  programs closed. CI installs the suite a second time over a background
+  UltraClipboard and an open UOS-Settings, updates UltraMail while it is
+  open, and uninstalls both with their programs running.

@@ -23,9 +23,15 @@
 ;     uninstaller runs first, so a file the new version no longer has does
 ;     not stay behind.
 ;   - A program of the installation still running holds its file, which can
-;     be neither replaced nor removed: setup and the uninstaller ask for it
-;     to be closed (Retry / Cancel) instead of ending it - a mail client may
-;     hold a message being written.
+;     be neither replaced nor removed: setup and the uninstaller close every
+;     program running from the folder first, as the suite's do
+;     (UltraCanvasClosePrograms.nsh). Those with a window are named before
+;     any is closed (OK closes them, Cancel stops setup - a mail client may
+;     hold a message being written) and asked to close, so their own
+;     question about unsaved work comes up; one in the background, which no
+;     window shows, is ended. One that still holds its file is named with
+;     Retry / Cancel. The same application installed in another folder - in
+;     the suite's, say - keeps running.
 ;   - UltraCanvas-Package.ini names the package in the folder, as the suite's
 ;     does: a program refused for a framework DLL from another build says
 ;     which package it came from (UltraCanvasWindowsLibraryCheck.cpp), and
@@ -48,8 +54,13 @@
 ;   UC_REMOVE       the generated list of what to remove (Delete / RMDir lines)
 ;   UC_LICENSE      the licence text shown before installing
 ;   UC_ICON         optional: the installer's icon (.ico)
+; Version: 0.2.0 - every program running from the folder is closed before
+;                  the files are replaced or removed - those with a window
+;                  named first (OK / Cancel), the background ones ended -
+;                  instead of only Retry / Cancel until it was closed by hand
+;                  (UltraCanvasClosePrograms.nsh, shared with the suite's)
 ; Version: 0.1.0
-; Last Modified: 2026-12-16
+; Last Modified: 2026-12-19
 ; Author: UltraCanvas Framework / ULTRA OS
 
 Unicode true
@@ -123,6 +134,9 @@ VIAddVersionKey "LegalCopyright" "${PUBLISHER}"
 
 ; ===== INSTALL =====
 Section "${UC_PRODUCT}"
+  ; Named before anything is closed, so Cancel leaves everything running.
+  Call AskToClosePrograms
+  Call CloseRunningPrograms
   Call ProgramsClosed
   Call RemovePreviousVersion
   SetOutPath "$INSTDIR"
@@ -211,41 +225,10 @@ previousRemoved:
 previousDone:
 FunctionEnd
 
-; The same function for setup and for the uninstaller, whose own functions
-; carry "un.".
-!macro PROGRAMS_CLOSED_FUNCTION UN
-; Every program at the top of the folder must be closed: a running .exe
-; cannot be opened for writing, and is neither replaced nor removed. Asked
-; for, with Retry and Cancel (Cancel in a silent run), rather than ended.
-; The uninstaller itself is left out - an update runs the earlier one from
-; this folder.
-Function ${UN}ProgramsClosed
-programsRetry:
-  ClearErrors
-  FindFirst $R0 $R1 "$INSTDIR\*.exe"
-programsLoop:
-  IfErrors programsDone
-  StrCmp $R1 "" programsDone
-  StrCmp $R1 "Uninstall.exe" programsNext
-  FileOpen $R2 "$INSTDIR\$R1" a
-  IfErrors programsBusy
-  FileClose $R2
-programsNext:
-  ClearErrors
-  FindNext $R0 $R1
-  Goto programsLoop
-programsBusy:
-  FindClose $R0
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION \
-    "$R1 is running from$\r$\n$INSTDIR$\r$\n$\r$\nClose it, then click Retry." \
-    /SD IDCANCEL IDRETRY programsRetry
-  Abort "$R1 is running; close it and start again."
-programsDone:
-  FindClose $R0
-FunctionEnd
-!macroend
-!insertmacro PROGRAMS_CLOSED_FUNCTION ""
-!insertmacro PROGRAMS_CLOSED_FUNCTION "un."
+; Every program running from the folder, closed before its files are
+; replaced or removed: AskToClosePrograms, CloseRunningPrograms and
+; ProgramsClosed, and the uninstaller's "un." ones.
+!include "${__FILEDIR__}/UltraCanvasClosePrograms.nsh"
 
 ; ===== UNINSTALL =====
 Section "Uninstall"
@@ -256,6 +239,8 @@ Section "Uninstall"
   ; the same in both views.
   SetRegView 64
 
+  Call un.AskToClosePrograms
+  Call un.CloseRunningPrograms
   Call un.ProgramsClosed
 
   Delete "$SMPROGRAMS\${UC_PRODUCT}.lnk"

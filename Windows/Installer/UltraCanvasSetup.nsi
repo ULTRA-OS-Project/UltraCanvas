@@ -59,6 +59,8 @@
 ;                  second install no longer stops at "Error opening file for
 ;                  writing" on UltraClipboard.exe (started in the background
 ;                  by the desktop) or on any other open program
+;                  (UltraCanvasClosePrograms.nsh, shared with the
+;                  single-application installer)
 ; Version: 0.5.3 - the uninstaller removes the activator classes in the
 ;                  64-bit registry view, where the programs wrote them
 ; Version: 0.5.2 - the uninstaller also closes a desktop still running (one
@@ -294,103 +296,13 @@ FunctionEnd
 !insertmacro DESKTOP_PROCESS_FUNCTIONS ""
 !insertmacro DESKTOP_PROCESS_FUNCTIONS "un."
 
-; The programs running from the installation folder - by their path, so the
-; same application installed in another folder (UltraCanvasAppSetup.nsi) is
-; never touched - found and closed by Windows PowerShell, which every
-; supported Windows has. The folder reaches it in the environment
-; (UC_SETUP_DIR), never inside the command, where a quote in the path (the
-; account O'Brien) would break it. Its 64-bit copy on a 64-bit Windows: setup
-; is a 32-bit program, and a 32-bit PowerShell cannot read the path of a
-; 64-bit process. Each script prints one line - the names, ", " between -
-; or nothing.
-;
-; The open programs with a window, but the desktop: CloseRunningDesktop
-; closes it, and starts it again.
-!define PS_OPEN_PROGRAMS "$$d=$$env:UC_SETUP_DIR.TrimEnd('\')+'\';$$s=@(Get-Process|?{$$_.MainWindowHandle -ne 0 -and ('UltraDesktop','UltraCanvasShellGuard' -notcontains $$_.ProcessName) -and $$(try{$$_.Path.StartsWith($$d,'OrdinalIgnoreCase')}catch{$$false})}|%{$$_.ProcessName}|sort -u) -join ', ';if($$s){$$s}"
-; Every program of the folder: one with a window is asked to close (its
-; own question about unsaved work comes up) and given ten seconds; then
-; whatever still runs - the background ones from the start - is ended.
-!define PS_CLOSE_PROGRAMS "$$d=$$env:UC_SETUP_DIR.TrimEnd('\')+'\';$$l=@(Get-Process|?{$$_.Id -ne $$PID -and $$(try{$$_.Path.StartsWith($$d,'OrdinalIgnoreCase')}catch{$$false})});$$w=@($$l|?{$$_.MainWindowHandle -ne 0 -and $$_.CloseMainWindow()});$$t=(Get-Date).AddSeconds(10);foreach($$p in $$w){[void]$$p.WaitForExit([Math]::Max(0,[int]($$t-(Get-Date)).TotalMilliseconds))};foreach($$p in $$l){try{if(-not $$p.HasExited){$$p.Kill();[void]$$p.WaitForExit(5000)}}catch{}};$$s=@($$l|%{$$_.ProcessName}|sort -u) -join ', ';if($$s){$$s}"
-
-!macro PROGRAM_PROCESS_FUNCTIONS UN
-; Runs the script in $R8 on the installation folder; its line in $R1
-; ("" when it printed nothing, or PowerShell did not run).
-Function ${UN}RunPowerShell
-  System::Call 'Kernel32::SetEnvironmentVariable(t "UC_SETUP_DIR", t "$INSTDIR")'
-  StrCpy $R9 "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
-  IfFileExists $R9 +2
-    StrCpy $R9 "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
-  nsExec::ExecToStack '"$R9" -NoProfile -NonInteractive -Command "$R8"'
-  Pop $R0   ; exit code, or "error" when it did not start
-  Pop $R1   ; what it printed
-  StrCmp $R0 "0" +3
-    StrCpy $R1 ""
-    Return
-  ; The line without its line break.
-  StrCpy $R2 $R1 "" -2
-  StrCmp $R2 "$\r$\n" 0 +2
-    StrCpy $R1 $R1 -2
-FunctionEnd
-
-; The programs of the folder that have a window are named before any of
-; them is closed: OK closes them, Cancel stops here with everything still
-; running. A silent run closes them.
-Function ${UN}AskToClosePrograms
-  StrCpy $R8 "${PS_OPEN_PROGRAMS}"
-  Call ${UN}RunPowerShell
-  StrCmp $R1 "" askDone
-  MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION \
-    "These programs are open and use files that setup must replace or remove:$\r$\n$\r$\n$R1$\r$\n$\r$\nSave your work in them, then click OK to close them - or Cancel to stop setup." \
-    /SD IDOK IDOK askDone
-  Abort "Stopped: $R1 still open."
-askDone:
-FunctionEnd
-
-; Closes every program running from the folder (PS_CLOSE_PROGRAMS).
-Function ${UN}CloseRunningPrograms
-  StrCpy $R8 "${PS_CLOSE_PROGRAMS}"
-  Call ${UN}RunPowerShell
-  StrCmp $R1 "" +2
-    DetailPrint "Closed: $R1"
-FunctionEnd
-
-; Should one still run - PowerShell missing or kept from running, or a
-; program that would not end - its .exe cannot be opened for writing: named
-; here, with Retry and Cancel (Cancel in a silent run), instead of Windows'
-; "Error opening file for writing" on every file it holds. The uninstaller
-; itself is left out (it runs from a copy elsewhere, but an older one may
-; run in place).
-Function ${UN}ProgramsClosed
-programsRetry:
-  ClearErrors
-  FindFirst $R0 $R1 "$INSTDIR\*.exe"
-programsLoop:
-  IfErrors programsDone
-  StrCmp $R1 "" programsDone
-  StrCmp $R1 "Uninstall.exe" programsNext
-  FileOpen $R2 "$INSTDIR\$R1" a
-  IfErrors programsBusy
-  FileClose $R2
-programsNext:
-  ClearErrors
-  FindNext $R0 $R1
-  Goto programsLoop
-programsBusy:
-  FindClose $R0
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION \
-    "$R1 is still running from$\r$\n$INSTDIR$\r$\n$\r$\nClose it, then click Retry. A program without a window is ended in Task Manager (Details)." \
-    /SD IDCANCEL IDRETRY programsRetry
-  !if "${UN}" == ""
-    ; The desktop closed for the update comes back as it was.
-    Call StartDesktopAgain
-  !endif
-  Abort "$R1 is running; close it and start again."
-programsDone:
-  FindClose $R0
-FunctionEnd
-!macroend
-!insertmacro PROGRAM_PROCESS_FUNCTIONS ""
-!insertmacro PROGRAM_PROCESS_FUNCTIONS "un."
+; Every other program of the folder (UltraCanvasClosePrograms.nsh): the
+; desktop is not named among the open ones - CloseRunningDesktop closes it
+; and starts it again, as it does when setup stops on a program that would
+; not close.
+!define UC_KEEP_OPEN "'UltraDesktop','UltraCanvasShellGuard'"
+!define UC_PROGRAMS_KEPT StartDesktopAgain
+!include "${__FILEDIR__}/UltraCanvasClosePrograms.nsh"
 
 ; The desktop CloseRunningDesktop closed, started the way it ran: what the
 ; sign-in starts (the shell setting, the Run entry), or the desktop alone.
