@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/upload-sdk-website.sh <archive-dir> <version>
+# scripts/upload-sdk-website.sh [--keep-latest] <archive-dir> <version>
 # scripts/upload-sdk-website.sh --latest <version>
 # scripts/upload-sdk-website.sh --app <App> <installer-dir> <app version>
 # scripts/upload-sdk-website.sh --check
@@ -18,7 +18,9 @@
 #   $ULTRAOS_SFTP_DIR/                 must exist; the script never creates it
 #     <version>/                       created on the first upload
 #       UltraCanvas-SDK-<OS>-<version>-<arch>.<ext>   the four to six archives
-#       SHA256SUMS                     `sha256sum -c SHA256SUMS` checks them
+#       SHA256SUMS                     `sha256sum -c SHA256SUMS` checks them:
+#                                      every archive of the version - also
+#                                      one an earlier run put there
 #     LATEST                           one line, the newest version uploaded
 #
 # LATEST is how UltraCanvasStart's "Newest SDK" row and --update-check learn
@@ -27,6 +29,18 @@
 # names already (sort -V): a re-run of an old release does not move it
 # back. --latest <version> sets it by hand - to go back to a version after a
 # bad release, say - once it has checked that <version>/SHA256SUMS is there.
+#
+# --keep-latest adds archives to a version without touching LATEST: the
+# release of picked rows in build.yml (the macOS Intel SDK added to a
+# release made without it) uploads that way, and leaves LATEST to the
+# version's full release build - LATEST must not send UltraCanvasStart to
+# a version whose folder holds one platform's SDK. SHA256SUMS keeps the
+# lines of the archives already there in either form: a run that uploads
+# some of a version's archives - that one, or a re-run of the full build
+# after it - must not take the others' lines away, or UltraCanvasStart
+# refuses their downloads (StartSdk.cpp checks each against SHA256SUMS).
+# It is read again just before it is written, after the archives, so two
+# runs of one version a few minutes apart do not lose each other's lines.
 #
 # Each file goes up as <name>.part and is renamed to <name> once it is
 # complete, so the page never serves half an archive under its real name. A
@@ -79,6 +93,8 @@
 # accepted on first sight: a runner that connects to whatever answers would
 # hand the archives - and the account - to an impostor.
 #
+# Version: 0.5.0 - SHA256SUMS keeps the version's other archives' lines;
+#                  --keep-latest adds archives without moving LATEST
 # Version: 0.4.0 - --app <App>: one application's Windows installers under
 #                  apps/<App>/, with a fixed name for the newest
 # Version: 0.3.0 - LATEST, the newest version, for UltraCanvasStart's update
@@ -89,7 +105,7 @@
 set -euo pipefail
 
 usage() {
-    echo "usage: $0 <archive-dir> <version>" >&2
+    echo "usage: $0 [--keep-latest] <archive-dir> <version>" >&2
     echo "       $0 --latest <version>" >&2
     echo "       $0 --app <App> <installer-dir> <app version>" >&2
     echo "       $0 --check" >&2
@@ -98,10 +114,15 @@ usage() {
 
 CHECK=0
 SET_LATEST=0
+KEEP_LATEST=0
 APP=""
-if [ $# -eq 1 ] && [ "$1" = --check ]; then
+if [ $# -eq 3 ] && [ "$1" = --keep-latest ]; then
+    KEEP_LATEST=1
+    shift
+fi
+if [ $# -eq 1 ] && [ "$1" = --check ] && [ "$KEEP_LATEST" = 0 ]; then
     CHECK=1
-elif [ $# -eq 4 ] && [ "$1" = --app ]; then
+elif [ $# -eq 4 ] && [ "$1" = --app ] && [ "$KEEP_LATEST" = 0 ]; then
     APP=$2
     ARCHIVE_DIR=$3
     VERSION=$4
@@ -112,14 +133,14 @@ elif [ $# -eq 4 ] && [ "$1" = --app ]; then
         echo "error: '$VERSION' is not a version (x.y or x.y.z)" >&2
         exit 1
     }
-elif [ $# -eq 2 ] && [ "$1" = --latest ]; then
+elif [ $# -eq 2 ] && [ "$1" = --latest ] && [ "$KEEP_LATEST" = 0 ]; then
     SET_LATEST=1
     VERSION=$2
     [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
         echo "error: '$VERSION' is not a version (x.y.z)" >&2
         exit 1
     }
-elif [ $# -eq 2 ]; then
+elif [ $# -eq 2 ] && [ "${1#--}" = "$1" ]; then
     ARCHIVE_DIR=$1
     VERSION=$2
     [ -d "$ARCHIVE_DIR" ] || { echo "error: $ARCHIVE_DIR is not a directory" >&2; exit 1; }
@@ -321,35 +342,64 @@ if [ ${#archives[@]} -eq 0 ]; then
     ls -la "$ARCHIVE_DIR" >&2
     exit 1
 fi
-if [ ${#archives[@]} -lt 4 ]; then
+if [ ${#archives[@]} -lt 4 ] && [ "$KEEP_LATEST" = 0 ]; then
     # The release job warns the same way: a leg that failed leaves a gap,
     # and the archives that exist are still worth publishing. Four rows
     # build every release; Windows ARM adds one on a release dispatch, and
-    # macOS Intel one more when that dispatch asks for it (build.yml).
+    # macOS Intel one more when that dispatch asks for it (build.yml). With
+    # --keep-latest some rows' archives are added, as few as one.
     echo "::warning::${#archives[@]} SDK archives for $VERSION, fewer than 4"
 fi
 
-( cd "$ARCHIVE_DIR" && sha256sum "${archives[@]}" ) > "$WORK/SHA256SUMS"
-chmod og+r "$WORK/SHA256SUMS"
-
-# The batch: a leading '-' lets a command fail without ending the batch
-# (the version directory exists on a re-run; there is no old file to remove
-# on a first one). Everything else must succeed, or sftp exits non-zero.
+# The archives first, each as <name>.part renamed over <name>. The batch: a
+# leading '-' lets a command fail without ending the batch (the version
+# directory exists on a re-run; there is no old file to remove on a first
+# one). Everything else must succeed, or sftp exits non-zero.
 target="$REMOTE_DIR/$VERSION"
 {
     echo "-mkdir $target"
-    for name in "${archives[@]}" SHA256SUMS; do
-        if [ "$name" = SHA256SUMS ]; then src="$WORK/SHA256SUMS"; else src="$ARCHIVE_DIR/$name"; fi
-        echo "put \"$src\" \"$target/$name.part\""
+    for name in "${archives[@]}"; do
+        echo "put \"$ARCHIVE_DIR/$name\" \"$target/$name.part\""
         echo "-rm \"$target/$name\""
         echo "rename \"$target/$name.part\" \"$target/$name\""
     done
-    echo "ls -l $target"
 } > "$WORK/batch"
 
-echo "Uploading ${#archives[@]} archives and SHA256SUMS to $ULTRAOS_SFTP_USER@$ULTRAOS_SFTP_HOST:$target"
+echo "Uploading ${#archives[@]} archives to $ULTRAOS_SFTP_USER@$ULTRAOS_SFTP_HOST:$target"
+run_sftp
+
+# Then SHA256SUMS: this run's archives, and the lines of any other archive
+# of the version an earlier run put there (see the head of this file) -
+# read now, after the archives went up, not before.
+rm -f "$WORK/SHA256SUMS.there"
+echo "-get \"$target/SHA256SUMS\" \"$WORK/SHA256SUMS.there\"" > "$WORK/batch"
+run_sftp >/dev/null || true
+( cd "$ARCHIVE_DIR" && sha256sum "${archives[@]}" ) > "$WORK/SHA256SUMS.new"
+{
+    if [ -s "$WORK/SHA256SUMS.there" ]; then
+        awk 'NR == FNR { here[$2] = 1; next } !($2 in here)' \
+            "$WORK/SHA256SUMS.new" "$WORK/SHA256SUMS.there"
+    fi
+    cat "$WORK/SHA256SUMS.new"
+} | sort -k 2 > "$WORK/SHA256SUMS"
+chmod og+r "$WORK/SHA256SUMS"
+kept=$(( $(wc -l < "$WORK/SHA256SUMS") - ${#archives[@]} ))
+if [ "$kept" -gt 0 ]; then
+    echo "SHA256SUMS keeps $kept line(s) of archives an earlier run uploaded"
+fi
+{
+    echo "put \"$WORK/SHA256SUMS\" \"$target/SHA256SUMS.part\""
+    echo "-rm \"$target/SHA256SUMS\""
+    echo "rename \"$target/SHA256SUMS.part\" \"$target/SHA256SUMS\""
+    echo "ls -l $target"
+} > "$WORK/batch"
 run_sftp
 echo "Done: $target"
+
+if [ "$KEEP_LATEST" = 1 ]; then
+    echo "LATEST is left as it is (--keep-latest): the version's full release build moves it"
+    exit 0
+fi
 
 # LATEST, once the version is complete - unless it names a newer one
 # already.
