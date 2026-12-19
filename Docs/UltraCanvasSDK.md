@@ -17,7 +17,9 @@ attaches the same archives to a GitHub release. Linux x86_64 and arm64,
 Windows x86_64 and macOS arm64 are in every release; Windows arm64 in a
 release dispatched by the changelog fold (nearly all of them - not one made
 by a plain push to `main`); macOS x86_64 (Intel) only when a release is
-dispatched with the Build workflow's `intel` input, so most releases do not
+dispatched with the Build workflow's `intel` input, or added to a release
+afterwards by a Build dispatch with `release` and `macos-intel` set (that
+row alone, its archives put beside the others), so most releases do not
 carry it:
 
 | Artifact | Contents |

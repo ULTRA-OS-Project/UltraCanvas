@@ -2,11 +2,12 @@ name: Build
 # A dispatch that picks its rows (the one-row inputs below: `macos-arm64`,
 # `macos-intel`, `linux-x86_64`, `linux-arm64`, `windows-x86_64`,
 # `windows-arm64`) is named after them - "Build - macos-intel", "Build -
-# linux-arm64 windows-arm64": build-result.yml leaves a dispatch named
+# linux-arm64 windows-arm64", and "Build - macos-intel (release)" when
+# `release` is set too: build-result.yml leaves a dispatch named
 # "Build - ..." out of a commit's "Build result", as it does the scheduled
 # warm-up - some rows must not speak for the commit. Any other run keeps
 # GitHub's own name (a run-name that is empty falls back to it).
-run-name: ${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('Build -{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '') || '' }}
+run-name: ${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('Build -{0}{1}{2}{3}{4}{5}{6}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '', inputs.release && ' (release)' || '') || '' }}
 
 on:
   # Exactly one 3-OS build per commit. `pull_request` already covers feature
@@ -86,7 +87,9 @@ on:
       # The macOS Intel row, which no push, release or pull request builds
       # without being asked (see the gate's `matrix` step). A dispatch by hand
       # with this set builds it as well - a validation run, or a release with
-      # the x86_64 macOS archives when release is set too.
+      # the x86_64 macOS archives when release is set too, which builds every
+      # other row again. To add the Intel archives to a release already made,
+      # set `release` and `macos-intel` (below) instead: that row alone.
       intel:
         description: "Build the macOS Intel row too"
         type: boolean
@@ -95,16 +98,26 @@ on:
       # the rows set and nothing else (the `intel`, `windows_arm` and
       # default rows do not apply) - one platform's package of a branch or
       # of main without holding the other runners for it. `macos-intel` is
-      # what the scheduled cache warm-up builds. Not with `release` (a
-      # release carries every platform; the gate refuses). Windows arm64
-      # builds and tests but does not package outside a release
-      # (SKIP_WINDOWS_PACKAGE in the build job).
+      # what the scheduled cache warm-up builds. Windows arm64 builds and
+      # tests but does not package outside a release (SKIP_WINDOWS_PACKAGE
+      # in the build job).
+      #
+      # With `release` (on main; `sha` the version's commit once main has
+      # moved past it - the fold's "Changelog: x.y.z") the rows set are
+      # built as a release - macOS signed and notarized - and their SDK and
+      # UltraCanvasStart archives are ADDED to that version's GitHub release
+      # and website folder, beside the ones the full release build put there
+      # (publish-sdk, publish-sdk-website): the macOS Intel archives of a
+      # release made without them, without building the other five rows
+      # again. The gate refused the pair until 2026-12-19 ("a release
+      # carries every platform"), which left a whole release build with
+      # `intel` set as the only way to get them.
       macos-arm64:
-        description: "Build ONLY the picked rows: macOS arm64 (not with release)"
+        description: "Build ONLY the picked rows: macOS arm64"
         type: boolean
         default: false
       macos-intel:
-        description: "Build ONLY the picked rows: macOS Intel x86_64"
+        description: "Build ONLY the picked rows: macOS Intel x86_64 (with release: added to that version's release)"
         type: boolean
         default: false
       linux-x86_64:
@@ -215,12 +228,9 @@ jobs:
             echo "::error::${{ inputs.sha }} is not on main - refusing to build it"
             exit 1
           fi
-      - name: A build of picked rows is not a release
-        if: inputs.release == true && (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64)
-        shell: bash
-        run: |
-          echo "::error::the one-row inputs (macos-intel, linux-arm64, ...) build some rows; a release carries every platform - set one or the other"
-          exit 1
+      # A release of picked rows (`release` with one-row inputs) is no
+      # longer refused here: it builds those rows as a release and adds
+      # their archives to the version's release (see the inputs above).
       - id: check
         shell: bash
         run: |
@@ -287,7 +297,9 @@ jobs:
       # macOS Intel builds only when asked for, on main as well (since
       # 2026-11-25): a pull request labelled `ci:macos-intel`, or a dispatch with
       # the `intel` input - and the scheduled cache warm-up, which builds
-      # that row and nothing else (see `on:`). Its runner compiles five to ten times slower than
+      # that row and nothing else (see `on:`), as does a dispatch with the
+      # `macos-intel` input (with `release`, the Intel archives of a
+      # release made without them). Its runner compiles five to ten times slower than
       # the rest and is the scarcest - 88 to 198 minutes a run, and up to
       # three hours of queueing for the other macOS jobs behind it - so a
       # release no longer waits on it, and carries no x86_64 macOS archives
@@ -335,6 +347,9 @@ jobs:
           WITH_WINDOWS_ARM: ${{ contains(github.event.pull_request.labels.*.name, 'ci:distro') || inputs.release == true || inputs.windows_arm == true }}
           # The pull request's labels, for the one-row labels (below).
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          # A release build (main only, as RELEASE_BUILD in the build job),
+          # for the notice of a release of picked rows.
+          RELEASE: ${{ github.ref == 'refs/heads/main' && inputs.release == true }}
           # The rows a dispatch picked (see run-name), or the warm-up's one.
           PICKED: ${{ github.event_name == 'schedule' && ' macos-intel' || format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '') }}
         run: |
@@ -416,7 +431,9 @@ jobs:
           picked = {by_input[n] for n in sys.argv[4].split()}
           if picked:
               keep = picked
-              print("::notice::Picked rows only: " + ", ".join(sorted(picked)), file=sys.stderr)
+              print("::notice::Picked rows only: " + ", ".join(sorted(picked)) +
+                    (" - a release: their archives are added to the version's release"
+                     if os.environ.get("RELEASE") == "true" else ""), file=sys.stderr)
           skipped = [] if picked else [r["os"] for r in rows if r["os"] not in keep]
           rows = [r for r in rows if r["os"] in keep]
           print("os=" + json.dumps([r["os"] for r in rows]))
@@ -3984,10 +4001,14 @@ jobs:
   # at all - never an unsigned one where a signed one was meant - and holds
   # up nothing else: publish-sdk goes on without it. Either way the release
   # and the website take what this job uploads, UltraMail-Setup-release.
+  #
+  # Not in a release of picked rows that has no Windows row (the macOS Intel
+  # archives added to a release, say): no installer to sign, and the job
+  # would only say so.
   sign-ultramail:
     name: Sign UltraMail's installer
-    needs: build
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
+    needs: [gate, build]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true) && contains(needs.gate.outputs.os, 'windows')
     runs-on: windows-latest   # x64: the signing action has no Windows ARM support
     timeout-minutes: 20
     permissions:
@@ -4113,16 +4134,26 @@ jobs:
   # downloads first (Docs/GettingStarted.md). The release is created with
   # the version's changelog section as its notes; a re-run of the same
   # version replaces the assets and keeps the release.
+  #
+  # A release of picked rows (the one-row inputs with `release`: the macOS
+  # Intel row, say) adds its rows' archives to the version's release and
+  # replaces nothing else there: `gh release upload --clobber` replaces only
+  # the files of the same name. When it ends before the version's full
+  # release build has made the release, it makes it, with notes marked as
+  # its own (PARTIAL_MARK below); the full build then writes its notes over
+  # them, as it never does over notes it did not write that way.
   publish-sdk:
     name: Publish the SDKs and UltraCanvasStart as release assets
     # sdk-linux: the Linux SDKs it replaced, with the run-time libraries a
-    # machine set up by UltraCanvasStart lacks.
+    # machine set up by UltraCanvasStart lacks - or skipped because no Linux
+    # row was built (a release of picked rows without one).
     # sign-ultramail: UltraMail's installer, signed where Artifact Signing is
     # set up. A failure there holds nothing up (!cancelled() and the two
     # results below): the release then goes out without the installer.
-    needs: [build, sdk-linux, sign-ultramail]
+    needs: [gate, build, sdk-linux, sign-ultramail]
     if: >-
-      !cancelled() && needs.build.result == 'success' && needs.sdk-linux.result == 'success' &&
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.sdk-linux.result == 'success' || (needs.sdk-linux.result == 'skipped' && needs.gate.outputs.sdk_linux == '[]')) &&
       github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     permissions:
@@ -4229,28 +4260,51 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
           TARGET: ${{ inputs.sha || github.sha }}
+          # The rows this run built (the gate's list), and whether it built
+          # only the rows a dispatch picked.
+          ROWS: ${{ needs.gate.outputs.os }}
+          PICKED: ${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && 'true' || 'false' }}
         run: |
           set -eu
           ls -la sdk-release
-          # The rows this release built: Linux x86_64 and arm64, Windows
-          # x86_64 and macOS arm64 always; Windows ARM on a release dispatch
-          # (not a plain push); macOS Intel when the dispatch set `intel`.
-          expected=4
-          [ "${{ inputs.release }}" = true ] && expected=$((expected + 1))
-          [ "${{ inputs.intel }}" = true ] && expected=$((expected + 1))
+          # One SDK and one UltraCanvasStart per row built: Linux x86_64 and
+          # arm64, Windows x86_64 and macOS arm64 on every release; Windows
+          # ARM on a release dispatch (not a plain push); macOS Intel when
+          # the dispatch set `intel` - or the rows a dispatch picked.
+          expected=$(jq length <<< "$ROWS")
           count=$(ls sdk-release | grep -c '^UltraCanvas-SDK-' || true)
           [ "$count" -ge "$expected" ] || echo "::warning::$count SDK archives instead of $expected"
           count=$(ls sdk-release | grep -c '^UltraCanvasStart-' || true)
           [ "$count" -ge "$expected" ] || echo "::warning::$count UltraCanvasStart archives instead of $expected"
-          ls sdk-release/UltraMail-Setup-Windows-*-x86_64.exe > /dev/null 2>&1 ||
-            echo "::warning::no UltraMail installer for Windows x86_64 - the release goes out without it"
-          tag="v$VERSION"
-          if ! gh release view "$tag" --repo "${{ github.repository }}" > /dev/null 2>&1; then
-            gh release create "$tag" --repo "${{ github.repository }}" --target "$TARGET" \
-              --title "UltraCanvas $VERSION" --notes-file release-notes.md
+          if [ "$PICKED" != true ] || grep -q windows-latest <<< "$ROWS"; then
+            ls sdk-release/UltraMail-Setup-Windows-*-x86_64.exe > /dev/null 2>&1 ||
+              echo "::warning::no UltraMail installer for Windows x86_64 - the release goes out without it"
           fi
-          gh release upload "$tag" sdk-release/* --repo "${{ github.repository }}" --clobber
-          echo "https://github.com/${{ github.repository }}/releases/tag/$tag"
+          tag="v$VERSION"
+          repo="${{ github.repository }}"
+          # The notes a release of picked rows writes when it makes the
+          # release itself: the full release build of the version, ending
+          # later, writes its own over them (see the job's head).
+          PARTIAL_MARK="<!-- notes of a release of picked rows; the version's full release build replaces them -->"
+          if [ "$PICKED" = true ]; then
+            {
+              cat release-notes.md
+              echo
+              echo "$PARTIAL_MARK"
+            } > release-notes-picked.md
+          fi
+          if ! gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
+            notes=release-notes.md
+            [ "$PICKED" = true ] && notes=release-notes-picked.md
+            gh release create "$tag" --repo "$repo" --target "$TARGET" \
+              --title "UltraCanvas $VERSION" --notes-file "$notes"
+          elif [ "$PICKED" != true ] &&
+               gh release view "$tag" --repo "$repo" --json body --jq .body | grep -qF "$PARTIAL_MARK"; then
+            echo "The release was made by a release of picked rows: its notes become this build's"
+            gh release edit "$tag" --repo "$repo" --notes-file release-notes.md
+          fi
+          gh release upload "$tag" sdk-release/* --repo "$repo" --clobber
+          echo "https://github.com/$repo/releases/tag/$tag"
 
   # ===== THE SDKS ON THE ULTRAOS WEBSITE =====
   # UltraCanvasStart's Framework step downloads the SDK of its version from
@@ -4279,9 +4333,17 @@ jobs:
   # job's `if`: a job condition cannot read secrets, and a host kept in one
   # would skip the job for good. sdk-website-check.yml tests the settings
   # without a release.
+  #
+  # A release of picked rows (the macOS Intel row added to a release, say)
+  # adds its archives to the version's folder: the script keeps the other
+  # archives' SHA256SUMS lines (UltraCanvasStart checks every download
+  # against them) and, with --keep-latest, leaves LATEST to the version's
+  # full release build - LATEST must not name a version whose folder holds
+  # one platform's SDK. Without a Windows row it has no UltraMail installer
+  # to send, and skips that part.
   publish-sdk-website:
     name: Upload the SDKs and UltraMail's installer to the UltraOS website
-    needs: publish-sdk
+    needs: [gate, publish-sdk]
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # Six archives of a few hundred MB in all; a stalled connection is cut
     # by ServerAliveInterval, this is the backstop.
@@ -4324,10 +4386,16 @@ jobs:
           ULTRAOS_SFTP_DIR: ${{ vars.ULTRAOS_SFTP_DIR || secrets.ULTRAOS_SFTP_DIR }}
           ULTRAOS_SFTP_KEY: ${{ secrets.ULTRAOS_SFTP_KEY }}
           ULTRAOS_SFTP_KNOWN_HOSTS: ${{ secrets.ULTRAOS_SFTP_KNOWN_HOSTS }}
-        run: scripts/upload-sdk-website.sh sdk-release "$VERSION"
+          PICKED: ${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && 'true' || 'false' }}
+        run: |
+          if [ "$PICKED" = true ]; then
+            scripts/upload-sdk-website.sh --keep-latest sdk-release "$VERSION"
+          else
+            scripts/upload-sdk-website.sh sdk-release "$VERSION"
+          fi
 
       - name: Download UltraMail's installer
-        if: steps.configured.outputs.upload == 'true'
+        if: steps.configured.outputs.upload == 'true' && contains(needs.gate.outputs.os, 'windows')
         continue-on-error: true
         uses: actions/download-artifact@v6
         with:
@@ -4338,7 +4406,7 @@ jobs:
       # UltraMail's own version, from the same commit the installer was
       # built from: the files are named with it.
       - name: Upload UltraMail's installer over SFTP
-        if: steps.configured.outputs.upload == 'true'
+        if: steps.configured.outputs.upload == 'true' && contains(needs.gate.outputs.os, 'windows')
         env:
           ULTRAOS_SFTP_PORT: ${{ vars.ULTRAOS_SFTP_PORT || secrets.ULTRAOS_SFTP_PORT }}
           ULTRAOS_SFTP_USER: ${{ vars.ULTRAOS_SFTP_USER || secrets.ULTRAOS_SFTP_USER }}
