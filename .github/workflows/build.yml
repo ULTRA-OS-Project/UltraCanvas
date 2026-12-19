@@ -124,6 +124,10 @@ on:
 # run (switched off, see `on:`) has a group of its own for the same reason: sharing main's, it would
 # replace a push's release build that was waiting behind another; the
 # Intel cache warm-up (the schedule) keeps that group for the same reason.
+# An `intel_only` dispatch has a group of its own too: it shares nothing with
+# the branch's pull-request build, and in the shared group the pull request
+# opened on the branch cancelled it (and it would have cancelled the pull
+# request's build in its turn).
 #
 # A label the Build does not read - one that does not start with `ci:`, or
 # `ci:wasm` and `ci:emulator`, which other workflows read - starts a run
@@ -134,7 +138,7 @@ on:
 # new `ci:<app>` needs nothing here; a new label for another workflow joins
 # the two named here (and the gate's `if`).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator') && '-other-label' || '' }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ inputs.intel_only == true && '-intel-only' || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator') && '-other-label' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
