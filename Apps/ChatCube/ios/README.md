@@ -70,13 +70,18 @@ photo picker or camera capture for ChatCube yet), and swipe to reply.
 An iPad runs only a signed app, which needs an Apple developer account. The
 three ways are the ones `UltraCanvas/OS/iOS/README.md` ("On an iPhone or
 iPad") describes for the demo. For ChatCube the files are named `ChatCube`
-instead, and the bundle identifier is `<prefix>.ChatCube`, where `<prefix>` is
+instead, and the bundle identifier is `<prefix>.chatcube`, where `<prefix>` is
 the repository variable `IOS_BUNDLE_PREFIX` (`org.ultraos` if unset):
 
 - **TestFlight**: start the iOS build by hand with the *testflight* box
   ticked. `ChatCube-appstore.ipa` is uploaded to App Store Connect, and the
   app appears in the TestFlight app on the testers' iPads. App Store Connect
-  needs a record for the identifier `<prefix>.ChatCube` first.
+  needs a record for the identifier `<prefix>.chatcube` first, in that
+  case: an upload whose identifier differs from the record's in case alone
+  (`ChatCube` against `chatcube`) is refused with "The bundle identifier
+  cannot be changed from the current value". ChatCube's iOS identifier is
+  lower case since 2026-12-19 (it was `<prefix>.ChatCube`), so an iPad with
+  a development build from before has the two side by side.
 - **A signed `.ipa` from CI**: `ChatCube-development.ipa` (or `-adhoc.ipa`)
   in the run's `UltraCanvas-ios-ipa` artifact, for the iPads its profile
   lists. With the iPad connected to a Mac:
@@ -107,7 +112,7 @@ xcrun simctl install booted ChatCube.app
 ```
 
 ```bash
-xcrun simctl launch booted org.ultraos.ChatCube
+xcrun simctl launch booted org.ultraos.chatcube
 ```
 
 ## Building it on a Mac

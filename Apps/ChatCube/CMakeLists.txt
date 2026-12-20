@@ -240,7 +240,10 @@ endif()
 # ===== ChatCube.app for iPad (Apps/ChatCube/ios/README.md) =====
 # The bundle the way UltraFiler's is made (the root CMakeLists.txt): the
 # shared Info.plist (the microphone and camera usage strings, all four
-# orientations on an iPad), narrowed to the iPad, the bundle identifier under ULTRACANVAS_IOS_BUNDLE_PREFIX, the
+# orientations on an iPad), narrowed to the iPad, the bundle identifier under ULTRACANVAS_IOS_BUNDLE_PREFIX
+# (all lower case, `<prefix>.chatcube`: the App ID and the App Store Connect record
+# are eu.ultraos.chatcube, and App Store Connect refuses an upload whose
+# identifier differs from its record even in case alone), the
 # privacy manifest, the keys App Store Connect checks, the home screen icon,
 # and share/ with what ChatCube opens by path (the list Android's
 # android/assets.txt gives; GetResourcesDir() is the bundle's share/). The
@@ -248,7 +251,7 @@ endif()
 if(IOS)
     set_target_properties(ChatCube PROPERTIES
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/UltraCanvas/OS/iOS/packaging/Info.plist.in"
-        MACOSX_BUNDLE_GUI_IDENTIFIER "${ULTRACANVAS_IOS_BUNDLE_PREFIX}.ChatCube"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${ULTRACANVAS_IOS_BUNDLE_PREFIX}.chatcube"
         MACOSX_BUNDLE_BUNDLE_NAME "ChatCube"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${CHATCUBE_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${CHATCUBE_VERSION}"
