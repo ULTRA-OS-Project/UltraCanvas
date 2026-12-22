@@ -9,13 +9,16 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import sqlite3
 import threading
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from . import roster
 from .migrations import migrate
+
 
 def code_digest(key: str, code: str) -> str:
     return hashlib.sha256((key + "\n" + code).encode()).hexdigest()
@@ -53,6 +56,13 @@ class User:
 
 
 @dataclass
+class Contact:
+    user: User
+    accepted: bool          # by the owner of the list
+    accepted_owner: bool    # the contact has accepted the owner
+
+
+@dataclass
 class Group:
     group_id: str
     title: str
@@ -63,6 +73,15 @@ class Group:
     # One more with every change to the group (relay 1.6): a client keeps
     # the highest it has seen and drops an older record that arrives late.
     revision: int = 1
+    # The signed log of who is in it (roster.py): its last entry's number and
+    # hash, and the members it names; 0 for a group without one.
+    log_seq: int = 0
+    log_head: str = ""
+    log_members: list[str] = field(default_factory=list)
+
+    @property
+    def roster(self) -> roster.State:
+        return roster.State(self.log_seq, self.log_head, self.owner, self.public, list(self.log_members))
 
 
 class Store:
@@ -101,6 +120,16 @@ class Store:
     def set_display_name(self, user_id: str, display_name: str) -> None:
         with self._lock:
             self._db.execute("UPDATE users SET display_name=? WHERE user_id=?", (display_name, user_id))
+
+    def set_uses_requests(self, user_id: str, uses: bool) -> None:
+        """Whether this user's client asks before it lets someone in."""
+        with self._lock:
+            self._db.execute("UPDATE users SET requests=? WHERE user_id=?", (int(uses), user_id))
+
+    def uses_requests(self, user_id: str) -> bool:
+        with self._lock:
+            row = self._db.execute("SELECT requests FROM users WHERE user_id=?", (user_id,)).fetchone()
+        return bool(row and row["requests"])
 
     # ---- the owner's e-mail and phone, and their verification -------------------
 
@@ -317,41 +346,87 @@ class Store:
 
     # ---- contacts ------------------------------------------------------------
 
-    def add_contact(self, owner: str, contact: str) -> bool:
-        """True when the contact is new to the owner's list."""
+    # A row says `contact` is on `owner`'s list: accepted, or - accepted=0 -
+    # waiting there as a request the owner has not answered.
+
+    def add_contact(self, owner: str, contact: str, accepted: bool = True) -> bool:
+        """True when the contact is new to the owner's list, or a request there
+        is accepted now. A request never takes an acceptance back."""
         with self._lock:
-            cur = self._db.execute("INSERT OR IGNORE INTO contacts(owner, contact, created_at) VALUES (?,?,?)",
-                                   (owner, contact, int(time.time())))
+            cur = self._db.execute(
+                "INSERT INTO contacts(owner, contact, created_at, accepted) VALUES (?,?,?,?) "
+                "ON CONFLICT(owner, contact) DO UPDATE SET accepted=1 WHERE accepted=0 AND excluded.accepted=1",
+                (owner, contact, int(time.time()), int(accepted)))
             return cur.rowcount > 0
+
+    def has_accepted(self, owner: str, contact: str) -> bool:
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM contacts WHERE owner=? AND contact=? AND accepted=1",
+                                    (owner, contact)).fetchone() is not None
 
     def remove_contact(self, owner: str, contact: str) -> None:
         with self._lock:
             self._db.execute("DELETE FROM contacts WHERE owner=? AND contact=?", (owner, contact))
 
-    def contacts(self, owner: str) -> list[User]:
+    def contacts(self, owner: str) -> list[Contact]:
         with self._lock:
             rows = self._db.execute(
-                "SELECT u.user_id, u.public_key, u.display_name FROM contacts c "
-                "JOIN users u ON u.user_id = c.contact WHERE c.owner=? ORDER BY u.display_name",
-                (owner,)).fetchall()
-        return [User(r["user_id"], bytes(r["public_key"]), r["display_name"]) for r in rows]
+                "SELECT u.user_id, u.public_key, u.display_name, c.accepted, "
+                "COALESCE(t.accepted, 0) AS accepted_owner FROM contacts c "
+                "JOIN users u ON u.user_id = c.contact "
+                "LEFT JOIN contacts t ON t.owner = c.contact AND t.contact = c.owner "
+                "WHERE c.owner=? ORDER BY u.display_name", (owner,)).fetchall()
+        return [Contact(User(r["user_id"], bytes(r["public_key"]), r["display_name"]),
+                        bool(r["accepted"]), bool(r["accepted_owner"])) for r in rows]
 
     def watchers(self, user_id: str) -> list[str]:
-        """Everyone who should hear this user's presence: whoever has them as a
-        contact, and whoever shares a group with them."""
+        """Everyone who may know whether this user is online: whoever has them
+        as a contact and was accepted by them, and whoever shares a private
+        group with them. A public group is no introduction."""
         with self._lock:
             rows = self._db.execute(
-                "SELECT owner AS uid FROM contacts WHERE contact=? "
+                "SELECT c.owner AS uid FROM contacts c "
+                "JOIN contacts t ON t.owner = c.contact AND t.contact = c.owner AND t.accepted = 1 "
+                "WHERE c.contact=? "
                 "UNION SELECT m2.user_id FROM group_members m1 "
+                "JOIN groups g ON g.group_id = m1.group_id AND g.public = 0 "
                 "JOIN group_members m2 ON m1.group_id = m2.group_id "
                 "WHERE m1.user_id=? AND m2.user_id<>?",
                 (user_id, user_id, user_id)).fetchall()
         return [r["uid"] for r in rows]
 
+    # ---- blocks ----------------------------------------------------------------
+
+    def block(self, owner: str, blocked: str) -> None:
+        """Nothing from `blocked` reaches `owner`; they are off the list too."""
+        with self._lock:
+            self._db.execute("INSERT OR IGNORE INTO blocks(owner, blocked, created_at) VALUES (?,?,?)",
+                             (owner, blocked, int(time.time())))
+            self._db.execute("DELETE FROM contacts WHERE owner=? AND contact=?", (owner, blocked))
+            self._db.execute("DELETE FROM messages WHERE recipient=? AND sender=? AND conversation NOT LIKE ?",
+                             (owner, blocked, GROUP_PREFIX + "%"))
+
+    def unblock(self, owner: str, blocked: str) -> None:
+        with self._lock:
+            self._db.execute("DELETE FROM blocks WHERE owner=? AND blocked=?", (owner, blocked))
+
+    def has_blocked(self, owner: str, other: str) -> bool:
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM blocks WHERE owner=? AND blocked=?",
+                                    (owner, other)).fetchone() is not None
+
+    def blocked(self, owner: str) -> list[User]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT u.user_id, u.public_key, u.display_name FROM blocks b "
+                "JOIN users u ON u.user_id = b.blocked WHERE b.owner=? ORDER BY u.display_name",
+                (owner,)).fetchall()
+        return [User(r["user_id"], bytes(r["public_key"]), r["display_name"]) for r in rows]
+
     # ---- groups --------------------------------------------------------------
 
-    def create_group(self, owner: str, title: str, members: list[str]) -> Group:
-        group_id = uuid.uuid4().hex
+    def create_group(self, owner: str, title: str, members: list[str], group_id: str = "") -> Group:
+        group_id = group_id or uuid.uuid4().hex
         everyone = list(dict.fromkeys([owner] + members))
         with self._lock:
             self._db.execute("BEGIN")
@@ -369,14 +444,16 @@ class Store:
     def get_group(self, group_id: str) -> Group | None:
         with self._lock:
             row = self._db.execute(
-                "SELECT group_id, title, owner, public, description, revision FROM groups WHERE group_id=?",
+                "SELECT group_id, title, owner, public, description, revision, log_seq, log_head, log_members "
+                "FROM groups WHERE group_id=?",
                 (group_id,)).fetchone()
             if not row:
                 return None
             members = [r["user_id"] for r in self._db.execute(
                 "SELECT user_id FROM group_members WHERE group_id=? ORDER BY rowid", (group_id,))]
         return Group(row["group_id"], row["title"], row["owner"], members, bool(row["public"]), row["description"],
-                     row["revision"])
+                     row["revision"], row["log_seq"], row["log_head"],
+                     [m for m in row["log_members"].split(",") if m])
 
     def groups_of(self, user_id: str) -> list[Group]:
         with self._lock:
@@ -387,6 +464,38 @@ class Store:
     # Every change below bumps the group's revision in the same statement or
     # transaction as the change itself, so no two states share a revision.
     # One that changes nothing (a member added twice) leaves it as it is.
+
+    def write_roster(self, group_id: str, entry: dict, state: roster.State) -> None:
+        """A checked entry into the group's log, and what it does to the group:
+        whom it brings, whom it takes out, whether the group is public."""
+        with self._lock:
+            self._db.execute("BEGIN")
+            try:
+                before = self._db.execute("SELECT log_members FROM groups WHERE group_id=?", (group_id,)).fetchone()
+                named = {m for m in before["log_members"].split(",") if m}
+                self._db.execute("INSERT INTO group_log(group_id, seq, entry) VALUES (?,?,?)",
+                                 (group_id, entry["seq"], json.dumps(entry, separators=(",", ":"))))
+                self._db.executemany("INSERT OR IGNORE INTO group_members(group_id, user_id) VALUES (?,?)",
+                                     [(group_id, m) for m in state.members if m not in named]
+                                     + ([(group_id, entry["subject"])] if entry["action"] in ("add", "join") else []))
+                gone = (named - set(state.members)) | (
+                    {entry["subject"]} if entry["action"] in ("remove", "leave") else set())
+                self._db.executemany("DELETE FROM group_members WHERE group_id=? AND user_id=?",
+                                     [(group_id, m) for m in gone])
+                self._db.execute("UPDATE groups SET public=?, log_seq=?, log_head=?, log_members=?, "
+                                 "revision=revision+1 WHERE group_id=?",
+                                 (int(state.public), state.seq, state.head, ",".join(state.members), group_id))
+                self._db.execute("COMMIT")
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def group_log(self, group_id: str, since: int = 0, limit: int = 500) -> list[dict]:
+        """The entries after number `since`, oldest first."""
+        with self._lock:
+            rows = self._db.execute("SELECT entry FROM group_log WHERE group_id=? AND seq>? ORDER BY seq LIMIT ?",
+                                    (group_id, since, limit)).fetchall()
+        return [json.loads(r["entry"]) for r in rows]
 
     def rename_group(self, group_id: str, title: str) -> None:
         with self._lock:

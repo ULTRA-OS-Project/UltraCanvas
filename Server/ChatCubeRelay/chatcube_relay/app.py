@@ -32,7 +32,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from . import pages
+from . import pages, roster
 from .identity import decode_b64, login_message, register_message, user_id_for, verify
 from .notify import Notifier
 from .store import GROUP_PREFIX, Store, hash_token, normalize_email, normalize_phone
@@ -107,6 +107,9 @@ class LoginBody(BaseModel):
     user_id: str
     nonce: str
     signature: str
+    # The client asks its owner before it lets someone new in (ChatCube 0.2):
+    # who adds this user waits for that. Without it an add works both ways.
+    requests: bool = False
 
 
 class ProfileBody(BaseModel):
@@ -184,6 +187,19 @@ class AckBody(BaseModel):
 class GroupBody(BaseModel):
     title: str = Field(min_length=1, max_length=64)
     members: list[str] = []
+    # A group with a signed member list (roster.py): its id, which follows
+    # from its owner, and the first entry of its log.
+    group_id: str | None = Field(default=None, max_length=64)
+    entry: dict[str, Any] | None = None
+
+
+class LogEntryBody(BaseModel):
+    entry: dict[str, Any]
+
+
+class BlockMemberBody(BaseModel):
+    """What takes the blocked member out, in a group with a signed list."""
+    entry: dict[str, Any] | None = None
 
 
 class MemberBody(BaseModel):
@@ -213,10 +229,13 @@ def user_json(user, online: bool | None = None) -> dict[str, Any]:
     return out
 
 
-def group_json(group) -> dict[str, Any]:
+def group_json(group, log: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """`log_seq` is how far the group's signed log is (0: it has none), `log`
+    its last entries: enough for a member who was there a moment ago."""
     return {"group_id": group.group_id, "conversation": GROUP_PREFIX + group.group_id,
             "title": group.title, "owner": group.owner, "members": group.members, "public": group.public,
-            "description": group.description, "revision": group.revision}
+            "description": group.description, "revision": group.revision,
+            "log_seq": group.log_seq, "log": log or []}
 
 
 def removed_json(before, after) -> dict[str, Any]:
@@ -290,8 +309,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         for watcher in store.watchers(user_id):
             await hub.send(watcher, frame)
 
+    # So many of a group's last log entries go with its record.
+    LOG_TAIL = 5
+
+    def group_record(group) -> dict[str, Any]:
+        return group_json(group, store.group_log(group.group_id, max(0, group.log_seq - LOG_TAIL)))
+
     async def push_group(group) -> None:
-        frame = {"type": "group.update", "group": group_json(group)}
+        frame = {"type": "group.update", "group": group_record(group)}
         for member in group.members:
             await hub.send(member, frame)
 
@@ -341,8 +366,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             raise error(401, "invalid_signature", "The signature does not match the key")
         token = secrets.token_urlsafe(32)
         expires = store.add_session(token, user.user_id, settings.token_ttl_seconds)
+        # Once a client of this user asks, it stays so: an older one on another
+        # computer does not open the door again.
+        if body.requests:
+            store.set_uses_requests(user.user_id, True)
+        # "requests": this relay knows contact requests, blocks and signed
+        # groups (1.8) - a client that finds it does things that way.
         return {"token": token, "expires_at": expires, "user_id": user.user_id,
-                "display_name": user.display_name}
+                "display_name": user.display_name, "requests": True}
 
     @app.post("/v1/logout")
     async def logout(authorization: str = Header(default=""), user_id: str = Depends(current_user)):
@@ -649,10 +680,30 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         return user_json(user)
 
     # ---- contacts ------------------------------------------------------------
+    # Being on someone's list is theirs to decide. Whoever adds a person is
+    # put there as a request (accepted: false) until that person adds them
+    # too - or at once, for a client that does not know requests yet. Until
+    # then: a few messages, no presence, no signalling, no groups.
+
+    def lets_in(owner: str, other: str) -> bool:
+        """Whether `other` may reach `owner` beyond writing a first message."""
+        if store.has_blocked(owner, other):
+            return False
+        return store.has_accepted(owner, other) or not store.uses_requests(owner)
+
+    def contact_json(user, owner: str, accepted: bool, accepted_owner: bool) -> dict[str, Any]:
+        """`accepted`: the owner of the list let them in; `accepted_you`: they
+        let the owner in, who sees whether they are online then."""
+        out = user_json(user)
+        out["accepted"] = accepted
+        out["accepted_you"] = accepted_owner
+        out["presence"] = ("online" if hub.is_online(user.user_id) else "offline") if accepted_owner else "unknown"
+        return out
 
     @app.get("/v1/contacts")
     async def list_contacts(user_id: str = Depends(current_user)):
-        return {"contacts": [user_json(u, hub.is_online(u.user_id)) for u in store.contacts(user_id)]}
+        return {"contacts": [contact_json(c.user, user_id, c.accepted, c.accepted_owner)
+                             for c in store.contacts(user_id)]}
 
     @app.put("/v1/contacts/{other}")
     async def add_contact(other: str, user_id: str = Depends(current_user)):
@@ -661,21 +712,44 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             raise error(404, "unknown_user", "No such user")
         if other == user_id:
             raise error(400, "invalid_request", "You cannot add yourself")
-        if store.add_contact(user_id, other):
+        store.unblock(user_id, other)
+        if store.add_contact(user_id, other) and not store.has_blocked(other, user_id):
             # The person added learns who added them: the adder joins their
-            # list too - so a ChatCube that is away finds the chat at its next
+            # list too - so a ChatCube that is away finds it at its next
             # sign-in (GET /v1/contacts) - and one that is online is told now.
-            # Only when the adder was new to them: someone who had the adder
-            # already has the chat.
+            # Someone who had added the adder before is told they are in.
             adder = store.get_user(user_id)
-            if adder and store.add_contact(other, user_id):
-                await hub.send(other, {"type": "contact.added",
-                                       "contact": user_json(adder, hub.is_online(user_id))})
-        return user_json(user, hub.is_online(other))
+            if adder:
+                accepted = not store.uses_requests(other)
+                new = store.add_contact(other, user_id, accepted)
+                accepted = store.has_accepted(other, user_id)
+                await hub.send(other, {"type": "contact.added" if new else "contact.accepted",
+                                       "contact": contact_json(adder, other, accepted, True)})
+        return contact_json(user, user_id, True, store.has_accepted(other, user_id))
 
     @app.delete("/v1/contacts/{other}")
     async def remove_contact(other: str, user_id: str = Depends(current_user)):
         store.remove_contact(user_id, other)
+        return {"status": "ok"}
+
+    # Blocking someone: nothing they send gets here, and they are not told.
+
+    @app.get("/v1/blocks")
+    async def list_blocks(user_id: str = Depends(current_user)):
+        return {"blocked": [user_json(u) for u in store.blocked(user_id)]}
+
+    @app.put("/v1/blocks/{other}")
+    async def block_user(other: str, user_id: str = Depends(current_user)):
+        if other == user_id:
+            raise error(400, "invalid_request", "You cannot block yourself")
+        if not store.get_user(other):
+            raise error(404, "unknown_user", "No such user")
+        store.block(user_id, other)
+        return {"status": "ok"}
+
+    @app.delete("/v1/blocks/{other}")
+    async def unblock_user(other: str, user_id: str = Depends(current_user)):
+        store.unblock(user_id, other)
         return {"status": "ok"}
 
     # ---- groups --------------------------------------------------------------
@@ -686,15 +760,95 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if len(members) + 1 > settings.max_group_members:
             raise error(400, "too_many_members", "A group holds at most %d members" % settings.max_group_members)
         for m in members:
-            if not store.get_user(m):
-                raise error(404, "unknown_user", "No such user: " + m)
-        group = store.create_group(user_id, body.title, members)
+            may_bring(user_id, m)
+        entry = state = None
+        if body.entry is not None:
+            entry, state = checked_entry(body.group_id or "", body.entry, roster.State(), user_id)
+            if entry["action"] != "create" or set(state.members) != {user_id, *members}:
+                raise error(400, "invalid_entry", "The first entry names the group's members")
+            if store.get_group(body.group_id):
+                raise error(409, "conflict", "There is a group with this id")
+        group = store.create_group(user_id, body.title, members, body.group_id if entry else "")
+        if entry:
+            store.write_roster(group.group_id, entry, state)
+            group = store.get_group(group.group_id)
         await push_group(group)
-        return group_json(group)
+        return group_record(group)
 
     @app.get("/v1/groups")
     async def list_groups(user_id: str = Depends(current_user)):
-        return {"groups": [group_json(g) for g in store.groups_of(user_id)]}
+        return {"groups": [group_record(g) for g in store.groups_of(user_id)]}
+
+    def may_bring(user_id: str, member: str) -> None:
+        """A group is no way around a contact request: whoever is brought into
+        one has accepted the person who brings them."""
+        if not store.get_user(member):
+            raise error(404, "unknown_user", "No such user: " + member)
+        if not lets_in(member, user_id):
+            raise error(403, "not_a_contact", "%s has not accepted you as a contact yet" %
+                        store.get_user(member).display_name)
+
+    # ---- the signed member list (roster.py) ----------------------------------
+
+    def checked_entry(group_id: str, raw: dict[str, Any], state: roster.State, user_id: str):
+        """The entry and the state after it; 409 when the log has moved on."""
+        try:
+            entry = roster.clean(raw)
+            if entry["actor"] != user_id:
+                raise error(403, "forbidden", "An entry is posted by whoever signed it")
+            if entry["seq"] != state.seq + 1 or entry["prev"] != state.head:
+                raise error(409, "conflict", "The group has changed; read its log and sign again")
+            return entry, roster.apply(group_id, entry, state)
+        except roster.NotAllowed as refused:
+            reason = str(refused)
+            raise error(403, "forbidden", reason[0].upper() + reason[1:]) from None
+        except roster.Refused as refused:
+            raise error(400, "invalid_entry", "The entry was refused: %s" % refused) from None
+
+    def needs_signature(group) -> None:
+        """A change of members without a signature, in a group that has a
+        signed list: the others would not believe it."""
+        if group.log_seq:
+            raise error(409, "signature_required",
+                        "This group's members sign who is in it - update ChatCube to change that")
+
+    @app.get("/v1/groups/{group_id}/log")
+    async def get_group_log(group_id: str, since: int = 0, user_id: str = Depends(current_user)):
+        # For a public group, whoever wants to join reads it first.
+        group = store.get_group(group_id)
+        if not group or (user_id not in group.members and not group.public):
+            raise error(404, "unknown_group", "No such group")
+        return {"group": group_json(group), "entries": store.group_log(group_id, max(0, since))}
+
+    @app.post("/v1/groups/{group_id}/log")
+    async def post_group_log(group_id: str, body: LogEntryBody, user_id: str = Depends(current_user)):
+        group = store.get_group(group_id)
+        action = str(body.entry.get("action"))
+        if not group or (user_id not in group.members and not (action == "join" and group.public)):
+            raise error(404, "unknown_group", "No such group")
+        entry, state = checked_entry(group_id, body.entry, group.roster, user_id)
+        subject = entry["subject"]
+        limit = settings.max_public_group_members if group.public else settings.max_group_members
+        if action == "adopt":
+            # The list as it is, not as someone would like it.
+            if set(state.members) != set(group.members) or state.owner != group.owner or \
+                    state.public != group.public:
+                raise error(409, "conflict", "The group has changed; read it and sign again")
+        elif action in ("add", "join") and subject not in group.members:
+            if len(group.members) >= limit:
+                raise error(400, "too_many_members", "The group is full")
+            if group.owner != user_id and store.is_banned(group_id, subject):
+                raise error(403, "banned", "The group's owner took this person out of the group")
+            if action == "add":
+                may_bring(user_id, subject)
+        store.write_roster(group_id, entry, state)
+        updated = store.get_group(group_id)
+        await push_group(updated)
+        if action in ("remove", "leave") and subject in group.members:
+            await hub.send(subject, {"type": "group.update", "group": removed_json(group, updated)})
+            if subject == user_id:
+                return removed_json(group, updated)
+        return group_record(updated)
 
     # ---- public groups -------------------------------------------------------
     # A group its owner made public is listed for everyone signed in and
@@ -713,10 +867,11 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         group = member_group(group_id, user_id)
         if group.owner != user_id:
             raise error(403, "forbidden", "Only the owner makes a group public or private")
+        needs_signature(group)
         store.set_group_public(group_id, body.public)
         group = store.get_group(group_id)
         await push_group(group)
-        return group_json(group)
+        return group_record(group)
 
     @app.post("/v1/groups/{group_id}/join")
     async def join_group(group_id: str, user_id: str = Depends(current_user)):
@@ -726,12 +881,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if store.is_banned(group_id, user_id):
             raise error(403, "banned", "The group's owner took you out of this group")
         if user_id not in group.members:
+            needs_signature(group)
             if len(group.members) >= settings.max_public_group_members:
                 raise error(400, "too_many_members", "The group is full")
             store.add_member(group_id, user_id)
             group = store.get_group(group_id)
             await push_group(group)
-        return group_json(group)
+        return group_record(group)
 
     def member_group(group_id: str, user_id: str):
         group = store.get_group(group_id)
@@ -741,7 +897,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
 
     @app.get("/v1/groups/{group_id}")
     async def get_group(group_id: str, user_id: str = Depends(current_user)):
-        return group_json(member_group(group_id, user_id))
+        return group_record(member_group(group_id, user_id))
 
     @app.patch("/v1/groups/{group_id}")
     async def rename_group(group_id: str, body: GroupEditBody, user_id: str = Depends(current_user)):
@@ -756,13 +912,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             store.describe_group(group_id, body.description.strip())
         group = store.get_group(group_id)
         await push_group(group)
-        return group_json(group)
+        return group_record(group)
 
     @app.post("/v1/groups/{group_id}/members")
     async def add_member(group_id: str, body: MemberBody, user_id: str = Depends(current_user)):
         group = member_group(group_id, user_id)
-        if not store.get_user(body.user_id):
-            raise error(404, "unknown_user", "No such user")
+        needs_signature(group)
+        may_bring(user_id, body.user_id)
         limit = settings.max_public_group_members if group.public else settings.max_group_members
         if len(group.members) >= limit:
             raise error(400, "too_many_members", "The group is full")
@@ -771,13 +927,16 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         store.add_member(group_id, body.user_id)
         group = store.get_group(group_id)
         await push_group(group)
-        return group_json(group)
+        return group_record(group)
 
     @app.delete("/v1/groups/{group_id}/members/{member}")
     async def remove_member(group_id: str, member: str, user_id: str = Depends(current_user)):
         group = member_group(group_id, user_id)
         if member != user_id and group.owner != user_id:
             raise error(403, "forbidden", "Only the owner removes other members")
+        # Leaving needs no signature: who left is sent nothing any more.
+        if member != user_id:
+            needs_signature(group)
         store.remove_member(group_id, member)
         updated = store.get_group(group_id)
         await hub.send(member, {"type": "group.update", "group": removed_json(group, updated)})
@@ -801,12 +960,25 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         return {"blocked": [user_json(u) for u in store.bans(group_id)]}
 
     @app.put("/v1/groups/{group_id}/blocked/{member}")
-    async def block_member(group_id: str, member: str, user_id: str = Depends(current_user)):
+    async def block_member(group_id: str, member: str, body: BlockMemberBody | None = None,
+                           user_id: str = Depends(current_user)):
         group = owned_group(group_id, user_id)
         if member == user_id:
             raise error(400, "invalid_request", "You cannot block yourself")
         if not store.get_user(member):
             raise error(404, "unknown_user", "No such user")
+        if member in group.members and group.log_seq:
+            if not body or body.entry is None:
+                needs_signature(group)
+            entry, state = checked_entry(group_id, body.entry, group.roster, user_id)
+            if entry["action"] != "remove" or entry["subject"] != member:
+                raise error(400, "invalid_entry", "The entry takes out the member who is blocked")
+            store.ban(group_id, member)
+            store.write_roster(group_id, entry, state)
+            updated = store.get_group(group_id)
+            await hub.send(member, {"type": "group.update", "group": removed_json(group, updated)})
+            await push_group(updated)
+            return {"status": "ok"}
         store.ban(group_id, member)
         if member in group.members:
             store.remove_member(group_id, member)
@@ -822,6 +994,33 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         return {"status": "ok"}
 
     # ---- offline queue -------------------------------------------------------
+
+    DAY = 24 * 3600
+
+    def check_strangers(messages: list[OutgoingMessage], user_id: str) -> None:
+        """Messages to people who have not accepted the sender: a few a day to
+        each, to a few people a day. Refused as a whole, so that a request
+        counts nothing that is not sent."""
+        direct: dict[str, set[str]] = {}
+        for m in messages:
+            if not m.conversation.startswith(GROUP_PREFIX):
+                direct.setdefault(m.to, set()).add(m.message_id)
+        waiting = {to: ids for to, ids in direct.items() if not lets_in(to, user_id)}
+        if not waiting:
+            return
+        new = [to for to in waiting if store.count_sends(f"stranger:{user_id}:{to}", DAY) == 0]
+        if len(new) + store.count_sends(f"strangers:{user_id}", DAY) > settings.strangers_per_day:
+            raise error(403, "too_many_requests", "You wrote to %d new people today - more tomorrow"
+                        % settings.strangers_per_day)
+        for to, ids in waiting.items():
+            if store.count_sends(f"stranger:{user_id}:{to}", DAY) + len(ids) > settings.messages_before_accepted:
+                raise error(403, "not_accepted", "%s has not accepted your request yet"
+                            % store.get_user(to).display_name)
+        for to in new:
+            store.note_send(f"strangers:{user_id}")
+        for to, ids in waiting.items():
+            for _ in ids:
+                store.note_send(f"stranger:{user_id}:{to}")
 
     @app.post("/v1/messages")
     async def post_messages(body: MessagesBody, user_id: str = Depends(current_user)):
@@ -841,6 +1040,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                     raise error(403, "forbidden", "Sender and recipient must both be in the group")
             elif not store.get_user(m.to):
                 raise error(404, "unknown_user", "No such user: " + m.to)
+        check_strangers(body.messages, user_id)
         # A public group: so many messages a minute from one member (the
         # copies of one message, and a file's parts, count as one).
         now = time.time()
@@ -856,9 +1056,15 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 raise error(429, "slow_down", "At most %d messages a minute in a public group"
                             % settings.public_posts_per_minute)
             public_posts[(user_id, gid)] = recent + [(now, i) for i in fresh]
+        blocking = {to for to in {m.to for m in body.messages} if store.has_blocked(to, user_id)}
         for m in body.messages:
             queued_id = store.enqueue(m.to, user_id, m.message_id, m.conversation, m.envelope)
             accepted.append({"to": m.to, "message_id": m.message_id, "id": queued_id})
+            if m.to in blocking and not m.conversation.startswith(GROUP_PREFIX):
+                # Taken and dropped: whoever is blocked is not told so.
+                if queued_id is not None:
+                    store.acknowledge(m.to, [queued_id])
+                continue
             if queued_id is not None:
                 await hub.send(m.to, {"type": "message.new", "message": {
                     "id": queued_id, "from": user_id, "message_id": m.message_id,
@@ -905,6 +1111,12 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
 
     # ---- WebSocket -----------------------------------------------------------
 
+    def may_type(user_id: str, to: str, conversation: str) -> bool:
+        if not conversation.startswith(GROUP_PREFIX):
+            return lets_in(to, user_id)
+        group = store.get_group(conversation[len(GROUP_PREFIX):])
+        return bool(group and user_id in group.members and to in group.members)
+
     @app.websocket("/v1/ws")
     async def websocket(ws: WebSocket):
         auth = ws.headers.get("authorization", "")
@@ -926,14 +1138,15 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 if kind == "ping":
                     await ws.send_json({"type": "pong"})
                 elif kind == "typing" and isinstance(to, str):
-                    await hub.send(to, {"type": "typing", "from": user_id,
-                                        "conversation": str(frame.get("conversation", "")),
-                                        "typing": bool(frame.get("typing"))})
+                    conversation = str(frame.get("conversation", ""))
+                    if may_type(user_id, to, conversation):
+                        await hub.send(to, {"type": "typing", "from": user_id, "conversation": conversation,
+                                            "typing": bool(frame.get("typing"))})
                 elif kind == "signal" and isinstance(to, str) and frame.get("kind") in SIGNAL_KINDS:
-                    delivered = await hub.send(to, {"type": "signal", "from": user_id,
-                                                    "kind": frame["kind"],
-                                                    "session": str(frame.get("session", "")),
-                                                    "payload": frame.get("payload", "")})
+                    # A call or a direct link: only from someone let in.
+                    delivered = lets_in(to, user_id) and await hub.send(
+                        to, {"type": "signal", "from": user_id, "kind": frame["kind"],
+                             "session": str(frame.get("session", "")), "payload": frame.get("payload", "")})
                     if not delivered:
                         await ws.send_json({"type": "signal.undeliverable", "to": to,
                                             "session": str(frame.get("session", ""))})
