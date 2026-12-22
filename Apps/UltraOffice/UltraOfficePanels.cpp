@@ -427,7 +427,9 @@ void ToolPanels::BuildPanel(const ToolPanelTools& group) {
                 std::shared_ptr<UltraCanvasUIElement> element = entry.panelElement(true);
                 if (!element) break;
                 element->layoutItem.SetFlexShrink(0);   // its own height: the column scrolls
-                valueRows().AddWideRow(element);
+                valueRows().AddWideRow(element, [raw = element.get(), row]() {
+                    if (row->syncWidget) row->syncWidget(*raw);
+                });
                 handedOver_.push_back(row);
                 Place(entry.id, group.key, element.get());
                 break;
