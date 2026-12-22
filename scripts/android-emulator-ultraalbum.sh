@@ -4,7 +4,8 @@
 #   1. the first frame; the page that asks, before anything is read;
 #   2. "Allow access" brings up Android's own prompt, answered "Allow all";
 #   3. the grid shows the pictures, with a thumbnail made for each in view;
-#   4. a tap opens the newest photo, the back key closes it again;
+#   4. a tap opens the newest photo, a swipe shows the next one and a swipe
+#      back the first again, the back key closes it;
 #   5. a picture that arrives while UltraAlbum runs appears by itself;
 #   6. access cut down to chosen photos (Android 14's "Select photos", none
 #      chosen yet): UltraAlbum says so and offers to choose some.
@@ -96,6 +97,8 @@ adb push "$root/media/videos/Lola Lexy - No kings.mp4" "$folder/video.mp4" >/dev
 count=$((${#pictures[@]} + 1))
 scan
 adb install -r "$apk"
+# Android's "Viewing full screen" card would lie over the first tap.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell setprop debug.ultracanvas.log 1
 start
@@ -105,13 +108,21 @@ wait_for 'first frame presented' "$timeout"
 grep -q 'with content' <<<"$line" || fail "the first frame was blank"
 scale="$(sed -n 's/.*, scale \([0-9.]*\).*/\1/p' <<<"$line")"
 [ -n "$scale" ] || fail "the app did not say its scale"
+# The window begins under the camera's cut-out, the taps count from the
+# screen's edge: what the window lacks in height is above it.
+window="$(sed -n 's/.*, window [0-9]*x\([0-9]*\),.*/\1/p' <<<"$line")"
+screen="$(adb shell wm size | tr -d '\r' | sed -n 's/^Physical size: [0-9]*x\([0-9]*\)$/\1/p')"
+[ -n "$window" ] && [ -n "$screen" ] || fail "the height of the window or the screen is unknown"
+top=$((screen - window))
+# px X / py Y: a place in the window (points, may be a sum) on the screen.
+px() { awk "BEGIN { print int(($1) * $scale) }"; }
+py() { awk "BEGIN { print int(($1) * $scale) + $top }"; }
 wait_for 'UltraAlbum: page ask' 30
 if applog | grep -q 'UltraAlbum: [0-9]* photos'; then fail "the gallery was read before access was given"; fi
 wait_for 'UltraAlbum: ua-message-button at' 10
 read -r x y w h < <(sed -n 's/.* at \([0-9]*\),\([0-9]*\) \([0-9]*\)x\([0-9]*\).*/\1 \2 \3 \4/p' <<<"$line")
 shot ask
-adb shell input tap "$(awk "BEGIN { print int(($x + $w / 2) * $scale) }")" \
-                    "$(awk "BEGIN { print int(($y + $h / 2) * $scale) }")"
+adb shell input tap "$(px "$x + $w / 2")" "$(py "$y + $h / 2")"
 
 # 2. Android's prompt.
 bounds=""
@@ -136,10 +147,23 @@ read -r x y w h < <(sed -n 's/.* at \([0-9]*\),\([0-9]*\) \([0-9]*\)x\([0-9]*\).
 shot photos
 
 # 4. The first tile, under the first header, and back.
-adb shell input tap "$(awk "BEGIN { print int(($x + $w / 8) * $scale) }")" \
-                    "$(awk "BEGIN { print int(($y + 40 + $w / 8) * $scale) }")"
+adb shell input tap "$(px "$x + $w / 8")" "$(py "$y + 40 + $w / 8")"
 wait_for 'UltraAlbum: opened ' 30
+wait_for 'UltraAlbum: showing /' 30
+first="${line#*UltraAlbum: showing }"
 shot opened 4
+# A finger to the left: the next photo, and to the right: the first again.
+swipe() { # swipe FROM TO, shares of the width
+    adb shell input swipe "$(px "$x + $w * $1")" "$(py "$y + $h / 2")" "$(px "$x + $w * $2")" "$(py "$y + $h / 2")" 250
+    sleep 3
+    line="$(applog | grep 'UltraAlbum: showing /' | tail -1)"
+}
+swipe 0.85 0.15
+[ "${line#*UltraAlbum: showing }" != "$first" ] || fail "a swipe over the open photo did not show the next one"
+say "${line#*: }"
+shot swiped
+swipe 0.15 0.85
+[ "${line#*UltraAlbum: showing }" = "$first" ] || fail "a swipe back did not show the first photo again"
 adb shell input keyevent KEYCODE_BACK
 shot back
 alive || fail "the back key over an open photo closed UltraAlbum"

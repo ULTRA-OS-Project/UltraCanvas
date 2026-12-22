@@ -1720,6 +1720,7 @@
   "This computer cannot start programs when you sign in.": "此電腦無法在登入時啟動程式。",
   "This document has no comments.": "此文件沒有註解。",
   "This document has no named styles.": "此文件沒有具名樣式。",
+  "This file cannot be opened. It may be gone.": "無法開啟這個檔案。它可能已不存在。",
   "This font contains no glyphs": "此字型不包含任何字符",
   "This image carries no metadata to copy": "此影像沒有可複製的中繼資料",
   "This system cannot run a proxy configuration script.": "此系統無法執行 Proxy 設定指令碼。",

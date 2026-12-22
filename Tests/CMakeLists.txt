@@ -10047,6 +10047,25 @@ else()
     message(STATUS "  MediaViewerLoadingTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# Swiping to the next photo, and a list whose files are fetched when reached.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerSwipeTest...")
+    add_executable(MediaViewerSwipeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerSwipeTest.cpp
+    )
+    target_include_directories(MediaViewerSwipeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerSwipeTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerSwipeTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerSwipeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerSwipeTest COMMAND MediaViewerSwipeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerSwipeTest")
+else()
+    message(STATUS "  MediaViewerSwipeTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
 # MediaViewerWordDocumentTest - a .odt / .docx / .doc opens in the document
 # view as its pages; a password-protected .odt waits for Unlock. Xvfb. Uses
 # UltraCanvasMediaViewer's classes: only with MediaViewer compiled into the

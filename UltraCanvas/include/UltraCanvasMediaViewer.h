@@ -57,6 +57,12 @@
 // inside that segment so the path can be extended one level; long paths
 // collapse their middle into a "..." overflow menu.
 //
+// A finger swipes to the next file (to the left) or the previous one: the
+// picture follows it with its neighbour beside it, and turns or springs back
+// when let go. A zoomed-in picture is moved by the finger instead, and the
+// first and the last file do not go round. With a mouse, a click turns to the
+// next file; a finger's tap does not.
+//
 // Drag a folder onto the widget to browse it; drag a single file to browse the
 // folder that file lives in (it is shown first), or several files to view just
 // those. The Open dialog follows the same rule.
@@ -88,6 +94,9 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.40.0 - a finger's swipe turns to the next or previous file (CanSwipe), its picture beside
+//                   the one on show; SetFilesOnRequest: a list whose files are fetched when reached;
+//                   a finger's tap no longer turns to the next file
 // Version: 1.39.0 - the info bar keeps the dark look under a light theme (its text was dark on the
 //                   dark bar) and shows the zoom in a label of its own, which a narrow pane no
 //                   longer cuts off; the wheel zooms a picture by the travel the event measured
@@ -186,6 +195,7 @@
 #include "UltraCanvasAudioFileInfo.h"  // AudioFileInfo: a sound's facts and tags, likewise
 #include "UltraCanvasSessionLock.h"   // ForgetPasswords when the session locks
 #include <string>
+#include <thread>
 #include <vector>
 #include <memory>
 #include <functional>
@@ -386,6 +396,19 @@ public:
 
     void SetCanvasColor(const Color& c) { canvasColor = c; RequestRedraw(); }
 
+    // ===== SLIDING ASIDE (a finger's swipe) =====
+    // The picture drawn `offset` points aside, and in the space it leaves its
+    // neighbour, fitted to the surface: the next one for a negative offset,
+    // the previous one for a positive. Null while the neighbour is not ready.
+    // 0 puts the picture back; showing another one does too.
+    void SetSlide(double offset, std::shared_ptr<UCImage> neighbour = nullptr,
+                  std::shared_ptr<UCPixmap> neighbourPixmap = nullptr);
+    double GetSlideOffset() const { return slideOffset; }
+    static constexpr double kSlideGap = 16.0;   // between the two pictures
+    // The size a picture is drawn at when fitted, as DrawImage asks for it.
+    // Any thread: `bounds` is the surface's size.
+    static Point2Di FittedPixels(int imageWidth, int imageHeight, const Size2Df& bounds, bool enlarges);
+
     // Whether fit-to-window enlarges a picture smaller than the surface (the
     // default: the picture fills the pane) or shows it at its own size,
     // centred, and only shrinks what does not fit. A hover preview turns it
@@ -491,6 +514,9 @@ private:
     // A touchpad's stream of wheel events zooms by a share of a notch each.
     UltraCanvasWheelZoomStep wheelZoomStep;
     double panX = 0.0, panY = 0.0;
+    double slideOffset = 0.0;                       // SetSlide
+    std::shared_ptr<UCImage>  slideNeighbour;
+    std::shared_ptr<UCPixmap> slideNeighbourPixmap;
     int    rotationQuarters = 0;
     bool   flipH = false, flipV = false;
 
@@ -565,8 +591,24 @@ public:
     void OpenFileWhenShown(const std::string& filePath);
     void OpenFolderWhenShown(const std::string& folderPath, const std::string& selectFile = "");
     void SetFilesWhenShown(const std::vector<std::string>& files, size_t startIndex = 0);
-    // True from one of those until its file is opened; the path it shows.
-    bool IsLoading() const { return !loadingPath.empty(); }
+
+    // A list whose files are not at hand: a photo library's items, which the
+    // system hands out one by one. `request` is asked for a file when it is
+    // reached (and for its neighbours before that, once a finger is in use)
+    // and answers with its path, or "" when it cannot be read - now or later,
+    // on the UI thread. The viewer keeps `request` until another list
+    // replaces it. The entries are shown in the caller's order, whatever they
+    // are; nothing is left out. `startPath`: the first file, when known.
+    using FileRequest = std::function<void(size_t index, std::function<void(const std::string& path)> onReady)>;
+    void SetFilesOnRequest(size_t count, size_t startIndex, FileRequest request,
+                           const std::string& startPath = "");
+    // The same for a host that shows its window first (OpenFileWhenShown).
+    void SetFilesOnRequestWhenShown(size_t count, size_t startIndex, FileRequest request,
+                                    const std::string& startPath);
+
+    // True from one of the WhenShown calls until its file is opened, and
+    // while the current file is being fetched; the path it shows, if known.
+    bool IsLoading() const { return !loadingPath.empty() || fetchingCurrent; }
     const std::string& GetLoadingPath() const { return loadingPath; }
 
     // The file on show changed: the path now shown, the one being loaded
@@ -581,6 +623,11 @@ public:
     void Next();
     void Previous();
     void GoTo(size_t index, bool animated);
+    // Whether a finger's swipe turns to another file now: there is more than
+    // one, and what is on show is a picture that fits, a video or a sound.
+    bool CanSwipe() const;
+    // Whether the file `step` away (-1, 1) is decoded and ready to slide in.
+    bool IsNeighbourReady(int step) const;
 
     // ===== SLIDESHOW =====
     void PlaySlideshow();
@@ -894,6 +941,11 @@ public:
     bool AcceptsFocus() const override { return true; }
     void SetWindow(UltraCanvasWindowBase* win) override;
     bool OnEvent(const UCEvent& event) override;
+    // A finger's swipe to the next or the previous file (CanSwipe).
+    bool CanScrollByTouch(int dx, int dy) const override;
+    bool ScrollByTouch(int dx, int dy) override;
+    bool EndScrollByTouch(float vx, float vy) override;
+    bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override;
     // Lays the children out, then fits the Details panel over the active view
     // (and the loading ring over the middle of the display).
     void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override;
@@ -1273,7 +1325,47 @@ private:
     void EndLoading();
     void SchedulePendingOpen(unsigned delayMs);
     void RunPendingOpen(unsigned generation);
+    void ShowLoadingRing(bool on);
     std::string loadingPath;
+
+    // ----- Files on request (SetFilesOnRequest) -----
+    // An entry of `playlist` is "" until its file has been fetched.
+    FileRequest fileRequest;
+    unsigned listGeneration = 0;        // an answer for an earlier list is dropped
+    std::set<size_t> requestedFiles;    // asked for, not answered
+    std::set<size_t> missingFiles;      // answered with ""
+    bool fetchingCurrent = false;       // the current one is on its way
+    void RequestListFile(size_t index);
+    void FetchCurrent();
+    // Another list takes over: nothing of this one's is waited for.
+    void ForgetFileList();
+
+    // ----- The swipe -----
+    struct Neighbour {
+        size_t index = 0;
+        std::string path;
+        Size2Df bounds;                 // the surface it was fitted to
+        std::shared_ptr<UCImage> image;
+        std::shared_ptr<UCPixmap> pixmap;
+    };
+    std::vector<Neighbour> neighbours;  // the ready ones, at most two
+    bool neighboursWanted = false;      // a finger is in use
+    std::thread neighbourWorker;        // decodes one; joined before the next and at the end
+    bool neighbourWorking = false;
+    void PrepareNeighbours();
+    void NeighbourDone(unsigned generation, Neighbour done);
+    const Neighbour* FindNeighbour(size_t index) const;
+    bool HasStep(int step) const;       // the file `step` away exists (no going round)
+    void ShowSwipe(double offset);
+    void SettleSwipe(int step);         // slide on to that file, or back (0)
+    void FinishSettling();
+    void CancelSwipe();
+    bool swiping = false;               // a finger is on it
+    double swipeDistance = 0.0;         // how far it went
+    TimerId settleTimer = 0;
+    int settleStep = 0;
+    double settleFrom = 0.0, settleTo = 0.0;
+    std::chrono::steady_clock::time_point settleStart;
     std::function<void()> pendingOpen;
     unsigned openGeneration = 0;        // which BeginLoading a scheduled open belongs to
     bool pendingOpenScheduled = false;  // the after-a-frame open is on its way

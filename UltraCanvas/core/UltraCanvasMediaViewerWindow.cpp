@@ -1,5 +1,6 @@
 // core/UltraCanvasMediaViewerWindow.cpp
 // One file, full size, in its own window.
+// Version: 1.2.0 - a list of files fetched when reached (requestFile)
 // Version: 1.1.0 - the window appears at once with the loading ring and the file's name,
 //                  and the file opens after that (OpenFileWhenShown); the title follows
 //                  the file shown
@@ -109,7 +110,9 @@ namespace UltraCanvas {
         // folder and decoding a large picture take long enough to see. The
         // viewer also sizes its display to the bounds it has, and it only has
         // them once the window has laid out.
-        if (options.browseFolder) viewer->OpenFileWhenShown(filePath);
+        if (options.requestFile && options.fileCount > 0)
+            viewer->SetFilesOnRequestWhenShown(options.fileCount, options.fileIndex, options.requestFile, filePath);
+        else if (options.browseFolder) viewer->OpenFileWhenShown(filePath);
         else viewer->SetFilesWhenShown({filePath}, 0);
         return true;
     }

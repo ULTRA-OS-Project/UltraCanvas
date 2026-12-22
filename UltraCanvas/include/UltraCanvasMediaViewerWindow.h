@@ -13,6 +13,7 @@
 // models and fonts all open the same way, and the arrow keys walk the rest of
 // the folder. UltraCanvasImageViewer remains the right choice for a picture
 // that wants zoom and pan over a dark lightbox; this is the general one.
+// Version: 1.2.0 - MediaViewerWindowOptions::requestFile: a list of files fetched when reached
 // Version: 1.1.0 - shown at once, the file opened after a frame of its loading state;
 //                  the title follows the file on show
 // Version: 1.0.0
@@ -39,6 +40,13 @@ namespace UltraCanvas {
         // of showing the one file alone. On by default: having opened one font
         // in a folder of fonts, the next one is one key away.
         bool browseFolder = true;
+        // The files to walk in place of the folder, in this order, fetched
+        // when they are reached (UltraCanvasMediaViewer::SetFilesOnRequest) -
+        // a photo library's. Used when requestFile is set; the file given to
+        // Show is number fileIndex of fileCount.
+        UltraCanvasMediaViewer::FileRequest requestFile;
+        size_t fileCount = 0;
+        size_t fileIndex = 0;
         // Size used when there is no host window to match.
         int width = 1040;
         int height = 720;

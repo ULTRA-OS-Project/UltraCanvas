@@ -1770,6 +1770,7 @@
   "This computer cannot start programs when you sign in.": "Этот компьютер не может запускать программы при входе в систему.",
   "This document has no comments.": "В этом документе нет комментариев.",
   "This document has no named styles.": "В этом документе нет именованных стилей.",
+  "This file cannot be opened. It may be gone.": "Этот файл не удаётся открыть. Возможно, его больше нет.",
   "This font contains no glyphs": "В этом шрифте нет глифов",
   "This image carries no metadata to copy": "В этом изображении нет метаданных для копирования",
   "This system cannot run a proxy configuration script.": "Эта система не может выполнить скрипт настройки прокси.",

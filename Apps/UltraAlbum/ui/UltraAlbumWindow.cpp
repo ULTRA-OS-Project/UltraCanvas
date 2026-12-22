@@ -604,14 +604,29 @@ void UltraAlbumWindow::AskForThumbnails() {
 void UltraAlbumWindow::OpenPhoto(size_t index) {
     if (index >= photos_.size()) return;
     UpdateNotice();
-    library_->RequestFile(photos_[index], DiskCache::Directory("ultraalbum-opened"), [this](std::string path) {
+    // Where the system gives no path to a photo it is copied here.
+    const std::string opened = DiskCache::Directory("ultraalbum-opened");
+    // The library as it is now: the viewer walks it in this order, whatever
+    // the gallery does meanwhile.
+    auto shown = std::make_shared<const std::vector<PhotoLibraryItem>>(photos_);
+    library_->RequestFile(photos_[index], opened, [this, shown, index, opened](std::string path) {
         MediaViewerWindowOptions options;
-#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
-        options.browseFolder = false;   // the phone's folder is not the library's order
-#endif
-        if (path.empty() || !viewer_.Show(path, window_.get(), options))
+        options.fileCount = shown->size();
+        options.fileIndex = index;
+        options.requestFile = [this, shown, opened](size_t i, std::function<void(const std::string&)> ready) {
+            library_->RequestFile((*shown)[i], opened, [ready = std::move(ready)](std::string file) { ready(file); });
+        };
+        if (path.empty() || !viewer_.Show(path, window_.get(), options)) {
             ShowNotice(Tr("This photo cannot be opened. Its file may be gone."), "");
-        else debugOutput << "UltraAlbum: opened " << path << std::endl;
+            return;
+        }
+        debugOutput << "UltraAlbum: opened " << path << std::endl;
+        // For scripts/android-emulator-ultraalbum.sh, beside the title.
+        UltraCanvasMediaViewer* viewer = viewer_.GetViewer();
+        viewer->onCurrentFileChanged = [title = viewer->onCurrentFileChanged](const std::string& file) {
+            if (title) title(file);
+            debugOutput << "UltraAlbum: showing " << file << std::endl;
+        };
     });
 }
 

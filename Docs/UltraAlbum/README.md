@@ -22,6 +22,7 @@ nothing leaves the phone.
 | Pinch | more or fewer columns, three to seven on a phone, kept for the next start |
 | *Years*, *Months*, *Days* | what the headers group by, kept for the next start |
 | Tap | opens the photo or video |
+| Swipe over an open one | to the left the next (older) one, to the right the previous; the back key returns to the grid |
 | *Select*, or hold a photo | selects; hold and drag selects all between. *Done* or the back key ends it |
 
 A video shows its length at the lower right, a favourite a heart at the lower
@@ -69,5 +70,5 @@ window over a gallery the test plays).
 
 ## Not there yet
 
-Albums, search, sharing, deleting and editing; swiping from photo to photo;
+Albums, search, sharing, deleting and editing; a pinch to zoom an open photo;
 HEIC photos full size on Android; the iPhone.

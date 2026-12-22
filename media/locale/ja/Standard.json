@@ -1720,6 +1720,7 @@
   "This computer cannot start programs when you sign in.": "このコンピューターでは、サインイン時にプログラムを起動できません。",
   "This document has no comments.": "この文書にはコメントがありません。",
   "This document has no named styles.": "この文書には名前付きスタイルがありません。",
+  "This file cannot be opened. It may be gone.": "このファイルを開けません。なくなっている可能性があります。",
   "This font contains no glyphs": "このフォントにはグリフがありません",
   "This image carries no metadata to copy": "この画像にはコピーするメタデータがありません",
   "This system cannot run a proxy configuration script.": "このシステムではプロキシ構成スクリプトを実行できません。",

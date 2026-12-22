@@ -1745,6 +1745,7 @@
   "This computer cannot start programs when you sign in.": "Ez a számítógép nem tud programokat indítani bejelentkezéskor.",
   "This document has no comments.": "Ennek a dokumentumnak nincsenek megjegyzései.",
   "This document has no named styles.": "Ennek a dokumentumnak nincsenek elnevezett stílusai.",
+  "This file cannot be opened. It may be gone.": "Ez a fájl nem nyitható meg. Lehet, hogy már nincs meg.",
   "This font contains no glyphs": "Ez a betűtípus nem tartalmaz glifeket",
   "This image carries no metadata to copy": "Ez a kép nem tartalmaz másolható metaadatokat",
   "This system cannot run a proxy configuration script.": "Ez a rendszer nem tud proxybeállító szkriptet futtatni.",

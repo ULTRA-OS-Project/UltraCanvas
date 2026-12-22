@@ -1,6 +1,10 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.40.0 - a finger's swipe turns to the next or previous file: the picture follows it
+//                   with its neighbour, decoded on a thread, beside it (ScrollByTouch,
+//                   EndScrollByTouch); SetFilesOnRequest fetches a list's files when reached;
+//                   a finger's tap turns no page and a fitted picture is not dragged off its place
 // Version: 1.39.2 - the Curves dialog opens over the viewer's window, on its monitor (it had no
 //                   parent, so the window system placed it, often on another screen)
 // Version: 1.39.1 - a font's information line counts its glyphs and names its face in the person's
@@ -1195,6 +1199,31 @@ double UltraCanvasMediaSurface::FitScale(double iw, double ih, int rotQ) const {
     return fitEnlarges ? fit : std::min(1.0, fit);
 }
 
+Point2Di UltraCanvasMediaSurface::FittedPixels(int imageWidth, int imageHeight, const Size2Df& bounds,
+                                               bool enlarges) {
+    if (imageWidth <= 0 || imageHeight <= 0 || bounds.width <= 0 || bounds.height <= 0) return Point2Di(0, 0);
+    double fit = std::min(bounds.width / static_cast<double>(imageWidth),
+                          bounds.height / static_cast<double>(imageHeight));
+    if (!enlarges) fit = std::min(1.0, fit);
+    // Cut as DrawImage cuts, so it finds the same pixmap in the cache.
+    return Point2Di(static_cast<int>(imageWidth * fit), static_cast<int>(imageHeight * fit));
+}
+
+void UltraCanvasMediaSurface::SetSlide(double offset, std::shared_ptr<UCImage> neighbour,
+                                       std::shared_ptr<UCPixmap> neighbourPixmap) {
+    // A change still fading or sliding in is over: the finger has it now.
+    if (transitionActive) {
+        StopTransitionTimer();
+        transitionActive = false;
+        prevImage.reset();
+        prevProcessed.reset();
+    }
+    slideOffset = offset;
+    slideNeighbour = std::move(neighbour);
+    slideNeighbourPixmap = std::move(neighbourPixmap);
+    RequestRedraw();
+}
+
 void UltraCanvasMediaSurface::SetFitEnlarges(bool enlarges) {
     if (fitEnlarges == enlarges) return;
     fitEnlarges = enlarges;
@@ -1263,6 +1292,9 @@ void UltraCanvasMediaSurface::ShowImage(std::shared_ptr<UCImage> img,
     // Each new image starts fit-to-window with no rotation/mirror.
     zoom = 1.0;
     panX = panY = 0.0;
+    slideOffset = 0.0;
+    slideNeighbour.reset();
+    slideNeighbourPixmap.reset();
     rotationQuarters = 0;
     flipH = flipV = false;
     RebuildProcessed();
@@ -1459,6 +1491,14 @@ void UltraCanvasMediaSurface::ReportDecodeFailure() {
 }
 
 void UltraCanvasMediaSurface::DrawCurrent(IRenderContext* ctx, const Rect2Df& b) {
+    if (slideOffset != 0.0 && slideNeighbour && slideNeighbour->IsValid()) {
+        const double iw = slideNeighbour->GetWidth();
+        const double ih = slideNeighbour->GetHeight();
+        const double s = FitScale(iw, ih, 0);
+        const double cx = b.width * 0.5 + slideOffset + (slideOffset < 0.0 ? 1.0 : -1.0) * (b.width + kSlideGap);
+        DrawBackdrop(ctx, b, iw, ih, s, cx, b.height * 0.5, 0, 1.0);
+        Blit(ctx, slideNeighbour, slideNeighbourPixmap, iw, ih, s, cx, b.height * 0.5, 0, false, false, 1.0);
+    }
     if (!image || !image->IsValid()) {
         // A picture whose pixels would not decode says so; the reason is in
         // the info bar and the Details panel.
@@ -1475,7 +1515,7 @@ void UltraCanvasMediaSurface::DrawCurrent(IRenderContext* ctx, const Rect2Df& b)
     double ih = image->GetHeight();
     double fit = FitScale(iw, ih, rotationQuarters);
     double s = fit * zoom;
-    double cx = b.width * 0.5 + panX;
+    double cx = b.width * 0.5 + panX + slideOffset;
     double cy = b.height * 0.5 + panY;
     // Colour-adjusted pixmap wins; otherwise an animated image draws its
     // current frame; a plain still falls through to the image itself.
@@ -1643,7 +1683,9 @@ bool UltraCanvasMediaSurface::OnEvent(const UCEvent& event) {
                 double dx = event.pointer.x - pressX;
                 double dy = event.pointer.y - pressY;
                 if (!dragging && (dx * dx + dy * dy) > 16) dragging = true;
-                if (dragging) {
+                // A fitted picture has nothing to bring into view: a finger
+                // that strays up or down does not drag it off its place.
+                if (dragging && !(event.fromTouch && IsAutoFit())) {
                     panX += event.pointer.x - lastX;
                     panY += event.pointer.y - lastY;
                     lastX = event.pointer.x;
@@ -1661,8 +1703,10 @@ bool UltraCanvasMediaSurface::OnEvent(const UCEvent& event) {
                 bool wasDrag = dragging;
                 dragging = false;
                 // A click (no drag) navigates: left = next, right = previous —
-                // works whether or not the image is zoomed in.
-                if (!wasDrag && onNavigate) {
+                // works whether or not the image is zoomed in. A finger
+                // swipes to the next one instead, and its press may end
+                // without a click (a second finger landing).
+                if (!wasDrag && onNavigate && !event.fromTouch) {
                     if (pressButton == UCMouseButton::Left)       onNavigate(1);
                     else if (pressButton == UCMouseButton::Right)  onNavigate(-1);
                 }
@@ -1844,6 +1888,9 @@ UltraCanvasMediaViewer::UltraCanvasMediaViewer(const std::string& identifier,
                                                float x, float y, float w, float h)
     : UltraCanvasContainer(identifier, x, y, w, h) {
     BuildUI(w, h);
+#if defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
+    neighboursWanted = true;   // a phone: there is only the finger
+#endif
     // The attachments an earlier session opened, a day old, go now - not
     // only when this session opens one too.
     SweepOpenedAttachmentsOnce();
@@ -1858,6 +1905,12 @@ UltraCanvasMediaViewer::~UltraCanvasMediaViewer() {
         if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(idleTimer);
         idleTimer = 0;
     }
+    // The timer and the thread of a swipe call back into this viewer too.
+    if (settleTimer) {
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(settleTimer);
+        settleTimer = 0;
+    }
+    if (neighbourWorker.joinable()) neighbourWorker.join();
     // Same for the Curves dialog: it lives in the application's window list and
     // would call back into a destroyed viewer.
     if (auto dlg = curvesDialog.lock()) {
@@ -3087,6 +3140,7 @@ std::string UltraCanvasMediaViewer::GetCurrentPath() const {
 void UltraCanvasMediaViewer::OpenFolder(const std::string& folderPath,
                                         const std::string& selectFile) {
     KeepPasswordsOnlyFor(folderPath);
+    ForgetFileList();
     playlist = EnumerateFolder(folderPath);
     currentIndex = 0;
     if (!selectFile.empty()) {
@@ -3122,6 +3176,7 @@ void UltraCanvasMediaViewer::SetFiles(const std::vector<std::string>& files, siz
         return;
     }
     KeepPasswordsOnlyFor(PathToUtf8(UltraCanvas::PathFromUtf8(out.front()).parent_path()));
+    ForgetFileList();
     playlist = std::move(out);
     currentIndex = std::min(startIndex, playlist.size() - 1);
     // Reflect the folder the (first) file lives in.
@@ -3153,6 +3208,280 @@ void UltraCanvasMediaViewer::SetFilesWhenShown(const std::vector<std::string>& f
     BeginLoading(shown, [this, files, startIndex] { SetFiles(files, startIndex); });
 }
 
+void UltraCanvasMediaViewer::ShowLoadingRing(bool on) {
+    if (!loadingIndicator) return;
+    auto* ring = static_cast<UltraCanvasBusyIndicator*>(loadingIndicator.get());
+    if (on) {
+        loadingIndicator->SetVisible(true);
+        ring->Start();
+    } else {
+        ring->Stop();
+        loadingIndicator->SetVisible(false);
+    }
+}
+
+// ===== FILES ON REQUEST =====
+
+void UltraCanvasMediaViewer::ForgetFileList() {
+    CancelSwipe();
+    neighbours.clear();
+    fileRequest = nullptr;
+    requestedFiles.clear();
+    missingFiles.clear();
+    ++listGeneration;
+}
+
+void UltraCanvasMediaViewer::SetFilesOnRequest(size_t count, size_t startIndex, FileRequest request,
+                                               const std::string& startPath) {
+    if (count == 0 || !request) return;
+    ForgetFileList();
+    playlist.assign(count, std::string());
+    currentIndex = std::min(startIndex, count - 1);
+    playlist[currentIndex] = startPath;
+    fileRequest = std::move(request);
+    currentFolder.clear();   // the files are a list's, not a folder's
+    UpdateBreadcrumb();
+    LoadCurrent(false);
+    if (slideshowPlaying) { PauseSlideshow(); PlaySlideshow(); }
+}
+
+void UltraCanvasMediaViewer::SetFilesOnRequestWhenShown(size_t count, size_t startIndex, FileRequest request,
+                                                        const std::string& startPath) {
+    if (count == 0 || !request) return;
+    BeginLoading(startPath, [this, count, startIndex, request = std::move(request), startPath] {
+        SetFilesOnRequest(count, startIndex, request, startPath);
+    });
+}
+
+void UltraCanvasMediaViewer::RequestListFile(size_t index) {
+    if (!fileRequest || index >= playlist.size() || !requestedFiles.insert(index).second) return;
+    std::weak_ptr<UltraCanvasUIElement> self = weak_from_this();
+    // A copy: an answer that comes at once may lead to another list.
+    const FileRequest ask = fileRequest;
+    ask(index, [self, this, index, generation = listGeneration](const std::string& path) {
+        if (self.expired() || generation != listGeneration) return;
+        requestedFiles.erase(index);
+        if (path.empty()) missingFiles.insert(index);
+        else playlist[index] = path;
+        if (index != currentIndex || !fetchingCurrent) {
+            PrepareNeighbours();
+        } else if (!path.empty()) {
+            LoadCurrent(false);
+        } else {
+            EndLoading();
+            if (surface) surface->SetEmptyText(Tr("This file cannot be opened. It may be gone."));
+            UpdateInfoBar();
+            PrepareNeighbours();
+        }
+    });
+}
+
+void UltraCanvasMediaViewer::FetchCurrent() {
+    // Nothing of the previous file stays on show under the ring.
+    ReleaseViewBackends();
+    ShowView(MediaKind::Image);
+    fetchingCurrent = true;
+    missingFiles.erase(currentIndex);   // asked again: it may be back
+    if (surface) surface->SetEmptyText("");
+    ShowLoadingRing(true);
+    UpdateToolAvailability();
+    UpdateTransparencyPalette();
+    UpdateInfoBar();
+    if (IsDetailsVisible()) UpdateDetailedInfo();
+    UpdateAbsenceWatch();
+    InvalidateLayout();
+    RequestRedraw();
+    RequestListFile(currentIndex);
+}
+
+// ===== THE SWIPE =====
+
+namespace {
+constexpr int    kSettleMs = 200;
+constexpr double kSwipeShare = 0.3;        // of the width: let go beyond it, the file turns
+constexpr double kSwipeFlickSpeed = 300.0; // points per second: a flick turns from anywhere
+constexpr double kSwipeFlickMin = 12.0;    // ... that is more than a twitch
+constexpr double kSwipeEndGive = 0.3;      // how far the first and the last file follow the finger
+}
+
+bool UltraCanvasMediaViewer::HasStep(int step) const {
+    return step < 0 ? currentIndex >= static_cast<size_t>(-step)
+                    : currentIndex + static_cast<size_t>(step) < playlist.size();
+}
+
+bool UltraCanvasMediaViewer::CanSwipe() const {
+    if (playlist.size() < 2 || presenting || !loadingPath.empty()) return false;
+    if (activeKind == MediaKind::Image) return surface && surface->IsAutoFit();
+    return activeKind == MediaKind::Video || activeKind == MediaKind::Audio;
+}
+
+const UltraCanvasMediaViewer::Neighbour* UltraCanvasMediaViewer::FindNeighbour(size_t index) const {
+    for (const Neighbour& n : neighbours)
+        if (n.index == index && n.path == playlist[index]) return &n;
+    return nullptr;
+}
+
+bool UltraCanvasMediaViewer::IsNeighbourReady(int step) const {
+    if (step == 0 || !HasStep(step)) return false;
+    const Neighbour* n = FindNeighbour(currentIndex + step);
+    return n && n->pixmap;
+}
+
+void UltraCanvasMediaViewer::PrepareNeighbours() {
+    if (!neighboursWanted || playlist.size() < 2 || fetchingCurrent || !surface) return;
+    std::erase_if(neighbours, [this](const Neighbour& n) {
+        return n.index + 1 != currentIndex && n.index != currentIndex + 1;
+    });
+    const Rect2Df area = surface->GetLocalBounds();
+    const Size2Df bounds(area.width, area.height);
+    for (const int step : {1, -1}) {
+        if (!HasStep(step)) continue;
+        const size_t index = currentIndex + step;
+        if (playlist[index].empty()) {
+            if (!missingFiles.count(index)) RequestListFile(index);   // its answer comes back here
+            if (index >= playlist.size() || playlist[index].empty()) continue;
+        }
+        if (neighbourWorking || bounds.width <= 0 || bounds.height <= 0) continue;
+        if (ClassifyFile(playlist[index]) != MediaKind::Image) continue;
+        const Neighbour* have = FindNeighbour(index);
+        if (have && have->bounds.width == bounds.width && have->bounds.height == bounds.height) continue;
+
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!app) return;
+        Neighbour job;
+        job.index = index;
+        job.path = playlist[index];
+        job.bounds = bounds;
+        const bool enlarges = surface->GetFitEnlarges();
+        const float scale = GetWindow() ? static_cast<UltraCanvasWindow*>(GetWindow())->GetDeviceScale() : 1.0f;
+        std::weak_ptr<UltraCanvasUIElement> self = weak_from_this();
+        auto decode = [self, this, app, job, enlarges, scale, generation = listGeneration]() mutable {
+            // The image caches take any thread; the picture is drawn from
+            // them once it is the one on show.
+            try {
+                auto image = UCImage::GetFresh(job.path);
+                if (image && image->IsValid()) {
+                    const Point2Di size = UltraCanvasMediaSurface::FittedPixels(
+                            image->GetWidth(), image->GetHeight(), job.bounds, enlarges);
+                    if (size.x > 0 && size.y > 0)
+                        job.pixmap = image->GetPixmap(size.x, size.y, ImageFitMode::Fill, scale);
+                    if (job.pixmap) job.image = image;
+                }
+            } catch (...) {
+                job.image.reset();   // a picture that does not decode is shown as such when reached
+                job.pixmap.reset();
+            }
+            app->PostToUIThread([self, this, generation, job = std::move(job)]() mutable {
+                if (!self.expired()) NeighbourDone(generation, std::move(job));
+            });
+        };
+        if (neighbourWorker.joinable()) neighbourWorker.join();   // it has posted its result
+        neighbourWorking = true;
+        try {
+            neighbourWorker = std::thread(decode);
+        } catch (const std::system_error&) {
+            decode();   // no threads here (a single-threaded browser build)
+        }
+    }
+}
+
+void UltraCanvasMediaViewer::NeighbourDone(unsigned generation, Neighbour done) {
+    neighbourWorking = false;
+    if (generation == listGeneration && done.index < playlist.size()) {
+        std::erase_if(neighbours, [&done](const Neighbour& n) { return n.index == done.index; });
+        neighbours.push_back(std::move(done));
+        // It may be the one the finger is pulling in.
+        if (surface && surface->GetSlideOffset() != 0.0) ShowSwipe(surface->GetSlideOffset());
+    }
+    PrepareNeighbours();
+}
+
+void UltraCanvasMediaViewer::ShowSwipe(double offset) {
+    if (!surface || activeKind != MediaKind::Image) return;
+    const int step = offset < 0.0 ? 1 : -1;
+    const Neighbour* n = offset != 0.0 && HasStep(step) ? FindNeighbour(currentIndex + step) : nullptr;
+    surface->SetSlide(offset, n ? n->image : nullptr, n ? n->pixmap : nullptr);
+}
+
+bool UltraCanvasMediaViewer::CanScrollByTouch(int dx, int dy) const {
+    if (std::abs(dx) > std::abs(dy) && CanSwipe()) return true;
+    return UltraCanvasContainer::CanScrollByTouch(dx, dy);
+}
+
+bool UltraCanvasMediaViewer::ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const {
+    // Along the bars and on the Details panel a finger turns no file.
+    if (std::abs(dx) > std::abs(dy) && CanSwipe() && !IsOnDisplayArea(pressInWindow)) return true;
+    return UltraCanvasContainer::ClaimsTouchDrag(pressInWindow, dx, dy);
+}
+
+bool UltraCanvasMediaViewer::ScrollByTouch(int dx, int dy) {
+    // The next finger is faster than the last file's slide: that one is there.
+    if (!swiping && settleTimer) FinishSettling();
+    if (!swiping) {
+        if (!CanSwipe()) return UltraCanvasContainer::ScrollByTouch(dx, dy);
+        swiping = true;
+        swipeDistance = 0.0;
+    }
+    swipeDistance += dx;
+    const bool more = HasStep(swipeDistance < 0.0 ? 1 : -1);
+    ShowSwipe(more ? swipeDistance : swipeDistance * kSwipeEndGive);
+    return true;
+}
+
+bool UltraCanvasMediaViewer::EndScrollByTouch(float vx, float vy) {
+    if (!swiping) return UltraCanvasContainer::EndScrollByTouch(vx, vy);
+    swiping = false;
+    const double width = surface && activeKind == MediaKind::Image ? surface->GetLocalBounds().width
+                                                                   : GetLocalBounds().width;
+    const int step = swipeDistance < 0.0 ? 1 : -1;
+    // Along the swipe: a flick back takes it back, however far it went.
+    const double speed = swipeDistance < 0.0 ? -vx : vx;
+    const double went = std::abs(swipeDistance);
+    const bool turns = speed > -kSwipeFlickSpeed &&
+                       (went >= width * kSwipeShare || (speed >= kSwipeFlickSpeed && went >= kSwipeFlickMin));
+    SettleSwipe(turns && HasStep(step) ? step : 0);
+    return true;
+}
+
+void UltraCanvasMediaViewer::SettleSwipe(int step) {
+    settleStep = step;
+    auto* app = UltraCanvasApplication::GetInstance();
+    if (!app || !surface || activeKind != MediaKind::Image) {
+        FinishSettling();   // a video does not slide: it is there, or the next one is
+        return;
+    }
+    settleFrom = surface->GetSlideOffset();
+    settleTo = -step * (surface->GetLocalBounds().width + UltraCanvasMediaSurface::kSlideGap);
+    settleStart = std::chrono::steady_clock::now();
+    if (settleTimer) app->StopTimer(settleTimer);
+    settleTimer = app->StartTimer(16, true, [this](TimerId) {
+        const double t = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - settleStart).count() / kSettleMs;
+        if (t >= 1.0) {
+            FinishSettling();
+            return;
+        }
+        const double left = (1.0 - t) * (1.0 - t) * (1.0 - t);
+        ShowSwipe(settleTo + (settleFrom - settleTo) * left);
+    });
+}
+
+void UltraCanvasMediaViewer::FinishSettling() {
+    const int step = settleStep;
+    CancelSwipe();
+    if (step != 0 && HasStep(step)) GoTo(currentIndex + step, false);
+}
+
+void UltraCanvasMediaViewer::CancelSwipe() {
+    if (settleTimer) {
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(settleTimer);
+        settleTimer = 0;
+    }
+    settleStep = 0;
+    swiping = false;
+    if (surface && surface->GetSlideOffset() != 0.0) surface->SetSlide(0.0);
+}
+
 void UltraCanvasMediaViewer::BeginLoading(const std::string& path, std::function<void()> open) {
     auto* app = UltraCanvasApplication::GetInstance();
     if (!app) {
@@ -3166,6 +3495,7 @@ void UltraCanvasMediaViewer::BeginLoading(const std::string& path, std::function
     // Nothing of the previous file stays on show under the ring.
     StopPlayback();
     ReleaseViewBackends();
+    ForgetFileList();
     playlist.clear();
     currentIndex = 0;
     ShowView(MediaKind::Image);
@@ -3174,10 +3504,7 @@ void UltraCanvasMediaViewer::BeginLoading(const std::string& path, std::function
     pendingOpenScheduled = false;
     const unsigned generation = ++openGeneration;
     if (surface) surface->SetEmptyText("");
-    if (loadingIndicator) {
-        loadingIndicator->SetVisible(true);
-        static_cast<UltraCanvasBusyIndicator*>(loadingIndicator.get())->Start();
-    }
+    ShowLoadingRing(true);
     UpdateToolAvailability();
     UpdateTransparencyPalette();
     UpdateInfoBar();
@@ -3219,13 +3546,11 @@ void UltraCanvasMediaViewer::RunPendingOpen(unsigned generation) {
 void UltraCanvasMediaViewer::EndLoading() {
     pendingOpen = nullptr;
     pendingOpenScheduled = false;
-    if (loadingPath.empty()) return;
+    if (!IsLoading()) return;
     loadingPath.clear();
+    fetchingCurrent = false;
     if (surface) surface->SetEmptyText(Tr("No media"));
-    if (loadingIndicator) {
-        static_cast<UltraCanvasBusyIndicator*>(loadingIndicator.get())->Stop();
-        loadingIndicator->SetVisible(false);
-    }
+    ShowLoadingRing(false);
     UpdateInfoBar();
     RequestRedraw();
 }
@@ -3259,6 +3584,7 @@ void UltraCanvasMediaViewer::CloseFile() {
     StopPresenting();
     StopPlayback();
     ReleaseViewBackends();
+    ForgetFileList();
     playlist.clear();
     currentIndex = 0;
     currentFolder.clear();
@@ -4029,6 +4355,7 @@ void UltraCanvasMediaViewer::UpdateBreadcrumb() {
 
 void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
     if (!surface) return;
+    CancelSwipe();
     // The slide show is of the deck it started on.
     if (presenting) StopPresenting();
     // Whatever was on its way is here now - or was replaced by this.
@@ -4059,6 +4386,10 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         return;
     }
     if (currentIndex >= playlist.size()) currentIndex = playlist.size() - 1;
+    if (playlist[currentIndex].empty()) {
+        FetchCurrent();
+        return;
+    }
     const std::string& path = playlist[currentIndex];
 
     MediaKind kind = ClassifyFile(path);
@@ -4463,6 +4794,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
     if (IsLocked()) UnlockFromRememberedPasswords();
     UpdateAbsenceWatch();
     ReportCurrentFile(GetCurrentPath());
+    PrepareNeighbours();
 }
 
 void UltraCanvasMediaViewer::ApplyAdjustments() {
@@ -5420,6 +5752,12 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         return;
     }
     const std::string& path = playlist[currentIndex];
+    if (path.empty()) {   // being fetched, or it could not be
+        std::string text = std::to_string(currentIndex + 1) + " / " + std::to_string(playlist.size());
+        if (fetchingCurrent) text += "   \xC2\xB7   " + Tr("loading");
+        infoLabel->SetText(text);
+        return;
+    }
 
     if (!ucdDetails.empty()) {
         // A *.ucd container is showing (as its preview thumbnail or its header
@@ -5787,6 +6125,10 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
         return;
     }
     const std::string& path = playlist[currentIndex];
+    if (path.empty()) {
+        ShowDetailsText(fetchingCurrent ? "Loading\n" : "No media\n");
+        return;
+    }
 
     if (!ucdDetails.empty()) {
         // The UCD container summary was built while loading the file.
@@ -6877,6 +7219,12 @@ bool UltraCanvasMediaViewer::HandleTextCopyKey(const UCEvent& event) {
 
 bool UltraCanvasMediaViewer::HandleFilteredKey(const UCEvent& event) {
     if (event.type == UCEventType::MouseDown) {
+        // A finger may be about to swipe: its neighbours are made ready, and
+        // from now on with each file shown.
+        if (event.fromTouch && !neighboursWanted) {
+            neighboursWanted = true;
+            PrepareNeighbours();
+        }
         // A press in a display-only text area (to select, or to open its
         // Copy menu) brings the keyboard here, so the copy keys reach
         // HandleTextCopyKey. The press itself goes on to the area.

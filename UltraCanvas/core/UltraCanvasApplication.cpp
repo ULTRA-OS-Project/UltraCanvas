@@ -1,5 +1,6 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.29.0 - the end of a finger's scroll goes to the element first (EndScrollByTouch), then flings it
 // Version: 1.28.3 - a second finger landing ends the first one's press without a click: a pinch that
 //                  began on a button pressed it (EndTouchPressForGesture)
 // Version: 1.28.2 - a hold goes to the element that was pressed, moved with it: the keyboard its press
@@ -2678,6 +2679,8 @@ namespace UltraCanvas {
                 CancelTouchHold();
                 touchHeld = false;
                 const bool stoppedFling = StopTouchFling();
+                // The release of the last drag never came: it ends here.
+                if (ts.scrolling && ts.scroller) ts.scroller->EndScrollByTouch(0.0f, 0.0f);
                 ts = TouchScrollState{};
                 if (!event.fromTouch || event.button != UCMouseButton::Left || !window) return false;
                 ts.tracking = true;
@@ -2760,18 +2763,25 @@ namespace UltraCanvas {
                     return false;
                 }
                 const bool taken = ts.scrolling || ts.swallow;
-                // A second finger ending the mouse path (a pinch beginning)
-                // is no fling.
-                if (ts.scrolling && ts.scroller && event.touchPointCount < 2) {
-                    if (event.fromTouch && window == ts.window) addSample(event.pointerWindow);
-                    const auto& newest = ts.samples.back();
-                    const auto& oldest = ts.samples.front();
-                    const double seconds = std::chrono::duration<double>(newest.first - oldest.first).count();
-                    if (seconds > 0.0 && now - newest.first <= kTouchRestBeforeLift) {
-                        const float vx = static_cast<float>((newest.second.x - oldest.second.x) / seconds);
-                        const float vy = static_cast<float>((newest.second.y - oldest.second.y) / seconds);
-                        if (std::hypot(vx, vy) >= kTouchFlingMinSpeed) StartTouchFling(ts.scroller, vx, vy);
+                if (ts.scrolling && ts.scroller) {
+                    float vx = 0.0f, vy = 0.0f;
+                    // A second finger ending the mouse path (a pinch
+                    // beginning) is no fling.
+                    if (event.touchPointCount < 2) {
+                        if (event.fromTouch && window == ts.window) addSample(event.pointerWindow);
+                        const auto& newest = ts.samples.back();
+                        const auto& oldest = ts.samples.front();
+                        const double seconds = std::chrono::duration<double>(newest.first - oldest.first).count();
+                        if (seconds > 0.0 && now - newest.first <= kTouchRestBeforeLift) {
+                            vx = static_cast<float>((newest.second.x - oldest.second.x) / seconds);
+                            vy = static_cast<float>((newest.second.y - oldest.second.y) / seconds);
+                        }
                     }
+                    // One that settles by itself is not flung (and may be
+                    // gone once it has: ts.scroller is cleared then).
+                    if (!ts.scroller->EndScrollByTouch(vx, vy) && ts.scroller &&
+                        std::hypot(vx, vy) >= kTouchFlingMinSpeed)
+                        StartTouchFling(ts.scroller, vx, vy);
                 }
                 ts = TouchScrollState{};
                 return taken;

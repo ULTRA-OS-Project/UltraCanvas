@@ -3093,7 +3093,7 @@ jobs:
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
             FilerDeleteDialogTest FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
-            LabelSelectionTest MediaViewerLoadingTest
+            LabelSelectionTest MediaViewerLoadingTest MediaViewerSwipeTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             PopupOwnWindowTest RichTextEditElementTest SessionLockTest
             TabPillStyleScreenshotTest TableSizePickerTest TagInputGrowTest

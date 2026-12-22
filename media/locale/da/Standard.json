@@ -1745,6 +1745,7 @@
   "This computer cannot start programs when you sign in.": "Denne computer kan ikke starte programmer, når du logger på.",
   "This document has no comments.": "Dette dokument har ingen kommentarer.",
   "This document has no named styles.": "Dette dokument har ingen navngivne typografier.",
+  "This file cannot be opened. It may be gone.": "Filen kan ikke åbnes. Den findes måske ikke længere.",
   "This font contains no glyphs": "Denne skrifttype indeholder ingen glyffer",
   "This image carries no metadata to copy": "Dette billede indeholder ingen metadata, der kan kopieres",
   "This system cannot run a proxy configuration script.": "Dette system kan ikke køre et proxykonfigurationsscript.",

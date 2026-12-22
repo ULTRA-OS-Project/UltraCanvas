@@ -13,13 +13,15 @@
 //   - a change of the gallery waits while photos are being selected;
 //   - Android's back key (the window's close) ends selecting first;
 //   - the grouping and the columns come back at the next start;
-//   - a photo whose file is gone is said, not shown as an empty viewer.
+//   - a photo whose file is gone is said, not shown as an empty viewer;
+//   - an open photo is followed by the grid's next one.
 //
 // ULTRAALBUM_TEST_SHOTS=<folder> pauses at each page while an ImageMagick
 // `import` writes its picture there - for looking, not for checking.
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.1.0 - an open photo is followed by the grid's next one
 // Version: 1.0.0
 // Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
@@ -34,9 +36,12 @@
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
+#include <fstream>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -56,6 +61,7 @@ namespace {
 class TestApplication : public UltraCanvasApplication {
 public:
     using UltraCanvasApplicationBase::ProcessPostedTasks;
+    using UltraCanvasApplicationBase::ProcessTimers;
 };
 
 // The gallery: everything is answered when the test says so.
@@ -69,6 +75,8 @@ public:
         std::vector<std::pair<std::string, std::function<void(bool)>>> thumbnails;
         std::vector<std::string> thumbnailPaths;
         int asked = 0, settingsOpened = 0, files = 0;
+        std::string file;                       // every item's file; "" = gone
+        std::vector<std::string> filesAsked;    // the items' ids
         TestLibrary* library = nullptr;
     };
     explicit TestLibrary(State& state) : state_(state) { state_.library = this; }
@@ -91,9 +99,11 @@ public:
         state_.thumbnails.emplace_back(item.id, std::move(done));
         state_.thumbnailPaths.push_back(path);
     }
-    void RequestFile(const PhotoLibraryItem&, const std::string&, std::function<void(std::string)> done) override {
+    void RequestFile(const PhotoLibraryItem& item, const std::string&,
+                     std::function<void(std::string)> done) override {
         ++state_.files;
-        done("");
+        state_.filesAsked.push_back(item.id);
+        done(state_.file);
     }
 
 private:
@@ -150,6 +160,14 @@ struct Bench {
             album.Window()->UpdateAndRender();
         }
         app.ProcessPostedTasks();
+    }
+    bool Until(const std::function<bool()>& done) {
+        for (int i = 0; i < 300 && !done(); ++i) {
+            app.ProcessPostedTasks();
+            app.ProcessTimers();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return done();
     }
     // The oldest listing still waiting is answered with what is there now.
     void AnswerListing() {
@@ -309,6 +327,28 @@ static void TestPhotos(TestApplication& app, const std::string& folder) {
     Test("a photo whose file is gone is said", gallery.files == 1 && b.Shown("ua-notice") &&
                                                    !b.Label("ua-notice-text")->GetText().empty() &&
                                                    !b.Button("ua-notice-button")->IsVisible());
+
+    // Opened, the viewer walks the library in the grid's order, asking for a
+    // photo's file when it is reached.
+    gallery.file = PathToUtf8(PathFromUtf8(folder) / "photo.ppm");
+    {
+        std::ofstream out(PathFromUtf8(gallery.file), std::ios::binary);
+        out << "P6\n4 3\n255\n" << std::string(4 * 3 * 3, 'a');
+    }
+    gallery.filesAsked.clear();
+    grid.onItemClicked(5);
+    UltraCanvasMediaViewer* viewer = nullptr;
+    for (const auto& window : app.GetWindows())
+        if (auto found = Find<UltraCanvasMediaViewer>(static_cast<UltraCanvasWindow*>(window.get()),
+                                                      "MediaViewerWindowView")) viewer = found.get();
+    const bool opened = viewer && b.Until([&] { return !viewer->IsLoading() && viewer->GetCount() > 0; });
+    Test("a tapped photo opens with the whole library behind it",
+         opened && viewer->GetCount() == 402 && viewer->GetCurrentIndex() == 5 && viewer->CanSwipe());
+    if (viewer) viewer->Next();
+    Test("the next one is the grid's next", viewer && viewer->GetCurrentIndex() == 6 &&
+                                            viewer->GetCurrentPath() == gallery.file &&
+                                            gallery.filesAsked == std::vector<std::string>{
+                                                    gallery.items[5].id, gallery.items[6].id });
 
     // Grouped by month, five columns, and at the next start again.
     Find<UltraCanvasSegmentedControl>(b.album.Window(), "ua-grouping")->SetSelectedIndex(1);

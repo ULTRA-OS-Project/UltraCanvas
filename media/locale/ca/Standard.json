@@ -1745,6 +1745,7 @@
   "This computer cannot start programs when you sign in.": "Aquest ordinador no pot iniciar programes quan inicieu la sessió.",
   "This document has no comments.": "Aquest document no té comentaris.",
   "This document has no named styles.": "Aquest document no té estils amb nom.",
+  "This file cannot be opened. It may be gone.": "Aquest fitxer no es pot obrir. Potser ja no hi és.",
   "This font contains no glyphs": "Aquest tipus de lletra no conté cap glif",
   "This image carries no metadata to copy": "Aquesta imatge no té metadades per copiar",
   "This system cannot run a proxy configuration script.": "Aquest sistema no pot executar un script de configuració del servidor intermediari.",

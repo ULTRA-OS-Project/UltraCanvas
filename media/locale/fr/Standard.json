@@ -1745,6 +1745,7 @@
   "This computer cannot start programs when you sign in.": "Cet ordinateur ne peut pas lancer de programmes à l'ouverture de session.",
   "This document has no comments.": "Ce document n'a pas de commentaires.",
   "This document has no named styles.": "Ce document n'a pas de styles nommés.",
+  "This file cannot be opened. It may be gone.": "Impossible d'ouvrir ce fichier. Il n'existe peut-être plus.",
   "This font contains no glyphs": "Cette police ne contient aucun glyphe",
   "This image carries no metadata to copy": "Cette image ne contient aucune métadonnée à copier",
   "This system cannot run a proxy configuration script.": "Ce système ne peut pas exécuter de script de configuration du proxy.",

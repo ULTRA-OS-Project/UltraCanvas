@@ -1745,6 +1745,7 @@
   "This computer cannot start programs when you sign in.": "Bu bilgisayar oturum açtığınızda program başlatamıyor.",
   "This document has no comments.": "Bu belgede yorum yok.",
   "This document has no named styles.": "Bu belgede adlandırılmış stil yok.",
+  "This file cannot be opened. It may be gone.": "Bu dosya açılamıyor. Artık olmayabilir.",
   "This font contains no glyphs": "Bu yazı tipi hiç glif içermiyor",
   "This image carries no metadata to copy": "Bu görüntüde kopyalanacak meta veri yok",
   "This system cannot run a proxy configuration script.": "Bu sistem bir proxy yapılandırma betiği çalıştıramıyor.",

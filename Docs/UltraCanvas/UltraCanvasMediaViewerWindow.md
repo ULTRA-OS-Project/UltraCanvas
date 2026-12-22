@@ -21,7 +21,8 @@ thing itself.
 
 It hosts an `UltraCanvasMediaViewer`, so it needs no per-format case of its own:
 images, video, audio, documents, spreadsheets, e-books, 3D models and fonts all
-open the same way, and Prev / Next walk the rest of the folder.
+open the same way, and Prev / Next - or a finger's swipe - walk the rest of the
+folder.
 
 `UltraCanvasImageViewer` is still the right choice for a picture that wants zoom
 and pan over a dark lightbox. This is the general one.
@@ -65,6 +66,7 @@ and decoding a large picture no longer hold the window back.
 | --- | --- | --- |
 | `title` | empty | Window title; empty means the name of the file on show, following the arrow keys. |
 | `browseFolder` | `true` | Open the rest of the folder as a playlist, so the next file is one key away. `false` shows the one file alone. |
+| `requestFile`, `fileCount`, `fileIndex` | none | The files to walk in place of the folder, in your order, each fetched when it is reached: `UltraCanvasMediaViewer::SetFilesOnRequest`. The path given to `Show` is number `fileIndex`. For a photo library's items. |
 | `width` / `height` | 1040 × 720 | Size used when there is no `host`. |
 | `background` | dark | The window's background. |
 

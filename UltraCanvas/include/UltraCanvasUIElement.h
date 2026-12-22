@@ -5,6 +5,7 @@
 // border *visual* properties, render context, window, tooltip) stay on
 // this class; geometry, box model, identifier, parent link, z-index live
 // on the engine base.
+// Version: 4.12.0 - EndScrollByTouch: a scroll view that settles itself learns when the finger lets go
 // Version: 4.11.0 - ForgetDestroyedWindow: an element whose window is being destroyed forgets it,
 //                   and every element inside it, without SetWindow's work
 // Version: 4.10.0 - finger-drag scrolling: CanScrollByTouch / ScrollByTouch for a scroll view,
@@ -684,6 +685,11 @@ namespace UltraCanvas {
         // UltraCanvasContainer answers for its scrollbars.
         virtual bool CanScrollByTouch(int dx, int dy) const { (void)dx; (void)dy; return false; }
         virtual bool ScrollByTouch(int dx, int dy) { (void)dx; (void)dy; return false; }
+        // The finger that scrolled this element let go, moving at (vx, vy)
+        // points per second - 0, 0 when it had come to rest, or when a second
+        // finger ended the drag. True: the element settles by itself (a page
+        // that turns or springs back) and is not flung on.
+        virtual bool EndScrollByTouch(float vx, float vy) { (void)vx; (void)vy; return false; }
         // An element that uses a finger's drag itself - a slider's thumb, a
         // drawing surface, a scrollbar - keeps a drag that started on it at
         // `pressInWindow` (window coordinates) and set off in the direction

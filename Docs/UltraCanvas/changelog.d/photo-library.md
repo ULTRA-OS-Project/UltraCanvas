@@ -8,6 +8,6 @@
   - Linux, Windows and macOS read the Pictures and Videos folders, or folders
     the app names. iOS and the browser have no backend yet.
 - **Android: the build also makes the UltraAlbum app** and runs it on an
-  Android 14 emulator: the permission prompt, the grid, a photo opened, one
-  that arrives meanwhile, access to chosen photos only
+  Android 14 emulator: the permission prompt, the grid, a photo opened
+  and swiped, one that arrives meanwhile, access to chosen photos only
   (`scripts/android-emulator-ultraalbum.sh`).

@@ -1720,6 +1720,7 @@
   "This computer cannot start programs when you sign in.": "คอมพิวเตอร์เครื่องนี้ไม่สามารถเริ่มโปรแกรมเมื่อคุณลงชื่อเข้าใช้",
   "This document has no comments.": "เอกสารนี้ไม่มีความคิดเห็น",
   "This document has no named styles.": "เอกสารนี้ไม่มีสไตล์ที่มีชื่อ",
+  "This file cannot be opened. It may be gone.": "เปิดไฟล์นี้ไม่ได้ ไฟล์อาจไม่อยู่แล้ว",
   "This font contains no glyphs": "ฟอนต์นี้ไม่มีกลิฟ",
   "This image carries no metadata to copy": "รูปภาพนี้ไม่มีข้อมูลเมตาให้คัดลอก",
   "This system cannot run a proxy configuration script.": "ระบบนี้ไม่สามารถเรียกใช้สคริปต์การกำหนดค่าพร็อกซีได้",
