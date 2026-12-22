@@ -28,7 +28,9 @@
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetFormula.h"
 #include "UltraCanvasTextUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
+#include <clocale>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -136,6 +138,10 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // The order of 1/2/2024 and the decimal point are the reader's; the file
+    // was made with the English ones.
+    UltraLocalisation::OverrideSystemFormats(UltraLocalisation::LanguageFormats("en"));
+
     UltraCanvasSpreadsheet book("Reference", 0, 0, 400, 300);
     SpreadsheetSheet* sheet = book.GetSheet(0);
     // Below and to the right of all data, with room for an array to spill.
@@ -192,6 +198,38 @@ int main(int argc, char** argv) {
         std::cout << "[FAIL] only " << checked << " formulas in " << path << "\n";
         return 1;
     }
+
+    // On a German desktop: the comma in texts, as TEXT and the cells show it.
+    // The decimal sign is the C library's; where no such locale is installed
+    // there is nothing to check.
+    bool comma = false;
+    for (const char* name : {"de_DE.UTF-8", "de_DE.utf8", "de-DE", "German_Germany.1252", "fr_FR.UTF-8", "es_ES.UTF-8"}) {
+        if (std::setlocale(LC_NUMERIC, name) && LocaleUsesDecimalComma()) { comma = true; break; }
+    }
+    UltraLocalisation::OverrideSystemFormats(UltraLocalisation::LanguageFormats("de"));
+    const std::pair<const char*, const char*> german[] = {
+        {"=1.5&\"\"", "t:1,5"},          {"=CONCATENATE(A5,\" kg\")", "t:12,25 kg"},
+        {"=VALUE(\"1,5\")", "n:1.5"},     {"=\"1,5\"+1", "n:2.5"},
+        {"=VALUE(\"1.234,5\")", "n:1234.5"}, {"=TEXT(1234.5,\"#,##0.00\")", "t:1.234,50"},
+        {"=VALUE(1.5&\"\")", "n:1.5"},    {"=DATEVALUE(\"2.1.2024\")", "n:45293"},
+        {"=SUM(1.5,2)", "n:3.5"},          {"=1E+30&\"\"", "t:1E+30"},
+        {"=LEFT(1.25,2)", "t:1,"},
+    };
+    if (!comma) std::cout << "no locale with a decimal comma installed: German formats not checked\n";
+    for (const auto& [formula, wanted] : german) {
+        if (!comma) break;
+        sheet->GetCell(kRow, kCol)->SetFormula(formula);
+        book.RecalculateAll();
+        const std::string got = Write(sheet->GetCellIfExists(kRow, kCol));
+        ++checked;
+        if (Same(got, wanted)) continue;
+        ++failures;
+        std::cout << "  [FAIL] with German formats " << formula << "\n         is        " << got
+                  << "\n         should be " << wanted << "\n";
+    }
+    std::setlocale(LC_NUMERIC, "C");
+    UltraLocalisation::OverrideSystemFormats(std::nullopt);
+
     std::cout << checked << " formulas checked, " << failures << " wrong\n";
     return failures == 0 ? 0 : 1;
 }
