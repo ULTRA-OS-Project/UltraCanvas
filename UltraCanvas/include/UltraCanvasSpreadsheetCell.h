@@ -1,7 +1,8 @@
 // include/UltraCanvasSpreadsheetCell.h
 // Spreadsheet cell data structure with value, formatting, and formula support
 // Version: 1.8.0 - TryGetNumber gives an amount of money too; CompareValue as formulas compare: numbers, texts,
-//                  TRUE and FALSE, empty cells last in either direction
+//                  TRUE and FALSE, errors, empty cells last in either direction; HasError also for the
+//                  result of a formula
 // Version: 1.7.0 - a typed amount of money ("-1481.11 €", "$1,234.50", "CHF 1'250.-") is a number in a
 //                  currency format, not text (SetValueFromString; SetTypedNumber); custom format codes
 //                  (UltraCanvasSpreadsheetNumberFormat.h, GetFormatColor); GetEditText: a number in full
@@ -126,7 +127,8 @@ public:
     CellValueType GetValueType() const { return valueType_; }
     bool IsEmpty() const { return valueType_ == CellValueType::Empty; }
     bool HasFormula() const { return valueType_ == CellValueType::Formula || !formulaText_.empty(); }
-    bool HasError() const { return valueType_ == CellValueType::Error; }
+    // An error typed in or read, or the result of the cell's formula.
+    bool HasError() const { return std::holds_alternative<CellErrorType>(value_); }
     bool IsNumeric() const {
         return valueType_ == CellValueType::Number ||
                valueType_ == CellValueType::Date ||

@@ -557,6 +557,7 @@
   "Show as": "Показати як",
   "Sort order": "Порядок сортування",
   "Sort selection": "Сортування виділення",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Під час сортування формула переміщується разом зі своїм рядком, а її посилання змінюються: =D3/C3 залишається правильною. Формула на кшталт =E2+D3 читає рядок над своїм новим місцем, де після сортування є інші дані, тому її результат може змінитися.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Під час сортування формули переміщуються разом зі своїми рядками, але посилання на клітинки в них не змінюються: формула на кшталт =D3/C3 після переміщення свого рядка і далі вказує на рядок 3 і може обчислюватися за неправильним рядком.",
   "StdDev": "СтандВідх",
   "StdDevP": "СтандВідхП",
@@ -595,6 +596,11 @@
     "one": "Виділений блок {0} містить {n} клітинку з формулою.",
     "few": "Виділений блок {0} містить {n} клітинки з формулами.",
     "many": "Виділений блок {0} містить {n} клітинок з формулами."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "Виділений блок {0} містить {n} формулу, яка читає клітинки інших рядків.",
+    "few": "Виділений блок {0} містить {n} формули, які читають клітинки інших рядків.",
+    "many": "Виділений блок {0} містить {n} формул, які читають клітинки інших рядків."
   },
   "The selection holds no numbers to make a chart of.": "Виділення не містить чисел для побудови діаграми.",
   "The size of each number range": "Розмір кожного діапазону чисел",

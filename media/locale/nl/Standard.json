@@ -552,6 +552,7 @@
   "Show as": "Tonen als",
   "Sort order": "Sorteervolgorde",
   "Sort selection": "Selectie sorteren",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Bij het sorteren wordt een formule met haar rij verplaatst en worden haar verwijzingen aangepast: =D3/C3 blijft juist. Een formule zoals =E2+D3 leest de rij boven haar nieuwe plaats, waar na het sorteren andere gegevens staan, zodat het resultaat kan veranderen.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Bij het sorteren worden formules met hun rijen verplaatst, maar hun celverwijzingen worden niet aangepast: een formule zoals =D3/C3 blijft naar rij 3 verwijzen nadat haar rij is verplaatst, en kan dan met de verkeerde rij rekenen.",
   "StdDev": "Stdev",
   "StdDevP": "Stdevp",
@@ -589,6 +590,10 @@
   "The selected block {0} contains {n} formula cell.": {
     "one": "Het geselecteerde blok {0} bevat {n} formulecel.",
     "other": "Het geselecteerde blok {0} bevat {n} formulecellen."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "Het geselecteerde blok {0} bevat {n} formule die cellen van andere rijen leest.",
+    "other": "Het geselecteerde blok {0} bevat {n} formules die cellen van andere rijen lezen."
   },
   "The selection holds no numbers to make a chart of.": "De selectie bevat geen getallen om een grafiek van te maken.",
   "The size of each number range": "De grootte van elk getalbereik",

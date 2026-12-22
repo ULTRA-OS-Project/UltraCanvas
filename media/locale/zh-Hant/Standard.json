@@ -547,6 +547,7 @@
   "Show as": "值的顯示方式",
   "Sort order": "排序順序",
   "Sort selection": "排序選取範圍",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "排序會讓公式隨所在列一起移動，並調整其參照：=D3/C3 仍然正確。而 =E2+D3 這類公式讀取的是新位置上方的那一列，排序後那裡是其他資料，因此其結果可能會改變。",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "排序會讓公式隨所在列一起移動，但不會改寫其儲存格參照：例如 =D3/C3 這類公式在其所在列移動後仍指向第 3 列，因而可能以錯誤列的資料進行計算。",
   "StdDev": "標準差",
   "StdDevP": "母體標準差",
@@ -583,6 +584,9 @@
   "The screen's brightness could not be changed.": "無法變更螢幕亮度。",
   "The selected block {0} contains {n} formula cell.": {
     "other": "選取的範圍 {0} 包含 {n} 個公式儲存格。"
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "other": "選取的範圍 {0} 包含 {n} 個讀取其他列儲存格的公式。"
   },
   "The selection holds no numbers to make a chart of.": "選取範圍中沒有可製作圖表的數字。",
   "The size of each number range": "每個數字區間的大小",

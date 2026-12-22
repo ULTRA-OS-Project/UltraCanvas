@@ -557,6 +557,7 @@
   "Show as": "Pokaż jako",
   "Sort order": "Kolejność sortowania",
   "Sort selection": "Sortuj zaznaczenie",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Sortowanie przenosi formułę razem z jej wierszem i dostosowuje jej odwołania: =D3/C3 pozostaje poprawna. Formuła taka jak =E2+D3 czyta wiersz nad swoim nowym miejscem, w którym po sortowaniu są inne dane, więc jej wynik może się zmienić.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Sortowanie przenosi formuły razem z ich wierszami, ale nie zmienia ich odwołań do komórek: formuła taka jak =D3/C3 po przeniesieniu jej wiersza nadal wskazuje wiersz 3 i może wtedy liczyć dane z niewłaściwego wiersza.",
   "StdDev": "OdchStd",
   "StdDevP": "OdchStdP",
@@ -595,6 +596,11 @@
     "one": "Zaznaczony blok {0} zawiera {n} komórkę z formułą.",
     "few": "Zaznaczony blok {0} zawiera {n} komórki z formułami.",
     "many": "Zaznaczony blok {0} zawiera {n} komórek z formułami."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "Zaznaczony blok {0} zawiera {n} formułę, która czyta komórki innych wierszy.",
+    "few": "Zaznaczony blok {0} zawiera {n} formuły, które czytają komórki innych wierszy.",
+    "many": "Zaznaczony blok {0} zawiera {n} formuł, które czytają komórki innych wierszy."
   },
   "The selection holds no numbers to make a chart of.": "Zaznaczenie nie zawiera liczb, z których można zrobić wykres.",
   "The size of each number range": "Rozmiar każdego zakresu liczb",

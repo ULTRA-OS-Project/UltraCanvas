@@ -1112,7 +1112,10 @@ private:
         for (auto* column = autoFilter->FirstChildElement("filterColumn"); column;
              column = column->NextSiblingElement("filterColumn")) {
             auto* filters = column->FirstChildElement("filters");
-            if (!filters) continue;
+            if (!filters) {   // customFilters, top10, dynamicFilter: the rows stay as the file has them
+                sheet->SetFilterHasOtherConditions();
+                continue;
+            }
             ColumnFilter filter;
             filter.op = FilterOperator::Equals;
             for (auto* f = filters->FirstChildElement("filter"); f;

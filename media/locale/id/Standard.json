@@ -547,6 +547,7 @@
   "Show as": "Tampilkan sebagai",
   "Sort order": "Urutan pengurutan",
   "Sort selection": "Urutkan pilihan",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Pengurutan memindahkan rumus bersama barisnya dan menyesuaikan referensinya: =D3/C3 tetap benar. Rumus seperti =E2+D3 membaca baris di atas tempat barunya, yang berisi data lain setelah pengurutan, sehingga hasilnya dapat berubah.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Pengurutan memindahkan rumus bersama barisnya, tetapi tidak menulis ulang referensi selnya: rumus seperti =D3/C3 tetap menunjuk ke baris 3 setelah barisnya dipindahkan, sehingga dapat menghitung dari baris yang salah.",
   "StdDev": "StdDev",
   "StdDevP": "StdDevP",
@@ -583,6 +584,9 @@
   "The screen's brightness could not be changed.": "Kecerahan layar tidak dapat diubah.",
   "The selected block {0} contains {n} formula cell.": {
     "other": "Blok terpilih {0} berisi {n} sel rumus."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "other": "Blok terpilih {0} berisi {n} rumus yang membaca sel dari baris lain."
   },
   "The selection holds no numbers to make a chart of.": "Pilihan tidak berisi angka untuk dibuat bagan.",
   "The size of each number range": "Ukuran setiap rentang angka",

@@ -552,6 +552,7 @@
   "Show as": "Mostrar como",
   "Sort order": "Orden",
   "Sort selection": "Ordenar selección",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "La ordenación mueve una fórmula junto con su fila y ajusta sus referencias: =D3/C3 sigue siendo correcta. Una fórmula como =E2+D3 lee la fila situada encima de su nuevo lugar, que tras ordenar contiene otros datos, por lo que su resultado puede cambiar.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "La ordenación mueve las fórmulas junto con sus filas, pero no reescribe sus referencias de celda: una fórmula como =D3/C3 sigue apuntando a la fila 3 después de que su fila se haya movido, y entonces puede calcular a partir de la fila equivocada.",
   "StdDev": "DesvEst",
   "StdDevP": "DesvEstP",
@@ -589,6 +590,10 @@
   "The selected block {0} contains {n} formula cell.": {
     "one": "El bloque seleccionado {0} contiene {n} celda con fórmula.",
     "other": "El bloque seleccionado {0} contiene {n} celdas con fórmulas."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "El bloque seleccionado {0} contiene {n} fórmula que lee celdas de otras filas.",
+    "other": "El bloque seleccionado {0} contiene {n} fórmulas que leen celdas de otras filas."
   },
   "The selection holds no numbers to make a chart of.": "La selección no contiene números para hacer un gráfico.",
   "The size of each number range": "El tamaño de cada intervalo de números",

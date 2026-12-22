@@ -34,6 +34,7 @@
   - [8. Reading Cell Values Back](#8-reading-cell-values-back)
 - [Named ranges](#named-ranges)
 - [Formula language and functions](#formula-language-and-functions)
+  - [What counts as what](#what-counts-as-what)
 - [Arrays and spills](#arrays-and-spills)
 - [Functions not yet supported](#functions-not-yet-supported)
 - [Column widths](#column-widths)
@@ -351,7 +352,7 @@ bool IsHeaderSortEnabled() const;
 void SetHeaderSortEnabled(bool enabled);
 int  GetHeaderSortColumn() const;      // -1 unless the current selection was header-sorted
 bool GetHeaderSortAscending() const;
-bool IsSortFormulaWarningEnabled() const;   // OK/Cancel warning before sorting formulas
+bool IsSortFormulaWarningEnabled() const;   // OK/Cancel warning before sorting formulas that read other rows
 void SetSortFormulaWarningEnabled(bool enabled);
 ```
 
@@ -433,7 +434,7 @@ workbook opened and saved again comes back as it was:
 | | `.xlsx` | `.ods` |
 |---|---|---|
 | Frozen rows and columns | the frozen `pane` of `sheetViews` | the split (mode 2) in `settings.xml` |
-| Hidden rows and columns | `hidden="1"` | `table:visibility="collapse"` |
+| Hidden rows and columns | `hidden="1"` | `table:visibility="collapse"`, `"filter"` for the rows a filter hides |
 | Named ranges, the workbook's and a sheet's | `definedNames` (a sheet's with `localSheetId`) | `table:named-expressions` of the document and of the table |
 | Auto-filter, and columns filtered to values | `autoFilter`, `_xlnm._FilterDatabase` | `table:database-range` with filter buttons |
 | Print area | `_xlnm.Print_Area` | `table:print-ranges` |
@@ -443,6 +444,14 @@ workbook opened and saved again comes back as it was:
 | Validation rules | `dataValidations` | `table:content-validations`, named by the cells |
 | Comments | the comments part, and the legacy VML drawing Excel shows them with | `office:annotation` in the cell |
 | Links | `hyperlinks` (an address through the sheet's relationships, a place as `location`) | a `text:a` in the cell's text |
+
+Values are read as the file means them: an `.xlsx` that shares one formula
+between cells (`t="shared"`) gives each cell its own, dates of a workbook that
+counts from 1904 are moved to this calendar, an error (`#N/A`) is an error, not
+a text, and dates and times over 24 hours keep their full value in both
+formats. An `.ods` is written with the comparison settings the results here
+are based on (texts without regard to case, wildcards in criteria), so
+LibreOffice calculates the same ones.
 
 Header and footer texts are kept in Excel's codes (`&P` page, `&N` pages,
 `&A` sheet, `&F` file, `&D` date, `&T` time, `&&` an ampersand), which an
@@ -869,18 +878,60 @@ grid->RemoveNamedRange("Total", "Jan");                       // that one only
 
 ## Formula language and functions
 
-Formulas are written as in Excel and LibreOffice, with one difference: a
-reference to another sheet is written `'Sheet Name'.A1` (the OpenDocument
-form), not Excel's `Sheet Name!A1`. Loading an `.xlsx` translates Excel's form
-(and drops the `_xlfn.` prefix Excel stores before its newer functions), and
-saving one writes it back, so a workbook round-trips through Excel; loading an
-`.ods` translates OpenDocument's bracketed form the same way. A sheet name may
-hold spaces, dots and quotes (`'It''s'.A1`). A reference to a sheet that does
-not exist is `#REF!`.
+Formulas are written as in Excel and LibreOffice. A reference to another
+sheet is `'Sheet Name'.A1` (the OpenDocument form, which the point-and-click
+entry writes) or `'Sheet Name'!A1` (Excel's); the quotes can be left out where
+the name holds only letters, digits and `_` and is not itself a cell (`Q1`).
+A sheet name may hold spaces, dots and quotes (`'It''s'.A1`). `A:A`, `$B:$D`
+and `1:3` are whole columns and rows. A reference to a sheet that does not
+exist is `#REF!`.
+
+Loading an `.xlsx` drops the `_xlfn.` prefix Excel stores before its newer
+functions, and saving one writes it back, so a workbook round-trips through
+Excel; loading an `.ods` translates OpenDocument's bracketed form the same way.
+
+A formula that cannot be read as a whole is an error, never a result of the
+part that could be: `=A1A2`, `=SUM(A1:A)`, `=1.2.3` and `=2×3` are `#NAME?`.
 
 Error values can be written as literals — `=IF(ISNA(A1),#N/A,A1*2)`,
-`=IFERROR(#DIV/0!,0)` — and a number turned into text reads the way the cell
-shows it: `=A1&" pie"` with 12.5 in A1 is `12.5 pie`.
+`=IFERROR(#DIV/0!,0)`.
+
+### What counts as what
+
+The engine follows Excel where programs differ:
+
+- **Numbers in texts.** An operator or a function that expects a number reads
+  a text that is one: `="5"+1` is 6, also `"1,234.5"`, `"50%"`, `"$5"`,
+  `"2024-01-15"` and `"12:30"`, in the reader's own way of writing them. Any
+  other text is `#VALUE!`. An empty cell is 0, `TRUE` is 1.
+- **Numbers in ranges.** `SUM`, `AVERAGE`, `MAX`, `STDEV` and their kin add
+  only the numbers of a range: texts, even `'5`, and TRUE and FALSE in cells
+  are passed over. Given directly they count: `=SUM(1,"2",TRUE)` is 4.
+- **Comparing.** Numbers come before texts, texts before FALSE, FALSE before
+  TRUE; so `=TRUE=1` is FALSE. Texts are compared without regard to case
+  (`EXACT` regards it).
+- **Errors** go through every calculation: the first one met is the result.
+  `COUNT`, `COUNTA`, `IFERROR` and the `IS...` functions take them as values.
+- **Order of operators.** `%`, then a sign, `^`, `*` `/`, `+` `-`, `&`, and the
+  comparisons; the same level from left to right. So `=-2^2` is 4 and
+  `=2^3^2` is 64, as in Excel and LibreOffice.
+- **Rounding.** Sums are exact to the last digit a double holds
+  (`FormulaSum`), a difference that is only binary noise is 0
+  (`=0.1+0.2-0.3`), numbers equal to 15 digits are equal, and `ROUND` rounds
+  the number as it is written: `=ROUND(2.675,2)` is 2.68.
+- **A number turned into text** has up to 15 digits and the reader's decimal
+  point: `=A1&" pie"` with 12.5 in A1 is `12.5 pie`, on a German desktop
+  `12,5 pie`.
+- **Dates** are days counted from 30 December 1899, up to 31 December 9999; a
+  date before the first is `#NUM!`. Excel's calendar has a 29 February 1900
+  that never was, so dates before 1 March 1900 differ from it by a day (as
+  LibreOffice's do).
+
+`Tests/Spreadsheet/FormulaReference.tsv` lists 5,600 formulas over every
+function with the results they must have. `scripts/make_formula_reference.py`
+has LibreOffice calculate them; where Excel gives another result, the line
+holds Excel's and says why. `SpreadsheetFormulaReferenceTest` compares them
+all. A new function comes with its lines there.
 
 **Calculation order.** A formula reading another formula cell gets that cell's
 current result with its type — a number stays a number. A cell not yet
@@ -894,7 +945,7 @@ sheet) is calculated first; a circular reference reads the value it has.
 |---|---|
 | Lookup | `VLOOKUP`, `HLOOKUP`, `LOOKUP`, `XLOOKUP`, `INDEX`, `MATCH`, `CHOOSE`, `ROWS`, `COLUMNS` |
 | Conditional | `SUMIF`, `SUMIFS`, `COUNTIF`, `COUNTIFS`, `AVERAGEIF`, `AVERAGEIFS`, `MAXIFS`, `MINIFS`, `COUNTBLANK`, `SUMPRODUCT`, `SUBTOTAL` |
-| Math | `SUM`, `PRODUCT`, `SUMSQ`, `ABS`, `SQRT`, `POWER`, `EXP`, `LN`, `LOG`, `LOG10`, `MOD`, `QUOTIENT`, `INT`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `TRUNC`, `CEILING`, `FLOOR`, `MROUND`, `EVEN`, `ODD`, `SIGN`, `FACT`, `COMBIN`, `GCD`, `LCM`, `PI`, `RAND`, `RANDBETWEEN`, `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `ATAN2`, `SINH`, `COSH`, `TANH`, `DEGREES`, `RADIANS` |
+| Math | `SUM`, `PRODUCT`, `SUMSQ`, `ABS`, `SQRT`, `POWER`, `EXP`, `LN`, `LOG`, `LOG10`, `MOD`, `QUOTIENT`, `INT`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `TRUNC`, `CEILING`, `FLOOR`, `CEILING.MATH`, `FLOOR.MATH`, `MROUND`, `EVEN`, `ODD`, `SIGN`, `FACT`, `COMBIN`, `GCD`, `LCM`, `PI`, `RAND`, `RANDBETWEEN`, `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `ATAN2`, `SINH`, `COSH`, `TANH`, `DEGREES`, `RADIANS` |
 | Statistical | `AVERAGE`, `MEDIAN`, `MODE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `LARGE`, `SMALL`, `RANK`, `PERCENTILE`, `QUARTILE`, `STDEV`, `STDEVP`, `VAR`, `VARP` (and the `STDEV.S`, `STDEV.P`, `VAR.S`, `VAR.P`, `MODE.SNGL`, `RANK.EQ` names) |
 | Text | `LEN`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `REPLACE`, `SUBSTITUTE`, `CONCATENATE`, `CONCAT`, `TEXTJOIN`, `UPPER`, `LOWER`, `PROPER`, `TRIM`, `CLEAN`, `REPT`, `EXACT`, `CHAR`, `CODE`, `VALUE`, `TEXT`, `T` |
 | Date and time | `DATE`, `TIME`, `TODAY`, `NOW`, `YEAR`, `MONTH`, `DAY`, `HOUR`, `MINUTE`, `SECOND`, `WEEKDAY`, `EDATE`, `EOMONTH`, `DAYS`, `DATEDIF`, `DATEVALUE` |
@@ -918,8 +969,14 @@ An argument can be left out where the function has a default:
 
 Text functions count characters, not bytes: `=LEN("ขาย")` is 3. The
 criteria of `SUMIF`, `COUNTIF` and their kin are Excel's: a value (`30`,
-`"apple"`), a comparison (`">25"`, `"<>x"`, `"<=2024-01-01"` is text), and the
-wildcards `*`, `?` and `~` (`"a*"`); `""` matches empty cells.
+`"apple"`), a comparison (`">25"`, `"<>x"`, `">=2024-01-01"`), and the
+wildcards `*`, `?` and `~` (`"a*"`), which match texts only; `""` matches empty
+cells. A number matches a cell holding it as a number or as a text, never TRUE
+or an empty cell; `<>` counts every other cell, the empty ones too.
+
+`SUBTOTAL` leaves out other `SUBTOTAL` cells and the rows a filter hides; with
+101 to 111 the rows hidden by hand too. It is calculated again when rows are
+hidden, shown or filtered.
 
 A function an application registers itself can read its arguments in the
 order they were written, with each range's rows and columns, through the
@@ -940,6 +997,9 @@ rowCount.implementation = [](const std::vector<FormulaValue>&,
 };
 engine->GetFunctionLibrary().RegisterFunction(rowCount);
 ```
+
+An argument's `range` is clipped to the cells the sheet uses, so `A:A` is not a
+million values; `args[0].named` is the range as it was written.
 
 A function of single values that should take arrays element by element, as
 the built-in `ABS` or `IF` do, sets `FunctionDefinition::elementWise`.
@@ -1025,7 +1085,7 @@ shows `#NAME?` - for planning the next round:
 | Category | Missing |
 |---|---|
 | Lookup and reference | `ROW`, `COLUMN`, `OFFSET`, `INDIRECT`, `ADDRESS`, `AREAS`, `HYPERLINK`, `FORMULATEXT`, `GETPIVOTDATA`, `HSTACK`, `VSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`, `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND` |
-| Math | `AGGREGATE`, `CEILING.MATH`, `CEILING.PRECISE`, `FLOOR.MATH`, `FLOOR.PRECISE`, `ISO.CEILING`, `MMULT`, `MDETERM`, `MINVERSE`, `MUNIT`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `SERIESSUM`, `PERMUT`, `PERMUTATIONA`, `COMBINA`, `MULTINOMIAL`, `FACTDOUBLE`, `SQRTPI`, `ROMAN`, `ARABIC`, `BASE`, `DECIMAL`, `ACOSH`, `ASINH`, `ATANH`, `ACOT`, `ACOTH`, `COT`, `COTH`, `CSC`, `CSCH`, `SEC`, `SECH` |
+| Math | `AGGREGATE`, `CEILING.PRECISE`, `FLOOR.PRECISE`, `ISO.CEILING`, `MMULT`, `MDETERM`, `MINVERSE`, `MUNIT`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `SERIESSUM`, `PERMUT`, `PERMUTATIONA`, `COMBINA`, `MULTINOMIAL`, `FACTDOUBLE`, `SQRTPI`, `ROMAN`, `ARABIC`, `BASE`, `DECIMAL`, `ACOSH`, `ASINH`, `ATANH`, `ACOT`, `ACOTH`, `COT`, `COTH`, `CSC`, `CSCH`, `SEC`, `SECH` |
 | Statistical | `AVERAGEA`, `MAXA`, `MINA`, `STDEVA`, `STDEVPA`, `VARA`, `VARPA`, `AVEDEV`, `DEVSQ`, `GEOMEAN`, `HARMEAN`, `TRIMMEAN`, `CORREL`, `PEARSON`, `RSQ`, `COVAR`, `COVARIANCE.P`, `COVARIANCE.S`, `SLOPE`, `INTERCEPT`, `STEYX`, `FORECAST`, `FORECAST.LINEAR`, `TREND`, `GROWTH`, `LINEST`, `LOGEST`, `FREQUENCY`, `KURT`, `SKEW`, `SKEW.P`, `PERCENTILE.INC`, `PERCENTILE.EXC`, `QUARTILE.INC`, `QUARTILE.EXC`, `PERCENTRANK` (and `.INC`, `.EXC`), `RANK.AVG`, `MODE.MULT`, `STANDARDIZE`, `PROB`, `FISHER`, `FISHERINV`, `GAMMA`, `GAMMALN`; the distributions and tests: `NORM.DIST`, `NORM.INV`, `NORM.S.DIST`, `NORM.S.INV` (and `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`), `T.DIST` (`.2T`, `.RT`), `T.INV` (`.2T`), `T.TEST`, `CHISQ.DIST`, `CHISQ.INV`, `CHISQ.TEST`, `F.DIST`, `F.INV`, `F.TEST`, `BINOM.DIST`, `BINOM.INV`, `POISSON.DIST`, `EXPON.DIST`, `GAMMA.DIST`, `GAMMA.INV`, `BETA.DIST`, `BETA.INV`, `LOGNORM.DIST`, `LOGNORM.INV`, `WEIBULL.DIST`, `CONFIDENCE.NORM`, `CONFIDENCE.T`, `Z.TEST` |
 | Text | `TEXTBEFORE`, `TEXTAFTER`, `TEXTSPLIT`, `FIXED`, `DOLLAR`, `NUMBERVALUE`, `UNICHAR`, `UNICODE`, `ARRAYTOTEXT`, `VALUETOTEXT`, `LENB`, `LEFTB` |
 | Date and time | `NETWORKDAYS`, `NETWORKDAYS.INTL`, `WORKDAY`, `WORKDAY.INTL`, `WEEKNUM`, `ISOWEEKNUM`, `YEARFRAC`, `DAYS360`, `TIMEVALUE` |
@@ -1312,8 +1372,9 @@ release the new cells are filled from the selection, repeating its pattern:
 
 | Selection holds | The new cells get |
 |---|---|
-| two or more numbers in a column (or row) | the series continued: `1, 2` → `3, 4, 5`; `10, 20` → `30, 40`; also backwards when dragged up or left |
-| one text ending in a number | the number counted on: `Item 1` → `Item 2`, `Item 3` |
+| two or more numbers in a column (or row) | the series continued: `1, 2` → `3, 4, 5`; `10, 20` → `30, 40`; `0.1, 0.2` → `0.3` without rounding noise; uneven steps along their trend (the straight line closest to them, as `TREND`); also backwards when dragged up or left |
+| two or more dates on the same day of the month | the same day of the months after: 15 January, 15 February → 15 March; other dates go on by days |
+| one text ending in a number | the number counted on: `Item 1` → `Item 2`, `Item 3`; `Item 007` → `Item 008` |
 | a formula | the formula with its relative references shifted by the distance moved: `=C2*$D$1` one row down is `=C3*$D$1` |
 | anything else (one number, plain text) | a copy |
 
@@ -1510,19 +1571,25 @@ grid->SortSelectionByColumn(2, SortOrder::Descending); // by column C
 grid->SetHeaderSortEnabled(false);                     // no header buttons
 ```
 
-Formulas inside a sorted block move as they are: their references are not
-rewritten, so a row formula such as `=D3/C3` keeps pointing at row 3 after
-it moves. Formulas that cover the whole block (a `SUM(C2:C8)` in the totals
-row) are unaffected as long as they sit outside it.
+Ascending, a column has its numbers first (dates and amounts of money by
+their value), then texts, FALSE and TRUE, then errors; empty cells are last in
+either direction.
 
-So when the block holds formulas, the header button asks first: an OK/Cancel
-warning names the block and how many formula cells it contains, and explains
-that they will keep their references. OK sorts, Cancel leaves the block as it
-is. In the demo, select `A2:E10` (the months *and* the totals row) to see it.
-Turn the warning off with `SetSortFormulaWarningEnabled(false)`.
-`SortSelectionByColumn` itself never asks — code that calls it has decided —
-and `SpreadsheetSheet::CountFormulaCells(range)` gives the count if you want
-to warn in your own way.
+A formula inside a sorted block moves with its row, and its relative
+references with it, as when it is copied: `=D3/C3` in row 3 is `=D8/C8` in
+row 8 and still gives its own row's result. Fixed parts (`$D$1`) stay, and
+formulas outside the block (a `SUM(C2:C8)` in the totals row) are unaffected.
+
+A formula that reads other rows is another matter: a running total
+`=E2+D3` reads the row above its new place, which holds other data after
+sorting. When the block holds such formulas, the header button asks first: an
+OK/Cancel warning names the block and how many of them it contains. OK sorts,
+Cancel leaves the block as it is. In the demo, select `A2:E10` (the months
+*and* the totals row) to see it. Turn the warning off with
+`SetSortFormulaWarningEnabled(false)`. `SortSelectionByColumn` itself never
+asks — code that calls it has decided — and
+`SpreadsheetSheet::CountFormulasReadingOtherRows(range)` gives the count if
+you want to warn in your own way.
 
 ## Data validation
 
@@ -2012,6 +2079,10 @@ fields, each a column of the source:
   `NumberRange` of a `step`, from an automatic or a set `start` to an
   `end`. `grandTotalRow` and `grandTotalColumn` turn the totals at the
   bottom and at the right on or off.
+
+Items that differ only in case are one item, as in Excel. An error in a value
+column is the result of the sums it belongs to (`PivotOutputCell::error`);
+the counts count it as an entry.
 
 `ComputeSpreadsheetPivot` lays the summary out as cells (`PivotOutput`):
 the filters, a blank row, the caption and the column fields' names, the

@@ -562,6 +562,7 @@
   "Show as": "הצגה כ",
   "Sort order": "סדר מיון",
   "Sort selection": "מיון הבחירה",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "המיון מעביר נוסחה יחד עם השורה שלה ומתאים את ההפניות שלה: ‎=D3/C3 נשארת נכונה. נוסחה כמו ‎=E2+D3 קוראת את השורה שמעל מקומה החדש, שבה יש נתונים אחרים אחרי המיון, ולכן התוצאה שלה עשויה להשתנות.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "המיון מעביר נוסחאות יחד עם השורות שלהן, אך אינו משכתב את הפניות התאים שבהן: נוסחה כמו =D3/C3 ממשיכה להפנות לשורה 3 גם אחרי שהשורה שלה הועברה, ועלולה אז לחשב משורה שגויה.",
   "StdDev": "סטיית תקן",
   "StdDevP": "סטיית תקן אוכלוסייה",
@@ -601,6 +602,12 @@
     "two": "הטווח הנבחר {0} מכיל {n} תאים עם נוסחאות.",
     "many": "הטווח הנבחר {0} מכיל {n} תאים עם נוסחאות.",
     "other": "הטווח הנבחר {0} מכיל {n} תאים עם נוסחאות."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "הטווח הנבחר {0} מכיל {n} נוסחה שקוראת תאים משורות אחרות.",
+    "two": "הטווח הנבחר {0} מכיל {n} נוסחאות שקוראות תאים משורות אחרות.",
+    "many": "הטווח הנבחר {0} מכיל {n} נוסחאות שקוראות תאים משורות אחרות.",
+    "other": "הטווח הנבחר {0} מכיל {n} נוסחאות שקוראות תאים משורות אחרות."
   },
   "The selection holds no numbers to make a chart of.": "הבחירה אינה מכילה מספרים ליצירת תרשים.",
   "The size of each number range": "הגודל של כל טווח מספרים",

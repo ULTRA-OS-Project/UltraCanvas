@@ -1553,6 +1553,7 @@
   "Sort": "Sort",
   "Sort order": "Sort order",
   "Sort selection": "Sort selection",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.",
   "Space after": "Space after",
   "Space before": "Space before",
@@ -1722,6 +1723,10 @@
   "The selected block {0} contains {n} formula cell.": {
     "one": "The selected block {0} contains {n} formula cell.",
     "other": "The selected block {0} contains {n} formula cells."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "The selected block {0} contains {n} formula that reads cells of other rows.",
+    "other": "The selected block {0} contains {n} formulas that read cells of other rows."
   },
   "The selection holds no numbers to make a chart of.": "The selection holds no numbers to make a chart of.",
   "The selection window could not be opened.": "The selection window could not be opened.",

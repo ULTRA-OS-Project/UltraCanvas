@@ -552,6 +552,7 @@
   "Show as": "Anzeigen als",
   "Sort order": "Sortierreihenfolge",
   "Sort selection": "Auswahl sortieren",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Beim Sortieren wird eine Formel mit ihrer Zeile verschoben, und ihre Bezüge werden angepasst: =D3/C3 bleibt richtig. Eine Formel wie =E2+D3 liest die Zeile über ihrem neuen Platz, in der nach dem Sortieren andere Daten stehen; ihr Ergebnis kann sich daher ändern.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Beim Sortieren werden Formeln mit ihren Zeilen verschoben, ihre Zellbezüge aber nicht angepasst: Eine Formel wie =D3/C3 verweist auch nach dem Verschieben ihrer Zeile weiter auf Zeile 3 und rechnet dann möglicherweise mit der falschen Zeile.",
   "StdDev": "StdAbw",
   "StdDevP": "StdAbwN",
@@ -589,6 +590,10 @@
   "The selected block {0} contains {n} formula cell.": {
     "one": "Der ausgewählte Block {0} enthält {n} Formelzelle.",
     "other": "Der ausgewählte Block {0} enthält {n} Formelzellen."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "Der ausgewählte Block {0} enthält {n} Formel, die Zellen anderer Zeilen liest.",
+    "other": "Der ausgewählte Block {0} enthält {n} Formeln, die Zellen anderer Zeilen lesen."
   },
   "The selection holds no numbers to make a chart of.": "Die Auswahl enthält keine Zahlen für ein Diagramm.",
   "The size of each number range": "Die Größe jedes Zahlenbereichs",

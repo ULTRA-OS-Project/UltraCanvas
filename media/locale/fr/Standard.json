@@ -552,6 +552,7 @@
   "Show as": "Afficher comme",
   "Sort order": "Ordre de tri",
   "Sort selection": "Trier la sélection",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Le tri déplace une formule avec sa ligne et ajuste ses références : =D3/C3 reste correcte. Une formule comme =E2+D3 lit la ligne au-dessus de sa nouvelle place, qui contient d'autres données après le tri ; son résultat peut donc changer.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Le tri déplace les formules avec leurs lignes mais ne réécrit pas leurs références de cellule : une formule comme =D3/C3 continue de pointer vers la ligne 3 après le déplacement de sa ligne, et risque alors de calculer à partir de la mauvaise ligne.",
   "StdDev": "Écartype",
   "StdDevP": "Écartypep",
@@ -589,6 +590,10 @@
   "The selected block {0} contains {n} formula cell.": {
     "one": "Le bloc sélectionné {0} contient {n} cellule avec une formule.",
     "other": "Le bloc sélectionné {0} contient {n} cellules avec des formules."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "Le bloc sélectionné {0} contient {n} formule qui lit des cellules d'autres lignes.",
+    "other": "Le bloc sélectionné {0} contient {n} formules qui lisent des cellules d'autres lignes."
   },
   "The selection holds no numbers to make a chart of.": "La sélection ne contient aucun nombre pour faire un graphique.",
   "The size of each number range": "La taille de chaque plage de nombres",

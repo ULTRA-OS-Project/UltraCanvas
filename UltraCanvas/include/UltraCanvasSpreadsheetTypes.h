@@ -890,7 +890,10 @@ struct ColumnFilter {
 struct AutoFilter {
     CellRange range;
     std::vector<ColumnFilter> columnFilters;
-    std::vector<int> hiddenRows;        // Rows hidden by filter
+    std::vector<int> hiddenRows;        // Rows hidden by filter, ascending
+    // The file filters by something else too (a condition not read here):
+    // the rows it hides in the range are the filter's.
+    bool otherConditions = false;
     bool enabled = false;
 };
 

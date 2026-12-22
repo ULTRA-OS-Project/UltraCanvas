@@ -552,6 +552,7 @@
   "Show as": "Megjelenítés",
   "Sort order": "Rendezési sorrend",
   "Sort selection": "Kijelölés rendezése",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "A rendezés a képletet a sorával együtt helyezi át, és a hivatkozásait is igazítja: az =D3/C3 helyes marad. Egy olyan képlet, mint az =E2+D3, az új helye fölötti sort olvassa, amelyben a rendezés után más adatok vannak, így az eredménye megváltozhat.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "A rendezés a képleteket a soraikkal együtt helyezi át, de a cellahivatkozásaikat nem írja át: egy olyan képlet, mint az =D3/C3, a sora áthelyezése után is a 3. sorra mutat, így rossz sorból számolhat.",
   "StdDev": "Szórás",
   "StdDevP": "SzórásP",
@@ -589,6 +590,10 @@
   "The selected block {0} contains {n} formula cell.": {
     "one": "A kijelölt blokkban ({0}) {n} képletet tartalmazó cella van.",
     "other": "A kijelölt blokkban ({0}) {n} képletet tartalmazó cella van."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "A kijelölt blokkban ({0}) {n} olyan képlet van, amely más sorok celláit olvassa.",
+    "other": "A kijelölt blokkban ({0}) {n} olyan képlet van, amely más sorok celláit olvassa."
   },
   "The selection holds no numbers to make a chart of.": "A kijelölésben nincsenek számok, amelyekből diagram készülhetne.",
   "The size of each number range": "Az egyes számtartományok mérete",

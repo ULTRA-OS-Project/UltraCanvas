@@ -1196,12 +1196,7 @@ bool FormulaEvaluator::IsLeftOutOfSubtotal(const CellAddress& at, bool hiddenToo
     const SpreadsheetSheet* sheet = currentSheet_;
     if (!at.sheetName.empty() && spreadsheet_) sheet = spreadsheet_->GetSheetByName(at.sheetName);
     if (!sheet) return false;
-    if (sheet->IsRowHidden(at.row)) {
-        if (hiddenToo) return true;
-        // Hidden by a filter, not by hand.
-        const AutoFilter* filter = sheet->GetAutoFilter();
-        if (filter && filter->enabled && at.row > filter->range.start.row && at.row <= filter->range.end.row) return true;
-    }
+    if (hiddenToo ? sheet->IsRowHidden(at.row) : sheet->IsRowFiltered(at.row)) return true;
     const SpreadsheetCell* cell = sheet->GetCellIfExists(at.row, at.col);
     if (!cell || !cell->HasFormula() || !cell->GetFormula()) return false;
     for (const std::string& name : cell->GetFormula()->GetFunctionNames()) {

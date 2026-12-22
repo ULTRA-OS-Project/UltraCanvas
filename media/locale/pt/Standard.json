@@ -552,6 +552,7 @@
   "Show as": "Mostrar como",
   "Sort order": "Ordenação",
   "Sort selection": "Ordenar seleção",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "A ordenação move uma fórmula juntamente com a sua linha e ajusta as respetivas referências: =D3/C3 continua correta. Uma fórmula como =E2+D3 lê a linha acima do seu novo lugar, que contém outros dados depois da ordenação, pelo que o resultado pode mudar.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "A ordenação move as fórmulas juntamente com as respetivas linhas, mas não reescreve as referências de células: uma fórmula como =D3/C3 continua a apontar para a linha 3 depois de a sua linha ter sido movida e pode então calcular a partir da linha errada.",
   "StdDev": "DesvPad",
   "StdDevP": "DesvPadP",
@@ -589,6 +590,10 @@
   "The selected block {0} contains {n} formula cell.": {
     "one": "O bloco selecionado {0} contém {n} célula com fórmula.",
     "other": "O bloco selecionado {0} contém {n} células com fórmulas."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "O bloco selecionado {0} contém {n} fórmula que lê células de outras linhas.",
+    "other": "O bloco selecionado {0} contém {n} fórmulas que leem células de outras linhas."
   },
   "The selection holds no numbers to make a chart of.": "A seleção não contém números para fazer um gráfico.",
   "The size of each number range": "O tamanho de cada intervalo de números",

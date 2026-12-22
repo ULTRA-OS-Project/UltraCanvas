@@ -1482,7 +1482,15 @@ bool UltraCanvasSpreadsheet::GetHeaderSortableRange(CellRange& range) const {
 void UltraCanvasSpreadsheet::SetAutoFilter() {
     auto* sheet = GetActiveSheet();
     if (!sheet) return;
-    sheet->SetAutoFilter(sheet->GetUsedRange());
+    // The selected block, so a total under the list is not one of its rows;
+    // with one row (or cell) selected, all the sheet holds.
+    CellRange block = GetFormattingRange();
+    const CellRange used = sheet->GetUsedRange();
+    block.start.row = std::max(block.start.row, used.start.row);
+    block.start.col = std::max(block.start.col, used.start.col);
+    block.end.row = std::min(block.end.row, used.end.row);
+    block.end.col = std::min(block.end.col, used.end.col);
+    sheet->SetAutoFilter(block.end.row > block.start.row && block.end.col >= block.start.col ? block : used);
     RequestRedraw();
 }
 

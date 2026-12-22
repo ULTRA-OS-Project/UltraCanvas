@@ -3,7 +3,8 @@
 // Version: 1.8.0 - checked against LibreOffice and Excel: Sort moves references with their formulas; filters and
 //                  conditional formats compare numbers as formulas do; AutoFill without rounding noise, uneven
 //                  series along their trend, months by the calendar; A:C and 1:3 in moved and copied formulas;
-//                  a sheet called Q1 is not taken for a cell
+//                  a sheet called Q1 is not taken for a cell; filters above / below the average and by
+//                  the largest or smallest numbers (they left every row)
 // Version: 1.7.1 - CheckSheetName's messages through Tr
 // Version: 1.7.0 - pivot tables: cloned with the sheet
 // Version: 1.6.0 - conditional formats evaluated for drawing (GetConditionalFormatting: formula rules,
@@ -270,7 +271,14 @@ void SpreadsheetSheet::SetAutoFilter(const CellRange& range) {
     autoFilter_->enabled = true;
     autoFilter_->columnFilters.clear();
     autoFilter_->hiddenRows.clear();
+    autoFilter_->otherConditions = false;
     NotifyStructureChange();
+}
+
+bool SpreadsheetSheet::IsRowFiltered(int row) const {
+    if (!autoFilter_ || !autoFilter_->enabled || !IsRowHidden(row)) return false;
+    if (autoFilter_->otherConditions && row > autoFilter_->range.start.row && row <= autoFilter_->range.end.row) return true;
+    return std::binary_search(autoFilter_->hiddenRows.begin(), autoFilter_->hiddenRows.end(), row);
 }
 
 void SpreadsheetSheet::RemoveAutoFilter() {
@@ -314,11 +322,63 @@ void SpreadsheetSheet::ClearFilter(int column) {
 void SpreadsheetSheet::ClearAllFilters() {
     if (!autoFilter_) return;
     autoFilter_->columnFilters.clear();
+    autoFilter_->otherConditions = false;
     RefreshFilter();
 }
 
 void SpreadsheetSheet::RefreshFilter() {
     if (!autoFilter_ || !autoFilter_->enabled) return;
+
+    const CellRange& range = autoFilter_->range;
+    // First row of the filter range is treated as the header row.
+    const int firstDataRow = range.start.row + 1;
+
+    // What a filter measures a cell against: a number for the ones that
+    // compare numbers, the column's average, or the smallest (largest)
+    // number that is still among the first so many.
+    std::vector<std::optional<double>> limits;
+    for (const auto& filter : autoFilter_->columnFilters) {
+        std::optional<double> limit;
+        std::vector<double> numbers;
+        FormulaSum sum;
+        switch (filter.op) {
+            case FilterOperator::GreaterThan:
+            case FilterOperator::LessThan:
+            case FilterOperator::GreaterOrEqual:
+            case FilterOperator::LessOrEqual: {
+                double value = 0.0;
+                if (!filter.values.empty() && FormulaTextNumber(filter.values.front(), value)) limit = value;
+                break;
+            }
+            case FilterOperator::Top10:
+            case FilterOperator::Bottom10:
+            case FilterOperator::AboveAverage:
+            case FilterOperator::BelowAverage: {
+                for (int row = firstDataRow; row <= range.end.row; ++row) {
+                    const SpreadsheetCell* cell = GetCellIfExists(row, filter.column);
+                    const auto number = cell ? cell->TryGetNumber() : std::nullopt;
+                    if (!number) continue;
+                    numbers.push_back(*number);
+                    sum.Add(*number);
+                }
+                if (numbers.empty()) break;
+                if (filter.op == FilterOperator::AboveAverage || filter.op == FilterOperator::BelowAverage) {
+                    limit = sum.Result() / static_cast<double>(numbers.size());
+                    break;
+                }
+                double count = 10.0;   // values.front(), where given: how many
+                if (!filter.values.empty()) FormulaTextNumber(filter.values.front(), count);
+                std::sort(numbers.begin(), numbers.end());
+                if (filter.op == FilterOperator::Top10) std::reverse(numbers.begin(), numbers.end());
+                const size_t last = static_cast<size_t>(std::clamp(count, 1.0, static_cast<double>(numbers.size())));
+                limit = numbers[last - 1];
+                break;
+            }
+            default:
+                break;
+        }
+        limits.push_back(limit);
+    }
 
     // Unhide rows previously hidden by the filter, then recompute.
     for (int r : autoFilter_->hiddenRows) {
@@ -326,30 +386,27 @@ void SpreadsheetSheet::RefreshFilter() {
     }
     autoFilter_->hiddenRows.clear();
 
-    const CellRange& range = autoFilter_->range;
-    // First row of the filter range is treated as the header row.
-    int firstDataRow = range.start.row + 1;
-
     for (int row = firstDataRow; row <= range.end.row; ++row) {
         bool visible = true;
 
-        for (const auto& filter : autoFilter_->columnFilters) {
+        for (size_t i = 0; i < autoFilter_->columnFilters.size(); ++i) {
+            const ColumnFilter& filter = autoFilter_->columnFilters[i];
             int col = filter.column;
             const SpreadsheetCell* cell = GetCellIfExists(row, col);
             const std::string text = cell ? cell->GetDisplayValue() : "";
-            // "Contains" and its like do not regard the case.
+            // Texts are compared without regard to case.
             const std::string wanted = filter.values.empty() ? std::string() : FormulaLowerText(filter.values.front());
             const std::string lowerText = FormulaLowerText(text);
+            const bool listed = std::any_of(filter.values.begin(), filter.values.end(),
+                                            [&](const std::string& value) { return FormulaLowerText(value) == lowerText; });
 
             bool match = true;
             switch (filter.op) {
                 case FilterOperator::Equals:
-                    match = !filter.values.empty() &&
-                            std::find(filter.values.begin(), filter.values.end(), text) != filter.values.end();
+                    match = listed;
                     break;
                 case FilterOperator::NotEquals:
-                    match = filter.values.empty() ||
-                            std::find(filter.values.begin(), filter.values.end(), text) == filter.values.end();
+                    match = !listed;
                     break;
                 case FilterOperator::Contains:
                     match = !filter.values.empty() &&
@@ -370,20 +427,24 @@ void SpreadsheetSheet::RefreshFilter() {
                 case FilterOperator::GreaterThan:
                 case FilterOperator::LessThan:
                 case FilterOperator::GreaterOrEqual:
-                case FilterOperator::LessOrEqual: {
+                case FilterOperator::LessOrEqual:
+                case FilterOperator::Top10:
+                case FilterOperator::Bottom10:
+                case FilterOperator::AboveAverage:
+                case FilterOperator::BelowAverage: {
                     // Only numbers are larger or smaller than a number: a
                     // text or an empty cell is not a 0.
                     const auto value = cell ? cell->TryGetNumber() : std::nullopt;
-                    double limit = 0.0;
-                    if (!value || filter.values.empty() || !FormulaTextNumber(filter.values.front(), limit)) {
+                    if (!value || !limits[i]) {
                         match = false;
                         break;
                     }
-                    const bool equal = FormulaNumbersEqual(*value, limit);
-                    if (filter.op == FilterOperator::GreaterThan) match = !equal && *value > limit;
-                    else if (filter.op == FilterOperator::LessThan) match = !equal && *value < limit;
-                    else if (filter.op == FilterOperator::GreaterOrEqual) match = equal || *value > limit;
-                    else match = equal || *value < limit;
+                    const bool equal = FormulaNumbersEqual(*value, *limits[i]);
+                    const bool above = !equal && *value > *limits[i];
+                    if (filter.op == FilterOperator::GreaterThan || filter.op == FilterOperator::AboveAverage) match = above;
+                    else if (filter.op == FilterOperator::LessThan || filter.op == FilterOperator::BelowAverage) match = !equal && !above;
+                    else if (filter.op == FilterOperator::GreaterOrEqual || filter.op == FilterOperator::Top10) match = equal || above;
+                    else match = !above;
                     break;
                 }
                 default:

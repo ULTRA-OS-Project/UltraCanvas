@@ -557,6 +557,7 @@
   "Show as": "Afișare ca",
   "Sort order": "Ordine de sortare",
   "Sort selection": "Sortare selecție",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Sortarea mută o formulă împreună cu rândul ei și îi ajustează referințele: =D3/C3 rămâne corectă. O formulă precum =E2+D3 citește rândul de deasupra noului ei loc, care după sortare conține alte date, așa că rezultatul se poate schimba.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Sortarea mută formulele împreună cu rândurile lor, dar nu le rescrie referințele la celule: o formulă precum =D3/C3 continuă să indice rândul 3 după ce rândul ei a fost mutat și poate calcula apoi din rândul greșit.",
   "StdDev": "DevStd",
   "StdDevP": "DevStdP",
@@ -595,6 +596,11 @@
     "one": "Blocul selectat {0} conține {n} celulă cu formulă.",
     "few": "Blocul selectat {0} conține {n} celule cu formule.",
     "other": "Blocul selectat {0} conține {n} de celule cu formule."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "Blocul selectat {0} conține {n} formulă care citește celule din alte rânduri.",
+    "few": "Blocul selectat {0} conține {n} formule care citesc celule din alte rânduri.",
+    "other": "Blocul selectat {0} conține {n} de formule care citesc celule din alte rânduri."
   },
   "The selection holds no numbers to make a chart of.": "Selecția nu conține numere din care să se facă o diagramă.",
   "The size of each number range": "Mărimea fiecărui interval de numere",

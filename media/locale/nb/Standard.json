@@ -552,6 +552,7 @@
   "Show as": "Vis som",
   "Sort order": "Sorteringsrekkefølge",
   "Sort selection": "Sorter utvalget",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Sortering flytter en formel sammen med raden og tilpasser referansene: =D3/C3 er fortsatt riktig. En formel som =E2+D3 leser raden over den nye plassen sin, som har andre data etter sorteringen, så resultatet kan endre seg.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Sortering flytter formler sammen med radene deres, men skriver ikke om cellereferansene: En formel som =D3/C3 peker fortsatt på rad 3 etter at raden er flyttet, og kan da regne med feil rad.",
   "StdDev": "Stdav",
   "StdDevP": "Stdavp",
@@ -589,6 +590,10 @@
   "The selected block {0} contains {n} formula cell.": {
     "one": "Den valgte blokken {0} inneholder {n} formelcelle.",
     "other": "Den valgte blokken {0} inneholder {n} formelceller."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "Den valgte blokken {0} inneholder {n} formel som leser celler i andre rader.",
+    "other": "Den valgte blokken {0} inneholder {n} formler som leser celler i andre rader."
   },
   "The selection holds no numbers to make a chart of.": "Utvalget inneholder ingen tall å lage et diagram av.",
   "The size of each number range": "Størrelsen på hvert tallområde",

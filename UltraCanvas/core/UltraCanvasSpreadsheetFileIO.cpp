@@ -1681,7 +1681,7 @@ private:
             sheet->SetAutoFilter(range);
             std::map<int, std::vector<std::string>> values;   // field -> values
             if (auto* filter = db->FirstChildElement("table:filter")) {
-                CollectFilterValues(filter, values);
+                if (!CollectFilterValues(filter, values)) sheet->SetFilterHasOtherConditions();
             }
             for (const auto& [field, list] : values) {
                 ColumnFilter columnFilter;
@@ -1692,15 +1692,18 @@ private:
         }
     }
 
-    static void CollectFilterValues(const tinyxml2::XMLElement* elem,
+    // False when there is a condition other than "=" among them.
+    static bool CollectFilterValues(const tinyxml2::XMLElement* elem,
                                     std::map<int, std::vector<std::string>>& values) {
+        bool onlyValues = true;
         for (auto* child = elem->FirstChildElement(); child; child = child->NextSiblingElement()) {
             std::string name = child->Name();
             if (name == "table:filter-and" || name == "table:filter-or") {
-                CollectFilterValues(child, values);
+                if (!CollectFilterValues(child, values)) onlyValues = false;
                 continue;
             }
-            if (name != "table:filter-condition" || GetAttr(child, "table:operator") != "=") continue;
+            if (name != "table:filter-condition") continue;
+            if (GetAttr(child, "table:operator") != "=") { onlyValues = false; continue; }
             std::vector<std::string>& list = values[GetAttrInt(child, "table:field-number", 0)];
             bool anyItem = false;
             for (auto* item = child->FirstChildElement("table:filter-set-item"); item;
@@ -1710,6 +1713,7 @@ private:
             }
             if (!anyItem) list.push_back(GetAttr(child, "table:value"));
         }
+        return onlyValues;
     }
 
     // A hidden run longer than this many rows ("hide everything below") is
@@ -2672,7 +2676,9 @@ private:
             }
             ss << "<table:table-row table:style-name=\""
                << GetOrCreateRowStyle(sheet->GetRowHeight(row), IsBreak(print.rowBreaks, row)) << "\"";
-            if (sheet->IsRowHidden(row)) ss << " table:visibility=\"collapse\"";
+            if (sheet->IsRowHidden(row)) {
+                ss << (sheet->IsRowFiltered(row) ? " table:visibility=\"filter\"" : " table:visibility=\"collapse\"");
+            }
             ss << ">\n";
 
             // Write cells (a row holds at least one)
@@ -3441,7 +3447,11 @@ private:
                 if (node->children.size() == 2) {
                     // From left to right: 1-(2-3) needs its brackets, (1-2)-3 not.
                     const int strength = BindingStrength(node);
-                    return EmitOperand(node->children[0].get(), sheet, strength) + node->op +
+                    // (-2)^2 keeps its brackets: -2^2 is the same here and in
+                    // LibreOffice, but not to every reader.
+                    const FormulaNode* left = node->children[0].get();
+                    const bool sign = node->op == "^" && BindingStrength(left) == 6;
+                    return EmitOperand(left, sheet, sign ? 7 : strength) + node->op +
                            EmitOperand(node->children[1].get(), sheet, strength + 1);
                 }
                 return "";

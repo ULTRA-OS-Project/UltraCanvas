@@ -552,6 +552,7 @@
   "Show as": "Mostra com a",
   "Sort order": "Ordenació",
   "Sort selection": "Ordena la selecció",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "L'ordenació mou una fórmula amb la seva fila i n'ajusta les referències: =D3/C3 continua essent correcta. Una fórmula com ara =E2+D3 llegeix la fila de sobre del seu lloc nou, que després d'ordenar conté altres dades, de manera que el resultat pot canviar.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "L'ordenació mou les fórmules amb les seves files, però no en reescriu les referències de cel·la: una fórmula com ara =D3/C3 continua apuntant a la fila 3 després que la seva fila s'hagi mogut, i aleshores pot calcular a partir de la fila equivocada.",
   "StdDev": "DesvEst",
   "StdDevP": "DesvEstP",
@@ -589,6 +590,10 @@
   "The selected block {0} contains {n} formula cell.": {
     "one": "El bloc seleccionat {0} conté {n} cel·la amb fórmula.",
     "other": "El bloc seleccionat {0} conté {n} cel·les amb fórmules."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "El bloc seleccionat {0} conté {n} fórmula que llegeix cel·les d'altres files.",
+    "other": "El bloc seleccionat {0} conté {n} fórmules que llegeixen cel·les d'altres files."
   },
   "The selection holds no numbers to make a chart of.": "La selecció no conté nombres per fer-ne un gràfic.",
   "The size of each number range": "La mida de cada interval de nombres",

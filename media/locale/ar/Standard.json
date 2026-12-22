@@ -572,6 +572,7 @@
   "Show as": "إظهار كـ",
   "Sort order": "ترتيب الفرز",
   "Sort selection": "فرز التحديد",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "ينقل الفرز الصيغة مع صفها ويعدّل مراجعها: تبقى =D3/C3 صحيحة. أما صيغة مثل =E2+D3 فتقرأ الصف الواقع فوق مكانها الجديد، وهو يحوي بيانات أخرى بعد الفرز، لذلك قد تتغير نتيجتها.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "ينقل الفرز الصيغ مع صفوفها لكنه لا يعيد كتابة مراجع الخلايا فيها: فالصيغة مثل =D3/C3 تظل تشير إلى الصف 3 بعد نقل صفها، وقد تحسب عندئذٍ من الصف الخطأ.",
   "StdDev": "الانحراف المعياري",
   "StdDevP": "الانحراف المعياري للمجتمع",
@@ -613,6 +614,14 @@
     "few": "يحتوي النطاق المحدد {0} على صيغ في {n} خلايا.",
     "many": "يحتوي النطاق المحدد {0} على صيغ في {n} خليةً.",
     "other": "يحتوي النطاق المحدد {0} على صيغ في {n} خلية."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "zero": "يحتوي النطاق المحدد {0} على {n} صيغة تقرأ خلايا من صفوف أخرى.",
+    "one": "يحتوي النطاق المحدد {0} على صيغة واحدة ({n}) تقرأ خلايا من صفوف أخرى.",
+    "two": "يحتوي النطاق المحدد {0} على صيغتين ({n}) تقرآن خلايا من صفوف أخرى.",
+    "few": "يحتوي النطاق المحدد {0} على {n} صيغ تقرأ خلايا من صفوف أخرى.",
+    "many": "يحتوي النطاق المحدد {0} على {n} صيغةً تقرأ خلايا من صفوف أخرى.",
+    "other": "يحتوي النطاق المحدد {0} على {n} صيغة تقرأ خلايا من صفوف أخرى."
   },
   "The selection holds no numbers to make a chart of.": "لا يحتوي التحديد على أرقام لإنشاء مخطط منها.",
   "The size of each number range": "حجم كل نطاق أرقام",

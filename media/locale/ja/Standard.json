@@ -547,6 +547,7 @@
   "Show as": "計算の種類",
   "Sort order": "並べ替え順",
   "Sort selection": "選択範囲の並べ替え",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "並べ替えでは数式は行と一緒に移動し、参照も調整されます。=D3/C3 は正しいままです。=E2+D3 のような数式は移動先のすぐ上の行を参照しますが、並べ替え後はそこに別のデータが入るため、結果が変わる可能性があります。",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "並べ替えでは数式は行と一緒に移動しますが、セル参照は書き換えられません。たとえば =D3/C3 のような数式は、行が移動した後も 3 行目を参照し続けるため、誤った行の値で計算される可能性があります。",
   "StdDev": "標準偏差",
   "StdDevP": "標本の標準偏差",
@@ -583,6 +584,9 @@
   "The screen's brightness could not be changed.": "画面の明るさを変更できませんでした。",
   "The selected block {0} contains {n} formula cell.": {
     "other": "選択範囲 {0} には数式セルが {n} 個含まれています。"
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "other": "選択範囲 {0} には、ほかの行のセルを参照する数式が {n} 個含まれています。"
   },
   "The selection holds no numbers to make a chart of.": "選択範囲にグラフにできる数値がありません。",
   "The size of each number range": "各数値範囲の大きさ",

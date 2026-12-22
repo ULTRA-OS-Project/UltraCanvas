@@ -552,6 +552,7 @@
   "Show as": "Εμφάνιση ως",
   "Sort order": "Σειρά ταξινόμησης",
   "Sort selection": "Ταξινόμηση επιλογής",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Η ταξινόμηση μετακινεί έναν τύπο μαζί με τη γραμμή του και προσαρμόζει τις αναφορές του: το =D3/C3 παραμένει σωστό. Ένας τύπος όπως =E2+D3 διαβάζει τη γραμμή πάνω από τη νέα του θέση, η οποία μετά την ταξινόμηση έχει άλλα δεδομένα, οπότε το αποτέλεσμά του μπορεί να αλλάξει.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Η ταξινόμηση μετακινεί τους τύπους μαζί με τις γραμμές τους, αλλά δεν ξαναγράφει τις αναφορές κελιών τους: ένας τύπος όπως =D3/C3 συνεχίζει να δείχνει στη γραμμή 3 αφού μετακινηθεί η γραμμή του και μπορεί έτσι να υπολογίζει από λάθος γραμμή.",
   "StdDev": "ΤυπΑπ",
   "StdDevP": "ΤυπΑπΠ",
@@ -589,6 +590,10 @@
   "The selected block {0} contains {n} formula cell.": {
     "one": "Το επιλεγμένο μπλοκ {0} περιέχει {n} κελί με τύπο.",
     "other": "Το επιλεγμένο μπλοκ {0} περιέχει {n} κελιά με τύπους."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "Το επιλεγμένο μπλοκ {0} περιέχει {n} τύπο που διαβάζει κελιά άλλων γραμμών.",
+    "other": "Το επιλεγμένο μπλοκ {0} περιέχει {n} τύπους που διαβάζουν κελιά άλλων γραμμών."
   },
   "The selection holds no numbers to make a chart of.": "Η επιλογή δεν περιέχει αριθμούς για γράφημα.",
   "The size of each number range": "Το μέγεθος κάθε περιοχής αριθμών",

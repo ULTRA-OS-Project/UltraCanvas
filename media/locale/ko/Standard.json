@@ -547,6 +547,7 @@
   "Show as": "값 표시 형식",
   "Sort order": "정렬 순서",
   "Sort selection": "선택 영역 정렬",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "정렬하면 수식은 해당 행과 함께 이동하고 참조도 조정되므로 =D3/C3은 그대로 올바릅니다. =E2+D3 같은 수식은 새 위치의 바로 위 행을 읽는데, 정렬한 뒤에는 그 행에 다른 데이터가 있으므로 결과가 달라질 수 있습니다.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "정렬하면 수식은 해당 행과 함께 이동하지만 셀 참조는 바뀌지 않습니다. 예를 들어 =D3/C3 같은 수식은 행이 이동한 뒤에도 계속 3행을 가리키므로 잘못된 행의 값으로 계산될 수 있습니다.",
   "StdDev": "표준 편차",
   "StdDevP": "모집단 표준 편차",
@@ -583,6 +584,9 @@
   "The screen's brightness could not be changed.": "화면 밝기를 변경할 수 없습니다.",
   "The selected block {0} contains {n} formula cell.": {
     "other": "선택한 범위 {0}에 수식 셀이 {n}개 있습니다."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "other": "선택한 범위 {0}에 다른 행의 셀을 읽는 수식이 {n}개 있습니다."
   },
   "The selection holds no numbers to make a chart of.": "선택 영역에 차트로 만들 숫자가 없습니다.",
   "The size of each number range": "각 숫자 범위의 크기",

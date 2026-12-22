@@ -547,6 +547,7 @@
   "Show as": "Hiển thị dạng",
   "Sort order": "Thứ tự sắp xếp",
   "Sort selection": "Sắp xếp vùng chọn",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Sắp xếp sẽ di chuyển công thức cùng với hàng của nó và điều chỉnh các tham chiếu: =D3/C3 vẫn đúng. Một công thức như =E2+D3 đọc hàng phía trên vị trí mới của nó, nơi có dữ liệu khác sau khi sắp xếp, nên kết quả có thể thay đổi.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Sắp xếp sẽ di chuyển công thức cùng với hàng của chúng nhưng không viết lại tham chiếu ô: một công thức như =D3/C3 vẫn trỏ tới hàng 3 sau khi hàng của nó đã di chuyển, và khi đó có thể tính toán từ sai hàng.",
   "StdDev": "Độ lệch chuẩn",
   "StdDevP": "Độ lệch chuẩn tổng thể",
@@ -583,6 +584,9 @@
   "The screen's brightness could not be changed.": "Không thể thay đổi độ sáng màn hình.",
   "The selected block {0} contains {n} formula cell.": {
     "other": "Vùng được chọn {0} chứa {n} ô công thức."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "other": "Vùng được chọn {0} chứa {n} công thức đọc các ô của hàng khác."
   },
   "The selection holds no numbers to make a chart of.": "Vùng chọn không có số nào để tạo biểu đồ.",
   "The size of each number range": "Kích thước của mỗi khoảng số",

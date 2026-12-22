@@ -552,6 +552,7 @@
   "Show as": "इस रूप में दिखाएँ",
   "Sort order": "क्रमबद्ध करने का क्रम",
   "Sort selection": "चयन क्रमबद्ध करें",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "क्रमबद्ध करने पर सूत्र अपनी पंक्ति के साथ खिसकता है और उसके संदर्भ समायोजित हो जाते हैं: =D3/C3 सही रहता है। =E2+D3 जैसा सूत्र अपनी नई जगह के ऊपर की पंक्ति पढ़ता है, जिसमें क्रमबद्ध करने के बाद दूसरा डेटा होता है, इसलिए उसका परिणाम बदल सकता है।",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "क्रमबद्ध करने पर सूत्र अपनी पंक्तियों के साथ खिसक जाते हैं, लेकिन उनके सेल संदर्भ दोबारा नहीं लिखे जाते: =D3/C3 जैसा सूत्र अपनी पंक्ति खिसकने के बाद भी पंक्ति 3 की ओर ही इंगित करता रहता है, और तब गलत पंक्ति से गणना कर सकता है।",
   "StdDev": "मानक विचलन",
   "StdDevP": "मानक विचलन (जनसंख्या)",
@@ -589,6 +590,10 @@
   "The selected block {0} contains {n} formula cell.": {
     "one": "चयनित ब्लॉक {0} में {n} सूत्र वाला सेल है।",
     "other": "चयनित ब्लॉक {0} में {n} सूत्र वाले सेल हैं।"
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "चयनित ब्लॉक {0} में {n} सूत्र है जो अन्य पंक्तियों के सेल पढ़ता है।",
+    "other": "चयनित ब्लॉक {0} में {n} सूत्र हैं जो अन्य पंक्तियों के सेल पढ़ते हैं।"
   },
   "The selection holds no numbers to make a chart of.": "चयन में चार्ट बनाने के लिए कोई संख्या नहीं है.",
   "The size of each number range": "हर संख्या श्रेणी का आकार",

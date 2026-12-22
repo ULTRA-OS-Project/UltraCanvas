@@ -1039,11 +1039,13 @@ public:
     // button, or -1 when the selection has not been sorted that way.
     int  GetHeaderSortColumn() const;
     bool GetHeaderSortAscending() const { return headerSortAscending_; }
-    // A header sort of a block that holds formulas first asks, in an
-    // OK/Cancel warning, whether to go ahead: the formulas move with their
-    // rows but keep their references. On by default.
+    // A header sort of a block with formulas that read other rows (=E2+D3)
+    // first asks, in an OK/Cancel warning, whether to go ahead: formulas move
+    // with their rows, so those read other data after it. On by default.
     bool IsSortFormulaWarningEnabled() const { return sortFormulaWarningEnabled_; }
     void SetSortFormulaWarningEnabled(bool enabled) { sortFormulaWarningEnabled_ = enabled; }
+    // Over the selected block (its first row the headers), or all the sheet
+    // holds when a single row or cell is selected.
     void SetAutoFilter();
     void RemoveAutoFilter();
     void ApplyFilter(int column, const ColumnFilter& filter);

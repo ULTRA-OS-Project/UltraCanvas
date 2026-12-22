@@ -477,6 +477,11 @@ public:
     const AutoFilter* GetAutoFilter() const { return autoFilter_.get(); }
     
     void SetAutoFilter(const CellRange& range);
+    // Hidden by the filter, not by hand: SUBTOTAL(9, ...) leaves the first
+    // out and counts the second.
+    bool IsRowFiltered(int row) const;
+    // For the file readers: the filter has conditions that are not read.
+    void SetFilterHasOtherConditions() { if (autoFilter_) autoFilter_->otherConditions = true; }
     void RemoveAutoFilter();
     void ApplyFilter(int column, const ColumnFilter& filter);
     void ClearFilter(int column);

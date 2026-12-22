@@ -7158,6 +7158,30 @@ else()
     message(STATUS "  SpreadsheetFormulaReferenceTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== SPREADSHEET CALCULATION TEST =====
+# What the spreadsheet calculates outside its formulas: sorting, filters and
+# SUBTOTAL over hidden rows, conditional formats, filled series, pivot tables,
+# and the values of .xlsx / .ods files - shared formulas, dates counted from
+# 1904, errors, times over 24 hours, whole columns. No window.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SpreadsheetCalculationTest...")
+    add_executable(SpreadsheetCalculationTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetCalculationTest.cpp
+    )
+    target_include_directories(SpreadsheetCalculationTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SpreadsheetCalculationTest PRIVATE cxx_std_20)
+    target_link_libraries(SpreadsheetCalculationTest PRIVATE UltraCanvas)
+    set_target_properties(SpreadsheetCalculationTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SpreadsheetCalculationTest COMMAND SpreadsheetCalculationTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(SpreadsheetCalculationTest PROPERTIES TIMEOUT 120)
+    message(STATUS "    Test registered: SpreadsheetCalculationTest")
+else()
+    message(STATUS "  SpreadsheetCalculationTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== SPREADSHEET ARRAY FORMULA TEST =====
 # Arrays and spills: array constants, element-wise arithmetic, LET / LAMBDA,
 # FILTER / SORT / UNIQUE / SEQUENCE ..., dynamic spills (#SPILL!, A1#, a spill

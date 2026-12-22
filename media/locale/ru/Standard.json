@@ -557,6 +557,7 @@
   "Show as": "Показать как",
   "Sort order": "Порядок сортировки",
   "Sort selection": "Сортировка выделения",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "При сортировке формула перемещается вместе со своей строкой, а её ссылки изменяются: =D3/C3 остаётся верной. Формула вида =E2+D3 читает строку над своим новым местом, где после сортировки находятся другие данные, поэтому её результат может измениться.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "При сортировке формулы перемещаются вместе со своими строками, но ссылки на ячейки в них не изменяются: формула вида =D3/C3 после перемещения своей строки по-прежнему указывает на строку 3 и может вычисляться по неверной строке.",
   "StdDev": "СтандОткл",
   "StdDevP": "СтандОтклП",
@@ -595,6 +596,11 @@
     "one": "Выделенный блок {0} содержит {n} ячейку с формулой.",
     "few": "Выделенный блок {0} содержит {n} ячейки с формулами.",
     "many": "Выделенный блок {0} содержит {n} ячеек с формулами."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "Выделенный блок {0} содержит {n} формулу, которая читает ячейки других строк.",
+    "few": "Выделенный блок {0} содержит {n} формулы, которые читают ячейки других строк.",
+    "many": "Выделенный блок {0} содержит {n} формул, которые читают ячейки других строк."
   },
   "The selection holds no numbers to make a chart of.": "В выделении нет чисел для построения диаграммы.",
   "The size of each number range": "Размер каждого диапазона чисел",

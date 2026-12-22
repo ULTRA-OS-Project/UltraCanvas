@@ -557,6 +557,7 @@
   "Show as": "Zobrazit jako",
   "Sort order": "Pořadí řazení",
   "Sort selection": "Seřadit výběr",
+  "Sorting moves a formula with its row and adjusts its references: =D3/C3 stays right. A formula such as =E2+D3 reads the row above its new place, which holds other data after sorting, so its result may change.": "Řazení přesouvá vzorec spolu s jeho řádkem a upraví jeho odkazy: =D3/C3 zůstane správně. Vzorec jako =E2+D3 čte řádek nad svým novým místem, který po seřazení obsahuje jiná data, takže se jeho výsledek může změnit.",
   "Sorting moves formulas with their rows but does not rewrite their cell references: a formula such as =D3/C3 keeps pointing at row 3 after its row has moved, and may then calculate from the wrong row.": "Řazení přesouvá vzorce spolu s jejich řádky, ale nepřepisuje jejich odkazy na buňky: vzorec jako =D3/C3 i po přesunutí svého řádku dál ukazuje na řádek 3 a může pak počítat ze špatného řádku.",
   "StdDev": "SměrOdch",
   "StdDevP": "SměrOdchP",
@@ -595,6 +596,11 @@
     "one": "Vybraný blok {0} obsahuje {n} buňku se vzorcem.",
     "few": "Vybraný blok {0} obsahuje {n} buňky se vzorci.",
     "other": "Vybraný blok {0} obsahuje {n} buněk se vzorci."
+  },
+  "The selected block {0} contains {n} formula that reads cells of other rows.": {
+    "one": "Vybraný blok {0} obsahuje {n} vzorec, který čte buňky jiných řádků.",
+    "few": "Vybraný blok {0} obsahuje {n} vzorce, které čtou buňky jiných řádků.",
+    "other": "Vybraný blok {0} obsahuje {n} vzorců, které čtou buňky jiných řádků."
   },
   "The selection holds no numbers to make a chart of.": "Výběr neobsahuje žádná čísla, ze kterých by šlo udělat graf.",
   "The size of each number range": "Velikost každého číselného rozsahu",
