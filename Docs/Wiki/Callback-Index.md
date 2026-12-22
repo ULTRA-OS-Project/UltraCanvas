@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 881 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 883 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -133,6 +133,7 @@ Every callback of every element - 881 in all - A-Z by name. A callback is a publ
 | `onCellPressed` | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | `std::function<bool(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellPressed` |
 | `onCellReleased` | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | `std::function<void(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellReleased` |
 | `onChange` | [`UltraCanvasSlideEdit`](Elements/UltraCanvasSlideEdit.md) | `std::function<void()> onChange` |
+| `onChanged` | [`UltraCanvasTableFormatBox`](Elements/UltraCanvasTableFormatBox.md) | `std::function<void()> onChanged` |
 | `onChangeRequested` | [`UltraCanvasVideoTimeline`](Elements/UltraCanvasVideoTimeline.md) | `std::function<bool(const TimelineChange&)> onChangeRequested` |
 | `onChapterChanged` | [`UltraCanvasEBookViewer`](Elements/UltraCanvasEBookViewer.md) | `std::function<void(int chapterIndex, const std::string& title)> onChapterChanged` |
 | `onChartDoubleClick` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int)> onChartDoubleClick` |
@@ -161,6 +162,7 @@ Every callback of every element - 881 in all - A-Z by name. A callback is a publ
 | `onClose` | [`UltraCanvasLocalisationEditor`](Elements/UltraCanvasLocalisationEditor.md) | `std::function<void()> onClose` |
 | `onClose` | [`UltraCanvasNotificationToast`](Elements/UltraCanvasNotificationToast.md) | `std::function<void()> onClose` |
 | `onCloseClicked` | [`UltraCanvasGroupBox`](Elements/UltraCanvasGroupBox.md) | `std::function<void()> onCloseClicked` |
+| `onClosed` | [`UltraCanvasTableFormatBox`](Elements/UltraCanvasTableFormatBox.md) | `std::function<void()> onClosed` |
 | `onClosing` | [`UltraCanvasModalDialog`](Elements/UltraCanvasModalDialog.md) | `std::function<bool(DialogResult)> onClosing` |
 | `onCollapseChanged` | [`UltraCanvasMindMap`](Elements/UltraCanvasMindMap.md) | `std::function<void(const std::string&, bool)> onCollapseChanged` |
 | `onCollapsedChanged` | [`UltraCanvasGroupBox`](Elements/UltraCanvasGroupBox.md) | `std::function<void(bool)> onCollapsedChanged` |

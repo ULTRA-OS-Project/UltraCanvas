@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.1.14 - last online: the relay's last_seen on contacts and presence, SetLastSeenShared; a presence
+//                   that changed while the relay's socket was closed is told when the contacts are read again
 // Version: 0.1.13 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.1.12 - MediaPath with the data, MoveMediaOutOfCache: the files that arrived are no cache
 // Version: 0.1.11 - RefreshContacts: the contacts (and the groups) read again whenever the relay's socket
@@ -662,11 +664,10 @@ void DirectProvider::RefreshContacts() {
             contact.presence = PresenceFrom(c["presence"].GetString());
             if (UserIdFor(FromBase64(contact.publicKey)) != contact.userId) continue;
             store_.UpsertContact(contact);
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                presence_[contact.userId] = contact.presence;
-            }
+            const bool changed = NotePresence(contact.userId, c["presence"].GetString(), c);
             EnsureDirectConversation(contact.userId);
+            // Who came or went while the socket was closed: no frame said so.
+            if (changed) EmitPresence(contact.userId);
         }
         // Contacts from before a picture was set, or before pictures were sent.
         SharePicture();
@@ -765,6 +766,9 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
             profile.recoveryAvailable = r.body["recovery_available"].GetBoolean();
             profile.phoneCodesAvailable = r.body["phone_codes_available"].GetBoolean();
             profile.recoveryEnabled = r.body["recovery_enabled"].GetBoolean();
+            // A relay before 1.7 says nothing of it: it has no such switch.
+            profile.lastSeenSupported = r.body.Contains("share_last_seen");
+            profile.lastSeenShared = r.body["share_last_seen"].GetBoolean(true);
         }
         onResult(UltraIMResult::Ok(), profile);
     });
@@ -831,6 +835,27 @@ void DirectProvider::SetRecoveryEnabled(bool enabled, UltraIMResultCallback onRe
     Wipe(secret);
     relay->Request("PUT", "/v1/recovery/escrow", &body, [finish](const RelayResponse& r) {
         finish(r.Ok() ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
+    });
+}
+
+void DirectProvider::SetLastSeenShared(bool shared, UltraIMResultCallback onResult) {
+    auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!identity_.IsValid() || !relay || !HasRelaySession()) {
+        finish(UltraIMResult::Error(UltraIMResultCode::NotConnected, "The relay is not connected"));
+        return;
+    }
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("share_last_seen", JSONValue(shared));
+    relay->Request("PUT", "/v1/profile", &body, [finish, shared](const RelayResponse& r) {
+        if (!r.Ok()) return finish(RelayError(r, UltraIMResultCode::InvalidArgument));
+        // An older relay takes the request and ignores the field: only its
+        // answer says that it is done.
+        if (!r.body.Contains("share_last_seen") || r.body["share_last_seen"].GetBoolean(!shared) != shared)
+            return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                               "This relay cannot hide when you were last online yet - it needs "
+                                               "ChatCube relay 1.7.0 or later"));
+        finish(UltraIMResult::Ok());
     });
 }
 
@@ -1222,6 +1247,7 @@ void DirectProvider::SignOut() {
         std::lock_guard<std::mutex> lock(mutex_);
         attempts_.clear();
         presence_.clear();
+        lastSeen_.clear();
         lanKeys_.clear();
         pictureRefused_.clear();
         pictureAsked_.clear();
@@ -1258,6 +1284,25 @@ UltraIMPresence DirectProvider::EffectivePresence(const std::string& userId) {
     return Relay() ? UltraIMPresence::Unknown : UltraIMPresence::Offline;
 }
 
+int64_t DirectProvider::EffectiveLastSeen(const std::string& userId) {
+    if (EffectivePresence(userId) == UltraIMPresence::Online) return 0;
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = lastSeen_.find(userId);
+    return it == lastSeen_.end() ? 0 : it->second;
+}
+
+bool DirectProvider::NotePresence(const std::string& userId, const std::string& status, const JSONValue& record) {
+    const UltraIMPresence presence = PresenceFrom(status);
+    const int64_t lastSeen = std::max<int64_t>(0, record["last_seen"].GetInteger(0)) * 1000;
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraIMPresence& known = presence_[userId];
+    int64_t& seen = lastSeen_[userId];
+    const bool changed = known != presence || seen != lastSeen;
+    known = presence;
+    seen = lastSeen;
+    return changed;
+}
+
 void DirectProvider::EmitPresence(const std::string& userId) {
     UltraIMEvent event;
     event.type = UltraIMEventType::PresenceChange;
@@ -1265,6 +1310,7 @@ void DirectProvider::EmitPresence(const std::string& userId) {
     event.contactId = userId;
     event.conversationId = userId;
     event.presence = EffectivePresence(userId);
+    event.lastSeenMs = EffectiveLastSeen(userId);
     Emit(event);
     if (event.presence == UltraIMPresence::Online) Wake();
 }
@@ -1439,6 +1485,7 @@ UltraIMConversation DirectProvider::EnsureDirectConversation(const std::string& 
     store_.UpsertConversation(conversation);
     store_.GetConversation(userId, conversation);
     conversation.presence = EffectivePresence(userId);
+    conversation.lastSeenMs = EffectiveLastSeen(userId);
     UltraIMEvent event;
     event.type = UltraIMEventType::ConversationUpdate;
     event.providerId = providerId_;
@@ -1552,7 +1599,10 @@ void DirectProvider::RefreshGroups() {
 void DirectProvider::FetchConversations(UltraIMConversationsCallback onResult) {
     std::vector<UltraIMConversation> list = store_.ListConversations();
     for (auto& c : list) {
-        if (!c.isGroup && !c.directContactId.empty()) c.presence = EffectivePresence(c.directContactId);
+        if (!c.isGroup && !c.directContactId.empty()) {
+            c.presence = EffectivePresence(c.directContactId);
+            c.lastSeenMs = EffectiveLastSeen(c.directContactId);
+        }
         if (c.isGroup) FillGroupDetails(c);
         FillPictures(c);
     }
@@ -1592,6 +1642,7 @@ void DirectProvider::FetchContacts(UltraIMContactsCallback onResult) {
         contact.providerId = providerId_;
         contact.displayName = c.displayName;
         contact.presence = EffectivePresence(c.userId);
+        contact.lastSeenMs = EffectiveLastSeen(c.userId);
         contact.avatarPath = PictureOf(c.userId);
         out.push_back(contact);
     }
@@ -1681,10 +1732,7 @@ void DirectProvider::AddContact(const std::string& address, UltraIMConversationC
             return onResult(UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
                                                  "The relay returned a key that does not match the id"), {});
         store_.UpsertContact(contact);
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            presence_[userId] = contact.presence;
-        }
+        NotePresence(userId, r.body["presence"].GetString(), r.body);
         if (lanOn_) lan_.AddWanted(userId);
         onResult(UltraIMResult::Ok(), EnsureDirectConversation(userId));
     });
@@ -2055,16 +2103,14 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
     } else if (type == "presence") {
         const std::string from = frame["from"].GetString();
         const UltraIMPresence presence = PresenceFrom(frame["status"].GetString());
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            presence_[from] = presence;
-        }
+        NotePresence(from, frame["status"].GetString(), frame);
         UltraIMEvent event;
         event.type = UltraIMEventType::PresenceChange;
         event.providerId = providerId_;
         event.contactId = from;
         event.conversationId = from;
         event.presence = presence;
+        event.lastSeenMs = EffectiveLastSeen(from);
         Emit(event);
         if (presence == UltraIMPresence::Online) Wake();
     } else if (type == "signal") {
@@ -2110,10 +2156,7 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
         if (store_.GetContact(contact.userId, known) && contact.displayName.empty())
             contact.displayName = known.displayName;
         store_.UpsertContact(contact);
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            presence_[contact.userId] = contact.presence;
-        }
+        NotePresence(contact.userId, c["presence"].GetString(), c);
         if (lanOn_) lan_.AddWanted(contact.userId);
         EnsureDirectConversation(contact.userId);
         EmitPresence(contact.userId);
@@ -2608,6 +2651,7 @@ void DirectProvider::HandlePictureBody(const Envelope& envelope, const JSONValue
     UltraIMConversation conversation;
     if (store_.GetConversation(from, conversation)) {
         conversation.presence = EffectivePresence(from);
+        conversation.lastSeenMs = EffectiveLastSeen(from);
         UltraIMEvent updated;
         updated.type = UltraIMEventType::ConversationUpdate;
         updated.providerId = providerId_;

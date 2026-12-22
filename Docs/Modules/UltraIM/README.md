@@ -387,6 +387,17 @@ computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
 both.
 
+**Online, and when last.** A contact and a 1:1 conversation carry the other
+person's `presence` and `lastSeenMs`, when they were last online in
+milliseconds since the Unix epoch; a `PresenceChange` event brings both. It
+is 0 while they are online, and when the network does not say or they do not
+share it - a host that had a time drops it. ChatCube Direct (relay 1.7.0 and
+later), Telegram and Matrix fill it. `UltraIM_SetLastSeenShared(provider,
+shared, cb)` says whether the service tells others when the *owner* was last
+online; `UltraIMAccountProfile::lastSeenSupported` whether it has that switch,
+`lastSeenShared` how it stands. `Ok` means the service answered that it does as
+asked; one without the switch answers `CapabilityMissing`.
+
 End-to-end encrypted conversations say so (`UltraIMConversation::isEncrypted`).
 Their keys travel as a passphrase-protected text:
 `UltraIM_ExportEncryptionKeys(provider, passphrase, cb)` hands it back, to
@@ -568,6 +579,11 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record
   where the message replied to is - on arrival, on `FetchMessages` and in
   search results.
+- **Last online:** the relay (1.7.0 and later) keeps when each user's last
+  device disconnected and sends it with their presence (`last_seen`) to those
+  who see that, unless they turned it off (`share_last_seen` in
+  `PUT /v1/profile`) - it then keeps none. The provider holds the time in
+  memory only, and drops it with the first record that has none.
 - **Contacts:** adding someone puts us in their list too (relay 1.4.0
   `contact.added`, or a `contact` frame on the local network), so their
   chat appears before our first message.
@@ -714,7 +730,8 @@ other over mDNS alone, which skips without a responder unless
   lines. Our own message is sent under the client
   message id as its transaction id, so its echo matches the optimistic row;
   `Sent` when the server took it, `Read` when someone's read receipt covers
-  it. Typing, presence of the other person in a direct chat, unread counts.
+  it. Typing, presence of the other person in a direct chat (with
+  `last_active_ago` as `lastSeenMs`), unread counts.
   `FetchMessages` pages older history back with `/messages`.
 - **Reactions:** the `m.reaction` events (`m.annotation`) on a message,
   counted per key - from the sync, the history paged back and encrypted
@@ -914,8 +931,9 @@ process.
   attachments, the group's service messages as system lines; edits
   (`MessageUpdate`), deletion for everyone (`MessageDelete`); our own message
   reported `Sent` under its client message id once TDLib has sent it, then
-  `Read` when the other side's read mark passes it; typing, presence, unread
-  counts; `FetchMessages` pages back with `getChatHistory`.
+  `Read` when the other side's read mark passes it; typing, presence (with
+  `was_online` as `lastSeenMs`; none for one who hides it, of whom Telegram
+  says only "recently" and the like), unread counts; `FetchMessages` pages back with `getChatHistory`.
 - **Reactions:** a message's `reactions` are its emoji and how many chose
   each, from its `interaction_info` (a channel post's 🔥 83, ❤️ 24, ...):
   the paid one (Telegram Stars) as ⭐ and first, then the most chosen. A

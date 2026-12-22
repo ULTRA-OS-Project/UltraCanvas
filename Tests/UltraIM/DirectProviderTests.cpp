@@ -2,6 +2,8 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.1.17 - TestLastSeen: when a contact was last online, hidden and shown again by its owner, and what
+//                   changed while the relay was not connected
 // Version: 0.1.16 - HasStoredSession: before and after an identity is made, and without opening the vault
 // Version: 0.1.15 - TestProfilePictureDelivery: a file that arrived is kept with the data too, and moved
 //                   there with its message's record from the cache an older version kept it in
@@ -1939,6 +1941,90 @@ void TestProfilePictureDelivery(const std::string& relayUrl, const fs::path& bas
     std::printf("  profile picture delivery: replaced, on a chat handed back, past a recipient the relay refuses, "
                 "asked for again when lost, kept with the data (a file too)\n");
 }
+
+// When Hans was last online, as Gina is told it: not while he is online, from
+// the relay once he is gone, nothing once he keeps it to himself - at once,
+// not at her next start - and again after he shares it again. And what
+// changed while Gina was away is told when she is back.
+// (POSIX only, as the end-to-end test that calls it.)
+void TestLastSeen(const std::string& relayUrl, const fs::path& base, const ProviderTimings& timings) {
+    const auto nowMs = []() {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::system_clock::now().time_since_epoch()).count();
+    };
+    Person gina, hans;
+    CHECK(gina.Join("gina", relayUrl, base, timings));
+    CHECK(hans.Join("hans", relayUrl, base, timings));
+    UltraIMConversation chat;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { gina.provider->AddContact(hans.id, cb); }, chat));
+    const auto hansIs = [&](UltraIMPresence presence, bool withTime) {
+        return [&, presence, withTime](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::PresenceChange && e.contactId == hans.id && e.presence == presence &&
+                   (e.lastSeenMs > 0) == withTime;
+        };
+    };
+    // What a list fetched now says of him.
+    const auto listed = [&]() {
+        UltraIMConversation out;
+        gina.provider->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& all) {
+            for (const auto& c : all) if (c.conversationId == hans.id) out = c;
+        });
+        return out;
+    };
+    const auto share = [&](bool shared) {
+        UltraIMResult r;
+        return WaitResult([&](UltraIMResultCallback cb) { hans.provider->SetLastSeenShared(shared, cb); }, r) && r;
+    };
+    for (int i = 0; i < 50 && listed().presence != UltraIMPresence::Online; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK(listed().presence == UltraIMPresence::Online && listed().lastSeenMs == 0);
+    UltraIMAccountProfile profile = FetchProfile(*hans.provider);
+    CHECK(profile.lastSeenSupported && profile.lastSeenShared);
+
+    // Gone: with the time.
+    gina.events.Clear();
+    hans.provider->SignOut();
+    UltraIMEvent got;
+    CHECK(gina.events.WaitFor(hansIs(UltraIMPresence::Offline, true), &got, 30));
+    CHECK(std::abs(got.lastSeenMs - nowMs()) < 15000);
+    CHECK(listed().presence == UltraIMPresence::Offline && listed().lastSeenMs == got.lastSeenMs);
+    {
+        int64_t atContacts = 0;
+        gina.provider->FetchContacts([&](const UltraIMResult&, const std::vector<UltraIMContact>& all) {
+            for (const auto& c : all) if (c.contactId == hans.id) atContacts = c.lastSeenMs;
+        });
+        CHECK(atContacts == got.lastSeenMs);
+    }
+
+    // Signed out, the switch cannot be set - and says so.
+    UltraIMResult refused;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { hans.provider->SetLastSeenShared(false, cb); }, refused));
+    CHECK(!refused && refused.code == UltraIMResultCode::NotConnected);
+
+    // Back, and kept to himself: gone again, Gina learns that he is, not since when.
+    CHECK(hans.Back());
+    CHECK(gina.events.WaitFor(hansIs(UltraIMPresence::Online, false)));
+    CHECK(share(false));
+    CHECK(!FetchProfile(*hans.provider).lastSeenShared);
+    gina.events.Clear();
+    hans.provider->SignOut();
+    CHECK(gina.events.WaitFor(hansIs(UltraIMPresence::Offline, false)));
+    CHECK(listed().presence == UltraIMPresence::Offline && listed().lastSeenMs == 0);
+
+    // Shared again, he leaves while Gina is away: she is told when she is back.
+    CHECK(hans.Back());
+    CHECK(share(true));
+    gina.provider->SignOut();
+    hans.provider->SignOut();
+    gina.events.Clear();
+    CHECK(gina.Back());
+    CHECK(gina.events.WaitFor(hansIs(UltraIMPresence::Offline, true)));
+    CHECK(listed().lastSeenMs > 0);
+
+    hans.provider->Shutdown();
+    gina.provider->Shutdown();
+    std::printf("  last online: told once gone, hidden and shown again, told after being away\n");
+}
 #endif
 
 void TestEndToEnd() {
@@ -2179,6 +2265,7 @@ void TestEndToEnd() {
     TestPublicGroups(*alice, aliceEvents, *bob, bobEvents, aliceId, bobId);
     TestProfilePicture(*alice, aliceEvents, *bob, bobEvents, aliceId, bobId, relay.url, base, fast);
     TestProfilePictureDelivery(relay.url, base, fast);
+    TestLastSeen(relay.url, base, fast);
 
     if (UltraRtc_GetCapabilities().audio && UltraRtc_GetCapabilities().video) {
         TestVideoCall(*alice, aliceEvents, *bob, bobEvents, bobId);

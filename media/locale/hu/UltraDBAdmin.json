@@ -132,7 +132,6 @@
   "Choose the private key file that signs in at the SSH server.": "Válassza ki a privát kulcs fájlját, amellyel az SSH-kiszolgálóra bejelentkezik.",
   "Close this tab": "A lap bezárása",
   "Collation": "Rendezési szabály",
-  "Column": "Oszlop",
   "Column types": "Oszloptípusok",
   "Column {0} of {1}": "Oszlop: {0} ({1})",
   "columns only {0} has are left as they are": "a csak a(z) {0} táblában lévő oszlopok változatlanok maradnak",

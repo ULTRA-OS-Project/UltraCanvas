@@ -1806,6 +1806,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   the first). `UltraCanvasToolbar::AddToolGroup` adds one with the toolbar's
   button look. See `Docs/UltraCanvas/UltraCanvasToolGroupButton.md`.
 
+- **UltraCanvasTableFormatBox** (`UltraCanvasTableFormatBox.h`) — the table
+  tools of a word processor in one box, for the table an
+  `UltraCanvasRichTextEdit`'s caret is in: ready-made designs shown as small
+  pictures (`RichTableDesigns`), the header row, the lines of the selected
+  cells, their rows, columns or the whole table (all, outside, inside, none,
+  each side, between rows or columns; style, width, colour) and the cells'
+  background. In a panel or as a popup (`OpenBelow`, `Toggle`, `Close`);
+  `SetEditor`, `Sync`, `onChanged`; each change is one undo step. Core in
+  `core/UltraCanvasTableFormatBox.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasTableFormatBox.md`.
+
 - **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
   size of a new table picked on a grid: the pointer lights rows × columns
   from the top-left square, a label says "3 × 4 table", a click picks
@@ -5230,14 +5241,16 @@ Three facts about CI decide how a cloud-only developer works:
   A draft PR counts. The Build workflow can also be started by hand against a
   branch from the Actions tab (`workflow_dispatch`).
 - **Every leg uploads the packaged application as a workflow artifact**, kept
-  for seven days: `UCDemo-Windows-<version>-<arch>`,
-  `UCDemo-MacOS-<version>-<arch>` and `UltraCanvas-Linux-<version>-<arch>`.
+  for seven days: `UltraCanvas-Windows-<version>-<arch>`,
+  `UltraCanvas-MacOS-<version>-<arch>` and
+  `UltraCanvas-Linux-<version>-<arch>.tar.gz` (the tarball itself; GitHub zips
+  the other two).
   That download is how you run and look at the app without compiling it.
   The macOS one is a disk image holding an `UltraCanvas` folder: copy the
   whole folder to Applications, because its apps share the `Frameworks/`
   inside it and do not start when moved out on their own. Only a build on
   `main` is signed and notarized; a pull request's is named
-  `UCDemo-MacOS-<version>-<arch>-unsigned`, and macOS calls its apps
+  `UltraCanvas-MacOS-<version>-<arch>-unsigned`, and macOS calls its apps
   *damaged* until you run
   `xattr -dr com.apple.quarantine /Applications/UltraCanvas` (the read-me in
   the image says the same).
@@ -5936,7 +5949,7 @@ notarised bundle a release ships; it needs a Developer ID certificate in the
 keychain and the notarisation credentials the script names. CI runs it only on
 pushes to `main`; pull requests get the unsigned bundle. `--no-sign` signs ad
 hoc, so the bundles still carry a valid signature, and names the disk image
-`UCDemo-MacOS-<version>-<arch>-unsigned.dmg`. Once a browser has downloaded
+`UltraCanvas-MacOS-<version>-<arch>-unsigned.dmg`. Once a browser has downloaded
 such an image, macOS refuses its apps - on Apple silicon with *"… is damaged
 and can't be opened"*. Nothing is damaged: copy the `UltraCanvas` folder to
 Applications and run `xattr -dr com.apple.quarantine /Applications/UltraCanvas`,
@@ -5950,10 +5963,8 @@ application out of the suite with a `Contents/Frameworks/` of its own and
 puts it in a disk image of its own beside the bundle,
 `dist-store-macos/<App>-MacOS-<version>-<arch>.dmg` (`-unsigned` with
 `--no-sign`); `<version>` is the application's own, from its changelog. Its
-user drags the one app to Applications. CI makes UltraMail's on every macOS
-row it builds and uploads it as the `UltraMail-MacOS-<arch>` artifact
-(`-unsigned` off a release build): arm64 always, x86_64 when the run builds
-the Intel row (the `ci:macos-intel` label, or a dispatch with `intel` set).
+user drags the one app to Applications. CI builds no application on its own:
+every one is in the suite's image.
 
 An app runs on the oldest macOS that *all* of its binaries allow, and that
 includes the libraries in the suite's shared `Frameworks/`: macOS refuses to
@@ -6033,49 +6044,16 @@ app's desktop entry (`Apps/<App>/<App>.desktop`), and has nothing of the
 suite's desktop. Installed again over an earlier version, it runs that
 version's uninstaller first. Its uninstaller removes exactly its own files,
 and only the notification registrations of programs in its own folder. CI
-builds UltraMail's wherever a Windows row packages (x86_64 always, ARM on a
-release build), installs, updates and uninstalls it once, and uploads it as
-the `UltraMail-Setup-Windows-<arch>` artifact. A release build of `main`
-publishes it as well: it is attached to the GitHub release `v<version>`
-beside the SDKs, and put on the UltraOS server with them
-(`scripts/upload-sdk-website.sh --app UltraMail`, once `ULTRAOS_SFTP_HOST`
-is set). There the newest version keeps a name that never changes, the link
-for a download page:
-`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`
-(`-arm64.exe` once a release dispatch has built the ARM row). Each version
-stays in `apps/UltraMail/<version>/`, with a `SHA256SUMS`.
+builds no application's installer on its own: every one is in the suite's
+package and installer.
 
-Windows SmartScreen warns about an unsigned download, and about one signed
-with the self-signed certificate of `SignUltraDemo.ps1`. So before a release
-or the website gets the installer, the `sign-ultramail` job of
-`.github/workflows/build.yml` signs it with **Azure Artifact Signing** (the
-service Microsoft called Trusted Signing until 2025). The job runs on an x64
-runner, because the signing action does not run on Windows ARM; it signs the
-arm64 installer from there too. Set up once, in the Azure portal: an Artifact
-Signing account, the company's identity validation, a *Public Trust*
-certificate profile, and an app registration with the *Artifact Signing
-Certificate Profile Signer* role on the account. The app registration needs
-a federated credential for GitHub Actions on this repository's `main` branch
-(`repo:ULTRA-OS-Project/UltraCanvas:ref:refs/heads/main`), so no client
-secret is stored. Then, in the repository's *Settings > Secrets and
-variables > Actions*, each as a variable or a secret:
-
-| Setting | What it is |
-|---|---|
-| `AZURE_SIGNING_ENDPOINT` | the signing account's regional endpoint, `https://<region>.codesigning.azure.net/` |
-| `AZURE_SIGNING_ACCOUNT` | the Artifact Signing account's name |
-| `AZURE_SIGNING_PROFILE` | its Public Trust certificate profile's name |
-| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | the app registration, its tenant, the subscription |
-
-Until `AZURE_SIGNING_ENDPOINT` is set, the installer is published unsigned,
-and the job says so. Once it is set, a missing setting fails the job. So does
-a signature that does not verify, or one without a timestamp: an Artifact
-Signing certificate is valid for three days, and only the timestamp keeps the
-signature good after that. A failed signing publishes no installer at all,
-rather than an unsigned one, and holds up nothing else. To sign an installer
-built by hand, sign it with a code-signing certificate from a public
-certificate authority (`signtool sign /fd SHA256 /tr <timestamp URL> /td
-SHA256 ...`).
+To offer one for download, `scripts/upload-sdk-website.sh --app <App>
+<folder> <version>` puts it on the UltraOS server, with a name that never
+changes for the newest version. Windows SmartScreen warns about an unsigned
+download, and about one signed with the self-signed certificate of
+`SignUltraDemo.ps1`: sign the installer first with a code-signing certificate
+from a public certificate authority (`signtool sign /fd SHA256 /tr <timestamp
+URL> /td SHA256 ...`).
 
 </details>
 
@@ -6547,13 +6525,7 @@ other settings. The *SDK website check* workflow
 tests those settings without a release: it logs in, writes, renames and
 removes a probe file in the directory. Run with a version in its `latest`
 input, it sets `LATEST` to that version instead, after checking that the
-version's `SHA256SUMS` is there. The same job puts UltraMail's Windows
-installer on the server for its download page, under UltraMail's own version
-(`scripts/upload-sdk-website.sh --app UltraMail`): `apps/UltraMail/<version>/`
-with a `SHA256SUMS`, and the newest under a name that never changes,
-`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`,
-signed by the `sign-ultramail` job once Azure Artifact Signing is set up
-(`Docs/GettingStarted.md`, Windows). Each version of `main` also has a GitHub release tagged
+version's `SHA256SUMS` is there. Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the
 version's changelog section as its notes), and the archives are its assets at
@@ -30687,8 +30659,8 @@ FILE: Docs/UltraCanvas/UltraCanvasDropDownExamples.md
 
 The UltraCanvasDropDown is an interactive dropdown/combobox component that provides a user-friendly way to select from a list of options. It's part of the UltraCanvas Framework and offers styling, item icons, single or multiple selection, keyboard navigation, scrolling support, and event handling capabilities.
 
-**Version:** 1.4.0  
-**Last Modified:** 2026-11-14  
+**Version:** 1.5.0  
+**Last Modified:** 2026-12-22  
 **Author:** UltraCanvas Framework
 
 ## File Structure
@@ -31260,6 +31232,10 @@ flex row - a toolbar, a form line - where an automatic width is the
 content's. In block flow an automatic width fills the line, as any block's
 does.
 
+In a row that can run out of room, let the button give way down to a least
+width: it ends its text in "…" there, and the list it opens still shows every
+item whole. A caption beside it is better left at its full width.
+
 ```cpp
 auto row = std::make_shared<UltraCanvasContainer>("toolbar", 0, 0, 600, 32);
 row->layout.SetFlexRow().SetFlexGap(4);
@@ -31270,7 +31246,9 @@ video->AddItem("5 s clip");
 video->AddItem("Still image");
 video->SetSelectedIndex(0, false);
 video->SetFitWidthToItems(true);   // 104 px, or what a translation needs
-video->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+video->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+video->boxConstraints = CSSLayout::BoxConstraints{};
+video->boxConstraints->minWidth = CSSLayout::Dimension::Px(84);   // "Automati…", never less
 row->AddChild(video);
 ```
 
@@ -31327,6 +31305,7 @@ Planned features for future versions:
 
 ## Version History
 
+- **1.5.0** (2026-12-22): A button narrower than its text ends it in "…"
 - **1.4.0** (2026-11-14): Icons drawn as masks in the item's text colour: `DropdownItem::iconAsMask`, `DropdownStyle::iconsAsMask`, `SetIconsAsMask()`
 - **1.2.5** (2026-10-07): Match the header: real `DropdownStyle` fields, `float` constructors and `CreateDropdown()`, multi-selection and icon API, list-view popup; removed the nonexistent DropdownStyles presets, DropdownBuilder, CreateAutoDropdown and shadow fields
 - **1.2.4** (2025-01-17): Popup rendering support
@@ -35450,6 +35429,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Finished copies and moves](#finished-copies-and-moves)
 - [File list (search results)](#file-list-search-results)
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
+  - [A file list read in the background](#a-file-list-read-in-the-background)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
 - [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
@@ -37534,6 +37514,12 @@ fires); it returns `false` when that path is not among the displayed entries.
 Use it to point the view at a file right after opening its folder — the
 UltraFiler does that when a tile of its History view is activated.
 
+`ActivateSelectedEntry()` opens the one selected entry as a double-click on it
+or Enter does, and returns `false` when not exactly one is selected. It is for
+a host whose layout changes on the first click of a double-click: a preview
+pane that comes up beside the display moves the files, and the second click
+lands somewhere else than the first.
+
 ## Hover icon menu
 
 When enabled (`SetHoverIconMenuEnabled`, default on, also toggled by
@@ -38805,6 +38791,37 @@ back to the top each time. Called before any `ShowFileList()`,
 `AppendToFileList()` behaves like one. The list is sorted like a folder
 listing after every batch unless `SetFileListOrderPreserved(true)` keeps the
 given order.
+
+### A file list read in the background
+
+`ShowFileList()` looks every path up on the calling thread. For a list from
+all over the filesystem that is the wrong one: a few hundred lookups are
+noticeable, and one path on a network drive that is gone can hold the window
+up for many seconds. `UpdateFileList(entries)` takes entries that were
+already read - on a worker thread, with the static
+`StatEntryForPath(path, entry)`, which uses no widget and returns `false`
+when nothing is at the path - and does not look them up again:
+
+```cpp
+std::thread([display = filer, paths = recentlyUsedPaths]() {
+    std::vector<FilerEntry> read;
+    for (const std::string& path : paths) {
+        FilerEntry entry;
+        if (UltraCanvasFilerWidget::StatEntryForPath(path, entry)) read.push_back(std::move(entry));
+    }
+    UltraCanvasApplication::GetInstance()->PostToUIThread([display, read]() {
+        display->UpdateFileList(read);
+    });
+}).detach();
+```
+
+It brings the list on display up to date rather than starting it anew: the
+scroll position, the selection on the entries still listed and the
+thumbnails of the files that did not change stay. `UpdateFileList(entries,
+true)` shows it from the top with nothing selected - for a view that is being
+opened - and still keeps the thumbnails. While a name is being typed the
+update waits for the rename to end. `Refresh()` reads the list from the disk
+again, as it does after `ShowFileList()`.
 
 ## Name filter (filter-as-you-type)
 
@@ -72240,7 +72257,7 @@ with it (one undo step), `EndList` makes them plain paragraphs again:
 RichListMarker lettered;
 lettered.ordered = true;
 lettered.numberFormat = RichNumberFormat::LowerLetter;   // a. b. c.
-editor->SetListMarker(lettered);
+editor->SetListMarker(lettered);                         // also UpperLetter A. B., LowerRoman i. ii., UpperRoman I. II.
 RichListMarker marker;
 bool mixed = false;
 const bool inList = editor->GetListMarker(marker, mixed);   // false: no list item
@@ -72428,6 +72445,7 @@ user means — "insert a row below *this* one":
 
 ```cpp
 editor->InsertTable(3, 4, /*headerRow=*/true);   // caret lands in the first cell
+editor->InsertTable(3, 4, *FindRichTableDesign("grid"));   // with lines of its own, as Word and Writer insert one
 
 editor->InsertRowAbove();      editor->InsertRowBelow();
 editor->InsertColumnLeft();    editor->InsertColumnRight();
@@ -72528,6 +72546,63 @@ if (editor->GetCellShading(fill)) {              // false: no table, or cells th
     // fill == "#FFC000"
 }
 ```
+
+#### A table's lines and designs
+
+Which cells a change is for is a `RichTableScope`: the selected `Cells` (or
+the caret's), their whole `Row`s or `Column`s, or the `Table`. Which of their
+lines, a `RichTableLines`: the four sides round the block and the lines inside
+it. A line between two cells is one line: drawn or taken away on both.
+
+```cpp
+const RichBorder red{1.5f, "#C00000", RichBorderStyle::Solid};
+editor->SetCellBorders(RichTableScope::Row, RichTableLines::Outside(), red);
+editor->SetCellBorders(RichTableScope::Table, RichTableLines::Inside(), RichBorder());   // width 0: taken away
+RichBorder dashed;
+dashed.style = RichBorderStyle::Dashed;
+editor->RestyleCellBorders(RichTableScope::Table, dashed, /*width*/ false, /*style*/ true, /*color*/ false);
+editor->SetCellShading(RichTableScope::Column, "#FFF2CC");
+
+RichCellBorderState state;
+if (editor->GetCellBorders(RichTableScope::Cells, state)) {
+    const bool framed = state.drawn.top && state.drawn.bottom && state.drawn.left && state.drawn.right;
+    const bool oneWidth = state.anyDrawn && !state.widthMixed;   // then state.line.widthPt
+    (void)framed; (void)oneWidth;
+}
+```
+
+A `RichTableDesign` is a look of the whole table - its lines, its header row
+and the fill of its rows. `RichTableDesigns()` lists the framework's ("grid",
+"none" for invisible lines, "frame", "rows", "header", "threelines", "bands",
+"blue"):
+
+```cpp
+if (const RichTableDesign* design = FindRichTableDesign("header")) editor->ApplyTableDesign(*design);
+```
+
+A table on the view's own grid gets lines of its own with the first of these
+calls: the grid it was drawn with, changed as asked. A row or a column added
+later takes the lines, the frame included, along. All of it in one box for a
+person: [UltraCanvasTableFormatBox](UltraCanvasTableFormatBox.md).
+
+#### Column widths
+
+**A line between two columns is dragged with the mouse**: over it the pointer
+is a left-right arrow; the columns follow while it is dragged, and letting go
+is one undo step. The column on one side grows by what the other loses. The
+right edge of the table changes the last column and the table's width; dragged
+back to the text's edge the table is as wide as the text again. A column
+keeps a least width, Escape takes a drag back, a line inside a merged cell is
+none, and a read-only view drags nothing. In code:
+
+```cpp
+editor->SetTableColumnWidths({100.0f, 200.0f, 150.0f});             // points; their proportions count
+editor->SetTableColumnWidths({100.0f, 100.0f}, /*tableWidthPt*/ 200.0f);   // a narrower table; 0: as wide as the text
+```
+
+`GetLaidOutColumnWidths(blockIndex)` says how wide the columns are drawn, and
+`GetColumnLineAt(point, blockIndex, line)` whether there is a line to drag at
+a point.
 
 #### Selecting a block of cells
 
@@ -73465,8 +73540,9 @@ out:
   `backgroundColor`, and its rows abut so the lines are continuous. A side with
   no border draws nothing when read-only, and a faint `style.tableGuideColor`
   guide when editable. Tables from Markdown or built in the editor keep the
-  `style.tableBorderColor` grid. Rows and columns inserted into a framed table
-  copy their neighbour's frame and fill.
+  `style.tableBorderColor` grid, its rows abutting too. Rows and columns
+  inserted into a framed table copy their neighbour's lines and fill; the
+  frame stays round the table.
 - **Border line styles:** each `RichBorder` has a `style` - `Solid`,
   `Dotted`, `Dashed` or `Double` - read from and written to ODT and DOCX
   (read from DOC). A double border is drawn as two thin lines together as
@@ -76806,6 +76882,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSegmentedControlExamples.md
   - [A Tooltip for Each Segment](#a-tooltip-for-each-segment)
   - [A Count in Each Segment](#a-count-in-each-segment)
   - [One Character per Segment (a Pager)](#one-character-per-segment-a-pager)
+  - [Captions That Have to Fit](#captions-that-have-to-fit)
   - [An Icon Above Each Caption](#an-icon-above-each-caption)
   - [Variable-Length Segments with a Custom Theme](#variable-length-segments-with-a-custom-theme)
 - [Keyboard Navigation](#keyboard-navigation)
@@ -77009,6 +77086,7 @@ struct SegmentedControlStyle {
 
     // Icons
     int iconSize = 16;
+    float minFontSize = 0.0f;  // captions too wide for the control are drawn smaller, down to this; 0: never
     bool iconAsMask = false;   // tint one-colour icons with the segment's text colour
     bool iconAbove = false;    // the icon above the caption, not beside it
 
@@ -77258,6 +77336,24 @@ to get it centred:
 auto pager = CreateSegmentedControl("pager", 50, 820, 80, 28);
 pager->AddSegment("\u2039");   // ‹
 pager->AddSegment("\u203A");   // ›
+```
+
+### Captions That Have to Fit
+
+In a narrow place - a tool panel - four words side by side may fit in one
+language and not in the next, where they end in an ellipsis. With
+`minFontSize` the control draws all its captions smaller first, just as small
+as they need to fit, and shortens them only below that size. Its preferred
+size stays the one at full size:
+
+```cpp
+auto scope = CreateSegmentedControl("scope", 0, 0, 240, 26);
+SegmentedControlStyle narrow = scope->GetStyle();
+narrow.paddingHorizontal = 4;
+narrow.minFontSize = 8.0f;
+scope->SetStyle(narrow);
+scope->SetFollowTheme(true);
+scope->SetWidthMode(SegmentWidthMode::FitContent);
 ```
 
 ### An Icon Above Each Caption
@@ -86620,6 +86716,179 @@ The UltraCanvasTabbedContainer is **not** thread-safe. All operations should be 
 - **Linux:** Full support
 - **macOS:** Full support
 - **UltraOS:** Full support
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasTableFormatBox.md
+==============================================================================
+
+# UltraCanvas Table Format Box
+
+## Contents
+
+- [Overview](#overview)
+- [What is in it](#what-is-in-it)
+- [Example](#example)
+- [Key API](#key-api)
+- [Designs of your own](#designs-of-your-own)
+- [Notes](#notes)
+
+## Overview
+
+**UltraCanvasTableFormatBox** holds the table tools of a word processor in one
+box: ready-made designs, the header row, the cells' borders and their
+background - for the table the caret of an
+[UltraCanvasRichTextEdit](UltraCanvasRichTextEdit.md) is in. It goes into a
+tool panel as a column of rows, or opens as a popup under a button.
+
+**File Location**: `include/UltraCanvasTableFormatBox.h`
+**Version**: 1.0.0
+**Author**: UltraCanvas Framework
+
+## What is in it
+
+- **Designs**, each a small picture of itself: a grid, invisible lines, a
+  frame only, lines between the rows, a grid with a header row, three lines,
+  shaded rows, a blue grid. A click gives the whole table that look: its
+  lines, its header row and the fill of its rows.
+- **Header row**: the first row is one - bold on grey, and repeated at the top
+  of every page the table runs on to.
+- **Borders and background**: what the rest applies to - the selected *cells*
+  (or the caret's), their *rows*, their *columns*, or the whole *table*.
+- **The lines**, a button each: all, outside, inside, none (invisible),
+  between the rows, between the columns; top, bottom, left, right. A button
+  is pressed while its lines are drawn; pressing it draws them, pressing it
+  again takes them away. One that the cells cannot have (one cell has nothing
+  inside it) is off.
+- **How a line is drawn**: style (solid, dashed, dotted, double), width in
+  points and colour (the first swatch is automatic, the text's colour).
+  Changing one changes the lines the cells have at once, and is what the next
+  line is drawn with.
+- **The cell background**: a swatch, or none (the first).
+
+The box shows what the cells have; a value they do not agree on is blank.
+Every change is one undo step of the editor. Outside a table, and in a
+read-only editor, the box is off.
+
+## Example
+
+Under a button of a toolbar:
+
+```cpp
+#include "UltraCanvasTableFormatBox.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasToolbar.h"
+using namespace UltraCanvas;
+
+std::shared_ptr<UltraCanvasTableFormatBox> AddBordersButton(UltraCanvasToolbar& bar,
+                                                            const std::shared_ptr<UltraCanvasRichTextEdit>& editor) {
+    auto button = bar.AddButton("borders", "Borders", "", nullptr);
+    button->SetAcceptsFocus(false);   // the document keeps the keyboard
+    auto box = CreateTableFormatBox("table-box", editor);
+    button->onClick = [box, anchor = button.get()]() { box->Toggle(*anchor); };
+    // The box follows the caret.
+    editor->onSelectionChanged = [box]() { box->Sync(); };
+    return box;
+}
+```
+
+In a panel it is a child like any other; given no width it takes its place's:
+
+```cpp
+#include "UltraCanvasTableFormatBox.h"
+#include "UltraCanvasRichTextEdit.h"
+using namespace UltraCanvas;
+
+void AddToPanel(UltraCanvasContainer& panel, const std::shared_ptr<UltraCanvasRichTextEdit>& editor) {
+    auto box = std::make_shared<UltraCanvasTableFormatBox>("table-box");
+    box->SetEditor(editor);
+    box->onChanged = []() { /* mark the document changed, say */ };
+    panel.AddChild(box);
+}
+```
+
+## Key API
+
+```cpp
+class UltraCanvasTableFormatBox : public UltraCanvasContainer {
+    // the table
+    void SetEditor(const std::shared_ptr<UltraCanvasRichTextEdit>& edit);   // held weakly
+    void Sync();                                   // after the caret, the selection or the document changed
+    // what the lines and the background apply to
+    void SetScope(RichTableScope to);              // Cells (at first), Row, Column, Table
+    RichTableScope GetScope() const;
+    const RichBorder& GetLine() const;             // what the next line is drawn with
+    // what it offers
+    void SetDesigns(const std::vector<RichTableDesign>& designs);
+    static std::string GetDesignName(const std::string& designId);   // translated
+    void SetPalette(const std::vector<Color>& colors);
+    // what its buttons do, for keys and menus of your own; false: nothing changed
+    bool SetLines(const RichTableLines& lines, bool drawn);
+    bool SetLineWidth(float widthPt);
+    bool SetLineStyle(RichBorderStyle lineStyle);
+    bool SetLineColor(const std::string& hex);     // empty: automatic
+    bool SetBackground(const std::string& hex);    // empty: none
+    bool SetHeaderRow(bool on);
+    bool ApplyDesign(const RichTableDesign& design);
+    // as a popup
+    void OpenBelow(UltraCanvasUIElement& anchor);
+    void Close();
+    bool IsOpen() const;
+    void Toggle(UltraCanvasUIElement& anchor);
+    void SetPopupWidth(float width);               // 270
+    // callbacks
+    std::function<void()> onChanged;
+    std::function<void()> onClosed;
+};
+
+std::shared_ptr<UltraCanvasTableFormatBox> CreateTableFormatBox(const std::string& identifier,
+                                                                const std::shared_ptr<UltraCanvasRichTextEdit>& editor);
+```
+
+The document work is the editor's own and can be called without the box -
+`GetCellBorders`, `SetCellBorders`, `RestyleCellBorders`, `SetCellShading`,
+`ApplyTableDesign`: see
+[A table's lines and designs](UltraCanvasRichTextEdit.md#a-tables-lines-and-designs).
+
+## Designs of your own
+
+A `RichTableDesign` states the lines round the table, between the rows and
+between the columns, the header row and the fills; a border of width 0 is no
+line. `RichTableDesigns()` are the framework's eight - "grid", "none",
+"frame", "rows", "header", "threelines", "bands", "blue":
+
+```cpp
+#include "UltraCanvasTableFormatBox.h"
+using namespace UltraCanvas;
+
+void OfferHouseStyle(UltraCanvasTableFormatBox& box) {
+    RichTableDesign house;
+    house.id = "house";
+    house.outerTop = house.outerBottom = RichBorder{1.5f, "#00539C", RichBorderStyle::Solid};
+    house.rows = RichBorder{0.5f, "#B0C4DE", RichBorderStyle::Solid};
+    house.headerRow = true;
+    house.headerFill = "#DCE6F1";
+    std::vector<RichTableDesign> designs = RichTableDesigns();
+    designs.insert(designs.begin(), house);
+    box.SetDesigns(designs);
+}
+```
+
+## Notes
+
+- The children have names of their own under the box's, for a test or a tour:
+  `<id>.design-<design>`, `<id>.header`, `<id>.scope`, `<id>.line-<name>`
+  (all, outside, inside, none, horizontal, vertical, top, bottom, left,
+  right), `<id>.style`, `<id>.width`, `<id>.colour`, `<id>.background`.
+- The box holds the editor by a weak reference, so an editor whose callback
+  holds the box is no ownership cycle.
+- A click in it puts the keyboard back into the text; typing a width leaves
+  it in the field.
+- As a popup it stays open for more than one change; a click outside, Escape
+  and its button close it.
+- UltraOffice's *Table* panel and the *Borders* button of its Layout tab are
+  the reference user (`Apps/UltraOffice/UltraOfficeDocumentHost.cpp`).
+- Test: `Tests/TableFormatBoxTest.cpp`.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTableSizePicker.md
@@ -96560,6 +96829,7 @@ from an external "Show password" checkbox. See
 | Pick one (or several) of a row of chips - categories, filters, tags ([doc](UltraCanvasChipGroup.md)) | `UltraCanvasChipGroup` | `UltraCanvasChipGroup.h` |
 | A value on a range | `UltraCanvasSlider` | `UltraCanvasSlider.h` |
 | Which point of a box stays put - a 3 x 3 grid of corners, edge midpoints and centre, for a transform bar's scale / rotate / move ([doc](UltraCanvasReferencePointPicker.md)) | `UltraCanvasReferencePointPicker` | `UltraCanvasReferencePointPicker.h` |
+| A document table's designs, header row, cell borders and background in one box, for the table the caret is in - in a panel, or a popup under a button ([doc](UltraCanvasTableFormatBox.md)) | `UltraCanvasTableFormatBox` | `UltraCanvasTableFormatBox.h` |
 | The size of a new table - a grid of squares lit from the top-left to the pointer, "3 × 4 table" under it, a click picks; grows at its edge; a popup under its button (`AttachTo`) ([doc](UltraCanvasTableSizePicker.md)) | `UltraCanvasTableSizePicker` | `UltraCanvasTableSizePicker.h` |
 | A tone / mapping curve (Curves) | `UltraCanvasCurveEditor` | `UltraCanvasCurveEditor.h` |
 | The stops of a gradient (a colour ramp) | `UltraCanvasGradientEditor` | `UltraCanvasGradientEditor.h` |
@@ -101400,7 +101670,7 @@ running anything:
    gives exactly this dialog for every `.exe` in it. (The reverse — the x86_64
    package on an ARM64 machine — runs under emulation on Windows 11 and gives
    this dialog on Windows 10, which cannot emulate x64.) Check the name of the
-   ZIP you downloaded: `UCDemo-Windows-<version>-x86_64.zip` is the one for an
+   ZIP you downloaded: `UltraCanvas-Windows-<version>-x86_64.zip` is the one for an
    Intel/AMD machine.
 2. **A truncated or empty file.** A download that stopped early, or an
    extraction that gave up part-way (some tools stop silently on a long path
@@ -101424,7 +101694,7 @@ File size   : 21843456 bytes
     code, no event-log entry and no log to read. The reason:
     - this executable is built for ARM64 but this machine is x64. It is the
       arm64 package; the one for this PC is the x86_64 package
-      (UCDemo-Windows-<version>-x86_64.zip).
+      (UltraCanvas-Windows-<version>-x86_64.zip).
 ```
 
 `uc-diagnose.ps1 -CheckOnly .\UltraFiler.exe` does only this check (and the
@@ -101746,7 +102016,7 @@ executables only), so an application's CMake needs nothing for it; with
 `ULTRACANVAS_NO_ERROR_DIALOG=1` the text goes to stderr instead of a box.
 
 Two things keep packages apart in the first place. The ZIP (`package-win.sh`)
-holds one folder named after it - `UCDemo-Windows-<version>-<arch>\` - instead
+holds one folder named after it - `UltraCanvas-Windows-<version>-<arch>\` - instead
 of the files themselves, so extracting it into a folder of programs makes a
 folder of its own. And the installer's folder page reads the marker: a folder
 that holds `libUltraCanvas.dll` or `libVideoFX.dll` from another version or
@@ -105930,6 +106200,12 @@ blocks: make it on a worker thread and hand the answer to the UI thread. An
 entry is what the list says, not what the disk holds - its file may have been
 moved or deleted, or sit on a share that is gone - so check it before showing
 it, on that same worker: a share that is gone answers slowly.
+
+On Windows the first call opens every shortcut, a later one in the same
+program only those written since. A program that shows the list keeps it
+ready by asking at start-up and again when its window comes to the front
+(`onWindowFocus`), rather than when the user opens the view: UltraFiler's
+History does.
 
 <!-- doc-check: void ShowRecent(const std::vector<std::string>& paths); -->
 ```cpp
@@ -115362,6 +115638,17 @@ computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
 both.
 
+**Online, and when last.** A contact and a 1:1 conversation carry the other
+person's `presence` and `lastSeenMs`, when they were last online in
+milliseconds since the Unix epoch; a `PresenceChange` event brings both. It
+is 0 while they are online, and when the network does not say or they do not
+share it - a host that had a time drops it. ChatCube Direct (relay 1.7.0 and
+later), Telegram and Matrix fill it. `UltraIM_SetLastSeenShared(provider,
+shared, cb)` says whether the service tells others when the *owner* was last
+online; `UltraIMAccountProfile::lastSeenSupported` whether it has that switch,
+`lastSeenShared` how it stands. `Ok` means the service answered that it does as
+asked; one without the switch answers `CapabilityMissing`.
+
 End-to-end encrypted conversations say so (`UltraIMConversation::isEncrypted`).
 Their keys travel as a passphrase-protected text:
 `UltraIM_ExportEncryptionKeys(provider, passphrase, cb)` hands it back, to
@@ -115543,6 +115830,11 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record
   where the message replied to is - on arrival, on `FetchMessages` and in
   search results.
+- **Last online:** the relay (1.7.0 and later) keeps when each user's last
+  device disconnected and sends it with their presence (`last_seen`) to those
+  who see that, unless they turned it off (`share_last_seen` in
+  `PUT /v1/profile`) - it then keeps none. The provider holds the time in
+  memory only, and drops it with the first record that has none.
 - **Contacts:** adding someone puts us in their list too (relay 1.4.0
   `contact.added`, or a `contact` frame on the local network), so their
   chat appears before our first message.
@@ -115689,7 +115981,8 @@ other over mDNS alone, which skips without a responder unless
   lines. Our own message is sent under the client
   message id as its transaction id, so its echo matches the optimistic row;
   `Sent` when the server took it, `Read` when someone's read receipt covers
-  it. Typing, presence of the other person in a direct chat, unread counts.
+  it. Typing, presence of the other person in a direct chat (with
+  `last_active_ago` as `lastSeenMs`), unread counts.
   `FetchMessages` pages older history back with `/messages`.
 - **Reactions:** the `m.reaction` events (`m.annotation`) on a message,
   counted per key - from the sync, the history paged back and encrypted
@@ -115889,8 +116182,9 @@ process.
   attachments, the group's service messages as system lines; edits
   (`MessageUpdate`), deletion for everyone (`MessageDelete`); our own message
   reported `Sent` under its client message id once TDLib has sent it, then
-  `Read` when the other side's read mark passes it; typing, presence, unread
-  counts; `FetchMessages` pages back with `getChatHistory`.
+  `Read` when the other side's read mark passes it; typing, presence (with
+  `was_online` as `lastSeenMs`; none for one who hides it, of whom Telegram
+  says only "recently" and the like), unread counts; `FetchMessages` pages back with `getChatHistory`.
 - **Reactions:** a message's `reactions` are its emoji and how many chose
   each, from its `interaction_info` (a channel post's 🔥 83, ❤️ 24, ...):
   the paid one (Telegram Stars) as ⭐ and first, then the most chosen. A

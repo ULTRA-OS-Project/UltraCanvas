@@ -1,5 +1,6 @@
 // Plugins/UltraIM/matrix/MatrixProvider.cpp
 // Matrix as an UltraIM provider
+// Version: 0.2.10 - when someone was last online: last_active_ago of an m.presence event
 // Version: 0.2.9 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.2.8 - reactions: the m.reaction events (m.annotation) on a message counted per key, in the sync,
 //                  the history paged back and encrypted rooms, a redaction of one taking it away; a
@@ -44,6 +45,7 @@ namespace {
 const char* const kClient = "/_matrix/client/v3";
 constexpr size_t kTimelineCap = 500;     // events kept per room in memory
 constexpr size_t kReactionsCap = 5000;   // m.reaction events kept per room in memory
+constexpr int64_t kSameMomentMs = 5000;  // two "last active" times this close are the same one
 
 int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -566,6 +568,7 @@ void MatrixProvider::SignOut() {
         rooms_.clear();
         direct_.clear();
         presence_.clear();
+        lastSeen_.clear();
         nextBatch_.clear();
         txnToClient_.clear();
         pendingDecrypt_.clear();
@@ -654,7 +657,16 @@ void MatrixProvider::ApplySync(const JSONValue& body, bool initial) {
             if (event["type"].GetString() != "m.presence") continue;
             const std::string sender = event["sender"].GetString();
             const UltraIMPresence presence = PresenceFrom(event["content"]["presence"].GetString());
-            if (presence_[sender] != presence) presenceChanged.insert(sender);
+            // last_active_ago: how long before now, in ms. Only for one who is
+            // not online; told again when it moved by more than a moment (the
+            // same time comes out a little different in every event).
+            const int64_t ago = event["content"]["last_active_ago"].GetInteger(-1);
+            const int64_t lastSeen = presence == UltraIMPresence::Online || ago < 0 ? 0 : std::max<int64_t>(0, NowMs() - ago);
+            int64_t& seen = lastSeen_[sender];
+            if (presence_[sender] != presence || std::abs(seen - lastSeen) > kSameMomentMs) {
+                presenceChanged.insert(sender);
+                seen = lastSeen;
+            }
             presence_[sender] = presence;
         }
         for (const auto& member : body["rooms"]["join"].GetMembers())
@@ -678,6 +690,7 @@ void MatrixProvider::ApplySync(const JSONValue& body, bool initial) {
                 event.contactId = user;
                 event.conversationId = entry.first;
                 event.presence = presence_[user];
+                event.lastSeenMs = lastSeen_[user];
                 events.push_back(event);
             }
         }
@@ -1191,6 +1204,8 @@ UltraIMConversation MatrixProvider::ConversationOf(const Room& room) const {
     if (!c.directContactId.empty()) {
         auto p = presence_.find(c.directContactId);
         if (p != presence_.end()) c.presence = p->second;
+        auto s = lastSeen_.find(c.directContactId);
+        if (s != lastSeen_.end()) c.lastSeenMs = s->second;
     }
     if (room.invited) {
         c.lastMessageSnippet = "Invitation from " + (room.inviter.empty() ? std::string("someone") : NameOf(room, room.inviter));
@@ -1237,6 +1252,8 @@ void MatrixProvider::FetchContacts(UltraIMContactsCallback onResult) {
             contact.avatarPath = MemberAvatar(entry.second, user);
             auto p = presence_.find(user);
             if (p != presence_.end()) contact.presence = p->second;
+            auto s = lastSeen_.find(user);
+            if (s != lastSeen_.end()) contact.lastSeenMs = s->second;
             out.push_back(contact);
         }
     }

@@ -56,8 +56,8 @@
 
 The UltraCanvasDropDown is an interactive dropdown/combobox component that provides a user-friendly way to select from a list of options. It's part of the UltraCanvas Framework and offers styling, item icons, single or multiple selection, keyboard navigation, scrolling support, and event handling capabilities.
 
-**Version:** 1.4.0  
-**Last Modified:** 2026-11-14  
+**Version:** 1.5.0  
+**Last Modified:** 2026-12-22  
 **Author:** UltraCanvas Framework
 
 ## File Structure
@@ -629,6 +629,10 @@ flex row - a toolbar, a form line - where an automatic width is the
 content's. In block flow an automatic width fills the line, as any block's
 does.
 
+In a row that can run out of room, let the button give way down to a least
+width: it ends its text in "…" there, and the list it opens still shows every
+item whole. A caption beside it is better left at its full width.
+
 ```cpp
 auto row = std::make_shared<UltraCanvasContainer>("toolbar", 0, 0, 600, 32);
 row->layout.SetFlexRow().SetFlexGap(4);
@@ -639,7 +643,9 @@ video->AddItem("5 s clip");
 video->AddItem("Still image");
 video->SetSelectedIndex(0, false);
 video->SetFitWidthToItems(true);   // 104 px, or what a translation needs
-video->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+video->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+video->boxConstraints = CSSLayout::BoxConstraints{};
+video->boxConstraints->minWidth = CSSLayout::Dimension::Px(84);   // "Automati…", never less
 row->AddChild(video);
 ```
 
@@ -696,6 +702,7 @@ Planned features for future versions:
 
 ## Version History
 
+- **1.5.0** (2026-12-22): A button narrower than its text ends it in "…"
 - **1.4.0** (2026-11-14): Icons drawn as masks in the item's text colour: `DropdownItem::iconAsMask`, `DropdownStyle::iconsAsMask`, `SetIconsAsMask()`
 - **1.2.5** (2026-10-07): Match the header: real `DropdownStyle` fields, `float` constructors and `CreateDropdown()`, multi-selection and icon API, list-view popup; removed the nonexistent DropdownStyles presets, DropdownBuilder, CreateAutoDropdown and shadow fields
 - **1.2.4** (2025-01-17): Popup rendering support

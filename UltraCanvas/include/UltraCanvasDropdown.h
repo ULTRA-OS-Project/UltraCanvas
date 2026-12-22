@@ -1,5 +1,7 @@
 // include/UltraCanvasDropdown.h
 // Interactive dropdown/combobox component with icon support and multi-selection
+// Version: 1.10.0 - 2026-12-22 - a text the button has no room for ends in "…" instead of being cut
+//                  through a letter: a button given less than its items need (a narrow toolbar)
 // Version: 1.9.0 - 2026-12-15 - an item's picture from memory (DropdownItem::picture) in a box as
 //                  wide as it needs (DropdownStyle::iconWidth), and a list of pictures alone
 //                  (DropdownStyle::listShowsText): a line style, an arrowhead, a colour ramp
@@ -30,7 +32,7 @@
 //                  the list in a popup (the numbers from 1.0.1 on were given afterwards,
 //                  from the framework changelog)
 // Uses ListView popup for rendering dropdown items
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-22
 #pragma once
 
 #include "UltraCanvasUIElement.h"
@@ -382,6 +384,9 @@ namespace UltraCanvas {
         // items, the placeholder and the style's font as they change. Off by
         // default: the width is the one set. Turning it off goes back to the
         // declared width.
+        // In a flex row that can run out of room it may still give way: with
+        // SetFlexShrink above 0 and a boxConstraints minWidth it narrows to
+        // that, its text ending in "…"; the open list shows every item whole.
         void SetFitWidthToItems(bool fit);
         bool GetFitWidthToItems() const { return fitWidthToItems; }
 

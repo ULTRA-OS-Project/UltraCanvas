@@ -1,3 +1,110 @@
+#### 2026-12-22 *0.9.737*
+- **UltraCanvasRichTextEdit: column widths of a table by dragging.** The
+  lines between the columns, and the table's right edge, can be dragged with
+  the mouse: a left-right arrow over them, the columns following live, one
+  undo step, Escape to take it back; a line inside a merged cell is none, and
+  a read-only view drags nothing. `SetTableColumnWidths`,
+  `GetLaidOutColumnWidths`, `GetColumnLineAt`.
+- **UltraCanvasRichTextEdit: a table's lines, designs and fills.**
+  `GetCellBorders` / `SetCellBorders` / `RestyleCellBorders` and
+  `SetCellShading` for the selected cells, their rows, their columns or the
+  whole table (`RichTableScope`); `ApplyTableDesign` with eight ready-made
+  looks (`RichTableDesigns`), and `InsertTable(rows, columns, design)`. A line
+  between two cells is changed on both; a row or a column added at the edge
+  keeps the table's frame round it.
+- **A table on the view's own grid is drawn as one grid.** Its rows were
+  boxes with a gap between them; they abut now, and each line is drawn once.
+- **New: UltraCanvasTableFormatBox**, those table tools in one box - for a
+  tool panel, or as a popup under a button. See
+  `Docs/UltraCanvas/UltraCanvasTableFormatBox.md`; test: `TableFormatBoxTest`.
+- **Tables saved from the editor keep their width and look in other
+  programs.** In .docx a table as wide as the text shrank to its words when
+  it was opened in Word or LibreOffice, and its header row was always bold;
+  in .odt the line between two cells was drawn twice as thick as set (the
+  tables are now written with `table:border-model="collapsing"`); in HTML the
+  width, the columns' shares and the header's own look are written too.
+- **UltraCanvasSegmentedControl: captions that shrink to fit.**
+  `SegmentedControlStyle::minFontSize`: captions too wide for the control are
+  drawn smaller before they are shortened with an ellipsis.
+- **Numbered lists: the format is the level's.** `SetListMarker` on an item
+  changes the whole list's level, not that one item.
+
+#### 2026-12-22 *0.9.736*
+- **The Linux package has the applications the Windows one has.** EmailCleaner,
+  UltraCleaner, UltraDesktop, UltraOffice, UltraSnip, UltraSocial, UltraStore
+  and UltraVideo were built by every run and left out: `package-linux.sh`
+  packages a list of names, and the list did not have them.
+- **The packages have one name on every platform.** `UCDemo-Windows-<version>-<arch>`
+  and `UCDemo-MacOS-<version>-<arch>` are `UltraCanvas-Windows-<version>-<arch>`
+  and `UltraCanvas-MacOS-<version>-<arch>` now, beside
+  `UltraCanvas-Linux-<version>-<arch>`: the CI artifacts, the Windows ZIP and
+  the folder in it, the macOS disk image.
+- **The Linux artifact is the `.tar.gz` itself.** GitHub wrapped it in a `.zip`;
+  it is uploaded as it is (`actions/upload-artifact@v7`, `archive: false`).
+- **CI no longer builds UltraMail on its own.** The store packages
+  (`UltraMail-store-*`, UltraMail on the runtime), the Windows installer
+  (`UltraMail-Setup-*`, with its signing job, its place in the GitHub release
+  and its upload to `start.ultraos.eu/pub/apps/UltraMail/`) and the macOS disk
+  image (`UltraMail-MacOS-*`) are gone. UltraMail is in the suite's package on
+  every platform, and `scripts/package-store-app.sh UltraMail` still cuts it out
+  of that. The runtime for the store (`UltraCanvas-runtime-store-*`) is built as
+  before.
+- **UltraIM says when someone was last online.** `UltraIMContact`,
+  `UltraIMConversation` and the `PresenceChange` event carry `lastSeenMs`,
+  filled by ChatCube Direct (from ChatCube relay 1.7.0), Telegram
+  (`was_online`) and Matrix (`last_active_ago`). `UltraIM_SetLastSeenShared`
+  says whether others are told the owner's, `UltraIMAccountProfile::
+  lastSeenSupported` and `lastSeenShared` how that stands. The provider modules'
+  ABI is 16: a module built before has to be built again.
+- **ChatCube relay 1.7.0** keeps when a user's last device disconnected and
+  sends it with their presence, unless the user turned it off - then it keeps
+  none (`share_last_seen` in `PUT /v1/profile`; database version 6).
+- **ChatCube Direct tells a presence that changed while the relay's socket was
+  closed.** The contacts were read again when it opened, but nobody was told
+  what had changed.
+
+#### 2026-12-22 *0.9.735*
+- **Filer: a file list read on a worker thread.** `UpdateFileList(entries)`
+  puts entries on display that were read beforehand with the now public,
+  static `StatEntryForPath(path, entry)`, without looking them up on the UI
+  thread again, and keeps the scroll position, the selection and the
+  thumbnails; `ShowFileList()` starts anew. `ActivateSelectedEntry()` opens
+  the selected entry as a double-click does.
+- **Dropdown: a button narrower than its text ends it in "…"** instead of
+  clipping it in the middle of a letter - one in a toolbar that may shrink
+  (`FlexShrink` with a `minWidth`), `SetFitWidthToItems` included.
+- **Windows: asking for the system's recent files again is cheap.**
+  `UltraCanvasFileLoader::ListSystemRecentFiles()` opened every shortcut of
+  the Recent folder on every call; it now keeps what each one points at and
+  reads only those written since.
+
+#### 2026-12-22 *0.9.734*
+- **Cut, Copy, Paste and Select All where a text field is right-clicked, or a
+  finger rests on it.** A single-line text field had no menu at all, and an
+  editable text area only its spelling suggestions, so on a phone - which has
+  no Ctrl key - nothing could be pasted into a field, and a word selected with
+  a double tap could not be copied. Both now open a menu with the four
+  commands; what cannot be done now is dimmed, a read-only field offers no Cut
+  or Paste, a password field no Cut or Copy. A program with a menu of its own
+  (`onContextMenu`) keeps it, and `SetEditContextMenu(false)` turns this one
+  off.
+  - **On iOS it is Apple's own edit menu**, so pasting text copied in another
+    app does not ask *Allow Paste* first. On an iPad's keyboard Cmd+X, Cmd+C,
+    Cmd+V and Cmd+A work in a field; they did nothing before.
+  - On iOS the keyboard no longer goes down when text is selected in a
+    single-line field.
+  - A finger resting on the selected text no longer drops the selection; a tap
+    on it still does. The tremor of a resting finger selects nothing.
+  - A finger that rested on a field at the bottom of the screen got no menu
+    when its press raised the keyboard, which moved the field away from it. A
+    hold now goes to what was pressed, wherever it is by then.
+  - A right-click on a text field no longer moves the caret as a left click
+    does when it lands on the selection.
+  - In a list whose text is being selected with a finger
+    (`claimsTouchDragInCell`), a finger that rests before it drags goes on
+    selecting instead of opening the row's menu.
+  - `UltraCanvasEditMenu.h` gives a text element of your own the same menu.
+
 #### 2026-12-22 *0.9.733*
 - **UltraIM gives reactions.** `UltraIM_SetReaction` gives an emoji reaction
   or takes it back, `UltraIM_FetchReactionChoices` lists the emoji a message

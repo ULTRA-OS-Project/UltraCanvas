@@ -5,6 +5,8 @@
 // tinyxml2 with the conventional ODF namespace prefixes (office:, text:,
 // style:, fo:, draw:, table:, xlink:) — the same approach as the existing
 // ODS spreadsheet loader.
+// Version: 1.18.0 - tables are written with a collapsing border model: the line between two cells is one line,
+//                   not one of each cell beside the other
 // Version: 1.17.0 - a regular word in a heading (notBold) is written as fo:font-weight="normal" and read back so
 // Version: 1.16.1 - a cell shaded in a table on the view's own grid keeps its fill (fo:background-color)
 // Version: 1.16.0 - an OpenDocument text template (.ott) is written as one: its template media type
@@ -37,7 +39,7 @@
 // Version: 1.3.0 - fo:letter-spacing: a run's (and a named text style's) letter spacing, read
 //                  and written
 // Version: 1.2.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
@@ -4235,10 +4237,12 @@ private:
         }
         if (columnCount == 0) return;
         xml << "<table:table table:name=\"Table" << tableNumber << "\"";
-        // Width and placement, when the table has its own.
+        // Width and placement, when the table has its own; and neighbouring
+        // cells share one line, as the view draws them. Without that an
+        // application draws the line of each cell, twice as thick between two.
+        const std::string name = "Table" + std::to_string(tableNumber);
+        std::ostringstream props;
         if (block.tableWidthPt > 0.0f || block.tableWidthPercent > 0.0f) {
-            const std::string name = "Table" + std::to_string(tableNumber);
-            std::ostringstream props;
             if (block.tableWidthPt > 0.0f) props << " style:width=\"" << Pt(block.tableWidthPt) << "\"";
             else props << " style:rel-width=\"" << std::to_string(std::lround(block.tableWidthPercent)) << "%\"";
             const char* align = block.tableAlign == RichTextAlign::Center ? "center"
@@ -4249,10 +4253,13 @@ private:
             }
             if (block.spaceBeforePt >= 0.0f) props << " fo:margin-top=\"" << Pt(block.spaceBeforePt) << "\"";
             if (block.spaceAfterPt >= 0.0f) props << " fo:margin-bottom=\"" << Pt(block.spaceAfterPt) << "\"";
-            columnStyles_ += "<style:style style:name=\"" + name + "\" style:family=\"table\">"
-                             "<style:table-properties" + props.str() + "/></style:style>\n";
-            xml << " table:style-name=\"" << name << "\"";
+        } else {
+            props << " table:align=\"margins\"";
         }
+        props << " table:border-model=\"collapsing\"";
+        columnStyles_ += "<style:style style:name=\"" + name + "\" style:family=\"table\">"
+                         "<style:table-properties" + props.str() + "/></style:style>\n";
+        xml << " table:style-name=\"" << name << "\"";
         xml << ">\n";
         // Known proportions become relative column widths ("1234*"), each in
         // an automatic column style; otherwise the columns share equally.
@@ -4261,12 +4268,12 @@ private:
         for (float w : widths) totalWidth += std::max(0.0f, w);
         if (widths.size() == columnCount && totalWidth > 0.0f) {
             for (size_t c = 0; c < columnCount; ++c) {
-                const std::string name = "Table" + std::to_string(tableNumber) + ".C" + std::to_string(c + 1);
+                const std::string column = name + ".C" + std::to_string(c + 1);
                 const long relative = std::max(1L, std::lround(10000.0f * widths[c] / totalWidth));
-                columnStyles_ += "<style:style style:name=\"" + name + "\" style:family=\"table-column\">"
+                columnStyles_ += "<style:style style:name=\"" + column + "\" style:family=\"table-column\">"
                                  "<style:table-column-properties style:rel-column-width=\""
                                + std::to_string(relative) + "*\"/></style:style>\n";
-                xml << "<table:table-column table:style-name=\"" << name << "\"/>\n";
+                xml << "<table:table-column table:style-name=\"" << column << "\"/>\n";
             }
         } else {
             xml << "<table:table-column table:number-columns-repeated=\"" << columnCount << "\"/>\n";
@@ -4283,11 +4290,11 @@ private:
             rowNumber++;
             if (row.heightPt > 0.0f) {
                 // The row's height, in an automatic row style.
-                const std::string name = "Table" + std::to_string(tableNumber) + ".R" + std::to_string(rowNumber);
-                columnStyles_ += "<style:style style:name=\"" + name + "\" style:family=\"table-row\">"
+                const std::string rowStyle = name + ".R" + std::to_string(rowNumber);
+                columnStyles_ += "<style:style style:name=\"" + rowStyle + "\" style:family=\"table-row\">"
                                  "<style:table-row-properties style:" + (row.heightExact ? "row-height" : "min-row-height")
                                + "=\"" + Pt(row.heightPt) + "\"/></style:style>\n";
-                xml << "<table:table-row table:style-name=\"" << name << "\">";
+                xml << "<table:table-row table:style-name=\"" << rowStyle << "\">";
             } else {
                 xml << "<table:table-row>";
             }
