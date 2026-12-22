@@ -15,6 +15,7 @@
 //   | Messages       |                                                    |
 //   |   Sending      |                                                    |
 //   |   Typing       | | notes: what the choice is about                  |
+//   |   Last online  |                                                    |
 //   | Handling       |                                                    |
 //   |   Transfer images                                                   |
 //   |   Video previews                                                    |
@@ -32,13 +33,14 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.1.6 - Messages > Last online: whether others see when the owner was last online
 // Version: 0.1.5 - Handling > Video previews
 // Version: 0.1.4 - Handling > Transfer images
 // Version: 0.1.3 - Display > Mouse pointer magnification glass
 // Version: 0.1.2 - General > Startup: manually, or when the computer starts
 // Version: 0.1.1 - the look applies at once too
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -71,6 +73,11 @@ public:
         std::function<std::string()> myId;                          // the ChatCube ID ("" signed out)
         std::function<void()> copyMyId;
         std::function<void(const std::string& providerId)> signOut;
+        // Whether others see when the owner was last online: kept by the relay,
+        // not in the settings file. Asked (`reached`: the relay answered;
+        // `supported`: it has the switch) and changed ("" done, else why not).
+        std::function<void(std::function<void(bool reached, bool supported, bool shared)> onAnswer)> fetchLastSeen;
+        std::function<void(bool shared, std::function<void(const std::string& error)> onAnswer)> shareLastSeen;
     };
 
     ChatCubeSettingsWindow(Settings& settings, std::string version, std::string dataFolder, Hooks hooks);

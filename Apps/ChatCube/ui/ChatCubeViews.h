@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.29 - PresenceWord, PresenceColor, LastOnlineText; SetPresence takes when they were last online
 // Version: 0.2.28 - MessageListView::onHeightChanged: more or less room for the messages
 // Version: 0.2.27 - reactions given from here: the pill under a point (ReactionAt), our own ones in the
 //                   accent; MessageAction::React; ColourEmoji
@@ -77,10 +78,20 @@
 
 namespace ChatCube {
 
+struct Look;            // ChatCubeTheme.h
+
 // "14:05" / "21.10.2026" in local time - or "2:05 PM" / "2026-10-21" /
 // "10/21/2026", as SetDateTimeStyle last said (Settings: Time & date).
 std::string FormatTime(int64_t timestampMs);
 std::string FormatDate(int64_t timestampMs);
+// "online", "away", "do not disturb", "offline"; "" where the network does not say.
+std::string PresenceWord(UltraIMPresence presence);
+// The colour of its dot.
+UltraCanvas::Color PresenceColor(UltraIMPresence presence, const Look& look);
+// When someone was last online, in words: "Today at 14:05", "Yesterday at
+// 14:05", "17.12.2026 at 12:31"; that they are online now; or that it is not
+// known - not said by their network, or kept to themselves.
+std::string LastOnlineText(UltraIMPresence presence, int64_t lastSeenMs);
 void SetDateTimeStyle(bool clock24, DateStyle dateStyle);
 // Whether a file is a video clip - MP4 / QuickTime or WebM / Matroska - by
 // its first bytes, whatever its name: a preview picture a network gives
@@ -492,7 +503,7 @@ public:
     // the filter keeps it out of the rows).
     int Upsert(const UltraIMConversation& conversation);
     bool Remove(const std::string& conversationId);
-    void SetPresence(const std::string& contactId, UltraIMPresence presence);
+    void SetPresence(const std::string& contactId, UltraIMPresence presence, int64_t lastSeenMs);
     // Who is typing in a conversation, in words ("typing…", "Anna is
     // typing…"), shown in its row in place of the last message; "" clears it.
     void SetTyping(const std::string& conversationId, const std::string& text);

@@ -11,8 +11,9 @@
 //   │ [Save]  [Make private]                          status               │
 //   └──────────────────────────────────────────────────────────────────────┘
 //   ┌ Members (12) ─────────────────────────────── [Add members] ──────────┐
-//   │ You (owner)                                                         │
-//   │ Bob Smith                              [Message] [Remove] [Block]    │
+//   │ [ Search members                                                   ] │
+//   │ You (owner)                                                        ▲ │
+//   │ Bob Smith                              [Message] [Remove] [Block]  ▼ │
 //   └──────────────────────────────────────────────────────────────────────┘
 //   ┌ Blocked (1) ─────────────────────────────────────────────────────────┐
 //   │ Eve                                                       [Unblock]  │
@@ -27,8 +28,12 @@
 // first (remove, block, leave, add) are the main window's, through the
 // callbacks; the window follows the group as it changes (Update).
 //
+// The members scroll in a box of their own, as tall as the window leaves
+// room for, and the words typed over them leave those whose name has them.
+//
+// Version: 0.2.0 - the members scroll in their card and are found by name; the title keeps its height
 // Version: 0.1.0
-// Last Modified: 2026-11-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -38,6 +43,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace UltraCanvas {
 class UltraCanvasButton;
@@ -84,9 +90,14 @@ private:
     void Build(UltraCanvas::UltraCanvasWindowBase* host);
     void Fill();
     void FillMembers();
+    // The rows whose name has the words typed in the search field; the box
+    // as tall as they are, or as the window leaves it.
+    void FilterMembers();
     void Save();
     void Unblock(const std::string& memberId, const std::string& name);
     void SetStatus(const std::string& text);
+    // The row under the description, gone while it has nothing in it.
+    void ShowActions();
     std::string ProviderId() const;
     bool CanEdit() const;
     bool IsOwner() const;
@@ -103,12 +114,21 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> descriptionField_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea>  description_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     editNote_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> actions_;        // Save, Make public, the status
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    save_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    publicButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     status_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     membersHeading_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    addMembers_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> membersCard_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> memberSearch_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     memberNote_;     // nobody found, or not all are listed
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> members_;
+    struct MemberRow {
+        std::string words;      // what the search looks in: the name, its case folded
+        std::shared_ptr<UltraCanvas::UltraCanvasContainer> row;
+    };
+    std::vector<MemberRow> memberRows_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> blockedCard_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     blockedHeading_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> blocked_;
