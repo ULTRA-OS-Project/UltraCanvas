@@ -79,7 +79,7 @@
 
 **UltraCanvasTextInput** is an advanced text input component within the UltraCanvas Framework that provides comprehensive text editing capabilities with validation, formatting, and feedback systems. It supports multiple input types, real-time validation, custom formatting, undo/redo functionality, and extensive customization options. It is a single-line field; for multi-line text use `UltraCanvasTextArea`.
 
-**Version:** 1.17.0  
+**Version:** 1.18.0  
 **Last Modified:** 2026-12-22  
 **Author:** UltraCanvas Framework
 
@@ -1149,7 +1149,7 @@ bool AcceptsFocus() const override { return true; }
 
 ## Version History
 
-- **1.17.0** (2026-12-22): `SetCompletionHint`, `SetTextMarks`, `GetTextPositionAt` and `onRightClick`
+- **1.18.0** (2026-12-22): `SetCompletionHint`, `SetTextMarks`, `GetTextPositionAt` and `onRightClick`
 - **1.5.0** (2026-12-02): `GetAccessibleTextInterface()` - the text, caret, selection and character boxes for a screen reader (none in password mode), and the events when they change
 - **1.4.0** (2026-10-07): `SetFormatter` keeps a placeholder you set and fills an empty one; the rules a type adds are replaced when the type changes; losing the focus validates; one key press is one undo step; float geometry for every factory and the builder; when to use `unformatFunction`
 - **1.3.1** (2026-10-07): Matched the API to the header: constructors, validation and formatter members, callbacks, builder; removed members that do not exist (Multiline type, auto-complete setters, history settings)
