@@ -1,4 +1,7 @@
 // UltraCanvas/Plugins/UltraNet/jmap/JmapPlugin.cpp
+// Version: 0.4.0 - CreateFolder / DeleteFolder (Mailbox/set): both reported
+//                  "not implemented", so no folder could be added to, or
+//                  deleted from, a JMAP account
 // Version: 0.3.1 - every entry point is guarded: an exception becomes a
 //                  PluginError result instead of ending the process
 // Version: 0.3.0 (Phase 3 — push: WatchMailbox / StopWatching over the
@@ -10,7 +13,8 @@
 // JMAP (RFC 8620/8621) plug-in. Implements the IMailboxProtocolPlugin surface
 // — folder listing, mailbox status, envelope sync, raw-message fetch, the
 // legacy bulk FetchMessages, keyword and mailbox changes, blob upload with
-// Email/import, destroy, and sending through EmailSubmission — over the
+// Email/import, destroy, making and removing folders, and sending through
+// EmailSubmission — over the
 // UltraNet_Http* core API (no libcurl code of its own; connection pooling,
 // TLS policy, proxies and timeouts come from the core) - and push: a watch
 // (WatchMailbox) holds the session's event source open (UltraNet_SseStreamAsync)
@@ -153,7 +157,7 @@ UltraNetResult MapHttpFailure(const UltraNetResult& r, const UltraNetResponse& r
 class JmapPlugin : public IMailboxProtocolPlugin {
 public:
     std::string GetName() const override    { return "UltraNet-JMAP"; }
-    std::string GetVersion() const override { return "0.3.0"; }
+    std::string GetVersion() const override { return "0.4.0"; }
     std::vector<std::string> GetSupportedSchemes() const override { return {"jmap"}; }
     UltraNetResult Initialize(const UltraNetConfig&) override { return UltraNetResult::Ok(); }
     void Shutdown() override {
@@ -720,7 +724,95 @@ public:
         });
     }
 
+    // A folder made with Mailbox/set. `folder` is a path as ListFolders names
+    // them: plain UTF-8, "/" between the levels, all but the last there already.
+    UltraNetResult CreateFolder(const std::string& serverUrl, const std::string& folder,
+                                const UltraNetMailOptions& options) override {
+        return Guarded("CreateFolder", [&]() -> UltraNetResult {
+            std::string parentPath, name;
+            SplitFolderPath(folder, parentPath, name);
+            if (name.empty())
+                return UltraNetResult::Error(UltraNetResultCode::InvalidState,
+                                             "The folder has no name.");
+            JmapSession session;
+            std::string user, pass;
+            UltraNetResult r = GetSession(serverUrl, options, session, user, pass);
+            if (!r) return r;
+            std::string parentId;
+            if (!parentPath.empty()) {
+                std::vector<JmapMailbox> mailboxes;
+                r = GetMailboxes(session, options, user, pass, mailboxes);
+                if (!r) return r;
+                const JmapMailbox* parent = FindMailboxByPath(mailboxes, parentPath);
+                if (!parent) return UltraNetResult::Error(UltraNetResultCode::NotFound,
+                                                          "no such mailbox: " + parentPath);
+                parentId = parent->id;
+            }
+            std::string body;
+            r = ApiPost(session, options, user, pass,
+                        BuildMailboxCreateRequest(session.accountId, "f", name, parentId), body);
+            if (!r) return r;
+            json args;
+            std::string err;
+            if (!FindMethodResponse(body, "Mailbox/set", args, err))
+                return MailboxSetError(err);
+            if (SetErrorFor(args, "notCreated", "f", err)) return MailboxSetError(err);
+            if (CreatedId(args, "f").empty())
+                return UltraNetResult::Error(UltraNetResultCode::PluginError,
+                                             "Mailbox/set reported nothing created");
+            return UltraNetResult::Ok();
+        });
+    }
+
+    // A folder removed with the mail in it. The server refuses one that has
+    // folders below it (mailboxHasChild), as IMAP servers do.
+    UltraNetResult DeleteFolder(const std::string& serverUrl, const std::string& folder,
+                                const UltraNetMailOptions& options) override {
+        return Guarded("DeleteFolder", [&]() -> UltraNetResult {
+            JmapSession session;
+            std::string user, pass;
+            UltraNetResult r = GetSession(serverUrl, options, session, user, pass);
+            if (!r) return r;
+            std::vector<JmapMailbox> mailboxes;
+            r = GetMailboxes(session, options, user, pass, mailboxes);
+            if (!r) return r;
+            const JmapMailbox* box = FindMailboxByPath(mailboxes, folder);
+            if (!box) return UltraNetResult::Error(UltraNetResultCode::NotFound,
+                                                   "no such mailbox: " + folder);
+            // An empty path and "INBOX" find the inbox too.
+            if (box->role == "inbox")
+                return UltraNetResult::Error(UltraNetResultCode::AccessDenied,
+                                             "The inbox cannot be deleted.");
+            std::string body;
+            r = ApiPost(session, options, user, pass,
+                        BuildMailboxDestroyRequest(session.accountId, box->id), body);
+            if (!r) return r;
+            json args;
+            std::string err;
+            if (!FindMethodResponse(body, "Mailbox/set", args, err))
+                return MailboxSetError(err);
+            // Already gone is as good as destroyed.
+            if (SetErrorFor(args, "notDestroyed", box->id, err) && err.rfind("notFound", 0) != 0)
+                return MailboxSetError(err);
+            // A folder made later under the same name is another one: its
+            // messages must not be looked up in this one's map.
+            std::lock_guard<std::mutex> lock(mutex_);
+            uidMaps_.erase(UidKey(session, folder));
+            return UltraNetResult::Ok();
+        });
+    }
+
 private:
+    // Why Mailbox/set refused: `err` is the SetError as SetErrorFor and
+    // FindMethodResponse give it, "<type>[: <description>]".
+    static UltraNetResult MailboxSetError(const std::string& err) {
+        const std::string type = err.substr(0, err.find(':'));
+        UltraNetResultCode code = UltraNetResultCode::PluginError;
+        if (type == "forbidden" || type == "accountReadOnly") code = UltraNetResultCode::AccessDenied;
+        else if (type == "notFound") code = UltraNetResultCode::NotFound;
+        return UltraNetResult::Error(code, "Mailbox/set: " + err);
+    }
+
     // One open event-source stream.
     struct Watch {
         std::string accountId;
