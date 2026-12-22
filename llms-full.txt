@@ -2405,6 +2405,16 @@ UltraAI's `ISpeechToText`: `RegisterUltraAISpeechTranscription()` in
 `UltraAI_UI`, a video's sound taken out with VideoFX; `GetSpeechTranscriber`
 for the one before). UltraClipboard's *Extract text* uses it.
 
+The system's own list of recently used files, both ways:
+`UltraCanvasFileLoader::NotifyRecentFile(path)` adds to it (the file dialogs
+do, for what they return), and `ListSystemRecentFiles(maxItems)` reads it -
+`SystemRecentFile` entries (path, last used, folder or file), newest first,
+of what was used in any program: the Recent folder's shortcuts on Windows,
+`recently-used.xbel` on Linux, Spotlight's "last used" on macOS, empty on
+Android, iOS and in the browser. Blocking, so called on a worker thread; the
+entries are not checked against the disk. UltraFiler's History view merges it
+with its own record.
+
 ### **4. Plug-ins for File Types**
 
 Per-format plug-ins under `UltraCanvas/Plugins/` (Charts, Diagrams, Text,
@@ -4896,132 +4906,57 @@ there whatever is installed.
 ### Smart Home module
 
 The engine, the public API and the dashboard widgets need nothing beyond the
-core. Each protocol backend is a separate CMake option and **every one is OFF
-by default**, so a default build of this module still pulls in no third party.
-Turning one on requires its vendor SDK to be installed; CMake fails at
-configure time naming what is missing.
+core. Each protocol backend is a separate CMake option, and **all five are ON
+by default**: none needs a third party. Matter's controller stack and its
+crypto, Thread's border-router discovery over mDNS, ASH/EZSP for Zigbee, the
+Z-Wave Serial API and KNXnet/IP are all implemented in-tree, so a default
+build of this module pulls in no third party at all.
 
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
 | Engine, public API, dashboard widgets | (core only) | (core only) | (core only) |
-| Matter backend (`ULTRACANVAS_SMARTHOME_MATTER`, default OFF) | a **built** connectedhomeip (Apache 2; brings its own mbedTLS), packaged by `SmartHome/scripts/package-chip.sh` — recipe below | same | not tried (the SDK's Linux platform layer) |
-| Thread backend (`ULTRACANVAS_SMARTHOME_THREAD`, default OFF) | a **built** OpenThread, `OT_PLATFORM=posix` (BSD 3-Clause; brings its own mbedTLS) — recipe below | same | not tried (OpenThread's POSIX layer) |
-| Zigbee backend (`ULTRACANVAS_SMARTHOME_ZIGBEE`, default OFF) | (core only) — ASH and EZSP implemented in-tree; needs a serial NCP at run time | same | same |
-| Z-Wave backend (`ULTRACANVAS_SMARTHOME_ZWAVE`, default OFF) | OpenZWave 1.6 (**LGPL 2.1**, `libopenzwave1.6-dev`, **linked dynamically**) | OpenZWave 1.6 | OpenZWave 1.6 |
-| KNX backend (`ULTRACANVAS_SMARTHOME_KNX`, default OFF) | (core only) — KNXnet/IP over sockets; **builds today** | (core only) | (core only) |
+| Matter backend (`ULTRACANVAS_SMARTHOME_MATTER`, default ON) | (core only) — controller, PASE/CASE, Interaction Model and crypto (SHA-256, HKDF, PBKDF2, AES-CCM, P-256) in-tree under `SmartHome/protocols/Matter/stack/`; needs devices on the home's IP network at run time | (core only) | `bcrypt` (system; random numbers) |
+| Thread backend (`ULTRACANVAS_SMARTHOME_THREAD`, default ON) | (core only) — finds the home's Thread border routers over mDNS (`SmartHome/protocols/Shared/`); its devices are reached as Matter devices | (core only) | (core only) |
+| Zigbee backend (`ULTRACANVAS_SMARTHOME_ZIGBEE`, default ON) | (core only) — ASH and EZSP implemented in-tree; needs a serial NCP at run time | same | same |
+| Z-Wave backend (`ULTRACANVAS_SMARTHOME_ZWAVE`, default ON) | (core only) — the controller's Serial API and S0/S2 security (AES, CMAC, CCM, X25519; uses the Matter stack's random numbers) implemented in-tree; needs a Z-Wave USB stick at run time | (core only) | `advapi32` (system; lists the COM ports), `bcrypt` (system; random numbers) |
+| KNX backend (`ULTRACANVAS_SMARTHOME_KNX`, default ON) | (core only) — KNXnet/IP over sockets; a gateway counts as there once one answers a search at start | (core only) | (core only) |
 
-> **mbedTLS, not OpenSSL.** Matter's device attestation and OpenThread's
-> commissioner both need X.509 and ECDSA on P-256. Neither asks UltraCrypt for
-> it — connectedhomeip carries its own attestation credentials provider — so the
-> question is only which backend those SDKs are built against. mbedTLS is what
-> both default to, so they share one stack; it is ~1 MB static against OpenSSL's
-> ~4–5 MB; and OpenSSL is linked only on Linux and Android today, so it would be
-> a *new* dependency on Windows and macOS. libsodium was never a candidate here:
-> it has no P-256 and no X.509, so UltraCrypt's 2026-08-10 backend ruling is
-> untouched by this.
+> **No connectedhomeip, OpenThread or mbedTLS any more.** The Matter backend
+> used to link a built connectedhomeip and the Thread backend OpenThread, both
+> with their own mbedTLS, and both were OFF by default because neither SDK is
+> packaged. Matter is now a controller written from the specification on the
+> framework's own sockets, and its public-key crypto (P-256 ECDSA and ECDH,
+> the X.509 its device attestation needs) is in `MatterCrypto.cpp`, checked
+> against published test vectors (`SmartHomeMatterCrypto`) and, end to end,
+> against matter.js. UltraCrypt is not involved: it stays on libsodium, which
+> has no P-256.
 
-> **Z-Wave is LGPL, and the link is enforced.** OpenZWave is LGPL 2.1, unlike
-> everything else in this table, and its packages ship `libopenzwave.a`
-> *alongside* `libopenzwave.so` — so a plain `-lopenzwave` can quietly pull the
-> archive in and carry the relinking obligation into the binary. CMake asks for
-> the shared object by name and refuses to configure if only the static one is
-> present. `SmartHome/tests/ZWaveLinkTest.cpp` is the runtime half; after any
-> change to how this is linked, check:
->
-> ```
-> ldd  <binary> | grep openzwave           # must list libopenzwave.so
-> nm -C <binary> | grep " T OpenZWave::"   # must be empty
-> ```
+> **What the Matter backend reaches.** Devices already on the home's IP
+> network: ones that joined it over Wi-Fi or Ethernet, Thread devices behind a
+> border router, and any device shared from another Matter app (which opens a
+> pairing window for exactly this). Devices that still need their Wi-Fi or
+> Thread credentials over Bluetooth are not reached. Device attestation is
+> checked all the way up to a Matter root (PAA) from the official list, which
+> is built into the program (`MatterTrustStoreData.cpp`, generated by
+> `scripts/generate_matter_trust_store.py` from connectedhomeip's mirror of
+> the CSA Distributed Compliance Ledger); the certification declaration is
+> checked against the CSA's signing keys the same way.
+> The controller's fabric - its keys and the devices on it - is kept in
+> `matter-fabric.bin` in the SmartHome data directory, readable by its owner
+> only.
 
-> **Building OpenThread for the Thread backend.** OpenThread is not packaged
-> and does not install (`cmake --install` yields one binary and no headers or
-> archives), so a host links against its build tree. This is the build that
-> the backend was verified against (checkout `f34c5e5`, 2026-09):
+> **Z-Wave no longer uses OpenZWave.** It was the one LGPL component here; the
+> backend now speaks the controller's Serial API itself
+> (`SmartHome/protocols/ZWave/serialapi/`), so nothing is linked for it and
+> there is no relinking obligation to watch.
 >
-> ```
-> git clone https://github.com/openthread/openthread.git
-> cd openthread
-> git submodule update --init third_party/mbedtls/repo     # vendored mbedTLS
-> cmake -S . -B build -G Ninja -DOT_PLATFORM=posix \
->       -DOT_FTD=ON -DOT_MTD=OFF -DOT_RCP=OFF -DOT_UPTIME=ON \
->       -DOT_COMMISSIONER=ON -DOT_JOINER=ON -DOT_BORDER_ROUTER=ON \
->       -DOT_SRP_CLIENT=ON -DOT_DNS_CLIENT=ON -DOT_ECDSA=ON \
->       -DOT_PING_SENDER=ON -DOT_UDP_FORWARD=ON \
->       -DOT_DAEMON=OFF -DOT_APP_CLI=OFF -DOT_APP_NCP=OFF -DOT_APP_RCP=OFF \
->       -DOT_COMPILE_WARNING_AS_ERROR=OFF -DCMAKE_BUILD_TYPE=Release
-> cmake --build build
-> ```
->
-> Two of those switches are not obvious: `OT_UPTIME=ON`, because the posix
-> core config turns on uptime-prefixed logging and the build stops in
-> `log.cpp` without it; and `OT_RCP=OFF`, because the RCP-only library does
-> not compile under that same config and a host does not need it. The
-> mbedTLS submodule's own `framework` sub-submodule may fail to fetch; it is
-> not needed. Then point UltraCanvas at both trees:
->
-> ```
-> cmake -DULTRACANVAS_SMARTHOME_THREAD=ON \
->       -DOPENTHREAD_SOURCE_DIR=/path/to/openthread \
->       -DOPENTHREAD_BUILD_DIR=/path/to/openthread/build ..
-> ```
->
-> `SmartHome/tests/ThreadLinkTest.cpp` checks the link is real: the backend's
-> `GetHardwareInfo()` must carry `otGetVersionString()`'s answer. At run time
-> the backend needs a radio co-processor, named by a URL such as
-> `spinel+hdlc+uart:///dev/ttyACM0`; OpenThread's `otSysInit` exits the
-> process if that device is missing.
-
-> **Building connectedhomeip for the Matter backend.** The SDK's own
-> `bootstrap.sh` fetches its toolchain from CIPD (chrome-infra-packages),
-> and pigweed from googlesource; neither is reachable from every network,
-> so this is the route that worked without them (checkout of 2026-09-09,
-> Ubuntu 24.04):
->
-> ```
-> sudo apt install generate-ninja ninja-build              # gn, ninja
-> git clone --depth 1 https://github.com/project-chip/connectedhomeip.git chip
-> cd chip
-> # pigweed lives on googlesource; the GitHub mirror carries the same commits
-> git config submodule.third_party/pigweed/repo.url https://github.com/google/pigweed.git
-> git submodule update --init --depth 1 \
->     third_party/pigweed/repo third_party/nlassert/repo third_party/nlio/repo \
->     third_party/mbedtls/repo third_party/jsoncpp/repo third_party/perfetto/repo \
->     third_party/inipp/repo examples/common/QRCode/repo third_party/uriparser/repo \
->     third_party/editline/repo third_party/libwebsockets/repo
-> python3 -m venv ../chipvenv && . ../chipvenv/bin/activate
-> pip install -r scripts/setup/requirements.build.txt -c scripts/setup/constraints.txt requests
-> # bootstrap would have written this; for a gcc host build it only has to exist
-> touch build_overrides/pigweed_environment.gni
-> # the ZAP code generator, from its GitHub release (the tag without a suffix)
-> python3 scripts/tools/zap/zap_download.py --zap RELEASE --zap-version v2026.08.24 --extract-root ../zap
-> export ZAP_INSTALL_PATH=../zap/zap-v2026.08.24 PW_ENVSETUP_NO_CIPD=1
-> gn gen --root=examples/chip-tool out/host --args='chip_crypto="mbedtls" is_debug=false chip_build_tests=false'
-> ninja -C out/host chip-tool
-> # collect what chip-tool links into one archive + a link list
-> /path/to/UltraCanvas/SmartHome/scripts/package-chip.sh . out/host ../chip-package
-> ```
->
-> If `ninja` stops on a missing `third_party/.../repo/...` source, that
-> submodule is one this list does not name for your checkout; add it to the
-> `git submodule update` line. A submodule whose fetch was interrupted can be
-> left half-initialised — `rm -rf .git/modules/<name> third_party/<name>/repo`
-> and fetch it again. Then point UltraCanvas at the three directories:
->
-> ```
-> cmake -DULTRACANVAS_SMARTHOME_MATTER=ON \
->       -DCHIP_SOURCE_DIR=/path/to/chip \
->       -DCHIP_BUILD_DIR=/path/to/chip/out/host \
->       -DCHIP_PACKAGE_DIR=/path/to/chip-package ..
-> ```
->
-> The backend is compiled with chip-tool's project configuration
-> (`examples/chip-tool/include/CHIPProjectAppConfig.h`), because the packaged
-> objects were, and that configuration shapes the SDK's structures.
-> `SmartHome/tests/MatterLinkTest.cpp` checks the link is real. At run time
-> the controller needs a writable storage directory (its fabric and
-> credentials persist there), mDNS on the network, and — for Thread devices —
-> a Thread border router on the same LAN; Bluetooth commissioning goes
-> through BlueZ over D-Bus, which is why `gio`/`glib` appear on the link line.
+> **Z-Wave security is in-tree too.** S0 (door locks from before 2017) and S2
+> (Unauthenticated, Authenticated and Access Control, with the device's PIN
+> asked for at inclusion) are in `SmartHome/protocols/ZWave/security/`, checked
+> against RFC 4493, RFC 7748 and frames recorded from zwave-js
+> (`SmartHomeZWaveSecurity`). The network keys are kept in
+> `zwave-<home id>.keys` in the SmartHome data directory, readable by its
+> owner only.
 
 ### Ultra AI module
 
@@ -5271,7 +5206,7 @@ is the only place the whole framework is compiled for everyone:
 | Leg | Platform | What it also does |
 |---|---|---|
 | ubuntu-22.04, ubuntu-22.04-arm | Linux, x86_64 and arm64 (arm64 on main and with `ci:distro`), shared core | runs the unit tests, the multi-user database tests, installs the CMake package and builds `Tests/PackageConsumer` against it |
-| macos-15, macos-15-intel | Apple Silicon and Intel (Intel only with the `ci:intel` label, or a dispatch with `intel` set; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
+| macos-15, macos-15-intel | Apple Silicon and Intel (Intel only with the `ci:macos-intel` label, or a dispatch with `intel` set; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
 | windows-latest, windows-11-arm | MSYS2 CLANG64 and CLANGARM64 (ARM on release dispatches and with `ci:distro`) | packages the standalone zip and the installer (on ARM in release builds only) |
 | Android backend check | syntax check against the NDK | — |
 
@@ -5340,7 +5275,7 @@ looking.
 2. **The assistant edits, runs the check scripts, commits and pushes** to the
    PR branch. The `Stop` hook stops it from ending a turn with unpushed work.
 3. **CI builds and tests.** Three platforms (five or six with the `ci:distro` /
-   `ci:intel` labels), the checks, the package consumer.
+   `ci:macos-intel` labels), the checks, the package consumer.
    Ten to twenty-five minutes.
 4. **The assistant reads the result.** A red leg is its job: it reads the
    job log, reproduces what it can in the container, fixes and pushes. A
@@ -6002,6 +5937,17 @@ as the read-me inside the image says.
 `Docs/UltraCanvas/UltraCanvasMacBundle.md` explains the bundle layout, the
 `Info.plist`, icons, and how web locations and aliases are handled.
 
+**One application on its own, for a download page:**
+`./package-macos.sh --dmg --store-app <App>` (UltraMail, say) cuts the
+application out of the suite with a `Contents/Frameworks/` of its own and
+puts it in a disk image of its own beside the bundle,
+`dist-store-macos/<App>-MacOS-<version>-<arch>.dmg` (`-unsigned` with
+`--no-sign`); `<version>` is the application's own, from its changelog. Its
+user drags the one app to Applications. CI makes UltraMail's on every macOS
+row it builds and uploads it as the `UltraMail-MacOS-<arch>` artifact
+(`-unsigned` off a release build): arm64 always, x86_64 when the run builds
+the Intel row (the `ci:macos-intel` label, or a dispatch with `intel` set).
+
 An app runs on the oldest macOS that *all* of its binaries allow, and that
 includes the libraries in the suite's shared `Frameworks/`: macOS refuses to
 load a library built for a newer version than its own. Homebrew builds its
@@ -6064,6 +6010,65 @@ copy, because `windres` reads them from disk: the changelog fold on `main`
 runs `./set-version.sh` for the apps listed in it, and you run it yourself
 only after a hand-written top entry; the CMake configure warns when they are stale and
 `scripts/check_changelog.py` fails CI on it.
+
+**One application on its own, for a download page:**
+`scripts/package-store-app.sh <App> --installer` (UltraMail, say), run after
+`./package-win.sh` in the same shell (with NSIS, as for `--installer`), cuts
+the application out of `dist/` with exactly what it loads - its DLLs,
+plug-ins, the report window (UltraFeedback), the media - runs it from there,
+and builds `dist-store/<App>-Setup-Windows-<version>-<arch>.exe` from that
+folder (`Windows/Installer/UltraCanvasAppSetup.nsi`, through
+`scripts/build-windows-installer.sh --app <App>`), beside the store archive.
+`<version>` is the application's own, from its changelog. It installs for the
+current account into `%LOCALAPPDATA%\Programs\<Name>`, with one Start-menu
+entry and an *Apps & features* entry of its own, named and iconed after the
+app's desktop entry (`Apps/<App>/<App>.desktop`), and has nothing of the
+suite's desktop. Installed again over an earlier version, it runs that
+version's uninstaller first. Its uninstaller removes exactly its own files,
+and only the notification registrations of programs in its own folder. CI
+builds UltraMail's wherever a Windows row packages (x86_64 always, ARM on a
+release build), installs, updates and uninstalls it once, and uploads it as
+the `UltraMail-Setup-Windows-<arch>` artifact. A release build of `main`
+publishes it as well: it is attached to the GitHub release `v<version>`
+beside the SDKs, and put on the UltraOS server with them
+(`scripts/upload-sdk-website.sh --app UltraMail`, once `ULTRAOS_SFTP_HOST`
+is set). There the newest version keeps a name that never changes, the link
+for a download page:
+`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`
+(`-arm64.exe` once a release dispatch has built the ARM row). Each version
+stays in `apps/UltraMail/<version>/`, with a `SHA256SUMS`.
+
+Windows SmartScreen warns about an unsigned download, and about one signed
+with the self-signed certificate of `SignUltraDemo.ps1`. So before a release
+or the website gets the installer, the `sign-ultramail` job of
+`.github/workflows/build.yml` signs it with **Azure Artifact Signing** (the
+service Microsoft called Trusted Signing until 2025). The job runs on an x64
+runner, because the signing action does not run on Windows ARM; it signs the
+arm64 installer from there too. Set up once, in the Azure portal: an Artifact
+Signing account, the company's identity validation, a *Public Trust*
+certificate profile, and an app registration with the *Artifact Signing
+Certificate Profile Signer* role on the account. The app registration needs
+a federated credential for GitHub Actions on this repository's `main` branch
+(`repo:ULTRA-OS-Project/UltraCanvas:ref:refs/heads/main`), so no client
+secret is stored. Then, in the repository's *Settings > Secrets and
+variables > Actions*, each as a variable or a secret:
+
+| Setting | What it is |
+|---|---|
+| `AZURE_SIGNING_ENDPOINT` | the signing account's regional endpoint, `https://<region>.codesigning.azure.net/` |
+| `AZURE_SIGNING_ACCOUNT` | the Artifact Signing account's name |
+| `AZURE_SIGNING_PROFILE` | its Public Trust certificate profile's name |
+| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | the app registration, its tenant, the subscription |
+
+Until `AZURE_SIGNING_ENDPOINT` is set, the installer is published unsigned,
+and the job says so. Once it is set, a missing setting fails the job. So does
+a signature that does not verify, or one without a timestamp: an Artifact
+Signing certificate is valid for three days, and only the timestamp keeps the
+signature good after that. A failed signing publishes no installer at all,
+rather than an unsigned one, and holds up nothing else. To sign an installer
+built by hand, sign it with a code-signing certificate from a public
+certificate authority (`signtool sign /fd SHA256 /tr <timestamp URL> /td
+SHA256 ...`).
 
 </details>
 
@@ -6493,7 +6498,9 @@ attaches the same archives to a GitHub release. Linux x86_64 and arm64,
 Windows x86_64 and macOS arm64 are in every release; Windows arm64 in a
 release dispatched by the changelog fold (nearly all of them - not one made
 by a plain push to `main`); macOS x86_64 (Intel) only when a release is
-dispatched with the Build workflow's `intel` input, so most releases do not
+dispatched with the Build workflow's `intel` input, or added to a release
+afterwards by a Build dispatch with `release` and `macos-intel` set (that
+row alone, its archives put beside the others), so most releases do not
 carry it:
 
 | Artifact | Contents |
@@ -6533,7 +6540,13 @@ other settings. The *SDK website check* workflow
 tests those settings without a release: it logs in, writes, renames and
 removes a probe file in the directory. Run with a version in its `latest`
 input, it sets `LATEST` to that version instead, after checking that the
-version's `SHA256SUMS` is there. Each version of `main` also has a GitHub release tagged
+version's `SHA256SUMS` is there. The same job puts UltraMail's Windows
+installer on the server for its download page, under UltraMail's own version
+(`scripts/upload-sdk-website.sh --app UltraMail`): `apps/UltraMail/<version>/`
+with a `SHA256SUMS`, and the newest under a name that never changes,
+`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`,
+signed by the `sign-ultramail` job once Azure Artifact Signing is set up
+(`Docs/GettingStarted.md`, Windows). Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the
 version's changelog section as its notes), and the archives are its assets at
@@ -7231,7 +7244,7 @@ file for manual upload; the ERiC library is not included.
 **Purpose:** the ULTRA OS app store: lists the UltraCanvas applications
 from a signed catalog, installs the build for the machine with the shared
 libraries it needs, keeps everything up to date and removes it again. One
-program, `ultrastore`: the window when started plainly, the commands when
+program, `UltraStore`: the window when started plainly, the commands when
 given one.
 
 **Capabilities:**
@@ -28876,6 +28889,41 @@ program has a short timeout and clicks expect no reply, so a hung program
 holds up nothing but its own icon. `Stop()` closes the connection, which
 releases the names at once.
 
+### The numbers programs put on their icons
+
+<!-- doc-check: std::atomic<bool> countsDirty; DesktopWindowInfo window; -->
+
+`UltraCanvasLauncherCounts` hears the number a program asks a panel or dock
+to show on its icon - unread messages, a download's count - so a taskbar can
+draw it on the program's button. On Linux the programs send it as
+`com.canonical.Unity.LauncherEntry.Update(app_uri, {count, count-visible})`
+on the session bus (the Unity launcher API, which KDE Plasma, the GNOME Dash
+to Dock / Ubuntu Dock, Plank and Latte show, and which
+`UltraCanvasWindowBase::SetBadgeCount` sends for an UltraCanvas
+application). Listening takes nothing from another panel: every listener
+hears the same signal.
+
+```cpp
+UltraCanvasLauncherCounts counts;   // a member: Stop() runs in its destructor
+std::string error;
+if (!counts.Start([this]() { countsDirty.store(true); }, &error)) {   // the listener's thread!
+    debugOutput << "No numbers on the icons: " << error << std::endl;
+}
+// On the UI thread, when countsDirty was set:
+const int unread = counts.CountFor(window);   // 0: none shown
+```
+
+| Call | Meaning |
+|---|---|
+| `Start(onChanged, &error)` | Listens on a thread of its own (a `GMainContext` of its own). False, saying why, without a D-Bus session bus (it never autolaunches one) and where programs publish no such number (Windows and macOS draw it themselves). `onChanged` runs on the listener's thread and must only hand the news over. |
+| `Stop()` | Joins, so no callback runs after it returns; the numbers go. `IsRunning()`. |
+| `Counts()` | The numbers shown now, by desktop entry (`"ChatCube.desktop"`), hidden (`count-visible` false) and zero ones left out. Any thread. |
+| `CountFor(window)` | A `DesktopWindowInfo`'s program's number, 0 for none: the entry named after its class or instance (any case, also as the last part of a reverse-DNS name, `org.gnome.Nautilus`), or the entry whose `StartupWMClass=` is its class, read from the applications folders the first time. Any thread. |
+
+A program's number goes when its connection leaves the bus (`NameOwnerChanged`),
+so a program that crashed leaves no number behind. An `Update` that names
+only one of `count` and `count-visible` changes only that one.
+
 ### The end of the session, and the lock
 
 | Call | Meaning |
@@ -28924,9 +28972,23 @@ mail icon. The transport is one small JSON file per application in
 `$XDG_CACHE_HOME`, else `~/.cache`), written atomically, so a publisher needs
 no link to the desktop and the desktop none to the publisher.
 
-`PublishNotice(app, count, text)`, `RemoveNotice(app)`, `ReadNotices()`,
+`PublishNotice(app, count, text, kind)`, `RemoveNotice(app)`, `ReadNotices()`,
 `ReadNotice(app)` (a `DesktopNotice { application, count, text,
-updatedUnixSeconds }`; `updatedUnixSeconds` 0 means nobody published).
+updatedUnixSeconds, kind }`; `updatedUnixSeconds` 0 means nobody published).
+
+`kind` says what the count is. `DesktopNoticeKind::OwnCount`, the default, is
+the publisher's own number: its unread mail or messages, which the desktop
+also puts on the publisher's taskbar button. `DesktopNoticeKind::TotalOfOthers`
+is a total of other programs' counts, such as UltraNotifications' unread
+notifications from every program; the desktop shows it where it has a place
+for it (the bell) but never on the publisher's button, because each of those
+programs already shows its own number. A file written before the kind
+existed reads as `OwnCount`.
+
+```cpp
+UltraCanvasDesktopShell::PublishNotice("UltraMail", 14, "14 unread, 3 today");
+UltraCanvasDesktopShell::PublishNotice("UltraNotifications", 9, "", DesktopNoticeKind::TotalOfOthers);
+```
 
 ### The monitor
 
@@ -36018,7 +36080,7 @@ if (filer->DetailViewEnabledFor(entry)) { /* open the pane */ }
 | `PDF` | PDF | pdf | the first page, rendered by the PDF plugin (`ULTRACANVAS_PLUGIN_PDF`) and outlined as a sheet of paper |
 | `Text` | Text | txt, log, ini, conf, json, xml, yaml, and every source-text extension the syntax highlighter knows (`SyntaxTokenizer::GetLanguageExtensions()`: Swift, Rust, SQL, Go, Kotlin, Java, PHP, Lua, Ruby, C#, CSS, Pascal, R, Scala, MATLAB (.m), VBA (.vba, .cls, .frm), the assemblers, ...; .bas is BASIC; the shared extensions .cls (VBA / LaTeX), .m (MATLAB / Objective-C) and .pl (Perl / Prolog) are named after what their first lines say, else after the first-named default, and their switch names both languages; binary members of a language's list - .mat, .mlx, .svgz - excluded; the widget's table and registered plugins claim an extension first) | a miniature page holding the first lines of the file; each extension has its own switch under Text, and a source file's type is named after its language ("Swift Text") |
 | `Docs` | Docs | odt, doc, docx, pptx (and pptm, ppsx, ppsm, potx, potm), odp (and otp, fodp), rtf, md, html, tex, and the e-book containers | a **word-processing document shows its first page** - odt, doc and docx laid out with their fonts, pictures, colours, header and footer, as they print (see [Document pages](#document-pages)); the others the same page of text, with tex read through the rich-document reader (a `.tex` shows its title and sections, not its markup), a PowerPoint or OpenDocument deck as its slides' text - each slide's number and title, then its bullets, tables and notes ([UltraCanvasPresentationPptx](UltraCanvasPresentationPptx.md), [UltraCanvasPresentationOdp](UltraCanvasPresentationOdp.md)) - and HTML stripped of its tags. A password-protected `.docx` or `.pptx` cannot be read without its password and keeps its type glyph. An **e-book shows its cover** (epub, and the Mobipocket / Kindle mobi, prc, azw, azw3), the way Finder shows a folder of books — see [E-book covers](#e-book-covers) |
-| `Spreadsheets` | Spreadsheets | ods, xlsx, xls, csv, tsv | the first cells of the first sheet as a small grid. An `.xls` is read by the [legacy workbook reader](UltraCanvasSpreadsheetXls.md) (Excel 97-2003 and 5.0/95), and so is what else is saved under the name — an HTML table, an Excel 2003 XML file; an `.xlsx` renamed `.xls` previews as one, and delimited text as CSV. An encrypted workbook, or a binary one above 32 MB (it is read whole), keeps its glyph. The grid's column widths follow the content: a column is as wide as its widest shown cell, floored at about six characters so text stays recognizable — unless its own content is narrower (a column of one-digit values takes only what it needs). Columns that then no longer fit are clipped at the right edge instead of squeezing every column down to a letter |
+| `Spreadsheets` | Spreadsheets | ods, xlsx, xls, csv, tsv | the first cells of the first sheet as a small grid. An `.xls` is read by the [legacy workbook reader](UltraCanvasSpreadsheetXls.md) (Excel 97-2003 and 5.0/95), and so is what else is saved under the name — an HTML table, an Excel 2003 XML file; an `.xlsx` renamed `.xls` previews as one, and delimited text as CSV. A `.csv`'s separator is detected: tab, `;`, `,` or `|`, whichever every one of the first rows holds outside quotes (`;` before `,`, so `18.02.2026;-34,90;EUR` is three cells), or the one an Excel `sep=;` first line names; a quoted value keeps its separators and line breaks in its cell. Each cell of an `.ods` / `.xlsx` keeps its column — empty, repeated (`table:number-columns-repeated`) and covered cells included. An encrypted workbook, or a binary one above 32 MB (it is read whole), keeps its glyph. The grid's column widths follow the content: a column is as wide as its widest shown cell (at most about 10 characters, a date), the columns together as wide as the page; squeezed, a column keeps about six characters so text stays recognizable — unless its own content is narrower (a column of one-digit values takes only what it needs). Columns that do not fit with that are left out instead of squeezing every column down to a letter, so a small tile shows fewer columns. A value runs on over the empty cells to its right, as in a sheet; the lines sit on whole pixels and each value is centred in its row and clipped to its cell |
 | `Videos` | Videos | mp4, mkv, avi, mov, webm, wmv | the poster frame, when a video backend is available |
 | `Audio` | Audio | mp3, flac, wav, ogg, m4a, m4b, aac, opus | **nothing** — no thumbnail producer here reads cover art yet, so the Thumbnails switches report audio as unsupported. The Detail view switches are the point of this kind: a host's viewer does play the file |
 | `Fonts` | Fonts | ttf, ttc, otf, otc, woff, woff2, pfa, pfb, bdf, pcf, fon, fnt | a card with a line of the font's own glyphs, rasterized by FreeType — see [`UltraCanvasFontFile.md`](UltraCanvasFontFile.md). The font does not have to be installed, so a folder of downloaded fonts previews like a folder of photos; a symbol or icon face shows its own first glyphs instead. Its Detail view opens the glyph browser ([`UltraCanvasFontViewer`](UltraCanvasFontViewer.md)) — every glyph in the file, scrolling, with a picker for the ranges it covers. woff / woff2 report as unsupported for thumbnails unless the installed FreeType was built with zlib / Brotli |
@@ -46516,6 +46578,7 @@ editor shows beside an image.
 - [Quick start](#quick-start)
 - [Counting pixels yourself](#counting-pixels-yourself)
 - [Appearance and interaction](#appearance-and-interaction)
+  - [In a tool panel](#in-a-tool-panel)
 - [Demo](#demo)
 - [Tests](#tests)
 
@@ -46526,12 +46589,13 @@ editor shows beside an image.
 | `Combined` | red, green and blue overlaid, each in its own colour; where they overlap the colours mix |
 | `Red`, `Green`, `Blue` | one channel alone |
 | `Luminosity` | each pixel's brightness, Rec. 601 luma (0.299 R + 0.587 G + 0.114 B) |
+| `All` | every channel and the overall one at once: the luminosity behind red, green and blue |
 
 The chart is built on the chart engine: levels 0 to 255 run along the bottom,
 pixel counts up the side, linear or logarithmic. Each channel is a stepped,
 filled outline, one flat top per level. Hovering shows the level's counts for
 every channel shown, with their share of the pixels, and draws a thin rule
-through the level. In `Combined`, the legend switches a channel off and on.
+through the level. In `Combined` and `All`, the legend switches a channel off and on.
 
 The counting lives in a UI-free model, `UltraCanvasHistogramModel.h`, which a
 program can use without drawing anything. It is part of the core library, not
@@ -46618,6 +46682,23 @@ std::vector<HistogramChannel> drawn = histogram->ShownChannels();
 The chart's title, theme, legend position and tooltips are the engine's
 (`SetChartTitle`, `SetTheme`, `SetLegendPosition`, `SetEnableTooltips`).
 
+### In a tool panel
+
+Beside the picture, in a column a few hundred pixels wide, a chart's
+furniture leaves no room for the plot. `SetCompact(true)` draws the plot
+alone - no axes, tick labels, titles or legend, the channels edge to edge;
+the level under the pointer still reads out. `SetClipEndPeaks(true)` ends the
+count axis at the tallest level between the two ends, so the pile-ups on the
+four levels at each end - clipped shadows and highlights, a white page - are cut off
+at the top instead of flattening everything between them to a line along the
+bottom. UltraPaint's Adjust panel uses both, with `HistogramDisplay::All`:
+
+```cpp
+histogram->SetCompact(true);
+histogram->SetClipEndPeaks(true);
+histogram->SetDisplay(HistogramDisplay::All);            // luminosity behind red, green and blue
+```
+
 ## Demo
 
 **Charts > Histogram Chart** shows a picture on the left - `artist.jpg` from
@@ -46632,9 +46713,9 @@ level under the pointer.
 transparent pixels, luminosity, statistics and percentiles, adding strips,
 the red-green-blue total and the clipped range. `Tests/CurveHistogramTest.cpp` fills the Curves
 backdrop from it.
-`Tests/HistogramChartRenderTest.cpp` draws Combined and each channel, the
-logarithmic scale, the hover read-out and the legend, and counts a decoded
-picture through `SetImage`.
+`Tests/HistogramChartRenderTest.cpp` draws Combined, each channel and All, the
+logarithmic scale, the hover read-out and the legend, the compact plot and
+the clipped end peaks, and counts a decoded picture through `SetImage`.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasHostAppearance.md
@@ -50860,6 +50941,7 @@ second tab covers label placement for charts and diagrams
 | space between children | `.SetFlexGap(px)` / `.SetGridGap(px)` |
 | space inside / outside a box | `SetPadding(...)` / `SetMargin(...)` |
 | a child that takes the free space | `child->layoutItem.SetFlexGrow(1)` |
+| children that share a line equally | on each: `layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0.0f))` |
 | push the next children to the far end | `container->AddStretchSpacer()` |
 | children filled across the container | `.SetFlexAlignItems(CSSLayout::AlignItems::Stretch)` |
 | a box that never gets narrower than N | `boxConstraints` with `minWidth` |
@@ -51033,6 +51115,11 @@ of the row or column) and the **cross axis** (across it).
 - Main axis: `SetFlexJustifyContent(...)` places the children as a group
   (`Start`, `End`, `Center`, `SpaceBetween`, `SpaceAround`, `SpaceEvenly`), and
   `layoutItem.SetFlexGrow(n)` lets a child take free space.
+  Free space is shared out on top of each child's *basis*: its content's
+  size by default, so a longer caption stays wider. With a basis of zero the
+  children start level and come out equal - two buttons are half the line
+  each - and a child whose minimum (a button's is its text) is more than its
+  share keeps that, the others sharing the rest.
 - Cross axis: `SetFlexAlignItems(...)` for all children, `layoutItem.SetAlignSelf(...)`
   for one.
 
@@ -51985,6 +52072,7 @@ FILE: Docs/UltraCanvas/UltraCanvasListViewExamples.md
 - [Selection Reference](#selection-reference)
 - [Events / Callbacks](#events--callbacks)
   - [Editing a cell in place](#editing-a-cell-in-place)
+  - [A press the owner keeps: text in a row](#a-press-the-owner-keeps-text-in-a-row)
 - [Usage Examples](#usage-examples)
   - [Simple single-selection list](#simple-single-selection-list)
   - [Multi-column list with header](#multi-column-list-with-header)
@@ -52623,6 +52711,18 @@ std::function<void(int row, int column, const Point2Di& posInCell)> onCellHovere
 // for an owner that edits the cell in place.
 std::function<void(int row, int column, const Point2Di& posInCell)> onCellDoubleClicked;
 
+// A left press in a cell, before the view handles it: true keeps it. The
+// view then neither selects the row nor reports a click; the pointer's moves
+// go to onCellDragged and its release to onCellReleased, wherever the
+// pointer is, in the pressed cell's space (as scrolled now). See "A press
+// the owner keeps" below.
+std::function<bool(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellPressed;
+std::function<void(int row, int column, const Point2Di& posInCell)> onCellDragged;
+std::function<void(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellReleased;
+// A finger's drag that starts at posInCell is the owner's (no scrolling).
+std::function<bool(int row, int column, const Point2Di& posInCell)> claimsTouchDragInCell;
+bool HasOwnedPress() const;   // a press kept, until its release
+
 // A click (press and release in the same cell) on a column header. A press
 // on a resize border starts a drag instead and never reports a click.
 std::function<void(int column)> onHeaderClicked;
@@ -52680,6 +52780,45 @@ private:
 
 UltraDBAdmin's Browse grid edits its cells this way
 (`Apps/UltraDBAdmin/ui/DbAdminWindow.cpp`, `BeginCellEdit`).
+
+### A press the owner keeps: text in a row
+
+A row that draws text a person can act on - a link to open, words to select
+with a drag - needs the press, its moves and its release, not a click.
+`onCellPressed` is asked first; true keeps the press. The view captures the
+mouse, so `onCellDragged` hears the moves even outside the view, and
+`onCellReleased` hears the release. Return false to leave the press to the
+view: the row is selected and clicked as before.
+
+With a finger (`event.fromTouch`) a drag still scrolls the list: the
+application takes it over, and the release it sends then lands far outside
+the cell, so a link under the finger does not open. A drag that should
+select instead is claimed with `claimsTouchDragInCell`.
+
+```cpp
+struct LinkedText {
+    std::shared_ptr<UltraCanvasListView> list;
+    std::string pressedLink;
+    std::function<std::string(int row, const Point2Di& posInCell)> linkAt;   // your layout's hit test
+
+    void Wire() {
+        list->onCellPressed = [this](int row, int, const Point2Di& at, const UCEvent&) {
+            pressedLink = linkAt(row, at);
+            return !pressedLink.empty();             // anything else: the row's click
+        };
+        list->onCellDragged = [this](int, int, const Point2Di&) { pressedLink.clear(); };
+        list->onCellReleased = [this](int row, int, const Point2Di& at, const UCEvent&) {
+            // Released on the link it was pressed on: a click or a tap, not a
+            // drag, and not a finger whose drag turned into a scroll.
+            if (!pressedLink.empty() && linkAt(row, at) == pressedLink) OpenURL(pressedLink);
+            pressedLink.clear();
+        };
+    }
+};
+```
+
+ChatCube's message list opens links and selects part of a message's words
+this way (`Apps/ChatCube/ui/ChatCubeWindow.cpp`, `PressMessageText`).
 
 `onHeaderClicked` is where sorting is wired up: re-order the rows by the
 column, toggling the direction when it is already the sort column, then tell
@@ -60741,7 +60880,14 @@ so every start of the application names the same class, and its program path is
 written again on every start, so a moved installation is followed. The
 installer's uninstaller (`Windows/Installer/UltraCanvasSetup.nsi`) walks the
 list and removes each AppUserModelID key and CLSID key, then the list;
-`RemoveNotificationRegistrations()` does the same from code.
+`RemoveNotificationRegistrations()` does the same from code. The installer of
+one application on its own (`Windows/Installer/UltraCanvasAppSetup.nsi`,
+UltraMail's download) removes only the entries whose `LocalServer32` starts a
+program in its own folder, and the list only when nothing is left in it: the
+suite, or the same application installed elsewhere, keeps its own. Both
+uninstallers are 32-bit programs, which Windows gives a copy of their own of
+`Software\Classes\CLSID` (`Wow6432Node`); they read and remove these keys in
+the 64-bit view (`SetRegView 64`), where the applications wrote them.
 
 A folder unpacked from the ZIP package has no uninstaller, so the same removal
 is offered three more ways:
@@ -85599,6 +85745,7 @@ FILE: Docs/UltraCanvas/UltraCanvasTabExamples.md
   - [TabStyle](#tabstyle)
   - [TabCloseMode](#tabclosemode)
   - [OverflowDropdownPosition](#overflowdropdownposition)
+  - [OverflowListOrder](#overflowlistorder)
   - [NewTabButtonPosition](#newtabbuttonposition)
   - [NewTabButtonShape](#newtabbuttonshape)
 - [TabData Structure](#tabdata-structure)
@@ -85747,6 +85894,18 @@ enum class OverflowDropdownPosition {
 > enabling it emits the warning "Overflow dropdown not supported for vertical
 > tabs". Use tab scrolling for vertical layouts instead.
 
+### OverflowListOrder
+The order of the tabs in the overflow button's list and in its search popup.
+The strip itself always keeps its own order.
+
+```cpp
+enum class OverflowListOrder {
+    TabOrder,       // As the tabs stand in the strip (default)
+    RecentFirst,    // The tab used last first; a newly added tab counts as used
+    Alphabetical    // By title, letter case ignored
+};
+```
+
 ### NewTabButtonPosition
 Where the optional "+" button sits in the tab bar.
 
@@ -85795,6 +85954,7 @@ struct TabData {
     Color badgeBackgroundColor = Color(220, 50, 50);
     std::shared_ptr<UltraCanvasUIElement> content = nullptr; // Tab content
     void* userData = nullptr;                 // Custom user data
+    uint64_t lastUsedSerial = 0;              // When last opened or added (OverflowListOrder::RecentFirst)
 
     TabData(const std::string& tabTitle);
 };
@@ -85897,6 +86057,9 @@ void SetDropdownSearchEnabled(bool enabled);       // Default: true
 void SetDropdownSearchThreshold(int threshold);    // Default: 5 (min 1)
 void ClearDropdownSearch();
 bool UsesDropdownSearch() const;                   // What the overflow button opens next
+void SetOverflowListOrder(OverflowListOrder order); // Default: TabOrder
+OverflowListOrder GetOverflowListOrder() const;
+std::vector<int> GetOverflowListIndices() const;   // The visible tabs, in the list's order
 ```
 
 The overflow button opens one of two lists of the visible tabs:
@@ -85914,6 +86077,16 @@ The overflow button opens one of two lists of the visible tabs:
 auto tabs = CreateTabbedContainerWithDropdown("docs", 0, 0, 800, 600,
                                               OverflowDropdownPosition::Right);
 tabs->SetDropdownSearchThreshold(8);   // a plain menu up to 7 tabs, search from 8
+```
+
+Both lists show the tabs in the order `SetOverflowListOrder` chose: as they
+stand in the strip (`TabOrder`, the default), the tab used last first
+(`RecentFirst` - every `SetActiveTab` and every `AddTab` moves a tab to the
+top), or by title (`Alphabetical`). A text editor with many files open wants
+`RecentFirst`: the file just left is one entry down.
+
+```cpp
+tabs->SetOverflowListOrder(OverflowListOrder::RecentFirst);
 ```
 
 #### New Tab Button
@@ -97316,7 +97489,19 @@ history.Undo();  history.Redo();  history.UndoLabel();
 history.SetMemoryLimit(256 * 1024 * 1024);
 ```
 
-`CancelEdit()` restores the state at `BeginEdit` (Escape during a drag).
+`CancelEdit()` restores the state at `BeginEdit` (Escape during a drag, or a
+press that moved nothing). `onChanged` fires for it too, as the document's
+content was replaced; `LastChange()` says what the change was - `Edit`,
+`Undo`, `Redo`, `Cancel` or `Clear` - so a host that keeps an "unsaved
+changes" flag leaves it alone after a `Cancel`:
+
+```cpp
+history.onChanged = [&] {
+    if (history.LastChange() != VectorHistory::Change::Cancel) modified = true;
+    selection.Rebind(*doc);
+    canvas->Refresh();
+};
+```
 
 ## Hit testing
 
@@ -97577,6 +97762,7 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 - [The matrix](#the-matrix)
 - [The document model](#the-document-model)
 - [Usage](#usage)
+- [Pages](#pages)
 - [The DWG family](#the-dwg-family)
 - [Previews: what the media viewer and the Filer show](#previews-what-the-media-viewer-and-the-filer-show)
 - [Registration: automatic, once, for every application](#registration-automatic-once-for-every-application)
@@ -97693,6 +97879,35 @@ auto fromEmf = EMFConverter().Import("clip.emf");
 // that file is the PDF plugin's to render.
 auto fromAi  = AIConverter().Import("artwork.ai");
 ```
+
+## Pages
+
+A drawing of several pages is a list of `VectorDocument`s, one a page, each
+with its own size and layers. `IVectorFormatConverter::ImportPages` reads
+every page of a file and `ExportPages` writes them: XAR writes one spread a
+page (each spread with its own page size) and reads one page a spread, PDF
+writes one page a page (fonts and pictures shared between them) and reads
+every page through MuPDF. Every other converter keeps the default - it reads
+its one page, and writes the first of several with a warning - and says so
+in `GetCapabilities().SupportsPages`.
+
+```cpp
+using namespace UltraCanvas::VectorConverter;
+
+auto pages = XARConverter().ImportPages("deck.xar");            // a page per spread
+std::vector<const VectorStorage::VectorDocument*> out;
+for (const auto& page : pages) out.push_back(page.get());
+PDFVectorConverter().ExportPages(out, "deck.pdf");              // a page per page
+```
+
+An application goes through `UltraCanvasFileLoader` instead:
+`LoadVectorPages` (which also lays out a DOCX, ODT or DOC as it prints and
+reads each printed page back as a drawing, in MuPDF builds) and
+`SaveVectorPages`, which refuses more than one page for a format without
+pages; `CanLoadVectorPages` / `CanSaveVectorPages` say what this build
+offers. ArtCreator's page manager is built on these. `VectorPagesTest`
+saves three pages of three sizes and reads them back as XAR and PDF; files
+named on its command line are opened and their pages listed.
 
 ## The DWG family
 
@@ -97872,7 +98087,8 @@ and picture where LibreOffice draws them, and hand-written enhanced geometry;
 formats by extension), and `VectorFormatsPluginTest` (the whole matrix through the
 plugin registry: save all ten formats via `SaveGraphicsFile`, load the
 readable ones back via `LoadGraphicsFile` with geometry/style round-trip
-checks, plus the supported-format inventory). `VectorModelTest` covers the shared model itself: `Matrix3x3` arithmetic and double precision, group/document bounds through nested transforms, hit testing through layer and group transforms, the unit helpers, and a DXF round trip of units and layer properties. `DWGReaderTest` covers the CAD import path: the DXF reader's block machinery on a synthetic drawing (nested, arrayed and mirrored inserts, dimension blocks, inheritance, visibility, geometry-derived extents) and the native DWG decoder on `Tests/DataFormats/cad-test-document.r2000.dwg`, the framework's own test document converted with dxf2dwg; extra `.dwg` files on its command line are decoded and reported (`DWG_TEST_SVG_DIR` exports them as SVG). It also covers the family dispatch above: the fixture's own bytes must load under each of `.dwg`, `.dwt`, `.dws`, `.sv$` and `.bak`, and a `.bak` holding anything else must not be claimed.
+checks, plus the supported-format inventory), and `VectorPagesTest` (a drawing of
+several pages through XAR and PDF, see *Pages*). `VectorModelTest` covers the shared model itself: `Matrix3x3` arithmetic and double precision, group/document bounds through nested transforms, hit testing through layer and group transforms, the unit helpers, and a DXF round trip of units and layer properties. `DWGReaderTest` covers the CAD import path: the DXF reader's block machinery on a synthetic drawing (nested, arrayed and mirrored inserts, dimension blocks, inheritance, visibility, geometry-derived extents) and the native DWG decoder on `Tests/DataFormats/cad-test-document.r2000.dwg`, the framework's own test document converted with dxf2dwg; extra `.dwg` files on its command line are decoded and reported (`DWG_TEST_SVG_DIR` exports them as SVG). It also covers the family dispatch above: the fixture's own bytes must load under each of `.dwg`, `.dwt`, `.dws`, `.sv$` and `.bak`, and a `.bak` holding anything else must not be claimed.
 
 ## See Also
 
@@ -105098,6 +105314,7 @@ FILE: Docs/Modules/FileLoader/README.md
   - [Transparent Decompression](#transparent-decompression)
   - [Runtime Format Inventory](#runtime-format-inventory)
   - [A Dialog's File Types](#a-dialogs-file-types)
+  - [The System's Recent Files](#the-systems-recent-files)
   - [Extensible Plugin Architecture](#extensible-plugin-architecture)
 - [Supported Formats](#supported-formats)
 - [Why FileLoader?](#why-fileloader)
@@ -105614,6 +105831,56 @@ whose platform backend reads only MP4, MOV and 3GP. The other way round, it
 hands its engine the framework's image reader (`UCImageRaster`, through
 `VideoFX_SetPictureReader`) for the picture types FileLoader reads and FFmpeg
 does not open whole, so a phone's HEIC comes in as the whole photo.
+
+### The System's Recent Files
+Every desktop keeps a list of the files its user worked with lately, whatever
+the program: Explorer's *Recent* on Windows, the *Recent* view of a Linux
+file manager, Finder's *Recents*. FileLoader writes to it and reads it.
+
+`NotifyRecentFile(path)` tells the system a file was used - the Open and Save
+dialogs do it for what they return, unless the options say
+`SetRegisterAsRecent(false)`. `ListSystemRecentFiles(maxItems)` is the other
+direction: what the list holds, newest first, as `SystemRecentFile` entries
+(`path`, `lastUsed` in seconds since the epoch, `isDirectory`). That is what
+an application's own history cannot know - a document saved from a word
+processor, a download, a picture a messenger wrote:
+
+| Platform | Where the list comes from |
+|---|---|
+| Windows | the shortcuts of the Recent folder (`FOLDERID_Recent`), which Explorer's *Home > Recent* is drawn from; the folders opened in Explorer are among them, with `isDirectory` set |
+| Linux | the freedesktop list, `recently-used.xbel` under `$XDG_DATA_HOME`, which GTK, Qt / KDE and the file managers write; entries a program marked private are left out |
+| macOS | Spotlight's "last used" date of the last 90 days, the query behind Finder's *Recents*; applications are listed as they were started |
+| Android, iOS, the browser | no such list: the answer is empty |
+
+The call reads a folder of shortcuts, parses a file or asks Spotlight, so it
+blocks: make it on a worker thread and hand the answer to the UI thread. An
+entry is what the list says, not what the disk holds - its file may have been
+moved or deleted, or sit on a share that is gone - so check it before showing
+it, on that same worker: a share that is gone answers slowly.
+
+<!-- doc-check: void ShowRecent(const std::vector<std::string>& paths); -->
+```cpp
+#include "UltraCanvasFileLoader.h"
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasPathUtf8.h"
+#include <filesystem>
+#include <thread>
+
+std::thread([]() {
+    std::vector<std::string> paths;
+    for (const SystemRecentFile& entry : UltraCanvasFileLoader::ListSystemRecentFiles(50)) {
+        std::error_code ec;
+        if (entry.isDirectory) continue;                               // files only
+        if (!std::filesystem::exists(PathFromUtf8(entry.path), ec) || ec) continue;
+        paths.push_back(entry.path);
+    }
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+        app->PostToUIThread([paths]() { ShowRecent(paths); });
+}).detach();
+```
+
+UltraFiler's History view is filled this way: its own record of what was
+opened through it, merged with this list (`Apps/UltraFiler/UltraFilerSystemRecents.h`).
 
 ### Extensible Plugin Architecture
 Add support for proprietary or specialized graphics formats without modifying
@@ -109147,18 +109414,97 @@ plugged in.
 | **Pairing Wizard** | A button per radio, then a search with a progress bar and Cancel until a device joins ("Added ...") or the time runs out (what went wrong, Back) |
 | **Scene Editor** | A name, the actions in a list, a device dropdown to add one, Remove, Save |
 | **Automation Editor** | A name, what starts it (WHEN), what must hold (AND IF), what it does (THEN), a switch for enabled, Save |
-| **Network Topology** | Each device a card with its icon, name and room, linked to a router of its radio (in its own room where there is one); force, radial or tree layout with no overlapping cards; filter by radio |
+| **Network Topology** | Each device a card with its icon, name and room, under the router its radio's neighbour tables say it hangs off (`GetRadioLinks`), with this computer's adapter at the root and the link quality (0-255) as the link's colour and figure; for a radio without tables, linked to a router of its radio (in its own room where there is one), grey; force, radial or tree layout with no overlapping cards; filter by radio; its words translatable (`SetWords`) |
 | **Energy Monitor** | Power now, the history as a line chart (power, energy or cost), today, average, peak and cost |
 | **Scheduler** | Timed events on a day or week grid or in a list; turn one off, remove it; a press on empty time asks the host to make one |
 | **Group Control** | All on / All off, brightness and colour temperature for the group, its devices in a list, add and remove |
 
 ### Protocol Support
 
-Ready for integration with: **Matter**, **Thread**, **Zigbee**, **Z-Wave**, **WiFi**, **Bluetooth**
+Backends, none with a third-party SDK: **Matter** (and Thread devices through
+the home's border router), **Zigbee** (EZSP sticks), **Z-Wave** (Serial API
+sticks) and **KNX** (KNXnet/IP gateways; an ETS export imports through
+`SmartHomeAPI::ImportProtocolSetup`).
+
+**Bindings and shared devices.** `BindDevices(switch, light)` lets one device
+control another with no hub between them, on Matter and Zigbee; on Matter the
+light's access list first lets the switch operate it, then the switch's
+binding list names the light. `GetDeviceControllers` lists the apps and hubs
+a device is shared with (a Matter device's fabrics) and
+`RemoveDeviceController` takes one away. Both talk to the devices, so call
+them off the UI thread:
+
+```cpp
+if (!SMARTHOME_API.BindDevices(switchId, lightId)) {
+    // not on one backend, or the switch cannot control the light
+}
+for (const SmartHomeDeviceController& app : SMARTHOME_API.GetDeviceControllers(lightId)) {
+    if (!app.IsThisApp && app.Name == "Old hub") SMARTHOME_API.RemoveDeviceController(lightId, app.Index);
+}
+```
+
+Which of these a device can do is in its `SmartHomeDeviceInfo::Capabilities`:
+`"binding"` for a device that can switch others (a Zigbee device with an
+On/Off output, a Matter device with the Binding cluster) and `"controllers"`
+for one that can be shared with other apps (every Matter device).
+
+**Device settings.** Some devices keep settings of their own, numbered by
+their maker - a Z-Wave device's configuration parameters. A device with them
+has the `"settings"` capability. `RefreshDeviceParameters(id)` asks the
+device for every setting it lists (with a number, for that one alone; a
+device that lists none is read by the numbers its manual gives), and
+`GetDeviceParameters` returns what has arrived: each one's number, name and
+help text where the device gives them, its value, range, default and whether
+it is read-only. `IsReadingDeviceParameters` is true while answers are still
+due - a battery device answers when it next wakes up. `SetDeviceParameter`
+sends a new value, refusing one that is out of range or read-only.
+
+```cpp
+SMARTHOME_API.RefreshDeviceParameters(id);   // answers arrive over the radio
+// ... later, once IsReadingDeviceParameters(id) is false:
+for (const SmartHomeDeviceParameter& p : SMARTHOME_API.GetDeviceParameters(id)) {
+    if (p.Name == "LED brightness" && !p.ReadOnly) SMARTHOME_API.SetDeviceParameter(id, p.Number, 20);
+}
+```
+
+**Replacing a failed device.** `IsDeviceFailed` is true for a device its
+backend has given up on (a Z-Wave node on the controller's failed list).
+`ReplaceFailedDevice` puts a new device in its place: once it returns true
+the backend waits for the new one to be put in pairing mode, and the device
+that joins keeps the old one's id - so its name, room, scenes and automations
+stay. A `DeviceJoined` notification says it is done. It talks to the radio,
+so call it off the UI thread.
+
+**Asked while a device is added.** A Z-Wave lock or alarm keypad joining
+with S2 security needs the 5-digit PIN printed on it (the first group of its
+key). The backend asks through the `PairingInput` notification
+(`SmartHomeListener::PairingInput` or `SmartHomeAPI::SetOnPairingInput`): the
+request carries the rest of the key in `Detail`, for the person to check
+against the label, and how long the backend waits. Answer with
+`SmartHomeAPI::ProvidePairingInput` - the PIN, or an empty string to refuse,
+which adds the device without that security. While no listener takes
+`PairingInput` the backend is answered no at once.
+
+```cpp
+SmartHomeListener listener;
+listener.PairingInput = [](const SmartHomePairingInput& request) {
+    if (request.Kind != "zwave-s2-pin") { SMARTHOME_API.ProvidePairingInput(""); return; }
+    // Show request.Detail, ask for the PIN on the UI thread, then:
+    SMARTHOME_API.ProvidePairingInput("12345");
+};
+SMARTHOME_API.AddListener(listener);
+```
+
+S0 devices (locks from before 2017) need no PIN. The network keys are kept in
+`zwave-<home id>.keys` in the SmartHome data directory, readable by its owner
+only.
 
 The **simulated demo home** (`SmartHome/protocols/Simulated`) needs no
 radio: 30 devices in 8 rooms answering commands and changing over time, for
-development, tests and demos. Enabling the `Simulated` protocol type
+development, tests and demos. Its motion and contact sensors can be bound to
+its lights, plugs and switches; two devices are shared with a made-up second
+app; its plugs and radiator valves have settings; and a device taken offline
+(`simulateOffline`) counts as failed and can be replaced. Enabling the `Simulated` protocol type
 through `SmartHomeAPI` brings it up.
 
 ### Store and automations
@@ -109167,10 +109513,52 @@ The home's own database, **smarthome.db** (UltraDatabase / SQLite): the
 home's rooms (`SmartHomeRoom`, `GetRooms` and friends), scenes, automations,
 the names and rooms given to devices, the home's location, the event log and
 sensor history. **Automations run** in the module: device,
-time, sunrise and sunset triggers, time, weekday and device conditions, and
-device commands, notifications, delays and scenes as actions. The trigger and
-condition forms are documented on `SmartHomeAutomation` in
-`SmartHome/include/UltraCanvasSmartHome.h`.
+time, sunrise, sunset and location triggers, time, weekday, device and
+presence conditions, and device commands, notifications, delays and scenes as
+actions. The trigger and condition forms are documented on
+`SmartHomeAutomation` in `SmartHome/include/UltraCanvasSmartHome.h`.
+
+**Who is home.** A phone app, a geofence service or a button by the door
+reports people: `SetPersonPresence(person, atHome)`, or
+`SetPersonLocation(person, latitude, longitude)`, which is home within
+`SetHomeRadius` metres (100 by default) of `SetHomeLocation`. A location
+trigger fires on a change - `arrive`, `leave`, `firstArrive` into an empty
+home, `lastLeave` - for one person or anyone; a person's first report is not
+an arrival. The store keeps who is home, never a position.
+
+```cpp
+SMARTHOME_API.CreateAutomation({"welcome", "Welcome home", true, "location",
+                                R"({"type":"location","event":"firstArrive"})",
+                                {{"hall-light", "turnOn", {}}},
+                                {"time between 17:00 and 23:30"}});
+SMARTHOME_API.SetPersonLocation("Anna", 52.5201, 13.4049);
+```
+
+**Phones that say it themselves.** `StartPresenceHook(port, token)` listens
+on the home network: a phone shortcut or automation opens
+`http://<computer>:<port>/presence?person=Anna&state=home&token=<token>`
+(`state=away`, or `lat=` and `lon=` for a position), and OwnTracks in HTTP
+mode posts to `http://<computer>:<port>/owntracks` with the person as the
+user name and the token as the password. Every request needs the token (at
+least 16 characters; `NewPresenceToken` makes one). It is plain HTTP, for the
+home network - not the open internet. `GetPresenceHookStatus` gives the port,
+this computer's addresses and the last request; the port and token are kept
+in the store (`GetPresenceHookSettings`) for the application to start it
+again.
+
+```cpp
+const std::string token = SmartHomeAPI::NewPresenceToken();
+std::string why;
+if (!SMARTHOME_API.StartPresenceHook(8765, token, &why))
+    std::printf("phones cannot report: %s\n", why.c_str());
+```
+
+**A reading not reported yet.** A thermostat that has not reported its
+temperature is not at 0 °C: `HasReading(deviceId, "temperature")` - and
+`target`, `humidity`, `position`, `tilt`, `value` - and the
+`Has...` flags on `SmartHomeThermostatState` and `SmartHomeSensorReading`
+say whether there is a reading. The widgets show "—" until there is; an
+automation condition on a missing reading is false.
 
 ### Application
 
@@ -114181,6 +114569,16 @@ scripts, cursors, cancelling, introspection and server administration all
 go through it unchanged, so an application written against UltraDatabase
 works through a relay as it is.
 
+A MongoDB connection works through it too: the relay says it opened a
+document store, and the client's connection then answers the document calls
+of `UltraDatabaseDocument.h` - inserts, finds, counts, updates, deletes,
+aggregations, commands, indexes and document cursors - each sent across with
+its JSON already bound (so the relay's audit log shows the values, where a
+SQL statement shows its `?`). A relay offers a database, not a server: on a
+document store `UltraDb_ListSchemas` names the connection's own database
+alone, and the introspection calls refuse another. A *read* grant opens the
+MongoDB driver read-only, so every write is refused before it is sent.
+
 ```cpp
 UltraDb_UseUltraNetRelay();                            // once: UltraDatabaseRelayUltraNet.h
 
@@ -115195,6 +115593,12 @@ other over mDNS alone, which skips without a responder unless
   `Sent` when the server took it, `Read` when someone's read receipt covers
   it. Typing, presence of the other person in a direct chat, unread counts.
   `FetchMessages` pages older history back with `/messages`.
+- **Reactions:** the `m.reaction` events (`m.annotation`) on a message,
+  counted per key - from the sync, the history paged back and encrypted
+  rooms - fill its `reactions`, the most sent first; a redaction of one takes
+  it away, and a server that bundles the counts
+  (`unsigned.m.relations.m.annotation`) is read too. Each change is a
+  `MessageUpdate`. Reacting from here is not possible yet.
 - **Search:** one room at a time, by reading its history back (`/messages`,
   decrypted here) and matching on this device - the homeserver's own search
   cannot read an encrypted room and finds whole words only, so this gives
@@ -115258,7 +115662,8 @@ without one unless `ULTRAIM_TEST_MATRIX_REQUIRED` is set (CI). It sends a
 picture, a video and a file each way and reads them back byte for byte -
 through the encrypted format when vodozemac is built in, and once more
 through a room created unencrypted (`SetCreateEncrypted(false)`), so both
-paths run in one build. Its
+paths run in one build, and counts reactions another client leaves, one of
+them redacted again. Its
 encryption part checks the server holds only ciphertext, a second device
 (keys from then on, earlier ones by import), signing in again on the same
 device, and an encrypted room with
@@ -115384,6 +115789,13 @@ process.
   reported `Sent` under its client message id once TDLib has sent it, then
   `Read` when the other side's read mark passes it; typing, presence, unread
   counts; `FetchMessages` pages back with `getChatHistory`.
+- **Reactions:** a message's `reactions` are its emoji and how many chose
+  each, from its `interaction_info` (a channel post's 🔥 83, ❤️ 24, ...):
+  the paid one (Telegram Stars) as ⭐ and first, then the most chosen. A
+  Premium custom emoji has no character to name it and is left out.
+  `updateMessageInteractionInfo` brings a `MessageUpdate` when they change
+  (not when only the views or replies do). Reacting from here is not
+  possible yet.
 - **Search:** one chat at a time, by Telegram's own search
   (`searchChatMessages`, with its filters for photos, videos, documents and
   links): the whole history, without downloading it, and matched as
@@ -115423,6 +115835,19 @@ process.
   (TGS, WebM) as its emoji.
   A video or a document sent goes with the preview picture the application
   makes (`inputThumbnail`).
+  A media message's file sits where the TDLib in use reads it. From 1.8.65
+  that is inside an object of its own (`inputPhoto`, `inputVideo`,
+  `inputDocument`, `inputVoiceNote`, the file under the same name as that
+  object, with its size, preview picture or length beside it); before, the
+  file itself is in the content. The provider picks the layout from the
+  library's version when it loads it (`Request::NestedMediaFor`, logged on
+  the debug stream), the newer one when the version cannot be read. Each
+  layout reads the other's file as missing: TDLib 1.8.69, the one the build
+  ships, answered every photo, video, file and voice note sent in the
+  earlier layout with `400 InputFile is not specified`. TDLib parses a file
+  put where it reads none, so `TelegramTdlibTests` makes each file a media
+  request names a kind TDLib does not know, in turn, and checks that the
+  request then no longer parses.
 - **Not yet:** secret chats (end-to-end encrypted; listed, marked encrypted,
   not opened), calls, e-mail sign-in, playing animated stickers, voice notes
   recorded here.
@@ -115497,8 +115922,17 @@ The provider turns that into chats:
 - **Media:** pictures, videos and sound, uploaded (`POST /api/v2/media`,
   `TransferProgress` as it goes), waited for while the server processes
   them, then sent; a picture received comes by itself, the rest when asked
-  (`DownloadAttachment`). Mastodon takes no other file: `SendFile` with one
-  answers `CapabilityMissing`.
+  (`DownloadAttachment`). A video's preview picture - the frame the server
+  made of it (`preview_url`) - comes by itself into the media folder, as the
+  message's `thumbnailPath` (a `MessageUpdate`), and is there at once when
+  the thread is read again. Mastodon takes no other file: `SendFile` with
+  one answers `CapabilityMissing`.
+- **Reactions:** a status's favourites as a star (⭐ and how many,
+  Mastodon's own way to like one), and the emoji reactions Pleroma and
+  Akkoma (`pleroma.emoji_reactions`) and some Mastodon forks
+  (`emoji_reactions`) keep - a custom emoji by its `:name:`. The polling
+  sees them change on a thread's last status (a `MessageUpdate`); on an
+  older one they show when the thread is read again.
 - **Edit** (`PUT /api/v1/statuses/:id`, Mastodon 4.0+), **delete** (one's
   own, for everyone), **read** (`POST /api/v1/conversations/:id/read`),
   **leave** (the conversations taken off the list - the statuses stay).
@@ -115512,8 +115946,11 @@ OAuth that approves at once, media processed after one look): a token
 sign-in and a refused one, the browser sign-in with PKCE and the session
 kept, a chat opened before its first message, texts both ways, several
 statuses between two looks in order, a reply, an edit, a delete seen by both
-sides, a picture and a video byte for byte, a file refused, search, read, a
-group, a second thread in the same chat, leaving. Skips without python3.
+sides, reactions (a favourite and Pleroma's emoji reactions, left and
+taken back), a picture and a video byte for byte (the video's preview, the
+server's frame, by itself), a file refused, search,
+read, a group, a second thread in the same chat, leaving. Skips without
+python3.
 
 ## Provider: Mattermost
 
@@ -115549,6 +115986,11 @@ UltraCrypt.
   any type, uploaded with `TransferProgress` and fetched with the token;
   pictures come by themselves. The client id goes as `pending_post_id`, so
   our own post is not received back.
+- **Reactions**: a post's `metadata.reactions`, counted per emoji - its
+  Mattermost name (`+1`, `heart`, `tada`) shown as the character, a custom
+  emoji (or a name not in the provider's table) as `:name:` - the most chosen
+  first. A reaction changes the post, so the polling brings it as a
+  `MessageUpdate`.
 - **Edit, delete** (one's own, for everyone), **read**, **people** -
   `AddContact` takes `@user`, `user`, an e-mail or a user id; `CreateGroup`
   2-7 people (a group message, its title the members') - **leave** (a
@@ -115569,7 +116011,8 @@ Tests: `Tests/UltraIM/MattermostProviderTests.cpp` against
 channels, passwords, personal access tokens, an MFA user): every sign-in
 path including MFA and a session the server ended, channels and direct
 messages, several posts between two looks in order, thread replies, edit and
-delete seen by the other side, a picture, a PDF and a voice note byte for
+delete seen by the other side, reactions left and taken back (a custom emoji
+by its name), a picture, a PDF and a voice note byte for
 byte, search, unread and read, group messages, hiding and leaving. Skips
 without python3 unless `ULTRAIM_TEST_MATTERMOST_REQUIRED` is set.
 
@@ -115596,6 +116039,10 @@ without python3 unless `ULTRAIM_TEST_MATTERMOST_REQUIRED` is set.
 - **Messages**: the raw markdown (`apply_markdown=false`). An upload's link
   (`/user_uploads/...`) is the attachment - of any type, sent with
   `TransferProgress`, fetched with the key; pictures come by themselves.
+- **Reactions**: a message's `reactions`, counted per emoji - a Unicode
+  emoji's character from its `emoji_code`, the organization's own emoji and
+  Zulip's by `:name:` - the most chosen first; the event queue's `reaction`
+  events (`add`, `remove`) change them (`MessageUpdate`).
 - **Edit, delete** (one's own, for everyone), **read** (the `read` flag),
   **people** (`AddContact` an e-mail or a user id, `CreateGroup` a group
   direct message), **leave** (a topic muted, a direct message hidden on this
@@ -115612,7 +116059,8 @@ without python3 unless `ULTRAIM_TEST_MATTERMOST_REQUIRED` is set.
 Tests: `Tests/UltraIM/ZulipProviderTests.cpp` against `zulip_fake_server.py`
 (standard-library python, with a real long-poll): password and API-key
 sign-in and the session kept, direct, group direct and stream-topic
-messages both ways, edit and delete seen by the other side, uploads byte
+messages both ways, edit and delete seen by the other side, reactions
+(a flag, the organization's own emoji) left and taken back, uploads byte
 for byte, read, search, a lost event queue registered again without losing
 a message, leaving, and a shutdown that does not wait for an open long-poll.
 Skips without python3 unless `ULTRAIM_TEST_ZULIP_REQUIRED` is set.
@@ -115680,21 +116128,26 @@ signal-cli is not bundled.
   (`+4915112345678`), or their ACI when Signal gives none; a group's is
   `group:` + its id. A message's id is `<author>|<timestamp>`.
 - **News by polling** `receive`: texts, attachments, replies (quotes),
-  edits, remote deletes, delivery and read receipts, typing, and what the
-  phone sends (sync copies, `isOwn`).
+  edits, remote deletes, reactions, delivery and read receipts, typing, and
+  what the phone sends (sync copies, `isOwn`).
+- **Reactions**: a data message's `reaction` (the phone's own too, by its
+  sync copy) on the message its target author and timestamp name: one per
+  person - a new one takes the place of theirs, `isRemove` takes it back -
+  counted per emoji in the message's `reactions` (`MessageUpdate`).
 - **History**: signal-cli keeps none - `FetchMessages` and `SearchMessages`
   cover what this session received and sent.
 - **People**: `AddContact` takes an international number or a Signal
   username (`name.01`); `CreateGroup` makes a group; `LeaveConversation`
   leaves a group or hides a 1:1 chat until its next message.
-- **Not here**: calls, stickers, reactions; no upload progress (signal-cli
+- **Not here**: calls, stickers, sending reactions; no upload progress (signal-cli
   tells none).
 
 Tests: `Tests/UltraIM/SignalProviderTests.cpp` against
 `signal_fake_daemon.py` (standard-library python speaking signal-cli's
 JSON-RPC): no signal-cli (`CapabilityMissing`), linking by QR (a link that
 expires and a new one), the link kept, texts both ways and one typed on the
-phone, a reply, an edit, a remote delete, receipts, typing, a picture, a
+phone, a reply, an edit, reactions from the phones (one in place of
+another, one taken back), a remote delete, receipts, typing, a picture, a
 file and a voice note byte for byte, history and search, a group made and
 left, and a daemon the provider starts and stops itself; the proxy setting
 as Java options for every kind of setting, the daemon started again when
@@ -115794,6 +116247,11 @@ tinyxml2's, cut into elements from the TCP byte stream by `XmppSplitter`.
   markers (XEP-0333, sent by `MarkRead`), chat states (XEP-0085), edits
   (XEP-0308), retractions (XEP-0424), replies (XEP-0461), carbons
   (XEP-0280), files by HTTP File Upload (XEP-0363).
+- **Reactions** (XEP-0444): each person's set on a message (a new
+  `<reactions>` takes the place of theirs, an empty one takes them back) -
+  live, from our other clients by their carbons, and in the archive's pages
+  - counted per emoji in its `reactions` (`MessageUpdate`). In a room a
+  person is their nickname there.
 - **Kept simple**: a subscription request is approved and asked back; a
   room invitation is accepted and bookmarked.
 - **Not here**: OMEMO (messages are protected between each client and its
@@ -115811,7 +116269,8 @@ by the unanswered ping;
 SCRAM-SHA-256,
 SCRAM-SHA-1 and PLAIN (nothing kept), plain `ws://` to another computer
 refused, the WebSocket found from host-meta, the kept keys and a changed
-password, 1:1 and room messages both ways, carbons, receipts, markers,
+password, 1:1 and room messages both ways, carbons, reactions from another
+client (the set replaced, then emptied), receipts, markers,
 typing, a correction, a retraction, a reply, the archive paged and searched,
 uploads with progress, a dropped connection reconnecting. Skips without
 python3 unless `ULTRAIM_TEST_XMPP_REQUIRED` is set (the TLS parts without
@@ -115850,7 +116309,10 @@ openssl).
   this session saw); mIRC formatting removed, Latin-1 read when it is not
   UTF-8; `/me` as an ACTION; long messages split at 512 bytes (one
   `MessageUpdate` once every part has echoed); replies by `+draft/reply`,
-  typing by `+typing`, echo-message and labeled-response matched; CTCP
+  typing by `+typing`, reactions by `+draft/react` (and `+draft/unreact`)
+  on a TAGMSG with the `+draft/reply` of the message they are on - each
+  person's each emoji once, counted per emoji (`MessageUpdate`) -
+  echo-message and labeled-response matched; CTCP
   VERSION, PING, TIME, CLIENTINFO answered.
 - **People**: `AddContact` takes `#chan` (with a key), `irc:`/`irc://`
   forms, or a nick (checked by WHOIS); `CreateGroup` joins
@@ -115865,7 +116327,8 @@ one with no IRCv3): line parsing, case folding and splitting, TLS with the
 test's CA file and an untrusted certificate refused, SASL, a wrong password,
 anonymous sign-in, nicks in use, channels and private chats both ways,
 echo-message, server-time, formatting, Latin-1, ACTION, a long message
-split, a reply, typing, away, CHATHISTORY and paging, WHOIS, an invite-only
+split, a reply, reactions from another client (one taken back), typing,
+away, CHATHISTORY and paging, WHOIS, an invite-only
 channel refused, the stored session resumed, a dropped connection rejoined
 with what came meanwhile. Skips without python3 and openssl
 unless `ULTRAIM_TEST_IRC_REQUIRED` is set.
@@ -116453,7 +116916,7 @@ own under a vendor prefix (`com.example.myapp.*`). Their names are in
 |---|---|---|
 | `messaging.message` | yes | `service`, `conversation{id,title,isGroup}`, `sender{id,name}`, `text`, `direction`, `read`, `attachments[]` |
 | `mail.message` | yes | `account`, `folder`, `from{name,address}`, `to[]`, `subject`, `snippet`, `read`, `flagged` |
-| `system.notification` | yes | `appName`, `category` (freedesktop: `im.received`, `email.arrived`, …), `summary`, `body`, `urgency`, `actions[]`; optional `desktopEntry`, and `launch` - the posting application's own note of what the notification is about, handed back to it with a click that reaches it outside the bus (`UltraCanvasNotificationActivation.h`); `displayed` names what already shows it. One an application posts goes on screen (§3.6, *Presenters*; §3.8 where no presenter can) unless it is `Silent` |
+| `system.notification` | yes | `appName`, `category` (freedesktop: `im.received`, `email.arrived`, …), `summary`, `body`, `urgency`, `actions[]`; optional `icon` (the picture: a sender's portrait, the application's logo), `appIcon` (the application's own icon when `icon` shows something else - Windows heads the toasts with it, a balloon falls back to it), `desktopEntry`, and `launch` - the posting application's own note of what the notification is about, handed back to it with a click that reaches it outside the bus (`UltraCanvasNotificationActivation.h`); `displayed` names what already shows it. One an application posts goes on screen (§3.6, *Presenters*; §3.8 where no presenter can) unless it is `Silent` |
 | `system.notification.action` / `.dismissed`, `feed.read` / `feed.dismissed` | no | feed ↔ adapter signalling |
 | `app.lifecycle.started` / `.stopping` | no | published by the broker for every endpoint |
 | `app.open.request` | no | `paths[]` / `urls[]`, `activate` — single-instance hand-off |
@@ -116575,7 +117038,7 @@ UltraMsg_Post(endpoint, UltraMsgTopics::SystemNotification, UltraMessage::MakeSy
   and icon, not the broker host's (mode `toast`; Windows 10 1903 and later, in
   a build with C++/WinRT). The ID is registered for the user under
   `HKCU\Software\Classes\AppUserModelId\<appId>` (`DisplayName` = `appName`,
-  `IconUri` = the icon file), which Windows accepts from a program with no
+  `IconUri` = the application's icon file: `appIcon`, else `icon`), which Windows accepts from a program with no
   package identity and no Start-menu shortcut; the key stays, like an
   installed application's. The toast carries the icon as its logo, the
   notification's actions as up to three buttons, and is silent for `low`;
@@ -116601,8 +117064,10 @@ UltraMsg_Post(endpoint, UltraMsgTopics::SystemNotification, UltraMessage::MakeSy
   (`Shell_NotifyIconW`, `NIF_INFO`, mode `balloon`), which needs no
   registration: Windows heads it with the name of the process hosting the
   broker, so another application's notification carries its `appName` in the
-  title, and its picture is the notification's icon file; `critical` shows the
-  warning icon. A balloon's click is the `"default"` action; the tray icon the
+  title, and its picture is the notification's icon file (a PNG or an
+  `.ico`), else the application's own `appIcon` - a JPEG portrait shows the
+  application's icon, not the broker host's; `critical` shows the warning
+  icon. A balloon's click is the `"default"` action; the tray icon the
   click needs exists from the first balloon until it is clicked or ten minutes
   have passed. The `windows-notification-listener` skips what the presenter
   put up (`Internal::NotePresented` / `WasPresented`).
@@ -116712,7 +117177,8 @@ UltraCanvas::RegisterNotificationActivator("org.example.myapp",
 UltraMessage::SystemNotification n;
 n.appId   = "org.example.myapp";   // the AppUserModelID its Windows toast shows under
 n.appName = "MyApp";               // what Windows heads the toast with
-n.icon    = iconPngPath;           // its logo
+n.icon    = iconPngPath;           // its picture (a sender's portrait, or the logo)
+n.appIcon = iconPngPath;           // the application's own icon, when the picture is something else
 n.summary = "Export finished";
 n.actions = {{"default", "Open"}};
 n.launch  = UltraCanvas::EncodeNotificationQuery({{"file", exportedPath}});   // what the click opens
@@ -125986,7 +126452,13 @@ organiser.
    An application's windows share its button - by their class on X11, on
    Windows by the application identity the shell gives them
    (`appUserModelId`: every Explorer window is Explorer's), else by their
-   program - and a count on the button says how many there are. The button
+   program - and a grey count on the button says how many there are. A
+   number the program puts on its icon - ChatCube's or Telegram's unread
+   messages, sent on Linux as the Unity launcher API's
+   `com.canonical.Unity.LauncherEntry` signal that KDE's and GNOME's panels
+   show, or published as a desktop notice (*How the mail count gets there*
+   below: ChatCube and UltraMail, on every system) - takes that place in red
+   while it is above 0. The button
    is highlighted while one of its windows is active.
    - **One window:** a click activates it, or minimizes it if it already is
      active; a right-click offers *Activate*, *Minimize*, *Move to desktop
@@ -126024,7 +126496,9 @@ organiser.
    running bar. The applications the
    user pinned - from a running window's menu or a tile's in the
    Applications window - each with its own icon, one click to start, and
-   *Unpin from taskbar* on its right-click menu. The pins are kept in the
+   *Unpin from taskbar* on its right-click menu. While a pinned program has
+   no running button - ChatCube with only its tray icon left - its own
+   number (as on a running button) is on the pin, in red. The pins are kept in the
    settings by the program's path (on Windows the shortcut or the Store
    application's id), so a renamed application stays pinned, and one that is
    uninstalled shows again when it is back.
@@ -126139,7 +126613,8 @@ the right-hand monitor the primary.
   the clipboard, so it can still be pasted. Without a history (a build
   without SQLite) the button shows a menu of this session's last fifteen
   copies, as before.
-- **Info panel**, anchored to the bottom: Email, Notifications, Upload, Download,
+- **Info panel**, anchored to the bottom: Email, Chat (where ChatCube is
+  installed: its unread messages; a click opens it), Notifications, Upload, Download,
   Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone,
   Loudspeaker, Battery and Task Manager, then the tray icons. Each can be
   switched off: the icon's right-click menu is titled with its name (*USB*,
@@ -126150,7 +126625,7 @@ the right-hand monitor the primary.
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
   chevron menu at the bar's foot, least used first - keyboard, VPN, USB,
-  upload, Task Manager, download, LAN, email, notifications - so the webcam's and
+  upload, Task Manager, download, LAN, email, chat, notifications - so the webcam's and
   microphone's in-use dots stay in sight. The markers:
 
   | Marker | Meaning | On |
@@ -126159,7 +126634,7 @@ the right-hand monitor the primary.
   | green dot | a link is up | Wi-Fi joined |
   | yellow dot | activity | loudspeaker playing, VPN up; download or upload traffic when `trafficIconColors` is off |
   | the icon in colour | traffic | the Download icon blue, the Upload icon orange while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else orange while something goes out |
-  | grey pill | a count or a value | Email unread (from UltraMail), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
+  | grey pill | a count or a value | Email unread (from UltraMail), chat messages unread (from ChatCube, while it runs), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
   fill is as long as the battery is full, to the pixel (10 pixels, one per
@@ -126454,7 +126929,7 @@ UOS-Settings is followed within a second.
     UltraPassword, SmartHome Center, UltraTexter, UltraAccount,
     UltraFeedback and the UltraCanvas demo, in that order - as a group of
     their own. An application is recognised by its name ("Ultra Store" too)
-    or its program (`ultrastore`, `UltraAIApp.exe`, `Texter.exe` for
+    or its program (`UltraStore`, `UltraAIApp.exe`, `Texter.exe` for
     UltraTexter), not by one of its actions (*Snip an area*) and not by a
     name that merely begins the same (UltraFeedback Admin); it stays in its
     own category as well. *Recent* leaves the suite's applications out
@@ -126839,8 +127314,19 @@ had: 1 UltraNotifications, 2 UltraSnip), and unticking it afterwards holds.
 UltraMail publishes its unread total through
 `UltraCanvasDesktopShell::PublishNotice("UltraMail", count, text)` whenever
 its account bar refreshes; the desktop reads that notice every five seconds.
-Any application can publish a count the same way, and the desktop will show
-the ones it has an icon for.
+ChatCube publishes its unread messages as `"ChatCube"` whenever the count
+changes, and takes the notice back when it closes. Any application can
+publish a count the same way: the desktop shows the ones it has an icon for
+on the info panel, and every one on the application's taskbar button (and
+on its pin, while it has no window) - matched by the name it published
+under against the window's class, the desktop entry's file name, its
+`StartupWMClass=` or its program, in any case and without `.exe`
+(`UltraDesktopProgramNumbers`). A notice published as a total of other
+programs' counts (`DesktopNoticeKind::TotalOfOthers`) never shows on its
+publisher's button: those programs show their own numbers on their own
+buttons. UltraNotifications publishes its count that way, so it stays on the
+bell and never shows on UltraNotifications' button; a program that adds up
+other programs' counts later only has to publish with the same kind.
 
 ## Platform
 
@@ -127001,32 +127487,6 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/ultra-os-news-covers.md
-==============================================================================
-
-- **ULTRA OS News: a pinned post's cover.** When the team gives a pinned
-  post a cover picture, the *ULTRA OS News* card shows it small beside the
-  post's title (a click on it opens the post like the title). The cover's
-  small file comes with the news, for the first three pinned posts
-  (`NewsItem::image`, fetched by `FetchUltraNews`).
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/ultra-os-news-widget.md
-==============================================================================
-
-- **ULTRA OS News on the widget board.** A new card, *ULTRA OS News*
-  (first under **Add widget**, and on a new desktop's first board), shows
-  the project's own posts - a release, an update, a security notice, an
-  event - as the ULTRA OS team publishes them on the store's server
-  (`https://store.ultraos.eu/news/v1/posts`, `Server/UltraStorePortal`,
-  *ULTRA OS News*). Each post shows its category and day in a small line
-  over its title - a security notice in red, a release in green, an update
-  in blue, an event in purple - pinned posts first; a click on a title opens
-  the post in the browser and *All news* the news page. It is read with the
-  other cards every `refreshMinutes`, through the same cache
-  (`UltraDesktopWidgetHub::UltraNews`, `FetchUltraNews`, `ParseUltraNews`).
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
@@ -128874,7 +129334,7 @@ cascade. The rules, with their weights:
 | `government-impersonation` | 45 / 30 | A government agency or international organisation (FBI, Interpol, IMF, UN …) claimed from an address that is not a government one: 45 in the sender's name or domain, 30 in the subject or text when it addresses the reader about money, a case or an arrest |
 | `romance-scam` | 22 / 35 / 50 | A stranger's love letter — see *Romance scams* below. 50 with five signs or more, 35 with four, 22 with three |
 | `crypto-wallet-secret` | 50 | A sentence asking for a wallet's recovery (seed) phrase or private key — "verify your 12-word recovery phrase" — and not one warning never to give it |
-| `advance-fee-fraud` | 25 / 50 | A sum in the millions ("US$ 15,500,000", "10.5 million dollars") plus a dead relative / estate / money nobody claimed ("abandoned baggage"), taxes or fees to pay first, or the 419 setting (barrister, Nigeria, "strictly confidential", "your own share", "God fearing", an "ATM card" from the FBI) — 50 when two of those appear |
+| `advance-fee-fraud` | 25 / 50 / 60 | A sum in the millions ("US$ 15,500,000", "10.5 million dollars") plus a dead relative / estate / money nobody claimed ("abandoned baggage"), taxes or fees to pay first, or the 419 setting (barrister, Nigeria, "strictly confidential", "your own share", "God fearing", an "ATM card" from the FBI), the fund placement (a "top VIP" of "one of the African Countries" needs a "fund manager" to "receive and manage" the millions and move them "to any account you may deem safe"), replies going to another domain than the From one (Reply-To — even when DKIM and DMARC pass: a hijacked mailbox sends, another reads the answers), or thanks for an answer never sent ("Thanks for your quick response" with no In-Reply-To) — 50 when two of those appear, 60 when three do (also from a mailbox that passed DKIM and DMARC); the last two count only beside one of the letter's own |
 | `loan-offer-fraud` | 50 / 30 / 25 | A loan, credit or project funding offered ("loan facilities", "LOAN FUNDING / FINANCING OFFER", "fund viable projects") by anyone but a bank whose own domain is proven (a registry bank with DKIM/DMARC passing): 50 with a rate, a repayment, a return or a sum ("3% yearly repayment", "USD/EURO 10M - 500M"), 30 for the bare offer; 25 when the sender proved its own (not free-mailbox) domain, or writes from a registry bank's domain nothing proved, and names terms; nothing for a proven domain's bulk mail |
 | `crypto-payment-demand` | 40 | A crypto wallet address in the text (Bitcoin `bc1…`/`1…`/`3…`, Ethereum `0x…`, TRON `T…`) — blackmail and fake invoices; not from a proven exchange, not a token inside a link |
 | `crypto-investment-lure` | 35 | Crypto plus promised profit: "guaranteed returns", "30% daily", a "trading platform", "withdraw your balance"; not from a proven exchange |

@@ -20,12 +20,27 @@
 #      composer must then be above it - the window is laid out in the part of
 #      the screen the keyboard leaves (UltraCanvasAndroidWindow, "THE SOFT
 #      KEYBOARD"), with a frame that still fills the window; a message is
-#      typed (not sent: the group has no one else in it);
-#   7. the back key puts the keyboard away, and the composer goes back down.
+#      typed;
+#   7. the back key puts the keyboard away, and the composer goes back down;
+#   8. a link in a message: an address added to the message, which is sent
+#      (the group has no one else in it, so it is not delivered, but its
+#      bubble shows, the address drawn as a link); a finger's drag from the
+#      link opens nothing, a tap on it opens it (ChatCube logs "ChatCube:
+#      link opened <address>" when it hands one to the system) - in the
+#      browser, if the image has one, and then ChatCube is brought back to
+#      the front and must still be running;
+#   9. a finger's double tap on the message's first word: the message is
+#      ours but was not sent, so it cannot be changed, and the double tap
+#      must start Select text with that word chosen ("ChatCube: selection
+#      <words>"), and show no report of why it was not sent (a single tap's).
+#      The two taps come from one `monkey -f` script, 80 ms apart: each
+#      `input tap` starts a Java program of its own on Android 11, too slow
+#      for a double tap's 300 ms. The bar's Done ends Select text.
 #
 # It taps by what ChatCube logs with the debug log on (ChatCubeWindow::
 # LogTestPlaces: "ChatCube: <id> at x,y wxh" in the window's logical px, or
-# "ChatCube: <id> hidden"), times the scale, as the demo's smoke test taps its
+# "ChatCube: <id> hidden"; cc-message-link and cc-message-word are the first
+# link's and the first word's part on the line they start on), times the scale, as the demo's smoke test taps its
 # tree filter. A control that is not shown in time, a tap that would land
 # below the keyboard (it would go to the keyboard), the app dying, or the
 # keyboard not coming up fails the run, with a line saying which.
@@ -135,11 +150,14 @@ wait_keyboard() {
     return 1
 }
 
-# tap ID [SECONDS]: the middle of the control, in physical px. It must be in
-# the window and above the keyboard, if one is up: a tap there would go to
-# the keyboard. A moment first, so a page that moved has logged its place.
-tap() {
-    local x y w h tx ty k
+# middle ID [SECONDS]: sets tx ty - the middle of the control, in physical
+# px. It must be in the window and above the keyboard, if one is up: a tap
+# there would go to the keyboard. A moment first, so a page that moved has
+# logged its place.
+tx=0
+ty=0
+middle() {
+    local x y w h k
     wait_shown "$1" "${2:-30}"
     sleep 1.5
     read -r x y w h <<<"$(place "$1")"
@@ -149,6 +167,11 @@ tap() {
     if [ "$tx" -le 0 ] || [ "$ty" -le 0 ] || [ "$tx" -ge "$win_w" ] || [ "$ty" -ge "$((win_h - k))" ]; then
         fail "$1's middle ($tx,$ty px) is not in the part of the ${win_w}x${win_h} window above the keyboard (${k} px)"
     fi
+}
+
+# tap ID [SECONDS]: a finger's tap on the middle of the control.
+tap() {
+    middle "$@"
     adb shell input tap "$tx" "$ty"
     say "tapped $1 at $tx,$ty px"
 }
@@ -304,6 +327,85 @@ fi
 say "the keyboard went; the composer is back down at y $dy (logical px)"
 shot composer-no-keyboard
 alive || died "after the keyboard went"
+
+# 8. A link in a message: the message sent with an address, a finger's drag
+#    from the link (nothing opens), a tap on it (it opens).
+link="https://example.org/emulator"
+tap cc-input
+wait_keyboard up 20 || fail "a tap on the composer did not bring the soft keyboard up again"
+adb shell input keyevent KEYCODE_MOVE_END
+type_text " $link"
+tap cc-send
+wait_shown cc-message-link 30 "the message with $link was sent, but no link was drawn in its bubble (FindLinks, MessageBubbleDelegate::LinkRect)"
+say "the message is in the chat, its address drawn as a link"
+# The keyboard away, if Send left it up: the whole chat to tap in.
+if [ "$(keyboard_px)" -gt 0 ]; then
+    adb shell input keyevent KEYCODE_BACK
+    wait_keyboard down 20 || fail "the back key did not put the keyboard away after the message was sent"
+fi
+shot link-sent
+opened() { applog | grep -c "ChatCube: link opened $link" || true; }
+middle cc-message-link
+adb shell input swipe "$tx" "$ty" "$tx" "$((ty + win_h / 6))" 400
+say "dragged a finger from cc-message-link at $tx,$ty px down by $((win_h / 6)) px"
+sleep 2
+alive || died "after a finger's drag from a link"
+[ "$(opened)" -eq 0 ] || fail "a finger's drag from the link opened it: only a tap opens a link"
+tap cc-message-link
+for ((waited = 0; waited < 10; waited += 1)); do
+    [ "$(opened)" -gt 0 ] && break
+    sleep 1
+done
+[ "$(opened)" -gt 0 ] || fail "a tap on the link did not open it (no 'ChatCube: link opened $link' line)"
+[ "$(opened)" -eq 1 ] || fail "one tap on the link opened it $(opened) times"
+sleep 3
+shot link-opened 0
+front() { adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r' || true; }
+if applog | grep -q "no app opens $link"; then
+    say "the tap opened the link: ChatCube handed it to the system, which has no app for it on this image"
+else
+    say "the tap opened the link; in front now: $(front | sed 's/.*mCurrentFocus=//')"
+fi
+# Back to ChatCube, wherever the address went.
+if ! front | grep -q "$package"; then
+    adb shell am start -n "$package/$activity" >/dev/null
+    for ((waited = 0; waited < 20; waited += 1)); do
+        front | grep -q "$package" && break
+        alive || died "after the link opened in another app"
+        sleep 1
+    done
+    front | grep -q "$package" || fail "ChatCube did not come back to the front after the link opened ($(front))"
+    say "ChatCube is back in front"
+fi
+sleep 2
+alive || died "back from the link"
+shot back-from-link
+
+# 9. A finger's double tap on words that cannot be changed: Select text with
+#    the word under it chosen, and no report of why the message was not sent.
+selection() { applog | sed -n 's/.*ChatCube: selection //p' | tail -1; }
+reports() { applog | grep -c "ChatCube: send failure report shown" || true; }
+reports_before="$(reports)"
+middle cc-message-word
+printf 'type= raw events\ncount= 3\nspeed= 1.0\nstart data >>\nTap(%d, %d)\nUserWait(80)\nTap(%d, %d)\n' \
+    "$tx" "$ty" "$tx" "$ty" > "$out/double-tap.monkey"
+adb push "$out/double-tap.monkey" /data/local/tmp/cc-double-tap.monkey >/dev/null
+adb shell monkey -f /data/local/tmp/cc-double-tap.monkey 1 > "$out/monkey.txt" 2>&1 || true
+say "double-tapped cc-message-word at $tx,$ty px (monkey -f, 80 ms apart)"
+wait_shown cc-select-bar 10 "a finger's double tap on the words of a message that was not sent did not start Select text (see monkey.txt)"
+sleep 1   # past the time a single tap's report waits
+selected="$(selection)"
+[ "$selected" = "Hello" ] || fail "the double tap started Select text, but with '${selected:-?}' chosen, not the word under the finger, Hello"
+[ "$(reports)" -eq "$reports_before" ] || fail "the double tap also showed the report of why the message was not sent (a single tap's)"
+say "a double tap started Select text with 'Hello' chosen, and showed no report"
+shot select-word
+alive || died "after a double tap"
+tap cc-select-done
+wait_hidden cc-select-bar 10 "the Select text bar's Done did not end it"
+[ "$(selection)" = "none" ] || fail "Select text ended, but '$(selection)' is still selected"
+wait_shown cc-input 10 "Select text ended, but the composer did not come back"
+say "Done ended Select text: nothing selected, the composer back"
+
 no_tooltip "one of the taps after the Me page"
 say "no tap left a tooltip up"
 say "PASS"

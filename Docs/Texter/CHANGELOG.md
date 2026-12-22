@@ -1,3 +1,20 @@
+#### 2026-12-18 *1.103*
+- **View > Tab List Order: the drop-down list left of the tab bar lists the
+  tab used last first.** With many files open, the one just left is the
+  second entry, not somewhere in the middle. The submenu also offers the
+  tab bar's own order and alphabetical; the choice is kept in `config.ini`
+  (`tabListOrder`).
+- **Tab List Order and Dark Mode: Document Background are the program's,
+  not one window's.** A change in one window reaches every open Texter
+  window at once. Before, the other windows kept the old setting until the
+  next start, and the next time one of them saved its settings it wrote
+  the old value back over the new one.
+
+#### 2026-12-17 *1.102*
+- **A new window (File > New Window) opens over the editor it came from**,
+  on that editor's monitor. It opened where the system puts a new window -
+  on Windows and macOS the primary monitor, wherever the editor was.
+
 #### 2026-12-16 *1.101*
 - **A program that starts UltraTexter with a file can ask whether it was
   read.** `UltraCanvasTextEditor::LineCountOf` (and the window manager's, over

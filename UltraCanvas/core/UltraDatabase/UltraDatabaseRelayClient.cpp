@@ -2,7 +2,10 @@
 // The "relay" driver (UltraDatabaseRelay.h): every call of a connection sent
 // to the relay through the application's transport, and its answer read
 // back into the module's types. A connection is one "open" on the relay; its
-// cursors and statements go through the same transport.
+// cursors and statements go through the same transport. A connection the
+// relay opens on a document store (MongoDB) is one here too: Documents()
+// sends each verb across, already bound.
+// Version: 0.3.0 - a document store behind the relay: the document verbs and cursors
 // Version: 0.2.0 - what sign-in the relay offers (UltraDb_RelaySignInOffer)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -12,6 +15,7 @@
 #include "UltraDatabaseInternal.h"
 #include "UltraDatabaseRelayJson.h"
 
+#include <algorithm>
 #include <atomic>
 #include <mutex>
 
@@ -91,6 +95,65 @@ private:
     int64_t cursor_;
 };
 
+// A document store's cursor on the relay.
+class RelayDocumentCursor : public IUltraDbDocumentCursor {
+public:
+    RelayDocumentCursor(std::shared_ptr<Link> link, int64_t cursor) : link_(std::move(link)), cursor_(cursor) {}
+    ~RelayDocumentCursor() override {
+        Json request = Json::Object();
+        request.Set("op", Json::String("docuncursor"));
+        request.Set("cursor", Json::Int(cursor_));
+        Json answer;
+        UltraDbResult ignored;
+        link_->Call(std::move(request), answer, ignored);
+    }
+    UltraDbResult Fetch(size_t maxDocuments, std::vector<std::string>& out, bool& exhausted) override {
+        Json request = Json::Object();
+        request.Set("op", Json::String("docfetch"));
+        request.Set("cursor", Json::Int(cursor_));
+        request.Set("max", Json::Int(static_cast<int64_t>(maxDocuments)));
+        Json answer;
+        UltraDbResult error;
+        out.clear();
+        if (!link_->Call(std::move(request), answer, error)) return error;
+        out = ultradb_relay::ToStrings(answer.Get("documents"));
+        exhausted = answer.Flag("exhausted");
+        return UltraDbResult::Ok();
+    }
+
+private:
+    std::shared_ptr<Link> link_;
+    int64_t cursor_;
+};
+
+Json FromFindOptions(const UltraDbFindOptions& options) {
+    Json out = Json::Object();
+    out.Set("projection", Json::String(options.projection));
+    out.Set("sort", Json::String(options.sort));
+    out.Set("limit", Json::Int(options.limit));
+    out.Set("skip", Json::Int(options.skip));
+    return out;
+}
+
+void ToWrite(const Json* json, UltraDbDocumentWrite& out) {
+    out = UltraDbDocumentWrite{};
+    if (json == nullptr) return;
+    out.matched = json->Num("matched");
+    out.modified = json->Num("modified");
+    out.insertedIds = ultradb_relay::ToStrings(json->Get("insertedIds"));
+    out.upsertedId = json->Str("upsertedId");
+    if (const Json* errors = json->Get("errors"))
+        for (const Json& one : errors->items) {
+            UltraDbDocumentError e;
+            e.index = static_cast<size_t>(std::max<int64_t>(0, one.Num("index")));
+            e.code = ultradb_relay::CodeFromName(one.Str("code"));
+            e.duplicateKey = one.Flag("duplicateKey");
+            e.serverCode = one.Str("serverCode");
+            e.message = one.Str("message");
+            out.errors.push_back(std::move(e));
+        }
+}
+
 class RelayConnection;
 
 // A statement the relay compiles each time it runs: there is no handle to
@@ -105,10 +168,10 @@ private:
     std::string sql_;
 };
 
-class RelayConnection : public IUltraDbConnection {
+class RelayConnection : public IUltraDbConnection, public IUltraDbDocumentStore {
 public:
-    RelayConnection(std::shared_ptr<Link> link, int64_t handle, std::string engine)
-        : link_(std::move(link)), handle_(handle), engine_(std::move(engine)) {}
+    RelayConnection(std::shared_ptr<Link> link, int64_t handle, std::string engine, bool documents)
+        : link_(std::move(link)), handle_(handle), engine_(std::move(engine)), documents_(documents) {}
     ~RelayConnection() override {
         Json answer;
         UltraDbResult ignored;
@@ -116,6 +179,113 @@ public:
     }
 
     std::string DriverName() const override { return "relay"; }
+
+    IUltraDbDocumentStore* Documents() override { return documents_ ? this : nullptr; }
+
+    // ----- the document verbs -----
+    UltraDbResult Insert(const std::string& collection, const std::vector<std::string>& documents,
+                         UltraDbDocumentWrite& out) override {
+        return Write(collection, documents, false, true, out);
+    }
+    UltraDbResult InsertBatch(const std::string& collection, const std::vector<std::string>& documents, bool ordered,
+                              UltraDbDocumentWrite& out) override {
+        return Write(collection, documents, true, ordered, out);
+    }
+    UltraDbResult Find(const std::string& collection, const std::string& filter, const UltraDbFindOptions& options,
+                       std::vector<std::string>& out) override {
+        Json request = DocRequest("docfind", collection);
+        request.Set("filter", Json::String(filter));
+        request.Set("options", FromFindOptions(options));
+        return ReadDocuments(std::move(request), out);
+    }
+    std::unique_ptr<IUltraDbDocumentCursor> OpenCursor(const std::string& collection, const std::string& filter,
+                                                       const UltraDbFindOptions& options, UltraDbResult& error) override {
+        Json request = DocRequest("doccursor", collection);
+        request.Set("filter", Json::String(filter));
+        request.Set("options", FromFindOptions(options));
+        Json answer;
+        if (!link_->Call(std::move(request), answer, error)) return nullptr;
+        return std::make_unique<RelayDocumentCursor>(link_, answer.Num("cursor"));
+    }
+    UltraDbResult Count(const std::string& collection, const std::string& filter, int64_t& count) override {
+        Json request = DocRequest("doccount", collection);
+        request.Set("filter", Json::String(filter));
+        Json answer;
+        UltraDbResult error;
+        count = 0;
+        if (!link_->Call(std::move(request), answer, error)) return error;
+        count = answer.Num("count");
+        return ultradb_relay::ToResult(answer.Get("result"));
+    }
+    UltraDbResult Update(const std::string& collection, const std::string& filter, const std::string& update,
+                         UltraDbDocUpdate mode, bool upsert, UltraDbDocumentWrite& out) override {
+        Json request = DocRequest("docupdate", collection);
+        request.Set("filter", Json::String(filter));
+        request.Set("update", Json::String(update));
+        request.Set("mode", Json::String(mode == UltraDbDocUpdate::Many      ? "many"
+                                         : mode == UltraDbDocUpdate::Replace ? "replace"
+                                                                             : "one"));
+        request.Set("upsert", Json::Truth(upsert));
+        Json answer;
+        UltraDbResult error;
+        out = UltraDbDocumentWrite{};
+        if (!link_->Call(std::move(request), answer, error)) return error;
+        ToWrite(answer.Get("write"), out);
+        return ultradb_relay::ToResult(answer.Get("result"));
+    }
+    UltraDbResult Delete(const std::string& collection, const std::string& filter, bool many, int64_t& deleted) override {
+        Json request = DocRequest("docdelete", collection);
+        request.Set("filter", Json::String(filter));
+        request.Set("many", Json::Truth(many));
+        Json answer;
+        UltraDbResult error;
+        deleted = 0;
+        if (!link_->Call(std::move(request), answer, error)) return error;
+        deleted = answer.Num("deleted");
+        return ultradb_relay::ToResult(answer.Get("result"));
+    }
+    UltraDbResult Aggregate(const std::string& collection, const std::string& pipeline,
+                            std::vector<std::string>& out) override {
+        Json request = DocRequest("docaggregate", collection);
+        request.Set("pipeline", Json::String(pipeline));
+        return ReadDocuments(std::move(request), out);
+    }
+    UltraDbResult Command(const std::string& command, std::string& reply) override {
+        Json request = DocRequest("doccommand", std::string());
+        request.Set("command", Json::String(command));
+        Json answer;
+        UltraDbResult error;
+        reply.clear();
+        if (!link_->Call(std::move(request), answer, error)) return error;
+        reply = answer.Str("reply");
+        return ultradb_relay::ToResult(answer.Get("result"));
+    }
+    UltraDbResult ListCollections(std::vector<std::string>& out) override {
+        Json answer;
+        UltraDbResult error;
+        out.clear();
+        if (!link_->Call(DocRequest("doccollections", std::string()), answer, error)) return error;
+        out = ultradb_relay::ToStrings(answer.Get("collections"));
+        return ultradb_relay::ToResult(answer.Get("result"));
+    }
+    UltraDbResult DropCollection(const std::string& collection) override {
+        Json answer;
+        UltraDbResult error;
+        if (!link_->Call(DocRequest("docdrop", collection), answer, error)) return error;
+        return ultradb_relay::ToResult(answer.Get("result"));
+    }
+    UltraDbResult CreateIndex(const std::string& collection, const std::string& keys, bool unique,
+                              std::string& name) override {
+        Json request = DocRequest("docindex", collection);
+        request.Set("keys", Json::String(keys));
+        request.Set("unique", Json::Truth(unique));
+        Json answer;
+        UltraDbResult error;
+        name.clear();
+        if (!link_->Call(std::move(request), answer, error)) return error;
+        name = answer.Str("name");
+        return ultradb_relay::ToResult(answer.Get("result"));
+    }
 
     std::unique_ptr<IUltraDbStatement> Prepare(const std::string& sql, UltraDbResult& error) override {
         error = UltraDbResult::Ok();
@@ -247,6 +417,39 @@ private:
         return request;
     }
 
+    Json DocRequest(const char* op, const std::string& collection) const {
+        Json request = Request(op);
+        if (!collection.empty()) request.Set("collection", Json::String(collection));
+        return request;
+    }
+
+    // A read that answers documents.
+    UltraDbResult ReadDocuments(Json request, std::vector<std::string>& out) {
+        Json answer;
+        UltraDbResult error;
+        out.clear();
+        if (!link_->Call(std::move(request), answer, error)) return error;
+        const UltraDbResult r = ultradb_relay::ToResult(answer.Get("result"));
+        if (r) out = ultradb_relay::ToStrings(answer.Get("documents"));
+        return r;
+    }
+
+    UltraDbResult Write(const std::string& collection, const std::vector<std::string>& documents, bool batch,
+                        bool ordered, UltraDbDocumentWrite& out) {
+        Json request = DocRequest("docinsert", collection);
+        request.Set("documents", ultradb_relay::FromStrings(documents));
+        request.Set("batch", Json::Truth(batch));
+        request.Set("ordered", Json::Truth(ordered));
+        Json answer;
+        UltraDbResult error;
+        out = UltraDbDocumentWrite{};
+        if (!link_->Call(std::move(request), answer, error)) return error;
+        ToWrite(answer.Get("write"), out);
+        UltraDbResult r = ultradb_relay::ToResult(answer.Get("result"));
+        if (batch) r.affectedRows = out.modified;
+        return r;
+    }
+
     UltraDbResult Server(const char* view, const std::string& filter, const std::string& schema, UltraDbResultSet& out) {
         Json request = Request("server");
         request.Set("view", Json::String(view));
@@ -263,6 +466,7 @@ private:
     std::shared_ptr<Link> link_;
     int64_t handle_;
     std::string engine_;
+    bool documents_;
 };
 
 UltraDbResult RelayStatement::Execute(const UltraDbParams& params, UltraDbResultSet& out) {
@@ -319,7 +523,7 @@ public:
         open.Set("op", Json::String("open"));
         open.Set("connection", Json::String(config.database));
         if (!link->Call(std::move(open), answer, error)) return nullptr;
-        return std::make_unique<RelayConnection>(link, answer.Num("c"), answer.Str("engine"));
+        return std::make_unique<RelayConnection>(link, answer.Num("c"), answer.Str("engine"), answer.Flag("documents"));
     }
 };
 

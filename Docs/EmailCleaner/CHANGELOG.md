@@ -1,3 +1,7 @@
+#### 2026-12-17 *0.4.18*
+- **An attachment's viewer window opens over the cleaner's window**, on its
+  monitor, not on the primary monitor wherever the cleaner was.
+
 #### 2026-12-12 *0.4.17*
 - **A theme of its own: System, Light or Dark.** A Theme button at the end of the account bar's second row opens the choice. System follows the desktop, Light and Dark hold for EmailCleaner alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

@@ -1,4 +1,13 @@
 name: Build
+# A dispatch that picks its rows (the one-row inputs below: `macos-arm64`,
+# `macos-intel`, `linux-x86_64`, `linux-arm64`, `windows-x86_64`,
+# `windows-arm64`) is named after them - "Build - macos-intel", "Build -
+# linux-arm64 windows-arm64", and "Build - macos-intel (release)" when
+# `release` is set too: build-result.yml leaves a dispatch named
+# "Build - ..." out of a commit's "Build result", as it does the scheduled
+# warm-up - some rows must not speak for the commit. Any other run keeps
+# GitHub's own name (a run-name that is empty falls back to it).
+run-name: ${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('Build -{0}{1}{2}{3}{4}{5}{6}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '', inputs.release && ' (release)' || '') || '' }}
 
 on:
   # Exactly one 3-OS build per commit. `pull_request` already covers feature
@@ -23,9 +32,11 @@ on:
       - main
       - 'claude/**'
     # The default types plus `labeled`: adding the `ci:distro` label (every
-    # row) or the `ci:intel` one (the macOS Intel row) to a pull request
+    # row) or the `ci:macos-intel` one (the macOS Intel row) to a pull request
     # starts a run with those rows (the gate reads the labels), without a
-    # push to carry it.
+    # push to carry it. Any other label added starts a run too - GitHub
+    # cannot filter by label here - which skips every job and cancels
+    # nothing (the gate's `if` and the concurrency group below).
     types: [opened, synchronize, reopened, labeled]
   # No nightly run (switched off 2026-11-25). It built every row on main's
   # head at 02:23 UTC to catch a change in a runner image or in a library
@@ -40,9 +51,9 @@ on:
   # (the gate's `matrix` step), twice a week, to keep that row's caches
   # warm. Only a run on main saves ccache, and since 2026-11-25 main never
   # builds the Intel row - so no Intel ccache existed at all, and the vcpkg
-  # libraries a `ci:intel` pull request built were saved in that pull
+  # libraries a `ci:macos-intel` pull request built were saved in that pull
   # request's own cache scope, which no other pull request can read. Every
-  # `ci:intel` run therefore started cold: #1472 on 2026-12-04 spent 85
+  # `ci:macos-intel` run therefore started cold: #1472 on 2026-12-04 spent 85
   # minutes building the bundled libraries from source and then about two
   # hours compiling (110-127 minutes in the Intel runs before it), against
   # about 13 minutes of compiling with a warm ccache (2026-10-13). This run
@@ -76,9 +87,53 @@ on:
       # The macOS Intel row, which no push, release or pull request builds
       # without being asked (see the gate's `matrix` step). A dispatch by hand
       # with this set builds it as well - a validation run, or a release with
-      # the x86_64 macOS archives when release is set too.
+      # the x86_64 macOS archives when release is set too, which builds every
+      # other row again. To add the Intel archives to a release already made,
+      # set `release` and `macos-intel` (below) instead: that row alone.
       intel:
         description: "Build the macOS Intel row too"
+        type: boolean
+        default: false
+      # The one-row inputs: a dispatch with any of them set builds exactly
+      # the rows set and nothing else (the `intel`, `windows_arm` and
+      # default rows do not apply) - one platform's package of a branch or
+      # of main without holding the other runners for it. `macos-intel` is
+      # what the scheduled cache warm-up builds. Windows arm64 builds and
+      # tests but does not package outside a release (SKIP_WINDOWS_PACKAGE
+      # in the build job).
+      #
+      # With `release` (on main; `sha` the version's commit once main has
+      # moved past it - the fold's "Changelog: x.y.z") the rows set are
+      # built as a release - macOS signed and notarized - and their SDK and
+      # UltraCanvasStart archives are ADDED to that version's GitHub release
+      # and website folder, beside the ones the full release build put there
+      # (publish-sdk, publish-sdk-website): the macOS Intel archives of a
+      # release made without them, without building the other five rows
+      # again. The gate refused the pair until 2026-12-19 ("a release
+      # carries every platform"), which left a whole release build with
+      # `intel` set as the only way to get them.
+      macos-arm64:
+        description: "Build ONLY the picked rows: macOS arm64"
+        type: boolean
+        default: false
+      macos-intel:
+        description: "Build ONLY the picked rows: macOS Intel x86_64 (with release: added to that version's release)"
+        type: boolean
+        default: false
+      linux-x86_64:
+        description: "Build ONLY the picked rows: Linux x86_64"
+        type: boolean
+        default: false
+      linux-arm64:
+        description: "Build ONLY the picked rows: Linux arm64"
+        type: boolean
+        default: false
+      windows-x86_64:
+        description: "Build ONLY the picked rows: Windows x86_64"
+        type: boolean
+        default: false
+      windows-arm64:
+        description: "Build ONLY the picked rows: Windows arm64 (no installer outside a release)"
         type: boolean
         default: false
       # The Windows ARM row, which a release dispatch builds anyway (see the
@@ -89,7 +144,8 @@ on:
         type: boolean
         default: false
       # The apps of .github/ci-apps.json to build as well - those the
-      # standard build leaves out (the gate's `apps` step).
+      # standard build leaves out (the gate's `apps` step). `admin` is the
+      # team's back-office tools; they are never packaged.
       apps:
         description: "Apps outside the standard build to build too, comma-separated (see .github/ci-apps.json)"
         type: string
@@ -108,8 +164,27 @@ on:
 # run (switched off, see `on:`) has a group of its own for the same reason: sharing main's, it would
 # replace a push's release build that was waiting behind another; the
 # Intel cache warm-up (the schedule) keeps that group for the same reason.
+# A dispatch that picks its rows (`macos-intel` and the other one-row inputs)
+# has a group of its own too, named after the rows: it shares nothing with
+# the branch's pull-request build, and in the shared group the pull request
+# opened on the branch cancelled it (and it would have cancelled the pull
+# request's build in its turn).
+#
+# A label the Build does not read - one that does not start with `ci:`, or
+# `ci:wasm`, `ci:emulator` and `ci:ios`, which other workflows read - starts a run
+# that builds nothing (the gate's `if`), in a group of its own: until
+# 2026-12-16 it shared the branch's group and cancelled the pull request's
+# build in progress, which then started again from nothing. The Build reads
+# `ci:distro`, the one-row labels `ci:macos-arm64`, `ci:macos-intel`
+# (called `ci:intel` until 2026-12-19, named now as the one-row dispatch input
+# is; the label was renamed on GitHub, so the pull requests that carried it
+# carry the new name), `ci:linux-x86_64`, `ci:linux-arm64`,
+# `ci:windows-x86_64`, `ci:windows-arm64`, and the `ci:<app>` of
+# .github/ci-apps.json, so a
+# new `ci:<app>` needs nothing here; a new label for another workflow joins
+# the three named here (and the gate's `if`).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && '-macos-arm64' || '', inputs.macos-intel && '-macos-intel' || '', inputs.linux-x86_64 && '-linux-x86_64' || '', inputs.linux-arm64 && '-linux-arm64' || '', inputs.windows-x86_64 && '-windows-x86_64' || '', inputs.windows-arm64 && '-windows-arm64' || '') || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator' || github.event.label.name == 'ci:ios') && '-other-label' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -123,7 +198,12 @@ jobs:
   #
   # Only pushes are gated. A pull request always builds: its entry is pending
   # by design, and nothing it produces is published.
+  #
+  # Not in a run that adding a label the Build does not read started (see
+  # the concurrency group above): every job needs the gate, so the run
+  # skips them all, and build-result.yml leaves such a run out.
   gate:
+    if: github.event.action != 'labeled' || (startsWith(github.event.label.name, 'ci:') && github.event.label.name != 'ci:wasm' && github.event.label.name != 'ci:emulator' && github.event.label.name != 'ci:ios')
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     outputs:
       pending: ${{ steps.check.outputs.pending }}
@@ -148,6 +228,9 @@ jobs:
             echo "::error::${{ inputs.sha }} is not on main - refusing to build it"
             exit 1
           fi
+      # A release of picked rows (`release` with one-row inputs) is no
+      # longer refused here: it builds those rows as a release and adds
+      # their archives to the version's release (see the inputs above).
       - id: check
         shell: bash
         run: |
@@ -212,9 +295,11 @@ jobs:
       # packaging scripts) is still checked before anything is released.
       #
       # macOS Intel builds only when asked for, on main as well (since
-      # 2026-11-25): a pull request labelled `ci:intel`, or a dispatch with
+      # 2026-11-25): a pull request labelled `ci:macos-intel`, or a dispatch with
       # the `intel` input - and the scheduled cache warm-up, which builds
-      # that row and nothing else (see `on:`). Its runner compiles five to ten times slower than
+      # that row and nothing else (see `on:`), as does a dispatch with the
+      # `macos-intel` input (with `release`, the Intel archives of a
+      # release made without them). Its runner compiles five to ten times slower than
       # the rest and is the scarcest - 88 to 198 minutes a run, and up to
       # three hours of queueing for the other macOS jobs behind it - so a
       # release no longer waits on it, and carries no x86_64 macOS archives
@@ -223,7 +308,7 @@ jobs:
       # A pull request that changes what only those rows would catch - a
       # platform layer, the packaging, a bundled library - asks for them
       # with `ci:distro` (Linux arm64 and Windows ARM, unpackaged) and
-      # `ci:intel` (the Intel row): adding a label starts a run with its
+      # `ci:macos-intel` (the Intel row): adding a label starts a run with its
       # rows (the `labeled` event above), so the failure shows on the pull
       # request rather than on main.
       #
@@ -258,11 +343,17 @@ jobs:
         shell: bash
         env:
           ALL_ROWS: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:distro') }}
-          WITH_INTEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:intel') || inputs.intel == true }}
+          WITH_INTEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:macos-intel') || inputs.intel == true }}
           WITH_WINDOWS_ARM: ${{ contains(github.event.pull_request.labels.*.name, 'ci:distro') || inputs.release == true || inputs.windows_arm == true }}
-          INTEL_ONLY: ${{ github.event_name == 'schedule' }}
+          # The pull request's labels, for the one-row labels (below).
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          # A release build (main only, as RELEASE_BUILD in the build job),
+          # for the notice of a release of picked rows.
+          RELEASE: ${{ github.ref == 'refs/heads/main' && inputs.release == true }}
+          # The rows a dispatch picked (see run-name), or the warm-up's one.
+          PICKED: ${{ github.event_name == 'schedule' && ' macos-intel' || format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '') }}
         run: |
-          python3 - "$ALL_ROWS" "$WITH_INTEL" "$WITH_WINDOWS_ARM" "$INTEL_ONLY" >> "$GITHUB_OUTPUT" <<'PY'
+          python3 - "$ALL_ROWS" "$WITH_INTEL" "$WITH_WINDOWS_ARM" "$PICKED" >> "$GITHUB_OUTPUT" <<'PY'
           import json, re, subprocess, sys
 
           def locale_only():
@@ -301,8 +392,8 @@ jobs:
           # The rows a pull request builds without a label; Linux arm64,
           # which main and ci:distro add; Windows ARM, which a release
           # dispatch, ci:distro or the `windows_arm` input adds; and the
-          # Intel row, which only ci:intel or the `intel` input adds (see
-          # above).
+          # Intel row, which only ci:macos-intel or the `intel` input adds (see
+          # above). Each row's own label adds it too (below).
           standard = {"ubuntu-22.04", "windows-latest", "macos-15"}
           keep = set(standard)
           if sys.argv[1] == "true":
@@ -317,12 +408,33 @@ jobs:
               keep.add("windows-11-arm")
           if sys.argv[2] == "true":
               keep.add("macos-15-intel")
-          # The scheduled cache warm-up: the Intel row and nothing else.
-          # Its left-out rows are not reported either (build-skipped).
-          intel_only = sys.argv[4] == "true"
-          if intel_only:
-              keep = {"macos-15-intel"}
-          skipped = [] if intel_only else [r["os"] for r in rows if r["os"] not in keep]
+          # The one-row labels, named as the dispatch's one-row inputs:
+          # each ADDS its row to a pull request's build (ci:macos-intel the
+          # Intel row, ci:linux-arm64 Linux arm64 without the rest of
+          # ci:distro, ci:macos-arm64 macOS arm64 on a pull request that
+          # changes only catalogues). A pull request's standard rows are
+          # what it is checked against, so a label never takes one away;
+          # ci:linux-x86_64 and ci:windows-x86_64 name rows it always builds.
+          by_label = {"ci:macos-arm64": "macos-15", "ci:macos-intel": "macos-15-intel",
+                      "ci:linux-x86_64": "ubuntu-22.04", "ci:linux-arm64": "ubuntu-22.04-arm",
+                      "ci:windows-x86_64": "windows-latest", "ci:windows-arm64": "windows-11-arm"}
+          import os
+          for label in json.loads(os.environ.get("LABELS") or "[]") or []:
+              if label in by_label:
+                  keep.add(by_label[label])
+          # The scheduled cache warm-up (the Intel row), or a dispatch with
+          # one-row inputs set: those rows and nothing else. Their left-out
+          # rows are not reported either (build-skipped).
+          by_input = {"macos-arm64": "macos-15", "macos-intel": "macos-15-intel",
+                      "linux-x86_64": "ubuntu-22.04", "linux-arm64": "ubuntu-22.04-arm",
+                      "windows-x86_64": "windows-latest", "windows-arm64": "windows-11-arm"}
+          picked = {by_input[n] for n in sys.argv[4].split()}
+          if picked:
+              keep = picked
+              print("::notice::Picked rows only: " + ", ".join(sorted(picked)) +
+                    (" - a release: their archives are added to the version's release"
+                     if os.environ.get("RELEASE") == "true" else ""), file=sys.stderr)
+          skipped = [] if picked else [r["os"] for r in rows if r["os"] not in keep]
           rows = [r for r in rows if r["os"] in keep]
           print("os=" + json.dumps([r["os"] for r in rows]))
           print("include=" + json.dumps(rows))
@@ -347,6 +459,7 @@ jobs:
         env:
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           ASKED: ${{ inputs.apps }}
+          RELEASE: ${{ github.event_name == 'push' || inputs.release == true }}
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import json, os, sys
@@ -363,6 +476,12 @@ jobs:
           unknown = asked - {a["name"].lower() for a in table}
           if unknown:
               raise SystemExit("apps input names no app of .github/ci-apps.json: " + ", ".join(sorted(unknown)))
+          # An entry marked "packaged": false (the admin tools) never goes
+          # into a build whose packages are published: a release dispatch
+          # that asks for one is refused rather than built.
+          private = [a["name"] for a in table if a.get("packaged", True) is False and a["name"] in built]
+          if os.environ.get("RELEASE") == "true" and private:
+              raise SystemExit("a release build publishes its packages; leave out of `apps`: " + ", ".join(private))
           print("cmake=" + " ".join(flags))
           print("apps=" + json.dumps(built))
           print("apps outside the standard build, built here: " + (", ".join(built) or "none"), file=sys.stderr)
@@ -373,7 +492,7 @@ jobs:
   # request. Branch protection knows the rows by their names
   # (`build (<os>, Release)`), and a required one that never reports holds
   # the pull request back for good; this one says "skipped - add ci:distro"
-  # (or ci:intel) instead. The Intel and Windows ARM rows report so on main
+  # (or the row's own label, ci:macos-intel, ci:linux-arm64, ...) instead. The Intel and Windows ARM rows report so on main
   # too. It builds
   # nothing, and it runs only where rows were left out.
   build-skipped:
@@ -391,13 +510,13 @@ jobs:
         shell: bash
         run: |
           if [ "${{ matrix.os }}" = macos-15-intel ]; then
-            echo "::notice::${{ matrix.os }} is built only when asked for - label the pull request ci:intel (or dispatch with intel set) to build it."
+            echo "::notice::${{ matrix.os }} is built only when asked for - label the pull request ci:macos-intel (or dispatch with intel set) to build it."
           elif [ "${{ matrix.os }}" = macos-15 ]; then
-            echo "::notice::${{ matrix.os }} is left out of a pull request that changes only locale catalogues and changelog fragments - add the label ci:distro to build it here."
+            echo "::notice::${{ matrix.os }} is left out of a pull request that changes only locale catalogues and changelog fragments - add the label ci:macos-arm64 (or ci:distro) to build it here."
           elif [ "${{ matrix.os }}" = windows-11-arm ]; then
-            echo "::notice::${{ matrix.os }} is built on release dispatches and on a pull request labelled ci:distro (or a dispatch with windows_arm set) - add the label to build it here."
+            echo "::notice::${{ matrix.os }} is built on release dispatches and on a pull request labelled ci:windows-arm64 or ci:distro (or a dispatch with windows_arm set) - add a label to build it here."
           else
-            echo "::notice::${{ matrix.os }} is built on main and on a pull request labelled ci:distro - add the label to build it here."
+            echo "::notice::${{ matrix.os }} is built on main and on a pull request labelled ci:linux-arm64 or ci:distro - add a label to build it here."
           fi
 
   build:
@@ -437,10 +556,10 @@ jobs:
     # every step passed was cut off twice at 120 minutes, seconds before its
     # last step (main's own run that day took 103).
     # Linux gets 180 too: it builds, runs every test and the layout audits,
-    # then packages the AppImage, the SDK and the store packages, and on
-    # 2026-11-24 one pull request's run took 118 minutes while another's was
-    # cut off at 120 in its last packaging step, its build and tests green
-    # (#1381, #1382).
+    # then packages the portable tarball (package-linux.sh), the SDK and the
+    # store packages, and on 2026-11-24 one pull request's run took 118
+    # minutes while another's was cut off at 120 in its last packaging step,
+    # its build and tests green (#1381, #1382).
     timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 360 || (startsWith(matrix.os, 'macos') && 300 || ((matrix.os == 'windows-11-arm' || startsWith(matrix.os, 'ubuntu')) && 180 || 120)) }}
 
     defaults:
@@ -1638,7 +1757,6 @@ jobs:
             -DULTRACANVAS_BUILD_ULTRARTC_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACANVASSTART_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASTORE_TESTS=ON \
-            -DULTRACANVAS_BUILD_ULTRASTOREADMIN_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
@@ -1682,7 +1800,6 @@ jobs:
             -DULTRACANVAS_BUILD_ULTRARTC_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACANVASSTART_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRASTORE_TESTS=ON \
-            -DULTRACANVAS_BUILD_ULTRASTOREADMIN_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_CRYPT_TESTS=ON \
             -DULTRACANVAS_BUILD_DATABASE_TESTS=ON \
@@ -2105,20 +2222,24 @@ jobs:
           # (libsodium's Ed25519), the resolver and the client, then the
           # program's own view of the runner.
           (cd build && ctest --output-on-failure --no-tests=error -R "^UltraStoreCore$")
-          store=build/ultrastore
+          store=build/UltraStore
           [ "${{ runner.os }}" = "Windows" ] && store="$store.exe"
           "$store" --version
           "$store" platform
           "$store" installed --root "$RUNNER_TEMP/ultrastore-smoke"
           # The admin backend's core: the database, the sealed key, the
           # package store, a catalog published and verified the way the
-          # store verifies it; then the program answers.
-          (cd build && ctest --output-on-failure --no-tests=error -R "^UltraStoreAdminCore$")
-          admin=build/ultrastoreadmin
-          [ "${{ runner.os }}" = "Windows" ] && admin="$admin.exe"
-          "$admin" --version
-          "$admin" --store "$RUNNER_TEMP/ultrastoreadmin-smoke" init
-          "$admin" --store "$RUNNER_TEMP/ultrastoreadmin-smoke" app list
+          # store verifies it; then the program answers. Only where the
+          # admin tools are built (ci:admin, .github/ci-apps.json): they
+          # are never in the standard build, so never in a public package.
+          if [ "${{ contains(fromJSON(needs.gate.outputs.apps), 'admin') }}" = "true" ]; then
+            (cd build && ctest --output-on-failure --no-tests=error -R "^UltraStoreAdminCore$")
+            admin=build/ultrastoreadmin
+            [ "${{ runner.os }}" = "Windows" ] && admin="$admin.exe"
+            "$admin" --version
+            "$admin" --store "$RUNNER_TEMP/ultrastoreadmin-smoke" init
+            "$admin" --store "$RUNNER_TEMP/ultrastoreadmin-smoke" app list
+          fi
           exe=build/UltraCanvasStart
           [ "${{ runner.os }}" = "Windows" ] && exe="$exe.exe"
           "$exe" --version
@@ -2795,6 +2916,10 @@ jobs:
           if [ -x bin/UltraDBAdminServersTests ]; then
             (cd bin && ULTRADB_TEST_MSSQL_ODBC_DRIVER=FreeTDS ./UltraDBAdminServersTests) 2>&1 | tee ultradbadmin-servers.log
           fi
+          # The Documents tab's engine on MongoDB through the relay, over its WebSocket.
+          if [ -x bin/UltraDBAdminRelayTests ]; then
+            (cd bin && ./UltraDBAdminRelayTests) 2>&1 | tee ultradbadmin-relay-mongo.log
+          fi
           docker rm -f ultradb-mongo >/dev/null
           [ "$mssql" = 1 ] && docker rm -f ultradb-mssql >/dev/null
           true
@@ -2981,6 +3106,7 @@ jobs:
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchHoldTest TouchScrollTest
             VideoTimelineElementTest WindowCurrentDesktopTest WindowPositionX11Test
+            WindowPlacementTest
             UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
             UltraOfficeToolTableTest UltraOfficePanelsWindowTest
           )
@@ -3235,12 +3361,52 @@ jobs:
           if (-not (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UltraCanvas' -ErrorAction SilentlyContinue)) {
             throw 'No Apps & features entry'
           }
+          # Programs of the installation running while it is installed again
+          # and taken out: one in the background as UltraDesktop starts it
+          # (UltraClipboard --background) and one with a window. Their .exe
+          # could not be replaced ("Error opening file for writing") until
+          # setup closed every program of its folder, not only the desktop.
+          function Start-InstalledPrograms {
+            $started = @()
+            foreach ($run in @(@('UltraClipboard', '--background'), @('UOS-Settings'))) {
+              $exe = Join-Path $dir "$($run[0]).exe"
+              if (-not (Test-Path $exe)) { continue }
+              $arguments = @($run | Select-Object -Skip 1)
+              if ($arguments.Count -gt 0) { Start-Process -FilePath $exe -ArgumentList $arguments } else { Start-Process -FilePath $exe }
+              $started += $run[0]
+            }
+            Start-Sleep -Seconds 3
+            $running = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$dir\", 'OrdinalIgnoreCase') } | ForEach-Object ProcessName)
+            "Started: $($started -join ', '); running from the folder: $($running -join ', ')"
+          }
+          function Assert-NoInstalledProgram([string]$after) {
+            $left = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$dir\", 'OrdinalIgnoreCase') } | ForEach-Object ProcessName)
+            if ($left.Count -gt 0) { throw "Still running from the folder after $($after): $($left -join ', ')" }
+          }
+          Start-InstalledPrograms
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The installer, run again over running programs, exited with $($p.ExitCode)" }
+          Assert-NoInstalledProgram 'the second install'
+          "Installed again over running programs"
+          Start-InstalledPrograms
+          # A notification identity as an application writes it at its start,
+          # in the 64-bit registry the programs see (not the 32-bit
+          # uninstaller's Wow6432Node copy of Software\Classes\CLSID).
+          $notify = 'HKCU:\Software\UltraCanvas\Notifications'
+          $class = '{10111213-1415-1617-1819-1A1B1C1D1E1F}'
+          New-Item -Path $notify -Force | Out-Null
+          New-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Suite' -Value $class -Force | Out-Null
+          New-Item -Path "HKCU:\Software\Classes\CLSID\$class\LocalServer32" -Force |
+            Set-ItemProperty -Name '(default)' -Value "`"$(Join-Path $dir 'UltraDesktop.exe')`" -ToastActivated"
           # _?= runs the uninstaller in place and waits for it; it cannot
           # delete itself then, everything else must go.
           $p = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S', "_?=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "The uninstaller exited with $($p.ExitCode)" }
+          Assert-NoInstalledProgram 'the uninstaller'
           $left = @(Get-ChildItem $dir -Recurse -File | Where-Object Name -ne 'Uninstall.exe')
           if ($left.Count -gt 0) { throw "Left behind: $(($left | Select-Object -First 10 | ForEach-Object FullName) -join ', ')" }
+          if (Test-Path "HKCU:\Software\Classes\CLSID\$class") { throw "A notification activator's class was left behind" }
+          if (Test-Path $notify) { throw 'The list of notification identities was left behind' }
           # The folder can outlive the uninstaller for a moment: the shell
           # may still hold it while it drops the removed shortcuts (a pull
           # request that changes no packaging failed here while main at the
@@ -3474,16 +3640,26 @@ jobs:
       # *Packaging an application for the store*); the job summary carries
       # the lines. On Linux and Windows the runtime layer too: the
       # UltraCanvas runtime as a component of its own, and UltraMail on it -
-      # the app without what the runtime carries.
+      # the app without what the runtime carries. On Windows also UltraMail's
+      # own installer (--installer), the download of the one application for
+      # a website, built from the very folder the store archive holds
+      # (Windows/Installer/UltraCanvasAppSetup.nsi; NSIS is there from the
+      # suite's installer above).
       - name: Package UltraMail and the runtime for the store
         # Out of package-win.sh's dist/ on Windows, as UltraCanvasStart is:
         # an unpackaged Windows ARM run has none (SKIP_WINDOWS_PACKAGE).
         if: env.SKIP_WINDOWS_PACKAGE != 'true'
         run: |
           have() { for f in "$1"/*.tar.xz "$1"/*.zip; do [ -e "$f" ] && return 0; done; return 1; }
-          scripts/package-store-app.sh UltraMail
+          installer=()
+          [ "${{ runner.os }}" = "Windows" ] && installer=(--installer)
+          scripts/package-store-app.sh UltraMail "${installer[@]}"
           if ! have dist-store; then
             echo "::error::package-store-app.sh ended without an archive in dist-store/; its output should end with the ultrastoreadmin lines"
+            exit 1
+          fi
+          if [ "${{ runner.os }}" = "Windows" ] && ! ls dist-store/UltraMail-Setup-Windows-*.exe > /dev/null 2>&1; then
+            echo "::error::package-store-app.sh UltraMail --installer ended without dist-store/UltraMail-Setup-Windows-*.exe"
             exit 1
           fi
           if [ "${{ runner.os }}" != "macOS" ]; then
@@ -3494,6 +3670,85 @@ jobs:
               exit 1
             fi
           fi
+
+      # UltraMail's installer, run as a user would - silently, into a folder
+      # of its own - twice, the second time as the update of the first (its
+      # uninstaller runs first and the files come back), then taken out
+      # again: UltraMail and its report window (UltraFeedback) are there,
+      # with one Start-menu entry, an Apps & features entry of its own, a
+      # Run-box entry and the package's name in UltraCanvas-Package.ini; the
+      # uninstaller removes exactly what it put there, and a notification
+      # identity of another installation - the suite's, say - stays. The
+      # update and the uninstaller run with UltraMail open, which they close
+      # (UltraCanvasClosePrograms.nsh). /D= and _?= must be last and
+      # unquoted, hence a path without spaces.
+      - name: Install, update and uninstall UltraMail's installer (Windows)
+        if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Get-ChildItem -Path dist-store -Filter 'UltraMail-Setup-Windows-*.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'package-store-app.sh UltraMail --installer built no installer' }
+          "Installer: $($setup.Name), $([math]::Round($setup.Length / 1MB, 1)) MB"
+          $dir = Join-Path $env:RUNNER_TEMP 'UltraMailInstallTest'
+          $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UltraCanvas.UltraMail'
+          $appPathsKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\UltraMail.exe'
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'UltraMail.lnk'
+          # Another installation's notification identity, which the
+          # uninstaller must leave alone.
+          $notify = 'HKCU:\Software\UltraCanvas\Notifications'
+          $otherClass = '{0F0E0D0C-0B0A-0908-0706-050403020100}'
+          New-Item -Path $notify -Force | Out-Null
+          New-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Other' -Value $otherClass -Force | Out-Null
+          New-Item -Path "HKCU:\Software\Classes\CLSID\$otherClass\LocalServer32" -Force |
+            Set-ItemProperty -Name '(default)' -Value '"C:\Elsewhere\Other.exe" -ToastActivated'
+          function Start-UltraMail {
+            Start-Process -FilePath (Join-Path $dir 'UltraMail.exe')
+            Start-Sleep -Seconds 3
+            $running = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$dir\", 'OrdinalIgnoreCase') } | ForEach-Object ProcessName)
+            "Running from the folder: $($running -join ', ')"
+          }
+          function Assert-NoInstalledProgram([string]$after) {
+            $left = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$dir\", 'OrdinalIgnoreCase') } | ForEach-Object ProcessName)
+            if ($left.Count -gt 0) { throw "Still running from the folder after $($after): $($left -join ', ')" }
+          }
+          foreach ($round in 'install', 'update') {
+            if ($round -eq 'update') { Start-UltraMail }
+            $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "The installer ($round) exited with $($p.ExitCode)" }
+            if ($round -eq 'update') { Assert-NoInstalledProgram 'the update' }
+            foreach ($file in 'UltraMail.exe', 'UltraFeedback.exe', 'cacert.pem', 'UltraCanvas-Package.ini', 'Uninstall.exe') {
+              if (-not (Test-Path (Join-Path $dir $file))) { throw "$file was not installed ($round)" }
+            }
+            if (-not (Get-ChildItem $dir -Filter '*.dll' | Select-Object -First 1)) { throw "No DLL was installed ($round)" }
+            if (-not (Test-Path $link)) { throw "UltraMail has no Start-menu entry ($round)" }
+            $entry = Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue
+            if (-not $entry -or $entry.DisplayName -ne 'UltraMail') { throw "No Apps & features entry for UltraMail ($round)" }
+            $appPath = (Get-ItemProperty $appPathsKey).'(default)'
+            if ($appPath -ne (Join-Path $dir 'UltraMail.exe')) { throw "App Paths names '$appPath' ($round)" }
+            "$($round): $((Get-ChildItem $dir -Recurse -File).Count) files, UltraMail $($entry.DisplayVersion), $(Get-Content (Join-Path $dir 'UltraCanvas-Package.ini') | Select-String '^Name=')"
+          }
+          # This installation's own identity, as UltraMail writes it at its start.
+          $ownClass = '{00010203-0405-0607-0809-0A0B0C0D0E0F}'
+          New-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Own' -Value $ownClass -Force | Out-Null
+          New-Item -Path "HKCU:\Software\Classes\CLSID\$ownClass\LocalServer32" -Force |
+            Set-ItemProperty -Name '(default)' -Value "`"$(Join-Path $dir 'UltraMail.exe')`" -ToastActivated"
+          Start-UltraMail
+          $p = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/S', "_?=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The uninstaller exited with $($p.ExitCode)" }
+          Assert-NoInstalledProgram 'the uninstaller'
+          $left = @(Get-ChildItem $dir -Recurse -File | Where-Object Name -ne 'Uninstall.exe')
+          if ($left.Count -gt 0) { throw "Left behind: $(($left | Select-Object -First 10 | ForEach-Object FullName) -join ', ')" }
+          if (Test-Path $link) { throw 'The Start-menu entry was left behind' }
+          if (Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue) { throw 'The Apps & features entry was left behind' }
+          if (Get-ItemProperty $appPathsKey -ErrorAction SilentlyContinue) { throw 'The App Paths entry was left behind' }
+          $values = Get-ItemProperty $notify -ErrorAction SilentlyContinue
+          if ($values.'UltraCanvasInstallTest.Own') { throw "This installation's notification identity was left behind" }
+          if (Test-Path "HKCU:\Software\Classes\CLSID\$ownClass") { throw "This installation's activator class was left behind" }
+          if (-not $values.'UltraCanvasInstallTest.Other') { throw "Another installation's notification identity was removed" }
+          Remove-ItemProperty -Path $notify -Name 'UltraCanvasInstallTest.Other'
+          Remove-Item -Path "HKCU:\Software\Classes\CLSID\$otherClass" -Recurse
+          "Uninstalled: nothing of UltraMail left, the other installation's notification identity kept"
 
       - name: Upload build artifacts (Windows)
         if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
@@ -3599,6 +3854,36 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+      # UltraMail's installer: the download of the one application for a
+      # website (unsigned, like every artifact of the Windows rows - sign it
+      # before publishing it; Docs/GettingStarted.md).
+      - name: Upload UltraMail's installer (Windows)
+        if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraMail-Setup-Windows-${{ matrix.arch_label }}
+          path: dist-store/UltraMail-Setup-Windows-*.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      # UltraMail's disk image: the macOS download of the one application,
+      # as the installer above is Windows'. package-macos.sh --store-app
+      # --dmg makes it from the bundle it cut out of the suite (the one the
+      # store archive zips), into dist-store-macos/ - one per macOS row, so
+      # arm64 and, with ci:macos-intel or the `intel` input, x86_64. Signed and
+      # notarized on a release build; ad hoc and named *-unsigned anywhere
+      # else, as the suite's image is (see "Package (macOS)").
+      - name: Upload UltraMail's disk image (macOS)
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraMail-MacOS-${{ matrix.arch_label }}${{ env.RELEASE_BUILD != 'true' && '-unsigned' || '' }}
+          path: dist-store-macos/UltraMail-MacOS-*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
       - name: Upload the runtime and UltraMail on it for the store
         if: runner.os != 'macOS' && env.SKIP_WINDOWS_PACKAGE != 'true'
         uses: actions/upload-artifact@v6
@@ -3683,11 +3968,163 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  # ===== ULTRAMAIL'S INSTALLER, SIGNED =====
+  # The installer UltraMail's download page links (scripts/package-store-app.sh
+  # UltraMail --installer, built on every Windows row that packages) is signed
+  # here for the release and the website below, with Azure Artifact Signing
+  # (the service Microsoft called Trusted Signing until 2025): Windows
+  # SmartScreen warns about an unsigned download. A job of its own, on an x64
+  # runner: azure/artifact-signing-action does not run on Windows ARM, so the
+  # arm64 installer is signed from here too, and only this job needs the
+  # id-token permission and the Azure login. The installers are the ones the
+  # build legs installed, updated and uninstalled; signing changes nothing in
+  # them but the signature.
+  #
+  # Configured in the repository's Settings -> Secrets and variables ->
+  # Actions, each a variable or a secret of that name:
+  #   AZURE_SIGNING_ENDPOINT   the signing account's regional endpoint,
+  #                            https://<region>.codesigning.azure.net/
+  #   AZURE_SIGNING_ACCOUNT    the Artifact Signing account's name
+  #   AZURE_SIGNING_PROFILE    its Public Trust certificate profile's name
+  #   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+  #                            the app registration the job signs in as, over
+  #                            OpenID Connect - no client secret: its federated
+  #                            credential names this repository's main branch
+  #                            (repo:ULTRA-OS-Project/UltraCanvas:ref:refs/heads/main),
+  #                            and it holds the "Artifact Signing Certificate
+  #                            Profile Signer" role on the account
+  # Until AZURE_SIGNING_ENDPOINT is set the installers go out unsigned, as
+  # before, and the job says so. With it set, a missing setting fails the job,
+  # and so does a signature that does not verify or carries no timestamp (an
+  # Artifact Signing certificate is valid for three days; only the timestamp
+  # keeps the signature good after that). A failed job publishes no installer
+  # at all - never an unsigned one where a signed one was meant - and holds
+  # up nothing else: publish-sdk goes on without it. Either way the release
+  # and the website take what this job uploads, UltraMail-Setup-release.
+  #
+  # Not in a release of picked rows that has no Windows row (the macOS Intel
+  # archives added to a release, say): no installer to sign, and the job
+  # would only say so.
+  sign-ultramail:
+    name: Sign UltraMail's installer
+    needs: [gate, build]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true) && contains(needs.gate.outputs.os, 'windows')
+    runs-on: windows-latest   # x64: the signing action has no Windows ARM support
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write   # the OpenID Connect token azure/login exchanges
+    outputs:
+      signed: ${{ steps.configured.outputs.sign }}
+    env:
+      SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT || secrets.AZURE_SIGNING_ENDPOINT }}
+      SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT || secrets.AZURE_SIGNING_ACCOUNT }}
+      SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE || secrets.AZURE_SIGNING_PROFILE }}
+      SIGNING_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID || secrets.AZURE_CLIENT_ID }}
+      SIGNING_TENANT_ID: ${{ vars.AZURE_TENANT_ID || secrets.AZURE_TENANT_ID }}
+      SIGNING_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID || secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      # x86_64 from every release build; arm64 where the Windows ARM row
+      # packaged (a release dispatch).
+      - name: Download UltraMail's installers
+        uses: actions/download-artifact@v6
+        with:
+          pattern: UltraMail-Setup-Windows-*
+          path: ultramail-setup
+          merge-multiple: true
+
+      - name: Is signing set up?
+        id: configured
+        shell: bash
+        run: |
+          set -u
+          ls -la ultramail-setup 2>/dev/null || true
+          if ! ls ultramail-setup/UltraMail-Setup-Windows-*.exe > /dev/null 2>&1; then
+            echo "sign=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::no UltraMail installer came from the build - nothing to sign or publish"
+            exit 0
+          fi
+          if [ -z "$SIGNING_ENDPOINT" ]; then
+            echo "sign=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::AZURE_SIGNING_ENDPOINT is not set (as a variable or a secret) - UltraMail's installer goes out unsigned, and SmartScreen warns about it"
+            echo "UltraMail's installer: **unsigned** (AZURE_SIGNING_ENDPOINT is not set)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          missing=""
+          for name in SIGNING_ACCOUNT SIGNING_PROFILE SIGNING_CLIENT_ID SIGNING_TENANT_ID SIGNING_SUBSCRIPTION_ID; do
+            [ -n "${!name}" ] || missing="$missing AZURE_${name#SIGNING_}"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::AZURE_SIGNING_ENDPOINT is set, but not:$missing (the sign-ultramail job in build.yml names each)"
+            exit 1
+          fi
+          echo "sign=true" >> "$GITHUB_OUTPUT"
+
+      - name: Azure login (OpenID Connect)
+        if: steps.configured.outputs.sign == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ env.SIGNING_CLIENT_ID }}
+          tenant-id: ${{ env.SIGNING_TENANT_ID }}
+          subscription-id: ${{ env.SIGNING_SUBSCRIPTION_ID }}
+
+      # Through the Azure CLI login above alone: every other credential
+      # DefaultAzureCredential would try is switched off.
+      - name: Sign with Azure Artifact Signing
+        if: steps.configured.outputs.sign == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ env.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ env.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ env.SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\ultramail-setup
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: UltraMail Setup
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+
+      - name: Check the signatures
+        if: steps.configured.outputs.sign == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem ultramail-setup -Filter 'UltraMail-Setup-Windows-*.exe')
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            if ($s.Status -ne 'Valid') { throw "$($f.Name): the signature is $($s.Status) - $($s.StatusMessage)" }
+            if (-not $s.TimeStamperCertificate) { throw "$($f.Name) carries no timestamp: its signature would fail when the three-day certificate expires" }
+            "$($f.Name): signed by $($s.SignerCertificate.Subject); timestamped by $($s.TimeStamperCertificate.Subject)"
+            "UltraMail's installer **$($f.Name)**: signed by $($s.SignerCertificate.Subject)" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Upload the installers for the release and the website
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraMail-Setup-release
+          path: ultramail-setup/UltraMail-Setup-Windows-*.exe
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
   # ===== THE SDKS AND ULTRACANVASSTART AS RELEASE ASSETS =====
   # Workflow artifacts last seven days and need a signed-in browser. Each
   # release build of main - the dispatch changelog-fold.yml sends for its
-  # version commit, or a direct push - also attaches the six SDK archives
-  # and the six UltraCanvasStart archives to a GitHub release tagged
+  # version commit, or a direct push - also attaches the six SDK archives,
+  # the six UltraCanvasStart archives and UltraMail's Windows installer(s)
+  # (scripts/package-store-app.sh UltraMail --installer, named with
+  # UltraMail's own version) to a GitHub release tagged
   # v<version>, where a fixed URL serves them to anyone:
   # https://github.com/<repo>/releases/download/v<version>/<archive>.
   # UltraCanvasStart's Framework step links the release page beside the
@@ -3697,12 +4134,27 @@ jobs:
   # downloads first (Docs/GettingStarted.md). The release is created with
   # the version's changelog section as its notes; a re-run of the same
   # version replaces the assets and keeps the release.
+  #
+  # A release of picked rows (the one-row inputs with `release`: the macOS
+  # Intel row, say) adds its rows' archives to the version's release and
+  # replaces nothing else there: `gh release upload --clobber` replaces only
+  # the files of the same name. When it ends before the version's full
+  # release build has made the release, it makes it, with notes marked as
+  # its own (PARTIAL_MARK below); the full build then writes its notes over
+  # them, as it never does over notes it did not write that way.
   publish-sdk:
     name: Publish the SDKs and UltraCanvasStart as release assets
     # sdk-linux: the Linux SDKs it replaced, with the run-time libraries a
-    # machine set up by UltraCanvasStart lacks.
-    needs: [build, sdk-linux]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
+    # machine set up by UltraCanvasStart lacks - or skipped because no Linux
+    # row was built (a release of picked rows without one).
+    # sign-ultramail: UltraMail's installer, signed where Artifact Signing is
+    # set up. A failure there holds nothing up (!cancelled() and the two
+    # results below): the release then goes out without the installer.
+    needs: [gate, build, sdk-linux, sign-ultramail]
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.sdk-linux.result == 'success' || (needs.sdk-linux.result == 'skipped' && needs.gate.outputs.sdk_linux == '[]')) &&
+      github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     permissions:
       contents: write
@@ -3722,6 +4174,8 @@ jobs:
         id: version
         env:
           TARGET: ${{ inputs.sha || github.sha }}
+          ULTRAMAIL_SIGNING: ${{ needs.sign-ultramail.result }}
+          ULTRAMAIL_SIGNED: ${{ needs.sign-ultramail.outputs.signed }}
         run: |
           set -eu
           changelog=Docs/UltraCanvas/CHANGELOG.md
@@ -3743,6 +4197,18 @@ jobs:
             echo "- **UltraCanvas-SDK-<OS>-$VERSION-<arch>**: the framework built and installed for each"
             echo "  platform, with the CMake package and, on Windows and macOS, the dependency"
             echo "  development files (Docs/UltraCanvasSDK.md). Unpack one and point CMAKE_PREFIX_PATH at it."
+            # UltraMail's installer, when sign-ultramail handed one on.
+            if [ "$ULTRAMAIL_SIGNING" = success ]; then
+              mail=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' Docs/UltraMail/CHANGELOG.md)
+              if [ "$ULTRAMAIL_SIGNED" = true ]; then
+                signed="Signed (Azure Artifact Signing)."
+              else
+                signed="Unsigned: SmartScreen warns about it."
+              fi
+              echo "- **UltraMail-Setup-Windows-$mail-<arch>.exe**: UltraMail $mail on its own, the Windows"
+              echo "  installer for its download page - for the current account, no administrator rights"
+              echo "  (Docs/GettingStarted.md). $signed"
+            fi
             echo
             echo "## Changes"
             echo
@@ -3778,31 +4244,67 @@ jobs:
           path: sdk-release
           merge-multiple: true
 
-      - name: Create the release and attach the SDKs and UltraCanvasStart
+      # As sign-ultramail handed it on: signed where Artifact Signing is set
+      # up. None when that job failed - the release goes without it (the
+      # warning below says so).
+      - name: Download UltraMail's installer
+        continue-on-error: true
+        uses: actions/download-artifact@v6
+        with:
+          pattern: UltraMail-Setup-release
+          path: sdk-release
+          merge-multiple: true
+
+      - name: Create the release and attach the SDKs, UltraCanvasStart and UltraMail's installer
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
           TARGET: ${{ inputs.sha || github.sha }}
+          # The rows this run built (the gate's list), and whether it built
+          # only the rows a dispatch picked.
+          ROWS: ${{ needs.gate.outputs.os }}
+          PICKED: ${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && 'true' || 'false' }}
         run: |
           set -eu
           ls -la sdk-release
-          # The rows this release built: Linux x86_64 and arm64, Windows
-          # x86_64 and macOS arm64 always; Windows ARM on a release dispatch
-          # (not a plain push); macOS Intel when the dispatch set `intel`.
-          expected=4
-          [ "${{ inputs.release }}" = true ] && expected=$((expected + 1))
-          [ "${{ inputs.intel }}" = true ] && expected=$((expected + 1))
+          # One SDK and one UltraCanvasStart per row built: Linux x86_64 and
+          # arm64, Windows x86_64 and macOS arm64 on every release; Windows
+          # ARM on a release dispatch (not a plain push); macOS Intel when
+          # the dispatch set `intel` - or the rows a dispatch picked.
+          expected=$(jq length <<< "$ROWS")
           count=$(ls sdk-release | grep -c '^UltraCanvas-SDK-' || true)
           [ "$count" -ge "$expected" ] || echo "::warning::$count SDK archives instead of $expected"
           count=$(ls sdk-release | grep -c '^UltraCanvasStart-' || true)
           [ "$count" -ge "$expected" ] || echo "::warning::$count UltraCanvasStart archives instead of $expected"
-          tag="v$VERSION"
-          if ! gh release view "$tag" --repo "${{ github.repository }}" > /dev/null 2>&1; then
-            gh release create "$tag" --repo "${{ github.repository }}" --target "$TARGET" \
-              --title "UltraCanvas $VERSION" --notes-file release-notes.md
+          if [ "$PICKED" != true ] || grep -q windows-latest <<< "$ROWS"; then
+            ls sdk-release/UltraMail-Setup-Windows-*-x86_64.exe > /dev/null 2>&1 ||
+              echo "::warning::no UltraMail installer for Windows x86_64 - the release goes out without it"
           fi
-          gh release upload "$tag" sdk-release/* --repo "${{ github.repository }}" --clobber
-          echo "https://github.com/${{ github.repository }}/releases/tag/$tag"
+          tag="v$VERSION"
+          repo="${{ github.repository }}"
+          # The notes a release of picked rows writes when it makes the
+          # release itself: the full release build of the version, ending
+          # later, writes its own over them (see the job's head).
+          PARTIAL_MARK="<!-- notes of a release of picked rows; the version's full release build replaces them -->"
+          if [ "$PICKED" = true ]; then
+            {
+              cat release-notes.md
+              echo
+              echo "$PARTIAL_MARK"
+            } > release-notes-picked.md
+          fi
+          if ! gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
+            notes=release-notes.md
+            [ "$PICKED" = true ] && notes=release-notes-picked.md
+            gh release create "$tag" --repo "$repo" --target "$TARGET" \
+              --title "UltraCanvas $VERSION" --notes-file "$notes"
+          elif [ "$PICKED" != true ] &&
+               gh release view "$tag" --repo "$repo" --json body --jq .body | grep -qF "$PARTIAL_MARK"; then
+            echo "The release was made by a release of picked rows: its notes become this build's"
+            gh release edit "$tag" --repo "$repo" --notes-file release-notes.md
+          fi
+          gh release upload "$tag" sdk-release/* --repo "$repo" --clobber
+          echo "https://github.com/$repo/releases/tag/$tag"
 
   # ===== THE SDKS ON THE ULTRAOS WEBSITE =====
   # UltraCanvasStart's Framework step downloads the SDK of its version from
@@ -3812,7 +4314,12 @@ jobs:
   # over. Over SFTP, into <ULTRAOS_SFTP_DIR>/<version>/ with a SHA256SUMS
   # beside them, then <ULTRAOS_SFTP_DIR>/LATEST set to the version, which
   # UltraCanvasStart's update check reads
-  # (scripts/upload-sdk-website.sh, which documents every setting). After
+  # (scripts/upload-sdk-website.sh, which documents every setting). Then
+  # UltraMail's installer, for its download page, under UltraMail's own
+  # version in <ULTRAOS_SFTP_DIR>/apps/UltraMail/<version>/, and the newest
+  # under a name that never changes:
+  # https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe
+  # (scripts/upload-sdk-website.sh --app). After
   # publish-sdk, so the website never has a version the release lacks; a job
   # of its own, so an unreachable server turns this job red, not the
   # release, and it can be re-run alone.
@@ -3826,9 +4333,17 @@ jobs:
   # job's `if`: a job condition cannot read secrets, and a host kept in one
   # would skip the job for good. sdk-website-check.yml tests the settings
   # without a release.
+  #
+  # A release of picked rows (the macOS Intel row added to a release, say)
+  # adds its archives to the version's folder: the script keeps the other
+  # archives' SHA256SUMS lines (UltraCanvasStart checks every download
+  # against them) and, with --keep-latest, leaves LATEST to the version's
+  # full release build - LATEST must not name a version whose folder holds
+  # one platform's SDK. Without a Windows row it has no UltraMail installer
+  # to send, and skips that part.
   publish-sdk-website:
-    name: Upload the SDKs to the UltraOS website
-    needs: publish-sdk
+    name: Upload the SDKs and UltraMail's installer to the UltraOS website
+    needs: [gate, publish-sdk]
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # Six archives of a few hundred MB in all; a stalled connection is cut
     # by ServerAliveInterval, this is the backstop.
@@ -3871,7 +4386,42 @@ jobs:
           ULTRAOS_SFTP_DIR: ${{ vars.ULTRAOS_SFTP_DIR || secrets.ULTRAOS_SFTP_DIR }}
           ULTRAOS_SFTP_KEY: ${{ secrets.ULTRAOS_SFTP_KEY }}
           ULTRAOS_SFTP_KNOWN_HOSTS: ${{ secrets.ULTRAOS_SFTP_KNOWN_HOSTS }}
-        run: scripts/upload-sdk-website.sh sdk-release "$VERSION"
+          PICKED: ${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && 'true' || 'false' }}
+        run: |
+          if [ "$PICKED" = true ]; then
+            scripts/upload-sdk-website.sh --keep-latest sdk-release "$VERSION"
+          else
+            scripts/upload-sdk-website.sh sdk-release "$VERSION"
+          fi
+
+      - name: Download UltraMail's installer
+        if: steps.configured.outputs.upload == 'true' && contains(needs.gate.outputs.os, 'windows')
+        continue-on-error: true
+        uses: actions/download-artifact@v6
+        with:
+          pattern: UltraMail-Setup-release
+          path: app-release
+          merge-multiple: true
+
+      # UltraMail's own version, from the same commit the installer was
+      # built from: the files are named with it.
+      - name: Upload UltraMail's installer over SFTP
+        if: steps.configured.outputs.upload == 'true' && contains(needs.gate.outputs.os, 'windows')
+        env:
+          ULTRAOS_SFTP_PORT: ${{ vars.ULTRAOS_SFTP_PORT || secrets.ULTRAOS_SFTP_PORT }}
+          ULTRAOS_SFTP_USER: ${{ vars.ULTRAOS_SFTP_USER || secrets.ULTRAOS_SFTP_USER }}
+          ULTRAOS_SFTP_DIR: ${{ vars.ULTRAOS_SFTP_DIR || secrets.ULTRAOS_SFTP_DIR }}
+          ULTRAOS_SFTP_KEY: ${{ secrets.ULTRAOS_SFTP_KEY }}
+          ULTRAOS_SFTP_KNOWN_HOSTS: ${{ secrets.ULTRAOS_SFTP_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          if ! ls app-release/UltraMail-Setup-Windows-*.exe > /dev/null 2>&1; then
+            echo "::warning::no UltraMail installer from sign-ultramail - the website keeps the one it has"
+            exit 0
+          fi
+          mail=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+(\.[0-9]+)+)\*.*/\1/p' Docs/UltraMail/CHANGELOG.md)
+          [ -n "$mail" ] || { echo "::error::no version on the first line of Docs/UltraMail/CHANGELOG.md"; exit 1; }
+          scripts/upload-sdk-website.sh --app UltraMail app-release "$mail"
 
   # ===== ANDROID BACKEND CHECK =====
   # Separate job, not a matrix row (investigation §5): there is no
@@ -3885,8 +4435,10 @@ jobs:
   android-check:
     name: Android backend check
     needs: gate
-    # Not for the Intel cache warm-up, which checks the Intel row alone.
-    if: needs.gate.outputs.pending == 'false' && github.event_name != 'schedule'
+    # Not for the Intel cache warm-up or a dispatch that picked its rows
+    # (`macos-intel` and the other one-row inputs): those build what was
+    # asked for and nothing else.
+    if: needs.gate.outputs.pending == 'false' && github.event_name != 'schedule' && !(inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64)
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # The whole job, not only its apt step: without one only GitHub's 6-hour
     # default applied, and on 2026-10-07 a hung apt held PR #720's checks for

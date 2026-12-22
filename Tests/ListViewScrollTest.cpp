@@ -43,6 +43,12 @@
 //    Ctrl+A) and the scroll position from code (SetVerticalScrollOffset):
 //    UltraMail's message list selects several messages and stays where it
 //    was scrolled to across a mail check.
+//  - A press the owner keeps (onCellPressed): ChatCube selects part of a
+//    message's words with a drag and opens a link on a click. Its moves and
+//    its release go to onCellDragged / onCellReleased, in the pressed cell's
+//    space, and the press neither selects the row nor clicks it; a press the
+//    owner leaves goes on as before. claimsTouchDragInCell keeps a finger's
+//    drag from being taken for scrolling.
 // No window and no display: the view is sized with SetBounds, and text is
 // measured on an offscreen render context.
 #include "UltraCanvasListView.h"
@@ -308,6 +314,94 @@ static void TestContextMenuSelection() {
     CHECK_EQ(menuRow, 3);
     CHECK_EQ(view->GetSelection()->GetCurrentRow(), 7);     // left where it was
     CHECK_EQ(selectionChanges, 0);
+}
+
+static void TestOwnedPress() {
+    // Header 22 px, rows 22 px: y = 22 + 3 * 22 + 5 is inside row 3.
+    auto view = MakeView(10);
+    view->SetBounds(Rect2Df(0, 0, 400, 300));
+    view->GetSelection()->Select(7);
+    int pressedRow = -1, draggedRow = -1, releasedRow = -1, clickedRow = -1;
+    int drags = 0, releases = 0;
+    Point2Di pressedAt, draggedAt, releasedAt;
+    view->onCellPressed = [&](int row, int, const Point2Di& at, const UCEvent&) {
+        pressedRow = row;
+        pressedAt = at;
+        return row == 3;                         // the owner keeps presses in row 3 only
+    };
+    view->onCellDragged = [&](int row, int, const Point2Di& at) { draggedRow = row; draggedAt = at; ++drags; };
+    view->onCellReleased = [&](int row, int, const Point2Di& at, const UCEvent&) {
+        releasedRow = row;
+        releasedAt = at;
+        ++releases;
+    };
+    view->onCellClicked = [&](int row, int, const Point2Di&) { clickedRow = row; };
+
+    UCEvent press;
+    press.type = UCEventType::MouseDown;
+    press.button = UCMouseButton::Left;
+    press.pointer = Point2Di(40, 22 + 3 * 22 + 5);
+    press.pointerWindow = press.pointer;
+    const Rect2Di cell3 = view->GetCellRect(3, 0);
+    CHECK_EQ(view->OnEvent(press), true);
+    CHECK_EQ(pressedRow, 3);
+    CHECK_EQ(pressedAt.x, 40 - cell3.x);
+    CHECK_EQ(pressedAt.y, press.pointer.y - cell3.y);
+    CHECK_EQ(view->HasOwnedPress(), true);
+    CHECK_EQ(view->GetSelection()->GetCurrentRow(), 7);     // the press selects nothing
+
+    // Dragged into row 5: still the pressed cell's, in its space.
+    UCEvent move;
+    move.type = UCEventType::MouseMove;
+    move.button = UCMouseButton::Left;
+    move.pointer = Point2Di(90, 22 + 5 * 22 + 2);
+    move.pointerWindow = move.pointer;
+    CHECK_EQ(view->OnEvent(move), true);
+    CHECK_EQ(drags, 1);
+    CHECK_EQ(draggedRow, 3);
+    CHECK_EQ(draggedAt.x, 90 - cell3.x);
+    CHECK_EQ(draggedAt.y, move.pointer.y - cell3.y);       // two rows and a bit below its top
+
+    UCEvent release = move;
+    release.type = UCEventType::MouseUp;
+    CHECK_EQ(view->OnEvent(release), true);
+    CHECK_EQ(releases, 1);
+    CHECK_EQ(releasedRow, 3);
+    CHECK_EQ(releasedAt.y, move.pointer.y - cell3.y);
+    CHECK_EQ(view->HasOwnedPress(), false);
+    CHECK_EQ(clickedRow, -1);                                // no click either
+    CHECK_EQ(view->GetSelection()->GetCurrentRow(), 7);
+    view->OnEvent(move);                                     // the press is over: no more drags
+    CHECK_EQ(drags, 1);
+
+    // A press the owner leaves (row 5): selected and clicked as before.
+    UCEvent press5 = press;
+    press5.pointer = Point2Di(40, 22 + 5 * 22 + 5);
+    press5.pointerWindow = press5.pointer;
+    CHECK_EQ(view->OnEvent(press5), true);
+    CHECK_EQ(pressedRow, 5);
+    CHECK_EQ(view->HasOwnedPress(), false);
+    CHECK_EQ(view->GetSelection()->GetCurrentRow(), 5);
+    UCEvent release5 = press5;
+    release5.type = UCEventType::MouseUp;
+    view->OnEvent(release5);
+    CHECK_EQ(clickedRow, 5);
+    CHECK_EQ(releases, 1);
+
+    // A right press is never the owner's: it is the context menu's.
+    pressedRow = -1;
+    UCEvent right = press;
+    right.button = UCMouseButton::Right;
+    view->OnEvent(right);
+    CHECK_EQ(pressedRow, -1);
+    CHECK_EQ(view->HasOwnedPress(), false);
+
+    // A finger's drag: the owner's where it says so, else the scroll's.
+    CHECK_EQ(view->ClaimsTouchDrag(Point2Di(40, 22 + 3 * 22 + 5), 0, 10), false);
+    view->claimsTouchDragInCell = [](int row, int column, const Point2Di&) { return row == 3 && column == 0; };
+    CHECK_EQ(view->ClaimsTouchDrag(Point2Di(40, 22 + 3 * 22 + 5), 0, 10), true);
+    CHECK_EQ(view->ClaimsTouchDrag(Point2Di(200, 22 + 3 * 22 + 5), 0, 10), false);   // the Subject column
+    CHECK_EQ(view->ClaimsTouchDrag(Point2Di(40, 22 + 5 * 22 + 5), 0, 10), false);
 }
 
 // `text` on one line in `font`, rounded up - what the view's measurements
@@ -636,6 +730,7 @@ int main() {
     TestMultiSelectionFromTheKeyboard();
     TestVerticalScrollOffset();
     TestContextMenuSelection();
+    TestOwnedPress();
     TestColumnFitMeasurements();
     TestColumnFitting();
     TestModelOutlivesView();

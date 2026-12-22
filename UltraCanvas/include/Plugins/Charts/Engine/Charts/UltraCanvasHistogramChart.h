@@ -1,8 +1,9 @@
 // include/Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.h
 // An image histogram on the chart engine: how many pixels have each of the
 // 256 levels, shown for the red, green and blue channels together (Combined:
-// the three overlaid in their own colours) or for one channel alone - red,
-// green, blue or luminosity.
+// the three overlaid in their own colours), for one channel alone - red,
+// green, blue or luminosity - or for all four at once (All: the luminosity
+// behind the three colours).
 //
 // The engine supplies the axes (levels 0..255 along the bottom, pixel counts
 // up the side, linear or logarithmic), the grid, the legend, the hover
@@ -13,8 +14,10 @@
 // Axis indices: 0 = counts, 1 = levels.
 // Guide: Docs/UltraCanvas/UltraCanvasHistogramChart.md
 //
+// Version: 1.1.0 - HistogramDisplay::All (luminosity behind red, green and blue); SetCompact (the plot
+//                  alone, for a tool panel); SetClipEndPeaks (level 0 and 255 no longer set the scale)
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -35,7 +38,8 @@ enum class HistogramDisplay {
     Red,
     Green,
     Blue,
-    Luminosity     // the brightness of each pixel (Rec. 601 luma)
+    Luminosity,    // the brightness of each pixel (Rec. 601 luma)
+    All            // luminosity behind red, green and blue: every channel and the overall one at once
 };
 
 enum class HistogramScale {
@@ -66,9 +70,22 @@ public:
     // How opaque a channel's fill is, 0..1 (its outline is solid).
     void SetFillOpacity(float opacity);
     void SetAxisTitles(const std::string& levelTitle, const std::string& countTitle);
+    // The plot alone, for a place too small for a chart's furniture - a tool
+    // panel beside the picture: no axes, tick labels, titles or legend, the
+    // channels edge to edge. The hover read-out stays.
+    void SetCompact(bool compact);
+    bool IsCompact() const { return compact; }
+    // The count axis ends at the tallest level between the two ends, and the
+    // pile-ups on the four levels at each end (0 to 3, 252 to 255) - clipped
+    // shadows and highlights, a white page - are cut off at its top instead
+    // of flattening everything between them to a line along the bottom. Off
+    // by default: the axis then holds every count, as a chart read for its
+    // numbers should.
+    void SetClipEndPeaks(bool clip);
+    bool GetClipEndPeaks() const { return clipEndPeaks; }
 
-    // The channels the current display draws, back to front (in Combined,
-    // those the legend has not switched off).
+    // The channels the current display draws, back to front (in Combined
+    // and All, those the legend has not switched off).
     std::vector<HistogramChannel> ShownChannels() const;
     // The level under the pointer, -1 when none.
     int GetHoveredLevel() const { return hoveredLevel; }
@@ -93,7 +110,9 @@ private:
     std::string levelTitle = "Level";
     std::string countTitle = "Pixels";
     int hoveredLevel = -1;
-    std::array<bool, 4> hiddenChannels{};     // switched off in the legend (Combined)
+    bool compact = false;
+    bool clipEndPeaks = false;
+    std::array<bool, 4> hiddenChannels{};     // switched off in the legend (Combined, All)
 
     void RefreshLegend();
 };

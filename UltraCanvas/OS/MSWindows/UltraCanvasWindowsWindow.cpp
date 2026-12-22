@@ -1,5 +1,7 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.cpp
 // Complete Windows window implementation with Cairo rendering
+// Version: 1.18.0 - SetBadgeCount: the number up to 99, above it a plus; the digits as large as the
+//                   badge allows, two of them on a rounded square
 // Version: 1.17.0 - RequestAttention: the taskbar button flashes and stays lit until the window is
 //                   activated (FlashWindowEx); SetBadgeCount: a red disc with the number as the
 //                   taskbar button's overlay icon (ITaskbarList3::SetOverlayIcon)
@@ -38,7 +40,7 @@
 // Version: 1.2.0 - WindowType::Notification: topmost, out of the taskbar, never activated
 // Version: 1.1.1 - window icon pixels converted to straight alpha
 // Version: 1.1.0 - Per-Monitor HiDPI: physical surface/window, WM_DPICHANGED
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasWindow.h"
@@ -952,8 +954,9 @@ namespace {
     }
 
     namespace {
-        // The badge: a red disc with the number in white, the size of a small
-        // icon (an overlay is drawn at that size over the button's corner).
+        // The badge, the size of a small icon (Windows draws an overlay at
+        // that size over the button's corner): the number in white on red, a
+        // disc for one digit, a rounded square for two, and above 99 a plus.
         HICON MakeBadgeIcon(int count) {
             const int side = std::max(16, GetSystemMetrics(SM_CXSMICON));
             UCPixmapCairo pixmap(side, side);
@@ -962,14 +965,34 @@ namespace {
             cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
             cairo_paint(cr);
             cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+            const std::string text = count > 99 ? "+" : std::to_string(count);
+            const bool twoDigits = text.size() > 1;
+            const double pi = 3.14159265358979;
             const double r = side / 2.0;
-            cairo_arc(cr, r, r, r - 0.5, 0, 2 * 3.14159265358979);
+            double boxW = side * 0.66, boxH = side * 0.66;  // the room the number's ink may fill
+            if (twoDigits) {
+                const double e = 0.25, w = side - 2 * e, c = side * 0.34;
+                cairo_new_sub_path(cr);
+                cairo_arc(cr, e + w - c, e + c, c, -pi / 2, 0);
+                cairo_arc(cr, e + w - c, e + w - c, c, 0, pi / 2);
+                cairo_arc(cr, e + c, e + w - c, c, pi / 2, pi);
+                cairo_arc(cr, e + c, e + c, c, pi, 3 * pi / 2);
+                cairo_close_path(cr);
+                boxW = side * 0.86;
+                boxH = side * 0.64;
+            } else {
+                cairo_arc(cr, r, r, r - 0.25, 0, 2 * pi);
+            }
             cairo_set_source_rgb(cr, 0.86, 0.15, 0.15);
             cairo_fill(cr);
-            const std::string text = count > 9 ? "9+" : std::to_string(count);
+            // The number as large as the shape allows: measured at the icon's
+            // size, then scaled until its ink fills the room.
             cairo_select_font_face(cr, "Segoe UI", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
-            cairo_set_font_size(cr, side * (text.size() > 1 ? 0.55 : 0.7));
+            cairo_set_font_size(cr, side);
             cairo_text_extents_t ext;
+            cairo_text_extents(cr, text.c_str(), &ext);
+            if (ext.width > 0 && ext.height > 0)
+                cairo_set_font_size(cr, side * std::min(boxW / ext.width, boxH / ext.height));
             cairo_text_extents(cr, text.c_str(), &ext);
             cairo_move_to(cr, r - ext.width / 2.0 - ext.x_bearing, r - ext.height / 2.0 - ext.y_bearing);
             cairo_set_source_rgb(cr, 1, 1, 1);

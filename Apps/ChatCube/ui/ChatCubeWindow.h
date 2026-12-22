@@ -129,6 +129,19 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.44 - FetchVideoForPreview / NextVideoFetch: a video without a preview picture fetched
+//                   in the background for one, as Handling > Video previews allows; IsVideoClip: a
+//                   preview that is a clip itself is made a picture of
+// Version: 0.3.43 - forwarding: the message menu's and the hover bar's Forward chooses messages (a box
+//                   beside each, the one it was asked on ticked; a bar with the count in the field's
+//                   place), the bar's Forward opens ChatCubeForwardWindow (the network, then the chats),
+//                   and ForwardMessages sends them there, with the words typed to go with them
+// Version: 0.3.42 - ShowSendFailureSoon: a click on a message that was not sent shows the report once it
+//                   cannot be a double-click's first any more
+// Version: 0.3.41 - a double-click on words we cannot change selects the word under it (SelectMessageWord;
+//                   a finger's in Select text); OpenLink writes "ChatCube: link opened" to the debug log
+// Version: 0.3.40 - links in messages open (OpenLink); part of a message's words selected and copied
+//                   (PressMessageText, SetMessageSelection, a phone's StartSelectText and selectBar_)
 // Version: 0.3.39 - the Chats page's empty-state hint (chatsEmpty_, UpdateChatsEmpty)
 // Version: 0.3.38 - a new ID in two steps (signUpStep_): the name and Next, then the e-mail, phone and
 //                   how this device signs in, with Back; signUpStepLabel_ and signUpBack_
@@ -236,11 +249,12 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "ChatCubeAlerts.h"
+#include "ChatCubeForwardWindow.h"
 #include "ChatCubeGroupWindow.h"
 #include "ChatCubeProfileWindow.h"
 #include "ChatCubeSettings.h"
@@ -594,6 +608,30 @@ private:
     void ClearComposerMode();
     void UpdateComposerBar();
 
+    // ---- forwarding ----------------------------------------------------------------
+    // Forward (the message menu, the hover bar) starts choosing: each
+    // message has a box beside it, the one it was asked on ticked, and in
+    // the field's place a bar - x, "2 selected", Forward. A click on a
+    // message ticks it or takes the tick away; x, Escape or another chat end
+    // it. Forward opens the forward window: the network (when more than one
+    // has chats), then its chats; Send there forwards the messages ticked,
+    // oldest first, to every chat ticked, and the words typed with them after.
+    bool CanForward(const UltraIMMessage& message) const;
+    void StartForwarding(const UltraIMMessage& message);
+    void EndForwarding();
+    void ToggleForwardChoice(int row);
+    void UpdateForwardBar();
+    void OpenForwardWindow();
+    // The messages chosen, in the chat's order.
+    std::vector<UltraIMMessage> ChosenMessages() const;
+    // What is being forwarded, in words, for the window's preview.
+    std::string ForwardPreview(const std::vector<UltraIMMessage>& messages) const;
+    // Each message to each chat of `providerId`, in order: a file not on
+    // this computer yet is fetched from the chat it is in first. Then `note`
+    // ("" none) as a text of its own.
+    void ForwardMessages(const std::string& providerId, const std::vector<std::string>& conversationIds,
+                         const std::vector<UltraIMMessage>& messages, const std::string& note);
+
     // ---- drafts ------------------------------------------------------------------
     // What the open chat has in its composer - the words, a reply under way,
     // the files waiting - goes with it when another chat is opened
@@ -685,6 +723,14 @@ private:
     // copy into a bug report - and a dialog that shows it.
     std::string SendFailureReport(const UltraIMMessage& message) const;
     void ShowSendFailure(const UltraIMMessage& message);
+    // A click on our message that was not sent: the report, once the click
+    // cannot be a double click's first any more (that selects a word, and
+    // CancelSendFailureSoon gives the report up). Not shown if the message
+    // has left the chat meanwhile.
+    void ShowSendFailureSoon(const UltraIMMessage& message);
+    void CancelSendFailureSoon();
+    UltraCanvas::TimerId failureTimer_ = 0;
+    std::string failureId_;            // ShowSendFailureSoon: whose report
 
     // ---- recordings ------------------------------------------------------------
     // The microphone: a bar in the composer while it records (its length, x
@@ -708,10 +754,22 @@ private:
     // A search's kind (the chips over the chat): everything, or pictures,
     // videos, audio, files or links only.
     void SetSearchKind(UltraIMSearchKind kind);
-    // A video here without a preview picture (its sender's ChatCube made
-    // none): one made from the file, in the background, with the clip's
-    // size and length - once per message.
+    // A video without a preview picture (its sender's ChatCube made none,
+    // the network has none) or with one that is a short clip itself (an
+    // MPEG-4 preview a Telegram sender gave): a picture made from the file
+    // here - the video's own, else the clip - in the background, with the
+    // video's size and length, once per message. A video not here is fetched
+    // for it first when Handling > Video previews allows its size
+    // (FetchVideoForPreview).
     void EnsureVideoPreview(const UltraIMMessage& message);
+    // A video of the open chat fetched in the background for its preview
+    // picture, as Handling > Video previews allows: two at a time, the
+    // latest asked first, none of a chat no longer open.
+    void FetchVideoForPreview(const UltraIMMessage& message);
+    void NextVideoFetch();
+    // Whether a file is a video clip (MP4 / QuickTime, WebM / Matroska) by
+    // its first bytes - a preview picture that is one cannot be drawn.
+    bool IsVideoClip(const std::string& path);
     // Runs `f` on the UI thread, unless the window has gone meanwhile.
     void OnUI(std::function<void()> f);
     void PlayVoice(const std::string& clientId, const std::string& path);
@@ -738,6 +796,40 @@ private:
     // everyone - as far as its messenger's rules allow now
     // (UltraIM_GetDeleteChoices).
     void ShowMessageMenu(int row, int windowX, int windowY);
+
+    // ---- a message's words: its links, and part of it selected ----------
+    // A press on a message's words (the list's onCellPressed): a mouse
+    // selects by dragging across them, as in any text, and a click on a link
+    // opens it. A finger's tap on a link opens it and its drag scrolls the
+    // chat - unless the message is the one a phone's Select text is on, where
+    // a drag selects. False leaves the press to the list (a picture, a file).
+    bool PressMessageText(int row, const UltraCanvas::Point2Di& at, const UltraCanvas::UCEvent& event);
+    void DragMessageText(int row, const UltraCanvas::Point2Di& at);
+    void ReleaseMessageText(int row, const UltraCanvas::Point2Di& at);
+    // A double-click on a message's words that are not ours to change (the
+    // list's onCellDoubleClicked; ours open the editor): the word under it
+    // selected, as in any text (WordAt). A finger's double tap starts Select
+    // text with that word, so its bar's Copy is at hand. On a link nothing:
+    // its first click opened it.
+    void SelectMessageWord(int row, const UltraCanvas::Point2Di& at);
+    // The part of a message's words selected, bytes [begin, end) in either
+    // order: shown by the bubbles, copied by Ctrl+C, the menu's Copy selection,
+    // the hover bar's Copy and the phone's bar. begin == end: nothing.
+    void SetMessageSelection(const std::string& clientId, int begin, int end);
+    void ClearMessageSelection();
+    std::string SelectedMessageText() const;           // "" for none
+    // Puts the selected words on the clipboard; false when none are.
+    bool CopyMessageSelection();
+    // A phone's Select text: the message's words all selected (or bytes
+    // [begin, end) of them, when end > begin), and in the field's place a
+    // bar with Copy, Select all and Done; a finger's drag on the words
+    // chooses what is selected. Done, Copy, another chat, or a tap off the
+    // words ends it.
+    void StartSelectText(const UltraIMMessage& message, int begin = 0, int end = -1);
+    void EndSelectText();
+    // A link in a message, in the browser. Only http and https (FindLinks
+    // makes no other), and never through a shell (OpenURL).
+    void OpenLink(const std::string& url);
     // The hover action bar over a message (MessageListView): whether a
     // button does something for that row's message, and what it does.
     bool MessageActionAllowed(int row, MessageAction action) const;
@@ -1109,6 +1201,32 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recordVoice_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recordVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> recordBar_;
+    // A phone's Select text: Copy, Select all, Done - in the field's place.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> selectBar_;
+    // Choosing messages to forward: x, the count, Forward - in the field's place.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> forwardBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     forwardCount_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    forwardGo_;
+    bool                  forwarding_ = false;     // StartForwarding
+    std::set<std::string> forwardChosen_;          // the client ids ticked
+    std::unique_ptr<ChatCubeForwardWindow> forwardWindow_;
+    // The press on a message's words, until its release (PressMessageText).
+    struct TextPress {
+        bool active = false;
+        std::string clientId;
+        int anchor = -1;               // the byte it landed on
+        UltraCanvas::Point2Di at;      // where, in the row
+        std::string link;              // the link it landed on, until it moved
+        bool dragged = false;
+        bool selects = true;           // a drag selects: a mouse's, or a finger's in Select text
+        bool failed = false;           // our message that was not sent: a click says why
+    };
+    TextPress textPress_;
+    std::string selectedTextId_;       // SetMessageSelection: whose words
+    int selectedTextBegin_ = 0;
+    int selectedTextEnd_ = 0;
+    bool selectTextMode_ = false;      // StartSelectText
+    bool pressByFinger_ = false;       // the last press on a message: a finger's (SelectMessageWord)
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     recordText_;
     std::shared_ptr<UltraCanvas::UltraCanvasAudioRecorder> voiceRecorder_;
     uint64_t    recordTimer_ = 0;
@@ -1146,6 +1264,14 @@ private:
     std::unique_ptr<SendQueue> previewQueue_ = std::make_unique<SendQueue>();   // previews of videos received
     std::set<std::string>      previewAsked_;
     std::map<std::string, UltraIMAttachment> previewsMade_;   // client id -> what was learned of its video
+    struct VideoFetch {
+        std::string    provider;
+        UltraIMMessage message;
+    };
+    std::deque<VideoFetch>      videoFetchWaiting_;   // videos to fetch for their picture, the latest last
+    std::set<std::string>       videoFetchAsked_;     // "<provider>/<client id>" fetched or on its way
+    int                         videoFetchesRunning_ = 0;
+    std::map<std::string, bool> videoClipFiles_;      // preview file -> whether it is a clip
     std::string playingVoice_;          // the client id of the voice message playing
     std::string pausedVoice_;           // the one paused in voicePlayer_, to go on with
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> attachmentStrip_;

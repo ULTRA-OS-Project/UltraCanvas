@@ -1,11 +1,13 @@
 // Apps/DemoApp/UltraCanvasDemoPageKit.cpp
 // The shared demo page look (UltraCanvasDemoPageKit.h).
+// Version: 1.4.1 - ApplyContentMinWidth: a child of a row that needs no width still has
+//                  its gap (a row with a "what is left" meter came out a gap short)
 // Version: 1.4.0 - StyleTabs
 // Version: 1.3.0 - Themed
 // Version: 1.2.0 - ColourOf, KitContainer, KitLabel: the kit follows a dark theme
 // Version: 1.1.0 - ApplyContentMinWidth
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemoPageKit.h"
@@ -286,7 +288,8 @@ namespace DemoKit {
                 gap = PixelWidth(flex.gap.column);
             }
             float widest = 0.0f;
-            int counted = 0;
+            int flowed = 0;          // side by side: the children that take a place in the row
+            bool anyNeeded = false;
             for (auto& child : element.Children()) {
                 auto* ui = dynamic_cast<UltraCanvasUIElement*>(child.get());
                 if (!ui) continue;
@@ -297,14 +300,27 @@ namespace DemoKit {
                     const auto& item = std::get<CSSLayout::FlexItem>(ui->layoutItem.data);
                     if (item.shrink == 0.0f) needed = std::max(needed, PixelWidth(item.basis));
                 }
+                if (sideBySide) {
+                    // A child that needs no width still has its place in the
+                    // row, and the gap that goes with it: a meter that takes
+                    // "what is left" between two fixed controls keeps them
+                    // two gaps apart when nothing is left. Counted without
+                    // it, the row came out one gap short of what it holds.
+                    const auto childPosition = ui->layoutItem.positionType;
+                    if (!ui->IsVisible() || (childPosition != CSSLayout::PositionType::Static &&
+                                             childPosition != CSSLayout::PositionType::Relative)) continue;
+                    widest += std::max(needed, 0.0f) + ui->GetTotalMarginHorizontal() + (flowed ? gap : 0.0f);
+                    ++flowed;
+                    anyNeeded = anyNeeded || needed > 0.0f;
+                    continue;
+                }
                 if (needed <= 0.0f) continue;
-                const float outer = needed + ui->GetTotalMarginHorizontal();
-                widest = sideBySide ? widest + outer + (counted ? gap : 0.0f) : std::max(widest, outer);
-                ++counted;
+                widest = std::max(widest, needed + ui->GetTotalMarginHorizontal());
+                anyNeeded = true;
             }
             // What a sideways-scrolling container holds is reached by
             // scrolling: its children got their widths, it keeps its own.
-            if (widest <= 0.0f || ScrollsSideways(element)) return 0.0f;
+            if (!anyNeeded || widest <= 0.0f || ScrollsSideways(element)) return 0.0f;
             const float needed = widest + element.GetTotalPaddingHorizontal() + element.GetTotalBorderHorizontal();
             CSSLayout::BoxConstraints limits = element.boxConstraints.value_or(CSSLayout::BoxConstraints{});
             given.emplace_back(&element, limits.minWidth);

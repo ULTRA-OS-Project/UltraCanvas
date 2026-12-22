@@ -4,6 +4,16 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.25 - IsVideoClipFile: whether a file is a video clip by its first bytes
+// Version: 0.2.24 - the class comment names the reactions under a message
+// Version: 0.2.23 - MessageBubbleDelegate::SetChoosing: a box beside each message while messages are
+//                   chosen to be forwarded; MessageAction::Forward
+// Version: 0.2.22 - MessageBubbleDelegate::TextRangeRect: where part of a row's words was painted;
+//                   the hover bar stands on the bubble's edge, off its words (kActionOverlap)
+// Version: 0.2.21 - MessageBubbleDelegate::CharIndexAt (the character a double-click's word is around),
+//                   LinkRect (where a row's first link was painted)
+// Version: 0.2.20 - MessageBubbleDelegate: a message's links drawn as links, part of its words selected
+//                   (TextIndexAt, LinkAt, SetTextSelection)
 // Version: 0.2.19 - ConversationListModel::onRowsChanged: the rows came, went or were filtered (the Chats
 //                   page's empty-state hint)
 // Version: 0.2.18 - SetNetworkMarks, MixesNetworks: a row's network at its avatar's lower left while the
@@ -36,10 +46,11 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "ChatCubeLinks.h"
 #include "ChatCubeSettings.h"
 
 #include "UltraCanvasListDelegate.h"
@@ -63,6 +74,11 @@ namespace ChatCube {
 std::string FormatTime(int64_t timestampMs);
 std::string FormatDate(int64_t timestampMs);
 void SetDateTimeStyle(bool clock24, DateStyle dateStyle);
+// Whether a file is a video clip - MP4 / QuickTime or WebM / Matroska - by
+// its first bytes, whatever its name: a preview picture a network gives
+// that is one (a Telegram sender's MPEG-4 preview) cannot be drawn, a frame
+// of it can. False for a file that cannot be read.
+bool IsVideoClipFile(const std::string& path);
 // "0:12" / "1:05:09" for a video's or a voice message's length.
 std::string FormatDuration(double seconds);
 // "840 bytes" / "12 KB" / "1.2 MB" for a file's size.
@@ -113,6 +129,8 @@ public:
     bool Remove(const std::string& messageId);
     // Whether a message is shown, by its client id.
     bool Contains(const std::string& clientId) const { return FindRow(clientId) >= 0; }
+    // The row a message is on, by its client id; -1 when it is not shown.
+    int RowOfMessage(const std::string& clientId) const { return FindRow(clientId); }
     // A message shown, by its id or its client id; nullptr when it is not.
     const UltraIMMessage* FindMessage(const std::string& id) const;
 
@@ -159,7 +177,8 @@ private:
 // sender's name and avatar in groups; a photo as its picture, a video as its
 // preview picture under a play mark with its length, a file as its name and
 // size (a picture still on its way is a box that says so); the caption under
-// the picture; the time and, for own messages, the ticks
+// the picture; the reactions under the words as pills (emoji and count,
+// wrapping onto more rows); the time and, for own messages, the ticks
 //   ...  sending   ✓ sent   ✓✓ delivered   ✓✓ (green) read   ! failed
 // GetRowHeight has no render context, so a bubble's height is measured when
 // it is painted and cached per message and width; when a measurement differs
@@ -189,7 +208,56 @@ public:
     // last call: the list paints again when its next frame is due.
     bool TakeAnimating() { const bool was = animating_; animating_ = false; return was; }
 
+    // A message's words - a text message's, or a picture's or a video's
+    // caption - as they were last painted: their links are drawn as links,
+    // and part of them can be selected. TextIndexAt: the byte of the
+    // message's text under a point of the row (posInCell's space); -1 off
+    // the words, unless `clamp`, which gives the nearest one (a selection
+    // dragged past them: above them their start, below them their end).
+    // LinkAt: the address of the link under the point; "" for none.
+    int TextIndexAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell,
+                    bool clamp) const;
+    std::string LinkAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell) const;
+    // CharIndexAt: the byte of the character under the point - the one a
+    // double-click's word is around; -1 off the characters (beside a short
+    // line's end too).
+    int CharIndexAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell) const;
+    // Where bytes [begin, end) of a row's words were painted, relative to
+    // the row's top left: their part on the line they start on. False for a
+    // row not painted with words, or an empty range.
+    bool TextRangeRect(const UltraCanvas::IListModel* model, int row, size_t begin, size_t end,
+                       UltraCanvas::Rect2Di& outRect) const;
+    // Where a row's first link was painted (TextRangeRect). False for a row
+    // with no link painted.
+    bool LinkRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
+    // The words as painted - what TextIndexAt's bytes count in; "" for a row
+    // not painted with words.
+    std::string PaintedWords(const UltraCanvas::IListModel* model, int row) const;
+    // The part of a message's words shown selected: bytes [begin, end) of
+    // the text of the message whose client id is `clientId`. "" or an empty
+    // range selects nothing. The list is not repainted by this.
+    void SetTextSelection(const std::string& clientId, int begin, int end);
+
+    // Messages being chosen, to forward them: every message row has a box in
+    // a gutter at its left (the bubbles laid out in the rest), ticked and the
+    // row tinted for those in `chosen` (client ids). Off: no gutter. The
+    // list is not repainted by this.
+    void SetChoosing(bool choosing, std::set<std::string> chosen = {}) {
+        choosing_ = choosing;
+        chosen_ = choosing ? std::move(chosen) : std::set<std::string>();
+    }
+    bool IsChoosing() const { return choosing_; }
+
 private:
+    // A message's words as last painted (TextIndexAt, LinkAt).
+    struct PaintedText {
+        std::shared_ptr<UltraCanvas::ITextLayout> layout;
+        UltraCanvas::Rect2Di box;      // the words' extent, relative to the row's top left
+        std::vector<TextLink> links;
+        std::string key;               // what the layout was made for: made again when it differs
+        unsigned long serial = 0;      // when it was painted last (the oldest are let go)
+    };
+    const PaintedText* PaintedTextOf(const UltraCanvas::IListModel* model, int row) const;
     int BubbleMaxWidth() const;
     int EstimateHeight(const MessageRow& row, bool showSender) const;
     // The size a message's picture is shown at: the attachment's dimensions
@@ -201,12 +269,20 @@ private:
     std::map<std::string, int> measured_;               // client id -> height at viewWidth_
     std::map<std::string, UltraCanvas::Rect2Di> media_; // client id -> what MediaRect answers
     std::map<std::string, UltraCanvas::Rect2Di> bubble_; // client id -> what BubbleRect answers
+    std::map<std::string, PaintedText> texts_;           // client id -> its words as last painted
+    unsigned long paintSerial_ = 0;
+    std::string selectedId_;                             // SetTextSelection
+    int selectedBegin_ = 0;
+    int selectedEnd_ = 0;
     bool animating_ = false;
+    bool choosing_ = false;                              // SetChoosing
+    std::set<std::string> chosen_;
 };
 
 // What the hover action bar over a message offers.
 // Download is shown on a message that carries a file only (actionShown).
-enum class MessageAction { Reply, Edit, Copy, Delete, Download };
+// Forward starts choosing the messages to forward, this one chosen.
+enum class MessageAction { Reply, Edit, Copy, Delete, Download, Forward };
 
 // The list the messages are shown in: an UltraCanvasListView that says when
 // its rows were scrolled - by the reader (the wheel, the scrollbar, a finger,
@@ -235,7 +311,7 @@ public:
 
     // ---- the hover action bar --------------------------------------------
     // Over the top right corner of the bubble under the pointer, as a
-    // tooltip sits: Reply, Edit, Copy, Download (a message with a file) and
+    // tooltip sits: Reply, Forward, Edit, Copy, Download (a message with a file) and
     // Delete as small icons, like UltraFiler's icon menu over a file. A button the message does not allow
     // (actionEnabled false) is greyed and does nothing; a press on one calls
     // onMessageAction with the row and where the button is in the window

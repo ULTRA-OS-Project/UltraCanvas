@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailApp.cpp
+// Version: 0.13.1 - the compose, message source, Contacts and Outbox windows open over the window
+//                   they were opened from, on its monitor
 // Version: 0.13.0 - a message being deleted shows it in the list at once (red, MarkDeleting) and
 //                   leaves it as the server confirms it: RunMailboxAction's onStart / onFailure,
 //                   RunMessagesAction's eachDone
@@ -1324,6 +1326,8 @@ ComposeView* UltraMailApp::OpenComposer(const Draft& draft, int64_t replacesOutb
     cfg.height = 600;
     cfg.backgroundColor = Theme::CardBackground();
     auto win = CreateWindow(cfg);
+    // Over the window it was opened from, on that window's monitor
+    if (win) win->CenterOnActiveWindow();
     Theme::SetFill(win, Theme::CardBackground);
     GuardQuitDuringTransfers(win);
 
@@ -2522,6 +2526,8 @@ void UltraMailApp::OpenSourceViewer(const std::string& subject, const std::strin
     cfg.height = 640;
     cfg.backgroundColor = Theme::CardBackground();
     auto win = CreateWindow(cfg);
+    // Over the window it was opened from, on that window's monitor
+    if (win) win->CenterOnActiveWindow();
     Theme::SetFill(win, Theme::CardBackground);
     GuardQuitDuringTransfers(win);
 
@@ -3877,6 +3883,8 @@ void UltraMailApp::OpenContacts() {
     cfg.height = 520;
     cfg.backgroundColor = Theme::PageBackground();
     auto win = CreateWindow(cfg);
+    // Over the window it was opened from, on that window's monitor
+    if (win) win->CenterOnActiveWindow();
     Theme::SetFill(win, Theme::PageBackground);
     GuardQuitDuringTransfers(win);
 
@@ -3923,6 +3931,8 @@ void UltraMailApp::OpenOutbox() {
     cfg.height = 380;
     cfg.backgroundColor = Theme::PageBackground();
     auto win = CreateWindow(cfg);
+    // Over the window it was opened from, on that window's monitor
+    if (win) win->CenterOnActiveWindow();
     Theme::SetFill(win, Theme::PageBackground);
     GuardQuitDuringTransfers(win);
     UltraCanvasWindow* raw = win.get();

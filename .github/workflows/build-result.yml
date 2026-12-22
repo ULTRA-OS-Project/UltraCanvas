@@ -63,6 +63,15 @@ name: Build result
 # again after setting the status, and sets it again until a read matches
 # what it set.
 #
+# A run that built nothing never speaks for the commit. Adding a label the
+# Build does not read (ci:wasm, ci:emulator, a label not starting with ci:)
+# starts a Build run whose every job is skipped (build.yml's gate), and it
+# is the commit's newest: taken for its result, "skipped" would read as a
+# failure over the real run, still building or green. So a run that ended
+# skipped is left out like a superseded one - the status follows the newest
+# run that did not - and while such a run is still queued the status reads
+# pending until its own "completed" event hands it back.
+#
 # A job GitHub never started is re-run, not reported. On 2026-11-23 the
 # macos-15 leg of pull request #1371 sat queued for 20 minutes and then 15
 # and ended "cancelled" both times with no runner and no step (runner_id 0)
@@ -114,8 +123,13 @@ jobs:
     # Not for build.yml's scheduled Intel cache warm-up: it builds one row of
     # main's head, and as that commit's newest Build run it would set the
     # commit's "Build result" from that row alone - green over a push build
-    # that failed. The push's run speaks for the commit.
-    if: github.event.workflow_run.event != 'schedule'
+    # that failed. The push's run speaks for the commit. A dispatch that
+    # picked its rows (build.yml's one-row inputs, `macos-intel` and the
+    # rest) builds only those, and is left out the same way: build.yml names
+    # such a run "Build - <rows>", and a dispatch is otherwise named "Build".
+    if: >-
+      github.event.workflow_run.event != 'schedule' &&
+      !(github.event.workflow_run.event == 'workflow_dispatch' && startsWith(github.event.workflow_run.display_title, 'Build - '))
     runs-on: ubuntu-22.04   # the pool the build legs use (see build.yml)
     timeout-minutes: 5      # seconds of API calls; a hung call must not hold the run's next event
     steps:
@@ -147,22 +161,33 @@ jobs:
              conclusion: (if $action == "completed" then $conclusion else null end)}')
 
           # The newest Build run of this commit, leaving out the scheduled
-          # Intel cache warm-ups (see the job's `if`): the highest run id - runs
-          # started in the same second are listed in no useful order - among
-          # the runs not cancelled, so a run its successor cancelled never
-          # stands in for it; among all of them when every one was cancelled.
+          # Intel cache warm-ups (see the job's `if`) and the runs that ended
+          # skipped, which built nothing (see the head of this file): the
+          # highest run id - runs started in the same second are listed in no
+          # useful order - among the runs not cancelled, so a run its
+          # successor cancelled never stands in for it; among all of them when
+          # every one was cancelled. The listing's entry for the event's run
+          # wins when it knows a later attempt, or that the attempt ended.
           # Then what that run is doing now - its latest attempt, read from
-          # the run itself and not from the listing or the event.
+          # the run itself and not from the listing or the event. No run left
+          # (every one built nothing) leaves newest_id empty.
           read_newest() {
             newest_id=$(gh api \
               "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?head_sha=$SHA&per_page=100" \
               --jq '.workflow_runs' | jq -r --argjson own "$event_run" '
-                ([ .[] | select(.id != $own.id and .event != "schedule") ]
-                 + [ first(.[] | select(.id == $own.id and .run_attempt > $own.run_attempt))
-                     // $own ]) as $all
+                [ ([ .[] | select(.id != $own.id and .event != "schedule"
+                                           and ((.event == "workflow_dispatch"
+                                                 and (.display_title | startswith("Build - "))) | not)) ]
+                   + [ first(.[] | select(.id == $own.id
+                                          and (.run_attempt > $own.run_attempt
+                                               or (.run_attempt == $own.run_attempt
+                                                   and .status == "completed"))))
+                       // $own ])[]
+                  | select(.status != "completed" or .conclusion != "skipped") ] as $all
                 | ([ $all[] | select(.status != "completed" or .conclusion != "cancelled") ]
                    | if length > 0 then . else $all end)
-                | max_by(.id) | .id')
+                | max_by(.id) | .id // empty')
+            if [ -z "$newest_id" ]; then return 0; fi
             read -r attempt state conclusion url < <(gh api "repos/$REPO/actions/runs/$newest_id" \
               --jq '"\(.run_attempt) \(.status) \(.conclusion // "-") \(.html_url)"')
             if [ "$conclusion" = "-" ]; then conclusion=""; fi
@@ -197,6 +222,12 @@ jobs:
           report() {
             if [ "$state" != "completed" ]; then
               set_status pending "Build run $newest_id (attempt $attempt) is running"
+              return 0
+            fi
+
+            # Ended skipped since the listing was read: it built nothing.
+            if [ "$conclusion" = "skipped" ]; then
+              echo "Run $newest_id built nothing (a label the Build does not read started it): status left as it is."
               return 0
             fi
 
@@ -260,6 +291,10 @@ jobs:
           last="" rerun_done="" rerun_refused=""
           for pass in 1 2 3 4; do
             read_newest
+            if [ -z "$newest_id" ]; then
+              echo "No Build run of $SHA has built anything yet (only runs a label started): status left as it is."
+              break
+            fi
             now="$newest_id $attempt $state ${conclusion:--}"
             if [ "$now" = "$last" ]; then break; fi
             if [ -n "$last" ]; then

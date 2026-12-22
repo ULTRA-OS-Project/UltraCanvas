@@ -6,6 +6,7 @@
 // One UltraPaint per user: a second start hands its images to the running
 // copy, which opens each in a tab of the window used last (UltraCanvasSingleInstance.h);
 // --help and --version print and quit without asking it.
+// Version: 1.6.0 - the browser build: the window fills the browser window, and follows it
 // Version: 1.5.0 - the browser build: a main() for the page, one window, no single-instance lock
 // Version: 1.4.0 - the fatal-error box in the person's language and in Unicode (the native
 //                  dialog's MessageBoxW, not MessageBoxA)
@@ -13,7 +14,7 @@
 // Version: 1.2.0 - one UltraPaint per user: a second start's images open in
 //                  the running copy, a start without images brings it forward
 // Version: 1.1.1
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include <cstdlib>
@@ -80,6 +81,12 @@ int main(int, char*[]) {
     if (!UltraPaintWindow::OpenWindow({})) {
         debugOutput << "Failed to create the UltraPaint window" << std::endl;
         return EXIT_FAILURE;
+    }
+    // The page is the application's whole screen: its window fills the
+    // browser window and keeps filling it when that is resized or zoomed
+    // (UltraCanvasWASMWindow::FollowViewport).
+    for (const auto& window : app.GetWindows()) {
+        if (window && window->GetConfig().type == WindowType::Standard) window->Maximize();
     }
     app.Run();
     return EXIT_SUCCESS;

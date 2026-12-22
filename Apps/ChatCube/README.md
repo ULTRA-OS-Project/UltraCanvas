@@ -273,7 +273,9 @@ instead.
 6. Enter sends, Shift+Enter starts a new line (or Ctrl+Enter sends - see
    *Settings* below). A bubble's ticks:
    `…` sending, `✓` waiting on the relay, `✓✓` on the other computer,
-   blue `✓✓` read, *Not sent* when it could not go - and, hovering over the
+   blue `✓✓` read, *Not sent* when it could not go (a click on such a
+   message shows why, half a second later - a double click there selects a
+   word instead) - and, hovering over the
    message, the same in words (drawn, not typed, so they show on a Windows whose fonts
    have no check mark). The paperclip puts a picture, a video or any file
    in a strip above the message field - so does Ctrl+V with a picture on
@@ -320,14 +322,68 @@ instead.
    ChatCube as well; a copy they saved elsewhere is theirs. Matrix deletes
    for everyone only; Telegram has both.
    Hovering over a message shows the most used of these as small icons
-   over its top right corner: Reply, Edit, Copy, Delete and - on a picture,
-   a video, a song or a file - Download, which is *Save as*.
+   standing on its top right corner, over its edge but not its words (under
+   it when there is no room above): Reply, Forward, Edit, Copy, Delete and -
+   on a picture, a video, a song or a file - Download, which is *Save as*.
+
+   **Forward** (in the menu and among those icons) chooses messages to send
+   on to other chats: a box appears beside every message, the one you asked
+   on ticked, and a click on another message ticks it or takes the tick
+   away. In the field's place a bar says how many are chosen; **×** or
+   Escape stops choosing. Its **Forward** button opens a window over
+   ChatCube that asks where they go: first the network, when more than one
+   is signed in with chats (with one, that step is skipped); then that
+   network's chats, each with a box and a search over their names. Under
+   the list it shows what is forwarded, and a field adds a message of your
+   own, which goes after them. **Send** sends the messages chosen, in the
+   chat's order, to every chat ticked, and then your words; a file not on
+   this computer yet is fetched first. They go as new messages from you:
+   the networks are not told they were forwarded.
+
+   **Reactions** that people left on a message are shown under its words,
+   one small pill per emoji with how many chose it (👍 116 · ❤️ 5), the
+   most chosen first, the pills wrapping onto a second row when there are
+   many; they change as people react. Every network that has reactions
+   shows them (see the table under *The networks at a glance*): a Telegram
+   channel's posts their readers' reactions, Telegram's paid star (⭐)
+   first; a Mastodon status its favourites as ⭐ (and on Pleroma or Akkoma
+   its emoji reactions). An emoji a server made itself (a Mattermost or
+   Zulip custom emoji) shows by its name, `:partyparrot:`; a Telegram
+   Premium custom emoji is left out. ChatCube does not add reactions of its
+   own yet.
+
+   A web address in a message (`https://…`, `http://…`, or one that starts
+   with `www.`) is shown as a link - in the accent colour, underlined - and a
+   click on it, or a tap, opens it in your browser. The punctuation that
+   ends a sentence is left out of the link, and so is a closing bracket the
+   address did not open. Drag across a message's words to select part of
+   them: **Ctrl+C** (**Cmd+C** on a Mac), **Copy selection** in the menu or
+   the hover bar's Copy then copies only that part, and Escape or a click
+   elsewhere lets it go. A double click on someone else's message - or on
+   one of yours that cannot be edited - selects the word under it (letters
+   and digits of any script, an apostrophe inside a word included; on a
+   punctuation mark that mark alone); on one of your own it opens the
+   message to edit, and on a link it opens the link once. On a phone a
+   finger's drag scrolls the chat, so press and hold the message and choose
+   **Select text**: its words are all selected, a drag across them chooses
+   fewer, and in the field's place a bar offers **Select all**, **Copy** and
+   × (done). A double tap on someone else's words starts *Select text* with
+   the word under the finger chosen.
 
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at
    once and the file goes in the background. A video shows its preview
-   picture and length - one ChatCube makes itself when the sender sent none -
-   and plays in a player over the field when clicked; a song (MP3, OGG, M4A,
+   picture and length and plays in a player over the field when clicked.
+   The picture is the one the network sends (Telegram, Matrix and Mastodon
+   make one on the server or the sender's device; ChatCube Direct carries
+   the one the sender's ChatCube made, since its relay only ever sees the
+   video encrypted). A video without one gets one made here from its frame:
+   at no cost when the video is here already (one you sent or played), and
+   otherwise fetched in the background for it when *Settings > Handling >
+   Video previews* allows its size - videos up to 10 MB by default, or up
+   to 50 MB, every video, or none. A preview that is a short clip itself
+   (a Telegram sender may give an MPEG-4 one) becomes a picture the same
+   way; a song (MP3, OGG, M4A,
    FLAC, WAV ...) plays in its bubble like a voice message.
 
    The field over the messages searches the chat: what you type finds the
@@ -409,7 +465,10 @@ instead.
    messages are not counted on the taskbar or in the title either.
    *Handling > Transfer images*: whether a picture is sent as an optimized
    copy without asking (the default), after asking with both sizes shown, or
-   always as the original file.
+   always as the original file. *Handling > Video previews*: which videos
+   that came without a preview picture are fetched in the background to
+   show one - never, up to 10 MB (the default), up to 50 MB or every video
+   (one whose size the network does not say counts as large).
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
@@ -423,17 +482,17 @@ instead.
 What each network does in ChatCube - ✓ yes, – not there (the network has
 no such thing, or ChatCube does not do it yet):
 
-| Network | Sign-in | Files | Edit, delete | Replies | Typing | Read ticks | Groups | Calls | End-to-end | Search |
-|---|---|---|---|---|---|---|---|---|---|---|
-| ChatCube Direct | your key on this computer | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ voice, video | ✓ | ✓ |
-| Matrix | homeserver, user, password | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ rooms | – | ✓ encrypted rooms | ✓ |
-| Telegram | phone number, code | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | – | ✓ |
-| Mastodon | the server's page in the browser | pictures, videos, sound | ✓ | ✓ | – | – | ✓ several people | – | – | ✓ |
-| Mattermost | server, user, password (MFA) | ✓ | ✓ | ✓ threads | ✓ | – | ✓ channels | – | – | ✓ |
-| Zulip | organization, e-mail, password | ✓ | ✓ | – (quotes) | ✓ | – | ✓ stream topics | – | – | ✓ |
-| Signal | QR code (signal-cli) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | what this ChatCube saw |
-| XMPP | address, password | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ rooms | – | – (TLS to the server) | ✓ |
-| IRC | server, nickname | – | – | ✓ | ✓ | – | ✓ channels | – | – | ✓ |
+| Network | Sign-in | Files | Edit, delete | Replies | Reactions shown | Typing | Read ticks | Groups | Calls | End-to-end | Search |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ChatCube Direct | your key on this computer | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ voice, video | ✓ | ✓ |
+| Matrix | homeserver, user, password | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ rooms | – | ✓ encrypted rooms | ✓ |
+| Telegram | phone number, code | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | – | ✓ |
+| Mastodon | the server's page in the browser | pictures, videos, sound | ✓ | ✓ | favourites (⭐); emoji on Pleroma, Akkoma | – | – | ✓ several people | – | – | ✓ |
+| Mattermost | server, user, password (MFA) | ✓ | ✓ | ✓ threads | ✓ | ✓ | – | ✓ channels | – | – | ✓ |
+| Zulip | organization, e-mail, password | ✓ | ✓ | – (quotes) | ✓ | ✓ | – | ✓ stream topics | – | – | ✓ |
+| Signal | QR code (signal-cli) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | what this ChatCube saw |
+| XMPP | address, password | ✓ | ✓ | ✓ | ✓ (XEP-0444) | ✓ | ✓ | ✓ rooms | – | – (TLS to the server) | ✓ |
+| IRC | server, nickname | – | – | ✓ | ✓ (IRCv3 servers) | ✓ | – | ✓ channels | – | – | ✓ |
 
 What to type in *Add* for each: a ChatCube ID; `@name:server` (Matrix);
 `@user`, `+49 …` or a t.me link (Telegram); `@user@server` (Mastodon);
@@ -533,6 +592,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 |---|---|
 | `main.cpp` | start-up: UltraNet, UltraRTC, UltraIM with the UI-thread dispatcher, provider modules |
 | `ui/ChatCubeWindow.*` | the window: sign-in page (a new ID, or the password and code a protected one asks for), sidebar, conversation pane, UltraIM events |
+| `ui/ChatCubeForwardWindow.*` | Forward: the network, then the chats to send the chosen messages to, and the words to go with them |
 | `ui/ChatCubeProfileWindow.*` | Edit profile: the name, e-mail and phone, and how signing in is protected (the UltraAuthenticator QR code) |
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |
 | `ui/ChatCubeViews.*` | list models and delegates: conversation rows, chat bubbles, date separators |

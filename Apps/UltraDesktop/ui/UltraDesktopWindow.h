@@ -33,6 +33,11 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.17.0 - a program's number from its desktop notice too (PublishNotice: ChatCube, UltraMail
+//                  on every system), on a pinned button while the program has no running one
+//                  (UpdatePinnedBadges); the info panel's Chat item (ChatCube's notice)
+// Version: 0.16.0 - the running buttons show the number a program puts on its icon (unread messages:
+//                  UltraCanvasLauncherCounts, launcherCounts_), in red; the count of windows in grey
 // Version: 0.15.0 - SwitchWindows: Alt+Tab's overview of the open windows (UltraDesktopWindowSwitcher),
 //                  the most recently used first (recentWindows_), where the desktop owns the session
 // Version: 0.14.0 - WatchIdle: the screen dimmed and the computer suspended while nobody is at it,
@@ -537,6 +542,23 @@ private:
     // The window for otherScreens_[index]; `report` says a failure once.
     void OpenScreenWindow(size_t index, bool report);
 
+    // ===== THE NUMBERS PROGRAMS PUT ON THEIR ICONS =====
+    // ChatCube's unread messages, Telegram's: heard on the
+    // listener's thread, applied to the running buttons on the UI timer.
+    void StartLauncherCounts();
+    struct RunningGroup;
+    // A running button's badge: the program's own number (red) when it
+    // shows one, else how many windows it has when more than one (grey).
+    void UpdateRunningBadge(RunningGroup& group);
+    // The pinned buttons' badges: the program's number, red, while it has
+    // no running button to show it (a program minimised to its tray icon).
+    void UpdatePinnedBadges();
+    // A program's own number, 0 for none: what it puts on its icon
+    // (launcherCounts_) or publishes as a desktop notice (programNotices_),
+    // the larger. By its window, its desktop entry, or both; the matching is
+    // UltraDesktopProgramNumbers.h.
+    int ProgramNumber(const UltraCanvas::DesktopWindowInfo* window, const UltraCanvas::UCDesktopEntry* entry) const;
+
     // ===== THE NOTIFICATION AREA (the shell session) =====
     void StartTray();
     // The tray icons on the info panel follow the host's list.
@@ -692,6 +714,8 @@ private:
         std::string iconFile;    // the picture the button shows, "" for the letter
         std::vector<RunningWindow> windows;
         int badge = 0;           // the count the button shows, 0 for none
+        bool badgeIsProgram = false;   // `badge` is the program's own number, not its windows
+        UltraCanvas::DesktopWindowInfo identity;   // the first window: its class, for CountFor
         bool active = false;     // one of them has the focus
     };
     std::map<std::string, RunningGroup> runningGroups_;
@@ -738,6 +762,17 @@ private:
     // balloon shown.
     UltraCanvas::UltraCanvasTrayHost trayHost_;
     std::atomic<bool> trayDirty_{false};
+    // The numbers programs put on their icons: the listener's thread raises
+    // the flag, the UI timer applies it.
+    UltraCanvas::UltraCanvasLauncherCounts launcherCounts_;
+    std::atomic<bool> countsDirty_{false};
+    // The desktop notices that are programs' numbers, above 0, by the bare
+    // publisher's name ("chatcube", "ultramail"; ProgramNotices); read in
+    // ApplyNotices.
+    std::map<std::string, int> programNotices_;
+    // The pins' toolbar, and the number each pin's badge shows by item id.
+    std::weak_ptr<UltraCanvas::UltraCanvasToolbar> pinsBar_;
+    std::map<std::string, int> pinBadges_;
     // As the shell: a tap of the Win key opens the Applications window, as
     // it would open Explorer's Start menu.
     UltraCanvas::UltraCanvasGlobalShortcut appsShortcut_;

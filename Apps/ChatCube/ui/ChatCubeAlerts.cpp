@@ -1,9 +1,12 @@
 // Apps/ChatCube/ui/ChatCubeAlerts.cpp
 // The chime and the desktop notification of a new message (ChatCubeAlerts.h).
+// Version: 0.2.1 - the notification names ChatCube's own icon apart (appIcon): Windows heads its toasts
+//                  with it, and a balloon that cannot draw the portrait (a JPEG) shows it, not the
+//                  icon of the program hosting the broker (UltraDesktop's)
 // Version: 0.2.0 - the toast activator: a click on a Windows notification after the broker's host
 //                  has quit (or ChatCube itself) still opens the chat, from the notification's launch
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeAlerts.h"
@@ -181,7 +184,11 @@ bool MessageAlerts::Notify(const std::string& key, const std::string& summary, c
     n.category = "im.received";
     n.summary = summary;
     n.body = body;
-    n.icon = !icon.empty() ? icon : NormalizePath(GetResourcesDir() + "media/appicon/ChatCube.png");
+    // The picture: the sender's portrait, else ChatCube's logo; ChatCube's
+    // own icon apart, for what heads the notification.
+    const std::string appIcon = NormalizePath(GetResourcesDir() + "media/appicon/ChatCube.png");
+    n.icon = !icon.empty() ? icon : appIcon;
+    n.appIcon = appIcon;
     n.actions = {{"default", Tr("Open")}};
     n.launch = EncodeNotificationQuery({{"chat", key}});   // for the toast activator
     JSONValue message = UltraMessage::MakeSystemNotification(n);

@@ -117,7 +117,7 @@ All 218 element classes, A-Z, with their group and header.
 | [`UltraCanvasLaTeXView`](Elements/UltraCanvasLaTeXView.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/Plugins/LaTeX/UltraCanvasLaTeXView.h` | 0 own, 5 inherited |
 | [`UltraCanvasLevelMeter`](Elements/UltraCanvasLevelMeter.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasAudioRecorderElement.h` | 0 own, 5 inherited |
 | [`UltraCanvasLineChartElement`](Elements/UltraCanvasLineChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasSpecificChartElements.h` | 0 own, 6 inherited |
-| [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasListView.h` | 12 own, 5 inherited |
+| [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasListView.h` | 16 own, 5 inherited |
 | [`UltraCanvasLocalisationEditor`](Elements/UltraCanvasLocalisationEditor.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasLocalisationEditor.h` | 3 own, 8 inherited |
 | [`UltraCanvasMapView`](Elements/UltraCanvasMapView.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasMapView.h` | 2 own, 5 inherited |
 | [`UltraCanvasMarkdownDisplay`](Elements/UltraCanvasMarkdownDisplay.md) | [Codes and documents](Groups/Codes-and-documents.md) | `UltraCanvas/include/Plugins/Text/UltraCanvasMarkdown.h` | 3 own, 5 inherited |

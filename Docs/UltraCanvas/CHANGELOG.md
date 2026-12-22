@@ -1,3 +1,784 @@
+#### 2026-12-19 *0.9.731*
+- **The macOS Intel archives can be added to a release that was made
+  without them.** A Build dispatch with *Release build* and *macos-intel*
+  ticked stopped at once ("the one-row inputs ... build some rows; a release
+  carries every platform - set one or the other"). The only way to get them
+  was a release dispatch with `intel` set, which builds all six platforms
+  again. The pair is now a release of the picked rows alone. The run is
+  named "Build - macos-intel (release)", and it signs and notarizes the
+  macOS row. Its SDK and UltraCanvasStart archives go into the version's
+  GitHub release beside the ones already there, and nothing else in the
+  release is replaced. Set `sha` to the version's commit (the fold's
+  "Changelog: x.y.z") once `main` has moved past it. The other one-row
+  inputs work the same way with *Release build*.
+  - If the picked rows finish before the full release build has made the
+    release, they make it. Their notes are marked, and the full build
+    writes its own notes over them. It still leaves notes written by hand
+    alone.
+  - On the UltraOS website (`scripts/upload-sdk-website.sh`), `SHA256SUMS`
+    now keeps the lines of the version's archives that an earlier run
+    uploaded. Before, every run wrote the file with only its own archives,
+    so adding one platform would have made UltraCanvasStart refuse the
+    other platforms' SDK downloads. The file is read again just before it
+    is written. `--keep-latest`, which the picked-row release uses, adds
+    archives without moving `LATEST`, so `LATEST` never names a version
+    whose folder holds one platform's SDK.
+  - A picked-row release without a Windows row skips signing UltraMail's
+    installer and its website upload; there is no installer to send.
+
+#### 2026-12-19 *0.9.730*
+- **The Windows installer no longer stops at "Error opening file for
+  writing" when it is run a second time.** Setup closed only a running
+  UltraDesktop before copying its files; UltraClipboard, which the desktop
+  starts in the background (`--background`), and any other open program of
+  the installation kept their `.exe` locked, and the update stopped on the
+  first one with Abort / Retry / Ignore. Setup and the uninstaller now close
+  every program running from the installation folder - found by its path, so
+  the same application installed in another folder keeps running:
+  - those with a window are named first (OK closes them, Cancel stops setup
+    with nothing closed), asked to close so their own question about unsaved
+    work comes up, and given ten seconds;
+  - the background ones are ended; the desktop, started again after the
+    update, starts them again;
+  - one still running after that (PowerShell missing, a program that would
+    not end) is named with Retry and Cancel instead of Windows' file error.
+  The uninstaller left such a program's files behind; it closes them too.
+  The single-application installer (`UltraCanvasAppSetup.nsi`, UltraMail's
+  download) does the same instead of only Retry / Cancel until the program
+  was closed by hand: both include `UltraCanvasClosePrograms.nsh`. Setup
+  itself, and an uninstaller run in place (`_?=`), is never among the
+  programs closed. CI installs the suite a second time over a background
+  UltraClipboard and an open UOS-Settings, updates UltraMail while it is
+  open, and uninstalls both with their programs running.
+
+#### 2026-12-19 *0.9.729*
+- **CI: a Build dispatch can build one platform alone.** Six new inputs of the
+  Build workflow - `macos-arm64`, `macos-intel`, `linux-x86_64`,
+  `linux-arm64`, `windows-x86_64`, `windows-arm64` - build exactly the rows
+  ticked and nothing else, so an x86_64 macOS disk image of a branch or of
+  `main` no longer holds five other runners: before, the `intel` input added
+  the Intel row to Linux x86_64 and arm64, Windows x86_64 and macOS arm64.
+  They cannot be combined with `release` (the gate refuses), the Android
+  check is skipped, and the run - named "Build - <rows>", e.g. "Build -
+  macos-intel" - is left out of the commit's "Build result", as the scheduled
+  Intel warm-up is, and has a concurrency group of its own, so the branch's
+  pull-request build neither cancels it nor is cancelled by it.
+- **CI: an Android build started by hand is no longer cancelled by its
+  branch's pull request.** android-build.yml's Run workflow (the Android-only
+  build; iOS has its own) shared the branch's concurrency group with the pull
+  request's run.
+- **CI: the `ci:intel` label is now `ci:macos-intel`**, named as the
+  `macos-intel` dispatch input is. The label was renamed on GitHub, so a pull
+  request that carried it carries the new name.
+- **CI: a label per row.** `ci:macos-arm64`, `ci:macos-intel`,
+  `ci:linux-x86_64`, `ci:linux-arm64`, `ci:windows-x86_64` and
+  `ci:windows-arm64`, named as the one-row dispatch inputs, each add their row
+  to a pull request's build - Linux arm64 without the Windows ARM row
+  `ci:distro` brings along, say. A label never takes away a row a pull request
+  always builds.
+- **CI: a `ci:ios` label builds iOS on a pull request.** ios-build.yml ran on
+  `main` and by hand only, since its two jobs take two of the scarce macOS
+  runners; a pull request labelled `ci:ios` now builds it on each push, and
+  adding the label starts a run (as `ci:wasm` does for the WebAssembly build).
+  Unlabelled pull-request runs skip the job in a concurrency group of their
+  own, a run started by hand is no longer cancelled by its branch's pull
+  request, and the Build ignores the label as it does `ci:wasm`.
+
+#### 2026-12-18 *0.9.728*
+- **UltraIM Mastodon: a video's preview picture.** The frame the server
+  made of a video (`preview_url` of its media attachment) is fetched by
+  itself into the media folder and becomes the message's
+  `attachment.thumbnailPath` (a `MessageUpdate`); read again, the thread
+  has it at once.
+- **UltraIM: the providers fill `UltraIMMessage::reactions`** - each emoji
+  with how many chose it, the most chosen first - and send a
+  `MessageUpdate` when they change:
+  - **Telegram**: a message's `interaction_info` (a paid reaction as ⭐ and
+    first; a custom emoji, which has no character, left out), changed by
+    `updateMessageInteractionInfo` (not when only views or replies change).
+  - **Matrix**: the `m.reaction` events (`m.annotation`) on a message, from
+    the sync, the history paged back and encrypted rooms; a redaction of
+    one takes it away; a server's bundled counts are read too.
+  - **Mattermost**: a post's `metadata.reactions`, the emoji's name as its
+    character (a custom one as `:name:`).
+  - **Zulip**: a message's `reactions` (the character from `emoji_code`;
+    the organization's own emoji as `:name:`) and the queue's `reaction`
+    events.
+  - **Signal**: a data message's `reaction` and the phone's sync copy of
+    one - one per person, a new one in place of theirs, `isRemove` taking it
+    back.
+  - **XMPP**: XEP-0444 `<reactions>` (each person's whole set), live, from
+    carbons and in the archive's pages.
+  - **IRC**: `+draft/react` / `+draft/unreact` on a TAGMSG with the
+    `+draft/reply` of the message.
+  - **Mastodon**: a status's favourites as ⭐, and `pleroma.emoji_reactions`
+    / `emoji_reactions`.
+  - The test servers (the fake TDLib, Mattermost, Zulip, signal-cli,
+    XMPP, Mastodon) take reactions, and every provider's tests leave some
+    and take them back (Matrix's against Synapse).
+- **UltraMessage: a notification names its application's icon apart from
+  its picture** (`SystemNotification::appIcon`, `appIcon` on the bus). On
+  Windows the toasts are headed with it: the AppUserModelID was registered
+  with the picture of the first notification, so ChatCube's toasts were
+  headed with the portrait of the first person who wrote. A balloon whose
+  picture it cannot draw (a JPEG portrait) shows the application's icon
+  instead of the broker host's.
+
+#### 2026-12-18 *0.9.727*
+- **FileLoader reads the system's list of recent files.**
+  `UltraCanvasFileLoader::ListSystemRecentFiles(maxItems)` is
+  `NotifyRecentFile`'s other direction: the files this person used lately in
+  any program, newest first, as `SystemRecentFile` entries (path, last used,
+  folder or file). On Windows it resolves the shortcuts of the Recent folder
+  (`FOLDERID_Recent`) through the shell, without looking for their targets;
+  on Linux it reads `recently-used.xbel` under `$XDG_DATA_HOME` with GLib's
+  bookmark-file parser, leaving out what is not a local file or was marked
+  private; on macOS it asks Spotlight for everything with a "last used" date
+  in the last 90 days. Android, iOS and the browser have no such list and
+  answer with none. The call blocks and uses nothing of the window system,
+  so it is made on a worker thread. UltraFiler's History view is its first
+  user (`Docs/Modules/FileLoader/README.md`, *The System's Recent Files*).
+
+#### 2026-12-18 *0.9.726*
+- **TabbedContainer: the overflow list can show the tabs in another order
+  than the strip's.** `SetOverflowListOrder(OverflowListOrder)` orders the
+  overflow button's plain list and its search popup as the tabs stand in
+  the strip (`TabOrder`, the default and the old behaviour), with the tab
+  used last first (`RecentFirst` - each `SetActiveTab` and `AddTab` stamps
+  the tab's new `TabData::lastUsedSerial`), or by title (`Alphabetical`).
+  `GetOverflowListIndices()` returns the visible tabs in that order.
+
+#### 2026-12-18 *0.9.725*
+- **`UltraCanvasLauncherCounts`: the numbers other programs put on their
+  icons, for a taskbar to draw.** On Linux every program that shows an
+  unread count in KDE's or GNOME's panel sends it as
+  `com.canonical.Unity.LauncherEntry.Update` on the session bus; the new
+  class (`UltraCanvasDesktopShell.h`) listens on a thread of its own and
+  keeps them by desktop entry. `CountFor(DesktopWindowInfo)` finds a
+  window's program's number by its class (the entry named after it, or the
+  one whose `StartupWMClass=` it is); a program's number goes when it leaves
+  the bus. Elsewhere `Start` answers false.
+- **`SetBadgeCount` works on Linux.** On X11 and on Wayland the number now
+  goes on the application's icon in the panel or dock: the window sends
+  `com.canonical.Unity.LauncherEntry.Update` on the session bus (the Unity
+  launcher API that KDE Plasma, the GNOME Dash to Dock / Ubuntu Dock, Plank
+  and Latte show), naming the application by its desktop entry - the one
+  named after the application, else the one whose `StartupWMClass=` is its
+  name, `$FLATPAK_ID.desktop` in a Flatpak
+  (`OS/Linux/UltraCanvasLinuxLauncherEntry.cpp`). Without a session bus it
+  does nothing. Before, the call did nothing on Linux.
+- **A desktop notice says what its count is.** `PublishNotice` takes a
+  `DesktopNoticeKind`: `OwnCount` (the default) for the publisher's own
+  unread items, `TotalOfOthers` for a total of other programs' counts. The
+  desktop puts only an own count on the publisher's taskbar button, so a
+  program that adds up other programs' numbers needs no special case in the
+  desktop. Notices written before read as `OwnCount`.
+- **A test for the launcher counts on a private bus.** `LauncherCountsTest`
+  runs `UltraCanvasLauncherCounts` and `SetBadgeCount`'s signal under
+  `dbus-run-session` on Linux: counts arrive, are hidden, read in every
+  integer type and dropped when their sender leaves the bus, and `Stop`
+  ends the listener with no callback after it, also twice and on restart.
+
+#### 2026-12-18 *0.9.724*
+- **UltraIM Telegram: photos, videos, files and voice notes reach TDLib
+  1.8.65 and later.** TDLib 1.8.65 moved a media message's file into an
+  object of its own (`inputPhoto`, `inputVideo`, `inputDocument`,
+  `inputVoiceNote`). The provider still put the file where earlier versions
+  read it, and TDLib 1.8.69 - the one the build ships - found no file there
+  and refused every such message with `400 InputFile is not specified`.
+  The requests are now built in the layout of the library in use, chosen by
+  its version when it is loaded (`Request::NestedMediaFor`,
+  `Request::SetNestedMedia`). Checked against TDLib 1.8.60, 1.8.64, 1.8.69
+  and 1.8.72.
+  - `TelegramTdlibTests` only checked that TDLib parses each request, and
+    TDLib parses a file put where it reads none. It now also makes each file
+    of a media request a kind TDLib does not know, in turn, and checks that
+    the request then no longer parses - which proves TDLib reads the file
+    where the request puts it. With the earlier layout that check fails
+    against 1.8.69.
+  - The test suite's stand-in for TDLib (`FakeTdJson`) reads a media
+    message where 1.8.65 and later read it, and answers
+    `InputFile is not specified` for a file anywhere else, as TDLib does.
+
+#### 2026-12-18 *0.9.723*
+- **UltraMail has a macOS disk image of its own.** Until now a Mac got
+  UltraMail only inside the suite's image (twenty apps in one folder) or as
+  the zipped bundle for UltraStore; Windows had a single-application
+  installer, macOS had no download of the one app. `package-macos.sh --dmg`
+  now also puts each app it cuts out with `--store-app` into an image of its
+  own, `dist-store-macos/<App>-MacOS-<version>-<arch>.dmg` (the app's own
+  version, from its changelog; `-unsigned` with `--no-sign`), signed and
+  notarized like the suite's on a release build. The Build uploads
+  UltraMail's from every macOS row as the `UltraMail-MacOS-<arch>` artifact:
+  arm64 always, x86_64 with `ci:intel` or a dispatch with `intel` set.
+
+#### 2026-12-17 *0.9.722*
+- **Windows: the number on a taskbar button is larger, and counts up to
+  99.** `SetBadgeCount` drew small digits in a red disc and showed 9+ for
+  any count above nine. Now the digits are as large as the badge allows:
+  one digit on a disc, two on a rounded square that uses the full width.
+  Counts up to 99 show as the number, and anything above 99 shows a plus.
+  Screen readers still get the exact count.
+  - The badge is still an overlay icon (`ITaskbarList3::SetOverlayIcon`).
+    Windows draws it at small-icon size at the button's lower right, which
+    is as large as a desktop program can make it. The larger badge at the
+    top right that packaged apps such as WhatsApp and Teams show needs a
+    package identity.
+
+#### 2026-12-17 *0.9.721*
+- **Android: a tap on the text field that has the caret brings the soft
+  keyboard back.** The keyboard was asked for only when text editing
+  started, when a field took the caret from nothing. Put away with the back
+  button, it stayed away for as long as the same field kept the caret: a tap
+  on that field did nothing, and the only way back was to tap something else
+  and then the field again. A tap that lifts where it landed, on the field
+  that has the caret (or on a part of it), now asks for the keyboard again
+  while the keyboard is down, as an Android text box does. A tap anywhere
+  else - a message, a button that keeps the caret where it was - leaves it
+  down. ChatCube's emulator test found it: its tap on the composer after the
+  back button brought no keyboard.
+  - `UltraCanvasCaret::GetOwner()` names the widget that has the caret.
+
+#### 2026-12-17 *0.9.720*
+- **Windows opened over a browser page now fit it and can be closed.** In
+  the WebAssembly build, the first Standard window is the page's own, and
+  the demo, UltraPaint and ArtCreator maximize it to fill the browser
+  window. A window opened over it, such as the demo's documentation or
+  source view, used to open at the page's top-left corner at its full
+  desktop size. It had no title bar, so on a smaller browser window it was
+  cut off and could be neither moved nor closed. It also renamed the page.
+  Such a window now gets the title bar a dialog has, with a close button.
+  The close button asks the window to close as a window manager's does. A
+  double click on the bar maximizes or restores the window. A window too
+  large for the browser window is made to fit it, one given no position
+  is centred, and a click brings it to the front. Its title stays on its
+  own bar.
+- **A test checks that the demo fills the browser window.** The WebAssembly
+  workflow runs `OS/WASM/demo/fullwindow.mjs` on the demo page. It checks
+  that the demo covers the page, covers it again after the browser window
+  shrinks, and that the documentation window fits and closes.
+
+#### 2026-12-17 *0.9.719*
+- **Icons drawn without librsvg lost their lines.** The Vector plugin's SVG
+  reader, which draws every SVG in the browser build and wherever libvips has
+  no SVG loader, ignored paint set on the `<svg>` element itself
+  (`fill="none" stroke="#2b2b2b" stroke-width="2"`, the way icons are
+  written). Their shapes were filled black instead of stroked. A line made
+  of one straight segment has nothing to fill, so it vanished. That emptied
+  UltraPaint's Line, Arrow and Magic Wand tools and the Move tool's cross,
+  and turned its Polyline icon into black triangles. The `<svg>` element's
+  paint now reaches every shape and every layer below it. Each stroke
+  property is also inherited on its own: a shape that sets only
+  `stroke-width` keeps the stroke it inherits, and one that sets only
+  `stroke` keeps the inherited width and caps. 827 of the 1,079 SVG icons in
+  `media/icons` now draw like librsvg draws them, and none draws worse.
+- **A maximized browser window now follows the browser window.** In the
+  WebAssembly build, `Maximize()` sized a window to the browser viewport
+  once. Resizing or zooming the browser window then left it at the old
+  size, or cut it off. The browser window's `resize` now reaches every
+  window. A maximized one fills the viewport again, and each one picks up a
+  changed pixel ratio, as a desktop window does when it moves to a screen
+  with another scale. While a window is maximized, the page shows no
+  scrollbars.
+- **A window opened from another now opens on that window's monitor.**
+  A window made with no position opened where the platform puts one: the
+  primary monitor on Windows (`CW_USEDEFAULT`) and the main screen on macOS,
+  wherever the window it came from was. The MediaViewer's Curves window
+  opened on the primary monitor while the viewer was on the second.
+  - `UltraCanvasWindowBase::Create()` centres a `Standard` or `Dialog`
+    window that has a `parentWindow` and no `x` / `y` on that parent,
+    clamped to the parent's monitor. A parent alone had placed nothing on
+    Windows and macOS. This fixes every such window at once: the settings
+    window kit's dialogs (`UltraCanvasSettingsWindow`, behind the settings
+    of UltraFiler, UltraSnip, UltraOffice, UOS-Settings and more), the
+    command and localisation editors' windows, UltraFiler's folder export
+    and properties windows, UltraMail's and UltraAI's settings, ChatCube's
+    settings and location windows, UltraDesktop's application properties,
+    and the demo's changelog and info windows.
+  - `FindActiveWindow(exclude)` (the focused window, else the first visible
+    ordinary one) and `CenterOnActiveWindow()`, for an independent window
+    opened from another when the code does not hold the origin. `ShowModal`
+    finds the window it opens over with the same lookup.
+  - The MediaViewer's Curves window has the viewer's window as its parent
+    and is centred on it, so it is also kept above the viewer, a full-screen
+    viewer included.
+  - DemoApp: the source, documentation and generated-code windows and the
+    album's video, audio and media windows open over the demo's window.
+  - `WindowPlacementTest` (Xvfb) holds the placement.
+  - AGENTS.md, *Core conventions*: "Windows open over the window they come
+    from" - the rule, with the calls for a dialog, an independent window
+    and a window with a place of its own.
+
+#### 2026-12-17 *0.9.718*
+- **`VectorHistory::LastChange`: what the change `onChanged` reports was** -
+  `Edit`, `Undo`, `Redo`, `Cancel` or `Clear`. A cancelled edit (a press that
+  moved nothing, a drag given up) puts the document back as it was; it still
+  fires `onChanged`, as the content was replaced, and a host keeping an
+  "unsaved changes" flag now leaves it alone for a `Cancel`. Checked in
+  `VectorEditTest`; documented in `UltraCanvasVectorCanvas.md`, *History*.
+- **A drawing with pages: XAR, PDF and word-processing documents open and
+  save every page.** `UltraCanvasFileLoader::LoadVectorPages` gives every page
+  of a file as its own `VectorDocument` - a XAR spread each, a PDF page each
+  (MuPDF builds), and a DOCX, ODT or DOC laid out as it prints with each
+  printed page read back as a drawing - and `SaveVectorPages` writes them all
+  to XAR (one spread a page, each with its own size) or PDF (one page a page,
+  fonts and pictures shared). A format without pages takes a single page;
+  more is refused with a reason. `GetVectorPagesLoadExtensions`,
+  `CanLoadVectorPages`, `GetVectorPagesSaveExtensions` and
+  `CanSaveVectorPages` say what this build offers. Underneath,
+  `IVectorFormatConverter` gains `ImportPages` / `ExportPages` (a converter
+  without pages reads one and writes the first), `ImportPDFAsVectorPages` reads
+  every page of a PDF, and the vector preview seam carries the page calls.
+  Checked by the new `VectorPagesTest`.
+- **XAR: text cut into lines keeps its line breaks and its line spacing.** The
+  writer put every line of a text in one Xara line, so a reopened text ran
+  together; it now writes a text line per line (empty ones too) and Xara's
+  line-info record with each line's baseline step, plus the story's line
+  spacing ratio, so ArtCreator's 1.2 (or any spacing set) comes back exactly
+  in place of the reader's 1.15.
+
+#### 2026-12-17 *0.9.717*
+- **UltraDatabase: a document store through the relay.** A relay
+  connection (`UltraDatabaseRelay.h`) on MongoDB now answers the document
+  calls of `UltraDatabaseDocument.h` - insert, a batch with each refused
+  document and its index, find, count, update and replace, delete,
+  aggregate, command, the collections, drop, index - and document cursors a
+  page at a time, under the relay's statement time-out and row limits. The
+  relay tells the client it opened a document store (`open` answers
+  `documents`), and `UltraDbRelayConnection::engine` says `mongodb`. A
+  relay offers a database, not a server: on a document store
+  `UltraDb_ListSchemas` names its own database alone, and `ListObjects`,
+  `DescribeTable` and the server's sizes refuse another. The JSON crosses
+  bound, so the audit log shows its values. Tested with a document store of
+  the suite's own everywhere, and against MongoDB 7 in CI.
+
+#### 2026-12-17 *0.9.716*
+- **Charts: the empty state's detail wraps.** The sentence under a chart's
+  empty-state message (`SetEmptyMessage`) takes up to three lines when it
+  does not fit one, instead of being cut off - a narrow chart, or a longer
+  language.
+- **A list view's row can keep a press: `onCellPressed`, `onCellDragged`,
+  `onCellReleased`.** A row that draws text a person acts on - a link to
+  open, words to select with a drag - had only clicks to go by.
+  `onCellPressed` is asked before the view handles a left press; true keeps
+  it, so the row is neither selected nor clicked, the mouse is captured, and
+  the moves and the release go to `onCellDragged` / `onCellReleased` in the
+  pressed cell's space. With a finger a drag still scrolls the list, and the
+  release the application then sends lands far outside the cell, so a link
+  under the finger does not open; `claimsTouchDragInCell` claims the drags
+  that should not scroll. `HasOwnedPress()` says whether a press is kept.
+  Tested in `ListViewScrollTest` and `TouchScrollTest`.
+- **`OpenURL` no longer goes through a shell, and opens links on Android.**
+  On Linux and macOS it built `xdg-open "<url>"` / `open "<url>"` and ran it
+  with `system()`: inside the double quotes the shell still ran `$(…)` and
+  backticks, and a `"` in the address ended the quoting - a link in a
+  message could run commands when clicked. The opener is now started with the
+  address as one argument (`LaunchDetachedProcess`), no shell in between. An
+  address that starts with `-` (an option to the opener) or holds a control
+  character is refused on every platform. On Android, where it did nothing,
+  `UltraCanvasActivity.openUrl` now starts the browser (`ACTION_VIEW`,
+  `BROWSABLE`). `OpenUrlTest` checks a hostile address arrives byte for byte
+  and runs nothing.
+- **SmartHome: device settings.** `SmartHomeAPI::GetDeviceParameters`,
+  `RefreshDeviceParameters`, `SetDeviceParameter` and
+  `IsReadingDeviceParameters` read and change the settings a device keeps
+  itself - a Z-Wave device's configuration parameters, with the name, help
+  text, range, default and read-only flag the device gives. A value out of
+  range or for a read-only setting is refused before it is sent.
+- **SmartHome: replacing a failed device.** `IsDeviceFailed` and
+  `ReplaceFailedDevice` put a new device in the place of one that stopped
+  answering (Z-Wave's replace-failed-node); the new one keeps the old id, so
+  its name, room, scenes and automations stay.
+- **SmartHome: what a device can do.** `SmartHomeDeviceInfo::Capabilities`
+  carries `binding` (it can switch other devices directly: Zigbee On/Off
+  outputs, the Matter Binding cluster), `controllers` (it can be shared with
+  other apps: every Matter device) and `settings` (Z-Wave Configuration).
+- **SmartHome simulated home:** its motion and contact sensors bind to
+  lights, plugs and switches and switch them; two devices are shared with a
+  second app; plugs and radiator valves have settings; a device taken offline
+  counts as failed and can be replaced.
+- **SmartHome: `HasProtocolFactory(type)`** says whether the build carries a
+  protocol backend before any was built; `HasProtocolBackend` said only
+  whether one had been, so an application started on its demo home took every
+  backend for absent.
+- **SmartHome: `SetHomeLocation` refuses NaN.** A latitude or longitude that is not a number passed the range check (NaN compares false with everything) and was kept as the home's place.
+- **SmartHome: KNX group addresses become devices.** Lights (switching,
+  dimming, brightness, colour, colour temperature), blinds (up/down, stop,
+  position, slats), thermostats (setpoint, mode, temperature, valve),
+  sockets, fans and sensors (presence, contact, alarm, temperature,
+  humidity, light, pressure, air quality, power, energy), grouped by their
+  ETS function or by name, English and German names understood.
+- **SmartHome: ETS imports.** `SmartHomeAPI::ImportProtocolSetup` reads a
+  group-address CSV (both layouts, any separator, UTF-8, UTF-16 or
+  Windows-1252), a group-address XML or a `.knxproj` without a password, keeps
+  its functions and rooms, saves the table as `knx-groups.json` and starts
+  KNX. `SelectProtocolAdapter` / `GetProtocolAdapters` name a gateway the
+  search does not find.
+- **KNX: the tunnel works on real gateways.** 1-6 bit values travel in the
+  APCI (switch telegrams were malformed), routing reads L_Data.ind at the
+  right offset, the receive buffer lost its off-by-one, and L_Data.con,
+  sequence numbers, one resend, keep-alive and reconnect follow the
+  specification; the data endpoint and tunnel address come from the connect
+  response. `SmartHomeKNXGatewayTest` runs it against a simulated gateway.
+- **SmartHome: the KNX and Zigbee backends are in the standard build.**
+  `ULTRACANVAS_SMARTHOME_KNX` and `ULTRACANVAS_SMARTHOME_ZIGBEE` are now ON
+  by default; neither needs a third party (KNXnet/IP is plain sockets, ASH and
+  EZSP are in-tree). Matter, Thread and Z-Wave stay OFF until their SDKs are
+  vendored. An existing build directory keeps the OFF it cached: configure it
+  with `-DULTRACANVAS_SMARTHOME_KNX=ON -DULTRACANVAS_SMARTHOME_ZIGBEE=ON` or
+  start a fresh one.
+- **KNX: hardware is "available" only when a gateway answers.**
+  `KNXProtocol::IsHardwareAvailable()` said yes always, since a socket can
+  always be opened, so an application that enables what is available took
+  every machine for a KNX home, with no gateway anywhere. It now sends one
+  KNXnet/IP search (multicast and broadcast, at most 800 ms, ending at the
+  first answer), keeps the answer, and tunnels to the gateway that replied; a
+  gateway set by hand (`SetGateway`, `SelectAdapter`, `Configure`) counts
+  without a search.
+- **KNX builds with MSVC**, which has no `ssize_t`: the `sendto` / `recvfrom`
+  results are `auto`. Its progress lines (`[KNX] Initialized`, ...) go to
+  stderr, not into an application's own output.
+- **SmartHome: Matter checks a device's maker against the official roots.**
+  Device attestation now follows the chain from the device's certificate to a
+  product attestation authority (PAA) on the official list, and checks the
+  certification declaration against the CSA's signing keys. The list - 72
+  production PAAs and 5 signing keys, plus the CSA's test roots for
+  developers' devices - is built in (`MatterTrustStoreData.cpp`, generated by
+  `scripts/generate_matter_trust_store.py` from connectedhomeip's mirror of
+  the Distributed Compliance Ledger). A device reads as *Certified* only when
+  both check out; a test device or an unknown maker is encrypted all the same.
+- **SmartHome: `SmartHomeMatterHandshake` runs the whole Matter handshake in
+  CI** against an in-process simulated device (`MatterDeviceSimulator`): PASE,
+  attestation, the operational certificate, CASE, subscribe, invoke, write, a
+  second controller through a pairing window, a restart from the saved fabric
+  and removal. It needs no matter.js.
+- **SmartHome: bindings.** `SmartHomeAPI::BindDevices` / `UnbindDevices` /
+  `GetBindings` let one device control another with no hub between them (a
+  switch and a light), on Matter and Zigbee. On Matter the light's access
+  list first lets the switch operate the bound clusters - this fabric's
+  entries read and written back whole, never without this controller's
+  administrator entry - then the switch's Binding list names the light; a
+  refused second step takes the first back.
+- **SmartHome: a device's other apps.** `GetDeviceControllers` lists the apps
+  and hubs a device is shared with (a Matter device's fabrics, read
+  unfiltered) and `RemoveDeviceController` takes one away; this app's own is
+  refused (that is `RemoveDevice`).
+- **Matter stack:** `MatterController::Bind`, `Unbind`, `ReadFabrics`,
+  `RemoveFabricFromNode`, and `Read` without fabric filtering. The test
+  device simulator keeps an access list, filters fabric-scoped lists and
+  checks every command and write against the list; `SmartHomeMatterHandshakeTest`
+  binds a simulated switch to a simulated light and removes a second app's
+  fabric.
+- **SmartHome: Matter is built by default, with no third party.** The Matter
+  backend no longer links connectedhomeip. `SmartHome/protocols/Matter/stack/`
+  is a controller written from the specification: setup codes (manual and
+  QR), PASE with SPAKE2+, CASE, message framing with retransmission, the
+  Interaction Model (read, subscribe, invoke, timed invoke, write) and
+  commissioning over the home's IP network with device attestation. Its
+  crypto (SHA-256, HKDF, PBKDF2, AES-CCM, P-256) is in-tree too, so mbedTLS
+  is gone from the dependency list. It adds devices already on the network
+  or shared from another Matter app (not ones that still need Bluetooth
+  set-up), keeps a subscription to each so changes show at once, opens a
+  pairing window to share a device onwards, and keeps its fabric in
+  `matter-fabric.bin` (owner-only). `ULTRACANVAS_SMARTHOME_MATTER` is now ON.
+  Tested end to end against matter.js; no real device has been tried yet.
+- **SmartHome: Matter devices are device objects.** `GetDevice()` on the
+  Matter backend returns an `ISmartLight`, `ISmartSwitch`, `ISmartBlind`,
+  `ISmartThermostat`, `ISmartLock` or `ISmartSensor`, one per node, or one
+  per device behind a bridge.
+- **SmartHome: Thread is built by default, with no third party.** The Thread
+  backend no longer hosts an OpenThread radio: it finds the home's Thread
+  border routers over mDNS and shows each with its network, and Thread
+  devices are added through Matter. `ULTRACANVAS_SMARTHOME_THREAD` is now ON
+  and OpenThread is gone from the dependency list.
+- **SmartHome: an mDNS / DNS-SD querier for the backends**
+  (`SmartHome/protocols/Shared/SmartHomeMdns`), IPv6 and IPv4, as the
+  framework's mDNS plug-in resolves IPv4 only.
+- **SmartHome: `SmartHomeMatterCrypto` and `SmartHomeMatterStack`** replace
+  `SmartHomeMatterLink`; `SmartHomeMdns` and `SmartHomeThreadBorderRouter`
+  replace `SmartHomeThreadLink`.
+- **SmartHome: who is home.** `SetPersonPresence`, `SetPersonLocation` (home
+  within `SetHomeRadius` metres of `SetHomeLocation`, 100 by default; someone
+  home leaves only 50 m past it), `RemovePerson`, `GetPresence`,
+  `IsAnyoneHome`. A person's first report is not an arrival. The store keeps
+  who is home and the radius, never a position.
+- **SmartHome: location triggers run.** `{"type":"location","event":...}`
+  fires on `arrive`, `leave`, `firstArrive` (into an empty home) or
+  `lastLeave`, for one `person` or anyone; the conditions "someone home",
+  "nobody home" and "<person> is home / is away" read the same.
+- **SmartHome: editing an automation kept its trigger but dropped its
+  conditions.** `SmartHomeAutomationEditor` now reads them back, and writes
+  location triggers and presence conditions.
+- **SmartHome: a reading not reported yet is not 0.**
+  `ISmartHomeDevice::HasReading` and `SmartHomeAPI::HasReading` (temperature,
+  target, humidity, position, tilt, value), and the flags
+  `HasCurrentTemperature`, `HasTargetTemperature`, `HasHumidity` on
+  `SmartHomeThermostatState` and `HasValue` on `SmartHomeSensorReading`. Every
+  backend answers from what the device has reported. An automation condition
+  on a missing reading is false, and the history skips it.
+  `SmartHomeDeviceControl` shows "—" until there is a reading.
+- **SmartHome: the mesh as the routers measured it.**
+  `SmartHomeAPI::GetRadioLinks` (cheap, from the tables already read) and
+  `RefreshRadioLinks` (asks the routers; off the UI thread):
+  `SmartHomeRadioLink` gives who hears whom, the link quality (0-255) and
+  who is whose parent or child. Zigbee answers from `Mgmt_Lqi`, the simulated
+  home from its demo mesh.
+- **SmartHome: `SmartHomeNetworkTopology` draws measured links.** This
+  computer's adapter at the root, each device under its parent, the link
+  quality as colour (strong, fair, weak) and figure; the tree layout has as
+  many levels as the mesh. A radio without tables keeps the guessed router
+  links, drawn grey. Its words take a translation (`SetWords`,
+  `SmartHomeNetworkTopologyWords`).
+- **SmartHome: phones say who is home.** `SmartHomeAPI::StartPresenceHook`,
+  `StopPresenceHook`, `GetPresenceHookStatus`, `GetPresenceHookSettings` and
+  `NewPresenceToken`: a small listener on the home network for a phone
+  shortcut (`/presence?person=…&state=home|away`, or `lat` and `lon`) and
+  OwnTracks in HTTP mode (`/owntracks`). Every request needs the token (at
+  least 16 characters). Plain HTTP, for the home network only. The port and
+  token are kept in the store.
+- **SmartHome: Zigbee devices keep their state.** A ZCL attribute cache with
+  reporting configured at interview (and IAS zones enrolled), device objects
+  for lights, switches, blinds, thermostats, locks and sensors, and the node
+  table saved per network (`zigbee-<extended PAN>.json`) and read back.
+- **Zigbee: install codes.** `CommissionWithCode` / `CommissionWithQR` take
+  `Z:<EUI-64>$I:<code>` or the two written out, check the code's
+  CRC-16/X-25, derive the link key (Matyas-Meyer-Oseas hash, checked against
+  Silicon Labs' published vector) and open the network.
+- **Zigbee: scenes are stored on the devices.** `AddScene` / `RemoveScene`
+  send Add Scene and Remove Scene to the group instead of only noting them.
+- **Zigbee: the mesh's real shape.** `RefreshTopology` reads the
+  coordinator's neighbour and route tables and every router's (Mgmt_Lqi,
+  Mgmt_Rtg, page by page); `GetNeighbors`, `GetRoutes` and `GetTopology` give
+  each node its parent, depth, neighbours and link quality.
+- **SmartHome: `SmartHomeZigbeeNcpTest`** runs the backend against a fake
+  EZSP stick on a pseudo terminal.
+- **SmartHome: Z-Wave does S0 and S2 security.** Door locks and alarm keypads
+  can be controlled now. A device that asks for security at
+  inclusion gets S2 (Access Control, Authenticated and Unauthenticated, as it
+  requests) or, for one from before 2017, S0; its commands are then sent and
+  read encrypted, and a plain report of a lock's state is not believed once
+  the lock has its keys. Written in-tree (`SmartHome/protocols/ZWave/security/`:
+  AES-CMAC, AES-CCM, X25519, the S2 key derivations and nonce generator, S0),
+  with no third party. The network keys are kept in `zwave-<home id>.keys` in
+  the SmartHome data directory, readable by its owner only. The file also
+  keeps the S2 sequence number each secure device last had from the
+  controller, so after a restart the numbers carry on past the ones the
+  device still remembers; a random start reused one of them now and then, and
+  the device dropped that command as a repeat without a word.
+- **SmartHome: `PairingInput`, a backend's question while it adds a device.**
+  `SmartHomeListener::PairingInput` (or `SmartHomeAPI::SetOnPairingInput`)
+  receives a `SmartHomePairingInput`; `SmartHomeAPI::ProvidePairingInput`
+  answers it. The one question so far is a Z-Wave S2 device's 5-digit PIN
+  (`Kind` `"zwave-s2-pin"`, the rest of its key in `Detail`). A wrong PIN is
+  found and the device told; an empty answer, or no listener at all, adds it
+  without that security.
+- **SmartHome: Z-Wave devices no longer read freed memory.** Eight getters on
+  the Z-Wave device objects (a lock's state, a light's level and others)
+  looked a value up in a copy of the node that was already gone; they keep the
+  copy now, and the lookup refuses a temporary at compile time.
+- **SmartHome: the Z-Wave node being added is no longer a data race.** It is
+  written by the stick's reader thread and read by the one that reports the
+  join; it is atomic now, and cleared before each inclusion or exclusion so
+  one never reports the node of the one before.
+- **SmartHome: `SmartHomeZWaveSecurity`** checks the crypto against RFC 4493,
+  RFC 7748 and frames recorded from zwave-js, and includes an S2 lock (with
+  its PIN), an S0 lock and a lock given the wrong PIN through the backend,
+  against a fake controller and fake locks on pseudo terminals.
+- **SmartHome: Z-Wave is built by default, with no third party.** The
+  backend no longer uses OpenZWave: the controller's Serial API is written
+  in-tree (`SmartHome/protocols/ZWave/serialapi/`) for any 500- or 700-series
+  USB stick, with serial ports for Linux, macOS and Windows (only Linux has run
+  it so far, against a fake controller). It finds the stick,
+  includes and excludes devices, and reads and controls switches, dimmers,
+  colour lights, covers, sensors, meters, thermostats, door locks and battery
+  levels. Commands for a sleeping battery device wait until it next wakes up.
+  `ULTRACANVAS_SMARTHOME_ZWAVE` is now ON. OpenZWave, the only LGPL component,
+  is gone from the dependency list.
+- **SmartHome: Z-Wave devices are device objects.** `GetDevice()` on the
+  Z-Wave backend returns an `ISmartLight`, `ISmartSwitch`, `ISmartBlind`,
+  `ISmartThermostat`, `ISmartLock` or `ISmartSensor`, so the home shows a
+  Z-Wave device's state as it does a simulated one's.
+- **SmartHome: a Zigbee stick is held exclusively.** The Zigbee transport now
+  sets `TIOCEXCL` on its port, as Z-Wave does, so neither backend can probe a
+  stick the other is using.
+- **SmartHome: `SmartHomeZWaveSerialTest`** replaces `SmartHomeZWaveLinkTest`.
+  It checks frames, command classes and encapsulation against the
+  specifications, and runs the backend against a fake controller on a pseudo
+  terminal.
+- **SmartHome: thermostat fan mode.** `SmartHomeAPI::SetThermostatFanMode`;
+  on Z-Wave, Thermostat Fan Mode and Fan State (set, read, the modes the
+  thermostat lists; "off" keeps the mode underneath). A thermostat's modes
+  are the ones it says it supports, and mode names match in any case
+  ("autoChangeover" never matched).
+- **Z-Wave: replace a failed device.** `ReplaceFailedNode`: the new device
+  takes the failed one's node id, and is included, given keys and
+  interviewed afresh; its name and room stay.
+- **Z-Wave: every configuration parameter.** `RequestAllConfigParams` walks
+  the Configuration properties (version 3 and later): each parameter's name,
+  help text, range, default and whether it is read-only; a sleeping device
+  is walked when it next wakes up.
+
+#### 2026-12-17 *0.9.715*
+- **One application gets a Windows installer of its own - UltraMail for a
+  download page.** `scripts/package-store-app.sh <App> --installer` builds
+  `<App>-Setup-Windows-<version>-<arch>.exe` beside the store archive, from
+  the very folder that archive holds: the program with exactly the DLLs,
+  plug-ins and report window (UltraFeedback) it loads, run from there before
+  it is packaged. The installer (`Windows/Installer/UltraCanvasAppSetup.nsi`,
+  through `scripts/build-windows-installer.sh --app <App>`) installs for the
+  current account into `%LOCALAPPDATA%\Programs\<Name>` without
+  administrator rights. It adds one Start-menu entry, an *Apps & features*
+  entry of its own under the application's own version, a Run-box entry and
+  "Start <Name>" on the finish page, all named and iconed after the app's
+  desktop entry. Until now the only installer was the whole suite's, with
+  UltraDesktop and every application in it.
+  - Installed over an earlier version in the same folder, it runs that
+    version's uninstaller first, so a file the new version no longer has
+    does not stay behind.
+  - A program of the installation that is still running is not ended:
+    setup and the uninstaller ask for it to be closed (Retry / Cancel).
+  - Its uninstaller removes exactly its own files, and only the
+    notification registrations whose activator is a program in its own
+    folder. The suite, or the same application installed elsewhere, keeps
+    its own.
+  - CI builds UltraMail's installer wherever a Windows row packages. It
+    installs it, installs it again as an update, uninstalls it, and uploads
+    it as the `UltraMail-Setup-Windows-<arch>` artifact.
+- **A release build of `main` publishes UltraMail's installer.** It is
+  attached to the GitHub release `v<version>` beside the SDKs and
+  UltraCanvasStart, and the release notes name it. The `publish-sdk-website`
+  job puts it on the UltraOS server with the SDKs, under UltraMail's own
+  version (`scripts/upload-sdk-website.sh --app <App>`):
+  `apps/UltraMail/<version>/` with a `SHA256SUMS`, and the newest version
+  under a name that never changes, the link for a download page -
+  `https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`.
+  As with the SDKs' `LATEST`, the fixed names move only to a version that is
+  not older than the one there, so a release that did not change UltraMail
+  moves nothing back.
+- **UltraMail's installer is signed with Azure Artifact Signing (formerly
+  Trusted Signing) before it is published**, so SmartScreen does not warn
+  about the download. The new `sign-ultramail` job of `build.yml` runs on
+  release builds of `main`, on an x64 runner (the signing action does not
+  run on Windows ARM), and signs the x86_64 and arm64 installers. It signs
+  in to Azure over OpenID Connect, with no client secret, then checks that
+  each signature verifies and carries a timestamp. The release and the
+  website take what it hands on. It is configured with `AZURE_SIGNING_ENDPOINT`,
+  `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE`, `AZURE_CLIENT_ID`,
+  `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` (`Docs/GettingStarted.md`).
+  Until then the installer goes out unsigned, as before. A failed signing
+  publishes no installer rather than an unsigned one, and holds up nothing
+  else.
+- **The suite's uninstaller removes the applications' notification
+  activators.** It deleted `Software\Classes\CLSID\<clsid>` as the 32-bit
+  program it is, so in the copy Windows keeps for 32-bit programs
+  (`Wow6432Node`), where the 64-bit applications never write. Each class
+  stayed behind, pointing at a program that was gone. Both installers'
+  uninstallers now use the 64-bit registry view, and CI checks after
+  uninstalling that the class is gone.
+
+#### 2026-12-17 *0.9.714*
+- **`ci:wasm` builds the browser on a pull request.** The WebAssembly
+  workflow ran on `main` and by hand only, so a pull request that changed
+  UltraPaint, ArtCreator or the WebAssembly backend was first built for the
+  browser after it merged. A pull request labelled `ci:wasm` (any letter
+  case) now runs every variant on each push, and adding the label starts a
+  run. Without it, the pull request's run skips every job and cancels
+  nothing (a concurrency group of its own), as `ci:emulator` does for
+  Android.
+- **Adding a label the Build does not read no longer restarts the Build.**
+  A `labeled` event shared the branch's concurrency group, so adding
+  `ci:wasm`, `ci:emulator` or any non-`ci:` label to a pull request
+  cancelled its desktop build in progress, which then started again from
+  nothing. Such a label now starts a run in a group of its own, whose every
+  job is skipped (`build.yml`'s gate); `ci:distro`, `ci:intel` and the
+  `ci:<app>` labels start a build as before.
+  - `build-result.yml` leaves a run that ended skipped out of a commit's
+    newest run, so it can never set "Build result" to a failure over the
+    real run.
+
+#### 2026-12-16 *0.9.713*
+- **`UltraCanvasCollapsiblePanel::SetResizable` did nothing.** It assigned
+  its parameter to itself, so the top edge of every panel stayed a resize
+  grip however it was called - in a list of foldable sections, a drag near a
+  header resized the section above it. It sets the panel's flag now.
+  `CollapsiblePanelTest` (new) covers the panel's switches.
+- **Flex items that share a line equally are equal.** A line's free space
+  was shared out on top of each item's size *after* its minimum had been
+  applied, so two buttons with `flex: 1 1 0` - "half the line each" - came
+  out as their own word plus half of what was left: "Auto" narrower than
+  "Equalize". It is now shared out from the items' flex base sizes, as CSS
+  does (Flexbox 9.7), and a minimum or maximum only decides where an item
+  stops: the two buttons are equal, and one whose word needs more than its
+  share keeps its word's width while the others share the rest. Nothing is
+  ever narrower than its minimum, as before.
+  - What changes on screen: rows whose growing or shrinking items have a
+    zero (or set) basis or a set width *and* a minimum above it - in
+    practice buttons told to share a row. Rows of items sized by their
+    content (`flex-basis: auto`, no set width) are as they were. Across the
+    test suite and the applications' main windows that is three places: the
+    buttons of UltraPaint's Adjust panel, the *add to* buttons of
+    UltraOffice's pivot fields, and the SmartHome blind control's rows.
+  - A round that catches one item at its minimum and another at its maximum
+    freezes only the kind the line came out wrong for; the other is sized
+    again from what is then left (it was frozen too, and a third item got
+    too little).
+  - `CSSLayoutFlexBaseSizeTest` is new.
+  - An item can now end up exactly at its minimum width, where it used to
+    get its minimum plus a share of the spare room. A minimum that was a
+    little too small therefore shows: the demo's page kit worked out a
+    card's least width without the gap beside a row item that needs no
+    width of its own (the audio recorder's level meter), and the layout
+    audit found the recorder's last button 8 px past its edge. The kit
+    counts that gap now.
+- **`UltraCanvasHistogramChart` 1.1.0: all four channels at once, and a
+  plot that fits a tool panel.**
+  - `HistogramDisplay::All` shows every channel and the overall one
+    together: the luminosity behind red, green and blue, each switched off
+    and on in the legend.
+  - `SetCompact(true)` draws the plot alone - no axes, tick labels, titles or
+    legend - for a column beside a picture; the level under the pointer
+    still reads out.
+  - `SetClipEndPeaks(true)` ends the count axis at the tallest level between
+    the two ends: the pile-ups at level 0 and 255 (clipped shadows and
+    highlights, a white page) are cut off at the top instead of flattening
+    everything between them to a line along the bottom.
+  - **A count of five or six digits read "1,0,000".** The read-out's
+    grouping subtracted the leading group's length from an unsigned index
+    before it reached it, and put a comma wherever the wrapped number
+    divided by three. 10,000 pixels at a level now reads "10,000".
+  - `HistogramChartRenderTest` covers the four.
+- **A wrapping row in a scrolling container kept the height of one line
+  fewer than it had.** A scrolling container that finds its scrollbar showing
+  lays its children out a second time, with the bar's strip kept free. The
+  layout engine answered that second pass from the first one's cache - the
+  same rectangle, so the same key - and placed the children in the narrower
+  content at the heights they had in the wider one: a row that wrapped into
+  a third line there was two lines high, its last line over whatever
+  followed. The cached state of a flex, grid or table container now belongs
+  to the padding and border it was computed with as well
+  (`LayoutComputed::TakeBox` / `BoxMatches`), so a change of either computes
+  it again. `CSSLayoutBoxKeyTest` (the geometry) and
+  `ContainerScrollbarWrapTest` (real containers) are new.
+
+#### 2026-12-16 *0.9.712*
+- **The team's admin tools are out of the public build.** UltraStoreAdmin,
+  UltraFeedback Admin and UltraAI ServerAdmin are now the `admin` group of
+  `.github/ci-apps.json`, marked `"packaged": false`: main and every release
+  build leave them off, so they no longer reach the Windows package (which
+  took every `.exe` of the build tree). They are built and tested on a pull
+  request labelled `ci:admin`, or a Build dispatch whose `apps` names
+  `admin`; the gate refuses a release dispatch that names it, and
+  `package-win.sh` skips their programs by name whatever the build tree
+  holds. UltraDBAdmin, a product for users, stays in the standard build.
+- **The Windows package no longer carries test programs and team tools.**
+  The 0.9.711 package held, besides the admin tools, five test programs the
+  `*Test` filter did not catch (UltraRtcApiStatus, SystemPowerProbe,
+  UltraDatabaseExitClose, VectorExportFixtures, ultraai_fake_engine) and
+  three of the team's working tools (ultrastore-web, the publish preview;
+  ultralocalisation-draft, the translation drafter; chatcube-peer, a second
+  ChatCube identity for testing). `package-win.sh` skips them by name; CI
+  still builds the team tools on every row.
+
 #### 2026-12-16 *0.9.711*
 - **Clipboard history rows: a shorter title and meta line for a picture.**
   `ClipboardEntryDisplayTitle` shows an image's title as *Image* alone, in the

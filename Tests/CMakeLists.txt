@@ -1381,6 +1381,31 @@ else()
     message(STATUS "  EmbeddedWindowFrameTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== WINDOW PLACEMENT TEST =====
+# A window opened from another opens over it, on its monitor: Create()
+# centres a window made with a parentWindow and no position on that parent,
+# a position given is kept, and CenterOnActiveWindow() centres over the
+# active window and leaves the first window alone. The MediaViewer's Curves
+# window opened on the primary monitor while the viewer was on the second.
+# Opens windows, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building WindowPlacementTest...")
+    add_executable(WindowPlacementTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/WindowPlacementTest.cpp
+    )
+    target_include_directories(WindowPlacementTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(WindowPlacementTest PRIVATE cxx_std_20)
+    target_link_libraries(WindowPlacementTest PRIVATE UltraCanvas)
+    set_target_properties(WindowPlacementTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME WindowPlacementTest COMMAND WindowPlacementTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: WindowPlacementTest")
+else()
+    message(STATUS "  WindowPlacementTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== SCREEN WINDOW STACK TEST =====
 # UltraCanvasScreenWindowStack (header-only): which of a phone's windows has
 # the screen and the input - the stack the Android and iOS backends keep.
@@ -1421,17 +1446,69 @@ else()
     message(STATUS "  HostedAppsTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== LAUNCHER COUNTS TEST =====
+# The numbers programs put on their icons, on a real session bus:
+# UltraCanvasLauncherCounts (what UltraDesktop's taskbar hears) and
+# SetBadgeCount's signal (LinuxLauncherEntry::SetCount) - arriving, found by
+# class and StartupWMClass=, partial updates, a program leaving the bus, and
+# Stop joining with no callback after it. Built from the one source file
+# with GIO, no UltraCanvas library; ctest runs it under dbus-run-session, so
+# the bus is a private one. Linux and the BSDs only.
+if(UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(LAUNCHER_COUNTS_GIO QUIET gio-2.0)
+    endif()
+    if(LAUNCHER_COUNTS_GIO_FOUND)
+        message(STATUS "  Building LauncherCountsTest...")
+        add_executable(LauncherCountsTest
+            ${CMAKE_CURRENT_SOURCE_DIR}/LauncherCountsTest.cpp
+            ${ULTRACANVAS_ROOT}/UltraCanvas/OS/Linux/UltraCanvasLinuxLauncherEntry.cpp
+        )
+        target_include_directories(LauncherCountsTest PRIVATE
+            ${ULTRACANVAS_INCLUDE_DIR}
+            ${ULTRACANVAS_ROOT}/UltraCanvas/OS/Linux
+            ${LAUNCHER_COUNTS_GIO_INCLUDE_DIRS})
+        target_compile_features(LauncherCountsTest PRIVATE cxx_std_20)
+        find_package(Threads REQUIRED)
+        target_link_directories(LauncherCountsTest PRIVATE ${LAUNCHER_COUNTS_GIO_LIBRARY_DIRS})
+        target_link_libraries(LauncherCountsTest PRIVATE ${LAUNCHER_COUNTS_GIO_LIBRARIES} Threads::Threads)
+        set_target_properties(LauncherCountsTest PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        # A private bus of its own; without dbus-run-session the test needs
+        # the session's and says SKIP when there is none.
+        find_program(DBUS_RUN_SESSION_PROGRAM dbus-run-session)
+        if(DBUS_RUN_SESSION_PROGRAM)
+            add_test(NAME LauncherCountsTest
+                     COMMAND ${DBUS_RUN_SESSION_PROGRAM} -- $<TARGET_FILE:LauncherCountsTest>
+                     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+            set_tests_properties(LauncherCountsTest PROPERTIES
+                ENVIRONMENT "ULTRACANVAS_TEST_DBUS_REQUIRED=1" TIMEOUT 60)
+        else()
+            add_test(NAME LauncherCountsTest COMMAND LauncherCountsTest
+                     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+            set_tests_properties(LauncherCountsTest PROPERTIES TIMEOUT 60)
+        endif()
+        message(STATUS "    Test registered: LauncherCountsTest")
+    else()
+        message(STATUS "  LauncherCountsTest skipped (gio-2.0 not found)")
+    endif()
+endif()
+
 # ===== ULTRADESKTOP APP CATEGORIES TEST =====
 # Where UltraDesktop's Apps window puts an application: freedesktop
 # Categories=, Windows shortcuts by name and folder (English and German), the
 # Games kinds, the split above the threshold, Recent from the history; and the
-# history, view and threshold kept across a save of the desktop's settings.
+# history, view and threshold kept across a save of the desktop's settings;
+# a program's number on its taskbar button (UltraDesktopProgramNumbers).
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopAppCategoriesTest...")
     add_executable(UltraDesktopAppCategoriesTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopAppCategoriesTest.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopAppCatalogue.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopAppCategories.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopProgramNumbers.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
     )
     target_include_directories(UltraDesktopAppCategoriesTest PRIVATE
@@ -1849,6 +1926,49 @@ else()
     message(STATUS "  TouchHoldTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== CHATCUBE LINKS TEST =====
+# Which parts of a message's words ChatCube shows as links, and what each
+# opens (Apps/ChatCube/ui/ChatCubeLinks.cpp): http, https and www. addresses,
+# where they end, none inside a longer word and no other scheme. Plain C++,
+# no window.
+message(STATUS "  Building ChatCubeLinksTest...")
+add_executable(ChatCubeLinksTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeLinksTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui/ChatCubeLinks.cpp
+)
+target_include_directories(ChatCubeLinksTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+target_compile_features(ChatCubeLinksTest PRIVATE cxx_std_20)
+set_target_properties(ChatCubeLinksTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME ChatCubeLinksTest COMMAND ChatCubeLinksTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: ChatCubeLinksTest")
+
+# ===== OPEN URL TEST =====
+# OpenURL hands an address to xdg-open as its own argument, never through a
+# shell: a stand-in xdg-open on PATH writes down what it got. An address with
+# quotes and "$(...)" arrives byte for byte and runs nothing; one starting
+# with '-' or holding a line break starts no opener. Linux and the BSDs; opens
+# no window.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building OpenUrlTest...")
+    add_executable(OpenUrlTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/OpenUrlTest.cpp
+    )
+    target_include_directories(OpenUrlTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(OpenUrlTest PRIVATE cxx_std_20)
+    target_link_libraries(OpenUrlTest PRIVATE UltraCanvas)
+    set_target_properties(OpenUrlTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME OpenUrlTest COMMAND OpenUrlTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: OpenUrlTest")
+else()
+    message(STATUS "  OpenUrlTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXT ACCESSIBILITY WINDOW TEST =====
 # What a screen reader learns from a laid-out text field and text area: each
 # character's box in window coordinates, the character under a point, a
@@ -2105,6 +2225,73 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraPaintSettingsTest")
 else()
     message(STATUS "  UltraPaintSettingsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== COLLAPSIBLE PANEL TEST =====
+# UltraCanvasCollapsiblePanel's switches take effect: SetResizable (which
+# assigned its parameter to itself), SetExpanded, the header's parts. Headless.
+if(TARGET UltraCanvas)
+    add_executable(CollapsiblePanelTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/CollapsiblePanelTest.cpp
+    )
+    target_include_directories(CollapsiblePanelTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(CollapsiblePanelTest PRIVATE cxx_std_20)
+    target_link_libraries(CollapsiblePanelTest PRIVATE UltraCanvas)
+    set_target_properties(CollapsiblePanelTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME CollapsiblePanelTest COMMAND CollapsiblePanelTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: CollapsiblePanelTest")
+endif()
+
+# ===== CONTAINER SCROLLBAR WRAP TEST =====
+# A scrolling container whose scrollbar shows lays its children out again in
+# the width the bar leaves, at the heights they have there (a wrapping row
+# kept the height of one line fewer). Headless, real containers.
+if(TARGET UltraCanvas)
+    add_executable(ContainerScrollbarWrapTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ContainerScrollbarWrapTest.cpp
+    )
+    target_include_directories(ContainerScrollbarWrapTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ContainerScrollbarWrapTest PRIVATE cxx_std_20)
+    target_link_libraries(ContainerScrollbarWrapTest PRIVATE UltraCanvas)
+    set_target_properties(ContainerScrollbarWrapTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ContainerScrollbarWrapTest COMMAND ContainerScrollbarWrapTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ContainerScrollbarWrapTest")
+endif()
+
+# ===== ULTRAPAINT ADJUST STACK TEST =====
+# The stack of adjustments behind UltraPaint's Adjust panel: the order of its
+# steps, what counts as a change, reset, and the steps composed into one
+# operation. Built from the app's own sources (the stack, and the filter
+# catalogue with the two files it leans on); no window.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraPaintAdjustStackTest...")
+    add_executable(UltraPaintAdjustStackTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraPaintAdjustStackTest.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintAdjustments.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintFilters.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintTools.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintDialogs.cpp
+    )
+    target_include_directories(UltraPaintAdjustStackTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint
+    )
+    target_compile_features(UltraPaintAdjustStackTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraPaintAdjustStackTest PRIVATE UltraCanvas)
+    set_target_properties(UltraPaintAdjustStackTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraPaintAdjustStackTest COMMAND UltraPaintAdjustStackTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraPaintAdjustStackTest")
+else()
+    message(STATUS "  UltraPaintAdjustStackTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== ARTCREATOR SETTINGS TEST =====
@@ -4290,6 +4477,71 @@ add_test(
 )
 message(STATUS "    Test registered: CSSLayoutCrossMarginTest")
 
+# ===== CSS LAYOUT BOX KEY TEST =====
+# A container's cached layout belongs to the padding and border it was
+# computed with: arranged again at the same rectangle with a wider padding (a
+# scrolling container keeping its scrollbar's strip free), a wrapping row gets
+# the height of the lines it now has. Pure geometry.
+message(STATUS "  Building CSSLayoutBoxKeyTest...")
+add_executable(CSSLayoutBoxKeyTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/CSSLayoutBoxKeyTest.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Element.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/FlexLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/GridLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/TableLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/AbsoluteLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Dimension.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Layout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/LayoutUtils.cpp
+)
+target_include_directories(CSSLayoutBoxKeyTest PRIVATE
+    ${ULTRACANVAS_INCLUDE_DIR}
+    ${ULTRACANVAS_CORE_DIR}
+)
+target_compile_features(CSSLayoutBoxKeyTest PRIVATE cxx_std_20)
+set_target_properties(CSSLayoutBoxKeyTest PROPERTIES
+    OUTPUT_NAME "CSSLayoutBoxKeyTest"
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(
+    NAME CSSLayoutBoxKeyTest
+    COMMAND CSSLayoutBoxKeyTest
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+message(STATUS "    Test registered: CSSLayoutBoxKeyTest")
+
+# ===== CSS LAYOUT FLEX BASE SIZE TEST =====
+# A flex line's free space is shared out from the items' flex base sizes (CSS
+# Flexbox 9.7): two buttons with flex: 1 1 0 are half the line each whatever
+# their words, and one that needs more keeps its minimum. Pure geometry.
+message(STATUS "  Building CSSLayoutFlexBaseSizeTest...")
+add_executable(CSSLayoutFlexBaseSizeTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/CSSLayoutFlexBaseSizeTest.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Element.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/FlexLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/GridLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/TableLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/AbsoluteLayout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Dimension.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/Layout.cpp
+    ${ULTRACANVAS_CORE_DIR}/CSSLayout/LayoutUtils.cpp
+)
+target_include_directories(CSSLayoutFlexBaseSizeTest PRIVATE
+    ${ULTRACANVAS_INCLUDE_DIR}
+    ${ULTRACANVAS_CORE_DIR}
+)
+target_compile_features(CSSLayoutFlexBaseSizeTest PRIVATE cxx_std_20)
+set_target_properties(CSSLayoutFlexBaseSizeTest PROPERTIES
+    OUTPUT_NAME "CSSLayoutFlexBaseSizeTest"
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(
+    NAME CSSLayoutFlexBaseSizeTest
+    COMMAND CSSLayoutFlexBaseSizeTest
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+message(STATUS "    Test registered: CSSLayoutFlexBaseSizeTest")
+
 # ===== CSS LAYOUT GROW FROM ZERO TEST =====
 # A row measured "at most this wide" gives an item that grows from a zero
 # basis the width it will be arranged at, so a wrapping text in it is not
@@ -5653,6 +5905,28 @@ if(TARGET UltraCanvasVectorPlugin)
     message(STATUS "    Test registered: VectorLocaleTest")
 else()
     message(STATUS "  VectorLocaleTest skipped (UltraCanvasVectorPlugin target not present)")
+endif()
+
+# A drawing with pages (ArtCreator's page manager) through UltraCanvasFileLoader:
+# three pages of three sizes saved and read back as XAR and (MuPDF builds) PDF,
+# more than one page refused by a format without pages. Files named on the
+# command line are opened and their pages listed.
+if(TARGET UltraCanvasVectorPlugin)
+    add_executable(VectorPagesTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/VectorPagesTest.cpp
+    )
+    target_include_directories(VectorPagesTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/UltraCanvas/Plugins/Vector
+    )
+    target_compile_features(VectorPagesTest PRIVATE cxx_std_20)
+    target_link_libraries(VectorPagesTest PRIVATE UltraCanvasVectorPlugin UltraCanvas)
+    set_target_properties(VectorPagesTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME VectorPagesTest COMMAND VectorPagesTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: VectorPagesTest")
 endif()
 
 # Validates the Vector plugin's PDF writer: structural checks (an xref table

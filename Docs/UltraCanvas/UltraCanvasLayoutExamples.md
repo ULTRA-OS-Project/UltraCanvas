@@ -46,6 +46,7 @@ second tab covers label placement for charts and diagrams
 | space between children | `.SetFlexGap(px)` / `.SetGridGap(px)` |
 | space inside / outside a box | `SetPadding(...)` / `SetMargin(...)` |
 | a child that takes the free space | `child->layoutItem.SetFlexGrow(1)` |
+| children that share a line equally | on each: `layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0.0f))` |
 | push the next children to the far end | `container->AddStretchSpacer()` |
 | children filled across the container | `.SetFlexAlignItems(CSSLayout::AlignItems::Stretch)` |
 | a box that never gets narrower than N | `boxConstraints` with `minWidth` |
@@ -219,6 +220,11 @@ of the row or column) and the **cross axis** (across it).
 - Main axis: `SetFlexJustifyContent(...)` places the children as a group
   (`Start`, `End`, `Center`, `SpaceBetween`, `SpaceAround`, `SpaceEvenly`), and
   `layoutItem.SetFlexGrow(n)` lets a child take free space.
+  Free space is shared out on top of each child's *basis*: its content's
+  size by default, so a longer caption stays wider. With a basis of zero the
+  children start level and come out equal - two buttons are half the line
+  each - and a child whose minimum (a button's is its text) is more than its
+  share keeps that, the others sharing the rest.
 - Cross axis: `SetFlexAlignItems(...)` for all children, `layoutItem.SetAlignSelf(...)`
   for one.
 

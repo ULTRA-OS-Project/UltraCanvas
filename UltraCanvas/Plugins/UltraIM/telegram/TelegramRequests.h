@@ -2,6 +2,9 @@
 // Telegram provider - the TDLib requests it sends, built in one place (td_api
 // names and fields), so the tests can hand every one of them to a real TDLib
 // and have it say whether it parses.
+// Version: 0.1.11 - a media message in the layout of the TDLib in use: from 1.8.65 the file and its details
+//                   in an object of their own (inputPhoto, inputVideo, inputDocument, inputVoiceNote);
+//                   NestedMediaFor, SetNestedMedia
 // Version: 0.1.10 - SendPhoto takes the picture's size (inputMessagePhoto's width and height)
 // Version: 0.1.9 - GetChatHistory: onlyLocal, what the database holds without the network
 // Version: 0.1.8 - the proxy TDLib connects through: AddProxy, DisableProxy, GetProxies, RemoveProxy;
@@ -16,7 +19,7 @@
 // Version: 0.1.2 - RequestQrCode
 // Version: 0.1.1 - ResendCode
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -84,6 +87,19 @@ TdObject GetChat(int64_t chatId);
 // onlyLocal: only what TDLib has in its database, without asking the network.
 TdObject GetChatHistory(int64_t chatId, int64_t fromMessageId, int32_t limit, bool onlyLocal = false);
 TdObject SendText(int64_t chatId, const std::string& text, int64_t replyToMessageId);
+// TDLib 1.8.65 moved a media message's file and its details (size, preview
+// picture, length) into an object of their own: inputMessagePhoto's `photo`
+// is an inputPhoto holding the file under its own `photo`, and so on for a
+// document (inputDocument), a video (inputVideo) and a voice note
+// (inputVoiceNote). Earlier libraries take the file itself there. Each
+// reads the other's file as missing - 1.8.69 answered the earlier layout
+// with "400 InputFile is not specified" - so the media requests below are
+// built for the library in use: set from its version once it is loaded
+// (the provider does), and the newer layout until then, the one of the
+// TDLib the build ships.
+bool NestedMediaFor(const std::string& tdlibVersion);   // 1.8.65 and later, or a version it cannot read
+void SetNestedMedia(bool nested);
+bool NestedMedia();
 // A file of ours (inputFileLocal) as a photo, a video or a document, with a
 // caption ("" for none). TDLib uploads it and reports the message as it
 // goes out and once it is sent, as for a text.

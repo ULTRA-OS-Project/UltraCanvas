@@ -51,6 +51,13 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.74.0 - spreadsheet previews on their grid: a .csv's separator is detected (';' as
+//                  well as ',', tab, '|', an Excel "sep=" line), a quoted cell keeps its line
+//                  break; an .ods empty cell, repeated cells and covered cells keep their columns,
+//                  an .xlsx cell its reference's column; columns as wide as their content with
+//                  a floor of six characters (fewer columns in a small tile, not one letter of
+//                  each), lines on whole pixels, every value centred in its row and clipped to
+//                  its cell or the empty cells after it (DrawPreviewCellGrid, also the rasterized page)
 // Version: 1.73.1 - a file operation's window says what it does in whole translated sentences
 //                  (FileOperationCaption by its verb; the trash's name per platform); the
 //                  "Open with" chooser's All files through Tr
@@ -239,7 +246,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -302,6 +309,7 @@
 #include "UltraCanvasVectorRaster.h"
 #include "UltraCanvasModelRaster.h"
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <cctype>
 #include <cmath>
@@ -1444,8 +1452,10 @@ namespace UltraCanvas {
                     out.push_back('\t');
                     continue;
                 }
-                if (c < 0x20 || c == 0x7F) { pendingSpace = !out.empty(); continue; }
-                if (ch == ' ') { pendingSpace = !out.empty(); continue; }
+                // No space at the start of the line or of a cell.
+                const bool atStart = out.empty() || out.back() == '\t';
+                if (c < 0x20 || c == 0x7F) { pendingSpace = !atStart; continue; }
+                if (ch == ' ') { pendingSpace = !atStart; continue; }
                 if (pendingSpace) { out.push_back(' '); pendingSpace = false; }
                 out.push_back(ch);
                 if (out.size() >= kPreviewLineChars) break;
@@ -1455,11 +1465,14 @@ namespace UltraCanvas {
 
         // Appends a line unless it is empty or the snippet is already full.
         // Leading blank lines of a file are skipped so the preview starts on
-        // content instead of on the file's top margin.
+        // content instead of on the file's top margin. A row of cells loses
+        // its empty cells at the end, so a sheet's unused columns are no
+        // columns of the preview and a row of empty cells no row.
         void AppendPreviewLine(std::vector<std::string>& lines,
                                const std::string& raw, bool keepTabs = false) {
             if (lines.size() >= kPreviewMaxLines) return;
             std::string tidy = TidyPreviewLine(raw, keepTabs);
+            while (!tidy.empty() && (tidy.back() == '\t' || tidy.back() == ' ')) tidy.pop_back();
             if (tidy.empty()) return;
             lines.push_back(std::move(tidy));
         }
@@ -1539,43 +1552,89 @@ namespace UltraCanvas {
             AppendPreviewLine(lines, current);
         }
 
-        // ODF spreadsheet: the first cells of the first rows of content.xml.
+        // Start of the next element called exactly `name` at or after `from`
+        // (not one whose name only begins with it: <table:table-rows> is no
+        // <table:table-row>).
+        size_t FindXmlElement(const std::string& xml, const std::string& name, size_t from) {
+            const std::string open = "<" + name;
+            while (true) {
+                const size_t p = xml.find(open, from);
+                if (p == std::string::npos) return p;
+                const size_t after = p + open.size();
+                const char c = after < xml.size() ? xml[after] : '>';
+                if (c == ' ' || c == '>' || c == '/' || c == '\t' || c == '\n' || c == '\r')
+                    return p;
+                from = after;
+            }
+        }
+
+        // A count attribute of a start tag (table:number-columns-repeated),
+        // 1 when it is missing.
+        size_t XmlRepeatCount(const std::string& tag, const std::string& attr) {
+            const size_t a = tag.find(attr + "=\"");
+            if (a == std::string::npos) return 1;
+            const long n = std::strtol(tag.c_str() + a + attr.size() + 2, nullptr, 10);
+            return n > 0 ? static_cast<size_t>(n) : 1;
+        }
+
+        // ODF spreadsheet: the first cells of the first rows of content.xml,
+        // each at its own column - an empty cell (<table:table-cell/>) and
+        // the cells a run stands for (table:number-columns-repeated) take
+        // their places, and a merged cell's covered cells theirs.
         void OdsToPreviewLines(const std::string& contentXml,
                                std::vector<std::string>& lines) {
             size_t pos = 0;
             while (lines.size() < kPreviewMaxLines) {
-                size_t rowStart = contentXml.find("<table:table-row", pos);
+                const size_t rowStart = FindXmlElement(contentXml, "table:table-row", pos);
                 if (rowStart == std::string::npos) break;
-                size_t rowEnd = contentXml.find("</table:table-row>", rowStart);
-                const std::string row = contentXml.substr(
-                        rowStart, rowEnd == std::string::npos ? std::string::npos
-                                                              : rowEnd - rowStart);
-                pos = (rowEnd == std::string::npos) ? contentXml.size()
-                                                    : rowEnd + 18;
+                const size_t rowTagEnd = contentXml.find('>', rowStart);
+                if (rowTagEnd == std::string::npos) break;
+                if (contentXml[rowTagEnd - 1] == '/') { pos = rowTagEnd + 1; continue; }
+                const std::string rowTag = contentXml.substr(rowStart, rowTagEnd - rowStart);
+                size_t rowEnd = contentXml.find("</table:table-row>", rowTagEnd);
+                if (rowEnd == std::string::npos) rowEnd = contentXml.size();
+                const std::string row = contentXml.substr(rowTagEnd + 1, rowEnd - rowTagEnd - 1);
+                pos = std::min(contentXml.size(), rowEnd + 18);
+
                 std::vector<std::string> cells;
                 size_t cpos = 0;
                 while (cells.size() < kPreviewMaxColumns) {
-                    size_t cellStart = row.find("<table:table-cell", cpos);
+                    const size_t plain = FindXmlElement(row, "table:table-cell", cpos);
+                    const size_t covered = FindXmlElement(row, "table:covered-table-cell", cpos);
+                    const size_t cellStart = std::min(plain, covered);
                     if (cellStart == std::string::npos) break;
-                    size_t cellEnd = row.find("</table:table-cell>", cellStart);
-                    if (cellEnd == std::string::npos) {
-                        // Self-closing cell: an empty one.
-                        cells.emplace_back();
-                        cpos = cellStart + 17;
-                        continue;
+                    const bool isCovered = cellStart == covered;
+                    const size_t tagEnd = row.find('>', cellStart);
+                    if (tagEnd == std::string::npos) break;
+                    const std::string tag = row.substr(cellStart, tagEnd - cellStart);
+                    const size_t repeat = XmlRepeatCount(tag, "table:number-columns-repeated");
+                    std::string text;
+                    cpos = tagEnd + 1;
+                    if (row[tagEnd - 1] != '/') {
+                        const std::string close = isCovered ? "</table:covered-table-cell>"
+                                                            : "</table:table-cell>";
+                        size_t cellEnd = row.find(close, tagEnd);
+                        if (cellEnd == std::string::npos) cellEnd = row.size();
+                        std::vector<std::string> cellText;
+                        MarkupToPreviewLines(row.substr(tagEnd + 1, cellEnd - tagEnd - 1),
+                                             {"text:p"}, cellText);
+                        if (!cellText.empty()) text = cellText.front();
+                        cpos = std::min(row.size(), cellEnd + close.size());
                     }
-                    std::vector<std::string> cellText;
-                    MarkupToPreviewLines(row.substr(cellStart, cellEnd - cellStart),
-                                         {"text:p"}, cellText);
-                    cells.push_back(cellText.empty() ? std::string() : cellText.front());
-                    cpos = cellEnd + 19;
+                    const size_t room = kPreviewMaxColumns - cells.size();
+                    cells.insert(cells.end(), std::min(repeat, room), text);
                 }
                 std::string joined;
                 for (size_t i = 0; i < cells.size(); ++i) {
                     if (i) joined.push_back('\t');
                     joined += cells[i];
                 }
-                AppendPreviewLine(lines, joined, true);
+                const size_t rowRepeat = XmlRepeatCount(rowTag, "table:number-rows-repeated");
+                for (size_t r = 0; r < rowRepeat && lines.size() < kPreviewMaxLines; ++r) {
+                    const size_t before = lines.size();
+                    AppendPreviewLine(lines, joined, true);
+                    if (lines.size() == before) break;   // an empty row: none of its copies show
+                }
             }
         }
 
@@ -1620,6 +1679,17 @@ namespace UltraCanvas {
                     if (tagEnd == std::string::npos) break;
                     const std::string attrs = row.substr(cellStart, tagEnd - cellStart);
                     const bool sharedString = attrs.find("t=\"s\"") != std::string::npos;
+                    // A sheet leaves its empty cells out: the reference
+                    // (r="D7") puts a cell at its own column.
+                    const size_t ref = attrs.find(" r=\"");
+                    if (ref != std::string::npos) {
+                        size_t column = 0;
+                        for (size_t k = ref + 4; k < attrs.size() && std::isalpha(
+                                     static_cast<unsigned char>(attrs[k])); ++k)
+                            column = column * 26 + (std::toupper(static_cast<unsigned char>(attrs[k])) - 'A' + 1);
+                        if (column > kPreviewMaxColumns) break;
+                        if (column > 0 && column - 1 > cells.size()) cells.resize(column - 1);
+                    }
                     size_t cellEnd = row.find("</c>", tagEnd);
                     if (row[tagEnd - 1] == '/' || cellEnd == std::string::npos) {
                         cells.emplace_back();
@@ -1672,31 +1742,100 @@ namespace UltraCanvas {
             }
         }
 
+        // The separator of delimited text: an Excel "sep=" first line names
+        // it; otherwise the first of tab, semicolon, comma and bar that every
+        // one of the first rows holds (outside quotes). A semicolon comes
+        // before the comma because the semicolon is the separator where the
+        // comma is the decimal mark ("-34,90;EUR"), while a comma file rarely
+        // holds an unquoted semicolon.
+        char DetectDelimiter(const std::string& text, char fallback) {
+            if (text.size() >= 5 && text.compare(0, 4, "sep=") == 0 &&
+                text[4] != '\r' && text[4] != '\n')
+                return text[4];
+            static const char kCandidates[] = {'\t', ';', ',', '|'};
+            constexpr size_t kSampleRows = 6;
+            std::vector<std::array<size_t, 4>> rows;
+            std::array<size_t, 4> counts{};
+            bool quoted = false, content = false;
+            for (size_t i = 0; i < text.size() && rows.size() < kSampleRows; ++i) {
+                const char ch = text[i];
+                if (ch == '"') { quoted = !quoted; content = true; continue; }
+                if (quoted) continue;
+                if (ch == '\n') {
+                    if (content) rows.push_back(counts);
+                    counts = {};
+                    content = false;
+                    continue;
+                }
+                if (ch == '\r') continue;
+                content = true;
+                for (size_t c = 0; c < 4; ++c)
+                    if (ch == kCandidates[c]) ++counts[c];
+            }
+            // The last row counts only when the text ends there: a row the
+            // read cut off could hold fewer separators than it has.
+            if (content && rows.empty()) rows.push_back(counts);
+            if (rows.empty()) return fallback;
+            for (size_t c = 0; c < 4; ++c) {
+                bool everyRow = true;
+                for (const auto& row : rows) everyRow = everyRow && row[c] > 0;
+                if (everyRow) return kCandidates[c];
+            }
+            for (size_t c = 0; c < 4; ++c)
+                if (rows.front()[c] > 0) return kCandidates[c];
+            return fallback;
+        }
+
         // CSV / TSV: the separator becomes a tab so the drawing code lays the
-        // values out as cells. Quoted fields keep their separators.
+        // values out as cells. Quoted fields keep their separators and their
+        // line breaks (a bank's booking text over three lines stays one
+        // cell); "" in a quoted field is a quote. An Excel "sep=" first line
+        // is no row.
         void DelimitedToPreviewLines(const std::string& text, char separator,
                                      std::vector<std::string>& lines) {
-            size_t pos = 0;
-            while (pos <= text.size() && lines.size() < kPreviewMaxLines) {
-                size_t nl = text.find('\n', pos);
-                const std::string row = text.substr(
-                        pos, nl == std::string::npos ? std::string::npos : nl - pos);
-                std::string cells;
-                bool quoted = false;
-                size_t columns = 1;
-                for (char ch : row) {
-                    if (ch == '"') { quoted = !quoted; continue; }
-                    if (ch == separator && !quoted) {
-                        if (++columns > kPreviewMaxColumns) break;
-                        cells.push_back('\t');
-                        continue;
-                    }
-                    cells.push_back(ch);
-                }
-                AppendPreviewLine(lines, cells, true);
-                if (nl == std::string::npos) break;
-                pos = nl + 1;
+            size_t i = 0;
+            if (text.size() >= 5 && text.compare(0, 4, "sep=") == 0) {
+                const size_t nl = text.find('\n');
+                i = nl == std::string::npos ? text.size() : nl + 1;
             }
+            // A quote that is never closed would make the rest of the file
+            // one cell: past this many line breaks it is taken for a stray.
+            constexpr int kMaxBreaksInField = 8;
+            std::string cells;
+            bool quoted = false, full = false;
+            int breaksInField = 0;
+            size_t columns = 1;
+            for (; i < text.size() && lines.size() < kPreviewMaxLines; ++i) {
+                char ch = text[i];
+                if (ch == '"') {
+                    if (quoted && i + 1 < text.size() && text[i + 1] == '"') {
+                        if (!full) cells.push_back('"');
+                        ++i;
+                    } else {
+                        quoted = !quoted;
+                        breaksInField = 0;
+                    }
+                    continue;
+                }
+                if (ch == '\n' && quoted && ++breaksInField > kMaxBreaksInField) quoted = false;
+                if (ch == '\n' && !quoted) {
+                    AppendPreviewLine(lines, cells, true);
+                    cells.clear();
+                    columns = 1;
+                    full = false;
+                    continue;
+                }
+                if (full) continue;
+                if (ch == separator && !quoted) {
+                    if (++columns > kPreviewMaxColumns) full = true;
+                    else cells.push_back('\t');
+                    continue;
+                }
+                if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
+                cells.push_back(ch);
+                if (cells.size() >= 2 * kPreviewLineChars) full = true;
+            }
+            AppendPreviewLine(lines, cells, true);
         }
 
         // A rich document's blocks as preview lines: a line per paragraph,
@@ -1739,8 +1878,9 @@ namespace UltraCanvas {
 
             if (ext == "csv" || ext == "tsv") {
                 tabular = true;
-                DelimitedToPreviewLines(ReadFileHead(path, kPreviewReadBytes),
-                                        ext == "tsv" ? '\t' : ',', lines);
+                const std::string head = ReadFileHead(path, kPreviewReadBytes);
+                DelimitedToPreviewLines(head, ext == "tsv" ? '\t' : DetectDelimiter(head, ','),
+                                        lines);
                 return true;
             }
             if (ext == "xls") {
@@ -1772,13 +1912,7 @@ namespace UltraCanvas {
                         head = CSVDecodeToUtf8(raw, bigEndian ? CSVImportOptions::Encoding::UTF16BE
                                                               : CSVImportOptions::Encoding::UTF16LE);
                     }
-                    const std::string firstLine = head.substr(0, head.find('\n'));
-                    const auto count = [&](char c) {
-                        return std::count(firstLine.begin(), firstLine.end(), c);
-                    };
-                    const char separator = count('\t') ? '\t'
-                                         : count(';') > count(',') ? ';' : ',';
-                    DelimitedToPreviewLines(head, separator, lines);
+                    DelimitedToPreviewLines(head, DetectDelimiter(head, ','), lines);
                     return true;
                 }
                 if (kind == XlsFileKind::OpenXml) {
@@ -1859,6 +1993,151 @@ namespace UltraCanvas {
             return true;
         }
 
+        // Spreadsheet-shaped preview lines ('\t' between the cells) drawn as
+        // a grid in `inner`, `rows` rows of `lineH` in the context's current
+        // font. A column is as wide as its longest value asks (at most
+        // kMaxCellChars characters); spare room is shared out so the columns
+        // fill the page. Columns too many for the page keep their widths
+        // from the left and the last one is cut at the edge - only if it
+        // still shows kMinCellChars characters (or all of a narrower
+        // content), otherwise it is left out with those after it, so a small
+        // tile shows fewer columns rather than one letter of every one. A value runs on over the empty cells
+        // to its right, the column lines it crosses left out. Grid lines
+        // sit on whole pixels and every value is centred in its row and
+        // clipped to its cell, so no value runs over a line.
+        void DrawPreviewCellGrid(IRenderContext* ctx, const Rect2Dd& inner,
+                                 const std::vector<std::string>& lines, size_t rows,
+                                 double lineH, const Color& ink, const Color& inkMuted) {
+            constexpr size_t kMinCellChars = 6;
+            constexpr size_t kMaxCellChars = 10;   // a date: "26.02.2026"
+            rows = std::min(rows, lines.size());
+            std::vector<std::vector<std::string>> cells(rows);
+            size_t columns = 0;
+            for (size_t r = 0; r < rows; ++r) {
+                const std::string& line = lines[r];
+                size_t start = 0;
+                while (true) {
+                    const size_t tab = line.find('\t', start);
+                    cells[r].push_back(line.substr(start, tab == std::string::npos
+                                                                  ? std::string::npos
+                                                                  : tab - start));
+                    if (tab == std::string::npos) break;
+                    start = tab + 1;
+                }
+                columns = std::max(columns, cells[r].size());
+            }
+            if (columns == 0 || inner.width < 4 || lineH < 2) return;
+
+            const double charW = std::max(1.0, ctx->GetTextLineWidth("0000000000") / 10.0);
+            const double pad = 4.0;   // 2 px either side of a value
+            // What each column asks (its widest value) and the least it gets.
+            // A value is measured, not counted: "26.02.2026" is narrower
+            // than ten digits, and a column sized by count cut it. The last
+            // value of a row that ends before the last column runs on over
+            // the empty cells after it (below), so it does not widen its
+            // column - a title in A1 leaves column A as wide as the table
+            // under it.
+            std::vector<double> want(columns, charW + pad), least(columns);
+            for (const auto& row : cells) {
+                size_t lastValue = row.size();
+                for (size_t c = row.size(); c-- > 0;)
+                    if (!row[c].empty()) { lastValue = c; break; }
+                for (size_t c = 0; c < row.size(); ++c) {
+                    if (row[c].empty()) continue;
+                    if (c == lastValue && c + 1 < columns) continue;
+                    const double w = std::min<double>(ctx->GetTextLineWidth(row[c]),
+                                                      kMaxCellChars * charW);
+                    want[c] = std::max(want[c], std::ceil(w) + pad);
+                }
+            }
+            for (size_t c = 0; c < columns; ++c)
+                least[c] = std::min(want[c], kMinCellChars * charW + pad);
+            // As in a sheet the columns keep their widths from the left; the
+            // last one shown is cut at the page's edge, and only if it still
+            // gets its least (a column that would not is left out, with
+            // those after it).
+            size_t shown = 0;
+            double used = 0;
+            while (shown < columns && (shown == 0 || used + least[shown] <= inner.width)) {
+                used += want[shown];
+                ++shown;
+            }
+            std::vector<double> width(want.begin(), want.begin() + static_cast<long>(shown));
+            if (used <= inner.width) {
+                // Room to spare: every column a share of it.
+                for (double& w : width) w *= inner.width / used;
+            } else {
+                width.back() = std::max(1.0, inner.width - (used - want[shown - 1]));
+            }
+            std::vector<int> edge(shown + 1);
+            double x = inner.x;
+            edge[0] = static_cast<int>(std::lround(inner.x));
+            for (size_t c = 0; c < shown; ++c) {
+                x += width[c];
+                edge[c + 1] = static_cast<int>(std::lround(x));
+            }
+            edge[shown] = static_cast<int>(std::lround(inner.x + inner.width));
+            std::vector<int> rowTop(rows + 1);
+            for (size_t r = 0; r <= rows; ++r)
+                rowTop[r] = static_cast<int>(std::lround(inner.y + r * lineH));
+
+            // Where each value ends: as in a sheet, it runs on over the empty
+            // cells to its right (a title row over the table below it), and
+            // the column lines it crosses are left out in its row.
+            std::vector<std::vector<size_t>> spanEnd(rows, std::vector<size_t>(shown));
+            std::vector<std::vector<bool>> crossed(rows, std::vector<bool>(shown + 1, false));
+            for (size_t r = 0; r < rows; ++r) {
+                for (size_t c = 0; c < shown; ++c) {
+                    size_t end = c + 1;
+                    if (c < cells[r].size() && !cells[r][c].empty()) {
+                        while (end < shown && (end >= cells[r].size() || cells[r][end].empty())) ++end;
+                        // Only as far as the value reaches.
+                        const int reach = edge[c] + 3 + ctx->GetTextLineWidth(cells[r][c]);
+                        size_t last = c + 1;
+                        while (last < end && edge[last] < reach) ++last;
+                        end = last;
+                        for (size_t k = c + 1; k < end; ++k) crossed[r][k] = true;
+                    }
+                    spanEnd[r][c] = end;
+                }
+            }
+
+            ctx->SetStrokePaint(Color(0, 0, 0, 28));
+            ctx->SetStrokeWidth(1.0f);
+            for (size_t r = 0; r < rows; ++r)
+                for (size_t c = 1; c < shown; ++c)
+                    if (!crossed[r][c])
+                        ctx->DrawLine(Point2Dd(edge[c] + 0.5, rowTop[r]),
+                                      Point2Dd(edge[c] + 0.5, rowTop[r + 1]));
+            for (size_t r = 1; r <= rows; ++r)
+                ctx->DrawLine(Point2Dd(edge[0], rowTop[r] - 0.5),
+                              Point2Dd(edge[shown], rowTop[r] - 0.5));
+
+            const auto measure = [ctx](const std::string& t) { return ctx->GetTextLineWidth(t); };
+            for (size_t r = 0; r < rows; ++r) {
+                const int top = rowTop[r];
+                const int height = rowTop[r + 1] - top - 1;   // above the row's line
+                // Capitals centred in the row, the same in every font.
+                const int ty = ctx->TextTopCentredOnCaps(Rect2Dd(edge[0], top, 1, height));
+                ctx->SetTextPaint(r == 0 ? ink : inkMuted);
+                for (size_t c = 0; c < shown && c < cells[r].size(); ++c) {
+                    const std::string& value = cells[r][c];
+                    if (value.empty()) continue;
+                    const int left = edge[c] + 1;
+                    const int cellW = edge[spanEnd[r][c]] - left;
+                    if (cellW < 3) continue;
+                    // Cut, not ellipsized: in a tile-sized grid the "…"
+                    // would be all that is left of the value.
+                    const std::string shownText = TextWrapping::Truncate(measure, value, cellW - 3);
+                    if (shownText.empty()) continue;
+                    ctx->PushState();
+                    ctx->ClipRect(Rect2Dd(left, top, cellW, std::max(1, height)));
+                    ctx->DrawText(shownText, Point2Dd(left + 2, ty));
+                    ctx->PopState();
+                }
+            }
+        }
+
         // A page of a text document's first lines, as a picture - what a
         // tile draws for Text / Docs / Spreadsheets, rasterized so a caller
         // that wants a picture (the desktop's Sticker board) gets one: a
@@ -1882,17 +2161,27 @@ namespace UltraCanvas {
             const Rect2Dd page((pw - pageW) / 2.0, 1.0, pageW, pageH);
             ctx->DrawFilledRectangle(page, Colors::White, 1.0f, Color(170, 170, 170, 255));
             const double margin = std::max(2.0, pageW * 0.08);
-            const double fontSize = std::max(4.0, pageH / 16.0);
+            // A grid takes the smaller type of a sheet, so a few columns fit
+            // across the page as they do on a tile.
+            const double fontSize = std::max(4.0, pageH / (tabular ? 24.0 : 16.0));
             const double lineHeight = fontSize * 1.3;
             ctx->ClipRect(Rect2Dd(page.x + margin, page.y + margin, page.width - 2 * margin,
                                   page.height - 2 * margin));
             ctx->SetFontSize(fontSize);
             ctx->SetTextPaint(Color(60, 60, 60, 255));
-            double y = page.y + margin;
-            for (const std::string& line : previewLines) {
-                if (y + lineHeight > page.y + page.height - margin) break;
-                if (!line.empty()) ctx->DrawText(line, Point2Dd(page.x + margin, y));
-                y += lineHeight;
+            const Rect2Dd body(page.x + margin, page.y + margin, page.width - 2 * margin,
+                               page.height - 2 * margin);
+            if (tabular) {
+                const size_t rows = static_cast<size_t>(std::max(1.0, body.height / lineHeight));
+                DrawPreviewCellGrid(ctx.get(), body, previewLines, rows, lineHeight,
+                                    Color(30, 30, 30, 255), Color(60, 60, 60, 255));
+            } else {
+                double y = body.y;
+                for (const std::string& line : previewLines) {
+                    if (y + lineHeight > body.y + body.height) break;
+                    if (!line.empty()) ctx->DrawText(line, Point2Dd(body.x, y));
+                    y += lineHeight;
+                }
             }
             ctx->ClearClipRect();
             ctx->FlushToSurface(pixmap->GetSurface(), Point2Dd(0, 0));
@@ -15911,52 +16200,8 @@ namespace UltraCanvas {
         ctx->PushState();
         ctx->ClipRect(Rect2Dd(inner));
         if (snippet.tabular) {
-            // Spreadsheet-shaped content: the cells of each row spread over
-            // equal columns with the grid drawn behind them.
-            size_t columns = 1;
-            for (size_t i = 0; i < maxLines; ++i) {
-                columns = std::max<size_t>(
-                        columns,
-                        static_cast<size_t>(std::count(snippet.lines[i].begin(),
-                                                       snippet.lines[i].end(),
-                                                       '\t')) + 1);
-            }
-            const double colW = static_cast<double>(inner.width) / columns;
-            ctx->SetStrokePaint(Color(0, 0, 0, 28));
-            ctx->SetStrokeWidth(1.0f);
-            for (size_t c = 1; c < columns; ++c) {
-                const double x = inner.x + c * colW;
-                ctx->DrawLine(Point2Dd(x, inner.y),
-                              Point2Dd(x, inner.y + maxLines * lineH));
-            }
-            for (size_t i = 1; i <= maxLines; ++i) {
-                const double y = inner.y + i * lineH;
-                if (y > inner.y + inner.height) break;
-                ctx->DrawLine(Point2Dd(inner.x, y),
-                              Point2Dd(inner.x + inner.width, y));
-            }
-            for (size_t i = 0; i < maxLines; ++i) {
-                const std::string& row = snippet.lines[i];
-                size_t start = 0, column = 0;
-                while (start <= row.size() && column < columns) {
-                    const size_t tab = row.find('\t', start);
-                    const std::string cell = row.substr(
-                            start, tab == std::string::npos ? std::string::npos
-                                                            : tab - start);
-                    if (!cell.empty()) {
-                        ctx->SetTextPaint(i == 0 ? pageInk : pageInkMuted);
-                        // Cells are cut, not ellipsized: in a tile-sized grid
-                        // the "…" would be all that is left of the value.
-                        ctx->DrawText(TruncateTextToWidth(
-                                              ctx, cell, static_cast<int>(colW) - 3),
-                                      Point2Dd(inner.x + column * colW + 2,
-                                               inner.y + i * lineH + 1));
-                    }
-                    if (tab == std::string::npos) break;
-                    start = tab + 1;
-                    ++column;
-                }
-            }
+            DrawPreviewCellGrid(ctx, Rect2Dd(inner), snippet.lines, maxLines, lineH,
+                                pageInk, pageInkMuted);
         } else {
             // The first line stands out like a document title; what follows is
             // body text. Lines are cut at the right margin the way a page cuts

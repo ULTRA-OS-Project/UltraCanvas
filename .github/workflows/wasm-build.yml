@@ -40,8 +40,8 @@ name: WebAssembly build
 # dynamic-threads, threaded and with libvips, for a cross-origin-isolated
 # site - where UltraPaint on the runtime has its filters and bitmap types.
 #
-# Runs on a push to main - not on pull requests, see `on:` - that touches
-# what the browser build is made of (the paths below): the backend, the sysroot
+# Runs on a push to main that touches what the browser build is made of
+# (the paths below), and on a pull request labelled ci:wasm (see `on:`): the backend, the sysroot
 # script and its patches, the CMake files with their EMSCRIPTEN branches,
 # the image loader with its libvips-free roads, the demo. Everything else
 # leaves it alone: the wasm sysroot (glib, cairo, pango, fontconfig,
@@ -53,11 +53,25 @@ name: WebAssembly build
 # with the Emscripten version as its one input.
 
 on:
-  # Main only, not on pull requests (2026-11-25): the five jobs held five
-  # runners for 30-75 minutes on every pull request that touched the paths
-  # below. A pull request that changes the backend, the sysroot or the
-  # demo's browser branches runs it by hand: Actions tab -> WebAssembly
-  # build -> Run workflow, against its branch.
+  # Not on every pull request (2026-11-25): the jobs held six runners for
+  # 30-75 minutes on every pull request that touched the paths below. A
+  # pull request labelled ci:wasm (any letter case) builds it, every variant,
+  # on each push; adding the label starts a run. Label a pull request that
+  # changes the browser build: the WebAssembly backend, its sysroot, the
+  # EMSCRIPTEN branches of the CMake files or the code, or an app built as a
+  # page or on the runtime (UltraPaint, ArtCreator, UltraDBAdmin, the
+  # UltraStore web store, UltraWeb). Any other pull request event starts a
+  # run too - GitHub cannot filter by label here - in which every job is
+  # skipped (the jobs' `if`) and nothing in progress is cancelled (the
+  # concurrency group below). A dispatch (Actions tab -> WebAssembly build
+  # -> Run workflow) still builds any branch.
+  pull_request:
+    # The branches build.yml's pull requests target: main, and a branch a
+    # stacked pull request is based on.
+    branches:
+      - main
+      - 'claude/**'
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
     paths:
@@ -93,8 +107,11 @@ on:
         required: false
         default: '6.0.11'
 
+# A newer push cancels the branch's run in progress. A pull request run that
+# builds nothing - no ci:wasm label, or another label added - gets a group of
+# its own: it must not cancel a ci:wasm run or a dispatch on the branch.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ github.event_name == 'pull_request' && (!contains(github.event.pull_request.labels.*.name, 'ci:wasm') || (github.event.action == 'labeled' && github.event.label.name != 'ci:wasm')) && '-skipped' || '' }}
   cancel-in-progress: true
 
 env:
@@ -104,6 +121,9 @@ env:
 jobs:
   wasm:
     name: wasm (${{ matrix.variant }})
+    # On a pull request only with the ci:wasm label, and not for a run that
+    # adding another label started (`on:` above).
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci:wasm') && (github.event.action != 'labeled' || github.event.label.name == 'ci:wasm'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     continue-on-error: ${{ matrix.experimental }}
@@ -602,6 +622,17 @@ jobs:
           SMOKE_OUT: smoke-${{ matrix.variant }}
         run: node UltraCanvas/OS/WASM/demo/filedialogs.mjs wasm-demo
 
+      # The demo fills the browser window and follows it when it is resized;
+      # a window it opens over its own (the documentation) has a title bar,
+      # fits in the browser window and closes from its close button
+      # (OS/WASM/UltraCanvasWASMWindow.h). Screenshots and console go with
+      # the smoke test's.
+      - name: The demo fills the browser window in Chrome
+        env:
+          SMOKE_CHANNEL: chrome
+          SMOKE_OUT: smoke-${{ matrix.variant }}
+        run: node UltraCanvas/OS/WASM/demo/fullwindow.mjs wasm-demo
+
       - name: Upload the smoke screenshots and logs
         if: always()
         uses: actions/upload-artifact@v6
@@ -692,8 +723,10 @@ jobs:
     name: UltraDBAdmin in the browser (end to end)
     needs: wasm
     # The pages come from the baseline variant; an experimental variant's
-    # failure does not hold this back.
-    if: ${{ !cancelled() }}
+    # failure does not hold this back. Not after a wasm job skipped on a
+    # pull request without ci:wasm (the same test as the wasm job's `if`):
+    # there are no pages to download.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci:wasm') && (github.event.action != 'labeled' || github.event.label.name == 'ci:wasm'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

@@ -1,4 +1,8 @@
 // Apps/UltraMail/engine/UltraMailThreatScan.cpp
+// Version: 0.13.6 - advance-fee-fraud: the "fund placement" letter (a VIP's US$700M to be
+//                   received and invested by the reader), a Reply-To at another domain and
+//                   thanks for an answer never sent count as its ingredients; 60 with
+//                   three (a proven, hijacked mailbox is still a scam)
 // Version: 0.13.5 - "Ministry of Justice" is an agency name too ("a Ministry of Justice")
 // Version: 0.13.4 - "Department of Justice" is the US one only where the letter says US;
 //                   any other is "a Department of Justice"
@@ -355,6 +359,39 @@ const std::vector<std::string>& AdvanceFeeStoryPhrases() {
         // The "compensation for scam victims" letter in the FBI's name.
         "atm card", "payment warrant", "release order", "interpol", "monetary fund",
         "monitory funds", "scam victims",
+    };
+    return v;
+}
+
+// The "fund placement" variant: a VIP, a politician or a general of "one of
+// the African countries" needs an entrepreneur or fund manager to receive
+// US$700M into "any account you may deem safe" and invest it - discussed at
+// "a meeting one on one", once the reader has a company and a bank account
+// to offer. No estate, no fee yet: the fee comes after the reply.
+const std::vector<std::string>& FundPlacementPhrases() {
+    static const std::vector<std::string> v = {
+        "fund manager", "receive and manage", "manage the sum", "manage the fund",
+        "manage the funds", "invest the fund", "invest the funds", "investment partner",
+        "deem safe", "deem fit", "transfer of the fund", "transfer of the funds",
+        "transfer of this fund", "transfer the funds", "modalities", "top vip",
+        "politically exposed", "african countr", "huge fund", "huge funds",
+        "operational bank account", "one on one", "fund transfer", "relocate the fund",
+        "relocate the funds", "repatriat",
+    };
+    return v;
+}
+
+// A letter that opens by thanking for an answer: "Thanks for your quick
+// response" - to a mail the reader never sent. Only counted when the message
+// answers nothing (no In-Reply-To, no References).
+const std::vector<std::string>& PretendedReplyPhrases() {
+    static const std::vector<std::string> v = {
+        "thanks for your quick response", "thank you for your quick response",
+        "thanks for your response", "thank you for your response",
+        "thanks for your reply", "thank you for your reply",
+        "thanks for your prompt response", "thank you for your prompt response",
+        "thanks for getting back", "thank you for getting back",
+        "danke f\xC3\xBCr ihre antwort", "danke f\xC3\xBCr ihre schnelle antwort",
     };
     return v;
 }
@@ -1943,20 +1980,44 @@ ThreatReport ScanMessage(const ScanInput& input) {
             const std::string* deceased = FirstPhraseIn(story, DeceasedPhrases());
             const std::string* fee      = FirstPhraseIn(story, FeePhrases());
             const std::string* setting  = FirstPhraseIn(story, AdvanceFeeStoryPhrases());
-            const int parts = (deceased ? 1 : 0) + (fee ? 1 : 0) + (setting ? 1 : 0);
-            if (parts >= 1) {
+            const std::string* placement = FirstPhraseIn(story, FundPlacementPhrases());
+            // Replies routed to another domain than the one it came from - a
+            // hijacked mailbox sends, the fraudster's own reads the answers
+            // ("no-reply@innink.co.uk", Reply-To info@teamtrack.co.tz). Proven
+            // or not: the From domain being genuine is the hijack.
+            std::string replyDomain;
+            if (!input.replyTo.empty() && !senderReg.empty()) {
+                const std::string replyReg = RegistrableDomain(DomainOfAddress(input.replyTo));
+                if (!replyReg.empty() && replyReg != senderReg)
+                    replyDomain = DomainOfAddress(Lower(input.replyTo));
+            }
+            const std::string* pretended =
+                Trim(input.inReplyTo).empty() && Trim(input.references).empty()
+                    ? FirstPhraseIn(story, PretendedReplyPhrases()) : nullptr;
+            const int parts = (deceased ? 1 : 0) + (fee ? 1 : 0) + (setting ? 1 : 0) +
+                              (placement ? 1 : 0) + (!replyDomain.empty() ? 1 : 0) +
+                              (pretended ? 1 : 0);
+            // The headers alone (a Reply-To elsewhere, a thank-you) are no
+            // story: one ingredient of the letter itself is needed.
+            const bool told = deceased || fee || setting || placement;
+            if (told) {
                 std::vector<std::string> extras;
                 if (deceased) extras.push_back(TrF("a dead relative, an estate or money nobody claimed (\"{0}\")", *deceased));
                 if (fee)      extras.push_back(TrF("taxes or fees to be paid first (\"{0}\")", *fee));
                 if (setting)  extras.push_back("\"" + *setting + "\"");
+                if (placement) extras.push_back(TrF("money to be moved into the reader's account or invested by them (\"{0}\")", *placement));
+                if (!replyDomain.empty()) extras.push_back(TrF("replies that go to another domain ({0})", replyDomain));
+                if (pretended) extras.push_back(TrF("thanks for an answer the reader never sent (\"{0}\")", *pretended));
                 const std::string why = TrF("{0} {1}",
                     TrF("The message promises a large sum of money (\"{0}\") and mentions {1}.", sum,
                         JoinList(extras)),
                     Tr("That is the pattern of an advance-fee (\"Nigeria connection\") scam: "
                        "the money never exists, the fees you pay are the theft."));
                 // Money plus one ingredient is worth a second look; money plus
-                // two (an estate *and* a fee, say) is the scam itself.
-                Add(report, parts >= 2 ? 50 : 25, "advance-fee-fraud", why);
+                // two (an estate *and* a fee, say) is the scam itself; three
+                // are it even from a mailbox that proved its domain (taken
+                // over: the proof's -10 must not make it a second look).
+                Add(report, parts >= 3 ? 60 : parts >= 2 ? 50 : 25, "advance-fee-fraud", why);
             }
         }
     }

@@ -321,6 +321,16 @@ documents, not multi-gigabyte exports.
 URI that callers would enumerate and write through, which no single filesystem
 path can stand in for.
 
+### Opening a web address: `OpenURL`
+
+`OpenURL` hands an `http`/`https` address to the browser the user chose: the
+activity's `openUrl` starts an `ACTION_VIEW` intent in the `BROWSABLE`
+category on the Java UI thread. Bytes outside ASCII are percent-encoded on
+the way (`Uri.parse` takes a URI, not an IRI). Without `UltraCanvasActivity`,
+or with no browser installed, nothing opens and the reason is in logcat
+(`UltraCanvas` tag). An address that starts with `-` or holds a control
+character is refused before it gets that far, as on every platform.
+
 ## Touch input
 
 Every finger is delivered as `TouchStart` / `TouchMove` / `TouchEnd`, carrying
@@ -396,6 +406,16 @@ lands on it and may hand it to another field when the finger lifts (a form's
 **Next**). Hidden in between and asked for again a moment later, the keyboard
 went and stayed gone; now the tap's release decides, so the keyboard stays up
 for the field the button focused, and goes when it focused none.
+
+A tap on the field that already has the caret asks for the keyboard again
+while it is down (`ShowKeyboardForTapOnCaret`), as an Android text box does.
+Put away with the back button, the keyboard otherwise stayed away for as long
+as that field kept the caret: the caret's owner did not change, so
+`onTextEditingChanged` never fired. The check runs at the next loop turn, once
+the framework has handled the tap; a tap counts when the finger lifts within
+the double-tap distance of where it landed, on the caret's owner or on a part
+of it (`UltraCanvasCaret::GetOwner()`). A tap anywhere else leaves the
+keyboard down.
 
 **With `UltraCanvasActivity`** the keyboard is raised against an invisible,
 focusable input view that supplies a real `InputConnection`. That binding is

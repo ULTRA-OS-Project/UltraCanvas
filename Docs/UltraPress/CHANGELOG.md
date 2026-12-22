@@ -1,3 +1,10 @@
+#### 2026-12-17 *0.8.18*
+- **The editor opens where the start window is.** A site chosen in the start
+  window opened the editor on the primary monitor (Windows, macOS) even when
+  the start window had been moved to another; it now opens on the start
+  window's monitor. Opened from the command line, the system places it as
+  before.
+
 #### 2026-12-16 *0.8.17*
 - **UltraPress speaks all 30 languages.** Its 255 texts had no translation
   in any language, so the whole program was English everywhere. All are

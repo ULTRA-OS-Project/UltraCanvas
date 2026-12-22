@@ -1,10 +1,13 @@
 // core/UltraCanvasUtils.h
 // Utils
+// Version: 1.3.0 - OpenURL: the address as xdg-open's / open's own argument (LaunchDetachedProcess), not
+//                  through a shell; an address starting with '-' or holding a control character refused;
+//                  Android through OpenURLAndroid
 // Version: 1.2.0 - LaunchDetachedProcess with an environment for the started program
 // Version: 1.1.0 - UltraCanvas_LibraryVersion(): the version, with C linkage
 // Version: 1.0.1 - NormalizePath: a '\' at the end is a separator only on Windows
 // Version: 1.0.0
-// Last Modified: 2026-10-25
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #if defined(_WIN32) || defined(_WIN64)
@@ -42,6 +45,7 @@
 #endif
 
 #include "UltraCanvasUtils.h"
+#include <algorithm>
 #include <sstream>
 #include <filesystem>
 #include <fstream>
@@ -500,25 +504,42 @@ namespace UltraCanvas {
     }
 
     void OpenURL(const std::string& url) {
+        // An address is often someone else's text - a link in a message. One
+        // that starts with '-' would be taken for an option by the program
+        // that opens it, and one with a control character is no address.
+        if (url.empty() || url[0] == '-' ||
+            std::any_of(url.begin(), url.end(), [](unsigned char c) { return c < 0x20 || c == 0x7f; })) {
+            debugOutput << "UltraCanvas: OpenURL refused an address that is not one" << std::endl;
+            return;
+        }
 #if defined(_WIN32) || defined(_WIN64)
         ShellExecuteW(nullptr, L"open", Utf8ToWide(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 #elif defined(ULTRACANVAS_IOS)
         // system() does not exist on iOS: UIApplication opens it
         // (OS/iOS/UltraCanvasiOSApplication.mm).
         OpenURLiOS(url);
-#elif defined(__APPLE__)
-        system(("open \"" + url + "\"").c_str());
 #elif defined(__ANDROID__)
-        // Needs a JNI ACTION_VIEW Intent bridge (later phase); system() and
-        // xdg-open do not exist inside an Android app sandbox.
-        debugOutput << "UltraCanvas: OpenURL not implemented on Android: " << url << std::endl;
+        // No processes to start in an app's sandbox: an ACTION_VIEW intent,
+        // through the activity (OS/Android/UltraCanvasAndroidApplication.cpp).
+        OpenURLAndroid(url);
 #elif defined(__EMSCRIPTEN__)
         // No processes in the browser sandbox (system() fails with ENOSYS);
         // a new tab is the browser's "open URL". Popup blockers may refuse it
         // outside a user gesture, which is when apps call this anyway.
         EM_ASM({ window.open(UTF8ToString($0), '_blank', 'noopener'); }, url.c_str());
 #else
-        system(("xdg-open \"" + url + "\"").c_str());
+        // The address as the opener's own argument, never through a shell:
+        // system("xdg-open \"" + url + "\"") ran whatever a "$(...)" or a
+        // quote in the address said.
+#if defined(__APPLE__)
+        const char* opener = "open";
+#else
+        const char* opener = "xdg-open";
+#endif
+        std::string error;
+        if (!LaunchDetachedProcess({opener, url}, "", error)) {
+            debugOutput << "UltraCanvas: OpenURL could not start " << opener << ": " << error << std::endl;
+        }
 #endif
     }
 

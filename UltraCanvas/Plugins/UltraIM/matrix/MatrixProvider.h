@@ -10,6 +10,7 @@
 // are fetched as the message arrives, the rest when asked for, and a local
 // file is uploaded as a photo, a video or a file - encrypted (AES-256-CTR,
 // the m.file format) in an encrypted room.
+// Version: 0.2.8 - reactions: Room::reactions (the m.reaction events seen), ApplyReaction, ReactionsOn
 // Version: 0.2.7 - the pictures: a room's (m.room.avatar) and its members' (m.room.member avatar_url),
 //                  fetched as small thumbnails, on the conversations, contacts and messages
 // Version: 0.2.6 - TransferProgress while a file uploads to or downloads from the content repository
@@ -19,7 +20,7 @@
 // Version: 0.2.2 - preview pictures sent along; SetCreateEncrypted (tests)
 // Version: 0.2.1 - attachments: downloaded (plain and encrypted), SendImage / SendVideo / SendFile
 // Version: 0.2.0
-// Last Modified: 2026-10-29
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -169,6 +170,16 @@ private:
         int unread = 0;
         std::map<std::string, std::string> receipts;   // user -> event read up to
         std::set<std::string> typing;
+        // The m.reaction events seen, oldest first: each its own event id,
+        // the message it is on and its key (the emoji). A message's
+        // reactions are counted from them (ReactionsOn); a redaction of one
+        // takes it away.
+        struct Reaction {
+            std::string eventId;
+            std::string target;
+            std::string key;
+        };
+        std::vector<Reaction> reactions;
     };
 
     // The files behind a message's attachment: the content's mxc URL and
@@ -229,6 +240,12 @@ private:
     bool ApplyEvent(Room& room, const UltraCanvas::JSONValue& event, bool live, std::vector<UltraIMEvent>& events);
     void ApplyState(Room& room, const UltraCanvas::JSONValue& event);
     bool MessageFrom(const Room& room, const UltraCanvas::JSONValue& event, UltraIMMessage& out) const;
+    // Mutex held: an m.reaction kept (once), and the message it is on, when
+    // the room holds it, told of its reactions anew (a MessageUpdate when live).
+    void ApplyReaction(Room& room, const UltraCanvas::JSONValue& event, bool live, std::vector<UltraIMEvent>& events);
+    // A message's reactions from the m.reaction events seen: each key with
+    // how many sent it, the most sent first.
+    std::vector<std::pair<std::string, int>> ReactionsOn(const Room& room, const std::string& eventId) const;
     void ApplyReceipts(Room& room, const UltraCanvas::JSONValue& content, std::vector<UltraIMEvent>& events);
 
     // ---- mutex held -------------------------------------------------------------

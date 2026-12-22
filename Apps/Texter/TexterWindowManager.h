@@ -4,6 +4,8 @@
 // one, the last window worked in), and the files a later start hands over.
 // Its own header so that a host carrying Texter in its process (MobilePC,
 // Apps/MobilePC/MobilePCHostedApps.cpp) keeps the windows as main() does.
+// Version: 1.2.0 - the tab list order and the dark document background changed in one window
+//                  reach the others at once (onSharedSettingsChanged)
 // Version: 1.1.0 - LineCountOf: the lines of a file open in any of the windows
 // Version: 1.0.3 - the drop point's conversion and the test for a window's content are the
 //                  editor's (ScreenPointFromEvent, ContentContainsScreenPoint): the editor
@@ -14,7 +16,7 @@
 //                  dropped on no window opens at the drop point
 // Version: 1.0.1 - FindEditorAtScreenPoint measures from the window's content, not its frame
 // Version: 1.0.0 - out of main.cpp, unchanged
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -70,6 +72,14 @@ private:
 
         // View > Theme writes Appearance.conf and the theme follows: every
         // window takes it from the theme itself, so there is nothing to sync.
+
+        // View > Tab List Order and Dark Mode: Document Background are the
+        // program's, not the window's: the others take them at once.
+        editorPtr->onSharedSettingsChanged = [this, editorPtr]() {
+            for (auto& ed : editors) {
+                if (ed.get() != editorPtr) ed->ApplySharedSettings(editorPtr->GetConfig());
+            }
+        };
 
         // Focus: remember the window the user works in
         editorPtr->onWindowFocus = [this, weakEditor]() {

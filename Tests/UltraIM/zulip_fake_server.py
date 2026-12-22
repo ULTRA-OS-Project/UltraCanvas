@@ -3,7 +3,8 @@
 v1 the UltraIM Zulip provider uses - the API key fetched with a password, the
 account and the people, one stream everyone is subscribed to ("general", id
 1) and its topics, direct and group direct messages, messages sent, read
-(with a narrow and an anchor), edited, deleted and flagged read, topics
+(with a narrow and an anchor), edited, deleted and flagged read, reacted to
+(POST / DELETE /api/v1/messages/<id>/reactions, "reaction" events), topics
 muted, uploads, typing notifications (POST /api/v1/typing, delivered as
 "typing" events to every queue of the people in it - the typist's own too,
 as Zulip does, so a client must leave its own out), and the event queue with
@@ -51,6 +52,11 @@ TYPING_SENT = {}       # user id -> typing notifications sent
 POLL_SECONDS = 10.0
 
 
+# The codes of the emoji names a test reacts with, as Zulip knows them.
+EMOJI_CODES = {"thumbs_up": "1f44d", "+1": "1f44d", "heart": "2764", "tada": "1f389", "octopus": "1f419",
+               "flag_us": "1f1fa-1f1f8"}
+
+
 def user_by_email(email):
     for u in USERS.values():
         if u["email"].lower() == email.lower():
@@ -89,6 +95,9 @@ def message_json(m, uid, apply_markdown=False):
         out["stream_id"] = m["stream_id"]
     if m.get("last_edit_timestamp"):
         out["last_edit_timestamp"] = m["last_edit_timestamp"]
+    out["reactions"] = [dict(r, user={"id": r["user_id"], "email": USERS[r["user_id"]]["email"],
+                                      "full_name": USERS[r["user_id"]]["full_name"]})
+                        for r in m.get("_reactions", [])]
     return out
 
 
@@ -396,6 +405,35 @@ class Handler(BaseHTTPRequestHandler):
                     event.update({"stream_id": msg["stream_id"], "topic": msg["subject"]})
                 push(readers_of(msg), event)
                 return self.success()
+
+        # Reactions: one per person and emoji, told to everyone who sees the
+        # message ("reaction" events, op add / remove).
+        m = re.match(r"^/api/v1/messages/(\d+)/reactions$", path)
+        if m and method in ("POST", "DELETE"):
+            msg = MESSAGES.get(int(m.group(1)))
+            if not msg or not can_see(msg, uid):
+                return self.error(400, "Invalid message(s)", "BAD_REQUEST")
+            name = f.get("emoji_name", "")
+            kind = f.get("reaction_type", "unicode_emoji")
+            code = f.get("emoji_code", "") or EMOJI_CODES.get(name, "")
+            if not name or not code:
+                return self.error(400, "Emoji '%s' does not exist" % name)
+            reactions = msg.setdefault("_reactions", [])
+            mine = [r for r in reactions if r["user_id"] == uid and r["emoji_code"] == code and r["reaction_type"] == kind]
+            if method == "POST" and mine:
+                return self.error(400, "Reaction already exists.", "REACTION_ALREADY_EXISTS")
+            if method == "DELETE" and not mine:
+                return self.error(400, "Reaction doesn't exist.", "REACTION_DOES_NOT_EXIST")
+            reaction = {"emoji_name": name, "emoji_code": code, "reaction_type": kind, "user_id": uid}
+            if method == "POST":
+                reactions.append(reaction)
+            else:
+                reactions.remove(mine[0])
+            push(readers_of(msg), dict(reaction, type="reaction", op="add" if method == "POST" else "remove",
+                                       message_id=msg["id"],
+                                       user={"user_id": uid, "email": USERS[uid]["email"],
+                                             "full_name": USERS[uid]["full_name"]}))
+            return self.success()
 
         # Typing: to the people of a direct chat (the typist too), or to a
         # stream's subscribers. "direct" since Zulip 7 ("private" before);

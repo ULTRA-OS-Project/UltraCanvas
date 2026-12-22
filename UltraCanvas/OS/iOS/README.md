@@ -90,9 +90,10 @@ for the files below, and a `.zip` among them once more for the `.app`.
 Each holds three apps: DemoApp (`UltraCanvasDemo`), UltraFiler
 (`UltraFiler`) and ChatCube (`ChatCube`). The names below are DemoApp's. The
 other two apps' files are named the same way with their own name in front, and
-their bundle identifiers end in their name (`UltraFiler-simulator-arm64.zip`,
+their bundle identifiers end in their name - ChatCube's in lower case, as
+its App Store Connect record has it (`UltraFiler-simulator-arm64.zip`,
 `UltraFiler-development.ipa`, `org.ultraos.UltraFiler`; `ChatCube-development.ipa`,
-`org.ultraos.ChatCube`). ChatCube, too, is for iPhone and iPad, with a phone
+`org.ultraos.chatcube`). ChatCube, too, is for iPhone and iPad, with a phone
 layout on an iPhone: `Apps/ChatCube/ios/README.md`.
 
 | Artifact | Holds | For |

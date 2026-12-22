@@ -17,7 +17,9 @@ attaches the same archives to a GitHub release. Linux x86_64 and arm64,
 Windows x86_64 and macOS arm64 are in every release; Windows arm64 in a
 release dispatched by the changelog fold (nearly all of them - not one made
 by a plain push to `main`); macOS x86_64 (Intel) only when a release is
-dispatched with the Build workflow's `intel` input, so most releases do not
+dispatched with the Build workflow's `intel` input, or added to a release
+afterwards by a Build dispatch with `release` and `macos-intel` set (that
+row alone, its archives put beside the others), so most releases do not
 carry it:
 
 | Artifact | Contents |
@@ -57,7 +59,13 @@ other settings. The *SDK website check* workflow
 tests those settings without a release: it logs in, writes, renames and
 removes a probe file in the directory. Run with a version in its `latest`
 input, it sets `LATEST` to that version instead, after checking that the
-version's `SHA256SUMS` is there. Each version of `main` also has a GitHub release tagged
+version's `SHA256SUMS` is there. The same job puts UltraMail's Windows
+installer on the server for its download page, under UltraMail's own version
+(`scripts/upload-sdk-website.sh --app UltraMail`): `apps/UltraMail/<version>/`
+with a `SHA256SUMS`, and the newest under a name that never changes,
+`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`,
+signed by the `sign-ultramail` job once Azure Artifact Signing is set up
+(`Docs/GettingStarted.md`, Windows). Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the
 version's changelog section as its notes), and the archives are its assets at

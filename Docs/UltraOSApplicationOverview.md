@@ -511,7 +511,7 @@ file for manual upload; the ERiC library is not included.
 **Purpose:** the ULTRA OS app store: lists the UltraCanvas applications
 from a signed catalog, installs the build for the machine with the shared
 libraries it needs, keeps everything up to date and removes it again. One
-program, `ultrastore`: the window when started plainly, the commands when
+program, `UltraStore`: the window when started plainly, the commands when
 given one.
 
 **Capabilities:**

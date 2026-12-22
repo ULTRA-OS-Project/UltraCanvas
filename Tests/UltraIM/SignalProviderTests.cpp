@@ -21,11 +21,12 @@
 // be started again (no Java any more): the state says why, once, while the
 // tries go on, and it is back once it can be started. Skips without python3,
 // unless ULTRAIM_TEST_SIGNAL_REQUIRED is set.
+// Version: 0.1.4 - reactions from the phones: one per person, a new one in place of the last, taken back
 // Version: 0.1.3 - a daemon that cannot be started again
 // Version: 0.1.2 - the proxy setting and the provider's own daemon
 // Version: 0.1.1 - a receipt quicker than the send's answer (/_test/send_delay) still gives the tick
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "SignalProvider.h"
@@ -518,6 +519,38 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
     CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& x) {
         return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == helloId && x.message.isEdited;
     }));
+
+    // ---- reactions, left on the phones: one per person on a message, a new one
+    // taking the place of the last, and taken back -------------------------------
+    {
+        const std::string thumbs = "\xF0\x9F\x91\x8D", heart = "\xE2\x9D\xA4\xEF\xB8\x8F";
+        const std::string at = helloId.substr(helloId.rfind('|') + 1);
+        const auto react = [&](const std::string& from, const std::string& to, const std::string& emoji,
+                               bool remove) {
+            int status = 0;
+            PostTest(url, "/_test/phone_react",
+                     Object({{"from", from}, {"to", to}, {"emoji", emoji}, {"targetAuthor", kAlice},
+                             {"targetTimestamp", at}, {"remove", remove ? "1" : ""}}),
+                     &status);
+            CHECK(status == 200);
+        };
+        const auto both = [&](const std::vector<std::pair<std::string, int>>& expected) {
+            for (Events* events : {&aliceEvents, &bobEvents}) {
+                CHECK(events->WaitFor([&](const UltraIMEvent& x) {
+                    return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == helloId &&
+                           x.message.reactions == expected;
+                }));
+            }
+        };
+        react(kBob, kAlice, thumbs, false);
+        both({{thumbs, 1}});
+        react(kAlice, kBob, heart, false);
+        both({{thumbs, 1}, {heart, 1}});
+        react(kBob, kAlice, heart, false);         // Bob's thumbs become a heart
+        both({{heart, 2}});
+        react(kAlice, kBob, heart, true);
+        both({{heart, 1}});
+    }
 
     // ---- a remote delete -------------------------------------------------------------
     options.clientMessageId = "c-oops";

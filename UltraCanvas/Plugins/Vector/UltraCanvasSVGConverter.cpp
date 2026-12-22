@@ -9,6 +9,9 @@
 // importer parses with tinyxml2 and leans on the storage utilities
 // (ParsePathString, ParseColorString, ParseTransformString), and applies
 // <style> sheets through the HTMLReader's CSS parser.
+// Version: 1.11.0 - paint set on the <svg> element (fill, stroke, stroke-width, ...) reaches its
+//                   shapes, and each stroke property is inherited on its own (an icon's lines
+//                   were filled black, not stroked, and a one-segment line vanished)
 // Version: 1.10.0 - a ClipView written as a <clipPath> of its keyholes and a group clipped to it
 //                   (it was left out: a cropped picture vanished from the SVG)
 // Version: 1.9.0 - a pattern drawn once (PatternData::Extend NoExtend / Pad) written as one tile
@@ -27,7 +30,7 @@
 // Version: 1.2.0 - <style> sheets: class/id/type/descendant selectors cascade
 //                  with presentation attributes and style="" (SVG 2 order)
 // Version: 1.1.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorConverter.h"
@@ -1007,6 +1010,43 @@ private:
 
 // ===== READER =====
 
+// The stroke properties an element sets itself. SVG inherits each of
+// them on its own - a path may set only stroke-width and draw in the
+// stroke of its group, or set only stroke and keep the group's width -
+// while StrokeData holds them together, with defaults for what is unset.
+// So what an element sets is kept here and laid over what it inherits.
+struct OwnStroke {
+    std::optional<float> Width, MiterLimit, Opacity;
+    std::optional<double> DashOffset;
+    std::optional<StrokeLineCap> LineCap;
+    std::optional<StrokeLineJoin> LineJoin;
+    std::optional<std::vector<double>> DashArray;
+    bool Paint = false;   // stroke="<paint>" itself (the stroke is its own)
+
+    bool Any() const {
+        return Paint || Width || MiterLimit || Opacity || DashOffset || LineCap || LineJoin || DashArray;
+    }
+    // `over`'s properties replace these.
+    void Merge(const OwnStroke& over) {
+        if (over.Width) Width = over.Width;
+        if (over.MiterLimit) MiterLimit = over.MiterLimit;
+        if (over.Opacity) Opacity = over.Opacity;
+        if (over.DashOffset) DashOffset = over.DashOffset;
+        if (over.LineCap) LineCap = over.LineCap;
+        if (over.LineJoin) LineJoin = over.LineJoin;
+        if (over.DashArray) DashArray = over.DashArray;
+    }
+    void LayOver(StrokeData& st) const {
+        if (Width) st.Width = *Width;
+        if (MiterLimit) st.MiterLimit = *MiterLimit;
+        if (Opacity) st.Opacity = *Opacity;
+        if (DashOffset) st.DashOffset = *DashOffset;
+        if (LineCap) st.LineCap = *LineCap;
+        if (LineJoin) st.LineJoin = *LineJoin;
+        if (DashArray) st.DashArray = *DashArray;
+    }
+};
+
 class SvgReader {
 public:
     explicit SvgReader(std::function<void(const std::string&)> warnFn)
@@ -1084,19 +1124,25 @@ public:
                 auto g = std::dynamic_pointer_cast<VectorGroup>(ParseShape(child, *doc));
                 if (!g) continue;
                 auto layer = std::make_shared<VectorLayer>();
+                Unstyled(*layer);
                 layer->Name = g->Id;
                 layer->Style = g->Style;
                 layer->Transform = g->Transform;
                 layer->Visible = g->Style.Display && g->Style.Visible;
                 layer->Children = std::move(g->Children);
-                // SVG's default fill is black; it starts at the layer root
-                // and ResolveInheritedPaint hands it down.
-                if (!layer->Style.Fill) layer->Style.Fill = Color(0, 0, 0, 255);
+                // What the <g> set itself is now the layer's: its own stroke
+                // properties, and a stroke="none" that keeps it from taking
+                // the <svg>'s.
+                if (strokeNone.erase(g.get())) strokeNone.insert(layer.get());
+                if (auto own = ownStroke.find(g.get()); own != ownStroke.end()) {
+                    ownStroke[layer.get()] = own->second;
+                    ownStroke.erase(own);
+                }
                 doc->Layers.push_back(layer);
             }
         } else {
             auto layer = doc->AddLayer("Layer 1");
-            layer->Style.Fill = Color(0, 0, 0, 255);
+            Unstyled(*layer);
             for (const tinyxml2::XMLElement* child = svg->FirstChildElement();
                  child; child = child->NextSiblingElement()) {
                 ParseNode(child, *doc, layer.get());
@@ -1142,6 +1188,7 @@ public:
             layer->Transform.reset();
             if (m.IsIdentity() || layer->Children.empty()) continue;
             auto content = std::make_shared<VectorGroup>();
+            Unstyled(*content);
             content->Transform = m;
             layer->AddChild(content);
             for (auto& child : layer->Children) {
@@ -1152,10 +1199,20 @@ public:
 
         // The renderer draws each element with its own style only - an unset
         // fill draws nothing - so the fill and stroke SVG inherits from the
-        // enclosing <g> elements (and the black default) are written into
-        // every element that does not set its own.
+        // enclosing <g> elements, the <svg> element itself and the black
+        // default are written into every element that does not set its own.
+        // An icon sets its paint on the <svg> (fill="none" stroke="#2b2b2b"
+        // stroke-width="2"); read only from the <g>s, its lines were filled
+        // black instead of stroked, and a single straight segment - which
+        // has no area to fill - vanished.
+        auto root = std::make_shared<VectorGroup>();
+        ApplyStyle(svg, *root);
+        const std::optional<FillData> rootFill = root->Style.Fill ? root->Style.Fill
+                                                                  : FillData(Color(0, 0, 0, 255));
+        const OwnStroke rootStroke = TakeOwnStroke(*root);
+        strokeNone.erase(root.get());
         for (auto& layer : doc->Layers) {
-            if (layer) ResolveInheritedPaint(*layer, layer->Style.Fill, layer->Style.Stroke);
+            if (layer) ResolveInheritedPaint(*layer, rootFill, root->Style.Stroke, rootStroke);
         }
         const std::optional<FillData> black = FillData(Color(0, 0, 0, 255));
         for (auto& [id, def] : doc->Definitions) {
@@ -1167,16 +1224,50 @@ public:
     // Hands the inherited fill and stroke down the tree. An element keeps
     // what it sets itself, including an explicit "none" (a monostate fill,
     // or a stroke recorded in strokeNone), and passes its resolved paint on
-    // to its own children.
+    // to its own children. `inherited` is the stroke properties set on the
+    // way down, which a stroke of the element's own takes where it sets
+    // none of its own.
     void ResolveInheritedPaint(VectorElement& e, const std::optional<FillData>& fill,
-                               const std::optional<StrokeData>& stroke) {
+                               const std::optional<StrokeData>& stroke,
+                               const OwnStroke& inherited = OwnStroke()) {
         if (!e.Style.Fill && fill) e.Style.Fill = fill;
-        if (!e.Style.Stroke && stroke && !strokeNone.count(&e)) e.Style.Stroke = stroke;
+        // A marker's content inherits from the marker, not from the shape
+        // it is drawn on.
+        OwnStroke props = strokeRoots.count(&e) ? OwnStroke() : inherited;
+        const auto own = ownStroke.find(&e);
+        if (own != ownStroke.end()) props.Merge(own->second);
+        if (!e.Style.Stroke && stroke && !strokeNone.count(&e)) {
+            e.Style.Stroke = stroke;
+            props.LayOver(*e.Style.Stroke);
+        } else if (e.Style.Stroke && own != ownStroke.end() && own->second.Paint) {
+            props.LayOver(*e.Style.Stroke);
+        }
         if (auto* g = dynamic_cast<VectorGroup*>(&e)) {
             for (auto& child : g->Children) {
-                if (child) ResolveInheritedPaint(*child, e.Style.Fill, e.Style.Stroke);
+                if (child) ResolveInheritedPaint(*child, e.Style.Fill, e.Style.Stroke, props);
             }
         }
+    }
+
+    // The records are keyed by address, and an element read and dropped
+    // (a definition, a frame) frees one for the next: an element made here
+    // rather than read starts with none.
+    void Unstyled(const VectorElement& e) {
+        strokeNone.erase(&e);
+        ownStroke.erase(&e);
+        strokeRoots.erase(&e);
+    }
+
+    // What `e` set of its stroke properties, taken out of the record (for an
+    // element that is not drawn: the <svg> root, a frame read for its id).
+    OwnStroke TakeOwnStroke(const VectorElement& e) {
+        OwnStroke out;
+        auto it = ownStroke.find(&e);
+        if (it != ownStroke.end()) {
+            out = it->second;
+            ownStroke.erase(it);
+        }
+        return out;
     }
 
     static bool IsNonDrawable(const tinyxml2::XMLElement* e) {
@@ -1212,6 +1303,10 @@ private:
     // Elements that say stroke="none" themselves: they must not inherit a
     // group's stroke, and an unset Stroke cannot tell the two apart.
     std::set<const VectorElement*> strokeNone;
+    // The stroke properties each element sets itself (see OwnStroke), and
+    // the elements whose content inherits none from above (a marker's).
+    std::map<const VectorElement*, OwnStroke> ownStroke;
+    std::set<const VectorElement*> strokeRoots;
     // <marker> elements by id; the ones being drawn right now (a marker whose
     // content uses itself would never end); the viewport clip made for each;
     // what context-fill / context-stroke stand for while one is drawn; and
@@ -1589,28 +1684,49 @@ private:
         const std::string strokeVal = prop("stroke");
         if (strokeVal.empty() || strokeVal == "none" || strokeVal == "inherit") return false;
         if (auto p = ParsePaint(strokeVal)) st.Fill = *p;
-        const std::string sw = prop("stroke-width");
-        if (!sw.empty()) st.Width = static_cast<float>(ParseLength(sw.c_str(), 1.0));
-        const std::string cap = prop("stroke-linecap");
-        if (cap == "round") st.LineCap = StrokeLineCap::Round;
-        else if (cap == "square") st.LineCap = StrokeLineCap::Square;
-        const std::string join = prop("stroke-linejoin");
-        if (join == "round") st.LineJoin = StrokeLineJoin::Round;
-        else if (join == "bevel") st.LineJoin = StrokeLineJoin::Bevel;
-        const std::string ml = prop("stroke-miterlimit");
-        if (!ml.empty()) TryParseFloat(ml, st.MiterLimit);
-        std::string dash = prop("stroke-dasharray");
-        if (!dash.empty() && dash != "none") {
+        ReadOwnStroke(prop).LayOver(st);
+        return true;
+    }
+
+    // The stroke properties other than the paint that `prop` answers, each
+    // only when it is set ("inherit" is unset: the value comes from above).
+    OwnStroke ReadOwnStroke(const std::function<std::string(const char*)>& prop) {
+        OwnStroke own;
+        auto set = [&](const char* name) {
+            std::string v = prop(name);
+            return v == "inherit" ? std::string() : v;
+        };
+        const std::string sw = set("stroke-width");
+        if (!sw.empty()) own.Width = static_cast<float>(ParseLength(sw.c_str(), 1.0));
+        const std::string cap = set("stroke-linecap");
+        if (cap == "round") own.LineCap = StrokeLineCap::Round;
+        else if (cap == "square") own.LineCap = StrokeLineCap::Square;
+        else if (cap == "butt") own.LineCap = StrokeLineCap::Butt;
+        const std::string join = set("stroke-linejoin");
+        if (join == "round") own.LineJoin = StrokeLineJoin::Round;
+        else if (join == "bevel") own.LineJoin = StrokeLineJoin::Bevel;
+        else if (join == "miter") own.LineJoin = StrokeLineJoin::Miter;
+        const std::string ml = set("stroke-miterlimit");
+        float miter = 4.0f;
+        if (!ml.empty() && TryParseFloat(ml, miter)) own.MiterLimit = miter;
+        std::string dash = set("stroke-dasharray");
+        if (dash == "none") {
+            own.DashArray = std::vector<double>();
+        } else if (!dash.empty()) {
             for (char& ch : dash) if (ch == ',') ch = ' ';
             std::istringstream iss(dash);
             iss.imbue(std::locale::classic());   // `6.5 3.25`, not the host's
+            std::vector<double> pattern;
             double d;
-            while (iss >> d) st.DashArray.push_back(d);
+            while (iss >> d) pattern.push_back(d);
+            own.DashArray = std::move(pattern);
         }
-        const std::string doff = prop("stroke-dashoffset");
-        if (!doff.empty()) TryParseFloat(doff, st.DashOffset);
-        st.Opacity = ParseOpacity(prop("stroke-opacity"), 1.0f);
-        return true;
+        const std::string doff = set("stroke-dashoffset");
+        double offset = 0.0;
+        if (!doff.empty() && TryParseFloat(doff, offset)) own.DashOffset = offset;
+        const std::string op = set("stroke-opacity");
+        if (!op.empty()) own.Opacity = ParseOpacity(op, 1.0f);
+        return own;
     }
 
     void ApplyStyle(const tinyxml2::XMLElement* e, VectorElement& out) {
@@ -1628,13 +1744,19 @@ private:
         VectorStyle& s = out.Style;
         if (auto f = ParsePaint(Prop(e, "fill"))) s.Fill = *f;
         const std::string strokeVal = Prop(e, "stroke");
+        const auto prop = [&](const char* name) { return Prop(e, name); };
         StrokeData st;
-        if (ParseStroke([&](const char* name) { return Prop(e, name); }, st)) {
+        OwnStroke own = ReadOwnStroke(prop);
+        Unstyled(out);
+        if (ParseStroke(prop, st)) {
             s.Stroke = st;
+            own.Paint = true;
         } else if (strokeVal == "none") {
             s.Stroke.reset();
             strokeNone.insert(&out);
         }
+        if (own.Any()) ownStroke[&out] = own;
+        else ownStroke.erase(&out);
         // clip-path="url(#id)": the element is clipped to that <clipPath>.
         std::string clip = Prop(e, "clip-path");
         if (clip.rfind("url(#", 0) == 0) {
@@ -2111,6 +2233,7 @@ private:
         inst->Style.Display = true;   // display does not apply to <marker>
         if (!inst->Style.Fill) inst->Style.Fill = Color(0, 0, 0, 255);
         if (!inst->Style.Stroke) strokeNone.insert(inst.get());
+        strokeRoots.insert(inst.get());
 
         expandingMarkers.insert(m);
         const auto outerFill = contextFill, outerStroke = contextStroke;
@@ -2283,10 +2406,12 @@ private:
             ResolveInheritedPaint(*st.Brush->Stamp, FillData(Color(0, 0, 0, 255)), std::nullopt);
         }
         shape->Style.Stroke = st;
+        ownStroke.erase(shape.get());   // the stroke is the gallery's, whole
         // The group's own place and presence are the shape's.
         auto frame = std::make_shared<VectorGroup>();
         ApplyStyle(g, *frame);
         strokeNone.erase(frame.get());
+        TakeOwnStroke(*frame);
         shape->Id = frame->Id;
         shape->Classes = frame->Classes;
         shape->Transform = frame->Transform;

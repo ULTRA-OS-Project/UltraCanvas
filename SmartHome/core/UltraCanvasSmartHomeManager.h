@@ -8,7 +8,9 @@
 #include "UltraCanvasSmartHome.h"
 #include "SmartHomeAutomationEngine.h"
 #include "SmartHomeStore.h"
+#include "SmartHomePresenceHook.h"
 #include <deque>
+#include <memory>
 #include <set>
 #include <mutex>
 #include <thread>
@@ -69,6 +71,12 @@ public:
     bool IsProtocolAvailable(SmartHomeProtocolType type) const;
     std::vector<SmartHomeProtocolType> GetEnabledProtocols() const;
     std::vector<SmartHomeProtocolType> GetAvailableProtocols() const;
+    // A protocol's adapters and the one to use; the backend is started when
+    // it was not (SmartHomeAPI::SelectProtocolAdapter).
+    std::vector<std::string> GetProtocolAdapters(SmartHomeProtocolType type) const;
+    bool SelectProtocolAdapter(SmartHomeProtocolType type, const std::string& adapter);
+    // An installation's setup read from a file (SmartHomeAPI::ImportProtocolSetup).
+    bool ImportProtocolSetup(SmartHomeProtocolType type, const std::string& path, std::string* error);
     
     // ===== DEVICE REGISTRATION =====
     bool RegisterDevice(const std::string& deviceId, std::shared_ptr<ISmartHomeDevice> device,
@@ -96,6 +104,7 @@ public:
     void StopPairing();
     bool IsPairing() const { return pairing; }
     bool CommissionDevice(const std::string& setupCode);
+    bool ProvidePairingInput(const std::string& value);
     
     // ===== COMMAND PROCESSING =====
     bool QueueCommand(const SmartHomeCommand& command, 
@@ -137,6 +146,7 @@ public:
     void SetOnSensorRead(OnSensorRead callback) { SetPrimary(&SmartHomeListener::SensorRead, std::move(callback)); }
     void SetOnAutomationTrigger(OnAutomationTrigger callback) { SetPrimary(&SmartHomeListener::AutomationTrigger, std::move(callback)); }
     void SetOnSmartHomeError(OnSmartHomeError callback) { SetPrimary(&SmartHomeListener::Error, std::move(callback)); }
+    void SetOnPairingInput(OnPairingInput callback) { SetPrimary(&SmartHomeListener::PairingInput, std::move(callback)); }
 
     SmartHomeListenerId AddListener(SmartHomeListener listener);
     void RemoveListener(SmartHomeListenerId id);
@@ -148,6 +158,7 @@ public:
     void DispatchNetworkChange(const SmartHomeNetworkInfo& info);
     void DispatchPairingProgress(int progress, const std::string& status);
     void DispatchPairingComplete(bool success, const SmartHomeDeviceInfo& device);
+    bool DispatchPairingInput(const SmartHomePairingInput& request);   // false: nobody listens for one
     void DispatchSensorRead(const std::string& deviceId, const SmartHomeSensorReading& reading);
     void DispatchAutomationTrigger(const std::string& automationId);
     void DispatchError(int code, const std::string& message);
@@ -180,6 +191,38 @@ public:
     bool SetHomeLocation(double latitude, double longitude);
     bool GetHomeLocation(double& latitude, double& longitude) const;
     bool GetSunTimes(int64_t& sunrise, int64_t& sunset) const;
+    // Bindings and shared devices, through the devices' backend.
+    bool BindDevices(const std::string& sourceId, const std::string& targetId);
+    bool UnbindDevices(const std::string& sourceId, const std::string& targetId);
+    std::vector<std::string> GetBindings(const std::string& deviceId) const;
+    std::vector<SmartHomeDeviceController> GetDeviceControllers(const std::string& deviceId);
+    bool RemoveDeviceController(const std::string& deviceId, int index);
+    // A device's own settings, and a failed device's replacement, likewise.
+    std::vector<SmartHomeDeviceParameter> GetDeviceParameters(const std::string& deviceId) const;
+    bool RefreshDeviceParameters(const std::string& deviceId, int number);
+    bool SetDeviceParameter(const std::string& deviceId, int number, int64_t value);
+    bool IsReadingDeviceParameters(const std::string& deviceId) const;
+    bool IsDeviceFailed(const std::string& deviceId) const;
+    bool ReplaceFailedDevice(const std::string& deviceId);
+    // Every enabled backend's radio links, and asking them again.
+    std::vector<SmartHomeRadioLink> GetRadioLinks() const;
+    bool RefreshRadioLinks();
+    // The backend a device belongs to, or null.
+    std::shared_ptr<ISmartHomeProtocol> BackendOf(const std::string& deviceId) const;
+    // Who is home (SmartHomeAPI's PRESENCE section).
+    bool SetPersonPresence(const std::string& person, bool atHome);
+    bool SetPersonLocation(const std::string& person, double latitude, double longitude);
+    bool RemovePerson(const std::string& person);
+    std::vector<SmartHomePresence> GetPresence() const;
+    // Whether `person` is home; "" whether anyone is. nullopt when unknown.
+    std::optional<bool> IsHome(const std::string& person) const;
+    bool SetHomeRadius(double meters);
+    double GetHomeRadius() const;
+    // The presence hook (SmartHomeAPI's PRESENCE section).
+    bool StartPresenceHook(int port, const std::string& token, std::string* error);
+    void StopPresenceHook();
+    SmartHomePresenceHookStatus GetPresenceHookStatus() const;
+    bool GetPresenceHookSettings(int& port, std::string& token, bool& on) const;
     // A device attribute as the automation engine reads it (see
     // SmartHomeAutomation in UltraCanvasSmartHome.h for the names).
     std::optional<std::string> ReadDeviceAttribute(const std::string& deviceId,
@@ -203,6 +246,7 @@ public:
     int GetOfflineDeviceCount() const;
     
 private:
+    bool StartConfiguredProtocol(SmartHomeProtocolType type);
     SmartHomeManager();
     ~SmartHomeManager();
     SmartHomeManager(const SmartHomeManager&) = delete;
@@ -220,6 +264,11 @@ private:
     // Registers a device a backend reports, with the backend's device
     // object when it keeps one.
     void AdoptDevice(ISmartHomeProtocol* protocol, const SmartHomeDeviceInfo& info);
+    // On an update: a device the backend made its object for only now (a
+    // Zigbee device once its interview says what it is) gets it, and one
+    // the backend has in its paired list but never announced as joining
+    // (devices it brings back from its own saved list) is adopted.
+    void AttachDevice(ISmartHomeProtocol* protocol, const std::string& deviceId);
     // The person's name and room over the backend's, and the room resolved
     // to one of the home's (a room name seen for the first time becomes a
     // room). Called with no lock held.
@@ -238,6 +287,11 @@ private:
     void RecordReadings(const std::string& deviceId);
     void EnsureAutomationEngine();
     void WakeAutomations();
+    // A presence report: explicit (`atHome`) or from a position. Logs and
+    // fires the location automations when it is a change.
+    bool ReportPresence(const std::string& person, std::optional<bool> atHome,
+                        bool hasPosition, double latitude, double longitude);
+    void SavePresence();
     
     // State
     std::atomic<bool> initialized{false};
@@ -275,6 +329,7 @@ private:
     
     // Pairing state
     std::atomic<SmartHomeProtocolType> pairingProtocol;  // read on backend threads
+    std::atomic<SmartHomeProtocolType> inputProtocol{SmartHomeProtocolType::Unknown};   // who asked last
     int pairingTimeout;
 
     // The store, and what of it lives in memory
@@ -291,6 +346,18 @@ private:
     mutable std::mutex locationMutex;
     bool hasLocation = false;
     double homeLatitude = 0.0, homeLongitude = 0.0;
+    struct PersonState {
+        std::string name;                // as first reported
+        bool atHome = false;
+        int64_t since = 0;
+        bool hasPosition = false;
+        double latitude = 0.0, longitude = 0.0;
+    };
+    std::map<std::string, PersonState> people;                  // by lower-case name, under presenceMutex
+    double homeRadius = 100.0;                                  // under presenceMutex
+    mutable std::mutex presenceMutex;                           // after locationMutex, never before
+    std::unique_ptr<SmartHomePresenceHook> presenceHook;        // made at the first StartPresenceHook
+    mutable std::mutex hookMutex;                               // guards presenceHook (not what it reports)
     struct RecordedReading { float value = 0; bool triggered = false; uint64_t timeMs = 0; };
     std::map<std::string, RecordedReading> lastRecorded;        // under readingMutex
     std::mutex readingMutex;

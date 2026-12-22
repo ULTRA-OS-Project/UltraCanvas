@@ -27,6 +27,16 @@
 //   tls = verify-full
 //   read_only = false
 //
+//   [connection atlas]             # MongoDB: the Documents tab, in the browser too
+//   driver = mongodb
+//   host = cluster0.abcde.mongodb.net
+//   srv = true                     # a mongodb+srv:// address, as Atlas gives
+//   database = sample_mflix        # the one database the relay offers
+//   user = relay
+//   password_secret = atlas
+//   # also auth_source, auth_mechanism, replica_set, direct_connection,
+//   # tls_ca_file, app_name, connect_timeout (UltraDatabase's MongoDB driver)
+//
 //   [user anna]
 //   token_sha256 = 9f86d0...       # ultradbadmin-relay --hash-token
 //   email = anna@example.com       # signed in: the provider's verified email...
@@ -42,6 +52,7 @@
 //
 // A line is "key = value"; '#' and ';' start a comment; a value may not hold
 // a password - the vault does.
+// Version: 0.3.0 - MongoDB connections: srv, auth_source and the driver's other settings
 // Version: 0.2.0 - [signin], public_url, a user's email or subject; statement_timeout
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS

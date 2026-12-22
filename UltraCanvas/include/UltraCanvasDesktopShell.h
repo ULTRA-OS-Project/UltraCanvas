@@ -45,6 +45,10 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.25.0 - DesktopNoticeKind: a notice says whether its count is the publisher's own or a
+//                  total of other programs' (UltraNotifications'), which no taskbar button shows
+// Version: 1.24.0 - UltraCanvasLauncherCounts: the numbers other programs put on their icons
+//                  (com.canonical.Unity.LauncherEntry on Linux), for a taskbar to show
 // Version: 1.23.0 - CanReplaceSystemDesktop(Instead) is false on a Windows without a host for
 //                  its Store applications (Windows 10), and
 //                  GetSystemDesktopSwitchUnavailableReason(how) says so
@@ -104,6 +108,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -320,11 +325,21 @@ namespace UltraCanvas {
         std::string name;
     };
 
+    // What a notice's count is. A program's own (UltraMail's unread mail,
+    // ChatCube's unread messages) belongs on its taskbar button; a total of
+    // other programs' counts (UltraNotifications' unread notifications) does
+    // not - those programs show their own - only on an icon of its own.
+    enum class DesktopNoticeKind {
+        OwnCount,
+        TotalOfOthers
+    };
+
     struct DesktopNotice {
         std::string application;        // the publisher's name, as it was given
         int         count = 0;
         std::string text;               // optional: "14 unread, 3 today"
         int64_t     updatedUnixSeconds = 0;
+        DesktopNoticeKind kind = DesktopNoticeKind::OwnCount;   // a notice without one is OwnCount
     };
 
     class UltraCanvasDesktopShell {
@@ -671,9 +686,12 @@ namespace UltraCanvas {
         // Publish `count` (and an optional line of text) under `application`.
         // Zero keeps the notice with a zero count, so a desktop can tell "no
         // mail" from "no mail client"; RemoveNotice withdraws it. Safe from
-        // any thread; the file is replaced atomically.
+        // any thread; the file is replaced atomically. `kind` says whether
+        // the count is the publisher's own or a total of other programs'
+        // (DesktopNoticeKind).
         static bool PublishNotice(const std::string& application, int count,
-                                  const std::string& text = "");
+                                  const std::string& text = "",
+                                  DesktopNoticeKind kind = DesktopNoticeKind::OwnCount);
         static bool RemoveNotice(const std::string& application);
         static std::vector<DesktopNotice> ReadNotices();
         static DesktopNotice ReadNotice(const std::string& application);
@@ -759,6 +777,56 @@ namespace UltraCanvas {
         std::atomic<bool> running{false};
         std::thread worker;
         PressedCallback callback;
+        struct Impl;
+        std::unique_ptr<Impl> impl;
+    };
+
+    // ===== THE NUMBERS PROGRAMS PUT ON THEIR ICONS =====
+    // What a program asks a panel or dock to show on its icon - the unread
+    // messages of ChatCube or Telegram, a download's count - for
+    // a taskbar that draws it. On Linux the programs send it as the signal
+    // com.canonical.Unity.LauncherEntry.Update on the session bus (the Unity
+    // launcher API, which UltraCanvasWindowBase::SetBadgeCount sends there
+    // too), naming themselves by their desktop entry; listening takes nothing
+    // from KDE's or GNOME's own panel, which hear the same signal. A
+    // program's number goes when the program leaves the bus.
+    //
+    //   UltraCanvasLauncherCounts counts;
+    //   counts.Start([this]() { countsDirty.store(true); });   // background thread!
+    //   ...
+    //   const int unread = counts.CountFor(window);   // DesktopWindowInfo, on the UI thread
+    //
+    // Start answers false, with the reason, without a session bus and where
+    // the platform has no such thing (Windows and macOS draw a program's
+    // number themselves). The callback runs on the listener's thread and
+    // must only hand the news over.
+    class UltraCanvasLauncherCounts {
+    public:
+        using ChangedCallback = std::function<void()>;
+
+        UltraCanvasLauncherCounts();
+        ~UltraCanvasLauncherCounts();
+
+        UltraCanvasLauncherCounts(const UltraCanvasLauncherCounts&) = delete;
+        UltraCanvasLauncherCounts& operator=(const UltraCanvasLauncherCounts&) = delete;
+
+        bool Start(ChangedCallback onChanged, std::string* error = nullptr);
+        // Joins the thread, so no callback runs after this returns. Safe twice.
+        void Stop();
+        bool IsRunning() const { return running.load(); }
+
+        // The numbers shown now, by desktop entry ("ChatCube.desktop",
+        // "org.telegram.desktop.desktop"); a hidden or zero count is left
+        // out. Any thread.
+        std::map<std::string, int> Counts() const;
+        // The number for a window's program, 0 for none: the entry named
+        // after its class or instance (WM_CLASS, any case, also as the last
+        // part of a reverse-DNS name), or the entry whose StartupWMClass= is
+        // its class. Reads desktop entries the first time a program is seen.
+        int CountFor(const DesktopWindowInfo& window) const;
+
+    private:
+        std::atomic<bool> running{false};
         struct Impl;
         std::unique_ptr<Impl> impl;
     };

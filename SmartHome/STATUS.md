@@ -7,8 +7,11 @@ working document: delete it once the module builds.
 
 **The module is in the build.** `BUILD_SMARTHOME` is ON by default and builds
 two targets: `SmartHome` (engine and facade) and `SmartHomeUI` (the widgets
-that have implementations). Every protocol backend is behind its own option and
-all of them are OFF, because none can compile until its vendor SDK is vendored.
+that have implementations). Every protocol backend is behind its own option.
+All five are ON (2026-12-14): none needs a third party. Matter's controller
+stack and crypto (`protocols/Matter/stack/`) and Thread's border-router
+discovery over mDNS (`protocols/Shared/`) are written in-tree, as Zigbee's
+ASH/EZSP and the Z-Wave Serial API are.
 `ULTRACANVAS_BUILD_SMARTHOME_TESTS=ON` adds the two test executables to ctest.
 
 ## Layout
@@ -204,9 +207,9 @@ scene activation goes to the event log (`GetEventLog`, `SetOnEvent`).
 `tests/AutomationTest.cpp` covers both on the simulated home with a clock of
 its own, and passed 40 runs in a row and under ThreadSanitizer.
 
-Still open: `location` triggers, the safety opt-in for automations that
-unlock, and the hub service that keeps automations running with no window
-open.
+Location triggers run since 2026-12-15 (presence, below). Still open: the
+safety opt-in for automations that unlock, and the hub service that keeps
+automations running with no window open.
 
 ### The home's rooms (2026-10-21)
 
@@ -247,13 +250,107 @@ this way and leave the slots to whoever else hosts them.
 `tests/ListenerTest.cpp` covers it, with removal raced against a
 notifying thread.
 
-### Known latent bug
+### The backends grown up (2026-12-15)
 
-`MatterProtocol::SubscribeAttribute` stores its callback in
-`attributeSubscriptions` but nothing ever invokes it — the map is only written
-and cleared. Attribute subscriptions will never fire until
-`OnAttributeChanged` dispatches to it. Left as-is: fixing it is behaviour, not
-integration.
+What each backend does beyond pairing and switching, and the module APIs
+that came with it:
+
+- **KNX** - group addresses become device objects (lights with dimming and
+  colour, blinds with slats, thermostats, sockets, fans, sensors), grouped
+  by ETS function or by name in English or German. ETS exports import
+  (group-address CSV and XML, `.knxproj` without a password) through
+  `SmartHomeAPI::ImportProtocolSetup`; a gateway the search does not find is
+  named with `SelectProtocolAdapter`. The tunnel was rebuilt to the
+  specification (sequence numbers, resend, L_Data.con, keep-alive and
+  reconnect). `tests/KNXGatewayTest.cpp` runs it against a simulated
+  gateway.
+- **Zigbee** - a ZCL attribute cache with reporting configured at
+  interview, device objects for lights, switches, blinds, thermostats,
+  locks and sensors, the node table saved per network; install codes
+  (CRC-16/X-25, the MMO hash) and `CommissionWithCode` / `CommissionWithQR`;
+  scenes stored on the devices; the neighbour and routing tables of the
+  coordinator and every router (`RefreshTopology`, `GetTopology` with real
+  parents, depths and link quality). `tests/ZigbeeNcpTest.cpp` runs it all
+  against a fake EZSP stick.
+- **Z-Wave** - thermostat fan mode and fan state
+  (`SmartHomeAPI::SetThermostatFanMode`), the thermostat's own list of
+  modes, `ReplaceFailedNode`, and every configuration parameter with its
+  name, help text, range and default (Configuration v3/v4 properties).
+- **Matter** - bindings: `BindDevices` writes the target's access list
+  (never without this controller's administrator entry) and then the
+  source's Binding list, and takes the first back when the second is
+  refused; `GetDeviceControllers` lists the apps a device is shared with
+  (its fabrics, read unfiltered) and `RemoveDeviceController` takes one
+  away. The test simulator enforces its access list, so the handshake test
+  shows the administrator entry being kept.
+- **Presence** - `SetPersonPresence`, `SetPersonLocation` (a geofence around
+  `SetHomeLocation`, `SetHomeRadius`), `GetPresence`, `IsAnyoneHome`;
+  `location` triggers (arrive, leave, firstArrive, lastLeave, for one person
+  or anyone) and the conditions "someone home", "nobody home", "<person> is
+  home / away". The store keeps who is home, not where anyone is.
+- **Bindings and shared devices on the facade** - `BindDevices`,
+  `UnbindDevices`, `GetBindings`, `GetDeviceControllers`,
+  `RemoveDeviceController`, routed to the device's backend.
+- **Device settings and failed devices on the facade** -
+  `GetDeviceParameters`, `RefreshDeviceParameters`, `SetDeviceParameter`,
+  `IsReadingDeviceParameters` (Z-Wave configuration parameters, 8-, 16- and
+  32-bit, unsigned ones above 2^31 too), `IsDeviceFailed` and
+  `ReplaceFailedDevice`. The capability tags `binding`, `controllers` and
+  `settings` say which device can do what. The simulated home does all of
+  it, and SmartHome Center's device page shows it (Linked devices, Shared
+  with, Device settings, and a banner to replace a device that stopped
+  answering).
+
+### Readings, the mesh and who is home (2026-12-15)
+
+- **A reading not reported yet is not 0.** `ISmartHomeDevice::HasReading`
+  (and `SmartHomeAPI::HasReading`, the thermostat state's
+  `HasCurrentTemperature` / `HasTargetTemperature` / `HasHumidity`, the
+  sensor reading's `HasValue`) says whether a device has reported a
+  temperature, set point, humidity, position, tilt or value. Every backend
+  answers it from what it holds: the Zigbee and Matter attribute caches, the
+  Z-Wave command-class values, the KNX group objects. An automation
+  condition on a reading not reported yet is false rather than a comparison
+  with 0, and the history skips it. The simulated home's replaced device
+  reports two seconds after joining, so the tests see both sides.
+- **The mesh as the routers measured it.** `SmartHomeAPI::GetRadioLinks` /
+  `RefreshRadioLinks`: who hears whom and how well (0-255), and who is whose
+  parent or child, from the neighbour tables (Zigbee `Mgmt_Lqi`, and the
+  simulated home's own). `SmartHomeNetworkTopology` draws them: this
+  computer's adapter, each device under its parent, link quality as colour
+  and figure; a radio with no tables keeps the guessed router links, drawn
+  grey. Its words can be translated (`SetWords`).
+- **Phones say who is home.** `SmartHomeAPI::StartPresenceHook` listens on
+  the home network for a shortcut opening `/presence?person=…&state=home`
+  and for OwnTracks posting to `/owntracks`; a token of at least 16
+  characters on every request (query, Basic sign-in or Bearer), 16 KB and
+  five seconds a connection, one connection at a time. Plain HTTP, for the
+  home network. `tests/PresenceHookTest.cpp` covers the request forms, the
+  token, the limits, a real connection on the loopback and the facade.
+  SmartHome Center's Settings page has a switch per person and turns the
+  hook on.
+
+Not done here: HTTPS for the hook (behind a reverse proxy it works now),
+OwnTracks' encrypted payloads (`_type: encrypted`, libsodium secretbox), and
+the link figures of Z-Wave (its routing table has no link quality) and
+Matter over Thread (the border router's `NeighborTable`).
+
+The `MatterProtocol::SubscribeAttribute` callbacks that were never called
+(noted here before) have been dispatched from `OnAttribute` since the Matter
+backend moved to the in-tree stack.
+
+Not built yet, each for a reason:
+
+| What | Why not yet |
+|---|---|
+| Zigbee OTA server (`StartOTAUpdate`) | needs image files from each maker and the OTA cluster's block server; nothing to test it against here |
+| Zigbee Touchlink, Green Power | Touchlink needs inter-PAN frames the EZSP layer does not send yet; Green Power needs a proxy table and a GP sink |
+| TI Z-Stack sticks | a second serial protocol (MT/ZNP) beside EZSP |
+| Z-Wave SmartStart, S2 multicast | SmartStart needs the provisioning list and the QR's DSK flow; multicast needs the MPAN state |
+| Z-Wave parameters above 255 by Bulk Get | Properties Get covers them one by one; Bulk Get is an optimisation |
+| KNX Secure, password-protected `.knxproj` | the AES-CCM secure sessions and the project's encrypted ZIP |
+| Thread commissioner, dataset, SRP | Thread devices are reached as Matter over the home's border router; a commissioner of our own is a separate stack |
+| Matter OTA provider, Bluetooth commissioning | an OTA provider serves images over BDX; BLE needs a platform Bluetooth layer the framework does not have |
 
 ## What is left
 
@@ -314,43 +411,107 @@ Xvfb (CI's Linux row has a step for it) and skips without a display.
 
 ### 2. Third-party dependencies — decided, not yet installed
 
-Every backend is OFF by default and each needs its vendor SDK. CMake now checks
-for them and fails at configure time naming what is missing, rather than letting
-the compiler emit a wall of missing-header errors:
+No backend needs a vendor SDK any more, and all five are ON. CMake keeps
+the check that names a missing one at configure time, for a backend that
+one day does:
 
 | Backend | Needs | Licence |
 |---|---|---|
-| Matter | connectedhomeip + mbedTLS | Apache 2 |
-| Thread | OpenThread + mbedTLS | BSD 3-Clause / Apache 2 |
-| Zigbee | Silicon Labs EZSP (libezsp) | vendor |
-| Z-Wave | OpenZWave 1.6 (`libopenzwave1.6-dev`) | **LGPL 2.1**, dynamic |
+| Matter | nothing — controller, PASE/CASE, Interaction Model and crypto in `protocols/Matter/stack/` | — |
+| Thread | nothing — border routers found over mDNS (`protocols/Shared/SmartHomeMdns.cpp`) | — |
+| Zigbee | nothing - ASH and EZSP in `protocols/Zigbee/ezsp/` | - |
+| Z-Wave | nothing — the Serial API in `protocols/ZWave/serialapi/` | — |
 | KNX | nothing — KNXnet/IP over sockets | — |
 
-**KNX and Z-Wave build today.** `-DULTRACANVAS_SMARTHOME_KNX=ON` compiles and
-links with no third party at all. `-DULTRACANVAS_SMARTHOME_ZWAVE=ON` compiles
-and links against OpenZWave 1.6 from `libopenzwave1.6-dev`, dynamically:
-`libsmarthome.a` carries 98 undefined `OpenZWave::` symbols, `ldd` on a linked
-binary lists `libopenzwave.so.1.6`, and no `OpenZWave::` symbol is defined in
-the binary itself. `tests/ZWaveLinkTest.cpp` runs under ctest whenever that
-backend is enabled.
+**KNX and Z-Wave build with no third party.** KNX speaks KNXnet/IP over
+sockets. Z-Wave (2026-12-14) no longer uses OpenZWave: the controller's Serial
+API is written in-tree in `protocols/ZWave/serialapi/` - frames and their
+ACK/NAK/CAN retransmission, the serial port (POSIX termios with `flock` and
+`TIOCEXCL`; Windows `CreateFileW` and the `SERIALCOMM` registry list), the
+controller's requests and callbacks, and the command classes a home uses
+(binary and multilevel switch, colour, binary and multilevel sensor, meter,
+notification, battery, door lock, thermostat mode / setpoint / state, wake-up,
+association, configuration, central scene; multi channel, supervision, CRC-16
+and multi command unwrapped). That removed the only LGPL component.
+`tests/ZWaveSerialTest.cpp` checks the byte layouts against the
+specifications and runs the whole backend against a fake controller on a
+pseudo terminal (POSIX only).
 
-Two macros gate the real code inside those backends and are easy to miss:
-`ULTRACANVAS_WITH_ZWAVE` and `ULTRACANVAS_WITH_EZSP`. Selecting a backend's
-source file is not enough — without its macro the file compiles into a shell
-that links successfully and does nothing. CMake defines both now; the symptom
-if it ever stops is a build that succeeds while `nm` shows no undefined
-`OpenZWave::` symbols at all.
+**Z-Wave does S0 and S2 security (2026-12-15).** A device that asks for keys
+when it joins gets them before it joins the home, on a thread of its own
+(`ZWaveProtocolSecurity.cpp`): S2 for one that lists Security 2 - KEX
+Get/Report/Set, an X25519 key exchange, the PIN for Authenticated and Access
+Control keys (asked through `SmartHomeAPI`'s pairing input, or given with
+`PairDevice(..., {{"pin", ...}})`), each granted key sent and proved, Transfer
+End - and S0 otherwise (the network key under the all-zero key, then
+verified). Then it is asked which classes it takes only encrypted; those
+commands go encrypted from then on, in S2 on a SPAN of the highest class it
+holds or in S0 with a fresh nonce each time, and a report of such a class
+that arrives in the clear is ignored. `security/` holds the layer: AES-CMAC,
+AES-OFB, the S0 MAC, X25519, the S2 key derivations and CTR_DRBG
+(`ZWaveSecurityCrypto`, on top of Matter's AES-CCM and random numbers), and
+`SecurityManager` - nonces, SPANs, the duplicate check, S0's two-frame
+messages. The network keys, and which node holds which and its DSK, are kept
+per network in `zwave-<home id>.keys` next to the home's data (owner-only;
+`SetSecurityStoragePath` / `SetUserPath` move it), written only once a device
+holds a key. `tests/ZWaveSecurityTest.cpp` checks the crypto against RFC 4493,
+RFC 7748 and values zwave-js makes from the same inputs (key derivations,
+nonces, whole S2 and S0 frames), the layer between two ends of its own, and
+the whole backend against a fake stick with locks that join as real ones do:
+S2 with the PIN asked for, S0, a wrong PIN; lock and unlock encrypted, a
+report in the clear refused, the keys read back after a restart. It runs clean
+under ThreadSanitizer, AddressSanitizer and UBSan, and SmartHome Center has
+added a fake S2 lock through its own PIN dialog and locked it. Not done:
+S2 multicast (MPAN), SmartStart (adding from a QR code before the device is
+powered), the controller joining another controller's network securely.
+Nothing has been tried against a real stick yet: the fake controller is all
+it has met.
+
+One macro gates the real code inside a backend and is easy to miss:
+`ULTRACANVAS_WITH_EZSP`. Selecting the backend's source file is not enough -
+without it the file compiles into a shell that links successfully and does
+nothing.
 
 **What each backend actually contains** (counted, not assumed — a backend can
 compile and link while calling nothing at all):
 
 | Backend | Lines | Real SDK calls | State |
 |---|---|---|---|
-| Z-Wave | 2209 | 162 × `OpenZWave::` | **builds and links**, dynamically |
+| Z-Wave | 3897 + 1220 + 868 | Serial API and S0/S2 written in-tree | **builds and links**; tested against a fake controller and fake locks |
 | KNX | 1994 | none needed — implements KNXnet/IP itself | **builds and links** |
-| Thread | 1816 | 80 × `ot*` | **builds and links** against a built OpenThread |
-| Matter | 1324 | the SDK's controller, IM and platform layers | **builds and links** against a built connectedhomeip |
+| Thread | 941 + 790 | mDNS / DNS-SD written in-tree | **builds and links**; lists border routers, their networks and state |
+| Matter | 2383 + 6511 | the whole controller written in-tree (+ 1337 lines of generated root certificates) | **builds and links**; tested end to end against matter.js and an in-process simulated device |
 | Zigbee | 2036 + 550 | ASH/EZSP written in-tree | **builds and links** |
+
+**Matter is written in-tree (2026-12-14).** The connectedhomeip build below
+is gone, and with it `scripts/package-chip.sh`, `tests/MatterLinkTest.cpp`
+and mbedTLS. `protocols/Matter/stack/` is a controller written from the
+specification: TLV, manual and QR setup codes, SPAKE2+ and PASE, Matter
+certificates and the controller's own fabric, CASE (Sigma1-3), message
+framing with MRP, the Interaction Model (read, subscribe, invoke, timed
+invoke, write) and on-network commissioning with device attestation: the
+DAC -> PAI -> PAA chain and the Certification Declaration are checked against
+the official trust store (`MatterTrustStoreData.cpp`, generated from
+connectedhomeip's `credentials/` by `scripts/generate_matter_trust_store.py`:
+the production PAAs and CD signers, and the CSA test roots, which make a
+device "Development" rather than "Certified"); a node keeps its level, and the
+controller can be told the lowest it accepts. Its crypto (`MatterCrypto.cpp`: SHA-256, HMAC, HKDF, PBKDF2,
+AES-CCM, P-256 ECDSA and ECDH) is checked against published vectors
+(`SmartHomeMatterCrypto`), the codecs and SPAKE2+ against values from
+matter.js (`SmartHomeMatterStack`). Against a matter.js light it
+commissions in about 2.5 s and then switches, subscribes, writes, reads,
+opens and closes a multi-admin pairing window, removes the device, and
+resumes from its saved fabric after a restart. The same handshake runs in
+CI with no matter.js: `SmartHomeMatterHandshake` commissions an in-process
+simulated light (`tests/MatterDeviceSimulator.cpp`, the stack in responder
+mode) and switches, subscribes, writes, shares it with a second controller,
+resumes and removes it. `MatterProtocol` keeps one
+device per node (one per bridged endpoint behind a bridge), the device
+objects in `MatterDevices.cpp` read the subscription's cache, and the
+fabric is saved in `matter-fabric.bin`, owner-only. Not reached: devices
+that still need Wi-Fi or Thread credentials over Bluetooth (no BLE here),
+and no real device has been tried yet - matter.js is all it has met. The
+paragraphs below about connectedhomeip, OpenThread and mbedTLS are history.
 
 **Zigbee: the transport is now written, in-tree.** The backend's `EZSP_*` and
 `ZStack_*` functions were all `return false; // Not implemented`, including
@@ -470,8 +631,9 @@ a home-sized network; the stack routes on its own), OTA image serving
 (`StartOTAUpdate` returns false, as it always did), and Green Power —
 `EnableGreenPowerProxy(true)` and `AddGreenPowerDevice` used to return
 true while only setting a flag and storing a key; they now return false and
-say why. `GetTopology` still reports only what the interview found, not the
-neighbour tables (`Mgmt_Lqi_req` is not sent).
+say why. Since 2026-12-15 `RefreshTopology` reads the neighbour and routing
+tables (`Mgmt_Lqi_req`, `Mgmt_Rtg_req`) and `GetTopology` / `GetRadioLinks`
+report them.
 
 **None of it has met a real NCP.** It is verified by compilation and by the
 framing and layout tests. First contact with hardware should be at 115200 8N1
@@ -519,12 +681,12 @@ comes from inside that build; the system package is not needed for Thread.
 while doing nothing; it now returns false and says so. `PingDevice` reports
 that the echo request went out, not that a reply came back.
 
-**Watch for the gating macros.** `ULTRACANVAS_WITH_ZWAVE`,
-`ULTRACANVAS_WITH_OPENTHREAD` and `ULTRACANVAS_WITH_EZSP` each gate their
-backend's real code. Selecting the source file is not enough: without the macro
-the file compiles into a shell that links successfully and does nothing. That is
-how the Z-Wave backend first built here — cleanly, with zero undefined
-`OpenZWave::` symbols, which is what gave it away.
+**Watch for the gating macros.** `ULTRACANVAS_WITH_OPENTHREAD` and
+`ULTRACANVAS_WITH_EZSP` each gate their backend's real code. Selecting the
+source file is not enough: without the macro the file compiles into a shell
+that links successfully and does nothing. That is how the old OpenZWave
+backend first built here - cleanly, with zero undefined `OpenZWave::`
+symbols, which is what gave it away. (Z-Wave has no such macro any more.)
 
 **Backend plan (decided 2026-09-09).** KNX first, because it needs nothing.
 Zigbee on **EZSP only** — the backend also carries TI Z-Stack branches, but
@@ -610,14 +772,18 @@ It has no P-256 and no X.509, so it was never a candidate for this job, and the
 2026-08-10 ruling did not cover PKI. Nothing about that ruling changes.
 
 `Docs/Dependencies.md`, the demo's dependency table and
-`THIRD_PARTY_LICENSES.md` all record this now. **OpenZWave is LGPL 2.1**, the
-only copyleft component in the tree — link it dynamically or leave that backend
-off.
+`THIRD_PARTY_LICENSES.md` all record this now. (OpenZWave, LGPL 2.1, was the
+only copyleft component; the Z-Wave backend no longer uses it.)
 
 ### 3. Two framework gaps the design assumes
 
-- **No BLE transport.** Matter commissioning needs Bluetooth LE; the only
-  Bluetooth here is adapter *detection* in `UltraCanvasHardwareInfo`.
+- **No BLE transport.** Commissioning a Matter device that is not yet on the
+  network needs Bluetooth LE; the only Bluetooth here is adapter *detection*
+  in `UltraCanvasHardwareInfo`. Devices already on the network, or shared
+  from another Matter app, are commissioned over IP.
+- **Public-key crypto — solved in-tree (2026-12-14).** `MatterCrypto.cpp`
+  has the P-256, X.509 parsing and AES-CCM that Matter needs; what follows
+  is the earlier reasoning, kept for the record.
 - **Public-key crypto — probably NOT UltraCrypt's problem.** Matter device
   attestation needs X.509 and ECDSA on P-256, which
   `Docs/Modules/UltraCrypt/README.md` §2 puts out of scope. But
@@ -637,7 +803,8 @@ off.
 
 mDNS/DNS-SD, by contrast, already exists
 (`UltraCanvas/Plugins/UltraNet/mdns/MdnsPlugin.cpp`, Avahi / Bonjour / Win32),
-but resolves IPv4 only — Matter and Thread need AAAA.
+but resolves IPv4 only — Matter and Thread need AAAA, so the backends use
+their own querier (`protocols/Shared/SmartHomeMdns.cpp`, IPv6 and IPv4).
 
 ### 4. Examples
 

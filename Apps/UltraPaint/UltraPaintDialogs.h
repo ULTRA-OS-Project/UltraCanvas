@@ -4,6 +4,7 @@
 // import question a dropped file asks and the password a *.ucd is saved with. Each is an UltraCanvasWindow built
 // out of framework elements (spinners, dropdowns, text input, colour picker,
 // buttons) and reports through callbacks.
+// Version: 1.10.0 - the Colour to Alpha window is gone: the Adjust panel has its controls (UltraPaintAdjustPanel)
 // Version: 1.9.0 - UltraPaintDialogParts::LookColor: a colour of the light design, or the theme's role under a dark look
 // Version: 1.8.0 - UltraPaintImagePickerDialog: a grid of thumbnails to pick an image from
 // Version: 1.7.0 - every text in the person's language; BlendModeDisplayName for the blend-mode lists
@@ -12,7 +13,7 @@
 // Version: 1.4.0 - Password Protection: the password a *.ucd is saved with
 // Version: 1.3.0 - the Text tool's entry is gone: text is typed on the canvas
 // Version: 1.2.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -166,41 +167,6 @@ private:
     bool syncing = false;
     std::shared_ptr<UltraCanvasSpinner> widthSpin, heightSpin, pageSpin;
     std::shared_ptr<UltraCanvasCheckbox> fitBox;
-};
-
-// ===== COLOUR TO ALPHA =====
-// Which colour to key out of the layer and how hard. `transparency` is a
-// percentage so the colour can be faded rather than only removed outright:
-// 100 makes it fully transparent, 40 takes 40% of its opacity away.
-struct UltraPaintColourToAlphaParams {
-    Color colour = Colors::White;
-    int  tolerance = 0;       // 0..255, how far from the colour still counts as it
-    int  softness = 32;       // 0..255, the width of the ramp past the tolerance
-    int  transparency = 100;  // 0..100 %
-    bool despill = true;      // un-mix the colour out of the part-transparent edges
-};
-
-class UltraPaintColourToAlphaDialog : public UltraCanvasWindow {
-public:
-    explicit UltraPaintColourToAlphaDialog(const UltraPaintColourToAlphaParams& initial);
-
-    const UltraPaintColourToAlphaParams& GetParams() const { return params; }
-    bool IsPreviewEnabled() const { return previewEnabled; }
-
-    // Live while the user drags; `enabled` false means "show the original".
-    std::function<void(const UltraPaintColourToAlphaParams&, bool enabled)> onPreview;
-    std::function<void(const UltraPaintColourToAlphaParams&)> onAccept;
-    std::function<void()> onCancel;
-
-private:
-    void EmitPreview();
-
-    UltraPaintColourToAlphaParams params;
-    bool previewEnabled = true;
-    bool accepted = false;
-    std::shared_ptr<UltraCanvasColorPicker> picker;
-    std::shared_ptr<UltraCanvasContainer> sliders;
-    std::shared_ptr<UltraCanvasCheckbox> previewBox;
 };
 
 // ===== IMAGE PICKER =====

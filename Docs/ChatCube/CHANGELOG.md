@@ -1,3 +1,166 @@
+#### 2026-12-20 *0.1.62*
+- **iOS: App Store Connect refused the ChatCube upload.** The app was built
+  as `<prefix>.ChatCube` (`eu.ultraos.ChatCube` in CI), while its App ID and
+  App Store Connect record are `eu.ultraos.chatcube`; App Store Connect
+  compares the `.ipa`'s `CFBundleIdentifier` with its record in case too and
+  refused it ("The bundle identifier cannot be changed from the current
+  value"), whatever `altool --bundle-id` said. The identifier is now
+  `<prefix>.chatcube`, lower case like the Android package
+  (`org.ultraos.chatcube`); the simulator runs in `ios-build.yml` launch it
+  by that name. A development build installed before sits beside the new one.
+
+#### 2026-12-18 *0.1.61*
+- **A file's name in a message is no longer bold.** A file sent or
+  received shows its name and size in the same weight as a message's
+  words, as a picture's caption does.
+- **Reactions are shown under a message.** Each emoji people reacted
+  with is a small pill under the message's words, with how many chose it
+  (👍 116, ❤️ 5), the most chosen first; many pills wrap onto further rows,
+  and they follow along as people react. Every network that has reactions
+  shows them:
+  - **Telegram**: a channel's posts show their readers' reactions,
+    Telegram's paid star (⭐) first; a Premium custom emoji is left out.
+  - **Matrix, Signal, XMPP** (XEP-0444) and **IRC** (IRCv3 servers): the
+    reactions people send from their own apps.
+  - **Mattermost** and **Zulip**: the reactions on a post or message; an
+    emoji the server made itself shows by its name (`:partyparrot:`).
+  - **Mastodon**: a status's favourites as ⭐, and on Pleroma or Akkoma its
+    emoji reactions.
+
+  ChatCube Direct has no reactions, and reacting from ChatCube is not
+  there yet.
+- **A notification on Windows shows ChatCube's icon, not UltraDesktop's.**
+  A new message's notification carries the sender's picture and ChatCube's
+  own icon apart: where Windows shows it as a balloon and cannot draw the
+  picture (a JPEG), it shows ChatCube's icon instead of that of the program
+  hosting the notifications, and a toast is headed with ChatCube's icon, not
+  the picture of the first person who wrote.
+- **Telegram's chats carry Telegram's logo.** The mark at an avatar's
+  corner in the chat list, and before the name over an open chat, is now
+  Telegram's blue logo in its own colours, like ChatCube's own mark, not a
+  one-colour outline. It is a 256-pixel picture, so it is sharp on a
+  high-density (Retina) screen too.
+- **Video previews: a video without a picture gets one.** A video that
+  came without a preview picture showed only a grey box. ChatCube now
+  makes one from the video's own frame: at no cost when the video is on
+  this computer already, and otherwise by fetching the video in the
+  background when the new *Settings > Handling > Video previews* allows its
+  size - videos up to 10 MB by default, or up to 50 MB, every video, or
+  none (one whose size the network does not say counts as large). Two
+  videos are fetched at a time, the open chat's only, the newest first; a
+  video fetched for its picture stays, so playing it starts at once.
+- **A preview that is a clip becomes a picture.** Telegram lets a sender
+  give a video an MPEG-4 preview, which showed as a grey box: a frame of it
+  is now the picture.
+- **Mastodon videos show the server's preview picture.** The frame the
+  Mastodon server makes of every video is fetched with the message,
+  without fetching the video.
+
+#### 2026-12-18 *0.1.60*
+- **Messages can be forwarded.** *Forward* is in a message's right-click
+  menu (press and hold on a phone) and among the small buttons over it.
+  It turns the chat into a list to choose from: each message has a box
+  beside it, the one *Forward* was asked on is ticked, and a click on
+  another message ticks it too (or takes its tick away). A bar in place of
+  the field says how many are chosen; **x** or Escape gives up, and its
+  **Forward** button asks where they go:
+  - **the network**, when more than one is signed in with chats to send
+    to (with one, this step is skipped);
+  - **the chats** of that network, each with a box, with a search over
+    their names - tick one or several;
+  - what is being forwarded, and a field to **add a message** of your own,
+    which goes after the forwarded messages to every chat ticked.
+
+  **Send** forwards the messages in the order they are in the chat. A
+  picture, video, voice message or file not on this computer yet is
+  fetched first. The messages go as new messages from you: the networks
+  are not told that they were forwarded.
+- **The group editor opens over ChatCube, on its monitor.** It used to
+  work out its place from the main window's position, 20 pixels below its
+  top edge. It now opens as a window of the main window, centred on it,
+  as the other windows ChatCube opens should.
+
+#### 2026-12-18 *0.1.59*
+- **The number of new messages is on ChatCube's icon on Linux too.** Until
+  now only Windows (the taskbar button) and macOS (the Dock icon) showed it;
+  on Linux only the title said "(3) ChatCube". Now KDE Plasma's task
+  manager, the GNOME Dash to Dock / Ubuntu Dock, Plank and Latte show it on
+  ChatCube's icon (the framework's change). The title still says it, for a
+  panel that shows no numbers; *Settings > Messages > New messages* says so.
+- **UltraDesktop shows the number too**, on every system: ChatCube
+  publishes it as a desktop notice ("ChatCube") whenever it changes and
+  takes it back when it closes, and UltraDesktop shows it on the Chat item
+  of its info panel and on ChatCube's taskbar button or pin.
+
+#### 2026-12-18 *0.1.58*
+- **Telegram: pictures, videos, files and voice messages are sent.** Every
+  one of them ended as *Not sent*, with the reason `400 InputFile is not
+  specified`, because the Telegram library ChatCube ships (TDLib 1.8.69)
+  expects the file in a different place in the request than ChatCube put
+  it. ChatCube now sends it where the library in use reads it. Text
+  messages and ChatCube's own network were never affected. What failed
+  this way has to be sent once more.
+
+#### 2026-12-17 *0.1.57*
+- **Windows: the unread count on ChatCube's taskbar button is easier to
+  read.** The digits are larger, and the button shows the count up to 99
+  (it used to show 9+ above nine). Above 99 it shows a plus.
+
+#### 2026-12-17 *0.1.56*
+- **The hover buttons no longer cover a message's words.** The small icons
+  over a message (Reply, Edit, Copy, Delete, Download) stood 16 px into the
+  bubble's top right corner, over the first line - a click on a link that
+  started there hit the buttons. They now stand on the bubble's top edge
+  from above, over its edge and padding only; when there is no room above
+  (the message at the top of the chat) they stand under its foot, and the
+  date's tooltip goes under them.
+  - A click on a message that was not sent shows why half a second later,
+    once it cannot be a double click's first any more; a double click there
+    selects a word and shows no report, where it showed the report first.
+  - The Android emulator test now double-taps the first word of such a
+    message - two taps from one `monkey -f` script, 80 ms apart, since each
+    `adb shell input tap` is too slow on Android 11 - and checks that
+    *Select text* starts with that word chosen, that no report comes up, and
+    that **Done** ends it.
+
+#### 2026-12-17 *0.1.55*
+- **A double-click on someone else's message selects a word.** On words
+  you cannot change - someone else's message, or one of yours that cannot
+  be edited - a double-click selected nothing. It now selects the word under
+  the pointer, as in other text: letters and digits of any script, with an
+  apostrophe inside a word (*don't*, *l'été*); on a punctuation mark that one
+  mark, on a space nothing. Ctrl+C (Cmd+C) or **Copy selection** then copies
+  it. A double-click on one of your own messages still opens it to edit, and
+  one on a link opens the link once, as its first click did.
+  - On a phone a double tap on such a message's words starts **Select text**
+    with that word chosen, so the bar's **Copy** is at hand.
+  - A finger that slides off a link no longer selects words outside
+    **Select text**; it scrolls the chat, or does nothing.
+  - The Android emulator test now sends a message with a link, checks that
+    a finger's drag from the link opens nothing and that a tap on it opens it
+    (ChatCube writes `ChatCube: link opened <address>` to the debug log), and
+    that ChatCube is still running when it comes back to the front.
+
+#### 2026-12-17 *0.1.54*
+- **Links in messages open, and part of a message can be copied.** A web
+  address in a message (`https://`, `http://`, or one starting with `www.`)
+  was plain text. It is now drawn as a link, in the accent colour and
+  underlined, and a click on it - or a tap on a phone - opens it in the
+  browser. The sentence's full stop or comma after it, and a closing
+  bracket it did not open, stay out of the link.
+  - A drag across a message's words selects part of them, on a tint; Ctrl+C
+    (Cmd+C), **Copy selection** in the message's menu, or the hover bar's
+    Copy puts only that part on the clipboard. Escape or a click elsewhere
+    lets the selection go. The pointer is a hand over a link and the text
+    cursor over words.
+  - On a phone a finger's drag still scrolls the chat; press and hold a
+    message and choose **Select text** instead. Its words are all selected,
+    a drag across them chooses fewer, and in the field's place a bar offers
+    **Select all**, **Copy** and Done.
+  - A click on the words of a message that was not sent still says why; a
+    drag across them selects, as on any other message.
+  - Six new texts, translated in all 30 languages.
+
 #### 2026-12-16 *0.1.53*
 - **Making a ChatCube ID takes two steps.** The first page asked for
   everything at once - name, e-mail, phone, the network box, how this

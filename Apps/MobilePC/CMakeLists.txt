@@ -115,6 +115,8 @@ if("ColorPaletteManager" IN_LIST _mpc_widgets)
         ${_mpc_root}/UltraPaint/UltraPaintTools.cpp
         ${_mpc_root}/UltraPaint/UltraPaintFilters.cpp
         ${_mpc_root}/UltraPaint/UltraPaintDialogs.cpp
+        ${_mpc_root}/UltraPaint/UltraPaintAdjustments.cpp
+        ${_mpc_root}/UltraPaint/UltraPaintAdjustPanel.cpp
         ${_mpc_root}/UltraPaint/UltraPaintSettingsDialog.cpp)
     target_include_directories(MobilePC PRIVATE ${_mpc_root}/UltraPaint)
     target_compile_definitions(MobilePC PRIVATE MOBILEPC_WITH_ULTRAPAINT=1
@@ -129,6 +131,7 @@ if("ColorPaletteManager" IN_LIST _mpc_widgets AND "VectorCanvas" IN_LIST _mpc_wi
     target_sources(MobilePC PRIVATE
         ${_mpc_root}/ArtCreator/ArtCreatorWindow.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorCommands.cpp
+        ${_mpc_root}/ArtCreator/ArtCreatorPages.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorTools.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorDialogs.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorIcon.cpp

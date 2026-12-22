@@ -1,9 +1,11 @@
 // Plugins/UltraIM/mattermost/MattermostProvider.cpp
 // Mattermost - the channels and direct messages of a Mattermost server as UltraIM conversations
+// Version: 0.2.1 - reactions: a post's metadata.reactions, each emoji (its Mattermost name as the
+//                  character, a custom one as :name:) with how many chose it; a MessageUpdate when they change
 // Version: 0.2.0 - typing indicators both ways: POST /api/v4/users/me/typing, and a WebSocket for the
 //                  others' typing (its UltraNet callbacks chained to those installed before)
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "MattermostProvider.h"
@@ -256,6 +258,118 @@ bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out) {
     while ((n = std::fread(buffer, 1, sizeof(buffer), f)) > 0) out.insert(out.end(), buffer, buffer + n);
     std::fclose(f);
     return true;
+}
+
+// The character of a Mattermost emoji name ("+1", "heart", "tada"): the
+// ones reactions mostly use. Any other - a custom emoji of the server's, or
+// one not listed here - is shown by its name, as :name:.
+std::string EmojiOfName(const std::string& name) {
+    static const std::map<std::string, std::string> kEmoji = {
+        {"+1", "\xF0\x9F\x91\x8D"},
+        {"-1", "\xF0\x9F\x91\x8E"},
+        {"100", "\xF0\x9F\x92\xAF"},
+        {"angry", "\xF0\x9F\x98\xA0"},
+        {"astonished", "\xF0\x9F\x98\xB2"},
+        {"beers", "\xF0\x9F\x8D\xBB"},
+        {"black_heart", "\xF0\x9F\x96\xA4"},
+        {"blue_heart", "\xF0\x9F\x92\x99"},
+        {"blush", "\xF0\x9F\x98\x8A"},
+        {"broken_heart", "\xF0\x9F\x92\x94"},
+        {"bulb", "\xF0\x9F\x92\xA1"},
+        {"christmas_tree", "\xF0\x9F\x8E\x84"},
+        {"clap", "\xF0\x9F\x91\x8F"},
+        {"coffee", "\xE2\x98\x95"},
+        {"confused", "\xF0\x9F\x98\x95"},
+        {"cry", "\xF0\x9F\x98\xA2"},
+        {"disappointed", "\xF0\x9F\x98\x9E"},
+        {"exclamation", "\xE2\x9D\x97"},
+        {"eyes", "\xF0\x9F\x91\x80"},
+        {"facepalm", "\xF0\x9F\xA4\xA6"},
+        {"fire", "\xF0\x9F\x94\xA5"},
+        {"gift", "\xF0\x9F\x8E\x81"},
+        {"green_heart", "\xF0\x9F\x92\x9A"},
+        {"grin", "\xF0\x9F\x98\x81"},
+        {"grinning", "\xF0\x9F\x98\x80"},
+        {"handshake", "\xF0\x9F\xA4\x9D"},
+        {"hankey", "\xF0\x9F\x92\xA9"},
+        {"heart", "\xE2\x9D\xA4\xEF\xB8\x8F"},
+        {"heart_eyes", "\xF0\x9F\x98\x8D"},
+        {"heavy_check_mark", "\xE2\x9C\x94\xEF\xB8\x8F"},
+        {"hugging_face", "\xF0\x9F\xA4\x97"},
+        {"hugs", "\xF0\x9F\xA4\x97"},
+        {"innocent", "\xF0\x9F\x98\x87"},
+        {"joy", "\xF0\x9F\x98\x82"},
+        {"kissing_heart", "\xF0\x9F\x98\x98"},
+        {"laughing", "\xF0\x9F\x98\x86"},
+        {"muscle", "\xF0\x9F\x92\xAA"},
+        {"nerd_face", "\xF0\x9F\xA4\x93"},
+        {"neutral_face", "\xF0\x9F\x98\x90"},
+        {"ok_hand", "\xF0\x9F\x91\x8C"},
+        {"open_mouth", "\xF0\x9F\x98\xAE"},
+        {"orange_heart", "\xF0\x9F\xA7\xA1"},
+        {"partying_face", "\xF0\x9F\xA5\xB3"},
+        {"point_up", "\xE2\x98\x9D\xEF\xB8\x8F"},
+        {"poop", "\xF0\x9F\x92\xA9"},
+        {"pray", "\xF0\x9F\x99\x8F"},
+        {"purple_heart", "\xF0\x9F\x92\x9C"},
+        {"question", "\xE2\x9D\x93"},
+        {"rage", "\xF0\x9F\x98\xA1"},
+        {"raised_hands", "\xF0\x9F\x99\x8C"},
+        {"rocket", "\xF0\x9F\x9A\x80"},
+        {"rofl", "\xF0\x9F\xA4\xA3"},
+        {"rolling_on_the_floor_laughing", "\xF0\x9F\xA4\xA3"},
+        {"scream", "\xF0\x9F\x98\xB1"},
+        {"see_no_evil", "\xF0\x9F\x99\x88"},
+        {"shrug", "\xF0\x9F\xA4\xB7"},
+        {"skull", "\xF0\x9F\x92\x80"},
+        {"slightly_smiling_face", "\xF0\x9F\x99\x82"},
+        {"smile", "\xF0\x9F\x98\x84"},
+        {"smiley", "\xF0\x9F\x98\x83"},
+        {"sob", "\xF0\x9F\x98\xAD"},
+        {"sparkles", "\xE2\x9C\xA8"},
+        {"star", "\xE2\xAD\x90"},
+        {"sunglasses", "\xF0\x9F\x98\x8E"},
+        {"sweat_smile", "\xF0\x9F\x98\x85"},
+        {"tada", "\xF0\x9F\x8E\x89"},
+        {"thinking", "\xF0\x9F\xA4\x94"},
+        {"thinking_face", "\xF0\x9F\xA4\x94"},
+        {"thumbsdown", "\xF0\x9F\x91\x8E"},
+        {"thumbsup", "\xF0\x9F\x91\x8D"},
+        {"upside_down_face", "\xF0\x9F\x99\x83"},
+        {"v", "\xE2\x9C\x8C\xEF\xB8\x8F"},
+        {"warning", "\xE2\x9A\xA0\xEF\xB8\x8F"},
+        {"wave", "\xF0\x9F\x91\x8B"},
+        {"white_check_mark", "\xE2\x9C\x85"},
+        {"white_heart", "\xF0\x9F\xA4\x8D"},
+        {"wink", "\xF0\x9F\x98\x89"},
+        {"x", "\xE2\x9D\x8C"},
+        {"yellow_heart", "\xF0\x9F\x92\x9B"},
+        {"zany_face", "\xF0\x9F\xA4\xAA"},
+    };
+    auto it = kEmoji.find(name);
+    return it != kEmoji.end() ? it->second : ":" + name + ":";
+}
+
+// A post's reactions (metadata.reactions: one per person and emoji): each
+// emoji with how many chose it, the most chosen first, in the order they
+// were first left otherwise.
+std::vector<std::pair<std::string, int>> ReactionsOf(const JSONValue& post) {
+    std::vector<std::pair<std::string, int>> out;
+    std::vector<const JSONValue*> list;
+    for (const auto& r : post["metadata"]["reactions"].GetElements()) list.push_back(&r);
+    std::stable_sort(list.begin(), list.end(), [](const JSONValue* a, const JSONValue* b) {
+        return a->Get("create_at").GetInteger(0) < b->Get("create_at").GetInteger(0);
+    });
+    for (const JSONValue* r : list) {
+        const std::string name = r->Get("emoji_name").GetString();
+        if (name.empty()) continue;
+        const std::string emoji = EmojiOfName(name);
+        auto same = std::find_if(out.begin(), out.end(), [&emoji](const auto& e) { return e.first == emoji; });
+        if (same != out.end()) ++same->second;
+        else out.emplace_back(emoji, 1);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    return out;
 }
 
 // What a list shows of a conversation: when any of it changed, it is told again.
@@ -896,6 +1010,7 @@ bool MattermostProvider::MessageFrom(const JSONValue& post, UltraIMMessage& out)
     out.text = post["message"].GetString();     // markdown, shown as it is
     out.timestampMs = post["create_at"].GetInteger(0);
     out.isEdited = post["edit_at"].GetInteger(0) > 0;
+    out.reactions = ReactionsOf(post);
     out.replyTo.messageId = post["root_id"].GetString();
     out.deliveryStatus = out.isOwn ? UltraIMDeliveryStatus::Sent : UltraIMDeliveryStatus::Delivered;
     const auto& metaFiles = post["metadata"]["files"].GetElements();
@@ -1150,8 +1265,8 @@ void MattermostProvider::ReadChanges(const std::string& channelId, std::vector<U
                     e.message = m;
                     events.push_back(e);
                     media.push_back(m);
-                } else if (m.isEdited) {
-                    // An older post, edited: the window may have it.
+                } else if (m.isEdited || !m.reactions.empty()) {
+                    // An older post, edited or reacted to: the window may have it.
                     UltraIMEvent e;
                     e.type = UltraIMEventType::MessageUpdate;
                     e.providerId = providerId_;
@@ -1162,7 +1277,8 @@ void MattermostProvider::ReadChanges(const std::string& channelId, std::vector<U
             } else {
                 k->second = update;
                 auto old = byId_.find(id);
-                const bool changed = old == byId_.end() || old->second.text != m.text || old->second.isEdited != m.isEdited;
+                const bool changed = old == byId_.end() || old->second.text != m.text ||
+                                     old->second.isEdited != m.isEdited || old->second.reactions != m.reactions;
                 if (old != byId_.end()) {
                     m.attachment.localPath = old->second.attachment.localPath;
                     m.attachment.isDownloaded = old->second.attachment.isDownloaded;

@@ -1,8 +1,18 @@
 // Apps/ArtCreator/ArtCreatorWindow.cpp
 // ArtCreator main window: menus, toolbars, palette, canvas, panels, status
 // bar, shortcuts, file open / save through the Vector plugin's converters,
-// and every command; the drawings' tabs (one canvas, selection and history
-// each).
+// and every command; the drawings' tabs (one canvas each) and their pages
+// (a selection and history each).
+// Version: 1.21.0 - the page manager is a card in the right-hand panel (Pages, under Layers, two pages
+//                  to a row), and every card there folds to its title, remembered (panels.folded)
+// Version: 1.20.2 - a click that selects (the Selector's cancelled edit) no longer marks the drawing
+//                  changed
+// Version: 1.20.1 - the status bar's page box ("Page 3 of 12", after the zoom); Page Up / Page Down step
+//                  through the pages
+// Version: 1.20.0 - pages and the page manager: a drawing holds pages (MakePage, ShowPage, SetPages), a
+//                  column of thumbnails with New page / Duplicate / Delete / Help..., the Page menu's
+//                  commands; Open reads every page (LoadVectorPages: XAR, PDF, DOCX, ODT, DOC) and Save
+//                  keeps every page in XAR and PDF, the page shown as a copy in a format with one page
 // Version: 1.19.0 - Open and Save As take their file types from FileLoader alone (no list kept here);
 //                  Export asks a bitmap type's size and settings after the system's save window, puts
 //                  the proposed name's type first, and writes a copy: the drawing stays its own file
@@ -73,7 +83,7 @@
 //                 and edit commands (was the black Texter set), and an icon on
 //                 most menu items
 // Version: 1.3.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -320,7 +330,6 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
 
     // The middle of the body: the drawings' tabs over their canvases.
     BuildTabs();
-
     BuildRightPanel();
     BuildStatusBar();
 
@@ -429,10 +438,13 @@ int ArtCreatorWindow::ObjectCountOf(const std::string& path) const {
     for (int i = 0; i < static_cast<int>(drawings.size()); ++i) {
         const bool active = i == activeDrawing;
         const std::string& open = active ? documentPath : drawings[i]->documentPath;
-        const auto& doc = active ? document : drawings[i]->document;
-        if (open.empty() || !doc || NormalizePath(open) != wanted) continue;
+        if (open.empty() || NormalizePath(open) != wanted) continue;
+        // Every page's objects.
         int n = 0;
-        for (const auto& layer : doc->Layers) if (layer) n += count(layer->Children);
+        for (const auto& page : drawings[i]->pageList) {
+            if (!page || !page->document) continue;
+            for (const auto& layer : page->document->Layers) if (layer) n += count(layer->Children);
+        }
         return n;
     }
     return -1;
@@ -577,10 +589,10 @@ void ArtCreatorWindow::WireCanvas(UltraCanvasVectorCanvas* c) {
 void ArtCreatorWindow::AddDrawingTab() {
     CommitTextEdit();
     auto tab = std::make_unique<DrawingTab>();
-    tab->selection = std::make_shared<VectorSelection>();
-    tab->history = std::make_unique<VectorHistory>();
+    // One page to begin with, its drawing set by the caller (SetPages).
+    tab->pageList.push_back(MakePage(nullptr));
     tab->canvas = CreateTabCanvas();
-    tab->canvas->SetSelection(tab->selection);
+    tab->canvas->SetSelection(tab->pageList.front()->selection);
     tab->page = lastPage;
     // "Untitled", "Untitled 2" ...: the lowest number no open new drawing has.
     for (int n = 1; tab->untitledNumber == 0; ++n) {
@@ -591,13 +603,6 @@ void ArtCreatorWindow::AddDrawingTab() {
         }
         if (!taken) tab->untitledNumber = n;
     }
-    // Each drawing's notifications reach the window only while it is the
-    // one shown; the others catch up when their tab is chosen.
-    VectorHistory* h = tab->history.get();
-    h->onChanged = [this, h]() { if (h == history) OnDocumentChanged(); };
-    VectorSelection* sel = tab->selection.get();
-    sel->AddListener([this, sel]() { if (sel == selection.get()) OnSelectionChanged(); });
-
     auto c = tab->canvas;
     drawings.push_back(std::move(tab));
     const int index = static_cast<int>(drawings.size()) - 1;
@@ -609,10 +614,9 @@ void ArtCreatorWindow::AddDrawingTab() {
 void ArtCreatorWindow::StoreActiveTab() {
     if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size())) return;
     DrawingTab& d = *drawings[activeDrawing];
-    d.document = document;
+    StoreActivePage();
     d.documentPath = documentPath;
     d.modified = modified;
-    d.activeLayerIndex = activeLayerIndex;
     d.page = lastPage;
     d.iconSize = iconSize;
     d.gridBeforeIcon = gridBeforeIcon;
@@ -633,13 +637,18 @@ void ArtCreatorWindow::SwitchToTab(int index) {
 
     activeDrawing = index;
     DrawingTab& d = *drawings[index];
-    document = d.document;
-    selection = d.selection;
-    history = d.history.get();
     canvas = d.canvas;
+    {
+        // The page the drawing was left on.
+        d.activePage = std::clamp(d.activePage, 0, std::max(0, static_cast<int>(d.pageList.size()) - 1));
+        ArtDrawingPage& page = *d.pageList[d.activePage];
+        document = page.document;
+        selection = page.selection;
+        history = page.history.get();
+        activeLayerIndex = page.activeLayerIndex;
+    }
     documentPath = d.documentPath;
     modified = d.modified;
-    activeLayerIndex = d.activeLayerIndex;
     lastPage = d.page;
     iconSize = d.iconSize;
     gridBeforeIcon = d.gridBeforeIcon;
@@ -661,6 +670,7 @@ void ArtCreatorWindow::SwitchToTab(int index) {
     }
     if (iconPanel) iconPanel->SetVisible(iconSize > 0);
     // A new tab gets its drawing next: SetDocument finishes the switch.
+    RebuildPageManager();
     if (document) {
         if (toolIdle) { toolIdle = false; SelectTool(activeTool); }   // activated again, on this drawing
         RebuildLayerPanel();
@@ -702,7 +712,7 @@ void ArtCreatorWindow::UpdateTabTitle(int index) {
 }
 
 bool ArtCreatorWindow::ActiveTabIsPristine() const {
-    return activeDrawing >= 0 && document && documentPath.empty() && !modified &&
+    return activeDrawing >= 0 && document && documentPath.empty() && !modified && PageCount() == 1 &&
            history && !history->CanUndo() && !history->CanRedo();
 }
 
@@ -744,7 +754,7 @@ void ArtCreatorWindow::RemoveDrawingTab(int index) {
     closingTab = true;
     tabStrip->RemoveTab(index);
     closingTab = false;
-    gone->history->onChanged = nullptr;
+    for (auto& page : gone->pageList) if (page && page->history) page->history->onChanged = nullptr;
     const int last = static_cast<int>(drawings.size()) - 1;
     if (wasActive) SwitchToTab(std::clamp(tabStrip->GetActiveTab(), 0, last));
     else if (tabStrip->GetActiveTab() != activeDrawing) tabStrip->SetActiveTab(activeDrawing);
@@ -1462,6 +1472,14 @@ void ArtCreatorWindow::BuildRightPanel() {
     layersPanel->AddChild(layerRows);
     rightPanel->AddChild(layersPanel);
 
+    // ----- pages: the active drawing's, under its layers -----
+    BuildPageManager();
+
+    // Every card folds to its title (remembered).
+    MakeFoldable(colourPanel, "colour");
+    MakeFoldable(fillPanel, "gradient");
+    MakeFoldable(layersPanel, "layers");
+
     body->AddChild(rightPanel);
 }
 
@@ -1492,6 +1510,7 @@ void ArtCreatorWindow::BuildStatusBar() {
     };
     statusPos = mk("ac-st-pos", 150, false);
     statusZoom = mk("ac-st-zoom", 70, false);
+    statusPage = mk("ac-st-page", 110, false);   // "Page 3 of 12"
     statusSelection = mk("ac-st-sel", 330, false);   // room for a picture's pixels and dpi
     statusHint = mk("ac-st-hint", 0, true);
     window->AddChild(statusBar);
@@ -1564,18 +1583,36 @@ void ArtCreatorWindow::NewDrawing(const ArtCreatorPageResult& page, bool inNewTa
 }
 
 void ArtCreatorWindow::SetDocument(std::shared_ptr<VectorDocument> doc, const std::string& path) {
+    SetPages({std::move(doc)}, path);
+}
+
+void ArtCreatorWindow::SetPages(std::vector<std::shared_ptr<VectorDocument>> docs, const std::string& path) {
     DropTextEdit();
-    document = std::move(doc);
+    if (activeDrawing < 0 || docs.empty()) return;
+    DrawingTab& d = *drawings[activeDrawing];
+    for (auto& page : d.pageList) if (page && page->history) page->history->onChanged = nullptr;
+    d.pageList.clear();
+    for (auto& doc : docs) {
+        if (!doc) continue;
+        if (doc->ViewBox.width <= 0 || doc->ViewBox.height <= 0)
+            doc->ViewBox = Rect2Dd{0, 0, doc->Size.width, doc->Size.height};
+        d.pageList.push_back(MakePage(doc));
+    }
+    d.activePage = 0;
+    ArtDrawingPage& first = *d.pageList.front();
+    document = first.document;
+    selection = first.selection;
+    history = first.history.get();
+    activeLayerIndex = first.activeLayerIndex;
+    toolContext.selection = selection.get();
+    toolContext.history = history;
     documentPath = path;
     modified = false;
-    activeLayerIndex = std::max(0, static_cast<int>(document->Layers.size()) - 1);
-    selection->Clear();
-    history->SetDocument(document);
+    canvas->SetSelection(selection);
     canvas->SetDocument(document);
     canvas->ClearGuides();
-    if (document->ViewBox.width <= 0 || document->ViewBox.height <= 0)
-        document->ViewBox = Rect2Dd{0, 0, document->Size.width, document->Size.height};
     canvas->ZoomToPage();
+    RebuildPageManager();
     // A new tab's switch ends here, now there is a drawing to start the tool on.
     if (toolIdle) { toolIdle = false; SelectTool(activeTool); }
     RebuildLayerPanel();
@@ -1590,7 +1627,8 @@ void ArtCreatorWindow::SetDocument(std::shared_ptr<VectorDocument> doc, const st
 // converters (registered in main.cpp). Without the plugin the lists are empty
 // and Open / Save say so.
 std::vector<std::string> ArtCreatorWindow::OpenableExtensions() {
-    return UltraCanvasFileLoader::GetVectorLoadExtensions();
+    // The drawings, and the word-processing documents opened as pages.
+    return UltraCanvasFileLoader::GetVectorPagesLoadExtensions();
 }
 
 std::vector<std::string> ArtCreatorWindow::SaveableExtensions() {
@@ -1612,33 +1650,40 @@ bool ArtCreatorWindow::OpenFile(const std::string& path) {
     }
     std::string error;
     std::vector<std::string> warnings;
-    auto doc = UltraCanvasFileLoader::LoadVectorDocument(path, error, &warnings);
-    if (!doc) {
+    // Every page: XAR's spreads, a PDF's pages, a word-processing
+    // document's pages as it prints; any other drawing is its one page.
+    auto docs = UltraCanvasFileLoader::LoadVectorPages(path, error, &warnings);
+    if (docs.empty()) {
         std::string msg = error + "\n" + path;
         const auto readable = OpenableExtensions();
-        if (!readable.empty() && !UltraCanvasFileLoader::CanLoadVectorDocument(path)) {
+        if (!readable.empty() && !UltraCanvasFileLoader::CanLoadVectorPages(path)) {
             msg += "\n" + Tr("This build opens:");
             for (const auto& e : readable) msg += " " + e;
         }
         UltraCanvasDialogManager::ShowError(msg, Tr("Open"), nullptr, window.get());
         return false;
     }
-    if (doc->Layers.empty()) doc->AddLayer(Tr("Layer 1"));
-    EnsureIds(*doc);
+    for (auto& doc : docs) {
+        if (doc->Layers.empty()) doc->AddLayer(Tr("Layer 1"));
+        EnsureIds(*doc);
+    }
     // A tab of its own - unless the one shown holds a new drawing nobody
     // has touched, which the file takes the place of.
     if (!ActiveTabIsPristine()) AddDrawingTab();
-    SetDocument(doc, path);
+    // A document that is not a drawing (a .docx) names the tab, but Save
+    // asks where to put the drawing (CmdSave).
+    SetPages(std::move(docs), path);
     canvas->SetRulerUnit(lastPage.PointsPerUnit(), ArtCreatorPageResult::UnitSymbol(lastPage.unit));
     // A square page of one of the icon sizes - 24 x 24, the way icons are
     // saved as SVG - opens in icon mode at that size.
     int openedIcon = 0;
     const Rect2Dd vb = document->ViewBox;
     for (int n : ArtIconSizes())
-        if (std::fabs(vb.width - n) < 1e-6 && std::fabs(vb.height - n) < 1e-6) openedIcon = n;
+        if (PageCount() == 1 && std::fabs(vb.width - n) < 1e-6 && std::fabs(vb.height - n) < 1e-6) openedIcon = n;
     SetIconSize(openedIcon);
     if (statusHint) {
-        std::string s = TrF("Opened {0}", FileNameOf(path));
+        std::string s = PageCount() > 1 ? TrF("Opened {0}: {1} pages", FileNameOf(path), PageCount())
+                                        : TrF("Opened {0}", FileNameOf(path));
         if (!warnings.empty())
             s += "  (" + TrN("1 reader note", "{n} reader notes", static_cast<long long>(warnings.size())) + ": " + warnings.front() + ")";
         statusHint->SetText(s);
@@ -1650,9 +1695,19 @@ bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSi
     if (!document) return false;
     std::string error;
     std::vector<std::string> warnings;
-    // Every type through FileLoader: a vector format through its writer, a
-    // bitmap one by drawing the page at `size` with the format's settings.
-    if (!UltraCanvasFileLoader::SaveVectorDocument(*document, path, size, error, &warnings)) {
+    // Every type through FileLoader. A format with pages (XAR, PDF) keeps
+    // every page; a bitmap is the page shown, drawn at `size`; any other
+    // vector format keeps one page, so a drawing of several saves the page
+    // shown there as a copy - the drawing stays the file it was.
+    const bool bitmap = UltraCanvasFileLoader::CanSaveImage(path) &&
+                        !UltraCanvasFileLoader::CanLoadVectorDocument(path);
+    const bool allPages = !bitmap && UltraCanvasFileLoader::CanSaveVectorPages(path);
+    const bool onePageOfMany = !bitmap && !allPages && PageCount() > 1;
+    if (onePageOfMany) asCopy = true;
+    const bool ok = allPages
+        ? UltraCanvasFileLoader::SaveVectorPages(PageDocuments(), path, error, &warnings)
+        : UltraCanvasFileLoader::SaveVectorDocument(*document, path, size, error, &warnings);
+    if (!ok) {
         UltraCanvasDialogManager::ShowError(error + "\n" + path, Tr("Save"), nullptr, window.get());
         return false;
     }
@@ -1670,6 +1725,9 @@ bool ArtCreatorWindow::SaveToPath(const std::string& path, const FileSaveImageSi
         const Size2Di pixels = size.IsOriginal() ? UltraCanvasFileLoader::GetVectorDocumentPixelSize(*document)
                                                  : Size2Di(size.width, size.height);
         statusHint->SetText(TrF("Exported {0} at {1} x {2} px", FileNameOf(path), pixels.width, pixels.height));
+    } else if (statusHint && onePageOfMany) {
+        statusHint->SetText(TrF("{0} keeps one page: page {1} was saved as a copy. Save as XAR or PDF to keep every page.",
+                                FileNameOf(path), ActivePageIndex() + 1));
     } else if (statusHint) {
         std::string s = asCopy ? TrF("Exported {0}", FileNameOf(path)) : TrF("Saved {0}", FileNameOf(path));
         if (!warnings.empty())
@@ -1694,7 +1752,10 @@ void ArtCreatorWindow::ConfirmDiscard(const std::string& question, const std::fu
 }
 
 void ArtCreatorWindow::OnDocumentChanged() {
-    modified = true;
+    // A cancelled edit - a click on an object that moved nothing, a drag
+    // given up - puts back the drawing as it was: it is no more changed than
+    // before. Everything below still follows, as its content was replaced.
+    if (!history || history->LastChange() != VectorHistory::Change::Cancel) modified = true;
     if (selection && document) selection->Rebind(*document);
     if (activeLayerIndex >= static_cast<int>(document->Layers.size())) activeLayerIndex = std::max(0, static_cast<int>(document->Layers.size()) - 1);
     canvas->Refresh();
@@ -1704,6 +1765,7 @@ void ArtCreatorWindow::OnDocumentChanged() {
     UpdateStatus();
     RefreshIconPreview();
     RefreshTransformBar();
+    RefreshActiveThumbnail();
     if (auto* t = ActiveTool()) t->OnSelectionChanged(toolContext);
 }
 
@@ -1738,6 +1800,7 @@ void ArtCreatorWindow::UpdateStatus() {
     statusPos->SetText(buf);
     std::snprintf(buf, sizeof(buf), "%.0f %%", canvas->GetZoom() * 100.0);
     statusZoom->SetText(buf);
+    if (statusPage) statusPage->SetText(TrF("Page {0} of {1}", ActivePageIndex() + 1, std::max(1, PageCount())));
     std::string selText;
     if (selection->Empty()) selText = Tr("Nothing selected");
     else if (selection->Count() == 1) {
@@ -1817,6 +1880,11 @@ void ArtCreatorWindow::CmdOpen() {
 void ArtCreatorWindow::CmdSave() {
     if (!document) return;
     if (documentPath.empty()) { CmdSaveAs(); return; }
+    // A drawing of several pages opened from a one-page format, and one
+    // opened from a document that is not a drawing (a .docx), are saved
+    // where they are kept: Save As, on XAR.
+    if (!UltraCanvasFileLoader::CanSaveVectorPages(documentPath) &&
+        (PageCount() > 1 || !UltraCanvasFileLoader::CanLoadVectorDocument(documentPath))) { CmdSaveAs(); return; }
     SaveToPath(documentPath);
 }
 
@@ -1824,6 +1892,11 @@ void ArtCreatorWindow::CmdSaveAs() {
     if (!document) return;
     FileDialogOptions opts;
     std::string def = documentPath.empty() ? "untitled.xar" : FileNameOf(documentPath);
+    // Several pages go to XAR, Xara's own format, unless the file already
+    // is one that keeps them.
+    if (!documentPath.empty() && !UltraCanvasFileLoader::CanSaveVectorPages(documentPath) &&
+        (PageCount() > 1 || !UltraCanvasFileLoader::CanLoadVectorDocument(documentPath)))
+        def = PathToUtf8(PathFromUtf8(documentPath).stem()) + ".xar";
     // FileLoader's types: every vector writer this build has, each under
     // its name, the proposed name's first - no list kept here, so a writer
     // a plugin adds is offered at once. (Bitmap types are Export's.)
@@ -2912,6 +2985,7 @@ void ArtCreatorWindow::ApplyLook() {
         palette->SetAppearance(ToolbarAppearance::FromTheme(look, palette->GetAppearance()));
         ApplyPaletteLayout();
     }
+    for (const auto& thumb : thumbnails) if (thumb) thumb->SetCaptionColor(look.roles.ink);
     if (rightPanel) {
         rightPanel->SetBackgroundColor(GroupBoxVisualStyle::SectionPageColor(look));
         for (const auto& child : rightPanel->GetChildren())
@@ -4307,6 +4381,7 @@ void ArtCreatorWindow::BuildIconPanel() {
     iconCaption->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     iconPanel->AddChild(iconCaption);
     iconPanel->SetVisible(false);
+    MakeFoldable(iconPanel, "icon");
     rightPanel->AddChild(iconPanel);
     LayoutIconPanel();
 }
@@ -4353,6 +4428,337 @@ void ArtCreatorWindow::DrawIconOverlay(IRenderContext* ctx, const VectorViewTran
     ctx->SetFillPaint(Color(230, 40, 40, 64));
     for (const auto& px : iconRaster->softPixels)
         ctx->FillRectangle(view.DocToView(Rect2Dd(vb.x + px.x * p, vb.y + px.y * p, p, p)));
+}
+
+// ===========================================================================
+// PAGES (the page manager)
+// ===========================================================================
+
+namespace {
+    constexpr float kPageThumbGap = 6.0f;   // between the page buttons, and the pages
+}
+
+std::unique_ptr<ArtDrawingPage> ArtCreatorWindow::MakePage(std::shared_ptr<VectorDocument> doc) {
+    auto page = std::make_unique<ArtDrawingPage>();
+    page->selection = std::make_shared<VectorSelection>();
+    page->history = std::make_unique<VectorHistory>();
+    if (doc) {
+        page->history->SetDocument(doc);
+        page->activeLayerIndex = std::max(0, static_cast<int>(doc->Layers.size()) - 1);
+    }
+    page->document = std::move(doc);
+    // A page's notifications reach the window only while it is the one
+    // edited; the others catch up when they are shown.
+    VectorHistory* h = page->history.get();
+    h->onChanged = [this, h]() { if (h == history) OnDocumentChanged(); };
+    VectorSelection* sel = page->selection.get();
+    sel->AddListener([this, sel]() { if (sel == selection.get()) OnSelectionChanged(); });
+    return page;
+}
+
+std::vector<std::unique_ptr<ArtDrawingPage>>& ArtCreatorWindow::Pages() {
+    return drawings[activeDrawing]->pageList;
+}
+
+int ArtCreatorWindow::PageCount() const {
+    if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size())) return 0;
+    return static_cast<int>(drawings[activeDrawing]->pageList.size());
+}
+
+int ArtCreatorWindow::ActivePageIndex() const {
+    if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size())) return 0;
+    return drawings[activeDrawing]->activePage;
+}
+
+std::vector<const VectorDocument*> ArtCreatorWindow::PageDocuments() const {
+    std::vector<const VectorDocument*> out;
+    if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size())) return out;
+    for (const auto& page : drawings[activeDrawing]->pageList)
+        if (page && page->document) out.push_back(page->document.get());
+    return out;
+}
+
+void ArtCreatorWindow::StoreActivePage() {
+    if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size())) return;
+    DrawingTab& d = *drawings[activeDrawing];
+    if (d.activePage < 0 || d.activePage >= static_cast<int>(d.pageList.size())) return;
+    d.pageList[d.activePage]->activeLayerIndex = activeLayerIndex;
+}
+
+void ArtCreatorWindow::ShowPage(int index) {
+    if (activeDrawing < 0 || index < 0 || index >= PageCount()) return;
+    DrawingTab& d = *drawings[activeDrawing];
+    if (index == d.activePage && document == d.pageList[index]->document) return;
+    // What is being typed and what a tool holds belong to the page left.
+    CommitTextEdit();
+    if (auto* t = ActiveTool()) t->Deactivate(toolContext);
+    StoreActivePage();
+
+    d.activePage = index;
+    ArtDrawingPage& page = *d.pageList[index];
+    document = page.document;
+    selection = page.selection;
+    history = page.history.get();
+    activeLayerIndex = page.activeLayerIndex;
+    toolContext.selection = selection.get();
+    toolContext.history = history;
+    transformBarIds.clear();
+    canvas->SetSelection(selection);
+    canvas->SetDocument(document);
+    canvas->ZoomToPage();   // pages may differ in size
+
+    SelectTool(activeTool);   // activated again, on this page
+    for (int i = 0; i < static_cast<int>(thumbnails.size()); ++i)
+        if (thumbnails[i]) thumbnails[i]->SetActive(i == index);
+    ScrollPageIntoView(index);
+    RebuildLayerPanel();
+    OnSelectionChanged();
+    RefreshIconPreview();
+    RefreshTransformBar();
+    RefreshCommandStates();
+    UpdateTitle();
+    UpdateStatus();
+    canvas->Refresh();
+}
+
+void ArtCreatorWindow::MakeFoldable(const std::shared_ptr<UltraCanvasGroupBox>& card, const std::string& name) {
+    // A click on the title folds the card to its title bar or opens it, so
+    // the cards below move up - the pages get the room the colours leave.
+    // Remembered between starts (panels.folded).
+    if (!card) return;
+    card->SetCollapsible(true);
+    card->SetCollapsed(settings.IsPanelFolded(name));
+    card->onCollapsedChanged = [this, name](bool folded) {
+        settings.Update([&name, folded](ArtCreatorSettings& st) { st.SetPanelFolded(name, folded); });
+        if (rightPanel) rightPanel->InvalidateLayout();
+    };
+}
+
+void ArtCreatorWindow::BuildPageManager() {
+    // A card in the right-hand panel, as Xara's page gallery: four buttons
+    // over the pages, each drawn small with its number and name, two to a
+    // row, the page being edited marked. A click shows a page, a double
+    // click names it. The panel scrolls; the card folds like the others.
+    pageManager = PanelCard("ac-pages", Tr("Pages"));
+    const float inner = CardInnerWidth(*pageManager);
+    pageThumbWidth = std::floor((inner - kPageThumbGap) / 2.0f);
+
+    // The buttons two by two: a row of two, twice.
+    std::shared_ptr<UltraCanvasContainer> row;
+    int inRow = 0;
+    auto button = [&](const char* id, const std::string& label, const std::string& tip, std::function<void()> run) {
+        if (!row || inRow == 2) {
+            row = std::make_shared<UltraCanvasContainer>(std::string(id) + "-row", 0, 0, inner, 24);
+            row->layout.SetFlexRow().SetFlexGap(kPageThumbGap).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+            row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+            pageManager->AddChild(row);
+            inRow = 0;
+        }
+        auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, pageThumbWidth, 24, label);
+        ButtonStyle st = b->GetStyle();
+        st.fontSize = 11.0f;
+        b->SetStyle(st);
+        b->SetTooltip(tip);
+        b->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        b->onClick = [this, run = std::move(run)]() { CommitTextEdit(); run(); };
+        row->AddChild(b);
+        ++inRow;
+    };
+    button("ac-page-new", Tr("New page"), Tr("A new empty page after this one, the same size"), [this]() { CmdPageNew(); });
+    button("ac-page-duplicate", Tr("Duplicate"), Tr("A copy of this page after it"), [this]() { CmdPageDuplicate(); });
+    button("ac-page-delete", Tr("Delete"), Tr("Delete this page"), [this]() { CmdPageDelete(); });
+    button("ac-page-help", Tr("Help..."), Tr("About pages"), [this]() { CmdPagesHelp(); });
+
+    pageThumbs = std::make_shared<UltraCanvasContainer>("ac-page-thumbs", 0, 0, inner, 0);
+    pageThumbs->layout.SetFlexColumn().SetFlexGap(kPageThumbGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    pageThumbs->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    pageManager->AddChild(pageThumbs);
+
+    MakeFoldable(pageManager, "pages");
+    pageManager->SetVisible(settings.showPageManager);
+    rightPanel->AddChild(pageManager);
+}
+
+void ArtCreatorWindow::RebuildPageManager() {
+    if (!pageThumbs || activeDrawing < 0) return;
+    pageThumbs->ClearChildren();
+    thumbnails.clear();
+    const UltraCanvasTheme& look = UltraCanvasTheme::Current();
+    const int n = PageCount();
+    std::shared_ptr<UltraCanvasContainer> row;
+    for (int i = 0; i < n; ++i) {
+        const auto& page = Pages()[static_cast<size_t>(i)];
+        // Two to a row; the row as tall as its taller page.
+        if (i % 2 == 0) {
+            float h = 0;
+            for (int k = i; k < std::min(n, i + 2); ++k) {
+                const auto& d = Pages()[static_cast<size_t>(k)]->document;
+                h = std::max(h, ArtPageThumbnail::HeightFor(pageThumbWidth, d ? d->Size.width : 1, d ? d->Size.height : 1));
+            }
+            row = std::make_shared<UltraCanvasContainer>("ac-page-row-" + std::to_string(i / 2), 0, 0, 0, h);
+            row->layout.SetFlexRow().SetFlexGap(kPageThumbGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+            row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+            pageThumbs->AddChild(row);
+        }
+        auto thumb = std::make_shared<ArtPageThumbnail>("ac-page-" + std::to_string(i), pageThumbWidth);
+        thumb->SetCaptionColor(look.roles.ink);
+        thumb->SetPage(page->document, i + 1);
+        thumb->SetActive(i == ActivePageIndex());
+        thumb->onPick = [this, i]() { ShowPage(i); };
+        thumb->onRename = [this, i]() { CmdPageRename(i); };
+        thumb->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->AddChild(thumb);
+        thumbnails.push_back(thumb);
+    }
+    pageThumbs->InvalidateLayout();
+    if (rightPanel) rightPanel->InvalidateLayout();
+    pageManager->RequestRedraw();
+    // A page added at the end is not laid out yet: the panel follows it once
+    // the rows have their places. The rows' container goes with the window.
+    if (auto* app = UltraCanvasApplication::GetInstance()) {
+        std::weak_ptr<UltraCanvasContainer> rows = pageThumbs;
+        app->StartTimer(80, false, [this, rows](TimerId) {
+            if (rows.lock() && rows.lock() == pageThumbs) ScrollPageIntoView(ActivePageIndex());
+        });
+    }
+}
+
+void ArtCreatorWindow::ScrollPageIntoView(int index) {
+    // The right-hand panel scrolls so the page's thumbnail shows, when the
+    // Pages card is open.
+    if (!rightPanel || !pageManager || !pageManager->IsVisible() || pageManager->IsCollapsed()) return;
+    if (index < 0 || index >= static_cast<int>(thumbnails.size()) || !thumbnails[index]) return;
+    const auto& thumb = thumbnails[index];
+    const float top = thumb->GetPositionInWindow().y;
+    const float bottom = top + thumb->GetHeight();
+    const float viewTop = rightPanel->GetPositionInWindow().y;
+    const int view = rightPanel->GetContentArea().height;
+    const int at = rightPanel->GetVerticalScrollPosition();
+    if (view <= 0 || thumb->GetHeight() <= 0) return;
+    if (top < viewTop) rightPanel->ScrollToVertical(std::max(0, at - static_cast<int>(viewTop - top) - 4));
+    else if (bottom > viewTop + view) rightPanel->ScrollToVertical(at + static_cast<int>(bottom - viewTop - view) + 4);
+}
+
+void ArtCreatorWindow::RefreshActiveThumbnail() {
+    const int i = ActivePageIndex();
+    if (i >= 0 && i < static_cast<int>(thumbnails.size()) && thumbnails[i]) thumbnails[i]->Invalidate();
+}
+
+void ArtCreatorWindow::CmdPageNew() {
+    if (!document) return;
+    // As big as the page shown, with one empty layer.
+    auto doc = std::make_shared<VectorDocument>();
+    doc->Size = document->Size;
+    doc->ViewBox = document->ViewBox.width > 0 && document->ViewBox.height > 0
+                   ? document->ViewBox : Rect2Dd{0, 0, document->Size.width, document->Size.height};
+    doc->AddLayer(Tr("Layer 1"));
+    EnsureIds(*doc);
+    const int at = ActivePageIndex() + 1;
+    Pages().insert(Pages().begin() + at, MakePage(doc));
+    modified = true;
+    RebuildPageManager();
+    ShowPage(at);
+}
+
+void ArtCreatorWindow::CmdPageDuplicate() {
+    if (!document) return;
+    auto doc = document->Clone();
+    if (!doc) return;
+    const int at = ActivePageIndex() + 1;
+    Pages().insert(Pages().begin() + at, MakePage(doc));
+    modified = true;
+    RebuildPageManager();
+    ShowPage(at);
+}
+
+void ArtCreatorWindow::CmdPageDelete() {
+    if (PageCount() <= 1) {
+        if (statusHint) statusHint->SetText(Tr("A drawing keeps at least one page"));
+        return;
+    }
+    ArtDrawingPage* target = Pages()[ActivePageIndex()].get();
+    DrawingTab* tab = drawings[activeDrawing].get();
+    ConfirmDiscard(TrF("Delete page {0} and everything on it? This cannot be undone.", ActivePageIndex() + 1),
+                   [this, target, tab]() {
+        // The drawing and its pages may have changed while the question was open.
+        if (activeDrawing < 0 || drawings[activeDrawing].get() != tab || PageCount() <= 1) return;
+        auto& pages = Pages();
+        auto it = std::find_if(pages.begin(), pages.end(), [target](const auto& p) { return p.get() == target; });
+        if (it == pages.end()) return;
+        const int index = static_cast<int>(it - pages.begin());
+        const bool shown = index == ActivePageIndex();
+        if (shown) {
+            CommitTextEdit();
+            if (auto* t = ActiveTool()) t->Deactivate(toolContext);
+        }
+        (*it)->history->onChanged = nullptr;
+        // The window lets go of the page's parts before they go.
+        std::unique_ptr<ArtDrawingPage> gone = std::move(*it);
+        pages.erase(it);
+        DrawingTab& d = *drawings[activeDrawing];
+        if (d.activePage > index) --d.activePage;
+        const int next = std::clamp(shown ? index : d.activePage, 0, static_cast<int>(pages.size()) - 1);
+        d.activePage = -1;   // so ShowPage binds the page it is given
+        document.reset();
+        modified = true;
+        RebuildPageManager();
+        ShowPage(next);
+    });
+}
+
+void ArtCreatorWindow::CmdPageMove(int direction) {
+    const int from = ActivePageIndex();
+    const int to = from + direction;
+    if (to < 0 || to >= PageCount()) return;
+    std::swap(Pages()[from], Pages()[to]);
+    drawings[activeDrawing]->activePage = to;
+    modified = true;
+    RebuildPageManager();
+    RefreshCommandStates();
+    UpdateTitle();
+    ScrollPageIntoView(to);
+    UpdateStatus();
+}
+
+void ArtCreatorWindow::CmdPageStep(int direction) {
+    ShowPage(ActivePageIndex() + direction);
+}
+
+void ArtCreatorWindow::CmdPageRename(int index) {
+    if (index < 0 || index >= PageCount()) return;
+    std::shared_ptr<VectorDocument> doc = Pages()[index]->document;
+    if (!doc) return;
+    UltraCanvasDialogManager::ShowInputDialog(TrF("Name of page {0}:", index + 1), Tr("Rename Page"), PageName(*doc),
+                                             InputType::Text, [this, doc](DialogResult r, const std::string& name) {
+        if (r != DialogResult::OK) return;
+        if (name == PageName(*doc)) return;
+        SetPageName(*doc, name);
+        modified = true;
+        for (const auto& thumb : thumbnails) if (thumb) thumb->Invalidate();
+        UpdateTitle();
+    }, window.get());
+}
+
+void ArtCreatorWindow::CmdPagesHelp() {
+    UltraCanvasDialogManager::ShowInformation(
+        Tr("A drawing can have several pages, each with its own size, layers and undo history.\n\n"
+           "New page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. "
+           "Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click "
+           "it to give it a name; the Page menu also moves pages up and down.\n\n"
+           "XAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document "
+           "(DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving "
+           "to them saves the page shown, as a copy. Export as a picture draws the page shown."),
+        Tr("Pages"), nullptr, window.get());
+}
+
+void ArtCreatorWindow::CmdTogglePageManager() {
+    const bool show = !settings.showPageManager;
+    settings.Update([show](ArtCreatorSettings& st) { st.showPageManager = show; });
+    if (pageManager) {
+        pageManager->SetVisible(show);
+        if (rightPanel) rightPanel->InvalidateLayout();
+    }
+    RefreshCommandStates();
 }
 
 } // namespace UltraCanvas
