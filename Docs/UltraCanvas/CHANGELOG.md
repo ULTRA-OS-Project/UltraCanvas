@@ -1,3 +1,97 @@
+#### 2026-12-22 *0.9.738*
+- **Spreadsheet: every calculation checked against LibreOffice**, and against
+  Excel's rules where the two differ. 5,600 formulas over all functions and operators, with the results they must
+  have, are a test now (`SpreadsheetFormulaReferenceTest`,
+  `scripts/make_formula_reference.py`), and what is calculated outside
+  formulas is another (`SpreadsheetCalculationTest`). What was wrong:
+- **Spreadsheet formulas: one set of rules for what counts as a number.** A
+  number, percentage, amount or date in a text is read by every function and
+  operator the same way; texts and TRUE in a range are passed over by sums and
+  averages; numbers, texts and truth values compare in Excel's order; the
+  first error is the result. Criteria of `COUNTIF`, `SUMIF` and their kin,
+  `MATCH` and the lookups follow Excel's.
+- **Spreadsheet formulas: no rounding noise.** Sums, averages and deviations
+  are exact to the last digit, `=0.1+0.2-0.3` is 0, `=ROUND(2.675,2)` is 2.68
+  and `=INT(4.35*100)` is 435.
+- **Spreadsheet formulas: a formula is read as a whole or not at all.**
+  `=A1A2`, `=SUM(A1:A)` or `=1.2.3` gave the result of a part of them; they
+  are `#NAME?`. `A:A`, `1:3` and `Sheet1!A1` are read, `CEILING.MATH` and
+  `FLOOR.MATH` are new.
+- **Spreadsheet: sorting keeps formulas right.** A formula's relative
+  references move with its row, so `=D3/C3` still gives its own row's result;
+  the warning comes only for formulas that read other rows. Errors sort after
+  everything else, also those a formula gives.
+- **Spreadsheet: `SUBTOTAL` follows filters and hidden rows**, and tells a row
+  hidden by hand from one hidden by the filter. Filters compare numbers with
+  numbers only and texts without regard to case; above and below the average
+  and the largest and smallest numbers work. A filter covers the selected
+  block, so a total under the list stays.
+- **Spreadsheet: conditional formats, the fill handle and pivot tables** compare
+  and add as formulas do: duplicates by value, `0.1, 0.2` filled on as exactly
+  `0.3`, dates month by month, `Item 007`; a pivot's deviations are right for
+  large numbers, an error in its source shows, `East` and `east` are one item.
+- **Spreadsheet files: values that came out wrong.** An `.xlsx` that shares one
+  formula between cells kept it in the first cell only; dates of a workbook
+  counting from 1904 were four years early; errors were texts; dates lost their
+  time of day and times over 24 hours their days. An `.ods` keeps the brackets a
+  formula needs, whole columns, and the settings that make LibreOffice
+  calculate the same results.
+- **`FormulaSum`, `FormulaTextNumber`, `CompareFormulaValues`** and the other
+  shared rules are public in `UltraCanvasSpreadsheetFormulaValues.h`;
+  `SpreadsheetCell::HasError` is also true for a formula whose result is an
+  error, `TryGetNumber` gives an amount of money.
+- **Spreadsheet: a sum left out amounts with a currency sign.** `-1481.11 €`
+  typed into a cell was kept as text, and `SUM` skips text. What is typed as
+  money, a percentage or with thousands separators is a number now, with that
+  format, in the computer's own decimal style. *Convert text to numbers* in the
+  cell menu (`ConvertSelectionTextToNumbers`) repairs the amounts older files
+  hold as text.
+- **Spreadsheet: Delete had no effect.** Delete, the number pad's Del and
+  Backspace empty the selected cells in one undo step; their formats stay.
+- **Spreadsheet: a text runs over the empty cells beside it**, on screen and on
+  paper, and is cut at the first one that holds something. Numbers never do.
+- **Spreadsheet: what is typed in the formula bar shows in the cell at once**,
+  as it already did the other way round.
+- **Spreadsheet: cut cells are pale until they are pasted**, in a tone that
+  suits a light and a dark cell; Escape ends the cut.
+- **Spreadsheet: help with a formula.** Function names are suggested while one
+  is typed, the missing arguments stand greyed behind the caret, a box explains
+  the one being typed, open brackets and quotation marks are closed on Enter,
+  and `=SUM(` and the other aggregates propose the numbers above or left of the
+  cell. A range dragged for a formula is tinted while it is dragged.
+- **Spreadsheet: rows and columns from their headers.** A header has a menu of
+  its own (insert, delete, hide, show, size, optimal size, clear, cut, copy,
+  paste), a drag over headers selects several, and the cell menu has *Insert*
+  and *Delete*: `InsertSelectedRows`, `DeleteSelectedColumns` and the others.
+- **Spreadsheet: number formats by code**, `0.0 "kg"` or `#,##0;[Red]-#,##0`,
+  typed in a dialog with a live sample (`ShowNumberFormatDialog`) and kept to
+  the letter in `.xlsx` and `.ods`; *Highlight negative numbers*
+  (`SetSelectionNegativeRed`). A cell of an `.xlsx` or `.xls` that has only a
+  number format keeps it when read, which it did not.
+- **Spreadsheet: spell checking** with UltraTexter's checker and dictionaries
+  (`SetSpellCheckEnabled`): marks in the cells and in the text being typed,
+  corrections on a right-click.
+- **Spreadsheet: new columns are 85 pixels wide** instead of 64, as in
+  LibreOffice; Excel files keep Excel's 64. A formula's number is right-aligned
+  like any other, and the outline of a whole selected column no longer thickens
+  at the edge of the view.
+- **`UltraCanvasTextInput`**: `SetCompletionHint`, `SetTextMarks`,
+  `GetTextPositionAt`, `onRightClick`. **`UltraCanvasAutoComplete`**:
+  `onApplyItem` and `SetTabCompletes` for suggestions that complete a part of
+  the text. **`UltraCanvasSpellChecker::GetDictionaryGeneration`**.
+- **Spreadsheet: `ROW`, `COLUMN`, `OFFSET` and `INDIRECT`**, which showed
+  `#NAME?`. `OFFSET` and `INDIRECT` give cells to every function that reads a
+  range, follow the cells they end up reading, and take arrays
+  (`SUBTOTAL(103,OFFSET(...))` over a filtered list); `INDIRECT` reads other
+  sheets, named ranges and R1C1 notation. `ROW()` works in conditional formats:
+  `=MOD(ROW(),2)=0` colours every second row.
+- **Spreadsheet formulas: the cells between two references, one of them
+  calculated**: `=SUM(B2:OFFSET(B10,-1,0))`, `=SUM(A1:INDEX(A:A,9))`. An `.xls`
+  file's formulas with such a range, or with an argument left out, are read as
+  formulas; only their last results were.
+- **Spreadsheet: `=A:A` below row 1 is `#SPILL!`**, as in Excel. It spilled the
+  part of the column in use, which made that part longer with each calculation.
+
 #### 2026-12-22 *0.9.737*
 - **UltraCanvasRichTextEdit: column widths of a table by dragging.** The
   lines between the columns, and the table's right edge, can be dragged with
