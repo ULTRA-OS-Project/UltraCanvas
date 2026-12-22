@@ -518,6 +518,18 @@ void Cut();
 void Paste();
 ```
 
+A right-click on the field, or a finger resting on it, opens a menu with
+**Cut**, **Copy**, **Paste** and **Select All**; an entry that cannot do
+anything now is dimmed. On the selected text the selection stays; elsewhere the
+caret goes there first, so Paste lands where the press was. A read-only field
+offers no Cut or Paste, a password field no Cut or Copy. On iOS the menu is
+Apple's own. Turn it off where the program has a menu of its own:
+
+```cpp
+textInput->SetEditContextMenu(false);   // a right-click is a click, as before
+bool on = textInput->GetEditContextMenu();
+```
+
 `TextInputStyle::selectionColor` is painted as a band **behind** the selected
 characters, so a translucent selection colour tints the background without
 washing the text out.
@@ -566,6 +578,8 @@ The control handles various keyboard inputs:
 - **Click**: Position cursor
 - **Shift+Click**: Extend the selection to the click
 - **Drag**: Select text range (keeps selecting while the pointer is outside the field)
+- **Right-click, or a finger resting on the field**: the edit menu (see *Clipboard*)
+- **Tap on the selection**: Drops it and puts the caret there, when the finger lifts
 - **Click on the clear button / eye button**: Empty the field / toggle the password mask
 
 ### Input Method Composition

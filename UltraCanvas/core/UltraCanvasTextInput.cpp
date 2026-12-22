@@ -1,6 +1,8 @@
 // UltraCanvasTextInput.cpp
 // Advanced text input component with validation, formatting, and feedback systems
-// Version: 1.14.0 - SetCompletionHint, SetTextMarks, onRightClick
+// Version: 1.15.0 - SetCompletionHint, SetTextMarks, onRightClick
+// Version: 1.14.0 - a right press opens the edit menu (HandleEditMenuPress) and no longer acts as a
+//                  click; a finger's press on the selection keeps it, its tremor selects nothing
 // Version: 1.13.0 - IAccessibleText (AccessibleText): the text, caret, selection and character
 //                  boxes in characters; AnnounceAccessibility from UpdateScrollOffset tells the
 //                  bridges of a text change, then of the caret or selection moving
@@ -58,6 +60,8 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasClipboard.h"
+#include "UltraCanvasEditMenu.h"
+#include "UltraCanvasMenu.h"
 #include "UltraCanvasUtilsUtf8.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasSpellChecker.h"
@@ -1326,9 +1330,30 @@ namespace UltraCanvas {
         return FromRenderOffset(boundaries[left]);
     }
 
+    // A right-click, or a finger that rested on the field: the edit menu.
+    // On the selected text it acts on the selection; elsewhere the caret goes
+    // there first, so Paste lands where the press was.
+    bool UltraCanvasTextInput::HandleEditMenuPress(const UCEvent &event) {
+        // The in-field buttons have no menu, and a press resting on one has
+        // already done what the button does.
+        if ((IsPasswordToggleVisible() && GetPasswordToggleBounds().Contains(event.pointer)) ||
+            (IsClearButtonVisible() && GetClearButtonBounds().Contains(event.pointer))) {
+            return true;
+        }
+        SetFocus(true);
+        const size_t position = GetTextPositionFromPoint(Point2Di(event.pointer.x, event.pointer.y));
+        const auto [from, to] = GetSelectionRange();
+        if (!hasSelection || position < from || position > to) SetCaretPosition(position);
+        fingerOnSelection = false;   // the release that ends the press is no tap
+        RequestRedraw();
+        return ShowEditMenu(*this, event, editMenu);
+    }
+
     bool UltraCanvasTextInput::HandleMouseDown(const UCEvent &event) {
         if (!Contains(event.pointer)) return false;
         if (event.button == UCMouseButton::Right && onRightClick && onRightClick(event)) return true;
+
+        if (editContextMenu && event.button == UCMouseButton::Right) return HandleEditMenuPress(event);
 
         // Check the password reveal button first - it overlaps no text area
         if (IsPasswordToggleVisible()) {
@@ -1362,10 +1387,17 @@ namespace UltraCanvas {
         Point2Di clickPoint(event.pointer.x, event.pointer.y);
         size_t clickPosition = GetTextPositionFromPoint(clickPoint);
 
+        const auto [selectedFrom, selectedTo] = GetSelectionRange();
+        fingerPress = event.fromTouch;
+        fingerPressAt = event.pointerWindow;
+        fingerOnSelection = event.fromTouch && event.type == UCEventType::MouseDown && !event.shift &&
+                            hasSelection && clickPosition >= selectedFrom && clickPosition <= selectedTo;
         if (event.shift) {
             // Extend selection: anchor at the existing selection start (or caret).
             dragAnchorPosition = hasSelection ? selectionStart : caretPosition;
             SetSelection(dragAnchorPosition, clickPosition);
+        } else if (fingerOnSelection) {
+            dragAnchorPosition = clickPosition;
         } else {
             // Start a new selection anchored at the click.
             SetCaretPosition(clickPosition);
@@ -1405,6 +1437,13 @@ namespace UltraCanvas {
         if (!isDragging) return false;
 
         Point2Di currentPoint(event.pointer.x, event.pointer.y);
+        if (fingerPress) {
+            const int dx = event.pointerWindow.x - fingerPressAt.x;
+            const int dy = event.pointerWindow.y - fingerPressAt.y;
+            constexpr int slop = UltraCanvasApplicationBase::TouchDragSlop;
+            if (dx * dx + dy * dy < slop * slop) return true;
+            fingerPress = fingerOnSelection = false;
+        }
         size_t currentPosition = GetTextPositionFromPoint(currentPoint);
 
         // Anchor stays fixed as a character index, so the selection is correct even
@@ -1416,6 +1455,9 @@ namespace UltraCanvas {
     bool UltraCanvasTextInput::HandleMouseUp(const UCEvent &event) {
         if (isDragging) {
             isDragging = false;
+            // A tap on the selection puts the caret there, as elsewhere.
+            if (fingerOnSelection && Contains(event.pointer)) SetCaretPosition(dragAnchorPosition);
+            fingerPress = fingerOnSelection = false;
             return true;
         }
         // A release over the field is the field's, whether or not it was

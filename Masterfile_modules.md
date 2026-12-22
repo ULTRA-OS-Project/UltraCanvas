@@ -2010,6 +2010,13 @@ engine; these classes hold the pixels being edited and hand them to it.
   `SetAntialias`, and text outlines `AppendTextPath` /
   `AppendTextLayoutPath`. Base-class defaults keep other backends valid;
   the Cairo backend implements all of it. Tested by `RenderContextTest`.
+- **UltraCanvasEditMenu** (`UltraCanvasEditMenu.h`) — Cut, Copy, Paste and
+  Select All where a text element is right-clicked or a finger rests on it:
+  `ShowEditMenu` (the platform's own menu through
+  `UltraCanvasApplicationBase::ShowEditMenuNative` - Apple's on iOS - else an
+  `UltraCanvasMenu`), `GetEditCommands` (what the element can do now, read from
+  its `IAccessibleText`) and `SendEditCommand` (does it, as its key). Used by
+  `UltraCanvasTextInput` and `UltraCanvasTextArea`.
 - **UltraCanvasAccessibility** (`UltraCanvasAccessibility.h`) — the
   platform-neutral accessibility layer: `AccessibleRole`,
   `IAccessibleText` (text, caret, selection, character bounds, attributes,

@@ -1,8 +1,10 @@
 // include/UltraCanvasTextInput.h
 // Advanced text input component with validation, formatting, and feedback systems
-// Version: 1.17.0 - SetCompletionHint: text the field proposes after the user's own, in the
+// Version: 1.18.0 - SetCompletionHint: text the field proposes after the user's own, in the
 //                  placeholder colour (a formula's missing arguments); SetTextMarks: wavy marks
 //                  under parts of the text (misspelled words); GetTextPositionAt, onRightClick
+// Version: 1.17.0 - an edit menu (Cut, Copy, Paste, Select All) at a right-click or where a finger
+//                  rests (SetEditContextMenu); a finger on the selection keeps it until it lifts
 // Version: 1.16.0 - SetLeadingIcon: an icon inside the field before the text (a search
 //                  field's magnifier), in the placeholder colour
 // Version: 1.15.0 - IAccessibleText: a screen reader gets the text, caret, selection and
@@ -68,6 +70,8 @@
 #include <algorithm>
 
 namespace UltraCanvas {
+
+class UltraCanvasMenu;
 
 // ===== TEXT INPUT TYPE DEFINITIONS =====
 enum class TextInputType {
@@ -415,6 +419,18 @@ private:
     bool isDragging;
     Point2Di dragStartPosition;   // kept for compatibility / debugging
     size_t dragAnchorPosition = 0; // character index the drag-selection is anchored to
+    // A finger's press that has not moved past the slop yet: its tremor
+    // selects nothing. Measured in the window, as the field itself can move
+    // under the finger (the keyboard its press raised).
+    bool fingerPress = false;
+    Point2Di fingerPressAt;
+    // ... and landed on the selection, which stays until the finger lifts
+    // there (a tap) or drags: resting opens the menu that copies it.
+    bool fingerOnSelection = false;
+
+    // ===== EDIT MENU =====
+    bool editContextMenu = true;
+    std::shared_ptr<UltraCanvasMenu> editMenu;   // outlives the press that opened it
     
     // ===== PLACEHOLDER =====
     bool showPlaceholderAlways = false;  // Show placeholder even when focused (if text is empty)
@@ -650,6 +666,12 @@ public:
     // inputs flatten line breaks to spaces.
     void Paste();
 
+    // Whether a right-click, or a finger resting on the field, opens the menu
+    // with Cut, Copy, Paste and Select All (on by default; the platform's own
+    // where it has one, UltraCanvasEditMenu.h). Off, a right-click is a click.
+    void SetEditContextMenu(bool enabled) { editContextMenu = enabled; }
+    bool GetEditContextMenu() const { return editContextMenu; }
+
     void SetCaretPosition(size_t position);
     
     size_t GetCaretPosition() const { return caretPosition; }
@@ -784,6 +806,7 @@ private:
     size_t FromRenderOffset(size_t renderOffset) const;
     
     bool HandleMouseDown(const UCEvent& event);
+    bool HandleEditMenuPress(const UCEvent& event);
     bool HandleMouseMove(const UCEvent& event);
     bool HandleMouseUp(const UCEvent& event);
     bool HandleKeyDown(const UCEvent& event);

@@ -81,6 +81,10 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.52.0 - ReadHistory, ShowHistoryPage: the History view's lists are read behind the
+//                  window and shown from memory; PreviewSourceFiler, PreviewHostSplit: the
+//                  preview pane beside the History view's pages; FitCommandBar: what a narrow
+//                  window takes off the command bar
 // Version: 1.51.0 - RefreshSystemRecents: the system's own recent files join the History view;
 //                  OpenInUltraViewer leaves a drawing program's own document to its program
 // Version: 1.50.0 - ShowComputerCardMenu: a drive card's context menu (Safely remove, Eject,
@@ -140,7 +144,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -198,6 +202,7 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 namespace UltraCanvas {
@@ -380,6 +385,17 @@ private:
     // Takes the preview pane down wherever it is - the folder display beside
     // it gets its width back - and lets go of the file it showed.
     void ClosePreviewPane();
+    // The display whose selection the preview pane shows: the History view's
+    // page while that view is up, else the folder display.
+    UltraCanvasFilerWidget* PreviewSourceFiler() const;
+    // The split the preview pane is in - or, while it is down, the one it
+    // would join now: beside the History view's pages, under the split
+    // view's right-hand path bar, or the window's own.
+    UltraCanvasSplitPane* PreviewHostSplit() const;
+    // UpdatePreviewPane on the next turn of the event loop: for a change of
+    // view, which is often the first half of a navigation - the pane is
+    // brought up to date once, with where the window ends up.
+    void QueuePreviewUpdate();
     // What ApplySplitPaneMinSizes gives `pane` (kFilerMinWidth while the
     // split view is off): the preview pane's sizing leaves each display at
     // least this.
@@ -803,6 +819,12 @@ private:
     // Joins the workers of cancelled scans: the ones that have finished, or
     // all of them when `waitForAll` (window shutdown).
     void ReapSearchWorkers(bool waitForAll);
+    // What the command bar shows at the width it has. Down to a point the
+    // search field and then the dropdowns' texts give way; the captions
+    // never do. Narrower than that the Video setting goes, and at the last
+    // the two captions as well and the Preview button's text - the search
+    // field and the button itself stay.
+    void FitCommandBar();
     // Defers UpdateScanButton() off the layout pass that changed the answer.
     void ApplyScanButtonFit();
     // The search field's in-field button: "Scan sub folder" while there is
@@ -822,17 +844,32 @@ private:
     void ShowNewEntryMenu();
 
     // ===== HISTORY (the clock button) =====
-    // Swaps the tree + folder area for the History view and back. Showing it
-    // rebuilds the three lists from the recorded paths.
+    // Swaps the tree + folder area for the History view and back. It shows
+    // what was last read behind the window (ReadHistory), so it opens at once.
     void SetHistoryVisible(bool visible);
-    // Re-reads the recorded paths into the three history filers (dropping the
-    // ones that no longer exist), together with what the system last said
-    // was used in other programs - and asks the system again.
-    void RefreshHistoryTabs();
-    // Reads the system's own recent-files list in the background
-    // (UltraFilerSystemRecents.h) and hands it to the history when it lands;
-    // a list of the History view that changed by it is shown again.
-    void RefreshSystemRecents();
+    // Shows the three lists as last read and has them read again: what has
+    // meanwhile gone from the disk, and what was used in other programs a
+    // moment ago, is brought in step when that lands. `fromTop` for a view
+    // that is being opened: each list at its top, nothing selected.
+    void RefreshHistoryTabs(bool fromTop = false);
+    // Why the lists are read again; the later ones ask for more.
+    enum class HistoryReason {
+        WindowActivated,   // back from another program: read on only when the system's list moved
+        ListsNeeded,       // start-up, another limit: everything is read
+        ViewOpened         // looked at: everything is read, and what is gone is forgotten
+    };
+    // Reads what the History view shows on a worker thread: the system's own
+    // recent files (UltraFilerSystemRecents.h), which of the recorded ones
+    // are still there, and each entry's size, date and type. None of it is
+    // asked on the UI thread - a few hundred files, on Windows each a
+    // shortcut to open first and any of them on a drive that is gone, held
+    // the window up for seconds when the clock button was pressed.
+    void ReadHistory(HistoryReason reason);
+    // Hands page `index` the list as it is in memory. A page that shows it
+    // already is left alone, unless `fromTop`.
+    void ShowHistoryPage(int index, bool fromTop = false);
+    // An entry recorded just now is read here, so its page can show it.
+    void NoteHistoryEntry(const std::string& path);
     // Remembers an entry the user just opened, in the list its kind belongs to.
     void RecordEntryInHistory(const FilerEntry& entry);
 #ifdef ULTRACANVAS_HAS_ULTRAWIN
@@ -1519,6 +1556,10 @@ private:
     std::shared_ptr<UltraCanvasButton>          splitViewButton;  // the split-screen toggle
     std::shared_ptr<UltraCanvasContainer>       contentBox;    // holds the split OR the History view
     std::shared_ptr<UltraCanvasContainer>       historyPane;   // History view root
+    // In it: the pages, which the preview pane joins while a file of theirs
+    // is selected - the History view stands in for the split that holds the
+    // pane otherwise.
+    std::shared_ptr<UltraCanvasSplitPane>       historySplit;
     std::shared_ptr<UltraCanvasTabbedContainer> historyTabs;   // Files / Folders / Apps
     std::shared_ptr<UltraCanvasFilerWidget>     historyFilers[HistoryTabCount];
     std::shared_ptr<UltraCanvasContainer>       favoritesPane; // Favorites view root
@@ -1566,7 +1607,19 @@ private:
     std::shared_ptr<UltraCanvasContainer>       searchBox;    // field + in-field button
     std::shared_ptr<UltraCanvasTextInput>       searchInput;
     std::shared_ptr<UltraCanvasButton>          scanButton;   // "Scan sub folder" / "Stop"
-    std::shared_ptr<UltraCanvasContainer>       commandBarRow;   // the bar itself, for its hairline
+    std::shared_ptr<UltraCanvasContainer>       commandBarRow;   // the bar itself: its hairline, its width
+    std::shared_ptr<UltraCanvasContainer>       commandBarStretch;   // the empty room before its right end
+    // What stands before a dropdown of the command bar and says what it
+    // sets: a word, or in a narrow window the icon in its place
+    // (FitCommandBar) - never both.
+    struct ToolCaption {
+        std::shared_ptr<UltraCanvasLabel>        label;
+        std::shared_ptr<UltraCanvasImageElement> icon;
+    };
+    ToolCaption viewCaption, sortCaption, videoCaption;
+    // The width each of the bar's fixed controls had when it was last on it.
+    std::unordered_map<const UltraCanvasUIElement*, float> commandBarWidths;
+    bool commandBarFitPosted = false;
     bool statusNoteIsError = false;          // the status note is painted in the danger colour
     int themeHandler = 0;                    // UltraCanvasTheme change handler: ApplyLook
     // The status strip: the line of text, and the bar that appears beside it
@@ -1933,10 +1986,28 @@ private:
     bool computerShown = false;            // Computer page replaces the tab content
     UltraFilerSettings settings;           // persisted application settings
     UltraFilerHistory  history;            // recently used files / folders / apps
-    // RefreshSystemRecents: a reading is under way / was asked for during
-    // one. UI thread only - the worker's answer is posted there.
-    bool systemRecentBusy = false;
-    bool systemRecentPending = false;
+    // ReadHistory: a reading is under way; one was asked for during it, and
+    // why; when the last one started. UI thread only - the worker's answer
+    // is posted there.
+    bool historyReadBusy = false;
+    bool historyReadPending = false;
+    HistoryReason historyReadPendingReason = HistoryReason::WindowActivated;
+    std::chrono::steady_clock::time_point historyReadAt{};
+    // False until the first reading is in: the pages say "Loading".
+    bool historyReadOnce = false;
+    // The system's list as the last reading found it, before anything was
+    // looked up: the same again means there is nothing new to read.
+    std::shared_ptr<const std::vector<SystemRecentFile>> systemRecentsSeen;
+    // The entries the pages show, by path, as they were read.
+    std::unordered_map<std::string, FilerEntry> historyEntries;
+    // What each page was last handed.
+    std::vector<FilerEntry> historyEntriesShown[HistoryTabCount];
+    bool previewUpdateQueued = false;      // QueuePreviewUpdate posted, not run yet
+    // The file whose click brought the preview pane up, where that click was
+    // and when: its second click finds the files moved (Initialize).
+    std::string previewClickPath;
+    Point2Di previewClickAt{};
+    std::chrono::steady_clock::time_point previewClickTime{};
     UltraFilerFavorites favorites;         // pinned files / folders / apps + tree pins
     UltraFilerFolderIcons folderIcons;     // user-set icons of individual folders
     UltraFilerFolderViews folderViews;     // per-folder view type + sort order

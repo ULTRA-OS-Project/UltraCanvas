@@ -33,11 +33,12 @@
 // iOS's own and are not exercised here. A docked software keyboard appears
 // only where the simulator has no hardware keyboard connected; the check of
 // the window above it is a skip otherwise.
+// Version: 0.4.0 - the edit menu: a finger resting on a selection keeps it; Copy, Paste, Select All and Cut
 // Version: 0.3.0 - a second window takes the screen and the taps, and gives them back when it closes
 // Version: 0.2.1 - the drag waits for the trackpad's scroll to end, and must move the list as far as the finger
 // Version: 0.2.0 - a finger's drag scrolls the list
 // Version: 0.1.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -308,6 +309,45 @@ void RunUiChecks(const CheckFn& check, const SkipFn& skip) {
     const std::string document = Utf8([keyboardInput textInRange:whole]);
     check(document == "Hello worl", "UI: the keyboard's document is the text before the caret",
           "\"" + document + "\"");
+
+    // ===== The edit menu and its commands =====
+    // The commands as UIKit runs them from its menu or for Command with a
+    // key; the menu itself is UIKit's and is not tapped here.
+    {
+        auto can = [&](SEL action) { return [root canPerformAction:action withSender:nil] == YES; };
+        text->SetSelection(0, 5);
+        Pump(app, 0.3);
+        // The field hides its caret now, which once lowered the keyboard -
+        // and with it went the menu, which only the keyboard's editor has.
+        check(root.isFirstResponder, "UI: the keyboard stays while text is selected",
+              root.isFirstResponder ? "" : "the view is no longer first responder");
+        const Rect2Df bounds = text->GetBoundsInWindow();
+        const float x = bounds.x + 20.0f, y = bounds.y + bounds.height / 2.0f;
+        const double now = CACurrentMediaTime();
+        app.HandleTouch(0, 0, x, y, 1.0f, 1, now);
+        Pump(app, 0.8);
+        app.HandleTouch(2, 0, x, y, 1.0f, 0, now + 0.8);
+        Pump(app, 0.3);
+        check(text->GetSelectedText() == "Hello" && root.isFirstResponder && !window->GetActivePopupElement(),
+              "UI: a finger resting on the selection keeps it, and Apple's menu is asked for",
+              "\"" + text->GetSelectedText() + "\"" +
+                  (window->GetActivePopupElement() ? ", the framework's menu opened" : ""));
+        check(can(@selector(cut:)) && can(@selector(copy:)) && can(@selector(selectAll:)),
+              "UI: Cut, Copy and Select All can be chosen", "");
+        [root copy:nil];
+        const std::string copied = Utf8([UIPasteboard generalPasteboard].string ?: @"");
+        check(copied == "Hello", "UI: Copy puts the selection on the pasteboard", "\"" + copied + "\"");
+        text->SetCaretPosition(text->GetText().size());
+        Pump(app, 0.1);
+        check(!can(@selector(copy:)) && can(@selector(paste:)), "UI: with nothing selected, Paste but no Copy", "");
+        [root paste:nil];
+        check(textIs("Hello worlHello"), "UI: Paste inserts it", "\"" + text->GetText() + "\"");
+        [root selectAll:nil];
+        Pump(app, 0.1);
+        [root cut:nil];
+        check(textIs(""), "UI: Select All, then Cut empties the field", "\"" + text->GetText() + "\"");
+        Pump(app, 0.3);
+    }
 
     if (keyboardShown) {
         const bool shrank = Pump(app, 1.0, [&] { return height() < heightBefore; });

@@ -1,3 +1,59 @@
+#### 2026-12-22 *0.9.734*
+- **Cut, Copy, Paste and Select All where a text field is right-clicked, or a
+  finger rests on it.** A single-line text field had no menu at all, and an
+  editable text area only its spelling suggestions, so on a phone - which has
+  no Ctrl key - nothing could be pasted into a field, and a word selected with
+  a double tap could not be copied. Both now open a menu with the four
+  commands; what cannot be done now is dimmed, a read-only field offers no Cut
+  or Paste, a password field no Cut or Copy. A program with a menu of its own
+  (`onContextMenu`) keeps it, and `SetEditContextMenu(false)` turns this one
+  off.
+  - **On iOS it is Apple's own edit menu**, so pasting text copied in another
+    app does not ask *Allow Paste* first. On an iPad's keyboard Cmd+X, Cmd+C,
+    Cmd+V and Cmd+A work in a field; they did nothing before.
+  - On iOS the keyboard no longer goes down when text is selected in a
+    single-line field.
+  - A finger resting on the selected text no longer drops the selection; a tap
+    on it still does. The tremor of a resting finger selects nothing.
+  - A finger that rested on a field at the bottom of the screen got no menu
+    when its press raised the keyboard, which moved the field away from it. A
+    hold now goes to what was pressed, wherever it is by then.
+  - A right-click on a text field no longer moves the caret as a left click
+    does when it lands on the selection.
+  - In a list whose text is being selected with a finger
+    (`claimsTouchDragInCell`), a finger that rests before it drags goes on
+    selecting instead of opening the row's menu.
+  - `UltraCanvasEditMenu.h` gives a text element of your own the same menu.
+
+#### 2026-12-22 *0.9.733*
+- **UltraIM gives reactions.** `UltraIM_SetReaction` gives an emoji reaction
+  or takes it back, `UltraIM_FetchReactionChoices` lists the emoji a message
+  can be given, and `UltraIMMessage::ownReactions` says which of a message's
+  reactions are this account's. A provider that can has the `Reactions`
+  capability: Telegram so far; the others keep showing reactions only.
+  - Telegram's paid star is refused (`PermissionDenied`) and never sent.
+  - The UltraIM plugin interface is ABI 15: provider modules are rebuilt with
+    the application.
+- **`ULTRAIM_TDJSON_PATH` is used instead of the bundled TDLib.** The
+  Telegram provider tried the library it names only after the one in
+  `Plugins/UltraIM/tdlib/`, so with a bundled TDLib the variable did nothing,
+  and ChatCube pointed at the test build's `libfaketdjson` talked to
+  Telegram's servers. The library it names is now the only one tried; if it
+  does not load, the sign-in says so and names the path.
+- **`UltraVault::DeviceKeyVault::Holds(account)`: whether a secret is stored,
+  without opening the vault every time.** Opening it derives the key
+  (Argon2id, about a tenth of a second and 64 MB); `Holds` does that the first
+  time and again only when the file or its device key has changed, and
+  remembers the yes or no - never the secret. Every UltraIM provider's
+  `HasStoredSession`, and with it `UltraIM_GetProviderInfo`, answers this way
+  now: it took about 70 ms a call and waited for whichever vault was open.
+- **A full-screen button for the video player.** With
+  `VideoPlayerStyle::showFullScreenButton` the controls of
+  `UltraCanvasVideoPlayerElement` end in one, and a double click on the
+  picture does the same: `onFullScreenRequested` asks the host for the screen,
+  `SetFullScreen` tells the player that it has it. It then takes the keys
+  (Escape, F11, Space, Left, Right) while it has the focus. Off by default.
+
 #### 2026-12-22 *0.9.732*
 - **A finger's drag scrolls `UltraCanvasAlbum`.** The album keeps its own
   scroll position, so the application's finger-drag scrolling found nothing to

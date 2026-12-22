@@ -1,3 +1,74 @@
+#### 2026-12-22 *0.1.64*
+- **iPhone, iPad and Android: text can be pasted into the message field and
+  every other text field, and copied from it.** Press and hold the field for
+  Cut, Copy, Paste and Select All; a double tap selects a word first. On an
+  iPhone or iPad it is iOS's own menu. A picture on the clipboard is pasted
+  into the message field as Ctrl+V does it.
+- **iPad: part of a message can be copied.** *Select text* was offered only in
+  the phone layout; press and hold a message to find it in the wide layout
+  too.
+- **Selecting part of a message no longer needs a quick finger.** In *Select
+  text*, a finger that rested for half a second before it dragged opened the
+  message's menu again instead of selecting.
+
+#### 2026-12-22 *0.1.63*
+- **Videos play larger.** A video opened in a chat takes about two thirds of
+  the chat's height instead of a small strip of always the same height: a
+  portrait video in a full-size window is shown with more than twice the area.
+  - The bar between the messages and the video is dragged to make it larger or
+    smaller; ChatCube keeps the size for the next one.
+  - **Full screen**: the button at the end of the player's controls, or a
+    double click on the picture. Esc, the button or another double click leads
+    back; Space pauses, the arrow keys go 5 seconds back and on. The video
+    plays on through all of it, and a call coming in ends full screen, so that
+    it can be answered.
+  - The message whose video was opened stays in sight, and a chat that was at
+    its newest message stays there when the video opens or closes.
+- **Many messages at once no longer freeze the window.** After a few hundred
+  messages in a few seconds - a busy group, or everything that waited while
+  the computer was off - ChatCube stood still for minutes before it showed any
+  of them: it opened its key vault, which is slow on purpose, several times
+  for every message, only to see whether somebody is signed in. It now
+  remembers that. 230 messages appear at once, and a single message costs
+  far less work too, on every network.
+- **A reply shows the picture it answers.** The quote at the top of a reply
+  has the photo - or the video's preview, under a small play mark - as a
+  small rounded picture beside the name and the words; a file, sound or a
+  place has a mark of what it is. A click on it opens the photo full size,
+  plays the video or opens the file. The bar over the field shows the
+  picture too while you write the reply. A photo without a caption is quoted
+  as "Photo", no longer as "A message not shown here".
+  - In a ChatCube chat, whose history is on the device, the picture is there
+    however far back the message is (the last 2,000 before those loaded); on
+    the other networks as long as the message is among those loaded.
+- **A click on a quote goes to the message it answers**, so all of it can be
+  read: the chat scrolls there and lights it for a moment. A message older
+  than those loaded is looked for in the chat's history, page by page, and
+  shown with everything after it; from a search's matches the whole chat
+  comes back first. The message's menu has it as **Go to the replied
+  message**. A message that was deleted, or is too far back, is said so in
+  the status line.
+- **The context menus have icons.** A set of 38 line icons drawn for them
+  (`media/icons/chatcube/menu/`): the menus of a message, of a chat with
+  its members' and groups' submenus, of a network's row, and the question on
+  which network to add someone - as menus and as the phone's sheets. They
+  take the colour of the words in the light and the dark look; what deletes,
+  blocks or leaves is red.
+- **"Sent but not yet received"** instead of "Sent - not on their device
+  yet" for a message that has one tick, in every language.
+- **React to Telegram messages.** A click on a reaction under a message - in
+  a channel, a group or a chat - gives the same one, and another click takes
+  it back; the one you gave is shown in the accent colour.
+  - **React**, the smiley at the start of the icons over a message and the
+    first entry of its menu, lists the emoji the chat allows, for a message
+    that has no reaction yet or for one that is not there.
+  - Telegram allows one reaction per message (more with Premium), so a new
+    one takes the place of your last.
+  - ⭐ is Telegram's paid reaction, bought with Telegram Stars. A click on it
+    spends nothing and says that it is given in the Telegram app.
+- **Reactions are always drawn in colour**: a heart is red, no longer a black
+  sign of the text font.
+
 #### 2026-12-20 *0.1.62*
 - **iOS: App Store Connect refused the ChatCube upload.** The app was built
   as `<prefix>.ChatCube` (`eu.ultraos.ChatCube` in CI), while its App ID and
