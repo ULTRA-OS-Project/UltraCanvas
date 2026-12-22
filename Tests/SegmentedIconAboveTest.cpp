@@ -12,15 +12,18 @@
 //     style's iconSpacing, each centred across its segment, and the two as
 //     one group in the middle of the segment's height.
 //  3. A segment with only an icon, or only a caption, is drawn as ever.
+//  4. Captions wider than the control (style.minFontSize): drawn smaller,
+//     all of them, instead of shortened - and at full size where they fit.
 //
 // The icon is a red square written to the temporary folder; the caption is
 // black, so the two are told apart by colour.
 //
 // Usage: SegmentedIconAboveTest
 // Exit code is the number of failed checks.
+// Version: 1.1.0 - captions drawn smaller to fit (minFontSize)
 // Version: 1.0.1 - the room above and below may differ either way (a descender's reach is the font's)
 // Version: 1.0.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSegmentedControl.h"
@@ -180,6 +183,32 @@ int main() {
         Check(second.icon.Empty() && !second.text.Empty(), "a caption alone is drawn");
         Check(std::fabs(second.text.CentreX() - (half + half / 2.0)) <= 1.5 && std::fabs(second.text.CentreY() - h / 2.0) <= 3.0,
               "and sits in the middle of its segment " + Place(second.text));
+    }
+
+    std::printf("4. captions too wide for the control\n");
+    for (const SegmentWidthMode mode : {SegmentWidthMode::Equal, SegmentWidthMode::FitContent}) {
+        const std::string which = mode == SegmentWidthMode::Equal ? "equal segments: " : "segments by content: ";
+        // The first caption's ink in a control of that width.
+        auto first = [&](int width, float smallest) {
+            auto control = MakeControl(width, h, false, 6);
+            SegmentedControlStyle style = control->GetStyle();
+            style.paddingHorizontal = 4;
+            style.minFontSize = smallest;
+            control->SetStyle(style);
+            control->SetWidthMode(mode);
+            control->AddSegment("Mmmmmmmmmm");
+            control->AddSegment("Mmmmmmmmmm");
+            return Draw(*control, width, h, 0, width / 2).text;
+        };
+        auto across = [](const Box& b) { return b.Empty() ? 0.0 : b.right - b.left + 1.0; };
+        auto down = [](const Box& b) { return b.Empty() ? 1.0 : b.bottom - b.top + 1.0; };
+        const Box full = first(400, 0.0f);
+        const int narrow = static_cast<int>(across(full) * 0.85) * 2 + 16;
+        const Box same = first(400, 8.0f), cut = first(narrow, 0.0f), small = first(narrow, 8.0f);
+        Check(across(same) == across(full) && down(same) == down(full), which + "where they fit they keep their size");
+        Check(across(cut) < across(full) && down(cut) == down(full), which + "else they are shortened " + Place(cut));
+        Check(down(small) < down(full) && std::fabs(across(small) / down(small) - across(full) / down(full)) < 1.6,
+              which + "with a smallest size they are all there, smaller " + Place(small) + ", full size " + Place(full));
     }
 
     std::error_code ec;

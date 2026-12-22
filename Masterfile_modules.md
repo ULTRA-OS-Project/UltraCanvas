@@ -1603,6 +1603,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   the first). `UltraCanvasToolbar::AddToolGroup` adds one with the toolbar's
   button look. See `Docs/UltraCanvas/UltraCanvasToolGroupButton.md`.
 
+- **UltraCanvasTableFormatBox** (`UltraCanvasTableFormatBox.h`) — the table
+  tools of a word processor in one box, for the table an
+  `UltraCanvasRichTextEdit`'s caret is in: ready-made designs shown as small
+  pictures (`RichTableDesigns`), the header row, the lines of the selected
+  cells, their rows, columns or the whole table (all, outside, inside, none,
+  each side, between rows or columns; style, width, colour) and the cells'
+  background. In a panel or as a popup (`OpenBelow`, `Toggle`, `Close`);
+  `SetEditor`, `Sync`, `onChanged`; each change is one undo step. Core in
+  `core/UltraCanvasTableFormatBox.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasTableFormatBox.md`.
+
 - **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
   size of a new table picked on a grid: the pointer lights rows × columns
   from the top-left square, a label says "3 × 4 table", a click picks

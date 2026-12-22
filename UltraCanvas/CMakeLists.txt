@@ -1382,6 +1382,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # Its document dialogs: page setup, paragraph, styles, table, picture,
         # contents, caption, cross-reference, footnote, comments.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRichTextEditDialogs.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTableFormatBox.cpp
         # Its navigator: the document's outline (UI-free) and the side panel
         # that lists it - headings, tables, pictures, comments, notes, changes.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRichDocumentOutline.cpp
