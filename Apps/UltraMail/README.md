@@ -354,7 +354,9 @@ sender's name or address or in a recipient's address - `anna`,
 `@example.com`), *Subject contains*, and a *From date* and a *To date* (both
 days included, either may be left open). The conditions apply together, and
 together with the search field and the *Show emails ▸* kind; **Clear** takes them all off. They stay when the
-folder or account changes, as the search does; the funnel stays lit and the
+folder changes, as the search does. Both belong to the account they were set
+in: another account starts without them, and coming back puts them on again
+and asks whether to keep them (*Keep filter* / *Reset filter*). The funnel stays lit and the
 list's title says "filtered" for as long as one is set, also with the panel
 closed (`MessageCriteria` / `CriteriaMatch` in `UltraMailMessageFilter.h`,
 `MailView::SetCriteria`).

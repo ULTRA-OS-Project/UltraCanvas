@@ -4,6 +4,8 @@
 // mailboxes beneath) and, on the right, the content area — either the message
 // list beside the message preview (reading pane on) or the list alone with the
 // clicked message opening in its place (reading pane off). Driven by LocalStore.
+// Version: 0.24.1 - the search belongs to its account, as the filter does: it no longer
+//                  narrows the next account's list
 // Version: 0.24.0 - the drafts kept on this computer (SetDraftStore) stand in the account's
 //                  Drafts folder, which is made up where the server has none; a double
 //                  click or Edit opens one (onEditDraft); an Add folder button under the
@@ -545,7 +547,8 @@ private:
     std::string                  reportedAccount_;  // and for which account
     void ReportFilter();
     // The filter an account was left with - the "Show emails" kind with the
-    // folder it was set in, and the panel's conditions - by account. Another
+    // folder it was set in, the panel's conditions and what the search field
+    // holds - by account. Another
     // account's list starts unfiltered; coming back (its card, the tree) puts
     // the filter on again and asks whether to keep it. A counter of the account
     // bar sets a filter of its own and drops the parked one; OpenMessage (a
@@ -554,8 +557,15 @@ private:
         std::string     folder;     // the kind holds in this folder only
         MessageFilter   filter;
         MessageCriteria criteria;
+        std::string     search;
     };
     std::map<std::string, ParkedFilter> parkedFilters_;
+    // Whether anything narrows the list: any of the three.
+    bool Narrowed() const {
+        return filter_.Active() || criteria_.Active() || !searchWords_.empty();
+    }
+    ParkedFilter CurrentFilter() const { return {curFolder_, filter_, criteria_, searchText_}; }
+    void ClearFilter();              // all three off; the list is not rebuilt
     std::string                  askFilterAccount_;     // asked about once its list is shown
     bool                         quietAccountSwitch_ = false;   // OpenMessage
     void ParkFilter();               // leaving curAccount_ (curFolder_ still its own)
@@ -564,7 +574,8 @@ private:
     void OpenKeepFilterQuestion();   // "Keep filter" / "Reset filter"
     bool                         askPosted_ = false;
     void PutCriteria(MessageCriteria criteria);   // criteria_ and the panel's fields, no rebuild
-    std::string DescribeFilter(const MessageFilter& filter, const MessageCriteria& criteria) const;
+    std::string DescribeFilter(const MessageFilter& filter, const MessageCriteria& criteria,
+                               const std::string& search) const;
     MessageSort                  sort_;
     // True while the list's selection is set by code (a rebuild, a re-sort):
     // the selection callback then neither shows the row nor marks it read -
@@ -575,6 +586,8 @@ private:
     // in the sender's name or address or in the subject (case-insensitive).
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> search_;
     std::string                  searchText_;
+    void PutSearch(const std::string& text);   // into the field too; the list is not rebuilt
+    void SetSearchText(const std::string& text);   // the text and its words
     // Its words: as typed, and lower-cased for the messages' text.
     std::vector<std::pair<std::string, std::string>> searchWords_;
     // What the downloaded messages of one folder say (UltraMailBodyText.h),

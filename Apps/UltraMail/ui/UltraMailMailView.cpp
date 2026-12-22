@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailMailView.cpp
+// Version: 0.28.1 - the search field is emptied on a switch to another account, and filled
+//                   again on the way back (it narrowed the next account's list)
 // Version: 0.28.0 - the drafts kept on this computer in the account's Drafts folder: their
 //                   rows name the recipients, a double click opens them for writing, and
 //                   Edit and Delete are what their menu offers; Add folder under the tree
@@ -652,20 +654,7 @@ void MailView::BuildListBox() {
     search_->SetText(searchText_);   // a rebuilt pane keeps the search
     search_->onTextChanged = [this](const std::string& text) {
         if (text == searchText_) return;
-        searchText_ = text;
-        // Its words, as typed and lower-cased (for the messages' text).
-        searchWords_.clear();
-        std::size_t pos = 0;
-        while (pos < text.size()) {
-            while (pos < text.size() && text[pos] == ' ') ++pos;
-            std::size_t end = text.find(' ', pos);
-            if (end == std::string::npos) end = text.size();
-            if (end > pos) {
-                const std::string word = text.substr(pos, end - pos);
-                searchWords_.emplace_back(word, utf8_lower(word));
-            }
-            pos = end;
-        }
+        SetSearchText(text);
         FullRebuild(/*markTopRead=*/false);
     };
     // The search field and, at its right, the funnel that opens the filter
@@ -692,6 +681,29 @@ void MailView::BuildListBox() {
     column->AddChild(list_);
     list_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     FillWith(listBox_, column);
+}
+
+void MailView::SetSearchText(const std::string& text) {
+    searchText_ = text;
+    // Its words, as typed and lower-cased (for the messages' text).
+    searchWords_.clear();
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+        while (pos < text.size() && text[pos] == ' ') ++pos;
+        std::size_t end = text.find(' ', pos);
+        if (end == std::string::npos) end = text.size();
+        if (end > pos) {
+            const std::string word = text.substr(pos, end - pos);
+            searchWords_.emplace_back(word, utf8_lower(word));
+        }
+        pos = end;
+    }
+}
+
+void MailView::PutSearch(const std::string& text) {
+    if (text == searchText_) return;
+    SetSearchText(text);   // first: the field reporting it finds nothing new
+    if (search_) search_->SetText(text);
 }
 
 std::shared_ptr<UltraCanvasContainer> MailView::BuildFilterPanel() {
@@ -1827,10 +1839,14 @@ void MailView::ParkFilter() {
     if (curAccount_.empty()) return;
     // An account left unfiltered keeps what is parked for it: OpenMessage
     // passed through without taking it.
-    if (filter_.Active() || criteria_.Active())
-        parkedFilters_[curAccount_] = ParkedFilter{curFolder_, filter_, criteria_};
+    if (Narrowed()) parkedFilters_[curAccount_] = CurrentFilter();
+    ClearFilter();
+}
+
+void MailView::ClearFilter() {
     filter_ = MessageFilter{};
     if (criteria_.Active()) PutCriteria(MessageCriteria{});
+    PutSearch("");
 }
 
 void MailView::UnparkFilter() {
@@ -1840,16 +1856,18 @@ void MailView::UnparkFilter() {
     ParkedFilter parked = std::move(it->second);
     parkedFilters_.erase(it);
     // The kind was set for one folder (a switch of folder clears it); the
-    // panel's conditions hold in every folder.
+    // panel's conditions and the search hold in every folder.
     if (parked.folder == curFolder_) filter_ = parked.filter;
     if (parked.criteria.Active()) PutCriteria(std::move(parked.criteria));
-    if (filter_.Active() || criteria_.Active()) askFilterAccount_ = curAccount_;
+    PutSearch(parked.search);
+    if (Narrowed()) askFilterAccount_ = curAccount_;
 }
 
-std::string MailView::DescribeFilter(const MessageFilter& filter,
-                                     const MessageCriteria& criteria) const {
+std::string MailView::DescribeFilter(const MessageFilter& filter, const MessageCriteria& criteria,
+                                     const std::string& search) const {
     std::vector<std::string> parts;
     if (filter.Active()) parts.push_back(Describe(filter));
+    if (!search.empty()) parts.push_back(TrF("Search: {0}", search));
     if (!criteria.address.empty())
         parts.push_back(TrF("Sender or recipient: {0}", criteria.address));
     if (!criteria.subject.empty())
@@ -1892,7 +1910,7 @@ void MailView::AskKeepFilter() {
 void MailView::OpenKeepFilterQuestion() {
     if (askFilterAccount_.empty()) return;
     const std::string account = std::exchange(askFilterAccount_, std::string());
-    if (account != curAccount_ || (!filter_.Active() && !criteria_.Active())) return;
+    if (account != curAccount_ || !Narrowed()) return;
     std::string name = account;
     for (const Account& a : accounts_)
         if (a.accountId == account) name = !a.email.empty() ? a.email : a.displayName;
@@ -1901,7 +1919,7 @@ void MailView::OpenKeepFilterQuestion() {
     cfg.title = Tr("Filter");
     cfg.dialogType = DialogType::Information;
     cfg.heading = TrF("The account {0} has the filter activated \"{1}\".", name,
-                      DescribeFilter(filter_, criteria_));
+                      DescribeFilter(filter_, criteria_, Trimmed(searchText_)));
     cfg.message = Tr("Its list shows only the messages the filter lets through. "
                      "Keep the filter, or show all of them again?");
     cfg.buttons = DialogButtons::NoButtons;   // the answers are added below
@@ -1914,8 +1932,7 @@ void MailView::OpenKeepFilterQuestion() {
     dialog->AddCustomButton(Tr("Reset filter"), DialogResult::No, DialogButtonRole::Normal);
     dialog->onResult = [this, account](DialogResult result) {
         if (result != DialogResult::No || account != curAccount_) return;
-        filter_ = MessageFilter{};
-        PutCriteria(MessageCriteria{});
+        ClearFilter();
         FullRebuild(/*markTopRead=*/false);
         ReportFilter();
     };
@@ -2053,15 +2070,10 @@ bool MailView::OpenMessage(const std::string& accountId, const std::string& fold
     // comes off, so the message asked for is on screen. The filter is parked
     // with the account, and the next visit asks about it; the question the
     // switch was about to ask is not asked now.
-    if (!filter_.Active() && !criteria_.Active() && searchText_.empty()) return false;
-    if (filter_.Active() || criteria_.Active())
-        parkedFilters_[curAccount_] = ParkedFilter{curFolder_, filter_, criteria_};
+    if (!Narrowed()) return false;
+    parkedFilters_[curAccount_] = CurrentFilter();
     askFilterAccount_.clear();
-    filter_ = MessageFilter{};
-    PutCriteria(MessageCriteria{});
-    searchText_.clear();
-    searchWords_.clear();
-    if (search_) search_->SetText("");
+    ClearFilter();
     FullRebuild(/*markTopRead=*/false);
     ReportFilter();
     return select();
