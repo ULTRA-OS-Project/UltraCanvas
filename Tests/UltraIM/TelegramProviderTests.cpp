@@ -14,6 +14,8 @@
 // the ones no longer used taken out of TDLib's database; a kind TDLib has
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
+// Which libtdjson is loaded: the one ULTRAIM_TDJSON_PATH names, and no other.
+// Version: 0.1.15 - the library ULTRAIM_TDJSON_PATH names wins over the bundled one, and is not replaced by it
 // Version: 0.1.14 - reacting: an emoji given, seen by both and marked as one's own, another in its place,
 //                   taken back; the choices; the paid star and one that is not offered refused; on a
 //                   message further back than those kept
@@ -51,6 +53,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -321,6 +324,41 @@ bool WaitAttachment(const std::function<void(UltraIMAttachmentCallback)>& start,
     std::unique_lock<std::mutex> lock(mutex);
     cv.wait_for(lock, std::chrono::seconds(10), [&]() { return done; });
     return ok;
+}
+
+void NameTdJson(const std::string& path) {
+#if defined(_WIN32)
+    _wputenv_s(L"ULTRAIM_TDJSON_PATH", UltraCanvas::PathFromUtf8(path).c_str());   // path-string-ok: wide path
+#else
+    setenv("ULTRAIM_TDJSON_PATH", path.c_str(), 1);
+#endif
+}
+
+// Which libtdjson: the one ULTRAIM_TDJSON_PATH names, whatever is bundled.
+// Before anything else - a library, once loaded, stays - and the variable
+// stays on the stand-in: with a developer's own set to the real TDLib, the
+// tests that follow would be talking to Telegram.
+void TestLibraryNamed() {
+    TdJsonLibrary& library = TdJsonLibrary::Instance();
+    const fs::path fake = UltraCanvas::PathFromUtf8(ULTRAIM_TEST_FAKE_TDJSON);
+    // The bundled one: a library that loads, told apart by how it is written.
+    const std::string bundled = UltraCanvas::PathToUtf8(fake.parent_path() / "." / fake.filename());
+    CHECK(fs::exists(UltraCanvas::PathFromUtf8(bundled)));
+    CHECK(bundled != ULTRAIM_TEST_FAKE_TDJSON);
+
+    // One that is not there: said so, and the bundled one is left alone.
+    const std::string missing = UltraCanvas::PathToUtf8(fake.parent_path() / "no-such-tdjson");
+    NameTdJson(missing);
+    std::string error;
+    CHECK(!library.Load({bundled}, error));
+    CHECK(!library.IsLoaded());
+    CHECK(error.find("ULTRAIM_TDJSON_PATH") != std::string::npos);
+    CHECK(error.find(missing) != std::string::npos);
+    CHECK(error.find(bundled) == std::string::npos);
+
+    NameTdJson(ULTRAIM_TEST_FAKE_TDJSON);
+    CHECK(library.Load({bundled}, error));
+    CHECK(library.GetPath() == ULTRAIM_TEST_FAKE_TDJSON);
 }
 
 void TestTelegram() {
@@ -1286,6 +1324,7 @@ int main() {
     // Whatever proxy this machine is set to is not part of the tests.
     UltraNet_DisableProxy();
 #endif
+    TestLibraryNamed();
     TestTelegram();
 #ifdef ULTRACANVAS_HAS_NET
     TestProxy();

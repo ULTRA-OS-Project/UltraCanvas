@@ -801,8 +801,12 @@ own client library, through its JSON interface (`td_create_client_id` /
 `td_send` / `td_receive` / `td_execute`). **TDLib is loaded at run time, not linked** (`TdJson.h`): the
 provider builds on every platform but WebAssembly (which loads no native
 library) and works wherever a libtdjson is found - the
-`tdlib/` folder next to the provider modules, `ULTRAIM_TDJSON_PATH`, or the
-system's `libtdjson.so` / `.dylib` / `tdjson.dll` (TDLib 1.7 or later). The
+`tdlib/` folder next to the provider modules, or the
+system's `libtdjson.so` / `.dylib` / `tdjson.dll` (TDLib 1.7 or later).
+`ULTRAIM_TDJSON_PATH` names one to use instead of those: where it is set, no
+other is tried, and one that does not load fails the sign-in with
+`PluginError` - so a run pointed at a stand-in never reaches Telegram
+through the bundled library. The
 one in `tdlib/` is put there by the build: `cmake/UltraCanvasTdlib.cmake`
 fetches TDLib 1.8.69 prebuilt at configure time (the `tdjson` wheel on PyPI,
 pinned by SHA-256; Linux x86_64 and aarch64, macOS arm64, Windows x64 - on

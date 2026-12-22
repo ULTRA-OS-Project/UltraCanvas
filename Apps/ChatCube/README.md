@@ -535,8 +535,10 @@ run time, not at build time: the configure step fetches TDLib 1.8.69 prebuilt in
 `<build>/Plugins/UltraIM/tdlib/` (`cmake/UltraCanvasTdlib.cmake`; Linux
 x86_64 and aarch64, macOS arm64, Windows x64; `ULTRAIM_TDJSON_FILE` for one
 of your own, `ULTRAIM_FETCH_TDLIB=OFF` to skip) and the packages ship it;
-elsewhere ChatCube looks on the system's library path, or where
-`ULTRAIM_TDJSON_PATH` points. To try the Telegram side without Telegram, point
+elsewhere ChatCube looks on the system's library path. Where
+`ULTRAIM_TDJSON_PATH` is set, the libtdjson it names is used instead of all
+those, and no other: if it does not load, signing in to Telegram says so. To
+try the Telegram side without Telegram, point
 `ULTRAIM_TDJSON_PATH` at the test build's `libfaketdjson`
 (`<build>/Tests/UltraIM/fake-tdjson/`): any number, code `12345`, and
 `FAKE_TDJSON_ACCOUNTS="15550001:Echo:echobot:"` gives you someone who
