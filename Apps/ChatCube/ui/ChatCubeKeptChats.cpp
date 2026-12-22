@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeKeptChats.cpp
 // The kept chats on disk, encrypted (see ChatCubeKeptChats.h).
+// Version: 0.1.3 - what a line about a group's members says ("notice", "names")
 // Version: 0.1.2 - which reactions are our own ("own")
 // Version: 0.1.1 - the drafts ("drafts": the words, the reply, the files waiting), in the same file
 // Version: 0.1.0
@@ -120,6 +121,12 @@ JSONValue MessageToJson(const UltraIMMessage& m) {
     o.Set("text", m.text);
     if (m.type != UltraIMMessageType::Text && m.type != UltraIMMessageType::SystemEvent)
         o.Set("file", AttachmentToJson(m.attachment));
+    if (m.notice != UltraIMNotice::Other) {
+        o.Set("notice", static_cast<int>(m.notice));
+        JSONValue names = JSONValue::MakeArray();
+        for (const std::string& name : m.noticeNames) names.Append(JSONValue(name));
+        o.Set("names", std::move(names));
+    }
     if (!m.replyTo.messageId.empty()) {
         JSONValue r = JSONValue::MakeObject();
         r.Set("id", m.replyTo.messageId);
@@ -159,6 +166,8 @@ UltraIMMessage MessageFromJson(const JSONValue& o) {
     m.type = static_cast<UltraIMMessageType>(o["type"].GetInteger());
     m.text = o["text"].GetString();
     if (o["file"].IsObject()) m.attachment = AttachmentFromJson(o["file"]);
+    m.notice = static_cast<UltraIMNotice>(o["notice"].GetInteger());
+    for (const JSONValue& name : o["names"].GetElements()) m.noticeNames.push_back(name.GetString());
     if (o["reply"].IsObject()) {
         const JSONValue& r = o["reply"];
         m.replyTo.messageId = r["id"].GetString();

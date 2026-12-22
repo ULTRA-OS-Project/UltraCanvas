@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.35 - what is said about a group's members (UltraIMNotice) in the reader's language; "Wants to chat
+//                   with you" in the list for a chat that is a request
 // Version: 0.2.34 - the message list says when it was laid out higher or lower (onHeightChanged)
 // Version: 0.2.33 - the reactions' pills kept for a click (ReactionAt), the hand over them where the network
 //                   takes reactions, our own in the accent; their emoji always in colour (ColourEmoji);
@@ -266,6 +268,28 @@ const std::string& LottiePath(const UltraIMMessage& m) {
     return a.mimeType == "application/x-tgsticker" || IsLottieFile(a.localPath) ? a.localPath : none;
 }
 
+// A line about who is in the group, in the reader's language; one without a
+// kind (another network's) as it came.
+std::string NoticeText(const UltraIMMessage& m) {
+    const auto name = [&m](size_t i) { return i < m.noticeNames.size() ? m.noticeNames[i] : std::string(); };
+    switch (m.notice) {
+        case UltraIMNotice::MemberAdded: return TrF("{0} added {1}", name(0), name(1));
+        case UltraIMNotice::MemberJoined: return TrF("{0} joined the group", name(0));
+        case UltraIMNotice::MemberAppeared:
+            return TrF("{0} is in the group now - the server does not say who added them", name(0));
+        case UltraIMNotice::MemberLeft: return TrF("{0} left the group", name(0));
+        case UltraIMNotice::MemberRemoved: return TrF("{0} removed {1}", name(0), name(1));
+        case UltraIMNotice::MemberUnconfirmed:
+            return TrF("The server lists {0} in this group, but no member added them. They are not sent your messages.",
+                       name(0));
+        case UltraIMNotice::MemberListConflict:
+            return Tr("The server's member list of this group is not the one its members signed. Your messages go only "
+                      "to the members shown here.");
+        case UltraIMNotice::Other: break;
+    }
+    return m.text;
+}
+
 std::string MessageText(const UltraIMMessage& m) {
     const UltraIMAttachment& a = m.attachment;
     switch (m.type) {
@@ -289,7 +313,7 @@ std::string MessageText(const UltraIMMessage& m) {
             if (a.durationSeconds > 0) line += "  " + FormatDuration(a.durationSeconds);
             return line;
         }
-        case UltraIMMessageType::SystemEvent: return m.text;
+        case UltraIMMessageType::SystemEvent: return NoticeText(m);
     }
     return m.text;
 }
@@ -2251,6 +2275,11 @@ void ConversationDelegate::RenderItem(IRenderContext* ctx, const IListModel* mod
     ctx->SetTextPaint(unread ? look.ink : look.inkMuted);
     std::string snippet = c.lastMessageSnippet.empty() ? Tr("No messages yet") : c.lastMessageSnippet;
     if (c.isEncrypted && c.lastMessageSnippet.empty()) snippet = Tr("End-to-end encrypted");
+    // Not let in yet: that, rather than what they write.
+    if (c.isRequest) {
+        snippet = c.isGroup ? Tr("Invitation to a group") : Tr("Wants to chat with you");
+        ctx->SetTextPaint(look.accent);
+    }
     // Someone typing there: that, in the accent, instead of the last message.
     const std::string typing = list->TypingText(c.conversationId);
     double snippetX = textX;

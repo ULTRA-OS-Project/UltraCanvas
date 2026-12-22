@@ -32,13 +32,14 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.1.6 - Messages > Blocked people
 // Version: 0.1.5 - Handling > Video previews
 // Version: 0.1.4 - Handling > Transfer images
 // Version: 0.1.3 - Display > Mouse pointer magnification glass
 // Version: 0.1.2 - General > Startup: manually, or when the computer starts
 // Version: 0.1.1 - the look applies at once too
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -64,6 +65,11 @@ public:
         std::string state;              // "Signed in as @me:matrix.org", "Not signed in", ...
         bool        canSignOut = false;
     };
+    // Someone on the Blocked people page.
+    struct Person {
+        std::string id;
+        std::string name;
+    };
     // What the window needs from the main one.
     struct Hooks {
         std::function<void()> applied;                              // after every change
@@ -71,6 +77,10 @@ public:
         std::function<std::string()> myId;                          // the ChatCube ID ("" signed out)
         std::function<void()> copyMyId;
         std::function<void(const std::string& providerId)> signOut;
+        // The people blocked, handed to `show` (with why they cannot be listed).
+        std::function<void(std::function<void(const std::string& error, std::vector<Person> people)> show)> blocked;
+        // `done` with "" when they are not blocked any more, else why not.
+        std::function<void(const std::string& id, std::function<void(const std::string& error)> done)> unblock;
     };
 
     ChatCubeSettingsWindow(Settings& settings, std::string version, std::string dataFolder, Hooks hooks);

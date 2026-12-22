@@ -129,6 +129,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.48 - a chat with someone who is no contact yet is a request: Accept, Delete and Block in place of
+//                   the field; Block in a chat's menu
 // Version: 0.3.47 - a video in the chat in a pane of its own under the messages, two thirds of the height, with a
 //                   bar to drag, and over the whole screen (SetVideoFullScreen)
 // Version: 0.3.46 - reacting to a message: CanReact, ToggleReaction, OpenReactionPicker
@@ -966,6 +968,13 @@ private:
     void AskToAddMembers(const std::string& conversationId);
     void AddToGroup(const std::string& groupId, const std::string& memberId);
     void AskToLeave(const std::string& conversationId);
+    // A chat with someone who is no contact (UltraIMConversation::isRequest):
+    // who asks, with Accept, Delete and Block, in place of the field.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildRequestBar();
+    void UpdateRequestBar();
+    void AcceptRequest();
+    // Asks, then hears nothing more from the person of a 1:1 chat.
+    void AskToBlock(const std::string& conversationId);
     // The group editor (name, description, public, members, blocked).
     void OpenGroupEditor(const std::string& conversationId);
     // The owner's: out of the group, and kept out until unblocked (asks first).
@@ -1255,6 +1264,13 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     composerBarTitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     composerBarText_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> composerRow_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> inputRow_;       // the field with all its bars
+    // A request's: in place of the field.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> requestBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     requestTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     requestText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    requestDelete_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    requestBlock_;
     UltraIMMessage replyTo_;            // replying when its messageId is set
     UltraIMMessage editing_;            // editing when its clientMessageId is set
     // Search.
