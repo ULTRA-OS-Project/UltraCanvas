@@ -65,6 +65,13 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.65.0 - History: a selected file (or folder) shows in the preview pane, as in the
+//                  folder display; the three lists are read on a worker thread - at start-up,
+//                  whenever the window comes to the front, and when the view opens - and shown
+//                  from memory, where opening the view looked up every entry on the UI thread and
+//                  only then began to read the system's list (ReadHistory); a narrow window no
+//                  longer cuts the command bar's captions: the search field gives way to 200 px,
+//                  the dropdowns' texts end in "…", then the Video setting goes (FitCommandBar)
 // Version: 1.64.0 - a drawing program's own document (a .xar, a .cdr, a CAD drawing, a layered
 //                  image) starts the program registered for it instead of UltraViewer, when
 //                  "Start the registered program" is chosen (OpenInUltraViewer, UltraFilerOpenRules.h)
@@ -440,6 +447,10 @@ namespace {
     // rename-click delay, this must exceed the platform double-click
     // interval.
     constexpr unsigned int kFolderPreviewClickDelayMs = 500;
+
+    // How far the pointer may move between the two clicks of a double-click
+    // (px) - a little more than any platform allows.
+    constexpr int kDoubleClickReach = 8;
 
     // Least time between two reopenings of a previewed file that keeps
     // changing on disk (see ReloadChangedPreview): a growing log or a
@@ -858,15 +869,19 @@ namespace {
 
     // A plain flex wrapper that must never scroll itself - the filer, the tree
     // and the preview are the only scroll regions of the window.
-    std::shared_ptr<UltraCanvasContainer> MakeLayoutBox(const std::string& id,
-                                                       float width = -1,
-                                                       float height = -1) {
-        auto c = std::make_shared<UltraCanvasContainer>(id, -1, -1, width, height);
+    void NeverScroll(UltraCanvasContainer& box) {
         ContainerStyle st;
         st.autoShowScrollbars           = false;
         st.forceShowVerticalScrollbar   = false;
         st.forceShowHorizontalScrollbar = false;
-        c->SetContainerStyle(st);
+        box.SetContainerStyle(st);
+    }
+
+    std::shared_ptr<UltraCanvasContainer> MakeLayoutBox(const std::string& id,
+                                                       float width = -1,
+                                                       float height = -1) {
+        auto c = std::make_shared<UltraCanvasContainer>(id, -1, -1, width, height);
+        NeverScroll(*c);
         return c;
     }
 
@@ -945,14 +960,46 @@ namespace {
         int lastWidth = 0;
     };
 
-    std::shared_ptr<UltraCanvasContainer> MakeToolRow(const std::string& id) {
-        auto row = MakeLayoutBox(id);
-        row->layout.SetFlexRow().SetFlexGap(4)
+    // The command bar, which says when the window gave it a new width: what
+    // it shows depends on it (UltraFilerWindow::FitCommandBar). Reported from
+    // Arrange and acted on later, as above; the bar is as wide as the window
+    // whatever is on it, so acting on it cannot report back.
+    class UltraFilerCommandRow : public UltraCanvasContainer {
+    public:
+        explicit UltraFilerCommandRow(const std::string& id)
+                : UltraCanvasContainer(id, -1, -1, -1, -1) {}
+
+        // Fired only when the width changed, not on every layout pass.
+        std::function<void()> onWidthChanged;
+
+        void Arrange(const Rect2Df& finalRect,
+                     const CSSLayout::LayoutContext& ctx) override {
+            UltraCanvasContainer::Arrange(finalRect, ctx);
+            const int width = static_cast<int>(GetWidth());
+            if (width == lastWidth) return;
+            lastWidth = width;
+            if (onWidthChanged) onWidthChanged();
+        }
+
+    private:
+        int lastWidth = 0;
+    };
+
+    // Between two controls of a toolbar row.
+    constexpr float kToolGap = 4.0f;
+
+    void StyleToolRow(const std::shared_ptr<UltraCanvasContainer>& row) {
+        row->layout.SetFlexRow().SetFlexGap(kToolGap)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         row->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
                        .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         row->SetBackgroundColor(Look().ground);
         Remember(row, LookKind::GroundRow);
+    }
+
+    std::shared_ptr<UltraCanvasContainer> MakeToolRow(const std::string& id) {
+        auto row = MakeLayoutBox(id);
+        StyleToolRow(row);
         return row;
     }
 
@@ -990,10 +1037,11 @@ namespace {
     // A caption in front of a command-bar control ("View", "Order by",
     // "Video"). It takes the width of its text, so a longer translation
     // ("Sortieren nach") shows whole wherever the window leaves room - a fixed
-    // width cut it to "Sortie…" at any window size. When the bar is too
-    // narrow for everything it gives way, ending in "…", but far more slowly
-    // than the search field beside it, which is the control meant to shrink.
-    // The padding on the left keeps it clear of the control before it.
+    // width cut it to "Sortie…" at any window size. It never gives way: a
+    // caption that reads "Sorti…" names nothing. The search field and the
+    // text in the dropdowns do, and a bar still too narrow does without the
+    // caption altogether (UltraFilerWindow::FitCommandBar). The padding on
+    // the left keeps it clear of the control before it.
     std::shared_ptr<UltraCanvasLabel> MakeToolLabel(const std::string& id,
                                                     const std::string& text) {
         auto l = std::make_shared<UltraCanvasLabel>(id, 0, 0, 0, 24);
@@ -1002,14 +1050,53 @@ namespace {
         l->SetAlignment(TextAlignment::Right, VerticalAlignment::Middle);
         l->SetPadding(0, 0, 0, 6);
         l->size.width = CSSLayout::Dimension::Auto();
-        CSSLayout::BoxConstraints limits =
-                l->boxConstraints.value_or(CSSLayout::BoxConstraints{});
-        limits.minWidth = CSSLayout::Dimension::Px(30.0f);
-        l->boxConstraints = limits;
-        l->layoutItem.SetFlexGrow(0).SetFlexShrink(0.15f)
+        l->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
                      .SetAlignSelf(CSSLayout::AlignSelf::Center);
         return l;
     }
+
+    // Lets a command-bar control be narrowed, but not below `px`. False when
+    // that was its limit already.
+    bool SetLeastWidth(UltraCanvasUIElement& element, float px) {
+        CSSLayout::BoxConstraints limits =
+                element.boxConstraints.value_or(CSSLayout::BoxConstraints{});
+        if (limits.minWidth.unit == CSSLayout::DimensionUnit::Pixels &&
+            limits.minWidth.value == px) return false;
+        limits.minWidth = CSSLayout::Dimension::Px(px);
+        element.boxConstraints = limits;
+        return true;
+    }
+
+    // How the command bar gives way. The search field is by far the widest
+    // thing on it and shrinks first, to a width that still holds its button
+    // and a readable field; the dropdowns only once it is there - their full
+    // texts are in the list they open - and never below the arrow, the icon
+    // and a few letters. The weight is what puts the two after each other in
+    // one flex row: next to it the dropdowns' shrink of 1 rounds to nothing.
+    constexpr float kSearchShrink    = 1000.0f;
+    constexpr float kVideoLeastWidth = 84.0f;
+    constexpr int   kToolIconWidth   = 30;     // a button with an icon and no text
+    constexpr const char* kPreviewButtonText = "Preview";
+
+    // What is on the bar as the window narrows, widest first; the first that
+    // fits is taken.
+    struct CommandBarFit {
+        bool  videoSetting;       // "Video" and its dropdown
+        bool  captions;           // "View", "Order by"
+        bool  previewText;        // the Preview button's; its icon always stays
+        float searchLeastWidth;
+        float viewLeastWidth;     // it has an icon
+        float sortLeastWidth;
+    };
+    constexpr CommandBarFit kCommandBarFits[] = {
+        {true,  true,  true,  200.0f, 96.0f, 84.0f},
+        {false, true,  true,  200.0f, 96.0f, 84.0f},
+        {false, true,  true,  120.0f, 96.0f, 84.0f},
+        {false, false, true,  120.0f, 96.0f, 84.0f},
+        {false, false, false, 120.0f, 96.0f, 84.0f},
+        {false, false, false, 120.0f, 52.0f, 60.0f},
+        {false, false, false, 70.0f,  52.0f, 60.0f},
+    };
 
     // A round icon button that floats over the edge of a pane rather than
     // sitting in a row: no label, a full circle, and a light border so it
@@ -1220,6 +1307,13 @@ namespace {
 
     // Tab captions of the History view, in HistoryTab order.
     constexpr const char* kHistoryTabTitles[] = {"Files", "Folders", "Apps"};
+    // The recorded list behind each of the History view's pages.
+    constexpr FilerHistoryKind kHistoryKinds[] = {
+        FilerHistoryKind::File, FilerHistoryKind::Folder, FilerHistoryKind::App};
+    // Least time between two looks at the system's recent files made because
+    // the window came to the front: switching between two windows is not a
+    // new question every time.
+    constexpr std::chrono::seconds kHistoryReadInterval{10};
 
     // Does this entry belong in the History view's Apps tab rather than its
     // Files tab? The widget's Executable category answers for every format it
@@ -1470,6 +1564,7 @@ UltraFilerWindow::~UltraFilerWindow() {
     volumeMonitor.Stop();
     deviceMonitor.Stop();       // the same, for phones and cameras
     probeAlive->store(false);   // neutralize queued cross-thread tree updates
+    if (window) window->onWindowFocus = nullptr;   // it reads the History lists again
     CancelFolderPreviewTimer(); // its callback captures `this`
     CancelPreviewReloadTimer(); // and so does this one's
     ClearTransferNote();        // and the status note's
@@ -1565,6 +1660,8 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         if (historyShown) {
             UltraCanvasFilerWidget* hf = ActiveHistoryFiler();
             if (hf && hf->WantsEscapeKey()) return false;
+            if (previewShown && previewShowsFolder && folderPreview &&
+                folderPreview->WantsEscapeKey()) return false;
             SetHistoryVisible(false);
             return true;
         }
@@ -1595,6 +1692,22 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         SetPreviewEnabled(false);
         return true;
     }, { UCEventType::KeyDown });
+
+    // The first click of a double-click on a picture brings the preview pane
+    // up, and the files move together to make room for it: the second click
+    // lands on another file, between two, or on the pane. What it means is
+    // the file the first one chose.
+    window->InstallEventFilter("ufl-preview-double-click",
+            [this](const UCEvent& e) -> bool {
+        if (e.button != UCMouseButton::Left || previewClickPath.empty()) return false;
+        const std::string path = std::move(previewClickPath);
+        previewClickPath.clear();
+        if (std::chrono::steady_clock::now() - previewClickTime > std::chrono::seconds(1) ||
+            std::abs(e.pointerWindow.x - previewClickAt.x) > kDoubleClickReach ||
+            std::abs(e.pointerWindow.y - previewClickAt.y) > kDoubleClickReach) return false;
+        const FilerEntry* selected = SingleSelectedEntry();
+        return selected && selected->path == path && PreviewSourceFiler()->ActivateSelectedEntry();
+    }, { UCEventType::MouseDoubleClick });
 
     // Split view: the pane the mouse goes down in becomes the active display
     // - its header, its breadcrumb, its docked tree and its display alike -
@@ -1795,9 +1908,15 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // list longer than the limit allows is then trimmed as the file is read,
     // rather than after the first entry is recorded into it.
     history.Load();
-    // What other programs used lately is the system's to say, and is asked
-    // now, in the background, so the History view has it when it first opens.
-    RefreshSystemRecents();
+    // Everything the History view shows is read now, in the background, so
+    // it is there when the view first opens - and again when the window comes
+    // to the front, which is when another program may have used something.
+    ReadHistory(HistoryReason::ListsNeeded);
+    window->onWindowFocus = [this]() {
+        if (historyReadBusy || std::chrono::steady_clock::now() - historyReadAt <
+                               kHistoryReadInterval) return;
+        ReadHistory(HistoryReason::WindowActivated);
+    };
     favorites.Load();
     // Applications pinned before FavoriteKindOf knew them are filed under
     // Folders: move them to Apps, where the heart toggle now looks for them
@@ -2581,13 +2700,14 @@ void UltraFilerWindow::ApplySettings() {
     UpdatePreviewPane();
     // Extras > History & Favorites: how many entries the History view's
     // three lists keep. A lowered limit drops the entries past it and
-    // rewrites history.txt at once, so the view is refreshed when it is the
-    // one on screen.
+    // rewrites history.txt at once, so the view is shown again; a raised one
+    // has room for entries of the system's that were not read. (At start-up
+    // nothing has been read yet, and the reading comes with the list.)
     const size_t historyLimitBefore = history.Limit();
     history.SetLimit(static_cast<size_t>(settings.historyMaxEntries));
-    if (history.Limit() < historyLimitBefore && historyShown) {
-        RefreshHistoryTabs();
-        UpdateStatusBar();
+    if (history.Limit() != historyLimitBefore && (historyReadBusy || historyReadOnce)) {
+        for (int i = 0; i < HistoryTabCount; ++i) ShowHistoryPage(i);
+        ReadHistory(HistoryReason::ListsNeeded);
     }
     // The tree is built after the settings are loaded, so this is a no-op on
     // the first call and does the work on every later one (BuildFolderTree
@@ -2664,10 +2784,8 @@ void UltraFilerWindow::OpenSettingsDialog(UltraFilerSettingsDialog::Page page) {
             [this]() { ApplySettings(); },
             [this]() {   // Clear History
         history.ClearAll();
-        if (historyShown) {
-            RefreshHistoryTabs();
-            UpdateStatusBar();
-        }
+        for (int i = 0; i < HistoryTabCount; ++i) ShowHistoryPage(i);
+        if (historyShown) UpdateStatusBar();
     },
             [this]() {   // Clear Favorites
         favorites.ClearAll();
@@ -4943,7 +5061,21 @@ void UltraFilerWindow::UpdateScanButton() {
 // ===== COMMAND BAR (New / clipboard / rename / delete / search / sort / view / preview) =====
 
 std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
-    auto row = MakeToolRow("ufl-command-bar");
+    auto row = std::make_shared<UltraFilerCommandRow>("ufl-command-bar");
+    NeverScroll(*row);
+    StyleToolRow(row);
+    row->onWidthChanged = [this]() {
+        if (commandBarFitPosted) return;
+        UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        commandBarFitPosted = true;
+        auto alive = probeAlive;
+        app->PostToUIThread([this, alive]() {
+            if (!alive->load()) return;   // window destroyed meanwhile
+            commandBarFitPosted = false;
+            FitCommandBar();
+        });
+    };
     commandBarRow = row;
     row->SetPadding(2, 8, 6, 8);
     row->SetBorderBottom(1, Look().line);
@@ -4982,6 +5114,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     sep1->SetText("|");
     sep1->SetThemeVariant(LabelVariant::Faint);   // follows the theme
     sep1->SetFontSize(UiFontSize());
+    sep1->layoutItem.SetFlexShrink(0);
     row->AddChild(sep1);
 
     row->AddChild(MakeToolButton("ufl-cut", "", "scissors.svg", 30,
@@ -5015,6 +5148,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     sep2->SetText("|");
     sep2->SetThemeVariant(LabelVariant::Faint);
     sep2->SetFontSize(UiFontSize());
+    sep2->layoutItem.SetFlexShrink(0);
     row->AddChild(sep2);
 
     // Search box: the field plus the "Scan sub folder" button sitting inside
@@ -5049,8 +5183,9 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     searchBox->SetBackgroundColor(Look().panel);
     searchBox->SetBorders(1.0f, Look().line, 4.0f);
     searchBox->SetPadding(1, 3, 1, 1);
-    searchBox->layoutItem.SetFlexGrow(0).SetFlexShrink(1)
+    searchBox->layoutItem.SetFlexGrow(0).SetFlexShrink(kSearchShrink)
                          .SetAlignSelf(CSSLayout::AlignSelf::Center);
+    SetLeastWidth(*searchBox, kCommandBarFits[0].searchLeastWidth);
 
     searchInput = CreateTextInput("ufl-search", 0, 0, 200, 24);
     searchInput->SetFontSize(UiFontSize());
@@ -5103,12 +5238,13 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     // It sits ahead of the sort controls: picking the layout is the more
     // frequent choice, and the icon in each entry makes it findable at a
     // glance.
-    row->AddChild(MakeToolLabel("ufl-view-lbl", Tr("View")));
+    viewCaption = MakeToolLabel("ufl-view-lbl", Tr("View"));
+    row->AddChild(viewCaption);
 
     // 152 is wide enough for the longest English entry ("Extra large icons")
     // once the icon column and the arrow have taken their share; a longer
     // translation widens the button (SetFitWidthToItems) rather than being
-    // cut off - the button clips its text.
+    // cut off. Only a narrow window narrows it again (FitCommandBar).
     viewDropdown = CreateDropdown("ufl-view", 0, 0, 152, 26);
     ApplyDropdownFontSize(viewDropdown.get());
     viewDropdown->SetFitWidthToItems(true);
@@ -5139,11 +5275,14 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
             FilerViewType::BarSize, FilerViewType::TreeMap};
         if (index >= 0 && index < 8) shown->SetViewType(types[index]);
     };
-    viewDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    viewDropdown->SetTooltip(Tr("View"));   // its caption goes in a narrow window
+    viewDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+    SetLeastWidth(*viewDropdown, kCommandBarFits[0].viewLeastWidth);
     row->AddChild(viewDropdown);
 
     // Sort field + direction. The dropdown mirrors FilerSortField order.
-    row->AddChild(MakeToolLabel("ufl-sort-lbl", Tr("Order by")));
+    sortCaption = MakeToolLabel("ufl-sort-lbl", Tr("Order by"));
+    row->AddChild(sortCaption);
 
     sortDropdown = CreateDropdown("ufl-sort", 0, 0, 128, 26);
     ApplyDropdownFontSize(sortDropdown.get());
@@ -5164,7 +5303,9 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
             FilerSortField::ModifiedDate, FilerSortField::CreatedDate};
         if (index >= 0 && index < 5) filer->SetSortField(fields[index]);
     };
-    sortDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    sortDropdown->SetTooltip(Tr("Order by"));
+    sortDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+    SetLeastWidth(*sortDropdown, kCommandBarFits[0].sortLeastWidth);
     row->AddChild(sortDropdown);
 
     // Sort direction. The icon IS the state, so it is repainted from the
@@ -5182,13 +5323,14 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     UpdateSortOrderButton();
 
     // Everything after this stretch sits at the right edge of the bar.
-    auto stretch = MakeLayoutBox("ufl-cmd-stretch");
-    stretch->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    row->AddChild(stretch);
+    commandBarStretch = MakeLayoutBox("ufl-cmd-stretch");
+    commandBarStretch->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    row->AddChild(commandBarStretch);
 
     // How the preview treats video files: full playback with sound (default),
     // a 5 second muted clip (album hover-preview style) or a still frame.
-    row->AddChild(MakeToolLabel("ufl-video-lbl", Tr("Video")));
+    videoCaption = MakeToolLabel("ufl-video-lbl", Tr("Video"));
+    row->AddChild(videoCaption);
 
     videoModeDropdown = CreateDropdown("ufl-video-mode", 0, 0, 104, 26);
     ApplyDropdownFontSize(videoModeDropdown.get());
@@ -5206,17 +5348,77 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
             VideoPreviewMode::Still};
         if (index >= 0 && index < 3) preview->SetVideoPreviewMode(modes[index]);
     };
-    videoModeDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    videoModeDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+    SetLeastWidth(*videoModeDropdown, kVideoLeastWidth);
     row->AddChild(videoModeDropdown);
 
     // A picture, not the split screen: that icon is the navigation row's
     // split view now, and two buttons with one icon would read as one thing.
-    previewButton = MakeToolButton("ufl-preview-toggle", "Preview", "image.svg", 0,
+    previewButton = MakeToolButton("ufl-preview-toggle", kPreviewButtonText, "image.svg", 0,
             [this]() { SetPreviewEnabled(!previewEnabled); });
     StyleToggleButton(previewButton, previewEnabled);
     row->AddChild(previewButton);
 
     return row;
+}
+
+void UltraFilerWindow::FitCommandBar() {
+    if (!commandBarRow || !searchBox || !videoModeDropdown || !previewButton) return;
+    const float room = commandBarRow->GetContentArea().width;
+    if (room <= 0.0f) return;   // not laid out yet: its first width comes back here
+
+    // The least each control can do with. The ones that give way have their
+    // limit; the others keep the width of their text, which is read off them
+    // while they are on the bar and remembered for while they are not.
+    auto leastWidth = [this](const UltraCanvasUIElement* child, const CommandBarFit& fit) {
+        if (child == searchBox.get())         return fit.searchLeastWidth;
+        if (child == viewDropdown.get())      return fit.viewLeastWidth;
+        if (child == sortDropdown.get())      return fit.sortLeastWidth;
+        if (child == videoModeDropdown.get()) return kVideoLeastWidth;
+        if (child == commandBarStretch.get()) return 0.0f;
+        if (child == previewButton.get()) {
+            if (!fit.previewText) return static_cast<float>(kToolIconWidth);
+            if (previewButton->GetText().empty()) return commandBarWidths[child];
+        }
+        float& width = commandBarWidths[child];
+        if (child->IsVisible() && child->GetWidth() > 0) width = static_cast<float>(child->GetWidth());
+        return width;
+    };
+    auto isVideo = [this](const UltraCanvasUIElement* child) {
+        return child == videoCaption.get() || child == videoModeDropdown.get();
+    };
+    auto isCaption = [this](const UltraCanvasUIElement* child) {
+        return child == viewCaption.get() || child == sortCaption.get();
+    };
+    const CommandBarFit* fit = nullptr;
+    for (const CommandBarFit& candidate : kCommandBarFits) {
+        fit = &candidate;
+        float needed = -kToolGap;
+        for (const auto& child : commandBarRow->GetChildren()) {
+            const float width = leastWidth(child.get(), candidate);
+            if (isVideo(child.get()) && !candidate.videoSetting) continue;
+            if (isCaption(child.get()) && !candidate.captions) continue;
+            needed += width + kToolGap;
+        }
+        if (needed <= room) break;
+    }
+
+    auto show = [](const std::shared_ptr<UltraCanvasUIElement>& element, bool visible) {
+        if (element && element->IsVisible() != visible) element->SetVisible(visible);
+    };
+    show(videoCaption, fit->videoSetting);
+    show(videoModeDropdown, fit->videoSetting);
+    show(viewCaption, fit->captions);
+    show(sortCaption, fit->captions);
+    if (previewButton->GetText().empty() == fit->previewText) {
+        previewButton->SetIconSpacing(fit->previewText ? 5 : 0);
+        previewButton->SetText(fit->previewText ? kPreviewButtonText : "");
+        previewButton->SetTooltip(fit->previewText ? std::string() : Tr("Preview"));
+        previewButton->InvalidateLayout();
+    }
+    if (SetLeastWidth(*searchBox, fit->searchLeastWidth))  searchBox->InvalidateLayout();
+    if (SetLeastWidth(*viewDropdown, fit->viewLeastWidth)) viewDropdown->InvalidateLayout();
+    if (SetLeastWidth(*sortDropdown, fit->sortLeastWidth)) sortDropdown->InvalidateLayout();
 }
 
 // ===== FOLDER TREE =====
@@ -8358,6 +8560,7 @@ void UltraFilerWindow::BuildHistoryView() {
         UpdateStatusBar();
         SyncCommandBarToVisibleDisplay();   // each page has its own view
         FocusVisibleDisplay();   // the page left took the focus
+        if (historyShown) UpdatePreviewPane();   // and its own selection
     };
 
     for (int i = 0; i < HistoryTabCount; ++i) {
@@ -8388,11 +8591,26 @@ void UltraFilerWindow::BuildHistoryView() {
         histFiler->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                              .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
-        histFiler->onSelectionChanged = [this](const std::vector<FilerEntry>&) {
+        // With the preview up, a delete of the previewed file moves on to the
+        // next entry, as in the folder display.
+        histFiler->SetSelectNextAfterDelete(previewEnabled);
+        // The preview pane follows this page's selection by the folder
+        // display's rules (see WireFilerCallbacks): not a file gathered with
+        // Ctrl, and not while a selection rectangle is being drawn.
+        histFiler->onSelectionChanged = [this, self = histFiler.get()](const std::vector<FilerEntry>&) {
             UpdateStatusBar();
+            if (!historyShown || self != ActiveHistoryFiler()) return;
+            if (SelectionChangedWithCtrl() || self->IsDragInProgress()) return;
+            UpdatePreviewPane();
         };
-        histFiler->onFolderRefreshed = [this]() { UpdateStatusBar(); };
-        histFiler->onFileActivated = [this](const FilerEntry& entry) {
+        histFiler->onFolderRefreshed = [this, self = histFiler.get()]() {
+            UpdateStatusBar();
+            // The previewed file may have gone, or changed.
+            if (historyShown && self == ActiveHistoryFiler()) UpdatePreviewPane();
+        };
+        histFiler->onFileActivated = [this](const FilerEntry& activated) {
+            // A copy: recording it may show the page it came from anew.
+            const FilerEntry entry = activated;
             RecordEntryInHistory(entry);
             RecordFolderInHistory(PathToUtf8(PathFromUtf8(entry.path).parent_path()));
             OpenHistoryEntry(entry.path, false);
@@ -8439,7 +8657,16 @@ void UltraFilerWindow::BuildHistoryView() {
     }
     historyTabs->SetActiveTab(HistoryFiles);
 
-    historyPane->AddChild(historyTabs);
+    historySplit = std::make_shared<UltraCanvasSplitPane>("ufl-history-split",
+                                                          SplitOrientation::Horizontal);
+    historySplit->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
+                            .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    auto pages = historySplit->AddPane(1.0);
+    historySplit->SetPaneMinSize(0, kFilerMinWidth);
+    pages->layout.SetFlexColumn()
+                 .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    pages->AddChild(historyTabs);
+    historyPane->AddChild(historySplit);
     historyPane->SetVisible(false);   // the clock button turns it on
     contentBox->AddChild(historyPane);
 }
@@ -8448,11 +8675,15 @@ void UltraFilerWindow::SetHistoryVisible(bool visible) {
     if (visible == historyShown || !historyPane || !split) return;
     // Only one of the History / Favorites views can replace the split.
     if (visible) SetFavoritesVisible(false);
+    // The preview pane belongs to the view that is being left - and a video
+    // in it went on playing behind the other one. It comes up again beside
+    // what is shown next, for what is selected there.
+    ClosePreviewPane();
     historyShown = visible;
     StyleToggleButton(historyButton, historyShown);
 
     if (visible) {
-        RefreshHistoryTabs();
+        RefreshHistoryTabs(true);
         split->SetVisible(false);
         historyPane->SetVisible(true);
     } else {
@@ -8463,73 +8694,152 @@ void UltraFilerWindow::SetHistoryVisible(bool visible) {
     UpdateStatusBar();
     UpdateWindowTitle();
     FocusVisibleDisplay();
+    QueuePreviewUpdate();
 }
 
-void UltraFilerWindow::RefreshHistoryTabs() {
-    static const FilerHistoryKind kinds[HistoryTabCount] = {
-        FilerHistoryKind::File, FilerHistoryKind::Folder, FilerHistoryKind::App};
-    for (int i = 0; i < HistoryTabCount; ++i) {
-        if (historyFilers[i]) historyFilers[i]->ShowFileList(history.Paths(kinds[i]));
-    }
-    // The lists above hold what the system said the last time it was asked;
-    // what was used in another program since then arrives in a moment.
-    RefreshSystemRecents();
+void UltraFilerWindow::RefreshHistoryTabs(bool fromTop) {
+    for (int i = 0; i < HistoryTabCount; ++i) ShowHistoryPage(i, fromTop);
+    ReadHistory(HistoryReason::ViewOpened);
 }
 
-void UltraFilerWindow::RefreshSystemRecents() {
-    // One reading at a time; a request made during one is served when it
-    // lands, so the newest state of the system's list is what ends up shown.
-    if (systemRecentBusy) {
-        systemRecentPending = true;
+void UltraFilerWindow::ShowHistoryPage(int index, bool fromTop) {
+    UltraCanvasFilerWidget* page = historyFilers[index].get();
+    if (!page) return;
+    if (!historyReadOnce) {
+        // Opened faster than the first reading, which hands the pages their
+        // lists when it lands.
+        page->ShowFileList({});
+        page->SetFileListEmptyMessage(Tr("Loading"));
         return;
     }
-    systemRecentBusy = true;
+    std::vector<FilerEntry> entries;
+    for (const std::string& path : history.ShownPaths(kHistoryKinds[index])) {
+        // Not read yet: it joins the page with the reading that has it.
+        auto it = historyEntries.find(path);
+        if (it != historyEntries.end()) entries.push_back(it->second);
+    }
+    // A page opened on a folder tile shows that folder until it is handed its
+    // list again.
+    std::vector<FilerEntry>& shown = historyEntriesShown[index];
+    const bool current = page->IsShowingFileList() &&
+            std::equal(entries.begin(), entries.end(), shown.begin(), shown.end(),
+                       [](const FilerEntry& a, const FilerEntry& b) {
+                return a.path == b.path && a.modifiedTime == b.modifiedTime &&
+                       a.createdTime == b.createdTime && a.size == b.size &&
+                       a.isDirectory == b.isDirectory && a.isReadOnly == b.isReadOnly &&
+                       a.isHidden == b.isHidden;
+            });
+    if (current && !fromTop) return;
+    shown = entries;
+    page->UpdateFileList(std::move(entries), fromTop);
+}
+
+namespace {
+    // What a worker thread read for the History view (ReadHistory).
+    struct HistoryReading {
+        std::shared_ptr<const std::vector<SystemRecentFile>> systemList;   // as the system gave it
+        FilerSystemRecents system;                                         // ... sorted into the pages
+        std::vector<FilerHistoryItem> missing[kFilerHistoryKindCount];     // recorded, but gone
+        std::unordered_map<std::string, FilerEntry> entries;               // what the pages show
+        bool nothingNew = false;   // the system's list is the one read before
+        bool failed = false;
+    };
+
+    bool SameRecentFiles(const std::vector<SystemRecentFile>& a,
+                         const std::vector<SystemRecentFile>& b) {
+        return std::equal(a.begin(), a.end(), b.begin(), b.end(),
+                          [](const SystemRecentFile& x, const SystemRecentFile& y) {
+            return x.lastUsed == y.lastUsed && x.path == y.path &&
+                   x.isDirectory == y.isDirectory;
+        });
+    }
+}
+
+void UltraFilerWindow::ReadHistory(HistoryReason reason) {
+    // One reading at a time; a request made during one is served when it
+    // lands, so the newest state of the lists is what ends up shown.
+    if (historyReadBusy) {
+        historyReadPendingReason = historyReadPending
+                ? std::max(historyReadPendingReason, reason) : reason;
+        historyReadPending = true;
+        return;
+    }
+    historyReadBusy = true;
+    historyReadAt = std::chrono::steady_clock::now();
 
     auto alive = probeAlive;
-    const size_t limit = history.Limit();
     // Detached, not joined at shutdown: an entry on a share that is gone can
     // hold the system up for many seconds, and closing the window must not
-    // wait for that. The thread reaches the window only through
-    // PostToUIThread, guarded by the alive flag.
-    std::thread([this, alive, limit]() {
-        FilerSystemRecents sorted;
+    // wait for that. The thread works on its own copy of the lists and reaches
+    // the window only through PostToUIThread, guarded by the alive flag.
+    std::thread([this, alive, reason, seen = systemRecentsSeen, lists = history]() mutable {
+        auto reading = std::make_shared<HistoryReading>();
         try {
             // More than one list's worth is asked for: entries whose file is
             // gone fall out, and the applications share the count.
-            sorted = SortSystemRecents(
-                    UltraCanvasFileLoader::ListSystemRecentFiles(limit * 3 + 100),
-                    limit, IsApplicationPath);
+            reading->systemList = std::make_shared<const std::vector<SystemRecentFile>>(
+                    UltraCanvasFileLoader::ListSystemRecentFiles(lists.Limit() * 3 + 100));
+            reading->nothingNew = reason == HistoryReason::WindowActivated && seen &&
+                                  SameRecentFiles(*seen, *reading->systemList);
+            if (!reading->nothingNew) {
+                FilerDiskProbe disk;
+                reading->system = SortSystemRecents(*reading->systemList, lists.Limit(),
+                                                    IsApplicationPath, disk);
+                for (FilerHistoryKind kind : kHistoryKinds) {
+                    const size_t k = static_cast<size_t>(kind);
+                    reading->missing[k] = MissingHistoryItems(lists.Items(kind), disk);
+                    lists.SetSystemItems(kind, reading->system.lists[k]);
+                    lists.SetMissing(kind, reading->missing[k]);
+                    for (const std::string& path : lists.ShownPaths(kind)) {
+                        FilerEntry entry;
+                        if (UltraCanvasFilerWidget::StatEntryForPath(path, entry))
+                            reading->entries.emplace(path, std::move(entry));
+                    }
+                }
+            }
         } catch (const std::exception&) {
             // An exception leaving a std::thread ends the process; a reading
-            // that failed is a reading with nothing to add.
-            sorted = FilerSystemRecents();
+            // that failed leaves the lists as they were.
+            reading->failed = true;
         }
         UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
         if (!app) return;
-        auto result = std::make_shared<FilerSystemRecents>(std::move(sorted));
-        app->PostToUIThread([this, alive, result]() {
+        app->PostToUIThread([this, alive, reason, reading]() {
             if (!alive->load()) return;   // window destroyed meanwhile
-            systemRecentBusy = false;
-            static const FilerHistoryKind kinds[HistoryTabCount] = {
-                FilerHistoryKind::File, FilerHistoryKind::Folder, FilerHistoryKind::App};
-            bool changed = false;
-            for (int i = 0; i < HistoryTabCount; ++i) {
-                // Only a list that differs is shown again: showing one
-                // scrolls it back to its top and drops its selection.
-                if (!history.SetSystemItems(
-                            kinds[i], std::move(result->lists[static_cast<size_t>(kinds[i])])))
-                    continue;
-                changed = true;
-                if (historyShown && historyFilers[i])
-                    historyFilers[i]->ShowFileList(history.Paths(kinds[i]));
+            historyReadBusy = false;
+            historyReadOnce = true;
+            if (!reading->failed && !reading->nothingNew) {
+                systemRecentsSeen = reading->systemList;
+                for (FilerHistoryKind kind : kHistoryKinds) {
+                    const size_t k = static_cast<size_t>(kind);
+                    history.SetSystemItems(kind, std::move(reading->system.lists[k]));
+                    history.SetMissing(kind, reading->missing[k]);
+                    // What is gone is forgotten when the view is looked at. A
+                    // reading behind the window only leaves it out: the stick
+                    // or the network drive it is on may be back by then.
+                    if (reason == HistoryReason::ViewOpened) history.ForgetMissing(kind);
+                    // Recorded while the reading was under way: read then.
+                    for (const std::string& path : history.ShownPaths(kind)) {
+                        auto known = historyEntries.find(path);
+                        if (known != historyEntries.end())
+                            reading->entries.emplace(path, std::move(known->second));
+                    }
+                }
+                historyEntries = std::move(reading->entries);
             }
-            if (changed && historyShown) UpdateStatusBar();
-            if (systemRecentPending) {
-                systemRecentPending = false;
-                RefreshSystemRecents();
+            for (int i = 0; i < HistoryTabCount; ++i) ShowHistoryPage(i);
+            if (historyReadPending) {
+                historyReadPending = false;
+                ReadHistory(historyReadPendingReason);
             }
         });
     }).detach();
+}
+
+void UltraFilerWindow::NoteHistoryEntry(const std::string& path) {
+    FilerEntry entry;
+    if (UltraCanvasFilerWidget::StatEntryForPath(path, entry))
+        historyEntries[path] = std::move(entry);
 }
 
 void UltraFilerWindow::RecordEntryInHistory(const FilerEntry& entry) {
@@ -8542,6 +8852,7 @@ void UltraFilerWindow::RecordEntryInHistory(const FilerEntry& entry) {
     history.Record(IsApplicationEntry(entry) ? FilerHistoryKind::App
                                              : FilerHistoryKind::File,
                    entry.path);
+    NoteHistoryEntry(entry.path);
 }
 
 #ifdef ULTRACANVAS_HAS_ULTRAWIN
@@ -8636,11 +8947,9 @@ void UltraFilerWindow::RecordFolderInHistory(const std::string& folder) {
     std::error_code ec;
     if (folder.empty() || !fs::is_directory(UltraCanvas::PathFromUtf8(folder), ec) || ec) return;
     history.Record(FilerHistoryKind::Folder, folder);
+    NoteHistoryEntry(folder);
     // The Folders tab is stale now if it is on screen.
-    if (historyShown && historyFilers[HistoryFolders]) {
-        historyFilers[HistoryFolders]->ShowFileList(
-                history.Paths(FilerHistoryKind::Folder));
-    }
+    if (historyShown) ShowHistoryPage(HistoryFolders);
 }
 
 void UltraFilerWindow::OpenHistoryEntry(const std::string& path, bool isFolder) {
@@ -8786,6 +9095,7 @@ void UltraFilerWindow::SetFavoritesVisible(bool visible) {
     UpdateStatusBar();
     UpdateWindowTitle();
     FocusVisibleDisplay();
+    if (!visible) QueuePreviewUpdate();
 }
 
 void UltraFilerWindow::ShowBrowsingView() {
@@ -10912,11 +11222,16 @@ void UltraFilerWindow::UpdateWindowTitle() {
     window->SetWindowTitle(title);
 }
 
+UltraCanvasFilerWidget* UltraFilerWindow::PreviewSourceFiler() const {
+    return historyShown ? ActiveHistoryFiler() : filer.get();
+}
+
 const FilerEntry* UltraFilerWindow::SingleSelectedEntry() const {
-    if (!filer) return nullptr;
-    const std::vector<size_t>& sel = filer->GetSelectionIndices();
+    const UltraCanvasFilerWidget* source = PreviewSourceFiler();
+    if (!source) return nullptr;
+    const std::vector<size_t>& sel = source->GetSelectionIndices();
     if (sel.size() != 1) return nullptr;
-    const std::vector<FilerEntry>& entries = filer->GetEntries();
+    const std::vector<FilerEntry>& entries = source->GetEntries();
     if (sel.front() >= entries.size()) return nullptr;
     return &entries[sel.front()];
 }
@@ -10946,6 +11261,8 @@ void UltraFilerWindow::SetPreviewEnabled(bool enabled) {
 void UltraFilerWindow::ApplyPreviewSelectionPolicy() {
     for (FilerTabState* state : FolderDisplayStates())
         if (state->filer) state->filer->SetSelectNextAfterDelete(previewEnabled);
+    for (const auto& page : historyFilers)
+        if (page) page->SetSelectNextAfterDelete(previewEnabled);
 }
 
 void UltraFilerWindow::ArmFolderPreviewTimer(const std::string& folderPath) {
@@ -11303,11 +11620,37 @@ void UltraFilerWindow::FinishPendingPreviewStep() {
     pendingPreviewStepFolder = opened;
 }
 
+UltraCanvasSplitPane* UltraFilerWindow::PreviewHostSplit() const {
+    if (previewPane) {
+        for (UltraCanvasSplitPane* host : {historySplit.get(), rightSplit.get(), split.get()})
+            if (host && host->GetPaneIndex(previewPane.get()) >= 0) return host;
+    }
+    if (historyShown && historySplit) return historySplit.get();
+    if (splitViewShown && rightSplit) return rightSplit.get();
+    return split.get();
+}
+
+void UltraFilerWindow::QueuePreviewUpdate() {
+    if (previewUpdateQueued) return;
+    UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) { UpdatePreviewPane(); return; }
+    previewUpdateQueued = true;
+    auto alive = probeAlive;
+    app->PostToUIThread([this, alive]() {
+        if (!alive->load()) return;   // window destroyed meanwhile
+        previewUpdateQueued = false;
+        UpdatePreviewPane();
+    });
+}
+
 void UltraFilerWindow::UpdatePreviewPane() {
     if (!split || !preview || !folderPreview) return;
     // A folder opened in the pane is moving the folder display: the pane is
     // brought up to date once, when that is done (OpenFolderFromPreview).
     if (previewStepInProgress) return;
+    // The Favorites view hides the pane with the split it is in: nothing is
+    // opened - or starts playing - behind it. Leaving it comes back here.
+    if (favoritesShown) return;
     // What the selection calls for: a single media file fills the pane with
     // the media viewer, a single folder with the folder preview filer
     // (showing that folder's content), anything else folds the pane away.
@@ -11319,8 +11662,8 @@ void UltraFilerWindow::UpdatePreviewPane() {
     bool mediaIsRemoteCopy = false;
     std::string previewNote;
     // The Computer page has no selection to preview: the pane folds away
-    // while it is shown.
-    if (previewEnabled && !computerShown) {
+    // while it is shown (the History view may be up in front of it).
+    if (previewEnabled && (historyShown || !computerShown)) {
         if (const FilerEntry* e = SingleSelectedEntry()) {
             if (e->isDirectory) folderPath = e->path;
             else if (CanShowInDetailView(*e))
@@ -11403,7 +11746,22 @@ void UltraFilerWindow::UpdatePreviewPane() {
         folderPreviewReadyPath.clear();
     }
     if (wantFolder || !mediaPath.empty()) {
-        if (!previewShown && splitViewShown && rightSplit) {
+        // Where the pane is, or goes: beside the display it previews.
+        UltraCanvasSplitPane* const host = PreviewHostSplit();
+        UltraCanvasFilerWidget* const source = PreviewSourceFiler();
+        if (!previewShown) {
+            // Opened by a click, which may be the first of two.
+            auto* app = UltraCanvasApplication::GetInstance();
+            const FilerEntry* clicked = SingleSelectedEntry();
+            previewClickPath.clear();
+            if (app && clicked && (app->GetCurrentEvent().type == UCEventType::MouseDown ||
+                                   app->GetCurrentEvent().type == UCEventType::MouseUp)) {
+                previewClickPath = clicked->path;
+                previewClickAt = app->GetCurrentEvent().pointerWindow;
+                previewClickTime = std::chrono::steady_clock::now();
+            }
+        }
+        if (!previewShown && host == rightSplit.get()) {
             // The split view: under the right-hand pane's path bar, beside
             // its display. That pane grows by the preview's width and the two
             // displays stay equal (BalanceSplitPanes).
@@ -11417,7 +11775,7 @@ void UltraFilerWindow::UpdatePreviewPane() {
             else            { previewPane->AddChild(preview); CatchUpTheme(preview); }
             ApplySplitPaneMinSizes();
             BalanceSplitPanes();
-            if (filer) filer->EnsureSelectionVisible();
+            if (source) source->EnsureSelectionVisible();
         } else if (!previewShown) {
             // Pane sizing is weight-proportional, so plain AddPane would
             // shrink every pane — visibly moving the tree | filer splitter.
@@ -11426,16 +11784,18 @@ void UltraFilerWindow::UpdatePreviewPane() {
             // its position.
             std::vector<int> sizes;
             bool arranged = true;
-            for (size_t i = 0; i < split->PaneCount(); ++i) {
-                const int w = static_cast<int>(split->GetPane(i)->GetWidth());
+            for (size_t i = 0; i < host->PaneCount(); ++i) {
+                int w = static_cast<int>(host->GetPane(i)->GetWidth());
+                // The tree's pane just put back (the split view went off).
+                if (w <= 0) w = host->GetPaneFixedSize(i);
                 if (w <= 0) arranged = false;
                 sizes.push_back(w);
             }
 
             previewShown = true;
             previewShowsFolder = wantFolder;
-            previewPane = split->AddPane(1.4);
-            split->SetPaneMinSize(split->PaneCount() - 1, kPreviewMinWidth);
+            previewPane = host->AddPane(1.4);
+            host->SetPaneMinSize(host->PaneCount() - 1, kPreviewMinWidth);
             previewPane->layout.SetFlexColumn()
                                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
             if (wantFolder) AttachFolderPreview();
@@ -11447,14 +11807,26 @@ void UltraFilerWindow::UpdatePreviewPane() {
                 // donors are the weighted panes - the display - each giving
                 // in proportion to its width; the tree pane is fixed and
                 // keeps what it has.
-                const int line = split->EffectiveSplitterThickness();
+                const int line = host->EffectiveSplitterThickness();
                 std::vector<size_t> donors;
                 int donorSum = 0, donorMin = 0;
                 for (size_t i = 0; i < sizes.size(); ++i) {
-                    if (split->GetPaneFixedSize(i) > 0) continue;
+                    if (host->GetPaneFixedSize(i) > 0) continue;
                     donors.push_back(i);
                     donorSum += sizes[i];
-                    donorMin += FolderPaneMinWidth(split->GetPane(i).get());
+                    donorMin += FolderPaneMinWidth(host->GetPane(i).get());
+                }
+                // A view just switched back to has not been laid out since the
+                // pane was last taken down beside it: the display still has
+                // the width it had next to that pane. What it will have is
+                // what the split leaves it.
+                int room = static_cast<int>(host->GetWidth()) -
+                           line * static_cast<int>(sizes.size() - 1);
+                for (size_t i = 0; i < sizes.size(); ++i)
+                    if (host->GetPaneFixedSize(i) > 0) room -= sizes[i];
+                if (room > 0 && donorSum > 0 && room != donorSum) {
+                    TakeFromPanes(sizes, donors, donorSum - room);
+                    donorSum = room;
                 }
                 int previewW = previewPaneWidth > 0
                         ? previewPaneWidth
@@ -11464,14 +11836,14 @@ void UltraFilerWindow::UpdatePreviewPane() {
                 if (previewW >= kPreviewMinWidth && donorSum > 0) {
                     TakeFromPanes(sizes, donors, line + previewW);
                     sizes.push_back(previewW);
-                    split->SetPaneSizes(sizes);
+                    host->SetPaneSizes(sizes);
                 }
                 // else: too narrow for both minimums - let the weight
                 // distribution and the min-size clamps sort it out.
             }
             // The narrowed folder display may now cut off the selected file
             // (the preview covers its spot) - keep it scrolled into view.
-            if (filer) filer->EnsureSelectionVisible();
+            if (source) source->EnsureSelectionVisible();
         } else if (previewShowsFolder != wantFolder) {
             // The pane is up but holds the wrong content — the selection
             // moved between a file and a folder. Swap the child; the pane
@@ -11507,12 +11879,13 @@ void UltraFilerWindow::UpdatePreviewPane() {
 void UltraFilerWindow::ClosePreviewPane() {
     if (!previewShown || !previewPane) return;
     previewShown = false;
-    const bool inRightPane = rightSplit && rightSplit->GetPaneIndex(previewPane.get()) >= 0;
+    UltraCanvasSplitPane* const host = PreviewHostSplit();
+    const bool inRightPane = host == rightSplit.get();
     std::vector<int> sizes;
     bool arranged = !inRightPane;
     if (!inRightPane) {
-        for (size_t i = 0; i + 1 < split->PaneCount(); ++i) {
-            const int w = static_cast<int>(split->GetPane(i)->GetWidth());
+        for (size_t i = 0; i + 1 < host->PaneCount(); ++i) {
+            const int w = static_cast<int>(host->GetPane(i)->GetWidth());
             if (w <= 0) arranged = false;
             sizes.push_back(w);
         }
@@ -11539,24 +11912,24 @@ void UltraFilerWindow::ClosePreviewPane() {
         BalanceSplitPanes();
         return;
     }
-    split->RemovePane(previewPane.get());
+    host->RemovePane(previewPane.get());
     previewPane.reset();
     // Return the preview's width (and its split line) to the displays it
     // came from, in proportion, keeping the tree pane where the user put
     // it.
     if (arranged && !sizes.empty() && prevW > 0) {
-        const int line = split->EffectiveSplitterThickness();
+        const int line = host->EffectiveSplitterThickness();
         std::vector<size_t> takers;
         for (size_t i = 0; i < sizes.size(); ++i)
-            if (split->GetPaneFixedSize(i) == 0) takers.push_back(i);
+            if (host->GetPaneFixedSize(i) == 0) takers.push_back(i);
         if (takers.empty()) takers.push_back(sizes.size() - 1);
         TakeFromPanes(sizes, takers, -(line + prevW));
-        split->SetPaneSizes(sizes);
+        host->SetPaneSizes(sizes);
     }
 }
 
 int UltraFilerWindow::FolderPaneMinWidth(const UltraCanvasContainer* pane) const {
-    if (!splitViewShown) return kFilerMinWidth;
+    if (!splitViewShown || historyShown) return kFilerMinWidth;
     int min = kSplitPaneMinWidth;
     const bool rightSide = pane == rightPane.get() || pane == rightDisplayPane.get();
     if (treeDockShown && (treeDockSide == SplitSide::Right ? rightSide : pane == filerPane.get()))
