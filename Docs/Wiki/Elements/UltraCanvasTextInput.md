@@ -89,6 +89,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetFormatter` | `void SetFormatter(const TextFormatter& textFormatter)` | The formatter's placeholder ("(555) 123-4567", "$0.00", "MM/DD/YYYY") is used only while the field has none; a placeholder already set stays. |
 | `SetSelection` | `void SetSelection(size_t start, size_t end)` |  |
 | `ClearSelection` | `void ClearSelection()` |  |
+| `SetEditContextMenu` | `void SetEditContextMenu(bool enabled)` | Whether a right-click, or a finger resting on the field, opens the menu with Cut, Copy, Paste and Select All (on by default; the platform's own where it has one, UltraCanvasEditMenu.h). Off, a right-click is a click. |
 | `SetCaretPosition` | `void SetCaretPosition(size_t position)` |  |
 | `SetStyle` | `void SetStyle(const TextInputStyle& inputStyle)` |  |
 | `SetFontSize` | `void SetFontSize(float size)` |  |
@@ -121,6 +122,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetFormatter` | `const TextFormatter& GetFormatter() const` |  |
 | `HasSelection` | `bool HasSelection() const` |  |
 | `GetSelectedText` | `std::string GetSelectedText() const` |  |
+| `GetEditContextMenu` | `bool GetEditContextMenu() const` |  |
 | `GetCaretPosition` | `size_t GetCaretPosition() const` |  |
 | `CanUndo` | `bool CanUndo() const` |  |
 | `CanRedo` | `bool CanRedo() const` |  |

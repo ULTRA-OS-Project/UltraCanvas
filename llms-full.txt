@@ -2206,6 +2206,13 @@ engine; these classes hold the pixels being edited and hand them to it.
   `SetAntialias`, and text outlines `AppendTextPath` /
   `AppendTextLayoutPath`. Base-class defaults keep other backends valid;
   the Cairo backend implements all of it. Tested by `RenderContextTest`.
+- **UltraCanvasEditMenu** (`UltraCanvasEditMenu.h`) — Cut, Copy, Paste and
+  Select All where a text element is right-clicked or a finger rests on it:
+  `ShowEditMenu` (the platform's own menu through
+  `UltraCanvasApplicationBase::ShowEditMenuNative` - Apple's on iOS - else an
+  `UltraCanvasMenu`), `GetEditCommands` (what the element can do now, read from
+  its `IAccessibleText`) and `SendEditCommand` (does it, as its key). Used by
+  `UltraCanvasTextInput` and `UltraCanvasTextArea`.
 - **UltraCanvasAccessibility** (`UltraCanvasAccessibility.h`) — the
   platform-neutral accessibility layer: `AccessibleRole`,
   `IAccessibleText` (text, caret, selection, character bounds, attributes,
@@ -52803,7 +52810,8 @@ view: the row is selected and clicked as before.
 With a finger (`event.fromTouch`) a drag still scrolls the list: the
 application takes it over, and the release it sends then lands far outside
 the cell, so a link under the finger does not open. A drag that should
-select instead is claimed with `claimsTouchDragInCell`.
+select instead is claimed with `claimsTouchDragInCell`; a finger that rests
+there before it drags still selects, and opens no context menu.
 
 ```cpp
 struct LinkedText {
@@ -87490,6 +87498,20 @@ void PasteClipboard();
 ```
 Pastes clipboard content at cursor position.
 
+#### The edit menu
+```cpp
+bool ShowEditContextMenu(const UCEvent& event);
+void SetEditContextMenu(bool enabled);
+bool GetEditContextMenu() const;
+```
+A right-click on an editable area, or a finger resting on it, opens a menu with
+**Cut**, **Copy**, **Paste** and **Select All** - on iOS Apple's own. It opens
+only when neither `onContextMenu` nor the spell checker took the click, so a
+host with a menu of its own keeps it. Each entry reaches the area as the key it
+stands for, so `onBeforeKeyDown` sees the menu's Paste as it sees Ctrl+V.
+`SetEditContextMenu(false)` turns it off. A read-only area has the Copy / Select
+All menu instead (`SetReadOnlyContextMenu`).
+
 ### Undo and Redo
 
 ```cpp
@@ -87913,6 +87935,8 @@ The text area handles the following events:
 - **Double-click**: Select word
 - **Triple-click**: Select line
 - **Drag**: Text selection
+- **Right-click, or a finger resting on the text**: the edit menu
+- **Tap on the selection**: Drops it and puts the caret there, when the finger lifts
 - **Wheel**: Vertical scrolling (3 lines per notch)
 
 ### Input Method Composition
@@ -89171,6 +89195,18 @@ void Cut();
 void Paste();
 ```
 
+A right-click on the field, or a finger resting on it, opens a menu with
+**Cut**, **Copy**, **Paste** and **Select All**; an entry that cannot do
+anything now is dimmed. On the selected text the selection stays; elsewhere the
+caret goes there first, so Paste lands where the press was. A read-only field
+offers no Cut or Paste, a password field no Cut or Copy. On iOS the menu is
+Apple's own. Turn it off where the program has a menu of its own:
+
+```cpp
+textInput->SetEditContextMenu(false);   // a right-click is a click, as before
+bool on = textInput->GetEditContextMenu();
+```
+
 `TextInputStyle::selectionColor` is painted as a band **behind** the selected
 characters, so a translucent selection colour tints the background without
 washing the text out.
@@ -89219,6 +89255,8 @@ The control handles various keyboard inputs:
 - **Click**: Position cursor
 - **Shift+Click**: Extend the selection to the click
 - **Drag**: Select text range (keeps selecting while the pointer is outside the field)
+- **Right-click, or a finger resting on the field**: the edit menu (see *Clipboard*)
+- **Tap on the selection**: Drops it and puts the caret there, when the finger lifts
 - **Click on the clear button / eye button**: Empty the field / toggle the password mask
 
 ### Input Method Composition

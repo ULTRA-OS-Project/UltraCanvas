@@ -1,5 +1,7 @@
 // core/UltraCanvasListView.cpp
 // Model-View-Delegate ListView widget implementation
+// Version: 1.12.1 - a finger resting on a cell whose drag is the owner's (claimsTouchDragInCell) asks
+//                   for no context menu, and its drag goes on being the owner's
 // Version: 1.12.0 - a press in a cell the owner keeps (onCellPressed): its moves and release are the
 //                   owner's (onCellDragged, onCellReleased); claimsTouchDragInCell keeps a finger's drag
 // Version: 1.11.0 - ForgetDestroyedWindow reaches its scrollbars, which SetWindow reaches too
@@ -13,7 +15,7 @@
 // Version: 1.3.0 - the hover follows the rows when they scroll under a still pointer
 // Version: 1.2.0 - model callbacks inert once the view is destroyed; OnModelChanged
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 #include "UltraCanvasListView.h"
 #include "UltraCanvasListSortFilterProxy.h"
 #include "UltraCanvasApplication.h"
@@ -1059,6 +1061,13 @@ namespace UltraCanvas {
                 return true;
             }
             if (event.type == UCEventType::MouseLeave) return false;
+            // The right press a resting finger sends: not taken where its
+            // drag selects text, so the press goes on and the drag selects.
+            if (event.type == UCEventType::MouseDown && event.button == UCMouseButton::Right &&
+                event.fromTouch && claimsTouchDragInCell &&
+                claimsTouchDragInCell(ownedPressRow, ownedPressColumn, OwnedPressPoint(event.pointer))) {
+                return false;
+            }
         }
 
         // The scrollbars get mouse events first

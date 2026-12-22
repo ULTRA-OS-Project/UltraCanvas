@@ -1,5 +1,7 @@
 // include/UltraCanvasListView.h
 // Model-View-Delegate ListView widget
+// Version: 1.16.1 - a finger resting before it drags across text it selects (claimsTouchDragInCell)
+//                   opens no context menu
 // Version: 1.16.0 - onCellPressed / onCellDragged / onCellReleased: a press in a cell the owner keeps
 //                   (text selected in a row); claimsTouchDragInCell: a finger's drag kept from scrolling
 // Version: 1.15.0 - ForgetDestroyedWindow reaches its scrollbars, which SetWindow reaches too
@@ -36,7 +38,7 @@
 //                  subclasses, instead of wrapping those callbacks
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth: what fitting a
 //                  column to its title and its rows' text takes
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"
@@ -142,7 +144,9 @@ namespace UltraCanvas {
         std::function<void(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellReleased;
         // A finger's drag that starts on a cell: true keeps it for the owner
         // (onCellDragged, when onCellPressed kept the press) instead of
-        // scrolling the rows - text being selected with a finger.
+        // scrolling the rows - text being selected with a finger. A finger
+        // that rests there before it drags is still selecting: no context
+        // menu opens under it.
         std::function<bool(int row, int column, const Point2Di& posInCell)> claimsTouchDragInCell;
         // A press onCellPressed kept is going on: until its release, the
         // pointer's moves are the owner's.

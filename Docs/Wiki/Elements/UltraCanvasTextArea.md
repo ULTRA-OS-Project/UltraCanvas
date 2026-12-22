@@ -116,6 +116,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `ShowSpellSuggestionMenu` | `bool ShowSpellSuggestionMenu(const UCEvent& event)` | Opens the suggestion menu if the event lands on a flagged word. Returns false when it does not, so the caller can fall through to its normal handling. Called from HandleMouseDown for right-clicks. |
 | `ShowReadOnlyContextMenu` | `bool ShowReadOnlyContextMenu(const UCEvent& event)` | Opens the read-only context menu - Copy (Ctrl+C, dimmed without a selection) and Select All (Ctrl+A) - at the click. Called from HandleMouseDown for a right-click on a read-only or display-only area that neither the host (onContextMenu) nor the spell checker took, so text a viewer shows can be copied even though a … |
 | `SetReadOnlyContextMenu` | `void SetReadOnlyContextMenu(bool enabled)` | Whether a right-click on a read-only area opens the Copy / Select All menu above (on by default). Off leaves the right-click to the host's own handling, as before the menu existed. |
+| `ShowEditContextMenu` | `bool ShowEditContextMenu(const UCEvent& event)` | The same for an editable area: Cut, Copy, Paste and Select All (the platform's own menu where it has one, UltraCanvasEditMenu.h), after the host (onContextMenu) and the spell checker. Paste is a Ctrl+V, which onBeforeKeyDown sees. False for a read-only area and in hex mode. |
+| `SetEditContextMenu` | `void SetEditContextMenu(bool enabled)` | on by default |
 | `SetDocumentFilePath` | `void SetDocumentFilePath(const std::string& path)` |  |
 | `SetMarkdownBaseDirectory` | `void SetMarkdownBaseDirectory(const std::string& dir)` | Base directory for resolving relative markdown image paths. When empty, the directory of documentFilePath is used; if that is also empty, GetResourcesDir() is the fallback. |
 | `SetMarkdownImageFullscreenEnabled` | `void SetMarkdownImageFullscreenEnabled(bool enabled)` | When true (default), clicking a rendered markdown image opens it full size in a built-in fullscreen viewer (unless a custom onMarkdownImageClick handler is set). |
@@ -186,6 +188,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSpellErrors` | `const std::vector<SpellError>& GetSpellErrors() const` |  |
 | `GetSpellErrorAtPosition` | `const SpellError* GetSpellErrorAtPosition(int x, int y)` | Error under a screen point, or nullptr. Used to open the suggestion menu on right-click. |
 | `GetReadOnlyContextMenu` | `bool GetReadOnlyContextMenu() const` |  |
+| `GetEditContextMenu` | `bool GetEditContextMenu() const` |  |
 | `IsMarkdownHybridMode` | `bool IsMarkdownHybridMode() const` | @brief Check if hybrid markdown mode is enabled @return true if hybrid markdown mode is active |
 | `GetDocumentFilePath` | `std::string GetDocumentFilePath() const` |  |
 | `GetMarkdownBaseDirectory` | `std::string GetMarkdownBaseDirectory() const` |  |

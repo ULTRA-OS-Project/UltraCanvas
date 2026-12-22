@@ -1926,6 +1926,30 @@ else()
     message(STATUS "  TouchHoldTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== EDIT MENU TEST =====
+# Cut, Copy, Paste and Select All at a right-click on a text input or text
+# area, or where a finger rests on one (UltraCanvasEditMenu.h): the selection
+# stays, a field that moved under the finger is still reached, the platform's
+# own menu comes first, and a list's text selection survives a resting finger.
+# Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building EditMenuTest...")
+    add_executable(EditMenuTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/EditMenuTest.cpp
+    )
+    target_include_directories(EditMenuTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(EditMenuTest PRIVATE cxx_std_20)
+    target_link_libraries(EditMenuTest PRIVATE UltraCanvas)
+    set_target_properties(EditMenuTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME EditMenuTest COMMAND EditMenuTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: EditMenuTest")
+else()
+    message(STATUS "  EditMenuTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== CHATCUBE LINKS TEST =====
 # Which parts of a message's words ChatCube shows as links, and what each
 # opens (Apps/ChatCube/ui/ChatCubeLinks.cpp): http, https and www. addresses,
