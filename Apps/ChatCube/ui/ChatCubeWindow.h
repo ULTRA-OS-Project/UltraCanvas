@@ -129,6 +129,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.45 - ShowMessageMenu knows a finger's press from a mouse's (Select text on an iPad)
 // Version: 0.3.44 - FetchVideoForPreview / NextVideoFetch: a video without a preview picture fetched
 //                   in the background for one, as Handling > Video previews allows; IsVideoClip: a
 //                   preview that is a clip itself is made a picture of
@@ -249,7 +250,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -794,8 +795,9 @@ private:
     // A right click on a message: its file opened or saved to a place of
     // the user's choosing, and the message deleted - for oneself, for
     // everyone - as far as its messenger's rules allow now
-    // (UltraIM_GetDeleteChoices).
-    void ShowMessageMenu(int row, int windowX, int windowY);
+    // (UltraIM_GetDeleteChoices). `byFinger`: opened by a press and hold,
+    // which offers Select text in every layout.
+    void ShowMessageMenu(int row, int windowX, int windowY, bool byFinger);
 
     // ---- a message's words: its links, and part of it selected ----------
     // A press on a message's words (the list's onCellPressed): a mouse

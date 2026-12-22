@@ -6,6 +6,7 @@
 // CollectAndProcessNativeEvents runs the main run loop one turn at a time, so
 // UIKit's touch and lifecycle callbacks arrive inside it
 // (Docs/UltraCanvas/iOSPortInvestigation.md 3.2, option A).
+// Version: 1.6.0 - Apple's edit menu for a text field (ShowEditMenuNative), its commands
 // Version: 1.5.0 - the windows are a stack (UltraCanvasScreenWindowStack): the top one has the screen, the
 //                 finger, the pointer and the keys; a press stays with the window it began in
 // Version: 1.4.0 - autocorrection: the focused text before the caret as the keyboard's document; field kinds
@@ -13,7 +14,7 @@
 // Version: 1.2.0 - composition: marked text as TextComposition, the caret rect for the IME
 // Version: 1.1.0 - the software and hardware keyboards, host appearance
 // Version: 1.0.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -27,6 +28,7 @@
 #include "../../include/UltraCanvasCommonTypes.h"
 #include "../../include/UltraCanvasScreenWindowStack.h"
 
+#include <chrono>
 #include <cstdint>
 #include <string>
 
@@ -169,6 +171,22 @@ namespace UltraCanvas {
         bool TextBeforeCaret(int maxChars, std::string& out, bool& truncated);
         iOSTextKind FocusedTextKind();
 
+        // ===== THE EDIT MENU (main thread) =====
+        // A right press on a field being edited - a finger resting on it, a
+        // trackpad's secondary click - shows Apple's menu, which carries out
+        // the commands through the view (cut:, copy:, paste:, selectAll:). A
+        // text that cannot be edited raises no keyboard, so the view is not
+        // its editor: false, and the framework's own menu opens.
+        bool ShowEditMenuNative(UltraCanvasUIElement& element, const Point2Di& positionInWindow) override;
+        // Whether the focused element can do the command of UCKeys::X, C, V
+        // or A now (Paste: with something on the pasteboard it takes).
+        bool CanRunEditCommand(UCKeys key);
+        // Does it, before returning: iOS lets paste: read the pasteboard
+        // without asking the user, and only while paste: runs.
+        void RunEditCommand(UCKeys key);
+        // What the menu points at, in the window: the selection, else the caret.
+        Rect2Df EditMenuTargetInWindow();
+
         // Application lifecycle (UIApplicationDelegate).
         void HandleDidEnterBackground();
         void HandleWillEnterForeground();
@@ -210,6 +228,11 @@ namespace UltraCanvas {
         // processed it, the keyboard's copy of the text is compared with the
         // element's (RunInEventLoop).
         bool textContextDirty = false;
+        // An edit menu asked for, shown as soon as the view is the keyboard's
+        // editor; given up at the deadline.
+        bool editMenuWanted = false;
+        std::chrono::steady_clock::time_point editMenuDeadline;
+        bool windowResized = false;   // the text moved: the menu follows
 
         // ===== COMPOSITION STATE =====
         std::string imeComposing;           // the marked text, as composed so far

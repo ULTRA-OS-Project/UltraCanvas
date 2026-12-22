@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.44 - Select text in the menu a finger opens in the wide layout too (an iPad, a tablet),
+//                   not only a phone's
 // Version: 0.3.43 - Telegram's mark on its chats (the list, the header) is its logo in its colours
 //                   (media/icons/chatcube/telegram-logo.png), as ChatCube's own is
 // Version: 0.3.42 - video previews: a video without a preview picture fetched in the background for
@@ -128,7 +130,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -1707,7 +1709,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     };
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
         if (forwarding_) return;
-        ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y);
+        ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y, event.fromTouch);
     };
     // A message's words: a link opens, a drag selects part of them.
     messageList_->onCellPressed = [this](int row, int, const Point2Di& at, const UCEvent& event) {
@@ -6932,7 +6934,7 @@ void ChatCubeWindow::ShowAttachment(const std::string& path) {
 // A message's right-click menu. What it offers is what is true of this
 // message now: a file to open or save when it has one, and the deletes its
 // messenger allows - ChatCube's own, Matrix's and Telegram's differ.
-void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
+void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byFinger) {
     const auto& rows = messages_->Rows();
     if (!window_ || row < 0 || row >= static_cast<int>(rows.size()) ||
         rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
@@ -6975,9 +6977,9 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
         }));
         ++entries;
     }
-    // A phone has no mouse to drag across the words: Select text lets a
-    // finger do it.
-    if (compact_ && !bubbles_->PaintedWords(messages_.get(), row).empty()) {
+    // A finger's drag scrolls the chat: Select text lets it select words
+    // instead - on a phone, and on a tablet's wide layout.
+    if ((compact_ || byFinger) && !bubbles_->PaintedWords(messages_.get(), row).empty()) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Select text"), [this, message]() { StartSelectText(message); }));
         ++entries;
     }
