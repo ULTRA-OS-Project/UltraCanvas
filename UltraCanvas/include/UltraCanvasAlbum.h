@@ -2,6 +2,10 @@
 // Photo / video / music album widget: a self-rendered media grid with selectable
 // layout designs, per-item crop / zoom / stretch fitting, action icons and
 // visitor / user-edit / admin modes. A companion to UltraCanvasSlideshow.
+// Version: 1.16.0 - for phones: items grouped under section headers, the current one pinned at the top
+//                  (AlbumItem::section, SetItemSections); a finger-sized scroll handle naming where it
+//                  is (fastScrollHandle, fastScrollLabel); hold a tile, then drag, to select
+//                  (holdToSelect, BeginSelecting / EndSelecting / SelectAll, onSelectingChanged)
 // Version: 1.15.0 - a two-finger pinch changes the items per row (AlbumConfig::pinchItemsPerRow, off by
 //                  default; onItemsPerRowPinched), the photo between the fingers staying there; a
 //                  second finger landing ends the first one's press without a click
@@ -188,6 +192,14 @@ namespace UltraCanvas {
                                     // a YouTube badge); only used when `link` is set
         std::string id;             // optional stable id passed back to callbacks
 
+        // Items next to each other with the same `section` stand together
+        // under a header that reads it ("Sunday 14 December"); empty = no
+        // header. sectionDetail is the header's quieter text at the right end
+        // (a place), taken from the section's first item. Not in the Mosaic
+        // and Filmstrip layouts. See also SetItemSections.
+        std::string section;
+        std::string sectionDetail;
+
         AlbumMediaType mediaType = AlbumMediaType::Photo;
 
         // Focus point (0..1) used when the image is cropped / zoomed. (0,0) keeps
@@ -201,6 +213,12 @@ namespace UltraCanvas {
         // Promote this item in the Mosaic layout (spans a 2x2 block). The first
         // featured item wins; if none is flagged, item 0 is treated as featured.
         bool featured = false;
+    };
+
+    // The section an item belongs to (SetItemSections).
+    struct AlbumSection {
+        std::string title;
+        std::string detail;
     };
 
     // ===== A USER-DEFINED PER-ITEM ACTION =====
@@ -305,6 +323,28 @@ namespace UltraCanvas {
         // ----- Selection (edit / admin) -----
         bool  allowSelection = false;
         Color selectionColor = Color(0, 122, 224, 255);
+
+        // A finger resting on a tile selects it and starts the selecting
+        // state (BeginSelecting) in every mode, and dragged on from there
+        // selects every tile between - in place of the item menu a hold
+        // opens otherwise. Opt-in.
+        bool  holdToSelect = false;
+
+        // ----- Section headers (AlbumItem::section) -----
+        int   sectionHeaderHeight  = 40;    // px
+        float sectionFontSize      = 15.0f; // title; the detail is two points smaller
+        int   sectionInset         = 4;     // px from the tiles' edges to the texts
+        int   sectionSpacing       = 8;     // px between a section and the next header
+        bool  stickySectionHeaders = true;  // the current one stays at the top while scrolling
+
+        // ----- Fast scrolling -----
+        // In place of the thin scrollbar, a handle a finger can take hold of
+        // (the layouts that scroll down). It shows while the album scrolls and
+        // for fastScrollHideMs after (0 = always), and while it is dragged a
+        // label beside it says where: what fastScrollLabel answers, or the
+        // section's title. Opt-in.
+        bool  fastScrollHandle = false;
+        int   fastScrollHideMs = 1500;
 
         // The theme's roles over a config's own layout (the sizes, the mode,
         // the gaps stay): the panel behind the grid, the raised surface for a
@@ -416,6 +456,11 @@ namespace UltraCanvas {
         bool RemoveItem(size_t index);
         bool MoveItem(size_t from, size_t to);
 
+        // Groups the items anew (days, months, years) without replacing them:
+        // `sectionOf` is asked once for each, and what is selected stays so.
+        // The item at the top of the view stays there.
+        void SetItemSections(const std::function<AlbumSection(const AlbumItem&)>& sectionOf);
+
         // ===== ACTIONS =====
         void AddAction(const AlbumAction& action);
         void ClearActions();
@@ -425,6 +470,15 @@ namespace UltraCanvas {
         const std::vector<size_t>& GetSelectedIndices() const { return selection; }
         void ClearSelection();
         bool IsSelected(size_t index) const;
+        void SelectAll();
+
+        // The selecting state of a phone's gallery: every tile shows a check
+        // mark, and a tap selects or deselects instead of clicking. Begun by
+        // the app (a Select button) or by a hold (config.holdToSelect); it
+        // lasts until EndSelecting, which clears the selection.
+        void BeginSelecting();
+        void EndSelecting();
+        bool IsSelecting() const { return selecting; }
 
         // The owner carries the pressed tile itself (its drag, armed from
         // onItemPressed, has started): the press is forgotten, so no click
@@ -443,6 +497,10 @@ namespace UltraCanvas {
         std::function<void(size_t, size_t)> onItemsReordered;  // (from, to) — edit modes
         std::function<void(size_t)> onItemRemoved;        // after RemoveItem
         std::function<void(const std::vector<size_t>&)> onSelectionChanged;
+        std::function<void(bool)> onSelectingChanged;     // the selecting state began / ended
+        // What the fast-scroll handle's label reads for the item at the top
+        // of the view ("December 2026"); asked while the handle is dragged.
+        std::function<std::string(size_t)> fastScrollLabel;
         // A pinch changed the items per row to this many (config.pinchItemsPerRow);
         // SetItemsPerRow, the app's own change, does not call it.
         std::function<void(int)> onItemsPerRowPinched;
@@ -483,6 +541,12 @@ namespace UltraCanvas {
             size_t  itemIndex;
         };
         std::vector<TileLayout> tiles;
+        // The headers, from top to bottom; empty when no item has a section.
+        struct SectionLayout {
+            Rect2Di header;       // content space; no height for untitled items
+            size_t  firstItem;
+        };
+        std::vector<SectionLayout> sections;
         bool layoutValid = false;
         int  contentWidth  = 0;   // used by Filmstrip (horizontal scroll)
         int  contentHeight = 0;   // used by the vertical layouts
@@ -508,6 +572,22 @@ namespace UltraCanvas {
         // tracks the cursor without jumping.
         bool draggingScrollbar = false;
         int  scrollbarGrabOffset = 0;
+
+        // The fast-scroll handle (config.fastScrollHandle) shows until this
+        // one-shot fires.
+        bool    fastScrollShown = false;
+        TimerId fastScrollHideTimerId = InvalidTimerId;
+
+        // The selecting state, and in it a hold's drag across the tiles: what
+        // was selected when it began, and whether it selects or deselects.
+        bool selecting = false;
+        bool dragSelecting = false;
+        bool dragSelectAdds = true;
+        int  dragSelectFrom = -1;
+        int  dragSelectTo = -1;
+        std::vector<size_t> dragSelectBase;
+        Point2Di dragSelectPoint;                        // the finger, local
+        TimerId  dragSelectTimerId = InvalidTimerId;     // scrolls on at the edges
 
         // Hover / interaction
         int  hoveredItem = -1;
@@ -629,9 +709,12 @@ namespace UltraCanvas {
             return config.layout != AlbumLayout::Justified && config.layout != AlbumLayout::Filmstrip;
         }
 
-        void LayoutUniformGrid(const Rect2Di& area, bool cards);
-        void LayoutJustified(const Rect2Di& area);
-        void LayoutMasonry(const Rect2Di& area);
+        // The sections one below the other, each header over its items.
+        void LayoutSections(const Rect2Di& area);
+        // Items [first, last) from area.y down; the bottom of what they fill.
+        int  LayoutUniformGrid(const Rect2Di& area, bool cards, size_t first, size_t last);
+        int  LayoutJustified(const Rect2Di& area, size_t first, size_t last);
+        int  LayoutMasonry(const Rect2Di& area, size_t first, size_t last);
         void LayoutMosaic(const Rect2Di& area);
         void LayoutFilmstrip(const Rect2Di& area);
 
@@ -667,10 +750,16 @@ namespace UltraCanvas {
             Rect2Di thumb;   // draggable thumb
             int     travel = 0;   // pixels the thumb can move
             int     maxScroll = 0;
+            bool    handle = false;   // the finger-sized handle, not the thin bar
+            bool    shown = true;     // the handle hides while nothing scrolls
         };
         ScrollbarGeom ScrollbarGeometry() const;
         // The thin visual track widened into a target a pointer can hit.
         static Rect2Di ScrollbarHitRect(const ScrollbarGeom& g);
+        // Keeps the fast-scroll handle up for a while after a scroll.
+        void   NoteScrolled();
+        void   CancelFastScrollTimer();
+        std::string FastScrollLabelText() const;
         // Map a thumb leading-edge pixel back to a scroll offset and apply it.
         void   ScrollThumbTo(int thumbLeadPx);
 
@@ -714,11 +803,22 @@ namespace UltraCanvas {
         void DrawIconGlyph(IRenderContext* ctx, const AlbumAction* action,
                            const Rect2Di& button);
         void DrawScrollbar(IRenderContext* ctx);
+        void DrawFastScrollHandle(IRenderContext* ctx, const ScrollbarGeom& g);
+        void DrawSectionHeaders(IRenderContext* ctx, const Rect2Di& bounds);
+        void DrawSectionHeader(IRenderContext* ctx, const SectionLayout& section, const Rect2Di& at);
+        void DrawCheckMark(IRenderContext* ctx, const TileLayout& tile);
         void DrawDragGhost(IRenderContext* ctx);
 
         // ===== HIT TESTING =====
         // localPoint is element-local (already scroll-compensated by the caller).
         int  TileAt(const Point2Di& contentPoint) const;       // -> item index or -1
+        // The item seen at a local point: -1 also where the pinned header is.
+        int  ItemAt(const Point2Di& localPoint) const;
+        // The header pinned at the top now: its section and where it is drawn
+        // (local; the next header pushes it up). False for none.
+        bool PinnedHeader(size_t& outSection, Rect2Di& outRect) const;
+        // The first item below the pinned header, or -1.
+        int  TopItem() const;
         int  ActionAt(const Point2Di& localPoint, size_t& outItem, bool& outIsMenu) const;
         int  LinkAt(const Point2Di& localPoint) const;         // -> item index or -1
         Point2Di ToContentPoint(const Point2Di& localPoint) const;
@@ -734,6 +834,10 @@ namespace UltraCanvas {
         void TriggerAction(int actionIndex, size_t itemIndex);
         void ToggleSelection(size_t itemIndex);
         void FinishDrag();
+        void StartDragSelection(int item, const Point2Di& localPoint);
+        void ExtendDragSelection(int toItem);
+        void DragSelectionTick();
+        void StopDragSelection();
 
         // ===== PICTURES SAVED OVER =====
         // The still images the paint in progress drew (DrawImageInRect) and

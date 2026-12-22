@@ -2,12 +2,14 @@
 // Demonstration of UltraCanvasAlbum: layout designs, image-fit modes, action-icon
 // display options and visitor / user-edit / admin modes for a mixed photo / video
 // / music album.
+// Version: 2.20.0 - "Phone view": photos, videos and music under headers, the
+//                  fast-scroll handle, hold and drag to select
 // Version: 2.19.1 - the video, audio and media windows open over the demo's window, on its monitor
 // Version: 2.19.0 - the shared page look (UltraCanvasDemoPageKit): the album and
 //                  its status in a card that fills the area, the options in a card
 //                  below; option rows wrap, labels and buttons grow with their text
 // Version: 2.18.0
-// Last Modified: 2026-10-23
+// Last Modified: 2026-12-22
 // V2.18.0: Video tile covers now come from the album widget itself
 //   (AlbumConfig::videoPosterFrames, on by default), which extracts a poster
 //   frame in the background and caches it in memory. The example no longer
@@ -111,6 +113,7 @@
 #include "UltraCanvasMediaViewer.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasUtils.h"     // OpenURL — open a subtitle link in the browser
+#include <algorithm>
 #include <sstream>
 #include <vector>
 
@@ -870,6 +873,40 @@ namespace UltraCanvas {
                           albumPtr->SetConfig(c);
                       }, 1);  // Rounded is the default
         DemoKit::Add(controls, sizeRow);
+
+        // ----- What a phone's gallery adds, in one switch -----
+        // Off again, the items stay in the order the headers gave them.
+        auto phoneRow = MakeRow("album_phone_row");
+        AppendLabeledButtons(phoneRow, "album_phone_", Tr("Phone view"), kLabelW, 64, kBtnH,
+                      {Tr("Off"), Tr("On")},
+                      [albumPtr](int i) {
+                          const bool on = (i == 1);
+                          albumPtr->EndSelecting();
+                          AlbumConfig c = albumPtr->GetConfig();
+                          c.fastScrollHandle = on;
+                          c.holdToSelect     = on;
+                          albumPtr->SetConfig(c);
+                          if (on) {
+                              // One header for each kind: the kinds together.
+                              std::vector<AlbumItem> byKind = albumPtr->GetItems();
+                              std::stable_sort(byKind.begin(), byKind.end(),
+                                      [](const AlbumItem& a, const AlbumItem& b) { return a.mediaType < b.mediaType; });
+                              albumPtr->SetItems(byKind);
+                          }
+                          albumPtr->SetItemSections([on](const AlbumItem& item) {
+                              if (!on) return AlbumSection{};
+                              switch (item.mediaType) {
+                                  case AlbumMediaType::Video: return AlbumSection{Tr("Videos"), ""};
+                                  case AlbumMediaType::Music: return AlbumSection{Tr("Music"), ""};
+                                  default:                    return AlbumSection{Tr("Photos"), ""};
+                              }
+                          });
+                      }, 0);  // Off is the default
+        // The last tile unchecked ends selecting, as in a phone's gallery.
+        albumPtr->onSelectionChanged = [albumPtr](const std::vector<size_t>& selected) {
+            if (selected.empty() && albumPtr->IsSelecting()) albumPtr->EndSelecting();
+        };
+        DemoKit::Add(controls, phoneRow);
 
         return page;
     }

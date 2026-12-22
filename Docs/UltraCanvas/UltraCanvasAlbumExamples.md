@@ -12,6 +12,7 @@
   - [Automatic video poster frames](#automatic-video-poster-frames)
   - [Pictures saved over](#pictures-saved-over)
   - [Configuration](#configuration)
+  - [Section headers](#section-headers)
   - [Image fit](#image-fit)
   - [Hover video preview](#hover-video-preview)
   - [Hover animation preview (GIF / animated WebP)](#hover-animation-preview-gif--animated-webp)
@@ -35,7 +36,7 @@ Like the slideshow it paints all tiles, captions, badges and action buttons
 directly in `Render()` — there are no child UI elements — so a large album stays
 cheap and the whole look can be swapped by a single enum.
 
-**Version:** 1.14.0
+**Version:** 1.16.0
 **Header:** `include/UltraCanvasAlbum.h`
 **Source:** `core/UltraCanvasAlbum.cpp`
 **Namespace:** `UltraCanvas`
@@ -53,6 +54,8 @@ cheap and the whole look can be swapped by a single enum.
 - **Captions** — below the image, overlaid on a scrim, or hidden
 - **Appearance** — background colour, item background, border + border colour, corner radius, drop shadow
 - **Selection + drag-to-reorder** in edit / admin modes
+- **Section headers** — items grouped by day, month, year or anything else, the current header pinned at the top while scrolling
+- **For phones** — pinch for more or fewer columns, a finger-sized fast-scroll handle with a label, hold and drag to select
 - **Manual scrolling** — vertical for grid layouts, horizontal for the filmstrip
 - **Hover previews** — optional inline playback while a tile is hovered: a muted video preview on Video tiles (`videoHoverPreview`) and animated GIF / WebP playback on image tiles (`animationHoverPreview`)
 
@@ -112,6 +115,8 @@ struct AlbumItem {
     Point2Df focusPoint{0.5f, 0.5f};   // 0..1 crop / zoom focus
     double   aspectRatio = 0.0;        // 0 = derive from bitmap
     bool     featured = false;         // promoted in the Mosaic layout
+    std::string section;               // the header the item stands under (see Section headers)
+    std::string sectionDetail;         // the header's quieter text at the right end
 };
 
 AlbumItem photo;
@@ -194,6 +199,11 @@ cfg.targetImageWidth = 220;   // used when sizingMode == ImageSize
 cfg.pinchItemsPerRow    = true;   // two fingers change itemsPerRow (default off) ...
 cfg.pinchMinItemsPerRow = 3;      // ... between these two
 cfg.pinchMaxItemsPerRow = 7;
+cfg.holdToSelect     = true;      // a finger's hold on a tile starts selecting (default off)
+cfg.fastScrollHandle = true;      // a handle a finger can drag, not the thin bar (default off)
+cfg.fastScrollHideMs = 1500;      // it hides this long after a scroll; 0 = always there
+cfg.sectionHeaderHeight  = 40;    // px; the texts are sectionFontSize points
+cfg.stickySectionHeaders = true;  // the current header stays at the top (default)
 cfg.targetRowHeight  = 200;   // Justified row height / Filmstrip height
 cfg.gap           = 10;
 cfg.imageDisplay  = AlbumImageDisplay::Crop;        // Crop | Zoom | Stretch | Fit
@@ -223,6 +233,34 @@ album->SetConfig(cfg);
 
 Convenience setters: `SetLayout`, `SetMode`, `SetImageDisplay`,
 `SetActionDisplay`, `SetItemsPerRow`, `SetTargetImageSize`.
+
+### Section headers
+
+Items next to each other with the same `section` stand together under a header
+that reads it, with `sectionDetail` (a place, a count) at the right end where
+there is room for both. While its items scroll by, the header stays at the top
+and the next one pushes it out (`stickySectionHeaders`); a tap on a header
+clicks nothing. An item without a section gets no header. Section headers work
+in the Uniform Grid, Cards, Justified and Masonry layouts; Mosaic and Filmstrip
+leave them out.
+
+The album compares the texts and does not sort: hand the items over in order.
+`SetItemSections` groups what is already there anew - days to months, say -
+and keeps the item at the top of the view, and the selection, where they are:
+
+```cpp
+// the app knows each photo's date by its id
+std::function<std::string(const std::string&)> monthOf = [](const std::string& id) {
+    return id < "2026-12" ? std::string("November 2026") : std::string("December 2026");
+};
+album->SetItemSections([monthOf](const AlbumItem& item) {
+    return AlbumSection{monthOf(item.id), ""};
+});
+```
+
+An item the user drags to another section (edit modes) keeps its own `section`
+and splits that section in two; an app that wants it to join sets the sections
+again in `onItemsReordered`.
 
 ### Image fit
 
@@ -383,7 +421,9 @@ std::function<void(size_t)> onItemActivated;     // double click: open / play
 std::function<void(size_t,size_t)> onItemsReordered;  // (from, to) — edit modes
 std::function<void(size_t)> onItemRemoved;       // after RemoveItem
 std::function<void(const std::vector<size_t>&)> onSelectionChanged;
+std::function<void(bool)> onSelectingChanged;     // the selecting state began / ended
 std::function<void(int)> onItemsPerRowPinched;   // a pinch changed the items per row to this many
+std::function<std::string(size_t)> fastScrollLabel;  // what the handle's label reads for the item at the top
 ```
 
 ## Interaction
@@ -437,10 +477,34 @@ std::function<void(int)> onItemsPerRowPinched;   // a pinch changed the items pe
   int savedColumns = pinchable.itemsPerRow;
   album->onItemsPerRowPinched = [&](int perRow) { savedColumns = perRow; };
   ```
+- **Fast-scroll handle** (with `fastScrollHandle` on, in the layouts that
+  scroll down) → it shows while the album scrolls; dragged, it runs through
+  the whole album, and a label beside it says where: what `fastScrollLabel`
+  answers for the item at the top, or else that item's section. It hides
+  `fastScrollHideMs` after the last scroll, and a hidden handle takes no press.
+- **Hold** a tile (a touch screen, with `holdToSelect` on) → selects it and
+  starts the selecting state, in every mode and in place of the item menu; the
+  finger dragged on selects the tiles in between, gives them up again when it
+  goes back, and scrolls the album near its edges. Begun on a selected tile,
+  the drag takes tiles out. While selecting, every tile shows a check mark and
+  a tap checks or unchecks it instead of clicking. An app begins and ends the
+  same state itself with `BeginSelecting()` and `EndSelecting()`, which clears
+  the selection; `SelectAll()` selects every item:
+
+  ```cpp
+  AlbumConfig phone = album->GetConfig();
+  phone.fastScrollHandle = true;
+  phone.holdToSelect     = true;
+  album->SetConfig(phone);
+  album->fastScrollLabel = [&](size_t index) { return album->GetItems()[index].section; };
+  bool selectionBar = false;   // the app's Share / Delete bar
+  album->onSelectingChanged = [&](bool on) { selectionBar = on; };
+  ```
 
 ## Demo
 
 The demo page (`Apps/DemoApp/UltraCanvasAlbumExamples.cpp`, Widgets → Album)
 shows a mixed photo/video/music album with button rows to switch the layout
 design, image-fit mode, viewer mode, action-icon display, items-per-row and
-caption placement at runtime.
+caption placement at runtime. "Phone view" groups the items by kind under
+headers and turns on the fast-scroll handle and hold-to-select.

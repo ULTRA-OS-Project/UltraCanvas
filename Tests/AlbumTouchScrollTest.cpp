@@ -19,10 +19,18 @@
 //   - a pinch changes the items per row, within the limits, and the item
 //     between the fingers stays there; it clicks nothing, does nothing while
 //     it is switched off or over a layout without columns, and a second pinch
-//     goes on from where the first one ended.
+//     goes on from where the first one ended;
+//   - items with a section stand under its header, the current header stays
+//     at the top and covers the tiles behind it, and grouping anew keeps the
+//     item at the top in place;
+//   - the fast-scroll handle shows while the grid scrolls, takes a finger's
+//     drag, asks for its label and hides again;
+//   - a finger's hold selects, its drag selects the tiles between, scrolls on
+//     at the edge and goes back again; a tap then checks and unchecks.
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.2.0 - section headers, the fast-scroll handle, hold and drag to select
 // Version: 1.1.0 - the pinch
 // Version: 1.0.0
 // Last Modified: 2026-12-22
@@ -33,6 +41,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasWindow.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
@@ -161,6 +170,25 @@ struct Harness {
         PinchBegin(middle, from);
         PinchMove(middle, from, to);
         PinchEnd(middle, to);
+    }
+
+    // One finger, as the backends deliver it: as a touch and as the mouse.
+    void FingerDown(Point2Di at) {
+        Touch(UCEventType::TouchStart, 0, at, 1);
+        Send(UCEventType::MouseDown, at);
+    }
+    void FingerMove(Point2Di from, Point2Di to, int steps = 8) {
+        for (int i = 1; i <= steps; ++i) {
+            const Point2Di at(from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps);
+            Touch(UCEventType::TouchMove, 0, at, 1);
+            Send(UCEventType::MouseMove, at);
+        }
+        Frame();
+    }
+    void FingerUp(Point2Di at) {
+        Touch(UCEventType::TouchEnd, 0, at, 1);
+        Send(UCEventType::MouseUp, at);
+        Frame();
     }
 
     // The timers for `ms` milliseconds, a frame at a time.
@@ -427,6 +455,208 @@ int main() {
         h.Drag(middle, Point2Di(middle.x, middle.y + (rest > 0 ? 60 : -60)), 6, 15, 120);
         h.RunTimers(100);
         TEST("after a pinch one finger scrolls again", scrollY() != rest);
+    }
+
+    // ===== Sections: a header over each group =====
+    {
+        window->RemoveChild(grid);
+        window->RemoveChild(strip);
+        auto days = MakeAlbum("days", 20, 20, AlbumLayout::UniformGrid);
+        int clicked = -1;
+        days->onItemClicked = [&clicked](size_t i) { clicked = static_cast<int>(i); };
+        window->AddChild(days);
+        h.Frame();
+        auto y = [&days] { return days->GetScrollPosition().y; };
+        auto tapped = [&](Point2Di at) { clicked = -1; h.Tap(at); return clicked; };
+        const Point2Di first(20 + 12 + 20, 20 + 12 + 20);
+        TEST("without sections the first tile is at the top", tapped(first) == 0);
+
+        // Ten items a day: the album asks once for each.
+        int asked = 0;
+        auto index = [](const AlbumItem& item) { return std::stoi(item.id.substr(5)); };
+        days->SetItemSections([&](const AlbumItem& item) {
+            ++asked;
+            return AlbumSection{"Day " + std::to_string(index(item) / 10), "Berlin"};
+        });
+        h.Frame();
+        TEST("grouping asks once for each item", asked == 60);
+        TEST("a tap on a section's header clicks no tile", tapped(first) == -1);
+        const Point2Di belowHeader(first.x, first.y + 40);
+        TEST("the first tile is below the header", tapped(belowHeader) == 0);
+
+        // Scrolled inside the first day: its header stays, over the tiles.
+        const Point2Di mid(20 + 150, 20 + 200);
+        h.Drag(mid, Point2Di(mid.x, mid.y - 90), 9, 15, 120);
+        h.RunTimers(100);
+        const Point2Di onPinned(first.x, 20 + 20), underPinned(first.x, 20 + 48);
+        TEST("the grid scrolled inside the first day", y() > 60 && y() < 95);
+        TEST("the header pinned at the top covers the tiles", tapped(onPinned) == -1);
+        TEST("... which are there just below it", tapped(underPinned) >= 0);
+        AlbumConfig c = days->GetConfig();
+        c.stickySectionHeaders = false;
+        days->SetConfig(c);
+        h.Frame();
+        TEST("with stickySectionHeaders off a tile is there instead", tapped(onPinned) >= 0);
+        c.stickySectionHeaders = true;
+        days->SetConfig(c);
+        h.Frame();
+
+        // Days to months, further down: the tile at the top stays there.
+        for (int i = 0; i < 4; ++i) {
+            h.Drag(Point2Di(mid.x, mid.y + 60), Point2Di(mid.x, mid.y - 140), 10, 15, 120);
+            h.RunTimers(100);
+        }
+        const int before = tapped(Point2Di(first.x, 20 + 60));
+        const int yBefore = y();
+        days->SetItemSections([&](const AlbumItem& item) {
+            return AlbumSection{index(item) < 30 ? "May" : "June", ""};
+        });
+        h.Frame();
+        TEST("days to months keeps the tile at the top in place",
+             before > 9 && tapped(Point2Di(first.x, 20 + 60)) >= 0 && y() != yBefore &&
+             std::abs(clicked - before) <= 2);
+        std::cerr << "  (tile " << before << " at " << yBefore << ", tile " << clicked << " at " << y() << ")"
+                  << std::endl;
+
+        // ===== The fast-scroll handle =====
+        c = days->GetConfig();
+        c.fastScrollHandle = true;
+        c.fastScrollHideMs = 300;
+        days->SetConfig(c);
+        while (y() > 0) {
+            h.Drag(mid, Point2Di(mid.x, mid.y + 150), 10, 15, 120);
+            h.RunTimers(60);
+        }
+        h.RunTimers(500);   // the handle hides
+        std::vector<size_t> labelled;
+        days->fastScrollLabel = [&labelled](size_t i) { labelled.push_back(i); return std::string("May 2026"); };
+        const Point2Di onHandle(20 + 300 - 14, 20 + 24);
+        h.Drag(onHandle, Point2Di(onHandle.x, onHandle.y + 60), 6, 5, 120);
+        TEST("a hidden handle takes no drag: nothing scrolls down from the top", y() == 0);
+        TEST("... and no label is asked for", labelled.empty());
+
+        h.Drag(mid, Point2Di(mid.x, mid.y - 30), 6, 5, 120);   // a scroll shows it
+        const int small = y();
+        bool selecting = false;
+        c = days->GetConfig();
+        c.holdToSelect = true;
+        days->SetConfig(c);
+        days->onSelectingChanged = [&selecting](bool on) { selecting = on; };
+        // Further down, where the handle stands over a tile, not the header.
+        const Point2Di lower(onHandle.x - 6, onHandle.y + 104);
+        h.FingerDown(onHandle);
+        h.FingerMove(onHandle, Point2Di(onHandle.x, lower.y));
+        h.FingerUp(Point2Di(onHandle.x, lower.y));
+        labelled.clear();
+        h.FingerDown(lower);
+        h.RunTimers(700);
+        h.Frame();
+        TEST("a finger resting on the handle selects nothing", !selecting);
+        TEST("... and the handle stays while it is held, with its label", !labelled.empty());
+        // Down past the album's lower edge and out at the side.
+        h.FingerMove(lower, Point2Di(onHandle.x + 60, onHandle.y + 400));
+        const int bottom = y();
+        TEST("the handle dragged to the bottom scrolls to the end", bottom > small + 500);
+        TEST("... and the label is asked for the item at the top there", labelled.back() > 30);
+        h.FingerUp(Point2Di(onHandle.x + 60, onHandle.y + 400));
+        h.FingerDown(Point2Di(500, 500));
+        h.FingerMove(Point2Di(500, 500), Point2Di(500, 100));
+        h.FingerUp(Point2Di(500, 100));
+        TEST("let go outside the album, the handle is let go", y() == bottom);
+        labelled.clear();
+        h.RunTimers(500);
+        h.Frame();
+        TEST("the label goes with the drag", labelled.empty());
+
+        // ===== Hold, then drag, to select =====
+        while (y() > 0) {
+            h.Drag(mid, Point2Di(mid.x, mid.y + 150), 10, 5, 120);
+            h.RunTimers(60);
+        }
+        h.RunTimers(500);
+        int changes = 0;
+        days->onSelectionChanged = [&changes](const std::vector<size_t>&) { ++changes; };
+        auto selected = [&days] {
+            std::vector<size_t> s = days->GetSelectedIndices();
+            std::sort(s.begin(), s.end());
+            return s;
+        };
+        const Point2Di t0 = belowHeader, t2(first.x + 200, belowHeader.y);
+        clicked = -1;
+        h.FingerDown(t0);
+        h.RunTimers(700);
+        TEST("a hold on a tile starts selecting", selecting && days->IsSelecting());
+        TEST("... with that tile", selected() == std::vector<size_t>{0});
+        h.FingerMove(t0, t2);
+        TEST("the finger moved on selects the tiles between", selected() == (std::vector<size_t>{0, 1, 2}));
+        h.FingerMove(t2, t0);
+        TEST("... and moved back gives them up again", selected() == std::vector<size_t>{0});
+        TEST("the drag does not scroll", y() == 0);
+        // To the lower edge: the grid goes on under a finger at rest.
+        const Point2Di edge(t0.x, 20 + 296);
+        h.FingerMove(t0, edge);
+        const size_t atEdge = selected().size();
+        h.RunTimers(400);
+        TEST("a finger at the lower edge scrolls on", y() > 40);
+        TEST("... selecting as it goes", selected().size() > atEdge);
+        h.FingerUp(edge);
+        const int rest = y();
+        h.RunTimers(200);
+        TEST("lifted, the grid stands still", y() == rest);
+        TEST("a hold and its drag click nothing", clicked == -1);
+
+        // Selecting: a tap checks and unchecks, a drag scrolls.
+        const size_t many = selected().size();
+        h.Tap(Point2Di(t0.x, 20 + 120));
+        TEST("a tap on a selected tile takes it out", selected().size() == many - 1);
+        h.Tap(Point2Di(t0.x, 20 + 120));
+        TEST("... and the next puts it back", selected().size() == many);
+        TEST("a tap while selecting is no click", clicked == -1);
+        changes = 0;
+        h.Drag(mid, Point2Di(mid.x, mid.y + 250), 12, 5, 120);
+        TEST("a drag while selecting scrolls", y() < rest && changes == 0);
+        while (y() > 0) {
+            h.Drag(mid, Point2Di(mid.x, mid.y + 150), 10, 5, 120);
+            h.RunTimers(60);
+        }
+        // From a selected tile the drag takes out.
+        h.FingerDown(t0);
+        h.RunTimers(700);
+        h.FingerMove(t0, t2);
+        h.FingerUp(t2);
+        const std::vector<size_t> left = selected();
+        TEST("a hold on a selected tile takes out what the drag crosses",
+             left.size() == many - 3 && left.front() == 3);
+        days->SelectAll();
+        TEST("SelectAll selects every item", selected().size() == 60);
+        days->EndSelecting();
+        TEST("EndSelecting clears the selection", selected().empty() && !selecting);
+        TEST("... and a tap clicks again", tapped(t0) == 0);
+
+        // An app that ends selecting once nothing is selected any more, from
+        // the callback: the drag ends with it, and nothing scrolls on.
+        const Point2Di nearEdge(t0.x, 20 + 270);
+        days->BeginSelecting();
+        h.Tap(nearEdge);
+        days->onSelectionChanged = [&days](const std::vector<size_t>& s) {
+            if (s.empty() && days->IsSelecting()) days->EndSelecting();
+        };
+        const int still = y();
+        h.FingerDown(nearEdge);
+        const size_t held = selected().size();
+        h.RunTimers(900);
+        h.FingerUp(nearEdge);
+        TEST("selecting ended from the callback ends the drag too",
+             held == 1 && !days->IsSelecting() && y() == still);
+
+        // Removing items while the finger still selects.
+        h.FingerDown(t0);
+        h.RunTimers(700);
+        days->ClearItems();
+        h.FingerMove(t0, edge);
+        h.RunTimers(100);
+        h.FingerUp(edge);
+        TEST("the items gone under a selecting finger leave nothing selected", selected().empty());
     }
 
     std::cerr << "========================================" << std::endl;

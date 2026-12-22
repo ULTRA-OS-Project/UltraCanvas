@@ -1,6 +1,7 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
-// Version: 1.21.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click
+// Version: 1.21.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click;
+//                  IsTouchHeld: a finger's hold that an element took is still down
 // Version: 1.21.0 - press and hold: a finger resting on one spot gets what a right click gets there
 //                  (a context menu), and the press it ended clicks nothing (TouchHoldFired)
 // Version: 1.20.0 - finger-drag scrolling: a press a finger made that drags over a scroll view
@@ -592,6 +593,10 @@ namespace UltraCanvas {
 
         // ===== MOUSE CAPTURE =====
         void CaptureMouse(UltraCanvasUIElement* element);
+        // Whether a finger that rested on an element, which took the hold, is
+        // still down. Its mouse moves go nowhere; an element that goes on
+        // with it (the album's hold-and-drag selection) follows the touches.
+        bool IsTouchHeld() const { return touchHeld; }
         void ReleaseMouse();
 
         // ===== THE HOST'S LOOK =====
