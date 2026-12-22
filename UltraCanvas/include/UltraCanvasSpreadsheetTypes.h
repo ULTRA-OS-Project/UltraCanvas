@@ -1,5 +1,8 @@
 // include/UltraCanvasSpreadsheetTypes.h
 // Core type definitions for UltraCanvas Spreadsheet component
+// Version: 1.4.0 - NumberFormat::useFormatCode / UsesFormatCode: a format written by its code
+//                  (UltraCanvasSpreadsheetNumberFormat.h); a new sheet's columns are as wide as
+//                  LibreOffice's (DefaultColumnWidth 85, Excel's 64 stays ExcelColumnWidth)
 // Version: 1.3.1 - UndoActionType::RulesChange: conditional formats and validation rules changed
 // Version: 1.3.0 - conditional formats: ConditionalThreshold (colour scale and data bar points),
 //                  Top10 / AboveAverage settings, ApplyConditionalStyle (what a rule's style sets);
@@ -8,7 +11,7 @@
 // Version: 1.1.0 - PrintSettings: the rows and columns repeated on every printed page
 //                  (repeatRowsFirst / Last, repeatColumnsFirst / Last), kept by .xlsx and .ods
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -38,7 +41,11 @@ struct SpreadsheetLimits {
     static constexpr int MaxUndoLevels = 100;
     static constexpr int MaxColumnWidth = 255;     // In characters
     static constexpr int MaxRowHeight = 409;       // In points
-    static constexpr int DefaultColumnWidth = 64;  // In pixels
+    // A new sheet's column, in pixels: LibreOffice's 2.26 cm, room for
+    // "-1,481.11 €" and for a date.
+    static constexpr int DefaultColumnWidth = 85;
+    // What an Excel file that states no default width means: 8.43 characters.
+    static constexpr int ExcelColumnWidth = 64;
     static constexpr int DefaultRowHeight = 20;    // In pixels
     static constexpr int HeaderRowHeight = 24;
     static constexpr int RowHeaderWidth = 50;
@@ -469,7 +476,13 @@ struct NumberFormat {
     bool useThousandsSeparator = false;
     std::string currencySymbol = "$";
     bool currencySymbolAfter = false;  // place symbol after the amount, e.g. "1,234.00 €"
-    bool negativeRed = false;
+    bool negativeRed = false;          // negative values in red, in every category
+    // formatCode writes the value itself, as the fields above cannot say all
+    // of it: a document's 0.0 "kg" or DD. MMMM YYYY. Category Custom always does.
+    bool useFormatCode = false;
+    bool UsesFormatCode() const {
+        return (useFormatCode || category == NumberFormatCategory::Custom) && !formatCode.empty();
+    }
 
     // Predefined formats
     static NumberFormat General() { return NumberFormat(); }

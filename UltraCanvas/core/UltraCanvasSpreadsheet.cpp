@@ -1,5 +1,10 @@
 // core/UltraCanvasSpreadsheet.cpp
 // Main spreadsheet UI component implementation
+// Version: 1.16.0 - the values of a row over its fills and gridlines, text over the empty cells beside it;
+//                  the edit shown in the cell; cut cells pale; Delete keeps the formats; a letter of any
+//                  alphabet starts an entry; Escape ends a cut or copy; the headers' own menus, a drag
+//                  or Shift+click over the headers selects several; the help for formulas moved to
+//                  UltraCanvasSpreadsheetFormulaEntry.cpp
 // Version: 1.15.2 - the sort warning in whole translated sentences (TrN, Tr)
 // Version: 1.15.1 - a screen reader asking a long sheet's far rows for their boxes no longer walks every row
 // Version: 1.15.0 - the stock selection blue drawn as the theme's accent
@@ -20,7 +25,7 @@
 // Version: 1.4.0 - every line of text (cells, headers, formula bar, tabs) is centred
 //                 on its capitals rather than its line box
 // Version: 1.3.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include <stdexcept>
@@ -30,6 +35,8 @@
 #include "UltraCanvasCSVImport.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasAutoComplete.h"
+#include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasOfficeClipboard.h"
 #include "UltraCanvasSpreadsheetChart.h"
@@ -39,6 +46,7 @@
 #include <charconv>
 #include <functional>
 #include <cmath>
+#include <set>
 
 namespace UltraCanvas {
 
@@ -114,6 +122,9 @@ void UltraCanvasSpreadsheet::Render(IRenderContext* ctx, const Rect2Df& dirtyRec
     // Changes the engine was told about and nobody recalculated yet (an
     // application writing into a sheet directly): before they are drawn.
     if (formulaEngine_ && formulaEngine_->HasPendingChanges()) formulaEngine_->Recalculate();
+
+    if (IsEditing()) MeasureEditText(ctx);
+    QueueVisibleSpellChecks();
 
     ctx->PushState();
 
@@ -237,7 +248,7 @@ void UltraCanvasSpreadsheet::RenderFormulaBar(IRenderContext* ctx) {
     std::string displayText = editBuffer_;
     if (!IsEditing()) {
         if (auto* cell = GetCellIfExists(active.row, active.col)) {
-            displayText = cell->HasFormula() ? cell->GetFormulaText() : cell->GetDisplayValue();
+            displayText = cell->GetEditText();   // what editing it opens with
         } else {
             displayText = "";
         }
@@ -476,6 +487,7 @@ void UltraCanvasSpreadsheet::RenderRowHeaders(IRenderContext* ctx) {
 }
 
 void UltraCanvasSpreadsheet::RenderCells(IRenderContext* ctx) {
+    overflowingTexts_.clear();
     auto* sheet = GetActiveSheet();
     if (!sheet) return;
     
@@ -487,36 +499,86 @@ void UltraCanvasSpreadsheet::RenderCells(IRenderContext* ctx) {
     ctx->PushState();
     ctx->ClipRect(CellAreaRect());
 
-    int y = startY;
-    for (int row = visible.start.row; row <= visible.end.row; ++row) {
+    // The visible rows and columns and where they start; hidden ones left out.
+    struct Line { int index; int at; int size; };
+    std::vector<Line> rows, cols;
+    for (int row = visible.start.row, y = startY; row <= visible.end.row; ++row) {
         if (sheet->IsRowHidden(row)) continue;
-        
-        int rowHeight = sheet->GetRowHeight(row);
-        int x = startX;
-        
-        for (int col = visible.start.col; col <= visible.end.col; ++col) {
-            if (sheet->IsColumnHidden(col)) continue;
-            
-            int colWidth = sheet->GetColumnWidth(col);
-            Rect2Di cellBounds(x, y, colWidth, rowHeight);
-            
-            // Check if cell is part of merge (skip if not origin)
-            if (sheet->IsCellMerged(row, col)) {
-                auto* merge = sheet->GetMergedCell(row, col);
-                if (merge && !merge->IsTopLeft(row, col)) {
-                    x += colWidth;
-                    continue;
-                }
-                // Expand bounds for merged cell
-                if (merge) {
-                    cellBounds = sheet->GetCellBounds(row, col);
-                }
+        rows.push_back({ row, y, sheet->GetRowHeight(row) });
+        y += rows.back().size;
+    }
+    for (int col = visible.start.col, x = startX; col <= visible.end.col; ++col) {
+        if (sheet->IsColumnHidden(col)) continue;
+        cols.push_back({ col, x, sheet->GetColumnWidth(col) });
+        x += cols.back().size;
+    }
+
+    // The cells, a merged block as one; the ones it covers are left out.
+    struct Cell { int row; int col; Rect2Di bounds; };
+    std::vector<Cell> cells;
+    cells.reserve(rows.size() * cols.size());
+    // Gridlines with nothing drawn on them: inside a merged block, and where
+    // a text runs over the line. (row, col): the line right of / under the cell.
+    std::set<std::pair<int, int>> openRight, openBelow;
+    for (const Line& row : rows) {
+        for (const Line& col : cols) {
+            Cell cell{ row.index, col.index, Rect2Di(col.at, row.at, col.size, row.size) };
+            if (const MergedCell* merge = sheet->GetMergedCell(row.index, col.index)) {
+                if (col.index < merge->range.end.col) openRight.insert({ row.index, col.index });
+                if (row.index < merge->range.end.row) openBelow.insert({ row.index, col.index });
+                if (!merge->IsTopLeft(row.index, col.index)) continue;
+                const Rect2Di whole = sheet->GetCellBounds(row.index, col.index);
+                cell.bounds.width = whole.width;
+                cell.bounds.height = whole.height;
             }
-            
-            RenderCell(ctx, row, col, cellBounds);
-            x += colWidth;
+            cells.push_back(cell);
         }
-        y += rowHeight;
+    }
+
+    // First every fill, then the gridlines, then the values: a text that runs
+    // over its neighbours lies over both.
+    CellPaintOptions fills;
+    fills.content = false;
+    const bool inCell = editMode_ == SpreadsheetEditMode::InCellEditing;
+    for (const Cell& cell : cells) {
+        if (inCell && cell.row == editingCell_.row && cell.col == editingCell_.col) continue;
+        PaintCell(ctx, *sheet, cell.row, cell.col, cell.bounds, fills);
+    }
+
+    auto note = [&](int row, int col, const Rect2Di& bounds) {
+        if (IsEditing() && row == editingCell_.row && col == editingCell_.col) return;
+        const CellTextOverflow over = GetCellTextOverflow(ctx, *sheet, row, col, bounds.width);
+        if (!over.Any()) return;
+        overflowingTexts_.push_back({ row, col, over.firstCol, over.lastCol, bounds });
+        for (int c = over.firstCol; c < over.lastCol; ++c) openRight.insert({ row, c });
+    };
+    for (const Cell& cell : cells) note(cell.row, cell.col, cell.bounds);
+    // A text whose cell is scrolled out of view may still reach into it. The
+    // search goes as far as any text does, a few screens.
+    constexpr int kReach = 4000;
+    if (!cols.empty()) {
+        for (const Line& row : rows) {
+            for (int col = visible.start.col - 1, x = startX; col >= 0 && x > startX - kReach; --col) {
+                if (sheet->IsColumnHidden(col)) continue;
+                const int width = sheet->GetColumnWidth(col);
+                x -= width;
+                const SpreadsheetCell* cell = sheet->GetCellIfExists(row.index, col);
+                if (!cell || cell->IsEmpty()) continue;
+                note(row.index, col, Rect2Di(x, row.at, width, row.size));
+                break;
+            }
+            for (int col = visible.end.col + 1, x = cols.back().at + cols.back().size;
+                 col < SpreadsheetLimits::MaxColumns && x < startX + gridBounds_.width + kReach; ++col) {
+                if (sheet->IsColumnHidden(col)) continue;
+                const int width = sheet->GetColumnWidth(col);
+                const SpreadsheetCell* cell = sheet->GetCellIfExists(row.index, col);
+                if (cell && !cell->IsEmpty()) {
+                    note(row.index, col, Rect2Di(x, row.at, width, row.size));
+                    break;
+                }
+                x += width;
+            }
+        }
     }
     
     // Draw gridlines
@@ -524,25 +586,42 @@ void UltraCanvasSpreadsheet::RenderCells(IRenderContext* ctx) {
         ctx->SetStrokePaint(gridlineColor_);
         ctx->SetStrokeWidth(1.0f);
 
-        // Vertical lines
-        int x = startX;
-        for (int col = visible.start.col; col <= visible.end.col + 1; ++col) {
-            if (col < visible.end.col + 1 && sheet->IsColumnHidden(col)) continue;
-            ctx->DrawLine(Point2Df(x, startY), Point2Df(x, startY + gridBounds_.height));
-            if (col <= visible.end.col) {
-                x += sheet->GetColumnWidth(col);
+        // A line in one piece, or in as many as it is open in between. `open`
+        // tells whether cell i along the line has it open.
+        auto line = [&](const std::vector<Line>& along, bool vertical, int at, int end, auto&& open) {
+            const int begin = vertical ? startY : startX;
+            int from = begin;
+            auto draw = [&](int to) {
+                if (to <= from) return;
+                if (vertical) ctx->DrawLine(Point2Df(at, from), Point2Df(at, to));
+                else          ctx->DrawLine(Point2Df(from, at), Point2Df(to, at));
+            };
+            for (const Line& cell : along) {
+                if (!open(cell.index)) continue;
+                draw(cell.at);
+                from = cell.at + cell.size;
             }
+            draw(end);
+        };
+        const int bottom = startY + static_cast<int>(gridBounds_.height);
+        const int right = startX + static_cast<int>(gridBounds_.width);
+        auto never = [](int) { return false; };
+        line(rows, true, startX, bottom, never);
+        for (const Line& col : cols) {
+            line(rows, true, col.at + col.size, bottom,
+                 [&](int row) { return !openRight.empty() && openRight.count({ row, col.index }) > 0; });
         }
+        line(cols, false, startY, right, never);
+        for (const Line& row : rows) {
+            line(cols, false, row.at + row.size, right,
+                 [&](int col) { return !openBelow.empty() && openBelow.count({ row.index, col }) > 0; });
+        }
+    }
 
-        // Horizontal lines
-        y = startY;
-        for (int row = visible.start.row; row <= visible.end.row + 1; ++row) {
-            if (row < visible.end.row + 1 && sheet->IsRowHidden(row)) continue;
-            ctx->DrawLine(Point2Df(startX, y), Point2Df(startX + gridBounds_.width, y));
-            if (row <= visible.end.row) {
-                y += sheet->GetRowHeight(row);
-            }
-        }
+    // The values, and the texts that come in from outside the view.
+    for (const Cell& cell : cells) RenderCell(ctx, cell.row, cell.col, cell.bounds);
+    for (const OverflowingText& text : overflowingTexts_) {
+        if (text.col < visible.start.col || text.col > visible.end.col) RenderCell(ctx, text.row, text.col, text.bounds);
     }
 
     ctx->PopState();
@@ -552,23 +631,110 @@ void UltraCanvasSpreadsheet::RenderCell(IRenderContext* ctx, int row, int col, c
     const SpreadsheetSheet* sheet = GetActiveSheet();
     if (!sheet) return;
     
-
-    // In-cell editing: draw the live edit buffer over a clean background instead
-    // of the committed value; both come from the editor child.
-    if (editMode_ == SpreadsheetEditMode::InCellEditing &&
-        row == editingCell_.row && col == editingCell_.col) {
-        ctx->SetFillPaint(Colors::White);
-        ctx->FillRectangle(Rect2Df(bounds.x, bounds.y, bounds.width, bounds.height));
-
-        // The live text and caret belong to the editor child, drawn by
-        // RenderCellEditor once the grid is done (so it sits on top).
+    CellPaintOptions options;
+    options.background = false;
+    if (IsEditing() && row == editingCell_.row && col == editingCell_.col) {
+        // In-cell editing: the live text and caret belong to the editor child,
+        // drawn by RenderCellEditor once the grid is done (so it sits on top).
+        if (editMode_ == SpreadsheetEditMode::InCellEditing) return;
+        // Typed into the formula bar, the cell shows the text as it is typed.
+        options.text = editBuffer_;
+        PaintCell(ctx, *sheet, row, col, bounds, options);
         return;
     }
-    PaintCell(ctx, *sheet, row, col, bounds);
+    const CellTextOverflow over = GetCellTextOverflow(ctx, *sheet, row, col, bounds.width);
+    options.overflowLeft = over.left;
+    options.overflowRight = over.right;
+    options.faded = IsCutCell(row, col);
+    options.misspelled = MisspelledWords(row, col);
+    std::vector<Rect2Df> marks;
+    options.misspelledAt = &marks;
+    PaintCell(ctx, *sheet, row, col, bounds, options);
+    if (!marks.empty()) NoteSpellMarks(row, col, std::move(marks));
+}
+
+bool UltraCanvasSpreadsheet::IsCutCell(int row, int col) const {
+    if (clipboardOp_ != ClipboardOperation::Cut || !clipboardRange_.Contains(row, col)) return false;
+    const SpreadsheetSheet* sheet = GetActiveSheet();
+    return sheet && sheet->GetName() == clipboardSheetName_;
+}
+
+namespace {
+
+// The font a cell's value is drawn in.
+FontStyle FontOfCell(const CellStyle& style) {
+    FontStyle font;
+    font.fontFamily = style.font.family.empty() ? "Arial" : style.font.family;
+    font.fontSize = style.font.size;
+    font.fontWeight = style.font.bold ? FontWeight::Bold : FontWeight::Normal;
+    font.fontSlant = style.font.italic ? FontSlant::Italic : FontSlant::Normal;
+    return font;
+}
+
+constexpr int kCellPadding = 3;   // between a cell's edge and its text
+
+} // namespace
+
+UltraCanvasSpreadsheet::CellTextOverflow UltraCanvasSpreadsheet::GetCellTextOverflow(
+    IRenderContext* ctx, const SpreadsheetSheet& sheet, int row, int col, int width) {
+    CellTextOverflow over;
+    over.firstCol = over.lastCol = col;
+    const SpreadsheetCell* cell = sheet.GetCellIfExists(row, col);
+    if (!ctx || !cell || cell->IsEmpty() || cell->GetValueType() != CellValueType::Text) return over;
+    const std::string& text = cell->GetDisplayValue();
+    if (text.empty() || text.find('\n') != std::string::npos) return over;
+    if (sheet.IsCellMerged(row, col)) return over;
+    CellStyle style = cell->GetStyle();
+    // No text is wider than this: most cells need no measuring.
+    if (text.size() * static_cast<size_t>(std::max(1.0f, style.font.size) * 1.8f) + 2 * kCellPadding <
+        static_cast<size_t>(std::max(0, width))) {
+        return over;
+    }
+    const ConditionalCellFormat conditional = sheet.GetConditionalFormatting(row, col);
+    if (!conditional.showValue) return over;
+    if (conditional.style) ApplyConditionalStyle(style, *conditional.style);
+    if (style.wrapText || style.shrinkToFit || style.textRotation != 0) return over;
+    if (style.hAlign != HorizontalAlignment::General && style.hAlign != HorizontalAlignment::Left &&
+        style.hAlign != HorizontalAlignment::Center && style.hAlign != HorizontalAlignment::Right) {
+        return over;
+    }
+    ctx->PushState();
+    ctx->SetFontStyle(FontOfCell(style));
+    const int needed = static_cast<int>(ctx->GetTextLineWidth(text)) + 2 * kCellPadding - width;
+    ctx->PopState();
+    if (needed <= 0) return over;
+
+    // Over the empty cells one after the other, until the text fits or a cell
+    // holds something.
+    auto walk = [&](int step, int wanted, int& edge) {
+        int room = 0;
+        for (int c = col + step; c >= 0 && c < SpreadsheetLimits::MaxColumns && room < wanted; c += step) {
+            if (sheet.IsColumnHidden(c)) continue;
+            const SpreadsheetCell* neighbour = sheet.GetCellIfExists(row, c);
+            if ((neighbour && !neighbour->IsEmpty()) || sheet.IsCellMerged(row, c)) break;
+            room += sheet.GetColumnWidth(c);
+            edge = c;
+        }
+        return std::min(room, wanted);
+    };
+    if (style.hAlign == HorizontalAlignment::Right) {
+        over.left = walk(-1, needed, over.firstCol);
+    } else if (style.hAlign == HorizontalAlignment::Center) {
+        over.left = walk(-1, (needed + 1) / 2, over.firstCol);
+        over.right = walk(1, (needed + 1) / 2, over.lastCol);
+    } else {
+        over.right = walk(1, needed, over.lastCol);
+    }
+    return over;
 }
 
 void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetSheet& sheet, int row, int col,
                                        const Rect2Di& bounds) {
+    PaintCell(ctx, sheet, row, col, bounds, CellPaintOptions());
+}
+
+void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetSheet& sheet, int row, int col,
+                                       const Rect2Di& bounds, const CellPaintOptions& options) {
     const SpreadsheetCell* cell = sheet.GetCellIfExists(row, col);
 
     // The conditional formats over the cell: a rule's style laid over the
@@ -579,7 +745,9 @@ void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetShe
     if (conditional.style) ApplyConditionalStyle(style, *conditional.style);
 
     // Cell background
-    if (conditional.fill) {
+    if (!options.background) {
+        // drawn before, under the values of the whole row
+    } else if (conditional.fill) {
         ctx->SetFillPaint(*conditional.fill);
         ctx->FillRectangle(Rect2Df(bounds.x, bounds.y, bounds.width, bounds.height));
     } else if (styled && style.fill.pattern != FillPattern::NoFill) {
@@ -589,7 +757,7 @@ void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetShe
 
     // A data bar from the left edge, as long as the value is far along the
     // rule's range, under the value.
-    if (conditional.hasDataBar && bounds.width > 4 && bounds.height > 4) {
+    if (options.background && conditional.hasDataBar && bounds.width > 4 && bounds.height > 4) {
         const double room = bounds.width - 4.0;
         const double length = std::max(2.0, room * conditional.dataBarLength);
         const Color bar = conditional.dataBarColor;
@@ -599,34 +767,40 @@ void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetShe
         ctx->SetStrokeWidth(1.0f);
         ctx->DrawRectangle(Rect2Dd(bounds.x + 2.5, bounds.y + 2.5, length - 1.0, bounds.height - 5.0));
     }
+    if (!options.content) return;
 
     // Cell content
-    if (cell && !cell->IsEmpty() && conditional.showValue) {
+    const bool hasValue = cell && !cell->IsEmpty() && conditional.showValue;
+    if (options.text ? !options.text->empty() : hasValue) {
         // Set font
-        FontStyle cellFont;
-        cellFont.fontFamily = style.font.family.empty() ? "Arial" : style.font.family;
-        cellFont.fontSize = style.font.size;
-        cellFont.fontWeight = style.font.bold ? FontWeight::Bold : FontWeight::Normal;
-        cellFont.fontSlant = style.font.italic ? FontSlant::Italic : FontSlant::Normal;
+        const FontStyle cellFont = FontOfCell(style);
         ctx->SetFontStyle(cellFont);
         // Negative values in a "red negatives" number format paint red, as in
         // the authoring application; otherwise the style's own font colour wins.
         // A link reads as one - blue and underlined - unless its cell has a
         // colour of its own.
         Color textColor = style.font.color;
-        const bool link = cell->HasHyperlink();
+        const bool link = !options.text && cell->HasHyperlink();
         if (link && textColor == Colors::Black) textColor = Color(5, 99, 193);
-        if (style.numberFormat.negativeRed && cell->IsNumeric() &&
-            cell->GetNumber() < 0.0) {
-            textColor = Color(255, 0, 0);
+        if (!options.text) {
+            if (const std::optional<Color> formatColor = cell->GetFormatColor()) textColor = *formatColor;
+        }
+        if (options.faded) {
+            // Most of the way to what is behind it, so it is pale on a dark
+            // fill as on a white one.
+            const Color behind = conditional.fill ? *conditional.fill
+                               : style.fill.pattern != FillPattern::NoFill ? style.fill.foregroundColor : Colors::White;
+            auto towards = [](int from, int to) { return static_cast<uint8_t>(from + (to - from) * 62 / 100); };
+            textColor = Color(towards(textColor.r, behind.r), towards(textColor.g, behind.g),
+                              towards(textColor.b, behind.b), textColor.a);
         }
         ctx->SetTextPaint(textColor);
 
         // Get display text
-        std::string text = cell->GetDisplayValue();
+        const std::string text = options.text ? *options.text : cell->GetDisplayValue();
 
         // Calculate text position based on alignment
-        int padding = 3;
+        const int padding = kCellPadding;
         int textX = bounds.x + padding;
         // Vertical alignment: a cell set to Top starts at the top of its row.
         // Bottom - every cell's default, as in the spreadsheet formats, so
@@ -644,7 +818,9 @@ void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetShe
 
         // Horizontal alignment
         const int textWidth = ctx->GetTextLineWidth(text);
-        if (style.hAlign == HorizontalAlignment::Center) {
+        if (options.text) {
+            // What is being typed starts at the left edge, whatever it will be.
+        } else if (style.hAlign == HorizontalAlignment::Center) {
             textX = bounds.x + (bounds.width - textWidth) / 2;
         } else if (style.hAlign == HorizontalAlignment::Right) {
             textX = bounds.x + bounds.width - textWidth - padding;
@@ -655,10 +831,23 @@ void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetShe
             }
         }
 
-        // Clip text to cell bounds
+        // Clip text to the cell, and to the empty cells it may run over
         ctx->PushState();
-        ctx->ClipRect(Rect2Df(bounds.x + 1, bounds.y + 1, bounds.width - 2, bounds.height - 2));
+        ctx->ClipRect(Rect2Df(bounds.x + 1 - options.overflowLeft, bounds.y + 1,
+                              bounds.width - 2 + options.overflowLeft + options.overflowRight, bounds.height - 2));
         ctx->DrawText(text, Point2Df(textX, textY));
+        if (!options.misspelled.empty() && text.find('\n') == std::string::npos) {
+            const double lineHeight = ctx->GetTextLineHeight(text);
+            const SpellCheckStyle mark = UltraCanvasSpellChecker::Instance().GetStyle();
+            for (const auto& [at, length] : options.misspelled) {
+                if (at + length > text.size()) continue;
+                const Rect2Df word(textX + ctx->GetTextLineWidth(text.substr(0, at)), textY,
+                                   ctx->GetTextLineWidth(text.substr(at, length)),
+                                   std::min<double>(lineHeight, bounds.y + bounds.height - 4.0 - textY));
+                SpellCheckRendering::DrawSpellErrorMark(ctx, word, mark);
+                if (options.misspelledAt) options.misspelledAt->push_back(word);
+            }
+        }
         // Underline (a link's too) and strikethrough, along the first line.
         const bool underline = link || style.font.underline != UnderlineStyle::NoUnderline;
         if ((underline || style.font.strikethrough) && text.find('\n') == std::string::npos) {
@@ -750,103 +939,49 @@ void UltraCanvasSpreadsheet::RenderSelection(IRenderContext* ctx) {
 
     // Draw active cell (white background with border)
     Point2Di activeTopLeft = CellToScreen(selection.activeCell.row, selection.activeCell.col);
-    Rect2Di activeBounds = GetCellBounds(selection.activeCell.row, selection.activeCell.col);
+    // While it is edited it grows to the right with its text.
+    const bool editingActive = IsEditing() && editingCell_.row == selection.activeCell.row &&
+                               editingCell_.col == selection.activeCell.col;
+    Rect2Di activeBounds = editingActive ? EditingCellBounds()
+                                         : GetCellBounds(selection.activeCell.row, selection.activeCell.col);
+    if (const MergedCell* merge = sheet->GetMergedCell(selection.activeCell.row, selection.activeCell.col)) {
+        if (!editingActive && merge->IsTopLeft(selection.activeCell.row, selection.activeCell.col)) {
+            const Rect2Di whole = sheet->GetCellBounds(selection.activeCell.row, selection.activeCell.col);
+            activeBounds.width = whole.width;
+            activeBounds.height = whole.height;
+        }
+    }
 
     ctx->SetFillPaint(Colors::White);
     ctx->FillRectangle(Rect2Df(activeTopLeft.x + 1, activeTopLeft.y + 1,
                   activeBounds.width - 2, activeBounds.height - 2));
 
-    // Re-render active cell content
-    RenderCell(ctx, selection.activeCell.row, selection.activeCell.col,
-               Rect2Di(activeTopLeft.x, activeTopLeft.y, activeBounds.width, activeBounds.height));
+    // Re-render active cell content - what reaches out of it is drawn already,
+    // so only inside - and what a neighbour's text shows in it.
+    ctx->PushState();
+    ctx->ClipRect(Rect2Df(activeTopLeft.x, activeTopLeft.y, activeBounds.width, activeBounds.height));
+    const Rect2Di activeCellBounds(activeTopLeft.x, activeTopLeft.y, activeBounds.width, activeBounds.height);
+    if (!(editingActive && editMode_ == SpreadsheetEditMode::InCellEditing)) {
+        CellPaintOptions fill;
+        fill.content = false;
+        PaintCell(ctx, *sheet, selection.activeCell.row, selection.activeCell.col, activeCellBounds, fill);
+    }
+    if (!editingActive) {
+        for (const OverflowingText& text : overflowingTexts_) {
+            if (text.row != selection.activeCell.row || text.col == selection.activeCell.col ||
+                selection.activeCell.col < text.firstCol || selection.activeCell.col > text.lastCol) {
+                continue;
+            }
+            RenderCell(ctx, text.row, text.col, text.bounds);
+        }
+    }
+    RenderCell(ctx, selection.activeCell.row, selection.activeCell.col, activeCellBounds);
+    ctx->PopState();
 
     // Active cell border
     ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
     ctx->SetStrokeWidth(2.0f);
     ctx->DrawRectangle(Rect2Df(activeTopLeft.x, activeTopLeft.y, activeBounds.width, activeBounds.height));
-
-    ctx->PopState();
-}
-
-void UltraCanvasSpreadsheet::RenderFormulaRangeHighlights(IRenderContext* ctx) {
-    auto* sheet = GetActiveSheet();
-    if (!sheet) return;
-
-    // Collect the cells and ranges referenced by the formula we want to trace:
-    // either the formula currently being typed (in the cell or the formula
-    // bar, so each reference pointed with the mouse shows), or, when not editing,
-    // the committed formula sitting in the active cell. This lets the user see
-    // exactly which cells a calculation such as =SUM(E2:E6) covers.
-    std::vector<CellRange> ranges;
-    std::vector<CellAddress> cells;
-
-    auto collect = [&](const std::shared_ptr<SpreadsheetFormula>& formula) {
-        if (!formula || !formula->IsValid()) return;
-        for (const auto& r : formula->GetRangeDependencies()) ranges.push_back(r);
-        for (const auto& c : formula->GetDependencies()) cells.push_back(c);
-    };
-
-    if (IsEditing() && !editBuffer_.empty() && editBuffer_[0] == '=') {
-        auto live = std::make_shared<SpreadsheetFormula>(editBuffer_, editingCell_);
-        live->Parse();
-        collect(live);
-    } else {
-        const auto& selection = sheet->GetSelection();
-        SpreadsheetCell* cell =
-            sheet->GetCellIfExists(selection.activeCell.row, selection.activeCell.col);
-        if (cell && cell->HasFormula()) {
-            // The engine parses a formula the first time it evaluates the
-            // cell, so one loaded with its cached result (most of a file) has
-            // only its text yet: parse it here, as the engine would.
-            if (!cell->GetFormula()) {
-                auto parsed = std::make_shared<SpreadsheetFormula>(cell->GetFormulaText(),
-                                                                   cell->GetAddress());
-                parsed->Parse();
-                cell->SetParsedFormula(parsed);
-            }
-            collect(cell->GetFormula());
-        }
-    }
-
-    if (ranges.empty() && cells.empty()) return;
-
-    int startX = gridBounds_.x + (showRowHeaders_ ? SpreadsheetLimits::RowHeaderWidth : 0);
-    int startY = gridBounds_.y + (showColumnHeaders_ ? SpreadsheetLimits::HeaderRowHeight : 0);
-
-    // Clip to the cell area so highlights never spill over the headers.
-    ctx->PushState();
-    ctx->ClipRect(CellAreaRect());
-
-    // A small palette so multiple referenced ranges read as distinct, mirroring
-    // the coloured precedents desktop spreadsheets draw while editing a formula.
-    static const Color palette[] = {
-        Color(0, 120, 215), Color(216, 80, 0), Color(16, 124, 16),
-        Color(136, 23, 152), Color(193, 0, 90)
-    };
-    const int paletteSize = static_cast<int>(sizeof(palette) / sizeof(palette[0]));
-    int colorIndex = 0;
-
-    auto drawRange = [&](const CellRange& range) {
-        Color base = palette[colorIndex % paletteSize];
-        ++colorIndex;
-
-        Point2Di topLeft = CellToScreen(range.start.row, range.start.col);
-        Point2Di bottomRight = CellToScreen(range.end.row + 1, range.end.col + 1);
-        Rect2Df rect(topLeft.x, topLeft.y,
-                     bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
-
-        Color fill = base;
-        fill.a = 36;  // translucent tint over the covered cells
-        ctx->SetFillPaint(fill);
-        ctx->FillRectangle(rect);
-
-        ctx->SetStrokePaint(base);
-        ctx->SetStrokeWidth(1.5f);
-        ctx->DrawRectangle(rect);
-    };
-
-    for (const auto& r : ranges) drawRange(r);
-    for (const auto& c : cells) drawRange(CellRange(c));
 
     ctx->PopState();
 }
@@ -1074,6 +1209,8 @@ void UltraCanvasSpreadsheet::RenderScrollbars(IRenderContext* ctx) {
 void UltraCanvasSpreadsheet::RenderCellEditor(IRenderContext* ctx) {
     if (!IsEditing() || !cellEditor) return;
     PositionCellEditor();
+    UpdateFormulaHelp();   // the missing arguments behind the text as it is now
+    UpdateEditorSpellMarks();
     Rect2Df eb = cellEditor->GetBounds();
     ctx->PushState();
     // An in-cell editor scrolled partly out of view is cut at the cell area's
@@ -1082,83 +1219,6 @@ void UltraCanvasSpreadsheet::RenderCellEditor(IRenderContext* ctx) {
     ctx->ClipRect(Rect2Dd(eb.x, eb.y, eb.width, eb.height));
     ctx->Translate(Point2Df(eb.x, eb.y));
     cellEditor->Render(ctx, Rect2Df(0, 0, eb.width, eb.height));
-    ctx->PopState();
-}
-
-void UltraCanvasSpreadsheet::RenderFunctionHint(IRenderContext* ctx) {
-    if (!cellEditor || !formulaEngine_) return;
-    // A caret moved inside the editor repainted only the editor; the hint
-    // beside it needs the whole grid repainted once.
-    const size_t caret = cellEditor->GetCaretPosition();
-    if (caret != functionHintCaret_) {
-        functionHintCaret_ = caret;
-        Invalidate();
-    }
-    const std::string& text = cellEditor->GetText();
-    if (text.empty() || text[0] != '=') return;
-    std::string name;
-    int argIndex = 0;
-    if (!FindFormulaCallAtCaret(text, caret, name, argIndex)) return;
-    const FormulaFunctionLibrary& library = formulaEngine_->GetFunctionLibrary();
-    const FunctionDefinition* def = library.GetFunction(name);
-    if (!def) return;
-    const std::vector<std::string> args = library.GetSignatureArguments(name);
-    // Past the named arguments of a function that takes more, "..." is the
-    // argument being typed.
-    const int current = args.empty() ? -1 : std::min(argIndex, static_cast<int>(args.size()) - 1);
-
-    // The signature as pieces: plain, the current argument bold, plain.
-    struct Piece { std::string text; bool bold; };
-    std::vector<Piece> pieces;
-    pieces.push_back({ def->name + "(", false });
-    for (int i = 0; i < static_cast<int>(args.size()); ++i) {
-        if (i) pieces.push_back({ ", ", false });
-        pieces.push_back({ args[i], i == current });
-    }
-    pieces.push_back({ ")", false });
-
-    ctx->PushState();
-    ctx->SetFontSize(11);
-    auto widthOf = [&](const Piece& p) {
-        ctx->SetFontFace("Arial", p.bold ? FontWeight::Bold : FontWeight::Normal, FontSlant::Normal);
-        return ctx->GetTextLineWidth(p.text);
-    };
-    int signatureW = 0;
-    for (const auto& p : pieces) signatureW += widthOf(p);
-    ctx->SetFontFace("Arial", FontWeight::Normal, FontSlant::Normal);
-    const int descW = def->description.empty() ? 0 : ctx->GetTextLineWidth(def->description);
-    const int lineH = std::max(14, static_cast<int>(ctx->GetTextLineHeight("Ag")));
-    const int pad = 5;
-    const int lines = def->description.empty() ? 1 : 2;
-    int boxW = std::max(signatureW, descW) + 2 * pad;
-    const int boxH = lines * lineH + 2 * pad;
-
-    // Under the editor, kept inside the grid's width.
-    const Rect2Df editor = EditorRect();
-    int x = static_cast<int>(editor.x) - 3;
-    const int y = static_cast<int>(editor.y + editor.height) + 4;
-    boxW = std::min(boxW, static_cast<int>(GetWidth()) - 4);
-    x = std::max(2, std::min(x, static_cast<int>(GetWidth()) - boxW - 2));
-
-    ctx->SetFillPaint(Color(255, 255, 225));
-    ctx->FillRectangle(Rect2Df(x, y, boxW, boxH));
-    ctx->SetStrokePaint(Color(160, 160, 160));
-    ctx->SetStrokeWidth(1.0f);
-    ctx->DrawRectangle(Rect2Df(x, y, boxW, boxH));
-    ctx->ClipRect(Rect2Df(x + 1, y + 1, boxW - 2, boxH - 2));
-
-    int tx = x + pad;
-    ctx->SetTextPaint(Colors::Black);
-    for (const auto& p : pieces) {
-        const int w = widthOf(p);
-        ctx->DrawText(p.text, Point2Df(tx, y + pad));
-        tx += w;
-    }
-    if (!def->description.empty()) {
-        ctx->SetFontFace("Arial", FontWeight::Normal, FontSlant::Normal);
-        ctx->SetTextPaint(Color(90, 90, 90));
-        ctx->DrawText(def->description, Point2Df(x + pad, y + pad + lineH));
-    }
     ctx->PopState();
 }
 
@@ -1301,13 +1361,23 @@ void UltraCanvasSpreadsheet::HandleMouseDown(const UCEvent& event) {
         if (hit.area == HitArea::Cell || hit.area == HitArea::ColumnHeader ||
             hit.area == HitArea::RowHeader) {
             if (IsEditing()) StopEditing(true);
-            if (hit.area == HitArea::ColumnHeader)      SelectColumn(hit.col);
-            else if (hit.area == HitArea::RowHeader)    SelectRow(hit.row);
-            else if (!IsCellSelected(hit.row, hit.col)) SelectCell(hit.row, hit.col);
+            // A header inside a selection of whole columns (rows) keeps it.
+            const CellRange held = GetSelection();
+            if (hit.area == HitArea::ColumnHeader) {
+                if (held.end.row < SpreadsheetLimits::MaxRows - 1 || hit.col < held.start.col || hit.col > held.end.col) {
+                    SelectColumn(hit.col);
+                }
+            } else if (hit.area == HitArea::RowHeader) {
+                if (held.end.col < SpreadsheetLimits::MaxColumns - 1 || hit.row < held.start.row || hit.row > held.end.row) {
+                    SelectRow(hit.row);
+                }
+            } else if (!IsCellSelected(hit.row, hit.col)) SelectCell(hit.row, hit.col);
             Invalidate();
 
             if (onCellContextMenu) {
                 onCellContextMenu(hit.row, hit.col, event.pointerWindow.x, event.pointerWindow.y);
+            } else if (formatMenuEnabled_ && hit.area != HitArea::Cell) {
+                ShowHeaderMenuAt(hit.area == HitArea::ColumnHeader, event.pointerWindow.x, event.pointerWindow.y);
             } else if (formatMenuEnabled_) {
                 ShowFormatMenuAt(event.pointerWindow.x, event.pointerWindow.y);
             }
@@ -1370,14 +1440,28 @@ void UltraCanvasSpreadsheet::HandleMouseDown(const UCEvent& event) {
         
         case HitArea::ColumnHeader: {
             if (IsEditing()) StopEditing(true);
-            SelectColumn(hit.col);
+            // Shift+click takes the columns up to this one; a drag along the
+            // headers, the ones it passes.
+            if (event.shift) {
+                SelectHeaders(true, GetActiveCell().col, hit.col);
+            } else {
+                SelectColumn(hit.col);
+                headerDragFrom_ = hit.col;
+                headerDrag_ = 1;
+            }
             Invalidate();
             break;
         }
         
         case HitArea::RowHeader: {
             if (IsEditing()) StopEditing(true);
-            SelectRow(hit.row);
+            if (event.shift) {
+                SelectHeaders(false, GetActiveCell().row, hit.row);
+            } else {
+                SelectRow(hit.row);
+                headerDragFrom_ = hit.row;
+                headerDrag_ = 2;
+            }
             Invalidate();
             break;
         }
@@ -1443,10 +1527,7 @@ void UltraCanvasSpreadsheet::HandleMouseDown(const UCEvent& event) {
             if (hit.functionMenuButton) {
                 // Opens under the button; an edit in progress stays open so
                 // the chosen function lands at its caret.
-                const Rect2Di fx = FunctionMenuButtonRect();
-                const Point2Df origin = GetPositionInWindow();
-                ShowFunctionMenuAt(static_cast<int>(origin.x + fx.x),
-                                   static_cast<int>(origin.y + fx.y + fx.height));
+                OpenFunctionMenu();
             } else if (!IsEditing()) {
                 StartEditing();
             }
@@ -1496,6 +1577,7 @@ void UltraCanvasSpreadsheet::HandleMouseUp(const UCEvent& event) {
     }
 
     pointingReference_ = false;
+    headerDrag_ = 0;
 
     if (editMode_ == SpreadsheetEditMode::AutoFilling) {
         editMode_ = SpreadsheetEditMode::Normal;
@@ -1552,6 +1634,11 @@ void UltraCanvasSpreadsheet::HandleMouseMove(const UCEvent& event) {
             if (pointRefText_.compare(pointRefStart_, pointRefEnd_ - pointRefStart_, wanted) != 0) {
                 PointReference(pointAnchor_, over, pointRefStart_, pointRefEnd_);
             }
+        }
+        else if (headerDrag_ != 0) {
+            const CellAddress over = ScreenToCell(event.pointer.x, event.pointer.y);
+            SelectHeaders(headerDrag_ == 1, headerDragFrom_, headerDrag_ == 1 ? over.col : over.row);
+            Invalidate();
         }
         else if (editMode_ == SpreadsheetEditMode::Selecting) {
             AutoScrollForDrag(event.pointer.x, event.pointer.y);
@@ -1697,6 +1784,36 @@ void UltraCanvasSpreadsheet::HandleMouseWheel(const UCEvent& event) {
     Invalidate();
 }
 
+void UltraCanvasSpreadsheet::SelectHeaders(bool columns, int from, int to) {
+    auto* sheet = GetActiveSheet();
+    if (!sheet) return;
+    from = std::max(0, from);
+    to = std::clamp(to, 0, (columns ? SpreadsheetLimits::MaxColumns : SpreadsheetLimits::MaxRows) - 1);
+    const CellRange range = columns ? CellRange(0, from, SpreadsheetLimits::MaxRows - 1, to)
+                                    : CellRange(from, 0, to, SpreadsheetLimits::MaxColumns - 1);
+    if (GetSelection() == range) return;
+    sheet->SelectRange(range);
+}
+
+namespace {
+
+// The text a key press types, or nothing for a key that types none: control
+// characters, and the private-use characters macOS reports for the arrow and
+// function keys (U+F700 on).
+std::string TypedText(const UCEvent& event) {
+    std::string text = event.text;
+    if (text.empty() && event.character > 0) text = std::string(1, event.character);
+    if (text.empty()) return text;
+    const unsigned char first = static_cast<unsigned char>(text[0]);
+    if (first < 32 || first == 127) return std::string();
+    if (text.size() >= 3 && (first == 0xEE || (first == 0xEF && static_cast<unsigned char>(text[1]) < 0xA4))) {
+        return std::string();
+    }
+    return text;
+}
+
+} // namespace
+
 void UltraCanvasSpreadsheet::HandleKeyDown(const UCEvent& event) {
     if (IsEditing()) {
         // Caret movement, selection, clipboard and undo belong to the editor
@@ -1704,6 +1821,8 @@ void UltraCanvasSpreadsheet::HandleKeyDown(const UCEvent& event) {
         // Escape arrive through its callbacks. Tab is the one editing key the
         // sheet still owns, because it commits and steps to the next cell.
         if (event.virtualKey == UCKeys::Tab) {
+            // "=SUM(" with a range proposed behind it: Tab takes the range.
+            if (!event.shift && AcceptProposedArgument()) return;
             StopEditing(true);
             // Not when a refused entry is being edited again (Retry).
             if (!IsEditing()) MoveActiveCell(0, event.shift ? -1 : 1);
@@ -1717,11 +1836,12 @@ void UltraCanvasSpreadsheet::HandleKeyDown(const UCEvent& event) {
 
     // A printable character starts editing the active cell directly (Excel-style),
     // replacing its previous content with the typed character.
-    if (!ctrl && !event.alt && !event.meta &&
-        event.character >= 32 && event.character < 127) {
-        StartInCellEditing();
-        SetEditBuffer(std::string(1, static_cast<char>(event.character)));
-        return;
+    if (!ctrl && !event.alt && !event.meta) {
+        if (const std::string typed = TypedText(event); !typed.empty()) {
+            StartInCellEditing();
+            if (IsEditing()) SetEditBuffer(typed);
+            return;
+        }
     }
 
     // Alt+Down opens the active cell's list, as a click on its arrow does.
@@ -1778,8 +1898,19 @@ void UltraCanvasSpreadsheet::HandleKeyDown(const UCEvent& event) {
         case UCKeys::Tab:
             MoveActiveCell(0, shift ? -1 : 1);
             break;
+        // The keypad's Delete, and Backspace: the key a Mac keyboard labels
+        // "delete".
         case UCKeys::Delete:
-            ClearSelection();
+        case UCKeys::NumPadDelete:
+        case UCKeys::Backspace:
+            ClearSelectionContents();
+            break;
+        case UCKeys::Escape:
+            // Ends a cut or copy: the outline goes, cut cells get their colour back.
+            if (HasClipboardData()) ClearClipboard();
+            break;
+        case UCKeys::NumPadEnter:
+            MoveActiveCell(shift ? -1 : 1, 0);
             break;
         case UCKeys::F2:
             StartEditing();
@@ -2222,8 +2353,8 @@ void UltraCanvasSpreadsheet::StartEditing() {
 
 Rect2Df UltraCanvasSpreadsheet::EditorRect() const {
     if (editMode_ == SpreadsheetEditMode::InCellEditing) {
-        Rect2Di b = GetCellBounds(editingCell_.row, editingCell_.col);
-        const int padding = 3;
+        Rect2Di b = EditingCellBounds();
+        const int padding = kCellPadding;
         return Rect2Df(static_cast<float>(b.x + padding),
                        static_cast<float>(b.y + 2),
                        static_cast<float>(std::max(8, b.width - 2 * padding)),
@@ -2240,6 +2371,43 @@ Rect2Df UltraCanvasSpreadsheet::EditorRect() const {
                    std::max(8.0f, formulaBarBounds_.height - 4.0f));
 }
 
+void UltraCanvasSpreadsheet::MeasureEditText(IRenderContext* ctx) {
+    // In the font it is drawn in: the editor's, or the cell's own while the
+    // text is typed into the formula bar.
+    FontStyle font;
+    font.fontFamily = "Arial";
+    font.fontSize = 11;
+    if (editMode_ == SpreadsheetEditMode::Editing) {
+        if (const SpreadsheetCell* cell = GetCellIfExists(editingCell_.row, editingCell_.col)) font = FontOfCell(cell->GetStyle());
+    }
+    ctx->PushState();
+    ctx->SetFontStyle(font);
+    editTextWidth_ = static_cast<int>(ctx->GetTextLineWidth(editBuffer_));
+    ctx->PopState();
+}
+
+Rect2Di UltraCanvasSpreadsheet::EditingCellBounds() const {
+    Rect2Di bounds = GetCellBounds(editingCell_.row, editingCell_.col);
+    const auto* sheet = GetActiveSheet();
+    if (!sheet) return bounds;
+    if (const MergedCell* merge = sheet->GetMergedCell(editingCell_.row, editingCell_.col)) {
+        if (merge->IsTopLeft(editingCell_.row, editingCell_.col)) {
+            const Rect2Di whole = sheet->GetCellBounds(editingCell_.row, editingCell_.col);
+            bounds.width = whole.width;
+            bounds.height = whole.height;
+        }
+    }
+    // Whole columns more, as many as the text needs, up to the grid's edge.
+    const int needed = editTextWidth_ + 2 * kCellPadding + 4;
+    const int edge = static_cast<int>(gridBounds_.x + gridBounds_.width);
+    for (int col = editingCell_.col + 1; bounds.width < needed && col < SpreadsheetLimits::MaxColumns; ++col) {
+        if (bounds.x + bounds.width >= edge) break;
+        if (!sheet->IsColumnHidden(col)) bounds.width += sheet->GetColumnWidth(col);
+    }
+    if (bounds.x + bounds.width > edge) bounds.width = std::max(8, edge - bounds.x);
+    return bounds;
+}
+
 void UltraCanvasSpreadsheet::PositionCellEditor() {
     if (!cellEditor) return;
     PlaceChildAt(cellEditor, EditorRect());
@@ -2248,7 +2416,15 @@ void UltraCanvasSpreadsheet::PositionCellEditor() {
 void UltraCanvasSpreadsheet::BuildCellEditor(const std::string& initialText,
                                              bool selectAll) {
     DestroyCellEditor();
-    cellEditor = CreateTextInput(GetIdentifier() + "-cell-editor", 0, 0, 10, 10);
+    cellEditor = CreateAutoComplete(GetIdentifier() + "-cell-editor", 0, 0, 10, 10);
+    editTextWidth_ = 0;
+    // The list of function names, in the theme's colours over the white sheet.
+    AutoCompleteStyle names = AutoCompleteStyle::FromTheme();
+    names.minPopupWidth = 340;
+    names.maxPopupWidth = 520;
+    names.itemHeight = 22.0f;
+    cellEditor->SetAutocompleteStyle(names);
+    cellEditor->SetTabCompletes(true);
     TextInputStyle ts;
     // The sheet paints the cell (or the formula bar) behind it; the editor
     // contributes the text, caret and selection.
@@ -2270,8 +2446,12 @@ void UltraCanvasSpreadsheet::BuildCellEditor(const std::string& initialText,
     AddChild(cellEditor);
     PositionCellEditor();
     cellEditor->SetText(initialText);
+    cellEditor->onRequestSuggestions = [this](const std::string&) { return FormulaNameSuggestions(); };
+    cellEditor->onApplyItem = [this](int, const AutoCompleteItem& item) { return ApplyFormulaName(item.value); };
+    cellEditor->onRightClick = [this](const UCEvent& event) { return ShowEditorSpellMenu(event); };
     cellEditor->onTextChanged = [this](const std::string& s) {
         editBuffer_ = s;                 // the formula preview reads this
+        CheckEditorSpelling();
         if (onFormulaBarChange) onFormulaBarChange();
         Invalidate();
     };
@@ -2286,7 +2466,7 @@ void UltraCanvasSpreadsheet::BuildCellEditor(const std::string& initialText,
         // selection (or the cell alone), as in Excel.
         auto* app = UltraCanvasApplicationBase::GetCurrent();
         if (app && app->IsCtrlHeld() && app->IsShiftHeld() && !editBuffer_.empty() && editBuffer_[0] == '=') {
-            const std::string formula = editBuffer_;
+            const std::string formula = CompleteEnteredFormula(editBuffer_);
             const CellAddress at = editingCell_;
             CellRange range = GetSelection();
             if (!range.Contains(at.row, at.col)) range = CellRange(at.row, at.col, at.row, at.col);
@@ -2310,6 +2490,7 @@ void UltraCanvasSpreadsheet::BuildCellEditor(const std::string& initialText,
     if (selectAll) cellEditor->SelectAll();
     else           cellEditor->SetSelection(initialText.size(), initialText.size());
     editBuffer_ = initialText;
+    CheckEditorSpelling();
 }
 
 void UltraCanvasSpreadsheet::DestroyCellEditor() {
@@ -2318,12 +2499,17 @@ void UltraCanvasSpreadsheet::DestroyCellEditor() {
     cellEditor.reset();
     // Enter / Escape reach us from inside the editor's own key handler, so
     // detaching must not drop the last reference while that frame runs.
+    editor->CloseAutocompletePopup();
+    editor->onRequestSuggestions = nullptr;
+    editor->onApplyItem = nullptr;
+    editor->onRightClick = nullptr;
     editor->onTextChanged = nullptr;
     editor->onSelectionChanged = nullptr;
     editor->onEnterPressed = nullptr;
     editor->onEscapePressed = nullptr;
     pointingReference_ = false;
     pointRefText_.clear();
+    proposedArgument_.clear();
     RemoveChild(editor);
     if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
         app->PostToUIThread([editor]() {});
@@ -2341,7 +2527,7 @@ void UltraCanvasSpreadsheet::StartEditingAt(int row, int col) {
     
     std::string initial;
     if (auto* cell = GetCellIfExists(row, col)) {
-        initial = cell->HasFormula() ? cell->GetFormulaText() : cell->GetText();
+        initial = cell->GetEditText();
     }
     BuildCellEditor(initial, false);
 
@@ -2416,42 +2602,6 @@ void UltraCanvasSpreadsheet::AutoScrollForDrag(int x, int y) {
     }
 }
 
-void UltraCanvasSpreadsheet::InsertFunction(const std::string& name) {
-    if (name.empty()) return;
-    if (!IsEditing()) {
-        StartEditing();   // in the formula bar
-        if (!cellEditor) return;
-        if (editBuffer_.size() > 1 && editBuffer_[0] == '=') {
-            // A formula is wrapped: =A1+B1 becomes =ROUND(A1+B1), the caret
-            // before the closing parenthesis for the remaining arguments.
-            const std::string text = "=" + name + "(" + editBuffer_.substr(1) + ")";
-            cellEditor->SetText(text);
-            cellEditor->SetSelection(text.size() - 1, text.size() - 1);
-            editBuffer_ = text;
-            cellEditor->SetFocus(true);
-            if (onFormulaBarChange) onFormulaBarChange();
-            Invalidate();
-            return;
-        }
-        // Anything else: the cell becomes a call of the function.
-        cellEditor->SetText("=");
-        cellEditor->SetSelection(1, 1);
-    }
-    if (!cellEditor) return;
-    std::string text = cellEditor->GetText();
-    size_t caret = std::min(cellEditor->GetCaretPosition(), text.size());
-    if (text.empty()) { text = "="; caret = 1; }
-    text.insert(caret, name + "()");
-    // The caret between the parentheses, ready for the arguments.
-    caret += name.size() + 1;
-    cellEditor->SetText(text);
-    cellEditor->SetSelection(caret, caret);
-    editBuffer_ = text;
-    cellEditor->SetFocus(true);
-    if (onFormulaBarChange) onFormulaBarChange();
-    Invalidate();
-}
-
 void UltraCanvasSpreadsheet::StartInCellEditing() {
     CellAddress active = GetActiveCell();
     if (RefusePivotEdit(CellRange(active.row, active.col, active.row, active.col))) return;
@@ -2460,7 +2610,7 @@ void UltraCanvasSpreadsheet::StartInCellEditing() {
     
     std::string initial;
     if (auto* cell = GetCellIfExists(active.row, active.col)) {
-        initial = cell->HasFormula() ? cell->GetFormulaText() : cell->GetText();
+        initial = cell->GetEditText();
     }
     BuildCellEditor(initial, false);
 
@@ -2502,7 +2652,12 @@ void UltraCanvasSpreadsheet::CommitEdit() {
     if (!sheet) return;
     const int row = editingCell_.row;
     const int col = editingCell_.col;
-    const std::string entered = editBuffer_;
+    // An entry left as it was opened - F2, then Enter - changes nothing.
+    if (const SpreadsheetCell* cell = sheet->GetCellIfExists(row, col)) {
+        if (!editBuffer_.empty() && cell->GetValueType() != CellValueType::Error && editBuffer_ == cell->GetEditText()) return;
+    }
+    // The brackets a formula lacks.
+    const std::string entered = CompleteEnteredFormula(editBuffer_);
 
     // What the cell held, to put back if its rule refuses the entry.
     SpreadsheetUndoAction before;
@@ -2514,7 +2669,14 @@ void UltraCanvasSpreadsheet::CommitEdit() {
     const uint64_t serialBefore = undoPushSerial_;
 
     if (entered.empty()) {
-        ClearCell(row, col);
+        // The value goes, the format stays.
+        if (SpreadsheetCell* cell = sheet->GetCellIfExists(row, col); cell && !cell->IsEmpty()) {
+            if (recordingUndo_) RecordRangeChange(before.range);
+            sheet->ClearRangeContents(before.range);
+            if (formulaEngine_) formulaEngine_->MarkDirty(CellAddress(row, col), sheet->GetName());
+            Recalculate();
+            if (onCellChange) onCellChange(row, col);
+        }
     } else if (entered[0] == '=') {
         SetCellFormula(row, col, entered);
     } else {
@@ -2523,11 +2685,17 @@ void UltraCanvasSpreadsheet::CommitEdit() {
     CheckEnteredValue(row, col, entered, editMode_, before, serialBefore);
 }
 
+bool UltraCanvasSpreadsheet::PersonWritesDecimalComma() {
+    // The interface language's rule, or that of the locale the numbers are
+    // shown in: "1,5" is one and a half to either.
+    return LocaleUsesDecimalComma() || UltraLocalisation::DecimalSeparator() == ",";
+}
+
 void UltraCanvasSpreadsheet::SetCellFromEntry(int row, int col, const std::string& text) {
     auto* sheet = GetActiveSheet();
     if (!sheet) return;
     if (recordingUndo_) RecordRangeChange(CellRange(row, col, row, col));
-    sheet->SetCellValueFromString(row, col, text);   // fires onCellChange
+    sheet->SetCellValueFromString(row, col, text, PersonWritesDecimalComma());   // fires onCellChange
     if (formulaEngine_) {
         formulaEngine_->MarkDirty(CellAddress(row, col), sheet->GetName());
     }
@@ -2964,6 +3132,7 @@ void UltraCanvasSpreadsheet::Cut() {
     Copy();
     if (RefusePivotEdit(GetSelection())) return;   // copied, but not taken away
     clipboardOp_ = ClipboardOperation::Cut;
+    Invalidate();   // the cells go pale until they are pasted (IsCutCell)
 }
 
 namespace {
@@ -3148,7 +3317,7 @@ bool UltraCanvasSpreadsheet::PasteValues(const std::vector<std::vector<std::stri
                 } else if (value.size() > 1 && value[0] == '=') {
                     SetCellFormula(r, c, value);
                 } else {
-                    sheet->SetCellValueFromString(r, c, value);
+                    sheet->SetCellValueFromString(r, c, value, PersonWritesDecimalComma());
                 }
             }
         }

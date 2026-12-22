@@ -89,6 +89,9 @@ namespace ODS {
     constexpr const char* NS_STYLE = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
     constexpr const char* NS_FO = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
     constexpr const char* NS_NUMBER = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
+    // The framework's own attributes, which other programs skip: a number
+    // format's code to the letter (uc:format-code on its data style).
+    constexpr const char* NS_ULTRACANVAS = "urn:ultracanvas:spreadsheet:1.0";
 }
 
 // ============================================================================
@@ -1217,6 +1220,14 @@ private:
     NumberFormat ParseNumberFormatStyle(tinyxml2::XMLElement* styleElem,
                                         const std::string& tag) {
         NumberFormat fmt;
+        // This program's own file states the code itself.
+        if (const std::string code = GetAttr(styleElem, "uc:format-code"); !code.empty()) {
+            fmt = NumberFormatFromCode(code);
+            if (tag == "number:time-style" && fmt.category == NumberFormatCategory::Date) {
+                fmt.category = NumberFormatCategory::Time;
+            }
+            return fmt;
+        }
         if (tag == "number:currency-style")        fmt.category = NumberFormatCategory::Currency;
         else if (tag == "number:percentage-style") fmt.category = NumberFormatCategory::Percentage;
         else if (tag == "number:date-style")       fmt.category = NumberFormatCategory::Date;
@@ -1227,6 +1238,8 @@ private:
         std::string dateCode;              // built for date/time styles
         int numberIndex = -1, symbolIndex = -1, childIndex = 0;
         std::vector<int> spaceTextIndices; // number:text children that are blank
+        std::string textBefore, textAfter; // the words around a plain number: "kg"
+        int integerDigits = 1;
         bool sawNumber = false;
 
         for (auto* child = styleElem->FirstChildElement();
@@ -1242,6 +1255,7 @@ private:
                 numberIndex = childIndex;
                 sawNumber = true;
                 fmt.decimalPlaces = GetAttrInt(child, "number:decimal-places", 0);
+                integerDigits = GetAttrInt(child, "number:min-integer-digits", 1);
                 if (GetAttr(child, "number:grouping") == "true")
                     fmt.useThousandsSeparator = true;
             } else if (name == "number:currency-symbol") {
@@ -1267,12 +1281,30 @@ private:
                 const char* t = child->GetText();
                 std::string txt = (t && *t) ? t : " ";
                 dateCode += txt;   // literal separators (used only for date/time)
+                (sawNumber ? textAfter : textBefore) += txt;
                 bool blank = txt.find_first_not_of(" \t\xC2\xA0") == std::string::npos;
                 if (blank) spaceTextIndices.push_back(childIndex);
             }
         }
 
         fmt.negativeRed = negativeRed;
+
+        // Words around a plain number ("12.5 kg"), or leading zeros: a code.
+        // The minus in front belongs to a red negative's own style.
+        if (fmt.category == NumberFormatCategory::Number && sawNumber) {
+            if (negativeRed && textBefore.rfind("-", 0) == 0) textBefore.erase(0, 1);
+            if (!textBefore.empty() || !textAfter.empty() || integerDigits > 1) {
+                auto quoted = [](const std::string& words) {
+                    return words.empty() ? words : "\"" + words + "\"";
+                };
+                std::string digits(static_cast<size_t>(std::clamp(integerDigits, 1, 30)), '0');
+                if (fmt.useThousandsSeparator) digits = digits.size() < 4 ? "#,##0" : digits;
+                if (fmt.decimalPlaces > 0) digits += "." + std::string(static_cast<size_t>(std::min(fmt.decimalPlaces, 30)), '0');
+                const std::string code = quoted(textBefore) + digits + quoted(textAfter);
+                fmt.formatCode = negativeRed ? code + ";[Red]-" + code : code;
+                fmt.useFormatCode = true;
+            }
+        }
 
         if (fmt.category == NumberFormatCategory::Currency) {
             fmt.currencySymbolAfter = (symbolIndex > numberIndex);
@@ -2377,6 +2409,7 @@ private:
            << "xmlns:style=\"" << ODS::NS_STYLE << "\" "
            << "xmlns:fo=\"" << ODS::NS_FO << "\" "
            << "xmlns:number=\"" << ODS::NS_NUMBER << "\" "
+           << "xmlns:uc=\"" << ODS::NS_ULTRACANVAS << "\" "
            // The "of:" of every table:formula names this namespace: without
            // it LibreOffice cannot tell the formula's syntax and shows Err.
            << "xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" "
@@ -2856,15 +2889,16 @@ private:
         std::stringstream ss;
         ss << static_cast<int>(f.category) << "|" << f.decimalPlaces << "|"
            << f.useThousandsSeparator << "|" << f.currencySymbol << "|"
-           << f.currencySymbolAfter << "|" << f.negativeRed << "|" << f.formatCode;
+           << f.currencySymbolAfter << "|" << f.negativeRed << "|" << f.useFormatCode << "|" << f.formatCode;
         return ss.str();
     }
 
     // Returns the ODF data-style name for a format, creating it on first use.
     // General/Text formats need no data style, so return "".
     std::string GetOrCreateNumberStyle(const NumberFormat& fmt) {
-        if (fmt.category == NumberFormatCategory::General ||
-            fmt.category == NumberFormatCategory::Text) {
+        if (!fmt.UsesFormatCode() &&
+            ((fmt.category == NumberFormatCategory::General && !fmt.negativeRed) ||
+             fmt.category == NumberFormatCategory::Text)) {
             return "";
         }
         std::string key = NumberStyleKey(fmt);
@@ -2949,11 +2983,82 @@ private:
         flush();
     }
 
+    // A format written by its code. ODF has elements instead of codes: they
+    // say what other programs show, and an attribute of our own keeps the code
+    // to the letter (other programs skip attributes they do not know).
+    void WriteCodeStyleDefinition(std::stringstream& ss, const std::string& name, const std::string& code) {
+        const std::string codeAttr = " uc:format-code=\"" + EscapeXml(code) + "\"";
+        auto words = [&ss, this](const std::string& text) {
+            if (!text.empty()) ss << "<number:text>" << EscapeXml(text) << "</number:text>";
+        };
+        if (IsDateFormatCode(code)) {
+            const std::vector<DateFormatCodePart> parts = DescribeDateFormatCode(code);
+            const bool date = std::any_of(parts.begin(), parts.end(), [](const DateFormatCodePart& part) {
+                return !part.literal && (part.text[0] == 'y' || part.text[0] == 'd' || part.text[0] == 'm');
+            });
+            const std::string element = date ? "number:date-style" : "number:time-style";
+            ss << "<" << element << " style:name=\"" << name << "\"" << codeAttr << ">";
+            for (const DateFormatCodePart& part : parts) {
+                if (part.literal) { words(part.text); continue; }
+                const std::string longStyle = part.text.size() == 2 || part.text.size() == 4 ? " number:style=\"long\"" : "";
+                switch (part.text[0]) {
+                    case 'y': ss << "<number:year" << (part.text.size() > 2 ? " number:style=\"long\"" : "") << "/>"; break;
+                    case 'm': ss << "<number:month" << (part.text.size() > 2 ? " number:textual=\"true\"" : "") << longStyle << "/>"; break;
+                    case 'd': ss << (part.text.size() > 2 ? "<number:day-of-week" : "<number:day") << longStyle << "/>"; break;
+                    case 'h': case '[': ss << "<number:hours" << longStyle << "/>"; break;
+                    case 'n': ss << "<number:minutes" << longStyle << "/>"; break;
+                    case 's': ss << "<number:seconds" << longStyle << "/>"; break;
+                    case 'a': ss << "<number:am-pm/>"; break;
+                    default: break;
+                }
+            }
+            ss << "</" << element << ">\n";
+            return;
+        }
+        // The last section is the style itself, the others (positive,
+        // negative) are styles it points to for their values.
+        const std::vector<NumberFormatCodeSection> sections = DescribeNumberFormatCode(code);
+        const size_t last = sections.size() - 1;
+        for (size_t i = 0; i < sections.size(); ++i) {
+            const NumberFormatCodeSection& section = sections[i];
+            const std::string element = section.percent ? "number:percentage-style" : "number:number-style";
+            ss << "<" << element << " style:name=\"" << name;
+            if (i < last) ss << "P" << i << "\" style:volatile=\"true\">";
+            else ss << "\"" << codeAttr << ">";
+            if (section.color) ss << "<style:text-properties fo:color=\"" << ColorToHex(*section.color) << "\"/>";
+            words(section.before);
+            if (section.digits || section.general) {
+                ss << (section.scientific ? "<number:scientific-number" : "<number:number")
+                   << " number:min-integer-digits=\"" << std::max(section.general ? 1 : 0, section.integerDigits) << "\"";
+                if (!section.general) ss << " number:decimal-places=\"" << section.decimals << "\"";
+                if (section.scientific) ss << " number:min-exponent-digits=\"" << section.exponentDigits << "\"";
+                if (section.grouping) ss << " number:grouping=\"true\"";
+                ss << "/>";
+            }
+            words(section.after);
+            if (i == last && last == 1) {
+                ss << "<style:map style:condition=\"value()&gt;=0\" style:apply-style-name=\"" << name << "P0\"/>";
+            } else if (i == last && last == 2) {
+                ss << "<style:map style:condition=\"value()&gt;0\" style:apply-style-name=\"" << name << "P0\"/>"
+                   << "<style:map style:condition=\"value()&lt;0\" style:apply-style-name=\"" << name << "P1\"/>";
+            }
+            ss << "</" << element << ">\n";
+        }
+    }
+
     // Serialize a NumberFormat as an ODF number:*-style (inverse of
     // ParseNumberFormatStyle), so currency/percentage/date/number formats
     // survive a save round-trip.
     void WriteNumberStyleDefinition(std::stringstream& ss, const std::string& name,
                                     const NumberFormat& fmt) {
+        if (fmt.UsesFormatCode() ||
+            (fmt.negativeRed && (fmt.category == NumberFormatCategory::Number || fmt.category == NumberFormatCategory::General ||
+                                 fmt.category == NumberFormatCategory::Percentage ||
+                                 fmt.category == NumberFormatCategory::Scientific)) ||
+            fmt.category == NumberFormatCategory::Scientific) {
+            WriteCodeStyleDefinition(ss, name, NumberFormatToCode(fmt));
+            return;
+        }
         auto grouping = [&]() { return fmt.useThousandsSeparator ? " number:grouping=\"true\"" : ""; };
         switch (fmt.category) {
             case NumberFormatCategory::Number:

@@ -536,6 +536,45 @@ void UltraCanvasSpreadsheet::ClearSelection() {
     ClearRange(GetSelection());
 }
 
+void UltraCanvasSpreadsheet::ClearSelectionContents() {
+    auto* sheet = GetActiveSheet();
+    if (!sheet) return;
+    // Whole columns and rows reach to the last cell in use: what lies behind
+    // it holds nothing to clear.
+    const CellRange used = sheet->GetUsedRange();
+    std::vector<CellRange> ranges;
+    for (CellRange range : sheet->GetSelection().selections) {
+        range.Normalize();
+        range.end.row = std::min(range.end.row, used.end.row);
+        range.end.col = std::min(range.end.col, used.end.col);
+        if (range.end.row < range.start.row || range.end.col < range.start.col) continue;
+        if (RefusePivotEdit(range)) return;
+        ranges.push_back(range);
+    }
+    if (ranges.empty()) return;
+    CellRange all = ranges.front();
+    for (const CellRange& range : ranges) {
+        all.start.row = std::min(all.start.row, range.start.row);
+        all.start.col = std::min(all.start.col, range.start.col);
+        all.end.row = std::max(all.end.row, range.end.row);
+        all.end.col = std::max(all.end.col, range.end.col);
+    }
+    if (recordingUndo_) RecordRangeChange(all);   // one step
+    for (const CellRange& range : ranges) {
+        sheet->ClearRangeContents(range);
+        for (int row = range.start.row; row <= range.end.row; ++row) {
+            for (int col = range.start.col; col <= range.end.col; ++col) {
+                SpreadsheetCell* cell = sheet->GetCellIfExists(row, col);
+                if (cell && cell->HasHyperlink()) cell->RemoveHyperlink();
+            }
+        }
+    }
+    Recalculate();
+    UpdateFormulaBar();
+    Invalidate();
+    if (onCellChange) onCellChange(all.start.row, all.start.col);
+}
+
 void UltraCanvasSpreadsheet::ClearRange(const CellRange& range) {
     auto* sheet = GetActiveSheet();
     if (!sheet) return;
@@ -777,6 +816,16 @@ void UltraCanvasSpreadsheet::AdjustSelectionDecimalPlaces(int delta) {
             SpreadsheetCell* cell = sheet->GetCell(row, col);
             if (!cell) continue;
             NumberFormat fmt = cell->GetStyle().numberFormat;
+            const bool negativeRed = fmt.negativeRed;
+            // A date has no decimals.
+            if (fmt.category == NumberFormatCategory::Date || fmt.category == NumberFormatCategory::Time ||
+                fmt.category == NumberFormatCategory::DateTime) {
+                continue;
+            }
+            if (fmt.UsesFormatCode()) {
+                cell->SetNumberFormat(NumberFormatFromCode(AdjustFormatCodeDecimals(fmt.formatCode, delta)));
+                continue;
+            }
             // "General" has no decimal setting of its own; the first
             // increase/decrease turns the cell into a plain number, as Excel
             // and LibreOffice both do.
@@ -803,11 +852,69 @@ void UltraCanvasSpreadsheet::AdjustSelectionDecimalPlaces(int delta) {
                         break;
                 }
             }
+            fmt.negativeRed = negativeRed;
             cell->SetNumberFormat(fmt);
         }
     }
     if (onCellFormatChange) onCellFormatChange(sel.start.row, sel.start.col);
     RequestRedraw();
+}
+
+void UltraCanvasSpreadsheet::SetSelectionNegativeRed(bool red) {
+    auto* sheet = GetActiveSheet();
+    if (!sheet) return;
+    const CellRange sel = GetFormattingRange();
+    if (recordingUndo_) RecordRangeChange(sel);
+    for (int row = sel.start.row; row <= sel.end.row; ++row) {
+        for (int col = sel.start.col; col <= sel.end.col; ++col) {
+            SpreadsheetCell* cell = sheet->GetCell(row, col);
+            if (!cell) continue;
+            NumberFormat format = cell->GetStyle().numberFormat;
+            format.negativeRed = red;
+            cell->SetNumberFormat(format);
+        }
+    }
+    if (onCellFormatChange) onCellFormatChange(sel.start.row, sel.start.col);
+    Invalidate();
+}
+
+bool UltraCanvasSpreadsheet::GetActiveCellNegativeRed() const {
+    return GetActiveCellNumberFormat().negativeRed;
+}
+
+int UltraCanvasSpreadsheet::ConvertSelectionTextToNumbers() {
+    auto* sheet = GetActiveSheet();
+    if (!sheet) return 0;
+    const CellRange sel = GetFormattingRange();
+    const bool decimalComma = PersonWritesDecimalComma();
+    std::vector<std::pair<CellAddress, SpreadsheetNumberEntry>> found;
+    for (int row = sel.start.row; row <= sel.end.row; ++row) {
+        for (int col = sel.start.col; col <= sel.end.col; ++col) {
+            const SpreadsheetCell* cell = sheet->GetCellIfExists(row, col);
+            if (!cell || cell->HasFormula() || cell->GetValueType() != CellValueType::Text) continue;
+            SpreadsheetNumberEntry entry;
+            if (ParseSpreadsheetNumberEntry(cell->GetText(), entry, decimalComma)) {
+                found.push_back({ CellAddress(row, col), entry });
+            }
+        }
+    }
+    if (found.empty() || RefusePivotEdit(sel)) return 0;
+    if (recordingUndo_) RecordRangeChange(sel);
+    for (const auto& [at, entry] : found) {
+        SpreadsheetCell* cell = sheet->GetCell(at.row, at.col);
+        // The format "Text" would show the number as text again.
+        if (cell->GetStyle().numberFormat.category == NumberFormatCategory::Text) {
+            cell->SetNumberFormat(NumberFormat::General());
+        }
+        cell->SetTypedNumber(entry);
+        if (formulaEngine_) formulaEngine_->MarkDirty(at, sheet->GetName());
+    }
+    sheet->NotifyCellsChanged(sel);
+    Recalculate();
+    UpdateFormulaBar();
+    Invalidate();
+    if (onCellChange) onCellChange(found.front().first.row, found.front().first.col);
+    return static_cast<int>(found.size());
 }
 
 NumberFormat UltraCanvasSpreadsheet::GetActiveCellNumberFormat() const {

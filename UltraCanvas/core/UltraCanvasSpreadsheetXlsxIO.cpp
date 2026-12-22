@@ -9,6 +9,9 @@
 // borders, alignment, wrap). Number formats are classified by
 // ExcelNumberFormatCategory (UltraCanvasSpreadsheetXls.h), shared with the
 // .xls reader.
+// Version: 1.8.0 - number formats read with their decimals, thousands, currency and red negatives, or
+//                  kept as their code, and written back (custom codes, [Red], any count of decimals,
+//                  date patterns); the default column width (sheetFormatPr) written
 // Version: 1.7.0 - array formulas: <f t="array" ref>, dynamic ones with cm and xl/metadata.xml (XLDAPR)
 //                  read and written; a plain formula is read as one value; a formula's text,
 //                  Boolean or error result is written with its type
@@ -26,7 +29,7 @@
 //                  and print settings (_xlnm.Print_Area, _xlnm.Print_Titles, printOptions, pageMargins,
 //                  pageSetup, headerFooter, rowBreaks / colBreaks); worksheet numbers written dot-decimal
 // Version: 1.2.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"
@@ -940,8 +943,7 @@ private:
             auto custom = customFormats.find(numFmtId);
             if (custom != customFormats.end()) formatCode = custom->second;
             NumberFormatCategory category = ExcelNumberFormatCategory(numFmtId, formatCode);
-            style.numberFormat.category = category;
-            if (!formatCode.empty()) style.numberFormat.formatCode = formatCode;
+            style.numberFormat = ExcelNumberFormat(numFmtId, formatCode);
             cellStyles_.push_back(style);
             xfCategories_.push_back(category);
         }
@@ -953,7 +955,9 @@ private:
         auto* root = doc.FirstChildElement("worksheet");
         if (!root) return;
 
-        // Sheet-wide default column width, when the workbook overrides Excel's.
+        // Sheet-wide default column width, when the workbook overrides Excel's
+        // (which is narrower than this grid's own).
+        sheet->SetDefaultColumnWidth(SpreadsheetLimits::ExcelColumnWidth);
         if (auto* fmt = root->FirstChildElement("sheetFormatPr")) {
             double defaultWidth = fmt->DoubleAttribute("defaultColWidth", 0);
             if (defaultWidth > 0) {
@@ -1680,6 +1684,36 @@ private:
             && format.category != NumberFormatCategory::General) {
             category = format.category;
         }
+        const bool date = category == NumberFormatCategory::Date || category == NumberFormatCategory::Time ||
+                          category == NumberFormatCategory::DateTime;
+        auto custom = [&](const std::string& code) {
+            xf.customFormatCode = code;
+            xf.numFmtId = nextCustomNumFmt_;   // fixed up in DedupXf
+        };
+        if (format.UsesFormatCode()) {
+            custom(format.formatCode);
+            return;
+        }
+        if (date && !format.formatCode.empty() && format.formatCode != "General") {
+            // The grid's own date codes write the minutes NN, Excel's MM.
+            std::string code = format.formatCode;
+            for (size_t at = code.find("NN"); at != std::string::npos; at = code.find("NN", at)) code.replace(at, 2, "MM");
+            custom(code);
+            return;
+        }
+        // The built-in ids have two decimals or none and no colour.
+        const bool plainDecimals = format.decimalPlaces == 0 || format.decimalPlaces == 2;
+        const bool numeric = category == NumberFormatCategory::Number || category == NumberFormatCategory::Percentage ||
+                             category == NumberFormatCategory::Scientific;
+        if ((!date && category != NumberFormatCategory::Text && format.negativeRed) ||
+            category == NumberFormatCategory::Accounting ||
+            (numeric && (!plainDecimals || (format.useThousandsSeparator && category != NumberFormatCategory::Number) ||
+                         (category == NumberFormatCategory::Scientific && format.decimalPlaces != 2)))) {
+            NumberFormat written = format;
+            written.category = category;
+            custom(NumberFormatToCode(written));
+            return;
+        }
         switch (category) {
             case NumberFormatCategory::Date: xf.numFmtId = 14; break;
             case NumberFormatCategory::Time: xf.numFmtId = 21; break;
@@ -1705,12 +1739,6 @@ private:
                     xf.numFmtId = (format.decimalPlaces > 0) ? 4 : 3;
                 } else {
                     xf.numFmtId = (format.decimalPlaces > 0) ? 2 : 1;
-                }
-                break;
-            case NumberFormatCategory::Custom:
-                if (!format.formatCode.empty() && format.formatCode != "General") {
-                    xf.customFormatCode = format.formatCode;
-                    xf.numFmtId = nextCustomNumFmt_;
                 }
                 break;
             default:
@@ -1787,7 +1815,7 @@ private:
     }
 
     // The elements are written in the order the schema gives them (sheetPr,
-    // sheetViews, cols, sheetData, autoFilter, mergeCells, printOptions,
+    // sheetViews, sheetFormatPr, cols, sheetData, autoFilter, mergeCells, printOptions,
     // pageMargins, pageSetup, headerFooter, rowBreaks, colBreaks): Excel
     // refuses a worksheet whose elements are out of order.
     std::string BuildWorksheetXml(const SpreadsheetSheet* sheet) {
@@ -1817,6 +1845,13 @@ private:
                 << "</sheetView></sheetViews>\n";
         }
 
+        // The width of the columns nobody sized, so they open as wide in Excel.
+        const int defaultWidth = sheet->GetDefaultColumnWidth();
+        if (defaultWidth != SpreadsheetLimits::ExcelColumnWidth) {
+            xml << "<sheetFormatPr defaultColWidth=\"" << (defaultWidth / kPixelsPerWidthChar)
+                << "\" defaultRowHeight=\"" << (SpreadsheetLimits::DefaultRowHeight / kPixelsPerPoint) << "\"/>\n";
+        }
+
         // Columns: the sized ones up to the last used column, and every hidden
         // one wherever it is; neighbours that agree share one <col> run.
         int lastColumn = used.end.col;
@@ -1828,7 +1863,7 @@ private:
         for (int col = 0; col <= lastColumn;) {
             int width = sheet->GetColumnWidth(col);
             bool hidden = sheet->IsColumnHidden(col);
-            if (width == SpreadsheetLimits::DefaultColumnWidth && !hidden) { ++col; continue; }
+            if (width == defaultWidth && !hidden) { ++col; continue; }
             int end = col;
             while (end + 1 <= lastColumn && sheet->GetColumnWidth(end + 1) == width &&
                    sheet->IsColumnHidden(end + 1) == hidden) {
@@ -1837,7 +1872,7 @@ private:
             cols << "<col min=\"" << (col + 1) << "\" max=\"" << (end + 1)
                  << "\" width=\"" << (width / kPixelsPerWidthChar) << "\"";
             if (hidden) cols << " hidden=\"1\"";
-            if (width != SpreadsheetLimits::DefaultColumnWidth) cols << " customWidth=\"1\"";
+            if (width != defaultWidth) cols << " customWidth=\"1\"";
             cols << "/>";
             col = end + 1;
         }

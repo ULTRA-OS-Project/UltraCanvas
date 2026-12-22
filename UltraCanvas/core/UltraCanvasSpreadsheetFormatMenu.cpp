@@ -1,14 +1,18 @@
 // core/UltraCanvasSpreadsheetFormatMenu.cpp
 // Cell-formatting menu for UltraCanvasSpreadsheet.
+// Version: 1.3.0 - the cell menu's clipboard, clear, insert, delete and spelling entries
+//                  (BuildSpreadsheetCellMenuItems); the header menus (BuildSpreadsheetHeaderMenuItems) and
+//                  what they do; Highlight negative numbers, Custom format, Convert text to numbers
 // Version: 1.2.0 - the rename and delete sheet dialogs through Tr / TrF
 // Version: 1.1.0 - the refused-entry dialog (AskValidationFailure) and a list rule's popup (ShowValidationListAt)
 // Version: 1.0.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetFormatMenu.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasTextUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
 #include <map>
@@ -72,25 +76,25 @@ std::vector<MenuItemData> BuildAlignmentItems(UltraCanvasSpreadsheet* sheet) {
     };
 
     std::vector<MenuItemData> items;
-    items.push_back(MenuItemData::Radio("General", kGroupHAlign, h == HorizontalAlignment::General,
+    items.push_back(MenuItemData::Radio(Tr("General"), kGroupHAlign, h == HorizontalAlignment::General,
                                         setH(HorizontalAlignment::General)));
-    items.push_back(MenuItemData::Radio("Left", kGroupHAlign, h == HorizontalAlignment::Left,
+    items.push_back(MenuItemData::Radio(Tr("Left"), kGroupHAlign, h == HorizontalAlignment::Left,
                                         setH(HorizontalAlignment::Left)));
-    items.push_back(MenuItemData::Radio("Center", kGroupHAlign, h == HorizontalAlignment::Center,
+    items.push_back(MenuItemData::Radio(Tr("Center"), kGroupHAlign, h == HorizontalAlignment::Center,
                                         setH(HorizontalAlignment::Center)));
-    items.push_back(MenuItemData::Radio("Right", kGroupHAlign, h == HorizontalAlignment::Right,
+    items.push_back(MenuItemData::Radio(Tr("Right"), kGroupHAlign, h == HorizontalAlignment::Right,
                                         setH(HorizontalAlignment::Right)));
-    items.push_back(MenuItemData::Radio("Justify", kGroupHAlign, h == HorizontalAlignment::Justify,
+    items.push_back(MenuItemData::Radio(Tr("Justify"), kGroupHAlign, h == HorizontalAlignment::Justify,
                                         setH(HorizontalAlignment::Justify)));
     items.push_back(MenuItemData::Separator());
-    items.push_back(MenuItemData::Radio("Top", kGroupVAlign, v == VerticalAlignment::Top,
+    items.push_back(MenuItemData::Radio(Tr("Top"), kGroupVAlign, v == VerticalAlignment::Top,
                                         setV(VerticalAlignment::Top)));
-    items.push_back(MenuItemData::Radio("Middle", kGroupVAlign, v == VerticalAlignment::Middle,
+    items.push_back(MenuItemData::Radio(Tr("Middle"), kGroupVAlign, v == VerticalAlignment::Middle,
                                         setV(VerticalAlignment::Middle)));
-    items.push_back(MenuItemData::Radio("Bottom", kGroupVAlign, v == VerticalAlignment::Bottom,
+    items.push_back(MenuItemData::Radio(Tr("Bottom"), kGroupVAlign, v == VerticalAlignment::Bottom,
                                         setV(VerticalAlignment::Bottom)));
     items.push_back(MenuItemData::Separator());
-    items.push_back(MenuItemData::Checkbox("Wrap text", sheet->GetActiveCellWrapText(),
+    items.push_back(MenuItemData::Checkbox(Tr("Wrap text"), sheet->GetActiveCellWrapText(),
                                            [sheet](bool on) { sheet->SetSelectionWrapText(on); }));
     return items;
 }
@@ -115,10 +119,18 @@ std::vector<MenuItemData> BuildNumberItems(UltraCanvasSpreadsheet* sheet) {
     }
 
     items.push_back(MenuItemData::Separator());
-    items.push_back(MenuItemData::Action("Increase decimals",
+    items.push_back(MenuItemData::Action(Tr("Increase decimals"),
                                          [sheet]() { sheet->AdjustSelectionDecimalPlaces(+1); }));
-    items.push_back(MenuItemData::Action("Decrease decimals",
+    items.push_back(MenuItemData::Action(Tr("Decrease decimals"),
                                          [sheet]() { sheet->AdjustSelectionDecimalPlaces(-1); }));
+    items.push_back(MenuItemData::Checkbox(Tr("Highlight negative numbers"), sheet->GetActiveCellNegativeRed(),
+                                           [sheet](bool on) { sheet->SetSelectionNegativeRed(on); }));
+    items.push_back(MenuItemData::Separator());
+    items.push_back(MenuItemData::Action(Tr("Convert text to numbers"),
+                                         [sheet]() { sheet->ConvertSelectionTextToNumbers(); }));
+    MenuItemData custom = MenuItemData::Action(Tr("Custom format..."), [sheet]() { sheet->ShowNumberFormatDialog(); });
+    if (active.UsesFormatCode()) custom.shortcut = active.formatCode;   // the one in effect
+    items.push_back(custom);
     return items;
 }
 
@@ -126,11 +138,11 @@ std::vector<MenuItemData> BuildFontItems(UltraCanvasSpreadsheet* sheet) {
     const CellFont font = sheet->GetActiveCellFont();
 
     std::vector<MenuItemData> items;
-    items.push_back(MenuItemData::Checkbox("Bold", font.bold,
+    items.push_back(MenuItemData::Checkbox(Tr("Bold"), font.bold,
                                            [sheet](bool on) { sheet->SetSelectionBold(on); }));
-    items.push_back(MenuItemData::Checkbox("Italic", font.italic,
+    items.push_back(MenuItemData::Checkbox(Tr("Italic"), font.italic,
                                            [sheet](bool on) { sheet->SetSelectionItalic(on); }));
-    items.push_back(MenuItemData::Checkbox("Underline", font.underline != UnderlineStyle::NoUnderline,
+    items.push_back(MenuItemData::Checkbox(Tr("Underline"), font.underline != UnderlineStyle::NoUnderline,
                                            [sheet](bool on) {
                                                sheet->SetSelectionUnderline(on ? UnderlineStyle::Single
                                                                                : UnderlineStyle::NoUnderline);
@@ -145,34 +157,33 @@ std::vector<MenuItemData> BuildFontItems(UltraCanvasSpreadsheet* sheet) {
     return items;
 }
 
+// What the format entries will change: "B2:D5", "A:C" for whole columns, "3:7"
+// for whole rows - the "A1:C1048576" of a header click says nothing useful -
+// and nothing for the whole sheet.
 std::string DescribeSelection(UltraCanvasSpreadsheet* sheet) {
     const CellRange sel = sheet->GetSelection();
     const bool wholeColumns = sel.end.row >= SpreadsheetLimits::MaxRows - 1;
     const bool wholeRows    = sel.end.col >= SpreadsheetLimits::MaxColumns - 1;
 
-    if (wholeColumns && wholeRows) return "the whole sheet";
+    if (wholeColumns && wholeRows) return std::string();
     if (wholeColumns) {
         const std::string first = CellAddress::ColumnToLetter(sel.start.col);
-        return (sel.start.col == sel.end.col)
-            ? ("column " + first)
-            : ("columns " + first + "-" + CellAddress::ColumnToLetter(sel.end.col));
+        return sel.start.col == sel.end.col ? first : first + ":" + CellAddress::ColumnToLetter(sel.end.col);
     }
     if (wholeRows) {
         const std::string first = std::to_string(sel.start.row + 1);
-        return (sel.start.row == sel.end.row)
-            ? ("row " + first)
-            : ("rows " + first + "-" + std::to_string(sel.end.row + 1));
+        return sel.start.row == sel.end.row ? first : first + ":" + std::to_string(sel.end.row + 1);
     }
     return sel.ToString();
 }
 
 std::vector<MenuItemData> BuildColumnItems(UltraCanvasSpreadsheet* sheet) {
     std::vector<MenuItemData> items;
-    items.push_back(MenuItemData::Action("Fit width to content",
+    items.push_back(MenuItemData::Action(Tr("Optimal width"),
                                          [sheet]() { sheet->AutoFitSelectedColumns(); }));
     items.push_back(MenuItemData::Separator());
     for (int width : { 60, 90, 120, 180, 240 }) {
-        items.push_back(MenuItemData::Action("Width " + std::to_string(width) + " px",
+        items.push_back(MenuItemData::Action(Tr("Column width") + " " + std::to_string(width) + " px",
                                              [sheet, width]() {
                                                  // GetFormattingRange, not
                                                  // GetSelection: a header click
@@ -185,9 +196,9 @@ std::vector<MenuItemData> BuildColumnItems(UltraCanvasSpreadsheet* sheet) {
                                              }));
     }
     items.push_back(MenuItemData::Separator());
-    items.push_back(MenuItemData::Action("Fit row height", [sheet]() { sheet->AutoFitSelectedRows(); }));
+    items.push_back(MenuItemData::Action(Tr("Optimal height"), [sheet]() { sheet->AutoFitSelectedRows(); }));
     for (int height : { 20, 28, 40 }) {
-        items.push_back(MenuItemData::Action("Row height " + std::to_string(height) + " px",
+        items.push_back(MenuItemData::Action(Tr("Row height") + " " + std::to_string(height) + " px",
                                              [sheet, height]() {
                                                  CellRange sel = sheet->GetFormattingRange();
                                                  for (int r = sel.start.row; r <= sel.end.row; ++r) {
@@ -276,7 +287,8 @@ std::string SpreadsheetFormatSample(const NumberFormat& format, double value) {
 }
 
 bool SpreadsheetNumberFormatsEqual(const NumberFormat& a, const NumberFormat& b) {
-    if (a.category != b.category) return false;
+    if (a.category != b.category || a.UsesFormatCode() != b.UsesFormatCode()) return false;
+    if (a.UsesFormatCode()) return a.formatCode == b.formatCode;
     switch (a.category) {
         case NumberFormatCategory::General:
         case NumberFormatCategory::Text:
@@ -359,18 +371,113 @@ std::vector<MenuItemData> BuildSpreadsheetFormatMenuItems(UltraCanvasSpreadsheet
     // Header naming what the choices below will apply to, so a menu opened over
     // a multi-cell selection cannot be mistaken for a single-cell one. Whole
     // columns and rows are named as such - "C1:C1048576" says nothing useful.
-    items.push_back(MenuItemData::Header("Format " + DescribeSelection(sheet)));
-    items.push_back(MenuItemData::Submenu("Alignment", BuildAlignmentItems(sheet)));
-    items.push_back(MenuItemData::Submenu("Number", BuildNumberItems(sheet)));
-    items.push_back(MenuItemData::Submenu("Font", BuildFontItems(sheet)));
-    items.push_back(MenuItemData::Submenu("Text colour", BuildColorItems(sheet, /*background*/false)));
-    items.push_back(MenuItemData::Submenu("Background", BuildColorItems(sheet, /*background*/true)));
+    items.push_back(MenuItemData::Header(Tr("Format") + " " + DescribeSelection(sheet)));
+    items.push_back(MenuItemData::Submenu(Tr("Alignment"), BuildAlignmentItems(sheet)));
+    items.push_back(MenuItemData::Submenu(Tr("Number"), BuildNumberItems(sheet)));
+    items.push_back(MenuItemData::Submenu(Tr("Font"), BuildFontItems(sheet)));
+    items.push_back(MenuItemData::Submenu(Tr("Text colour"), BuildColorItems(sheet, /*background*/false)));
+    items.push_back(MenuItemData::Submenu(Tr("Background"), BuildColorItems(sheet, /*background*/true)));
     items.push_back(MenuItemData::Separator());
-    items.push_back(MenuItemData::Submenu("Sort", BuildSortItems(sheet)));
-    items.push_back(MenuItemData::Submenu("Column and row size", BuildColumnItems(sheet)));
+    items.push_back(MenuItemData::Submenu(Tr("Sort"), BuildSortItems(sheet)));
+    items.push_back(MenuItemData::Submenu(Tr("Column and row size"), BuildColumnItems(sheet)));
     items.push_back(MenuItemData::Separator());
-    items.push_back(MenuItemData::Action("Merge cells", [sheet]() { sheet->MergeSelection(); }));
-    items.push_back(MenuItemData::Action("Unmerge cells", [sheet]() { sheet->UnmergeSelection(); }));
+    items.push_back(MenuItemData::Action(Tr("Merge cells"), [sheet]() { sheet->MergeSelection(); }));
+    items.push_back(MenuItemData::Action(Tr("Unmerge cells"), [sheet]() { sheet->UnmergeSelection(); }));
+    return items;
+}
+
+namespace {
+
+// Cut, copy, paste, clear: the top of the cell menu, the end of the headers'.
+void AddClipboardItems(std::vector<MenuItemData>& items, UltraCanvasSpreadsheet* sheet) {
+    items.push_back(MenuItemData::ActionWithShortcut(Tr("Cut"), "Ctrl+X", [sheet]() { sheet->Cut(); }));
+    items.push_back(MenuItemData::ActionWithShortcut(Tr("Copy"), "Ctrl+C", [sheet]() { sheet->Copy(); }));
+    items.push_back(MenuItemData::ActionWithShortcut(Tr("Paste"), "Ctrl+V", [sheet]() { sheet->Paste(); }));
+    auto pasteOnly = [sheet](const std::string& label, PasteType what) {
+        MenuItemData item = MenuItemData::Action(label, [sheet, what]() {
+            PasteOptions options;
+            options.pasteType = what;
+            sheet->PasteSpecial(options);
+        });
+        item.enabled = sheet->HasClipboardData();   // the grid's own copy has them apart
+        return item;
+    };
+    items.push_back(pasteOnly(Tr("Paste values only"), PasteType::Values));
+    items.push_back(pasteOnly(Tr("Paste formats only"), PasteType::Formats));
+}
+
+MenuItemData ClearContentsItem(UltraCanvasSpreadsheet* sheet) {
+    return MenuItemData::ActionWithShortcut(Tr("Clear contents"), "Del", [sheet]() { sheet->ClearSelectionContents(); });
+}
+
+MenuItemData EnabledIf(MenuItemData item, bool enabled) {
+    item.enabled = enabled;
+    return item;
+}
+
+} // namespace
+
+std::vector<MenuItemData> BuildSpreadsheetCellMenuItems(UltraCanvasSpreadsheet* sheet) {
+    std::vector<MenuItemData> items;
+    if (!sheet) return items;
+    const CellRange selected = sheet->GetSelection();
+    const bool rows = selected.end.row < SpreadsheetLimits::MaxRows - 1;      // not whole columns
+    const bool columns = selected.end.col < SpreadsheetLimits::MaxColumns - 1;
+
+    AddClipboardItems(items, sheet);
+    items.push_back(ClearContentsItem(sheet));
+    items.push_back(MenuItemData::Separator());
+    items.push_back(MenuItemData::Submenu(Tr("Insert"), {
+        EnabledIf(MenuItemData::Action(Tr("Insert rows above"), [sheet]() { sheet->InsertSelectedRows(false); }), rows),
+        EnabledIf(MenuItemData::Action(Tr("Insert rows below"), [sheet]() { sheet->InsertSelectedRows(true); }), rows),
+        EnabledIf(MenuItemData::Action(Tr("Insert columns left"), [sheet]() { sheet->InsertSelectedColumns(false); }), columns),
+        EnabledIf(MenuItemData::Action(Tr("Insert columns right"), [sheet]() { sheet->InsertSelectedColumns(true); }), columns),
+    }));
+    items.push_back(MenuItemData::Submenu(Tr("Delete"), {
+        EnabledIf(MenuItemData::Action(Tr("Delete rows"), [sheet]() { sheet->DeleteSelectedRows(); }), rows),
+        EnabledIf(MenuItemData::Action(Tr("Delete columns"), [sheet]() { sheet->DeleteSelectedColumns(); }), columns),
+    }));
+    items.push_back(MenuItemData::Separator());
+    for (MenuItemData& item : BuildSpreadsheetFormatMenuItems(sheet)) items.push_back(std::move(item));
+    items.push_back(MenuItemData::Separator());
+    items.push_back(MenuItemData::Submenu(Tr("Spelling"), sheet->BuildSpellingMenuItems()));
+    return items;
+}
+
+std::vector<MenuItemData> BuildSpreadsheetHeaderMenuItems(UltraCanvasSpreadsheet* sheet, bool columns) {
+    std::vector<MenuItemData> items;
+    if (!sheet) return items;
+    // The format entries say in their first line what they are for.
+    std::vector<MenuItemData> format = BuildSpreadsheetFormatMenuItems(sheet);
+    items.push_back(MenuItemData::Submenu(Tr("Format"), format));
+    items.push_back(MenuItemData::Separator());
+    if (columns) {
+        items.push_back(MenuItemData::Action(Tr("Column width") + "...", [sheet]() { sheet->PromptColumnWidth(); }));
+        items.push_back(MenuItemData::Action(Tr("Optimal width"), [sheet]() { sheet->AutoFitSelectedColumns(); }));
+        items.push_back(MenuItemData::Separator());
+        items.push_back(MenuItemData::Action(Tr("Insert columns left"), [sheet]() { sheet->InsertSelectedColumns(false); }));
+        items.push_back(MenuItemData::Action(Tr("Insert columns right"), [sheet]() { sheet->InsertSelectedColumns(true); }));
+        items.push_back(MenuItemData::Action(Tr("Delete columns"), [sheet]() { sheet->DeleteSelectedColumns(); }));
+    } else {
+        items.push_back(MenuItemData::Action(Tr("Row height") + "...", [sheet]() { sheet->PromptRowHeight(); }));
+        items.push_back(MenuItemData::Action(Tr("Optimal height"), [sheet]() { sheet->AutoFitSelectedRows(); }));
+        items.push_back(MenuItemData::Separator());
+        items.push_back(MenuItemData::Action(Tr("Insert rows above"), [sheet]() { sheet->InsertSelectedRows(false); }));
+        items.push_back(MenuItemData::Action(Tr("Insert rows below"), [sheet]() { sheet->InsertSelectedRows(true); }));
+        items.push_back(MenuItemData::Action(Tr("Delete rows"), [sheet]() { sheet->DeleteSelectedRows(); }));
+    }
+    items.push_back(ClearContentsItem(sheet));
+    items.push_back(MenuItemData::Separator());
+    auto hide = [sheet, columns](bool hidden) {
+        return [sheet, columns, hidden]() {
+            if (columns) sheet->SetSelectedColumnsHidden(hidden);
+            else         sheet->SetSelectedRowsHidden(hidden);
+        };
+    };
+    items.push_back(MenuItemData::Action(Tr("Hide"), hide(true)));
+    items.push_back(MenuItemData::Action(Tr("Show"), hide(false)));
+    items.push_back(MenuItemData::Separator());
+    AddClipboardItems(items, sheet);
     return items;
 }
 
@@ -522,16 +629,165 @@ void UltraCanvasSpreadsheet::ShowFormatMenuAt(int windowX, int windowY) {
     if (!window) return;   // not on screen yet: nothing to anchor the popup to
 
     if (!formatMenu_) {
-        formatMenu_ = CreateSpreadsheetFormatMenu(GetIdentifier() + "_FormatMenu", this);
-    } else {
-        // Rebuild every time so the ticks match the cell that was just clicked.
-        PopulateSpreadsheetFormatMenu(*formatMenu_, this);
+        formatMenu_ = std::make_shared<UltraCanvasMenu>(GetIdentifier() + "_FormatMenu", 0, 0, 260, 0);
+        formatMenu_->SetMenuType(MenuType::PopupMenu);
     }
+    // Rebuilt every time so the ticks match the cell that was just clicked;
+    // the corrections for a misspelled word under the pointer come first.
+    formatMenu_->Clear();
+    const Point2Df origin = GetPositionInWindow();
+    const CellAddress active = GetActiveCell();
+    std::vector<MenuItemData> corrections = BuildSpellSuggestionItems(
+        active.row, active.col, Point2Di(windowX - static_cast<int>(origin.x), windowY - static_cast<int>(origin.y)));
+    for (const auto& item : corrections) formatMenu_->AddItem(item);
+    if (!corrections.empty()) formatMenu_->AddItem(MenuItemData::Separator());
+    for (const auto& item : BuildSpreadsheetCellMenuItems(this)) formatMenu_->AddItem(item);
 
     PopupElementSettings settings;
     settings.closeByEscapeKey = true;
     settings.closeByClickOutside = true;
     formatMenu_->OpenMenu(Point2Di(windowX, windowY), *window, settings);
+}
+
+void UltraCanvasSpreadsheet::ShowHeaderMenuAt(bool columns, int windowX, int windowY) {
+    UltraCanvasWindowBase* window = GetWindow();
+    if (!window) return;
+    if (!headerMenu_) {
+        headerMenu_ = std::make_shared<UltraCanvasMenu>(GetIdentifier() + "_HeaderMenu", 0, 0, 240, 0);
+        headerMenu_->SetMenuType(MenuType::PopupMenu);
+    }
+    headerMenu_->Clear();
+    for (const auto& item : BuildSpreadsheetHeaderMenuItems(this, columns)) headerMenu_->AddItem(item);
+
+    PopupElementSettings settings;
+    settings.closeByEscapeKey = true;
+    settings.closeByClickOutside = true;
+    headerMenu_->OpenMenu(Point2Di(windowX, windowY), *window, settings);
+}
+
+void UltraCanvasSpreadsheet::OpenFunctionMenu() {
+    const Point2Df origin = GetPositionInWindow();
+    Rect2Di anchor = FunctionMenuButtonRect();
+    if (anchor.width <= 0) {
+        const CellAddress active = IsEditing() ? editingCell_ : GetActiveCell();
+        anchor = GetCellBounds(active.row, active.col);
+    }
+    ShowFunctionMenuAt(static_cast<int>(origin.x) + anchor.x, static_cast<int>(origin.y) + anchor.y + anchor.height);
+}
+
+// ============================================================================
+// THE SELECTED ROWS AND COLUMNS
+// ============================================================================
+
+void UltraCanvasSpreadsheet::InsertSelectedRows(bool after) {
+    const CellRange selected = GetSelection();
+    if (selected.end.row >= SpreadsheetLimits::MaxRows - 1) return;   // whole columns
+    if (IsEditing()) StopEditing(true);
+    const int count = selected.RowCount();
+    const int at = after ? selected.end.row + 1 : selected.start.row;
+    InsertRowsAt(at, count);
+    Select(CellRange(at, selected.start.col, at + count - 1, selected.end.col));   // the new ones
+    EnsureCellVisible(at, GetActiveCell().col);
+}
+
+void UltraCanvasSpreadsheet::InsertSelectedColumns(bool after) {
+    const CellRange selected = GetSelection();
+    if (selected.end.col >= SpreadsheetLimits::MaxColumns - 1) return;   // whole rows
+    if (IsEditing()) StopEditing(true);
+    const int count = selected.ColCount();
+    const int at = after ? selected.end.col + 1 : selected.start.col;
+    InsertColumnsAt(at, count);
+    Select(CellRange(selected.start.row, at, selected.end.row, at + count - 1));
+    EnsureCellVisible(GetActiveCell().row, at);
+}
+
+void UltraCanvasSpreadsheet::DeleteSelectedRows() {
+    const CellRange selected = GetSelection();
+    if (selected.end.row >= SpreadsheetLimits::MaxRows - 1) return;
+    if (IsEditing()) StopEditing(true);
+    DeleteRowsAt(selected.start.row, selected.RowCount());
+    if (selected.end.col >= SpreadsheetLimits::MaxColumns - 1) SelectRow(selected.start.row);
+    else SelectCell(selected.start.row, selected.start.col);
+}
+
+void UltraCanvasSpreadsheet::DeleteSelectedColumns() {
+    const CellRange selected = GetSelection();
+    if (selected.end.col >= SpreadsheetLimits::MaxColumns - 1) return;
+    if (IsEditing()) StopEditing(true);
+    DeleteColumnsAt(selected.start.col, selected.ColCount());
+    if (selected.end.row >= SpreadsheetLimits::MaxRows - 1) SelectColumn(selected.start.col);
+    else SelectCell(selected.start.row, selected.start.col);
+}
+
+void UltraCanvasSpreadsheet::SetSelectedColumnsHidden(bool hidden) {
+    const CellRange selected = GetSelection();
+    if (selected.end.col >= SpreadsheetLimits::MaxColumns - 1) return;
+    int first = selected.start.col, last = selected.end.col;
+    if (!hidden) {
+        // The hidden ones directly beside the selection too: a click cannot
+        // select them, only their neighbours.
+        while (first > 0 && IsColumnHidden(first - 1)) --first;
+        while (last < SpreadsheetLimits::MaxColumns - 1 && IsColumnHidden(last + 1)) ++last;
+    }
+    for (int col = first; col <= last; ++col) SetColumnHidden(col, hidden);
+    if (onStructureChange) onStructureChange();
+}
+
+void UltraCanvasSpreadsheet::SetSelectedRowsHidden(bool hidden) {
+    const CellRange selected = GetSelection();
+    if (selected.end.row >= SpreadsheetLimits::MaxRows - 1) return;
+    int first = selected.start.row, last = selected.end.row;
+    if (!hidden) {
+        while (first > 0 && IsRowHidden(first - 1)) --first;
+        while (last < SpreadsheetLimits::MaxRows - 1 && IsRowHidden(last + 1)) ++last;
+    }
+    for (int row = first; row <= last; ++row) SetRowHidden(row, hidden);
+    if (onStructureChange) onStructureChange();
+}
+
+namespace {
+
+constexpr int kLargestSize = 2000;   // pixels, of a column or a row
+
+// A size in pixels a person typed, or -1.
+int TypedPixels(const std::string& text, int largest) {
+    double value = 0.0;
+    if (!TryParseFloat(text, value) || value < 1.0) return -1;
+    return std::min(static_cast<int>(std::lround(value)), largest);
+}
+
+} // namespace
+
+void UltraCanvasSpreadsheet::PromptColumnWidth() {
+    const CellRange selected = GetSelection();
+    if (selected.end.col >= SpreadsheetLimits::MaxColumns - 1) return;
+    std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
+    UltraCanvasDialogManager::ShowInputDialog(
+        Tr("Column width") + " (px):", Tr("Column width"), std::to_string(GetColumnWidth(selected.start.col)), InputType::Text,
+        [weakSelf, selected](DialogResult result, const std::string& text) {
+            const int width = result == DialogResult::OK ? TypedPixels(text, kLargestSize) : -1;
+            auto self = std::static_pointer_cast<UltraCanvasSpreadsheet>(weakSelf.lock());
+            if (!self || width < 0) return;
+            for (int col = selected.start.col; col <= selected.end.col; ++col) self->SetColumnWidth(col, width);
+            if (self->onStructureChange) self->onStructureChange();
+        },
+        GetWindow());
+}
+
+void UltraCanvasSpreadsheet::PromptRowHeight() {
+    const CellRange selected = GetSelection();
+    if (selected.end.row >= SpreadsheetLimits::MaxRows - 1) return;
+    std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
+    UltraCanvasDialogManager::ShowInputDialog(
+        Tr("Row height") + " (px):", Tr("Row height"), std::to_string(GetRowHeight(selected.start.row)), InputType::Text,
+        [weakSelf, selected](DialogResult result, const std::string& text) {
+            const int height = result == DialogResult::OK ? TypedPixels(text, kLargestSize) : -1;
+            auto self = std::static_pointer_cast<UltraCanvasSpreadsheet>(weakSelf.lock());
+            if (!self || height < 0) return;
+            for (int row = selected.start.row; row <= selected.end.row; ++row) self->SetRowHeight(row, height);
+            if (self->onStructureChange) self->onStructureChange();
+        },
+        GetWindow());
 }
 
 void UltraCanvasSpreadsheet::ShowSheetTabMenuAt(int sheetIndex, int windowX, int windowY) {

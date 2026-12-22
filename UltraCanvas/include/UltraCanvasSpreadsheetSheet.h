@@ -322,7 +322,8 @@ public:
     void SetCellValue(int row, int col, const std::string& text);
     // What a person typed: "12.5" a number, "45%" a percentage, "TRUE" a truth
     // value, anything else text (SpreadsheetCell::SetValueFromString).
-    void SetCellValueFromString(int row, int col, const std::string& text);
+    void SetCellValueFromString(int row, int col, const std::string& text,
+                                bool decimalComma = LocaleUsesDecimalComma());
     void SetCellValue(int row, int col, double number);
     void SetCellValue(int row, int col, bool boolean);
     void SetCellFormula(int row, int col, const std::string& formula);
@@ -812,8 +813,8 @@ inline void SpreadsheetSheet::SetCellValue(int row, int col, const std::string& 
     NotifyCellChange(row, col);
 }
 
-inline void SpreadsheetSheet::SetCellValueFromString(int row, int col, const std::string& text) {
-    GetOrCreateCell(row, col).SetValueFromString(text);
+inline void SpreadsheetSheet::SetCellValueFromString(int row, int col, const std::string& text, bool decimalComma) {
+    GetOrCreateCell(row, col).SetValueFromString(text, decimalComma);
     NotifyCellChange(row, col);
 }
 

@@ -10,6 +10,9 @@
 // with the tool panels, beside the grid with the toolbar; each change in it is applied to the
 // pivot at once.
 //
+// Version: 0.12.0 - Insert: rows and columns inserted and deleted; Data: the function list, SUM over the values
+//                   beside the cell; Home: a custom number format, negative numbers in red; Review: spelling,
+//                   its dictionary, both remembered
 // Version: 0.11.0 - Currency and Percent style beside the number format (the Number panel, the Home bar): on
 //                   while the active cell is one, back to General when clicked on
 // Version: 0.10.0 - the pivot field list moves into the Pivot table panel while the tools are panels
@@ -29,7 +32,7 @@
 //                  its properties and Delete chart
 // Version: 0.2.0 - Export as PDF and Print, through the sheet's print pages
 // Version: 0.1.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -46,6 +49,7 @@
 #include "UltraCanvasSpreadsheetPivot.h"
 #include "UltraCanvasSpreadsheetPivotPanel.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasSpellChecker.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -81,6 +85,19 @@ std::string StatusNumber(double value) {
     return text;
 }
 
+// The dictionaries installed, by the name their speakers give the language.
+std::vector<SpellLanguageInfo> SpellLanguages() {
+    std::vector<SpellLanguageInfo> languages;
+    for (SpellLanguageInfo& language : UltraCanvasSpellChecker::Instance().GetAvailableLanguages()) {
+        if (!language.isAvailable) continue;
+        if (language.nativeName.empty()) language.nativeName = language.displayName.empty() ? language.code : language.displayName;
+        languages.push_back(std::move(language));
+    }
+    std::sort(languages.begin(), languages.end(),
+              [](const SpellLanguageInfo& a, const SpellLanguageInfo& b) { return a.nativeName < b.nativeName; });
+    return languages;
+}
+
 class SpreadsheetHost final : public OfficeHost {
 public:
     explicit SpreadsheetHost(UltraCanvasWindowBase* window) : window_(window) {
@@ -112,6 +129,15 @@ public:
         sheet_->onChartsChange = changed;
         sheet_->onChartSelectionChange = [this](int) { Sync(); };
         sheet_->onPivotTablesChange = changed;
+        sheet_->onSpellCheckChange = [this](bool on) {
+            if (settings_) {
+                OfficeSettings settings(*settings_);
+                settings.SetSheetSpellCheck(on);
+                settings.SetSpellDetectLanguage(UltraCanvasSpellChecker::Instance().GetLanguageDetectionOptions().enabled);
+                settings.Save();
+            }
+            Sync();
+        };
         BuildTools();
         bars_.Build(tools_, window_);
     }
@@ -131,7 +157,8 @@ public:
     void ApplySettings() override {
         if (!settings_) return;
         sheet_->SetShowGridlines(OfficeSettings(*settings_).GetShowGridlines());
-        SyncView();
+        ApplySpelling();
+        Sync();
     }
 
     void ZoomIn() override { SetZoom(sheet_->GetZoomLevel() + 10); }
@@ -238,6 +265,34 @@ private:
     // The tools, and the command tabs' bars and the view group built from them.
     ToolTable tools_;
     ToolBars bars_;
+    bool applyingSpelling_ = false;
+
+    // Spelling as it was left: on or off, automatic detection, the dictionary.
+    // No dictionary is looked for while it is off.
+    void ApplySpelling() {
+        const OfficeSettings settings(*settings_);
+        if (!settings.GetSheetSpellCheck()) {
+            sheet_->SetSpellCheckEnabled(false);
+            return;
+        }
+        if (sheet_->IsSpellCheckEnabled() || applyingSpelling_) return;
+        applyingSpelling_ = true;   // starting the checker tells its language, and the window comes back here
+        // Read before the checker starts: it starts in the desktop's language,
+        // which is then remembered as the one in use.
+        const std::string language = settings.GetSpellLanguage();
+        UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+        SpellLanguageDetectionOptions detection = service.GetLanguageDetectionOptions();
+        detection.enabled = settings.GetSpellDetectLanguage();
+        service.SetLanguageDetectionOptions(detection);
+        if (sheet_->SetSpellCheckEnabled(true) && !language.empty()) service.SetLanguage(language);
+        applyingSpelling_ = false;
+    }
+
+    // The function list and SUM work on the formula being typed; any other
+    // entry is finished first.
+    void FinishTextEntry() {
+        if (sheet_->IsEditing() && sheet_->GetEditBuffer().rfind("=", 0) != 0) sheet_->StopEditing(true);
+    }
 
     std::function<void()> Act(std::function<void(UltraCanvasSpreadsheet&)> action) {
         UltraCanvasSpreadsheet* sheet = sheet_.get();
@@ -296,20 +351,27 @@ private:
         {
             ToolEntry& format = w.List("sheet-format", Tr("Number format"), Tr("Number format"), P::Number);
             format.list.items = [] {
-                return std::vector<std::string>{Tr("General"), Tr("Number"), Tr("Currency"), Tr("Percent"), Tr("Date"), Tr("Text")};
+                return std::vector<std::string>{Tr("General"), Tr("Number"), Tr("Currency"), Tr("Percent"),
+                                                Tr("Date"),    Tr("Text"),   Tr("Custom format...")};
             };
             format.list.choose = [this, sheet](int index) {
                 static const std::vector<std::function<NumberFormat()>> formats = {
                     [] { return NumberFormat::General(); }, [] { return NumberFormat::Number(2, true); },
                     [] { return NumberFormat::Currency(); }, [] { return NumberFormat::Percentage(0); },
                     [] { return NumberFormat::Date(); },    [] { return NumberFormat::Text(); }};
-                if (index >= static_cast<int>(formats.size())) return;
+                if (index >= static_cast<int>(formats.size())) {
+                    sheet->ShowNumberFormatDialog();
+                    Sync();   // the list shows the cell's format, not the entry that opened the dialog
+                    return;
+                }
                 sheet->SetSelectionNumberFormat(formats[static_cast<size_t>(index)]());
                 sheet->SetFocus(true);
                 if (onChanged) onChanged();
             };
             format.list.selected = [sheet]() {
-                switch (sheet->GetActiveCellNumberFormat().category) {
+                const NumberFormat now = sheet->GetActiveCellNumberFormat();
+                if (now.UsesFormatCode()) return 6;
+                switch (now.category) {
                     case NumberFormatCategory::Number: return 1;
                     case NumberFormatCategory::Currency: case NumberFormatCategory::Accounting: return 2;
                     case NumberFormatCategory::Percentage: return 3;
@@ -338,11 +400,24 @@ private:
                  Act([](auto& s) { s.AdjustSelectionDecimalPlaces(1); })).labelOnBar = true;
         w.Button("sheet-lessdec", "", ".0-", Tr("Fewer decimal places"), P::Number,
                  Act([](auto& s) { s.AdjustSelectionDecimalPlaces(-1); })).labelOnBar = true;
+        w.Toggle("sheet-negative-red", "office/negative-red.svg", Tr("Highlight negative numbers"),
+                 Tr("Highlight negative numbers: show them in red"), P::Number,
+                 Act([](auto& s) { s.SetSelectionNegativeRed(!s.GetActiveCellNegativeRed()); }),
+                 [sheet]() { return sheet->GetActiveCellNegativeRed(); });
 
-        // Insert: a chart of the selected cells, of the type picked in the
+        // Insert: rows and columns, and deleting them | a chart of the selected cells, of the type picked in the
         // chart gallery; the selected chart's type and properties, and
         // deleting it | a pivot table.
         w.Tab("insert", Tr("Insert"), "office-sheet-insert");
+        w.Button("sheet-insert-row", "office/insert-row.svg", Tr("Insert rows above"), Tr("Insert as many rows as are selected above them"),
+                 P::Insert, Act([](auto& s) { s.InsertSelectedRows(); }));
+        w.Button("sheet-insert-column", "office/insert-column.svg", Tr("Insert columns left"),
+                 Tr("Insert as many columns as are selected left of them"), P::Insert, Act([](auto& s) { s.InsertSelectedColumns(); }));
+        w.Button("sheet-delete-row", "office/delete-row.svg", Tr("Delete rows"), Tr("Delete the selected rows"), P::Insert,
+                 Act([](auto& s) { s.DeleteSelectedRows(); }));
+        w.Button("sheet-delete-column", "office/delete-column.svg", Tr("Delete columns"), Tr("Delete the selected columns"), P::Insert,
+                 Act([](auto& s) { s.DeleteSelectedColumns(); }));
+        w.NextGroup();
         w.Button("sheet-chart", "chart.svg", Tr("Chart"), Tr("A chart of the selected cells: every chart type, by category, drawn from them"),
                  P::Insert, Act([](auto& s) { s.ShowInsertChartDialog(); })).labelOnBar = true;
         {
@@ -392,8 +467,10 @@ private:
         w.Button("sheet-fillright", "", Tr("Fill right"), Tr("Copy the left cells across the selection (Ctrl+R)"), P::Data,
                  Act([](auto& s) { s.FillSelectionRight(); })).labelOnBar = true;
         w.NextGroup();
-        w.Button("sheet-sum", "office/sum.svg", Tr("Sum"), Tr("Sum: insert the SUM function"), P::Data,
-                 Act([](auto& s) { s.InsertFunction("SUM"); }));
+        w.Button("sheet-sum", "office/sum.svg", Tr("Sum"), Tr("Sum: add up the numbers above or left of the cell, or the selected ones"),
+                 P::Data, [this]() { FinishTextEntry(); sheet_->InsertFunction("SUM"); Sync(); });
+        w.Button("sheet-functions", "office/function.svg", Tr("Functions"), Tr("Functions: every function by category, to insert into the cell"),
+                 P::Data, [this]() { FinishTextEntry(); sheet_->OpenFunctionMenu(); });
         w.NextGroup();
         w.Button("sheet-conditional", "menu/palette.svg", Tr("Conditional formatting"),
                  Tr("Colour the selected cells by their values: rules, colour scales, data bars"), P::Data,
@@ -436,6 +513,38 @@ private:
                  Act([](auto& s) { s.OpenHyperlink(s.GetActiveCell().row, s.GetActiveCell().col); })).labelOnBar = true;
         w.Button("sheet-link-remove", "link-slash.svg", Tr("Remove link"), Tr("Remove the active cell's link"), P::Insert,
                  Act([](auto& s) { s.RemoveCellHyperlink(s.GetActiveCell().row, s.GetActiveCell().col); })).labelOnBar = true;
+
+        w.NextGroup();
+        w.Toggle("sheet-spelling", "office/spelling.svg", Tr("Check spelling"),
+                 Tr("Check spelling: underline misspelled words; right-click one for corrections"), P::Insert,
+                 [this]() { sheet_->RequestSpellCheck(!sheet_->IsSpellCheckEnabled()); Sync(); },
+                 [sheet]() { return sheet->IsSpellCheckEnabled(); }).labelOnBar = true;
+        {
+            // Filled while checking is on: until then no dictionary is looked for.
+            ToolEntry& dictionary = w.List("sheet-dictionary", Tr("Dictionary"), Tr("The language the spelling is checked in"), P::Insert);
+            dictionary.list.placeholder = Tr("Dictionary");
+            dictionary.list.items = [sheet]() {
+                std::vector<std::string> names;
+                if (sheet->IsSpellCheckEnabled())
+                    for (const SpellLanguageInfo& language : SpellLanguages()) names.push_back(language.nativeName);
+                return names;
+            };
+            dictionary.list.choose = [this](int index) {
+                const auto languages = SpellLanguages();
+                if (index < 0 || index >= static_cast<int>(languages.size())) return;
+                UltraCanvasSpellChecker::Instance().SetLanguage(languages[static_cast<size_t>(index)].code);
+                sheet_->SetFocus(true);
+            };
+            dictionary.list.selected = [sheet]() {
+                if (!sheet->IsSpellCheckEnabled()) return -1;
+                const std::string current = UltraCanvasSpellChecker::Instance().GetLanguage();
+                const auto languages = SpellLanguages();
+                for (size_t i = 0; i < languages.size(); ++i)
+                    if (languages[i].code == current) return static_cast<int>(i);
+                return -1;
+            };
+            dictionary.isEnabled = [sheet]() { return sheet->IsSpellCheckEnabled(); };
+        }
 
         // Page: how the sheet prints - the print area | paper turned or not,
         // fitted to the page's width, gridlines and row and column headings.

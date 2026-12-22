@@ -1,5 +1,6 @@
 // core/UltraCanvasSpellChecker.cpp
 // Implementation of the cross-platform spell checking service
+// Version: 1.5.0 - the dictionary generation (RaiseDictionaryGeneration)
 // Version: 1.4.0 - the suggestion menu's labels go through Tr
 // Version: 1.3.0 - DetectPreferredLanguage asks the desktop (UltraCanvasSystemLanguage.h), not the POSIX variables alone
 // Version: 1.2.0 - automatic language detection: DetectLanguage, and the worker
@@ -8,7 +9,7 @@
 //                  (UltraCanvasDataFolder.h): Application Support on macOS, with the
 //                  folder an earlier version left in ~/.local/share moved there once
 // Version: 1.1.0
-// Last Modified: 2026-10-24
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpellChecker.h"
@@ -583,6 +584,8 @@ bool UltraCanvasSpellChecker::SetLanguage(const std::string& languageCode) {
         std::lock_guard<std::mutex> lock(jobMutex);
         pendingJobs.clear();
     }
+
+    RaiseDictionaryGeneration();
 
     // The resolved spelling is what the host should store, so the next start
     // asks for exactly what the backend enumerated.
@@ -1279,6 +1282,7 @@ bool UltraCanvasSpellChecker::AddToUserDictionary(const std::string& word) {
         SaveUserDictionary();
     }
 
+    RaiseDictionaryGeneration();
     if (onSpellDictionaryChange) onSpellDictionaryChange(word);
     return true;
 }
@@ -1292,6 +1296,7 @@ bool UltraCanvasSpellChecker::RemoveFromUserDictionary(const std::string& word) 
     if (removed == 0) return false;
 
     SaveUserDictionary();
+    RaiseDictionaryGeneration();
     if (onSpellDictionaryChange) onSpellDictionaryChange(word);
     return true;
 }
@@ -1312,13 +1317,30 @@ void UltraCanvasSpellChecker::RequestRecheck() {
         std::lock_guard<std::mutex> lock(resultMutex);
         completedResults.clear();
     }
+    RaiseDictionaryGeneration();
     if (onSpellDictionaryChange) onSpellDictionaryChange(std::string());
 }
 
 void UltraCanvasSpellChecker::IgnoreWord(const std::string& word) {
     if (word.empty()) return;
-    std::lock_guard<std::mutex> lock(dictionaryMutex);
-    ignoredWords.insert(SpellCheckText::ToLowerAscii(word));
+    {
+        std::lock_guard<std::mutex> lock(dictionaryMutex);
+        ignoredWords.insert(SpellCheckText::ToLowerAscii(word));
+    }
+    RaiseDictionaryGeneration();
+}
+
+void UltraCanvasSpellChecker::RaiseDictionaryGeneration() {
+    ++dictionaryGeneration;
+    // Called without the lock: a notifier may come back to the service.
+    std::vector<std::function<void()>> notifiers;
+    {
+        std::lock_guard<std::mutex> lock(resultMutex);
+        for (const auto& [context, notifier] : contextNotifiers) {
+            if (notifier) notifiers.push_back(notifier);
+        }
+    }
+    for (const auto& notifier : notifiers) notifier();
 }
 
 void UltraCanvasSpellChecker::ClearIgnoredWords() {

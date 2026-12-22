@@ -211,12 +211,13 @@ private:
         style.indent = f.indent;
         style.locked = f.locked;
         style.hidden = f.formulaHidden;
-        style.numberFormat.category = CategoryOf(format);
         // Ids below 164 are Excel's built-in formats, which Excel itself
         // renders in the reader's locale (14 is "the short date"); only a
         // workbook's own codes are kept, as the .xlsx loader does.
         const bool customCode = f.numberFormatId >= 164 && f.numberFormatCode != "General";
-        if (customCode) style.numberFormat.formatCode = f.numberFormatCode;
+        style.numberFormat = ExcelNumberFormat(f.numberFormatId, customCode ? f.numberFormatCode : std::string());
+        style.numberFormat.category = customCode && style.numberFormat.category == NumberFormatCategory::Custom
+                                          ? NumberFormatCategory::Custom : CategoryOf(format);
 
         const CellStyle defaults;
         const bool meaningful = !(style.font == defaults.font) || style.fill.HasFill() ||
@@ -224,7 +225,8 @@ private:
                                 style.hAlign != defaults.hAlign ||
                                 style.vAlign != defaults.vAlign || style.wrapText ||
                                 style.shrinkToFit || style.textRotation != 0 ||
-                                style.indent != 0 || customCode;
+                                style.indent != 0 || customCode ||
+                                style.numberFormat.category != NumberFormatCategory::General;
         if (meaningful) styles_[index] = std::make_shared<CellStyle>(style);
         return styles_[index];
     }
@@ -349,6 +351,7 @@ private:
     }
 
     void LoadSheet(const XlsSheet& s, SpreadsheetSheet* sheet) {
+        sheet->SetDefaultColumnWidth(SpreadsheetLimits::ExcelColumnWidth);   // no DEFCOLWIDTH: 8 characters
         if (s.defaultColumnWidthChars > 0 && s.defaultColumnWidthChars != 8) {
             // DEFCOLWIDTH counts characters without the cell padding.
             sheet->SetDefaultColumnWidth(

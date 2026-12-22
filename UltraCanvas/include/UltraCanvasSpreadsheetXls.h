@@ -213,5 +213,9 @@ std::string XlsCellText(const XlsCell& cell);
 // percentage, currency, ... The numFmt ids (0-49 built in, 164+ custom) and
 // codes are the same in .xls and .xlsx, so the .xlsx loader uses this too.
 NumberFormatCategory ExcelNumberFormatCategory(int numFmtId, const std::string& formatCode);
+// The cell format for the same: decimals, thousands, currency and red
+// negatives read off the code, or - a date, "0.0 \"kg\"", a code with parts -
+// the code itself, which then writes the value (NumberFormat::useFormatCode).
+NumberFormat ExcelNumberFormat(int numFmtId, const std::string& formatCode);
 
 } // namespace UltraCanvas

@@ -1,5 +1,7 @@
 // include/UltraCanvasSpreadsheetFormula.h
 // Formula parser and evaluation engine (OpenFormula compatible)
+// Version: 1.6.0 - help while a formula is typed: FormulaNameAtCaret, FormulaCompletionHint,
+//                  CompleteFormulaText, FormulaArgumentHelp, FormulaAggregatesRange
 // Version: 1.5.0 - arrays: FormulaValue::Array, array constants {1,2;3,4}, ranges and element-wise
 //                  arithmetic as arrays, A1# spill references, the @ operator, LET and LAMBDA,
 //                  omitted arguments; the engine spills a dynamic array result (#SPILL! when
@@ -12,7 +14,7 @@
 //                  others): MarkRangeDirty, MarkAllDirty, HasPendingChanges; GetFunctionNames,
 //                  ReadsNamedRanges
 // Version: 1.1.0
-// Last Modified: 2026-10-09
+// Last Modified: 2026-12-22
 // V1.1.0: error literals (#N/A, #DIV/0!, ...) tokenize instead of stalling the
 //   tokenizer on their '#'; a number becomes text as a spreadsheet writes it
 //   (12.5, not 12.500000); FormulaEvaluator::GetCallArguments gives a
@@ -585,6 +587,29 @@ private:
 // around it. False when the caret is in no call.
 bool FindFormulaCallAtCaret(const std::string& formula, size_t caret,
                             std::string& functionName, int& argumentIndex);
+
+// The name being typed at the caret - the "SU" of "=1+SU|" - as byte offsets;
+// false inside text in quotes, behind "$" or ":", and where the letters go on
+// or a "(" follows already. (UltraCanvasSpreadsheetFormulaEntry.cpp)
+bool FormulaNameAtCaret(const std::string& formula, size_t caret, size_t& start, size_t& end);
+
+// The formula with the brackets - and the quotation mark - it still lacks:
+// "=SUM(A1:A3" becomes "=SUM(A1:A3)". Anything else comes back unchanged.
+std::string CompleteFormulaText(const std::string& formula);
+
+// What a formula being typed lacks behind its end, for showing greyed there:
+// " {criteria})" for "=SUMIF(A1:A9," - each argument that cannot be left out
+// in braces, and the closing brackets. `proposed`, when not empty, stands in
+// for the argument at the end, when nothing of it is typed.
+std::string FormulaCompletionHint(const std::string& formula, const FormulaFunctionLibrary& library,
+                                  const std::string& proposed = std::string());
+
+// What an argument is, in the reader's language, by the name the signature
+// gives it: "criteria" is "The condition the cells must meet: ...".
+std::string FormulaArgumentHelp(const std::string& functionName, const std::string& argumentName);
+
+// Does the function make one value of a range of cells (SUM, AVERAGE, MAX, ...)?
+bool FormulaAggregatesRange(const std::string& functionName);
 
 // ============================================================================
 // FORMULA EVALUATOR

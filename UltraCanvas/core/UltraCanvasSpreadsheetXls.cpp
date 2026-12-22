@@ -13,6 +13,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetXls.h"
+#include "UltraCanvasSpreadsheetNumberFormat.h"
 #include "UltraCanvasCompoundFile.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTextUtils.h"
@@ -2369,6 +2370,49 @@ NumberFormatCategory ExcelNumberFormatCategory(int numFmtId, const std::string& 
             || code.find('#') != std::string::npos) return NumberFormatCategory::Number;
     }
     return NumberFormatCategory::General;
+}
+
+NumberFormat ExcelNumberFormat(int numFmtId, const std::string& formatCode) {
+    const NumberFormatCategory category = ExcelNumberFormatCategory(numFmtId, formatCode);
+    std::string code = formatCode == "General" ? std::string() : formatCode;
+    if (code.empty()) {
+        // The built-in ones a program writes without their code; the dates
+        // (14 to 22) follow the reader's own region, so they keep only their kind.
+        switch (numFmtId) {
+            case 1: code = "0"; break;
+            case 2: code = "0.00"; break;
+            case 3: code = "#,##0"; break;
+            case 4: code = "#,##0.00"; break;
+            case 9: code = "0%"; break;
+            case 10: code = "0.00%"; break;
+            case 11: code = "0.00E+00"; break;
+            case 12: code = "# ?/?"; break;
+            case 13: code = "# ??/??"; break;
+            case 37: code = "#,##0;(#,##0)"; break;
+            case 38: code = "#,##0;[Red](#,##0)"; break;
+            case 39: code = "#,##0.00;(#,##0.00)"; break;
+            case 40: code = "#,##0.00;[Red](#,##0.00)"; break;
+            case 48: code = "##0.0E+0"; break;
+            default: break;
+        }
+    }
+    NumberFormat format;
+    format.category = category;
+    if (code.empty()) return format;
+    const bool date = category == NumberFormatCategory::Date || category == NumberFormatCategory::Time ||
+                      category == NumberFormatCategory::DateTime;
+    if (!date) {
+        const NumberFormat read = NumberFormatFromCode(code);
+        if (!read.UsesFormatCode() && (read.category == category || category == NumberFormatCategory::General)) {
+            format = read;
+            format.formatCode = code;
+            return format;
+        }
+    }
+    format.formatCode = code;
+    format.useFormatCode = true;
+    if (category == NumberFormatCategory::General) format.category = NumberFormatCategory::Custom;
+    return format;
 }
 
 } // namespace UltraCanvas
