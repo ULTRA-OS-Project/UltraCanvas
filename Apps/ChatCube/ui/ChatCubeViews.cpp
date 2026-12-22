@@ -1,5 +1,13 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.34 - the message list says when it was laid out higher or lower (onHeightChanged)
+// Version: 0.2.33 - the reactions' pills kept for a click (ReactionAt), the hand over them where the network
+//                   takes reactions, our own in the accent; their emoji always in colour (ColourEmoji);
+//                   React on the hover bar
+// Version: 0.2.32 - a reply's quote with the original's picture as a small tile (a mark for a file, sound or
+//                   place), in its words as they are now ("Photo" for one without words); the quote and
+//                   its tile kept for a click (QuoteRect, QuotePictureRect), the hand over them; a
+//                   message gone to lit for a moment (FlashMessage); "Sent but not yet received"
 // Version: 0.2.31 - IsVideoClipFile
 // Version: 0.2.30 - a file's name in the body's own weight, no longer bold
 // Version: 0.2.29 - a message's reactions under its words: a pill per emoji with its count, in rows
@@ -58,7 +66,7 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
@@ -110,9 +118,15 @@ constexpr int   kTickHeight = 12;       // the ticks a little smaller than the t
 constexpr int   kTicksGap = 4;           // between the time and the ticks
 const Color     kBadgeInk(255, 255, 255, 255);   // the words on a video's dark pill
 constexpr int   kSenderHeight = 16;
-// A reply's quote: a bar in the accent, the name of who wrote the message
-// replied to over its first words; the gap under it.
-constexpr int   kQuoteHeight = 34;
+// A reply's quote: a bar in the accent, the original's picture as a tile when
+// it has one, the name of who wrote it over its first words; the gap under it.
+constexpr int   kQuoteHeight = 42;
+constexpr int   kQuoteBar = 9;           // the bar and the gap after it
+constexpr int   kQuoteEnd = 8;           // after the words
+constexpr int   kQuoteTile = 34;
+constexpr int   kQuoteTileGap = 8;
+constexpr float kQuoteTileRadius = 5.0f;
+constexpr size_t kQuoteWords = 160;      // of the original's words, at most (bytes)
 constexpr int   kQuoteGap = 6;
 constexpr float kQuoteFont = 9.0f;
 // A voice message: the play mark left of its name and length.
@@ -151,6 +165,9 @@ constexpr int   kActionPad = 3;
 constexpr int   kActionOverlap = 4;
 static_assert(kActionOverlap < kBubblePadV, "the hover bar must not reach the bubble's words");
 constexpr int   kActionFlashMs = 700;
+// A message gone to: lit this long, then fading.
+constexpr int   kLitMs = 700;
+constexpr int   kLitFadeMs = 900;
 // A sticker that is only its emoji (no picture to show): this large.
 constexpr float kStickerEmojiFont = 40.0f;
 
@@ -228,7 +245,7 @@ bool IsPictureFileName(const std::string& path) {
 std::string StatusWords(UltraIMDeliveryStatus status) {
     switch (status) {
         case UltraIMDeliveryStatus::Sending:   return Tr("Sending\xE2\x80\xA6");
-        case UltraIMDeliveryStatus::Sent:      return Tr("Sent - not on their device yet");
+        case UltraIMDeliveryStatus::Sent:      return Tr("Sent but not yet received");
         case UltraIMDeliveryStatus::Delivered: return Tr("Delivered - on their device, not read yet");
         case UltraIMDeliveryStatus::Read:      return Tr("Read");
         case UltraIMDeliveryStatus::Failed:    return Tr("Not sent");
@@ -425,6 +442,53 @@ bool HasPicture(const UltraIMMessage& message) {
            (message.type == UltraIMMessageType::File && !PicturePath(message).empty());
 }
 
+const std::string& MessagePicture(const UltraIMMessage& message) {
+    static const std::string none;
+    return HasPicture(message) ? PicturePath(message) : none;
+}
+
+std::string ColourEmoji(const std::string& emoji) {
+    // The signs below U+3300 that are emoji, and the dove, are drawn as text
+    // unless U+FE0F follows them; every other emoji is in colour by itself.
+    std::string out;
+    for (size_t i = 0; i < emoji.size();) {
+        const unsigned char lead = static_cast<unsigned char>(emoji[i]);
+        const size_t length = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+        const std::string letter = emoji.substr(i, length);
+        i += length;
+        out += letter;
+        const bool sign = (length == 3 && letter >= "\xE2\x80\xBC" && letter < "\xE3\x8C\x80" &&
+                           letter != "\xEF\xB8\x8F") ||
+                          letter == "\xF0\x9F\x95\x8A";
+        // Not after one that says how it is drawn, nor before a skin tone.
+        const bool said = emoji.compare(i, 2, "\xEF\xB8") == 0 || emoji.compare(i, 3, "\xF0\x9F\x8F") == 0;
+        if (sign && !said) out += "\xEF\xB8\x8F";
+    }
+    return out;
+}
+
+std::string OneLine(std::string text, size_t max) {
+    std::replace(text.begin(), text.end(), '\n', ' ');
+    if (text.size() <= max) return text;
+    size_t cut = max;
+    while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) --cut;
+    return text.substr(0, cut) + "\xE2\x80\xA6";
+}
+
+std::string MessageGist(const UltraIMMessage& m) {
+    MapPlace place;
+    if (LocationOf(m, place)) return place.name.empty() ? Tr("Location") : place.name;
+    if (!m.text.empty()) return m.text;
+    switch (m.type) {
+        case UltraIMMessageType::Image:   return Tr("Photo");
+        case UltraIMMessageType::Video:   return Tr("Video");
+        case UltraIMMessageType::Audio:   return MessageText(m);
+        case UltraIMMessageType::Sticker: return Tr("Sticker");
+        default: break;
+    }
+    return m.attachment.fileName.empty() ? Tr("File") : m.attachment.fileName;
+}
+
 std::string GroupUserId(const std::string& userId) {
     std::string out;
     for (size_t i = 0; i < userId.size(); ++i) {
@@ -441,6 +505,7 @@ std::string GroupUserId(const std::string& userId) {
 void MessageListModel::Clear() {
     rows_.clear();
     transfers_.clear();
+    quoted_.clear();
     NotifyDataChanged();
 }
 
@@ -462,13 +527,47 @@ const MessageListModel::Transfer* MessageListModel::TransferOf(const std::string
     return it == transfers_.end() ? nullptr : &it->second;
 }
 
-const UltraIMMessage* MessageListModel::FindMessage(const std::string& id) const {
-    if (id.empty()) return nullptr;
-    for (auto it = rows_.rbegin(); it != rows_.rend(); ++it) {
-        if (it->kind == MessageRow::Kind::Message && (it->message.messageId == id || it->message.clientMessageId == id))
-            return &it->message;
+int MessageListModel::RowOfId(const std::string& id) const {
+    if (id.empty()) return -1;
+    for (int i = static_cast<int>(rows_.size()) - 1; i >= 0; --i) {
+        const MessageRow& r = rows_[static_cast<size_t>(i)];
+        if (r.kind == MessageRow::Kind::Message && (r.message.messageId == id || r.message.clientMessageId == id)) return i;
     }
-    return nullptr;
+    return -1;
+}
+
+const UltraIMMessage* MessageListModel::FindMessage(const std::string& id) const {
+    const int row = RowOfId(id);
+    return row >= 0 ? &rows_[static_cast<size_t>(row)].message : nullptr;
+}
+
+const UltraIMMessage* MessageListModel::QuotedMessage(const UltraIMMessage& reply) const {
+    const std::string& id = reply.replyTo.messageId;
+    if (const UltraIMMessage* shown = FindMessage(id)) return shown;
+    return QuotedById(id);
+}
+
+void MessageListModel::KeepQuoted(const UltraIMMessage& original) {
+    if (!original.messageId.empty()) quoted_[original.messageId] = original;
+}
+
+void MessageListModel::Prepend(const std::vector<UltraIMMessage>& older) {
+    std::set<std::string> shown;
+    for (const MessageRow& r : rows_) {
+        if (r.kind != MessageRow::Kind::Message) continue;
+        shown.insert(r.message.messageId);
+        shown.insert(r.message.clientMessageId);
+    }
+    shown.erase(std::string());
+    std::vector<UltraIMMessage> all;
+    for (const UltraIMMessage& m : older) {
+        if (!shown.count(m.messageId) && !shown.count(m.clientMessageId)) all.push_back(m);
+    }
+    if (all.empty()) return;
+    for (const MessageRow& r : rows_) {
+        if (r.kind == MessageRow::Kind::Message) all.push_back(r.message);
+    }
+    SetMessages(all);
 }
 
 void MessageListModel::ResolveReply(UltraIMMessage& message) const {
@@ -477,7 +576,7 @@ void MessageListModel::ResolveReply(UltraIMMessage& message) const {
     if (!original) return;
     message.replyTo.senderId = original->senderId;
     if (message.replyTo.senderName.empty()) message.replyTo.senderName = original->senderName;
-    message.replyTo.textSnippet = original->text.empty() ? MessageText(*original) : original->text;
+    message.replyTo.textSnippet = OneLine(MessageGist(*original), kQuoteWords);
 }
 
 void MessageListModel::SetMessages(const std::vector<UltraIMMessage>& messages) {
@@ -563,6 +662,7 @@ int MessageListModel::Upsert(const UltraIMMessage& message) {
 
 bool MessageListModel::Remove(const std::string& messageId) {
     if (messageId.empty()) return false;
+    quoted_.erase(messageId);       // its picture goes from the quotes too
     for (int i = static_cast<int>(rows_.size()) - 1; i >= 0; --i) {
         const MessageRow& r = rows_[static_cast<size_t>(i)];
         if (r.kind != MessageRow::Kind::Message) continue;
@@ -619,6 +719,9 @@ void MessageBubbleDelegate::SetViewWidth(int width) {
     measured_.clear();
     media_.clear();
     bubble_.clear();
+    quote_.clear();
+    quotePicture_.clear();
+    pills_.clear();
     // The list laid its rows out with the estimates of the old width (a
     // picture's height follows the bubble's width): lay out again.
     if (onHeightsChanged) onHeightsChanged();
@@ -679,26 +782,82 @@ int MessageBubbleDelegate::EstimateHeight(const MessageRow& row, bool showSender
            reactions + kMetaHeight + (showSender ? kSenderHeight : 0);
 }
 
-bool MessageBubbleDelegate::MediaRect(const IListModel* model, int row, Rect2Di& outRect) const {
+bool MessageBubbleDelegate::PlaceOf(const std::map<std::string, Rect2Di>& places, const IListModel* model, int row,
+                                    Rect2Di& outRect) {
     const auto* messages = dynamic_cast<const MessageListModel*>(model);
     if (!messages || row < 0 || row >= messages->GetRowCount()) return false;
     const MessageRow& r = messages->Rows()[static_cast<size_t>(row)];
     if (r.kind != MessageRow::Kind::Message) return false;
-    auto it = media_.find(r.message.clientMessageId);
-    if (it == media_.end()) return false;
+    auto it = places.find(r.message.clientMessageId);
+    if (it == places.end()) return false;
     outRect = it->second;
     return true;
 }
 
+bool MessageBubbleDelegate::MediaRect(const IListModel* model, int row, Rect2Di& outRect) const {
+    return PlaceOf(media_, model, row, outRect);
+}
+
 bool MessageBubbleDelegate::BubbleRect(const IListModel* model, int row, Rect2Di& outRect) const {
+    return PlaceOf(bubble_, model, row, outRect);
+}
+
+bool MessageBubbleDelegate::QuoteRect(const IListModel* model, int row, Rect2Di& outRect) const {
+    return PlaceOf(quote_, model, row, outRect);
+}
+
+std::string MessageBubbleDelegate::ReactionAt(const IListModel* model, int row, const Point2Di& posInCell) const {
     const auto* messages = dynamic_cast<const MessageListModel*>(model);
-    if (!messages || row < 0 || row >= messages->GetRowCount()) return false;
+    if (!messages || row < 0 || row >= static_cast<int>(messages->Rows().size())) return std::string();
     const MessageRow& r = messages->Rows()[static_cast<size_t>(row)];
-    if (r.kind != MessageRow::Kind::Message) return false;
-    auto it = bubble_.find(r.message.clientMessageId);
-    if (it == bubble_.end()) return false;
-    outRect = it->second;
-    return true;
+    if (r.kind != MessageRow::Kind::Message) return std::string();
+    auto pills = pills_.find(r.message.clientMessageId);
+    if (pills == pills_.end()) return std::string();
+    for (const auto& [emoji, box] : pills->second) {
+        if (box.Contains(posInCell)) return emoji;
+    }
+    return std::string();
+}
+
+bool MessageBubbleDelegate::QuotePictureRect(const IListModel* model, int row, Rect2Di& outRect) const {
+    return PlaceOf(quotePicture_, model, row, outRect);
+}
+
+namespace {
+
+// Whether a reply's quote has a tile left of its words: the message replied
+// to is a picture, a video, a file, sound or a place - not words alone, nor
+// a sticker that is its emoji.
+bool QuoteHasTile(const UltraIMMessage& original) {
+    MapPlace place;
+    switch (original.type) {
+        case UltraIMMessageType::Text:        return LocationOf(original, place);
+        case UltraIMMessageType::Sticker:     return !MessagePicture(original).empty();
+        case UltraIMMessageType::SystemEvent: return false;
+        default:                              return true;
+    }
+}
+
+} // namespace
+
+void MessageBubbleDelegate::PaintQuoteTile(IRenderContext* ctx, const UltraIMMessage& original, const Rect2Dd& box,
+                                           const Color& ink) {
+    const Point2Dd centre(box.x + box.width / 2.0, box.y + box.height / 2.0);
+    if (PaintPicture(ctx, MessagePicture(original), box, kQuoteTileRadius)) {
+        if (original.type == UltraIMMessageType::Video) PaintPlayMark(ctx, centre, box.width * 0.26);
+        return;
+    }
+    // No picture (yet): what it is, on a shade of the ink.
+    const char* icon = original.type == UltraIMMessageType::Text    ? "location"
+                       : IsAudioMessage(original)                   ? "filter-audio"
+                       : original.type == UltraIMMessageType::Image ? "filter-pictures"
+                       : original.type == UltraIMMessageType::Video ? "filter-videos"
+                                                                    : "filter-files";
+    ctx->DrawFilledRectangle(box, Color(ink.r, ink.g, ink.b, 28), 0.0f, Colors::Transparent, kQuoteTileRadius);
+    UCImagePtr mark = UCImage::Get(IconPath(icon));
+    if (!mark || !mark->IsValid()) return;
+    const double side = box.width * 0.56;
+    ctx->DrawMask(ink, *mark, Rect2Dd(centre.x - side / 2.0, centre.y - side / 2.0, side, side), ImageFitMode::Contain);
 }
 
 const MessageBubbleDelegate::PaintedText* MessageBubbleDelegate::PaintedTextOf(const IListModel* model,
@@ -823,6 +982,11 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     if (cell.width > 0 && cell.width != viewWidth_) SetViewWidth(cell.width);
 
     const Look look = CurrentLook();
+    // Gone to from a reply's quote: the whole row lit, fading.
+    if (highlight_ > 0.0 && r.kind == MessageRow::Kind::Message && highlightId_ == r.message.clientMessageId)
+        ctx->DrawFilledRectangle(Rect2Dd(rowRect.x, rowRect.y, rowRect.width, rowRect.height),
+                                 Color(look.accent.r, look.accent.g, look.accent.b,
+                                       static_cast<uint8_t>(std::clamp(highlight_, 0.0, 1.0) * 56.0)));
     if (choosing_ && r.kind == MessageRow::Kind::Message &&
         r.message.type != UltraIMMessageType::SystemEvent) {
         const bool chosen = chosen_.count(r.message.clientMessageId) > 0;
@@ -905,21 +1069,32 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     }
     // A reply's quote: the name and the first words, as wide as they need
     // up to the bubble's width.
-    const std::string quoteName = m.replyTo.senderName.empty() ? Tr("Reply") : m.replyTo.senderName;
-    const std::string quoteText = m.replyTo.textSnippet.empty() ? Tr("A message not shown here") : m.replyTo.textSnippet;
+    // Shown here itself: its words as they are now, and its picture.
+    const UltraIMMessage* original = quoted ? messages->QuotedMessage(m) : nullptr;
+    const bool quoteTile = original && QuoteHasTile(*original);
+    std::string quoteName, quoteText;
     int quoteWidth = 0;
     if (quoted) {
+        quoteName = !m.replyTo.senderName.empty() ? m.replyTo.senderName
+                    : original && original->isOwn ? Tr("You")
+                                                  : Tr("Reply");
+        quoteText = original                         ? OneLine(MessageGist(*original), kQuoteWords)
+                    : m.replyTo.textSnippet.empty() ? Tr("A message not shown here")
+                                                    : OneLine(m.replyTo.textSnippet, kQuoteWords);
         ctx->SetFontSize(kQuoteFont);
         ctx->SetFontWeight(FontWeight::Bold);
         quoteWidth = ctx->GetTextLineWidth(quoteName);
         ctx->SetFontWeight(FontWeight::Normal);
-        quoteWidth = std::max(quoteWidth, ctx->GetTextLineWidth(quoteText)) + 14;
+        quoteWidth = std::max(quoteWidth, ctx->GetTextLineWidth(quoteText)) + kQuoteBar + kQuoteEnd + 1 +
+                     (quoteTile ? kQuoteTile + kQuoteTileGap : 0);
     }
     const int voiceHeight = voice ? 2 * static_cast<int>(kVoiceMarkRadius) : 0;
     // Reactions: each pill's words and width, laid out in rows as wide as
     // the bubble can be; the widest row widens the bubble as far as it may.
     struct ReactionPill {
+        std::string emoji;      // as the message names it
         std::string words;
+        bool own = false;
         int width = 0;
         int rowIndex = 0;
         int x = 0;              // from the content's left edge
@@ -935,7 +1110,9 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         reactionRows = 1;
         for (const auto& [emoji, count] : m.reactions) {
             ReactionPill pill;
-            pill.words = emoji + " " + UltraLocalisation::FormatInteger(count);
+            pill.emoji = emoji;
+            pill.words = ColourEmoji(emoji) + " " + UltraLocalisation::FormatInteger(count);
+            pill.own = std::find(m.ownReactions.begin(), m.ownReactions.end(), emoji) != m.ownReactions.end();
             pill.width = ctx->GetTextLineWidth(pill.words) + 2 * kReactionPadH;
             if (x > 0 && x + pill.width > room) {
                 ++reactionRows;
@@ -1000,6 +1177,9 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         ctx->DrawTextInRect(m.senderName, Rect2Dd(x, y, contentWidth, kSenderHeight));
         y += kSenderHeight;
     }
+    quote_.erase(m.clientMessageId);
+    quotePicture_.erase(m.clientMessageId);
+    pills_.erase(m.clientMessageId);
     if (quoted) {
         // On a shade of the bubble, a bar in the sender's colour.
         const Rect2Dd box(x, y, contentWidth, kQuoteHeight);
@@ -1007,18 +1187,34 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         ctx->DrawFilledRectangle(box, shade, 0.0f, Colors::Transparent, 6.0f);
         const Color bar = m.replyTo.senderId.empty() ? look.accent : AvatarColor(m.replyTo.senderId, look);
         ctx->DrawFilledRectangle(Rect2Dd(box.x, box.y, 3, box.height), bar, 0.0f, Colors::Transparent, 1.5f);
+        const Rect2Di place(static_cast<int>(box.x - rowRect.x), static_cast<int>(box.y - cell.y),
+                            static_cast<int>(box.width), kQuoteHeight);
+        quote_[m.clientMessageId] = place;
+        double wordsX = box.x + kQuoteBar;
+        if (quoteTile) {
+            const int inside = (kQuoteHeight - kQuoteTile) / 2;
+            const Rect2Dd tile(wordsX, box.y + inside, kQuoteTile, kQuoteTile);
+            PaintQuoteTile(ctx, *original, tile, m.isOwn ? look.bubbleOwnInk : look.ink);
+            // A picture that is here, a video or a file opens by a click on it;
+            // sound and a place are gone to, as the rest of the quote is.
+            const bool opens = original->type == UltraIMMessageType::Video ||
+                               (original->type == UltraIMMessageType::File && !IsAudioMessage(*original)) ||
+                               !MessagePicture(*original).empty();
+            if (opens)
+                quotePicture_[m.clientMessageId] = Rect2Di(place.x + kQuoteBar, place.y + inside, kQuoteTile, kQuoteTile);
+            wordsX += kQuoteTile + kQuoteTileGap;
+        }
+        const double wordsWidth = std::max(0.0, box.x + box.width - kQuoteEnd - wordsX);
         ctx->SetTextWrap(TextWrap::WrapNone);
         ctx->SetTextAlignment(TextAlignment::Left);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
         ctx->SetFontSize(kQuoteFont);
         ctx->SetFontWeight(FontWeight::Bold);
         ctx->SetTextPaint(bar);
-        ctx->DrawTextInRect(quoteName, Rect2Dd(box.x + 9, box.y + 2, box.width - 13, box.height / 2.0 - 1));
+        ctx->DrawTextInRect(quoteName, Rect2Dd(wordsX, box.y + 4, wordsWidth, box.height / 2.0 - 3));
         ctx->SetFontWeight(FontWeight::Normal);
         ctx->SetTextPaint(m.isOwn ? look.bubbleOwnInk : look.inkMuted);
-        std::string oneLine = quoteText;
-        std::replace(oneLine.begin(), oneLine.end(), '\n', ' ');
-        ctx->DrawTextInRect(oneLine, Rect2Dd(box.x + 9, box.y + box.height / 2.0, box.width - 13, box.height / 2.0 - 2));
+        ctx->DrawTextInRect(quoteText, Rect2Dd(wordsX, box.y + box.height / 2.0, wordsWidth, box.height / 2.0 - 4));
         y += quoteHeight;
     }
     media_.erase(m.clientMessageId);
@@ -1178,7 +1374,8 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     y += bodyHeight;
 
     if (!pills.empty()) {
-        // On a shade of the bubble, the emoji and its count.
+        // On a shade of the bubble, the emoji and its count; one we gave
+        // on the accent.
         y += kReactionTop;
         const Color pillFill = m.isOwn ? Color(0, 0, 0, 22) : look.well;
         ctx->SetFontSize(kReactionFont);
@@ -1186,12 +1383,16 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         ctx->SetTextWrap(TextWrap::WrapNone);
         ctx->SetTextAlignment(TextAlignment::Center);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-        ctx->SetTextPaint(m.isOwn ? look.bubbleOwnInk : look.ink);
+        auto& places = pills_[m.clientMessageId];
         for (const ReactionPill& pill : pills) {
             const Rect2Dd box(x + pill.x, y + pill.rowIndex * (kReactionHeight + kReactionGap), pill.width,
                               kReactionHeight);
-            ctx->DrawFilledRectangle(box, pillFill, 0.0f, Colors::Transparent, kReactionHeight / 2.0f);
+            ctx->DrawFilledRectangle(box, pill.own ? look.accent : pillFill, 0.0f, Colors::Transparent,
+                                     kReactionHeight / 2.0f);
+            ctx->SetTextPaint(pill.own ? look.onAccent : m.isOwn ? look.bubbleOwnInk : look.ink);
             ctx->DrawTextInRect(pill.words, box);
+            places.emplace_back(pill.emoji, Rect2Di(static_cast<int>(box.x - rowRect.x), static_cast<int>(box.y - cell.y),
+                                                    static_cast<int>(box.width), static_cast<int>(box.height)));
         }
         y += reactionsHeight - kReactionTop;
     }
@@ -1256,6 +1457,54 @@ void MessageListView::ScrollToEnd() {
     RequestRedraw();
 }
 
+void MessageListView::ShowRow(int row) {
+    if (!GetModel() || row < 0 || row >= GetModel()->GetRowCount()) return;
+    const Rect2Di area = RowsArea();
+    const Rect2Di cell = GetCellRect(row, 0);
+    // Not laid out yet: the list view keeps the row to show once it has its size.
+    if (area.height <= 0 || cell.height <= 0) {
+        EnsureRowVisible(row);
+        return;
+    }
+    if (cell.y >= area.y && cell.y + cell.height <= area.y + area.height) return;
+    const int top = GetScrollMetrics().scrollOffset + cell.y - area.y;
+    SetVerticalScrollOffset(std::max(0, top - std::max(0, (area.height - cell.height) / 2)));
+    RequestRedraw();
+}
+
+void MessageListView::FlashMessage(const std::string& clientId) {
+    StopMessageFlash();
+    auto* app = UltraCanvasApplication::GetInstance();
+    if (!app || !bubbles_ || clientId.empty()) return;
+    litMessage_ = clientId;
+    litStart_ = std::chrono::steady_clock::now();
+    bubbles_->SetHighlight(clientId, 1.0);
+    litTimer_ = app->StartTimer(30, true, [this](TimerId) {
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - litStart_).count();
+        if (ms >= kLitMs + kLitFadeMs) StopMessageFlash();
+        else if (ms > kLitMs) bubbles_->SetHighlight(litMessage_, 1.0 - (ms - kLitMs) / kLitFadeMs);
+        else return;            // still full: nothing new to paint
+        RequestRedraw();
+    });
+    RequestRedraw();
+}
+
+void MessageListView::StopMessageFlash() {
+    litMessage_.clear();
+    if (bubbles_) bubbles_->SetHighlight(std::string(), 0.0);
+    if (litTimer_ == InvalidTimerId) return;
+    if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(litTimer_);
+    litTimer_ = InvalidTimerId;
+}
+
+void MessageListView::Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) {
+    UltraCanvasListView::Arrange(finalRect, ctx);
+    const int height = GetScrollMetrics().viewportHeight;
+    if (height == laidOutHeight_) return;
+    laidOutHeight_ = height;
+    if (onHeightChanged && height > 0) onHeightChanged();
+}
+
 void MessageListView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
     UltraCanvasListView::Render(ctx, dirtyRect);
     // Over the rows, in the clip the list left for them.
@@ -1298,6 +1547,7 @@ std::string ActionWords(MessageAction action) {
         case MessageAction::Delete: return Tr("Delete");
         case MessageAction::Download: return Tr("Download the file");
         case MessageAction::Forward: return TrC("message", "Forward");
+        case MessageAction::React:  return Tr("React");
     }
     return std::string();
 }
@@ -1341,6 +1591,22 @@ void PaintActionGlyph(IRenderContext* ctx, MessageAction action, const Rect2Di& 
             ctx->DrawLine(neck1, Point2Dd(b.x + n.x, b.y + n.y));
             ctx->DrawLine(neck2, Point2Dd(b.x - n.x, b.y - n.y));
             ctx->DrawLine(Point2Dd(b.x + n.x, b.y + n.y), Point2Dd(b.x - n.x, b.y - n.y));
+            break;
+        }
+        case MessageAction::React: {
+            // A smiling face: its outline, the eyes and the mouth.
+            const double face = r * 1.2;
+            ctx->DrawCircle(Point2Dd(cx, cy), face);
+            for (double side : {-1.0, 1.0})
+                ctx->DrawLine(Point2Dd(cx + side * face * 0.36, cy - face * 0.36),
+                              Point2Dd(cx + side * face * 0.36, cy - face * 0.12));
+            Point2Dd last(cx - face * 0.5, cy + face * 0.2);
+            for (int i = 1; i <= 8; ++i) {
+                const double t = 3.14159265358979 * i / 8.0;
+                const Point2Dd p(cx - face * 0.5 * std::cos(t), cy + face * 0.2 + face * 0.38 * std::sin(t));
+                ctx->DrawLine(last, p);
+                last = p;
+            }
             break;
         }
         case MessageAction::Copy:
@@ -1390,6 +1656,7 @@ void PaintActionGlyph(IRenderContext* ctx, MessageAction action, const Rect2Di& 
 
 MessageListView::~MessageListView() {
     StopFlash();
+    StopMessageFlash();
     if (repaintTimer_ != InvalidTimerId)
         if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(repaintTimer_);
 }
@@ -1430,11 +1697,13 @@ int MessageListView::RowAt(int y) const {
 }
 
 std::vector<MessageAction> MessageListView::BarActions(int row) const {
-    static const MessageAction kOrder[] = {MessageAction::Reply, MessageAction::Forward, MessageAction::Edit,
-                                           MessageAction::Copy, MessageAction::Download, MessageAction::Delete};
+    static const MessageAction kOrder[] = {MessageAction::React,    MessageAction::Reply, MessageAction::Forward,
+                                           MessageAction::Edit,     MessageAction::Copy,  MessageAction::Download,
+                                           MessageAction::Delete};
     std::vector<MessageAction> actions;
     for (MessageAction a : kOrder) {
-        const bool shown = actionShown ? actionShown(row, a) : a != MessageAction::Download;
+        const bool shown = actionShown ? actionShown(row, a)
+                                       : a != MessageAction::Download && a != MessageAction::React;
         if (shown) actions.push_back(a);
     }
     return actions;
@@ -1579,13 +1848,19 @@ bool MessageListView::OnEvent(const UCEvent& event) {
     // over the bar too.
     if (HasOwnedPress()) return UltraCanvasListView::OnEvent(event);
     if (event.type == UCEventType::MouseMove && !event.fromTouch && bubbles_) {
-        // A link shows the hand, a message's words the text cursor.
+        // A link, a reply's quote and a reaction that can be given show the
+        // hand, a message's words the text cursor.
         UCMouseCursor cursor = UCMouseCursor::Default;
         const int row = Contains(event.pointer) ? RowAt(event.pointer.y) : -1;
         if (row >= 0) {
             const Rect2Di cell = GetCellRect(row, 0);
             const Point2Di at(event.pointer.x - cell.x, event.pointer.y - cell.y);
-            if (!bubbles_->LinkAt(GetModel(), row, at).empty()) cursor = UCMouseCursor::Hand;
+            Rect2Di quote;
+            if (!bubbles_->LinkAt(GetModel(), row, at).empty() ||
+                (bubbles_->QuoteRect(GetModel(), row, quote) && quote.Contains(at)) ||
+                (!bubbles_->ReactionAt(GetModel(), row, at).empty() && actionShown &&
+                 actionShown(row, MessageAction::React)))
+                cursor = UCMouseCursor::Hand;
             else if (bubbles_->TextIndexAt(GetModel(), row, at, false) >= 0) cursor = UCMouseCursor::Text;
         }
         if (GetMouseCursor() != cursor) SetMouseCursor(cursor);

@@ -11,6 +11,7 @@
 // username or phone number, new groups. TDLib's networking is its own, so
 // the proxy every UltraCanvas application connects through
 // (UltraCanvasProxySettings.h) is handed to it, and again when it changes.
+// Version: 0.2.3 - SetReaction, FetchReactionChoices: reacting to a message
 // Version: 0.2.2 - a picture is sent as Telegram's own apps send one - a JPEG of at most 2560 pixels a
 //                  side, made by the application's preview maker - and, when Telegram still will not
 //                  take it as a photo, as a file instead of failing (PhotoFallback)
@@ -33,7 +34,7 @@
 // Version: 0.1.1 - TDLib's connection state reported while signing in; a step TDLib does not
 //                  answer times out instead of hanging; TDLib's own log in the data folder
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -142,6 +143,14 @@ public:
                             UltraIMAttachmentCallback onResult) override;
     UltraIMResult EditMessage(const std::string& conversationId, const std::string& messageId,
                               const std::string& newText) override;
+    // One emoji of ours on a message, or taken back; Telegram allows an
+    // account one per message (a Premium one more), so a new one takes the
+    // place of the last. The paid star is refused: it costs money (Telegram
+    // Stars) and is never taken back.
+    void SetReaction(const std::string& conversationId, const std::string& messageId, const std::string& emoji,
+                     bool chosen, UltraIMResultCallback onResult) override;
+    void FetchReactionChoices(const std::string& conversationId, const std::string& messageId,
+                              UltraIMReactionsCallback onResult) override;
     // Telegram's own two: for everyone (one's own messages) or for oneself.
     UltraIMResult DeleteMessage(const std::string& conversationId, const std::string& messageId,
                                 UltraIMDeleteScope scope) override;

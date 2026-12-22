@@ -1,5 +1,6 @@
 // Plugins/UltraIM/zulip/ZulipProvider.cpp
 // Zulip - the streams and direct messages of a Zulip organization as UltraIM conversations
+// Version: 0.2.2 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.2.1 - reactions: a message's reactions (its emoji_code as the character; the organization's own
 //                  emoji as :name:) counted per emoji, and the queue's "reaction" events adding and taking
 //                  them away (a MessageUpdate)
@@ -7,7 +8,7 @@
 //                  typist's start told again every typingRefreshMs until their stop, message or expiry); a
 //                  message deleted here before the queue's echo of it came is not received again
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "ZulipProvider.h"
@@ -604,8 +605,7 @@ bool ZulipProvider::LoadSession(std::string& base, std::string& email, std::stri
 }
 
 bool ZulipProvider::HasStoredSession() const {
-    std::string base, email, key;
-    return LoadSession(base, email, key);
+    return vaultReady_ && vault_.Holds("session");
 }
 
 void ZulipProvider::SaveHidden() {

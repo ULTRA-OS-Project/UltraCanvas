@@ -8,6 +8,7 @@
 // presence colours, the avatar palette) and a fallback for each, so a theme
 // that does not name them still looks right.
 //
+// Version: 0.2.6 - MenuIconPath, IconKeepsColour: the icons of the context menus (media/icons/chatcube/menu)
 // Version: 0.2.5 - PaintNetworkMark: a chat's network at its avatar's lower left
 // Version: 0.2.4 - PaintMuted: a muted conversation's mark, a bell crossed out
 // Version: 0.2.3 - PaintNote: a sound file's mark
@@ -20,7 +21,7 @@
 // Version: 0.1.2 - PaintTicks: a bubble's ticks drawn as strokes, not as a glyph a font may lack
 // Version: 0.1.1 - an avatar from the person's picture; a picture in a rounded box; a play mark
 // Version: 0.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -93,6 +94,14 @@ void SetInk(const std::shared_ptr<UltraCanvas::UltraCanvasLabel>& label, LookRol
 // ChatCube's icon of that name (media/icons/chatcube/<name>.svg), drawn as a
 // mask in the button's text colour.
 std::string IconPath(const std::string& name);
+
+// An icon of a context menu (media/icons/chatcube/menu/<name>.svg): a line
+// drawing in one grey, which the menu tints as its words. The ones under
+// "danger/" - what deletes, blocks or leaves - are red and stay red.
+std::string MenuIconPath(const std::string& name);
+// Whether an icon is drawn in its own colours, not as a mask in the text's:
+// the red ones of MenuIconPath.
+bool IconKeepsColour(const std::string& path);
 
 // Up to two letters for a name ("Bob Smith" -> "BS", "alice" -> "A", a group
 // "Team" -> "T"); the first code point of the first two words, so a name in

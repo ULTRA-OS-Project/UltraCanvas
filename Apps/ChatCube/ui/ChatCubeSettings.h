@@ -7,6 +7,7 @@
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
+// Version: 0.10.0 - videoShare: how much of a chat a video played in it takes, as the bar over it was dragged
 // Version: 0.9.0 - videoPreviews: a video the network sends no preview picture of fetched in the
 //                  background for one - never, up to 10 MB, up to 50 MB or always (Handling > Video
 //                  previews)
@@ -24,7 +25,7 @@
 // Version: 0.3.0 - the relay server is a setting (Networks > Relay), ULTRA OS's own relay by default
 // Version: 0.2.0 - the look is system, light or dark; system follows the desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -70,6 +71,10 @@ struct Settings {
     // The set of smileys or stickers the smiley button opens on (its key,
     // ChatCubeEmoji.h); the one chosen last with the arrow beside it
     std::string emojiSet = "smileys";
+    // How much of the chat's height a video played in it takes, in percent:
+    // the bar between the messages and the video, where it was dragged last
+    int       videoShare = kVideoShareDefault;
+    static constexpr int kVideoShareDefault = 65, kVideoShareMin = 25, kVideoShareMax = 90;
     // The glass that shows the pixels around the pointer enlarged while an
     // area of the screen is chosen for a screenshot (the framework's
     // UltraCanvasScreenAreaPicker draws it and gives the limits)

@@ -1,5 +1,6 @@
 // Plugins/UltraIM/matrix/MatrixProvider.cpp
 // Matrix as an UltraIM provider
+// Version: 0.2.9 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.2.8 - reactions: the m.reaction events (m.annotation) on a message counted per key, in the sync,
 //                  the history paged back and encrypted rooms, a redaction of one taking it away; a
 //                  MessageUpdate when they change
@@ -16,7 +17,7 @@
 // Version: 0.2.2 - a picture or a video sent goes with its preview picture (UltraIM_MakePreview)
 // Version: 0.2.1 - attachments: downloaded (plain and encrypted), SendImage / SendVideo / SendFile
 // Version: 0.2.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "MatrixProvider.h"
@@ -402,8 +403,7 @@ bool MatrixProvider::LoadSession(std::string& url, std::string& userId, std::str
 }
 
 bool MatrixProvider::HasStoredSession() const {
-    std::string url, userId, deviceId, token;
-    return LoadSession(url, userId, deviceId, token);
+    return vaultReady_ && vault_.Holds("session");
 }
 
 std::string MatrixProvider::DiscoverBaseUrl(const std::string& server) {

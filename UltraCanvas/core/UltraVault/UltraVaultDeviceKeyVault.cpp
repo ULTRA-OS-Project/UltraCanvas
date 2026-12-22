@@ -8,6 +8,8 @@
 // is read in the ANSI code page, so a profile folder the code page cannot
 // spell (a Thai or Cyrillic user name under code page 1252) could not find,
 // write or protect its device key, and the vault did not open.
+// Version: 0.5.0 - Holds: what a vault's file holds is remembered (yes or no)
+//   until the file changes, instead of deriving its key for every question
 // Version: 0.4.1 - a device.key.next is closed before it is renamed (Windows
 //   renames no open file, so the key stayed behind as .next)
 // Version: 0.4.0 - ChangePassphrase, NeedsPassphrase, ForgetDeviceKey: a Primary Password
@@ -22,6 +24,7 @@
 
 #include "UltraCrypt/UltraCryptCore.h"   // UltraCrypt_RandomBytes
 
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -29,6 +32,7 @@
 #include <iterator>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -73,6 +77,89 @@ std::string RandomPassphrase() {
     out.reserve(bytes.size() * 2);
     for (uint8_t b : bytes) { out.push_back(hex[b >> 4]); out.push_back(hex[b & 0xF]); }
     return out;
+}
+
+// ---- what Holds() has seen --------------------------------------------------
+// For each vault file whether it holds the accounts that were asked for, as
+// of the file it was then. Its own lock, held for a look-up only: a question
+// with a known answer never waits for a vault that is being opened. It may be
+// taken under Turns(), never the other way round.
+
+struct FileState {
+    bool               exists = false;
+    std::uintmax_t     size = 0;
+    fs::file_time_type changed{};
+    bool operator==(const FileState&) const = default;
+};
+
+FileState StateOf(const fs::path& file) {
+    FileState state;
+    std::error_code ec;
+    state.changed = fs::last_write_time(file, ec);
+    if (ec) return {};
+    state.size = fs::file_size(file, ec);
+    if (ec) return {};
+    state.exists = true;
+    return state;
+}
+
+// The vault file, and the keys it is opened with: another key may open a
+// file that did not open.
+using VaultState = std::array<FileState, 3>;
+
+struct Seen {
+    VaultState                  state;
+    std::map<std::string, bool> held;      // UltraVault key -> there is a secret
+};
+
+std::mutex& SeenLock() {
+    static std::mutex lock;
+    return lock;
+}
+
+std::map<std::string, Seen>& SeenFiles() {     // by the vault file's path
+    static std::map<std::string, Seen> files;
+    return files;
+}
+
+std::optional<bool> Recall(const std::string& vaultPath, const VaultState& now, const std::string& key) {
+    std::lock_guard<std::mutex> lock(SeenLock());
+    const auto file = SeenFiles().find(vaultPath);
+    if (file == SeenFiles().end() || file->second.state != now) return std::nullopt;
+    const auto held = file->second.held.find(key);
+    if (held == file->second.held.end()) return std::nullopt;
+    return held->second;
+}
+
+void Remember(const std::string& vaultPath, const VaultState& now, const std::string& key, bool held) {
+    std::lock_guard<std::mutex> lock(SeenLock());
+    Seen& seen = SeenFiles()[vaultPath];
+    if (seen.state != now) seen.held.clear();
+    seen.state = now;
+    seen.held[key] = held;
+}
+
+// This process wrote `key` (or removed it): the file is another one now, and
+// what was known of the rest still holds if it was known of the file as it
+// was `before`. Nothing is noted for a vault nobody asks Holds().
+void NoteWrite(const std::string& vaultPath, const VaultState& before, const VaultState& now,
+               const std::string& key, bool held) {
+    std::lock_guard<std::mutex> lock(SeenLock());
+    const auto file = SeenFiles().find(vaultPath);
+    if (file == SeenFiles().end()) return;
+    if (file->second.state != before) file->second.held.clear();
+    file->second.state = now;
+    file->second.held[key] = held;
+}
+
+void ForgetSeen(const std::string& vaultPath) {
+    std::lock_guard<std::mutex> lock(SeenLock());
+    SeenFiles().erase(vaultPath);
+}
+
+VaultState StateOfVault(const std::string& vaultPath, const std::string& deviceKeyPath) {
+    return {StateOf(PathFromUtf8(vaultPath)), StateOf(PathFromUtf8(deviceKeyPath)),
+            StateOf(PathFromUtf8(deviceKeyPath + ".next"))};
 }
 
 // ---- 0.1-format reader (kept only to migrate away from it) ----------------
@@ -396,6 +483,7 @@ UnlockStatus DeviceKeyVault::ChangePassphrase(const std::string& currentPassphra
                                               bool keepAsDeviceKey) {
     Turn turn(Turns());
     if (newPassphrase.empty()) return lastStatus_ = UnlockStatus::WrongPassphrase;
+    ForgetSeen(VaultPath());
 
     // The current passphrase, proven by opening the file with it - it is
     // also what re-opens the old file if anything below fails.
@@ -509,6 +597,7 @@ int DeviceKeyVault::MigrateLegacy() {
         if (Put(KeyFor(account), SecretValue::FromString(secret)).IsOk())
             ++carried;
     }
+    ForgetSeen(VaultPath());
     // Only drop the old files once every secret is safely in the new vault;
     // a partial migration keeps them so nothing is lost.
     if (carried == static_cast<int>(legacy.size())) {
@@ -521,15 +610,18 @@ int DeviceKeyVault::MigrateLegacy() {
 bool DeviceKeyVault::Store(const std::string& account, const std::string& secret) {
     Turn turn(Turns());
     if (account.empty() || !HoldTheStore()) return false;
+    const VaultState before = StateOfVault(VaultPath(), DeviceKeyPath());
     if (!Put(KeyFor(account), SecretValue::FromString(secret)).IsOk())
         return false;
     RemoveOAuthTokens(account);   // one sign-in method per account
+    NoteWrite(VaultPath(), before, StateOfVault(VaultPath(), DeviceKeyPath()), KeyFor(account), true);
     return true;
 }
 
 bool DeviceKeyVault::StoreOAuthTokens(const std::string& account, const OAuthTokens& tokens) {
     Turn turn(Turns());
     if (account.empty() || tokens.Empty() || !HoldTheStore()) return false;
+    ForgetSeen(VaultPath());
     const std::string base = KeyFor(account);
     auto put = [&](const char* suffix, const std::string& value) {
         return Put(base + suffix, SecretValue::FromString(value)).IsOk();
@@ -568,6 +660,7 @@ bool DeviceKeyVault::RemoveOAuthTokens(const std::string& account) {
     const bool had = Delete(base + kAccessSuffix).IsOk();
     Delete(base + kRefreshSuffix);
     Delete(base + kExpiresSuffix);
+    if (had) ForgetSeen(VaultPath());
     return had;
 }
 
@@ -593,10 +686,40 @@ bool DeviceKeyVault::Has(const std::string& account) const {
     return Retrieve(account, ignore);
 }
 
+bool DeviceKeyVault::Holds(const std::string& account) {
+    if (account.empty() || dir_.empty() || profile_.vaultFileName.empty()) return false;
+    const std::string path = VaultPath(), key = KeyFor(account);
+    if (const auto known = Recall(path, StateOfVault(path, DeviceKeyPath()), key)) return *known;
+    // No file yet: nothing in it, and a question makes none (nor a device
+    // key). Unless there is a vault of the 0.1 format to carry over.
+    std::error_code ec;
+    if (!Exists() && !fs::exists(PathFromUtf8(dir_) / kLegacyCredsFile, ec)) return false;
+
+    Turn turn(Turns());
+    // Waiting for its turn, it may have been answered by the call before.
+    const VaultState before = StateOfVault(path, DeviceKeyPath());
+    if (const auto known = Recall(path, before, key)) return *known;
+
+    bool held = false;
+    // An unlocked vault stays unlocked: Use() would close it.
+    if (unlocked_) held = Has(account);
+    else Use([&](DeviceKeyVault& v) { held = v.Has(account); });
+    // A file that could not be read just now may be read the next time; one
+    // its key does not open stays closed until one of the two changes.
+    const bool answered = lastStatus_ == UnlockStatus::Ok || lastStatus_ == UnlockStatus::WrongPassphrase;
+    // Changed while it was open (another process, a vault carried over):
+    // asked again the next time.
+    if (answered && StateOfVault(path, DeviceKeyPath()) == before) Remember(path, before, key, held);
+    return held;
+}
+
 bool DeviceKeyVault::Remove(const std::string& account) {
     Turn turn(Turns());
     if (account.empty() || !HoldTheStore()) return false;
-    return Delete(KeyFor(account)).IsOk();
+    const VaultState before = StateOfVault(VaultPath(), DeviceKeyPath());
+    if (!Delete(KeyFor(account)).IsOk()) return false;
+    NoteWrite(VaultPath(), before, StateOfVault(VaultPath(), DeviceKeyPath()), KeyFor(account), false);
+    return true;
 }
 
 } // namespace UltraVault
