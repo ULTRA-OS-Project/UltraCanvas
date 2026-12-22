@@ -1,5 +1,6 @@
 // core/UltraCanvasSpreadsheetFormatMenu.cpp
 // Cell-formatting menu for UltraCanvasSpreadsheet.
+// Version: 1.3.1 - hiding rows recalculates SUBTOTAL
 // Version: 1.3.0 - the cell menu's clipboard, clear, insert, delete and spelling entries
 //                  (BuildSpreadsheetCellMenuItems); the header menus (BuildSpreadsheetHeaderMenuItems) and
 //                  what they do; Highlight negative numbers, Custom format, Convert text to numbers
@@ -741,7 +742,7 @@ void UltraCanvasSpreadsheet::SetSelectedRowsHidden(bool hidden) {
         while (first > 0 && IsRowHidden(first - 1)) --first;
         while (last < SpreadsheetLimits::MaxRows - 1 && IsRowHidden(last + 1)) ++last;
     }
-    for (int row = first; row <= last; ++row) SetRowHidden(row, hidden);
+    SetRowsHidden(first, last, hidden);
     if (onStructureChange) onStructureChange();
 }
 

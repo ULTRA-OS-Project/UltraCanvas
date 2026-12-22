@@ -4,6 +4,7 @@
 // workbook-scoped features (sheet management, named ranges, undo/redo).
 // Rendering, event handling, editing, navigation and clipboard live in
 // core/UltraCanvasSpreadsheet.cpp - this file MUST NOT redefine those.
+// Version: 1.7.0 - SetRowsHidden; hiding and filtering rows recalculate SUBTOTAL
 // Version: 1.6.0 - ClearSelectionContents, SetSelectionNegativeRed, ConvertSelectionTextToNumbers;
 //                  the decimals of a format written by its code
 // Version: 1.5.0 - a sheet name already taken is said through TrF
@@ -1222,8 +1223,15 @@ void UltraCanvasSpreadsheet::AutoFitSelectedRows() {
 }
 
 void UltraCanvasSpreadsheet::SetRowHidden(int row, bool hidden) {
+    SetRowsHidden(row, row, hidden);
+}
+
+void UltraCanvasSpreadsheet::SetRowsHidden(int first, int last, bool hidden) {
     if (auto* sheet = GetActiveSheet()) {
-        sheet->SetRowHidden(row, hidden);
+        sheet->SetRowsHidden(first, last, hidden);
+        // SUBTOTAL(109, ...) leaves hidden rows out.
+        if (formulaEngine_) formulaEngine_->MarkFunctionDirty("SUBTOTAL");
+        Recalculate();
         UpdateLayout();
         RequestRedraw();
     }
@@ -1481,6 +1489,7 @@ void UltraCanvasSpreadsheet::SetAutoFilter() {
 void UltraCanvasSpreadsheet::RemoveAutoFilter() {
     if (auto* sheet = GetActiveSheet()) {
         sheet->RemoveAutoFilter();
+        Recalculate();
         RequestRedraw();
     }
 }
@@ -1488,6 +1497,7 @@ void UltraCanvasSpreadsheet::RemoveAutoFilter() {
 void UltraCanvasSpreadsheet::ApplyFilter(int column, const ColumnFilter& filter) {
     if (auto* sheet = GetActiveSheet()) {
         sheet->ApplyFilter(column, filter);
+        Recalculate();   // SUBTOTAL counts the rows left
         RequestRedraw();
     }
 }
@@ -1495,6 +1505,7 @@ void UltraCanvasSpreadsheet::ApplyFilter(int column, const ColumnFilter& filter)
 void UltraCanvasSpreadsheet::ClearAllFilters() {
     if (auto* sheet = GetActiveSheet()) {
         sheet->ClearAllFilters();
+        Recalculate();
         RequestRedraw();
     }
 }

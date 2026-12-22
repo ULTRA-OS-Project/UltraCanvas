@@ -46,6 +46,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasSpreadsheetFormulaValues.h"
 #include "UltraCanvasSpreadsheetPivot.h"
 #include "UltraCanvasSpreadsheetPivotPanel.h"
 #include "UltraCanvasModalDialog.h"
@@ -230,7 +231,7 @@ public:
 
     std::string GetStatusText() const override {
         const CellRange range = sheet_->GetSelection();
-        double sum = 0;
+        FormulaSum sum;   // as SUM adds
         int count = 0;
         const long long cells = static_cast<long long>(range.RowCount()) * range.ColCount();
         if (cells > 1 && cells <= 100000) {
@@ -238,14 +239,14 @@ public:
                 for (int c = range.start.col; c <= range.end.col; ++c) {
                     const SpreadsheetCell* cell = sheet_->GetCellIfExists(r, c);
                     if (!cell) continue;
-                    if (const auto number = cell->TryGetNumber()) { sum += *number; ++count; }
+                    if (const auto number = cell->TryGetNumber()) { sum.Add(*number); ++count; }
                 }
             }
         }
         const std::string where = range.ToString();
         if (count == 0) return where;
-        return where + "    " + TrF("Sum {0}", StatusNumber(sum)) + "    " +
-               TrF("Average {0}", StatusNumber(sum / count)) + "    " + TrF("Count {0}", count);
+        return where + "    " + TrF("Sum {0}", StatusNumber(sum.Result())) + "    " +
+               TrF("Average {0}", StatusNumber(sum.Result() / count)) + "    " + TrF("Count {0}", count);
     }
 
 private:

@@ -3445,10 +3445,8 @@ endif()
 message(STATUS "  Building SpreadsheetOdsFormulaTest...")
 add_executable(SpreadsheetOdsFormulaTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetOdsFormulaTest.cpp
-    # FormulaTokenizer::ReadNumber reads literals with TryParseFloat, which
-    # lives in UltraCanvasTextUtils.cpp; see HTMLReaderTest above.
-    ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
+target_link_libraries(SpreadsheetOdsFormulaTest PRIVATE UltraCanvas)
 target_include_directories(SpreadsheetOdsFormulaTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
@@ -7131,6 +7129,33 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: SpreadsheetFormulaEngineTest")
 else()
     message(STATUS "  SpreadsheetFormulaEngineTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SPREADSHEET FORMULA REFERENCE TEST =====
+# Every function and operator against reference results: thousands of formulas
+# in Tests/Spreadsheet/FormulaReference.tsv with what LibreOffice calculates,
+# or Excel where the two differ (scripts/make_formula_reference.py makes the
+# file; the test itself needs no other program). No window.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SpreadsheetFormulaReferenceTest...")
+    add_executable(SpreadsheetFormulaReferenceTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetFormulaReferenceTest.cpp
+    )
+    target_include_directories(SpreadsheetFormulaReferenceTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SpreadsheetFormulaReferenceTest PRIVATE cxx_std_20)
+    target_compile_definitions(SpreadsheetFormulaReferenceTest PRIVATE
+        FORMULA_REFERENCE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/Spreadsheet/FormulaReference.tsv"
+    )
+    target_link_libraries(SpreadsheetFormulaReferenceTest PRIVATE UltraCanvas)
+    set_target_properties(SpreadsheetFormulaReferenceTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SpreadsheetFormulaReferenceTest COMMAND SpreadsheetFormulaReferenceTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(SpreadsheetFormulaReferenceTest PROPERTIES TIMEOUT 120)
+    message(STATUS "    Test registered: SpreadsheetFormulaReferenceTest")
+else()
+    message(STATUS "  SpreadsheetFormulaReferenceTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== SPREADSHEET ARRAY FORMULA TEST =====

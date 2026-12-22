@@ -1,5 +1,6 @@
 // core/UltraCanvasSpreadsheet.cpp
 // Main spreadsheet UI component implementation
+// Version: 1.17.0 - the sort warning is only for formulas that read other rows: the others stay right
 // Version: 1.16.0 - the values of a row over its fills and gridlines, text over the empty cells beside it;
 //                  the edit shown in the cell; cut cells pale; Delete keeps the formats; a letter of any
 //                  alphabet starts an entry; Escape ends a cut or copy; the headers' own menus, a drag
@@ -363,7 +364,7 @@ void UltraCanvasSpreadsheet::RequestSortSelectionByColumn(int column, SortOrder 
     auto* sheet = GetActiveSheet();
     if (!sheet) return;
     const CellRange range = GetSelection();
-    const int formulas = sortFormulaWarningEnabled_ ? sheet->CountFormulaCells(range) : 0;
+    const int formulas = sortFormulaWarningEnabled_ ? sheet->CountFormulasReadingOtherRows(range) : 0;
     if (formulas == 0) {
         SortSelectionByColumn(column, order);
         return;
@@ -371,14 +372,14 @@ void UltraCanvasSpreadsheet::RequestSortSelectionByColumn(int column, SortOrder 
 
     // Whole sentences, the count in the language's plural form, the block as {0}
     const std::string message =
-        LocalisationDetail::Substitute(TrN("The selected block {0} contains {n} formula cell.",
-                                           "The selected block {0} contains {n} formula cells.",
+        LocalisationDetail::Substitute(TrN("The selected block {0} contains {n} formula that reads cells of other rows.",
+                                           "The selected block {0} contains {n} formulas that read cells of other rows.",
                                            static_cast<long long>(formulas)),
                                        {range.ToString()}) +
         "\n\n" +
-        Tr("Sorting moves formulas with their rows but does not rewrite their cell "
-           "references: a formula such as =D3/C3 keeps pointing at row 3 after its row "
-           "has moved, and may then calculate from the wrong row.") +
+        Tr("Sorting moves a formula with its row and adjusts its references: =D3/C3 stays "
+           "right. A formula such as =E2+D3 reads the row above its new place, "
+           "which holds other data after sorting, so its result may change.") +
         "\n\n" + Tr("Click OK to sort anyway, or Cancel to leave the block as it is.");
 
     // The dialog may outlive this element, so the callback holds it weakly,

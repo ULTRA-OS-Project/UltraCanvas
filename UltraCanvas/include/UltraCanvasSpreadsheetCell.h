@@ -1,5 +1,7 @@
 // include/UltraCanvasSpreadsheetCell.h
 // Spreadsheet cell data structure with value, formatting, and formula support
+// Version: 1.8.0 - TryGetNumber gives an amount of money too; CompareValue as formulas compare: numbers, texts,
+//                  TRUE and FALSE, empty cells last in either direction
 // Version: 1.7.0 - a typed amount of money ("-1481.11 €", "$1,234.50", "CHF 1'250.-") is a number in a
 //                  currency format, not text (SetValueFromString; SetTypedNumber); custom format codes
 //                  (UltraCanvasSpreadsheetNumberFormat.h, GetFormatColor); GetEditText: a number in full
@@ -21,6 +23,7 @@
 
 #include "UltraCanvasSpreadsheetTypes.h"
 #include "UltraCanvasSpreadsheetNumberFormat.h"
+#include "UltraCanvasSpreadsheetFormulaValues.h"
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -194,6 +197,10 @@ public:
     void SetTime(int hour, int minute, int second);
     void SetDateTime(int year, int month, int day, int hour, int minute, int second);
     void SetDateTime(const DateTimeValue& value);
+    
+    // Set a date, time or both (`kind`: Date, Time, DateTime) as the number it
+    // is stored as: 1.5 is 36 hours, and a date keeps the time a format hides.
+    void SetDateSerial(double serial, CellValueType kind);
     
     // Set currency value
     void SetCurrency(double amount, const std::string& currencyCode = "USD");
@@ -582,6 +589,10 @@ inline std::optional<double> SpreadsheetCell::TryGetNumber() const {
     if (auto* num = std::get_if<double>(&value_)) {
         return *num;
     }
+    // An amount of money is a number too: it counts in every sum.
+    if (auto* money = std::get_if<CurrencyValue>(&value_)) {
+        return money->amount;
+    }
     return std::nullopt;
 }
 
@@ -705,6 +716,11 @@ inline void SpreadsheetCell::SetDateTime(const DateTimeValue& value) {
     formula_.reset();
     ResetArrayState();
     displayDirty_ = true;
+}
+
+inline void SpreadsheetCell::SetDateSerial(double serial, CellValueType kind) {
+    SetDateTime(DateTimeValue(serial));
+    valueType_ = kind;
 }
 
 inline void SpreadsheetCell::SetCurrency(double amount, const std::string& currencyCode) {
@@ -1044,30 +1060,32 @@ inline std::optional<Color> SpreadsheetCell::GetFormatColor() const {
 inline int SpreadsheetCell::CompareValue(const SpreadsheetCell& other, bool ascending, bool caseSensitive) const {
     int result = 0;
     
-    // Empty cells sort last
+    // Empty cells sort last, in either direction
     if (IsEmpty() && other.IsEmpty()) return 0;
-    if (IsEmpty()) return ascending ? 1 : -1;
-    if (other.IsEmpty()) return ascending ? -1 : 1;
+    if (IsEmpty()) return 1;
+    if (other.IsEmpty()) return -1;
     
     // Errors sort after empty
     if (HasError() && other.HasError()) return 0;
     if (HasError()) return ascending ? 1 : -1;
     if (other.HasError()) return ascending ? -1 : 1;
     
-    // Compare by type, then value
-    if (IsNumeric() && other.IsNumeric()) {
-        double a = GetNumber();
-        double b = other.GetNumber();
+    // Numbers (a formula's too) before texts before TRUE and FALSE, as in a
+    // formula's comparison
+    auto rank = [](const SpreadsheetCell& cell) { return cell.TryGetNumber() ? 0 : cell.TryGetBoolean() ? 2 : 1; };
+    const int rankA = rank(*this), rankB = rank(other);
+    if (rankA != rankB) {
+        result = rankA < rankB ? -1 : 1;
+    } else if (rankA == 0) {
+        const double a = GetNumber(), b = other.GetNumber();
         result = (a < b) ? -1 : (a > b) ? 1 : 0;
+    } else if (rankA == 2) {
+        result = static_cast<int>(GetBoolean()) - static_cast<int>(other.GetBoolean());
     } else {
-        // Text comparison
-        std::string a = GetDisplayValue();
-        std::string b = other.GetDisplayValue();
-        if (!caseSensitive) {
-            for (auto& c : a) c = tolower(c);
-            for (auto& c : b) c = tolower(c);
-        }
-        result = a.compare(b);
+        const std::string a = GetDisplayValue(), b = other.GetDisplayValue();
+        result = CompareFormulaTexts(a, b);
+        if (result == 0 && caseSensitive) result = b.compare(a);   // "a" before "A"
+        result = result < 0 ? -1 : result > 0 ? 1 : 0;
     }
     
     return ascending ? result : -result;

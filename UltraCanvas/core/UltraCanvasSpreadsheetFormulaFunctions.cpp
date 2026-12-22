@@ -1,32 +1,42 @@
 // core/UltraCanvasSpreadsheetFormulaFunctions.cpp
-// The Excel-compatible part of the formula function library: lookups
+// The functions of spreadsheet formulas, with Excel's semantics: lookups
 // (VLOOKUP, HLOOKUP, LOOKUP, XLOOKUP, INDEX and MATCH over two dimensions),
 // conditional aggregation (SUMIF(S), COUNTIF(S), AVERAGEIF(S), MAXIFS, MINIFS)
 // with Excel's criteria (">5", "<>x", wildcards), SUMPRODUCT and SUBTOTAL,
 // rounding and number theory, the standard statistics, text functions that
 // count characters rather than bytes, dates and times, the IS* information
-// functions, the newer logical functions (IFNA, IFS, SWITCH, XOR) and the
-// time-value-of-money basics.
+// functions, the logical functions and those of the time value of money.
 //
 // A function receives its value and range arguments in two lists, each range
 // flattened. What a lookup needs besides - the order the arguments were
 // written in and a range's rows and columns - comes from
 // FormulaEvaluator::GetCallArguments(); the CallArgs helper below hides the
 // difference.
+// Every one is checked against LibreOffice's and Excel's results:
+// Tests/Spreadsheet/FormulaReference.tsv.
+// Version: 1.2.0 - all functions in this file, on one set of conversion rules
+//                  (UltraCanvasSpreadsheetFormulaValues.h): an error or a text that is no number in
+//                  an argument is the result, dates and percentages are read from text, criteria too;
+//                  ATAN2's arguments were swapped, TEXT ignored its format, TODAY and NOW gave UTC;
+//                  ROUND, INT, MOD without binary rounding noise; SUBTOTAL leaves out hidden and
+//                  filtered rows and other subtotals; INDEX gives whole rows and columns
 // Version: 1.1.0 - FILTER, SORT, SORTBY, UNIQUE, SEQUENCE, RANDARRAY, TRANSPOSE, XMATCH, LET, LAMBDA,
 //                  MAP, BYROW, BYCOL, REDUCE, SCAN, MAKEARRAY; XLOOKUP returns rows / columns, takes
 //                  match and search modes; NPER, RATE, IPMT, PPMT, CUMIPMT, CUMPRINC, IRR, XIRR,
 //                  XNPV, MIRR, SLN, SYD, DB, DDB, VDB, EFFECT, NOMINAL; ApplyArrayBehaviour
 // Version: 1.0.0
-// Last Modified: 2026-10-09
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetFormula.h"
-#include "UltraCanvasTextUtils.h"
+#include "UltraCanvasSpreadsheetFormulaValues.h"
+#include "UltraCanvasSpreadsheetNumberFormat.h"
+#include "UltraCanvasUtilsUtf8.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <ctime>
 #include <functional>
 #include <map>
 #include <random>
@@ -76,7 +86,7 @@ public:
             for (size_t i = 0; i < values.size(); ++i) order_.push_back({false, i, CellRange()});
             for (size_t i = 0; i < ranges.size(); ++i) {
                 FunctionCallArgument a{true, i, CellRange()};
-                a.range = CellRange(0, 0, static_cast<int>(ranges[i].empty() ? 0 : ranges[i].size() - 1), 0);
+                a.range = a.named = CellRange(0, 0, static_cast<int>(ranges[i].empty() ? 0 : ranges[i].size() - 1), 0);
                 order_.push_back(a);
             }
         }
@@ -84,6 +94,13 @@ public:
 
     size_t Count() const { return order_.size(); }
     bool IsRange(size_t i) const { return i < order_.size() && order_[i].isRange; }
+    // Cells: a range, an array, or a reference to one cell - whose texts and
+    // logical values an aggregate passes over.
+    bool IsCells(size_t i) const { return i < order_.size() && (order_[i].isRange || order_[i].isReference); }
+    // Where a reference points, for SUBTOTAL and SUMIF; nullptr for values.
+    const CellRange* Reference(size_t i) const {
+        return i < order_.size() && order_[i].isReference && order_[i].range.start.row >= 0 ? &order_[i].range : nullptr;
+    }
 
     // The argument as one value; a range gives its first cell.
     FormulaValue Value(size_t i) const {
@@ -94,12 +111,36 @@ public:
         return r.empty() ? FormulaValue::Empty() : r.front();
     }
 
+    // The argument as a number, a text, a condition. An error in it, or a
+    // text that is no number, becomes the function's result - the first one
+    // met - whatever the function makes of the 0 it reads meanwhile.
     double Number(size_t i, double fallback = 0.0) const {
-        return i < order_.size() ? Value(i).ToNumber() : fallback;
+        if (i >= order_.size()) return fallback;
+        double number = 0.0;
+        Note(FormulaValueToNumber(Value(i), number));
+        return number;
+    }
+    // The same from an array argument's element or any other value.
+    double NumberOf(const FormulaValue& v) const {
+        double number = 0.0;
+        Note(FormulaValueToNumber(v, number));
+        return number;
     }
     int Int(size_t i, int fallback = 0) const {
-        return i < order_.size() ? ToInt(Value(i).ToNumber()) : fallback;
+        return i < order_.size() ? ToInt(Number(i)) : fallback;
     }
+    std::string Text(size_t i) const {
+        const FormulaValue v = Value(i);
+        if (v.IsError()) Note(v.GetError());
+        return v.GetText();
+    }
+    bool Truth(size_t i, bool fallback = false) const {
+        if (i >= order_.size()) return fallback;
+        bool truth = false;
+        Note(FormulaValueToTruth(Value(i), truth));
+        return truth;
+    }
+    CellErrorType Failure() const { return failure_; }
 
     // The argument as a grid; a single value is a 1 x 1 grid.
     Grid GetGrid(size_t i) const {
@@ -132,6 +173,19 @@ public:
         return ranges_[a.index];
     }
 
+    // The size of what the formula names: all of A:A, of which only the part
+    // in use is read (Flat, GetGrid).
+    struct Size { int rows = 1; int cols = 1; };
+    Size Named(size_t i) const {
+        if (i >= order_.size() || !order_[i].isRange) return {};
+        return {order_[i].named.RowCount(), order_[i].named.ColCount()};
+    }
+    // The cells named and not read, all of them empty.
+    double Unread(size_t i) const {
+        const Size all = Named(i);
+        return static_cast<double>(all.rows) * all.cols - static_cast<double>(Flat(i).size());
+    }
+
     // The first error among the scalar arguments from `first` on.
     bool ScalarError(size_t first, FormulaValue& error) const {
         for (size_t i = first; i < order_.size(); ++i) {
@@ -145,7 +199,7 @@ public:
 
     // Whether argument i was left out (SEQUENCE(3,,10)) or not given at all.
     bool Omitted(size_t i) const {
-        return i >= order_.size() || (!order_[i].isRange && Value(i).IsEmpty());
+        return i >= order_.size() || (!order_[i].isRange && !order_[i].isReference && Value(i).IsEmpty());
     }
     // The evaluator running the call (to call a LAMBDA argument); may be null.
     FormulaEvaluator* Evaluator() const { return evaluator_; }
@@ -155,6 +209,11 @@ private:
     const Ranges& ranges_;
     FormulaEvaluator* evaluator_ = nullptr;
     std::vector<FunctionCallArgument> order_;
+    mutable CellErrorType failure_ = CellErrorType::NoError;
+
+    void Note(CellErrorType error) const {
+        if (failure_ == CellErrorType::NoError) failure_ = error;
+    }
 };
 
 using Impl = std::function<FormulaValue(const CallArgs&)>;
@@ -175,20 +234,31 @@ void Add(FormulaFunctionLibrary& library, const char* name, int minArgs, int max
         if (count < minArgs || (maxArgs >= 0 && count > maxArgs)) {
             return Err(CellErrorType::ValueError);
         }
-        return impl(args);
+        FormulaValue result = impl(args);
+        return args.Failure() == CellErrorType::NoError ? result : Err(args.Failure());
+    };
+    library.RegisterFunction(def);
+}
+
+// Says which arguments of a function that takes ranges are single values
+// (FunctionDefinition::singleValue): each of `positions`, or, with `every`,
+// every second one from `positions` on (the criteria of COUNTIFS).
+void SingleValues(FormulaFunctionLibrary& library, const char* name, std::vector<size_t> positions, bool every = false) {
+    const FunctionDefinition* found = library.GetFunction(name);
+    if (!found) return;
+    FunctionDefinition def = *found;
+    def.singleValue = [positions, every](size_t i) {
+        for (size_t p : positions) {
+            if (i == p || (every && i > p && (i - p) % 2 == 0)) return true;
+        }
+        return false;
     };
     library.RegisterFunction(def);
 }
 
 // ===== TEXT HELPERS (UTF-8 aware) =====
 
-std::string Lower(const std::string& s) {
-    std::string out = s;
-    for (char& c : out) {
-        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-    }
-    return out;
-}
+std::string Lower(const std::string& s) { return FormulaLowerText(s); }
 
 // Byte offset of every character start, plus the end.
 std::vector<size_t> CharOffsets(const std::string& s) {
@@ -242,7 +312,7 @@ uint32_t FirstCodePoint(const std::string& s) {
 }
 
 // Excel's wildcards: * any run, ? one character, ~ escapes the next.
-// Case-insensitive (ASCII), character-wise over UTF-8.
+// Without regard to case, character-wise over UTF-8.
 bool WildcardMatch(const std::string& pattern, const std::string& text) {
     const std::string p = Lower(pattern), t = Lower(text);
     const std::vector<size_t> po = CharOffsets(p), to = CharOffsets(t);
@@ -273,117 +343,116 @@ bool HasWildcard(const std::string& s) { return s.find_first_of("*?~") != std::s
 
 // ===== COMPARISON AND CRITERIA =====
 
-// Excel's ordering across types: numbers < text < booleans; text compares
-// without regard to case. Returns <0, 0, >0. Empty counts as 0 / "".
-int CompareValues(const FormulaValue& a, const FormulaValue& b) {
-    auto rank = [](const FormulaValue& v) {
-        if (v.IsNumber() || v.IsEmpty()) return 0;
-        if (v.IsText()) return 1;
-        if (v.IsBoolean()) return 2;
-        return 3;
-    };
-    const int ra = rank(a), rb = rank(b);
-    if (ra != rb) return ra < rb ? -1 : 1;
-    if (ra == 0) {
-        const double x = a.IsEmpty() ? 0.0 : a.GetNumber(), y = b.IsEmpty() ? 0.0 : b.GetNumber();
-        return x < y ? -1 : x > y ? 1 : 0;
-    }
-    if (ra == 1) {
-        const int c = Lower(a.GetText()).compare(Lower(b.GetText()));
-        return c < 0 ? -1 : c > 0 ? 1 : 0;
-    }
-    if (ra == 2) return static_cast<int>(a.GetBoolean()) - static_cast<int>(b.GetBoolean());
-    return 0;
-}
-
 bool SameValue(const FormulaValue& lookup, const FormulaValue& cell, bool wildcards) {
     if (lookup.IsText() && cell.IsText()) {
         if (wildcards && HasWildcard(lookup.GetText())) return WildcardMatch(lookup.GetText(), cell.GetText());
         return Lower(lookup.GetText()) == Lower(cell.GetText());
     }
-    if (lookup.IsNumber() && cell.IsNumber()) return lookup.GetNumber() == cell.GetNumber();
+    // An empty lookup value (a reference to an empty cell) looks for 0.
+    if (lookup.IsEmpty() && cell.IsNumber()) return cell.GetNumber() == 0.0;
+    if (lookup.IsNumber() && cell.IsNumber()) return FormulaNumbersEqual(lookup.GetNumber(), cell.GetNumber());
     if (lookup.IsBoolean() && cell.IsBoolean()) return lookup.GetBoolean() == cell.GetBoolean();
     return false;
 }
 
+// Values a sorted lookup can compare: of one kind.
+bool Comparable(const FormulaValue& lookup, const FormulaValue& cell) {
+    return ((lookup.IsNumber() || lookup.IsEmpty()) && cell.IsNumber()) || (lookup.IsText() && cell.IsText()) ||
+           (lookup.IsBoolean() && cell.IsBoolean());
+}
+
 // One criterion of SUMIF / COUNTIF and their kin: 5, ">5", "<>apple",
-// "a*", "=" (empty), "<>" (not empty).
+// ">2024-01-31", "a*", "" (empty or an empty text), "=" (empty), "<>" (not
+// empty). A reference to an empty cell stands for 0.
 class Criterion {
 public:
     explicit Criterion(const FormulaValue& c) {
-        if (c.IsNumber()) { kind_ = Kind::Number; op_ = "="; number_ = c.GetNumber(); return; }
-        if (c.IsBoolean()) { kind_ = Kind::Boolean; op_ = "="; boolean_ = c.GetBoolean(); return; }
+        op_ = "=";
+        if (c.IsNumber() || c.IsEmpty()) { kind_ = Kind::Number; number_ = c.GetNumber(); return; }
+        if (c.IsBoolean()) { kind_ = Kind::Boolean; boolean_ = c.GetBoolean(); return; }
         if (c.IsError()) { kind_ = Kind::Error; error_ = c.GetError(); return; }
         std::string s = c.GetText();
+        bool written = false;
         for (const char* op : {"<=", ">=", "<>", "<", ">", "="}) {
             const size_t n = std::char_traits<char>::length(op);
-            if (s.compare(0, n, op) == 0) { op_ = op; s = s.substr(n); break; }
+            if (s.compare(0, n, op) == 0) { op_ = op; s = s.substr(n); written = true; break; }
         }
-        if (op_.empty()) op_ = "=";
-        double v = 0.0;
-        const char* first = s.c_str();
-        const char* last = first + s.size();
-        if (!s.empty() && ParseFloatClassic(first, last, v) == last) {
+        if (s.empty()) {
+            kind_ = written ? Kind::Blank : Kind::Text;
+            return;
+        }
+        const std::string word = Lower(s);
+        if (FormulaTextNumber(s, number_)) {
             kind_ = Kind::Number;
-            number_ = v;
-        } else if (Lower(s) == "true" || Lower(s) == "false") {
+        } else if (word == "true" || word == "false") {
             kind_ = Kind::Boolean;
-            boolean_ = Lower(s) == "true";
+            boolean_ = word == "true";
+        } else if (s[0] == '#' && ErrorOfText(word, error_)) {
+            kind_ = Kind::Error;
         } else {
             kind_ = Kind::Text;
             text_ = s;
+            lower_ = word;
+            wildcards_ = HasWildcard(s);
         }
     }
 
     bool Matches(const FormulaValue& v) const {
+        const bool unequal = op_ == "<>";
         switch (kind_) {
+            case Kind::Blank:   // "=" is only an empty cell, "<>" any other
+                return unequal ? !v.IsEmpty() : op_ == "=" && v.IsEmpty();
             case Kind::Error:
-                return v.IsError() && v.GetError() == error_;
+                if (op_ != "=" && !unequal) return false;
+                return (v.IsError() && v.GetError() == error_) != unequal;
             case Kind::Boolean:
-                if (!v.IsBoolean()) return op_ == "<>";
+                if (!v.IsBoolean()) return unequal;
                 return Compare(static_cast<int>(v.GetBoolean()) - static_cast<int>(boolean_));
             case Kind::Number: {
                 double n = 0.0;
                 if (v.IsNumber()) {
                     n = v.GetNumber();
                 } else if (v.IsText()) {
-                    // "5" in a cell matches the criterion 5 for = and <>.
-                    const std::string t = v.GetText();
-                    const char* first = t.c_str();
-                    const char* last = first + t.size();
-                    if (t.empty() || ParseFloatClassic(first, last, n) != last) return op_ == "<>";
-                    if (op_ != "=" && op_ != "<>") return false;
+                    // "5" in a cell is the criterion 5 for = and <>.
+                    if (!FormulaTextNumber(v.GetText(), n)) return unequal;
+                    if (op_ != "=" && !unequal) return false;
                 } else {
-                    return op_ == "<>";
+                    return unequal;
                 }
-                return Compare(n < number_ ? -1 : n > number_ ? 1 : 0);
+                return Compare(FormulaNumbersEqual(n, number_) ? 0 : n < number_ ? -1 : 1);
             }
             case Kind::Text: {
-                if (text_.empty()) {
-                    const bool empty = v.IsEmpty() || (v.IsText() && v.GetText().empty());
-                    return op_ == "<>" ? !empty : op_ == "=" ? empty : false;
+                if (text_.empty()) return v.IsEmpty() || (v.IsText() && v.GetText().empty());
+                if (!v.IsText()) return unequal;
+                if (op_ == "=" || unequal) {
+                    const bool same = wildcards_ ? WildcardMatch(text_, v.GetText()) : lower_ == Lower(v.GetText());
+                    return same != unequal;
                 }
-                if (!v.IsText()) return op_ == "<>";
-                if (op_ == "=" || op_ == "<>") {
-                    const bool same = HasWildcard(text_) ? WildcardMatch(text_, v.GetText())
-                                                         : Lower(text_) == Lower(v.GetText());
-                    return op_ == "=" ? same : !same;
-                }
-                const int c = Lower(v.GetText()).compare(Lower(text_));
-                return Compare(c < 0 ? -1 : c > 0 ? 1 : 0);
+                return Compare(CompareFormulaTexts(v.GetText(), text_));
             }
         }
         return false;
     }
 
 private:
-    enum class Kind { Number, Text, Boolean, Error };
+    enum class Kind { Number, Text, Boolean, Error, Blank };
     Kind kind_ = Kind::Text;
     std::string op_;
     double number_ = 0.0;
     bool boolean_ = false;
     std::string text_;
+    std::string lower_;
+    bool wildcards_ = false;
     CellErrorType error_ = CellErrorType::NoError;
+
+    static bool ErrorOfText(const std::string& lower, CellErrorType& error) {
+        for (CellErrorType e : {CellErrorType::DivisionByZero, CellErrorType::ValueError, CellErrorType::ReferenceError,
+                                CellErrorType::NameError, CellErrorType::NumError, CellErrorType::NullError,
+                                CellErrorType::NAError, CellErrorType::Spill, CellErrorType::Calc}) {
+            if (Lower(CellErrorToString(e)) == lower) { error = e; return true; }
+        }
+        return false;
+    }
 
     bool Compare(int c) const {
         if (op_ == "=") return c == 0;
@@ -398,15 +467,17 @@ private:
 // The cells of `target` whose counterparts in every (range, criterion) pair
 // match; the pairs start at argument `first`. False (with #VALUE!) when the
 // ranges differ in size.
-bool CriteriaMask(const CallArgs& a, size_t first, size_t cells, std::vector<bool>& mask,
+bool CriteriaMask(const CallArgs& a, size_t first, const Grid& target, std::vector<bool>& mask,
                   FormulaValue& error) {
+    const size_t cells = target.cells.size();
     mask.assign(cells, true);
     for (size_t i = first; i + 1 < a.Count(); i += 2) {
-        const Values range = a.Flat(i);
-        if (range.size() != cells) {
+        const Grid grid = a.GetGrid(i);
+        if (grid.rows != target.rows || grid.cols != target.cols) {
             error = Err(CellErrorType::ValueError);
             return false;
         }
+        const Values& range = grid.cells;
         const Criterion criterion(a.Value(i + 1));
         for (size_t k = 0; k < cells; ++k) {
             if (mask[k] && !criterion.Matches(range[k])) mask[k] = false;
@@ -417,60 +488,45 @@ bool CriteriaMask(const CallArgs& a, size_t first, size_t cells, std::vector<boo
 
 // ===== NUMBERS =====
 
-// Numbers to aggregate: from ranges only real numbers; a value written
-// directly counts when it reads as a number (TRUE = 1, "5" = 5).
+// Numbers to aggregate: from cells and arrays only real numbers; a value
+// written directly counts as the number it reads as (TRUE = 1, "5" = 5, an
+// argument left out 0), and is #VALUE! when it reads as none.
 bool CollectNumbers(const CallArgs& a, size_t first, std::vector<double>& out, FormulaValue& error) {
     for (size_t i = first; i < a.Count(); ++i) {
-        if (a.IsRange(i)) {
+        if (a.IsCells(i)) {
             for (const FormulaValue& v : a.Flat(i)) {
                 if (v.IsError()) { error = v; return false; }
                 if (v.IsNumber()) out.push_back(v.GetNumber());
             }
-        } else {
-            const FormulaValue v = a.Value(i);
-            if (v.IsError()) { error = v; return false; }
-            if (v.IsEmpty()) continue;
-            if (v.IsNumber() || v.IsBoolean()) {
-                out.push_back(v.ToNumber());
-            } else {
-                double n = 0.0;
-                const std::string t = v.GetText();
-                const char* f = t.c_str();
-                if (t.empty() || ParseFloatClassic(f, f + t.size(), n) != f + t.size()) {
-                    error = Err(CellErrorType::ValueError);
-                    return false;
-                }
-                out.push_back(n);
-            }
+            continue;
         }
+        double n = 0.0;
+        const CellErrorType wrong = FormulaValueToNumber(a.Value(i), n);
+        if (wrong != CellErrorType::NoError) { error = Err(wrong); return false; }
+        out.push_back(n);
     }
     return true;
 }
 
-double RoundTo(double v, int digits, int mode) {   // mode: 0 nearest, 1 up (away), -1 down (toward 0)
-    const double m = std::pow(10.0, digits);
-    // Counter the binary representation (2.675 is 2.67499999...): the scaled
-    // value is first rounded to 12 significant decimals.
-    double scaled = v * m;
-    const double magnitude = std::fabs(scaled);
-    if (magnitude > 0 && magnitude < 1e15) {
-        const double guard = std::pow(10.0, 12 - static_cast<int>(std::floor(std::log10(magnitude))) - 1);
-        scaled = std::round(scaled * guard) / guard;
-    }
-    double r;
-    if (mode == 0) r = std::round(scaled);
-    else if (mode > 0) r = scaled < 0 ? -std::ceil(-scaled) : std::ceil(scaled);
-    else r = std::trunc(scaled);
-    return r / m;
+double SumOf(const std::vector<double>& v) {
+    FormulaSum sum;
+    for (double x : v) sum.Add(x);
+    return sum.Result();
 }
 
+// Down to a whole number, 2.9999999999999996 being 3.
+double WholeDown(double v) { return std::floor(FormulaCleanNumber(v)); }
+
 double Variance(const std::vector<double>& v, bool sample) {
-    double mean = 0.0;
-    for (double x : v) mean += x;
-    mean /= static_cast<double>(v.size());
-    double s = 0.0;
-    for (double x : v) s += (x - mean) * (x - mean);
-    return s / static_cast<double>(sample ? v.size() - 1 : v.size());
+    const double mean = SumOf(v) / static_cast<double>(v.size());
+    // The deviations' own sum takes back what rounding the mean left.
+    double squares = 0.0, rest = 0.0;
+    for (double x : v) {
+        squares += (x - mean) * (x - mean);
+        rest += x - mean;
+    }
+    squares -= rest * rest / static_cast<double>(v.size());
+    return std::max(0.0, squares) / static_cast<double>(sample ? v.size() - 1 : v.size());
 }
 
 double Percentile(std::vector<double> v, double k) {
@@ -527,10 +583,8 @@ int FindInLine(const FormulaValue& lookup, const Values& line, int matchType) {
     for (size_t i = 0; i < line.size(); ++i) {
         const FormulaValue& v = line[i];
         if (v.IsEmpty() || v.IsError()) continue;
-        const bool comparable = (v.IsNumber() && lookup.IsNumber()) || (v.IsText() && lookup.IsText()) ||
-                                (v.IsBoolean() && lookup.IsBoolean());
-        if (!comparable) continue;
-        const int c = CompareValues(v, lookup);
+        if (!Comparable(lookup, v)) continue;
+        const int c = CompareFormulaValues(v, lookup);
         if (matchType > 0) {
             if (c <= 0) best = static_cast<int>(i);
             else break;   // ascending: nothing later is smaller
@@ -573,14 +627,12 @@ int XFind(const FormulaValue& lookup, const Values& line, int matchMode, int sea
         const FormulaValue& v = line[static_cast<size_t>(i)];
         if (SameValue(lookup, v, matchMode == 2)) return i;
         if (matchMode != 1 && matchMode != -1) continue;
-        const bool comparable = (v.IsNumber() && lookup.IsNumber()) || (v.IsText() && lookup.IsText()) ||
-                                (v.IsBoolean() && lookup.IsBoolean());
-        if (!comparable) continue;
-        const int c = CompareValues(v, lookup);
+        if (!Comparable(lookup, v)) continue;
+        const int c = CompareFormulaValues(v, lookup);
         if ((matchMode == -1 && c > 0) || (matchMode == 1 && c < 0)) continue;
         if (best < 0) { best = i; continue; }
         // The closest; of equally close ones the first met.
-        const int closer = CompareValues(v, line[static_cast<size_t>(best)]);
+        const int closer = CompareFormulaValues(v, line[static_cast<size_t>(best)]);
         if ((matchMode == -1 && closer > 0) || (matchMode == 1 && closer < 0)) best = i;
     }
     return best;
@@ -596,7 +648,8 @@ void RegisterLookups(FormulaFunctionLibrary& lib) {
             const FormulaValue lookup = a.Value(0);
             const Grid table = a.GetGrid(1);
             const int index = a.Int(2);
-            const bool approximate = a.Count() > 3 ? a.Value(3).ToNumber() != 0.0 : true;
+            const bool approximate = a.Truth(3, true);
+            if (a.Failure() != CellErrorType::NoError) return Err(a.Failure());
             if (index < 1) return Err(CellErrorType::ValueError);
             if (table.Empty()) return Err(CellErrorType::NAError);
             if (index > (vertical ? table.cols : table.rows)) return Err(CellErrorType::ReferenceError);
@@ -697,25 +750,30 @@ void RegisterLookups(FormulaFunctionLibrary& lib) {
             const Grid g = a.GetGrid(0);
             if (g.Empty()) return Err(CellErrorType::ReferenceError);
             int row = a.Int(1);
-            int col = a.Count() > 2 ? a.Int(2) : 0;
+            int col = a.Int(2, 0);
             // One row or one column: the single index walks along it.
-            if (a.Count() == 2) {
-                if (g.rows == 1) { col = row; row = 1; }
-                else if (g.cols == 1) col = 1;
+            if (a.Count() == 2 && g.rows == 1) { col = row; row = 1; }
+            if (row < 0 || col < 0) return Err(CellErrorType::ValueError);
+            if (row > g.rows || col > g.cols) {
+                // In A:A below the last cell in use: an empty cell.
+                const CallArgs::Size named = a.Named(0);
+                return row <= named.rows && col <= named.cols ? FormulaValue::Empty() : Err(CellErrorType::ReferenceError);
             }
-            if (row == 0 && g.rows == 1) row = 1;
-            if (col == 0 && g.cols == 1) col = 1;
-            if (row < 1 || col < 1) return Err(CellErrorType::ValueError);
-            if (row > g.rows || col > g.cols) return Err(CellErrorType::ReferenceError);
-            return g.At(row - 1, col - 1);
+            // 0 is all of them: a whole row, a whole column, the whole range.
+            if (row > 0 && col > 0) return g.At(row - 1, col - 1);
+            if (row > 0) return FormulaValue::Array(1, g.cols, Row(g, row - 1));
+            if (col > 0) return FormulaValue::Array(g.rows, 1, Column(g, col - 1));
+            return GridValue(g);
         });
 
     Add(lib, "MATCH", 2, 3, "Lookup", "Position of a value in a row or column",
         [](const CallArgs& a) -> FormulaValue {
             FormulaValue error;
             if (a.ScalarError(0, error)) return error;
-            const Values line = a.Flat(1);
-            const int type = a.Count() > 2 ? a.Int(2) : 1;
+            const Grid keys = a.GetGrid(1);
+            if (keys.rows != 1 && keys.cols != 1) return Err(CellErrorType::NAError);   // not a row or a column
+            const Values& line = keys.cells;
+            const double type = a.Number(2, 1.0);
             const int pos = FindInLine(a.Value(0), line, type > 0 ? 1 : type < 0 ? -1 : 0);
             if (pos < 0) return Err(CellErrorType::NAError);
             return Num(pos + 1);
@@ -723,37 +781,45 @@ void RegisterLookups(FormulaFunctionLibrary& lib) {
 
     Add(lib, "CHOOSE", 2, 255, "Lookup", "The n-th of a list of values",
         [](const CallArgs& a) -> FormulaValue {
-            const FormulaValue index = a.Value(0);
-            if (index.IsError()) return index;
-            const int n = ToInt(index.ToNumber());
+            const int n = a.Int(0);
             if (n < 1 || static_cast<size_t>(n) >= a.Count()) return Err(CellErrorType::ValueError);
             return a.Value(static_cast<size_t>(n));
         });
 
     Add(lib, "ROWS", 1, 1, "Lookup", "Number of rows in a range",
-        [](const CallArgs& a) -> FormulaValue { return Num(a.GetGrid(0).rows); });
+        [](const CallArgs& a) -> FormulaValue { return Num(a.Named(0).rows); });
     Add(lib, "COLUMNS", 1, 1, "Lookup", "Number of columns in a range",
-        [](const CallArgs& a) -> FormulaValue { return Num(a.GetGrid(0).cols); });
+        [](const CallArgs& a) -> FormulaValue { return Num(a.Named(0).cols); });
 }
 
 void RegisterConditional(FormulaFunctionLibrary& lib) {
     // SUMIF(range, criterion, [sum_range]) and AVERAGEIF(...).
     auto sumIf = [](bool average) {
         return [average](const CallArgs& a) -> FormulaValue {
-            const Values range = a.Flat(0);
+            const Grid grid = a.GetGrid(0);
+            const Values& range = grid.cells;
             const Criterion criterion(a.Value(1));
-            const Values target = a.Count() > 2 ? a.Flat(2) : range;
-            double sum = 0.0;
+            Values target = a.Count() > 2 ? a.Flat(2) : range;
+            // The cells to add take the size of the first range, from their
+            // top left on, however many are given.
+            if (const CellRange* given = a.Count() > 2 ? a.Reference(2) : nullptr;
+                given && a.Evaluator() && target.size() != range.size()) {
+                CellRange all = *given;
+                all.end.row = all.start.row + grid.rows - 1;
+                all.end.col = all.start.col + grid.cols - 1;
+                target = a.Evaluator()->FlattenRange(all);
+            }
+            FormulaSum sum;
             int count = 0;
             for (size_t k = 0; k < range.size() && k < target.size(); ++k) {
                 if (!criterion.Matches(range[k])) continue;
                 if (target[k].IsError()) return target[k];
                 if (!target[k].IsNumber()) continue;
-                sum += target[k].GetNumber();
+                sum.Add(target[k].GetNumber());
                 ++count;
             }
-            if (average) return count ? Num(sum / count) : Err(CellErrorType::DivisionByZero);
-            return Num(sum);
+            if (average) return count ? Num(sum.Result() / count) : Err(CellErrorType::DivisionByZero);
+            return Num(sum.Result());
         };
     };
     Add(lib, "SUMIF", 2, 3, "Math", "Sum of the cells that meet a criterion", sumIf(false));
@@ -762,7 +828,7 @@ void RegisterConditional(FormulaFunctionLibrary& lib) {
     Add(lib, "COUNTIF", 2, 2, "Statistical", "Number of cells that meet a criterion",
         [](const CallArgs& a) -> FormulaValue {
             const Criterion criterion(a.Value(1));
-            int count = 0;
+            double count = criterion.Matches(FormulaValue::Empty()) ? a.Unread(0) : 0;
             for (const FormulaValue& v : a.Flat(0)) {
                 if (criterion.Matches(v)) ++count;
             }
@@ -774,7 +840,7 @@ void RegisterConditional(FormulaFunctionLibrary& lib) {
             if (a.Count() % 2 != 0) return Err(CellErrorType::ValueError);
             std::vector<bool> mask;
             FormulaValue error;
-            if (!CriteriaMask(a, 0, a.Flat(0).size(), mask, error)) return error;
+            if (!CriteriaMask(a, 0, a.GetGrid(0), mask, error)) return error;
             return Num(static_cast<double>(std::count(mask.begin(), mask.end(), true)));
         });
 
@@ -782,11 +848,13 @@ void RegisterConditional(FormulaFunctionLibrary& lib) {
     auto ifs = [](int kind) {   // 0 sum, 1 average, 2 max, 3 min
         return [kind](const CallArgs& a) -> FormulaValue {
             if (a.Count() % 2 == 0) return Err(CellErrorType::ValueError);
-            const Values target = a.Flat(0);
+            const Grid grid = a.GetGrid(0);
+            const Values& target = grid.cells;
             std::vector<bool> mask;
             FormulaValue error;
-            if (!CriteriaMask(a, 1, target.size(), mask, error)) return error;
+            if (!CriteriaMask(a, 1, grid, mask, error)) return error;
             double acc = kind == 2 ? -INFINITY : kind == 3 ? INFINITY : 0.0;
+            FormulaSum sum;
             int count = 0;
             for (size_t k = 0; k < target.size(); ++k) {
                 if (!mask[k]) continue;
@@ -795,12 +863,12 @@ void RegisterConditional(FormulaFunctionLibrary& lib) {
                 const double v = target[k].GetNumber();
                 if (kind == 2) acc = std::max(acc, v);
                 else if (kind == 3) acc = std::min(acc, v);
-                else acc += v;
+                else sum.Add(v);
                 ++count;
             }
-            if (kind == 1) return count ? Num(acc / count) : Err(CellErrorType::DivisionByZero);
+            if (kind == 1) return count ? Num(sum.Result() / count) : Err(CellErrorType::DivisionByZero);
             if (kind >= 2) return Num(count ? acc : 0.0);
-            return Num(acc);
+            return Num(sum.Result());
         };
     };
     Add(lib, "SUMIFS", 3, 255, "Math", "Sum of the cells that meet every criterion", ifs(0));
@@ -810,7 +878,7 @@ void RegisterConditional(FormulaFunctionLibrary& lib) {
 
     Add(lib, "COUNTBLANK", 1, 1, "Statistical", "Number of empty cells",
         [](const CallArgs& a) -> FormulaValue {
-            int count = 0;
+            double count = a.Unread(0);
             for (const FormulaValue& v : a.Flat(0)) {
                 if (v.IsEmpty() || (v.IsText() && v.GetText().empty())) ++count;
             }
@@ -819,39 +887,51 @@ void RegisterConditional(FormulaFunctionLibrary& lib) {
 
     Add(lib, "SUMPRODUCT", 1, 255, "Math", "Sum of the products of corresponding cells",
         [](const CallArgs& a) -> FormulaValue {
-            std::vector<Values> arrays;
-            for (size_t i = 0; i < a.Count(); ++i) arrays.push_back(a.Flat(i));
-            const size_t n = arrays.front().size();
-            for (const Values& arr : arrays) {
-                if (arr.size() != n) return Err(CellErrorType::ValueError);
+            std::vector<Grid> arrays;
+            for (size_t i = 0; i < a.Count(); ++i) arrays.push_back(a.GetGrid(i));
+            const Grid& shape = arrays.front();
+            for (const Grid& g : arrays) {
+                if (g.rows != shape.rows || g.cols != shape.cols) return Err(CellErrorType::ValueError);
             }
-            double sum = 0.0;
-            for (size_t k = 0; k < n; ++k) {
+            FormulaSum sum;
+            for (size_t k = 0; k < shape.cells.size(); ++k) {
                 double product = 1.0;
-                for (const Values& arr : arrays) {
-                    if (arr[k].IsError()) return arr[k];
-                    product *= arr[k].IsNumber() ? arr[k].GetNumber() : 0.0;
+                for (const Grid& g : arrays) {
+                    const FormulaValue& v = g.cells[k];
+                    if (v.IsError()) return v;
+                    product *= v.IsNumber() ? v.GetNumber() : 0.0;
                 }
-                sum += product;
+                sum.Add(product);
             }
-            return Num(sum);
+            return Num(sum.Result());
         });
 
     Add(lib, "SUBTOTAL", 2, 255, "Math", "AVERAGE, COUNT, SUM, ... of ranges by function number",
         [](const CallArgs& a) -> FormulaValue {
             int fn = a.Int(0);
-            if (fn > 100) fn -= 100;   // 101-111: the same, ignoring hidden rows
+            // 1-11 leave out the rows a filter hides, 101-111 all hidden rows.
+            const bool visibleOnly = fn > 100;
+            if (visibleOnly) fn -= 100;
             std::vector<double> nums;
             int countA = 0;
             for (size_t i = 1; i < a.Count(); ++i) {
-                for (const FormulaValue& v : a.Flat(i)) {
-                    if (v.IsError()) return v;
-                    if (v.IsNumber()) nums.push_back(v.GetNumber());
+                const Values values = a.Flat(i);
+                const CellRange* at = a.Reference(i);
+                const int cols = at ? at->end.col - at->start.col + 1 : 1;
+                for (size_t k = 0; k < values.size(); ++k) {
+                    if (at && a.Evaluator()) {
+                        CellAddress cell(at->start.row + static_cast<int>(k) / cols,
+                                         at->start.col + static_cast<int>(k) % cols);
+                        cell.sheetName = at->start.sheetName;
+                        if (a.Evaluator()->IsLeftOutOfSubtotal(cell, visibleOnly)) continue;
+                    }
+                    const FormulaValue& v = values[k];
                     if (!v.IsEmpty()) ++countA;
+                    if (v.IsError() && fn != 2 && fn != 3) return v;   // COUNT and COUNTA pass over errors
+                    if (v.IsNumber()) nums.push_back(v.GetNumber());
                 }
             }
-            double sum = 0.0;
-            for (double v : nums) sum += v;
+            const double sum = SumOf(nums);
             switch (fn) {
                 case 1: return nums.empty() ? Err(CellErrorType::DivisionByZero) : Num(sum / nums.size());
                 case 2: return Num(static_cast<double>(nums.size()));
@@ -874,57 +954,137 @@ void RegisterConditional(FormulaFunctionLibrary& lib) {
 }
 
 void RegisterMath(FormulaFunctionLibrary& lib) {
-    auto rounding = [](int mode) {
-        return [mode](const CallArgs& a) -> FormulaValue {
-            FormulaValue error;
-            if (a.ScalarError(0, error)) return error;
-            const int digits = a.Count() > 1 ? std::clamp(a.Int(1), -308, 308) : 0;
-            return Num(RoundTo(a.Number(0), digits, mode));
+    // A function of one number; #NUM! outside [lo, hi].
+    auto unary = [](double (*fn)(double), double lo, double hi) {
+        return [fn, lo, hi](const CallArgs& a) -> FormulaValue {
+            const double x = a.Number(0);
+            if (x < lo || x > hi) return Err(CellErrorType::NumError);
+            return Num(fn(x));
         };
     };
-    Add(lib, "ROUNDUP", 2, 2, "Math", "Round away from zero", rounding(1));
-    Add(lib, "ROUNDDOWN", 2, 2, "Math", "Round toward zero", rounding(-1));
-    Add(lib, "TRUNC", 1, 2, "Math", "Cut off the decimals", rounding(-1));
+    const double inf = INFINITY;
+    constexpr double kPi = 3.14159265358979323846;
+
+    Add(lib, "SUM", 1, -1, "Math", "Sum of numbers", [](const CallArgs& a) -> FormulaValue {
+        std::vector<double> v;
+        FormulaValue error;
+        if (!CollectNumbers(a, 0, v, error)) return error;
+        return Num(SumOf(v));
+    });
+    Add(lib, "ABS", 1, 1, "Math", "Absolute value", unary([](double x) { return std::fabs(x); }, -inf, inf));
+    Add(lib, "SQRT", 1, 1, "Math", "Square root", unary([](double x) { return std::sqrt(x); }, 0, inf));
+    Add(lib, "EXP", 1, 1, "Math", "e^x", unary([](double x) { return std::exp(x); }, -inf, inf));
+    Add(lib, "INT", 1, 1, "Math", "Integer part", unary([](double x) { return WholeDown(x); }, -inf, inf));
+    Add(lib, "SIN", 1, 1, "Math", "Sine", unary([](double x) { return std::sin(x); }, -inf, inf));
+    Add(lib, "COS", 1, 1, "Math", "Cosine", unary([](double x) { return std::cos(x); }, -inf, inf));
+    Add(lib, "TAN", 1, 1, "Math", "Tangent", unary([](double x) { return std::tan(x); }, -inf, inf));
+    Add(lib, "PI", 0, 0, "Math", "Pi constant", [](const CallArgs&) -> FormulaValue { return Num(kPi); });
+    Add(lib, "RAND", 0, 0, "Math", "Random number 0-1", [](const CallArgs&) -> FormulaValue {
+        thread_local std::mt19937_64 engine{std::random_device{}()};
+        return Num(std::uniform_real_distribution<double>(0.0, 1.0)(engine));
+    }, true);
+    Add(lib, "POWER", 2, 2, "Math", "Power", [](const CallArgs& a) -> FormulaValue {
+        const double x = a.Number(0), y = a.Number(1);
+        if (x == 0 && y < 0) return Err(CellErrorType::DivisionByZero);
+        if (x == 0 && y == 0) return Err(CellErrorType::NumError);
+        return Num(std::pow(x, y));
+    });
+    // ATAN2(x_num, y_num): the x coordinate first, unlike C's atan2.
+    Add(lib, "ATAN2", 2, 2, "Math", "Arctangent of x,y", [](const CallArgs& a) -> FormulaValue {
+        const double x = a.Number(0), y = a.Number(1);
+        if (x == 0 && y == 0) return Err(CellErrorType::DivisionByZero);
+        return Num(std::atan2(y, x));
+    });
+    Add(lib, "LN", 1, 1, "Math", "Natural log", [](const CallArgs& a) -> FormulaValue {
+        const double x = a.Number(0);
+        return x > 0 ? Num(std::log(x)) : Err(CellErrorType::NumError);
+    });
+    Add(lib, "LOG10", 1, 1, "Math", "Base-10 logarithm", [](const CallArgs& a) -> FormulaValue {
+        const double x = a.Number(0);
+        return x > 0 ? Num(std::log10(x)) : Err(CellErrorType::NumError);
+    });
+    Add(lib, "LOG", 1, 2, "Math", "Logarithm", [](const CallArgs& a) -> FormulaValue {
+        const double x = a.Number(0), base = a.Number(1, 10.0);
+        if (x <= 0 || base <= 0) return Err(CellErrorType::NumError);
+        if (base == 1) return Err(CellErrorType::DivisionByZero);
+        // The bases with a function of their own are exact: LOG(1000) is 3.
+        if (base == 10) return Num(std::log10(x));
+        if (base == 2) return Num(std::log2(x));
+        return Num(std::log(x) / std::log(base));
+    });
+    Add(lib, "MOD", 2, 2, "Math", "Modulo", [](const CallArgs& a) -> FormulaValue {
+        const double n = a.Number(0), d = a.Number(1);
+        if (d == 0) return Err(CellErrorType::DivisionByZero);
+        // The remainder has the divisor's sign: MOD(-1, 3) is 2.
+        double r = std::fmod(n, d);
+        if (r != 0 && (r < 0) != (d < 0)) r += d;
+        // A remainder within the noise of the number is none: MOD(1, 0.1).
+        if (n != std::floor(n) || d != std::floor(d)) {
+            const double noise = std::fabs(n) * 1e-14;
+            if (std::fabs(r) < noise || std::fabs(d - r) < noise) r = 0;
+        }
+        return Num(r);
+    });
+
+    auto rounding = [](FormulaRounding mode) {
+        return [mode](const CallArgs& a) -> FormulaValue {
+            const double x = a.Number(0);
+            return Num(FormulaRoundNumber(x, a.Int(1, 0), mode));
+        };
+    };
+    Add(lib, "ROUND", 2, 2, "Math", "Round", rounding(FormulaRounding::Nearest));
+    Add(lib, "ROUNDUP", 2, 2, "Math", "Round away from zero", rounding(FormulaRounding::AwayFromZero));
+    Add(lib, "ROUNDDOWN", 2, 2, "Math", "Round toward zero", rounding(FormulaRounding::TowardZero));
+    Add(lib, "TRUNC", 1, 2, "Math", "Cut off the decimals", rounding(FormulaRounding::TowardZero));
 
     auto multiple = [](int mode) {   // 1 ceiling, -1 floor, 0 nearest (MROUND)
         return [mode](const CallArgs& a) -> FormulaValue {
-            FormulaValue error;
-            if (a.ScalarError(0, error)) return error;
             const double n = a.Number(0);
-            const double sig = a.Count() > 1 ? a.Number(1) : 1.0;
+            const double sig = a.Number(1, 1.0);
+            if (n == 0) return Num(0);
             if (sig == 0) return mode < 0 ? Err(CellErrorType::DivisionByZero) : Num(0);
             if (n > 0 && sig < 0) return Err(CellErrorType::NumError);
             if (mode == 0 && n < 0 && sig > 0) return Err(CellErrorType::NumError);
-            const double q = n / sig;
-            const double guarded = std::round(q * 1e9) / 1e9;   // 0.3/0.1 is 2.9999999
-            const double k = mode > 0 ? std::ceil(guarded) : mode < 0 ? std::floor(guarded)
-                                                                     : std::round(guarded);
-            return Num(k * sig);
+            const double q = FormulaCleanNumber(n / sig);   // 0.3/0.1 is 2.9999999999999996
+            const double k = mode > 0 ? std::ceil(q) : mode < 0 ? std::floor(q) : std::round(q);
+            return Num(FormulaCleanNumber(k * sig));
         };
     };
     Add(lib, "CEILING", 1, 2, "Math", "Round up to a multiple", multiple(1));
     Add(lib, "FLOOR", 1, 2, "Math", "Round down to a multiple", multiple(-1));
     Add(lib, "MROUND", 2, 2, "Math", "Round to the nearest multiple", multiple(0));
+    // The sign of the significance does not matter; a mode other than 0 turns
+    // the direction for negative numbers. OpenDocument's CEILING and FLOOR
+    // are these (UltraCanvasSpreadsheetOdsFormula.h).
+    auto multipleMath = [](bool up) {
+        return [up](const CallArgs& a) -> FormulaValue {
+            const double n = a.Number(0);
+            const double step = a.Omitted(1) ? 1.0 : std::fabs(a.Number(1));
+            const bool turned = a.Number(2, 0.0) != 0.0;
+            if (step == 0.0 || n == 0.0) return Num(0);
+            const double q = FormulaCleanNumber(n / step);
+            const bool ceiling = n < 0 && turned ? !up : up;
+            return Num(FormulaCleanNumber((ceiling ? std::ceil(q) : std::floor(q)) * step));
+        };
+    };
+    Add(lib, "CEILING.MATH", 1, 3, "Math", "Round up to a multiple, negative numbers towards zero", multipleMath(true));
+    Add(lib, "FLOOR.MATH", 1, 3, "Math", "Round down to a multiple, negative numbers away from zero", multipleMath(false));
 
     Add(lib, "SIGN", 1, 1, "Math", "Sign of a number", [](const CallArgs& a) -> FormulaValue {
-        const FormulaValue v = a.Value(0);
-        if (v.IsError()) return v;
-        const double n = v.ToNumber();
+        const double n = a.Number(0);
         return Num(n > 0 ? 1 : n < 0 ? -1 : 0);
     });
     auto evenOdd = [](bool odd) {
         return [odd](const CallArgs& a) -> FormulaValue {
-            const FormulaValue v = a.Value(0);
-            if (v.IsError()) return v;
-            const double n = v.ToNumber();
+            const double n = a.Number(0);
             const double sign = n < 0 ? -1.0 : 1.0;
-            double m = std::ceil(std::fabs(n));
+            double m = std::ceil(FormulaCleanNumber(std::fabs(n)));
             if (odd) {
                 if (std::fmod(m, 2.0) == 0.0) m += 1.0;
             } else if (std::fmod(m, 2.0) != 0.0) {
                 m += 1.0;
             }
-            return Num(sign * m);
+            return Num(m == 0 ? 0 : sign * m);
         };
     };
     Add(lib, "EVEN", 1, 1, "Math", "Round up to an even integer", evenOdd(false));
@@ -943,20 +1103,18 @@ void RegisterMath(FormulaFunctionLibrary& lib) {
         std::vector<double> v;
         FormulaValue error;
         if (!CollectNumbers(a, 0, v, error)) return error;
-        double s = 0.0;
-        for (double x : v) s += x * x;
-        return Num(s);
+        FormulaSum sum;
+        for (double x : v) sum.Add(x * x);
+        return Num(sum.Result());
     });
     Add(lib, "QUOTIENT", 2, 2, "Math", "Integer part of a division", [](const CallArgs& a) -> FormulaValue {
-        FormulaValue error;
-        if (a.ScalarError(0, error)) return error;
-        const double d = a.Number(1);
+        const double n = a.Number(0), d = a.Number(1);
         if (d == 0) return Err(CellErrorType::DivisionByZero);
-        return Num(std::trunc(a.Number(0) / d));
+        return Num(std::trunc(FormulaCleanNumber(n / d)));
     });
     Add(lib, "FACT", 1, 1, "Math", "Factorial", [](const CallArgs& a) -> FormulaValue {
-        const double n = std::trunc(a.Number(0));
-        if (n < 0 || n > 170) return Err(CellErrorType::NumError);
+        const double given = a.Number(0), n = std::trunc(given);
+        if (given < 0 || n > 170) return Err(CellErrorType::NumError);
         double f = 1.0;
         for (int i = 2; i <= static_cast<int>(n); ++i) f *= i;
         return Num(f);
@@ -971,44 +1129,43 @@ void RegisterMath(FormulaFunctionLibrary& lib) {
         for (double i = 1; i <= m; ++i) r = r * (n - m + i) / i;
         return Num(std::round(r));
     });
+    // The arguments of GCD and LCM: the numbers of a range; a single cell is
+    // a value as one written directly, a text in it #VALUE!.
+    auto wholes = [](const CallArgs& a, std::vector<double>& out, FormulaValue& error) {
+        for (size_t i = 0; i < a.Count(); ++i) {
+            for (const FormulaValue& v : a.Flat(i)) {
+                if (a.Flat(i).size() > 1 && !v.IsNumber() && !v.IsError()) continue;
+                const double x = std::trunc(a.NumberOf(v));
+                if (a.Failure() != CellErrorType::NoError) { error = Err(a.Failure()); return false; }
+                if (x < 0) { error = Err(CellErrorType::NumError); return false; }
+                out.push_back(x);
+            }
+        }
+        return true;
+    };
     auto gcdOf = [](double x, double y) {
         while (y != 0) { const double t = std::fmod(x, y); x = y; y = t; }
         return x;
     };
-    Add(lib, "GCD", 1, 255, "Math", "Greatest common divisor", [gcdOf](const CallArgs& a) -> FormulaValue {
+    Add(lib, "GCD", 1, 255, "Math", "Greatest common divisor", [gcdOf, wholes](const CallArgs& a) -> FormulaValue {
         std::vector<double> v;
         FormulaValue error;
-        if (!CollectNumbers(a, 0, v, error)) return error;
+        if (!wholes(a, v, error)) return error;
         double g = 0.0;
-        for (double x : v) {
-            if (x < 0) return Err(CellErrorType::NumError);
-            g = gcdOf(g, std::trunc(x));
-        }
+        for (double x : v) g = gcdOf(g, x);
         return Num(g);
     });
-    Add(lib, "LCM", 1, 255, "Math", "Least common multiple", [gcdOf](const CallArgs& a) -> FormulaValue {
+    Add(lib, "LCM", 1, 255, "Math", "Least common multiple", [gcdOf, wholes](const CallArgs& a) -> FormulaValue {
         std::vector<double> v;
         FormulaValue error;
-        if (!CollectNumbers(a, 0, v, error)) return error;
+        if (!wholes(a, v, error)) return error;
         double l = 1.0;
         for (double x : v) {
-            x = std::trunc(x);
-            if (x < 0) return Err(CellErrorType::NumError);
             if (x == 0) return Num(0);
             l = l / gcdOf(l, x) * x;
         }
         return Num(l);
     });
-    auto unary = [](double (*fn)(double), double lo, double hi) {
-        return [fn, lo, hi](const CallArgs& a) -> FormulaValue {
-            const FormulaValue v = a.Value(0);
-            if (v.IsError()) return v;
-            const double x = v.ToNumber();
-            if (x < lo || x > hi) return Err(CellErrorType::NumError);
-            return Num(fn(x));
-        };
-    };
-    const double inf = INFINITY;
     Add(lib, "ASIN", 1, 1, "Math", "Arcsine", unary([](double x) { return std::asin(x); }, -1, 1));
     Add(lib, "ACOS", 1, 1, "Math", "Arccosine", unary([](double x) { return std::acos(x); }, -1, 1));
     Add(lib, "ATAN", 1, 1, "Math", "Arctangent", unary([](double x) { return std::atan(x); }, -inf, inf));
@@ -1016,12 +1173,13 @@ void RegisterMath(FormulaFunctionLibrary& lib) {
     Add(lib, "COSH", 1, 1, "Math", "Hyperbolic cosine", unary([](double x) { return std::cosh(x); }, -inf, inf));
     Add(lib, "TANH", 1, 1, "Math", "Hyperbolic tangent", unary([](double x) { return std::tanh(x); }, -inf, inf));
     Add(lib, "DEGREES", 1, 1, "Math", "Radians to degrees",
-        unary([](double x) { return x * 180.0 / 3.14159265358979323846; }, -inf, inf));
+        unary([](double x) { return x * 180.0 / kPi; }, -inf, inf));
     Add(lib, "RADIANS", 1, 1, "Math", "Degrees to radians",
-        unary([](double x) { return x * 3.14159265358979323846 / 180.0; }, -inf, inf));
+        unary([](double x) { return x * kPi / 180.0; }, -inf, inf));
     Add(lib, "RANDBETWEEN", 2, 2, "Math", "A random integer between two numbers",
         [](const CallArgs& a) -> FormulaValue {
-            const double lo = std::ceil(a.Number(0)), hi = std::floor(a.Number(1));
+            const double from = a.Number(0), to = a.Number(1);
+            const double lo = std::ceil(from), hi = std::floor(to);
             if (!(lo <= hi) || std::fabs(lo) > 9.0e15 || std::fabs(hi) > 9.0e15)
                 return Err(CellErrorType::NumError);
             static std::mt19937 gen(std::random_device{}());
@@ -1031,6 +1189,55 @@ void RegisterMath(FormulaFunctionLibrary& lib) {
 }
 
 void RegisterStatistics(FormulaFunctionLibrary& lib) {
+    Add(lib, "AVERAGE", 1, -1, "Statistical", "Average", [](const CallArgs& a) -> FormulaValue {
+        std::vector<double> v;
+        FormulaValue error;
+        if (!CollectNumbers(a, 0, v, error)) return error;
+        return v.empty() ? Err(CellErrorType::DivisionByZero) : Num(SumOf(v) / static_cast<double>(v.size()));
+    });
+    // COUNT counts what is a number - written directly also a text or a
+    // logical value that reads as one - and passes over everything else,
+    // errors too.
+    Add(lib, "COUNT", 1, -1, "Statistical", "Count numbers", [](const CallArgs& a) -> FormulaValue {
+        long long count = 0;
+        for (size_t i = 0; i < a.Count(); ++i) {
+            double n = 0.0;
+            if (a.IsCells(i)) {
+                for (const FormulaValue& v : a.Flat(i)) count += v.IsNumber() ? 1 : 0;
+            } else if (FormulaValueToNumber(a.Value(i), n) == CellErrorType::NoError) {
+                ++count;
+            }
+        }
+        return Num(static_cast<double>(count));
+    });
+    Add(lib, "COUNTA", 1, -1, "Statistical", "Count non-empty", [](const CallArgs& a) -> FormulaValue {
+        long long count = 0;
+        for (size_t i = 0; i < a.Count(); ++i) {
+            for (const FormulaValue& v : a.Flat(i)) count += !a.IsCells(i) || !v.IsEmpty() ? 1 : 0;
+        }
+        return Num(static_cast<double>(count));
+    });
+    auto extreme = [](bool largest) {
+        return [largest](const CallArgs& a) -> FormulaValue {
+            std::vector<double> v;
+            FormulaValue error;
+            if (!CollectNumbers(a, 0, v, error)) return error;
+            if (v.empty()) return Num(0);
+            return Num(largest ? *std::max_element(v.begin(), v.end()) : *std::min_element(v.begin(), v.end()));
+        };
+    };
+    Add(lib, "MIN", 1, -1, "Statistical", "Minimum", extreme(false));
+    Add(lib, "MAX", 1, -1, "Statistical", "Maximum", extreme(true));
+    Add(lib, "MEDIAN", 1, -1, "Statistical", "Median", [](const CallArgs& a) -> FormulaValue {
+        std::vector<double> v;
+        FormulaValue error;
+        if (!CollectNumbers(a, 0, v, error)) return error;
+        if (v.empty()) return Err(CellErrorType::NumError);
+        std::sort(v.begin(), v.end());
+        const size_t n = v.size();
+        return Num(n % 2 == 0 ? (v[n / 2 - 1] + v[n / 2]) / 2.0 : v[n / 2]);
+    });
+
     auto spread = [](bool sample, bool root) {
         return [sample, root](const CallArgs& a) -> FormulaValue {
             std::vector<double> v;
@@ -1057,7 +1264,8 @@ void RegisterStatistics(FormulaFunctionLibrary& lib) {
                 if (x.IsError()) return x;
                 if (x.IsNumber()) v.push_back(x.GetNumber());
             }
-            const double k = std::ceil(a.Number(1));
+            // 1.5 is the second largest, but still the smallest.
+            const double k = largest ? std::ceil(a.Number(1)) : std::floor(a.Number(1));
             if (k < 1 || k > static_cast<double>(v.size())) return Err(CellErrorType::NumError);
             std::sort(v.begin(), v.end());
             const size_t i = static_cast<size_t>(k) - 1;
@@ -1068,16 +1276,15 @@ void RegisterStatistics(FormulaFunctionLibrary& lib) {
     Add(lib, "SMALL", 2, 2, "Statistical", "The k-th smallest value", kth(false));
 
     auto rank = [](const CallArgs& a) -> FormulaValue {
-        const FormulaValue n = a.Value(0);
-        if (n.IsError()) return n;
-        const bool ascending = a.Count() > 2 && a.Number(2) != 0.0;
-        const double x = n.ToNumber();
+        const double x = a.Number(0);
+        const bool ascending = a.Number(2, 0.0) != 0.0;
         bool present = false;
         int position = 1;
         for (const FormulaValue& v : a.Flat(1)) {
+            if (v.IsError()) return v;
             if (!v.IsNumber()) continue;
             const double y = v.GetNumber();
-            if (y == x) present = true;
+            if (FormulaNumbersEqual(x, y)) { present = true; continue; }
             if (ascending ? y < x : y > x) ++position;
         }
         return present ? Num(position) : Err(CellErrorType::NAError);
@@ -1126,19 +1333,21 @@ void RegisterStatistics(FormulaFunctionLibrary& lib) {
         });
 }
 
+// The codes 128 to 159 of CHAR and CODE: Windows-1252, as Excel on Windows.
+const uint16_t kWindows1252[32] = {
+    0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
+    0x2039, 0x0152, 0x008D, 0x017D, 0x008F, 0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
+    0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178};
+
 void RegisterText(FormulaFunctionLibrary& lib) {
     // Character-wise, so Thai or accented text measures and cuts by letters.
     Add(lib, "LEN", 1, 1, "Text", "Number of characters", [](const CallArgs& a) -> FormulaValue {
-        const FormulaValue v = a.Value(0);
-        if (v.IsError()) return v;
-        return Num(static_cast<double>(CharCount(v.GetText())));
+        return Num(static_cast<double>(CharCount(a.Text(0))));
     });
     auto side = [](bool left) {
         return [left](const CallArgs& a) -> FormulaValue {
-            FormulaValue error;
-            if (a.ScalarError(0, error)) return error;
-            const std::string text = a.Value(0).GetText();
-            const double n = a.Count() > 1 ? a.Number(1) : 1.0;
+            const std::string text = a.Text(0);
+            const double n = a.Number(1, 1.0);
             if (n < 0) return Err(CellErrorType::ValueError);
             const size_t total = CharCount(text);
             const size_t count = std::min(total, static_cast<size_t>(std::min(n, 1e9)));
@@ -1148,13 +1357,49 @@ void RegisterText(FormulaFunctionLibrary& lib) {
     Add(lib, "LEFT", 1, 2, "Text", "The first characters", side(true));
     Add(lib, "RIGHT", 1, 2, "Text", "The last characters", side(false));
     Add(lib, "MID", 3, 3, "Text", "Characters from the middle", [](const CallArgs& a) -> FormulaValue {
-        FormulaValue error;
-        if (a.ScalarError(0, error)) return error;
+        const std::string text = a.Text(0);
         const double start = a.Number(1), count = a.Number(2);
         if (start < 1 || count < 0) return Err(CellErrorType::ValueError);
-        return FormulaValue::Text(CharSlice(a.Value(0).GetText(),
-                                            static_cast<size_t>(std::min(start, 1e9)) - 1,
+        return FormulaValue::Text(CharSlice(text, static_cast<size_t>(std::min(start, 1e9)) - 1,
                                             static_cast<size_t>(std::min(count, 1e9))));
+    });
+    Add(lib, "UPPER", 1, 1, "Text", "Uppercase",
+        [](const CallArgs& a) -> FormulaValue { return FormulaValue::Text(FormulaUpperText(a.Text(0))); });
+    Add(lib, "LOWER", 1, 1, "Text", "Lowercase",
+        [](const CallArgs& a) -> FormulaValue { return FormulaValue::Text(FormulaLowerText(a.Text(0))); });
+    // The spaces at the ends, and all but one between words.
+    Add(lib, "TRIM", 1, 1, "Text", "Trim spaces", [](const CallArgs& a) -> FormulaValue {
+        std::string out;
+        bool space = true;
+        for (char c : a.Text(0)) {
+            if (c != ' ' || !space) out += c;
+            space = c == ' ';
+        }
+        if (!out.empty() && out.back() == ' ') out.pop_back();
+        return FormulaValue::Text(out);
+    });
+    Add(lib, "CONCATENATE", 1, -1, "Text", "Concatenate text", [](const CallArgs& a) -> FormulaValue {
+        std::string out;
+        for (size_t i = 0; i < a.Count(); ++i) out += a.Text(i);
+        return FormulaValue::Text(out);
+    });
+    // TEXT(value, format_text): the format codes of cells ("0.00", "#,##0",
+    // "yyyy-mm-dd", "[h]:mm", "0.0%;-0.0%;zero").
+    Add(lib, "TEXT", 2, 2, "Text", "Format as text", [](const CallArgs& a) -> FormulaValue {
+        const FormulaValue v = a.Value(0);
+        if (v.IsError()) return v;
+        const std::string code = a.Text(1);
+        double n = 0.0;
+        if (v.IsBoolean()) return FormulaValue::Text(v.GetText());
+        if (v.IsText() && !FormulaTextNumber(v.GetText(), n)) {
+            return FormulaValue::Text(FormatTextWithCode(v.GetText(), code).text);
+        }
+        if (!v.IsText()) n = v.GetNumber();
+        if (code.empty()) return FormulaValue::Text(std::string());
+        if (Lower(code) == "general") return FormulaValue::Text(FormulaNumberText(n));
+        // No date is below 0 or behind the year 9999.
+        if (!ValidSerial(n) && IsDateFormatCode(code)) return Err(CellErrorType::ValueError);
+        return FormulaValue::Text(FormatValueWithCode(n, code).text);
     });
 
     Add(lib, "CONCAT", 1, 255, "Text", "Join texts and ranges", [](const CallArgs& a) -> FormulaValue {
@@ -1168,18 +1413,23 @@ void RegisterText(FormulaFunctionLibrary& lib) {
         return FormulaValue::Text(out);
     });
     Add(lib, "TEXTJOIN", 3, 255, "Text", "Join texts with a delimiter", [](const CallArgs& a) -> FormulaValue {
-        FormulaValue error;
-        if (a.ScalarError(0, error)) return error;
-        const std::string delimiter = a.Value(0).GetText();
-        const bool ignoreEmpty = a.Value(1).GetBoolean();
+        // Several delimiters take turns.
+        std::vector<std::string> delimiters;
+        for (const FormulaValue& v : a.Flat(0)) {
+            if (v.IsError()) return v;
+            delimiters.push_back(v.GetText());
+        }
+        if (delimiters.empty()) delimiters.emplace_back();
+        const bool ignoreEmpty = a.Truth(1);
         std::string out;
         bool first = true;
+        size_t joints = 0;
         for (size_t i = 2; i < a.Count(); ++i) {
             for (const FormulaValue& v : a.Flat(i)) {
                 if (v.IsError()) return v;
                 const std::string t = v.GetText();
                 if (ignoreEmpty && t.empty()) continue;
-                if (!first) out += delimiter;
+                if (!first) out += delimiters[joints++ % delimiters.size()];
                 out += t;
                 first = false;
             }
@@ -1187,13 +1437,10 @@ void RegisterText(FormulaFunctionLibrary& lib) {
         return FormulaValue::Text(out);
     });
     Add(lib, "SUBSTITUTE", 3, 4, "Text", "Replace occurrences of a text", [](const CallArgs& a) -> FormulaValue {
-        FormulaValue error;
-        if (a.ScalarError(0, error)) return error;
-        std::string text = a.Value(0).GetText();
-        const std::string from = a.Value(1).GetText(), to = a.Value(2).GetText();
-        if (from.empty()) return FormulaValue::Text(text);
-        const int instance = a.Count() > 3 ? a.Int(3) : 0;
+        const std::string text = a.Text(0), from = a.Text(1), to = a.Text(2);
+        const int instance = a.Int(3, 0);
         if (a.Count() > 3 && instance < 1) return Err(CellErrorType::ValueError);
+        if (from.empty()) return FormulaValue::Text(text);
         std::string out;
         size_t pos = 0;
         int seen = 0;
@@ -1209,24 +1456,21 @@ void RegisterText(FormulaFunctionLibrary& lib) {
         return FormulaValue::Text(out);
     });
     Add(lib, "REPLACE", 4, 4, "Text", "Replace characters at a position", [](const CallArgs& a) -> FormulaValue {
-        FormulaValue error;
-        if (a.ScalarError(0, error)) return error;
-        const std::string text = a.Value(0).GetText();
+        const std::string text = a.Text(0);
         const double start = a.Number(1), count = a.Number(2);
+        const std::string with = a.Text(3);
         if (start < 1 || count < 0) return Err(CellErrorType::ValueError);
         const size_t total = CharCount(text);
         const size_t s = std::min(total, static_cast<size_t>(std::min(start, 1e9)) - 1);
         const size_t n = std::min(total - s, static_cast<size_t>(std::min(count, 1e9)));
-        return FormulaValue::Text(CharSlice(text, 0, s) + a.Value(3).GetText() +
+        return FormulaValue::Text(CharSlice(text, 0, s) + with +
                                   CharSlice(text, s + n, total));
     });
     auto find = [](bool caseSensitive) {
         return [caseSensitive](const CallArgs& a) -> FormulaValue {
-            FormulaValue error;
-            if (a.ScalarError(0, error)) return error;
-            const std::string needle = a.Value(0).GetText();
-            const std::string hay = a.Value(1).GetText();
-            const double start = a.Count() > 2 ? a.Number(2) : 1.0;
+            const std::string needle = a.Text(0);
+            const std::string hay = a.Text(1);
+            const double start = a.Number(2, 1.0);
             const std::vector<size_t> offsets = CharOffsets(hay);
             const size_t chars = offsets.size() - 1;
             if (start < 1 || start > static_cast<double>(chars) + 1) return Err(CellErrorType::ValueError);
@@ -1254,21 +1498,12 @@ void RegisterText(FormulaFunctionLibrary& lib) {
     Add(lib, "SEARCH", 2, 3, "Text", "Position of a text (any case, wildcards)", find(false));
     Add(lib, "EXACT", 2, 2, "Text", "Whether two texts are the same, case included",
         [](const CallArgs& a) -> FormulaValue {
-            return FormulaValue::Boolean(a.Value(0).GetText() == a.Value(1).GetText());
+            return FormulaValue::Boolean(a.Text(0) == a.Text(1));
         });
-    Add(lib, "PROPER", 1, 1, "Text", "Capitalize each word", [](const CallArgs& a) -> FormulaValue {
-        std::string t = a.Value(0).GetText();
-        bool start = true;
-        for (char& c : t) {
-            const bool letter = std::isalpha(static_cast<unsigned char>(c)) != 0;
-            if (letter) c = static_cast<char>(start ? std::toupper(static_cast<unsigned char>(c))
-                                                    : std::tolower(static_cast<unsigned char>(c)));
-            start = !letter && static_cast<unsigned char>(c) < 0x80;
-        }
-        return FormulaValue::Text(t);
-    });
+    Add(lib, "PROPER", 1, 1, "Text", "Capitalize each word",
+        [](const CallArgs& a) -> FormulaValue { return FormulaValue::Text(FormulaProperText(a.Text(0))); });
     Add(lib, "REPT", 2, 2, "Text", "Repeat a text", [](const CallArgs& a) -> FormulaValue {
-        const std::string t = a.Value(0).GetText();
+        const std::string t = a.Text(0);
         const double n = std::trunc(a.Number(1));
         // Excel's cell limit is 32,767 characters.
         if (n < 0 || n > 32767.0 || n * static_cast<double>(t.size()) > 32767.0 * 4)
@@ -1280,44 +1515,30 @@ void RegisterText(FormulaFunctionLibrary& lib) {
     Add(lib, "CHAR", 1, 1, "Text", "The character of a code", [](const CallArgs& a) -> FormulaValue {
         const double n = std::trunc(a.Number(0));
         if (n < 1 || n > 255) return Err(CellErrorType::ValueError);
-        // Windows-1252, as Excel on Windows.
-        static const uint16_t high[32] = {
-            0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
-            0x2039, 0x0152, 0x008D, 0x017D, 0x008F, 0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
-            0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178};
         const int code = static_cast<int>(n);
         std::string out;
-        AppendUtf8(out, code >= 0x80 && code < 0xA0 ? high[code - 0x80] : static_cast<uint32_t>(code));
+        AppendUtf8(out, code >= 0x80 && code < 0xA0 ? kWindows1252[code - 0x80] : static_cast<uint32_t>(code));
         return FormulaValue::Text(out);
     });
     Add(lib, "CODE", 1, 1, "Text", "The code of the first character", [](const CallArgs& a) -> FormulaValue {
-        const std::string t = a.Value(0).GetText();
+        const std::string t = a.Text(0);
         if (t.empty()) return Err(CellErrorType::ValueError);
-        return Num(static_cast<double>(FirstCodePoint(t)));
+        // The code CHAR takes: 128 for the euro sign. A character outside
+        // Windows-1252 has its Unicode number.
+        const uint32_t letter = FirstCodePoint(t);
+        for (int i = 0; i < 32; ++i) if (kWindows1252[i] == letter) return Num(0x80 + i);
+        return Num(static_cast<double>(letter));
     });
     Add(lib, "CLEAN", 1, 1, "Text", "Remove control characters", [](const CallArgs& a) -> FormulaValue {
         std::string out;
-        for (char c : a.Value(0).GetText()) {
+        for (char c : a.Text(0)) {
             if (static_cast<unsigned char>(c) >= 32) out.push_back(c);
         }
         return FormulaValue::Text(out);
     });
     Add(lib, "VALUE", 1, 1, "Text", "A text as a number", [](const CallArgs& a) -> FormulaValue {
-        const FormulaValue v = a.Value(0);
-        if (v.IsError() || v.IsNumber()) return v;
-        std::string t = v.GetText();
-        while (!t.empty() && t.back() == ' ') t.pop_back();
-        size_t lead = 0;
-        while (lead < t.size() && t[lead] == ' ') ++lead;
-        t = t.substr(lead);
-        bool percent = !t.empty() && t.back() == '%';
-        if (percent) t.pop_back();
-        double n = 0.0;
-        const char* f = t.c_str();
-        if (!t.empty() && *f == '+') ++f;
-        if (t.empty() || ParseFloatClassic(f, t.c_str() + t.size(), n) != t.c_str() + t.size())
-            return Err(CellErrorType::ValueError);
-        return Num(percent ? n / 100.0 : n);
+        // Only a text or a number has one; TRUE has not.
+        return a.Value(0).IsBoolean() ? Err(CellErrorType::ValueError) : Num(a.Number(0));
     });
     Add(lib, "T", 1, 1, "Text", "The text, or empty", [](const CallArgs& a) -> FormulaValue {
         const FormulaValue v = a.Value(0);
@@ -1334,21 +1555,59 @@ void RegisterText(FormulaFunctionLibrary& lib) {
 }
 
 void RegisterDates(FormulaFunctionLibrary& lib) {
+    // The clock on the wall, not UTC.
+    auto now = [](bool withTime) {
+        return [withTime](const CallArgs&) -> FormulaValue {
+            const std::time_t t = std::time(nullptr);
+            std::tm local{};
+#if defined(_WIN32)
+            localtime_s(&local, &t);
+#else
+            localtime_r(&t, &local);
+#endif
+            const double date = DateToSerial(local.tm_year + 1900, local.tm_mon + 1, local.tm_mday);
+            const double seconds = local.tm_hour * 3600.0 + local.tm_min * 60.0 + std::min(local.tm_sec, 59);
+            return Num(withTime ? date + seconds / 86400.0 : date);
+        };
+    };
+    Add(lib, "TODAY", 0, 0, "DateTime", "Current date", now(false), true);
+    Add(lib, "NOW", 0, 0, "DateTime", "Current date/time", now(true), true);
+    // DATE(year, month, day): a month or a day beyond its range counts on
+    // into the next (or back); a year below 1900 is counted from 1900.
+    Add(lib, "DATE", 3, 3, "DateTime", "Create date", [](const CallArgs& a) -> FormulaValue {
+        double year = std::trunc(a.Number(0));
+        const double month = std::floor(a.Number(1)), day = std::floor(a.Number(2));
+        if (year < 0 || year > 9999 || std::fabs(month) > 120000 || std::fabs(day) > 3.7e6) return Err(CellErrorType::NumError);
+        if (year < 1900) year += 1900;
+        const double serial = DateToSerial(static_cast<int>(year), static_cast<int>(month), 1) + day - 1;
+        return ValidSerial(serial) ? Num(serial) : Err(CellErrorType::NumError);
+    });
+    auto datePart = [](int part) {   // 0 year, 1 month, 2 day
+        return [part](const CallArgs& a) -> FormulaValue {
+            const double serial = a.Number(0);
+            if (!ValidSerial(serial)) return Err(CellErrorType::NumError);
+            int value[3] = {0, 0, 0};
+            SerialToDate(serial, value[0], value[1], value[2]);
+            return Num(value[part]);
+        };
+    };
+    Add(lib, "YEAR", 1, 1, "DateTime", "Year from date", datePart(0));
+    Add(lib, "MONTH", 1, 1, "DateTime", "Month from date", datePart(1));
+    Add(lib, "DAY", 1, 1, "DateTime", "Day from date", datePart(2));
+
     Add(lib, "TIME", 3, 3, "DateTime", "A time of day", [](const CallArgs& a) -> FormulaValue {
-        FormulaValue error;
-        if (a.ScalarError(0, error)) return error;
-        const double seconds = std::trunc(a.Number(0)) * 3600.0 + std::trunc(a.Number(1)) * 60.0 +
-                               std::trunc(a.Number(2));
+        const double h = std::trunc(a.Number(0)), m = std::trunc(a.Number(1)), s = std::trunc(a.Number(2));
+        const double seconds = h * 3600.0 + m * 60.0 + s;
         if (seconds < 0) return Err(CellErrorType::NumError);
         return Num(std::fmod(seconds, 86400.0) / 86400.0);
     });
     auto clockPart = [](int part) {   // 0 hour, 1 minute, 2 second
         return [part](const CallArgs& a) -> FormulaValue {
-            const FormulaValue v = a.Value(0);
-            if (v.IsError()) return v;
-            const double s = v.ToNumber();
+            const double s = a.Number(0);
             if (s < 0) return Err(CellErrorType::NumError);
-            long long secs = std::llround((s - std::floor(s)) * 86400.0) % 86400;
+            // A whole second is stored a hair below itself; anything less
+            // than a second after it still belongs to it, as the cell shows.
+            const long long secs = std::min(86399LL, static_cast<long long>(std::floor((s - std::floor(s)) * 86400.0 + 1e-4)));
             const long long values[] = {secs / 3600, (secs / 60) % 60, secs % 60};
             return Num(static_cast<double>(values[part]));
         };
@@ -1357,25 +1616,22 @@ void RegisterDates(FormulaFunctionLibrary& lib) {
     Add(lib, "MINUTE", 1, 1, "DateTime", "Minute of a time", clockPart(1));
     Add(lib, "SECOND", 1, 1, "DateTime", "Second of a time", clockPart(2));
     Add(lib, "WEEKDAY", 1, 2, "DateTime", "Day of the week", [](const CallArgs& a) -> FormulaValue {
-        const FormulaValue v = a.Value(0);
-        if (v.IsError()) return v;
-        const double s = std::floor(v.ToNumber());
+        const double s = std::floor(a.Number(0));
+        const int type = a.Int(1, 1);
         if (!ValidSerial(s)) return Err(CellErrorType::NumError);
-        const long long day = static_cast<long long>(s);
-        const int type = a.Count() > 1 ? a.Int(1) : 1;
-        switch (type) {
-            case 1: return Num(static_cast<double>((day + 6) % 7 + 1));   // Sunday = 1
-            case 2: return Num(static_cast<double>((day + 5) % 7 + 1));   // Monday = 1
-            case 3: return Num(static_cast<double>((day + 5) % 7));       // Monday = 0
-            default: return Err(CellErrorType::NumError);
-        }
+        const int monday = static_cast<int>((static_cast<long long>(s) + 5) % 7);   // Monday 0 ... Sunday 6
+        if (type == 1) return Num((monday + 1) % 7 + 1);   // Sunday is 1
+        if (type == 2) return Num(monday + 1);
+        if (type == 3) return Num(monday);
+        // 11 to 17: the week starts on Monday, Tuesday, ... Sunday.
+        if (type >= 11 && type <= 17) return Num((monday - (type - 11) + 7) % 7 + 1);
+        return Err(CellErrorType::NumError);
     });
     auto months = [](bool endOfMonth) {
         return [endOfMonth](const CallArgs& a) -> FormulaValue {
-            FormulaValue error;
-            if (a.ScalarError(0, error)) return error;
             double out = 0.0;
-            if (!AddMonths(a.Number(0), a.Int(1), endOfMonth, out))
+            const double date = a.Number(0);
+            if (!AddMonths(date, a.Int(1), endOfMonth, out))
                 return Err(CellErrorType::NumError);
             return Num(out);
         };
@@ -1383,15 +1639,15 @@ void RegisterDates(FormulaFunctionLibrary& lib) {
     Add(lib, "EDATE", 2, 2, "DateTime", "The date some months away", months(false));
     Add(lib, "EOMONTH", 2, 2, "DateTime", "The last day of a month some months away", months(true));
     Add(lib, "DAYS", 2, 2, "DateTime", "Days between two dates", [](const CallArgs& a) -> FormulaValue {
-        FormulaValue error;
-        if (a.ScalarError(0, error)) return error;
-        return Num(std::floor(a.Number(0)) - std::floor(a.Number(1)));
+        const double end = a.Number(0), start = a.Number(1);
+        return Num(std::floor(end) - std::floor(start));
     });
     Add(lib, "DATEDIF", 3, 3, "DateTime", "Years, months or days between two dates",
         [](const CallArgs& a) -> FormulaValue {
             FormulaValue error;
             if (a.ScalarError(0, error)) return error;
-            const double s = std::floor(a.Number(0)), e = std::floor(a.Number(1));
+            const double from = a.Number(0), to = a.Number(1);
+            const double s = std::floor(from), e = std::floor(to);
             if (!ValidSerial(s) || !ValidSerial(e) || s > e) return Err(CellErrorType::NumError);
             std::string unit = a.Value(2).GetText();
             for (char& c : unit) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -1411,27 +1667,69 @@ void RegisterDates(FormulaFunctionLibrary& lib) {
             if (unit == "YD") {
                 int yy = y2;
                 if (m2 < m1 || (m2 == m1 && d2 < d1)) --yy;
-                const double anniversary = DateToSerial(yy, m1, std::min(d1, DaysInMonth(yy, m1)));
-                return Num(e - anniversary);
+                // The 29 February of a common year is its 1 March.
+                return Num(e - (DateToSerial(yy, m1, 1) + d1 - 1));
             }
             return Err(CellErrorType::NumError);
         });
-    Add(lib, "DATEVALUE", 1, 1, "DateTime", "A date written as text (YYYY-MM-DD)",
-        [](const CallArgs& a) -> FormulaValue {
-            const FormulaValue v = a.Value(0);
-            if (v.IsError()) return v;
-            const std::string t = v.GetText();
-            int y = 0, m = 0, d = 0;
-            char s1 = 0, s2 = 0;
-            if (std::sscanf(t.c_str(), "%d%c%d%c%d", &y, &s1, &m, &s2, &d) != 5 || s1 != s2 ||
-                (s1 != '-' && s1 != '/') || y < 1900 || y > 9999 || m < 1 || m > 12 || d < 1 ||
-                d > DaysInMonth(y, m))
-                return Err(CellErrorType::ValueError);
-            return Num(DateToSerial(y, m, d));
-        });
+    Add(lib, "DATEVALUE", 1, 1, "DateTime", "A date written as text", [](const CallArgs& a) -> FormulaValue {
+        const FormulaValue v = a.Value(0);
+        if (v.IsError()) return v;
+        double serial = 0.0;
+        return v.IsText() && FormulaTextDate(v.GetText(), serial) ? Num(serial) : Err(CellErrorType::ValueError);
+    });
+}
+
+// The logical values of AND, OR and XOR: in cells and arrays the logical
+// values and numbers, texts passed over; a value written directly must read
+// as one. #VALUE! when there is none at all.
+bool CollectTruths(const CallArgs& a, int& trues, int& total, FormulaValue& error) {
+    trues = total = 0;
+    for (size_t i = 0; i < a.Count(); ++i) {
+        for (const FormulaValue& v : a.Flat(i)) {
+            if (a.IsCells(i) && (v.IsText() || v.IsEmpty())) continue;
+            bool truth = false;
+            const CellErrorType wrong = FormulaValueToTruth(v, truth);
+            if (wrong != CellErrorType::NoError) { error = Err(wrong); return false; }
+            ++total;
+            if (truth) ++trues;
+        }
+    }
+    if (total == 0) error = Err(CellErrorType::ValueError);
+    return total > 0;
 }
 
 void RegisterLogicAndInformation(FormulaFunctionLibrary& lib) {
+    // IF, IFERROR, IFNA, IFS, SWITCH and CHOOSE are run by the evaluator,
+    // which leaves the arguments not needed alone (EvaluateChoice); these
+    // answer for a single element of arrays, and for a direct call.
+    Add(lib, "IF", 2, 3, "Logical", "Conditional", [](const CallArgs& a) -> FormulaValue {
+        if (a.Truth(0)) return a.Value(1);
+        return a.Count() > 2 ? a.Value(2) : FormulaValue::Boolean(false);
+    });
+    Add(lib, "IFERROR", 2, 2, "Logical", "Handle errors", [](const CallArgs& a) -> FormulaValue {
+        const FormulaValue v = a.Value(0);
+        return v.IsError() ? a.Value(1) : v;
+    });
+    Add(lib, "AND", 1, -1, "Logical", "Logical AND", [](const CallArgs& a) -> FormulaValue {
+        int trues = 0, total = 0;
+        FormulaValue error;
+        return CollectTruths(a, trues, total, error) ? FormulaValue::Boolean(trues == total) : error;
+    });
+    Add(lib, "OR", 1, -1, "Logical", "Logical OR", [](const CallArgs& a) -> FormulaValue {
+        int trues = 0, total = 0;
+        FormulaValue error;
+        return CollectTruths(a, trues, total, error) ? FormulaValue::Boolean(trues > 0) : error;
+    });
+    Add(lib, "XOR", 1, 255, "Logical", "True when an odd number of values are true", [](const CallArgs& a) -> FormulaValue {
+        int trues = 0, total = 0;
+        FormulaValue error;
+        return CollectTruths(a, trues, total, error) ? FormulaValue::Boolean(trues % 2 == 1) : error;
+    });
+    Add(lib, "NOT", 1, 1, "Logical", "Logical NOT",
+        [](const CallArgs& a) -> FormulaValue { return FormulaValue::Boolean(!a.Truth(0)); });
+    Add(lib, "TRUE", 0, 0, "Logical", "True", [](const CallArgs&) -> FormulaValue { return FormulaValue::Boolean(true); });
+    Add(lib, "FALSE", 0, 0, "Logical", "False", [](const CallArgs&) -> FormulaValue { return FormulaValue::Boolean(false); });
     Add(lib, "IFNA", 2, 2, "Logical", "A value, or another if it is #N/A", [](const CallArgs& a) -> FormulaValue {
         const FormulaValue v = a.Value(0);
         return v.IsError() && v.GetError() == CellErrorType::NAError ? a.Value(1) : v;
@@ -1439,9 +1737,9 @@ void RegisterLogicAndInformation(FormulaFunctionLibrary& lib) {
     Add(lib, "IFS", 2, 254, "Logical", "The value of the first true condition", [](const CallArgs& a) -> FormulaValue {
         if (a.Count() % 2 != 0) return Err(CellErrorType::ValueError);
         for (size_t i = 0; i + 1 < a.Count(); i += 2) {
-            const FormulaValue c = a.Value(i);
-            if (c.IsError()) return c;
-            if (c.GetBoolean()) return a.Value(i + 1);
+            const bool truth = a.Truth(i);
+            if (a.Failure() != CellErrorType::NoError) return Err(a.Failure());
+            if (truth) return a.Value(i + 1);
         }
         return Err(CellErrorType::NAError);
     });
@@ -1450,26 +1748,21 @@ void RegisterLogicAndInformation(FormulaFunctionLibrary& lib) {
         if (v.IsError()) return v;
         size_t i = 1;
         for (; i + 1 < a.Count(); i += 2) {
-            if (SameValue(v, a.Value(i), false)) return a.Value(i + 1);
+            const FormulaValue candidate = a.Value(i);
+            if (candidate.IsError()) return candidate;
+            if (CompareFormulaValues(v, candidate) == 0) return a.Value(i + 1);
         }
         return i < a.Count() ? a.Value(i) : Err(CellErrorType::NAError);
     });
-    Add(lib, "XOR", 1, 255, "Logical", "True when an odd number of values are true",
-        [](const CallArgs& a) -> FormulaValue {
-            int trues = 0;
-            for (size_t i = 0; i < a.Count(); ++i) {
-                for (const FormulaValue& v : a.Flat(i)) {
-                    if (v.IsError()) return v;
-                    if ((v.IsBoolean() || v.IsNumber()) && v.GetBoolean()) ++trues;
-                }
-            }
-            return FormulaValue::Boolean(trues % 2 == 1);
-        });
     Add(lib, "NA", 0, 0, "Information", "The #N/A error",
         [](const CallArgs&) -> FormulaValue { return Err(CellErrorType::NAError); });
     auto is = [](std::function<bool(const FormulaValue&)> test) {
         return [test](const CallArgs& a) -> FormulaValue { return FormulaValue::Boolean(test(a.Value(0))); };
     };
+    Add(lib, "ISBLANK", 1, 1, "Information", "Check if blank", is([](const FormulaValue& v) { return v.IsEmpty(); }));
+    Add(lib, "ISERROR", 1, 1, "Information", "Check if error", is([](const FormulaValue& v) { return v.IsError(); }));
+    Add(lib, "ISNUMBER", 1, 1, "Information", "Check if number", is([](const FormulaValue& v) { return v.IsNumber(); }));
+    Add(lib, "ISTEXT", 1, 1, "Information", "Check if text", is([](const FormulaValue& v) { return v.IsText(); }));
     Add(lib, "ISNA", 1, 1, "Information", "Whether a value is #N/A", is([](const FormulaValue& v) {
         return v.IsError() && v.GetError() == CellErrorType::NAError;
     }));
@@ -1481,9 +1774,7 @@ void RegisterLogicAndInformation(FormulaFunctionLibrary& lib) {
         is([](const FormulaValue& v) { return !v.IsText(); }));
     auto parity = [](bool odd) {
         return [odd](const CallArgs& a) -> FormulaValue {
-            const FormulaValue v = a.Value(0);
-            if (v.IsError()) return v;
-            const double n = std::trunc(std::fabs(v.ToNumber()));
+            const double n = std::trunc(std::fabs(a.Number(0)));
             return FormulaValue::Boolean((std::fmod(n, 2.0) != 0.0) == odd);
         };
     };
@@ -1491,7 +1782,85 @@ void RegisterLogicAndInformation(FormulaFunctionLibrary& lib) {
     Add(lib, "ISODD", 1, 1, "Information", "Whether a number is odd", parity(true));
 }
 
+// ===== TIME VALUE OF MONEY AND DEPRECIATION =====
+// The formulas and conventions are Excel's and LibreOffice's (sc/source/core/
+// tool/interpr2.cxx): type 0 pays at the end of a period, 1 at its start;
+// money paid out is negative.
+
+// (1 + r)^n - 1, exact for a rate near 0 too, where the power is as good as 1.
+double Growth(double r, double n) {
+    return r > -1 && std::fabs(r) < 0.5 ? std::expm1(n * std::log1p(r)) : std::pow(1 + r, n) - 1;
+}
+
+double FutureValue(double r, double n, double pmt, double pv, bool atStart) {
+    if (r == 0) return -(pv + pmt * n);
+    const double g = std::pow(1 + r, n);
+    return -(pv * g + pmt * (1 + r * (atStart ? 1 : 0)) * Growth(r, n) / r);
+}
+
+// The rate at which `value` is 0: Newton's method from the guess, as the
+// other programs; where that runs away, the change of sign nearest to the
+// guess is halved down to the rate. False when there is none.
+template <typename Value, typename Slope>
+bool SolveRate(double guess, const Value& value, const Slope& slope, double& rate) {
+    double r = guess;
+    for (int i = 0; i < 50; ++i) {
+        const double d = slope(r);
+        if (d == 0 || !std::isfinite(d)) break;
+        const double next = r - value(r) / d;
+        if (!std::isfinite(next) || next <= -1) break;
+        if (std::fabs(next - r) <= 1e-13 * std::max(1.0, std::fabs(next))) {
+            rate = std::fabs(next) < 1e-13 ? 0.0 : next;
+            return true;
+        }
+        r = next;
+    }
+    std::vector<double> steps;
+    for (double x = -1 + 1e-6; x < -0.05; x += (x + 1) * 0.25) steps.push_back(x);
+    for (double x = -0.05; x < 0.5; x += 0.005) steps.push_back(x);
+    for (double x = 0.5; x < 1e6; x *= 1.1) steps.push_back(x);
+    double low = 0.0, high = 0.0, nearest = INFINITY;
+    for (size_t i = 0; i + 1 < steps.size(); ++i) {
+        const double a = value(steps[i]), b = value(steps[i + 1]);
+        if (!std::isfinite(a) || !std::isfinite(b) || (a < 0) == (b < 0)) continue;
+        const double away = std::min(std::fabs(steps[i] - guess), std::fabs(steps[i + 1] - guess));
+        if (away < nearest) { nearest = away; low = steps[i]; high = steps[i + 1]; }
+    }
+    if (!std::isfinite(nearest)) return false;
+    const bool rising = value(low) < 0;
+    for (int i = 0; i < 200 && high - low > 1e-16; ++i) {
+        const double middle = (low + high) / 2.0;
+        if (middle <= low || middle >= high) break;
+        ((value(middle) < 0) == rising ? low : high) = middle;
+    }
+    rate = std::fabs(low + high) < 2e-13 ? 0.0 : (low + high) / 2.0;
+    return true;
+}
+
+double Payment(double r, double n, double pv, double fv, bool atStart) {
+    if (r == 0) return -(pv + fv) / n;
+    const double g = std::pow(1 + r, n);
+    return -(r * (pv * g + fv)) / ((1 + r * (atStart ? 1 : 0)) * Growth(r, n));
+}
+
+// The interest part of payment `per` (LibreOffice's ScGetIpmt).
+double InterestPayment(double r, double per, double n, double pv, double fv, bool atStart) {
+    const double pmt = Payment(r, n, pv, fv, atStart);
+    double ipmt;
+    if (per == 1.0) ipmt = atStart ? 0.0 : -pv;
+    else if (atStart) ipmt = FutureValue(r, per - 2.0, pmt, pv, true) - pmt;
+    else ipmt = FutureValue(r, per - 1.0, pmt, pv, false);
+    return ipmt * r;
+}
+
 void RegisterFinance(FormulaFunctionLibrary& lib) {
+    // PMT(rate, nper, pv, [fv], [type]): any type but 0 pays at the start.
+    Add(lib, "PMT", 3, 5, "Financial", "Loan payment", [](const CallArgs& a) -> FormulaValue {
+        const double r = a.Number(0), n = a.Number(1), pv = a.Number(2), fv = a.Number(3);
+        const bool atStart = a.Number(4) != 0;
+        if (n == 0) return Err(CellErrorType::NumError);
+        return Num(Payment(r, n, pv, fv, atStart));
+    });
     // FV(rate, nper, pmt, [pv], [type]) and PV(rate, nper, pmt, [fv], [type]).
     Add(lib, "FV", 3, 5, "Financial", "Future value of an investment", [](const CallArgs& a) -> FormulaValue {
         FormulaValue error;
@@ -1517,9 +1886,10 @@ void RegisterFinance(FormulaFunctionLibrary& lib) {
         const double r = a.Number(0);
         std::vector<double> flows;
         if (!CollectNumbers(a, 1, flows, error)) return error;
-        double npv = 0.0;
-        for (size_t i = 0; i < flows.size(); ++i) npv += flows[i] / std::pow(1 + r, static_cast<double>(i + 1));
-        return Num(npv);
+        if (r == -1) return Err(CellErrorType::DivisionByZero);
+        FormulaSum npv;
+        for (size_t i = 0; i < flows.size(); ++i) npv.Add(flows[i] / std::pow(1 + r, static_cast<double>(i + 1)));
+        return Num(npv.Result());
     });
 }
 
@@ -1553,14 +1923,15 @@ FormulaValue FromLines(const std::vector<Values>& lines, bool byColumn) {
 // case), logical values, then errors; an empty cell counts as 0.
 int SortCompare(const FormulaValue& a, const FormulaValue& b) {
     if (a.IsError() || b.IsError()) return static_cast<int>(a.IsError()) - static_cast<int>(b.IsError());
-    return CompareValues(a, b);
+    return CompareFormulaValues(a, b);
 }
 
-// A value as a condition: TRUE / a non-zero number keeps; text is #VALUE!.
+// A value as a condition; a text that is none is #VALUE!.
 bool Truth(const FormulaValue& v, FormulaValue& error) {
-    if (v.IsError()) { error = v; return false; }
-    if (v.IsText()) { error = Err(CellErrorType::ValueError); return false; }
-    return v.ToNumber() != 0.0;
+    bool truth = false;
+    const CellErrorType wrong = FormulaValueToTruth(v, truth);
+    if (wrong != CellErrorType::NoError) error = Err(wrong);
+    return truth;
 }
 
 // Two values the same for UNIQUE: text without regard to case.
@@ -1611,21 +1982,19 @@ void RegisterDynamicArrays(FormulaFunctionLibrary& lib) {
         [](const CallArgs& a) -> FormulaValue {
             const Grid g = a.GetGrid(0);
             if (g.Empty()) return Err(CellErrorType::ValueError);
-            const bool byColumn = !a.Omitted(3) && a.Value(3).ToNumber() != 0.0;
+            const bool byColumn = a.Truth(3);
             std::vector<int> keys{1};
             std::vector<int> orders{1};
             if (!a.Omitted(1)) {
                 keys.clear();
                 for (const FormulaValue& v : a.GetGrid(1).cells) {
-                    if (v.IsError()) return v;
-                    keys.push_back(ToInt(v.ToNumber()));
+                    keys.push_back(ToInt(a.NumberOf(v)));
                 }
             }
             if (!a.Omitted(2)) {
                 orders.clear();
                 for (const FormulaValue& v : a.GetGrid(2).cells) {
-                    if (v.IsError()) return v;
-                    orders.push_back(ToInt(v.ToNumber()));
+                    orders.push_back(ToInt(a.NumberOf(v)));
                 }
             }
             const int width = byColumn ? g.rows : g.cols;
@@ -1690,8 +2059,8 @@ void RegisterDynamicArrays(FormulaFunctionLibrary& lib) {
         [](const CallArgs& a) -> FormulaValue {
             const Grid g = a.GetGrid(0);
             if (g.Empty()) return Err(CellErrorType::ValueError);
-            const bool byColumn = !a.Omitted(1) && a.Value(1).ToNumber() != 0.0;
-            const bool exactlyOnce = !a.Omitted(2) && a.Value(2).ToNumber() != 0.0;
+            const bool byColumn = a.Truth(1);
+            const bool exactlyOnce = a.Truth(2);
             const std::vector<Values> lines = Lines(g, byColumn);
             auto same = [](const Values& x, const Values& y) {
                 for (size_t i = 0; i < x.size(); ++i) {
@@ -1745,7 +2114,7 @@ void RegisterDynamicArrays(FormulaFunctionLibrary& lib) {
             const double cols = a.Omitted(1) ? 1.0 : std::trunc(a.Number(1));
             const double low = a.Omitted(2) ? 0.0 : a.Number(2);
             const double high = a.Omitted(3) ? 1.0 : a.Number(3);
-            const bool whole = !a.Omitted(4) && a.Value(4).ToNumber() != 0.0;
+            const bool whole = a.Truth(4);
             if (rows < 0 || cols < 0 || low > high) return Err(CellErrorType::ValueError);
             if (rows == 0 || cols == 0) return Err(CellErrorType::Calc);
             if (rows * cols > kMaxArrayCells) return Err(CellErrorType::NumError);
@@ -1863,39 +2232,12 @@ void RegisterDynamicArrays(FormulaFunctionLibrary& lib) {
         });
 }
 
-// ===== TIME VALUE OF MONEY AND DEPRECIATION =====
-// The formulas and conventions are Excel's and LibreOffice's (sc/source/core/
-// tool/interpr2.cxx): type 0 pays at the end of a period, 1 at its start;
-// money paid out is negative.
-
-double FutureValue(double r, double n, double pmt, double pv, bool atStart) {
-    if (r == 0) return -(pv + pmt * n);
-    const double g = std::pow(1 + r, n);
-    return -(pv * g + pmt * (1 + r * (atStart ? 1 : 0)) * (g - 1) / r);
-}
-
-double Payment(double r, double n, double pv, double fv, bool atStart) {
-    if (r == 0) return -(pv + fv) / n;
-    const double g = std::pow(1 + r, n);
-    return -(r * (pv * g + fv)) / ((1 + r * (atStart ? 1 : 0)) * (g - 1));
-}
-
-// The interest part of payment `per` (LibreOffice's ScGetIpmt).
-double InterestPayment(double r, double per, double n, double pv, double fv, bool atStart) {
-    const double pmt = Payment(r, n, pv, fv, atStart);
-    double ipmt;
-    if (per == 1.0) ipmt = atStart ? 0.0 : -pv;
-    else if (atStart) ipmt = FutureValue(r, per - 2.0, pmt, pv, true) - pmt;
-    else ipmt = FutureValue(r, per - 1.0, pmt, pv, false);
-    return ipmt * r;
-}
-
 // The cash flows of IRR / MIRR / XIRR: numbers only from ranges.
 bool CashFlows(const CallArgs& a, size_t i, std::vector<double>& out, FormulaValue& error) {
     for (const FormulaValue& v : a.Flat(i)) {
         if (v.IsError()) { error = v; return false; }
         if (v.IsNumber()) out.push_back(v.GetNumber());
-        else if (!a.IsRange(i)) out.push_back(v.ToNumber());
+        else if (!a.IsCells(i)) out.push_back(a.NumberOf(v));
     }
     return true;
 }
@@ -1975,28 +2317,22 @@ void RegisterMoreFinance(FormulaFunctionLibrary& lib) {
         if (a.ScalarError(0, error)) return error;
         const double n = a.Number(0), pmt = a.Number(1), pv = a.Number(2), fv = a.Number(3);
         const double t = a.Number(4) != 0 ? 1 : 0;
-        double r = a.Omitted(5) ? 0.1 : a.Number(5);
-        if (n <= 0) return Err(CellErrorType::NumError);
+        const double guess = a.Omitted(5) ? 0.1 : a.Number(5);
+        if (n <= 0 || guess <= -1) return Err(CellErrorType::NumError);
         auto f = [&](double x) {
             if (std::fabs(x) < 1e-12) return pv + pmt * n + fv;
-            const double g = std::pow(1 + x, n);
-            return pv * g + pmt * (1 + x * t) * (g - 1) / x + fv;
+            return pv * std::pow(1 + x, n) + pmt * (1 + x * t) * Growth(x, n) / x + fv;
         };
         auto df = [&](double x) {
             if (std::fabs(x) < 1e-12) return pv * n + pmt * (t * n + n * (n - 1) / 2.0);
-            const double g = std::pow(1 + x, n);
+            const double grown = Growth(x, n);
             const double dg = n * std::pow(1 + x, n - 1);
-            return pv * dg + pmt * t * (g - 1) / x + pmt * (1 + x * t) * (dg * x - (g - 1)) / (x * x);
+            // Near 0 the difference is lost in the noise: its first terms.
+            const double middle = std::fabs(x) < 1e-5 ? n * (n - 1) / 2.0 : (dg * x - grown) / (x * x);
+            return pv * dg + pmt * t * grown / x + pmt * (1 + x * t) * middle;
         };
-        for (int i = 0; i < 20; ++i) {
-            const double d = df(r);
-            if (d == 0 || !std::isfinite(d)) return Err(CellErrorType::NumError);
-            const double next = r - f(r) / d;
-            if (!std::isfinite(next) || next <= -1) return Err(CellErrorType::NumError);
-            if (std::fabs(next - r) < 1e-7) return Num(next);
-            r = next;
-        }
-        return Err(CellErrorType::NumError);
+        double rate = 0.0;
+        return SolveRate(guess, f, df, rate) ? Num(rate) : Err(CellErrorType::NumError);
     });
 
     // IPMT / PPMT(rate, per, nper, pv, [fv], [type])
@@ -2048,28 +2384,26 @@ void RegisterMoreFinance(FormulaFunctionLibrary& lib) {
     Add(lib, "CUMIPMT", 6, 6, "Financial", "Interest paid between two periods", cumulative(false));
     Add(lib, "CUMPRINC", 6, 6, "Financial", "Principal paid between two periods", cumulative(true));
 
-    // IRR(values, [guess]): Newton's method, within 1E-7 in at most 20 steps
-    // (Excel's and LibreOffice's limits); #NUM! otherwise.
+    // IRR(values, [guess])
     Add(lib, "IRR", 1, 2, "Financial", "Internal rate of return of cash flows", [](const CallArgs& a) -> FormulaValue {
         std::vector<double> flows;
         FormulaValue error;
         if (!CashFlows(a, 0, flows, error)) return error;
         if (!HasBothSigns(flows)) return Err(CellErrorType::NumError);
-        double r = a.Omitted(1) ? 0.1 : a.Number(1);
-        for (int i = 0; i < 20; ++i) {
-            double value = 0.0, slope = 0.0;
-            for (size_t k = 0; k < flows.size(); ++k) {
-                const double d = std::pow(1 + r, static_cast<double>(k));
-                value += flows[k] / d;
-                slope -= static_cast<double>(k) * flows[k] / (d * (1 + r));
-            }
-            if (slope == 0 || !std::isfinite(slope)) return Err(CellErrorType::NumError);
-            const double next = r - value / slope;
-            if (!std::isfinite(next) || next <= -1) return Err(CellErrorType::NumError);
-            if (std::fabs(next - r) < 1e-7) return Num(next);
-            r = next;
-        }
-        return Err(CellErrorType::NumError);
+        const double guess = a.Omitted(1) ? 0.1 : a.Number(1);
+        if (guess <= -1) return Err(CellErrorType::NumError);
+        auto value = [&flows](double r) {
+            double sum = 0.0;
+            for (size_t k = 0; k < flows.size(); ++k) sum += flows[k] / std::pow(1 + r, static_cast<double>(k));
+            return sum;
+        };
+        auto slope = [&flows](double r) {
+            double sum = 0.0;
+            for (size_t k = 1; k < flows.size(); ++k) sum -= static_cast<double>(k) * flows[k] / std::pow(1 + r, k + 1.0);
+            return sum;
+        };
+        double rate = 0.0;
+        return SolveRate(guess, value, slope, rate) ? Num(rate) : Err(CellErrorType::NumError);
     });
 
     // XNPV(rate, values, dates) and XIRR(values, dates, [guess]): years of
@@ -2082,9 +2416,9 @@ void RegisterMoreFinance(FormulaFunctionLibrary& lib) {
             if (values[k].IsError()) { error = values[k]; return false; }
             if (dates[k].IsError()) { error = dates[k]; return false; }
             if (!values[k].IsNumber() && !values[k].IsBoolean()) { error = Err(CellErrorType::ValueError); return false; }
-            const double d = std::trunc(dates[k].ToNumber());
+            const double d = std::trunc(a.NumberOf(dates[k]));
             if (!ValidSerial(d)) { error = Err(CellErrorType::NumError); return false; }
-            flows.push_back(values[k].ToNumber());
+            flows.push_back(values[k].GetNumber());
             days.push_back(d);
         }
         for (double d : days) {
@@ -2112,24 +2446,23 @@ void RegisterMoreFinance(FormulaFunctionLibrary& lib) {
             FormulaValue error;
             if (!datedFlows(a, 0, 1, flows, days, error)) return error;
             if (!HasBothSigns(flows)) return Err(CellErrorType::NumError);
-            double r = a.Omitted(2) ? 0.1 : a.Number(2);
-            if (r <= -1) return Err(CellErrorType::NumError);
-            for (int i = 0; i < 100; ++i) {
-                double value = 0.0, slope = 0.0;
+            const double guess = a.Omitted(2) ? 0.1 : a.Number(2);
+            if (guess <= -1) return Err(CellErrorType::NumError);
+            auto value = [&](double r) {
+                double sum = 0.0;
+                for (size_t k = 0; k < flows.size(); ++k) sum += flows[k] / std::pow(1 + r, (days[k] - days[0]) / 365.0);
+                return sum;
+            };
+            auto slope = [&](double r) {
+                double sum = 0.0;
                 for (size_t k = 0; k < flows.size(); ++k) {
                     const double years = (days[k] - days[0]) / 365.0;
-                    const double d = std::pow(1 + r, years);
-                    value += flows[k] / d;
-                    slope -= years * flows[k] / (d * (1 + r));
+                    sum -= years * flows[k] / std::pow(1 + r, years + 1);
                 }
-                if (slope == 0 || !std::isfinite(slope)) return Err(CellErrorType::NumError);
-                double next = r - value / slope;
-                if (!std::isfinite(next)) return Err(CellErrorType::NumError);
-                if (next <= -1) next = (r - 1) / 2;   // stay above -100%
-                if (std::fabs(next - r) < 1e-8) return Num(next);
-                r = next;
-            }
-            return Err(CellErrorType::NumError);
+                return sum;
+            };
+            double rate = 0.0;
+            return SolveRate(guess, value, slope, rate) ? Num(rate) : Err(CellErrorType::NumError);
         });
 
     // MIRR(values, finance_rate, reinvest_rate)
@@ -2212,7 +2545,7 @@ void RegisterMoreFinance(FormulaFunctionLibrary& lib) {
             double cost = a.Number(0);
             const double salvage = a.Number(1), life = a.Number(2), start = a.Number(3), end = a.Number(4);
             const double factor = a.Omitted(5) ? 2.0 : a.Number(5);
-            const bool noSwitch = !a.Omitted(6) && a.Value(6).ToNumber() != 0.0;
+            const bool noSwitch = a.Truth(6);
             if (start < 0 || end < start || end > life || cost < 0 || salvage > cost || factor <= 0 || life <= 0) {
                 return Err(CellErrorType::NumError);
             }
@@ -2266,22 +2599,45 @@ void RegisterMoreFinance(FormulaFunctionLibrary& lib) {
 // one of their arguments calls them once per element (=ABS(A1:A3)).
 void FormulaFunctionLibrary::ApplyArrayBehaviour() {
     static const char* const kElementWise[] = {
-        "ABS", "ACOS", "ASIN", "ATAN", "ATAN2", "CEILING", "CHAR", "CLEAN", "CODE", "COMBIN", "COS",
-        "COSH", "DATE", "DATEDIF", "DATEVALUE", "DAY", "DAYS", "DEGREES", "EDATE", "EOMONTH", "EVEN",
-        "EXACT", "EXP", "FACT", "FIND", "FLOOR", "HOUR", "IF", "IFERROR", "IFNA", "INT", "ISBLANK",
-        "ISERR", "ISERROR", "ISEVEN", "ISLOGICAL", "ISNA", "ISNONTEXT", "ISNUMBER", "ISODD", "ISTEXT",
-        "LEFT", "LEN", "LN", "LOG", "LOG10", "LOWER", "MID", "MINUTE", "MOD", "MONTH", "MROUND", "N",
-        "NOT", "ODD", "POWER", "PROPER", "QUOTIENT", "RADIANS", "REPLACE", "REPT", "RIGHT", "ROUND",
-        "ROUNDDOWN", "ROUNDUP", "SEARCH", "SECOND", "SIGN", "SIN", "SINH", "SQRT", "SUBSTITUTE", "T",
-        "TAN", "TANH", "TEXT", "TIME", "TRIM", "TRUNC", "UPPER", "VALUE", "WEEKDAY", "YEAR",
+        "ABS", "ACOS", "ASIN", "ATAN", "ATAN2", "CEILING", "CEILING.MATH", "CHAR", "CHOOSE", "CLEAN", "CODE", "COMBIN",
+        "CONCATENATE", "COS", "COSH", "DATE", "DATEDIF", "DATEVALUE", "DAY", "DAYS", "DB", "DDB", "DEGREES",
+        "EDATE", "EFFECT", "EOMONTH", "EVEN", "EXACT", "EXP", "FACT", "FIND", "FLOOR", "FLOOR.MATH", "FV", "HOUR", "IF",
+        "IFERROR", "IFNA", "IFS", "INT", "IPMT", "ISBLANK", "ISERR", "ISERROR", "ISEVEN", "ISLOGICAL", "ISNA",
+        "ISNONTEXT", "ISNUMBER", "ISODD", "ISTEXT", "LEFT", "LEN", "LN", "LOG", "LOG10", "LOWER", "MID",
+        "MINUTE", "MOD", "MONTH", "MROUND", "N", "NOMINAL", "NOT", "NPER", "ODD", "PMT", "POWER", "PPMT",
+        "PROPER", "PV", "QUOTIENT", "RADIANS", "RATE", "REPLACE", "REPT", "RIGHT", "ROUND", "ROUNDDOWN",
+        "ROUNDUP", "SEARCH", "SECOND", "SIGN", "SIN", "SINH", "SLN", "SQRT", "SUBSTITUTE", "SWITCH", "SYD",
+        "T", "TAN", "TANH", "TEXT", "TIME", "TRIM", "TRUNC", "UPPER", "VALUE", "VDB", "WEEKDAY", "YEAR",
     };
     for (const char* name : kElementWise) {
         auto it = functions_.find(name);
         if (it != functions_.end()) it->second.elementWise = true;
     }
+
+    // The single values among the arguments of functions that take ranges.
+    SingleValues(*this, "VLOOKUP", {0, 2, 3});
+    SingleValues(*this, "HLOOKUP", {0, 2, 3});
+    SingleValues(*this, "LOOKUP", {0});
+    SingleValues(*this, "MATCH", {0, 2});
+    SingleValues(*this, "INDEX", {1, 2});
+    for (const char* name : {"SUMIF", "COUNTIF", "AVERAGEIF", "LARGE", "SMALL", "PERCENTILE", "QUARTILE"}) {
+        SingleValues(*this, name, {1});
+    }
+    SingleValues(*this, "COUNTIFS", {1}, true);
+    for (const char* name : {"SUMIFS", "AVERAGEIFS", "MAXIFS", "MINIFS"}) SingleValues(*this, name, {2}, true);
+    for (const char* name : {"RANK", "RANK.EQ", "NPV", "SUBTOTAL"}) SingleValues(*this, name, {0});
+
+    // Calculated over whole ranges also in a formula from a file without
+    // dynamic arrays - and every function younger than those.
+    for (const char* name : {"SUMPRODUCT", "LOOKUP", "INDEX", "XLOOKUP", "XMATCH", "FILTER", "SORT", "SORTBY",
+                             "UNIQUE", "SEQUENCE", "RANDARRAY", "MAP", "BYROW", "BYCOL", "REDUCE", "SCAN",
+                             "MAKEARRAY"}) {
+        auto it = functions_.find(name);
+        if (it != functions_.end()) it->second.forcesArrays = true;
+    }
 }
 
-void FormulaFunctionLibrary::RegisterExcelFunctions() {
+void FormulaFunctionLibrary::RegisterBuiltInFunctions() {
     RegisterLookups(*this);
     RegisterConditional(*this);
     RegisterMath(*this);
@@ -2309,7 +2665,7 @@ void FormulaFunctionLibrary::ApplyArgumentNames() {
         { "ASIN", "number" }, { "ATAN", "number" }, { "ATAN2", "x_num, y_num" },
         { "AVERAGE", "number1, number2?" }, { "AVERAGEIF", "range, criteria, average_range?" },
         { "AVERAGEIFS", "average_range, criteria_range1, criteria1" },
-        { "CEILING", "number, significance?" }, { "CHAR", "number" },
+        { "CEILING", "number, significance?" }, { "CEILING.MATH", "number, significance?, mode?" }, { "CHAR", "number" },
         { "CHOOSE", "index_num, value1" }, { "CLEAN", "text" }, { "CODE", "text" },
         { "COLUMNS", "array" }, { "COMBIN", "number, number_chosen" },
         { "CONCAT", "text1, text2?" }, { "CONCATENATE", "text1, text2?" },
@@ -2322,7 +2678,8 @@ void FormulaFunctionLibrary::ApplyArgumentNames() {
         { "EDATE", "start_date, months" }, { "EOMONTH", "start_date, months" },
         { "EVEN", "number" }, { "EXACT", "text1, text2" }, { "EXP", "number" },
         { "FACT", "number" }, { "FALSE", "" }, { "FIND", "find_text, within_text, start_num?" },
-        { "FLOOR", "number, significance?" }, { "FV", "rate, nper, pmt, pv?, type?" },
+        { "FLOOR", "number, significance?" }, { "FLOOR.MATH", "number, significance?, mode?" },
+        { "FV", "rate, nper, pmt, pv?, type?" },
         { "GCD", "number1, number2?" },
         { "HLOOKUP", "lookup_value, table_array, row_index_num, range_lookup?" },
         { "HOUR", "serial_number" }, { "IF", "logical_test, value_if_true, value_if_false?" },

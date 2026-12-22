@@ -1,5 +1,6 @@
 // include/UltraCanvasSpreadsheet.h
 // Main spreadsheet UI component with multi-sheet support
+// Version: 1.22.0 - SetRowsHidden; SUBTOTAL is calculated again when rows are hidden, shown or filtered
 // Version: 1.21.0 - text runs over the empty cells beside it (GetCellTextOverflow, CellPaintOptions);
 //                  what is typed in the formula bar shows in the cell; cut cells are pale until pasted;
 //                  Delete, the keypad's Delete and Backspace clear the values and keep the formats
@@ -829,6 +830,7 @@ public:
     void AutoFitRowHeight(int row);
     void AutoFitSelectedRows();
     void SetRowHidden(int row, bool hidden);
+    void SetRowsHidden(int first, int last, bool hidden);
     bool IsRowHidden(int row) const;
     void InsertRows(int count = 1);
     void InsertRowsAt(int row, int count = 1);

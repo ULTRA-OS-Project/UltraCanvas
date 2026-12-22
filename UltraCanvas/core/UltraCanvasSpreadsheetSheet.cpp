@@ -1,5 +1,9 @@
 // core/UltraCanvasSpreadsheetSheet.cpp
 // Spreadsheet worksheet implementation (non-inline members)
+// Version: 1.8.0 - checked against LibreOffice and Excel: Sort moves references with their formulas; filters and
+//                  conditional formats compare numbers as formulas do; AutoFill without rounding noise, uneven
+//                  series along their trend, months by the calendar; A:C and 1:3 in moved and copied formulas;
+//                  a sheet called Q1 is not taken for a cell
 // Version: 1.7.1 - CheckSheetName's messages through Tr
 // Version: 1.7.0 - pivot tables: cloned with the sheet
 // Version: 1.6.0 - conditional formats evaluated for drawing (GetConditionalFormatting: formula rules,
@@ -12,11 +16,12 @@
 // Version: 1.1.0 - data validation: one checker (CheckDataValidation) for range and cell rules; text is
 //                  not a number, unreadable bounds fail, Date/Time bounds as YYYY-MM-DD / HH:MM
 // Version: 1.0.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetSheet.h"
 #include "UltraCanvasSpreadsheetFormula.h"      // conditions and Custom rules are formulas
+#include "UltraCanvasSpreadsheetFormulaValues.h"
 #include "UltraCanvasSpreadsheetMetrics.h"      // SpreadsheetUtf8Length
 #include "UltraCanvasTextUtils.h"               // ParseFloatClassic
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -331,7 +336,10 @@ void SpreadsheetSheet::RefreshFilter() {
         for (const auto& filter : autoFilter_->columnFilters) {
             int col = filter.column;
             const SpreadsheetCell* cell = GetCellIfExists(row, col);
-            std::string text = cell ? cell->GetDisplayValue() : "";
+            const std::string text = cell ? cell->GetDisplayValue() : "";
+            // "Contains" and its like do not regard the case.
+            const std::string wanted = filter.values.empty() ? std::string() : FormulaLowerText(filter.values.front());
+            const std::string lowerText = FormulaLowerText(text);
 
             bool match = true;
             switch (filter.op) {
@@ -345,38 +353,37 @@ void SpreadsheetSheet::RefreshFilter() {
                     break;
                 case FilterOperator::Contains:
                     match = !filter.values.empty() &&
-                            text.find(filter.values.front()) != std::string::npos;
+                            lowerText.find(wanted) != std::string::npos;
                     break;
                 case FilterOperator::NotContains:
                     match = filter.values.empty() ||
-                            text.find(filter.values.front()) == std::string::npos;
+                            lowerText.find(wanted) == std::string::npos;
                     break;
                 case FilterOperator::BeginsWith:
                     match = !filter.values.empty() &&
-                            text.rfind(filter.values.front(), 0) == 0;
+                            lowerText.rfind(wanted, 0) == 0;
                     break;
                 case FilterOperator::EndsWith:
-                    if (filter.values.empty()) {
-                        match = false;
-                    } else {
-                        const std::string& suffix = filter.values.front();
-                        match = text.size() >= suffix.size() &&
-                                text.compare(text.size() - suffix.size(), suffix.size(), suffix) == 0;
-                    }
+                    match = !filter.values.empty() && lowerText.size() >= wanted.size() &&
+                            lowerText.compare(lowerText.size() - wanted.size(), wanted.size(), wanted) == 0;
                     break;
                 case FilterOperator::GreaterThan:
                 case FilterOperator::LessThan:
                 case FilterOperator::GreaterOrEqual:
                 case FilterOperator::LessOrEqual: {
-                    double cellVal = cell ? cell->GetNumber() : 0.0;
-                    double cmpVal = 0.0;
-                    if (!filter.values.empty()) {
-                        try { cmpVal = std::stod(filter.values.front()); } catch (...) { cmpVal = 0.0; }   // locale-ok: compares against what the user typed into the filter
+                    // Only numbers are larger or smaller than a number: a
+                    // text or an empty cell is not a 0.
+                    const auto value = cell ? cell->TryGetNumber() : std::nullopt;
+                    double limit = 0.0;
+                    if (!value || filter.values.empty() || !FormulaTextNumber(filter.values.front(), limit)) {
+                        match = false;
+                        break;
                     }
-                    if (filter.op == FilterOperator::GreaterThan) match = cellVal > cmpVal;
-                    else if (filter.op == FilterOperator::LessThan) match = cellVal < cmpVal;
-                    else if (filter.op == FilterOperator::GreaterOrEqual) match = cellVal >= cmpVal;
-                    else match = cellVal <= cmpVal;
+                    const bool equal = FormulaNumbersEqual(*value, limit);
+                    if (filter.op == FilterOperator::GreaterThan) match = !equal && *value > limit;
+                    else if (filter.op == FilterOperator::LessThan) match = !equal && *value < limit;
+                    else if (filter.op == FilterOperator::GreaterOrEqual) match = equal || *value > limit;
+                    else match = equal || *value < limit;
                     break;
                 }
                 default:
@@ -458,11 +465,22 @@ void SpreadsheetSheet::Sort(const CellRange& range, const std::vector<SortCriter
         }
     }
 
-    // Place moved cells at their target rows.
+    // Place moved cells at their target rows. A formula keeps reading its own
+    // row: its relative references move as they do when it is copied.
     for (auto& [index, colMap] : moved) {
         int targetRow = range.start.row + index;
+        const int moves = targetRow - rows[static_cast<size_t>(index)];
         for (auto& [col, cellPtr] : colMap) {
             if (cellPtr) {
+                if (moves != 0 && cellPtr->HasFormula()) {
+                    const std::string formula = cellPtr->GetFormulaText();
+                    const std::string shifted = ShiftFormulaReferences(formula, moves, 0);
+                    if (shifted != formula) {
+                        const FormulaArrayMode mode = cellPtr->GetFormulaArrayMode();
+                        cellPtr->SetFormula(shifted);
+                        cellPtr->SetFormulaArrayMode(mode);
+                    }
+                }
                 cellPtr->SetPosition(targetRow, col);
                 cells_[{targetRow, col}] = std::move(cellPtr);
             }
@@ -471,6 +489,26 @@ void SpreadsheetSheet::Sort(const CellRange& range, const std::vector<SortCriter
 
     InvalidateUsedRange();
     NotifyRangeChange(range);
+}
+
+int SpreadsheetSheet::CountFormulasReadingOtherRows(const CellRange& range) const {
+    int count = 0;
+    for (int row = range.start.row; row <= range.end.row; ++row) {
+        for (int col = range.start.col; col <= range.end.col; ++col) {
+            const SpreadsheetCell* cell = GetCellIfExists(row, col);
+            if (!cell || !cell->HasFormula()) continue;
+            bool other = false;
+            auto reads = [&](const CellAddress& at) {
+                other = other || (at.rowRef == ReferenceType::Relative && at.row != row);
+            };
+            for (const FormulaToken& token : FormulaTokenizer(cell->GetFormulaText()).Tokenize()) {
+                if (token.type == FormulaTokenType::CellRef || token.type == FormulaTokenType::SpillRef) reads(token.cellRef);
+                if (token.type == FormulaTokenType::RangeRef) { reads(token.rangeRef.start); reads(token.rangeRef.end); }
+            }
+            if (other) ++count;
+        }
+    }
+    return count;
 }
 
 int SpreadsheetSheet::CountFormulaCells(const CellRange& range) const {
@@ -520,11 +558,6 @@ std::optional<CellStyle> SpreadsheetSheet::GetConditionalStyle(int row, int col)
 }
 
 namespace {
-
-std::string AsciiLower(std::string text) {
-    for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return text;
-}
 
 std::string TrimSpaces(const std::string& text) {
     const size_t a = text.find_first_not_of(" \t");
@@ -595,7 +628,7 @@ FormulaValue ConditionOperand(const SpreadsheetSheet& sheet, const std::string& 
 
 bool FormulaValueIsTrue(const FormulaValue& value) {
     if (value.IsBoolean() || value.IsNumber()) return value.GetBoolean();
-    if (value.IsText()) return AsciiLower(value.GetText()) == "true";
+    if (value.IsText()) return FormulaLowerText(value.GetText()) == "true";
     return false;
 }
 
@@ -615,11 +648,11 @@ bool CompareCondition(const FormulaValue& subject, ValidationOperator op,
         const bool bNumber = b.IsNumber() || b.IsBoolean() || b.IsEmpty();
         if (aNumber && bNumber) {
             const double x = a.GetNumber(), y = b.GetNumber();
-            return x < y ? -1 : (x > y ? 1 : 0);
+            if (FormulaNumbersEqual(x, y)) return 0;   // 0.1+0.2 is 0.3
+            return x < y ? -1 : 1;
         }
         if (a.IsText() && b.IsText()) {
-            const int c = AsciiLower(a.GetText()).compare(AsciiLower(b.GetText()));
-            return c < 0 ? -1 : (c > 0 ? 1 : 0);
+            return CompareFormulaTexts(a.GetText(), b.GetText());
         }
         return std::nullopt;   // a number against text: never equal, no order
     };
@@ -652,6 +685,13 @@ double SortedPercentile(const std::vector<double>& sorted, double p) {
     return sorted[below] + (sorted[above] - sorted[below]) * (position - static_cast<double>(below));
 }
 
+// What makes two cells duplicates: the value, not how it is shown (1.001 and
+// 1.004 both read "1.00").
+std::string DuplicateKey(const SpreadsheetCell& cell) {
+    if (auto number = cell.TryGetNumber()) return "n" + FormulaNumberText(*number);
+    return "t" + FormulaLowerText(cell.GetDisplayValue());
+}
+
 Color MixColours(const Color& a, const Color& b, double t) {
     t = std::clamp(t, 0.0, 1.0);
     auto mix = [t](uint8_t x, uint8_t y) {
@@ -678,18 +718,19 @@ SpreadsheetSheet::GetConditionalRangeStats(size_t formatIndex, size_t ruleIndex)
     const CellRange used = GetUsedRange();
     const int r0 = std::max(range.start.row, used.start.row), r1 = std::min(range.end.row, used.end.row);
     const int c0 = std::max(range.start.col, used.start.col), c1 = std::min(range.end.col, used.end.col);
+    FormulaSum sum;
     for (int r = r0; r <= r1; ++r) {
         for (int c = c0; c <= c1; ++c) {
             const SpreadsheetCell* cell = GetCellIfExists(r, c);
             if (!cell || cell->IsEmpty() || cell->HasError()) continue;
             if (auto number = cell->TryGetNumber()) {
                 stats.sortedNumbers.push_back(*number);
-                stats.sum += *number;
+                sum.Add(*number);
             }
-            const std::string text = cell->GetDisplayValue();
-            if (!text.empty()) ++stats.textCounts[AsciiLower(text)];
+            if (!cell->GetDisplayValue().empty()) ++stats.valueCounts[DuplicateKey(*cell)];
         }
     }
+    stats.sum = sum.Result();
     std::sort(stats.sortedNumbers.begin(), stats.sortedNumbers.end());
     return conditionalStats_.emplace(key, std::move(stats)).first->second;
 }
@@ -721,7 +762,7 @@ ConditionalCellFormat SpreadsheetSheet::GetConditionalFormatting(int row, int co
     const SpreadsheetCell* cell = GetCellIfExists(row, col);
     const FormulaValue value = CellConditionValue(cell);
     const std::string text = cell ? cell->GetDisplayValue() : std::string();
-    const std::string lowerText = AsciiLower(text);
+    const std::string lowerText = FormulaLowerText(text);
 
     for (const Candidate& candidate : candidates) {
         const ConditionalFormat& format = conditionalFormats_[candidate.format];
@@ -818,16 +859,16 @@ ConditionalCellFormat SpreadsheetSheet::GetConditionalFormatting(int row, int co
                 matched = FormulaValueIsTrue(EvaluateSheetFormula(*this, rule.formula1, row, col, anchor));
                 break;
             case ConditionalFormatType::ContainsText:
-                matched = !rule.formula1.empty() && lowerText.find(AsciiLower(rule.formula1)) != std::string::npos;
+                matched = !rule.formula1.empty() && lowerText.find(FormulaLowerText(rule.formula1)) != std::string::npos;
                 break;
             case ConditionalFormatType::NotContainsText:
-                matched = rule.formula1.empty() || lowerText.find(AsciiLower(rule.formula1)) == std::string::npos;
+                matched = rule.formula1.empty() || lowerText.find(FormulaLowerText(rule.formula1)) == std::string::npos;
                 break;
             case ConditionalFormatType::BeginsWithText:
-                matched = !rule.formula1.empty() && lowerText.rfind(AsciiLower(rule.formula1), 0) == 0;
+                matched = !rule.formula1.empty() && lowerText.rfind(FormulaLowerText(rule.formula1), 0) == 0;
                 break;
             case ConditionalFormatType::EndsWithText: {
-                const std::string ending = AsciiLower(rule.formula1);
+                const std::string ending = FormulaLowerText(rule.formula1);
                 matched = !ending.empty() && lowerText.size() >= ending.size() &&
                           lowerText.compare(lowerText.size() - ending.size(), ending.size(), ending) == 0;
                 break;
@@ -863,15 +904,15 @@ ConditionalCellFormat SpreadsheetSheet::GetConditionalFormatting(int row, int co
                 if (stats.sortedNumbers.empty()) break;
                 const double average = stats.sum / static_cast<double>(stats.sortedNumbers.size());
                 const double v = value.GetNumber();
-                matched = rule.aboveAverage ? (v > average || (rule.equalAverage && v == average))
-                                            : (v < average || (rule.equalAverage && v == average));
+                const bool equal = FormulaNumbersEqual(v, average);
+                matched = equal ? rule.equalAverage : (rule.aboveAverage ? v > average : v < average);
                 break;
             }
             case ConditionalFormatType::DuplicateValues:
             case ConditionalFormatType::UniqueValues: {
                 if (text.empty()) break;
-                const auto& counts = GetConditionalRangeStats(candidate.format, candidate.rule).textCounts;
-                auto it = counts.find(lowerText);
+                const auto& counts = GetConditionalRangeStats(candidate.format, candidate.rule).valueCounts;
+                auto it = counts.find(DuplicateKey(*cell));
                 const int count = it == counts.end() ? 0 : it->second;
                 matched = rule.type == ConditionalFormatType::DuplicateValues ? count > 1 : count == 1;
                 break;
@@ -1384,22 +1425,108 @@ void SpreadsheetSheet::PasteCells(const CellAddress& destination,
 // FILL OPERATIONS
 // ============================================================================
 
+namespace {
+
+// "A:C" or "1:3" (each end optionally $-anchored) starting at formula[i]:
+// whole columns or rows. Not part of a longer word.
+struct WholeLines {
+    bool columns = false;
+    int first = 0, last = 0;                       // 0-based
+    bool firstAbs = false, lastAbs = false;
+    size_t end = 0;                                // one past it in the formula
+    std::string Text() const {
+        auto one = [this](int index, bool absolute) {
+            return (absolute ? "$" : "") + (columns ? CellAddress::ColumnToLetter(index) : std::to_string(index + 1));
+        };
+        return one(first, firstAbs) + ":" + one(last, lastAbs);
+    }
+};
+
+bool ReadWholeLines(const std::string& f, size_t i, WholeLines& w) {
+    const size_t n = f.size();
+    auto wordChar = [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || static_cast<unsigned char>(c) >= 0x80;
+    };
+    auto readEnd = [&](size_t& k, bool& absolute, int& index, bool& columns) {
+        absolute = k < n && f[k] == '$';
+        if (absolute) ++k;
+        std::string letters, digits;
+        while (k < n && std::isalpha(static_cast<unsigned char>(f[k])) && letters.size() < 4) {
+            letters += static_cast<char>(std::toupper(static_cast<unsigned char>(f[k++])));
+        }
+        while (k < n && std::isdigit(static_cast<unsigned char>(f[k])) && digits.size() < 8) digits += f[k++];
+        if (letters.empty() == digits.empty()) return false;       // nothing, or a cell
+        if (letters.size() > 3 || digits.size() > 7) return false;
+        columns = digits.empty();
+        index = columns ? CellAddress::LetterToColumn(letters) : std::stoi(digits) - 1;
+        return index >= 0 && index < (columns ? SpreadsheetLimits::MaxColumns : SpreadsheetLimits::MaxRows);
+    };
+    size_t k = i;
+    bool farColumns = false;
+    if (!readEnd(k, w.firstAbs, w.first, w.columns) || k >= n || f[k] != ':') return false;
+    ++k;
+    if (!readEnd(k, w.lastAbs, w.last, farColumns) || farColumns != w.columns) return false;
+    if (k < n && (wordChar(f[k]) || f[k] == '$' || f[k] == '(' || f[k] == '.' || f[k] == '!')) return false;
+    w.end = k;
+    return true;
+}
+
+} // namespace
+
 // Shifts every A1 reference outside string literals. A reference is up to
 // three letters then digits, each optionally $-anchored, standing on its own:
-// not glued to a longer name and not a function call (LOG10( ).
+// not glued to a longer name, not a function call (LOG10( ) and not the name
+// of a sheet (Q1!B2, 'Q1 2024'.B2). Whole columns and rows (A:C, 1:3) move too.
 std::string ShiftFormulaReferences(const std::string& formula, int rowDelta, int colDelta) {
     auto isWordChar = [](char c) {
-        return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '.';
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '.' || static_cast<unsigned char>(c) >= 0x80;
     };
     std::string out;
     out.reserve(formula.size() + 8);
     const size_t n = formula.size();
     size_t i = 0;
-    bool inString = false;
     while (i < n) {
         const char c = formula[i];
-        if (c == '"') { inString = !inString; out += c; ++i; continue; }
-        if (inString || (i > 0 && isWordChar(formula[i - 1]))) { out += c; ++i; continue; }
+        if (c == '"' || c == '\'') {   // a text, or a sheet's name in quotes
+            size_t close = formula.find(c, i + 1);
+            close = close == std::string::npos ? n : close + 1;
+            out.append(formula, i, close - i);
+            i = close;
+            continue;
+        }
+        const char before = i > 0 ? formula[i - 1] : '\0';
+        const bool behindSheet = before == '.' && i > 1 && (formula[i - 2] == '\'' || isWordChar(formula[i - 2]));
+        if ((isWordChar(before) && !behindSheet) || before == '$') { out += c; ++i; continue; }
+
+        // A sheet's name in front of its reference is copied as it is.
+        if (isWordChar(c)) {
+            size_t k = i;
+            while (k < n && isWordChar(formula[k]) && formula[k] != '.') ++k;
+            const bool dot = k < n && formula[k] == '.' && !std::isdigit(static_cast<unsigned char>(c)) && k + 1 < n &&
+                             (formula[k + 1] == '$' || std::isalnum(static_cast<unsigned char>(formula[k + 1])));
+            if (k < n && (formula[k] == '!' || dot)) {
+                out.append(formula, i, k + 1 - i);
+                i = k + 1;
+                if (dot) {
+                    // STDEV.S( is one word all the same.
+                    size_t w = i;
+                    while (w < n && (isWordChar(formula[w]) || formula[w] == '$')) ++w;
+                    if (w < n && formula[w] == '(') { out.append(formula, i, w - i); i = w; continue; }
+                }
+            }
+        }
+
+        WholeLines lines;
+        if (ReadWholeLines(formula, i, lines)) {
+            const int delta = lines.columns ? colDelta : rowDelta;
+            const int limit = lines.columns ? SpreadsheetLimits::MaxColumns : SpreadsheetLimits::MaxRows;
+            if (!lines.firstAbs) lines.first += delta;
+            if (!lines.lastAbs) lines.last += delta;
+            const bool inside = lines.first >= 0 && lines.last >= 0 && lines.first < limit && lines.last < limit;
+            out += inside ? lines.Text() : std::string("#REF!");
+            i = lines.end;
+            continue;
+        }
 
         // Try to read [$]LETTERS[$]DIGITS starting here.
         size_t p = i;
@@ -1417,7 +1544,8 @@ std::string ShiftFormulaReferences(const std::string& formula, int rowDelta, int
         const bool isRef = letterCount >= 1 && letterCount <= 3 && digitCount >= 1 && digitCount <= 7 &&
                            !(p < n && (isWordChar(formula[p]) || formula[p] == '(' || formula[p] == '$'));
         if (!isRef) {
-            if (!isWordChar(c) && c != '$') { out += c; ++i; continue; }
+            if (i >= n) break;
+            if (!isWordChar(formula[i]) && formula[i] != '$') { out += formula[i]; ++i; continue; }
             // Copy the whole word so its tail is not mistaken for a reference.
             size_t end = i + 1;
             while (end < n && isWordChar(formula[end])) ++end;
@@ -1432,7 +1560,7 @@ std::string ShiftFormulaReferences(const std::string& formula, int rowDelta, int
         int row = std::stoi(formula.substr(digitsStart, digitCount)) - 1;
         if (!colAbs) col += colDelta;
         if (!rowAbs) row += rowDelta;
-        if (col < 0 || row < 0) {
+        if (col < 0 || row < 0 || col >= SpreadsheetLimits::MaxColumns || row >= SpreadsheetLimits::MaxRows) {
             out += "#REF!";
         } else {
             if (colAbs) out += '$';
@@ -1447,14 +1575,16 @@ std::string ShiftFormulaReferences(const std::string& formula, int rowDelta, int
 
 namespace {
 
-// "Item 7" -> ("Item ", 7). False when the text does not end in digits.
-bool SplitTrailingNumber(const std::string& text, std::string& prefix, long long& number) {
+// "Item 007" -> ("Item ", 7, 3 digits). False when the text does not end in
+// digits.
+bool SplitTrailingNumber(const std::string& text, std::string& prefix, long long& number, size_t& digits) {
     size_t end = text.size();
     size_t start = end;
     while (start > 0 && std::isdigit(static_cast<unsigned char>(text[start - 1]))) --start;
     if (start == end || end - start > 15) return false;
     prefix = text.substr(0, start);
     number = std::stoll(text.substr(start));
+    digits = end - start;
     return true;
 }
 
@@ -1566,8 +1696,11 @@ bool ReadSheetQualifier(const std::string& formula, size_t i, std::string& name,
         if (!IsSheetNameChar(formula[i]) || (i > 0 && IsSheetNameChar(formula[i - 1]))) return false;
         while (j < formula.size() && IsSheetNameChar(formula[j])) ++j;
         name = formula.substr(i, j - i);
+        // Digits follow for whole rows (Sales!1:3) only.
+        WholeLines rows;
         const bool addressFollows = j + 1 < formula.size() &&
-            (formula[j + 1] == '$' || std::isalpha(static_cast<unsigned char>(formula[j + 1])));
+            (formula[j + 1] == '$' || std::isalpha(static_cast<unsigned char>(formula[j + 1])) ||
+             (!std::isdigit(static_cast<unsigned char>(formula[i])) && ReadWholeLines(formula, j + 1, rows)));
         if (!addressFollows) return false;
     }
     if (j >= formula.size() || (formula[j] != '.' && formula[j] != '!')) return false;
@@ -1718,6 +1851,7 @@ std::string MoveFormulaReferencesForRowsColumns(const std::string& formula, cons
     // `isEnd` says which end of a range it is, which decides where it goes
     // when its own row is deleted (a range shrinks to what is left).
     auto moveIndex = [&](int index, bool inRange, bool isEnd) -> int {
+        if (inRange && isEnd && index == limit - 1) return index;   // to the very end stays so
         if (count > 0) return index >= at ? index + count : index;
         if (index < at) return index;
         if (index >= at + deleted) return index - deleted;
@@ -1737,8 +1871,9 @@ std::string MoveFormulaReferencesForRowsColumns(const std::string& formula, cons
         const bool swapped = lo > hi;
         if (swapped) std::swap(lo, hi);
         const int newLo = moveIndex(lo, true, false);
-        const int newHi = moveIndex(hi, true, true);
-        if (newHi < newLo || newLo < 0 || newHi >= limit) return false;   // all of it deleted
+        // The last row or column stays the end: nothing is behind it.
+        const int newHi = std::min(moveIndex(hi, true, true), limit - 1);
+        if (newHi < newLo || newLo < 0) return false;   // all of it deleted
         indexOf(swapped ? *last : first) = newLo;
         indexOf(swapped ? first : *last) = newHi;
         return true;
@@ -1770,6 +1905,19 @@ std::string MoveFormulaReferencesForRowsColumns(const std::string& formula, cons
         } else if (i > 0 && (IsSheetNameChar(formula[i - 1]) || formula[i - 1] == '.' || formula[i - 1] == '!')) {
             out += c;
             ++i;
+            continue;
+        }
+        if (WholeLines lines; ReadWholeLines(formula, addressAt, lines)) {   // A:C, 1:3
+            out.append(formula, i, addressAt - i);
+            i = lines.end;
+            if ((qualified ? SameNameIgnoringCase(name, sheetName) : onThatSheet) && lines.columns == columns) {
+                int& low = lines.first <= lines.last ? lines.first : lines.last;
+                int& high = lines.first <= lines.last ? lines.last : lines.first;
+                low = moveIndex(low, true, false);
+                high = std::min(moveIndex(high, true, true), limit - 1);
+                if (high < low || low < 0) { out += "#REF!"; continue; }
+            }
+            out += lines.Text();
             continue;
         }
         FormulaAddress first;
@@ -1856,6 +2004,45 @@ int SpreadsheetSheet::GetAutoFillDownEnd(const CellRange& source) const {
     return -1;
 }
 
+namespace {
+
+int DaysOfMonth(int year, int month) {
+    return static_cast<int>(std::lround(DateTimeValue::FromDate(year, month + 1, 1).serialNumber -
+                                        DateTimeValue::FromDate(year, month, 1).serialNumber));
+}
+
+// The date `months` calendar months on: the same day, or the month's last.
+// The last day of a month stays one.
+double AddCalendarMonths(double serial, int months) {
+    int year = 0, month = 1, day = 1;
+    DateTimeValue(std::floor(serial)).ToDate(year, month, day);
+    const bool monthEnd = day == DaysOfMonth(year, month) && day > 28;
+    const int index = year * 12 + month - 1 + months;
+    if (index < 0) return serial;
+    const int toYear = index / 12, toMonth = index % 12 + 1;
+    const int last = DaysOfMonth(toYear, toMonth);
+    return DateTimeValue::FromDate(toYear, toMonth, monthEnd ? last : std::min(day, last)).serialNumber +
+           (serial - std::floor(serial));
+}
+
+// The even step in months between dates of the same day of the month (1 Jan,
+// 1 Feb, ...), or 0: they go on by days.
+int MonthSteps(const std::vector<double>& dates) {
+    int steps = 0;
+    int year0 = 0, month0 = 1, day0 = 1, year1 = 0, month1 = 1, day1 = 1;
+    if (dates.size() < 2) return 0;
+    DateTimeValue(std::floor(dates[0])).ToDate(year0, month0, day0);
+    DateTimeValue(std::floor(dates[1])).ToDate(year1, month1, day1);
+    steps = (year1 - year0) * 12 + month1 - month0;
+    if (steps == 0) return 0;
+    for (size_t k = 1; k < dates.size(); ++k) {
+        if (AddCalendarMonths(dates[0], steps * static_cast<int>(k)) != dates[k]) return 0;
+    }
+    return steps;
+}
+
+} // namespace
+
 void SpreadsheetSheet::AutoFill(const CellRange& source, const CellRange& destination,
                                 AutoFillMode mode) {
     const int srcRows = source.RowCount();
@@ -1881,20 +2068,45 @@ void SpreadsheetSheet::AutoFill(const CellRange& source, const CellRange& destin
             const SpreadsheetCell* cell = sourceAt(k);
             series = cell && !cell->HasFormula() && cell->IsNumeric();
         }
+        // Even steps go on as they are; the line through uneven ones is the
+        // one that fits them best (1, 2, 4 goes on with 5.33, as FORECAST).
         double first = 0, step = 0;
+        int monthStep = 0;                       // dates a month (or a year) apart
         if (series) {
-            first = sourceAt(0)->GetNumber();
-            step = (sourceAt(length - 1)->GetNumber() - first) / (length - 1);
+            std::vector<double> values;
+            bool even = true, dates = true;
+            for (int k = 0; k < length; ++k) {
+                values.push_back(sourceAt(k)->GetNumber());
+                const CellValueType type = sourceAt(k)->GetValueType();
+                dates = dates && (type == CellValueType::Date || type == CellValueType::DateTime);
+            }
+            first = values[0];
+            step = values[1] - values[0];
+            for (int k = 2; k < length; ++k) even = even && FormulaNumbersEqual(values[k] - values[k - 1], step);
+            if (dates) monthStep = MonthSteps(values);
+            if (even) {
+                step = (values.back() - first) / (length - 1);
+            } else {
+                double meanAt = (length - 1) / 2.0, mean = 0, xy = 0, xx = 0;
+                for (double v : values) mean += v / length;
+                for (int k = 0; k < length; ++k) {
+                    xy += (k - meanAt) * (values[k] - mean);
+                    xx += (k - meanAt) * (k - meanAt);
+                }
+                step = xy / xx;
+                first = mean - step * meanAt;
+            }
         }
 
         // A single text ending in a number counts on from it.
         std::string textPrefix;
         long long textNumber = 0;
+        size_t textDigits = 0;
         bool counting = false;
         if (length == 1 && mode == AutoFillMode::Series) {
             const SpreadsheetCell* cell = sourceAt(0);
             counting = cell && !cell->HasFormula() && cell->GetValueType() == CellValueType::Text &&
-                       SplitTrailingNumber(cell->GetText(), textPrefix, textNumber);
+                       SplitTrailingNumber(cell->GetText(), textPrefix, textNumber, textDigits);
         }
 
         const int from = vertical ? destination.start.row : destination.start.col;
@@ -1917,7 +2129,9 @@ void SpreadsheetSheet::AutoFill(const CellRange& source, const CellRange& destin
                 copy.SetFormula(ShiftFormulaReferences(src->GetFormulaText(),
                                                        vertical ? moved : 0, vertical ? 0 : moved));
             } else if (series) {
-                const double value = first + step * offset;
+                // Without the noise of the last digits: 0.1, 0.2, 0.3.
+                const double value = monthStep != 0 ? AddCalendarMonths(first, monthStep * offset)
+                                                    : FormulaCleanNumber(first + step * offset);
                 if (src->GetValueType() == CellValueType::Currency) {
                     copy.SetValue(CellValueVariant(CurrencyValue(value, src->GetCurrency().currencyCode)),
                                   CellValueType::Currency);
@@ -1925,7 +2139,9 @@ void SpreadsheetSheet::AutoFill(const CellRange& source, const CellRange& destin
                     copy.SetValue(CellValueVariant(value), src->GetValueType());
                 }
             } else if (counting) {
-                copy.SetText(textPrefix + std::to_string(std::max(0LL, textNumber + offset)));
+                std::string digits = std::to_string(std::max(0LL, textNumber + offset));
+                if (digits.size() < textDigits) digits.insert(0, textDigits - digits.size(), '0');   // "Item 007"
+                copy.SetText(textPrefix + digits);
             }
             GetOrCreateCell(row, col) = copy;
         }

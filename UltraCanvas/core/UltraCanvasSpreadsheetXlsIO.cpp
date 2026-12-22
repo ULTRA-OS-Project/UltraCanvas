@@ -10,6 +10,7 @@
 // LoadXLSX, delimited text to LoadCSV, and the HTML tables and Excel 2003 XML
 // that applications export under the name are read the way Excel reads them.
 // There is no .xls writer: save as .xlsx or .ods.
+// Version: 1.2.1 - times over 24 hours and the time of a date keep their whole value
 // Version: 1.2.0 - decimals, thousands, currency, red negatives and codes of a number format are read; columns 64 px wide unless the file says otherwise
 // Version: 1.1.1 - a formula is read as one value (FormulaArrayMode::SingleValue): .xls has no spills
 // Version: 1.1.0
@@ -246,21 +247,16 @@ private:
             category = NumberFormatCategory::General;
         }
         switch (category) {
-            case NumberFormatCategory::Date: {
-                int y, m, d;
-                DateTimeValue(Serial(value)).ToDate(y, m, d);
-                cell->SetDate(y, m, d);
+            // The number stays as it is: 1.5 under h:mm is 36 hours.
+            case NumberFormatCategory::Date:
+                cell->SetDateSerial(Serial(value), CellValueType::Date);
                 break;
-            }
             case NumberFormatCategory::DateTime:
-                cell->SetDateTime(DateTimeValue(Serial(value)));
+                cell->SetDateSerial(Serial(value), CellValueType::DateTime);
                 break;
-            case NumberFormatCategory::Time: {
-                int h, m, s;
-                DateTimeValue(value).ToTime(h, m, s);
-                cell->SetTime(h, m, s);
+            case NumberFormatCategory::Time:
+                cell->SetDateSerial(value, CellValueType::Time);
                 break;
-            }
             case NumberFormatCategory::Percentage:
                 cell->SetPercentage(value);
                 break;

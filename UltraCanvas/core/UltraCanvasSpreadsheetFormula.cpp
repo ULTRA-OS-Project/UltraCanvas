@@ -1,13 +1,19 @@
 // core/UltraCanvasSpreadsheetFormula.cpp
 // Formula engine implementation - parser, evaluator, and function library.
-// The Excel-compatible functions added in 1.1.0 live in
-// UltraCanvasSpreadsheetFormulaFunctions.cpp.
+// The functions live in UltraCanvasSpreadsheetFormulaFunctions.cpp, the
+// conversion and comparison rules in UltraCanvasSpreadsheetFormulaValues.cpp.
+// Version: 1.4.0 - every operator checked against LibreOffice and Excel: 2^3^2 is 64; a text that is
+//                  no number is #VALUE! in a calculation; comparison across types and to 15 digits;
+//                  a result too large is #NUM!; =A1 of an empty cell is 0; IF, IFERROR, IFS, SWITCH
+//                  and CHOOSE evaluate only what they give; an old file's formula intersects a
+//                  range inside a function's argument too; whole columns and rows, read as far as
+//                  cells are in use
 // Version: 1.3.0 - arrays and spills: array constants, element-wise operators and functions, A1#,
 //                  @, LET / LAMBDA, omitted arguments; spills (#SPILL!) and fixed array formulas
 // Version: 1.2.0 - Recalculate follows changes to every formula that reads them, through chains and
 //                  across sheets (it recalculated only formulas already marked dirty)
 // Version: 1.1.0
-// Last Modified: 2026-10-09
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 //
 // NOTE: The tokenizer, FormulaNode factories, FormulaValue/FormulaToken
@@ -16,23 +22,130 @@
 // This file implements only the remaining (non-inline) declarations.
 
 #include "UltraCanvasSpreadsheetFormula.h"
+#include "UltraCanvasSpreadsheetFormulaValues.h"
 #include <stdexcept>
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetSheet.h"
 #include "UltraCanvasSpreadsheetCell.h"
 #include <cctype>
 #include <cmath>
+#include <optional>
+#include <utility>
 #include <unordered_map>
 #include <algorithm>
-#include <numeric>
-#include <random>
-#include <chrono>
-#include <ctime>
-#include <sstream>
-#include <iomanip>
-#include <cctype>
 
 namespace UltraCanvas {
+
+// ============================================================================
+// REFERENCES IN A FORMULA'S TEXT
+// ============================================================================
+
+bool FormulaTokenizer::ReadReference(FormulaToken& token) {
+    const std::string& f = formula_;
+    const size_t n = f.size();
+
+    // The index behind a sheet's name and its '.' or '!' at i; i itself when
+    // there is no sheet.
+    auto behindSheet = [&](size_t i, std::string& name) -> size_t {
+        name.clear();
+        size_t k = i;
+        if (k < n && f[k] == '$') ++k;   // $Sheet1.A1, as LibreOffice writes it
+        if (k < n && f[k] == '\'') {
+            bool closed = false;
+            for (++k; k < n && !closed; ++k) {
+                if (f[k] != '\'') name += f[k];
+                else if (k + 1 < n && f[k + 1] == '\'') { name += '\''; ++k; }
+                else closed = true;
+            }
+            if (!closed) { name.clear(); return i; }
+        } else {
+            bool letter = false;
+            while (k < n && IsAlphaNum(f[k]) && !IsNoBreakSpace(k)) { letter = letter || IsAlpha(f[k]); name += f[k++]; }
+            // 2016.5 is a number, not a cell of the sheet 2016.
+            if (!letter && (k >= n || f[k] != '!')) { name.clear(); return i; }
+        }
+        if (k < n && (f[k] == '.' || f[k] == '!')) return k + 1;
+        name.clear();
+        return i;
+    };
+
+    enum class Part { Nothing, Cell, Column, Row };
+    auto readPart = [&](size_t i, CellAddress& at, size_t& end) -> Part {
+        size_t k = i;
+        const bool firstAbsolute = k < n && f[k] == '$';
+        if (firstAbsolute) ++k;
+        std::string letters, digits;
+        while (k < n && std::isalpha(static_cast<unsigned char>(f[k])) && letters.size() < 4) letters += f[k++];
+        bool rowAbsolute = firstAbsolute && letters.empty();
+        if (!letters.empty() && k < n && f[k] == '$') { rowAbsolute = true; ++k; }
+        while (k < n && IsDigit(f[k]) && digits.size() < 8) digits += f[k++];
+        if (letters.empty() && digits.empty()) return Part::Nothing;
+        if (rowAbsolute && digits.empty()) return Part::Nothing;              // A$
+        // Part of a longer name, or a function: LOG10(.
+        if (k < n && (IsAlphaNum(f[k]) || f[k] == '$' || f[k] == '.' || f[k] == '!') && !IsNoBreakSpace(k)) return Part::Nothing;
+        size_t next = k;
+        while (next < n && (f[next] == ' ' || f[next] == '\t')) ++next;
+        if (next < n && f[next] == '(' && !letters.empty()) return Part::Nothing;
+        if (letters.size() > 3 || digits.size() > 7) return Part::Nothing;
+        at = CellAddress();
+        if (!letters.empty()) {
+            at.col = CellAddress::LetterToColumn(letters);
+            if (firstAbsolute) at.colRef = ReferenceType::Absolute;
+            if (at.col < 0 || at.col >= SpreadsheetLimits::MaxColumns) return Part::Nothing;
+        }
+        if (!digits.empty()) {
+            at.row = std::stoi(digits) - 1;
+            if (rowAbsolute) at.rowRef = ReferenceType::Absolute;
+            if (at.row < 0 || at.row >= SpreadsheetLimits::MaxRows) return Part::Nothing;
+        }
+        end = k;
+        return letters.empty() ? Part::Row : digits.empty() ? Part::Column : Part::Cell;
+    };
+
+    std::string sheet;
+    CellAddress first, last;
+    size_t end = 0;
+    Part part = readPart(behindSheet(pos_, sheet), first, end);
+    if (part == Part::Nothing && !sheet.empty()) {   // STDEV.S( is no sheet
+        sheet.clear();
+        part = readPart(pos_, first, end);
+    }
+    if (part == Part::Nothing) return false;
+
+    const int start = static_cast<int>(pos_);
+    first.sheetName = sheet;
+    if (end < n && f[end] == ':') {
+        std::string farSheet;
+        size_t at = behindSheet(end + 1, farSheet), farEnd = 0;
+        if (farSheet.empty() && at < n && f[at] == '.') ++at;   // OpenDocument's [Sheet1.A1:.B2]
+        if (readPart(at, last, farEnd) == part) {
+            pos_ = farEnd;
+            auto same = [](std::string a, std::string b) { return FormulaLowerText(a) == FormulaLowerText(b); };
+            if (!farSheet.empty() && !same(farSheet, sheet)) {   // cells of several sheets
+                token = FormulaToken::Error(CellErrorType::ReferenceError, start);
+                return true;
+            }
+            last.sheetName = sheet;
+            if (part == Part::Column) {
+                last.row = SpreadsheetLimits::MaxRows - 1;
+                first.rowRef = last.rowRef = ReferenceType::Absolute;
+            } else if (part == Part::Row) {
+                last.col = SpreadsheetLimits::MaxColumns - 1;
+                first.colRef = last.colRef = ReferenceType::Absolute;
+            }
+            token = FormulaToken::RangeReference(CellRange(first, last), start);
+            return true;
+        }
+    }
+    if (part != Part::Cell) return false;
+    pos_ = end;
+    token = FormulaToken::CellReference(first, start);
+    if (Peek() == '#') {   // A1#: the array spilled from A1
+        Advance();
+        token.type = FormulaTokenType::SpillRef;
+    }
+    return true;
+}
 
 // ============================================================================
 // FORMULA PARSER
@@ -176,9 +289,10 @@ std::unique_ptr<FormulaNode> FormulaParser::ParsePower() {
     auto left = ParseUnary();
     if (!left) return nullptr;
 
-    if (Check(FormulaTokenType::Operator) && Current().text == "^") {
+    // From left to right, as every spreadsheet reads it: 2^3^2 is (2^3)^2.
+    while (Check(FormulaTokenType::Operator) && Current().text == "^") {
         Advance();
-        auto right = ParsePower();  // Right associative
+        auto right = ParseUnary();
         if (!right) return nullptr;
         left = FormulaNode::BinaryOperation("^", std::move(left), std::move(right));
     }
@@ -389,15 +503,7 @@ std::unique_ptr<FormulaNode> FormulaParser::ParseArrayLiteral() {
 // ============================================================================
 
 FormulaFunctionLibrary::FormulaFunctionLibrary() {
-    RegisterMathFunctions();
-    RegisterStatisticalFunctions();
-    RegisterLogicalFunctions();
-    RegisterTextFunctions();
-    RegisterDateTimeFunctions();
-    RegisterLookupFunctions();
-    RegisterInformationFunctions();
-    RegisterFinancialFunctions();
-    RegisterExcelFunctions();
+    RegisterBuiltInFunctions();
     ApplyArgumentNames();
     ApplyArrayBehaviour();
 }
@@ -504,517 +610,6 @@ std::vector<std::string> FormulaFunctionLibrary::GetFunctionsByCategory(const st
     return names;
 }
 
-void FormulaFunctionLibrary::RegisterMathFunctions() {
-    RegisterFunction({"SUM", {}, 1, -1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>& ranges,
-           FormulaEvaluator*) -> FormulaValue {
-            double sum = 0;
-            for (const auto& arg : args) {
-                if (arg.IsError()) return arg;
-                if (arg.IsNumber()) sum += arg.GetNumber();
-            }
-            for (const auto& range : ranges) {
-                for (const auto& val : range) {
-                    if (val.IsError()) return val;
-                    if (val.IsNumber()) sum += val.GetNumber();
-                }
-            }
-            return FormulaValue::Number(sum);
-        }, "Sum of numbers", "Math"});
-
-    RegisterFunction({"ABS", {{"number", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            if (args[0].IsError()) return args[0];
-            return FormulaValue::Number(std::abs(args[0].ToNumber()));
-        }, "Absolute value", "Math"});
-
-    RegisterFunction({"SQRT", {{"number", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            if (args[0].IsError()) return args[0];
-            double val = args[0].ToNumber();
-            if (val < 0) return FormulaValue::Error(CellErrorType::NumError);
-            return FormulaValue::Number(std::sqrt(val));
-        }, "Square root", "Math"});
-
-    RegisterFunction({"POWER", {{"number", FunctionArgType::Value}, {"power", FunctionArgType::Value}}, 2, 2, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.size() < 2) return FormulaValue::Error(CellErrorType::ValueError);
-            return FormulaValue::Number(std::pow(args[0].ToNumber(), args[1].ToNumber()));
-        }, "Power", "Math"});
-
-    RegisterFunction({"ROUND", {{"number", FunctionArgType::Value}, {"digits", FunctionArgType::Value}}, 2, 2, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.size() < 2) return FormulaValue::Error(CellErrorType::ValueError);
-            double val = args[0].ToNumber();
-            int digits = static_cast<int>(args[1].ToNumber());
-            double mult = std::pow(10.0, digits);
-            return FormulaValue::Number(std::round(val * mult) / mult);
-        }, "Round", "Math"});
-
-    RegisterFunction({"MOD", {{"number", FunctionArgType::Value}, {"divisor", FunctionArgType::Value}}, 2, 2, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.size() < 2) return FormulaValue::Error(CellErrorType::ValueError);
-            double divisor = args[1].ToNumber();
-            if (divisor == 0) return FormulaValue::Error(CellErrorType::DivisionByZero);
-            return FormulaValue::Number(std::fmod(args[0].ToNumber(), divisor));
-        }, "Modulo", "Math"});
-
-    RegisterFunction({"INT", {{"number", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            return FormulaValue::Number(std::floor(args[0].ToNumber()));
-        }, "Integer part", "Math"});
-
-    RegisterFunction({"PI", {}, 0, 0, false,
-        [](const std::vector<FormulaValue>&, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            return FormulaValue::Number(3.14159265358979323846);
-        }, "Pi constant", "Math"});
-
-    RegisterFunction({"RAND", {}, 0, 0, true,
-        [](const std::vector<FormulaValue>&, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            static std::random_device rd;
-            static std::mt19937 gen(rd());
-            static std::uniform_real_distribution<> dis(0.0, 1.0);
-            return FormulaValue::Number(dis(gen));
-        }, "Random number 0-1", "Math"});
-
-    RegisterFunction({"SIN", {{"angle", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            return FormulaValue::Number(std::sin(args[0].ToNumber()));
-        }, "Sine", "Math"});
-
-    RegisterFunction({"COS", {{"angle", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            return FormulaValue::Number(std::cos(args[0].ToNumber()));
-        }, "Cosine", "Math"});
-
-    RegisterFunction({"TAN", {{"angle", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            return FormulaValue::Number(std::tan(args[0].ToNumber()));
-        }, "Tangent", "Math"});
-
-    RegisterFunction({"ATAN2", {{"x", FunctionArgType::Value}, {"y", FunctionArgType::Value}}, 2, 2, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            // Function name contains a digit (ATAN2). It is handled correctly
-            // whenever the tokenizer emits it as a Function token (i.e. when
-            // immediately followed by '(').
-            if (args.size() < 2) return FormulaValue::Error(CellErrorType::ValueError);
-            return FormulaValue::Number(std::atan2(args[0].ToNumber(), args[1].ToNumber()));
-        }, "Arctangent of x,y", "Math"});
-
-    RegisterFunction({"LN", {{"number", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            double val = args[0].ToNumber();
-            if (val <= 0) return FormulaValue::Error(CellErrorType::NumError);
-            return FormulaValue::Number(std::log(val));
-        }, "Natural log", "Math"});
-
-    RegisterFunction({"LOG", {{"number", FunctionArgType::Value}, {"base", FunctionArgType::Value, true}}, 1, 2, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            double val = args[0].ToNumber();
-            double base = args.size() > 1 ? args[1].ToNumber() : 10.0;
-            if (val <= 0 || base <= 0 || base == 1) return FormulaValue::Error(CellErrorType::NumError);
-            return FormulaValue::Number(std::log(val) / std::log(base));
-        }, "Logarithm", "Math"});
-
-    RegisterFunction({"LOG10", {{"number", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            // Function name contains digits (LOG10). Handled when tokenizer
-            // emits a Function token. Note: if written without parentheses the
-            // inline tokenizer would treat "LOG10" as cell ref column LOG row
-            // 10; in normal usage LOG10(x) is always followed by '('.
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            double val = args[0].ToNumber();
-            if (val <= 0) return FormulaValue::Error(CellErrorType::NumError);
-            return FormulaValue::Number(std::log10(val));
-        }, "Base-10 logarithm", "Math"});
-
-    RegisterFunction({"EXP", {{"number", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            return FormulaValue::Number(std::exp(args[0].ToNumber()));
-        }, "e^x", "Math"});
-}
-
-void FormulaFunctionLibrary::RegisterStatisticalFunctions() {
-    RegisterFunction({"AVERAGE", {}, 1, -1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>& ranges,
-           FormulaEvaluator*) -> FormulaValue {
-            double sum = 0;
-            int count = 0;
-            for (const auto& arg : args) {
-                if (arg.IsError()) return arg;
-                if (arg.IsNumber()) { sum += arg.GetNumber(); ++count; }
-            }
-            for (const auto& range : ranges) {
-                for (const auto& val : range) {
-                    if (val.IsError()) return val;
-                    if (val.IsNumber()) { sum += val.GetNumber(); ++count; }
-                }
-            }
-            if (count == 0) return FormulaValue::Error(CellErrorType::DivisionByZero);
-            return FormulaValue::Number(sum / count);
-        }, "Average", "Statistical"});
-
-    RegisterFunction({"COUNT", {}, 1, -1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>& ranges,
-           FormulaEvaluator*) -> FormulaValue {
-            int count = 0;
-            for (const auto& arg : args) if (arg.IsNumber()) ++count;
-            for (const auto& range : ranges) {
-                for (const auto& val : range) if (val.IsNumber()) ++count;
-            }
-            return FormulaValue::Number(count);
-        }, "Count numbers", "Statistical"});
-
-    RegisterFunction({"COUNTA", {}, 1, -1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>& ranges,
-           FormulaEvaluator*) -> FormulaValue {
-            int count = 0;
-            for (const auto& arg : args) if (!arg.IsEmpty()) ++count;
-            for (const auto& range : ranges) {
-                for (const auto& val : range) if (!val.IsEmpty()) ++count;
-            }
-            return FormulaValue::Number(count);
-        }, "Count non-empty", "Statistical"});
-
-    RegisterFunction({"MIN", {}, 1, -1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>& ranges,
-           FormulaEvaluator*) -> FormulaValue {
-            double minVal = std::numeric_limits<double>::max();
-            bool found = false;
-            for (const auto& arg : args) {
-                if (arg.IsError()) return arg;
-                if (arg.IsNumber()) { minVal = std::min(minVal, arg.GetNumber()); found = true; }
-            }
-            for (const auto& range : ranges) {
-                for (const auto& val : range) {
-                    if (val.IsError()) return val;
-                    if (val.IsNumber()) { minVal = std::min(minVal, val.GetNumber()); found = true; }
-                }
-            }
-            return found ? FormulaValue::Number(minVal) : FormulaValue::Number(0);
-        }, "Minimum", "Statistical"});
-
-    RegisterFunction({"MAX", {}, 1, -1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>& ranges,
-           FormulaEvaluator*) -> FormulaValue {
-            double maxVal = std::numeric_limits<double>::lowest();
-            bool found = false;
-            for (const auto& arg : args) {
-                if (arg.IsError()) return arg;
-                if (arg.IsNumber()) { maxVal = std::max(maxVal, arg.GetNumber()); found = true; }
-            }
-            for (const auto& range : ranges) {
-                for (const auto& val : range) {
-                    if (val.IsError()) return val;
-                    if (val.IsNumber()) { maxVal = std::max(maxVal, val.GetNumber()); found = true; }
-                }
-            }
-            return found ? FormulaValue::Number(maxVal) : FormulaValue::Number(0);
-        }, "Maximum", "Statistical"});
-
-    RegisterFunction({"MEDIAN", {}, 1, -1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>& ranges,
-           FormulaEvaluator*) -> FormulaValue {
-            std::vector<double> values;
-            for (const auto& arg : args) if (arg.IsNumber()) values.push_back(arg.GetNumber());
-            for (const auto& range : ranges) {
-                for (const auto& val : range) if (val.IsNumber()) values.push_back(val.GetNumber());
-            }
-            if (values.empty()) return FormulaValue::Error(CellErrorType::NumError);
-            std::sort(values.begin(), values.end());
-            size_t n = values.size();
-            if (n % 2 == 0) return FormulaValue::Number((values[n/2-1] + values[n/2]) / 2.0);
-            return FormulaValue::Number(values[n/2]);
-        }, "Median", "Statistical"});
-}
-
-void FormulaFunctionLibrary::RegisterLogicalFunctions() {
-    RegisterFunction({"IF", {{"condition", FunctionArgType::Value}, {"true_val", FunctionArgType::Value},
-                            {"false_val", FunctionArgType::Value, true}}, 2, 3, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            if (args[0].IsError()) return args[0];
-            bool condition = args[0].GetBoolean();
-            if (condition) return args.size() > 1 ? args[1] : FormulaValue::Boolean(true);
-            return args.size() > 2 ? args[2] : FormulaValue::Boolean(false);
-        }, "Conditional", "Logical"});
-
-    RegisterFunction({"AND", {}, 1, -1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>& ranges,
-           FormulaEvaluator*) -> FormulaValue {
-            for (const auto& arg : args) {
-                if (arg.IsError()) return arg;
-                if (!arg.GetBoolean()) return FormulaValue::Boolean(false);
-            }
-            for (const auto& range : ranges) {
-                for (const auto& val : range) {
-                    if (val.IsError()) return val;
-                    if (!val.GetBoolean()) return FormulaValue::Boolean(false);
-                }
-            }
-            return FormulaValue::Boolean(true);
-        }, "Logical AND", "Logical"});
-
-    RegisterFunction({"OR", {}, 1, -1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>& ranges,
-           FormulaEvaluator*) -> FormulaValue {
-            for (const auto& arg : args) {
-                if (arg.IsError()) return arg;
-                if (arg.GetBoolean()) return FormulaValue::Boolean(true);
-            }
-            for (const auto& range : ranges) {
-                for (const auto& val : range) {
-                    if (val.IsError()) return val;
-                    if (val.GetBoolean()) return FormulaValue::Boolean(true);
-                }
-            }
-            return FormulaValue::Boolean(false);
-        }, "Logical OR", "Logical"});
-
-    RegisterFunction({"NOT", {{"value", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            if (args[0].IsError()) return args[0];
-            return FormulaValue::Boolean(!args[0].GetBoolean());
-        }, "Logical NOT", "Logical"});
-
-    RegisterFunction({"IFERROR", {{"value", FunctionArgType::Value}, {"error_value", FunctionArgType::Value}}, 2, 2, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.size() < 2) return FormulaValue::Error(CellErrorType::ValueError);
-            return args[0].IsError() ? args[1] : args[0];
-        }, "Handle errors", "Logical"});
-
-    RegisterFunction({"TRUE", {}, 0, 0, false,
-        [](const std::vector<FormulaValue>&, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            return FormulaValue::Boolean(true);
-        }, "True", "Logical"});
-
-    RegisterFunction({"FALSE", {}, 0, 0, false,
-        [](const std::vector<FormulaValue>&, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            return FormulaValue::Boolean(false);
-        }, "False", "Logical"});
-}
-
-void FormulaFunctionLibrary::RegisterTextFunctions() {
-    RegisterFunction({"CONCATENATE", {}, 1, -1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            std::string result;
-            for (const auto& arg : args) {
-                if (arg.IsError()) return arg;
-                result += arg.GetText();
-            }
-            return FormulaValue::Text(result);
-        }, "Concatenate text", "Text"});
-
-    RegisterFunction({"UPPER", {{"text", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            std::string text = args[0].GetText();
-            std::transform(text.begin(), text.end(), text.begin(), ::toupper);
-            return FormulaValue::Text(text);
-        }, "Uppercase", "Text"});
-
-    RegisterFunction({"LOWER", {{"text", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            std::string text = args[0].GetText();
-            std::transform(text.begin(), text.end(), text.begin(), ::tolower);
-            return FormulaValue::Text(text);
-        }, "Lowercase", "Text"});
-
-    RegisterFunction({"TRIM", {{"text", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            std::string text = args[0].GetText();
-            std::string result;
-            bool inSpace = true;
-            for (char c : text) {
-                if (c == ' ') {
-                    if (!inSpace) { result += c; inSpace = true; }
-                } else {
-                    result += c; inSpace = false;
-                }
-            }
-            if (!result.empty() && result.back() == ' ') result.pop_back();
-            return FormulaValue::Text(result);
-        }, "Trim spaces", "Text"});
-
-    RegisterFunction({"TEXT", {{"value", FunctionArgType::Value}, {"format", FunctionArgType::Value}}, 2, 2, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.size() < 2) return FormulaValue::Error(CellErrorType::ValueError);
-            double val = args[0].ToNumber();
-            std::string fmt = args[1].GetText();
-            std::ostringstream ss;
-            if (fmt.find('%') != std::string::npos) {
-                ss << std::fixed << std::setprecision(0) << (val * 100) << "%";
-            } else {
-                ss << val;
-            }
-            return FormulaValue::Text(ss.str());
-        }, "Format as text", "Text"});
-}
-
-void FormulaFunctionLibrary::RegisterDateTimeFunctions() {
-    // Date/time epoch: ODS serial day system (day 0 = Dec 30, 1899), matching
-    // DateTimeValue in Types.h. We use the DateTimeValue helpers (FromDate /
-    // ToDate) throughout rather than mktime to avoid timezone drift and keep a
-    // single consistent epoch across DATE/TODAY/NOW/YEAR/MONTH/DAY.
-    RegisterFunction({"TODAY", {}, 0, 0, true,
-        [](const std::vector<FormulaValue>&, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            std::time_t t = std::time(nullptr);
-            std::tm utc{};
-#if defined(_WIN32)
-            gmtime_s(&utc, &t);
-#else
-            gmtime_r(&t, &utc);
-#endif
-            DateTimeValue d = DateTimeValue::FromDate(utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday);
-            return FormulaValue::Number(std::floor(d.serialNumber));
-        }, "Current date", "DateTime"});
-
-    RegisterFunction({"NOW", {}, 0, 0, true,
-        [](const std::vector<FormulaValue>&, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            std::time_t t = std::time(nullptr);
-            std::tm utc{};
-#if defined(_WIN32)
-            gmtime_s(&utc, &t);
-#else
-            gmtime_r(&t, &utc);
-#endif
-            DateTimeValue d = DateTimeValue::FromDateTime(utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday,
-                                                          utc.tm_hour, utc.tm_min, utc.tm_sec);
-            return FormulaValue::Number(d.serialNumber);
-        }, "Current date/time", "DateTime"});
-
-    RegisterFunction({"DATE", {{"year", FunctionArgType::Value}, {"month", FunctionArgType::Value}, {"day", FunctionArgType::Value}}, 3, 3, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.size() < 3) return FormulaValue::Error(CellErrorType::ValueError);
-            int year = static_cast<int>(args[0].ToNumber());
-            int month = static_cast<int>(args[1].ToNumber());
-            int day = static_cast<int>(args[2].ToNumber());
-            DateTimeValue d = DateTimeValue::FromDate(year, month, day);
-            return FormulaValue::Number(d.serialNumber);
-        }, "Create date", "DateTime"});
-
-    RegisterFunction({"YEAR", {{"date", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            DateTimeValue d(args[0].ToNumber());
-            int year, month, day;
-            d.ToDate(year, month, day);
-            return FormulaValue::Number(year);
-        }, "Year from date", "DateTime"});
-
-    RegisterFunction({"MONTH", {{"date", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            DateTimeValue d(args[0].ToNumber());
-            int year, month, day;
-            d.ToDate(year, month, day);
-            return FormulaValue::Number(month);
-        }, "Month from date", "DateTime"});
-
-    RegisterFunction({"DAY", {{"date", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.empty()) return FormulaValue::Error(CellErrorType::ValueError);
-            DateTimeValue d(args[0].ToNumber());
-            int year, month, day;
-            d.ToDate(year, month, day);
-            return FormulaValue::Number(day);
-        }, "Day from date", "DateTime"});
-}
-
-void FormulaFunctionLibrary::RegisterLookupFunctions() {
-    // INDEX, MATCH, VLOOKUP and the other lookups need a range's rows and
-    // columns: RegisterExcelFunctions (UltraCanvasSpreadsheetFormulaFunctions.cpp).
-}
-
-void FormulaFunctionLibrary::RegisterInformationFunctions() {
-    RegisterFunction({"ISBLANK", {{"value", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            return FormulaValue::Boolean(args.empty() || args[0].IsEmpty());
-        }, "Check if blank", "Information"});
-
-    RegisterFunction({"ISERROR", {{"value", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            return FormulaValue::Boolean(!args.empty() && args[0].IsError());
-        }, "Check if error", "Information"});
-
-    RegisterFunction({"ISNUMBER", {{"value", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            return FormulaValue::Boolean(!args.empty() && args[0].IsNumber());
-        }, "Check if number", "Information"});
-
-    RegisterFunction({"ISTEXT", {{"value", FunctionArgType::Value}}, 1, 1, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            return FormulaValue::Boolean(!args.empty() && args[0].IsText());
-        }, "Check if text", "Information"});
-}
-
-void FormulaFunctionLibrary::RegisterFinancialFunctions() {
-    RegisterFunction({"PMT", {{"rate", FunctionArgType::Value}, {"nper", FunctionArgType::Value}, {"pv", FunctionArgType::Value},
-                             {"fv", FunctionArgType::Value, true}, {"type", FunctionArgType::Value, true}}, 3, 5, false,
-        [](const std::vector<FormulaValue>& args, const std::vector<std::vector<FormulaValue>>&,
-           FormulaEvaluator*) -> FormulaValue {
-            if (args.size() < 3) return FormulaValue::Error(CellErrorType::ValueError);
-            double rate = args[0].ToNumber();
-            double nper = args[1].ToNumber();
-            double pv = args[2].ToNumber();
-            double fv = args.size() > 3 ? args[3].ToNumber() : 0;
-            int type = args.size() > 4 ? static_cast<int>(args[4].ToNumber()) : 0;
-            if (nper == 0) return FormulaValue::Error(CellErrorType::DivisionByZero);
-            if (rate == 0) return FormulaValue::Number(-(pv + fv) / nper);
-            double pmt = rate * (pv * std::pow(1 + rate, nper) + fv) /
-                         ((1 + rate * type) * (std::pow(1 + rate, nper) - 1));
-            return FormulaValue::Number(-pmt);
-        }, "Loan payment", "Financial"});
-}
-
 // ============================================================================
 // FORMULA EVALUATOR
 // ============================================================================
@@ -1030,6 +625,11 @@ std::string UpperName(const std::string& name) {
     std::string upper = name;
     for (char& c : upper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     return upper;
+}
+
+// A calculated number; one too large for a number is #NUM!.
+FormulaValue NumberResult(double v) {
+    return std::isfinite(v) ? FormulaValue::Number(v) : FormulaValue::Error(CellErrorType::NumError);
 }
 
 // Restores a value when the scope ends - also when an implementation throws.
@@ -1059,6 +659,7 @@ FormulaValue FormulaEvaluator::EvaluateArrayFormula(const SpreadsheetFormula& fo
     ScopedValue<CellAddress> cellScope(formulaCell_, at);
     ScopedValue<bool> intersectScope(implicitIntersection_, implicitIntersection);
     ScopedValue<bool> contextScope(arrayContext_, false);
+    ScopedValue<bool> keepScope(keepRange_, false);
     ScopedValue<std::vector<std::pair<std::string, FormulaValue>>> namesScope(localNames_, {});
     FormulaValue v = Evaluate(formula.GetAST());
     if (v.IsLambda()) return FormulaValue::Error(CellErrorType::Calc);   // a LAMBDA never called
@@ -1068,6 +669,8 @@ FormulaValue FormulaEvaluator::EvaluateArrayFormula(const SpreadsheetFormula& fo
 
 FormulaValue FormulaEvaluator::Evaluate(const FormulaNode* node) {
     if (!node) return FormulaValue::Empty();
+    // Said about this node only, not about what it is made of.
+    const bool keepRange = std::exchange(keepRange_, false);
 
     switch (node->nodeType) {
         case FormulaNodeType::Literal:
@@ -1075,13 +678,16 @@ FormulaValue FormulaEvaluator::Evaluate(const FormulaNode* node) {
         case FormulaNodeType::CellRef:
             return EvaluateCellRef(node);
         case FormulaNodeType::RangeRef:
-            return EvaluateRangeRef(node);
+            return RangeValue(node->rangeRef, keepRange);
         case FormulaNodeType::BinaryOp:
             return EvaluateBinaryOp(node);
         case FormulaNodeType::UnaryOp:
             return EvaluateUnaryOp(node);
-        case FormulaNodeType::FunctionCall:
+        case FormulaNodeType::FunctionCall: {
+            FormulaValue chosen;
+            if (EvaluateChoice(node, UpperName(node->functionName), keepRange, chosen)) return chosen;
             return EvaluateFunction(node);
+        }
         case FormulaNodeType::Array:
             return EvaluateArrayLiteral(node);
         case FormulaNodeType::Invoke:
@@ -1089,13 +695,13 @@ FormulaValue FormulaEvaluator::Evaluate(const FormulaNode* node) {
         case FormulaNodeType::SpillRef: {
             const CellRange range = ResolveSpillRange(node->cellRef);
             if (!range.IsValid()) return FormulaValue::Error(CellErrorType::ReferenceError);
-            return RangeValue(range);
+            return RangeValue(range, keepRange);
         }
         case FormulaNodeType::NamedRef: {
             if (const FormulaValue* local = FindLocalName(UpperName(node->namedRef))) return *local;
             CellRange range = GetNamedRange(node->namedRef);
             if (!range.IsValid()) return FormulaValue::Error(NamedRangeError(node->namedRef));
-            return RangeValue(range);
+            return RangeValue(range, keepRange);
         }
         default:
             return FormulaValue::Error(CellErrorType::ValueError);
@@ -1109,22 +715,39 @@ const FormulaValue* FormulaEvaluator::FindLocalName(const std::string& name) con
     return nullptr;
 }
 
-FormulaValue FormulaEvaluator::RangeValue(const CellRange& range) {
-    auto rows = GetRangeValues(range);
-    if (rows.empty() || rows.front().empty()) return FormulaValue::Empty();
-    if (rows.size() == 1 && rows.front().size() == 1) return rows.front().front();
-    if (implicitIntersection_ && !arrayContext_) {
+CellRange FormulaEvaluator::UsedPart(const CellRange& range) const {
+    const bool toLastRow = range.end.row >= SpreadsheetLimits::MaxRows - 1;
+    const bool toLastCol = range.end.col >= SpreadsheetLimits::MaxColumns - 1;
+    if (!toLastRow && !toLastCol) return range;
+    int lastRow = 0, lastCol = 0;
+    auto widen = [&](const SpreadsheetSheet* sheet) {
+        if (!sheet) return;
+        const CellRange used = sheet->GetUsedRange();
+        lastRow = std::max(lastRow, used.end.row);
+        lastCol = std::max(lastCol, used.end.col);
+    };
+    widen(currentSheet_);
+    for (int s = 0; spreadsheet_ && s < spreadsheet_->GetSheetCount(); ++s) widen(spreadsheet_->GetSheet(s));
+    CellRange part = range;
+    if (toLastRow) part.end.row = std::max(range.start.row, std::min(range.end.row, lastRow));
+    if (toLastCol) part.end.col = std::max(range.start.col, std::min(range.end.col, lastCol));
+    return part;
+}
+
+FormulaValue FormulaEvaluator::RangeValue(const CellRange& range, bool keepRange) {
+    if (implicitIntersection_ && !arrayContext_ && !keepRange && !range.IsSingleCell()) {
         // Where one value is expected: the cell on the formula's own row (a
         // column of cells) or column (a row of cells); none is #VALUE!.
         const int r = formulaCell_.row, c = formulaCell_.col;
-        if (range.ColCount() == 1 && r >= range.start.row && r <= range.end.row) {
-            return rows[static_cast<size_t>(r - range.start.row)].front();
-        }
-        if (range.RowCount() == 1 && c >= range.start.col && c <= range.end.col) {
-            return rows.front()[static_cast<size_t>(c - range.start.col)];
-        }
-        return FormulaValue::Error(CellErrorType::ValueError);
+        CellAddress at = range.start;
+        if (range.ColCount() == 1 && r >= range.start.row && r <= range.end.row) at.row = r;
+        else if (range.RowCount() == 1 && c >= range.start.col && c <= range.end.col) at.col = c;
+        else return FormulaValue::Error(CellErrorType::ValueError);
+        return GetCellValue(at);
     }
+    auto rows = GetRangeValues(UsedPart(range));
+    if (rows.empty() || rows.front().empty()) return FormulaValue::Empty();
+    if (rows.size() == 1 && rows.front().size() == 1) return rows.front().front();
     const int rowCount = static_cast<int>(rows.size());
     const int colCount = static_cast<int>(rows.front().size());
     std::vector<FormulaValue> cells;
@@ -1180,10 +803,6 @@ FormulaValue FormulaEvaluator::EvaluateCellRef(const FormulaNode* node) {
     return GetCellValue(node->cellRef);
 }
 
-FormulaValue FormulaEvaluator::EvaluateRangeRef(const FormulaNode* node) {
-    return RangeValue(node->rangeRef);
-}
-
 FormulaValue FormulaEvaluator::EvaluateBinaryOp(const FormulaNode* node) {
     if (node->children.size() < 2) return FormulaValue::Error(CellErrorType::ValueError);
     FormulaValue left = Evaluate(node->children[0].get());
@@ -1230,10 +849,12 @@ FormulaValue FormulaEvaluator::EvaluateUnaryOp(const FormulaNode* node) {
     FormulaValue operand = Evaluate(node->children[0].get());
     if (operand.IsLambda()) return FormulaValue::Error(CellErrorType::ValueError);
     auto apply = [&op](const FormulaValue& v) -> FormulaValue {
-        if (v.IsError()) return v;
-        if (op == "-") return FormulaValue::Number(-v.ToNumber());
-        if (op == "+") return FormulaValue::Number(v.ToNumber());
-        if (op == "%") return FormulaValue::Number(v.ToNumber() / 100.0);
+        if (v.IsError() || op == "+") return v;   // a plus changes nothing, not even a text
+        double n = 0.0;
+        const CellErrorType error = FormulaValueToNumber(v, n);
+        if (error != CellErrorType::NoError) return FormulaValue::Error(error);
+        if (op == "-") return NumberResult(-n);
+        if (op == "%") return NumberResult(n / 100.0);
         return FormulaValue::Error(CellErrorType::ValueError);
     };
     if (operand.IsArray()) {
@@ -1247,6 +868,8 @@ FormulaValue FormulaEvaluator::EvaluateLet(const FormulaNode* node) {
     const size_t n = node->children.size();
     if (n < 3 || n % 2 == 0) return FormulaValue::Error(CellErrorType::ValueError);
     ScopedValue<std::vector<std::pair<std::string, FormulaValue>>> scope(localNames_, localNames_);
+    // LET came with dynamic arrays: a range is an array to it in any file.
+    ScopedValue<bool> context(arrayContext_, true);
     for (size_t i = 0; i + 1 < n; i += 2) {
         const FormulaNode* name = node->children[i].get();
         if (name->nodeType != FormulaNodeType::NamedRef) return FormulaValue::Error(CellErrorType::NameError);
@@ -1311,69 +934,63 @@ FormulaValue FormulaEvaluator::EvaluateFunction(const FormulaNode* node) {
 
     // A function of single values called with arrays: once per element.
     if (func->elementWise) {
+        // Where one value is expected a range intersects (a formula from a
+        // file without dynamic arrays); otherwise it is an array.
         std::vector<FormulaValue> operands;
-        bool anyArray = false;
-        {
-            // Where one value is expected a range intersects (a formula from
-            // a file without dynamic arrays); otherwise it is an array.
-            ScopedValue<bool> context(arrayContext_, false);
-            for (const auto& child : node->children) {
-                operands.push_back(Evaluate(child.get()));
-                if (operands.back().IsLambda()) operands.back() = FormulaValue::Error(CellErrorType::ValueError);
-                anyArray = anyArray || operands.back().IsArray();
-            }
-        }
-        auto call = [this, func](const std::vector<FormulaValue>& values) -> FormulaValue {
-            std::vector<FunctionCallArgument> order;
-            for (size_t i = 0; i < values.size(); ++i) order.push_back({false, i, CellRange()});
-            ScopedValue<std::vector<FunctionCallArgument>> publish(callArguments_, std::move(order));
-            return func->implementation(values, {}, this);
-        };
-        if (!anyArray) return call(operands);
-        return ElementWise(operands, call);
+        for (const auto& child : node->children) operands.push_back(Evaluate(child.get()));
+        return CallPerElement(*func, std::move(operands));
     }
 
     std::vector<FormulaValue> args;
     std::vector<std::vector<FormulaValue>> rangeArgs;
     std::vector<FunctionCallArgument> order;
+    std::vector<std::pair<size_t, FormulaValue>> perElement;   // arrays given for single values
 
-    // An argument of a function that takes ranges keeps a range a range,
-    // also in a formula that otherwise intersects.
-    ScopedValue<bool> context(arrayContext_, true);
+    ScopedValue<bool> context(arrayContext_, arrayContext_ || func->forcesArrays);
     auto asRange = [&](FunctionCallArgument& a, const CellRange& range) {
-        a.isRange = true;
+        a.isRange = a.isReference = true;
         a.index = rangeArgs.size();
-        a.range = range;
-        rangeArgs.push_back(FlattenRange(range));
+        a.range = UsedPart(range);
+        a.named = range;
+        rangeArgs.push_back(FlattenRange(a.range));
     };
-    for (const auto& child : node->children) {
+    for (size_t i = 0; i < node->children.size(); ++i) {
+        const FormulaNode* child = node->children[i].get();
         FunctionCallArgument a;
+        const bool single = func->singleValue && func->singleValue(i);
         const bool local = child->nodeType == FormulaNodeType::NamedRef &&
                            FindLocalName(UpperName(child->namedRef)) != nullptr;
-        if (child->nodeType == FormulaNodeType::RangeRef) {
+        if (!single && child->nodeType == FormulaNodeType::RangeRef) {
             asRange(a, child->rangeRef);
-        } else if (child->nodeType == FormulaNodeType::SpillRef &&
+        } else if (!single && child->nodeType == FormulaNodeType::SpillRef &&
                    ResolveSpillRange(child->cellRef).IsValid()) {
             asRange(a, ResolveSpillRange(child->cellRef));
-        } else if (!local && child->nodeType == FormulaNodeType::NamedRef &&
+        } else if (!single && !local && child->nodeType == FormulaNodeType::NamedRef &&
                    GetNamedRange(child->namedRef).IsValid()) {
             asRange(a, GetNamedRange(child->namedRef));
-        } else if (!local && child->nodeType == FormulaNodeType::NamedRef) {
-            a.index = args.size();
-            args.push_back(FormulaValue::Error(NamedRangeError(child->namedRef)));
         } else {
-            FormulaValue v = Evaluate(child.get());
-            if (v.IsArray()) {
+            keepRange_ = !single;
+            FormulaValue v = Evaluate(child);
+            keepRange_ = false;
+            if (v.IsArray() && !single) {
                 // An array is handed on as a range of its shape, so the
                 // functions that take ranges (SUM, INDEX, SUMPRODUCT ...)
                 // read every value and its rows and columns.
                 a.isRange = true;
                 a.index = rangeArgs.size();
-                a.range = CellRange(0, 0, v.ArrayRows() - 1, v.ArrayCols() - 1);
+                a.range = a.named = CellRange(0, 0, v.ArrayRows() - 1, v.ArrayCols() - 1);
                 rangeArgs.push_back(v.array->cells);
             } else {
                 a.index = args.size();
-                args.push_back(std::move(v));
+                if (child->nodeType == FormulaNodeType::CellRef) {
+                    a.isReference = true;
+                    a.range.start = a.range.end = child->cellRef;
+                } else if (v.IsEmpty() && child->nodeType != FormulaNodeType::Literal) {
+                    a.isReference = true;   // an empty cell a function gave
+                    a.range = CellRange(-1, -1, -1, -1);
+                }
+                if (v.IsArray()) perElement.emplace_back(a.index, v);
+                args.push_back(v.IsArray() ? v.TopLeft() : std::move(v));
             }
         }
         order.push_back(std::move(a));
@@ -1389,29 +1006,175 @@ FormulaValue FormulaEvaluator::EvaluateFunction(const FormulaNode* node) {
             : slot(s), saved(o) { std::swap(slot, saved); }
         ~Publish() { std::swap(slot, saved); }
     } publish(callArguments_, order);
-    return func->implementation(args, rangeArgs, this);
+    if (perElement.empty()) return func->implementation(args, rangeArgs, this);
+
+    std::vector<FormulaValue> operands;
+    for (const auto& [index, value] : perElement) operands.push_back(value);
+    return ElementWise(operands, [&](const std::vector<FormulaValue>& values) {
+        for (size_t k = 0; k < values.size(); ++k) args[perElement[k].first] = values[k];
+        return func->implementation(args, rangeArgs, this).TopLeft();
+    });
 }
 
+FormulaValue FormulaEvaluator::CallPerElement(const FunctionDefinition& func, std::vector<FormulaValue> operands) {
+    bool anyArray = false;
+    for (FormulaValue& v : operands) {
+        if (v.IsLambda()) v = FormulaValue::Error(CellErrorType::ValueError);
+        anyArray = anyArray || v.IsArray();
+    }
+    auto call = [this, &func](const std::vector<FormulaValue>& values) -> FormulaValue {
+        std::vector<FunctionCallArgument> order;
+        for (size_t i = 0; i < values.size(); ++i) order.push_back({false, i, CellRange()});
+        ScopedValue<std::vector<FunctionCallArgument>> publish(callArguments_, std::move(order));
+        return func.implementation(values, {}, this);
+    };
+    return anyArray ? ElementWise(operands, call) : call(operands);
+}
+
+bool FormulaEvaluator::EvaluateChoice(const FormulaNode* node, const std::string& name, bool keepRange,
+                                      FormulaValue& result) {
+    enum class Kind { If, IfError, IfNa, Ifs, Switch, Choose };
+    static const std::unordered_map<std::string, Kind> kinds = {
+        {"IF", Kind::If}, {"IFERROR", Kind::IfError}, {"IFNA", Kind::IfNa},
+        {"IFS", Kind::Ifs}, {"SWITCH", Kind::Switch}, {"CHOOSE", Kind::Choose}};
+    const auto kind = kinds.find(name);
+    if (kind == kinds.end() || FindLocalName(name)) return false;
+    const FunctionDefinition* func = functionLibrary_.GetFunction(name);
+    const size_t n = node->children.size();
+    if (!func || static_cast<int>(n) < func->minArgs || (func->maxArgs >= 0 && static_cast<int>(n) > func->maxArgs)) {
+        return false;   // the function itself says what is wrong
+    }
+
+    std::vector<std::optional<FormulaValue>> done(n);   // the arguments evaluated so far
+    auto take = [&](size_t i) -> const FormulaValue& {
+        done[i] = Evaluate(node->children[i].get());
+        return *done[i];
+    };
+    // The argument that is the result; one left out is 0.
+    auto give = [&](size_t i) {
+        const FormulaNode* child = node->children[i].get();
+        if (child->nodeType == FormulaNodeType::Literal && child->literalValue.IsEmpty()) {
+            result = FormulaValue::Number(0);
+            return true;
+        }
+        keepRange_ = keepRange;
+        result = Evaluate(child);
+        keepRange_ = false;
+        return true;
+    };
+    auto say = [&result](const FormulaValue& v) { result = v; return true; };
+    // An array where one value decides: every argument, element by element.
+    auto perElement = [&]() {
+        std::vector<FormulaValue> operands;
+        for (size_t i = 0; i < n; ++i) {
+            if (!done[i]) {
+                keepRange_ = keepRange;
+                take(i);
+                keepRange_ = false;
+            }
+            operands.push_back(std::move(*done[i]));
+        }
+        result = CallPerElement(*func, std::move(operands));
+        return true;
+    };
+
+    switch (kind->second) {
+        case Kind::If: {
+            const FormulaValue test = take(0);
+            if (test.IsArray()) return perElement();
+            bool truth = false;
+            const CellErrorType error = FormulaValueToTruth(test, truth);
+            if (error != CellErrorType::NoError) return say(FormulaValue::Error(error));
+            if (truth) return give(1);
+            return n > 2 ? give(2) : say(FormulaValue::Boolean(false));
+        }
+        case Kind::IfError:
+        case Kind::IfNa: {
+            keepRange_ = keepRange;
+            const FormulaValue value = take(0);
+            keepRange_ = false;
+            if (value.IsArray()) return perElement();
+            const bool replace = value.IsError() && (kind->second == Kind::IfError ||
+                                                     value.GetError() == CellErrorType::NAError);
+            return replace ? give(1) : say(value);
+        }
+        case Kind::Ifs: {
+            if (n % 2 != 0) return false;
+            for (size_t i = 0; i + 1 < n; i += 2) {
+                const FormulaValue test = take(i);
+                if (test.IsArray()) return perElement();
+                bool truth = false;
+                const CellErrorType error = FormulaValueToTruth(test, truth);
+                if (error != CellErrorType::NoError) return say(FormulaValue::Error(error));
+                if (truth) return give(i + 1);
+            }
+            return say(FormulaValue::Error(CellErrorType::NAError));
+        }
+        case Kind::Switch: {
+            const FormulaValue value = take(0);
+            if (value.IsArray()) return perElement();
+            if (value.IsError()) return say(value);
+            size_t i = 1;
+            for (; i + 1 < n; i += 2) {
+                const FormulaValue candidate = take(i);
+                if (candidate.IsArray()) return perElement();
+                if (candidate.IsError()) return say(candidate);
+                if (CompareFormulaValues(value, candidate) == 0) return give(i + 1);
+            }
+            return i < n ? give(i) : say(FormulaValue::Error(CellErrorType::NAError));
+        }
+        case Kind::Choose: {
+            const FormulaValue index = take(0);
+            if (index.IsArray()) return perElement();
+            double k = 0.0;
+            const CellErrorType error = FormulaValueToNumber(index, k);
+            if (error != CellErrorType::NoError) return say(FormulaValue::Error(error));
+            k = std::trunc(k);
+            if (k < 1 || k >= static_cast<double>(n)) return say(FormulaValue::Error(CellErrorType::ValueError));
+            return give(static_cast<size_t>(k));
+        }
+    }
+    return false;
+}
+
+namespace {
+
+// Both operands as numbers, then the calculation; the left one's error first.
+template <typename Fn>
+FormulaValue Calculate(const FormulaValue& left, const FormulaValue& right, Fn calculate) {
+    double a = 0.0, b = 0.0;
+    CellErrorType error = FormulaValueToNumber(left, a);
+    if (error == CellErrorType::NoError) error = FormulaValueToNumber(right, b);
+    if (error != CellErrorType::NoError) return FormulaValue::Error(error);
+    return calculate(a, b);
+}
+
+} // namespace
+
 FormulaValue FormulaEvaluator::Add(const FormulaValue& left, const FormulaValue& right) {
-    return FormulaValue::Number(left.ToNumber() + right.ToNumber());
+    return Calculate(left, right, [](double a, double b) { return NumberResult(FormulaAddNumbers(a, b)); });
 }
 
 FormulaValue FormulaEvaluator::Subtract(const FormulaValue& left, const FormulaValue& right) {
-    return FormulaValue::Number(left.ToNumber() - right.ToNumber());
+    return Calculate(left, right, [](double a, double b) { return NumberResult(FormulaAddNumbers(a, -b)); });
 }
 
 FormulaValue FormulaEvaluator::Multiply(const FormulaValue& left, const FormulaValue& right) {
-    return FormulaValue::Number(left.ToNumber() * right.ToNumber());
+    return Calculate(left, right, [](double a, double b) { return NumberResult(a * b); });
 }
 
 FormulaValue FormulaEvaluator::Divide(const FormulaValue& left, const FormulaValue& right) {
-    double div = right.ToNumber();
-    if (div == 0) return FormulaValue::Error(CellErrorType::DivisionByZero);
-    return FormulaValue::Number(left.ToNumber() / div);
+    return Calculate(left, right, [](double a, double b) {
+        return b == 0.0 ? FormulaValue::Error(CellErrorType::DivisionByZero) : NumberResult(a / b);
+    });
 }
 
 FormulaValue FormulaEvaluator::Power(const FormulaValue& left, const FormulaValue& right) {
-    return FormulaValue::Number(std::pow(left.ToNumber(), right.ToNumber()));
+    return Calculate(left, right, [](double a, double b) {
+        if (a == 0.0 && b < 0.0) return FormulaValue::Error(CellErrorType::DivisionByZero);
+        if (a == 0.0 && b == 0.0) return FormulaValue::Error(CellErrorType::NumError);   // as Excel; not defined
+        return NumberResult(std::pow(a, b));
+    });
 }
 
 FormulaValue FormulaEvaluator::Concatenate(const FormulaValue& left, const FormulaValue& right) {
@@ -1419,19 +1182,7 @@ FormulaValue FormulaEvaluator::Concatenate(const FormulaValue& left, const Formu
 }
 
 FormulaValue FormulaEvaluator::Compare(const FormulaValue& left, const FormulaValue& right, const std::string& op) {
-    int cmp;
-    if (left.IsNumber() && right.IsNumber()) {
-        double l = left.GetNumber(), r = right.GetNumber();
-        cmp = (l < r) ? -1 : (l > r) ? 1 : 0;
-    } else if ((left.IsNumber() || left.IsBoolean()) && (right.IsNumber() || right.IsBoolean())) {
-        double l = left.ToNumber(), r = right.ToNumber();
-        cmp = (l < r) ? -1 : (l > r) ? 1 : 0;
-    } else {
-        std::string l = left.GetText(), r = right.GetText();
-        cmp = l.compare(r);
-        if (cmp < 0) cmp = -1; else if (cmp > 0) cmp = 1;
-    }
-
+    const int cmp = CompareFormulaValues(left, right);
     if (op == "=") return FormulaValue::Boolean(cmp == 0);
     if (op == "<>") return FormulaValue::Boolean(cmp != 0);
     if (op == "<") return FormulaValue::Boolean(cmp < 0);
@@ -1439,6 +1190,24 @@ FormulaValue FormulaEvaluator::Compare(const FormulaValue& left, const FormulaVa
     if (op == "<=") return FormulaValue::Boolean(cmp <= 0);
     if (op == ">=") return FormulaValue::Boolean(cmp >= 0);
     return FormulaValue::Error(CellErrorType::ValueError);
+}
+
+bool FormulaEvaluator::IsLeftOutOfSubtotal(const CellAddress& at, bool hiddenToo) const {
+    const SpreadsheetSheet* sheet = currentSheet_;
+    if (!at.sheetName.empty() && spreadsheet_) sheet = spreadsheet_->GetSheetByName(at.sheetName);
+    if (!sheet) return false;
+    if (sheet->IsRowHidden(at.row)) {
+        if (hiddenToo) return true;
+        // Hidden by a filter, not by hand.
+        const AutoFilter* filter = sheet->GetAutoFilter();
+        if (filter && filter->enabled && at.row > filter->range.start.row && at.row <= filter->range.end.row) return true;
+    }
+    const SpreadsheetCell* cell = sheet->GetCellIfExists(at.row, at.col);
+    if (!cell || !cell->HasFormula() || !cell->GetFormula()) return false;
+    for (const std::string& name : cell->GetFormula()->GetFunctionNames()) {
+        if (UpperName(name) == "SUBTOTAL") return true;
+    }
+    return false;
 }
 
 FormulaValue FormulaEvaluator::GetCellValue(const CellAddress& addr) const {
@@ -1612,9 +1381,9 @@ FormulaValue SpreadsheetFormulaEngine::EvaluateCell(SpreadsheetCell* cell, Sprea
 
 namespace {
 
-// A value as a cell holds it. An empty element of an array shows 0, as in
-// Excel; an empty single result stays empty.
-void ValueForCell(const FormulaValue& v, bool emptyIsZero, CellValueVariant& out, CellValueType& type) {
+// A value as a cell holds it. An empty one - =A1 of an empty cell, an empty
+// element of an array - shows 0, as in every spreadsheet.
+void ValueForCell(const FormulaValue& v, CellValueVariant& out, CellValueType& type) {
     switch (v.type) {
         case CellValueType::Number:
             out = v.GetNumber(); type = CellValueType::Number; return;
@@ -1628,8 +1397,7 @@ void ValueForCell(const FormulaValue& v, bool emptyIsZero, CellValueVariant& out
             if (v.IsArray() || v.IsLambda()) {
                 out = CellErrorType::Calc; type = CellValueType::Error; return;
             }
-            if (emptyIsZero) { out = 0.0; type = CellValueType::Number; return; }
-            out = std::monostate{}; type = CellValueType::Empty; return;
+            out = 0.0; type = CellValueType::Number; return;
     }
 }
 
@@ -1682,7 +1450,7 @@ void SpreadsheetFormulaEngine::StoreResult(SpreadsheetCell* cell, SpreadsheetShe
                 if (row + r >= SpreadsheetLimits::MaxRows || col + c >= SpreadsheetLimits::MaxColumns) continue;
                 CellValueVariant v;
                 CellValueType type;
-                ValueForCell(FitElement(result, r, c), true, v, type);
+                ValueForCell(FitElement(result, r, c), v, type);
                 sheet->GetCell(row + r, col + c)->SetSpilledValue(v, type, r, c);
             }
         }
@@ -1713,7 +1481,7 @@ void SpreadsheetFormulaEngine::StoreResult(SpreadsheetCell* cell, SpreadsheetShe
                     if (r == 0 && c == 0) continue;
                     CellValueVariant v;
                     CellValueType type;
-                    ValueForCell(result.ArrayAt(r, c), true, v, type);
+                    ValueForCell(result.ArrayAt(r, c), v, type);
                     sheet->GetCell(row + r, col + c)->SetSpilledValue(v, type, r, c);
                 }
             }
@@ -1732,7 +1500,7 @@ void SpreadsheetFormulaEngine::StoreResult(SpreadsheetCell* cell, SpreadsheetShe
 
     CellValueVariant v;
     CellValueType type;
-    ValueForCell(top, result.IsArray(), v, type);
+    ValueForCell(top, v, type);
     cell->SetFormulaResult(v, type);
 }
 
@@ -1786,6 +1554,23 @@ struct SheetCellKeyHash {
 };
 
 } // namespace
+
+void SpreadsheetFormulaEngine::MarkFunctionDirty(const std::string& function) {
+    if (!spreadsheet_ || recalculateAllPending_) return;
+    for (int s = 0; s < spreadsheet_->GetSheetCount(); ++s) {
+        SpreadsheetSheet* sheet = spreadsheet_->GetSheet(s);
+        if (!sheet) continue;
+        sheet->ForEachCell([&](int row, int col, SpreadsheetCell& cell) {
+            if (!cell.HasFormula()) return;
+            if (!cell.GetFormula()) cell.SetParsedFormula(ParseFormula(cell.GetFormulaText(), CellAddress(row, col)));
+            const auto formula = cell.GetFormula();
+            if (!formula) return;
+            for (const std::string& name : formula->GetFunctionNames()) {
+                if (UpperName(name) == function) { cell.MarkFormulaDirty(); return; }
+            }
+        });
+    }
+}
 
 void SpreadsheetFormulaEngine::Recalculate() {
     if (!spreadsheet_ || !autoCalculate_) return;
@@ -2045,8 +1830,14 @@ void SpreadsheetFormulaEngine::UpdateDependencies(SpreadsheetCell* cell, const s
     }
     for (const auto& range : formula->GetRangeDependencies()) {
         std::string depName = range.start.sheetName.empty() ? sheetName : range.start.sheetName;
-        for (int row = range.start.row; row <= range.end.row; ++row) {
-            for (int col = range.start.col; col <= range.end.col; ++col) {
+        int lastRow = range.end.row, lastCol = range.end.col;
+        if (const SpreadsheetSheet* from = spreadsheet_ ? spreadsheet_->GetSheetByName(depName) : nullptr) {
+            const CellRange used = from->GetUsedRange();   // A:A has a million cells
+            lastRow = std::min(lastRow, used.end.row);
+            lastCol = std::min(lastCol, used.end.col);
+        }
+        for (int row = range.start.row; row <= lastRow; ++row) {
+            for (int col = range.start.col; col <= lastCol; ++col) {
                 CellAddress da(row, col);
                 std::string depKey = MakeCellKey(da, depName);
                 dependents_[depKey].insert(cellKey);

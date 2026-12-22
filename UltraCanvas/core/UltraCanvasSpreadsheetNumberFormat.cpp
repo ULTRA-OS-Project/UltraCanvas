@@ -1,10 +1,12 @@
 // core/UltraCanvasSpreadsheetNumberFormat.cpp
 // Number format codes and typed numbers for UltraCanvasSpreadsheet.
+// Version: 1.1.0 - as Excel and LibreOffice write it: ddd is "Mon", E upper case in General, fractions padded
 // Version: 1.0.0
 // Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetNumberFormat.h"
+#include "UltraCanvasSpreadsheetFormulaValues.h"
 #include "UltraCanvasTextUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
@@ -329,6 +331,9 @@ std::string WriteDate(const Section& section, double value) {
                 break;
             case 'd':
                 if (length <= 2) out += padded(day, length);
+                // English spreadsheets write "Mon"; the calendars' "Mo" is
+                // the short form of the other languages.
+                else if (length == 3 && UltraLocalisation::CurrentLanguage().compare(0, 2, "en") == 0) out += named("EEEE").substr(0, 3);
                 else out += named(length == 3 ? "EEE" : "EEEE");
                 break;
             case 'h': out += padded(twelve ? (hour % 12 == 0 ? 12 : hour % 12) : hour, std::min<size_t>(length, 2)); break;
@@ -397,7 +402,8 @@ std::string WriteNumber(const Section& section, double magnitude) {
             else if (piece.kind == PieceKind::Percent) out += '%';
             else if (piece.kind == PieceKind::Point) out += '.';
             else if (piece.kind == PieceKind::Slash) out += '/';
-            else if (piece.kind == PieceKind::General || piece.kind == PieceKind::Entry) out += FormatGeneralNumber(magnitude);
+            else if (piece.kind == PieceKind::General) out += FormatGeneralNumber(magnitude);
+            else if (piece.kind == PieceKind::Entry) out += FormulaNumberText(magnitude);   // the entry in full
         }
         return out;
     }
@@ -425,12 +431,40 @@ std::string WriteNumber(const Section& section, double magnitude) {
         NearestFraction(magnitude - integer, places, fixedDenominator, numerator, denominator);
         if (whole && numerator == denominator) { integer += 1.0; numerator = 0; }
         for (size_t i = 0; i < firstDigit; ++i) if (pieces[i].kind == PieceKind::Literal) out += pieces[i].text;
-        if (whole && (integer > 0.0 || numerator == 0)) out += PlainFixed(integer, 0);
-        if (numerator != 0) {
-            if (whole && integer > 0.0) out += ' ';
-            out += std::to_string(numerator) + "/" + std::to_string(denominator);
-        } else if (!whole) {
-            out += "0";
+        // As the other programs: every place "?" that has no digit is a space,
+        // and so is the fraction of a whole number, so that the numbers of a
+        // column stand under each other.
+        size_t integerZeros = 0;
+        bool integerPadded = false;
+        std::string between;
+        for (size_t i = firstDigit; whole && i < numeratorStart; ++i) {
+            if (pieces[i].kind == PieceKind::Digit) {
+                if (pieces[i].text == "0") ++integerZeros;
+                else if (pieces[i].text == "?") integerPadded = true;
+                between.clear();
+            } else if (pieces[i].kind == PieceKind::Literal) {
+                between += pieces[i].text;
+            }
+        }
+        std::string top = std::to_string(numerator), bottom = std::to_string(denominator);
+        if (fixedDenominator > 0) bottom = std::to_string(fixedDenominator);
+        size_t topPlaces = 0;
+        for (size_t i = numeratorStart; i < slash; ++i) {
+            if (pieces[i].text == "?") ++topPlaces;
+            else if (pieces[i].text == "0" && top.size() < slash - i) { top.insert(0, slash - i - top.size(), '0'); topPlaces = 0; }
+        }
+        if (top.size() < topPlaces) top.insert(0, topPlaces - top.size(), ' ');
+        if (fixedDenominator == 0 && fixed.empty() && bottom.size() < static_cast<size_t>(places)) {
+            bottom.append(static_cast<size_t>(places) - bottom.size(), ' ');
+        }
+        if (whole) {
+            std::string digits = integer > 0.0 || (numerator == 0 && integerZeros == 0) ? PlainFixed(integer, 0) : std::string();
+            if (digits.size() < integerZeros) digits.insert(0, integerZeros - digits.size(), '0');
+            if (digits.empty() && integerPadded) digits = " ";
+            out += digits + between;
+            out += numerator == 0 ? std::string(top.size() + 1 + bottom.size(), ' ') : top + "/" + bottom;
+        } else {
+            out += top + "/" + bottom;
         }
         for (size_t i = after; i < pieces.size(); ++i) if (pieces[i].kind == PieceKind::Literal) out += pieces[i].text;
         return out;
@@ -748,7 +782,7 @@ std::string FormatGeneralNumber(double value) {
     if (value == std::floor(value) && std::fabs(value) < 1e15) {
         std::snprintf(buffer, sizeof(buffer), "%.0f", value);
     } else {
-        std::snprintf(buffer, sizeof(buffer), "%.10g", value);   // locale-ok: shown to a person
+        std::snprintf(buffer, sizeof(buffer), "%.10G", value);   // locale-ok: shown to a person
     }
     return buffer;
 }

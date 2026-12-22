@@ -9,6 +9,9 @@
 // borders, alignment, wrap). Number formats are classified by
 // ExcelNumberFormatCategory (UltraCanvasSpreadsheetXls.h), shared with the
 // .xls reader.
+// Version: 1.9.0 - the formulas cells share (filled down in Excel) read in every cell, not the first only;
+//                  errors read as errors; dates from 1904 and ISO dates; times over 24 hours; a formula nobody
+//                  can read is written as text, since Excel refuses a file with one
 // Version: 1.8.0 - number formats read with their decimals, thousands, currency and red negatives, or
 //                  kept as their code, and written back (custom codes, [Red], any count of decimals,
 //                  date patterns); a cell whose style is only its number format keeps it when read;
@@ -628,6 +631,7 @@ public:
         for (const NamedRange& named : spreadsheet_->GetNamedRangeList()) {
             spreadsheet_->RemoveNamedRange(named.name, named.sheetScope);
         }
+        if (auto* properties = root->FirstChildElement("workbookPr")) date1904_ = AttrFlag(properties, "date1904");
         // By position in <sheets>, which is what a defined name's
         // localSheetId counts; null where a sheet could not be read.
         std::vector<SpreadsheetSheet*> sheetsByPosition;
@@ -674,6 +678,13 @@ private:
     std::vector<bool> dynamicCellMetadata_;
     // The array formulas of the sheet being read.
     std::vector<CellAddress> arrayAnchors_;
+    // The formulas of that sheet several cells share (filled down in Excel):
+    // only the first has the text, with the references as they read there.
+    struct SharedFormula { std::string formula; int row = 0, col = 0; };
+    std::map<std::string, SharedFormula> sharedFormulas_;
+    // Dates count from 1904-01-01 (workbooks of Excel for the Mac), 1462 days
+    // after the day 0 of the others.
+    bool date1904_ = false;
 
     // xl/metadata.xml: which cell metadata blocks say "dynamic array".
     void LoadCellMetadata() {
@@ -1024,6 +1035,7 @@ private:
 
         if (auto* sheetData = root->FirstChildElement("sheetData")) {
             arrayAnchors_.clear();
+            sharedFormulas_.clear();
             int rowIndex = 0;
             for (auto* row = sheetData->FirstChildElement("row"); row;
                  row = row->NextSiblingElement("row")) {
@@ -1179,6 +1191,20 @@ private:
         readBreaks("colBreaks", print.colBreaks, SpreadsheetLimits::MaxColumns);
     }
 
+    // A number of the file under a date format, counted from our day 0.
+    double DateValue(double value, NumberFormatCategory category) const {
+        const bool date = category == NumberFormatCategory::Date || category == NumberFormatCategory::DateTime;
+        return date1904_ && date ? value + 1462.0 : value;
+    }
+
+    // <c t="d">: "2024-01-15" or "2024-01-15T10:30:00Z" (strict OOXML).
+    static bool FormulaTextDateTime(std::string text, double& serial) {
+        const size_t t = text.find('T');
+        if (t != std::string::npos) text[t] = ' ';
+        if (!text.empty() && text.back() == 'Z') text.pop_back();
+        return FormulaTextNumber(text, serial);
+    }
+
     void ParseCell(tinyxml2::XMLElement* c, SpreadsheetSheet* sheet, int row, int col) {
         std::string type = Attr(c, "t");
         auto* v = c->FirstChildElement("v");
@@ -1195,10 +1221,21 @@ private:
         if (!cell) return;
 
         bool hasFormula = false;
+        std::string formula;
         if (f && f->GetText()) {
             // Excel's Data!B5 is the engine's 'Data'.B5 (and _xlfn.IFS its IFS).
-            std::string formula = ExcelFormulaToNative(f->GetText());
+            formula = ExcelFormulaToNative(f->GetText());
             if (!formula.empty() && formula[0] != '=') formula = "=" + formula;
+        }
+        if (f && std::string(Attr(f, "t")) == "shared") {
+            const std::string index = Attr(f, "si");
+            if (!formula.empty()) {
+                sharedFormulas_[index] = {formula, row, col};
+            } else if (auto it = sharedFormulas_.find(index); it != sharedFormulas_.end()) {
+                formula = ShiftFormulaReferences(it->second.formula, row - it->second.row, col - it->second.col);
+            }
+        }
+        if (!formula.empty()) {
             cell->SetFormula(formula);
             hasFormula = true;
             // <f t="array" ref="B1:B3">: an array formula over that block -
@@ -1245,8 +1282,13 @@ private:
             } else if (type == "b") {
                 cell->SetFormulaResult(value == "1" || value == "true",
                                        CellValueType::Boolean);
+            } else if (type == "e") {
+                const CellErrorType error = CellErrorFromString(value);
+                cell->SetFormulaResult(error != CellErrorType::NoError ? error : CellErrorType::Unknown, CellValueType::Error);
+            } else if (double serial = 0.0; type == "d" && FormulaTextDateTime(value, serial)) {
+                cell->SetFormulaResult(serial, CellValueType::Number);
             } else if (!value.empty()) {
-                cell->SetFormulaResult(std::atof(value.c_str()), CellValueType::Number);
+                cell->SetFormulaResult(DateValue(std::atof(value.c_str()), category), CellValueType::Number);
             }
         } else if (type == "s") {
             size_t index = static_cast<size_t>(std::atoll(value.c_str()));
@@ -1260,27 +1302,25 @@ private:
         } else if (type == "b") {
             cell->SetBoolean(value == "1" || value == "true");
         } else if (type == "e") {
-            cell->SetText(value);   // keep the error string visible
+            const CellErrorType error = CellErrorFromString(value);
+            if (error != CellErrorType::NoError) cell->SetError(error);
+            else cell->SetText(value);   // keep the error string visible
+        } else if (double serial = 0.0; type == "d" && FormulaTextDateTime(value, serial)) {
+            cell->SetDateSerial(serial, serial == std::floor(serial) ? CellValueType::Date : CellValueType::DateTime);
         } else if (!value.empty()) {
-            double number = std::atof(value.c_str());
+            const double number = DateValue(std::atof(value.c_str()), category);
             // The number format decides whether the serial is a date/time/etc.
+            // The number stays as it is: 1.5 under h:mm is 36 hours.
             switch (category) {
-                case NumberFormatCategory::Date: {
-                    int y, m, d;
-                    DateTimeValue(number).ToDate(y, m, d);
-                    cell->SetDate(y, m, d);
+                case NumberFormatCategory::Date:
+                    cell->SetDateSerial(number, CellValueType::Date);
                     break;
-                }
-                case NumberFormatCategory::DateTime: {
-                    cell->SetDateTime(DateTimeValue(number));
+                case NumberFormatCategory::DateTime:
+                    cell->SetDateSerial(number, CellValueType::DateTime);
                     break;
-                }
-                case NumberFormatCategory::Time: {
-                    int h, m, s;
-                    DateTimeValue(number).ToTime(h, m, s);
-                    cell->SetTime(h, m, s);
+                case NumberFormatCategory::Time:
+                    cell->SetDateSerial(number, CellValueType::Time);
                     break;
-                }
                 case NumberFormatCategory::Percentage:
                     cell->SetPercentage(number);
                     break;
@@ -2016,6 +2056,12 @@ private:
         std::string formula;
         if (cell.HasFormula()) {
             // Back into Excel's syntax: 'Data'.B5 is Data!B5 to Excel.
+            SpreadsheetFormula parsed(cell.GetFormulaText(), CellAddress(row, col));
+            if (!cell.GetFormula() && !(parsed.Parse() && parsed.IsValid())) {
+                // Excel does not open a file with a formula it cannot read.
+                xml << " t=\"s\"><v>" << SharedString(cell.GetFormulaText()) << "</v></c>";
+                return;
+            }
             formula = NativeFormulaToExcel(cell.GetFormulaText());
             if (!formula.empty() && formula[0] == '=') formula = formula.substr(1);
         }

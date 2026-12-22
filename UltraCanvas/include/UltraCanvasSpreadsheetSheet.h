@@ -1,5 +1,6 @@
 // include/UltraCanvasSpreadsheetSheet.h
 // Individual worksheet within a spreadsheet workbook
+// Version: 1.10.0 - CountFormulasReadingOtherRows; Sort moves a formula's references with its row
 // Version: 1.9.0 - SetCellValueFromString takes the decimal style of what is typed
 // Version: 1.8.0 - the sheet's pivot tables (GetPivotTables, UltraCanvasSpreadsheetPivot.h);
 //                  NotifyCellsChanged for cells written directly
@@ -241,7 +242,7 @@ private:
     // through). Not copied by Clone.
     struct ConditionalRangeStats {
         std::vector<double> sortedNumbers;
-        std::unordered_map<std::string, int> textCounts;   // lower-case display text
+        std::unordered_map<std::string, int> valueCounts;  // how often each value is there
         double sum = 0.0;
     };
     mutable uint64_t contentRevision_ = 0;
@@ -486,9 +487,13 @@ public:
     
     void Sort(const CellRange& range, const std::vector<SortCriteria>& criteria);
     void SortByColumn(const CellRange& range, int column, SortOrder order = SortOrder::Ascending);
-    // Formula cells inside the range. Sort moves them without rewriting their
-    // references, so callers use this to warn before sorting such a range.
+    // Sorting moves a formula with its row, and its relative references with
+    // it, as copying does: =D3/C3 in row 3 is =D8/C8 in row 8.
+    // Formula cells inside the range.
     int CountFormulaCells(const CellRange& range) const;
+    // Those with a relative reference to another row (a running total,
+    // =E2+D3): they read other data after a sort, so callers can warn.
+    int CountFormulasReadingOtherRows(const CellRange& range) const;
     
     // ===== CONDITIONAL FORMATTING =====
     
