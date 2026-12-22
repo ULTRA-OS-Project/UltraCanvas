@@ -1,5 +1,7 @@
 // libspecific/Cairo/ImageCairo.cpp
 // Cross-platform image loader implementation using PIMPL idiom
+// Version: 2.16.0 - AVIF and HEIF written lossless keep the colour at full resolution, whatever the quality;
+//                   ReleaseCachedFiles may be called from several threads (the export previews)
 // Version: 2.15.1 - an export without transparency (preserveTransparency off, or a JPEG) writes what was
 //                   see-through white: the alpha band alone was dropped, and the colour hidden under
 //                   the transparency - usually black - showed
@@ -41,7 +43,7 @@
 // Version: 2.4.0 - GetFresh reads a file saved over again, RemoveFromCacheIfChanged
 //                  drops it; RemoveFromCache releases libvips' cached operations
 //                  too; pixmap keys carry the source stamp
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImage.h"
@@ -609,7 +611,13 @@ namespace UltraCanvas {
         // operations go, and with them the files they hold. Not
         // vips_cache_drop_all(), which frees the cache table itself (see
         // PixelFX::ReleaseCachedFiles).
-        const int maxOperations = vips_cache_get_max();
+        // From one thread at a time, and never the 0 another caller
+        // (PixelFX's) has just set: restored to that, the cache would stay
+        // empty for good.
+        static std::mutex oneAtATime;
+        static int maxOperations = 0;
+        std::lock_guard<std::mutex> lock(oneAtATime);
+        if (const int now = vips_cache_get_max(); now > 0) maxOperations = now;
         vips_cache_set_max(0);
         vips_cache_set_max(maxOperations);
 #endif
@@ -1665,6 +1673,13 @@ namespace UltraCanvas {
                 ->set("effort", jxl.effort));
     }
 
+    // Lossless keeps the colour at full resolution. libvips decides that by
+    // the quality alone (below 90 it halves it), so a "lossless" AVIF at the
+    // default quality of 65 had its colours blurred.
+    static VipsForeignSubsample HeifSubsampling(bool lossless) {
+        return lossless ? VIPS_FOREIGN_SUBSAMPLE_OFF : VIPS_FOREIGN_SUBSAMPLE_AUTO;
+    }
+
     // The encoding half of ExportVImage. It writes wherever it is told, which
     // is never the caller's file directly - see ExportVImage below.
     static std::string EncodeVImageTo(vips::VImage vImg, const std::string &imagePath, const UCImageSave::ImageExportOptions& opts) {
@@ -1763,8 +1778,9 @@ namespace UltraCanvas {
                 case UCImageSaveFormat::AVIF: {
                     int heifBitDepth = ColorDepthToHeifBitDepth(opts.avif.colorDepth);
                     vImg.heifsave(imagePath.c_str(), vips::VImage::option()
-                            ->set("Q", opts.avif.quality)
+                            ->set("Q", opts.avif.lossless ? 100 : opts.avif.quality)
                             ->set("lossless", opts.avif.lossless)
+                            ->set("subsample_mode", HeifSubsampling(opts.avif.lossless))
                             ->set("effort", 9 - opts.avif.speed)  // vips effort is inverse of speed
                             ->set("compression", VIPS_FOREIGN_HEIF_COMPRESSION_AV1)
                             ->set("bitdepth", heifBitDepth));
@@ -1774,8 +1790,9 @@ namespace UltraCanvas {
                 case UCImageSaveFormat::HEIF: {
                     int heifBitDepth = ColorDepthToHeifBitDepth(opts.heif.colorDepth);
                     vImg.heifsave(imagePath.c_str(), vips::VImage::option()
-                            ->set("Q", opts.heif.quality)
+                            ->set("Q", opts.heif.lossless ? 100 : opts.heif.quality)
                             ->set("lossless", opts.heif.lossless)
+                            ->set("subsample_mode", HeifSubsampling(opts.heif.lossless))
                             ->set("compression", VIPS_FOREIGN_HEIF_COMPRESSION_HEVC)
                             ->set("bitdepth", heifBitDepth));
                     break;

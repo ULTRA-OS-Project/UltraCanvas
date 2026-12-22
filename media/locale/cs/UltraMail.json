@@ -717,7 +717,6 @@
   "Update contacts the server now.": "Aktualizovat nyní kontaktuje server.",
   "Update in the toolbar always reports at once. A server that cannot be reached at all is tried again every minute and reported after ten minutes, whatever is set here.": "Aktualizovat na panelu nástrojů vždy ohlásí výsledek hned. Server, který se vůbec nepodaří kontaktovat, se zkouší znovu každou minutu a ohlásí se po deseti minutách, ať je zde nastaveno cokoli.",
   "Update tries again; the account's settings page lets you correct the sign-in.": "Aktualizovat zkusí znovu; na stránce nastavení účtu můžete opravit přihlášení.",
-  "Updating…": "Aktualizuje se…",
   "View source": "Zobrazit zdroj",
   "Waiting for reply": "Čeká na odpověď",
   "Waiting to be sent": "Čeká na odeslání",

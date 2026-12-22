@@ -10,6 +10,10 @@
 // The dialog is drawn at the caller's type size when one is given (a
 // settings window's), its rows and columns scaled to it, and is as wide as
 // its captions and controls need.
+// Version: 1.6.0 - a preview beside the controls where the picture is given (FileSavePicture::pixels):
+//                  a part of the file as it will be written, at 200 %, a map to choose the part, and
+//                  the file's size; a setting another one switches off is greyed out (Quality while
+//                  Lossless is on); a slider's number follows while it is dragged
 // Version: 1.5.1 - a slider's value is as tall as its row, not 24 px: at a small type size the last
 //                  setting was cut off at the bottom
 // Version: 1.5.0 - every text in the reader's language: the settings' captions, help and choices
@@ -28,6 +32,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasDropdown.h"
+#include "UltraCanvasExportPreview.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasSeparator.h"
 #include "UltraCanvasSlider.h"
@@ -74,6 +79,12 @@ namespace UltraCanvas {
             float sliderGap = kSliderGap;
             int sliderWidth = 214;
             int spinnerWidth = 92;
+            // The preview beside the form: a square as wide as its column, and
+            // under it the map, a third of the height. It shows a picture, not
+            // text, so it shrinks less than the rows do.
+            int previewWidth = 260;
+            int previewHeight = 402;
+            float previewGap = 28.0f;
 
             explicit Metrics(float size) : fontSize(size) {
                 const float k = size / kBaseFontSize;
@@ -88,6 +99,9 @@ namespace UltraCanvas {
                 const int sizeRow = 2 * spinnerWidth + px(14) + px(22) + 3 * static_cast<int>(kCellGap);
                 controlWidth = std::max(px(kControlWidth), sizeRow);
                 sliderWidth = controlWidth - valueWidth - static_cast<int>(sliderGap);
+                previewWidth = std::max(240, px(260));
+                previewHeight = (previewWidth + 8) * 3 / 2;
+                previewGap = std::round(28.0f * k);
             }
 
             // A text's width before the window can measure it: an average
@@ -225,8 +239,12 @@ namespace UltraCanvas {
             else
                 captionWidth = std::max(captionWidth, m.TextWidth(Tr(spec.label) + ":"));
         }
-        config.width = static_cast<int>(std::ceil(2.0f * defaultLook.padding + captionWidth +
-                                                  m.columnGap + controlColumn));
+        const float formWidth = std::ceil(captionWidth + m.columnGap + controlColumn);
+        // What the file will look like, beside the controls: for a picture
+        // whose pixels the caller gave, in a type this build reads back.
+        const bool offerPreview = offerSize && picture.pixels && UltraCanvasExportPreview::CanPreview(format.Key());
+        config.width = static_cast<int>(std::ceil(2.0f * defaultLook.padding + formWidth +
+                                                  (offerPreview ? m.previewGap + m.previewWidth : 0.0f)));
         config.height = 160;
         auto dialog = UltraCanvasDialogManager::CreateDialog(config);
         if (!dialog) {
@@ -256,6 +274,27 @@ namespace UltraCanvas {
         // Sets every control from `values` (and the size from `chosen`)
         // again: the Defaults button.
         auto refreshers = std::make_shared<std::vector<std::function<void()>>>();
+        // Run after a control changed `values` or `chosen`: greys out what
+        // the settings now leave unused, and asks for a new preview. The
+        // controls are reached by plain pointers - they own the callbacks
+        // that hold this.
+        auto followers = std::make_shared<std::vector<std::function<void()>>>();
+        auto changed = [followers]() {
+            for (const auto& follow : *followers) follow();
+        };
+        // Greys `parts` while the setting is unused.
+        auto greyWhileUnused = [followers, values](const FileSaveSettingSpec& spec,
+                                                   std::vector<UltraCanvasUIElement*> parts) {
+            if (spec.unusedWhen.empty()) return;
+            followers->push_back([values, spec, parts = std::move(parts)]() {
+                const bool unused = spec.IsUnused(*values);
+                for (UltraCanvasUIElement* part : parts)
+                    if (part && part->IsDisabled() != unused) {
+                        part->SetDisabled(unused);
+                        part->RequestRedraw();
+                    }
+            });
+        };
 
         if (offerSize) {
             // "Size: [ 1920 ] x [ 1080 ] px", and Keep proportions under it.
@@ -304,25 +343,29 @@ namespace UltraCanvas {
 
             UltraCanvasSpinner* widthRaw = width.get();
             UltraCanvasSpinner* heightRaw = height.get();
-            width->onValueChanged = [chosen, heightRaw](double v) {
+            width->onValueChanged = [chosen, heightRaw, changed](double v) {
                 if (chosen->syncing) return;
                 chosen->width = static_cast<int>(std::llround(v));
-                if (!chosen->keep) return;
-                chosen->syncing = true;
-                chosen->height = chosen->HeightFor(chosen->width);
-                heightRaw->SetValue(chosen->height);
-                chosen->syncing = false;
+                if (chosen->keep) {
+                    chosen->syncing = true;
+                    chosen->height = chosen->HeightFor(chosen->width);
+                    heightRaw->SetValue(chosen->height);
+                    chosen->syncing = false;
+                }
+                changed();
             };
-            height->onValueChanged = [chosen, widthRaw](double v) {
+            height->onValueChanged = [chosen, widthRaw, changed](double v) {
                 if (chosen->syncing) return;
                 chosen->height = static_cast<int>(std::llround(v));
-                if (!chosen->keep) return;
-                chosen->syncing = true;
-                chosen->width = chosen->WidthFor(chosen->height);
-                widthRaw->SetValue(chosen->width);
-                chosen->syncing = false;
+                if (chosen->keep) {
+                    chosen->syncing = true;
+                    chosen->width = chosen->WidthFor(chosen->height);
+                    widthRaw->SetValue(chosen->width);
+                    chosen->syncing = false;
+                }
+                changed();
             };
-            keep->onStateChanged = [chosen, heightRaw](CheckedState, CheckedState now) {
+            keep->onStateChanged = [chosen, heightRaw, changed](CheckedState, CheckedState now) {
                 chosen->keep = now == CheckedState::Checked;
                 if (!chosen->keep || chosen->syncing) return;
                 // Locked again: the height falls back in line with the width.
@@ -330,6 +373,7 @@ namespace UltraCanvas {
                 chosen->height = chosen->HeightFor(chosen->width);
                 heightRaw->SetValue(chosen->height);
                 chosen->syncing = false;
+                changed();
             };
             UltraCanvasCheckbox* keepRaw = keep.get();
             refreshers->push_back([chosen, widthRaw, heightRaw, keepRaw]() {
@@ -363,13 +407,15 @@ namespace UltraCanvas {
                     box->SetFontSize(fontSize);
                     box->layoutItem.SetJustifySelf(CSSLayout::JustifySelf::Start);
                     if (!spec.help.empty()) box->SetTooltip(Tr(spec.help));
-                    box->onStateChanged = [values, key](CheckedState, CheckedState now) {
+                    box->onStateChanged = [values, key, changed](CheckedState, CheckedState now) {
                         values->SetBool(key, now == CheckedState::Checked);
+                        changed();
                     };
                     UltraCanvasCheckbox* raw = box.get();
                     refreshers->push_back([values, key, raw]() { raw->SetChecked(values->GetBool(key)); });
                     auto caption = AddFormRow(form, id, "", box);
                     if (caption) caption->SetFontSize(fontSize);
+                    greyWhileUnused(spec, {raw});
                     break;
                 }
                 case FileSaveSettingKind::Number: {
@@ -399,11 +445,15 @@ namespace UltraCanvas {
                     number->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
                     number->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
                     UltraCanvasLabel* numberRaw = number.get();
-                    slider->onValueChanged = [values, key, numberRaw](float v) {
+                    // While it is dragged as well: the number and the preview
+                    // follow the handle.
+                    slider->onValueChanged = [values, key, numberRaw, changed](float v) {
                         const int n = static_cast<int>(std::lround(v));
                         values->SetInt(key, n);
                         numberRaw->SetText(std::to_string(n));
+                        changed();
                     };
+                    slider->onValueChanging = slider->onValueChanged;
                     UltraCanvasSlider* sliderRaw = slider.get();
                     const int fallback = spec.minimum;
                     refreshers->push_back([values, key, sliderRaw, numberRaw, fallback]() {
@@ -415,6 +465,7 @@ namespace UltraCanvas {
                     cell->AddChild(number);
                     auto caption = AddFormRow(form, id, Tr(spec.label) + ":", cell);
                     if (caption) caption->SetFontSize(fontSize);
+                    greyWhileUnused(spec, {sliderRaw, numberRaw, caption.get()});
                     break;
                 }
                 case FileSaveSettingKind::Choice: {
@@ -430,9 +481,10 @@ namespace UltraCanvas {
                     list->SetSelectedIndex(ChoiceIndex(spec, values->Get(key)), false);
                     if (!spec.help.empty()) list->SetTooltip(Tr(spec.help));
                     const std::vector<FileSaveChoice> choices = spec.choices;
-                    list->onSelectionChanged = [values, key, choices](int index, const DropdownItem&) {
-                        if (index >= 0 && index < static_cast<int>(choices.size()))
-                            values->Set(key, choices[static_cast<size_t>(index)].value);
+                    list->onSelectionChanged = [values, key, choices, changed](int index, const DropdownItem&) {
+                        if (index < 0 || index >= static_cast<int>(choices.size())) return;
+                        values->Set(key, choices[static_cast<size_t>(index)].value);
+                        changed();
                     };
                     UltraCanvasDropdown* raw = list.get();
                     const FileSaveSettingSpec copy = spec;
@@ -441,11 +493,79 @@ namespace UltraCanvas {
                     });
                     auto caption = AddFormRow(form, id, Tr(spec.label) + ":", list);
                     if (caption) caption->SetFontSize(fontSize);
+                    greyWhileUnused(spec, {raw, caption.get()});
                     break;
                 }
             }
         }
-        dialog->AddDialogElement(form);
+        if (!offerPreview) {
+            dialog->AddDialogElement(form);
+        } else {
+            // The form, and beside it: a caption, the preview, and a line on
+            // how it stands - the file's size once that is known.
+            const float formHeight = static_cast<float>(rows * m.rowHeight + (rule ? 1 : 0)) +
+                                     m.rowGap * static_cast<float>(gaps);
+            const float gap = std::round(m.rowGap / 2);
+            const float columnHeight = static_cast<float>(m.previewHeight + 2 * m.rowHeight) + 2.0f * gap;
+            auto column = CreateFormCellRow("SaveSettingsPreview", gap, m.rowHeight);
+            column->layout.SetFlexColumn().SetFlexGap(gap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+            column->size.width = CSSLayout::Dimension::Px(static_cast<float>(m.previewWidth));
+            column->size.height = CSSLayout::Dimension::Px(columnHeight);
+            column->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+
+            auto preview = CreateExportPreview("SaveSettingsPreviewPicture", static_cast<float>(m.previewWidth),
+                                               static_cast<float>(m.previewHeight));
+            auto heading = std::make_shared<UltraCanvasLabel>("SaveSettingsPreviewCaption", 0, 0, m.previewWidth,
+                    m.rowHeight, Tr("Preview") + " (" + UltraLocalisation::FormatPercent(preview->GetZoom()) + ")");
+            auto status = std::make_shared<UltraCanvasLabel>("SaveSettingsPreviewStatus", 0, 0, m.previewWidth,
+                                                             m.rowHeight, "");
+            for (const auto& label : {heading, status}) {
+                label->SetFontSize(fontSize);
+                label->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
+            }
+            status->SetThemeVariant(LabelVariant::Muted);
+            for (const std::shared_ptr<UltraCanvasUIElement>& part :
+                 std::initializer_list<std::shared_ptr<UltraCanvasUIElement>>{heading, preview, status}) {
+                part->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+                column->AddChild(part);
+            }
+            UltraCanvasExportPreview* previewRaw = preview.get();
+            UltraCanvasLabel* statusRaw = status.get();
+            preview->onStateChanged = [previewRaw, statusRaw]() {
+                switch (previewRaw->GetState()) {
+                    case ExportPreviewState::Empty:    statusRaw->SetText(""); break;
+                    case ExportPreviewState::Updating: statusRaw->SetText(Tr("Updating\u2026")); break;
+                    case ExportPreviewState::Failed:   statusRaw->SetText(previewRaw->GetFailureText()); break;
+                    case ExportPreviewState::Ready:
+                        // About: what the writer adds of its own (a colour
+                        // profile, the camera's notes) is not counted.
+                        statusRaw->SetText(previewRaw->GetFileSize() == 0 ? std::string()
+                                : TrF("File size: about {0}",
+                                      UltraLocalisation::FormatFileSize(previewRaw->GetFileSize())));
+                        break;
+                }
+            };
+            preview->SetPicture(picture);
+            followers->push_back([previewRaw, values, chosen]() {
+                FileSaveImageSize at;
+                at.width = chosen->width;
+                at.height = chosen->height;
+                previewRaw->ShowExport(*values, at);
+            });
+
+            auto both = CreateFormCellRow("SaveSettingsColumns", m.previewGap, m.rowHeight);
+            both->layout.SetFlexAlignItems(CSSLayout::AlignItems::Start);
+            both->size.height = CSSLayout::Dimension::Px(std::max(formHeight, columnHeight));
+            // As tall as it is: the dialog, laid out low to be measured, would
+            // press it flat and then be sized for that.
+            both->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            form->size.width = CSSLayout::Dimension::Px(formWidth);
+            form->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            both->AddChild(form);
+            both->AddChild(column);
+            dialog->AddDialogElement(both);
+        }
+        changed();
 
         // Back to the format's defaults, in the controls only: OK stores them,
         // Cancel keeps what was there.
@@ -468,9 +588,10 @@ namespace UltraCanvas {
             defaults->boxConstraints = limits;
         }
         const std::vector<FileSaveSettingSpec> specs = format.settings;
-        defaults->onClick = [values, specs, refreshers]() {
+        defaults->onClick = [values, specs, refreshers, changed]() {
             for (const FileSaveSettingSpec& spec : specs) values->Set(spec.key, spec.defaultValue);
             for (const auto& refresh : *refreshers) refresh();
+            changed();
         };
         dialog->AddFooterElement(defaults);
 

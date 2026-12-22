@@ -88,6 +88,7 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.40.0 - GetProcessedPixels takes the size a drawing is to be drawn for
 // Version: 1.39.0 - the info bar keeps the dark look under a light theme (its text was dark on the
 //                   dark bar) and shows the zoom in a label of its own, which a narrow pane no
 //                   longer cuts off; the wheel zooms a picture by the travel the event measured
@@ -169,7 +170,7 @@
 // Version: 1.13.0 - one compact toolbar row (flat, 16 px icons, scrolls when
 //                   narrow); Details only in the info bar
 // Version: 1.12.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -380,9 +381,11 @@ public:
     // The same picture in memory - what Print puts on paper: 8-bit RGBA, not
     // premultiplied, top-down, width * 4 bytes per row; shrunk to `maxEdge`
     // pixels on its long side when that is given and it is larger. False,
-    // with `error`, without an image (or without libvips).
+    // with `error`, without an image (or without libvips). `size`: a drawing
+    // is drawn again for that size, as SaveProcessed draws it (at least as
+    // large; the writer shrinks it to fit); a picture ignores it.
     bool GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height, std::string& error,
-                            int maxEdge = 0) const;
+                            int maxEdge = 0, const FileSaveImageSize& size = FileSaveImageSize()) const;
 
     void SetCanvasColor(const Color& c) { canvasColor = c; RequestRedraw(); }
 

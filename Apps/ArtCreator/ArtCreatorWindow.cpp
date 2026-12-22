@@ -3,6 +3,7 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.23.0 - Export's settings show a preview of the file, the drawing drawn at the size chosen
 // Version: 1.22.0 - SetLineWidth: one way to change the line width, for every tool's width field and the
 //                  Line width commands; it reaches the selection as it is typed, and leaves the line's
 //                  option cells standing (they were rebuilt under a held arrow or a typed number)
@@ -1929,6 +1930,7 @@ void ArtCreatorWindow::CmdExport() {
     opts.SetTitle(Tr("Export drawing")).SetDefaultFileName(def);
     UltraCanvasFileLoader::AddVectorDocumentSaveTypes(opts, *document);
     if (iconSize > 0) opts.SetDrawingSize(iconSize, IconRasterHeight());
+    opts.SetPicturePixels(UltraCanvasFileLoader::DrawingPixels(document));   // the Settings' preview
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
     // The framework's save window has those Settings; the system's (which
@@ -1950,6 +1952,7 @@ void ArtCreatorWindow::CmdExport() {
         picture.width = page.width;
         picture.height = page.height;
         picture.drawing = true;
+        picture.pixels = UltraCanvasFileLoader::DrawingPixels(document);   // shown as the file will be
         UltraCanvasFileLoader::ShowSaveSettingsDialog(path, picture, at, window.get(),
             [this, path, picture](DialogResult closed, const FileSaveImageSize& chosen) {
                 if (closed != DialogResult::OK) {

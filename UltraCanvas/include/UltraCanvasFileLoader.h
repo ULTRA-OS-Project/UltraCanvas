@@ -5,6 +5,9 @@
 // implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.28.0 - FileDialogOptions::SetPicturePixels, DrawingPixels, PicturePixels: the picture itself,
+//                  so the save settings show what the file will look like; GetImageExportOptions from
+//                  settings that are not stored
 // Version: 1.27.0 - ListSystemRecentFiles: the files the platform itself lists as used lately,
 //                  in whatever program (Windows' Recent folder, the freedesktop recent-files
 //                  list, macOS' Spotlight "last used") - NotifyRecentFile's other direction
@@ -52,7 +55,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -122,6 +125,9 @@ namespace UltraCanvas {
         // size of its own, so imageWidth x imageHeight is only the size it is
         // drawn at unless another is chosen, and any size is drawn sharp.
         bool imageIsDrawing = false;
+        // ... and the picture itself (SetPicturePixels): with it, those
+        // settings show what the file will look like and how big it will be.
+        FileSavePixelSource picturePixels;
         UltraCanvasWindowBase* parentWindow = nullptr;
 
         FileDialogOptions() = default;
@@ -152,6 +158,13 @@ namespace UltraCanvas {
         // the page at 96 DPI, say). The caller draws it at the size chosen.
         FileDialogOptions& SetDrawingSize(int w, int h) {
             imageWidth = w; imageHeight = h; imageIsDrawing = true; return *this;
+        }
+        // The picture being saved, for the settings' preview: DrawingPixels or
+        // PicturePixels, or a function of the caller's (FileSavePixelSource).
+        // Used with SetImageSize / SetDrawingSize; asked for the pixels only
+        // when the settings are opened.
+        FileDialogOptions& SetPicturePixels(FileSavePixelSource source) {
+            picturePixels = std::move(source); return *this;
         }
         FileDialogOptions& SetParentWindow(UltraCanvasWindowBase* p) { parentWindow = p; return *this; }
     };
@@ -605,6 +618,12 @@ namespace UltraCanvas {
         // The pixel size a drawing's page starts at as a bitmap: the page
         // (its view box, else its Size) at 96 DPI - the model is in points.
         static Size2Di GetVectorDocumentPixelSize(const VectorStorage::VectorDocument& document);
+        // `document` as the save settings' preview wants it (FileDialogOptions::
+        // SetPicturePixels, FileSavePicture::pixels): its page drawn at the
+        // size asked for, exactly as SaveVectorDocument draws it.
+        static FileSavePixelSource DrawingPixels(std::shared_ptr<const VectorStorage::VectorDocument> document);
+        // The same for a picture: its pixels at its own size.
+        static FileSavePixelSource PicturePixels(std::shared_ptr<UCImage> picture);
         // A bitmap format this build writes (GetSupportedFormats: canSave).
         static bool CanSaveImage(const std::string& extensionOrPath);
         // A Save dialog's file types for a picture: every bitmap type this
@@ -815,6 +834,10 @@ namespace UltraCanvas {
         // ... written at `size` (targetWidth / targetHeight) unless it is the
         // picture's own.
         static bool GetImageExportOptions(const std::string& path, const FileSaveImageSize& size,
+                                          UCImageSave::ImageExportOptions& out);
+        // ... from `settings` rather than the stored ones: what a dialog that
+        // is still open would write.
+        static bool GetImageExportOptions(const std::string& path, const FileSaveSettings& settings,
                                           UCImageSave::ImageExportOptions& out);
         // The other way: stores the options of `options.format` (its quality,
         // compression, colour depth ... and transparency) as that format's

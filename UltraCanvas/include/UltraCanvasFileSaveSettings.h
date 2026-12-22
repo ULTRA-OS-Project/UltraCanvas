@@ -29,11 +29,15 @@
 // (FileSavePicture: a drawing has no pixel size and is drawn sharp at any) -
 // and comes back with that save, never remembered for the next one.
 //
+// Version: 1.3.0 - FileSaveSettingSpec::UnusedWhen: a setting another one switches off (Quality when
+//                  Lossless is on); FileSavePicture::pixels: the picture itself, for the preview
 // Version: 1.2.0
-// Last Modified: 2026-10-13
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
+#include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -53,6 +57,14 @@ namespace UltraCanvas {
         bool operator==(const FileSaveChoice&) const = default;
     };
 
+    struct FileSaveSettings;
+
+    // "While the setting `key` holds `value`."
+    struct FileSaveSettingCondition {
+        std::string key;
+        std::string value;
+    };
+
     struct FileSaveSettingSpec {
         std::string key;     // the name it is stored and read by: "quality"
         std::string label;   // the caption: "Quality"
@@ -62,6 +74,15 @@ namespace UltraCanvas {
         int maximum = 100;
         std::vector<FileSaveChoice> choices;   // Choice only
         std::string defaultValue;              // "85", "true", "lzw"
+        // While any of these holds, the writer does not use this setting -
+        // Quality when Lossless is on. The dialog greys it out; its value is
+        // kept.
+        std::vector<FileSaveSettingCondition> unusedWhen;
+
+        // Adds one of those: Number("quality", ...).UnusedWhen("lossless", "true").
+        FileSaveSettingSpec& UnusedWhen(const std::string& otherKey, const std::string& otherValue);
+        // Whether one of them holds among `settings`.
+        bool IsUnused(const FileSaveSettings& settings) const;
 
         static FileSaveSettingSpec Toggle(const std::string& key, const std::string& label,
                                           bool defaultOn, const std::string& help = "");
@@ -127,6 +148,24 @@ namespace UltraCanvas {
         bool operator==(const FileSaveImageSize&) const = default;
     };
 
+    // The pixels of a picture: 8-bit R, G, B, A, not premultiplied, top-down,
+    // width * 4 bytes a row.
+    struct FileSavePixels {
+        int width = 0;
+        int height = 0;
+        std::vector<uint8_t> rgba;
+
+        bool IsValid() const {
+            return width > 0 && height > 0 &&
+                   rgba.size() == static_cast<size_t>(width) * static_cast<size_t>(height) * 4;
+        }
+    };
+
+    // Hands over the picture being saved at `width` x `height`: a drawing is
+    // drawn at that size, a bitmap is always asked for at its own. Called on
+    // the UI thread, only once a preview is shown. False when there is none.
+    using FileSavePixelSource = std::function<bool(int width, int height, FileSavePixels& out)>;
+
     // What is being saved, for the size a bitmap format offers to write it
     // at. A bitmap: `width` x `height` are its pixels. A drawing (`drawing`
     // - a vector picture: SVG, a page of shapes) has no pixel size of its
@@ -137,9 +176,15 @@ namespace UltraCanvas {
         int width = 0;
         int height = 0;
         bool drawing = false;
+        // The picture itself. With it the settings dialog shows what the file
+        // will look like; without it, the settings alone.
+        FileSavePixelSource pixels;
 
         bool HasSize() const { return width > 0 && height > 0; }
-        bool operator==(const FileSavePicture&) const = default;
+        // The same size and kind; where the pixels come from is not compared.
+        bool operator==(const FileSavePicture& other) const {
+            return width == other.width && height == other.height && drawing == other.drawing;
+        }
     };
 
 } // namespace UltraCanvas

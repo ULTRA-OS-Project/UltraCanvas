@@ -476,6 +476,46 @@ UltraCanvasFileLoader::SaveFileDialog(opts, [w, h](DialogResult r, const std::st
 takes the same as a `FileSavePicture` (`width`, `height`, `drawing`). The
 media viewer offers an SVG this way and draws it again at the size chosen.
 
+#### A preview of the file
+
+Given the picture's pixels as well, the settings show what the file will look
+like: a square part of it at 200 %, a small picture of the whole on which that part
+is chosen, and about how large the file will be. It is the file itself,
+written in the background with the settings on the screen and read back, so it
+follows every change of a control
+([UltraCanvasExportPreview](UltraCanvasExportPreview.md)):
+
+<!-- doc-check: int pageWidth = 0, pageHeight = 0; std::shared_ptr<UCImage> image; std::shared_ptr<VectorStorage::VectorDocument> drawing; -->
+```cpp
+FileDialogOptions forPicture;
+forPicture.SetImageSize(image->GetWidth(), image->GetHeight())
+          .SetPicturePixels(UltraCanvasFileLoader::PicturePixels(image));
+
+FileDialogOptions forDrawing;                        // drawn again at each size chosen
+forDrawing.SetDrawingSize(pageWidth, pageHeight)
+          .SetPicturePixels(UltraCanvasFileLoader::DrawingPixels(drawing));
+```
+
+A program with pixels of its own gives a function that fills a
+`FileSavePixels` (straight RGBA, top row first). It is called on the UI thread
+and only when the settings are opened. `FileSavePicture::pixels` is the same
+for `ShowSaveSettingsDialog`. A type this build cannot read back (or without
+libvips) has its settings as before, without a preview.
+
+#### Settings without effect
+
+While *Lossless* is on, *Quality* says nothing about the picture, and the
+dialog greys it out; the same goes for *Transparency quality* without
+*Keep transparency*. A format of your own says so with
+`FileSaveSettingSpec::UnusedWhen(otherKey, otherValue)`:
+
+```cpp
+auto quality = FileSaveSettingSpec::Number("quality", "Quality", 1, 100, 80)
+        .UnusedWhen("lossless", "true");
+```
+
+A greyed setting keeps its value.
+
 #### Opened from a settings window
 
 The dialog is drawn in the theme's body size unless it is given another:

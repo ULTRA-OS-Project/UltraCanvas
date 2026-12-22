@@ -2968,7 +2968,7 @@ jobs:
           ULTRACANVAS_TEST_DISPLAY_REQUIRED: 1
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
-          ctest --output-on-failure --no-tests=error --timeout 300 -R "^(TreeViewKeyboardTest|ListViewFocusRingTest|DropdownKeyboardTest|SpinnerDropdownTest|FontViewerFocusTest)$"
+          ctest --output-on-failure --no-tests=error --timeout 300 -R "^(TreeViewKeyboardTest|ListViewFocusRingTest|DropdownKeyboardTest|SpinnerDropdownTest|SaveSettingsPreviewTest|FontViewerFocusTest)$"
 
       # UltraMail's four window suites - the account bar, the folder tree, the
       # message pane, the format bar - open a real window, so "Run unit tests"

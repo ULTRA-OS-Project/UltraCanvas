@@ -1574,6 +1574,14 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
 
+- **UltraCanvasExportPreview** (`UltraCanvasExportPreview.h`) — what a picture
+  will look like in the file it is saved as: written with the image writer on a
+  thread and read back, a part of it at 200 % over a map of the whole on which
+  the part is chosen, and the file's size. The save settings dialog has one.
+  `SetPicture`, `ShowExport`, `GetFileSize`, `SetVisibleAreaCenter`,
+  `CanPreview`, `CreateExportPreview`. See
+  `Docs/UltraCanvas/UltraCanvasExportPreview.md`.
+
 - **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
   line at a width in screen pixels, for a line width field: the width at the
   view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
@@ -2163,7 +2171,10 @@ passes `FileDialogOptions::SetImageSize`, or `SetDrawingSize` for a drawing,
 which has no pixel size and is drawn sharp at any) comes back through the
 `SaveFileDialog` overload that reports it, never stored. The media viewer's
 Save as (UltraViewer) offers it and draws a drawing again at the size
-chosen.
+chosen. With the picture's pixels (`FileDialogOptions::SetPicturePixels`,
+`PicturePixels` / `DrawingPixels`) those settings show a preview of the file
+(`UltraCanvasExportPreview`); a setting another one leaves without effect
+(`FileSaveSettingSpec::UnusedWhen`) is greyed out.
 
 A dialog's file types come from the format inventory, never an application's
 own list: `AddLoadTypes(opts, label, {categories})` (one Open filter of every

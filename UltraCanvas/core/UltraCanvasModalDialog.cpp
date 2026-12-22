@@ -1,6 +1,8 @@
 // core/UltraCanvasModalDialog.cpp
 // Implementation of cross-platform modal dialog system - Window-based
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.13.0 - the file dialog hands the picture's pixels (FileDialogConfig::picturePixels) to the
+//                  save settings it opens, for their preview
 // Version: 3.12.1 - ShowModal finds the window it opens over with FindActiveWindow (the same
 //                   lookup)
 // Version: 3.12.0 - the file dialog's tree opens with UltraFiler's pinned folders (its tree's
@@ -27,7 +29,7 @@
 // Version: 3.9.1 - a dialog without a parent is not placed by the tooltip's window
 // Version: 3.9.0 - ModalDialogStyle::FromTheme, ApplyTheme
 // Version: 3.8.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModalDialog.h"
@@ -3146,6 +3148,7 @@ namespace UltraCanvas {
         picture.width = fileConfig.imageWidth;
         picture.height = fileConfig.imageHeight;
         picture.drawing = fileConfig.imageIsDrawing;
+        picture.pixels = fileConfig.picturePixels;
         UltraCanvasFileLoader::ShowSaveSettingsDialog(
                 GetSaveTypeName(), picture, saveImageSize, this,
                 [weak, this](DialogResult result, const FileSaveImageSize& size) {

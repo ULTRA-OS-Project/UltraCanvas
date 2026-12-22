@@ -1,6 +1,8 @@
 // include/UltraCanvasModalDialog.h
 // Cross-platform modal dialog system - Window-based implementation with layout managers
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.17.0 - FileDialogConfig::picturePixels: the Settings of a picture type show what the file
+//                  will look like
 // Version: 3.16.2 - AutoSizeToContent: the widened width sticks and maxWidth caps it.
 // Version: 3.16.1 - The file dialog has a minimize button too.
 // Version: 3.16.0 - The file dialog: Home and Computer buttons before Up (ShowDrivesMenu), the home
@@ -30,7 +32,7 @@
 // Version: 3.9.0 - ModalDialogStyle::FromTheme; ApplyTheme colours the dialog's surface, message
 //                  and footer buttons (by role) from the theme, so a dialog can follow it
 // Version: 3.8.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -316,6 +318,9 @@ namespace UltraCanvas {
         // its own, imageWidth x imageHeight is the size it is drawn at unless
         // another is chosen, and the Size row says it is drawn sharp at any.
         bool imageIsDrawing = false;
+        // ... and the picture itself: with it, those Settings show what the
+        // file will look like (UltraCanvasExportPreview).
+        FileSavePixelSource picturePixels;
 
         FileDialogConfig();
 
