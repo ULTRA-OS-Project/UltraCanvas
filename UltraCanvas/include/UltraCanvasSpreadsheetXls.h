@@ -27,8 +27,9 @@
 // a message saying so. Excel 2.x-4.0 worksheets (BIFF2-4, no compound file)
 // are refused too.
 // Specification: [MS-XLS] Excel Binary File Format (.xls) Structure.
+// Version: 1.1.0 - ExcelNumberFormat
 // Version: 1.0.0
-// Last Modified: 2026-10-09
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -22,6 +22,7 @@
   - [Display Text vs. Programmatic Value (Country Codes)](#display-text-vs-programmatic-value-country-codes)
   - [Dynamic Suggestion Provider](#dynamic-suggestion-provider)
   - [Large List with Automatic Scrollbar](#large-list-with-automatic-scrollbar)
+  - [Completing the Word at the Caret](#completing-the-word-at-the-caret)
   - [Listening to Popup and Text Events](#listening-to-popup-and-text-events)
   - [Custom Popup Style](#custom-popup-style)
 - [Following the theme](#following-the-theme)
@@ -32,7 +33,7 @@
 
 **UltraCanvasAutoComplete** is a text input control with a popup suggestion list. It inherits from `UltraCanvasTextInput` and uses an internal `UltraCanvasListView` to display filtered suggestions as the user types. Items can be supplied as a static list or generated on demand through a dynamic suggestion provider callback.
 
-**Version:** 4.1.0 - `AutoCompleteStyle::FromTheme`, `ApplyTheme`: the list follows the theme with the field
+**Version:** 4.5.0 - `onApplyItem`, `SetTabCompletes`: suggestions that complete a part of the text; 4.1.0 - `AutoCompleteStyle::FromTheme`, `ApplyTheme`: the list follows the theme with the field
 **Header:** `include/UltraCanvasAutoComplete.h`
 **Namespace:** `UltraCanvas`
 **Base Class:** `UltraCanvasTextInput`
@@ -132,6 +133,9 @@ void SetCloseOnSelect(bool value);
 
 bool GetAutoSelectFirst() const;
 void SetAutoSelectFirst(bool value);
+
+bool GetTabCompletes() const;
+void SetTabCompletes(bool value);   // Tab picks; Enter only a highlighted row
 ```
 
 ## AutoCompleteStyle Structure
@@ -149,6 +153,7 @@ struct AutoCompleteStyle {
     float itemHeight      = 24.0f;
     int   maxVisibleItems = 8;
     int   maxPopupWidth   = 400;
+    int   minPopupWidth   = 100;        // however narrow the field is
 
     // Font (popup items)
     std::string fontFamily;
@@ -178,6 +183,10 @@ std::function<std::vector<AutoCompleteItem>(const std::string&)> onRequestSugges
 // A right press on a suggestion: its index, the item and the event.
 // Unset, a right press picks the row like a left one.
 std::function<void(int, const AutoCompleteItem&, const UCEvent&)> onItemContextMenu;
+
+// Puts a picked suggestion into the text itself and returns true.
+// Unset, or false, the suggestion replaces the whole text.
+std::function<bool(int, const AutoCompleteItem&)> onApplyItem;
 ```
 
 In addition, callbacks inherited from `UltraCanvasTextInput` (such as `onTextChanged`) remain available.
@@ -334,6 +343,32 @@ statesAC->AddItem("Wyoming",       "WY");
 
 statesAC->onItemSelected = [](int index, const AutoCompleteItem& item) {
     std::cerr << "State: " << item.text << " (" << item.value << ")" << std::endl;
+};
+```
+
+### Completing the Word at the Caret
+
+A field whose suggestions complete a part of the text - the word at the caret, a
+function's name in a formula - puts the picked one in itself (`onApplyItem`).
+With `SetTabCompletes(true)` Tab takes the first suggestion, or the highlighted
+one, and Enter ends the entry as it is unless a row was chosen with the arrow
+keys, so a text that is complete without a suggestion stays as typed:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasAutoComplete> field; -->
+```cpp
+field->SetTabCompletes(true);
+field->SetMinCharsToTrigger(1);
+field->onRequestSuggestions = [](const std::string& text) {
+    std::vector<AutoCompleteItem> fitting;
+    const std::string word = text.substr(text.find_last_of(' ') + 1);
+    for (const char* unit : {"kilogram", "kilometre", "litre"})
+        if (!word.empty() && std::string(unit).rfind(word, 0) == 0) fitting.emplace_back(unit);
+    return fitting;
+};
+field->onApplyItem = [raw = field.get()](int, const AutoCompleteItem& item) {
+    const std::string text = raw->GetText();
+    raw->SetText(text.substr(0, text.find_last_of(' ') + 1) + item.text);
+    return true;
 };
 ```
 

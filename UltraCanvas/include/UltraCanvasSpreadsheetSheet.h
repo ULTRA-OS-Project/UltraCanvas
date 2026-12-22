@@ -1,5 +1,6 @@
 // include/UltraCanvasSpreadsheetSheet.h
 // Individual worksheet within a spreadsheet workbook
+// Version: 1.9.0 - SetCellValueFromString takes the decimal style of what is typed
 // Version: 1.8.0 - the sheet's pivot tables (GetPivotTables, UltraCanvasSpreadsheetPivot.h);
 //                  NotifyCellsChanged for cells written directly
 // Version: 1.7.0 - SetArrayFormula: a legacy (Ctrl+Shift+Enter) array formula over a range
@@ -15,7 +16,7 @@
 // Version: 1.1.0 - GetEffectiveValidation; SetCellValueFromString (a typed entry, notified)
 // Version: 1.0.1 - ValidateCell falls back to the cell's own rule
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 

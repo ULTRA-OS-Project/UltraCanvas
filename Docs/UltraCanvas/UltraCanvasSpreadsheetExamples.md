@@ -37,10 +37,15 @@
 - [Arrays and spills](#arrays-and-spills)
 - [Functions not yet supported](#functions-not-yet-supported)
 - [Column widths](#column-widths)
+- [Text over the edge of its cell](#text-over-the-edge-of-its-cell)
+- [Number formats](#number-formats)
+- [Row and column headers](#row-and-column-headers)
+- [Spell checking](#spell-checking)
 - [Cell formatting menu](#cell-formatting-menu)
 - [Function menu](#function-menu)
 - [Sorting from the context menu](#sorting-from-the-context-menu)
 - [Fill handle](#fill-handle)
+- [Typing a formula](#typing-a-formula)
 - [Pointing at cells in a formula](#pointing-at-cells-in-a-formula)
 - [Sheet tab menu](#sheet-tab-menu)
 - [Sorting a selection from the header](#sorting-a-selection-from-the-header)
@@ -60,8 +65,8 @@
 
 **UltraCanvasSpreadsheet** is a full-featured, editable spreadsheet grid component. It supports multiple worksheets, sparse cell storage, an OpenFormula-compatible formula engine, rich per-cell formatting (fonts, fills, borders, number formats), merged cells, freeze panes, sorting/filtering, find/replace, undo/redo, and file import/export for OpenDocument (`.ods`), Excel (`.xlsx`) and CSV/TSV, plus import of legacy Excel 97-2003 and 5.0/95 workbooks (`.xls`, see [`UltraCanvasSpreadsheetXls`](UltraCanvasSpreadsheetXls.md)). Each cell is strongly typed (text, number, boolean, date/time, currency, percentage, error, or formula) and rendered with a built-in formula bar, sheet tabs, scrollbars, and row/column headers.
 
-**Version:** 1.0.1
-**Last Modified:** 2026-10-07
+**Version:** 1.21.0
+**Last Modified:** 2026-12-22
 **Header:** `include/UltraCanvasSpreadsheet.h`
 **Namespace:** `UltraCanvas`
 **Base Class:** `UltraCanvasContainer`
@@ -78,6 +83,11 @@
 - **Column Widths From the Document**: Widths and row heights stored in an imported `.ods` / `.xlsx` are applied to the grid; any column the file does not size is auto-fitted to its content, measured with the font actually in use (see [Column widths](#column-widths))
 - **Function Menu**: an **fx** button at the end of the formula bar lists every formula function by category and A to Z, and inserts the one picked (see [Function menu](#function-menu))
 - **Cell Formatting Menu**: Alignment, number-format presets with live samples, font style and size, text/background colour, sorting, and column/row sizing — on a right-click in the grid, or from your own toolbar button (see [Cell formatting menu](#cell-formatting-menu))
+- **Help With a Formula**: function names are suggested while one is typed, the arguments still missing stand greyed behind the caret, a box explains the one being typed, brackets are closed, and `=SUM(` proposes the numbers above or left of the cell (see [Typing a formula](#typing-a-formula))
+- **Rows and Columns**: Insert, delete, hide, show and size them from a header's own menu, for as many as are selected (see [Row and column headers](#row-and-column-headers))
+- **Number Formats by Code**: `0.0 "kg"`, `[Red]`, up to four parts, typed in a dialog with a live sample; *Highlight negative numbers* (see [Number formats](#number-formats))
+- **Text Over the Edge**: a text wider than its cell runs over the empty cells beside it, on screen and on paper (see [Text over the edge of its cell](#text-over-the-edge-of-its-cell))
+- **Spell Checking**: misspelled words underlined, corrections on a right-click, the dictionaries and the detection of the language UltraTexter uses (see [Spell checking](#spell-checking))
 - **Data Tools**: Sorting, auto-filter, find/replace, named ranges, and data validation
 - **Fill Handle**: Drag the small square at the selection's bottom-right corner down, up, right or left to fill: number series continue, "Item 1" counts on, formulas shift their references; Ctrl-drag copies instead, a double-click fills down beside the neighbouring data, Ctrl+D / Ctrl+R fill down / right (see [Fill handle](#fill-handle))
 - **Header Sort Buttons**: Select a block of rows and each of its column headers shows an up/down button; clicking one sorts only that block by that column, with the block's other columns moving along (see [Sorting a selection from the header](#sorting-a-selection-from-the-header))
@@ -207,6 +217,9 @@ void SetSelectionAlignment(HorizontalAlignment h, VerticalAlignment v);
 void SetSelectionNumberFormat(const NumberFormat& format);
 void SetSelectionWrapText(bool wrap);
 void AdjustSelectionDecimalPlaces(int delta);   // +1 / -1: the "increase/decrease decimals" commands
+void SetSelectionNegativeRed(bool red);         // negative numbers in red, whatever the format
+void ShowNumberFormatDialog();                  // a format typed as its code
+int  ConvertSelectionTextToNumbers();           // "-1481.11 €" kept as text becomes the amount
 
 // Read the active cell's formatting back (used to tick the formatting menu)
 CellFont             GetActiveCellFont() const;
@@ -215,6 +228,7 @@ HorizontalAlignment  GetActiveCellHAlign() const;
 VerticalAlignment    GetActiveCellVAlign() const;
 NumberFormat         GetActiveCellNumberFormat() const;
 bool                 GetActiveCellWrapText() const;
+bool                 GetActiveCellNegativeRed() const;
 ```
 
 A cell's text is drawn centred in its row, on the middle of its capitals,
@@ -240,6 +254,16 @@ void InsertRowsAt(int row, int count = 1);
 void DeleteRowsAt(int row, int count = 1);
 void InsertColumnsAt(int col, int count = 1);
 void DeleteColumnsAt(int col, int count = 1);
+
+// The same for the rows and columns of the selection (the header menu)
+void InsertSelectedRows(bool after = false);     // as many as are selected, above or below them
+void InsertSelectedColumns(bool after = false);  // ... left or right of them
+void DeleteSelectedRows();
+void DeleteSelectedColumns();
+void SetSelectedRowsHidden(bool hidden);         // false: the hidden ones beside them too
+void SetSelectedColumnsHidden(bool hidden);
+void PromptRowHeight();                          // asks for the size in pixels
+void PromptColumnWidth();
 
 bool MergeSelection();
 void UnmergeSelection();
@@ -283,11 +307,20 @@ and otherwise another program's HTML table (spanned cells kept apart) or
 tab-, comma- or semicolon-separated text, each value read as if typed.
 Every paste is one undo step.
 
+A cut cell stays in its place until it is pasted, its text pale - most of the
+way to the cell's own background, so on a dark fill it is dim, not bright - and
+the dashed outline around the block. Escape ends the cut and the text is as
+before.
+
+**Delete**, the number pad's Del and **Backspace** empty the selected cells in
+one undo step (`ClearSelectionContents`); their formats stay.
+
 ```cpp
 void Cut();
 void Copy();
 void Paste();
 void PasteSpecial(const PasteOptions& options);
+void ClearSelectionContents();                           // the Delete key
 std::string RangeAsText(const CellRange& range) const;   // what Copy puts on the clipboard
 std::string RangeAsHtml(const CellRange& range) const;
 bool PasteHtml(const std::string& html);                 // another program's cells, at the active cell
@@ -516,8 +549,14 @@ struct NumberFormat {
     static NumberFormat Time(const std::string& format = "HH:MM:SS");
     static NumberFormat Scientific(int decimals = 2);
     static NumberFormat Text();
+
+    bool negativeRed = false;       // negative values in red, in every category
+    std::string formatCode;         // the format as its code ...
+    bool useFormatCode = false;     // ... which then writes the value
 };
 ```
+
+A code is described under [Number formats](#number-formats).
 
 ### Addresses and Ranges
 
@@ -1001,6 +1040,11 @@ a reference as a value, which the evaluator does not hand to functions yet.
 
 ## Column widths
 
+A new sheet's columns are 85 pixels wide (`SpreadsheetLimits::DefaultColumnWidth`),
+the 0.89 inch of a new LibreOffice Calc sheet; an Excel file that names no width
+keeps Excel's 64 (`ExcelColumnWidth`), so its pages and charts stay as they were
+laid out.
+
 A spreadsheet document may or may not say how wide its columns are, and the grid
 handles both cases without the application doing anything.
 
@@ -1044,6 +1088,118 @@ bool authored = sheet->HasExplicitColumnWidth(0);
 sheet->SetColumnWidth(0, 120, /*explicitWidth*/ true);
 ```
 
+## Text over the edge of its cell
+
+A text wider than its cell runs on over the cells beside it while those are
+empty, and is cut at the first one that is not - to the right for a
+left-aligned text, to the left for a right-aligned one, both ways for a centred
+one. The gridlines under it are left out. A text whose cell is scrolled out of
+view is still drawn where it reaches into it, and paper shows the same
+(`SpreadsheetPrintPages`), from one page on to the next.
+
+Numbers, dates and results never run over: a number cut off would read as
+another number. Nor does a text that wraps, shrinks to fit or is turned, one in
+a merged cell, or one spread across it (`Justify`, `Fill`). `UltraCanvasSpreadsheet::GetCellTextOverflow`
+tells how far a cell's text reaches, for a painter of your own around
+`PaintCell`.
+
+## Number formats
+
+**What is typed is what it says.** `1,234.50`, `45%`, `$5`, `-1481.11 €`,
+`CHF 1'250.-` and `1.5e3` are numbers, the money ones with that currency as
+the cell's format, so they count in a sum. With a decimal comma in the
+computer's settings `1.234,50 €` is read the same way. Files are read by the
+file's own rules instead (`SetValueFromString(text, false)`).
+
+An amount another program stored as text - it stands at the left and `SUM`
+leaves it out - becomes the amount with *Convert text to numbers* in the
+[formatting menu](#cell-formatting-menu), or `ConvertSelectionTextToNumbers()`.
+
+**Highlight negative numbers** (`SetSelectionNegativeRed`) shows them in red and
+keeps the format as it is. A cell's own text colour stays for the others.
+
+**A format of your own** is typed as its code, in the dialog behind *Custom
+format...* (`ShowNumberFormatDialog()`), with the active cell's value shown in it
+as you type and a list of examples:
+
+| In a code | Stands for |
+|---|---|
+| `0` | a digit, always written: `000` writes 7 as `007` |
+| `#` | a digit, only when there is one |
+| `.` `,` | the decimal point; the thousands (`#,##0.00`) - behind the digits it divides by 1000 |
+| `%` | times 100, with the sign |
+| `E+00` | scientific |
+| `# ?/?` | a fraction |
+| `"kg"`, `\x` | text as it is; `$`, `€`, `-`, `(`, `)` and spaces need no quotes |
+| `[Red]`, `[Blue]`, `[Green]`, ... | the colour |
+| `[>=100]` | the part is for these values |
+| `yyyy` `mm` `dd` `hh` `ss` | a date and time; `[h]` counts hours past 24 |
+| `;` | up to four parts: positive`;`negative`;`zero`;`text |
+| `@` | the text, in the fourth part |
+
+A code is always written with `.` and `,`, whatever the computer's settings, as
+it is in `.xlsx` and `.ods`; both formats keep it. The functions behind it are in
+`UltraCanvasSpreadsheetNumberFormat.h`:
+
+```cpp
+#include "UltraCanvasSpreadsheetNumberFormat.h"
+
+SpreadsheetFormattedValue shown = FormatValueWithCode(-12.5, "0.00 \"kg\";[Red]-0.00 \"kg\"");
+// shown.text is "-12.50 kg", shown.color is red
+
+std::string error;
+bool good = CheckNumberFormatCode("0.00 \"kg", error);   // false: the quotation mark is not closed
+
+NumberFormat weight = NumberFormatFromCode("0.0 \"kg\"");
+```
+
+## Row and column headers
+
+A press on a header selects its row or column, a drag over several selects them
+all, and **Shift**+click selects up to the one clicked. A right-click opens the
+headers' own menu, for every row or column selected:
+
+- *Format*, the [formatting menu](#cell-formatting-menu) below the headers' own entries
+- *Column width...* or *Row height...*, and *Optimal width* or *Optimal height*
+- *Insert columns left* and *right*, *Insert rows above* and *below*: as many as
+  are selected
+- *Delete columns*, *Delete rows*, *Clear contents*
+- *Hide* and *Show*: *Show* brings back the hidden ones in the selection and
+  right beside it
+- cut, copy, paste, *Paste values only* and *Paste formats only*
+
+The menu of a cell has *Insert* and *Delete* with the same commands.
+`BuildSpreadsheetHeaderMenuItems(grid, columns)` returns the items for a menu of
+your own, `ShowHeaderMenuAt(columns, x, y)` opens it.
+
+## Spell checking
+
+`SetSpellCheckEnabled(true)` underlines the misspelled words of the text cells in
+view and of the text being typed, in the cell and in the formula bar. It is the
+checker of the text editor ([`UltraCanvasSpellChecker`](UltraCanvasSpellChecker.md)):
+its dictionaries, the words added to them, and the detection of the language a
+text is written in. Formulas, numbers and dates are not checked. It returns
+false, and stays off, when no dictionary is installed.
+
+A right-click on an underlined word has the corrections first, then *Add to
+Dictionary* and *Ignore*; `BuildSpellingMenuItems()` returns the switch, the
+dictionaries, the detection and *Recheck Document* for a menu of the
+application's.
+
+<!-- doc-check: std::shared_ptr<UltraCanvasSpreadsheet> grid; UltraCanvasMenu* spellingMenu; -->
+```cpp
+grid->onSpellCheckChange = [](bool on) { /* keep it in the settings */ };
+grid->SetSpellCheckEnabled(true);
+
+for (const SpellError& error : grid->GetCellSpellErrors(4, 0)) {
+    // error.startByte, error.byteLength in the cell's text
+}
+for (const MenuItemData& item : grid->BuildSpellingMenuItems()) spellingMenu->AddItem(item);
+```
+
+`RequestSpellCheck(true)` is the same for a button a person presses: it says so
+when no dictionary is installed.
+
 ## Cell formatting menu
 
 `UltraCanvasSpreadsheetFormatMenu.h` builds the standard formatting menu for the
@@ -1054,9 +1210,10 @@ column/row sizing, and merge/unmerge. Each number preset shows a live sample ren
 formatter the cells use, so the menu shows exactly what the cell will show.
 
 The grid opens it on a right-click, with no application code at all — the click
-selects the cell under the cursor (or keeps a multi-cell selection, or the whole
-column/row when the click lands on a header) and pops the menu up there. Turn it
-off with `SetFormatMenuEnabled(false)`, or replace it by setting
+selects the cell under the cursor (or keeps a multi-cell selection) and pops the
+menu up there, below cut, copy, paste, *Clear contents*, *Insert* and *Delete*
+(`BuildSpreadsheetCellMenuItems`). A header has
+[a menu of its own](#row-and-column-headers). Turn both off with `SetFormatMenuEnabled(false)`, or replace it by setting
 `onCellContextMenu`.
 
 To put the same menu behind a toolbar button:
@@ -1102,6 +1259,9 @@ Picking one inserts the call:
 | editing a formula | `NAME()` at the caret |
 | on a formula cell, not editing | the formula wrapped: `=A1/B1` becomes `=ROUND(A1/B1)` |
 | on any other cell | `=NAME()` |
+
+SUM and the other functions that take a range of numbers take the proposed one
+with them, or the cells selected (see [Typing a formula](#typing-a-formula)).
 
 The caret is left inside the call - between the parentheses, or before the
 closing one of a wrapped formula - ready for the arguments.
@@ -1181,6 +1341,36 @@ From code, select the source and call `AutoFillSelection(destination)`; the
 sheet-level `SpreadsheetSheet::AutoFill` does the same without selection or
 undo, and `ShiftFormulaReferences` shifts a formula's text on its own.
 
+## Typing a formula
+
+While a formula is typed, in the cell or in the formula bar:
+
+- **Function names are suggested** as soon as a letter of one is typed - `=su`
+  lists SUM first, then SUBSTITUTE, SUMIF and the others, each with its call and
+  what it does. Tab takes the first one with its bracket; Up and Down choose
+  another, for Tab or Enter.
+- **What is missing stands greyed** behind the caret: after `=IF(A1>5,` that is
+  `{value_if_true}, {value_if_false})`. It is no part of the text.
+- **A box under the editor** has the call, the argument being typed in bold,
+  what the function does, and what belongs into that argument: "The condition the
+  cells must meet: a value, or a comparison in quotes such as \">10\"".
+- **The brackets are closed** when the formula is entered: `=ROUND(SUM(A1:A5),2`
+  is `=ROUND(SUM(A1:A5),2)`. A text's closing quotation mark is added too.
+- **A range is proposed** for the functions that add up numbers (SUM, AVERAGE,
+  COUNT, MIN, MAX, PRODUCT, STDEV and the like): the numbers above the cell, or
+  those left of it when there are none above. Empty cells between them are
+  included, a heading is not; right below a total it is the total alone. It stands greyed behind `=SUM(`; Tab or Enter takes
+  it, typing or pointing at other cells replaces it.
+
+What is typed in the formula bar shows in the cell at once, over the cells beside
+it when it is longer, and the other way round.
+
+`InsertFunction("SUM")` starts the formula with that range; with several cells
+selected it takes those and writes the result below or beside them.
+`ProposeFunctionRange("SUM", row, col)` gives the range on its own, and
+`SetFormulaHelpEnabled(false)` turns the suggestions, the greyed arguments and
+the closing of brackets off.
+
 ## Pointing at cells in a formula
 
 While a cell (or the formula bar) is being edited and its text is a formula,
@@ -1188,7 +1378,7 @@ the grid is a way to type references — as in Excel and LibreOffice Calc:
 
 1. Type `=SUM(` in C10.
 2. Drag over C2:C8. `C2:C8` appears at the caret as the drag goes, and the
-   range is outlined in colour on the grid.
+   range is tinted and outlined in colour on the grid.
 3. Type `)` and press Enter: `=SUM(C2:C8)`.
 
 A click types a single cell's address. The pointer is a crosshair over the
@@ -1574,7 +1764,8 @@ area, or every cell in use, and follows the sheet's `PrintSettings`:
 Pages run down, then across. Hidden rows and columns are left out, a merged
 block is drawn once per page it reaches, and every cell is drawn by
 `UltraCanvasSpreadsheet::PaintCell`, the grid's own painter, so paper shows
-what the screen does: 100 % on paper is the size on screen at 100 %.
+what the screen does, a [text over the edge of its cell](#text-over-the-edge-of-its-cell)
+included: 100 % on paper is the size on screen at 100 %.
 `SetTitleRows` / `SetTitleColumns` repeat lines on every page after the ones
 they are on.
 

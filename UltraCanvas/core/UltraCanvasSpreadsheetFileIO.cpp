@@ -1,6 +1,7 @@
 // core/UltraCanvasSpreadsheetFileIO.cpp
 // Spreadsheet file I/O implementation (ODS, XLSX, CSV); LoadFromFile also
 // dispatches .xls to LoadXLS (UltraCanvasSpreadsheetXlsIO.cpp)
+// Version: 1.9.0 - a number format's code is written and read (uc:format-code beside the ODF elements); red negatives
 // Version: 1.8.1 - a decrypted .ods package is read through UCZipReadMemory: miniz's own
 //                  in-memory callback adds an offset from a damaged directory to the
 //                  buffer unchecked
@@ -30,7 +31,7 @@
 // Version: 1.0.3 - CSV rows through CSVFormatRecord (UltraCanvasCSVImport.h); with "quote all fields"
 //                  an empty cell is written "" as every other field is
 // Version: 1.0.2
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include <stdexcept>   // predeclare std::runtime_error for libspecific/Cairo/ImageCairo.h

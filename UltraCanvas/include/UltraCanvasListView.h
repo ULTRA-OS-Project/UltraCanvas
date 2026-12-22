@@ -37,7 +37,7 @@
 //                  subclasses, instead of wrapping those callbacks
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth: what fitting a
 //                  column to its title and its rows' text takes
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"

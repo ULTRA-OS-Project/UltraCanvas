@@ -7,9 +7,10 @@
 // workbook globals (fonts, formats, the shared string table, the sheet list,
 // defined names), and each worksheet follows as its own BOF..EOF substream,
 // located by the stream offset its BOUNDSHEET record gives.
+// Version: 1.1.0 - ExcelNumberFormat: a cell format from an Excel code or a built-in number
 // Version: 1.0.1 - BIFF5 code-page text through DecodeWindowsCodePage (UltraCanvasTextUtils)
 // Version: 1.0.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetXls.h"

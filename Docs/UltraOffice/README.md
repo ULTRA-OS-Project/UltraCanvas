@@ -243,8 +243,15 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   pauses.
 - **Spreadsheets** - *Home*: cut, copy, paste, bold, italic, alignment,
   wrap, number format, *Currency* and *Percent style* (pressed while the
-  active cell is one; clicked again, the selection is General), decimals.
-  *Insert*: *Chart* opens the chart gallery
+  active cell is one; clicked again, the selection is General), decimals,
+  *Highlight negative numbers* (in red); *Custom format...* at the end of the
+  format list takes a format's code, such as `0.0 "kg"`
+  ([Number formats](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#number-formats)).
+  *Insert*: rows above and columns left of the selection, as many as are
+  selected, and deleting the selected ones - a right-click on a header has the
+  same and more
+  ([Row and column headers](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#row-and-column-headers));
+  *Chart* opens the chart gallery
   over the selected cells - every chart of the framework, 52 types in nine
   categories (column and bar, line and area, pie and circular, scatter and
   bubble, statistical, financial, flow and hierarchy, matrix and maps,
@@ -253,14 +260,21 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   same gallery; the selected chart's properties (type, title, legend,
   series in rows) and deleting it; *Pivot table* summarises the selected
   cells in a pivot table. *Data*: sort, filter, fill
-  down and right, SUM, conditional formatting (value and formula rules,
+  down and right, SUM (over the numbers above or left of the cell, or the
+  selected ones), *Functions* (every function by category; what a typed formula
+  helps with is under
+  [Typing a formula](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#typing-a-formula)),
+  conditional formatting (value and formula rules,
   text, blanks, errors, top values, averages, duplicates, colour scales,
   data bars) and data validation (numbers, dates, times, text length, a list
   typed or taken from cells, a custom formula; how a wrong entry is
   answered); for the pivot table under the active cell *Refresh* (every
   pivot table when none is), *Change source*, *Field list* and *Delete
   pivot*. *Review*: the active cell's comment (add, change, delete) and
-  link (a web or mail address, or a cell of the workbook; open, remove).
+  link (a web or mail address, or a cell of the workbook; open, remove);
+  *Check spelling* underlines the misspelled words of the cells, corrections on
+  a right-click, and the list beside it has the dictionary
+  ([Spell checking](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#spell-checking)).
   *Page*: set and clear the print area, landscape, fit to width, gridlines,
   headings.
 
@@ -534,6 +548,7 @@ folder (`UltraCanvasAppSettings`), read and written through the model in
 | `documentNavigator`, `documentNavigatorWidth` | shown or not; its width in pixels |
 | `documentFit`, `documentWidthShare` | `pageWidth`, `wholePage`, `widthShare` or `actual`; 0.1 to 1 |
 | `sheetGridlines` | shown or not |
+| `sheetSpellCheck`, `spellLanguage`, `spellDetectLanguage` | whether the cells' spelling is checked (off); the dictionary, as `de_DE` (empty: the desktop's language); whether the language is detected from the text (on). Set by *Review*'s tools, not in the settings window |
 | `slideSize`, `showOnSecondScreen`, `presenterView` | `16:9` or `4:3`; on or off; on or off |
 | `toolLayout`, `toolRail` | `panels` (the default) or `toolbar`; the icon rail chosen or not |
 | `documentPanels`, `spreadsheetPanels`, `presentationPanels` | a kind's panels: their order, the open ones and the rail, as `UltraCanvasToolPanelStack::SaveState` writes them (`order=style,font,paragraph,clipboard,...;open=font,paragraph;rail=0`); empty: the defaults; not reset by *Restore defaults* |

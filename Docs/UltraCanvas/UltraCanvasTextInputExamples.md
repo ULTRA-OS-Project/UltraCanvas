@@ -44,6 +44,7 @@
   - [Operations](#operations)
 - [Clear Button](#clear-button)
 - [Auto-completion](#auto-completion)
+- [Completion hint and marks](#completion-hint-and-marks)
 - [Password Reveal ("Show Password")](#password-reveal-show-password)
   - [In-field eye button](#in-field-eye-button)
   - [Explicit "Show password" flag](#explicit-show-password-flag)
@@ -78,8 +79,8 @@
 
 **UltraCanvasTextInput** is an advanced text input component within the UltraCanvas Framework that provides comprehensive text editing capabilities with validation, formatting, and feedback systems. It supports multiple input types, real-time validation, custom formatting, undo/redo functionality, and extensive customization options. It is a single-line field; for multi-line text use `UltraCanvasTextArea`.
 
-**Version:** 1.5.0  
-**Last Modified:** 2026-12-02  
+**Version:** 1.17.0  
+**Last Modified:** 2026-12-22  
 **Author:** UltraCanvas Framework
 
 ## Key Features
@@ -93,6 +94,8 @@
 - **Clipboard**: Copy, cut and paste from the keyboard or from code
 - **Clear Button**: Optional in-field button that empties the field - a cross, or a word such as "Reset"
 - **Placeholder Text**: Contextual hints when field is empty
+- **Completion Hint**: What is still missing, greyed behind the text (see [Completion hint and marks](#completion-hint-and-marks))
+- **Marks**: Wavy lines under parts of the text, for misspelled words
 - **Read-only Mode**: Disable editing while maintaining visual presentation
 - **UTF-8 Text**: Every position the field keeps is a character boundary, so accented, umlauted and non-Latin text edits like any other (see [Text and UTF-8](#text-and-utf-8))
 
@@ -623,6 +626,9 @@ std::function<void(size_t, size_t)> onSelectionChanged;
 // The clear button emptied the field
 std::function<void()> onCleared;
 
+// A right press, before the field acts on it; return true if handled (a menu opened)
+std::function<bool(const UCEvent&)> onRightClick;
+
 // The password mask was toggled (see Password Reveal)
 std::function<void(bool)> onPasswordVisibilityChanged;
 ```
@@ -818,6 +824,38 @@ demo's component tree has such a filter field over it
 text input takes it. For a field with a drop-down of suggestions use
 `UltraCanvasAutoComplete` — see
 [UltraCanvasAutoComplete](UltraCanvasAutoCompleteExamples.md).
+
+## Completion hint and marks
+
+`SetCompletionHint` puts a text behind the user's own in the placeholder colour:
+what an entry still lacks. It is never part of `GetText()`, the caret never
+enters it, and typing goes on in front of it. The spreadsheet shows a formula's
+missing arguments with it. Set it again whenever the text changes; an empty one
+removes it.
+
+`SetTextMarks` draws a wavy line under parts of the text, given in bytes of
+`GetText()`: misspelled words. They too belong to the text they were set for.
+`GetTextPositionAt` tells which byte a point of the field is at, and
+`onRightClick` is where to open the corrections:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasTextInput> field; -->
+```cpp
+field->SetText("12.5");
+field->SetCompletionHint(" kg");
+
+TextInputMark mark;
+mark.startByte = 0;
+mark.byteLength = 2;
+field->SetTextMarks({mark});
+
+field->onRightClick = [raw = field.get()](const UCEvent& event) {
+    const size_t at = raw->GetTextPositionAt(event.pointer);
+    const std::vector<TextInputMark>& marks = raw->GetTextMarks();
+    return !marks.empty() && at <= marks.front().startByte + marks.front().byteLength;   // true: handled here
+};
+```
+
+Neither is drawn in password mode.
 
 ## Password Reveal ("Show Password")
 
@@ -1097,6 +1135,7 @@ bool AcceptsFocus() const override { return true; }
 
 ## Version History
 
+- **1.17.0** (2026-12-22): `SetCompletionHint`, `SetTextMarks`, `GetTextPositionAt` and `onRightClick`
 - **1.5.0** (2026-12-02): `GetAccessibleTextInterface()` - the text, caret, selection and character boxes for a screen reader (none in password mode), and the events when they change
 - **1.4.0** (2026-10-07): `SetFormatter` keeps a placeholder you set and fills an empty one; the rules a type adds are replaced when the type changes; losing the focus validates; one key press is one undo step; float geometry for every factory and the builder; when to use `unformatFunction`
 - **1.3.1** (2026-10-07): Matched the API to the header: constructors, validation and formatter members, callbacks, builder; removed members that do not exist (Multiline type, auto-complete setters, history settings)

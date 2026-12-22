@@ -10,9 +10,10 @@
 // LoadXLSX, delimited text to LoadCSV, and the HTML tables and Excel 2003 XML
 // that applications export under the name are read the way Excel reads them.
 // There is no .xls writer: save as .xlsx or .ods.
+// Version: 1.2.0 - decimals, thousands, currency, red negatives and codes of a number format are read; columns 64 px wide unless the file says otherwise
 // Version: 1.1.1 - a formula is read as one value (FormulaArrayMode::SingleValue): .xls has no spills
 // Version: 1.1.0
-// Last Modified: 2026-10-17
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"
