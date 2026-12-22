@@ -324,7 +324,6 @@
   "Line Width": "عرض الخط",
   "Line width in pixels": "عرض الخط بالبكسل",
   "Line width in points": "عرض الخط بالنقاط",
-  "Line width in points, from a 0.25 pt hairline": "عرض الخط بالنقاط، بدءًا من خط شعري بعرض 0.25 نقطة",
   "Line width {0} px": "عرض الخط {0} px",
   "Line with the line colour": "خط بلون الخط",
   "Lock the aspect ratio: width and height scale together": "قفل نسبة العرض إلى الارتفاع: يتغير العرض والارتفاع معًا",

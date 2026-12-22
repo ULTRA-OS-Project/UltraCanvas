@@ -3,6 +3,9 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.22.0 - SetLineWidth: one way to change the line width, for every tool's width field and the
+//                  Line width commands; it reaches the selection as it is typed, and leaves the line's
+//                  option cells standing (they were rebuilt under a held arrow or a typed number)
 // Version: 1.21.0 - the page manager is a card in the right-hand panel (Pages, under Layers, two pages
 //                  to a row), and every card there folds to its title, remembered (panels.folded)
 // Version: 1.20.2 - a click that selects (the Selector's cancelled edit) no longer marks the drawing
@@ -83,7 +86,7 @@
 //                 and edit commands (was the black Texter set), and an icon on
 //                 most menu items
 // Version: 1.3.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -118,6 +121,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <utility>
 #ifdef HAS_LIBVIPS
 #include "PixelFX/PixelFX.h"
 #endif
@@ -350,6 +354,7 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     toolContext.choosePicture = [this](std::function<void(const ArtPicture&)> done) { ChoosePicture(std::move(done)); };
     toolContext.lockAspectRatio = lockAspectRatio;
     toolContext.iconPath = [this](const std::string& file) { return IconPath(file); };
+    toolContext.setLineWidth = [this](float width, bool merge) { SetLineWidth(width, merge); };
     toolContext.lengthUnit = [this](double& pointsPerUnit, std::string& symbol) { TransformUnit(pointsPerUnit, symbol); };
     toolContext.setRotationHandleStyle = [this](VectorRotationHandleStyle style) {
         for (const auto& d : drawings) d->canvas->SetRotationHandleStyle(style);
@@ -2843,18 +2848,31 @@ void ArtCreatorWindow::CmdRemoveLine() {
     Reselect(ids);
 }
 
-void ArtCreatorWindow::CmdLineWidth(float width) {
+void ArtCreatorWindow::CmdLineWidth(float width) { SetLineWidth(width, false); }
+
+void ArtCreatorWindow::SetLineWidth(float width, bool merge) {
     toolOptions.strokeWidth = width;
     RefreshLineWidthPreviews();
     if (selection->Empty()) return;
     auto ids = selection->Ids();
+    const bool wasSetting = std::exchange(settingLineWidth, true);
     history->Record(Tr("Line Width"), [&]() {
         for (auto& e : selection->Elements()) {
-            if (!e->Style.Stroke.has_value()) { StrokeData st; st.Fill = lineColour; e->Style.Stroke = st; }
+            if (!e) continue;
+            if (!e->Style.Stroke.has_value()) {
+                if (width <= 0) continue;   // no line, and none asked for
+                // The line it gets is the one the options show.
+                StrokeData st;
+                st.Fill = lineColour;
+                st.Width = width;
+                ArtLineGallery::ApplyToStroke(st, toolOptions);
+                e->Style.Stroke = st;
+            }
             ArtLineGallery::SetWidth(*e->Style.Stroke, width);   // its dashes keep their proportions
         }
-    });
+    }, merge);
     Reselect(ids);
+    settingLineWidth = wasSetting;
 }
 
 // A line width in pixels: in icon mode the icon's own, so the line covers
@@ -3063,26 +3081,15 @@ void ArtCreatorWindow::RebuildLinePanel() {
     ArtToolOptions& o = toolOptions;
     // The tools that draw lines have a width field among their own options;
     // with the Selector and the Shape Editor it is here, for the line
-    // selected. From a 0.25 pt hairline, with the line as it shows at this
-    // zoom; a held arrow's steps are one undo step.
+    // selected: a list of widths and a field to type in, with the line as
+    // it shows at this zoom.
     const bool toolHasWidth = activeTool == ArtToolId::Pen || activeTool == ArtToolId::Freehand ||
                               activeTool == ArtToolId::Line;
     // Each choice is a sample of the line it makes (ArtOptionPreviews),
     // not its name; the name is the row's tooltip.
     auto width = [this, &o]() {
         AddLineWidthRow(*linePanel, "ac-ln-width", Tr("Width"), o.strokeWidth, canvas ? canvas->GetZoom() : 1.0, lineColour,
-                        [this, &o](float v, bool merge) {
-            o.strokeWidth = v;
-            if (selection->Empty()) return;
-            auto ids = selection->Ids();
-            history->Record(Tr("Line Width"), [&]() {
-                for (auto& e : selection->Elements()) {
-                    if (!e->Style.Stroke.has_value()) { StrokeData st; st.Fill = lineColour; e->Style.Stroke = st; }
-                    ArtLineGallery::SetWidth(*e->Style.Stroke, v);   // its dashes keep their proportions
-                }
-            }, merge);
-            Reselect(ids);
-        });
+                        toolContext.setLineWidth);
     };
     auto dashes = [this, &o]() {
         AddPictureDropdown(*linePanel, "ac-ln-dash", Tr("Style"), ArtLineGallery::DashNames(), ArtOptionPreviews::Dashes(), o.lineDash,
@@ -3134,7 +3141,9 @@ void ArtCreatorWindow::SyncLinePanelFromSelection() {
     syncingColours = true;
     toolOptions.strokeWidth = e->Style.Stroke->Width;
     ArtLineGallery::ReadFromStroke(*e->Style.Stroke, toolOptions);
-    RebuildLinePanel();
+    // A width set in one of the fields changes nothing else of the line:
+    // the cells stay, and with them the field being typed in.
+    if (!settingLineWidth) RebuildLinePanel();
     RefreshLineWidthPreviews();   // the tool's own width field too
     syncingColours = wasSyncing;
 }
@@ -4242,8 +4251,8 @@ void ArtCreatorWindow::SetIconSize(int pixels) {
         snap.toGrid = false;
         canvas->SetSnapOptions(snap);
         canvas->SetRulerUnit(p, "px");
-        // New lines a whole number of pixels wide.
-        const float whole = static_cast<float>(std::max(1.0, std::round(toolOptions.strokeWidth / p)) * p);
+        // New lines a whole number of pixels wide; none (0) stays none.
+        const float whole = toolOptions.strokeWidth <= 0 ? 0.0f : static_cast<float>(std::max(1.0, std::round(toolOptions.strokeWidth / p)) * p);
         if (std::fabs(whole - toolOptions.strokeWidth) > 1e-4f) {
             toolOptions.strokeWidth = whole;
             RebuildLinePanel();
@@ -4280,7 +4289,7 @@ bool ArtCreatorWindow::IconCentred() const {
             }
         return false;
     }
-    return toolOptions.shapeStroke && odd(toolOptions.strokeWidth);
+    return toolOptions.shapeStroke && toolOptions.strokeWidth > 0 && odd(toolOptions.strokeWidth);
 }
 
 VectorPointerEvent ArtCreatorWindow::IconEvent(const VectorPointerEvent& e) const {

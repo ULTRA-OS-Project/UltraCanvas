@@ -289,7 +289,6 @@
   "Line Width": "선 너비",
   "Line width in pixels": "선 너비(픽셀)",
   "Line width in points": "선 너비(포인트)",
-  "Line width in points, from a 0.25 pt hairline": "포인트 단위 선 너비(0.25pt 가는 선부터)",
   "Line width {0} px": "선 너비 {0} px",
   "Line with the line colour": "선 색으로 선 그리기",
   "Lock the aspect ratio: width and height scale together": "가로세로 비율 고정: 너비와 높이가 함께 조정됩니다",

@@ -13,6 +13,7 @@
 - [Factory Functions](#factory-functions)
 - [Key API](#key-api)
 - [Keyboard Reference](#keyboard-reference)
+- [An editable combo box](#an-editable-combo-box)
 - [Following the theme](#following-the-theme)
 - [Notes](#notes)
 
@@ -31,7 +32,7 @@ A value can be changed four ways:
 - **Typing** a value directly into the editable field (numeric modes)
 
 **File Location**: `include/UltraCanvasSpinner.h`
-**Version**: 1.8.0 - a Decimal value in the person's language's number format
+**Version**: 1.10.0 - an editable combo box: `SpinnerLayout::DropdownRight`, `SetDropdownValues`, `SetUpdateWhileTyping`
 **Author**: UltraCanvas Framework
 
 ## Features
@@ -49,6 +50,8 @@ A value can be changed four ways:
 - ✅ **SidesHorizontal** – `[dec] value [inc]` stepper with buttons flanking the field
 - ✅ **FieldOnly** – the field alone, no step buttons; typing, the arrow keys and the
   mouse wheel still change the value (`HasButtons()` is false)
+- ✅ **DropdownRight** – an editable combo box: a field to type in and one ▼ button that
+  opens the list of values (`HasDropButton()` is true, `HasButtons()` false)
 
 ### Button Glyphs (`SpinnerButtonGlyph`)
 - ✅ **Triangle** – filled triangle pointing up/down or left/right
@@ -69,6 +72,9 @@ body text - in whole pixels and never past its button.
   clicking the field selects the current value so typing replaces it
 - ✅ Optional **value dropdown** (`SetDropdownEnabled(true)`) — a combobox-style
   popup of every available value, opened by clicking the field
+- ✅ **Values of your own in the list** (`SetDropdownValues`), in place of the
+  min / max / step grid; the field still takes any other
+- ✅ A typed value **applied as it is typed** (`SetUpdateWhileTyping(true)`)
 - ✅ A held arrow button **repeats** its step (after 400 ms, then every 60 ms,
   while the pointer stays on it; `SetButtonRepeat`)
 - ✅ Buttons render disabled at the range limits (unless wrapping)
@@ -156,12 +162,17 @@ void SetEditable(bool);
 // Value dropdown (optional combobox-style picker)
 void SetDropdownEnabled(bool);          // click the field to pick from a popup list
 bool IsDropdownEnabled() const;
+void SetDropdownValues(const std::vector<double>&);   // what the list offers; empty: the step grid
 void OpenValueDropdown();
 void CloseValueDropdown();
 
+// Typing
+void SetUpdateWhileTyping(bool);        // onValueChanged with every key, not only on Return
+bool IsEditing() const;                 // a value is being typed
+
 // Layout / style
-void SetLayout(SpinnerLayout);          // UpDownRight, SidesHorizontal, FieldOnly
-bool HasButtons() const;                // false for FieldOnly
+void SetLayout(SpinnerLayout);          // UpDownRight, SidesHorizontal, FieldOnly, DropdownRight
+bool HasButtons() const;                // step buttons: false for FieldOnly and DropdownRight
 void SetButtonGlyph(SpinnerButtonGlyph);
 void SetButtonThickness(float);
 SpinnerVisualStyle& GetStyle();
@@ -186,6 +197,36 @@ bool IsStepping() const;                         // a run of steps is open
 | digits / `.` / `,` / `-` | Begin typing a value (editable numeric modes); `.` and `,` both type the language's decimal separator |
 | `Enter` | Commit the typed value |
 | `Esc` | Cancel the edit and revert |
+| `Alt`+`Down` | Open or close the value list, where there is one; in the open list `Up` / `Down` move and `Enter` chooses |
+
+## An editable combo box
+
+A field to type any value in, with an arrow that opens the usual ones -
+ArtCreator's line width:
+
+```cpp
+auto width = CreateSpinner("lineWidth", 0, 0, 90, 24);
+width->SetDecimals(2);
+width->SetSnapToStep(false);            // 0.57 stays 0.57
+width->SetRange(0, 400);
+width->SetValue(2);
+width->SetSuffix(" pt");
+width->SetLayout(SpinnerLayout::DropdownRight);
+width->SetDropdownValues({ 0, 0.25, 0.5, 0.75, 1, 2, 4, 8, 16, 24, 36 });
+width->SetUpdateWhileTyping(true);      // the drawing follows every key
+width->onValueChanged = [](double v) { /* draw it */ };
+```
+
+The layout needs no `SetDropdownEnabled`: its button opens the list, and a
+click on the field types (with `SetEditable(false)` it opens the list too).
+The arrow keys and the wheel step the value as in every layout.
+
+With `SetUpdateWhileTyping(true)` each key that makes a number inside the
+range calls `onValueChanged`, so typing 12.5 reports 1, 12 and 12.5; a number
+past the range waits for `Enter` or the focus leaving, which take the nearest
+value. `Esc` goes back to the value before the typing. `IsEditing()` is true
+in those calls and `onEditingFinished` ends them (after `Esc` too), so a
+caller that keeps undo makes the whole typing one step.
 
 ## Following the theme
 
@@ -246,6 +287,7 @@ radius->SetFontSize(11.0f);
   the field opens a popup listing every available value (the list items in List
   mode, or the `min..max` grid stepped by `step` in numeric modes). Editable
   numeric fields can still be typed into via a **double-click**. Numeric grids
-  larger than 512 entries are not listed (the arrows / typing remain available).
+  larger than 512 entries are not listed (the arrows / typing remain available);
+  `SetDropdownValues` lists a chosen few instead.
   The list opens under the field, or above it when there is no room below -
   never over the field (`UltraCanvasMenu::OpenMenuAnchored`).

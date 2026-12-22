@@ -11,6 +11,7 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.23.0 - SetLineWidth
 // Version: 1.22.0 - the page manager is the Pages card (pageManager a group box, pageThumbs its rows);
 //                  MakeFoldable
 // Version: 1.21.1 - statusPage: the status bar's "Page N of M" box
@@ -65,7 +66,7 @@
 // Version: 1.5.0 - SaveToPath takes the bitmap size: Export saves every type through FileLoader
 // Version: 1.4.0 - ToolIconPath / SharedIconPath; MenuIconPath is the app's 16 px menu set
 // Version: 1.3.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -387,6 +388,10 @@ private:
     void CmdRemoveFill();
     void CmdRemoveLine();
     void CmdLineWidth(float width);
+    // The width for new lines and for the selected elements; `merge` puts it
+    // into the last width change's undo step. The width fields are brought
+    // up to date where they stand, never rebuilt: one may be typed in.
+    void SetLineWidth(float width, bool merge);
     // `pixels` icon pixels in icon mode, 96 DPI pixels (0.75 pt) otherwise.
     void CmdLineWidthPixels(int pixels);
     void CmdLayerAdd();
@@ -629,6 +634,7 @@ private:
     Color fillColour = Color(60, 120, 220, 255);
     Color lineColour = Color(30, 30, 40, 255);
     bool syncingColours = false;
+    bool settingLineWidth = false;      // SetLineWidth is at it: the line's cells are not rebuilt
     bool syncingTransform = false;
     // The change being applied is a step of a spinner's arrows, keys or
     // wheel; and a run of such steps is open (one undo step so far).

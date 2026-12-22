@@ -186,10 +186,17 @@ options - also after it was moved, scaled, turned, copied or brought back by
 an undo, but not after its nodes were edited, and not in a drawing opened
 again (there it is a plain path).
 
-**Line width.** Every *Line width* field (the drawing tools' options and the
-*Line* card) starts at a 0.25 pt hairline and steps by 0.25 pt below 1 pt,
-0.5 pt up to 4 pt, then 1, 2 and 5 pt. The sample beside it is the line as
-wide as it shows at the current zoom, in the line colour.
+**Line width.** Every *Line width* field in the option bar is a list and a
+field in one: its arrow (or Alt+Down) offers 0, 0.25, 0.5, 0.75, 1, 2, 4, 8,
+16, 24 and 36 pt, and any other width up to 400 pt is typed. The drawing
+follows every key: the selected objects take the width as it is typed, with
+the drawing tools as with the Selector, and new lines are drawn with it. Esc
+goes back to the width before; one typed number is one undo step. 0 is no
+line - the object keeps its line's colour, dashes and arrowheads for when it
+has a width again - and an open line drawn at 0 becomes a hairline, so that
+it can be seen. The arrow keys and the wheel step the width by 0.25 pt below
+1 pt, 0.5 pt up to 4 pt, then 1, 2 and 5 pt. The sample beside the field is
+the line as wide as it shows at the current zoom, in the line colour.
 
 The wheel zooms about the pointer, shift + wheel pans, `+` / `-`, Ctrl+0
 fits the page, Ctrl+2 fits the page's width (the toolbar's Fit Page Width

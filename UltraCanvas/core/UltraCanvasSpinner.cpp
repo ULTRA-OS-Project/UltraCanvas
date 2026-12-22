@@ -1,5 +1,7 @@
 // core/UltraCanvasSpinner.cpp
 // Platform-independent spinner / spin-button component implementation.
+// Version: 1.8.0 - SpinnerLayout::DropdownRight, SetDropdownValues, SetUpdateWhileTyping; a double click
+//                  types into a numeric field whose click opens the list, as documented
 // Version: 1.7.1 - the step buttons' glyph follows the text size (glyphSize is its extent at a
 //                  12-size text): at Windows' smaller body text the arrows stood as tall as the digits
 // Version: 1.7.0 - a Decimal value as the person's language writes it ("2,5"): shown, typed (either key
@@ -10,7 +12,7 @@
 // Version: 1.3.0 - the value list opens anchored to the field: above it when there is
 //                  no room below, never over it
 // Version: 1.2.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpinner.h"
@@ -21,6 +23,7 @@
 #include <cstdio>
 #include <cmath>
 #include <sstream>
+#include <utility>
 
 namespace UltraCanvas {
 
@@ -257,7 +260,7 @@ namespace UltraCanvas {
         if (layout == SpinnerLayout::SidesHorizontal) {
             return Rect2Di(b.x + t, b.y, b.width - 2 * t, b.height);
         }
-        // UpDownRight: buttons take a column on the right.
+        // UpDownRight, DropdownRight: buttons take a column on the right.
         return Rect2Di(b.x, b.y, b.width - t, b.height);
     }
 
@@ -283,8 +286,14 @@ namespace UltraCanvas {
         return Rect2Di(b.x + b.width - t, b.y + half, t, b.height - half);
     }
 
+    Rect2Di UltraCanvasSpinner::GetDropButtonRect(const Rect2Di& b) const {
+        float t = style.buttonThickness;
+        return Rect2Di(b.x + b.width - t, b.y, t, b.height);
+    }
+
     UltraCanvasSpinner::Part UltraCanvasSpinner::HitTest(const Point2Di& p) const {
         Rect2Di b = GetLocalBounds();
+        if (HasDropButton() && GetDropButtonRect(b).Contains(p)) return Part::DropButton;
         if (HasButtons()) {
             if (GetIncButtonRect(b).Contains(p)) return Part::IncButton;
             if (GetDecButtonRect(b).Contains(p)) return Part::DecButton;
@@ -299,6 +308,7 @@ namespace UltraCanvas {
 
     void UltraCanvasSpinner::BeginEditing() {
         if (!IsEditableNumeric()) return;
+        if (!editing) valueBeforeEditing = value;
         editing = true;
         editBuffer = FormatNumber(value);   // seed with current value (no prefix/suffix)
         // The seeded text starts out "selected": the first keystroke replaces
@@ -310,13 +320,14 @@ namespace UltraCanvas {
     void UltraCanvasSpinner::CommitEditing() {
         if (!editing) return;
         editing = false;
-        editBufferFresh = false;
-        if (!editBuffer.empty()) {
+        const std::string typed = std::exchange(editBuffer, std::string());
+        // The seed untouched is no change, whatever its shown places round off.
+        const bool untouched = std::exchange(editBufferFresh, false);
+        if (!typed.empty() && !untouched) {
             // Either "2,5" or "2.5"; unparseable input reverts to the previous value.
             double parsed = 0.0;
-            if (UltraLocalisation::ParseNumber(editBuffer, parsed)) ApplyValue(parsed, false);
+            if (UltraLocalisation::ParseNumber(typed, parsed)) ApplyValue(parsed, false);
         }
-        editBuffer.clear();
         if (onEditingFinished) onEditingFinished();
         RequestRedraw();
     }
@@ -326,7 +337,23 @@ namespace UltraCanvas {
         editing = false;
         editBufferFresh = false;
         editBuffer.clear();
+        if (updateWhileTyping) {
+            // What the typing applied so far is taken back.
+            ApplyValue(valueBeforeEditing, false);
+            if (onEditingFinished) onEditingFinished();
+        }
         RequestRedraw();
+    }
+
+    // A number on its way to being one ("-", "0,") or outside the range (the
+    // "1" of "12" where the least is 10) waits for the next key; what is
+    // still out of range at the end is clamped by CommitEditing.
+    void UltraCanvasSpinner::ApplyTypedValue() {
+        if (!updateWhileTyping || !editing || editBuffer.empty()) return;
+        double parsed = 0.0;
+        if (!UltraLocalisation::ParseNumber(editBuffer, parsed)) return;
+        if (parsed < minValue || parsed > maxValue) return;
+        ApplyValue(parsed, false);
     }
 
 // ===================================================================
@@ -340,10 +367,20 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    void UltraCanvasSpinner::SetDropdownValues(const std::vector<double>& values) {
+        dropdownValues = values;
+    }
+
+    void UltraCanvasSpinner::ToggleValueDropdown() {
+        if (dropdownOpen) CloseValueDropdown();
+        else              OpenValueDropdown();
+    }
+
     int UltraCanvasSpinner::DropdownItemCount() const {
         if (valueType == SpinnerValueType::List) {
             return static_cast<int>(listItems.size());
         }
+        if (!dropdownValues.empty()) return static_cast<int>(dropdownValues.size());
         if (maxValue < minValue) return 0;
         double s = (valueType == SpinnerValueType::Integer) ? std::max(1.0, step) : step;
         if (s <= 0.0) return -1;   // no usable grid
@@ -373,11 +410,16 @@ namespace UltraCanvas {
 
         valueMenu->Clear();
         double s = (valueType == SpinnerValueType::Integer) ? std::max(1.0, step) : step;
-        const double eps = (valueType == SpinnerValueType::Decimal && s > 0.0) ? s * 0.5 : 0.5;
+        const bool ownValues = valueType != SpinnerValueType::List && !dropdownValues.empty();
+        // Values of its own are marked when they are the value, not when near it.
+        const double eps = ownValues ? 1e-6
+                         : (valueType == SpinnerValueType::Decimal && s > 0.0) ? s * 0.5 : 0.5;
         for (int i = 0; i < count; ++i) {
             double v = (valueType == SpinnerValueType::List)
                            ? static_cast<double>(i)
+                     : ownValues ? SnapToStep(dropdownValues[static_cast<size_t>(i)])
                            : SnapToStep(minValue + i * s);
+            if (ownValues && (v < minValue || v > maxValue)) continue;
             bool checked = std::abs(v - value) < eps;
             valueMenu->AddItem(MenuItemData::Radio(
                     FormatValueForDisplay(v), /*group*/ 1, checked,
@@ -415,6 +457,7 @@ namespace UltraCanvas {
 
         Rect2Di fieldRect = GetFieldRect(bounds);
         RenderField(fieldRect, ctx);
+        if (HasDropButton()) RenderDropButton(GetDropButtonRect(bounds), ctx);
         if (!HasButtons()) return;
 
         RenderButton(GetIncButtonRect(bounds), Part::IncButton, true,  ctx);
@@ -476,7 +519,7 @@ namespace UltraCanvas {
             if (part == Part::IncButton && value >= maxValue) return style.buttonDisabledColor;
             if (part == Part::DecButton && value <= minValue) return style.buttonDisabledColor;
         }
-        if (pressedPart == part) return style.buttonPressedColor;
+        if (pressedPart == part || (part == Part::DropButton && dropdownOpen)) return style.buttonPressedColor;
         if (hoveredPart == part) return style.buttonHoverColor;
         return style.buttonColor;
     }
@@ -491,6 +534,17 @@ namespace UltraCanvas {
                         (!isIncrement && value <= minValue));
         Color glyphColor = (IsDisabled() || atLimit) ? style.glyphDisabledColor : style.glyphColor;
         RenderGlyph(rect, isIncrement, glyphColor, ctx);
+    }
+
+    // The arrow that opens the value list: the step buttons' downward glyph,
+    // whichever glyph they have (a "-" would say something else).
+    void UltraCanvasSpinner::RenderDropButton(const Rect2Di& rect, IRenderContext* ctx) {
+        ctx->DrawFilledRectangle(rect, CurrentButtonColor(Part::DropButton),
+                                 style.borderWidth, style.buttonBorderColor);
+        const SpinnerButtonGlyph steps = style.glyph;
+        if (steps == SpinnerButtonGlyph::PlusMinus) style.glyph = SpinnerButtonGlyph::Triangle;
+        RenderGlyph(rect, false, IsDisabled() ? style.glyphDisabledColor : style.glyphColor, ctx);
+        style.glyph = steps;
     }
 
     void UltraCanvasSpinner::RenderGlyph(const Rect2Di& rect, bool isIncrement,
@@ -579,9 +633,10 @@ namespace UltraCanvas {
                 // A rapid second click arrives as a double-click instead of a
                 // MouseDown; on the arrow buttons every click must step.
                 if (HitTest(event.pointer) == Part::Field) {
-                    // With the dropdown enabled the single clicks already toggle
-                    // the popup; don't also start inline editing.
-                    if (!dropdownEnabled) BeginEditing();
+                    // Where the first click opened the list, the second closes
+                    // it and types instead.
+                    if (dropdownOpen && IsEditableNumeric()) CloseValueDropdown();
+                    BeginEditing();
                     return true;
                 }
                 return HandleMouseDown(event);
@@ -625,13 +680,18 @@ namespace UltraCanvas {
             if (editing) CommitEditing();
             StepBy(-1.0);
             StartButtonRepeat();
+        } else if (part == Part::DropButton) {
+            if (editing) CommitEditing();
+            ToggleValueDropdown();
         } else if (part == Part::Field) {
-            if (dropdownEnabled) {
+            // With a button of its own for the list, a field to type in is
+            // typed in; one that takes no text opens the list anywhere.
+            if (HasDropButton() ? !IsEditableNumeric() : dropdownEnabled) {
                 // Combobox-style: the field click toggles the value dropdown.
                 if (editing) CommitEditing();
-                if (dropdownOpen) CloseValueDropdown();
-                else             OpenValueDropdown();
+                ToggleValueDropdown();
             } else if (IsEditableNumeric()) {
+                if (dropdownOpen) CloseValueDropdown();
                 BeginEditing();
             }
         }
@@ -653,7 +713,7 @@ namespace UltraCanvas {
         // Cursor: text caret over an editable field, arrow over the buttons.
         // A dropdown-enabled field opens a popup on click, so it keeps the
         // default arrow rather than an editing caret.
-        mouseCursor = (part == Part::Field && IsEditableNumeric() && !dropdownEnabled)
+        mouseCursor = (part == Part::Field && IsEditableNumeric() && (!dropdownEnabled || HasDropButton()))
                           ? UCMouseCursor::Text : UCMouseCursor::Default;
         if (part != hoveredPart) {
             hoveredPart = part;
@@ -674,6 +734,26 @@ namespace UltraCanvas {
 
     bool UltraCanvasSpinner::HandleKeyDown(const UCEvent& event) {
         if (!IsFocused()) return false;
+        // Alt+Down opens the list (and closes it), as in any combo box.
+        if (event.alt && (event.virtualKey == UCKeys::Down || event.virtualKey == UCKeys::Up) &&
+            (HasDropButton() || dropdownEnabled)) {
+            if (editing) CommitEditing();
+            ToggleValueDropdown();
+            return true;
+        }
+        // The open list has the arrows and Return: they move through it and
+        // choose, rather than step the value behind it.
+        if (dropdownOpen && valueMenu) {
+            switch (event.virtualKey) {
+                case UCKeys::Up: case UCKeys::Down: case UCKeys::Return: case UCKeys::NumPadEnter: {
+                    UCEvent key = event;
+                    if (key.virtualKey == UCKeys::NumPadEnter) key.virtualKey = UCKeys::Return;
+                    auto menu = valueMenu;   // a choice may take this spinner away
+                    return menu->OnEvent(key);
+                }
+                default: break;
+            }
+        }
         if (IsStepKey(event.virtualKey)) CancelStepRunTimer();
 
         switch (event.virtualKey) {
@@ -721,6 +801,7 @@ namespace UltraCanvas {
                     }
                     if (!editBuffer.empty()) {
                         editBuffer.pop_back();
+                        ApplyTypedValue();
                         RequestRedraw();
                         return true;
                     }
@@ -743,8 +824,10 @@ namespace UltraCanvas {
         bool isSign  = ((c == '-' || c == '+') && editBuffer.empty() && minValue < 0);
 
         if (!isDigit && !isDot && !isSign) return false;
+        if (dropdownOpen) CloseValueDropdown();   // typed instead of chosen
 
         if (!editing) {
+            valueBeforeEditing = value;
             editing = true;
             editBuffer.clear();   // typing starts a fresh value
         } else if (editBufferFresh) {
@@ -754,6 +837,7 @@ namespace UltraCanvas {
         editBufferFresh = false;
         if (isDot) editBuffer += UltraLocalisation::DecimalSeparator();
         else editBuffer.push_back(c);
+        ApplyTypedValue();
         RequestRedraw();
         return true;
     }

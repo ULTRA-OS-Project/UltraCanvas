@@ -14,8 +14,9 @@
 //
 // Header-only, so the test reaches it without the window; the names the
 // lists show are the window's (ArtCreatorTools).
+// Version: 1.1.0 - a width of 0 (no line) and back: the dashes wait in the size of a 1 pt line's
 // Version: 1.0.0 - LineStyle, Apply, Read, Profile, Brush, Dashes, SetWidth (from ArtCreatorTools.cpp)
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -133,26 +134,32 @@ inline std::vector<double> Dashes(int index, float width) {
     return dashes;
 }
 
+// The width a stroke's dashes are measured in: its own; for a line of no
+// width, which is not drawn, 1 - its dashes keep a 1 pt line's size, so they
+// are still there, and known, when it has a width again.
+inline float DashWidth(float width) { return width > 1e-6f ? width : 1.0f; }
+
 // Which style a stroke's dashes are: 0 for none, kOwnDashes for a pattern
 // that is none of the gallery's.
 inline int DashStyleOf(const VectorStorage::StrokeData& stroke) {
     if (stroke.DashArray.empty()) return 0;
-    if (stroke.Width <= 1e-6f) return kOwnDashes;
+    const float width = DashWidth(stroke.Width);
     const auto& patterns = DashPatterns();
     for (size_t i = 1; i < patterns.size(); ++i) {
         if (patterns[i].size() != stroke.DashArray.size()) continue;
         bool same = true;
         for (size_t k = 0; k < patterns[i].size(); ++k)
-            if (std::fabs(patterns[i][k] - stroke.DashArray[k] / stroke.Width) > 0.05) same = false;
+            if (std::fabs(patterns[i][k] - stroke.DashArray[k] / width) > 0.05) same = false;
         if (same) return static_cast<int>(i);
     }
     return kOwnDashes;
 }
 
-// Sets a stroke's width; its dash pattern keeps its proportions.
+// Sets a stroke's width; its dash pattern keeps its proportions, through a
+// width of 0 (no line) too.
 inline void SetWidth(VectorStorage::StrokeData& stroke, float width) {
-    if (!stroke.DashArray.empty() && stroke.Width > 1e-6f) {
-        const double k = width / stroke.Width;
+    if (!stroke.DashArray.empty()) {
+        const double k = DashWidth(width) / DashWidth(stroke.Width);
         for (double& d : stroke.DashArray) d *= k;
         stroke.DashOffset *= k;
     }
@@ -172,7 +179,7 @@ inline void Apply(VectorStorage::StrokeData& stroke, const LineStyle& style) {
     // A pattern of the line's own stays; a choice of the gallery's replaces
     // it. Round caps make the dots, and the dashes' ends.
     if (style.dash >= 0) {
-        stroke.DashArray = Dashes(style.dash, stroke.Width);
+        stroke.DashArray = Dashes(style.dash, DashWidth(stroke.Width));
         stroke.DashOffset = 0.0;
         if (!stroke.DashArray.empty()) stroke.LineCap = StrokeLineCap::Round;
     }
