@@ -13,6 +13,7 @@
 // python3), unless ULTRAIM_TEST_MATRIX_REQUIRED is set (CI); the nio part
 // skips without matrix-nio[e2e] in that python, unless
 // ULTRAIM_TEST_MATRIX_NIO_REQUIRED is set.
+// Version: 0.2.8 - when Bob was last online, once the server says he is not (half a minute after his last sync)
 // Version: 0.2.7 - reactions: m.reaction counted on the message per key, and taken away by a redaction
 // Version: 0.2.6 - Bob's profile picture (avatar_url) as a thumbnail on the chat, the contacts, his messages
 // Version: 0.2.5 - the group renamed, Bob kicked, invited back, and leaving it
@@ -1049,8 +1050,24 @@ void TestEndToEnd() {
     again->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& l) { list = l; });
     CHECK(list.size() == (e2ee ? 3u : 2u));  // the DM, the Team group and, with E2EE built in, the Plain room
 
-    again->Shutdown();
+    // Bob goes: half a minute after his last sync the server says so, and
+    // since when (last_active_ago).
+    againEvents.Clear();
     bob->Shutdown();
+    UltraIMEvent bobGone;
+    CHECK(againEvents.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::PresenceChange && e.contactId == "@bob:localhost" &&
+               e.presence == UltraIMPresence::Offline;
+    }, &bobGone, 90));
+    const int64_t nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::system_clock::now().time_since_epoch()).count();
+    CHECK(bobGone.lastSeenMs > nowMs - 300000 && bobGone.lastSeenMs <= nowMs);
+    again->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& l) { list = l; });
+    for (const UltraIMConversation& c : list)
+        if (c.conversationId == dm.conversationId) CHECK(c.lastSeenMs == bobGone.lastSeenMs);
+    std::printf("  last online: Bob, %lld s ago\n", static_cast<long long>((nowMs - bobGone.lastSeenMs) / 1000));
+
+    again->Shutdown();
     if (e2ee) TestEncryption(hs.url, base, python);
     hs.Stop();
     fs::remove_all(base, ec);

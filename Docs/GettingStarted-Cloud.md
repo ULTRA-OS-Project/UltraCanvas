@@ -70,14 +70,16 @@ Three facts about CI decide how a cloud-only developer works:
   A draft PR counts. The Build workflow can also be started by hand against a
   branch from the Actions tab (`workflow_dispatch`).
 - **Every leg uploads the packaged application as a workflow artifact**, kept
-  for seven days: `UCDemo-Windows-<version>-<arch>`,
-  `UCDemo-MacOS-<version>-<arch>` and `UltraCanvas-Linux-<version>-<arch>`.
+  for seven days: `UltraCanvas-Windows-<version>-<arch>`,
+  `UltraCanvas-MacOS-<version>-<arch>` and
+  `UltraCanvas-Linux-<version>-<arch>.tar.gz` (the tarball itself; GitHub zips
+  the other two).
   That download is how you run and look at the app without compiling it.
   The macOS one is a disk image holding an `UltraCanvas` folder: copy the
   whole folder to Applications, because its apps share the `Frameworks/`
   inside it and do not start when moved out on their own. Only a build on
   `main` is signed and notarized; a pull request's is named
-  `UCDemo-MacOS-<version>-<arch>-unsigned`, and macOS calls its apps
+  `UltraCanvas-MacOS-<version>-<arch>-unsigned`, and macOS calls its apps
   *damaged* until you run
   `xattr -dr com.apple.quarantine /Applications/UltraCanvas` (the read-me in
   the image says the same).

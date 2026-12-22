@@ -108,6 +108,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Finished copies and moves](#finished-copies-and-moves)
 - [File list (search results)](#file-list-search-results)
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
+  - [A file list read in the background](#a-file-list-read-in-the-background)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
 - [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
@@ -2192,6 +2193,12 @@ fires); it returns `false` when that path is not among the displayed entries.
 Use it to point the view at a file right after opening its folder — the
 UltraFiler does that when a tile of its History view is activated.
 
+`ActivateSelectedEntry()` opens the one selected entry as a double-click on it
+or Enter does, and returns `false` when not exactly one is selected. It is for
+a host whose layout changes on the first click of a double-click: a preview
+pane that comes up beside the display moves the files, and the second click
+lands somewhere else than the first.
+
 ## Hover icon menu
 
 When enabled (`SetHoverIconMenuEnabled`, default on, also toggled by
@@ -3463,6 +3470,37 @@ back to the top each time. Called before any `ShowFileList()`,
 `AppendToFileList()` behaves like one. The list is sorted like a folder
 listing after every batch unless `SetFileListOrderPreserved(true)` keeps the
 given order.
+
+### A file list read in the background
+
+`ShowFileList()` looks every path up on the calling thread. For a list from
+all over the filesystem that is the wrong one: a few hundred lookups are
+noticeable, and one path on a network drive that is gone can hold the window
+up for many seconds. `UpdateFileList(entries)` takes entries that were
+already read - on a worker thread, with the static
+`StatEntryForPath(path, entry)`, which uses no widget and returns `false`
+when nothing is at the path - and does not look them up again:
+
+```cpp
+std::thread([display = filer, paths = recentlyUsedPaths]() {
+    std::vector<FilerEntry> read;
+    for (const std::string& path : paths) {
+        FilerEntry entry;
+        if (UltraCanvasFilerWidget::StatEntryForPath(path, entry)) read.push_back(std::move(entry));
+    }
+    UltraCanvasApplication::GetInstance()->PostToUIThread([display, read]() {
+        display->UpdateFileList(read);
+    });
+}).detach();
+```
+
+It brings the list on display up to date rather than starting it anew: the
+scroll position, the selection on the entries still listed and the
+thumbnails of the files that did not change stay. `UpdateFileList(entries,
+true)` shows it from the top with nothing selected - for a view that is being
+opened - and still keeps the thumbnails. While a name is being typed the
+update waits for the rename to end. `Refresh()` reads the list from the disk
+again, as it does after `ShowFileList()`.
 
 ## Name filter (filter-as-you-type)
 

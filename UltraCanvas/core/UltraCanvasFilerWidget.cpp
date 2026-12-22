@@ -51,6 +51,9 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.75.0 - UpdateFileList: a file list the host read on a worker thread, shown without
+//                  asking the disk again and without losing the scroll position, the selection
+//                  or the thumbnails; StatEntryForPath is public and static for it
 // Version: 1.74.0 - spreadsheet previews on their grid: a .csv's separator is detected (';' as
 //                  well as ',', tab, '|', an Excel "sep=" line), a quoted cell keeps its line
 //                  break; an .ods empty cell, repeated cells and covered cells keep their columns,
@@ -246,7 +249,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -3053,6 +3056,25 @@ namespace UltraCanvas {
         if (onFolderRefreshed) onFolderRefreshed();
     }
 
+    void UltraCanvasFilerWidget::UpdateFileList(std::vector<FilerEntry> read, bool fromTop) {
+        if (fromTop || !fileListMode) {
+            fileListMode = true;
+            CancelScrollAnimations();
+            scrollOffsetX = scrollOffsetY = 0;
+            CloseRenameEditor();
+            CancelPendingRename();
+            ClearSelection();
+        }
+        fileListPaths.clear();
+        fileListPaths.reserve(read.size());
+        for (const FilerEntry& e : read) fileListPaths.push_back(e.path);
+        fileListEmptyMessage.clear();
+        // Held for a rename, the list is read again when the name is in: what
+        // was read before it still carries the old one.
+        if (renamingIndex < 0) fileListRead = std::move(read);
+        Refresh();
+    }
+
     void UltraCanvasFilerWidget::SetFileListOrderPreserved(bool preserved) {
         if (preserveFileListOrder == preserved) return;
         preserveFileListOrder = preserved;
@@ -3551,7 +3573,7 @@ namespace UltraCanvas {
                                       bar.y + (bar.height - ts.height) / 2.0));
     }
 
-    void UltraCanvasFilerWidget::ApplyEntryTypeInfo(FilerEntry& e) const {
+    void UltraCanvasFilerWidget::ApplyEntryTypeInfo(FilerEntry& e) {
         if (e.isDirectory) {
             // A macOS bundle is a directory the platform presents as one
             // object; what it actually is (ResolveBundleEntry, once the
@@ -3617,8 +3639,7 @@ namespace UltraCanvas {
     }
 #endif
 
-    bool UltraCanvasFilerWidget::StatEntryForPath(const std::string& path,
-                                                  FilerEntry& e) const {
+    bool UltraCanvasFilerWidget::StatEntryForPath(const std::string& path, FilerEntry& e) {
         std::error_code ec;
         const fs::path native = PathFromUtf8(path);
         fs::file_status st = fs::symlink_status(native, ec);
@@ -4220,9 +4241,14 @@ namespace UltraCanvas {
         // there, unchanged, stay. Dropping them all redrew the whole folder
         // with type glyphs and the thumbnails a moment later, every time one
         // file was deleted. Each file's stamp is kept to tell a file that
-        // changed (same name, new content) from one that did not.
-        const bool keepPreviews = !fileListMode && !currentPath.empty() &&
-                                  currentPath == thumbCacheFolder;
+        // changed (same name, new content) from one that did not. A file list
+        // brought up to date (UpdateFileList) keeps them the same way.
+        std::optional<std::vector<FilerEntry>> listRead;
+        listRead.swap(fileListRead);
+        if (!fileListMode) listRead.reset();
+        const bool keepPreviews = listRead.has_value() ||
+                                  (!fileListMode && !currentPath.empty() &&
+                                   currentPath == thumbCacheFolder);
         std::unordered_map<std::string, std::pair<std::time_t, uint64_t>> previousStamps;
         if (keepPreviews) {
             const std::vector<FilerEntry>& listed = filterAllEntries.empty() ? entries : filterAllEntries;
@@ -4310,7 +4336,12 @@ namespace UltraCanvas {
         // the entries that were dropped are gone.
         int heldBack = 0;
 
-        if (fileListMode) {
+        if (listRead) {
+            for (FilerEntry& e : *listRead) {
+                if (e.isHidden && !showHiddenFiles) { ++heldBack; continue; }
+                entries.push_back(std::move(e));
+            }
+        } else if (fileListMode) {
             for (const std::string& p : fileListPaths) {
                 FilerEntry e;
                 if (!StatEntryForPath(p, e)) continue;
@@ -18315,6 +18346,13 @@ namespace UltraCanvas {
         }
         FireSelectionChanged();
         RequestRedraw();
+    }
+
+    bool UltraCanvasFilerWidget::ActivateSelectedEntry() {
+        if (selection.size() != 1) return false;
+        CancelPendingRename();
+        ActivateEntry(selection.front());
+        return true;
     }
 
     void UltraCanvasFilerWidget::ActivateEntry(size_t index) {

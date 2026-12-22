@@ -1048,17 +1048,17 @@ UltraNet's plug-ins in its `Contents/PlugIns/UltraNet/`. The bundle carries
 UltraFeedback's executable in its `Contents/MacOS/`, beside the app's own,
 sharing its `Frameworks/` and `Resources/`. With `--dmg` the same bundle also
 goes into a disk image of its own, `<App>-MacOS-<version>-<arch>.dmg` beside
-it - the download of the one application for a website, which CI uploads as
-the `UltraMail-MacOS-<arch>` artifact.
+it - the download of the one application for a website.
 
 The version is line 1 of the application's changelog (the framework's for
 the runtime) and the id `org.ultraos.<app in lower case>`; `--version`,
 `--id`, `--plugins`, `--media` and `--companions` say otherwise. A suite
 without UltraFeedback fails the package rather than leave *Report a problem*
-with nothing to start; `--companions none` leaves it out on purpose. CI makes UltraMail's
-package on every Linux, Windows and macOS build and uploads it
-(`UltraMail-store-<os>-<arch>`), and on Linux and Windows the runtime and
-UltraMail on it (`UltraCanvas-runtime-store-<os>-<arch>`).
+with nothing to start; `--companions none` leaves it out on purpose. CI makes
+the runtime on every Linux and Windows build that packages and uploads it
+(`UltraCanvas-runtime-store-<os>-<arch>`). It packages no application on its
+own: the commands above cut one out of the suite package - on Linux and
+Windows also out of the one CI uploads, unpacked and named with `--source`.
 
 ## Milestones
 

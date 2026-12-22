@@ -10,9 +10,15 @@
 // (IShellLinkW) - which never looks for the target, so a file on a share that
 // is gone costs nothing here - and through the framework's own byte reader
 // (UltraCanvasShellLink) where the shell has no path to give.
+// Reading a shortcut is what costs: the file is opened, scanned by the virus
+// scanner and parsed by a COM object of its own, for a few hundred of them.
+// So what each one points at is kept for the life of the process, with the
+// date the shortcut was written: the first call reads them all, a later one
+// lists the folder and reads the few that are new or were used again.
+// Version: 1.2.0 - ListSystemRecentFiles reads a shortcut once: later calls only those written since
 // Version: 1.1.0 - ListSystemRecentFiles: the Recent folder's shortcuts, newest first
 // Version: 1.0.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -34,8 +40,11 @@
 #include <algorithm>
 #include <ctime>
 #include <cwchar>
+#include <mutex>
 #include <set>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace UltraCanvas {
@@ -72,6 +81,27 @@ namespace UltraCanvas {
             std::wstring linkPath;
             ULONGLONG    written = 0;   // FILETIME ticks of the shortcut's last write
         };
+
+        // What a shortcut pointed at when it was last read.
+        struct ResolvedShortcut {
+            ULONGLONG    written = 0;   // the shortcut's own date then
+            std::wstring target;        // empty: it leads to no file
+            bool         isDirectory = false;
+        };
+        using ResolvedShortcuts = std::unordered_map<std::wstring, ResolvedShortcut>;
+
+        // The shortcuts read so far, by their path. Taken and put back whole
+        // by each call, so the lock is never held while the disk is asked.
+        // Never destroyed: a caller's worker may still be reading when the
+        // process ends.
+        std::mutex& ResolvedShortcutsMutex() {
+            static std::mutex& mutex = *new std::mutex;
+            return mutex;
+        }
+        ResolvedShortcuts& ResolvedShortcutsStore() {
+            static ResolvedShortcuts& store = *new ResolvedShortcuts;
+            return store;
+        }
 
         // FILETIME counts 100-nanosecond ticks since 1601-01-01.
         std::time_t FileTimeTicksToEpoch(ULONGLONG ticks) {
@@ -196,6 +226,20 @@ namespace UltraCanvas {
                     return a.written > b.written;
                 });
 
+        ResolvedShortcuts known;
+        {
+            std::lock_guard<std::mutex> lock(ResolvedShortcutsMutex());
+            known = ResolvedShortcutsStore();
+        }
+        // Only what this call met is kept: a shortcut that left the folder is
+        // forgotten with it, and the store stays as long as the list is.
+        ResolvedShortcuts met;
+        FILETIME nowTime{};
+        GetSystemTimeAsFileTime(&nowTime);
+        const ULONGLONG now = (static_cast<ULONGLONG>(nowTime.dwHighDateTime) << 32) |
+                              nowTime.dwLowDateTime;
+        constexpr ULONGLONG kMinuteOfTicks = 600000000ULL;
+
         RecentComScope com;
         std::vector<wchar_t> buffer(kMaxTargetChars);
         // One row per file: the shell names a shortcut after its target, so
@@ -205,12 +249,25 @@ namespace UltraCanvas {
         for (const RecentShortcut& link : links) {
             if (maxItems > 0 && recent.size() >= maxItems) break;
 
-            std::wstring target;
-            bool isDirectory = false;
-            if (!ResolveThroughShell(link.linkPath, buffer, target, isDirectory) &&
-                !ResolveFromBytes(link.linkPath, target, isDirectory))
-                continue;
-            if (!IsAbsoluteFilePath(target)) continue;
+            ResolvedShortcut resolved;
+            auto read = known.find(link.linkPath);
+            if (read != known.end() && read->second.written == link.written) {
+                resolved = std::move(read->second);
+            } else {
+                resolved.written = link.written;
+                if (!ResolveThroughShell(link.linkPath, buffer, resolved.target,
+                                         resolved.isDirectory) &&
+                    !ResolveFromBytes(link.linkPath, resolved.target, resolved.isDirectory))
+                    resolved.target.clear();
+                if (!IsAbsoluteFilePath(resolved.target)) resolved.target.clear();
+            }
+            const std::wstring target = resolved.target;
+            const bool isDirectory = resolved.isDirectory;
+            // One that led nowhere a moment after it was written may have been
+            // read while the shell was still writing it: read again next time.
+            if (!target.empty() || link.written + kMinuteOfTicks < now)
+                met.emplace(link.linkPath, std::move(resolved));
+            if (target.empty()) continue;
 
             std::wstring key = target;
             CharLowerBuffW(key.data(), static_cast<DWORD>(key.size()));
@@ -221,6 +278,10 @@ namespace UltraCanvas {
             entry.lastUsed = FileTimeTicksToEpoch(link.written);
             entry.isDirectory = isDirectory;
             recent.push_back(std::move(entry));
+        }
+        {
+            std::lock_guard<std::mutex> lock(ResolvedShortcutsMutex());
+            ResolvedShortcutsStore() = std::move(met);
         }
         return recent;
     }
