@@ -2007,8 +2007,8 @@ namespace UltraCanvas {
                 if (dragging) { FinishDrag(); return true; }
 
                 // A second finger landed, which ends the first one's press
-                // (the touch backends send its release then): a pinch begins,
-                // and nothing was clicked.
+                // where that finger is in the edit modes (ClaimsTouchDrag): a
+                // pinch begins, and nothing was clicked.
                 if (event.fromTouch && event.touchPointCount >= 2) {
                     dragArmed = false;
                     dragItem = -1;

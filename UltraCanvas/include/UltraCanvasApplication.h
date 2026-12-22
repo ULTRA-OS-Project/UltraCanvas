@@ -1,5 +1,6 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.21.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click
 // Version: 1.21.0 - press and hold: a finger resting on one spot gets what a right click gets there
 //                  (a context menu), and the press it ended clicks nothing (TouchHoldFired)
 // Version: 1.20.0 - finger-drag scrolling: a press a finger made that drags over a scroll view
@@ -28,7 +29,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -373,6 +374,12 @@ namespace UltraCanvas {
         // clicked: a release far outside, to the element holding the mouse
         // or the one pressed; the hover is left.
         void EndTouchPress(UltraCanvasWindowBase* window);
+        // The same, released at `at` with `fingers` down (UCEvent::touchPointCount).
+        void EndTouchPress(UltraCanvasWindowBase* window, const Point2Di& at, int fingers);
+        // A second finger landed: the first one's press ends where nothing
+        // can be clicked - but what a finger drags (ClaimsTouchDrag, or an
+        // element holding the mouse in a drag) is let go where that finger is.
+        void EndTouchPressForGesture(UltraCanvasWindowBase* window, int fingers);
         // The innermost element under `start` that scrolls with a drag of
         // (dx, dy), or none - also when an element on the way claims it.
         UltraCanvasUIElement* FindTouchScroller(UltraCanvasWindowBase* window, const Point2Di& start,
