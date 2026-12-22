@@ -1,11 +1,13 @@
 // core/UltraCanvasAlbum.cpp
 // Photo / video / music album widget with selectable layout designs, per-item
 // crop / zoom / stretch fitting, action icons and visitor / edit / admin modes.
+// Version: 1.14.0 - a finger's drag scrolls the album (CanScrollByTouch / ScrollByTouch); a drag on its
+//                  scrollbar, or on a tile in an edit mode, is not a scroll (ClaimsTouchDrag)
 // Version: 1.12.0 - Make/Register descriptor: "album" in the element registry, bundled or as a runtime module
 // Version: 1.11.0 - onItemPressed on a tile's press; ReleaseDrag forgets it for an owner carrying the tile; DragOut gone
 // Version: 1.10.0 - AlbumConfig::FromTheme
 // Version: 1.9.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-16
 // V1.8.0: A picture saved over shows its new content. The paths a paint drew
 //   go to an UltraCanvasImageFileWatch, whose worker checks the files and
 //   drops a changed one from the image cache; the album then relayouts and
@@ -68,6 +70,7 @@
 #include "UltraCanvasImageAnimation.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace UltraCanvas {
 
@@ -821,6 +824,57 @@ namespace UltraCanvas {
             g.thumb = Rect2Di(x, ty, kBarThickness, thumbH);
         }
         return g;
+    }
+
+    Rect2Di UltraCanvasAlbum::ScrollbarHitRect(const ScrollbarGeom& g) {
+        // Expand the thin visual track into a comfortable target.
+        Rect2Di hit = g.track;
+        if (g.horizontal) { hit.y -= 6; hit.height += 8; }
+        else              { hit.x -= 6; hit.width  += 8; }
+        return hit;
+    }
+
+    // ===== A FINGER'S DRAG =====
+    // dx, dy are the finger's movement on the screen: dy < 0 is a finger
+    // moving up, which pulls the content up and shows what is below it.
+    bool UltraCanvasAlbum::CanScrollByTouch(int dx, int dy) const {
+        // Only along the album's one scrolling axis, and only when that is
+        // the axis the finger mostly moves on: a sideways drag over a grid is
+        // left to an outer view that scrolls sideways.
+        if (IsHorizontal()) {
+            if (std::abs(dx) <= std::abs(dy)) return false;
+            return dx < 0 ? scrollOffsetX < MaxScrollX() : scrollOffsetX > 0;
+        }
+        if (std::abs(dy) < std::abs(dx)) return false;
+        return dy < 0 ? scrollOffsetY < MaxScrollY() : scrollOffsetY > 0;
+    }
+
+    bool UltraCanvasAlbum::ScrollByTouch(int dx, int dy) {
+        // The finger holds the content: a wheel's glide still running would
+        // pull it away from under the finger.
+        CancelScrollAnimations();
+        const int oldX = scrollOffsetX;
+        const int oldY = scrollOffsetY;
+        if (IsHorizontal()) scrollOffsetX -= dx;
+        else                scrollOffsetY -= dy;
+        ClampScroll();
+        if (scrollOffsetX == oldX && scrollOffsetY == oldY) return false;
+        RequestRedraw();
+        return true;
+    }
+
+    bool UltraCanvasAlbum::ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const {
+        (void)dx;
+        (void)dy;
+        const Point2Df origin = GetPositionInWindow();
+        const Point2Di local(pressInWindow.x - static_cast<int>(std::lround(origin.x)),
+                             pressInWindow.y - static_cast<int>(std::lround(origin.y)));
+        // The scrollbar's thumb follows the finger itself, as it follows the
+        // mouse (MouseDown grabs it on the same widened target).
+        const ScrollbarGeom g = ScrollbarGeometry();
+        if (g.active && ScrollbarHitRect(g).Contains(local)) return true;
+        // In the edit modes a drag that starts on a tile reorders it.
+        return config.mode != AlbumMode::Display && TileAt(ToContentPoint(local)) >= 0;
     }
 
     void UltraCanvasAlbum::ScrollThumbTo(int thumbLeadPx) {
@@ -1815,11 +1869,7 @@ namespace UltraCanvas {
                 {
                     ScrollbarGeom g = ScrollbarGeometry();
                     if (g.active) {
-                        // Expand the thin visual track into a comfortable target.
-                        Rect2Di hit = g.track;
-                        if (g.horizontal) { hit.y -= 6; hit.height += 8; }
-                        else              { hit.x -= 6; hit.width  += 8; }
-                        if (hit.Contains(local)) {
+                        if (ScrollbarHitRect(g).Contains(local)) {
                             if (g.thumb.Contains(local)) {
                                 scrollbarGrabOffset = g.horizontal ? (local.x - g.thumb.x)
                                                                    : (local.y - g.thumb.y);

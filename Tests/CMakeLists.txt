@@ -8044,6 +8044,30 @@ else()
     message(STATUS "  ImageFileWatchDisplayTest skipped (UltraCanvas target not present, or its widget not compiled in)")
 endif()
 
+# ===== ALBUM TOUCH SCROLL TEST =====
+# A finger's drag scrolls UltraCanvasAlbum and flings it on; a tap still
+# clicks, a drag on its scrollbar or (edit modes) on a tile keeps its own
+# meaning, and the Filmstrip scrolls across. Opens a window, so it skips
+# itself without a DISPLAY; run it under xvfb-run.
+# Uses the widget's typed API: only with it compiled into the core (ULTRACANVAS_WIDGETS).
+if(TARGET UltraCanvas AND "Album" IN_LIST uc_widgets_in)
+    message(STATUS "  Building AlbumTouchScrollTest...")
+    add_executable(AlbumTouchScrollTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/AlbumTouchScrollTest.cpp
+    )
+    target_include_directories(AlbumTouchScrollTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(AlbumTouchScrollTest PRIVATE cxx_std_20)
+    target_link_libraries(AlbumTouchScrollTest PRIVATE UltraCanvas)
+    set_target_properties(AlbumTouchScrollTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AlbumTouchScrollTest COMMAND AlbumTouchScrollTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: AlbumTouchScrollTest")
+else()
+    message(STATUS "  AlbumTouchScrollTest skipped (UltraCanvas target not present, or its widget not compiled in)")
+endif()
+
 message(STATUS "")
 
 # ===== FILER FOLDER PREVIEW / NAME ENCODING / HOST ICONS / SHORTCUT TESTS =====
