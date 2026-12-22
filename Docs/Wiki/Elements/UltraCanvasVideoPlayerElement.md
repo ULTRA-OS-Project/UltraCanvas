@@ -44,6 +44,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 
 | Callback | Signature | When it fires |
 |---|---|---|
+| `onFullScreenRequested` | `std::function<void(bool on)> onFullScreenRequested` | _Full screen requested_ |
 | `onPlay` | `std::function<void()> onPlay` | _Play_ |
 | `onPause` | `std::function<void()> onPause` | _Pause_ |
 | `onStop` | `std::function<void()> onStop` | _Stop_ |
@@ -63,12 +64,14 @@ Everything that configures the element: appearance, behaviour and content.
 | Member | Signature | Notes |
 |---|---|---|
 | `ShowOpenDialog` | `void ShowOpenDialog()` | Opens the platform's native open dialog pre-filled with video filters. |
+| `SetFullScreen` | `void SetFullScreen(bool on)` | A player does not take the screen itself: with VideoPlayerStyle::showFullScreenButton the button in the bar, a double click on the picture and, while it has the screen, Escape and F11 call onFullScreenRequested with what is wanted. The host then lays the player over its window (and makes that full screen), or puts it … |
 | `SetStyle` | `void SetStyle(const VideoPlayerStyle& s)` |  |
 
 ## Queries
 
 | Member | Signature | Notes |
 |---|---|---|
+| `IsFullScreen` | `bool IsFullScreen() const` |  |
 | `GetStyle` | `const VideoPlayerStyle& GetStyle() const` |  |
 | `GetPlayer` | `std::shared_ptr<UltraCanvasVideoPlayer> GetPlayer() const` |  |
 | `HasVideoFrame` | `bool HasVideoFrame() const` | A decoded frame of the *current* source has been uploaded to the surface (LoadFrom* resets this). While false the surface shows the placeholder. |
@@ -88,6 +91,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `AcceptsFocus` | `bool AcceptsFocus() const override` | The keys go to a player that has the whole screen. |
 
 ## Option types in this header
 
@@ -128,6 +132,7 @@ Where the picture goes in the element: fitted whole (Contain, letterboxed), fill
 | `showTimeLabels` | `bool showTimeLabels = true` |  |
 | `autoHideControls` | `bool autoHideControls = true` | fade the bar out while playing + idle |
 | `showControls` | `bool showControls = true` |  |
+| `showFullScreenButton` | `bool showFullScreenButton = false` | at the bar's end, and a double click on the picture: onFullScreenRequested |
 | `targetFps` | `int targetFps = 30` | frame-pull / redraw cadence |
 
 Methods: `FromTheme`
