@@ -6,9 +6,11 @@
 // 0.75 (points per pixel) times the print scale, so a printed sheet at 100 %
 // is the size it is on screen at 100 %.
 //
+// Version: 1.3.0 - a text runs over the empty cells beside it, as on screen, on to the next page too
 // Version: 1.2.0 - the sheet's charts print where they stand, and the cells under them are printed
 // Version: 1.1.0 - the sheet's own print titles (PrintSettings repeatRows / repeatColumns) repeat
 // Version: 1.0.0
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #include "UltraCanvasSpreadsheetPrint.h"
 
@@ -24,6 +26,8 @@
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <set>
+#include <utility>
 
 namespace UltraCanvas {
 
@@ -266,37 +270,98 @@ void SpreadsheetPrintPages::RenderPage(IRenderContext* ctx, int index) {
         const auto it = std::find(list.begin(), list.end(), value);
         return it == list.end() ? -1 : static_cast<int>(it - list.begin());
     };
+    // The cells of the page; a merged block as one.
+    struct Cell { int row; int col; Rect2Di bounds; bool drawn; bool merged; };
+    std::vector<Cell> cells;
+    cells.reserve(rows.size() * cols.size());
     for (size_t ri = 0; ri < rows.size(); ++ri) {
         for (size_t ci = 0; ci < cols.size(); ++ci) {
             const int row = rows[ri], col = cols[ci];
-            Rect2Di bounds(colLeft[ci], rowTop[ri], sheet.GetColumnWidth(col), sheet.GetRowHeight(row));
-            if (const MergedCell* merge = sheet.IsCellMerged(row, col) ? sheet.GetMergedCell(row, col) : nullptr) {
-                // A merged block is drawn once, from its first cell on this
-                // page, over the part of it the page shows.
-                int firstRi = -1, firstCi = -1, lastRi = -1, lastCi = -1;
-                for (size_t k = 0; k < rows.size(); ++k)
-                    if (merge->range.Contains(rows[k], col)) { if (firstRi < 0) firstRi = static_cast<int>(k); lastRi = static_cast<int>(k); }
-                for (size_t k = 0; k < cols.size(); ++k)
-                    if (merge->range.Contains(row, cols[k])) { if (firstCi < 0) firstCi = static_cast<int>(k); lastCi = static_cast<int>(k); }
-                if (firstRi != static_cast<int>(ri) || firstCi != static_cast<int>(ci)) continue;
-                const int right = colLeft[static_cast<size_t>(lastCi)] + sheet.GetColumnWidth(cols[static_cast<size_t>(lastCi)]);
-                const int bottom = rowTop[static_cast<size_t>(lastRi)] + sheet.GetRowHeight(rows[static_cast<size_t>(lastRi)]);
-                bounds = Rect2Di(colLeft[ci], rowTop[ri], right - colLeft[ci], bottom - rowTop[ri]);
-                // The value sits in the block's top-left cell.
-                const int anchorRow = merge->range.start.row, anchorCol = merge->range.start.col;
-                if (indexOf(rows, anchorRow) >= 0 && indexOf(cols, anchorCol) >= 0) {
-                    UltraCanvasSpreadsheet::PaintCell(ctx, sheet, anchorRow, anchorCol, bounds);
-                }
-            } else {
-                UltraCanvasSpreadsheet::PaintCell(ctx, sheet, row, col, bounds);
+            const Rect2Di bounds(colLeft[ci], rowTop[ri], sheet.GetColumnWidth(col), sheet.GetRowHeight(row));
+            const MergedCell* merge = sheet.IsCellMerged(row, col) ? sheet.GetMergedCell(row, col) : nullptr;
+            if (!merge) {
+                cells.push_back({row, col, bounds, true, false});
+                continue;
             }
-            if (settings_.printGridlines) {
-                ctx->SetStrokePaint(kGridlineColor);
-                ctx->SetStrokeWidth(1.0f);
-                ctx->DrawRectangle(Rect2Dd(bounds.x, bounds.y, bounds.width, bounds.height));
+            // A merged block is drawn once, from its first cell on this
+            // page, over the part of it the page shows.
+            int firstRi = -1, firstCi = -1, lastRi = -1, lastCi = -1;
+            for (size_t k = 0; k < rows.size(); ++k)
+                if (merge->range.Contains(rows[k], col)) { if (firstRi < 0) firstRi = static_cast<int>(k); lastRi = static_cast<int>(k); }
+            for (size_t k = 0; k < cols.size(); ++k)
+                if (merge->range.Contains(row, cols[k])) { if (firstCi < 0) firstCi = static_cast<int>(k); lastCi = static_cast<int>(k); }
+            if (firstRi != static_cast<int>(ri) || firstCi != static_cast<int>(ci)) continue;
+            const int right = colLeft[static_cast<size_t>(lastCi)] + sheet.GetColumnWidth(cols[static_cast<size_t>(lastCi)]);
+            const int bottom = rowTop[static_cast<size_t>(lastRi)] + sheet.GetRowHeight(rows[static_cast<size_t>(lastRi)]);
+            // The value sits in the block's top-left cell.
+            const int anchorRow = merge->range.start.row, anchorCol = merge->range.start.col;
+            cells.push_back({anchorRow, anchorCol, Rect2Di(colLeft[ci], rowTop[ri], right - colLeft[ci], bottom - rowTop[ri]),
+                             indexOf(rows, anchorRow) >= 0 && indexOf(cols, anchorCol) >= 0, true});
+        }
+    }
+
+    // As on screen: every fill, the gridlines - but none where a text runs
+    // over the line - then the values, over the empty cells beside their own.
+    UltraCanvasSpreadsheet::CellPaintOptions fills;
+    fills.content = false;
+    for (const Cell& cell : cells)
+        if (cell.drawn) UltraCanvasSpreadsheet::PaintCell(ctx, sheet, cell.row, cell.col, cell.bounds, fills);
+
+    std::set<std::pair<int, int>> openRight;   // (row, column): the line right of it
+    std::vector<UltraCanvasSpreadsheet::CellPaintOptions> values(cells.size());
+    auto reach = [&](const Cell& cell, UltraCanvasSpreadsheet::CellPaintOptions& options) {
+        options.background = false;
+        if (cell.merged) return;
+        const auto over = UltraCanvasSpreadsheet::GetCellTextOverflow(ctx, sheet, cell.row, cell.col, cell.bounds.width);
+        options.overflowLeft = over.left;
+        options.overflowRight = over.right;
+        if (over.Any())
+            for (int c = over.firstCol; c < over.lastCol; ++c) openRight.insert({cell.row, c});
+    };
+    for (size_t i = 0; i < cells.size(); ++i)
+        if (cells[i].drawn) reach(cells[i], values[i]);
+    // A text that starts on the page before goes on here.
+    if (page.firstCol > 0 && !cols.empty() && cols.front() == page.firstCol) {
+        for (size_t ri = 0; ri < rows.size(); ++ri) {
+            int x = colLeft.front();
+            for (int col = page.firstCol - 1; col >= 0; --col) {
+                if (sheet.IsColumnHidden(col)) continue;
+                x -= sheet.GetColumnWidth(col);
+                const SpreadsheetCell* cell = sheet.GetCellIfExists(rows[ri], col);
+                if (!cell || cell->IsEmpty()) continue;
+                Cell before{rows[ri], col, Rect2Di(x, rowTop[ri], sheet.GetColumnWidth(col), sheet.GetRowHeight(rows[ri])), true,
+                            sheet.IsCellMerged(rows[ri], col)};
+                UltraCanvasSpreadsheet::CellPaintOptions options;
+                reach(before, options);
+                if (options.overflowRight > 0) {
+                    cells.push_back(before);
+                    values.push_back(options);
+                }
+                break;
             }
         }
     }
+
+    if (settings_.printGridlines) {
+        ctx->SetStrokePaint(kGridlineColor);
+        ctx->SetStrokeWidth(1.0f);
+        for (const Cell& cell : cells) {
+            if (cell.bounds.x < colLeft.front()) continue;   // on the page before
+            const double x1 = cell.bounds.x, y1 = cell.bounds.y, x2 = x1 + cell.bounds.width, y2 = y1 + cell.bounds.height;
+            ctx->DrawLine(Point2Dd(x1, y1), Point2Dd(x2, y1));
+            ctx->DrawLine(Point2Dd(x1, y2), Point2Dd(x2, y2));
+            if (cell.merged || !openRight.count({cell.row, cell.col - 1})) ctx->DrawLine(Point2Dd(x1, y1), Point2Dd(x1, y2));
+            if (cell.merged || !openRight.count({cell.row, cell.col})) ctx->DrawLine(Point2Dd(x2, y1), Point2Dd(x2, y2));
+        }
+    }
+    // Behind the last column a text may use what is left of the paper.
+    const bool lastAcross = std::none_of(pages_.begin(), pages_.end(), [&page](const Page& other) { return other.firstCol > page.lastCol; });
+    const double paperRight = lastAcross ? std::max<double>(width, roomWidth / scale_) : width;
+    ctx->PushState();
+    ctx->ClipRect(Rect2Dd(headingWidth, headingHeight, paperRight - headingWidth, height - headingHeight));
+    for (size_t i = 0; i < cells.size(); ++i)
+        if (cells[i].drawn) UltraCanvasSpreadsheet::PaintCell(ctx, sheet, cells[i].row, cells[i].col, cells[i].bounds, values[i]);
+    ctx->PopState();
 
     // The charts, where they stand among this page's own cells (the title
     // rows and columns are not under them).

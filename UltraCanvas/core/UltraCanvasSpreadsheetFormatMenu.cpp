@@ -76,7 +76,7 @@ std::vector<MenuItemData> BuildAlignmentItems(UltraCanvasSpreadsheet* sheet) {
     };
 
     std::vector<MenuItemData> items;
-    items.push_back(MenuItemData::Radio(Tr("General"), kGroupHAlign, h == HorizontalAlignment::General,
+    items.push_back(MenuItemData::Radio(TrC("Spreadsheet", "General"), kGroupHAlign, h == HorizontalAlignment::General,
                                         setH(HorizontalAlignment::General)));
     items.push_back(MenuItemData::Radio(Tr("Left"), kGroupHAlign, h == HorizontalAlignment::Left,
                                         setH(HorizontalAlignment::Left)));

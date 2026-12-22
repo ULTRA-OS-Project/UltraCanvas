@@ -97,9 +97,6 @@ struct Harness {
         const char* dir = std::getenv("ULTRACANVAS_SCREENSHOT_DIR");
         if (!dir || !*dir) return;
         const int width = window->GetWidth(), height = window->GetHeight();
-        if (const char* grab = std::getenv("ULTRACANVAS_SCREEN_GRAB")) {   // with the menus, windows of their own
-            if (std::system((std::string(grab) + " " + dir + "/" + look + "-" + name + "-screen.png").c_str()) != 0) return;
-        }
         std::ofstream out(PathFromUtf8(std::string(dir) + "/" + look + "-" + name + ".ppm"), std::ios::binary);
         if (!out) return;
         out << "P6\n" << width << " " << height << "\n255\n";

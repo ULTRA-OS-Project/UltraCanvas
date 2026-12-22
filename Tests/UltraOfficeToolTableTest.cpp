@@ -129,11 +129,13 @@ ExpectedBars DocumentBars() {
 
 ExpectedBars SpreadsheetBars() {
     return {{{"Home", "sheet-cut sheet-copy sheet-paste | sheet-bold sheet-italic | sheet-left sheet-centre sheet-right sheet-wrap | "
-                      "sheet-format sheet-currency sheet-percent sheet-moredec sheet-lessdec"},
-             {"Insert", "sheet-chart sheet-chart-type sheet-chart-properties sheet-chart-delete | sheet-pivot"},
-             {"Data", "sheet-sortup sheet-sortdown sheet-filter | sheet-filldown sheet-fillright | sheet-sum | sheet-conditional "
+                      "sheet-format sheet-currency sheet-percent sheet-moredec sheet-lessdec sheet-negative-red"},
+             {"Insert", "sheet-insert-row sheet-insert-column sheet-delete-row sheet-delete-column | sheet-chart sheet-chart-type "
+                        "sheet-chart-properties sheet-chart-delete | sheet-pivot"},
+             {"Data", "sheet-sortup sheet-sortdown sheet-filter | sheet-filldown sheet-fillright | sheet-sum sheet-functions | sheet-conditional "
                       "sheet-validation | sheet-pivot-refresh sheet-pivot-source sheet-pivot-fields sheet-pivot-delete"},
-             {"Review", "sheet-comment sheet-comment-delete | sheet-link sheet-link-open sheet-link-remove"},
+             {"Review", "sheet-comment sheet-comment-delete | sheet-link sheet-link-open sheet-link-remove | sheet-spelling "
+                        "sheet-dictionary"},
              {"Page", "sheet-print-area sheet-print-area-clear | sheet-landscape sheet-fit-width sheet-print-gridlines "
                       "sheet-print-headings"}},
             "| sheet-freeze sheet-unfreeze sheet-gridlines | sheet-zoomout sheet-zoom sheet-zoomin",
@@ -566,6 +568,44 @@ int main() {
             Check(category() == NumberFormatCategory::General && !IsOn(*spreadsheet, "sheet-currency"),
                   "sheet-currency clicked on again: B2 back to General");
         }
+        // Negative numbers in red, a number format of its own kind.
+        if (const ToolEntry* red = Entry(*spreadsheet, "sheet-negative-red")) {
+            red->execute();
+            Check(sheet->GetActiveCellNegativeRed() && IsOn(*spreadsheet, "sheet-negative-red"), "sheet-negative-red: on, and pressed");
+            red->execute();
+            Check(!sheet->GetActiveCellNegativeRed(), "...and off again");
+        }
+        if (const ToolEntry* format = Entry(*spreadsheet, "sheet-format")) {
+            NumberFormat code;
+            code.category = NumberFormatCategory::Custom;
+            code.formatCode = "0.0 \"kg\"";
+            code.useFormatCode = true;
+            sheet->SetSelectionNumberFormat(code);
+            Check(format->list.items && format->list.items().size() == 7 && format->list.selected() == 6,
+                  "sheet-format: a format code reads as the custom entry, the last");
+            sheet->SetSelectionNumberFormat(NumberFormat::General());
+        }
+
+        // Rows and columns, SUM and spelling.
+        sheet->SelectCell(1, 1);
+        if (const ToolEntry* insert = Entry(*spreadsheet, "sheet-insert-row")) insert->execute();
+        Check(sheet->GetCellNumber(2, 1) == 42.0, "sheet-insert-row: 42 moves from B2 to B3");
+        if (const ToolEntry* remove = Entry(*spreadsheet, "sheet-delete-row")) remove->execute();
+        Check(sheet->GetCellNumber(1, 1) == 42.0, "sheet-delete-row: and back");
+        sheet->SelectCell(1, 1);
+        if (const ToolEntry* insert = Entry(*spreadsheet, "sheet-insert-column")) insert->execute();
+        Check(sheet->GetCellNumber(1, 2) == 42.0, "sheet-insert-column: 42 moves to C2");
+        if (const ToolEntry* remove = Entry(*spreadsheet, "sheet-delete-column")) remove->execute();
+        Check(sheet->GetCellNumber(1, 1) == 42.0, "sheet-delete-column: and back");
+        sheet->SelectCell(2, 1);
+        if (const ToolEntry* sum = Entry(*spreadsheet, "sheet-sum")) sum->execute();
+        Check(sheet->IsEditing() && sheet->GetEditBuffer() == "=SUM(B2)", "sheet-sum: the cell above is taken, " + sheet->GetEditBuffer());
+        sheet->CancelEditing();
+        const ToolEntry* dictionary = Entry(*spreadsheet, "sheet-dictionary");
+        Check(!IsOn(*spreadsheet, "sheet-spelling") && dictionary && dictionary->isEnabled && !dictionary->isEnabled() &&
+                  dictionary->list.items().empty(),
+              "sheet-spelling: off at first, no dictionary looked for");
+        sheet->SelectCell(1, 1);
         Check(!spreadsheet->GetTools().Applies(ToolContext::ChartSelected), "the Chart panel does not apply with no chart selected");
         Check(!spreadsheet->GetTools().Applies(ToolContext::PivotCell), "the Pivot panel does not apply outside a pivot table");
     } else {

@@ -351,7 +351,7 @@ private:
         {
             ToolEntry& format = w.List("sheet-format", Tr("Number format"), Tr("Number format"), P::Number);
             format.list.items = [] {
-                return std::vector<std::string>{Tr("General"), Tr("Number"), Tr("Currency"), Tr("Percent"),
+                return std::vector<std::string>{TrC("Spreadsheet", "General"), Tr("Number"), Tr("Currency"), Tr("Percent"),
                                                 Tr("Date"),    Tr("Text"),   Tr("Custom format...")};
             };
             format.list.choose = [this, sheet](int index) {
@@ -401,7 +401,7 @@ private:
         w.Button("sheet-lessdec", "", ".0-", Tr("Fewer decimal places"), P::Number,
                  Act([](auto& s) { s.AdjustSelectionDecimalPlaces(-1); })).labelOnBar = true;
         w.Toggle("sheet-negative-red", "office/negative-red.svg", Tr("Highlight negative numbers"),
-                 Tr("Highlight negative numbers: show them in red"), P::Number,
+                 Tr("Highlight negative numbers"), P::Number,
                  Act([](auto& s) { s.SetSelectionNegativeRed(!s.GetActiveCellNegativeRed()); }),
                  [sheet]() { return sheet->GetActiveCellNegativeRed(); });
 
@@ -409,13 +409,13 @@ private:
         // chart gallery; the selected chart's type and properties, and
         // deleting it | a pivot table.
         w.Tab("insert", Tr("Insert"), "office-sheet-insert");
-        w.Button("sheet-insert-row", "office/insert-row.svg", Tr("Insert rows above"), Tr("Insert as many rows as are selected above them"),
+        w.Button("sheet-insert-row", "office/insert-row.svg", Tr("Insert rows above"), Tr("Insert rows above"),
                  P::Insert, Act([](auto& s) { s.InsertSelectedRows(); }));
         w.Button("sheet-insert-column", "office/insert-column.svg", Tr("Insert columns left"),
-                 Tr("Insert as many columns as are selected left of them"), P::Insert, Act([](auto& s) { s.InsertSelectedColumns(); }));
-        w.Button("sheet-delete-row", "office/delete-row.svg", Tr("Delete rows"), Tr("Delete the selected rows"), P::Insert,
+                 Tr("Insert columns left"), P::Insert, Act([](auto& s) { s.InsertSelectedColumns(); }));
+        w.Button("sheet-delete-row", "office/delete-row.svg", Tr("Delete rows"), Tr("Delete rows"), P::Insert,
                  Act([](auto& s) { s.DeleteSelectedRows(); }));
-        w.Button("sheet-delete-column", "office/delete-column.svg", Tr("Delete columns"), Tr("Delete the selected columns"), P::Insert,
+        w.Button("sheet-delete-column", "office/delete-column.svg", Tr("Delete columns"), Tr("Delete columns"), P::Insert,
                  Act([](auto& s) { s.DeleteSelectedColumns(); }));
         w.NextGroup();
         w.Button("sheet-chart", "chart.svg", Tr("Chart"), Tr("A chart of the selected cells: every chart type, by category, drawn from them"),
@@ -467,9 +467,9 @@ private:
         w.Button("sheet-fillright", "", Tr("Fill right"), Tr("Copy the left cells across the selection (Ctrl+R)"), P::Data,
                  Act([](auto& s) { s.FillSelectionRight(); })).labelOnBar = true;
         w.NextGroup();
-        w.Button("sheet-sum", "office/sum.svg", Tr("Sum"), Tr("Sum: add up the numbers above or left of the cell, or the selected ones"),
+        w.Button("sheet-sum", "office/sum.svg", Tr("Sum"), Tr("Sum: insert the SUM function"),
                  P::Data, [this]() { FinishTextEntry(); sheet_->InsertFunction("SUM"); Sync(); });
-        w.Button("sheet-functions", "office/function.svg", Tr("Functions"), Tr("Functions: every function by category, to insert into the cell"),
+        w.Button("sheet-functions", "office/function.svg", Tr("Functions"), Tr("Functions"),
                  P::Data, [this]() { FinishTextEntry(); sheet_->OpenFunctionMenu(); });
         w.NextGroup();
         w.Button("sheet-conditional", "menu/palette.svg", Tr("Conditional formatting"),
@@ -516,12 +516,12 @@ private:
 
         w.NextGroup();
         w.Toggle("sheet-spelling", "office/spelling.svg", Tr("Check spelling"),
-                 Tr("Check spelling: underline misspelled words; right-click one for corrections"), P::Insert,
+                 Tr("Check spelling"), P::Insert,
                  [this]() { sheet_->RequestSpellCheck(!sheet_->IsSpellCheckEnabled()); Sync(); },
                  [sheet]() { return sheet->IsSpellCheckEnabled(); }).labelOnBar = true;
         {
             // Filled while checking is on: until then no dictionary is looked for.
-            ToolEntry& dictionary = w.List("sheet-dictionary", Tr("Dictionary"), Tr("The language the spelling is checked in"), P::Insert);
+            ToolEntry& dictionary = w.List("sheet-dictionary", Tr("Dictionary"), Tr("Dictionary"), P::Insert);
             dictionary.list.placeholder = Tr("Dictionary");
             dictionary.list.items = [sheet]() {
                 std::vector<std::string> names;
