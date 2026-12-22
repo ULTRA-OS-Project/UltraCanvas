@@ -241,8 +241,8 @@ bool UltraCanvasSpreadsheet::ApplySpellSuggestion(int row, int col, const SpellE
     if (!IsCheckedCell(cell)) return false;
     std::string text = cell->GetText();
     // The cell may have been changed since the menu opened.
-    if (text.compare(error.startByte, error.byteLength, error.word) != 0) return false;
     if (error.startByte + error.byteLength > text.size()) return false;
+    if (text.compare(error.startByte, error.byteLength, error.word) != 0) return false;
     text.replace(error.startByte, error.byteLength, replacement);
     SetCellValue(row, col, text);
     UpdateFormulaBar();

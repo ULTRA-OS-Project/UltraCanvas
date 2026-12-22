@@ -26,6 +26,7 @@
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <set>
 #include <utility>
 
@@ -307,15 +308,30 @@ void SpreadsheetPrintPages::RenderPage(IRenderContext* ctx, int index) {
     for (const Cell& cell : cells)
         if (cell.drawn) UltraCanvasSpreadsheet::PaintCell(ctx, sheet, cell.row, cell.col, cell.bounds, fills);
 
+    // How far a text may reach from a column of this page: the columns beside
+    // it on paper are the ones beside it in the sheet, but not where a
+    // repeated title column stands in front of the page's own.
+    auto roomBeside = [&](int col, int step) {
+        int at = indexOf(cols, col), room = 0;
+        if (at < 0) return std::numeric_limits<int>::max();   // it starts on another page
+        for (int next = at + step;; next += step) {
+            if (next < 0 || next >= static_cast<int>(cols.size())) return std::numeric_limits<int>::max();
+            for (int c = cols[static_cast<size_t>(at)] + step; c != cols[static_cast<size_t>(next)]; c += step)
+                if (!sheet.IsColumnHidden(c)) return room;
+            room += sheet.GetColumnWidth(cols[static_cast<size_t>(next)]);
+            at = next;
+        }
+    };
     std::set<std::pair<int, int>> openRight;   // (row, column): the line right of it
     std::vector<UltraCanvasSpreadsheet::CellPaintOptions> values(cells.size());
     auto reach = [&](const Cell& cell, UltraCanvasSpreadsheet::CellPaintOptions& options) {
         options.background = false;
         if (cell.merged) return;
         const auto over = UltraCanvasSpreadsheet::GetCellTextOverflow(ctx, sheet, cell.row, cell.col, cell.bounds.width);
-        options.overflowLeft = over.left;
-        options.overflowRight = over.right;
-        if (over.Any())
+        options.overflowLeft = std::min(over.left, roomBeside(cell.col, -1));
+        options.overflowRight = std::min(over.right, roomBeside(cell.col, 1));
+        const bool cut = options.overflowLeft < over.left || options.overflowRight < over.right;
+        if (over.Any() && !cut)
             for (int c = over.firstCol; c < over.lastCol; ++c) openRight.insert({cell.row, c});
     };
     for (size_t i = 0; i < cells.size(); ++i)

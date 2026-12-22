@@ -1,8 +1,10 @@
 // Tests/SpreadsheetPrintTest.cpp
 // A sheet cut into pages for print and PDF (UltraCanvasSpreadsheetPrint.h):
 // how many pages, which cells each shows, for the default paper, landscape,
-// a print area, a manual break, fit to one page wide and title rows; and that
-// the PDF holds those pages (pdfinfo counts them in a file the test writes).
+// a print area, a manual break, fit to one page wide and title rows; that a
+// text runs over the empty cells beside it, on to the next page but not out of
+// a repeated title column; and that the PDF holds those pages (pdfinfo counts
+// them in a file the test writes).
 //
 // A 100 x 15 sheet of default cells (64 x 20 px) on Letter with the default
 // margins has 511.2 x 684 pt of room: 10 columns and 45 rows at 100 %.
@@ -10,6 +12,7 @@
 // Usage: SpreadsheetPrintTest [pdf-output-path]
 // Exit code is the number of failed checks.
 
+#include "IODeviceManager/UltraCanvasIODevicePrinterRasterTarget.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetPrint.h"
 #include "UltraCanvasSpreadsheetSheet.h"
@@ -34,6 +37,57 @@ std::string Pages(SpreadsheetPrintPages& pages) {
     std::string out;
     for (int i = 0; i < pages.GetPageCount(); ++i) out += (i ? " " : "") + pages.GetPageCells(i).ToString();
     return out;
+}
+
+// The dark pixels of a page of Letter, a pixel to the point, in row `row` of
+// the default margins, from `fromX` to `toX` points.
+int InkInRow(SpreadsheetPrintPages& pages, int page, int row, double fromX, double toX) {
+    RasterPageTarget paper(612, 792, 72, 72);
+    if (!paper.IsValid()) return -1;
+    paper.BeginPage();
+    pages.RenderPage(paper.GetRenderContext(), page);
+    int ink = 0, y = 0;
+    const double top = 0.75 * 72 + row * 15.0, bottom = top + 15.0;   // 20 px rows
+    paper.ForEachRow([&](const uint8_t* rgba, int width) {
+        for (int x = 0; x < width; ++x)
+            if (y >= top && y < bottom && x >= fromX && x < toX && rgba[4 * x] < 128) ++ink;
+        ++y;
+        return true;
+    });
+    return ink;
+}
+
+void TextOverTheEdge() {
+    std::printf("\n-- a text wider than its cell --\n");
+    auto grid = std::make_shared<UltraCanvasSpreadsheet>("text", 0, 0, 900, 600);
+    SpreadsheetSheet& sheet = *grid->GetActiveSheet();
+    sheet.SetDefaultColumnWidth(64);
+    const std::string text = "A long line of text over its neighbours";
+    sheet.SetCellValue(0, 9, text);                 // J1, the last column of the first page
+    sheet.SetCellValue(1, 0, text);                 // A2, the title column
+    sheet.SetCellValue(2, 0, text);                 // A3, stopped by B3
+    sheet.SetCellValue(2, 1, std::string("x"));
+    sheet.SetCellValue(3, 14, std::string("end"));  // O4
+    const double left = 0.7 * 72, column = 48.0;    // points; 64 px columns
+    {
+        SpreadsheetPrintPages pages(sheet);
+        Check(pages.Paginate() == 2 && pages.GetPageCells(1).ToString() == "K1:O4", "two pages across [" + Pages(pages) + "]");
+        const int beside = InkInRow(pages, 0, 1, left + column + 2, left + 3 * column);
+        if (beside < 0) {
+            std::printf("  skipped: no off-screen surface in this build\n");
+            return;
+        }
+        Check(beside > 20, "A2 runs over B2 and C2 (" + std::to_string(beside) + " pixels)");
+        Check(InkInRow(pages, 0, 2, left + 2 * column + 1, left + 6 * column) == 0, "A3 stops at B3");
+        Check(InkInRow(pages, 1, 0, left, left + column) > 20, "J1 goes on over K1 on the next page");
+    }
+    {
+        SpreadsheetPrintPages pages(sheet);
+        pages.SetTitleColumns(0, 0);
+        Check(pages.Paginate() == 2 && pages.GetPageCells(1).start.col > 1, "column A repeats [" + Pages(pages) + "]");
+        Check(InkInRow(pages, 1, 1, left, left + column) > 20, "A2 is on the second page too");
+        Check(InkInRow(pages, 1, 1, left + column + 1, left + 5 * column) == 0, "and does not run over K2, which is not beside it");
+    }
 }
 
 } // namespace
@@ -124,6 +178,7 @@ int main(int argc, char** argv) {
         auto pages = CreateSpreadsheetPrintPages(*empty);
         Check(pages && pages->Paginate() == 1, "an empty sheet is one empty page");
     }
+    TextOverTheEdge();
 
     std::printf("\n%s (%d failed)\n", failures ? "FAILED" : "PASSED", failures);
     return failures;

@@ -511,7 +511,8 @@ public:
     void SetTime(int hour, int minute, int second);
     void SetCurrency(double amount, const std::string& currencyCode = "USD");
     void SetPercentage(double value);                 // 0.5 = 50%
-    void SetValueFromString(const std::string& input); // auto-detects type
+    // Auto-detects the type; decimalComma: "1.234,50" is what a person types
+    void SetValueFromString(const std::string& input, bool decimalComma = LocaleUsesDecimalComma());
 
     // Formatting
     void SetBold(bool bold = true);
