@@ -1,0 +1,36 @@
+{
+  "@language": "hi",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} फ़ोटो",
+    "other": "{n} फ़ोटो"
+  },
+  "1 selected": {
+    "one": "{n} चुना गया",
+    "other": "{n} चुने गए"
+  },
+  "1 video": {
+    "one": "{n} वीडियो",
+    "other": "{n} वीडियो"
+  },
+  "Allow access": "ऐक्सेस दें",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "UltraAlbum की सेटिंग में अनुमतियाँ के अंतर्गत फ़ोटो और वीडियो की अनुमति दें।",
+  "Ask again": "फिर से पूछें",
+  "Choose more": "और चुनें",
+  "Choose photos": "फ़ोटो चुनें",
+  "Days": "दिन",
+  "No access to your photos": "आपके फ़ोटो का ऐक्सेस नहीं है",
+  "No photos here": "यहाँ कोई फ़ोटो नहीं है",
+  "No photos yet": "अभी कोई फ़ोटो नहीं है",
+  "Only the photos you chose are shown.": "केवल आपके चुने हुए फ़ोटो दिखाए जा रहे हैं।",
+  "Open settings": "सेटिंग खोलें",
+  "Reading your photos": "आपके फ़ोटो पढ़े जा रहे हैं",
+  "See your photos here": "अपने फ़ोटो यहाँ देखें",
+  "Select": "चुनें",
+  "The photos and videos you take appear here.": "आपके लिए गए फ़ोटो और वीडियो यहाँ दिखते हैं।",
+  "This photo cannot be opened. Its file may be gone.": "यह फ़ोटो नहीं खुल सकता। हो सकता है कि इसकी फ़ाइल अब मौजूद न हो।",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum अभी इस डिवाइस के फ़ोटो नहीं पढ़ सकता।",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum को इस डिवाइस के फ़ोटो और वीडियो पढ़ने की अनुमति नहीं है, इसलिए दिखाने के लिए कुछ नहीं है।",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum इस डिवाइस के फ़ोटो और वीडियो दिखाता है। वे इसी पर रहते हैं: कुछ भी अपलोड नहीं होता।",
+  "You have not chosen any photos for UltraAlbum.": "आपने UltraAlbum के लिए कोई फ़ोटो नहीं चुना है।"
+}

@@ -28,6 +28,7 @@
 #include "ui/UltraAlbumWindow.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -356,10 +357,13 @@ int main() {
         return 0;
     }
     TestApplication app;
-    if (!app.Initialize("UltraAlbumWindowTest")) {
+    if (!app.Initialize("UltraAlbum")) {
         std::cerr << "FAIL: the application would not initialise" << std::endl;
         return 1;
     }
+    // The checks read the English texts; the pictures are in the language of
+    // whoever takes them.
+    if (!std::getenv("ULTRAALBUM_TEST_SHOTS")) UltraLocalisation::SetLanguage("en");
     app.SetThemePolicy(ThemePolicy::Own);
     UltraCanvasUIElement::SetFollowThemeByDefault(true);
     app.SetThemeProvider(UltraAlbum::ThemeFor);

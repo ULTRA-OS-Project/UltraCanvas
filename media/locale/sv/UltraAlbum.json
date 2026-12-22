@@ -1,0 +1,36 @@
+{
+  "@language": "sv",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} bild",
+    "other": "{n} bilder"
+  },
+  "1 selected": {
+    "one": "{n} markerad",
+    "other": "{n} markerade"
+  },
+  "1 video": {
+    "one": "{n} video",
+    "other": "{n} videor"
+  },
+  "Allow access": "Tillåt åtkomst",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Tillåt bilder och videor under Behörigheter i inställningarna för UltraAlbum.",
+  "Ask again": "Fråga igen",
+  "Choose more": "Välj fler",
+  "Choose photos": "Välj bilder",
+  "Days": "Dagar",
+  "No access to your photos": "Ingen åtkomst till dina bilder",
+  "No photos here": "Inga bilder här",
+  "No photos yet": "Inga bilder än",
+  "Only the photos you chose are shown.": "Bara de bilder du har valt visas.",
+  "Open settings": "Öppna inställningar",
+  "Reading your photos": "Läser dina bilder",
+  "See your photos here": "Se dina bilder här",
+  "Select": "Markera",
+  "The photos and videos you take appear here.": "Bilderna och videorna du tar visas här.",
+  "This photo cannot be opened. Its file may be gone.": "Bilden kan inte öppnas. Filen kanske inte finns kvar.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum kan ännu inte läsa bilderna på den här enheten.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum får inte läsa bilderna och videorna på den här enheten, så det finns inget att visa.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum visar bilderna och videorna på den här enheten. De stannar på den: inget laddas upp.",
+  "You have not chosen any photos for UltraAlbum.": "Du har inte valt några bilder för UltraAlbum."
+}

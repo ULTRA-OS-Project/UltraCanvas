@@ -1,0 +1,33 @@
+{
+  "@language": "ko",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "other": "사진 {n}장"
+  },
+  "1 selected": {
+    "other": "{n}개 선택됨"
+  },
+  "1 video": {
+    "other": "동영상 {n}개"
+  },
+  "Allow access": "액세스 허용",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "UltraAlbum 설정의 권한에서 사진과 동영상을 허용하세요.",
+  "Ask again": "다시 묻기",
+  "Choose more": "더 선택",
+  "Choose photos": "사진 선택",
+  "Days": "일",
+  "No access to your photos": "사진에 액세스할 수 없음",
+  "No photos here": "여기에 사진이 없음",
+  "No photos yet": "아직 사진이 없음",
+  "Only the photos you chose are shown.": "선택한 사진만 표시됩니다.",
+  "Open settings": "설정 열기",
+  "Reading your photos": "사진을 읽는 중",
+  "See your photos here": "여기에서 사진을 보세요",
+  "Select": "선택",
+  "The photos and videos you take appear here.": "촬영한 사진과 동영상이 여기에 표시됩니다.",
+  "This photo cannot be opened. Its file may be gone.": "이 사진을 열 수 없습니다. 파일이 없어졌을 수 있습니다.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum은 아직 이 기기의 사진을 읽을 수 없습니다.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum에 이 기기의 사진과 동영상을 읽을 권한이 없어 표시할 항목이 없습니다.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum은 이 기기의 사진과 동영상을 보여 줍니다. 모두 기기에 그대로 남으며 아무것도 업로드되지 않습니다.",
+  "You have not chosen any photos for UltraAlbum.": "UltraAlbum에 사용할 사진을 선택하지 않았습니다."
+}

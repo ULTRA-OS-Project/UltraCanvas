@@ -1,0 +1,39 @@
+{
+  "@language": "ro",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} fotografie",
+    "few": "{n} fotografii",
+    "other": "{n} de fotografii"
+  },
+  "1 selected": {
+    "one": "{n} selectată",
+    "few": "{n} selectate",
+    "other": "{n} selectate"
+  },
+  "1 video": {
+    "one": "{n} videoclip",
+    "few": "{n} videoclipuri",
+    "other": "{n} de videoclipuri"
+  },
+  "Allow access": "Permite accesul",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Permiteți fotografiile și videoclipurile la Permisiuni, în setările UltraAlbum.",
+  "Ask again": "Întreabă din nou",
+  "Choose more": "Alege mai multe",
+  "Choose photos": "Alege fotografii",
+  "Days": "Zile",
+  "No access to your photos": "Fără acces la fotografiile dvs.",
+  "No photos here": "Nicio fotografie aici",
+  "No photos yet": "Încă nicio fotografie",
+  "Only the photos you chose are shown.": "Sunt afișate doar fotografiile pe care le-ați ales.",
+  "Open settings": "Deschide setările",
+  "Reading your photos": "Se citesc fotografiile dvs.",
+  "See your photos here": "Vedeți aici fotografiile dvs.",
+  "Select": "Selectează",
+  "The photos and videos you take appear here.": "Fotografiile și videoclipurile pe care le faceți apar aici.",
+  "This photo cannot be opened. Its file may be gone.": "Această fotografie nu poate fi deschisă. Este posibil ca fișierul ei să nu mai existe.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum nu poate citi încă fotografiile de pe acest dispozitiv.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum nu are voie să citească fotografiile și videoclipurile de pe acest dispozitiv, așa că nu este nimic de afișat.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum afișează fotografiile și videoclipurile de pe acest dispozitiv. Ele rămân pe el: nu se încarcă nimic.",
+  "You have not chosen any photos for UltraAlbum.": "Nu ați ales nicio fotografie pentru UltraAlbum."
+}

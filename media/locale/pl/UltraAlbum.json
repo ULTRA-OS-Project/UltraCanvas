@@ -1,0 +1,39 @@
+{
+  "@language": "pl",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} zdjęcie",
+    "few": "{n} zdjęcia",
+    "many": "{n} zdjęć"
+  },
+  "1 selected": {
+    "one": "Zaznaczono {n}",
+    "few": "Zaznaczono {n}",
+    "many": "Zaznaczono {n}"
+  },
+  "1 video": {
+    "one": "{n} film",
+    "few": "{n} filmy",
+    "many": "{n} filmów"
+  },
+  "Allow access": "Zezwól na dostęp",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Zezwól na zdjęcia i filmy w sekcji Uprawnienia w ustawieniach UltraAlbum.",
+  "Ask again": "Zapytaj ponownie",
+  "Choose more": "Wybierz więcej",
+  "Choose photos": "Wybierz zdjęcia",
+  "Days": "Dni",
+  "No access to your photos": "Brak dostępu do zdjęć",
+  "No photos here": "Tu nie ma zdjęć",
+  "No photos yet": "Nie ma jeszcze zdjęć",
+  "Only the photos you chose are shown.": "Widoczne są tylko wybrane przez Ciebie zdjęcia.",
+  "Open settings": "Otwórz ustawienia",
+  "Reading your photos": "Odczytywanie zdjęć",
+  "See your photos here": "Oglądaj tu swoje zdjęcia",
+  "Select": "Zaznacz",
+  "The photos and videos you take appear here.": "Tutaj pojawią się zrobione zdjęcia i nagrane filmy.",
+  "This photo cannot be opened. Its file may be gone.": "Nie można otworzyć tego zdjęcia. Jego plik mógł zniknąć.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum nie potrafi jeszcze odczytać zdjęć z tego urządzenia.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum nie ma zgody na odczyt zdjęć i filmów na tym urządzeniu, więc nie ma czego pokazać.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum pokazuje zdjęcia i filmy z tego urządzenia. Pozostają na nim: nic nie jest wysyłane.",
+  "You have not chosen any photos for UltraAlbum.": "Nie wybrano żadnych zdjęć dla UltraAlbum."
+}

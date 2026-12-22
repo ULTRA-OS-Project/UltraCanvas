@@ -11,9 +11,11 @@
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasPhotoLibrary.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -242,6 +244,10 @@ static void TestTrim(const fs::path& root) {
 }
 
 int main() {
+#ifndef _WIN32
+    setenv("LC_ALL", "C", 1);   // the order of a date is the system's, whatever the language
+#endif
+    UltraCanvas::UltraLocalisation::SetLanguage("en");   // the headers are checked in English
     const fs::path root = fs::temp_directory_path() /
         ("ultraalbum-tests-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(root);

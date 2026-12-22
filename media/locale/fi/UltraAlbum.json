@@ -1,0 +1,36 @@
+{
+  "@language": "fi",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} kuva",
+    "other": "{n} kuvaa"
+  },
+  "1 selected": {
+    "one": "{n} valittu",
+    "other": "{n} valittu"
+  },
+  "1 video": {
+    "one": "{n} video",
+    "other": "{n} videota"
+  },
+  "Allow access": "Salli käyttö",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Salli kuvat ja videot UltraAlbumin asetusten kohdassa Käyttöoikeudet.",
+  "Ask again": "Kysy uudelleen",
+  "Choose more": "Valitse lisää",
+  "Choose photos": "Valitse kuvia",
+  "Days": "Päivät",
+  "No access to your photos": "Ei pääsyä kuviisi",
+  "No photos here": "Täällä ei ole kuvia",
+  "No photos yet": "Ei vielä kuvia",
+  "Only the photos you chose are shown.": "Vain valitsemasi kuvat näytetään.",
+  "Open settings": "Avaa asetukset",
+  "Reading your photos": "Luetaan kuviasi",
+  "See your photos here": "Katso kuviasi täällä",
+  "Select": "Valitse",
+  "The photos and videos you take appear here.": "Ottamasi kuvat ja videot näkyvät täällä.",
+  "This photo cannot be opened. Its file may be gone.": "Kuvaa ei voi avata. Sen tiedosto on ehkä poistunut.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum ei osaa vielä lukea tämän laitteen kuvia.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum ei saa lukea tämän laitteen kuvia ja videoita, joten näytettävää ei ole.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum näyttää tämän laitteen kuvat ja videot. Ne pysyvät laitteessa: mitään ei lähetetä.",
+  "You have not chosen any photos for UltraAlbum.": "Et ole valinnut kuvia UltraAlbumille."
+}

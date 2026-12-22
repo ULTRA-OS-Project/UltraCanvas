@@ -1,0 +1,33 @@
+{
+  "@language": "id",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "other": "{n} foto"
+  },
+  "1 selected": {
+    "other": "{n} dipilih"
+  },
+  "1 video": {
+    "other": "{n} video"
+  },
+  "Allow access": "Izinkan akses",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Izinkan foto dan video di bagian Izin pada setelan UltraAlbum.",
+  "Ask again": "Tanya lagi",
+  "Choose more": "Pilih lagi",
+  "Choose photos": "Pilih foto",
+  "Days": "Hari",
+  "No access to your photos": "Tidak ada akses ke foto Anda",
+  "No photos here": "Tidak ada foto di sini",
+  "No photos yet": "Belum ada foto",
+  "Only the photos you chose are shown.": "Hanya foto yang Anda pilih yang ditampilkan.",
+  "Open settings": "Buka setelan",
+  "Reading your photos": "Membaca foto Anda",
+  "See your photos here": "Lihat foto Anda di sini",
+  "Select": "Pilih",
+  "The photos and videos you take appear here.": "Foto dan video yang Anda ambil muncul di sini.",
+  "This photo cannot be opened. Its file may be gone.": "Foto ini tidak dapat dibuka. Filenya mungkin sudah tidak ada.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum belum dapat membaca foto di perangkat ini.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum tidak diizinkan membaca foto dan video di perangkat ini, jadi tidak ada yang dapat ditampilkan.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum menampilkan foto dan video di perangkat ini. Semuanya tetap di sini: tidak ada yang diunggah.",
+  "You have not chosen any photos for UltraAlbum.": "Anda belum memilih foto untuk UltraAlbum."
+}
