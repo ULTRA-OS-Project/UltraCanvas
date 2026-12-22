@@ -1,7 +1,7 @@
 // OS/iOS/UltraCanvasiOSApplication.mm
 // iOS platform implementation for UltraCanvas Framework.
 // Version: 1.9.0 - Apple's edit menu for a text field: ShowEditMenuNative, and the commands it runs on the
-//                  focused element (RunEditCommand)
+//                  focused element (RunEditCommand); the keyboard stays while text is selected in a field
 // Version: 1.8.0 - the windows are a stack (UltraCanvasScreenWindowStack): the top one presents and takes
 //                  the fingers, the pointer and the keys; a press stays with the window it began in; the
 //                  view's size and the background reach every window; the destructor destroys the windows
@@ -158,8 +158,12 @@ namespace UltraCanvas {
 
     void UltraCanvasiOSApplication::CollectAndProcessNativeEvents() {
         // Text editing stopped last turn and nothing claimed the caret since:
-        // lower the keyboard now.
-        if (pendingKeyboardHide) {
+        // lower the keyboard now. Not while the focused element still is an
+        // editable text: a field hides its caret while text is selected in
+        // it (a text area, while the caret is scrolled out of sight), and
+        // without the keyboard the view is no editor, so Apple's edit menu
+        // could not open on the selection. It goes when the focus does.
+        if (pendingKeyboardHide && !FocusedTextIsEditable()) {
             pendingKeyboardHide = false;
             SetiOSKeyboardWanted(false);
         }
@@ -720,6 +724,11 @@ namespace UltraCanvas {
         editMenuWanted = true;
         editMenuDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
         return true;
+    }
+
+    bool UltraCanvasiOSApplication::FocusedTextIsEditable() {
+        UltraCanvasUIElement* focused = GetFocusedElement();
+        return focused && GetEditCommands(*focused).paste;
     }
 
     bool UltraCanvasiOSApplication::CanRunEditCommand(UCKeys key) {

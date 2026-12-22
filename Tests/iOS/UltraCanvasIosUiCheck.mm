@@ -316,7 +316,11 @@ void RunUiChecks(const CheckFn& check, const SkipFn& skip) {
     {
         auto can = [&](SEL action) { return [root canPerformAction:action withSender:nil] == YES; };
         text->SetSelection(0, 5);
-        Pump(app, 0.1);
+        Pump(app, 0.3);
+        // The field hides its caret now, which once lowered the keyboard -
+        // and with it went the menu, which only the keyboard's editor has.
+        check(root.isFirstResponder, "UI: the keyboard stays while text is selected",
+              root.isFirstResponder ? "" : "the view is no longer first responder");
         const Rect2Df bounds = text->GetBoundsInWindow();
         const float x = bounds.x + 20.0f, y = bounds.y + bounds.height / 2.0f;
         const double now = CACurrentMediaTime();
@@ -324,7 +328,7 @@ void RunUiChecks(const CheckFn& check, const SkipFn& skip) {
         Pump(app, 0.8);
         app.HandleTouch(2, 0, x, y, 1.0f, 0, now + 0.8);
         Pump(app, 0.3);
-        check(text->GetSelectedText() == "Hello" && !window->GetActivePopupElement(),
+        check(text->GetSelectedText() == "Hello" && root.isFirstResponder && !window->GetActivePopupElement(),
               "UI: a finger resting on the selection keeps it, and Apple's menu is asked for",
               "\"" + text->GetSelectedText() + "\"" +
                   (window->GetActivePopupElement() ? ", the framework's menu opened" : ""));

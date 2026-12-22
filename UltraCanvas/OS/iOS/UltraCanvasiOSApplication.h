@@ -221,8 +221,11 @@ namespace UltraCanvas {
     private:
         // Caret-driven software keyboard: a widget claiming the caret shows
         // it; a release hides it on the next loop turn, so focus moving
-        // between two text fields does not flicker it (the Android rule).
+        // between two text fields does not flicker it (the Android rule). It
+        // stays up while the focused element is an editable text all the same:
+        // a field hides its caret while text is selected in it.
         void OnTextEditingChanged(bool active);
+        bool FocusedTextIsEditable();
         bool pendingKeyboardHide = false;
         // Input reached the focused element this turn: once the turn has
         // processed it, the keyboard's copy of the text is compared with the

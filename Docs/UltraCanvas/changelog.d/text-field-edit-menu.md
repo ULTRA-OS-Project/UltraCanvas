@@ -10,6 +10,8 @@
   - **On iOS it is Apple's own edit menu**, so pasting text copied in another
     app does not ask *Allow Paste* first. On an iPad's keyboard Cmd+X, Cmd+C,
     Cmd+V and Cmd+A work in a field; they did nothing before.
+  - On iOS the keyboard no longer goes down when text is selected in a
+    single-line field.
   - A finger resting on the selected text no longer drops the selection; a tap
     on it still does. The tremor of a resting finger selects nothing.
   - A finger that rested on a field at the bottom of the screen got no menu
