@@ -1923,12 +1923,12 @@ void TestProfilePictureDelivery(const std::string& relayUrl, const fs::path& bas
     std::printf("  profile picture delivery: replaced, on a chat handed back, past a recipient the relay refuses, "
                 "asked for again when lost, kept with the data (a file too)\n");
 }
-#endif
 
 // When Hans was last online, as Gina is told it: not while he is online, from
 // the relay once he is gone, nothing once he keeps it to himself - at once,
 // not at her next start - and again after he shares it again. And what
 // changed while Gina was away is told when she is back.
+// (POSIX only, as the end-to-end test that calls it.)
 void TestLastSeen(const std::string& relayUrl, const fs::path& base, const ProviderTimings& timings) {
     const auto nowMs = []() {
         return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -2007,6 +2007,7 @@ void TestLastSeen(const std::string& relayUrl, const fs::path& base, const Provi
     gina.provider->Shutdown();
     std::printf("  last online: told once gone, hidden and shown again, told after being away\n");
 }
+#endif
 
 void TestEndToEnd() {
 #if defined(_WIN32)
