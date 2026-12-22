@@ -542,7 +542,8 @@ private:
             borders.isEnabled = [edit]() { return edit->IsCaretInTable() && !edit->IsReadOnly(); };
             borders.addToBar = [this](UltraCanvasToolbar& bar) -> std::shared_ptr<UltraCanvasUIElement> {
                 barTableBox_ = MakeTableBox("doc-table-format-popup");
-                auto button = AddTool(bar, "doc-table-format", Tr("Borders"), "table/borders-all.svg",
+                // An icon: with a caption the tab's tools do not fit at 1280 px.
+                auto button = AddTool(bar, "doc-table-format", std::string(), "table/borders-all.svg",
                                       Tr("Borders: a design for the table, its header row, the lines and the background of its cells"), nullptr);
                 // The button raw: the click that runs this is the button's own.
                 button->onClick = [box = barTableBox_, anchor = button.get()]() { box->Toggle(*anchor); };

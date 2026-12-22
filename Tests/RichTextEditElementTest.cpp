@@ -3801,6 +3801,133 @@ int main() {
         window->RemoveChild(heading);
     }
 
+    // ===== THE LINES OF A TABLE =====
+    std::cerr << "\n--- Column lines dragged ---" << std::endl;
+    {
+        auto tables = std::make_shared<UltraCanvasRichTextEdit>("TableLines", 0, 0, 600, 300);
+        window->AddChild(tables);
+        auto frame = [&]() { window->UpdateAndRender(); window->UpdateAndRender(); };
+        auto fresh = [&]() {
+            auto doc = std::make_shared<UCRichDocument>();
+            doc->blocks.resize(1);
+            tables->SetDocument(doc);
+            tables->InsertTable(3, 3, *FindRichTableDesign("grid"));
+            tables->GetEditor().ClearUndoHistory();
+            frame();
+        };
+        fresh();
+        int table = -1, line = -1;
+        // Where a column line is, seen from the element, at the first row's height.
+        const float rowY = tables->GetCaretRectForTest().y + 6.0f;
+        auto xOf = [&](int wanted) {
+            for (int x = 0; x < 600; ++x) {
+                int block = -1, at = -1;
+                if (tables->GetColumnLineAt(Point2Df(static_cast<float>(x), rowY), block, at) && at == wanted) return x + 3;
+            }
+            return -1;
+        };
+        auto widths = [&]() { return tables->GetLaidOutColumnWidths(0); };
+        auto total = [&]() { float sum = 0.0f; for (float w : widths()) sum += w; return sum; };
+        const std::vector<float> before = widths();
+        TEST("Three columns laid out alike", before.size() == 3 && std::abs(before[0] - before[1]) < 1.0f);
+        const int first = xOf(1), second = xOf(2), edge = xOf(3);
+        TEST("The lines between the columns and the right edge can be dragged, the left edge cannot",
+             first > 0 && second > first && edge > second && xOf(0) == -1);
+        TEST("Beside a line there is none", !tables->GetColumnLineAt(Point2Df(first + 20.0f, rowY), table, line));
+
+        // The pointer over a line says so, and over the text again not.
+        tables->OnEvent(MouseEvent(UCEventType::MouseMove, static_cast<float>(first), rowY));
+        TEST("Over a line the pointer is a left-right arrow", tables->GetMouseCursor() == UCMouseCursor::SizeWE);
+        tables->OnEvent(MouseEvent(UCEventType::MouseMove, first + 40.0f, rowY));
+        TEST("Off it, a text pointer", tables->GetMouseCursor() == UCMouseCursor::Text);
+
+        const RichDocPosition caret = tables->GetEditor().GetCaret();
+        auto press = [&](int x) { tables->OnEvent(MouseEvent(UCEventType::MouseDown, static_cast<float>(x), rowY)); };
+        auto move = [&](int x) { tables->OnEvent(MouseEvent(UCEventType::MouseMove, static_cast<float>(x), rowY)); frame(); };
+        auto release = [&](int x) { tables->OnEvent(MouseEvent(UCEventType::MouseUp, static_cast<float>(x), rowY)); frame(); };
+        press(first);
+        move(first + 40);
+        TEST("While it is dragged the columns follow, the document waits",
+             std::abs(widths()[0] - before[0] - 30.0f) < 1.0f && !tables->CanUndo());
+        release(first + 40);
+        TEST("Dragged 40 px: the first column is 30 pt wider, the second as much narrower, the third as it was",
+             std::abs(widths()[0] - before[0] - 30.0f) < 1.0f && std::abs(widths()[1] - before[1] + 30.0f) < 1.0f
+                 && std::abs(widths()[2] - before[2]) < 1.0f);
+        TEST("The caret stayed where it was", tables->GetEditor().GetCaret() == caret && !tables->HasSelection());
+        TEST("The table is as wide as the text still", tables->GetEditor().GetBlock(0).tableWidthPt == 0.0f);
+        TEST("One undo step", tables->Undo() && !tables->CanUndo());
+        frame();
+        TEST("... and the columns are alike again", std::abs(widths()[0] - before[0]) < 1.0f);
+
+        // Escape takes a drag back; a press without a move changes nothing.
+        press(first);
+        move(first + 60);
+        tables->OnEvent(KeyEvent(UCKeys::Escape));
+        frame();
+        TEST("Escape: the widths are what they were", std::abs(widths()[0] - before[0]) < 1.0f && !tables->CanUndo());
+        release(first + 60);
+        press(first);
+        release(first);
+        TEST("Pressed and let go: nothing changed", !tables->CanUndo());
+
+        // No column is dragged away.
+        press(first);
+        move(first - 500);
+        release(first - 500);
+        TEST("A column keeps a least width", widths()[0] > 8.0f && widths()[0] < 20.0f && std::abs(total() - 3.0f * before[0]) < 2.0f);
+        tables->Undo();
+        frame();
+
+        // The right edge: the last column and the table.
+        press(edge);
+        move(edge - 100);
+        release(edge - 100);
+        TEST("The right edge dragged 100 px in: the last column and the table are 75 pt narrower",
+             std::abs(widths()[2] - before[2] + 75.0f) < 1.0f && std::abs(widths()[0] - before[0]) < 1.0f
+                 && std::abs(tables->GetEditor().GetBlock(0).tableWidthPt - (3.0f * before[0] - 75.0f)) < 1.5f);
+        const int narrowEdge = xOf(3);
+        press(narrowEdge);
+        move(narrowEdge + 300);
+        release(narrowEdge + 300);
+        TEST("Dragged far out it ends at the text's edge, as wide as the text again",
+             std::abs(total() - 3.0f * before[0]) < 1.5f && tables->GetEditor().GetBlock(0).tableWidthPt == 0.0f);
+
+        // A merged cell has no line inside it.
+        fresh();
+        TEST("Two cells of the first row merged", tables->GetEditor().SelectCellRange(0, 0, 0, 0, 1) && tables->MergeSelectedCells());
+        frame();
+        TEST("Over the merged cell's middle there is no line", xOf(1) == -1 && xOf(2) == second);
+
+        // A read-only view drags nothing.
+        tables->SetReadOnly(true);
+        TEST("Read-only: no line to drag", [&]() {
+            press(second);
+            move(second + 40);
+            release(second + 40);
+            return std::abs(widths()[2] - before[2]) < 1.0f;
+        }());
+        tables->SetReadOnly(false);
+
+        // The rows abut: a row's height is all there is between two carets.
+        auto plain = std::make_shared<UCRichDocument>();
+        plain->blocks.resize(1);
+        tables->SetDocument(plain);
+        tables->InsertTable(3, 1);
+        frame();
+        const float gridHeight = tables->GetContentHeight();
+        tables->GetEditor().SetCaret(RichDocPosition(0, 0, 0, 0));
+        frame();
+        const float row0 = tables->GetCaretRectForTest().y;
+        tables->GetEditor().SetCaret(RichDocPosition(0, 1, 0, 0));
+        frame();
+        const float row1 = tables->GetCaretRectForTest().y;
+        tables->GetEditor().SetCaret(RichDocPosition(0, 2, 0, 0));
+        frame();
+        const float row2 = tables->GetCaretRectForTest().y;
+        TEST("The view's own grid: its rows are alike", std::abs((row1 - row0) - (row2 - row1)) < 0.5f && gridHeight > 0.0f);
+        window->RemoveChild(tables);
+    }
+
     std::cerr << "\n========================================" << std::endl;
     std::cerr << "   " << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
     std::cerr << "========================================" << std::endl;

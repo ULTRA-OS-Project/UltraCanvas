@@ -130,7 +130,6 @@
   "Choose the private key file that signs in at the SSH server.": "選擇用來登入 SSH 伺服器的私密金鑰檔案。",
   "Close this tab": "關閉此分頁",
   "Collation": "定序",
-  "Column": "欄位",
   "Column types": "欄位型別",
   "Column {0} of {1}": "{1} 的欄位 {0}",
   "columns only {0} has are left as they are": "只有 {0} 才有的欄位維持不變",

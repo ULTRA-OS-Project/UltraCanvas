@@ -132,7 +132,6 @@
   "Choose the private key file that signs in at the SSH server.": "SSH sunucusunda oturum açmayı sağlayan özel anahtar dosyasını seçin.",
   "Close this tab": "Bu sekmeyi kapat",
   "Collation": "Harmanlama",
-  "Column": "Sütun",
   "Column types": "Sütun türleri",
   "Column {0} of {1}": "{1} içindeki {0} sütunu",
   "columns only {0} has are left as they are": "yalnızca {0} içinde bulunan sütunlar olduğu gibi bırakılır",

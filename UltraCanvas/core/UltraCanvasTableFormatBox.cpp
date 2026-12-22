@@ -137,7 +137,7 @@ namespace UltraCanvas {
         if (designId == "grid") return Tr("Grid");
         if (designId == "none") return Tr("Invisible lines");
         if (designId == "frame") return Tr("Frame only");
-        if (designId == "rows") return Tr("Lines between rows");
+        if (designId == "rows") return Tr("Lines between the rows");
         if (designId == "header") return Tr("Grid with a header row");
         if (designId == "threelines") return Tr("Three lines");
         if (designId == "bands") return Tr("Shaded rows");
@@ -172,9 +172,9 @@ namespace UltraCanvas {
 
         // What the rest is for.
         auto choice = PlainColumn(id + ".scope-row", 2.0f);
-        choice->AddChild(CreateFormCaption(id + ".scope-caption", Tr("Borders and background of")));
+        choice->AddChild(CreateFormCaption(id + ".scope-caption", Tr("Borders and background")));
         scopeChoice = std::make_shared<UltraCanvasSegmentedControl>(id + ".scope", 0.0f, kRowHeight);
-        scopeChoice->SetAccessibleName(Tr("Borders and background of"));
+        scopeChoice->SetAccessibleName(Tr("Borders and background"));
         // Four words of any language side by side in a narrow panel.
         SegmentedControlStyle narrow = scopeChoice->GetStyle();
         narrow.paddingHorizontal = 4;

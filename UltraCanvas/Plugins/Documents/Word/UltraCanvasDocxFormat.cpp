@@ -2,6 +2,8 @@
 // Word 2007+ (.docx, OOXML WordprocessingML) reader and writer for
 // UCRichDocument. DOCX is an OPC ZIP package: [Content_Types].xml, _rels
 // relationship parts, word/document.xml plus styles/numbering/media parts.
+// Version: 1.22.0 - a table over the whole text column is written as one (w:tblW 100 %), its grid as wide as the
+//                   page's text, not 6.25 in; the header row of a table with lines of its own is as its cells say
 // Version: 1.21.0 - a regular word in a heading (notBold) is written as w:b w:val="0" and read back so
 // Version: 1.20.2 - a cell shaded in a table on the view's own grid keeps its fill (w:shd)
 // Version: 1.20.1 - a picture alone in its paragraph keeps the paragraph's indents, alignment and spacing,
@@ -4700,8 +4702,12 @@ private:
             xml << "<w:tblW w:w=\"" << Twips(block.tableWidthPt) << "\" w:type=\"dxa\"/>";
         } else if (block.tableWidthPercent > 0.0f) {
             xml << "<w:tblW w:w=\"" << std::to_string(std::lround(block.tableWidthPercent * 50.0f)) << "\" w:type=\"pct\"/>";
-        } else {
+        } else if (block.tableAutoFit) {
             xml << "<w:tblW w:w=\"0\" w:type=\"auto\"/>";
+        } else {
+            // The whole text column, which "auto" is not: Word draws that as
+            // wide as the grid columns, or the words in them.
+            xml << "<w:tblW w:w=\"5000\" w:type=\"pct\"/>";
         }
         if (block.tableAlign == RichTextAlign::Center) xml << "<w:jc w:val=\"center\"/>";
         else if (block.tableAlign == RichTextAlign::Right) xml << "<w:jc w:val=\"right\"/>";
@@ -4713,16 +4719,19 @@ private:
         xml << "</w:tblBorders>";
         if (!block.tableAutoFit) xml << "<w:tblLayout w:type=\"fixed\"/>";
         xml << "</w:tblPr><w:tblGrid>";
-        // Known proportions become twips across the table's width (9000 twips,
-        // 6.25in, when it has none of its own).
+        // Known proportions become twips across the table's width: its own,
+        // its share of the page's text column, or that column. Columns of a
+        // fixed layout with none known are alike, as the view draws them.
         const std::vector<float>& widths = block.tableColumnWidths;
         float totalWidth = 0.0f;
         for (float w : widths) totalWidth += std::max(0.0f, w);
         const bool widthsKnown = widths.size() == columnCount && totalWidth > 0.0f;
+        const float tableTwips = block.tableWidthPt > 0.0f ? block.tableWidthPt * 20.0f
+                               : TextColumnTwips() * (block.tableWidthPercent > 0.0f ? block.tableWidthPercent / 100.0f : 1.0f);
         for (size_t c = 0; c < columnCount; ++c) {
-            if (widthsKnown) {
-                const float tableTwips = block.tableWidthPt > 0.0f ? block.tableWidthPt * 20.0f : 9000.0f;
-                const long twips = std::max(1L, std::lround(tableTwips * widths[c] / totalWidth));
+            if (widthsKnown || !block.tableAutoFit) {
+                const float share = widthsKnown ? widths[c] / totalWidth : 1.0f / static_cast<float>(columnCount);
+                const long twips = std::max(1L, std::lround(tableTwips * share));
                 xml << "<w:gridCol w:w=\"" << std::to_string(twips) << "\"/>";
             } else {
                 xml << "<w:gridCol/>";
@@ -4782,7 +4791,9 @@ private:
                 }
                 xml << "</w:tcPr>";
                 std::vector<RichTextRun> runs = cell.runs;
-                if (row.header) {
+                // The view's own header row is bold; a table with lines of
+                // its own has the header its cells say.
+                if (row.header && !block.tableBordersFromDocument) {
                     for (auto& run : runs) run.bold = true;
                 }
                 paragraphBase_ = ParagraphBase(RichDocBlock{});     // a cell's paragraph is Normal
@@ -5013,6 +5024,13 @@ private:
         part(pages.footer, "footer", "default", anyFooter);
         if (titlePage) part(first.footer, "footer", "first", anyFooter);
         return refs.str();
+    }
+
+    // The width of the page's text, in twips (PageGeometryXml's defaults).
+    float TextColumnTwips() const {
+        const RichPageSetup& page = doc_->page;
+        if (!page.HasPage()) return 11906.0f - 2.0f * 1134.0f;
+        return std::max(20.0f, (page.widthPt - page.marginLeftPt - page.marginRightPt) * 20.0f);
     }
 
     // The page size and margins, Word's defaults (A4, 2 cm margins) where

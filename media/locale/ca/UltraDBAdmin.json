@@ -132,7 +132,6 @@
   "Choose the private key file that signs in at the SSH server.": "Trieu el fitxer de clau privada amb què s'inicia la sessió al servidor SSH.",
   "Close this tab": "Tanca aquesta pestanya",
   "Collation": "Col·lació",
-  "Column": "Columna",
   "Column types": "Tipus de columna",
   "Column {0} of {1}": "Columna {0} de {1}",
   "columns only {0} has are left as they are": "les columnes que només té {0} es deixen com estan",

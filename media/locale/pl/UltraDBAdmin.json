@@ -134,7 +134,6 @@
   "Choose the private key file that signs in at the SSH server.": "Wybierz plik klucza prywatnego służący do logowania na serwerze SSH.",
   "Close this tab": "Zamknij tę kartę",
   "Collation": "Porównywanie",
-  "Column": "Kolumna",
   "Column types": "Typy kolumn",
   "Column {0} of {1}": "Kolumna {0} z {1}",
   "columns only {0} has are left as they are": "kolumny, które ma tylko {0}, pozostają bez zmian",

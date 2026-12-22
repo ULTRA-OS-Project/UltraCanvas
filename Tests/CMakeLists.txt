@@ -6158,6 +6158,25 @@ add_test(NAME TableSizePickerTest COMMAND TableSizePickerTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: TableSizePickerTest")
 
+# ===== TABLE FORMAT BOX TEST =====
+# UltraCanvasTableFormatBox: the box of table designs, cell borders and
+# backgrounds - its buttons over a table in a window, and as a popup under a
+# button. Skips without a display (fails with
+# ULTRACANVAS_TEST_DISPLAY_REQUIRED).
+message(STATUS "  Building TableFormatBoxTest...")
+add_executable(TableFormatBoxTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/TableFormatBoxTest.cpp
+)
+target_include_directories(TableFormatBoxTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(TableFormatBoxTest PRIVATE cxx_std_20)
+target_link_libraries(TableFormatBoxTest PRIVATE UltraCanvas)
+set_target_properties(TableFormatBoxTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME TableFormatBoxTest COMMAND TableFormatBoxTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: TableFormatBoxTest")
+
 # VectorEdit::SnapToPixels: shapes onto the pixel grid of an icon's size -
 # whole-pixel line widths, odd widths on pixel centres, even widths and
 # fills on pixel edges, paths made absolute with their control points

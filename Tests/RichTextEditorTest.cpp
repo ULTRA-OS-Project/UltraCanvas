@@ -2163,6 +2163,236 @@ static void TestBoldInHeading() {
     CHECK_EQ(Runs(ed, 1), std::string("[plain{}]"));
 }
 
+// ===== THE LINES ROUND AND BETWEEN CELLS =====
+// Which sides of a cell are drawn: "tblr", a '-' for each that is not.
+static std::string Sides(const UCRichDocumentEditor& ed, int table, int row, int column) {
+    const RichTableCell& cell = ed.GetBlock(table).tableRows[static_cast<size_t>(row)].cells[static_cast<size_t>(column)];
+    return std::string(cell.borderTop.IsVisible() ? "t" : "-") + (cell.borderBottom.IsVisible() ? "b" : "-")
+         + (cell.borderLeft.IsVisible() ? "l" : "-") + (cell.borderRight.IsVisible() ? "r" : "-");
+}
+
+static void TestCellBorders() {
+    std::cout << "\n--- Cell borders ---\n";
+
+    UCRichDocumentEditor ed(MakeDocument({"intro"}));
+    const RichTableDesign* none = FindRichTableDesign("none");
+    CHECK(none != nullptr);
+    if (!none) return;
+    const int table = ed.InsertTable(3, 3, *none);
+    ed.ClearUndoHistory();
+    CHECK_EQ(Sides(ed, table, 1, 1), std::string("----"));
+    RichCellBorderState state;
+    ed.SetCaret(RichDocPosition(table, 1, 1, 0));
+    CHECK(ed.GetCellBorders(RichTableScope::Cells, state));
+    CHECK(!state.anyDrawn && state.present.top && !state.present.insideHorizontal && !state.present.insideVertical);
+
+    // One line of one cell: also its neighbour's side of the same line.
+    const RichBorder red{1.0f, "#C00000", RichBorderStyle::Dashed};
+    RichTableLines bottom;
+    bottom.bottom = true;
+    CHECK(ed.SetCellBorders(RichTableScope::Cells, bottom, red));
+    CHECK_EQ(Sides(ed, table, 1, 1), std::string("-b--"));
+    CHECK_EQ(Sides(ed, table, 2, 1), std::string("t---"));
+    CHECK_EQ(Sides(ed, table, 0, 1), std::string("----"));
+    CHECK(ed.GetBlock(table).tableRows[1].cells[1].borderBottom == red);
+    CHECK(ed.GetBlock(table).tableRows[2].cells[1].borderTop == red);
+    CHECK(ed.GetCellBorders(RichTableScope::Cells, state) && state.drawn.bottom && !state.drawn.top && state.line == red);
+    // The same again changes nothing; one undo step takes it back.
+    CHECK(!ed.SetCellBorders(RichTableScope::Cells, bottom, red));
+    CHECK(ed.Undo());
+    CHECK_EQ(Sides(ed, table, 1, 1), std::string("----"));
+    CHECK_EQ(Sides(ed, table, 2, 1), std::string("----"));
+    CHECK(!ed.CanUndo());
+
+    // The column's frame, and the lines inside it only.
+    CHECK(ed.SetCellBorders(RichTableScope::Column, RichTableLines::Outside(), red));
+    CHECK_EQ(Sides(ed, table, 0, 1), std::string("t-lr"));
+    CHECK_EQ(Sides(ed, table, 1, 1), std::string("--lr"));
+    CHECK_EQ(Sides(ed, table, 2, 1), std::string("-blr"));
+    CHECK_EQ(Sides(ed, table, 1, 0), std::string("---r"));
+    CHECK_EQ(Sides(ed, table, 1, 2), std::string("--l-"));
+    CHECK(ed.GetCellBorders(RichTableScope::Column, state));
+    CHECK(state.drawn == RichTableLines::Outside());
+    CHECK(!state.present.insideVertical);
+
+    // The row: another line; the scope's lines are then of two kinds.
+    const RichBorder thick{2.0f, std::string(), RichBorderStyle::Solid};
+    CHECK(ed.SetCellBorders(RichTableScope::Row, RichTableLines::All(), thick));
+    CHECK_EQ(Sides(ed, table, 1, 0), std::string("tblr"));
+    CHECK_EQ(Sides(ed, table, 0, 0), std::string("-b-r"));         // its right side is the column's frame
+    CHECK(ed.GetCellBorders(RichTableScope::Table, state) && state.widthMixed && state.styleMixed && state.colorMixed);
+    CHECK(ed.GetCellBorders(RichTableScope::Row, state) && !state.widthMixed && state.line == thick);
+
+    // Restyled: only the lines that are there, only what was asked for.
+    RichBorder blue{3.0f, "#0000FF", RichBorderStyle::Dotted};
+    const std::string before = Sides(ed, table, 0, 2);
+    CHECK(ed.RestyleCellBorders(RichTableScope::Table, blue, false, false, true));
+    CHECK_EQ(Sides(ed, table, 0, 2), before);
+    CHECK(ed.GetCellBorders(RichTableScope::Table, state) && !state.colorMixed && state.widthMixed && state.line.color == "#0000FF");
+    CHECK(ed.RestyleCellBorders(RichTableScope::Table, blue, true, true, false));
+    CHECK(ed.GetCellBorders(RichTableScope::Table, state) && !state.widthMixed && !state.styleMixed && state.line == blue);
+
+    // All taken away: an invisible table, its cells still there.
+    CHECK(ed.SetCellBorders(RichTableScope::Table, RichTableLines::All(), RichBorder()));
+    CHECK(ed.GetCellBorders(RichTableScope::Table, state) && !state.anyDrawn);
+    CHECK(ed.TableRowCount(table) == 3);
+
+    // Two selected cells: the line between them is inside.
+    ed.SelectCellRange(table, 0, 0, 0, 1);
+    CHECK(ed.CellsOfScope(RichTableScope::Cells).size() == 2);
+    CHECK(ed.GetCellBorders(RichTableScope::Cells, state) && state.present.insideVertical && !state.present.insideHorizontal);
+    CHECK(ed.SetCellBorders(RichTableScope::Cells, RichTableLines::Inside(), thick));
+    CHECK_EQ(Sides(ed, table, 0, 0), std::string("---r"));
+    CHECK_EQ(Sides(ed, table, 0, 1), std::string("--l-"));
+    // ... and a fill goes to both, or to their columns.
+    CHECK(ed.SetCellShading(RichTableScope::Cells, "#FFF2CC"));
+    std::string fill;
+    CHECK(ed.GetCellShading(RichTableScope::Cells, fill) && fill == "#FFF2CC");
+    CHECK(!ed.GetCellShading(RichTableScope::Column, fill));      // not the same all over
+    CHECK(ed.SetCellShading(RichTableScope::Column, "#D9E2F3"));
+    CHECK(ed.GetBlock(table).tableRows[2].cells[1].backgroundColor == "#D9E2F3" && ed.GetBlock(table).tableRows[2].cells[2].backgroundColor.empty());
+
+    // Outside a table: nothing.
+    ed.SetCaret(RichDocPosition(0, 0));
+    CHECK(!ed.GetCellBorders(RichTableScope::Cells, state) && !ed.SetCellBorders(RichTableScope::Table, RichTableLines::All(), thick));
+    CHECK(ed.CellsOfScope(RichTableScope::Table).empty());
+
+    // A table on the view's own grid: taking one line away leaves the others.
+    UCRichDocumentEditor grid(MakeDocument({"intro"}));
+    const int plain = grid.InsertTable(2, 2);
+    CHECK(grid.GetCellBorders(RichTableScope::Table, state) && state.anyDrawn && state.line == UCRichDocumentEditor::DefaultTableLine());
+    RichTableLines right;
+    right.right = true;
+    CHECK(grid.SetCellBorders(RichTableScope::Cells, right, RichBorder()));
+    CHECK(grid.GetBlock(plain).tableBordersFromDocument);
+    CHECK_EQ(Sides(grid, plain, 0, 0), std::string("tbl-"));
+    CHECK_EQ(Sides(grid, plain, 0, 1), std::string("tb-r"));
+    CHECK_EQ(Sides(grid, plain, 1, 1), std::string("tblr"));
+
+    // A merged cell: its sides are the lines all along it.
+    UCRichDocumentEditor merged(MakeDocument({"intro"}));
+    const int span = merged.InsertTable(3, 3, *none);
+    merged.SelectCellRange(span, 0, 0, 1, 1);
+    CHECK(merged.MergeSelectedCells());
+    merged.SetCaret(RichDocPosition(span, 0, 0, 0));
+    CHECK(merged.SetCellBorders(RichTableScope::Cells, RichTableLines::Outside(), thick));
+    CHECK_EQ(Sides(merged, span, 0, 0), std::string("tblr"));
+    CHECK_EQ(Sides(merged, span, 0, 1), std::string("--l-"));     // the cell beside its first row
+    CHECK_EQ(Sides(merged, span, 1, 0), std::string("--l-"));     // ... beside its second
+    CHECK_EQ(Sides(merged, span, 2, 1), std::string("t---"));
+    CHECK_EQ(Sides(merged, span, 2, 2), std::string("----"));
+}
+
+static void TestTableDesigns() {
+    std::cout << "\n--- Table designs ---\n";
+
+    CHECK(RichTableDesigns().size() == 8 && FindRichTableDesign("nothing of the kind") == nullptr);
+    UCRichDocumentEditor ed(MakeDocument({"intro"}));
+    const int table = ed.InsertTable(4, 2, *FindRichTableDesign("grid"));
+    CHECK(ed.GetBlock(table).tableBordersFromDocument && !ed.GetBlock(table).tableRows[0].header);
+    CHECK_EQ(Sides(ed, table, 0, 0) + Sides(ed, table, 3, 1), std::string("tblrtblr"));
+    ed.InsertText("Name");
+    ed.ClearUndoHistory();
+
+    // A header row: bold on grey, one step, and typed in bold.
+    CHECK(ed.ApplyTableDesign(table, *FindRichTableDesign("header")));
+    const auto cell = [&ed, table](int r, int c) -> const RichTableCell& {
+        return ed.GetBlock(table).tableRows[static_cast<size_t>(r)].cells[static_cast<size_t>(c)];
+    };
+    CHECK(ed.GetBlock(table).tableRows[0].header && !ed.GetBlock(table).tableRows[1].header);
+    CHECK(cell(0, 0).runs.front().bold && cell(0, 0).backgroundColor == "#E7E6E6" && cell(1, 0).backgroundColor.empty());
+    ed.SetCaret(RichDocPosition(table, 0, 1, 0));
+    ed.InsertText("Age");
+    CHECK(cell(0, 1).runs.front().text == "Age" && cell(0, 1).runs.front().bold);
+    CHECK(ed.Undo() && ed.Undo());
+    CHECK(!ed.GetBlock(table).tableRows[0].header && !cell(0, 0).runs.front().bold && cell(0, 0).backgroundColor.empty());
+
+    // The header row switched on and off as the dialog and the box do it.
+    RichTableProperties props;
+    CHECK(ed.GetTableProperties(table, props));
+    props.headerRow = true;
+    CHECK(ed.SetTableProperties(table, props));
+    CHECK(cell(0, 0).runs.front().bold && !cell(0, 0).backgroundColor.empty());
+    props.headerRow = false;
+    CHECK(ed.SetTableProperties(table, props));
+    CHECK(!cell(0, 0).runs.front().bold && cell(0, 0).backgroundColor.empty());
+
+    // Three lines, and rows that come and go: the frame stays the frame.
+    CHECK(ed.ApplyTableDesign(table, *FindRichTableDesign("threelines")));
+    CHECK_EQ(Sides(ed, table, 0, 0) + Sides(ed, table, 1, 0) + Sides(ed, table, 2, 0) + Sides(ed, table, 3, 0),
+             std::string("tb--t--------b--"));
+    CHECK(ed.InsertTableRow(table, 3, true));
+    CHECK_EQ(Sides(ed, table, 3, 0), std::string("----"));
+    CHECK_EQ(Sides(ed, table, 4, 0), std::string("-b--"));
+    CHECK(cell(4, 0).borderBottom.widthPt == 1.5f);
+    CHECK(ed.InsertTableRow(table, 0, true));
+    CHECK(!cell(1, 0).runs.size() || !cell(1, 0).runs.front().bold);
+    CHECK_EQ(Sides(ed, table, 0, 0) + Sides(ed, table, 1, 0) + Sides(ed, table, 2, 0), std::string("tb--t-------"));
+    CHECK(ed.DeleteTableRow(table, 5));
+    CHECK_EQ(Sides(ed, table, 4, 0), std::string("-b--"));
+    CHECK(cell(4, 0).borderBottom.widthPt == 1.5f);
+    // A frame: a column added at the right takes the frame's side.
+    CHECK(ed.ApplyTableDesign(table, *FindRichTableDesign("frame")));
+    CHECK(ed.InsertTableColumn(table, 1, true));
+    CHECK_EQ(Sides(ed, table, 1, 0) + Sides(ed, table, 1, 1) + Sides(ed, table, 1, 2), std::string("--l--------r"));
+    CHECK(ed.DeleteTableColumn(table, 2));
+    CHECK_EQ(Sides(ed, table, 1, 1), std::string("---r"));
+    // Shaded rows: every second one below the header.
+    CHECK(ed.ApplyTableDesign(table, *FindRichTableDesign("bands")));
+    CHECK(cell(0, 0).backgroundColor.empty() && !cell(1, 0).backgroundColor.empty() && cell(2, 0).backgroundColor.empty()
+          && !cell(3, 0).backgroundColor.empty());
+    // Back to a plain grid: no fill, no header, nothing bold left over.
+    CHECK(ed.ApplyTableDesign(table, *FindRichTableDesign("grid")));
+    CHECK(!ed.GetBlock(table).tableRows[0].header && !cell(0, 0).runs.front().bold && cell(1, 0).backgroundColor.empty());
+    CHECK(!ed.ApplyTableDesign(0, *FindRichTableDesign("grid")));      // no table there
+}
+
+static void TestTableColumnWidths() {
+    std::cout << "\n--- Column widths ---\n";
+    UCRichDocumentEditor ed(MakeDocument({"intro"}));
+    const int table = ed.InsertTable(2, 3);
+    ed.ClearUndoHistory();
+    CHECK(ed.SetTableColumnWidths(table, {100.0f, 200.0f, 150.0f}));
+    CHECK(ed.GetBlock(table).tableColumnWidths == std::vector<float>({100.0f, 200.0f, 150.0f}));
+    CHECK(ed.GetBlock(table).tableWidthPt == 0.0f && !ed.GetBlock(table).tableAutoFit);
+    CHECK(!ed.SetTableColumnWidths(table, {100.0f, 200.0f, 150.0f}));   // nothing new
+    CHECK(!ed.SetTableColumnWidths(table, {100.0f, 200.0f}));           // not a width for each
+    CHECK(!ed.SetTableColumnWidths(0, {100.0f}));                       // no table
+    CHECK(ed.SetTableColumnWidths(table, {100.0f, 200.0f, 50.0f}, 350.0f));
+    CHECK(ed.GetBlock(table).tableWidthPt == 350.0f);
+    CHECK(ed.Undo());
+    CHECK(ed.GetBlock(table).tableWidthPt == 0.0f && ed.GetBlock(table).tableColumnWidths[2] == 150.0f);
+    CHECK(ed.Undo() && !ed.CanUndo());
+    CHECK(ed.GetBlock(table).tableColumnWidths.empty());
+}
+
+static void TestListLetters() {
+    std::cout << "\n--- Letters and roman numerals ---\n";
+    UCRichDocumentEditor ed(MakeDocument({"one", "two", "three", "after"}));
+    ed.SetSelection({0, 0}, {2, 1});
+    RichListMarker roman;
+    roman.ordered = true;
+    roman.numberFormat = RichNumberFormat::LowerRoman;
+    CHECK(ed.SetListMarker(roman));
+    CHECK(ed.GetBlock(2).type == RichBlockType::ListItem && ed.GetBlock(2).numberFormat == RichNumberFormat::LowerRoman);
+    CHECK(ed.GetBlock(3).type == RichBlockType::Paragraph);
+    // Only a caret in the list: the whole list takes the other numbering,
+    // so that it goes on counting as one.
+    ed.SetCaret({1, 1});
+    RichListMarker letters = roman;
+    letters.numberFormat = RichNumberFormat::UpperLetter;
+    CHECK(ed.SetListMarker(letters));
+    for (int i = 0; i < 3; ++i) CHECK(ed.GetBlock(i).numberFormat == RichNumberFormat::UpperLetter);
+    CHECK(ed.Undo());
+    for (int i = 0; i < 3; ++i) CHECK(ed.GetBlock(i).numberFormat == RichNumberFormat::LowerRoman);
+    // An indented item is a list of its own level.
+    ed.SetCaret({1, 0});
+    ed.IndentList();
+    CHECK(ed.SetListMarker(letters));
+    CHECK(ed.GetBlock(1).numberFormat == RichNumberFormat::UpperLetter && ed.GetBlock(0).numberFormat == RichNumberFormat::LowerRoman
+          && ed.GetBlock(2).numberFormat == RichNumberFormat::LowerRoman);
+}
+
 int main() {
     TestPositionsAndNavigation();
     TestTypingAndDeleting();
@@ -2179,6 +2409,10 @@ int main() {
     TestTableGrid();
     TestTableInsertion();
     TestTableBorderStyle();
+    TestCellBorders();
+    TestTableDesigns();
+    TestTableColumnWidths();
+    TestListLetters();
     TestTableRowsAndColumns();
     TestTableStructureWithSpans();
     TestTableMergeAndSplit();

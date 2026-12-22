@@ -132,7 +132,6 @@
   "Choose the private key file that signs in at the SSH server.": "Wählen Sie die private Schlüsseldatei für die Anmeldung am SSH-Server.",
   "Close this tab": "Diesen Tab schließen",
   "Collation": "Sortierung",
-  "Column": "Spalte",
   "Column types": "Spaltentypen",
   "Column {0} of {1}": "Spalte {0} von {1}",
   "columns only {0} has are left as they are": "Spalten, die nur {0} hat, bleiben unverändert",

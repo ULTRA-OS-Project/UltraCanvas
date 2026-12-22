@@ -132,7 +132,6 @@
   "Choose the private key file that signs in at the SSH server.": "Valitse yksityisen avaimen tiedosto, jolla kirjaudutaan SSH-palvelimelle.",
   "Close this tab": "Sulje tämä välilehti",
   "Collation": "Lajittelujärjestys",
-  "Column": "Sarake",
   "Column types": "Saraketyypit",
   "Column {0} of {1}": "Taulun {1} sarake {0}",
   "columns only {0} has are left as they are": "sarakkeet, jotka ovat vain kohteessa {0}, jätetään ennalleen",

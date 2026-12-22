@@ -130,7 +130,6 @@
   "Choose the private key file that signs in at the SSH server.": "SSH サーバーへのサインインに使う秘密鍵ファイルを選択してください。",
   "Close this tab": "このタブを閉じる",
   "Collation": "照合順序",
-  "Column": "列",
   "Column types": "列の型",
   "Column {0} of {1}": "{1} の列 {0}",
   "columns only {0} has are left as they are": "{0} にしかない列はそのままです",

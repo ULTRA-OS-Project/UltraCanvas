@@ -130,7 +130,6 @@
   "Choose the private key file that signs in at the SSH server.": "Chọn tệp khóa riêng dùng để đăng nhập vào máy chủ SSH.",
   "Close this tab": "Đóng thẻ này",
   "Collation": "Đối chiếu",
-  "Column": "Cột",
   "Column types": "Kiểu cột",
   "Column {0} of {1}": "Cột {0} của {1}",
   "columns only {0} has are left as they are": "các cột chỉ {0} có sẽ được giữ nguyên",

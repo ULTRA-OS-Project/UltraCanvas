@@ -140,7 +140,6 @@
   "Choose the private key file that signs in at the SSH server.": "اختر ملف المفتاح الخاص الذي يسجّل الدخول إلى خادم SSH.",
   "Close this tab": "إغلاق علامة التبويب هذه",
   "Collation": "ترتيب الفرز",
-  "Column": "عمود",
   "Column types": "أنواع الأعمدة",
   "Column {0} of {1}": "العمود {0} من {1}",
   "columns only {0} has are left as they are": "الأعمدة الموجودة في {0} فقط تُترك كما هي",

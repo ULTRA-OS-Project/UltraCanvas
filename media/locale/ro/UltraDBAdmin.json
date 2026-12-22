@@ -134,7 +134,6 @@
   "Choose the private key file that signs in at the SSH server.": "Alegeți fișierul cu cheia privată folosită pentru autentificarea la serverul SSH.",
   "Close this tab": "Închide această filă",
   "Collation": "Colaționare",
-  "Column": "Coloană",
   "Column types": "Tipuri de coloane",
   "Column {0} of {1}": "Coloana {0} din {1}",
   "columns only {0} has are left as they are": "coloanele pe care le are doar {0} sunt lăsate neschimbate",

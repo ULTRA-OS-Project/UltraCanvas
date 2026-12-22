@@ -134,7 +134,6 @@
   "Choose the private key file that signs in at the SSH server.": "Выберите файл закрытого ключа для входа на SSH-сервер.",
   "Close this tab": "Закрыть эту вкладку",
   "Collation": "Правило сортировки",
-  "Column": "Столбец",
   "Column types": "Типы столбцов",
   "Column {0} of {1}": "Столбец {0} из {1}",
   "columns only {0} has are left as they are": "столбцы, которые есть только в {0}, остаются без изменений",
