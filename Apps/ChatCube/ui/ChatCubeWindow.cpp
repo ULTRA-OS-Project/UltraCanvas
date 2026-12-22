@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.46 - a video played in the chat is large (a split pane, its share dragged and kept) and goes full
+//                   screen; the message played, or the newest one, stays in sight as the room changes
 // Version: 0.3.45 - reactions given: a click on a reaction under a message gives the same one or takes ours
 //                   back, React on the hover bar and in the message menu lists what it can be given
 // Version: 0.3.44 - a click on a reply's quote goes to the message it answers, lit for a moment
@@ -171,6 +173,7 @@
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasSplitPane.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasTextArea.h"
@@ -237,6 +240,8 @@ constexpr int64_t kTypingShownMs = 5000;
 constexpr int64_t kTypingResendMs = 3000;
 constexpr unsigned kScreenshotSettleMs = 350;   // the hidden window has left the screen by then
 constexpr int   kJumpDownInset = 16;          // the Down button off the messages' bottom right corner
+constexpr int   kVideoPaneMin = 190;          // a video in the chat: its title, a picture and the controls
+constexpr int   kVideoChatMin = 90;           // and what the messages over it keep
 constexpr unsigned kJumpDownBlinkMs = 600;    // each half of its blink
 // Longer than any platform's double-click time: 250 ms on Linux, 300 ms on
 // Android, about 500 ms by default on Windows and macOS.
@@ -520,6 +525,11 @@ bool ChatCubeWindow::Create() {
     // Android's back key asks the window to close: from a conversation in
     // the compact layout it goes back to the list instead, as every phone app.
     window_->onWindowClosing = [this]() {
+        // A video over the whole screen: back into the chat.
+        if (videoOverlay_) {
+            SetVideoFullScreen(false);
+            return false;
+        }
         // A sheet open: it goes first.
         if (sheet_.IsOpen()) {
             sheet_.Close();
@@ -1797,12 +1807,52 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->onMessageAction = [this](int row, MessageAction action, const Point2Di& at) {
         OnMessageAction(row, action, at);
     };
-    // The list, and over its bottom right corner the Down button: shown while
-    // the chat is scrolled up, blinking when messages came below meanwhile.
+    // The messages, and under them the video played from one of them while it
+    // is open (ShowVideoPlayer), with a bar between the two to drag.
     messagesBox_ = std::make_shared<UltraCanvasContainer>("cc-messages-box");
     messagesBox_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     messagesBox_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    messagesBox_->AddChild(messageList_);
+    messagesSplit_ = CreateVerticalSplitPane("cc-messages-split", 0, 0, 500, 400);
+    messagesSplit_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    OnLook(messagesSplit_, [](UltraCanvasSplitPane& split) {
+        SplitPaneStyle st = split.GetSplitPaneStyle();
+        st.splitterThickness = 1;
+        st.splitterHitMargin = kMobileDevice ? 10 : 5;      // a finger needs more to take hold of
+        st.splitterColor = L().line;
+        st.splitterHoverColor = L().accent;
+        st.splitterActiveColor = L().accent;
+        st.handle.shape = SplitterHandleShape::Round;
+        st.handle.crossSize = 6;
+        st.handle.axisLength = 44;
+        st.handle.color = L().inkMuted;
+        st.handle.hoverColor = L().accent;
+        st.handle.activeColor = L().accent;
+        st.handle.borderColor = Colors::Transparent;
+        st.handle.showGrip = false;
+        split.SetSplitPaneStyle(st);
+    });
+    messagesSplit_->onSplitterDragEnd = [this](size_t) {
+        if (messagesSplit_->PaneCount() < 2) return;
+        const double list = messagesSplit_->GetPaneWeight(0), video = messagesSplit_->GetPaneWeight(1);
+        if (list + video <= 0) return;
+        settings_.videoShare = std::clamp(static_cast<int>(std::lround(100.0 * video / (list + video))),
+                                          Settings::kVideoShareMin, Settings::kVideoShareMax);
+        settings_.Save();
+    };
+    messagesBox_->AddChild(messagesSplit_);
+    // The list, and over its bottom right corner the Down button: shown while
+    // the chat is scrolled up, blinking when messages came below meanwhile.
+    listPane_ = messagesSplit_->AddPane(100 - settings_.videoShare);
+    listPane_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    listPane_->AddChild(messageList_);
+    // More or less room for the messages: the one whose video opened stays
+    // in sight, and a reader at the newest message stays there.
+    messageList_->onHeightChanged = [this]() {
+        const int played = videoKeepId_.empty() ? -1 : messages_->RowOfId(videoKeepId_);
+        videoKeepId_.clear();
+        if (played >= 0) messageList_->ShowRow(played);
+        else if (followEnd_) messageList_->ScrollToEnd();
+    };
     jumpDown_ = MakeIconButton("cc-jump-down", "chevron-down", "", kIconButton, false, false);
     jumpDown_->SetIconSize(20, 20);
     if (!jumpDown_->layoutItem.position) jumpDown_->layoutItem.position = CSSLayout::Position();
@@ -1814,7 +1864,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     jumpDown_->SetTooltip(Tr("Go to the newest message"));
     jumpDown_->SetOnClick([this]() { ScrollToEnd(); });
     jumpDown_->SetVisible(false);
-    messagesBox_->AddChild(jumpDown_);
+    listPane_->AddChild(jumpDown_);
     messagesBox_->SetVisible(false);
     pane->AddChild(messagesBox_);
     // A location's map card draws again as its tiles come in
@@ -1822,15 +1872,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         if (messageList_ && messagesBox_->IsVisible()) messageList_->RequestRedraw();
     });
 
-    // ----- a video played in the chat: a player over the field, and a x -----
+    // ----- a video played in the chat: its title, a x and the player; in a
+    //       pane of its own under the messages while it is open -----
     videoPlayerPanel_ = std::make_shared<UltraCanvasContainer>("cc-video-player-panel");
     videoPlayerPanel_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    videoPlayerPanel_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    videoPlayerPanel_->SetPadding(8, 14, 10, 14);
-    OnLook(videoPlayerPanel_, [](UltraCanvasContainer& c) {
-        c.SetBackgroundColor(L().panel);
-        c.SetBorderTop(1, L().line);
-    });
+    videoPlayerPanel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    videoPlayerPanel_->SetPadding(4, 14, 10, 14);
+    OnLook(videoPlayerPanel_, [](UltraCanvasContainer& c) { c.SetBackgroundColor(L().panel); });
     auto playerBar = MakeRow("cc-video-player-bar", 8);
     videoPlayerTitle_ = MakeLabel("cc-video-player-title", "", 10.5f);
     videoPlayerTitle_->SetFontWeight(FontWeight::Bold);
@@ -1838,15 +1886,29 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     playerBar->AddChild(videoPlayerTitle_);
     auto playerClose = MakeIconButton("cc-video-player-close", "close", "", kIconButton, false, true);
     playerClose->SetTooltip(Tr("Close the video"));
-    playerClose->SetOnClick([this]() { CloseVideoPlayer(); });
+    // Once the click is over: the button's pane goes with the video.
+    playerClose->SetOnClick([this]() {
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread([this]() { CloseVideoPlayer(); });
+        else CloseVideoPlayer();
+    });
     playerBar->AddChild(playerClose);
     videoPlayerPanel_->AddChild(playerBar);
     videoPlayer_ = CreateVideoPlayer("cc-video-player", 0, 0, 560, 315);
-    videoPlayer_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    videoPlayer_->size.height = CSSLayout::Dimension::Px(315);
+    videoPlayer_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0))
+        .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    videoPlayer_->size.width = CSSLayout::Dimension::Auto();
+    videoPlayer_->size.height = CSSLayout::Dimension::Auto();
+    VideoPlayerStyle playerStyle = VideoPlayerStyle::FromTheme(UltraCanvasTheme::Current(), videoPlayer_->GetStyle());
+    playerStyle.showFullScreenButton = true;
+    videoPlayer_->SetStyle(playerStyle);
+    videoPlayer_->SetFollowTheme(true);
+    videoPlayer_->onFullScreenRequested = [this](bool on) {
+        // Once the player's event is over: it moves to another container.
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+            app->PostToUIThread([this, on]() { SetVideoFullScreen(on); });
+    };
     videoPlayerPanel_->AddChild(videoPlayer_);
     videoPlayerPanel_->SetVisible(false);
-    pane->AddChild(videoPlayerPanel_);
 
     // ----- a video message: the camera over the field while it is recorded -----
     videoNotePanel_ = MakeRow("cc-video-note", 12);
@@ -5336,7 +5398,7 @@ void ChatCubeWindow::UpdateJumpDown() {
     ColourJumpDown();
     if (jumpDown_->IsVisible() != show) {
         jumpDown_->SetVisible(show);
-        if (messagesBox_) messagesBox_->InvalidateLayout();
+        if (listPane_) listPane_->InvalidateLayout();
     }
     if (window_) window_->RequestRedraw();
 }
@@ -7027,24 +7089,25 @@ void ChatCubeWindow::SetSearchKind(UltraIMSearchKind kind) {
 void ChatCubeWindow::PlayVideoInChat(const UltraIMMessage& m) {
     const std::string title = m.attachment.fileName.empty() ? Tr("Video") : m.attachment.fileName;
     if (m.attachment.isDownloaded && !m.attachment.localPath.empty()) {
-        ShowVideoPlayer(m.attachment.localPath, title);
+        ShowVideoPlayer(m.attachment.localPath, title, m.clientMessageId);
         return;
     }
     if (!Settled(m)) return;
     SetStatus(TrF("Fetching {0}\xE2\x80\xA6", title));
     const std::string conversation = activeConversation_;
+    const std::string clientId = m.clientMessageId;
     UltraIM_DownloadAttachment(activeProvider_, m.conversationId, m.messageId,
-                               [this, title, conversation](const UltraIMResult& r, const UltraIMAttachment& a) {
+                               [this, title, conversation, clientId](const UltraIMResult& r, const UltraIMAttachment& a) {
         if (!r) {
             SetStatus(TrF("Could not fetch {0}: {1}", title, r.message));
             return;
         }
         SetStatus("");
-        if (conversation == activeConversation_) ShowVideoPlayer(a.localPath, title);
+        if (conversation == activeConversation_) ShowVideoPlayer(a.localPath, title, clientId);
     });
 }
 
-void ChatCubeWindow::ShowVideoPlayer(const std::string& path, const std::string& title) {
+void ChatCubeWindow::ShowVideoPlayer(const std::string& path, const std::string& title, const std::string& clientId) {
     if (path.empty()) return;
     StopVoicePlayback();
     CloseVideoRecorder(false);
@@ -7054,6 +7117,15 @@ void ChatCubeWindow::ShowVideoPlayer(const std::string& path, const std::string&
         return;
     }
     videoPlayerTitle_->SetText(title);
+    if (messagesSplit_->PaneCount() < 2) {
+        auto pane = messagesSplit_->AddPane(settings_.videoShare);
+        pane->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        pane->AddChild(videoPlayerPanel_);
+        messagesSplit_->SetPaneWeight(0, 100 - settings_.videoShare);
+        messagesSplit_->SetPaneMinSize(0, kVideoChatMin);
+        messagesSplit_->SetPaneMinSize(1, kVideoPaneMin);
+        videoKeepId_ = clientId;
+    }
     videoPlayerPanel_->SetVisible(true);
     videoPlayer_->Play();
     if (window_) window_->RequestRedraw();
@@ -7061,9 +7133,50 @@ void ChatCubeWindow::ShowVideoPlayer(const std::string& path, const std::string&
 
 void ChatCubeWindow::CloseVideoPlayer() {
     if (!videoPlayerPanel_ || !videoPlayerPanel_->IsVisible()) return;
+    SetVideoFullScreen(false);
     videoPlayer_->Unload();          // lets go of the file
     videoPlayerPanel_->SetVisible(false);
+    videoKeepId_.clear();
+    if (messagesSplit_->PaneCount() > 1) {
+        messagesSplit_->GetPane(1)->RemoveChild(videoPlayerPanel_);
+        messagesSplit_->RemovePane(static_cast<size_t>(1));
+        messagesSplit_->SetPaneMinSize(0, 0);
+    }
     if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeWindow::SetVideoFullScreen(bool on) {
+    if (!window_ || !videoPlayer_ || on == (videoOverlay_ != nullptr)) return;
+    if (on) {
+        if (!videoPlayerPanel_->IsVisible()) return;
+        videoOverlay_ = std::make_shared<UltraCanvasContainer>("cc-video-overlay");
+        videoOverlay_->layoutItem.SetPositionType(CSSLayout::PositionType::Absolute);
+        if (!videoOverlay_->layoutItem.position) videoOverlay_->layoutItem.position = CSSLayout::Position();
+        videoOverlay_->layoutItem.position->left = CSSLayout::Dimension::Px(0);
+        videoOverlay_->layoutItem.position->top = CSSLayout::Dimension::Px(0);
+        videoOverlay_->layoutItem.position->right = CSSLayout::Dimension::Px(0);
+        videoOverlay_->layoutItem.position->bottom = CSSLayout::Dimension::Px(0);
+        videoOverlay_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        videoOverlay_->SetBackgroundColor(Colors::Black);
+        videoPlayerPanel_->RemoveChild(videoPlayer_);
+        videoOverlay_->AddChild(videoPlayer_);
+        window_->AddChild(videoOverlay_);
+        windowWasFull_ = window_->IsFullscreen();
+        if (!windowWasFull_) window_->SetFullscreen(true);
+        videoPlayer_->SetFullScreen(true);
+        videoPlayer_->SetFocus(true);       // Escape, Space and the arrows are its
+    } else {
+        videoPlayer_->SetFullScreen(false);
+        videoOverlay_->RemoveChild(videoPlayer_);
+        videoPlayerPanel_->AddChild(videoPlayer_);
+        window_->RemoveChild(videoOverlay_);
+        videoOverlay_.reset();
+        if (!windowWasFull_) window_->SetFullscreen(false);
+        // Typing goes on; on a phone it would bring up the keyboard.
+        if (!compact_ && !kMobileDevice) input_->SetFocus(true);
+    }
+    window_->InvalidateLayout();
+    window_->RequestRedraw();
 }
 
 void ChatCubeWindow::EnsureVideoPreview(const UltraIMMessage& m) {
@@ -8063,6 +8176,7 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         SetStatus(callVideo_ ? TrF("Incoming video call from {0}", ContactName(e.contactId))
                              : TrF("Incoming call from {0}", ContactName(e.contactId)));
         if (activeConversation_.empty() && conversations_->Find(e.contactId)) OpenConversation(e.contactId);
+        SetVideoFullScreen(false);      // Accept and Decline are under it
         UpdateCallBar();
         UpdateHeader();
         return;

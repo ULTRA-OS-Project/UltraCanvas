@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.28 - MessageListView::onHeightChanged: more or less room for the messages
 // Version: 0.2.27 - reactions given from here: the pill under a point (ReactionAt), our own ones in the
 //                   accent; MessageAction::React; ColourEmoji
 // Version: 0.2.26 - a reply's quote: the picture of the message replied to as a small tile (QuotePictureRect),
@@ -370,6 +371,11 @@ public:
     // the handler may show and hide elements), once per new place.
     std::function<void(bool atEnd)> onScrolled;
 
+    // The view was laid out higher or lower than before - the window's size,
+    // a video opened under the messages. Called within the layout, before the
+    // paint: what the handler scrolls to is what is seen first.
+    std::function<void()> onHeightChanged;
+
     // The last row's foot is in sight (within kEndSlack), or there is
     // nothing to scroll.
     bool IsAtEnd() const;
@@ -409,6 +415,7 @@ public:
     void FlashAction(int row, MessageAction action);
     ~MessageListView() override;
 
+    void Arrange(const UltraCanvas::Rect2Df& finalRect, const UltraCanvas::CSSLayout::LayoutContext& ctx) override;
     void Render(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Df& dirtyRect) override;
     bool OnEvent(const UltraCanvas::UCEvent& event) override;
 
@@ -450,6 +457,7 @@ private:
     std::string litMessage_;
     std::chrono::steady_clock::time_point litStart_{};
     UltraCanvas::TimerId litTimer_ = UltraCanvas::InvalidTimerId;
+    int                  laidOutHeight_ = 0;    // the rows' room at the last layout (onHeightChanged)
     UltraCanvas::TimerId repaintTimer_ = UltraCanvas::InvalidTimerId;   // a sticker's next frame
 };
 

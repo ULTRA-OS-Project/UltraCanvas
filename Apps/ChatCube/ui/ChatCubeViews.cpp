@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.34 - the message list says when it was laid out higher or lower (onHeightChanged)
 // Version: 0.2.33 - the reactions' pills kept for a click (ReactionAt), the hand over them where the network
 //                   takes reactions, our own in the accent; their emoji always in colour (ColourEmoji);
 //                   React on the hover bar
@@ -1494,6 +1495,14 @@ void MessageListView::StopMessageFlash() {
     if (litTimer_ == InvalidTimerId) return;
     if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(litTimer_);
     litTimer_ = InvalidTimerId;
+}
+
+void MessageListView::Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) {
+    UltraCanvasListView::Arrange(finalRect, ctx);
+    const int height = GetScrollMetrics().viewportHeight;
+    if (height == laidOutHeight_) return;
+    laidOutHeight_ = height;
+    if (onHeightChanged && height > 0) onHeightChanged();
 }
 
 void MessageListView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {

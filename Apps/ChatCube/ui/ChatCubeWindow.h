@@ -129,6 +129,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.47 - a video in the chat in a pane of its own under the messages, two thirds of the height, with a
+//                   bar to drag, and over the whole screen (SetVideoFullScreen)
 // Version: 0.3.46 - reacting to a message: CanReact, ToggleReaction, OpenReactionPicker
 // Version: 0.3.45 - a reply's quote leads to the message it answers: JumpToMessage (older history fetched
 //                   for it when it is not shown, LookForMessage), RevealMessage / HoldReveal, and its
@@ -298,6 +300,7 @@ class UltraCanvasListView;
 class UltraCanvasMenu;
 class UltraCanvasProfilePicture;
 class UltraCanvasSegmentedControl;
+class UltraCanvasSplitPane;
 class UltraCanvasQRCode;
 class UltraCanvasTextArea;
 class UltraCanvasTextInput;
@@ -790,11 +793,16 @@ private:
     // A sound's bubble - a voice message or a song: played here, or paused;
     // fetched first. A paused one goes on from where it stopped.
     void ToggleVoicePlayback(int row);
-    // A video played in the chat: a player over the field, with its own
-    // controls and a x; fetched first.
+    // A video played in the chat: a player under the messages, with its own
+    // controls and a x; fetched first. The bar between the two is dragged to
+    // make it larger or smaller (kept: Settings::videoShare); its full-screen
+    // button and a double click on the picture give it the whole screen.
     void PlayVideoInChat(const UltraIMMessage& message);
-    void ShowVideoPlayer(const std::string& path, const std::string& title);
+    void ShowVideoPlayer(const std::string& path, const std::string& title, const std::string& clientId);
     void CloseVideoPlayer();
+    // The player over the whole window, which is made full screen, or back
+    // in the chat; it plays on either way.
+    void SetVideoFullScreen(bool on);
     // A search's kind (the chips over the chat): everything, or pictures,
     // videos, audio, files or links only.
     void SetSearchKind(UltraIMSearchKind kind);
@@ -1183,7 +1191,9 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    voiceCall_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    videoCall_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> emptyHint_;   // the logo and the words before a conversation is open
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> messagesBox_;   // the list, and the Down button over it
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> messagesBox_;   // the split below
+    std::shared_ptr<UltraCanvas::UltraCanvasSplitPane> messagesSplit_; // the list's pane, and under it a video's while one plays
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> listPane_;      // the list, and the Down button over it
     std::shared_ptr<MessageListView>                   messageList_;
     // Over the messages' bottom right corner while the chat is scrolled up:
     //                                               (v)    back to the newest
@@ -1305,6 +1315,9 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoPlayerPanel_;
     std::shared_ptr<UltraCanvas::UltraCanvasVideoPlayerElement> videoPlayer_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     videoPlayerTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoOverlay_;   // holds the player while it has the whole screen
+    bool        windowWasFull_ = false;     // the window was full screen before the video was
+    std::string videoKeepId_;               // the message played: still in sight once the player took its room
     // Everything sent goes through one thread of its own, in order: reading
     // a big file, making a video's preview picture and handing the file to
     // the network never hold up the window. alive_ turns false when the

@@ -393,7 +393,13 @@ instead.
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at
    once and the file goes in the background. A video shows its preview
-   picture and length and plays in a player over the field when clicked.
+   picture and length and plays under the messages when clicked, in about
+   two thirds of the chat's height. The bar between the two is dragged to
+   make the video larger or smaller, and ChatCube keeps the size. The button
+   at the end of the player's controls, or a double click on the picture,
+   shows it on the whole screen; Esc, the button or another double click
+   leads back, Space pauses, ← and → go 5 seconds back and on, and a
+   call coming in ends it so that it can be answered.
    The picture is the one the network sends (Telegram, Matrix and Mastodon
    make one on the server or the sender's device; ChatCube Direct carries
    the one the sender's ChatCube made, since its relay only ever sees the

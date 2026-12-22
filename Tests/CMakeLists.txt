@@ -2001,6 +2001,28 @@ else()
     message(STATUS "  OpenUrlTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== VIDEO PLAYER FULL SCREEN TEST =====
+# A video player's full-screen button, double click and keys ask the host for
+# the screen and back (UltraCanvasVideoPlayerElement::onFullScreenRequested).
+# Loads no video, opens no window.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building VideoPlayerFullScreenTest...")
+    add_executable(VideoPlayerFullScreenTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/VideoPlayerFullScreenTest.cpp
+    )
+    target_include_directories(VideoPlayerFullScreenTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(VideoPlayerFullScreenTest PRIVATE cxx_std_20)
+    target_link_libraries(VideoPlayerFullScreenTest PRIVATE UltraCanvas)
+    set_target_properties(VideoPlayerFullScreenTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME VideoPlayerFullScreenTest COMMAND VideoPlayerFullScreenTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: VideoPlayerFullScreenTest")
+else()
+    message(STATUS "  VideoPlayerFullScreenTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXT ACCESSIBILITY WINDOW TEST =====
 # What a screen reader learns from a laid-out text field and text area: each
 # character's box in window coordinates, the character under a point, a
