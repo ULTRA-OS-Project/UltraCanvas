@@ -7,6 +7,10 @@
 // paragraph). That byte belongs to the run it precedes, so a run's byte span
 // is [start, start + (lineBreakBefore ? 1 : 0) + text.size()).
 //
+// Version: 1.13.0 - table lines and looks: CellsOfScope, GetCellBorders, SetCellBorders, RestyleCellBorders,
+//                   Get / SetCellShading of a scope, RichTableDesigns, ApplyTableDesign, InsertTable with a
+//                   design, SetTableColumnWidths; SetTableProperties shows a header row; rows and columns
+//                   added or deleted at a table's edge keep its frame; SetListMarker's whole list level
 // Version: 1.12.0 - GetFrameIndexAt, FindFrame, GetChart, SetChart: a frame's chart changed in one undo step
 //                   (the frame recorded in it)
 // Version: 1.11.0 - Get/SetTableProperties: the borders' line style (RichTableProperties::borderStyle, mixed
@@ -2909,7 +2913,23 @@ bool UCRichDocumentEditor::SetListMarker(const RichListMarker& marker) {
     int first = 0, last = 0;
     SelectedBlockRange(first, last);
     last = std::min(last, GetBlockCount() - 1);
-    auto changes = [&marker](const RichDocBlock& block) {
+    // Only a caret, in a list item: its whole level of that list, up to a
+    // shallower item, another kind of list or the end of the list.
+    int level = -1;
+    if (!HasSelection() && first >= 0 && first < GetBlockCount()
+        && doc->blocks[static_cast<size_t>(first)].type == RichBlockType::ListItem) {
+        const RichDocBlock own = doc->blocks[static_cast<size_t>(first)];
+        level = own.listLevel;
+        auto sameList = [&](int b) {
+            const RichDocBlock& other = doc->blocks[static_cast<size_t>(b)];
+            if (other.type != RichBlockType::ListItem || other.listLevel < level) return false;
+            return other.listLevel > level || (other.orderedList == own.orderedList && other.checkbox == own.checkbox);
+        };
+        while (first > 0 && sameList(first - 1)) --first;
+        while (last + 1 < GetBlockCount() && sameList(last + 1)) ++last;
+    }
+    auto changes = [&marker, level](const RichDocBlock& block) {
+        if (level >= 0 && block.listLevel != level) return false;
         if (!IsTextBlockType(block.type) || block.type == RichBlockType::CodeBlock ||
             block.type == RichBlockType::MathBlock)
             return false;
@@ -2967,20 +2987,26 @@ bool UCRichDocumentEditor::EndList() {
 }
 
 bool UCRichDocumentEditor::GetCellShading(std::string& colour) const {
-    if (!caret.InCell()) return false;
-    const RichTableCell* own = CellOf(*doc, caret);
-    if (!own) return false;
-    colour = own->backgroundColor;
-    if (HasCellSelection())
-        for (const RichDocPosition& at : SelectedCells())
-            if (const RichTableCell* cell = CellOf(*doc, at); cell && cell->backgroundColor != colour) return false;
-    return true;
+    return GetCellShading(RichTableScope::Cells, colour);
 }
 
 bool UCRichDocumentEditor::SetCellShading(const std::string& colour) {
-    if (!caret.InCell()) return false;
-    const std::vector<RichDocPosition> cells =
-        HasCellSelection() ? SelectedCells() : std::vector<RichDocPosition>{caret};
+    return SetCellShading(RichTableScope::Cells, colour);
+}
+
+bool UCRichDocumentEditor::GetCellShading(RichTableScope scope, std::string& colour) const {
+    const std::vector<RichDocPosition> cells = CellsOfScope(scope);
+    if (cells.empty()) return false;
+    const RichTableCell* own = CellOf(*doc, scope == RichTableScope::Cells ? caret : cells.front());
+    if (!own) return false;
+    colour = own->backgroundColor;
+    for (const RichDocPosition& at : cells)
+        if (const RichTableCell* cell = CellOf(*doc, at); cell && cell->backgroundColor != colour) return false;
+    return true;
+}
+
+bool UCRichDocumentEditor::SetCellShading(RichTableScope tableScope, const std::string& colour) {
+    const std::vector<RichDocPosition> cells = CellsOfScope(tableScope);
     bool differs = false;
     for (const RichDocPosition& at : cells)
         if (const RichTableCell* cell = CellOf(*doc, at); cell && cell->backgroundColor != colour) differs = true;
@@ -2996,6 +3022,415 @@ bool UCRichDocumentEditor::SetCellShading(const std::string& colour) {
             if (at.cellColumn < 0 || at.cellColumn >= static_cast<int>(row.cells.size())) continue;
             row.cells[static_cast<size_t>(at.cellColumn)].backgroundColor = colour;
         }
+    }
+    coalescing = false;
+    NotifyChanged();
+    return true;
+}
+
+// ===== CELL BORDERS =====
+
+namespace {
+
+// Where a cell sits: the grid rows and columns it covers, ends included.
+struct CellExtent { int top = 0, left = 0, bottom = 0, right = 0; };
+
+template <typename Block>
+auto& CellAtPosition(Block& table, const RichDocPosition& at) {
+    return table.tableRows[static_cast<size_t>(at.cellRow)].cells[static_cast<size_t>(at.cellColumn)];
+}
+
+bool ExtentOf(const RichDocBlock& table, const RichTableGrid& grid, int row, int cellIndex, CellExtent& out) {
+    if (!grid.OriginOf(row, cellIndex, out.top, out.left)) return false;
+    const RichTableCell& cell = table.tableRows[static_cast<size_t>(row)].cells[static_cast<size_t>(cellIndex)];
+    out.bottom = std::min(out.top + std::max(1, cell.rowSpan), grid.rowCount) - 1;
+    out.right = std::min(out.left + std::max(1, cell.columnSpan), grid.columnCount) - 1;
+    return true;
+}
+
+// Every line of every cell `line`: what a table on the view's grid looks
+// like, as lines of its own.
+void GiveOwnLines(RichDocBlock& table, const RichBorder& line) {
+    if (table.tableBordersFromDocument) return;
+    for (RichTableRow& row : table.tableRows)
+        for (RichTableCell& cell : row.cells) cell.borderTop = cell.borderBottom = cell.borderLeft = cell.borderRight = line;
+    table.tableBordersFromDocument = true;
+}
+
+// Which side of a cell a line is, and whether it lies at the edge of the
+// scope's cells or between two of them.
+enum class CellSide { Top, Bottom, Left, Right };
+
+template <typename Cell>
+auto& SideOf(Cell& cell, CellSide side) {
+    switch (side) {
+        case CellSide::Top: return cell.borderTop;
+        case CellSide::Bottom: return cell.borderBottom;
+        case CellSide::Left: return cell.borderLeft;
+        default: return cell.borderRight;
+    }
+}
+
+CellSide Facing(CellSide side) {
+    switch (side) {
+        case CellSide::Top: return CellSide::Bottom;
+        case CellSide::Bottom: return CellSide::Top;
+        case CellSide::Left: return CellSide::Right;
+        default: return CellSide::Left;
+    }
+}
+
+// Calls `take(cell, extent, side, inside, neighbours)` for each side of each
+// cell of `cells`: `inside` when a cell of the scope is on its other side,
+// `neighbours` the (row, cellIndex) of the cells there, in the scope or not.
+template <typename Take>
+void ForEachSide(const RichDocBlock& table, const RichTableGrid& grid, const std::vector<RichDocPosition>& cells, Take take) {
+    std::vector<char> covered(static_cast<size_t>(grid.rowCount) * static_cast<size_t>(grid.columnCount), 0);
+    auto slot = [&](int r, int c) -> char& {
+        return covered[static_cast<size_t>(r) * static_cast<size_t>(grid.columnCount) + static_cast<size_t>(c)];
+    };
+    std::vector<CellExtent> extents(cells.size());
+    for (size_t i = 0; i < cells.size(); ++i) {
+        if (!ExtentOf(table, grid, cells[i].cellRow, cells[i].cellColumn, extents[i])) continue;
+        for (int r = extents[i].top; r <= extents[i].bottom; ++r)
+            for (int c = extents[i].left; c <= extents[i].right; ++c) slot(r, c) = 1;
+    }
+    for (size_t i = 0; i < cells.size(); ++i) {
+        const CellExtent& e = extents[i];
+        for (CellSide side : {CellSide::Top, CellSide::Bottom, CellSide::Left, CellSide::Right}) {
+            const bool across = side == CellSide::Top || side == CellSide::Bottom;
+            const int beside = side == CellSide::Top ? e.top - 1 : side == CellSide::Bottom ? e.bottom + 1
+                             : side == CellSide::Left ? e.left - 1 : e.right + 1;
+            bool inside = beside >= 0 && beside < (across ? grid.rowCount : grid.columnCount);
+            std::vector<std::pair<int, int>> neighbours;
+            if (inside) {
+                for (int along = across ? e.left : e.top; along <= (across ? e.right : e.bottom); ++along) {
+                    const int r = across ? beside : along, c = across ? along : beside;
+                    if (!slot(r, c)) inside = false;
+                    int ownerRow = 0, ownerCell = 0;
+                    if (!grid.CellAt(r, c, ownerRow, ownerCell)) continue;
+                    const std::pair<int, int> id{ownerRow, ownerCell};
+                    if (std::find(neighbours.begin(), neighbours.end(), id) == neighbours.end()) neighbours.push_back(id);
+                }
+            }
+            take(cells[i], e, side, inside, neighbours);
+        }
+    }
+}
+
+bool IsLineWanted(const RichTableLines& lines, CellSide side, bool inside) {
+    switch (side) {
+        case CellSide::Top: return inside ? lines.insideHorizontal : lines.top;
+        case CellSide::Bottom: return inside ? lines.insideHorizontal : lines.bottom;
+        case CellSide::Left: return inside ? lines.insideVertical : lines.left;
+        default: return inside ? lines.insideVertical : lines.right;
+    }
+}
+
+bool SameTableLines(const RichDocBlock& a, const RichDocBlock& b) {
+    if (a.tableBordersFromDocument != b.tableBordersFromDocument || a.tableRows.size() != b.tableRows.size()) return false;
+    for (size_t r = 0; r < a.tableRows.size(); ++r) {
+        if (a.tableRows[r].cells.size() != b.tableRows[r].cells.size()) return false;
+        for (size_t c = 0; c < a.tableRows[r].cells.size(); ++c) {
+            const RichTableCell &x = a.tableRows[r].cells[c], &y = b.tableRows[r].cells[c];
+            if (!(x.borderTop == y.borderTop && x.borderBottom == y.borderBottom && x.borderLeft == y.borderLeft &&
+                  x.borderRight == y.borderRight))
+                return false;
+        }
+    }
+    return true;
+}
+
+// The first row set as a header row, or as a plain one: bold, on `fill`. A
+// cell without words keeps an empty bold run, so what is typed there is bold.
+void SetHeaderLook(RichTableRow& row, bool header, const std::string& fill) {
+    for (RichTableCell& cell : row.cells) {
+        if (header && cell.runs.empty()) cell.runs.emplace_back();
+        for (RichTextRun& run : cell.runs) run.bold = header;
+        cell.backgroundColor = fill;
+    }
+}
+
+constexpr const char* kHeaderFill = "#E7E6E6";
+
+} // namespace
+
+std::vector<RichDocPosition> UCRichDocumentEditor::CellsOfScope(RichTableScope scope) const {
+    if (!caret.InCell()) return {};
+    const RichDocBlock& table = doc->blocks[static_cast<size_t>(caret.blockIndex)];
+    const RichTableGrid grid = BuildTableGrid(table);
+    if (grid.rowCount == 0 || grid.columnCount == 0) return {};
+    if (scope == RichTableScope::Table)
+        return CellsInRect(table, caret.blockIndex, 0, 0, grid.rowCount - 1, grid.columnCount - 1);
+    int top = 0, left = 0, bottom = 0, right = 0;
+    if (!HasCellSelection() || !GetCellSelectionRect(top, left, bottom, right)) {
+        CellExtent own;
+        if (!ExtentOf(table, grid, caret.cellRow, caret.cellColumn, own)) return {};
+        if (scope == RichTableScope::Cells) return {RichDocPosition(caret.blockIndex, caret.cellRow, caret.cellColumn, 0)};
+        top = own.top, left = own.left, bottom = own.bottom, right = own.right;
+    }
+    if (scope == RichTableScope::Row) left = 0, right = grid.columnCount - 1;
+    else if (scope == RichTableScope::Column) top = 0, bottom = grid.rowCount - 1;
+    // A merged cell reaching into the row or column from outside it is one
+    // of its cells too.
+    std::vector<RichDocPosition> cells;
+    for (int r = top; r <= bottom; ++r) {
+        for (int c = left; c <= right; ++c) {
+            int ownerRow = 0, ownerCell = 0;
+            if (!grid.CellAt(r, c, ownerRow, ownerCell)) continue;
+            const RichDocPosition at(caret.blockIndex, ownerRow, ownerCell, 0);
+            if (std::find(cells.begin(), cells.end(), at) == cells.end()) cells.push_back(at);
+        }
+    }
+    return cells;
+}
+
+bool UCRichDocumentEditor::GetCellBorders(RichTableScope scope, RichCellBorderState& out,
+                                          const RichBorder& gridLine) const {
+    out = RichCellBorderState();
+    const std::vector<RichDocPosition> cells = CellsOfScope(scope);
+    if (cells.empty()) return false;
+    const RichDocBlock& table = doc->blocks[static_cast<size_t>(caret.blockIndex)];
+    const bool ownLines = table.tableBordersFromDocument;     // else every line is the grid's
+    const RichTableGrid grid = BuildTableGrid(table);
+    bool top = true, bottom = true, left = true, right = true, horizontal = true, vertical = true;
+    ForEachSide(table, grid, cells, [&](const RichDocPosition& at, const CellExtent&, CellSide side, bool inside,
+                                        const std::vector<std::pair<int, int>>& neighbours) {
+        // The line is there when either of the cells it lies between has it.
+        const RichBorder* line = ownLines ? &SideOf(CellAtPosition(table, at), side) : &gridLine;
+        if (!line->IsVisible() && !neighbours.empty()) {
+            bool all = true;
+            const RichBorder* theirs = nullptr;
+            for (const auto& [r, c] : neighbours) {
+                theirs = &SideOf(table.tableRows[static_cast<size_t>(r)].cells[static_cast<size_t>(c)], Facing(side));
+                all = all && theirs->IsVisible();
+            }
+            if (all) line = theirs;
+        }
+        const bool visible = line->IsVisible();
+        switch (side) {
+            case CellSide::Top:
+            case CellSide::Bottom:
+                if (inside) { out.present.insideHorizontal = true; horizontal = horizontal && visible; }
+                else if (side == CellSide::Top) { out.present.top = true; top = top && visible; }
+                else { out.present.bottom = true; bottom = bottom && visible; }
+                break;
+            default:
+                if (inside) { out.present.insideVertical = true; vertical = vertical && visible; }
+                else if (side == CellSide::Left) { out.present.left = true; left = left && visible; }
+                else { out.present.right = true; right = right && visible; }
+                break;
+        }
+        if (!visible) return;
+        if (!out.anyDrawn) {
+            out.anyDrawn = true;
+            out.line = *line;
+            return;
+        }
+        out.widthMixed = out.widthMixed || std::fabs(line->widthPt - out.line.widthPt) > 0.01f;
+        out.styleMixed = out.styleMixed || line->style != out.line.style;
+        out.colorMixed = out.colorMixed || line->color != out.line.color;
+    });
+    out.drawn.top = out.present.top && top;
+    out.drawn.bottom = out.present.bottom && bottom;
+    out.drawn.left = out.present.left && left;
+    out.drawn.right = out.present.right && right;
+    out.drawn.insideHorizontal = out.present.insideHorizontal && horizontal;
+    out.drawn.insideVertical = out.present.insideVertical && vertical;
+    return true;
+}
+
+bool UCRichDocumentEditor::SetCellBorders(RichTableScope tableScope, const RichTableLines& lines, const RichBorder& line,
+                                          const RichBorder& gridLine) {
+    const std::vector<RichDocPosition> cells = CellsOfScope(tableScope);
+    if (cells.empty() || !lines.Any()) return false;
+    RichBorder wanted = line;
+    if (!wanted.IsVisible()) wanted = RichBorder();      // no line has no colour either
+    const RichDocBlock& before = doc->blocks[static_cast<size_t>(caret.blockIndex)];
+    RichDocBlock table = before;
+    GiveOwnLines(table, gridLine);
+    const RichTableGrid grid = BuildTableGrid(table);
+    ForEachSide(table, grid, cells, [&](const RichDocPosition& at, const CellExtent& extent, CellSide side, bool inside,
+                                        const std::vector<std::pair<int, int>>& neighbours) {
+        if (!IsLineWanted(lines, side, inside)) return;
+        SideOf(CellAtPosition(table, at), side) = wanted;
+        // The cell on the other side draws the same line: it is taken away
+        // there too, and drawn there alike where that cell is not longer
+        // than this one (its line would go on beside other cells).
+        for (const auto& [r, c] : neighbours) {
+            CellExtent other;
+            if (!ExtentOf(table, grid, r, c, other)) continue;
+            const bool across = side == CellSide::Top || side == CellSide::Bottom;
+            const bool within = across ? other.left >= extent.left && other.right <= extent.right
+                                       : other.top >= extent.top && other.bottom <= extent.bottom;
+            if (wanted.IsVisible() && !within && !inside) continue;
+            SideOf(table.tableRows[static_cast<size_t>(r)].cells[static_cast<size_t>(c)], Facing(side)) = wanted;
+        }
+    });
+    if (SameTableLines(before, table)) return false;
+    {
+        EditScope scope(*this, caret.blockIndex, 1);
+        doc->blocks[static_cast<size_t>(caret.blockIndex)] = std::move(table);
+    }
+    coalescing = false;
+    NotifyChanged();
+    return true;
+}
+
+bool UCRichDocumentEditor::RestyleCellBorders(RichTableScope tableScope, const RichBorder& line, bool width, bool style,
+                                              bool color, const RichBorder& gridLine) {
+    const std::vector<RichDocPosition> cells = CellsOfScope(tableScope);
+    if (cells.empty()) return false;
+    const RichDocBlock& before = doc->blocks[static_cast<size_t>(caret.blockIndex)];
+    RichDocBlock table = before;
+    GiveOwnLines(table, gridLine);
+    const RichTableGrid grid = BuildTableGrid(table);
+    auto restyle = [&](RichBorder& side) {
+        if (!side.IsVisible()) return;
+        if (width) side.widthPt = std::max(0.0f, line.widthPt);
+        if (style) side.style = line.style;
+        if (color) side.color = line.color;
+        if (!side.IsVisible()) side = RichBorder();
+    };
+    ForEachSide(table, grid, cells, [&](const RichDocPosition& at, const CellExtent&, CellSide side, bool inside,
+                                        const std::vector<std::pair<int, int>>& neighbours) {
+        restyle(SideOf(CellAtPosition(table, at), side));
+        if (inside) return;      // the other cell of the scope restyles its own
+        for (const auto& [r, c] : neighbours)
+            restyle(SideOf(table.tableRows[static_cast<size_t>(r)].cells[static_cast<size_t>(c)], Facing(side)));
+    });
+    if (SameTableLines(before, table)) return false;
+    {
+        EditScope scope(*this, caret.blockIndex, 1);
+        doc->blocks[static_cast<size_t>(caret.blockIndex)] = std::move(table);
+    }
+    coalescing = false;
+    NotifyChanged();
+    return true;
+}
+
+// ===== TABLE DESIGNS =====
+
+const std::vector<RichTableDesign>& RichTableDesigns() {
+    static const std::vector<RichTableDesign> designs = []() {
+        const RichBorder thin{0.5f, std::string(), RichBorderStyle::Solid};
+        const RichBorder thick{1.5f, std::string(), RichBorderStyle::Solid};
+        const RichBorder blue{0.5f, "#8EAADB", RichBorderStyle::Solid};
+        const RichBorder none;
+        std::vector<RichTableDesign> all;
+        auto add = [&all](const char* id, const RichBorder& outerTop, const RichBorder& outerBottom,
+                          const RichBorder& outerSides, const RichBorder& rows, const RichBorder& columns) -> RichTableDesign& {
+            RichTableDesign design;
+            design.id = id;
+            design.outerTop = outerTop;
+            design.outerBottom = outerBottom;
+            design.outerSides = outerSides;
+            design.rows = rows;
+            design.columns = columns;
+            all.push_back(design);
+            return all.back();
+        };
+        add("grid", thin, thin, thin, thin, thin);
+        add("none", none, none, none, none, none);
+        add("frame", thin, thin, thin, none, none);
+        add("rows", thin, thin, none, thin, none);
+        {
+            RichTableDesign& header = add("header", thin, thin, thin, thin, thin);
+            header.headerRow = true;
+            header.headerFill = kHeaderFill;
+        }
+        {
+            RichTableDesign& book = add("threelines", thick, thick, none, none, none);
+            book.headerRow = true;
+            book.underHeader = RichBorder{0.75f, std::string(), RichBorderStyle::Solid};
+        }
+        {
+            RichTableDesign& bands = add("bands", thin, thin, none, none, none);
+            bands.headerRow = true;
+            bands.underHeader = thin;
+            bands.bandFill = "#F2F2F2";
+        }
+        {
+            RichTableDesign& coloured = add("blue", blue, blue, blue, blue, blue);
+            coloured.headerRow = true;
+            coloured.headerFill = "#D9E2F3";
+        }
+        return all;
+    }();
+    return designs;
+}
+
+const RichTableDesign* FindRichTableDesign(const std::string& id) {
+    for (const RichTableDesign& design : RichTableDesigns())
+        if (design.id == id) return &design;
+    return nullptr;
+}
+
+namespace {
+
+void GiveDesign(RichDocBlock& table, const RichTableDesign& design) {
+    const RichTableGrid grid = BuildTableGrid(table);
+    const bool wasHeader = !table.tableRows.empty() && table.tableRows.front().header;
+    table.tableBordersFromDocument = true;
+    for (size_t r = 0; r < table.tableRows.size(); ++r) {
+        RichTableRow& row = table.tableRows[r];
+        const bool header = design.headerRow && r == 0;
+        const size_t belowHeader = design.headerRow ? r - 1 : r;      // the header itself is not counted
+        const std::string fill = header ? design.headerFill
+                               : !design.bandFill.empty() && belowHeader % 2 == 0 ? design.bandFill : std::string();
+        if (header || (wasHeader && r == 0)) SetHeaderLook(row, header, fill);
+        row.header = header;
+        for (size_t c = 0; c < row.cells.size(); ++c) {
+            RichTableCell& cell = row.cells[c];
+            cell.backgroundColor = fill;
+            CellExtent e;
+            if (!ExtentOf(table, grid, static_cast<int>(r), static_cast<int>(c), e)) continue;
+            const bool ruled = design.headerRow && design.underHeader.IsVisible();
+            cell.borderTop = e.top == 0 ? design.outerTop : ruled && e.top == 1 ? design.underHeader : design.rows;
+            cell.borderBottom = e.bottom == grid.rowCount - 1 ? design.outerBottom
+                              : ruled && e.bottom == 0 ? design.underHeader : design.rows;
+            cell.borderLeft = e.left == 0 ? design.outerSides : design.columns;
+            cell.borderRight = e.right == grid.columnCount - 1 ? design.outerSides : design.columns;
+        }
+    }
+}
+
+} // namespace
+
+bool UCRichDocumentEditor::ApplyTableDesign(int blockIndex, const RichTableDesign& design) {
+    if (blockIndex < 0 || blockIndex >= GetBlockCount()
+        || doc->blocks[static_cast<size_t>(blockIndex)].type != RichBlockType::Table)
+        return false;
+    {
+        EditScope scope(*this, blockIndex, 1);
+        GiveDesign(doc->blocks[static_cast<size_t>(blockIndex)], design);
+    }
+    coalescing = false;
+    NotifyChanged();
+    NotifySelectionChanged();      // the caret's text may be bold now
+    return true;
+}
+
+bool UCRichDocumentEditor::SetTableColumnWidths(int blockIndex, const std::vector<float>& widths,
+                                                std::optional<float> tableWidthPt) {
+    if (blockIndex < 0 || blockIndex >= GetBlockCount()) return false;
+    const RichDocBlock& table = doc->blocks[static_cast<size_t>(blockIndex)];
+    if (table.type != RichBlockType::Table) return false;
+    if (static_cast<int>(widths.size()) != BuildTableGrid(table).columnCount) return false;
+    for (float width : widths)
+        if (!(width > 0.0f)) return false;
+    const float width = tableWidthPt ? std::max(0.0f, *tableWidthPt) : table.tableWidthPt;
+    const float percent = tableWidthPt ? 0.0f : table.tableWidthPercent;
+    if (table.tableColumnWidths == widths && table.tableWidthPt == width && table.tableWidthPercent == percent
+        && !table.tableAutoFit)
+        return false;
+    {
+        EditScope scope(*this, blockIndex, 1);
+        RichDocBlock& block = doc->blocks[static_cast<size_t>(blockIndex)];
+        block.tableColumnWidths = widths;
+        block.tableWidthPt = width;
+        block.tableWidthPercent = percent;
+        block.tableAutoFit = false;
     }
     coalescing = false;
     NotifyChanged();
@@ -3079,6 +3514,13 @@ bool UCRichDocumentEditor::SetTableProperties(int blockIndex, const RichTablePro
             block.tableRows[r].header = properties.headerRow && r == 0;
         }
         block.tableBordersFromDocument = properties.borderWidthPt >= 0.0f;
+        // Where the document has the table's lines, it has its header's look
+        // too: bold on a grey fill, or - switched off - neither.
+        if (block.tableBordersFromDocument && properties.headerRow != now.headerRow && !block.tableRows.empty()) {
+            RichTableRow& first = block.tableRows.front();
+            const std::string fill = first.cells.empty() ? std::string() : first.cells.front().backgroundColor;
+            SetHeaderLook(first, properties.headerRow, !properties.headerRow ? std::string() : fill.empty() ? kHeaderFill : fill);
+        }
         RichBorder line;
         line.widthPt = std::max(0.0f, properties.borderWidthPt);
         line.color = properties.borderColor;
@@ -3150,6 +3592,14 @@ RichTableCell FreshCell() {
     return RichTableCell{};
 }
 
+RichDocBlock EmptyTable(int rows, int columns) {
+    RichDocBlock table;
+    table.type = RichBlockType::Table;
+    table.tableRows.resize(static_cast<size_t>(rows));
+    for (RichTableRow& row : table.tableRows) row.cells.assign(static_cast<size_t>(columns), FreshCell());
+    return table;
+}
+
 // An empty cell formatted like the cell covering (row, gridColumn), if any:
 // a row or column added to a table with a document's borders gets the same
 // frame and fill as its neighbours instead of a gap in the lines.
@@ -3161,10 +3611,106 @@ RichTableCell FreshCellLike(const RichDocBlock& table, int row, int gridColumn) 
     gridColumn = std::clamp(gridColumn, 0, grid.columnCount - 1);
     int ownerRow = 0, ownerCell = 0;
     if (grid.CellAt(row, gridColumn, ownerRow, ownerCell)) {
-        cell.CopyCellFormat(table.tableRows[static_cast<size_t>(ownerRow)]
-                                .cells[static_cast<size_t>(ownerCell)]);
+        const RichTableRow& model = table.tableRows[static_cast<size_t>(ownerRow)];
+        const RichTableCell& like = model.cells[static_cast<size_t>(ownerCell)];
+        cell.CopyCellFormat(like);
+        // A cell added to a header row set in bold is typed in bold too.
+        if (model.header && !like.runs.empty() && like.runs.front().bold) {
+            cell.runs.emplace_back();
+            cell.runs.back().bold = true;
+        }
     }
     return cell;
+}
+
+// ===== THE LINES ROUND A ROW OR COLUMN THAT COMES OR GOES =====
+// A new row copied from its neighbour copies that neighbour's lines with it,
+// and at the edge of the table - or beside its header - those are not the
+// lines between two rows: a table with only a frame got a line across it,
+// one with a heavy last line got two. So the lines round a new row are set
+// from what the table draws there: a row put between two others repeats the
+// line it splits, one put at the edge takes the edge's line, and the line
+// left inside is the one the table has between its other rows. `rows` false:
+// the same for columns.
+struct TableEdges {
+    RichDocBlock& table;
+    RichTableGrid grid;
+    bool rows;
+
+    TableEdges(RichDocBlock& t, bool r) : table(t), grid(BuildTableGrid(t)), rows(r) {}
+    int Count() const { return rows ? grid.rowCount : grid.columnCount; }
+    int Along() const { return rows ? grid.columnCount : grid.rowCount; }
+    RichTableCell* Cell(int line, int along) const {
+        if (line < 0 || line >= Count()) return nullptr;
+        int r = 0, c = 0;
+        if (!grid.CellAt(rows ? line : along, rows ? along : line, r, c)) return nullptr;
+        return &table.tableRows[static_cast<size_t>(r)].cells[static_cast<size_t>(c)];
+    }
+    RichBorder& Before(RichTableCell& cell) const { return rows ? cell.borderTop : cell.borderLeft; }
+    RichBorder& After(RichTableCell& cell) const { return rows ? cell.borderBottom : cell.borderRight; }
+    bool IsHeader(int line) const {
+        return rows && line >= 0 && line < static_cast<int>(table.tableRows.size()) && table.tableRows[static_cast<size_t>(line)].header;
+    }
+};
+
+void SetInsertedLines(RichDocBlock& table, bool rows, int inserted) {
+    if (!table.tableBordersFromDocument) return;
+    const TableEdges edges(table, rows);
+    const int count = edges.Count();
+    if (count < 2 || inserted < 0 || inserted >= count) return;
+    // With no other line between rows to go by: a neighbour with a line on
+    // both sides has one between too, the thinner of them; else none.
+    auto guess = [&](RichTableCell& cell) {
+        const RichBorder &before = edges.Before(cell), &after = edges.After(cell);
+        if (!before.IsVisible() || !after.IsVisible()) return RichBorder();
+        return before.widthPt < after.widthPt ? before : after;
+    };
+    for (int along = 0; along < edges.Along(); ++along) {
+        RichTableCell* fresh = edges.Cell(inserted, along);
+        RichTableCell* previous = edges.Cell(inserted - 1, along);
+        RichTableCell* next = edges.Cell(inserted + 1, along);
+        if (!fresh || fresh == previous || fresh == next || (previous && previous == next)) continue;   // inside a merged cell
+        if (previous && next) {
+            const RichBorder split = edges.After(*previous).IsVisible() ? edges.After(*previous) : edges.Before(*next);
+            RichBorder below = split;
+            if (edges.IsHeader(inserted - 1)) below = inserted + 1 < count - 1 ? edges.After(*next) : guess(*next);
+            edges.Before(*fresh) = edges.After(*previous) = split;
+            edges.After(*fresh) = edges.Before(*next) = below;
+        } else if (previous) {
+            const RichBorder outer = edges.After(*previous);
+            const RichBorder inner = inserted - 1 >= 1 && !edges.IsHeader(inserted - 2) ? edges.Before(*previous) : guess(*previous);
+            edges.After(*fresh) = outer;
+            edges.Before(*fresh) = edges.After(*previous) = edges.IsHeader(inserted - 1) ? outer : inner;
+        } else if (next) {
+            const RichBorder outer = edges.Before(*next);
+            const RichBorder inner = inserted + 1 < count - 1 && !edges.IsHeader(inserted + 1) ? edges.After(*next) : guess(*next);
+            edges.Before(*fresh) = outer;
+            edges.After(*fresh) = edges.Before(*next) = inner;
+        }
+    }
+}
+
+// The outer lines of the first or last row (column) that is about to go, for
+// the one that takes its place at the edge.
+std::vector<RichBorder> EdgeLinesOf(RichDocBlock& table, bool rows, int line) {
+    const TableEdges edges(table, rows);
+    std::vector<RichBorder> lines;
+    if (!table.tableBordersFromDocument || (line != 0 && line != edges.Count() - 1)) return lines;
+    for (int along = 0; along < edges.Along(); ++along) {
+        RichTableCell* cell = edges.Cell(line, along);
+        lines.push_back(!cell ? RichBorder() : line == 0 ? edges.Before(*cell) : edges.After(*cell));
+    }
+    return lines;
+}
+
+void SetEdgeLines(RichDocBlock& table, bool rows, bool first, const std::vector<RichBorder>& lines) {
+    if (lines.empty() || table.tableRows.empty()) return;
+    const TableEdges edges(table, rows);
+    for (int along = 0; along < edges.Along() && along < static_cast<int>(lines.size()); ++along) {
+        RichTableCell* cell = edges.Cell(first ? 0 : edges.Count() - 1, along);
+        if (!cell) continue;
+        (first ? edges.Before(*cell) : edges.After(*cell)) = lines[static_cast<size_t>(along)];
+    }
 }
 
 // Index in `row`'s cell vector at which a cell starting at `gridColumn`
@@ -3207,16 +3753,19 @@ bool UCRichDocumentEditor::CaretGridPosition(int& outRow, int& outColumn) const 
 
 int UCRichDocumentEditor::InsertTable(int rows, int columns, bool headerRow) {
     if (rows < 1 || columns < 1) return -1;
+    RichDocBlock table = EmptyTable(rows, columns);
+    table.tableRows.front().header = headerRow;
+    return InsertTableBlock(std::move(table));
+}
 
-    RichDocBlock table;
-    table.type = RichBlockType::Table;
-    for (int r = 0; r < rows; ++r) {
-        RichTableRow row;
-        row.header = (headerRow && r == 0);
-        for (int c = 0; c < columns; ++c) row.cells.push_back(FreshCell());
-        table.tableRows.push_back(std::move(row));
-    }
+int UCRichDocumentEditor::InsertTable(int rows, int columns, const RichTableDesign& design) {
+    if (rows < 1 || columns < 1) return -1;
+    RichDocBlock table = EmptyTable(rows, columns);
+    GiveDesign(table, design);
+    return InsertTableBlock(std::move(table));
+}
 
+int UCRichDocumentEditor::InsertTableBlock(RichDocBlock table) {
     RichDocRange selection = GetSelectionRange();
     int first = selection.start.blockIndex;
     int count = selection.end.blockIndex - first + 1;
@@ -3287,12 +3836,15 @@ bool UCRichDocumentEditor::InsertTableRow(int blockIndex, int row, bool below) {
         }
 
         // The new row supplies cells only for the columns no span covers.
+        // Below a header row the row under it is the model, not the header.
+        const int model = below && table.tableRows[static_cast<size_t>(row)].header && row + 1 < grid.rowCount ? row + 1 : row;
         RichTableRow fresh;
         for (int c = 0; c < grid.columnCount; ++c) {
             // Formatted like the cell of the row it was inserted next to.
-            if (!coveredColumn[static_cast<size_t>(c)]) fresh.cells.push_back(FreshCellLike(table, row, c));
+            if (!coveredColumn[static_cast<size_t>(c)]) fresh.cells.push_back(FreshCellLike(table, model, c));
         }
         table.tableRows.insert(table.tableRows.begin() + newRow, std::move(fresh));
+        SetInsertedLines(table, true, newRow);
 
         // A caret below the insertion point is now a row further down.
         if (caret.blockIndex == blockIndex && caret.InCell() && caret.cellRow >= newRow) {
@@ -3353,6 +3905,7 @@ bool UCRichDocumentEditor::DeleteTableRow(int blockIndex, int row) {
             cell.rowSpan = std::max(1, std::max(1, cell.rowSpan) - 1);
         }
 
+        const std::vector<RichBorder> edge = EdgeLinesOf(table, true, row);
         table.tableRows.erase(table.tableRows.begin() + row);
 
         // Re-home the survivors into what is now `row`, each at the index its
@@ -3365,6 +3918,7 @@ bool UCRichDocumentEditor::DeleteTableRow(int blockIndex, int row) {
                                     static_cast<int>(target.cells.size()));
             target.cells.insert(target.cells.begin() + at, it->cell);
         }
+        SetEdgeLines(table, true, row == 0, edge);
 
         if (caret.blockIndex == blockIndex && caret.InCell()) {
             if (caret.cellRow > row) caret.cellRow--;
@@ -3414,6 +3968,7 @@ bool UCRichDocumentEditor::InsertTableColumn(int blockIndex, int gridColumn, boo
         if (static_cast<int>(widths.size()) == grid.columnCount) {
             widths.insert(widths.begin() + newColumn, widths[static_cast<size_t>(gridColumn)]);
         }
+        SetInsertedLines(table, false, newColumn);
 
         if (caret.blockIndex == blockIndex && caret.InCell()) {
             // The caret's cell may have gained an index if a fresh cell landed
@@ -3451,6 +4006,7 @@ bool UCRichDocumentEditor::DeleteTableColumn(int blockIndex, int gridColumn) {
         EditScope scope(*this, blockIndex, 1);
         RichDocBlock& table = doc->blocks[static_cast<size_t>(blockIndex)];
 
+        const std::vector<RichBorder> edge = EdgeLinesOf(table, false, gridColumn);
         std::vector<std::pair<int, int>> narrowing;  // spans that lose a column
         std::vector<std::pair<int, int>> removing;   // cells that go entirely
         for (int r = 0; r < grid.rowCount; ++r) {
@@ -3489,6 +4045,7 @@ bool UCRichDocumentEditor::DeleteTableColumn(int blockIndex, int gridColumn) {
             std::remove_if(table.tableRows.begin(), table.tableRows.end(),
                            [](const RichTableRow& r) { return r.cells.empty(); }),
             table.tableRows.end());
+        SetEdgeLines(table, false, gridColumn == 0, edge);
 
         if (table.tableRows.empty()) {
             doc->blocks.erase(doc->blocks.begin() + blockIndex);

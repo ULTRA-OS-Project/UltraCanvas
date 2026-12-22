@@ -15,6 +15,12 @@
 // to ITextLayout, so layout hit-testing maps to these offsets with no
 // translation step.
 //
+// Version: 1.13.0 - tables: SetCellBorders / RestyleCellBorders / GetCellBorders (the lines round and
+//                   between the selected cells, a row, a column or the table: RichTableScope,
+//                   RichTableLines), GetCellShading / SetCellShading of a scope, ApplyTableDesign
+//                   (RichTableDesign), SetTableColumnWidths; a header row switched on in a table with
+//                   lines of its own looks like one; a row or column added at a table's edge keeps
+//                   its frame; SetListMarker with only a caret changes the whole list level
 // Version: 1.12.0 - a chart in a frame changed: GetFrameIndexAt, FindFrame, GetChart, SetChart (one undo
 //                   step: the frame is part of it, UndoStep::frameChanged)
 // Version: 1.11.0 - RichTableProperties::borderStyle / borderStyleMixed: the line style of a table's
@@ -51,6 +57,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -274,6 +281,52 @@ struct RichTableProperties {
     RichVerticalAlign verticalAlign = RichVerticalAlign::Top;
     bool operator==(const RichTableProperties& other) const = default;
 };
+
+// Which cells of the caret's table a border or a fill goes to: the selected
+// cells (the caret's cell when none are), every row or every column they
+// touch, or the whole table.
+enum class RichTableScope { Cells, Row, Column, Table };
+
+// The lines of a block of cells, by where they are: the four sides round it
+// and the lines between its cells.
+struct RichTableLines {
+    bool top = false, bottom = false, left = false, right = false;
+    bool insideHorizontal = false, insideVertical = false;
+
+    static RichTableLines All() { return {true, true, true, true, true, true}; }
+    static RichTableLines Outside() { return {true, true, true, true, false, false}; }
+    static RichTableLines Inside() { return {false, false, false, false, true, true}; }
+    bool Any() const { return top || bottom || left || right || insideHorizontal || insideVertical; }
+    bool operator==(const RichTableLines& other) const = default;
+};
+
+// The lines a scope's cells have now, for a panel that shows them.
+struct RichCellBorderState {
+    RichTableLines drawn;       // a side is set when it is drawn along its whole length
+    RichTableLines present;     // the lines the scope has at all: one cell has none inside it
+    bool anyDrawn = false;
+    RichBorder line;            // the first line drawn; default when there is none
+    // The drawn lines do not all have line's width, style or colour.
+    bool widthMixed = false, styleMixed = false, colorMixed = false;
+};
+
+// A ready-made look of a whole table: its lines, its header row and the fill
+// of its rows. A border of width 0 is no line.
+struct RichTableDesign {
+    std::string id;                 // a stable name: "grid"
+    RichBorder outerTop, outerBottom, outerSides;   // round the table
+    RichBorder rows;                // between two rows
+    RichBorder columns;             // between two columns
+    bool headerRow = false;         // the first row is a header row: bold, ...
+    RichBorder underHeader;         // ... this line under it (no width: the line between rows)
+    std::string headerFill;         // ... and this fill ("#RRGGBB"; empty: none)
+    std::string bandFill;           // every second row below the header; empty: none
+};
+// The looks the framework offers, in the order to show them: "grid", "none"
+// (invisible lines), "frame", "rows", "header", "threelines", "bands", "blue".
+const std::vector<RichTableDesign>& RichTableDesigns();
+// The one of that id; null for none.
+const RichTableDesign* FindRichTableDesign(const std::string& id);
 
 // ===== THE EDITOR =====
 
@@ -504,7 +557,9 @@ public:
     bool GetListMarker(RichListMarker& out, bool& mixed) const;
     // Every text paragraph the selection touches a list item with `marker`,
     // keeping its level (a paragraph that was none starts at the top
-    // level): one undo step. False in a table cell or when nothing changed.
+    // level): one undo step. With only a caret in a list item, every item of
+    // its level in that list changes with it, as a list has one numbering.
+    // False in a table cell or when nothing changed.
     bool SetListMarker(const RichListMarker& marker);
     // Every list item the selection touches a plain paragraph again: one
     // undo step. False when there was none.
@@ -525,7 +580,47 @@ public:
     // padding and vertical alignment go to every cell; a border of the
     // document's own (borderWidthPt >= 0) makes the table draw the cells'
     // lines rather than the view's grid.
+    // A header row switched on in a table with lines of the document's own
+    // is set bold on a grey fill, and switched off it is plain again: a
+    // table on the view's grid keeps its cells as they are (Markdown's
+    // header row is only marked).
     bool SetTableProperties(int blockIndex, const RichTableProperties& properties);
+
+    // ===== CELL BORDERS (the caret's table) =====
+    // The cells a scope covers, as positions; empty outside a table.
+    std::vector<RichDocPosition> CellsOfScope(RichTableScope scope) const;
+    // The lines the scope's cells have. False outside a table. A table on
+    // the view's own grid has `gridLine` everywhere.
+    bool GetCellBorders(RichTableScope scope, RichCellBorderState& out,
+                        const RichBorder& gridLine = DefaultTableLine()) const;
+    // Draws those lines of the scope's cells with `line`, or takes them away
+    // (line.widthPt 0): one undo step. A line two cells share is set on both.
+    // A table on the view's own grid first gets `gridLine` as lines of its
+    // own, so the lines that are not touched stay. False outside a table or
+    // when nothing changed.
+    bool SetCellBorders(RichTableScope scope, const RichTableLines& lines, const RichBorder& line,
+                        const RichBorder& gridLine = DefaultTableLine());
+    // Gives the lines the scope's cells already have the width, the style or
+    // the colour of `line`, whichever are asked for: one undo step.
+    bool RestyleCellBorders(RichTableScope scope, const RichBorder& line, bool width, bool style, bool color,
+                            const RichBorder& gridLine = DefaultTableLine());
+    // The fill of a scope's cells: as GetCellShading / SetCellShading above.
+    bool GetCellShading(RichTableScope scope, std::string& colour) const;
+    bool SetCellShading(RichTableScope scope, const std::string& colour);
+    // Gives the table at `blockIndex` that look - every line, the fills and
+    // the header row, in place of those it has: one undo step.
+    bool ApplyTableDesign(int blockIndex, const RichTableDesign& design);
+    // Half a point in the automatic colour: the line a word processor gives
+    // a new table, and what the file formats write for the view's grid.
+    static RichBorder DefaultTableLine() { return RichBorder{0.5f, std::string(), RichBorderStyle::Solid}; }
+
+    // The widths of the table's columns, one per grid column (their
+    // proportions count: they share the table's width), kept as given
+    // rather than giving way to the content (tableAutoFit off). With
+    // `tableWidthPt` the table's width is set too: > 0 that many points, 0
+    // the whole text column. One undo step.
+    bool SetTableColumnWidths(int blockIndex, const std::vector<float>& widths,
+                              std::optional<float> tableWidthPt = std::nullopt);
 
     // ===== HEADING SECTIONS =====
     // What a navigator or an outline view moves. A heading's section is the
@@ -715,6 +810,9 @@ public:
     // Inserts a rows x columns table at the caret and leaves the caret in its
     // first cell. Returns the block index, or -1 for a degenerate size.
     int InsertTable(int rows, int columns, bool headerRow = false);
+    // The same with lines and fills of its own: a table that looks on the
+    // page as it does in the file.
+    int InsertTable(int rows, int columns, const RichTableDesign& design);
 
     // Each of these keeps the grid rectangular: a span reaching across the
     // insertion point grows instead of being cut in two, and a span reaching
@@ -944,6 +1042,9 @@ private:
     // The run covering `byteOffset` (preferring the one to its left, which is
     // what a caret inherits when you keep typing).
     static const RichTextRun* RunAtOffset(const std::vector<RichTextRun>& runs, int byteOffset);
+
+    // The table put at the caret, which goes into its first cell.
+    int InsertTableBlock(RichDocBlock table);
 
     // Blocks the selection touches, as an inclusive index range.
     void SelectedBlockRange(int& firstBlock, int& lastBlock) const;
