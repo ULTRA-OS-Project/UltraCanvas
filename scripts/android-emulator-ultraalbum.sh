@@ -149,21 +149,24 @@ shot photos
 # 4. The first tile, under the first header, and back.
 adb shell input tap "$(px "$x + $w / 8")" "$(py "$y + 40 + $w / 8")"
 wait_for 'UltraAlbum: opened ' 30
-wait_for 'UltraAlbum: showing /' 30
-first="${line#*UltraAlbum: showing }"
+first="${line#*UltraAlbum: opened }"
+[ -n "$first" ] || fail "the opened photo has no path"
 shot opened 4
 # A finger to the left: the next photo, and to the right: the first again.
+# Sets shown to the file the viewer says it shows since: it says so for each
+# one it turns to, not for the one it was opened with.
+shown=""
 swipe() { # swipe FROM TO, shares of the width
     adb shell input swipe "$(px "$x + $w * $1")" "$(py "$y + $h / 2")" "$(px "$x + $w * $2")" "$(py "$y + $h / 2")" 250
     sleep 3
-    line="$(applog | grep 'UltraAlbum: showing /' | tail -1)"
+    shown="$(applog | sed -n 's/.*UltraAlbum: showing //p' | tail -1)"
 }
 swipe 0.85 0.15
-[ "${line#*UltraAlbum: showing }" != "$first" ] || fail "a swipe over the open photo did not show the next one"
-say "${line#*: }"
+[ -n "$shown" ] && [ "$shown" != "$first" ] || fail "a swipe over the open photo did not show the next one"
+say "swiped to $shown"
 shot swiped
 swipe 0.15 0.85
-[ "${line#*UltraAlbum: showing }" = "$first" ] || fail "a swipe back did not show the first photo again"
+[ "$shown" = "$first" ] || fail "a swipe back did not show the first photo again (shows '$shown')"
 adb shell input keyevent KEYCODE_BACK
 shot back
 alive || fail "the back key over an open photo closed UltraAlbum"
