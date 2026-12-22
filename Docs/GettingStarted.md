@@ -574,7 +574,7 @@ notarised bundle a release ships; it needs a Developer ID certificate in the
 keychain and the notarisation credentials the script names. CI runs it only on
 pushes to `main`; pull requests get the unsigned bundle. `--no-sign` signs ad
 hoc, so the bundles still carry a valid signature, and names the disk image
-`UCDemo-MacOS-<version>-<arch>-unsigned.dmg`. Once a browser has downloaded
+`UltraCanvas-MacOS-<version>-<arch>-unsigned.dmg`. Once a browser has downloaded
 such an image, macOS refuses its apps - on Apple silicon with *"… is damaged
 and can't be opened"*. Nothing is damaged: copy the `UltraCanvas` folder to
 Applications and run `xattr -dr com.apple.quarantine /Applications/UltraCanvas`,
@@ -588,10 +588,8 @@ application out of the suite with a `Contents/Frameworks/` of its own and
 puts it in a disk image of its own beside the bundle,
 `dist-store-macos/<App>-MacOS-<version>-<arch>.dmg` (`-unsigned` with
 `--no-sign`); `<version>` is the application's own, from its changelog. Its
-user drags the one app to Applications. CI makes UltraMail's on every macOS
-row it builds and uploads it as the `UltraMail-MacOS-<arch>` artifact
-(`-unsigned` off a release build): arm64 always, x86_64 when the run builds
-the Intel row (the `ci:macos-intel` label, or a dispatch with `intel` set).
+user drags the one app to Applications. CI builds no application on its own:
+every one is in the suite's image.
 
 An app runs on the oldest macOS that *all* of its binaries allow, and that
 includes the libraries in the suite's shared `Frameworks/`: macOS refuses to
@@ -671,49 +669,16 @@ app's desktop entry (`Apps/<App>/<App>.desktop`), and has nothing of the
 suite's desktop. Installed again over an earlier version, it runs that
 version's uninstaller first. Its uninstaller removes exactly its own files,
 and only the notification registrations of programs in its own folder. CI
-builds UltraMail's wherever a Windows row packages (x86_64 always, ARM on a
-release build), installs, updates and uninstalls it once, and uploads it as
-the `UltraMail-Setup-Windows-<arch>` artifact. A release build of `main`
-publishes it as well: it is attached to the GitHub release `v<version>`
-beside the SDKs, and put on the UltraOS server with them
-(`scripts/upload-sdk-website.sh --app UltraMail`, once `ULTRAOS_SFTP_HOST`
-is set). There the newest version keeps a name that never changes, the link
-for a download page:
-`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`
-(`-arm64.exe` once a release dispatch has built the ARM row). Each version
-stays in `apps/UltraMail/<version>/`, with a `SHA256SUMS`.
+builds no application's installer on its own: every one is in the suite's
+package and installer.
 
-Windows SmartScreen warns about an unsigned download, and about one signed
-with the self-signed certificate of `SignUltraDemo.ps1`. So before a release
-or the website gets the installer, the `sign-ultramail` job of
-`.github/workflows/build.yml` signs it with **Azure Artifact Signing** (the
-service Microsoft called Trusted Signing until 2025). The job runs on an x64
-runner, because the signing action does not run on Windows ARM; it signs the
-arm64 installer from there too. Set up once, in the Azure portal: an Artifact
-Signing account, the company's identity validation, a *Public Trust*
-certificate profile, and an app registration with the *Artifact Signing
-Certificate Profile Signer* role on the account. The app registration needs
-a federated credential for GitHub Actions on this repository's `main` branch
-(`repo:ULTRA-OS-Project/UltraCanvas:ref:refs/heads/main`), so no client
-secret is stored. Then, in the repository's *Settings > Secrets and
-variables > Actions*, each as a variable or a secret:
-
-| Setting | What it is |
-|---|---|
-| `AZURE_SIGNING_ENDPOINT` | the signing account's regional endpoint, `https://<region>.codesigning.azure.net/` |
-| `AZURE_SIGNING_ACCOUNT` | the Artifact Signing account's name |
-| `AZURE_SIGNING_PROFILE` | its Public Trust certificate profile's name |
-| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | the app registration, its tenant, the subscription |
-
-Until `AZURE_SIGNING_ENDPOINT` is set, the installer is published unsigned,
-and the job says so. Once it is set, a missing setting fails the job. So does
-a signature that does not verify, or one without a timestamp: an Artifact
-Signing certificate is valid for three days, and only the timestamp keeps the
-signature good after that. A failed signing publishes no installer at all,
-rather than an unsigned one, and holds up nothing else. To sign an installer
-built by hand, sign it with a code-signing certificate from a public
-certificate authority (`signtool sign /fd SHA256 /tr <timestamp URL> /td
-SHA256 ...`).
+To offer one for download, `scripts/upload-sdk-website.sh --app <App>
+<folder> <version>` puts it on the UltraOS server, with a name that never
+changes for the newest version. Windows SmartScreen warns about an unsigned
+download, and about one signed with the self-signed certificate of
+`SignUltraDemo.ps1`: sign the installer first with a code-signing certificate
+from a public certificate authority (`signtool sign /fd SHA256 /tr <timestamp
+URL> /td SHA256 ...`).
 
 </details>
 
