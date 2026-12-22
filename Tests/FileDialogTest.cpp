@@ -57,12 +57,13 @@
 // where a skip would read as a pass and fails instead. Plain ctest has no
 // display, so until that step ran it nothing did: "its rows scaled down with
 // the type" failed on every display from 0.9.541 to 2026-11-15 unseen.
+// Version: 1.10.0 - the settings dialog's last row is whole, for every type and type size
 // Version: 1.9.0 - a skip fails under ULTRACANVAS_TEST_DISPLAY_REQUIRED, and keeps earlier failures
 // Version: 1.8.1 - the settings-window check asks for the window's type size, not
 //                 for one below the dialog's own: since the kit follows the theme
 //                 the two are the same where no desktop names a font
 // Version: 1.8.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
@@ -1171,6 +1172,46 @@ int main() {
                 if (smaller.row >= own.row || smaller.width >= own.width)
                     std::cerr << "      row " << smaller.row << " / " << own.row
                               << ", width " << smaller.width << " / " << own.width << std::endl;
+            }
+
+            // The dialog is sized for its rows before anything is measured, so
+            // a control taller than the row it was counted as pushes the last
+            // ones out: at Windows' 9 a slider's value stood 24 px in a 21 px
+            // row, and WebP's three sliders cut Keep transparency in half.
+            {
+                std::string cut;
+                for (const char* type : {"webp", "avif", "jxl", "png", "jpg", "tiff"}) {
+                    for (float fontSize : {9.0f, 10.0f, 12.0f, 15.0f}) {
+                        FileSaveFormat format;
+                        if (!UltraCanvasFileLoader::FindSaveFormat(type, format) || format.settings.empty()) continue;
+                        FileSavePicture picture;
+                        picture.width = 794;
+                        picture.height = 1123;
+                        const size_t count = UltraCanvasDialogManager::GetActiveDialogs().size();
+                        UltraCanvasFileLoader::ShowSaveSettingsDialog(type, picture, FileSaveImageSize(),
+                                                                      nullptr, nullptr, fontSize);
+                        const auto now = UltraCanvasDialogManager::GetActiveDialogs();
+                        auto shown = now.size() > count ? now.back() : nullptr;
+                        if (!shown) { cut += std::string(" ") + type + " (not shown)"; continue; }
+                        for (int frame = 0; frame < 3; ++frame) shown->UpdateAndRender();
+                        auto* form = shown->FindChildById("SaveSettingsForm");
+                        auto* last = shown->FindChildById("SaveSetting_" + format.settings.back().key);
+                        const float over = form && last ? last->GetBoundsInWindow().Bottom() -
+                                                          form->GetBoundsInWindow().Bottom() : 1000.0f;
+                        if (over > 0.5f)
+                            cut += " " + std::string(type) + "@" + std::to_string(static_cast<int>(fontSize)) + ":" +
+                                   std::to_string(static_cast<int>(std::lround(over))) + "px";
+                        const char* shotDir = std::getenv("ULTRACANVAS_SCREENSHOT_DIR");
+                        if (shotDir && std::string(type) == "webp" && fontSize == 9.0f) {
+                            WritePpm(shown.get(), static_cast<int>(shown->GetWidth()),
+                                     static_cast<int>(shown->GetHeight()),
+                                     std::string(shotDir) + "/save-settings-webp-9.ppm");
+                        }
+                        shown->CloseDialog(DialogResult::Cancel);
+                    }
+                }
+                TEST("Every setting is inside the dialog, at any type size", cut.empty());
+                if (!cut.empty()) std::cerr << "      past the end of the form:" << cut << std::endl;
             }
 
             // The picture's size given: a Size row first, for this save only.

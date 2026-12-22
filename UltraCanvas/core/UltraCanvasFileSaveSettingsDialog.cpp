@@ -10,13 +10,15 @@
 // The dialog is drawn at the caller's type size when one is given (a
 // settings window's), its rows and columns scaled to it, and is as wide as
 // its captions and controls need.
+// Version: 1.5.1 - a slider's value is as tall as its row, not 24 px: at a small type size the last
+//                  setting was cut off at the bottom
 // Version: 1.5.0 - every text in the reader's language: the settings' captions, help and choices
 //                  (kept in English with the formats), the Size row, the tooltips and the title
 // Version: 1.4.0 - one type size for everything in it: the theme's body size unless the
 //                  caller gives one (the Save dialog gives its own), the size fields and
 //                  lists included
 // Version: 1.3.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -387,7 +389,11 @@ namespace UltraCanvas {
                     slider->SetValue(static_cast<float>(values->GetInt(key, spec.minimum)));
                     slider->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
                     if (!spec.help.empty()) slider->SetTooltip(Tr(spec.help));
-                    auto number = std::make_shared<UltraCanvasLabel>(id + "-value", 0, 0, m.valueWidth, 24,
+                    // As tall as the row, which the form's height counts it
+                    // as: a fixed 24 stood out of the 21 px rows of Windows'
+                    // smaller text and pushed the last setting out of the
+                    // dialog.
+                    auto number = std::make_shared<UltraCanvasLabel>(id + "-value", 0, 0, m.valueWidth, m.rowHeight,
                             std::to_string(values->GetInt(key, spec.minimum)));
                     number->SetFontSize(fontSize);
                     number->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
