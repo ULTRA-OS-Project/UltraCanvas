@@ -1945,6 +1945,38 @@ add_test(NAME ChatCubeLinksTest COMMAND ChatCubeLinksTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: ChatCubeLinksTest")
 
+# ===== CHATCUBE QUOTE TEST =====
+# A reply's quote in ChatCube and the message it answers
+# (Apps/ChatCube/ui/ChatCubeViews.cpp, MessageListModel): found among those
+# shown, or kept for its quote when it is older; older history put before what
+# is shown; what stands for a message without words. The sources beside the
+# model are what its delegate paints with. Opens no window.
+if(TARGET ChatCube)
+    message(STATUS "  Building ChatCubeQuoteTest...")
+    set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+    add_executable(ChatCubeQuoteTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeQuoteTest.cpp
+        ${_cc_ui}/ChatCubeViews.cpp
+        ${_cc_ui}/ChatCubeTheme.cpp
+        ${_cc_ui}/ChatCubeControls.cpp
+        ${_cc_ui}/ChatCubeLinks.cpp
+        ${_cc_ui}/ChatCubeLocationWindow.cpp
+        ${_cc_ui}/ChatCubeLottie.cpp
+    )
+    target_include_directories(ChatCubeQuoteTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_ui})
+    target_compile_features(ChatCubeQuoteTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeQuoteTest PRIVATE UltraCanvas UltraIM UltraNet)
+    set_target_properties(ChatCubeQuoteTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeQuoteTest COMMAND ChatCubeQuoteTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    unset(_cc_ui)
+    message(STATUS "    Test registered: ChatCubeQuoteTest")
+else()
+    message(STATUS "  Skipping ChatCubeQuoteTest (ChatCube not in this build)")
+endif()
+
 # ===== OPEN URL TEST =====
 # OpenURL hands an address to xdg-open as its own argument, never through a
 # shell: a stand-in xdg-open on PATH writes down what it got. An address with

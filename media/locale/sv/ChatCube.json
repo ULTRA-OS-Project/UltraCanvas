@@ -238,6 +238,7 @@
   "Getting this ID back": "Få tillbaka det här ID:t",
   "Give the group a name.": "Ge gruppen ett namn.",
   "Go to the newest message": "Gå till det senaste meddelandet",
+  "Go to the replied message": "Gå till det besvarade meddelandet",
   "group": "grupp",
   "Group - ChatCube": "Grupp - ChatCube",
   "Group name": "Gruppnamn",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "Visa dem i sidofältet, under ”I det här nätverket”",
   "Local network": "Lokalt nätverk",
   "Look": "Stil",
+  "Looking for the message…": "Söker efter meddelandet…",
   "Magnification:": "Förstoring:",
   "Make a new ChatCube ID instead": "Skapa ett nytt ChatCube ID i stället",
   "Make private": "Gör privat",
@@ -461,8 +463,8 @@
   "Sending": "Skickas",
   "Sending {0} %": "Skickar {0} %",
   "Sending…": "Skickar…",
-  "Sent - not on their device yet": "Skickat – inte på deras enhet än",
   "Sent at": "Skickat",
+  "Sent but not yet received": "Skickat men inte mottaget än",
   "Sent to {n} chat.": {
     "one": "Skickat till {n} chatt.",
     "other": "Skickat till {n} chattar."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "Det gick inte att spara inspelningen: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "Reläet förbinder dig med dina kontakter, sparar meddelanden till dem som är offline och skickar länkarna som tar tillbaka ett ID. Meddelandena är end-to-end-krypterade: reläet kan inte läsa dem. ULTRA OS eget relä är {0}.",
   "The relay server ChatCube Direct signs in through:": "Reläservern som ChatCube Direct loggar in genom:",
+  "The replied message was not found in this chat.": "Det besvarade meddelandet hittades inte i den här chatten.",
   "The report is on the clipboard.": "Rapporten finns i Urklipp.",
   "The same again": "Samma igen",
   "The screen could not be captured: {0}": "Det gick inte att fånga skärmen: {0}",

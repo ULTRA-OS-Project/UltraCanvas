@@ -292,6 +292,7 @@
   "Getting this ID back": "Getting this ID back",
   "Give the group a name.": "Give the group a name.",
   "Go to the newest message": "Go to the newest message",
+  "Go to the replied message": "Go to the replied message",
   "group": "group",
   "Group - ChatCube": "Group - ChatCube",
   "Group name": "Group name",
@@ -332,6 +333,7 @@
   "List them in the sidebar, under \"On this network\"": "List them in the sidebar, under \"On this network\"",
   "Local network": "Local network",
   "Look": "Look",
+  "Looking for the message…": "Looking for the message…",
   "Magnification:": "Magnification:",
   "Make a new ChatCube ID instead": "Make a new ChatCube ID instead",
   "Make private": "Make private",
@@ -515,8 +517,8 @@
   "Sending": "Sending",
   "Sending {0} %": "Sending {0} %",
   "Sending…": "Sending…",
-  "Sent - not on their device yet": "Sent - not on their device yet",
   "Sent at": "Sent at",
+  "Sent but not yet received": "Sent but not yet received",
   "Sent to {n} chat.": {
     "one": "Sent to {n} chat.",
     "other": "Sent to {n} chats."
@@ -632,6 +634,7 @@
   "The recording could not be saved: {0}": "The recording could not be saved: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.",
   "The relay server ChatCube Direct signs in through:": "The relay server ChatCube Direct signs in through:",
+  "The replied message was not found in this chat.": "The replied message was not found in this chat.",
   "The report is on the clipboard.": "The report is on the clipboard.",
   "The same again": "The same again",
   "The screen could not be captured: {0}": "The screen could not be captured: {0}",

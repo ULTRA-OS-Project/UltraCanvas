@@ -129,6 +129,10 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.45 - a reply's quote leads to the message it answers: JumpToMessage (older history fetched
+//                   for it when it is not shown, LookForMessage), RevealMessage / HoldReveal, and its
+//                   picture opens (OpenQuoted; of a message older than those loaded: FindQuoted); the picture in the bar over the field; OpenAttachment
+//                   and PlayVideoInChat take the message, not its row
 // Version: 0.3.44 - FetchVideoForPreview / NextVideoFetch: a video without a preview picture fetched
 //                   in the background for one, as Handling > Video previews allows; IsVideoClip: a
 //                   preview that is a clip itself is made a picture of
@@ -249,7 +253,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -269,6 +273,7 @@
 #include "UltraCanvasWindow.h"
 #include "UltraIM/UltraIMTypes.h"
 
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <functional>
@@ -608,6 +613,36 @@ private:
     void ClearComposerMode();
     void UpdateComposerBar();
 
+    // ---- to the message a reply answers ------------------------------------------
+    // A click on a reply's quote (or the message menu's "Go to the replied
+    // message"): the chat scrolls to that message and lights it for a
+    // moment. One older than what is loaded is looked for in the history,
+    // page by page, and shown with everything between; a search's matches
+    // give way to the chat first.
+    void JumpToMessage(const std::string& messageId);
+    // Shows and lights a message that is in the list; false when it is not.
+    bool RevealMessage(const std::string& messageId);
+    // Rows are measured as they are painted, and history comes behind: for
+    // a moment the message gone to is kept in sight, until the reader scrolls.
+    bool RevealHeld() const;
+    void HoldReveal();
+    // A jump that waits for the chat's messages (jumpId_): done now when
+    // they have it; `all` when no more of them come by themselves.
+    void SettleJump(bool all);
+    void LookForMessage(const std::string& messageId);
+    struct OlderSearch;
+    void LookForMessageOn(const std::shared_ptr<OlderSearch>& search);
+    // The messages answered by the replies shown but older than what is
+    // loaded, for the pictures in their quotes: out of ChatCube's own
+    // history, which is all on this device. The other networks are not
+    // asked - their pages come over the line, with every file in them.
+    void FindQuoted();
+    void FindQuotedOn(const std::string& conversationId, std::set<std::string> wanted, const std::string& before,
+                      int page);
+    // A click on the picture in a reply's quote: the original's picture or
+    // file opened, its video played.
+    void OpenQuoted(const UltraIMMessage& original);
+
     // ---- forwarding ----------------------------------------------------------------
     // Forward (the message menu, the hover bar) starts choosing: each
     // message has a box beside it, the one it was asked on ticked, and in
@@ -675,7 +710,8 @@ private:
     // A message that came, changed or went in a chat that is kept and not open.
     void UpdateKept(const UltraIMEvent& e);
     // A fetch's answer for the open chat: in place of what is shown, at its
-    // end when the reader was there, else where they were reading.
+    // end when the reader was there, else where they were reading. Older
+    // history a jump brought (olderShown_) stays above it.
     void ShowFetchedMessages(const std::vector<UltraIMMessage>& list);
     // The newest chats of the list not kept yet, one after the other.
     void PrefetchChats();
@@ -748,7 +784,7 @@ private:
     void ToggleVoicePlayback(int row);
     // A video played in the chat: a player over the field, with its own
     // controls and a x; fetched first.
-    void PlayVideoInChat(int row);
+    void PlayVideoInChat(const UltraIMMessage& message);
     void ShowVideoPlayer(const std::string& path, const std::string& title);
     void CloseVideoPlayer();
     // A search's kind (the chips over the chat): everything, or pictures,
@@ -789,7 +825,7 @@ private:
     bool AttachmentsPossible() const;
     // A click on a bubble's picture or file: shown in the media viewer, fetched
     // first when the provider has not yet (a video, a file).
-    void OpenAttachment(int row);
+    void OpenAttachment(const UltraIMMessage& message);
     void ShowAttachment(const std::string& path);
     // A right click on a message: its file opened or saved to a place of
     // the user's choosing, and the message deleted - for oneself, for
@@ -1145,6 +1181,20 @@ private:
     //                                               (v)    back to the newest
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    jumpDown_;
     bool        followEnd_ = true;     // the reader is at the newest message: new ones scroll in
+    // JumpToMessage: the message to go to once the chat's messages are here,
+    // the number of the look through the history (an older one's pages are
+    // dropped), whether older history than the newest page is shown, when a
+    // quote was last clicked (the second click of a double click lands on
+    // whatever is there by then), and the message kept in sight.
+    std::string jumpId_;
+    int         jumpSerial_ = 0;
+    int         lookSerial_ = 0;       // of the look the status line speaks of
+    bool        olderShown_ = false;
+    std::set<std::string> quotedGone_;    // FindQuoted: not in the history, or too far back
+    std::chrono::steady_clock::time_point quoteClicked_{};
+    std::string revealId_;             // its client id; "" none
+    int         revealOffset_ = 0;     // where the list was scrolled for it
+    std::chrono::steady_clock::time_point revealUntil_{};
     int         unseenBelow_ = 0;      // messages come while scrolled up, not yet seen
     uint64_t    blinkTimer_ = 0;       // the Down button's blink (0: none)
     bool        blinkOn_ = false;      // its blink's lit half
@@ -1179,6 +1229,7 @@ private:
     };
     // Reply and edit: the bar over the field.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> composerBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement> composerBarPicture_;   // of the message replied to
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     composerBarTitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     composerBarText_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> composerRow_;

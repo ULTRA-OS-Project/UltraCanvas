@@ -238,6 +238,7 @@
   "Getting this ID back": "यह ID वापस पाना",
   "Give the group a name.": "समूह को एक नाम दें।",
   "Go to the newest message": "नवीनतम संदेश पर जाएँ",
+  "Go to the replied message": "मूल संदेश पर जाएँ",
   "group": "समूह",
   "Group - ChatCube": "समूह - ChatCube",
   "Group name": "समूह का नाम",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "उन्हें साइडबार में \"इस नेटवर्क पर\" के नीचे सूचीबद्ध करें",
   "Local network": "स्थानीय नेटवर्क",
   "Look": "रूप",
+  "Looking for the message…": "संदेश खोजा जा रहा है…",
   "Magnification:": "आवर्धन:",
   "Make a new ChatCube ID instead": "इसके बजाय एक नई ChatCube ID बनाएँ",
   "Make private": "निजी बनाएँ",
@@ -461,8 +463,8 @@
   "Sending": "भेजा जा रहा है",
   "Sending {0} %": "भेजा जा रहा है {0} %",
   "Sending…": "भेजा जा रहा है…",
-  "Sent - not on their device yet": "भेजा गया – अभी उनके डिवाइस पर नहीं",
   "Sent at": "भेजने का समय",
+  "Sent but not yet received": "भेजा गया, पर अभी तक प्राप्त नहीं हुआ",
   "Sent to {n} chat.": {
     "one": "{n} चैट में भेजा गया।",
     "other": "{n} चैट में भेजा गया।"
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "रिकॉर्डिंग सहेजी नहीं जा सकी: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "रिले आपको आपके संपर्कों से जोड़ता है, ऑफ़लाइन लोगों के लिए संदेश रखता है और ID वापस लाने वाले लिंक भेजता है। संदेश एंड-टू-एंड एन्क्रिप्टेड हैं: रिले उन्हें नहीं पढ़ सकता। ULTRA OS का अपना रिले {0} है।",
   "The relay server ChatCube Direct signs in through:": "वह रिले सर्वर जिसके ज़रिए ChatCube Direct साइन इन करता है:",
+  "The replied message was not found in this chat.": "मूल संदेश इस चैट में नहीं मिला।",
   "The report is on the clipboard.": "रिपोर्ट क्लिपबोर्ड पर है।",
   "The same again": "वही दोबारा",
   "The screen could not be captured: {0}": "स्क्रीन कैप्चर नहीं की जा सकी: {0}",

@@ -238,6 +238,7 @@
   "Getting this ID back": "Recuperar este ID",
   "Give the group a name.": "Dê um nome ao grupo.",
   "Go to the newest message": "Ir para a mensagem mais recente",
+  "Go to the replied message": "Ir para a mensagem respondida",
   "group": "grupo",
   "Group - ChatCube": "Grupo - ChatCube",
   "Group name": "Nome do grupo",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "Listá-las na barra lateral, em «Nesta rede»",
   "Local network": "Rede local",
   "Look": "Visual",
+  "Looking for the message…": "A procurar a mensagem…",
   "Magnification:": "Ampliação:",
   "Make a new ChatCube ID instead": "Criar antes um novo ChatCube ID",
   "Make private": "Tornar privado",
@@ -461,8 +463,8 @@
   "Sending": "A enviar",
   "Sending {0} %": "A enviar {0} %",
   "Sending…": "A enviar…",
-  "Sent - not on their device yet": "Enviada – ainda não está no dispositivo",
   "Sent at": "Enviada em",
+  "Sent but not yet received": "Enviada, mas ainda não recebida",
   "Sent to {n} chat.": {
     "one": "Enviado para {n} conversa.",
     "other": "Enviado para {n} conversas."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "Não foi possível guardar a gravação: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "O relay liga-o aos seus contactos, guarda mensagens para quem está offline e envia os links que trazem um ID de volta. As mensagens são encriptadas ponto a ponto: o relay não as consegue ler. O relay próprio do ULTRA OS é {0}.",
   "The relay server ChatCube Direct signs in through:": "O servidor relay através do qual o ChatCube Direct inicia sessão:",
+  "The replied message was not found in this chat.": "A mensagem respondida não foi encontrada nesta conversa.",
   "The report is on the clipboard.": "O relatório está na área de transferência.",
   "The same again": "A mesma outra vez",
   "The screen could not be captured: {0}": "Não foi possível capturar o ecrã: {0}",

@@ -306,9 +306,21 @@ instead.
 
    A right click on a message opens its menu. **Reply** answers it: a bar
    over the field shows what you answer (× or Escape gives it up), and your
-   message shows it, quoted, at the top of its bubble. **Edit** - or a
-   double click on one of your own messages - puts its words back in the
-   field to change; Enter keeps the change, Escape gives it up, and the
+   message shows it, quoted, at the top of its bubble. The quote names who
+   wrote it, over its first words, and shows the picture of a photo or a
+   video small beside them (a mark for a file, sound or a place); the bar
+   over the field shows that picture too. A click on the small picture opens
+   the photo full size, plays the video or opens the file. A click on the
+   rest of the quote - or **Go to the replied message** in the menu - goes to
+   the message itself, to read all of it: the chat scrolls there and the
+   message is lit for a moment. One further back than the messages loaded is
+   looked for in the chat's history, and what lies between is shown with it;
+   the round button at the bottom right leads back to the newest message.
+   (The small picture is there as long as the message replied to is among
+   those loaded; in a ChatCube chat, whose history is on this computer, for
+   older ones too.)
+   **Edit** - or a double click on one of your own messages - puts its words
+   back in the field to change; Enter keeps the change, Escape gives it up, and the
    bubble says *edited* on both sides. **Copy text** copies its words. A
    picture, a video or a file has **Open** and **Save as** (a copy where you say, fetched first when it
    is not on this computer yet). **Delete for me** removes a message from

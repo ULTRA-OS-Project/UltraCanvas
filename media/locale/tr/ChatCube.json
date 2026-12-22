@@ -238,6 +238,7 @@
   "Getting this ID back": "Bu kimliği geri almak",
   "Give the group a name.": "Gruba bir ad verin.",
   "Go to the newest message": "En yeni mesaja git",
+  "Go to the replied message": "Yanıtlanan mesaja git",
   "group": "grup",
   "Group - ChatCube": "Grup - ChatCube",
   "Group name": "Grup adı",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "Kenar çubuğunda \"Bu ağda\" altında listele",
   "Local network": "Yerel ağ",
   "Look": "Görünüş",
+  "Looking for the message…": "Mesaj aranıyor…",
   "Magnification:": "Büyütme:",
   "Make a new ChatCube ID instead": "Bunun yerine yeni bir ChatCube ID oluştur",
   "Make private": "Gizli yap",
@@ -461,8 +463,8 @@
   "Sending": "Gönderiliyor",
   "Sending {0} %": "Gönderiliyor {0} %",
   "Sending…": "Gönderiliyor…",
-  "Sent - not on their device yet": "Gönderildi – henüz cihazlarında değil",
   "Sent at": "Gönderilme zamanı",
+  "Sent but not yet received": "Gönderildi ama henüz alınmadı",
   "Sent to {n} chat.": {
     "one": "{n} sohbete gönderildi.",
     "other": "{n} sohbete gönderildi."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "Kayıt kaydedilemedi: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "Aktarıcı sizi kişilerinizle bağlar, çevrim dışı olanlar için iletileri saklar ve bir kimliği geri getiren bağlantıları gönderir. İletiler uçtan uca şifrelidir: aktarıcı onları okuyamaz. ULTRA OS'un kendi aktarıcısı: {0}.",
   "The relay server ChatCube Direct signs in through:": "ChatCube Direct'in üzerinden oturum açtığı aktarıcı sunucu:",
+  "The replied message was not found in this chat.": "Yanıtlanan mesaj bu sohbette bulunamadı.",
   "The report is on the clipboard.": "Rapor panoda.",
   "The same again": "Aynısı tekrar",
   "The screen could not be captured: {0}": "Ekran yakalanamadı: {0}",

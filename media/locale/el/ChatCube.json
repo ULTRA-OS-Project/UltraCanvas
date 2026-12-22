@@ -238,6 +238,7 @@
   "Getting this ID back": "Επαναφορά αυτού του ID",
   "Give the group a name.": "Δώστε ένα όνομα στην ομάδα.",
   "Go to the newest message": "Μετάβαση στο νεότερο μήνυμα",
+  "Go to the replied message": "Μετάβαση στο αρχικό μήνυμα",
   "group": "ομάδα",
   "Group - ChatCube": "Ομάδα - ChatCube",
   "Group name": "Όνομα ομάδας",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "Εμφάνιση στην πλαϊνή στήλη, κάτω από «Σε αυτό το δίκτυο»",
   "Local network": "Τοπικό δίκτυο",
   "Look": "Όψη",
+  "Looking for the message…": "Αναζήτηση του μηνύματος…",
   "Magnification:": "Μεγέθυνση:",
   "Make a new ChatCube ID instead": "Δημιουργία νέου ChatCube ID αντί γι' αυτό",
   "Make private": "Να γίνει ιδιωτική",
@@ -461,8 +463,8 @@
   "Sending": "Αποστέλλεται",
   "Sending {0} %": "Αποστολή {0} %",
   "Sending…": "Αποστολή…",
-  "Sent - not on their device yet": "Στάλθηκε – όχι ακόμα στη συσκευή τους",
   "Sent at": "Στάλθηκε στις",
+  "Sent but not yet received": "Στάλθηκε, αλλά δεν έχει ληφθεί ακόμα",
   "Sent to {n} chat.": {
     "one": "Στάλθηκε σε {n} συνομιλία.",
     "other": "Στάλθηκε σε {n} συνομιλίες."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "Δεν ήταν δυνατή η αποθήκευση της εγγραφής: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "Ο αναμεταδότης σάς συνδέει με τις επαφές σας, κρατά μηνύματα για όσους είναι εκτός σύνδεσης και στέλνει τους συνδέσμους που επαναφέρουν ένα ID. Τα μηνύματα κρυπτογραφούνται από άκρο σε άκρο: ο αναμεταδότης δεν μπορεί να τα διαβάσει. Ο αναμεταδότης του ίδιου του ULTRA OS είναι ο {0}.",
   "The relay server ChatCube Direct signs in through:": "Ο διακομιστής αναμετάδοσης μέσω του οποίου συνδέεται το ChatCube Direct:",
+  "The replied message was not found in this chat.": "Το αρχικό μήνυμα δεν βρέθηκε σε αυτή τη συνομιλία.",
   "The report is on the clipboard.": "Η αναφορά βρίσκεται στο πρόχειρο.",
   "The same again": "Το ίδιο ξανά",
   "The screen could not be captured: {0}": "Δεν ήταν δυνατή η λήψη της οθόνης: {0}",

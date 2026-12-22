@@ -236,6 +236,7 @@
   "Getting this ID back": "取回這個 ID",
   "Give the group a name.": "請為群組命名。",
   "Go to the newest message": "前往最新訊息",
+  "Go to the replied message": "前往被回覆的訊息",
   "group": "群組",
   "Group - ChatCube": "群組 - ChatCube",
   "Group name": "群組名稱",
@@ -276,6 +277,7 @@
   "List them in the sidebar, under \"On this network\"": "在側邊欄的「這個網路上」下列出",
   "Local network": "區域網路",
   "Look": "外觀樣式",
+  "Looking for the message…": "正在尋找訊息…",
   "Magnification:": "放大倍率：",
   "Make a new ChatCube ID instead": "改為建立新的 ChatCube ID",
   "Make private": "設為私密",
@@ -457,8 +459,8 @@
   "Sending": "傳送中",
   "Sending {0} %": "正在傳送 {0} %",
   "Sending…": "正在傳送…",
-  "Sent - not on their device yet": "已傳送 – 尚未到達對方裝置",
   "Sent at": "傳送時間",
+  "Sent but not yet received": "已傳送，但對方尚未收到",
   "Sent to {n} chat.": {
     "other": "已傳送到 {n} 個聊天。"
   },
@@ -572,6 +574,7 @@
   "The recording could not be saved: {0}": "無法儲存錄音：{0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "中繼會將您與聯絡人連接起來，為離線的使用者保存訊息，並寄送取回 ID 的連結。訊息經過端對端加密：中繼無法讀取。ULTRA OS 自己的中繼是 {0}。",
   "The relay server ChatCube Direct signs in through:": "ChatCube Direct 登入所用的中繼伺服器：",
+  "The replied message was not found in this chat.": "在此聊天中找不到被回覆的訊息。",
   "The report is on the clipboard.": "報告已複製到剪貼簿。",
   "The same again": "再輸入一次相同內容",
   "The screen could not be captured: {0}": "無法擷取螢幕：{0}",

@@ -238,6 +238,7 @@
   "Getting this ID back": "Tämän ID:n palauttaminen",
   "Give the group a name.": "Anna ryhmälle nimi.",
   "Go to the newest message": "Siirry uusimpaan viestiin",
+  "Go to the replied message": "Siirry vastattuun viestiin",
   "group": "ryhmä",
   "Group - ChatCube": "Ryhmä - ChatCube",
   "Group name": "Ryhmän nimi",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "Näytä heidät sivupalkissa kohdassa ”Tässä verkossa”",
   "Local network": "Lähiverkko",
   "Look": "Ulkoasu",
+  "Looking for the message…": "Etsitään viestiä…",
   "Magnification:": "Suurennus:",
   "Make a new ChatCube ID instead": "Luo sen sijaan uusi ChatCube ID",
   "Make private": "Tee yksityiseksi",
@@ -461,8 +463,8 @@
   "Sending": "Lähetetään",
   "Sending {0} %": "Lähetetään {0} %",
   "Sending…": "Lähetetään…",
-  "Sent - not on their device yet": "Lähetetty – ei vielä heidän laitteellaan",
   "Sent at": "Lähetetty",
+  "Sent but not yet received": "Lähetetty, mutta ei vielä vastaanotettu",
   "Sent to {n} chat.": {
     "one": "Lähetetty {n} keskusteluun.",
     "other": "Lähetetty {n} keskusteluun."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "Tallennetta ei voitu tallentaa: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "Rele yhdistää sinut yhteystietoihisi, säilyttää viestejä offline-tilassa oleville ja lähettää linkit, joilla ID palautetaan. Viestit ovat päästä päähän salattuja: rele ei voi lukea niitä. ULTRA OS:n oma rele on {0}.",
   "The relay server ChatCube Direct signs in through:": "Relepalvelin, jonka kautta ChatCube Direct kirjautuu:",
+  "The replied message was not found in this chat.": "Vastattua viestiä ei löytynyt tästä keskustelusta.",
   "The report is on the clipboard.": "Raportti on leikepöydällä.",
   "The same again": "Sama uudelleen",
   "The screen could not be captured: {0}": "Näyttöä ei voitu kaapata: {0}",

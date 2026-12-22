@@ -236,6 +236,7 @@
   "Getting this ID back": "Lấy lại ID này",
   "Give the group a name.": "Hãy đặt tên cho nhóm.",
   "Go to the newest message": "Đến tin nhắn mới nhất",
+  "Go to the replied message": "Đi tới tin nhắn được trả lời",
   "group": "nhóm",
   "Group - ChatCube": "Nhóm - ChatCube",
   "Group name": "Tên nhóm",
@@ -276,6 +277,7 @@
   "List them in the sidebar, under \"On this network\"": "Liệt kê họ ở thanh bên, dưới \"Trong mạng này\"",
   "Local network": "Mạng cục bộ",
   "Look": "Diện mạo",
+  "Looking for the message…": "Đang tìm tin nhắn…",
   "Magnification:": "Độ phóng đại:",
   "Make a new ChatCube ID instead": "Thay vào đó, tạo ChatCube ID mới",
   "Make private": "Đặt riêng tư",
@@ -457,8 +459,8 @@
   "Sending": "Đang gửi",
   "Sending {0} %": "Đang gửi {0} %",
   "Sending…": "Đang gửi…",
-  "Sent - not on their device yet": "Đã gửi – chưa đến thiết bị của họ",
   "Sent at": "Gửi lúc",
+  "Sent but not yet received": "Đã gửi nhưng chưa nhận được",
   "Sent to {n} chat.": {
     "other": "Đã gửi đến {n} cuộc trò chuyện."
   },
@@ -572,6 +574,7 @@
   "The recording could not be saved: {0}": "Không thể lưu bản ghi: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "Máy chủ chuyển tiếp kết nối bạn với liên hệ, giữ tin nhắn cho những người đang ngoại tuyến và gửi các liên kết giúp lấy lại ID. Tin nhắn được mã hóa đầu cuối: máy chủ chuyển tiếp không thể đọc chúng. Máy chủ chuyển tiếp riêng của ULTRA OS là {0}.",
   "The relay server ChatCube Direct signs in through:": "Máy chủ chuyển tiếp mà ChatCube Direct đăng nhập qua:",
+  "The replied message was not found in this chat.": "Không tìm thấy tin nhắn được trả lời trong cuộc trò chuyện này.",
   "The report is on the clipboard.": "Báo cáo đã được sao chép vào bảng tạm.",
   "The same again": "Nhập lại như trên",
   "The screen could not be captured: {0}": "Không thể chụp màn hình: {0}",

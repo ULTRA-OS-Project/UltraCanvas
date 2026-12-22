@@ -238,6 +238,7 @@
   "Getting this ID back": "Få dette ID tilbage",
   "Give the group a name.": "Giv gruppen et navn.",
   "Go to the newest message": "Gå til den nyeste besked",
+  "Go to the replied message": "Gå til den besvarede besked",
   "group": "gruppe",
   "Group - ChatCube": "Gruppe - ChatCube",
   "Group name": "Gruppenavn",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "Vis dem i sidepanelet under »På dette netværk«",
   "Local network": "Lokalt netværk",
   "Look": "Look",
+  "Looking for the message…": "Søger efter beskeden…",
   "Magnification:": "Forstørrelse:",
   "Make a new ChatCube ID instead": "Lav et nyt ChatCube ID i stedet",
   "Make private": "Gør privat",
@@ -461,8 +463,8 @@
   "Sending": "Sender",
   "Sending {0} %": "Sender {0} %",
   "Sending…": "Sender…",
-  "Sent - not on their device yet": "Sendt – ikke på deres enhed endnu",
   "Sent at": "Sendt",
+  "Sent but not yet received": "Sendt, men endnu ikke modtaget",
   "Sent to {n} chat.": {
     "one": "Sendt til {n} chat.",
     "other": "Sendt til {n} chats."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "Optagelsen kunne ikke gemmes: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "Relæet forbinder dig med dine kontakter, gemmer beskeder til dem, der er offline, og sender de links, der bringer et ID tilbage. Beskeder er end-to-end-krypterede: relæet kan ikke læse dem. ULTRA OS' eget relæ er {0}.",
   "The relay server ChatCube Direct signs in through:": "Den relæserver, ChatCube Direct logger ind via:",
+  "The replied message was not found in this chat.": "Den besvarede besked blev ikke fundet i denne chat.",
   "The report is on the clipboard.": "Rapporten er i udklipsholderen.",
   "The same again": "Det samme igen",
   "The screen could not be captured: {0}": "Skærmen kunne ikke optages: {0}",

@@ -236,6 +236,7 @@
   "Getting this ID back": "Mendapatkan kembali ID ini",
   "Give the group a name.": "Beri nama grup.",
   "Go to the newest message": "Buka pesan terbaru",
+  "Go to the replied message": "Buka pesan yang dibalas",
   "group": "grup",
   "Group - ChatCube": "Grup - ChatCube",
   "Group name": "Nama grup",
@@ -276,6 +277,7 @@
   "List them in the sidebar, under \"On this network\"": "Tampilkan mereka di bilah samping, di bawah \"Di jaringan ini\"",
   "Local network": "Jaringan lokal",
   "Look": "Tampilan",
+  "Looking for the message…": "Mencari pesan…",
   "Magnification:": "Perbesaran:",
   "Make a new ChatCube ID instead": "Buat ChatCube ID baru saja",
   "Make private": "Jadikan privat",
@@ -457,8 +459,8 @@
   "Sending": "Mengirim",
   "Sending {0} %": "Mengirim {0} %",
   "Sending…": "Mengirim…",
-  "Sent - not on their device yet": "Dikirim – belum ada di perangkat mereka",
   "Sent at": "Dikirim pada",
+  "Sent but not yet received": "Terkirim, tetapi belum diterima",
   "Sent to {n} chat.": {
     "other": "Terkirim ke {n} obrolan."
   },
@@ -572,6 +574,7 @@
   "The recording could not be saved: {0}": "Rekaman tidak dapat disimpan: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "Relay menghubungkan Anda dengan kontak, menyimpan pesan untuk orang yang sedang offline, dan mengirim tautan yang mengembalikan ID. Pesan terenkripsi end-to-end: relay tidak dapat membacanya. Relay milik ULTRA OS sendiri adalah {0}.",
   "The relay server ChatCube Direct signs in through:": "Server relay tempat ChatCube Direct masuk:",
+  "The replied message was not found in this chat.": "Pesan yang dibalas tidak ditemukan di obrolan ini.",
   "The report is on the clipboard.": "Laporan sudah ada di papan klip.",
   "The same again": "Sama seperti sebelumnya",
   "The screen could not be captured: {0}": "Layar tidak dapat ditangkap: {0}",

@@ -236,6 +236,7 @@
   "Getting this ID back": "การนำ ID นี้กลับมา",
   "Give the group a name.": "ตั้งชื่อให้กลุ่ม",
   "Go to the newest message": "ไปยังข้อความล่าสุด",
+  "Go to the replied message": "ไปยังข้อความที่ตอบกลับ",
   "group": "กลุ่ม",
   "Group - ChatCube": "กลุ่ม - ChatCube",
   "Group name": "ชื่อกลุ่ม",
@@ -276,6 +277,7 @@
   "List them in the sidebar, under \"On this network\"": "แสดงรายการในแถบด้านข้าง ใต้ \"ในเครือข่ายนี้\"",
   "Local network": "เครือข่ายท้องถิ่น",
   "Look": "รูปลักษณ์",
+  "Looking for the message…": "กำลังค้นหาข้อความ…",
   "Magnification:": "การขยาย:",
   "Make a new ChatCube ID instead": "สร้าง ChatCube ID ใหม่แทน",
   "Make private": "ทำให้เป็นส่วนตัว",
@@ -457,8 +459,8 @@
   "Sending": "กำลังส่ง",
   "Sending {0} %": "กำลังส่ง {0} %",
   "Sending…": "กำลังส่ง…",
-  "Sent - not on their device yet": "ส่งแล้ว – ยังไม่ถึงอุปกรณ์ของผู้รับ",
   "Sent at": "ส่งเมื่อ",
+  "Sent but not yet received": "ส่งแล้วแต่ยังไม่ได้รับ",
   "Sent to {n} chat.": {
     "other": "ส่งไปยัง {n} แชทแล้ว"
   },
@@ -572,6 +574,7 @@
   "The recording could not be saved: {0}": "ไม่สามารถบันทึกไฟล์เสียงได้: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "รีเลย์เชื่อมต่อคุณกับผู้ติดต่อ เก็บข้อความไว้ให้ผู้ที่ออฟไลน์ และส่งลิงก์ที่นำ ID กลับมา ข้อความถูกเข้ารหัสตั้งแต่ต้นทางถึงปลายทาง: รีเลย์อ่านไม่ได้ รีเลย์ของ ULTRA OS เองคือ {0}",
   "The relay server ChatCube Direct signs in through:": "เซิร์ฟเวอร์รีเลย์ที่ ChatCube Direct ใช้ลงชื่อเข้าใช้:",
+  "The replied message was not found in this chat.": "ไม่พบข้อความที่ตอบกลับในแชทนี้",
   "The report is on the clipboard.": "คัดลอกรายงานไปยังคลิปบอร์ดแล้ว",
   "The same again": "ป้อนแบบเดิมอีกครั้ง",
   "The screen could not be captured: {0}": "จับภาพหน้าจอไม่ได้: {0}",

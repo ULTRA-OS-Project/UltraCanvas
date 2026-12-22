@@ -238,6 +238,7 @@
   "Getting this ID back": "Dit ID terugkrijgen",
   "Give the group a name.": "Geef de groep een naam.",
   "Go to the newest message": "Naar het nieuwste bericht",
+  "Go to the replied message": "Naar het beantwoorde bericht",
   "group": "groep",
   "Group - ChatCube": "Groep - ChatCube",
   "Group name": "Groepsnaam",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "In de zijbalk tonen, onder \"Op dit netwerk\"",
   "Local network": "Lokaal netwerk",
   "Look": "Uiterlijk",
+  "Looking for the message…": "Bericht wordt gezocht…",
   "Magnification:": "Vergroting:",
   "Make a new ChatCube ID instead": "In plaats daarvan een nieuw ChatCube ID maken",
   "Make private": "Privé maken",
@@ -461,8 +463,8 @@
   "Sending": "Bezig met verzenden",
   "Sending {0} %": "Verzenden {0} %",
   "Sending…": "Verzenden…",
-  "Sent - not on their device yet": "Verzonden – nog niet op hun apparaat",
   "Sent at": "Verzonden op",
+  "Sent but not yet received": "Verzonden, maar nog niet ontvangen",
   "Sent to {n} chat.": {
     "one": "Verzonden naar {n} chat.",
     "other": "Verzonden naar {n} chats."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "De opname kon niet worden opgeslagen: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "De relay verbindt u met uw contacten, bewaart berichten voor wie offline is en stuurt de links die een ID terugbrengen. Berichten zijn end-to-end versleuteld: de relay kan ze niet lezen. De eigen relay van ULTRA OS is {0}.",
   "The relay server ChatCube Direct signs in through:": "De relayserver waarlangs ChatCube Direct zich aanmeldt:",
+  "The replied message was not found in this chat.": "Het beantwoorde bericht is niet gevonden in deze chat.",
   "The report is on the clipboard.": "Het rapport staat op het klembord.",
   "The same again": "Nogmaals hetzelfde",
   "The screen could not be captured: {0}": "Het scherm kon niet worden vastgelegd: {0}",

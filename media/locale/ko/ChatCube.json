@@ -236,6 +236,7 @@
   "Getting this ID back": "이 ID 되찾기",
   "Give the group a name.": "그룹 이름을 입력하십시오.",
   "Go to the newest message": "최신 메시지로 이동",
+  "Go to the replied message": "답장한 원본 메시지로 이동",
   "group": "그룹",
   "Group - ChatCube": "그룹 - ChatCube",
   "Group name": "그룹 이름",
@@ -276,6 +277,7 @@
   "List them in the sidebar, under \"On this network\"": "사이드바의 \"이 네트워크\"에 표시",
   "Local network": "로컬 네트워크",
   "Look": "테마",
+  "Looking for the message…": "메시지를 찾는 중…",
   "Magnification:": "배율:",
   "Make a new ChatCube ID instead": "대신 새 ChatCube ID 만들기",
   "Make private": "비공개로 전환",
@@ -457,8 +459,8 @@
   "Sending": "보내는 중",
   "Sending {0} %": "보내는 중 {0} %",
   "Sending…": "보내는 중…",
-  "Sent - not on their device yet": "보냄 – 아직 상대 기기에 도착하지 않음",
   "Sent at": "보낸 시각",
+  "Sent but not yet received": "보냈지만 아직 수신되지 않음",
   "Sent to {n} chat.": {
     "other": "채팅 {n}개에 보냈습니다."
   },
@@ -572,6 +574,7 @@
   "The recording could not be saved: {0}": "녹음을 저장할 수 없습니다: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "릴레이는 연락처와 연결해 주고, 오프라인인 사람을 위해 메시지를 보관하며, ID를 되찾는 링크를 보냅니다. 메시지는 종단 간 암호화되어 릴레이가 읽을 수 없습니다. ULTRA OS의 자체 릴레이는 {0}입니다.",
   "The relay server ChatCube Direct signs in through:": "ChatCube Direct가 로그인하는 릴레이 서버:",
+  "The replied message was not found in this chat.": "이 채팅에서 원본 메시지를 찾을 수 없습니다.",
   "The report is on the clipboard.": "보고서를 클립보드에 복사했습니다.",
   "The same again": "같은 내용 다시 입력",
   "The screen could not be captured: {0}": "화면을 캡처할 수 없습니다: {0}",

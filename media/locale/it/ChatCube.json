@@ -238,6 +238,7 @@
   "Getting this ID back": "Recupero di questo ID",
   "Give the group a name.": "Dai un nome al gruppo.",
   "Go to the newest message": "Vai al messaggio più recente",
+  "Go to the replied message": "Vai al messaggio a cui si risponde",
   "group": "gruppo",
   "Group - ChatCube": "Gruppo - ChatCube",
   "Group name": "Nome del gruppo",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "Elencale nella barra laterale, sotto «Su questa rete»",
   "Local network": "Rete locale",
   "Look": "Tema",
+  "Looking for the message…": "Ricerca del messaggio…",
   "Magnification:": "Ingrandimento:",
   "Make a new ChatCube ID instead": "Crea invece un nuovo ChatCube ID",
   "Make private": "Rendi privato",
@@ -461,8 +463,8 @@
   "Sending": "Invio in corso",
   "Sending {0} %": "Invio {0} %",
   "Sending…": "Invio in corso…",
-  "Sent - not on their device yet": "Inviato: non ancora sul suo dispositivo",
   "Sent at": "Data di invio",
+  "Sent but not yet received": "Inviato, ma non ancora ricevuto",
   "Sent to {n} chat.": {
     "one": "Inviato a {n} chat.",
     "other": "Inviato a {n} chat."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "Impossibile salvare la registrazione: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "Il relay ti mette in contatto con i tuoi contatti, conserva i messaggi per chi non è in linea e invia i link che riportano indietro un ID. I messaggi sono cifrati end-to-end: il relay non può leggerli. Il relay di ULTRA OS è {0}.",
   "The relay server ChatCube Direct signs in through:": "Il server relay tramite cui accede ChatCube Direct:",
+  "The replied message was not found in this chat.": "Il messaggio a cui si risponde non è stato trovato in questa chat.",
   "The report is on the clipboard.": "Il rapporto è negli Appunti.",
   "The same again": "Di nuovo la stessa",
   "The screen could not be captured: {0}": "Impossibile acquisire lo schermo: {0}",

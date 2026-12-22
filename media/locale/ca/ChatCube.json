@@ -238,6 +238,7 @@
   "Getting this ID back": "Recuperar aquest ID",
   "Give the group a name.": "Doneu un nom al grup.",
   "Go to the newest message": "Ves al missatge més recent",
+  "Go to the replied message": "Vés al missatge respost",
   "group": "grup",
   "Group - ChatCube": "Grup - ChatCube",
   "Group name": "Nom del grup",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "Llista-les a la barra lateral, a «En aquesta xarxa»",
   "Local network": "Xarxa local",
   "Look": "Estil",
+  "Looking for the message…": "S’està cercant el missatge…",
   "Magnification:": "Ampliació:",
   "Make a new ChatCube ID instead": "Crea un ChatCube ID nou en lloc d'això",
   "Make private": "Fes-lo privat",
@@ -461,8 +463,8 @@
   "Sending": "S'està enviant",
   "Sending {0} %": "Enviant {0} %",
   "Sending…": "S'està enviant…",
-  "Sent - not on their device yet": "Enviat: encara no és al seu dispositiu",
   "Sent at": "Data d'enviament",
+  "Sent but not yet received": "Enviat, però encara no rebut",
   "Sent to {n} chat.": {
     "one": "S'ha enviat a {n} xat.",
     "other": "S'ha enviat a {n} xats."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "No s’ha pogut desar l’enregistrament: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "El retransmissor us connecta amb els contactes, guarda missatges per a qui està fora de línia i envia els enllaços que fan tornar un ID. Els missatges estan xifrats d'extrem a extrem: el retransmissor no els pot llegir. El retransmissor propi d'ULTRA OS és {0}.",
   "The relay server ChatCube Direct signs in through:": "El servidor retransmissor a través del qual ChatCube Direct inicia la sessió:",
+  "The replied message was not found in this chat.": "No s’ha trobat el missatge respost en aquest xat.",
   "The report is on the clipboard.": "L'informe és al porta-retalls.",
   "The same again": "La mateixa una altra vegada",
   "The screen could not be captured: {0}": "No s'ha pogut capturar la pantalla: {0}",

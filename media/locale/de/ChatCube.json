@@ -238,6 +238,7 @@
   "Getting this ID back": "Diese ID zurückholen",
   "Give the group a name.": "Geben Sie der Gruppe einen Namen.",
   "Go to the newest message": "Zur neuesten Nachricht",
+  "Go to the replied message": "Zur beantworteten Nachricht",
   "group": "Gruppe",
   "Group - ChatCube": "Gruppe - ChatCube",
   "Group name": "Gruppenname",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "In der Seitenleiste unter „In diesem Netzwerk“ auflisten",
   "Local network": "Lokales Netzwerk",
   "Look": "Aussehen",
+  "Looking for the message…": "Nachricht wird gesucht…",
   "Magnification:": "Vergrößerung:",
   "Make a new ChatCube ID instead": "Stattdessen eine neue ChatCube ID erstellen",
   "Make private": "Privat machen",
@@ -461,8 +463,8 @@
   "Sending": "Wird gesendet",
   "Sending {0} %": "Sende {0} %",
   "Sending…": "Wird gesendet …",
-  "Sent - not on their device yet": "Gesendet – noch nicht auf dem Gerät",
   "Sent at": "Gesendet um",
+  "Sent but not yet received": "Gesendet, aber noch nicht empfangen",
   "Sent to {n} chat.": {
     "one": "An {n} Chat gesendet.",
     "other": "An {n} Chats gesendet."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "Die Aufnahme konnte nicht gespeichert werden: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "Das Relay verbindet Sie mit Ihren Kontakten, bewahrt Nachrichten für Personen auf, die offline sind, und sendet die Links, die eine ID zurückbringen. Nachrichten sind Ende-zu-Ende-verschlüsselt: Das Relay kann sie nicht lesen. Das eigene Relay von ULTRA OS ist {0}.",
   "The relay server ChatCube Direct signs in through:": "Der Relay-Server, über den sich ChatCube Direct anmeldet:",
+  "The replied message was not found in this chat.": "Die beantwortete Nachricht wurde in diesem Chat nicht gefunden.",
   "The report is on the clipboard.": "Der Bericht ist in der Zwischenablage.",
   "The same again": "Noch einmal dasselbe",
   "The screen could not be captured: {0}": "Der Bildschirm konnte nicht aufgenommen werden: {0}",

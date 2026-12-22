@@ -238,6 +238,7 @@
   "Getting this ID back": "Récupérer cet ID",
   "Give the group a name.": "Donnez un nom au groupe.",
   "Go to the newest message": "Aller au message le plus récent",
+  "Go to the replied message": "Aller au message cité",
   "group": "groupe",
   "Group - ChatCube": "Groupe - ChatCube",
   "Group name": "Nom du groupe",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "Les afficher dans la barre latérale, sous « Sur ce réseau »",
   "Local network": "Réseau local",
   "Look": "Aspect",
+  "Looking for the message…": "Recherche du message…",
   "Magnification:": "Grossissement :",
   "Make a new ChatCube ID instead": "Créer plutôt un nouveau ChatCube ID",
   "Make private": "Rendre privé",
@@ -461,8 +463,8 @@
   "Sending": "Envoi en cours",
   "Sending {0} %": "Envoi {0} %",
   "Sending…": "Envoi…",
-  "Sent - not on their device yet": "Envoyé – pas encore sur son appareil",
   "Sent at": "Date d'envoi",
+  "Sent but not yet received": "Envoyé, mais pas encore reçu",
   "Sent to {n} chat.": {
     "one": "Envoyé à {n} discussion.",
     "other": "Envoyé à {n} discussions."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "Impossible d’enregistrer l’enregistrement : {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "Le relais vous met en relation avec vos contacts, conserve les messages des personnes hors ligne et envoie les liens qui permettent de récupérer un ID. Les messages sont chiffrés de bout en bout : le relais ne peut pas les lire. Le relais d'ULTRA OS est {0}.",
   "The relay server ChatCube Direct signs in through:": "Le serveur relais par lequel ChatCube Direct se connecte :",
+  "The replied message was not found in this chat.": "Le message cité est introuvable dans cette discussion.",
   "The report is on the clipboard.": "Le rapport est dans le presse-papiers.",
   "The same again": "Encore une fois",
   "The screen could not be captured: {0}": "Impossible de capturer l'écran : {0}",

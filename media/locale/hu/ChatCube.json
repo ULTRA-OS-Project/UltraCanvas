@@ -238,6 +238,7 @@
   "Getting this ID back": "Az azonosító visszaszerzése",
   "Give the group a name.": "Adjon nevet a csoportnak.",
   "Go to the newest message": "Ugrás a legújabb üzenethez",
+  "Go to the replied message": "Ugrás a megválaszolt üzenethez",
   "group": "csoport",
   "Group - ChatCube": "Csoport - ChatCube",
   "Group name": "Csoport neve",
@@ -278,6 +279,7 @@
   "List them in the sidebar, under \"On this network\"": "Megjelenítés az oldalsávon, „Ezen a hálózaton” alatt",
   "Local network": "Helyi hálózat",
   "Look": "Kinézet",
+  "Looking for the message…": "Az üzenet keresése…",
   "Magnification:": "Nagyítás:",
   "Make a new ChatCube ID instead": "Inkább új ChatCube ID készítése",
   "Make private": "Legyen privát",
@@ -461,8 +463,8 @@
   "Sending": "Küldés",
   "Sending {0} %": "Küldés {0} %",
   "Sending…": "Küldés…",
-  "Sent - not on their device yet": "Elküldve – még nincs az eszközükön",
   "Sent at": "Küldés ideje",
+  "Sent but not yet received": "Elküldve, de még nem érkezett meg",
   "Sent to {n} chat.": {
     "one": "Elküldve {n} csevegésbe.",
     "other": "Elküldve {n} csevegésbe."
@@ -578,6 +580,7 @@
   "The recording could not be saved: {0}": "A felvételt nem sikerült menteni: {0}",
   "The relay connects you with your contacts, keeps messages for the people who are offline and sends the links that bring an ID back. Messages are end-to-end encrypted: the relay cannot read them. ULTRA OS's own relay is {0}.": "A továbbító összeköti Önt a névjegyeivel, megőrzi az üzeneteket az offline személyeknek, és elküldi az azonosító visszaszerzéséhez szükséges hivatkozásokat. Az üzenetek végpontok között titkosítottak: a továbbító nem tudja elolvasni őket. Az ULTRA OS saját továbbítója: {0}.",
   "The relay server ChatCube Direct signs in through:": "A továbbító kiszolgáló, amelyen keresztül a ChatCube Direct bejelentkezik:",
+  "The replied message was not found in this chat.": "A megválaszolt üzenet nem található ebben a csevegésben.",
   "The report is on the clipboard.": "A jelentés a vágólapra került.",
   "The same again": "Ugyanaz még egyszer",
   "The screen could not be captured: {0}": "A képernyőt nem sikerült rögzíteni: {0}",
