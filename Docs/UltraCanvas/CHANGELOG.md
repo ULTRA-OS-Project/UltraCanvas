@@ -1,3 +1,37 @@
+#### 2026-12-22 *0.9.736*
+- **The Linux package has the applications the Windows one has.** EmailCleaner,
+  UltraCleaner, UltraDesktop, UltraOffice, UltraSnip, UltraSocial, UltraStore
+  and UltraVideo were built by every run and left out: `package-linux.sh`
+  packages a list of names, and the list did not have them.
+- **The packages have one name on every platform.** `UCDemo-Windows-<version>-<arch>`
+  and `UCDemo-MacOS-<version>-<arch>` are `UltraCanvas-Windows-<version>-<arch>`
+  and `UltraCanvas-MacOS-<version>-<arch>` now, beside
+  `UltraCanvas-Linux-<version>-<arch>`: the CI artifacts, the Windows ZIP and
+  the folder in it, the macOS disk image.
+- **The Linux artifact is the `.tar.gz` itself.** GitHub wrapped it in a `.zip`;
+  it is uploaded as it is (`actions/upload-artifact@v7`, `archive: false`).
+- **CI no longer builds UltraMail on its own.** The store packages
+  (`UltraMail-store-*`, UltraMail on the runtime), the Windows installer
+  (`UltraMail-Setup-*`, with its signing job, its place in the GitHub release
+  and its upload to `start.ultraos.eu/pub/apps/UltraMail/`) and the macOS disk
+  image (`UltraMail-MacOS-*`) are gone. UltraMail is in the suite's package on
+  every platform, and `scripts/package-store-app.sh UltraMail` still cuts it out
+  of that. The runtime for the store (`UltraCanvas-runtime-store-*`) is built as
+  before.
+- **UltraIM says when someone was last online.** `UltraIMContact`,
+  `UltraIMConversation` and the `PresenceChange` event carry `lastSeenMs`,
+  filled by ChatCube Direct (from ChatCube relay 1.7.0), Telegram
+  (`was_online`) and Matrix (`last_active_ago`). `UltraIM_SetLastSeenShared`
+  says whether others are told the owner's, `UltraIMAccountProfile::
+  lastSeenSupported` and `lastSeenShared` how that stands. The provider modules'
+  ABI is 16: a module built before has to be built again.
+- **ChatCube relay 1.7.0** keeps when a user's last device disconnected and
+  sends it with their presence, unless the user turned it off - then it keeps
+  none (`share_last_seen` in `PUT /v1/profile`; database version 6).
+- **ChatCube Direct tells a presence that changed while the relay's socket was
+  closed.** The contacts were read again when it opened, but nobody was told
+  what had changed.
+
 #### 2026-12-22 *0.9.735*
 - **Filer: a file list read on a worker thread.** `UpdateFileList(entries)`
   puts entries on display that were read beforehand with the now public,
