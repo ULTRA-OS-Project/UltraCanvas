@@ -662,7 +662,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`cmake/UltraCanvasSingleInstance.cmake`) compiles
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
-  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
+  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, UltraAlbum, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
@@ -1674,6 +1674,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `CMakeLists.txt`. UltraFiler carries devices as remote drives
   (`UltraFilerDeviceProvider.h`). See
   `Docs/UltraCanvas/UltraCanvasPortableDevices.md`.
+
+- **UltraCanvasPhotoLibrary** (`UltraCanvasPhotoLibrary.h`) — the photos and
+  videos of the device, read only, behind the platform's permission: `Open`,
+  `GetAccess` / `RequestAccess` / `OpenAccessSettings` (`PhotoLibraryAccess`:
+  NotAsked, Denied, Blocked, Limited - Android 14's chosen photos - , Full),
+  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `onChanged`;
+  every call and answer on the UI thread. Backends: Android's MediaStore
+  (`OS/Android/UltraCanvasAndroidPhotoLibrary.cpp` with `PhotoLibrary.java`);
+  the Pictures and Videos folders on desktops
+  (`core/UltraCanvasPhotoLibrary.cpp`); none yet on iOS and in the browser.
+  Used by UltraAlbum. See `Docs/UltraCanvas/UltraCanvasPhotoLibrary.md`.
 
 - **UltraCanvasSessionLock** (`UltraCanvasSessionLock.h`) — a call when the
   desktop session locks and when it unlocks, so a program forgets what should

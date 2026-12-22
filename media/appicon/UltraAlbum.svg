@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>UltraAlbum</title>
+  <desc>Two photo prints with a thin black outline, one tilted behind the other; the front one shows a yellow sun over blue and green hills.</desc>
+  <!-- the print behind -->
+  <g transform="rotate(-9 128 128)">
+    <rect x="34" y="34" width="176" height="176" rx="22" fill="#c7d2fe" stroke="#111111" stroke-width="8"/>
+  </g>
+  <!-- the print in front -->
+  <rect x="44" y="50" width="184" height="184" rx="24" fill="#ffffff" stroke="#111111" stroke-width="8"/>
+  <clipPath id="photo"><rect x="62" y="68" width="148" height="126" rx="12"/></clipPath>
+  <g clip-path="url(#photo)">
+    <rect x="62" y="68" width="148" height="126" fill="#bfdbfe"/>
+    <circle cx="170" cy="104" r="17" fill="#facc15"/>
+    <path d="M52 194 L106 122 L150 176 L164 194 Z" fill="#2a5bd7"/>
+    <path d="M120 194 L166 142 L220 194 Z" fill="#22c55e"/>
+  </g>
+  <rect x="62" y="208" width="70" height="10" rx="5" fill="#c7d2fe"/>
+</svg>

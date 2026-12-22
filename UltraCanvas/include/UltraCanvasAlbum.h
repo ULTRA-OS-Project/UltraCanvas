@@ -2,6 +2,9 @@
 // Photo / video / music album widget: a self-rendered media grid with selectable
 // layout designs, per-item crop / zoom / stretch fitting, action icons and
 // visitor / user-edit / admin modes. A companion to UltraCanvasSlideshow.
+// Version: 1.17.0 - for libraries whose thumbnails are made on demand: onThumbnailNeeded asks for the ones
+//                  coming into view, SetItemThumbnail brings one; a video's length and a heart on a tile
+//                  (AlbumItem::badgeText, favourite)
 // Version: 1.16.0 - for phones: items grouped under section headers, the current one pinned at the top
 //                  (AlbumItem::section, SetItemSections); a finger-sized scroll handle naming where it
 //                  is (fastScrollHandle, fastScrollLabel); hold a tile, then drag, to select
@@ -201,6 +204,12 @@ namespace UltraCanvas {
         std::string sectionDetail;
 
         AlbumMediaType mediaType = AlbumMediaType::Photo;
+
+        // A short text on the tile's lower right corner, in place of the media
+        // badge: a video's length ("0:24").
+        std::string badgeText;
+        // A heart on the tile's lower left corner.
+        bool favourite = false;
 
         // Focus point (0..1) used when the image is cropped / zoomed. (0,0) keeps
         // the top-left, (0.5,0.5) centers, (1,1) keeps the bottom-right.
@@ -456,6 +465,11 @@ namespace UltraCanvas {
         bool RemoveItem(size_t index);
         bool MoveItem(size_t from, size_t to);
 
+        // The thumbnail asked for by onThumbnailNeeded is there: the tile draws
+        // `path` from now on. The layout stays as it is, so set the item's
+        // aspectRatio beforehand for a layout that follows it.
+        void SetItemThumbnail(size_t index, const std::string& path);
+
         // Groups the items anew (days, months, years) without replacing them:
         // `sectionOf` is asked once for each, and what is selected stays so.
         // The item at the top of the view stays there.
@@ -484,6 +498,16 @@ namespace UltraCanvas {
         // onItemPressed, has started): the press is forgotten, so no click
         // and no reorder follows it.
         void ReleaseDrag();
+
+        // ===== THUMBNAILS ON DEMAND =====
+        // For a library too large to make every thumbnail beforehand. While
+        // it is set, an item without a thumbnailPath - or with one that can
+        // no longer be read - draws as a quiet empty tile, never from its own
+        // full-size file, and its index is handed over here: the ones in
+        // view, then those within a view's height above and below. Asked
+        // at every paint until SetItemThumbnail answers, from inside the
+        // paint: note the index and return, change nothing in the album.
+        std::function<void(size_t)> onThumbnailNeeded;
 
         // ===== EVENTS =====
         std::function<void(size_t)> onItemClicked;        // single click / tap
@@ -780,6 +804,8 @@ namespace UltraCanvas {
 
         // ===== DRAWING =====
         void DrawTile(IRenderContext* ctx, const TileLayout& tile, bool hovered);
+        // The empty tiles just out of view, handed to onThumbnailNeeded.
+        void AskForThumbnailsNearby(const Rect2Di& bounds);
         // Draw the live preview frame with the configured image fitting; returns
         // false while there is no frame yet (caller draws the static thumbnail).
         bool DrawHoverPreviewFrame(IRenderContext* ctx, const AlbumItem& item,

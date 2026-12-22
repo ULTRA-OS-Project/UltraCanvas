@@ -31,6 +31,12 @@ name: Android build
 # sysroot, packaged as the run's MobilePC-<abi> artifact, and run by the
 # emulator-mobilepc job with a simulated second display.
 #
+# UltraAlbum (Apps/UltraAlbum: the phone's photos and videos) is built in the
+# same job too, packaged as UltraAlbum-<abi>, and run by the
+# emulator-ultraalbum job over a gallery the script puts there: the
+# permission prompt, the grid, a photo opened, one taken while it runs, and
+# access to chosen photos only (scripts/android-emulator-ultraalbum.sh).
+#
 # The chatcube job builds ChatCube for Android the same way: the sysroot with
 # its chatcube feature as well (UltraNet's OpenSSL, c-ares and curl, SQLite,
 # libsodium, Opus - android-bootstrap-sysroot.sh --with-chatcube), the core
@@ -71,6 +77,7 @@ on:
       - 'scripts/android-emulator-smoke.sh'
       - 'scripts/android-mobilepc-smoke.sh'
       - 'scripts/android-emulator-chatcube.sh'
+      - 'scripts/android-emulator-ultraalbum.sh'
       - 'UltraCanvas/OS/Android/**'
       - 'UltraCanvas/core/UltraCanvasEmbedded*'
       - 'UltraCanvas/core/UltraCanvasHostedApps.cpp'
@@ -84,6 +91,7 @@ on:
       - 'Apps/DemoApp/**'
       - 'Apps/ChatCube/**'
       - 'Apps/MobilePC/**'
+      - 'Apps/UltraAlbum/**'
       - 'Apps/UltraDesktop/**'
       - 'Apps/Texter/**'
       - 'Apps/UltraViewer/**'
@@ -104,6 +112,7 @@ on:
       - 'scripts/android-emulator-smoke.sh'
       - 'scripts/android-mobilepc-smoke.sh'
       - 'scripts/android-emulator-chatcube.sh'
+      - 'scripts/android-emulator-ultraalbum.sh'
       - 'UltraCanvas/OS/Android/**'
       - 'UltraCanvas/core/UltraCanvasEmbedded*'
       - 'UltraCanvas/core/UltraCanvasHostedApps.cpp'
@@ -117,6 +126,7 @@ on:
       - 'Apps/DemoApp/**'
       - 'Apps/ChatCube/**'
       - 'Apps/MobilePC/**'
+      - 'Apps/UltraAlbum/**'
       - 'Apps/UltraDesktop/**'
       - 'Apps/Texter/**'
       - 'Apps/UltraViewer/**'
@@ -460,6 +470,55 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # UltraAlbum: the phone's gallery, against the same sysroot.
+      - name: Build the UltraAlbum app library
+        run: |
+          sysroot="$RUNNER_TEMP/android-sysroot/$TRIPLET"
+          export PKG_CONFIG_LIBDIR="$sysroot/lib/pkgconfig:$sysroot/share/pkgconfig"
+          cmake --build build-android --target UltraAlbum --parallel "$(nproc)" -- -k 0
+
+      # As the demo's: the activity's entry point and every native method.
+      - name: Check the UltraAlbum library's entry points
+        run: |
+          lib="$(find build-android -name libUltraAlbum.so -print -quit)"
+          if [ -z "$lib" ]; then
+            echo "::error::libUltraAlbum.so was not built"
+            exit 1
+          fi
+          readelf="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          exported="$("$readelf" --dyn-syms --wide "$lib" | awk '$7 != "UND" {print $8}')"
+          missing=0
+          for sym in ANativeActivity_onCreate $(grep -ho 'Java_org_ultraos_[A-Za-z0-9_]*(' UltraCanvas/OS/Android/*.cpp | tr -d '(' | sort -u); do
+            if ! grep -qx "$sym" <<<"$exported"; then
+              echo "::error::$lib does not export $sym"
+              missing=1
+            fi
+          done
+          ls -l "$lib"
+          exit "$missing"
+
+      # Its own manifest, assets and icon, and its own version (line 1 of
+      # Docs/UltraAlbum/CHANGELOG.md).
+      - name: Package the UltraAlbum APK
+        run: |
+          version="$(sed -n '1s/^#### [0-9-]* \*\([0-9.]*\)\*.*/\1/p' Docs/UltraAlbum/CHANGELOG.md)"
+          scripts/android-package-apk.sh --abi "$ABI" \
+            --lib "$(find build-android -name libUltraAlbum.so -print -quit)" \
+            --out "apk/UltraAlbum-$ABI.apk" \
+            --ndk "$ANDROID_NDK_LATEST_HOME" \
+            --manifest Apps/UltraAlbum/android/AndroidManifest.xml \
+            --assets Apps/UltraAlbum/android/assets.txt \
+            --icon media/appicon/UltraAlbum.png \
+            --version-name "$version"
+
+      - name: Upload the UltraAlbum APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraAlbum-${{ matrix.abi }}
+          path: apk/UltraAlbum-${{ matrix.abi }}.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload the CMake logs
         if: failure()
         uses: actions/upload-artifact@v6
@@ -795,6 +854,51 @@ jobs:
         with:
           name: android-mobilepc-smoke
           path: mobilepc-smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # UltraAlbum, run on Android 14, the first release whose permission prompt
+  # offers "Select photos": the script puts pictures into the emulator's
+  # gallery and goes through the app as a person would on the first day.
+  emulator-ultraalbum:
+    name: android emulator (UltraAlbum, Android 14)
+    needs: android
+    if: ${{ !cancelled() && needs.android.result != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download the x86_64 UltraAlbum APK
+        uses: actions/download-artifact@v6
+        with:
+          name: UltraAlbum-x86_64
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run UltraAlbum on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: scripts/android-emulator-ultraalbum.sh apk/UltraAlbum-x86_64.apk ultraalbum-emulator
+
+      - name: Upload the screenshots and logcat
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-emulator-ultraalbum
+          path: ultraalbum-emulator/
           if-no-files-found: ignore
           retention-days: 14
 

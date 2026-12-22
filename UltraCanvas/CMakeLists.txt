@@ -910,6 +910,9 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasGoToLineDialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFolderWatcher.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPortableDevices.cpp
+        # The phone's gallery (Android: OS/Android/, picked up by the platform
+        # glob), or a desktop's Pictures and Videos folders.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPhotoLibrary.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasNetworkPlaces.cpp
         # "Is this file in use by another program" - the question behind
         # every failed overwrite. Platform backend under OS/<Platform>/.

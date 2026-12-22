@@ -1,6 +1,8 @@
 // core/UltraCanvasAlbum.cpp
 // Photo / video / music album widget with selectable layout designs, per-item
 // crop / zoom / stretch fitting, action icons and visitor / edit / admin modes.
+// Version: 1.17.0 - thumbnails on demand (onThumbnailNeeded, SetItemThumbnail, AskForThumbnailsNearby); a
+//                  text badge and a heart on a tile
 // Version: 1.16.0 - section headers, the current one pinned (LayoutSections, PinnedHeader); a finger-sized
 //                  scroll handle with a label; hold and drag to select, with check marks; a dragged
 //                  scrollbar holds the mouse; its position in 64 bits, for libraries of 100,000 photos
@@ -207,6 +209,12 @@ namespace UltraCanvas {
         CancelScrollAnimations();
         scrollOffsetX = scrollOffsetY = 0;
         InvalidateAlbumLayout();
+        RequestRedraw();
+    }
+
+    void UltraCanvasAlbum::SetItemThumbnail(size_t index, const std::string& path) {
+        if (index >= items.size()) return;
+        items[index].thumbnailPath = path;
         RequestRedraw();
     }
 
@@ -482,6 +490,7 @@ namespace UltraCanvas {
 
     std::string UltraCanvasAlbum::ThumbPathFor(const AlbumItem& item) const {
         if (!item.thumbnailPath.empty()) return item.thumbnailPath;
+        if (onThumbnailNeeded) return std::string();   // being made: not the full-size file
         if (item.mediaType == AlbumMediaType::Photo) return item.mediaPath;
         // Video: a poster frame is extracted from the clip itself (see
         // AcquireVideoPoster). Music: cover art must be supplied.
@@ -500,7 +509,7 @@ namespace UltraCanvas {
     bool UltraCanvasAlbum::PeekVideoPosterSize(const AlbumItem& item,
                                                int& outWidth, int& outHeight) const {
         outWidth = outHeight = 0;
-        if (!config.videoPosterFrames) return false;
+        if (!config.videoPosterFrames || onThumbnailNeeded) return false;
         if (item.mediaType != AlbumMediaType::Video) return false;
         if (item.mediaPath.empty()) return false;
 
@@ -1326,6 +1335,7 @@ namespace UltraCanvas {
             DrawTile(ctx, tile, hov);
         }
         ctx->PopState();
+        AskForThumbnailsNearby(bounds);
 
         DrawSectionHeaders(ctx, bounds);
         DrawScrollbar(ctx);
@@ -1333,6 +1343,23 @@ namespace UltraCanvas {
         ctx->PopState();
         // What this paint drew is what is watched for being saved over.
         imageFileWatch.SetDrawnImages(drawnImages);
+    }
+
+    void UltraCanvasAlbum::AskForThumbnailsNearby(const Rect2Di& bounds) {
+        if (!onThumbnailNeeded) return;
+        // A view further each way, along the way the layout scrolls: what a
+        // finger reaches next. By the path alone, no file is looked at.
+        const bool across = config.layout == AlbumLayout::Filmstrip;
+        const int view = across ? bounds.width : bounds.height;
+        const int offset = across ? scrollOffsetX : scrollOffsetY;
+        for (const auto& tile : tiles) {
+            const int start = (across ? tile.rect.x : tile.rect.y) - offset;
+            const int end = start + (across ? tile.rect.width : tile.rect.height);
+            const bool inView = end >= 0 && start <= view;   // asked for as it was drawn
+            if (inView || end < -view || start > 2 * view) continue;
+            if (tile.itemIndex < items.size() && items[tile.itemIndex].thumbnailPath.empty())
+                onThumbnailNeeded(tile.itemIndex);
+        }
     }
 
     void UltraCanvasAlbum::DrawTile(IRenderContext* ctx, const TileLayout& tile, bool hovered) {
@@ -1467,6 +1494,14 @@ namespace UltraCanvas {
         if (!path.empty())
             drawnImages.push_back({path, img ? img->GetSourceStamp() : FileStamp{}});
         if (!img || img->GetWidth() <= 0 || img->GetHeight() <= 0) {
+            if (onThumbnailNeeded) {
+                // Asked for by its index; a quiet tile until it comes.
+                const size_t index = static_cast<size_t>(&item - items.data());
+                if (index < items.size()) onThumbnailNeeded(index);
+                ctx->SetFillPaint(config.borderColor.WithAlpha(110));
+                ctx->FillRectangle(Rect2Dd(rect));
+                return;
+            }
             // No still cover: a Video tile falls back to a frame of its own clip
             // (queued here, decoded on a worker, cached). Drawn through the
             // preview path so it lands exactly like a thumbnail would.
@@ -1591,6 +1626,37 @@ namespace UltraCanvas {
 
     void UltraCanvasAlbum::DrawMediaBadge(IRenderContext* ctx, const AlbumItem& item,
                                           const Rect2Di& imageRect) {
+        if (item.favourite) {
+            // A heart: two arcs and a point, in a 24-unit square of 16 px.
+            const double u = 16.0 / 24.0;
+            const double x = imageRect.x + 6.0, y = imageRect.y + imageRect.height - 22.0;
+            ctx->ClearPath();
+            ctx->MoveTo(x + 12.0 * u, y + 20.5 * u);
+            ctx->BezierCurveTo(x + 12.0 * u, y + 20.5 * u, x + 4.5 * u, y + 15.9 * u, x + 4.5 * u, y + 10.3 * u);
+            ctx->BezierCurveTo(x + 4.5 * u, y + 5.9 * u, x + 9.6 * u, y + 4.4 * u, x + 12.0 * u, y + 7.6 * u);
+            ctx->BezierCurveTo(x + 14.4 * u, y + 4.4 * u, x + 19.5 * u, y + 5.9 * u, x + 19.5 * u, y + 10.3 * u);
+            ctx->BezierCurveTo(x + 19.5 * u, y + 15.9 * u, x + 12.0 * u, y + 20.5 * u, x + 12.0 * u, y + 20.5 * u);
+            ctx->ClosePath();
+            ctx->SetFillPaint(config.badgeIconColor);
+            ctx->Fill();
+        }
+        if (!item.badgeText.empty()) {
+            // Not under the check mark a tile shows while selecting.
+            if (selecting) return;
+            ctx->SetFontSize(11.0f);
+            ctx->SetFontWeight(FontWeight::Bold);
+            const auto size = ctx->GetTextLineDimensions(item.badgeText);
+            const double w = size.width + 12.0, h = size.height + 4.0;
+            if (w + 10.0 > imageRect.width) return;   // a tile too small for it
+            const Rect2Dd pill(imageRect.x + imageRect.width - w - 5.0,
+                               imageRect.y + imageRect.height - h - 5.0, w, h);
+            ctx->SetFillPaint(config.badgeColor);
+            ctx->FillRoundedRectangle(pill, 6.0);
+            ctx->SetTextPaint(config.badgeIconColor);
+            ctx->DrawText(item.badgeText, Point2Dd(pill.x + 6.0, pill.y + 2.0));
+            ctx->SetFontWeight(FontWeight::Normal);
+            return;
+        }
         if (!config.showMediaBadges) return;
         if (item.mediaType == AlbumMediaType::Photo) return;
 

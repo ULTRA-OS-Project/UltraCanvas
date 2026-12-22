@@ -26,10 +26,12 @@
 //   - the fast-scroll handle shows while the grid scrolls, takes a finger's
 //     drag, asks for its label and hides again;
 //   - a finger's hold selects, its drag selects the tiles between, scrolls on
-//     at the edge and goes back again; a tap then checks and unchecks.
+//     at the edge and goes back again; a tap then checks and unchecks;
+//   - onThumbnailNeeded names the tiles in view that have no thumbnail.
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.3.0 - thumbnails on demand
 // Version: 1.2.0 - section headers, the fast-scroll handle, hold and drag to select
 // Version: 1.1.0 - the pinch
 // Version: 1.0.0
@@ -39,6 +41,7 @@
 #include "DisplayTestSupport.h"
 #include "UltraCanvasAlbum.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 
 #include <algorithm>
@@ -657,6 +660,26 @@ int main() {
         h.RunTimers(100);
         h.FingerUp(edge);
         TEST("the items gone under a selecting finger leave nothing selected", selected().empty());
+    }
+
+    // ===== THUMBNAILS ON DEMAND =====
+    {
+        auto lazy = MakeAlbum("lazy", 420, 20, AlbumLayout::UniformGrid);
+        std::vector<size_t> asked;
+        lazy->onThumbnailNeeded = [&asked](size_t index) { asked.push_back(index); };
+        window->AddChild(lazy);
+        h.Frame();
+        TEST("a tile without a thumbnail is asked for, the first in view first", !asked.empty() && asked[0] == 0);
+        TEST("those far below are not", std::find(asked.begin(), asked.end(), size_t(59)) == asked.end());
+        const std::string picture = GetResourcesDir() + "media/appicon/UltraFiler.png";
+        lazy->SetItemThumbnail(0, picture);
+        lazy->SetItemThumbnail(4000, picture);   // no such item: nothing happens
+        asked.clear();
+        h.Frame();
+        TEST("one that has its thumbnail is not asked for again",
+             lazy->GetItems()[0].thumbnailPath == picture &&
+                 std::find(asked.begin(), asked.end(), size_t(0)) == asked.end());
+        window->RemoveChild(lazy);
     }
 
     std::cerr << "========================================" << std::endl;

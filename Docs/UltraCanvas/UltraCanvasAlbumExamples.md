@@ -10,6 +10,7 @@
   - [Construction & Factory](#construction--factory)
   - [Items](#items)
   - [Automatic video poster frames](#automatic-video-poster-frames)
+  - [Thumbnails on demand](#thumbnails-on-demand)
   - [Pictures saved over](#pictures-saved-over)
   - [Configuration](#configuration)
   - [Section headers](#section-headers)
@@ -36,7 +37,7 @@ Like the slideshow it paints all tiles, captions, badges and action buttons
 directly in `Render()` — there are no child UI elements — so a large album stays
 cheap and the whole look can be swapped by a single enum.
 
-**Version:** 1.16.0
+**Version:** 1.17.0
 **Header:** `include/UltraCanvasAlbum.h`
 **Source:** `core/UltraCanvasAlbum.cpp`
 **Namespace:** `UltraCanvas`
@@ -46,6 +47,8 @@ cheap and the whole look can be swapped by a single enum.
 
 - **Six layout designs** — Uniform Grid, Justified, Masonry, Mosaic, Filmstrip, Cards
 - **Mixed media** — photo / video / music items with type badges and cover/poster thumbnails
+- **Thumbnails on demand** — the app is asked for the thumbnails of the tiles in view, for libraries of thousands of photos (`onThumbnailNeeded`)
+- **Length and favourite marks** — a short text at a tile's lower right (`badgeText`), a heart at its lower left (`favourite`)
 - **Automatic video poster frames** — a Video item with no cover has one extracted from the clip itself in the background and cached in memory (`videoPosterFrames`), so nothing has to be written next to read-only media
 - **Three viewer modes** — `Display` (visitor), `UserEdit` (owner), `Admin`
 - **Sizing by items-per-row OR by target image size**
@@ -117,6 +120,8 @@ struct AlbumItem {
     bool     featured = false;         // promoted in the Mosaic layout
     std::string section;               // the header the item stands under (see Section headers)
     std::string sectionDetail;         // the header's quieter text at the right end
+    std::string badgeText;             // on the picture's lower right, in place of the type badge ("0:24")
+    bool     favourite = false;        // a small heart on the picture's lower left
 };
 
 AlbumItem photo;
@@ -175,6 +180,34 @@ How it behaves:
 `UltraCanvasVideoThumbnail` (`include/UltraCanvasVideoThumbnail.h`) is the engine
 behind this and can be called directly when an app *does* want to keep poster
 files on disk — see its own docs.
+
+### Thumbnails on demand
+
+A phone's library is thousands of photos of several megabytes each: neither
+their thumbnails nor their files can be there when the album opens. With
+`onThumbnailNeeded` set, the album asks for them as they come into view and
+never decodes a photo's own file or a video's frame for a tile:
+
+```cpp
+album->onThumbnailNeeded = [&](size_t index) { wanted.push_back(index); };
+
+// Later, on the UI thread, when the picture for item 7 has been made:
+album->SetItemThumbnail(7, "/path/to/cache/7.jpg");
+```
+
+- It is called **while the album paints**, for each visible tile without a
+  readable thumbnail, first to last, then for the tiles of one view's height
+  above and below. Note the index and do the work after the paint
+  (`PostToUIThread`); change nothing on the album from inside it.
+- It is called again at every paint until the thumbnail is there, so what is
+  asked for last is what is in view now: replace the waiting list rather
+  than adding to it.
+- A tile that waits is an empty tile, with its badge, not the placeholder.
+- `SetItemThumbnail` changes one item in place: the scroll position, the
+  selection and the layout stay. An index that is not there is ignored.
+
+`Apps/UltraAlbum` does this with
+[`UltraCanvasPhotoLibrary`](UltraCanvasPhotoLibrary.md) and a cache on disk.
 
 ### Pictures saved over
 
@@ -423,6 +456,7 @@ std::function<void(size_t)> onItemRemoved;       // after RemoveItem
 std::function<void(const std::vector<size_t>&)> onSelectionChanged;
 std::function<void(bool)> onSelectingChanged;     // the selecting state began / ended
 std::function<void(int)> onItemsPerRowPinched;   // a pinch changed the items per row to this many
+std::function<void(size_t)> onThumbnailNeeded;   // a tile in view has no thumbnail (called while painting)
 std::function<std::string(size_t)> fastScrollLabel;  // what the handle's label reads for the item at the top
 ```
 
