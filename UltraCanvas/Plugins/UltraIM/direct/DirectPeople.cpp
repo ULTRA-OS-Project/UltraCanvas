@@ -217,11 +217,15 @@ void DirectProvider::RefreshContactList() {
                 continue;
             }
             if (there) accepted.insert(contact.userId);
+            bool news = false;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
+                auto known = presence_.find(contact.userId);
+                news = known == presence_.end() || known->second != contact.presence;
                 presence_[contact.userId] = contact.presence;
             }
             EnsureDirectConversation(contact.userId);
+            if (news) EmitPresence(contact.userId);
         }
         store_.SetSetting("contacts_read", "1");
         // Accepted here - while the relay was away, or before it kept such a

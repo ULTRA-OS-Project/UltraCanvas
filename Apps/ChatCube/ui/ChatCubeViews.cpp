@@ -144,6 +144,8 @@ constexpr int   kReactionGap = 4;      // between two pills, and two rows of the
 constexpr int   kReactionTop = 6;      // over the first row
 constexpr float kReactionFont = 10.0f;
 constexpr int   kSeparatorHeight = 34;
+constexpr int   kNoticePadH = 12;       // a line about a group's members, centred
+constexpr int   kNoticePadV = 5;
 constexpr int   kLineHeightEstimate = 17;
 // Pictures in bubbles: a photo or a video's preview at most this tall, a
 // sticker at most this wide and tall; the gap to the caption under it.
@@ -268,8 +270,14 @@ const std::string& LottiePath(const UltraIMMessage& m) {
     return a.mimeType == "application/x-tgsticker" || IsLottieFile(a.localPath) ? a.localPath : none;
 }
 
-// A line about who is in the group, in the reader's language; one without a
-// kind (another network's) as it came.
+// Whether a message is a line about who is in the group: centred between the
+// messages, by nobody. Another network's lines have no kind and stay bubbles
+// (an IRC server's welcome is pages of them).
+bool IsNotice(const UltraIMMessage& m) {
+    return m.type == UltraIMMessageType::SystemEvent && m.notice != UltraIMNotice::Other;
+}
+
+// Its words in the reader's language.
 std::string NoticeText(const UltraIMMessage& m) {
     const auto name = [&m](size_t i) { return i < m.noticeNames.size() ? m.noticeNames[i] : std::string(); };
     switch (m.notice) {
@@ -313,7 +321,7 @@ std::string MessageText(const UltraIMMessage& m) {
             if (a.durationSeconds > 0) line += "  " + FormatDuration(a.durationSeconds);
             return line;
         }
-        case UltraIMMessageType::SystemEvent: return NoticeText(m);
+        case UltraIMMessageType::SystemEvent: return m.text;
     }
     return m.text;
 }
@@ -617,6 +625,7 @@ void MessageListModel::SetMessages(const std::vector<UltraIMMessage>& messages) 
         }
         MessageRow row;
         row.message = m;
+        if (IsNotice(row.message)) row.message.text = NoticeText(row.message);
         ResolveReply(row.message);
         rows_.push_back(row);
     }
@@ -642,6 +651,7 @@ int MessageListModel::Upsert(const UltraIMMessage& message) {
         shown.deliveryStatus = status;
         // The quote found before stays, when the update brings none.
         if (shown.replyTo.messageId == quote.messageId && shown.replyTo.textSnippet.empty()) shown.replyTo = quote;
+        if (IsNotice(shown)) shown.text = NoticeText(shown);
         ResolveReply(shown);
         NotifyRowChanged(existing);
         return existing;
@@ -677,6 +687,7 @@ int MessageListModel::Upsert(const UltraIMMessage& message) {
     }
     MessageRow row;
     row.message = message;
+    if (IsNotice(row.message)) row.message.text = NoticeText(row.message);
     ResolveReply(row.message);
     rows_.push_back(row);
     const int index = static_cast<int>(rows_.size()) - 1;
@@ -796,6 +807,7 @@ int MessageBubbleDelegate::EstimateHeight(const MessageRow& row, bool showSender
             column = 0;
         }
     }
+    if (IsNotice(row.message)) return 2 * (kRowPadV + kNoticePadV) + lines * kLineHeightEstimate;
     int picture = 0;
     if (location) picture = kMapCardHeight + (lines ? kPictureGap : 0);
     else if (HasPicture(row.message)) picture = PictureSize(row.message, showSender).height + (lines ? kPictureGap : 0);
@@ -804,6 +816,14 @@ int MessageBubbleDelegate::EstimateHeight(const MessageRow& row, bool showSender
     const int reactions = row.message.reactions.empty() ? 0 : kReactionTop + kReactionHeight;   // one row, at a guess
     return 2 * kRowPadV + 2 * kBubblePadV + picture + quote + std::max(lines * kLineHeightEstimate, voice) +
            reactions + kMetaHeight + (showSender ? kSenderHeight : 0);
+}
+
+void MessageBubbleDelegate::MeasuredAs(const MessageRow& row, bool showSender, int height) {
+    // A height that differs from what the list laid out: lay out again.
+    auto it = measured_.find(row.message.clientMessageId);
+    const int laidOut = it != measured_.end() ? it->second : EstimateHeight(row, showSender);
+    measured_[row.message.clientMessageId] = height;
+    if (laidOut != height && onHeightsChanged) onHeightsChanged();
 }
 
 bool MessageBubbleDelegate::PlaceOf(const std::map<std::string, Rect2Di>& places, const IListModel* model, int row,
@@ -1044,6 +1064,24 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     }
 
     const UltraIMMessage& m = r.message;
+    if (IsNotice(m)) {
+        ctx->SetFontSize(kMetaFont + 0.5f);
+        ctx->SetFontWeight(FontWeight::Normal);
+        ctx->SetTextWrap(TextWrap::WrapWordChar);
+        const int room = BubbleMaxWidth() - 2 * kNoticePadH;
+        const Size2Di words = ctx->GetTextDimensions(m.text, Size2Di(room, 0));
+        MeasuredAs(r, false, words.height + 2 * (kRowPadV + kNoticePadV));
+        const Rect2Dd pill(cell.x + (cell.width - words.width) / 2.0 - kNoticePadH, cell.y + kRowPadV,
+                           words.width + 2 * kNoticePadH, words.height + 2 * kNoticePadV);
+        ctx->DrawFilledRectangle(pill, look.well, 0.0f, Colors::Transparent, 10.0f);
+        ctx->SetTextAlignment(TextAlignment::Center);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
+        ctx->SetTextPaint(look.inkMuted);
+        // In the width it was measured in, so its lines break the same way.
+        ctx->DrawTextInRect(m.text, Rect2Dd(cell.x + (cell.width - room) / 2.0, pill.y + kNoticePadV, room,
+                                            words.height + kNoticePadV));
+        return;
+    }
     const bool showSender = messages->IsGroup() && !m.isOwn;
     // A location: its map where a picture would be, its name for the text
     MapPlace place;
@@ -1163,11 +1201,7 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
                              transferHeight + kMetaHeight + (showSender ? kSenderHeight : 0);
     const int rowHeight = bubbleHeight + 2 * kRowPadV;
 
-    // A height that differs from what the list laid out: lay out again.
-    auto it = measured_.find(m.clientMessageId);
-    const int laidOut = it != measured_.end() ? it->second : EstimateHeight(r, showSender);
-    measured_[m.clientMessageId] = rowHeight;
-    if (laidOut != rowHeight && onHeightsChanged) onHeightsChanged();
+    MeasuredAs(r, showSender, rowHeight);
 
     const double left = m.isOwn ? cell.x + cell.width - kRowPadH - bubbleWidth : cell.x + kRowPadH + inset;
     const Rect2Dd bubble(left, cell.y + kRowPadV, bubbleWidth, bubbleHeight);

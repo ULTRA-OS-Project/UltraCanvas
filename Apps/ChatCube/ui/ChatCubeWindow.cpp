@@ -3570,7 +3570,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildRequestBar() {
     requestBar_->AddChild(requestText_);
     auto buttons = MakeRow("cc-request-buttons", 8);
     buttons->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
-    auto accept = MakeButton("cc-request-accept", Tr("Accept"), 110, true);
+    auto accept = MakeButton("cc-request-accept", TrC("request", "Accept"), 110, true);
     accept->SetOnClick([this]() { AcceptRequest(); });
     buttons->AddChild(accept);
     requestDelete_ = MakeButton("cc-request-delete", Tr("Delete"), 110);
@@ -3590,13 +3590,12 @@ void ChatCubeWindow::UpdateRequestBar() {
     const bool request = c && c->isRequest;
     if (request && c->isGroup) {
         requestTitle_->SetText(Tr("Someone who is not one of your contacts put you into this group."));
-        requestText_->SetText(Tr("The others see nothing of you - not that you read this, not your picture - until "
-                                 "you accept."));
+        requestText_->SetText(Tr("Until you accept, the others do not see that you read this, or your picture."));
         requestDelete_->SetText(Tr("Leave group"));
     } else if (request) {
         requestTitle_->SetText(TrF("{0} wants to chat with you.", c->title));
-        requestText_->SetText(TrF("They see nothing of you - not that you read this, not your picture - until you "
-                                  "accept. Their ChatCube ID: {0}", GroupUserId(c->directContactId)));
+        requestText_->SetText(TrF("Until you accept, they do not see whether you are online, that you read this, or "
+                                  "your picture. Their ChatCube ID: {0}", GroupUserId(c->directContactId)));
         requestDelete_->SetText(Tr("Delete"));
     }
     if (request) requestBlock_->SetVisible(!c->isGroup);
