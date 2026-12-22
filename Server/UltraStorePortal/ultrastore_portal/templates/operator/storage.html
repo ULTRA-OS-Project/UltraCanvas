@@ -1,0 +1,52 @@
+{% extends "operator/base.html" %}
+{% block title %}Cloud storage - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Cloud storage</h1></div>
+{% if missing %}<div class="alert alert-warning"><b>The store is not selling.</b> Missing: {{ missing|join:", " }}. No offer is shown until then.</div>{% endif %}
+<div class="panels">
+<div class="card"><div class="card-body">
+  <h2>For everybody</h2>
+  <p class="text-secondary">What every account has without paying. A change counts at once, for everyone who pays for no more than that.</p>
+  <form method="post" class="row g-2 align-items-end">
+    {% csrf_token %}<input type="hidden" name="action" value="settings">
+    <div class="col-md-3"><label class="form-label" for="free_gb">Free storage, GB</label><input class="form-control" id="free_gb" name="free_gb" value="{{ free_gb }}" inputmode="decimal"{% if not may.money_manage %} disabled{% endif %}></div>
+    <div class="col-md-3"><label class="form-label" for="currency">Currency of the offers</label><input class="form-control" id="currency" name="currency" value="{{ currency }}" maxlength="3"{% if not may.money_manage %} disabled{% endif %}></div>
+    {% if may.money_manage %}<div class="col-md-2"><button class="btn btn-primary">Save</button></div>{% endif %}
+  </form>
+</div></div>
+
+<div class="card"><div class="card-body">
+  <h2>The offers</h2>
+  <p class="text-secondary">A size is the account's whole storage while it is paid for, the free amount included. Leave a price empty to sell it by the other one alone. A new price is for new buyers: a subscription goes on at the price it was bought for, and an offer switched off stays with who has it.</p>
+  {% if plans %}
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Size</th><th>A month, {{ currency }}</th><th>A year, {{ currency }}</th><th>Offered</th><th class="text-end">Subscriptions</th><th></th></tr></thead>
+    <tbody>
+    {% for row in plans %}{% with plan=row.plan %}
+    <tr>
+      <td><b>{{ plan.name }}</b>{% if plan.active and not row.offered and not missing %}<div class="small text-secondary">not shown: no more than the free amount</div>{% endif %}</td>
+      <td><input form="plan-{{ plan.gigabytes }}" class="form-control form-control-sm" style="width:7rem" name="monthly" value="{{ plan.monthly|default_if_none:'' }}" inputmode="decimal" aria-label="{{ plan.name }}, a month"{% if not may.money_manage %} disabled{% endif %}></td>
+      <td><input form="plan-{{ plan.gigabytes }}" class="form-control form-control-sm" style="width:7rem" name="yearly" value="{{ plan.yearly|default_if_none:'' }}" inputmode="decimal" aria-label="{{ plan.name }}, a year"{% if not may.money_manage %} disabled{% endif %}></td>
+      <td><input form="plan-{{ plan.gigabytes }}" class="form-check-input" type="checkbox" name="active"{% if plan.active %} checked{% endif %} aria-label="{{ plan.name }}, offered"{% if not may.money_manage %} disabled{% endif %}></td>
+      <td class="text-end">{{ row.paying }}</td>
+      <td class="text-end">{% if may.money_manage %}<form method="post" id="plan-{{ plan.gigabytes }}">{% csrf_token %}<input type="hidden" name="action" value="plan"><input type="hidden" name="gigabytes" value="{{ plan.gigabytes }}"><button class="btn btn-outline-secondary btn-sm">Save</button></form>{% endif %}</td>
+    </tr>
+    {% endwith %}{% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="text-secondary">None yet: until the first one the store has no storage page, and nobody is offered any.</p>{% endif %}
+</div></div>
+
+<div class="card"><div class="card-body">
+  <h2>Add an offer</h2>
+  {% if may.money_manage %}<form method="post" class="row g-2 align-items-end">
+    {% csrf_token %}<input type="hidden" name="action" value="plan"><input type="hidden" name="active" value="on">
+    <div class="col-md-3"><label class="form-label" for="new-size">Size, GB</label><input class="form-control" id="new-size" name="gigabytes" inputmode="numeric" required aria-describedby="new-size-help"></div>
+    <div class="col-md-3"><label class="form-label" for="new-monthly">A month, {{ currency }}</label><input class="form-control" id="new-monthly" name="monthly" inputmode="decimal"></div>
+    <div class="col-md-3"><label class="form-label" for="new-yearly">A year, {{ currency }}</label><input class="form-control" id="new-yearly" name="yearly" inputmode="decimal"></div>
+    <div class="col-md-2"><button class="btn btn-primary">Offer it</button></div>
+    <div class="form-text" id="new-size-help">1024 GB are 1 TB. A size that is there already takes the new prices.</div>
+  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
+</div></div>
+</div>
+{% endblock %}

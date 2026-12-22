@@ -11,7 +11,8 @@ and every operator reads all of them. What one may *change* is the role's
 | `support` | handle the reports, suspend and reinstate an app, answer the feedback |
 | `auditor` | read everything, change nothing |
 
-Money - refunds, the tax rates, the payouts - and the two programmes
+Money - refunds, the tax rates, the payouts, cloud storage's offers - and
+the two programmes
 (the affiliates' admission and sanctions, advertising's prices and stops)
 are an admin's alone. Who is an operator, and in which role, is set in the
 admin site, which is a superuser's.

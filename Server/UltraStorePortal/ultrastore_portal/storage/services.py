@@ -1,0 +1,213 @@
+"""How much cloud storage an account has: a free amount for everybody, and
+more for whoever pays for an offer by the month or the year.
+
+- **The variables are the operator's** (/operator/storage/): the free
+  amount, the currency, and the offers - a size with its price a month, its
+  price a year, or both. Nothing is seeded but the free amount; until the
+  first offer stands there is no storage page.
+- **An offer is the whole amount**, not a top-up: 100 GB are 100 GB, the
+  free ones included. A person's limit is the free amount or the largest
+  amount that is paid for, whichever is more.
+- **Buying is an order like any other** (billing/services.py): the same
+  provider, reports, receipts, tax invoices, renewals and refunds. Every
+  storage order names one row of the App table (`listing`), of a kind of
+  its own that no list, no catalog and no other checkout carries.
+- **Another size is another subscription.** The one before is not renewed
+  any more once the new one is paid; what was paid for it stays paid until
+  its period ends.
+- **A limit that shrinks deletes nothing.** The portal says how much an
+  account may keep; the service that keeps the files refuses new ones over
+  it.
+
+What is not here: the storage itself. This says what an account may use;
+how much it uses, the service holding the files knows (UltraCloud,
+CloudService::GetUsage).
+
+Version: 0.1.0
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from decimal import Decimal
+
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+
+from ..billing import services as billing
+from ..billing.models import Order
+from ..store import constants
+from ..store.models import App, Publisher, Setting
+from ..store.services import audit
+from .models import GIGABYTE, MAX_GIGABYTES, RENEWED, StoragePlan, StoragePurchase
+
+log = logging.getLogger(__name__)
+
+# What the operator can change beside the offers; kept as rows of the
+# portal's own settings under "storage.<name>".
+DEFAULTS = {
+    "free_gb": "5",      # what every account has without paying
+    "currency": "EUR",   # of every offer
+}
+LISTING_ID = "eu.ultraos.cloud-storage"
+PUBLISHER_SLUG = "ultraos-cloud"
+
+
+class Refused(Exception):
+    """A change that cannot be made; the message is for the person."""
+
+
+# ------------------------------------------------------------ the variables
+
+def setting(name: str) -> str:
+    row = Setting.objects.filter(key="storage." + name).first()
+    return row.value if row and row.value != "" else DEFAULTS[name]
+
+
+def set_setting(name: str, value: str, actor) -> None:
+    value = value.strip()
+    if name == "free_gb":
+        amount = billing.parse_money(value.replace(",", "."))
+        if amount is None or not 0 <= amount <= MAX_GIGABYTES:
+            raise Refused(f"The free amount is a number of gigabytes from 0 to {MAX_GIGABYTES}.")
+        value = f"{amount:f}"
+    elif name == "currency":
+        value = value.upper()
+        if not re.fullmatch("[A-Z]{3}", value):
+            raise Refused("A currency is its three letters, such as EUR.")
+    else:
+        raise Refused(f"There is no setting {name}.")
+    Setting.objects.update_or_create(key="storage." + name, defaults={"value": value})
+    audit(actor, "storage.setting", "storage", name, value=value)
+
+
+def free_gigabytes() -> Decimal:
+    return Decimal(setting("free_gb"))
+
+
+def to_bytes(gigabytes) -> int:
+    return int(Decimal(gigabytes) * GIGABYTE)
+
+
+def _price(text: str) -> Decimal | None:
+    text = text.strip().replace(",", ".")
+    if not text:
+        return None
+    value = billing.parse_money(text)
+    if value is None or not Decimal("0.01") <= value < 100000 or value != value.quantize(Decimal("0.01")):
+        raise Refused("A price is an amount of money, such as 4.99.")
+    return value
+
+
+def save_plan(gigabytes: str, monthly: str, yearly: str, active: bool, actor) -> StoragePlan:
+    """The offer of this size, made or changed."""
+    if not re.fullmatch("[0-9]{1,7}", gigabytes.strip()) or not 1 <= int(gigabytes) <= MAX_GIGABYTES:
+        raise Refused(f"An offer's size is a whole number of gigabytes from 1 to {MAX_GIGABYTES}.")
+    prices = {"monthly": _price(monthly), "yearly": _price(yearly)}
+    if active and not any(prices.values()):
+        raise Refused("An offer needs a price a month, a price a year, or both.")
+    plan, made = StoragePlan.objects.update_or_create(gigabytes=int(gigabytes), defaults={**prices, "active": active})
+    audit(actor, "storage.plan", "storage", str(plan.gigabytes), new=made, active=active, **{k: str(v or "") for k, v in prices.items()})
+    return plan
+
+
+def offers() -> list[StoragePlan]:
+    """What can be bought now: the offers that hold more than everybody has."""
+    if not billing.selling():
+        return []
+    free = free_gigabytes()
+    return [plan for plan in StoragePlan.objects.filter(active=True) if plan.gigabytes > free]
+
+
+# ------------------------------------------------------- what a person has
+
+def purchases(user) -> list[StoragePurchase]:
+    """What this account paid for and still has, the largest first - and a
+    subscription that ran out with no word of its end from the provider: it
+    gives nothing any more, but it is still the buyer's to cancel."""
+    return list(StoragePurchase.objects.select_related("order").filter(
+        Q(order__valid_until__gte=timezone.localdate()) | Q(order__subscription_status__in=RENEWED),
+        order__buyer=user, order__status=Order.PAID, order__revoked_at__isnull=True,
+    ).order_by("-gigabytes", "-order__valid_until"))
+
+
+def limit_gigabytes(paid: list[StoragePurchase]) -> Decimal:
+    """An account's limit, from what it paid for (`purchases`)."""
+    return max([free_gigabytes(), *(Decimal(p.gigabytes) for p in paid if p.lasts)])
+
+
+# ------------------------------------------------------------------ buying
+
+def _unused(model, field: str, wanted: str) -> str:
+    """`wanted`, or it with a number when somebody else has it."""
+    name, number = wanted, 1
+    while model.objects.filter(**{field: name}).exists():
+        number += 1
+        name = f"{wanted}-{number}"
+    return name
+
+
+@transaction.atomic
+def listing() -> App:
+    """The one row every storage order names, made for the first of them,
+    with a publisher that has no members: the store sells it itself."""
+    row = App.objects.filter(kind=constants.STORAGE).order_by("pk").first()
+    if row is None:
+        publisher = Publisher.objects.create(slug=_unused(Publisher, "slug", PUBLISHER_SLUG), name="ULTRA OS Cloud", state=Publisher.APPROVED)
+        row = App.objects.create(app_id=_unused(App, "app_id", LISTING_ID), publisher=publisher, kind=constants.STORAGE, name="Cloud storage",
+                                 visibility="hidden")
+    return row
+
+
+def buy(user, plan: StoragePlan, pricing: str, *, country: str = "") -> Order:
+    """An order for this offer, by the month or by the year ("monthly",
+    "yearly"): the account's, whose limit it raises once it is paid."""
+    price = plan.price(pricing)
+    if price is None or plan not in offers():
+        raise Refused("This is not offered.")
+    if user.state == user.DELETING:
+        raise Refused("This account is being deleted. Keep the account first, then buy storage for it.")
+    cycle = billing.CYCLES[pricing]
+    if any(p.lasts and p.renews and p.gigabytes == plan.gigabytes and p.order.cycle == cycle for p in purchases(user)):
+        raise Refused(f"You have {plan.name} already, and it is renewed every {cycle}.")
+    with transaction.atomic():
+        order = billing.open_order(listing(), name=f"Cloud storage {plan.name}", unit=price, currency=setting("currency"), cycle=cycle,
+                                   source="web", email=user.email, country=country, buyer=user)
+        StoragePurchase.objects.create(order=order, gigabytes=plan.gigabytes)
+    return order
+
+
+def order_paid(order: Order) -> None:
+    """A storage order was paid (billing/services.py): the subscription it
+    replaces is not renewed any more. After the commit, because it asks the
+    payment provider, which must not undo a payment."""
+    if order.buyer_id is None:   # the account's row is gone: nobody's other orders are this one's
+        return
+    transaction.on_commit(lambda: end_renewals(
+        Order.objects.filter(buyer_id=order.buyer_id, app__kind=constants.STORAGE, paid_at__lt=order.paid_at), f"replaced by order {order.public_id}"))
+
+
+def end_renewals(orders, because: str) -> int:
+    """These storage subscriptions, not renewed any more; what is paid
+    stays paid. One the provider will not end is noted on its order, and
+    its buyer's storage page goes on showing it with the way to cancel it.
+    How many are still renewed."""
+    left = 0
+    for order in orders.filter(subscription_status__in=RENEWED):
+        try:
+            billing.cancel_subscription(order, because=because)
+        except billing.BillingError as refused:
+            left += 1
+            log.warning("Storage order %s goes on being renewed: %s", order.public_id, refused)
+            order.note(f"to be cancelled by hand ({because}): {refused.description}")
+            order.save(update_fields=["notes"])
+    return left
+
+
+# ------------------------------------------------- the account that leaves
+
+def renewed_for(user):
+    """The account's storage orders that are paid again when their period ends."""
+    return Order.objects.filter(buyer=user, app__kind=constants.STORAGE, subscription_status__in=RENEWED)

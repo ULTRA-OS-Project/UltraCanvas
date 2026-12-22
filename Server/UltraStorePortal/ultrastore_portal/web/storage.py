@@ -1,0 +1,109 @@
+"""Cloud storage's pages: what an account may keep online and the offers to
+have more (/storage/), buying one, and the operator's page where the free
+amount and the offers are set (/operator/storage/).
+
+Version: 0.1.0
+"""
+
+from __future__ import annotations
+
+from django import forms
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
+
+from ..billing import services as billing
+from ..billing import tax
+from ..storage import services
+from ..storage.models import RENEWED, StoragePlan, StoragePurchase, size_text
+from .utils import operator_required, too_many
+
+
+class CountryForm(forms.Form):
+    """What the store must know to sell to somebody signed in: the country
+    its VAT is reckoned for, when the store reckons tax."""
+
+    country = forms.ChoiceField(label="Your country", choices=[], help_text="The price includes the VAT of your country; the invoice names it.")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if tax.configured():
+            self.fields["country"].choices = tax.countries()
+            self.fields["country"].initial = settings.SELLER_COUNTRY
+        else:
+            del self.fields["country"]
+
+
+@never_cache
+def home(request):
+    """The free amount and the offers, for everybody; and what the account
+    has, for who is signed in. No page until there is something on it."""
+    offers = services.offers()
+    mine = services.purchases(request.user) if request.user.is_authenticated else []
+    if not offers and not mine:
+        raise Http404
+    have = {(p.gigabytes, p.order.cycle) for p in mine if p.lasts and p.renews}
+    rows = [{"plan": plan, "prices": [{"pricing": pricing, "price": plan.price(pricing), "yours": (plan.gigabytes, cycle) in have}
+                                      for pricing, cycle in billing.CYCLES.items()]} for plan in offers]
+    return render(request, "storage/home.html", {
+        "offers": rows, "mine": mine, "currency": services.setting("currency"), "free": size_text(services.free_gigabytes()),
+        "limit": size_text(services.limit_gigabytes(mine)), "renewed": sum(p.renews for p in mine)})
+
+
+@login_required
+def buy(request, gigabytes: int, pricing: str):
+    plan = get_object_or_404(StoragePlan, gigabytes=gigabytes)
+    price = plan.price(pricing)
+    if price is None or plan not in services.offers():
+        raise Http404
+    cycle, currency = billing.CYCLES[pricing], services.setting("currency")
+    form = CountryForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        if too_many(request, "checkout", 30, 3600):
+            form.add_error(None, "Too many orders from this address. Try again later.")
+        else:
+            try:
+                order = services.buy(request.user, plan, pricing, country=form.cleaned_data.get("country", ""))
+            except (services.Refused, billing.BillingError) as refused:
+                form.add_error(None, str(refused))
+            else:
+                request.session.setdefault("orders", {})[order.public_id] = order.secret
+                request.session.modified = True
+                return redirect("pay:handoff", order.public_id)
+    lead = (f"For the account {request.user.email}. {plan.name} is all of the account's storage, the free amount included. It is a subscription: "
+            f"{price:.2f} {currency} now and every {cycle} until you cancel it. You pay on the payment provider's page; the store never sees your card.")
+    if any(p.renews for p in services.purchases(request.user)):
+        lead += " The storage you pay for now is not renewed any more once this is paid; what is left of its paid time is not refunded."
+    return render(request, "form_page.html", {
+        "form": form, "title": f"{plan.name} of cloud storage", "submit": f"Continue to pay {price:.2f} {currency}", "lead": lead})
+
+
+@operator_required(to="money.manage")
+def operator_storage(request):
+    """The variables: the free amount, the currency, the offers."""
+    if request.method == "POST":
+        action, given = request.POST.get("action", ""), request.POST
+        try:
+            if action == "settings":
+                for name in services.DEFAULTS:
+                    if given.get(name, "").strip() != services.setting(name):
+                        services.set_setting(name, given.get(name, ""), request.user)
+                messages.success(request, "Saved.")
+            elif action == "plan":
+                plan = services.save_plan(given.get("gigabytes", ""), given.get("monthly", ""), given.get("yearly", ""), bool(given.get("active")), request.user)
+                messages.success(request, f"{plan.name}: saved.")
+            else:
+                raise services.Refused("Nothing was chosen.")
+        except services.Refused as refused:
+            messages.error(request, str(refused))
+        return redirect("operator:storage")
+    paying = dict(StoragePurchase.objects.filter(order__subscription_status__in=RENEWED).values_list("gigabytes")
+                  .annotate(Count("id")).order_by())
+    offered = {plan.pk for plan in services.offers()}
+    return render(request, "operator/storage.html", {
+        "free_gb": services.setting("free_gb"), "currency": services.setting("currency"), "missing": billing.missing_settings(),
+        "plans": [{"plan": plan, "offered": plan.pk in offered, "paying": paying.get(plan.gigabytes, 0)} for plan in StoragePlan.objects.all()]})

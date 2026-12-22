@@ -628,7 +628,7 @@ def _given_back(payment: Payment) -> None:
 
 def payment_recorded(payment: Payment) -> None:
     """Called for every payment the portal writes (billing/services.py)."""
-    if not enabled():
+    if not enabled() or payment.order.is_storage:   # the store's own cloud storage is no merchant's product: it earns nobody
         return
     if payment.is_reversal:
         _given_back(payment)

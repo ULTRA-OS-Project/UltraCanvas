@@ -25,7 +25,7 @@ from django.utils import timezone
 from ..billing import payouts, tax
 from ..billing import services as billing
 from ..billing.models import Order, Payout, VatRate
-from ..store import catalog, services
+from ..store import catalog, constants, services
 from ..store.models import App, AuditEntry, Package, Publisher, Release, Report
 from ..store.packages import package_path
 from .forms import DecisionForm, ReportDecisionForm, VatRateForm
@@ -105,7 +105,7 @@ def package(request, pk: int):
 
 @operator_required
 def apps(request):
-    return render(request, "operator/apps.html", {"apps": App.objects.select_related("publisher").prefetch_related("releases").order_by("name")})
+    return render(request, "operator/apps.html", {"apps": App.objects.exclude(kind=constants.STORAGE).select_related("publisher").prefetch_related("releases").order_by("name")})
 
 
 @require_POST

@@ -41,7 +41,10 @@ project that is, in one place, what a store like Google Play is in two:
 - **ULTRA OS News** - the project's own announcements (a release, an
   update, a security notice, an event), written by the operator's staff and
   read on the web, as an Atom feed and by the desktop's *ULTRA OS News*
-  widget (*ULTRA OS News*).
+  widget (*ULTRA OS News*);
+- **cloud storage** - how much an account may keep online: a free amount
+  for everybody and larger ones sold by the month or the year, all of them
+  the operator's to set (*Cloud storage*).
 
 It has replaced the store's small services - `Server/UltraStoreAccount`
 (removed from the repository 2026-12-02), `Server/UltraStoreMarket` and
@@ -69,8 +72,8 @@ board (*Feedback*); 0.19.0 is the operator's staff - the roles, two-factor
 sign-in and the sign-in of the team's applications (*The operator's
 staff*); 0.20.0 publishes the pictures as WebP and AVIF at the sizes the
 pages show them, with a detail view (*The pictures*); 0.21.0 is ULTRA OS
-News, the posts the desktop's widget shows (*ULTRA OS News*); *What comes next*
-names the rest.
+News, the posts the desktop's widget shows (*ULTRA OS News*); 0.22.0 sells
+cloud storage (*Cloud storage*); *What comes next* names the rest.
 
 ## Decisions
 
@@ -113,6 +116,7 @@ names the rest.
 | `/v1/…` | the JSON service (below) |
 | `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
 | `/news/`, `/news/<slug>/`, `/news/feed.atom`, `/news/v1/posts` | ULTRA OS News: the posts, one post, the Atom feed and the JSON service the desktop's widget reads; `/operator/news/` where the staff write them (*ULTRA OS News*) |
+| `/storage/`, `/storage/<GB>/monthly/`, `.../yearly/` | cloud storage: the free amount, the offers and what the account pays for; buying one. Not there until there is an offer. `/operator/storage/` where they are set (*Cloud storage*) |
 | `/v1/packages/<sha256>.<format>` | the packages of published releases, served by nginx |
 | `/v1/restricted/<sha256>.<format>?md5=&expires=` | a paid app's package, served by nginx to a signed link only |
 | `/media/…`, `/static/…` | pictures and the stylesheet, served by nginx |
@@ -133,6 +137,8 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/products` | the shops' live products: `shop=` (`market`, `trade`, `video`, `music`, `books`; required), `kind=`, `genre=`, `q=`, `price_min=`, `price_max=`, `rating=`, `sort=` (the shop's sorts), `page=`, `per_page=` → `{count, page, pages, filters, results: [product]}`; a product is `{id, shop, kind, name, summary, creator, genre, publisher, cover, pricing, rating, sold, views, published, featured, url}` plus `deal`, `goods` (stock, condition, delivery, returns, sku), `offer` (unit, min_order, lead_time_days, samples, origin_country, tiers) or `media` (duration, pages, isbn, language, narrator, series, licence, explicit, sample, companion, chapters, tracks) by its kind |
 | `GET /v1/products/<id>` | one product |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
+| `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
+| `GET /v1/storage` | what one account may keep, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, free_bytes, url, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
 | `POST /v1/reports` | `{target_kind: app\|release\|merchant, target, kind, text, reporter?}` → 201 `{id, secret, state}`: the native store's *Report a problem* (`Apps/UltraStore/core/Report.cpp`; the catalog's `market_url` is the root) |
@@ -780,7 +786,9 @@ always says: only the owner, with the password, is told it is closed.
 
 **Who cannot leave this way:** an operator (another operator removes the
 account) and the owner of a publisher (the publisher is handed over first:
-an app must not be left with nobody behind it). The page says which.
+an app must not be left with nobody behind it), and an account whose cloud
+storage is renewed: its subscription is cancelled first, so that nobody pays
+for what they cannot reach (*Cloud storage*). The page says which.
 
 **What is not the account's:** orders and receipts. A purchase is reached by
 its order's secret, not by the account, and stays as the law asks.
@@ -1464,6 +1472,59 @@ in a `PUT` makes one of its pictures the cover, null none.
 A field the form refuses answers 400 `invalid` with the reason; a
 signed-out bearer 401, a role without `news.post` 403.
 
+## Cloud storage
+
+How much an account may keep online, and paying for more (0.22.0,
+`storage/`). The portal decides and sells the **amount**; the files are kept
+by whichever service `UltraCloud` connects an application to, which is also
+the one that knows how much is used (`CloudService::GetUsage`).
+
+**The variables**, on `/operator/storage/` (an admin's to change, every
+change in the audit log):
+
+| | |
+|---|---|
+| Free storage | what every account has without paying, in gigabytes, decimals allowed; **5** until it is set - a starting value, not a decided one |
+| Currency | of every offer; EUR until it is set |
+| The offers | each a size in gigabytes with a price a month, a price a year, or both, and offered or not. **None is seeded** |
+
+- **Nothing shows before the first offer.** Until then there is no
+  `/storage/` page, no line on the account's page, and
+  `GET /v1/storage/plans` lists none - so an application has nothing to
+  sell while there is no storage behind it. The same holds while the store
+  cannot sell (*Buying*), and an offer no larger than the free amount is
+  left out.
+- **An offer is the whole amount, not a top-up.** 100 GB are 100 GB, the
+  free ones included. An account's limit is the free amount or the largest
+  amount it has paid for, whichever is more.
+- **Bought for an account, by the month or the year**: whoever buys is
+  signed in. It is an order as any other (*Buying*): the payment provider,
+  the receipt, VAT and the invoice, the renewals, a refund and a chargeback
+  are the same code. The limit is there when the provider's report is in,
+  and it lasts until the paid period and the grace days
+  (`ULTRASTORE_PORTAL_GRACE_DAYS`) are over.
+- **A running subscription keeps its size and its price.** A price changed
+  or an offer switched off is for new buyers.
+- **Another size is another subscription**, paid from today. The one before
+  is cancelled as soon as the new one is paid; nothing of it is refunded,
+  and its amount stays until its period ends. If the provider does not
+  accept the cancellation, the order carries a note, the log a warning, and
+  the buyer's page says that two amounts are being paid for.
+- **Nothing is deleted when a limit shrinks.** New files are refused until
+  there is room; that is the storage service's part, given the limit.
+- **The money is the store's**: the whole net, with no publisher's share and
+  no payout, and no affiliate earns on it. Every storage order names one row
+  of the App table, of the kind `storage`, that is made for the first order
+  and is in no list, no catalog and no other checkout.
+
+**Not built:** the limit handed to the storage service. An application reads
+it with the account's token (`GET /v1/storage`) and can hold itself to it;
+that alone stops nobody who writes their own client. The provider's side -
+making an account's space there and setting its quota when an order is paid
+or runs out - waits for the storage provider to be connected, and is where
+the limit becomes binding. A discount for the time left on the plan before,
+and one amount for one person decided by the operator, are not there either.
+
 ## The operator's staff
 
 An operator is a portal account with `is_staff` - the account a person
@@ -1482,9 +1543,9 @@ operator with none named is an admin, which every operator was before):
 | `support` | handle the reports, suspend and reinstate an app, answer the feedback |
 | `auditor` | read everything, change nothing |
 
-Money - refunds, the tax rates, the payouts - and the two programmes (the
-affiliates' admission and sanctions, advertising's prices and stops) are
-an admin's alone. A page shows an operator the controls of their role and
+Money - refunds, the tax rates, the payouts, cloud storage's free amount
+and offers - and the two programmes (the affiliates' admission and
+sanctions, advertising's prices and stops) are an admin's alone. A page shows an operator the controls of their role and
 no other: a form the role may not send is not drawn, and where a whole
 card would be left empty - the decision on a release, the refund of an
 order - a line says that the role reads this and does not change it; the
@@ -1675,14 +1736,16 @@ ultrastore_portal/
     skrill.py      Quick Checkout's form and signature, the refund and recurring API
   news/            ULTRA OS News: models.py (Post: draft, scheduled, live, ended), services.py (the JSON card,
                    the Atom feed, the ETag, publish and withdraw - audited)
+  storage/         cloud storage: models.py (StoragePlan, StoragePurchase), services.py (the variables, an account's limit,
+                   buying, what follows a payment)
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
                    services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
                    products.json, reply_texts.json, mail_texts.json
-  web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, news.py, forms.py,
+  web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, news.py, storage.py, forms.py,
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in), news.py (ULTRA OS News, under /news/)
+                   operators.py (the team's applications signing in), news.py (ULTRA OS News, under /news/), storage.py (cloud storage)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
@@ -1733,7 +1796,7 @@ In the order the store needs it:
    an outside review before a service that is not ours is registered;
    back-channel logout; a daily timer for `oidc cleanup`. A recovery code
    by text message, once the account has a verified phone number; a
-   subscription on the account for the paid services.
+   subscription on the account for the paid services beside cloud storage.
 8. **The operator's staff, what is left** (*The operator's staff*): a rule
    that an operator must have a second factor before the operator's pages
    open; a page for an admin to make operators and set roles without the
@@ -1746,6 +1809,9 @@ In the order the store needs it:
 11. **Translations** of listings (the catalog carries a text per language;
    the portal stores the one the publisher wrote) and of the portal's own
    pages.
-12. Discount and affiliate codes (a `code` sent with a checkout is kept on
+12. **Cloud storage behind the amounts** (*Cloud storage*): an account's
+   space at the storage provider made and its quota set when an order is
+   paid, is renewed or runs out.
+13. Discount and affiliate codes (a `code` sent with a checkout is kept on
    the order and takes nothing off), strikes and notices to publishers, a
    hash chain over the audit log, statistics for publishers.
