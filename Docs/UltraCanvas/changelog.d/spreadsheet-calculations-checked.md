@@ -1,5 +1,5 @@
-- **Spreadsheet: every calculation checked against LibreOffice and Excel.**
-  5,600 formulas over all functions and operators, with the results they must
+- **Spreadsheet: every calculation checked against LibreOffice**, and against
+  Excel's rules where the two differ. 5,600 formulas over all functions and operators, with the results they must
   have, are a test now (`SpreadsheetFormulaReferenceTest`,
   `scripts/make_formula_reference.py`), and what is calculated outside
   formulas is another (`SpreadsheetCalculationTest`). What was wrong:

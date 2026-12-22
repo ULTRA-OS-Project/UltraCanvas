@@ -7,8 +7,8 @@ writes the results back. SpreadsheetFormulaReferenceTest then holds the
 engine to them; the test itself needs only the file.
 
 A line with a note after its result is not touched: there LibreOffice does
-something else than Excel, or something of its own, and the result is Excel's
-(the note says what the difference is). To add a formula, write a line with
+something else than Excel, or something of its own, and the result is the one
+Excel's rules give (the note says what the difference is); no Excel was run. To add a formula, write a line with
 only the formula, run this script, and read what it filled in.
 
     python3 scripts/make_formula_reference.py            write the results

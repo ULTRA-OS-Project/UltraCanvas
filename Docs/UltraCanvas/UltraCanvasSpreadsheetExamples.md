@@ -929,8 +929,8 @@ The engine follows Excel where programs differ:
 
 `Tests/Spreadsheet/FormulaReference.tsv` lists 5,600 formulas over every
 function with the results they must have. `scripts/make_formula_reference.py`
-has LibreOffice calculate them; where Excel gives another result, the line
-holds Excel's and says why. `SpreadsheetFormulaReferenceTest` compares them
+has LibreOffice calculate them; where Excel's rules differ, the line holds the
+result they give, worked out from its documentation, and says why. `SpreadsheetFormulaReferenceTest` compares them
 all. A new function comes with its lines there.
 
 **Calculation order.** A formula reading another formula cell gets that cell's
