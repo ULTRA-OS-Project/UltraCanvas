@@ -2,6 +2,7 @@
 // Telegram provider - the TDLib requests it sends, built in one place (td_api
 // names and fields), so the tests can hand every one of them to a real TDLib
 // and have it say whether it parses.
+// Version: 0.1.12 - reactions: AddReaction, RemoveReaction, GetAvailableReactions; ReadMessage
 // Version: 0.1.11 - a media message in the layout of the TDLib in use: from 1.8.65 the file and its details
 //                   in an object of their own (inputPhoto, inputVideo, inputDocument, inputVoiceNote);
 //                   NestedMediaFor, SetNestedMedia
@@ -19,7 +20,7 @@
 // Version: 0.1.2 - RequestQrCode
 // Version: 0.1.1 - ResendCode
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -125,6 +126,14 @@ TdObject SendVoiceNote(int64_t chatId, const std::string& localPath, int32_t dur
 // as it stands, and updateFile follows as it comes in.
 TdObject DownloadFile(int32_t fileId, int32_t priority);
 TdObject EditText(int64_t chatId, int64_t messageId, const std::string& text);
+// An emoji given to a message as this account's reaction, or taken back. The
+// paid one (Telegram Stars) is neither: TDLib has a request of its own for it.
+TdObject AddReaction(int64_t chatId, int64_t messageId, const std::string& emoji);
+TdObject RemoveReaction(int64_t chatId, int64_t messageId, const std::string& emoji);
+// What this account can react to a message with (an availableReactions).
+TdObject GetAvailableReactions(int64_t chatId, int64_t messageId, int32_t perRow);
+// One message, as it is now.
+TdObject ReadMessage(int64_t chatId, int64_t messageId);
 TdObject DeleteMessages(int64_t chatId, const std::vector<int64_t>& ids, bool forEveryone);
 TdObject ViewMessages(int64_t chatId, const std::vector<int64_t>& ids);
 TdObject SendTyping(int64_t chatId, bool typing);

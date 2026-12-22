@@ -1,13 +1,15 @@
 // Apps/ChatCube/ui/ChatCubeEmoji.cpp
 // See the header.
+// Version: 0.1.1 - OpenReactions; the grid kept inside a window it is taller than the room above and below in
 // Version: 0.1.0
-// Last Modified: 2026-11-23
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeEmoji.h"
 
 #include "ChatCubeControls.h"
 #include "ChatCubeTheme.h"
+#include "ChatCubeViews.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
@@ -127,29 +129,46 @@ void EmojiPicker::Close() {
     list_.reset();
 }
 
-void EmojiPicker::OpenGrid(UltraCanvasWindow& window, const Rect2Di& anchor, const std::string& setKey) {
-    Close();
-    window_ = &window;
-    const EmojiSet& set = FindEmojiSet(setKey);
-    const int cell = set.stickers ? kStickerCell : kEmojiCell;
-    const int columns = set.stickers ? kStickerColumns : kEmojiColumns;
-    const int rows = (static_cast<int>(set.items.size()) + columns - 1) / columns;
+std::shared_ptr<UltraCanvasContainer> EmojiPicker::MakeGrid(const std::string& title, int count, int columns, int cell) {
+    const int rows = (count + columns - 1) / columns;
     const int width = columns * cell + 2 * kGridPadding;
     const int height = rows * cell + 2 * kGridPadding + kGridTitle;
-
     grid_ = std::make_shared<UltraCanvasContainer>("cc-emoji-grid", 0, 0, width, height);
     grid_->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Start);
     grid_->SetPadding(kGridPadding, kGridPadding, kGridPadding, kGridPadding);
     grid_->SetBackgroundColor(L().panel);
     grid_->SetBorders(1.0f, L().line, 12.0f);
-    auto title = MakeLabel("cc-emoji-grid-title", set.name, 9.5f, &Look::inkMuted);
-    title->size.height = CSSLayout::Dimension::Px(static_cast<float>(kGridTitle));
-    grid_->AddChild(title);
+    auto label = MakeLabel("cc-emoji-grid-title", title, 9.5f, &Look::inkMuted);
+    label->size.height = CSSLayout::Dimension::Px(static_cast<float>(kGridTitle));
+    grid_->AddChild(label);
     auto cells = std::make_shared<UltraCanvasContainer>("cc-emoji-cells");
     cells->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(0);
     cells->size.width = CSSLayout::Dimension::Px(static_cast<float>(columns * cell));
     cells->size.height = CSSLayout::Dimension::Px(static_cast<float>(rows * cell));
     cells->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    gridSize_ = Size2Di(width, height);
+    return cells;
+}
+
+void EmojiPicker::PlaceGrid(const Rect2Di& anchor) {
+    // Above the button, its left edge at the button's; under it without room
+    // there, and inside the window in any case
+    const int windowWidth = static_cast<int>(window_->GetWidth());
+    const int windowHeight = static_cast<int>(window_->GetHeight());
+    int y = anchor.y - gridSize_.height - 6;
+    if (y < 4) y = anchor.y + anchor.height + 6;
+    y = std::clamp(y, 4, std::max(4, windowHeight - gridSize_.height - 4));
+    const int x = std::clamp(anchor.x, 4, std::max(4, windowWidth - gridSize_.width - 4));
+    PopupElementSettings settings;
+    window_->OpenPopup(Point2Di(x, y), *grid_, settings);
+}
+
+void EmojiPicker::OpenGrid(UltraCanvasWindow& window, const Rect2Di& anchor, const std::string& setKey) {
+    Close();
+    window_ = &window;
+    const EmojiSet& set = FindEmojiSet(setKey);
+    const int cell = set.stickers ? kStickerCell : kEmojiCell;
+    auto cells = MakeGrid(set.name, static_cast<int>(set.items.size()), set.stickers ? kStickerColumns : kEmojiColumns, cell);
     int n = 0;
     for (const std::string& item : set.items) {
         const std::string id = "cc-emoji-" + set.key + "-" + std::to_string(n++);
@@ -174,14 +193,34 @@ void EmojiPicker::OpenGrid(UltraCanvasWindow& window, const Rect2Di& anchor, con
         }
     }
     grid_->AddChild(cells);
+    PlaceGrid(anchor);
+}
 
-    // Above the button, its left edge at the button's, inside the window
-    int x = anchor.x;
-    int y = anchor.y - height - 6;
-    x = std::clamp(x, 4, std::max(4, static_cast<int>(window.GetWidth()) - width - 4));
-    if (y < 4) y = anchor.y + anchor.height + 6;
-    PopupElementSettings settings;
-    window.OpenPopup(Point2Di(x, y), *grid_, settings);
+void EmojiPicker::OpenReactions(UltraCanvasWindow& window, const Rect2Di& anchor, const std::vector<std::string>& emoji,
+                                const std::vector<std::string>& own,
+                                std::function<void(const std::string&)> onPick) {
+    Close();
+    window_ = &window;
+    auto cells = MakeGrid(Tr("React"), static_cast<int>(emoji.size()), kEmojiColumns, kEmojiCell);
+    int n = 0;
+    for (const std::string& item : emoji) {
+        auto b = MakeCell("cc-reaction-" + std::to_string(n++), kEmojiCell, ColourEmoji(item));
+        if (std::find(own.begin(), own.end(), item) != own.end()) {
+            ButtonStyle st = b->GetStyle();
+            st.normalColor = L().accentSoft;
+            b->SetStyle(st);
+        }
+        b->SetOnClick([this, item, onPick]() {
+            // The grid and this button with it are gone after Close.
+            const std::string chosen = item;
+            auto pick = onPick;
+            Close();
+            if (pick) pick(chosen);
+        });
+        cells->AddChild(b);
+    }
+    grid_->AddChild(cells);
+    PlaceGrid(anchor);
 }
 
 void EmojiPicker::OpenSetList(UltraCanvasWindow& window, const Rect2Di& anchor) {

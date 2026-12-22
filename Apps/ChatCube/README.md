@@ -306,9 +306,21 @@ instead.
 
    A right click on a message opens its menu. **Reply** answers it: a bar
    over the field shows what you answer (× or Escape gives it up), and your
-   message shows it, quoted, at the top of its bubble. **Edit** - or a
-   double click on one of your own messages - puts its words back in the
-   field to change; Enter keeps the change, Escape gives it up, and the
+   message shows it, quoted, at the top of its bubble. The quote names who
+   wrote it, over its first words, and shows the picture of a photo or a
+   video small beside them (a mark for a file, sound or a place); the bar
+   over the field shows that picture too. A click on the small picture opens
+   the photo full size, plays the video or opens the file. A click on the
+   rest of the quote - or **Go to the replied message** in the menu - goes to
+   the message itself, to read all of it: the chat scrolls there and the
+   message is lit for a moment. One further back than the messages loaded is
+   looked for in the chat's history, and what lies between is shown with it;
+   the round button at the bottom right leads back to the newest message.
+   (The small picture is there as long as the message replied to is among
+   those loaded; in a ChatCube chat, whose history is on this computer, for
+   older ones too.)
+   **Edit** - or a double click on one of your own messages - puts its words
+   back in the field to change; Enter keeps the change, Escape gives it up, and the
    bubble says *edited* on both sides. **Copy text** copies its words. A
    picture, a video or a file has **Open** and **Save as** (a copy where you say, fetched first when it
    is not on this computer yet). **Delete for me** removes a message from
@@ -349,8 +361,16 @@ instead.
    first; a Mastodon status its favourites as ⭐ (and on Pleroma or Akkoma
    its emoji reactions). An emoji a server made itself (a Mattermost or
    Zulip custom emoji) shows by its name, `:partyparrot:`; a Telegram
-   Premium custom emoji is left out. ChatCube does not add reactions of its
-   own yet.
+   Premium custom emoji is left out.
+
+   On Telegram you react yourself: a click on one of those pills gives the
+   same reaction, which is then shown in the accent colour, and another click
+   takes it back. For one that is not there yet, **React** - the smiley at
+   the start of the icons over a message, or in its menu - lists the emoji the
+   chat allows, the most used first. Telegram allows one reaction per message
+   (more with Premium), so a new one takes the place of your last. ⭐ is
+   Telegram's paid reaction, bought with Telegram Stars: a click on it spends
+   nothing and says so - give it in the Telegram app.
 
    A web address in a message (`https://…`, `http://…`, or one that starts
    with `www.`) is shown as a link - in the accent colour, underlined - and a
@@ -377,7 +397,13 @@ instead.
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at
    once and the file goes in the background. A video shows its preview
-   picture and length and plays in a player over the field when clicked.
+   picture and length and plays under the messages when clicked, in about
+   two thirds of the chat's height. The bar between the two is dragged to
+   make the video larger or smaller, and ChatCube keeps the size. The button
+   at the end of the player's controls, or a double click on the picture,
+   shows it on the whole screen; Esc, the button or another double click
+   leads back, Space pauses, ← and → go 5 seconds back and on, and a
+   call coming in ends it so that it can be answered.
    The picture is the one the network sends (Telegram, Matrix and Mastodon
    make one on the server or the sender's device; ChatCube Direct carries
    the one the sender's ChatCube made, since its relay only ever sees the
@@ -486,17 +512,17 @@ instead.
 What each network does in ChatCube - ✓ yes, – not there (the network has
 no such thing, or ChatCube does not do it yet):
 
-| Network | Sign-in | Files | Edit, delete | Replies | Reactions shown | Typing | Read ticks | Groups | Calls | End-to-end | Search |
+| Network | Sign-in | Files | Edit, delete | Replies | Reactions | Typing | Read ticks | Groups | Calls | End-to-end | Search |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | ChatCube Direct | your key on this computer | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ voice, video | ✓ | ✓ |
-| Matrix | homeserver, user, password | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ rooms | – | ✓ encrypted rooms | ✓ |
-| Telegram | phone number, code | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | – | ✓ |
-| Mastodon | the server's page in the browser | pictures, videos, sound | ✓ | ✓ | favourites (⭐); emoji on Pleroma, Akkoma | – | – | ✓ several people | – | – | ✓ |
-| Mattermost | server, user, password (MFA) | ✓ | ✓ | ✓ threads | ✓ | ✓ | – | ✓ channels | – | – | ✓ |
-| Zulip | organization, e-mail, password | ✓ | ✓ | – (quotes) | ✓ | ✓ | – | ✓ stream topics | – | – | ✓ |
-| Signal | QR code (signal-cli) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | what this ChatCube saw |
-| XMPP | address, password | ✓ | ✓ | ✓ | ✓ (XEP-0444) | ✓ | ✓ | ✓ rooms | – | – (TLS to the server) | ✓ |
-| IRC | server, nickname | – | – | ✓ | ✓ (IRCv3 servers) | ✓ | – | ✓ channels | – | – | ✓ |
+| Matrix | homeserver, user, password | ✓ | ✓ | ✓ | shown | ✓ | ✓ | ✓ rooms | – | ✓ encrypted rooms | ✓ |
+| Telegram | phone number, code | ✓ | ✓ | ✓ | ✓ shown and given | ✓ | ✓ | ✓ | – | – | ✓ |
+| Mastodon | the server's page in the browser | pictures, videos, sound | ✓ | ✓ | shown: favourites (⭐); emoji on Pleroma, Akkoma | – | – | ✓ several people | – | – | ✓ |
+| Mattermost | server, user, password (MFA) | ✓ | ✓ | ✓ threads | shown | ✓ | – | ✓ channels | – | – | ✓ |
+| Zulip | organization, e-mail, password | ✓ | ✓ | – (quotes) | shown | ✓ | – | ✓ stream topics | – | – | ✓ |
+| Signal | QR code (signal-cli) | ✓ | ✓ | ✓ | shown | ✓ | ✓ | ✓ | – | ✓ | what this ChatCube saw |
+| XMPP | address, password | ✓ | ✓ | ✓ | shown (XEP-0444) | ✓ | ✓ | ✓ rooms | – | – (TLS to the server) | ✓ |
+| IRC | server, nickname | – | – | ✓ | shown (IRCv3 servers) | ✓ | – | ✓ channels | – | – | ✓ |
 
 What to type in *Add* for each: a ChatCube ID; `@name:server` (Matrix);
 `@user`, `+49 …` or a t.me link (Telegram); `@user@server` (Mastodon);
@@ -519,8 +545,10 @@ run time, not at build time: the configure step fetches TDLib 1.8.69 prebuilt in
 `<build>/Plugins/UltraIM/tdlib/` (`cmake/UltraCanvasTdlib.cmake`; Linux
 x86_64 and aarch64, macOS arm64, Windows x64; `ULTRAIM_TDJSON_FILE` for one
 of your own, `ULTRAIM_FETCH_TDLIB=OFF` to skip) and the packages ship it;
-elsewhere ChatCube looks on the system's library path, or where
-`ULTRAIM_TDJSON_PATH` points. To try the Telegram side without Telegram, point
+elsewhere ChatCube looks on the system's library path. Where
+`ULTRAIM_TDJSON_PATH` is set, the libtdjson it names is used instead of all
+those, and no other: if it does not load, signing in to Telegram says so. To
+try the Telegram side without Telegram, point
 `ULTRAIM_TDJSON_PATH` at the test build's `libfaketdjson`
 (`<build>/Tests/UltraIM/fake-tdjson/`): any number, code `12345`, and
 `FAKE_TDJSON_ACCOUNTS="15550001:Echo:echobot:"` gives you someone who

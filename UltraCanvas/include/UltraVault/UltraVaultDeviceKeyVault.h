@@ -36,6 +36,8 @@
 // The directory is a UTF-8 path on every platform (UltraCanvasPathUtf8.h): a
 // profile folder named in Thai or Cyrillic opens the same as an ASCII one.
 //
+// Version: 0.6.0 - Holds: whether an account has a secret, without opening the
+//                  file (and deriving its key) every time it is asked
 // Version: 0.5.0 - UseWithPassphrase: Use() for a vault behind a Primary Password
 // Version: 0.4.0 - ChangePassphrase, NeedsPassphrase, ForgetDeviceKey: a Primary Password
 // Version: 0.3.0 - several vaults in one process, from any thread: one lock,
@@ -210,6 +212,19 @@ public:
     bool Retrieve(const std::string& account, std::string& out) const;
 
     bool Has(const std::string& account) const;
+
+    // Whether the vault's file holds a secret for the account - for a
+    // question asked over and over ("is somebody signed in here?" for a
+    // status line, at every event). Opening the file derives its key, which
+    // is slow on purpose (Argon2id: a tenth of a second and 64 MB); so this
+    // opens it (as Use() does, unless the vault is unlocked) only the first
+    // time, and again once the file or its device key has changed. Between,
+    // the answer is remembered - yes or no, per account, for the process;
+    // never the secret - and kept right by every Store and Remove in the
+    // process. A vault with no file yet holds nothing, and none is made.
+    // False as well when the file cannot be opened: behind a Primary
+    // Password ask NeedsPassphrase() first.
+    bool Holds(const std::string& account);
 
     // Remove the secret for an account. True if it existed and was removed.
     bool Remove(const std::string& account);

@@ -15,7 +15,9 @@
 //    OAuth token sets beside the password slot, 0.1-format migration, the
 //    "vault exists but no device key" case that must prompt, two vaults
 //    taking turns, and four vaults used at once from four threads - one of
-//    them the direct way - each reading back only its own
+//    them the direct way - each reading back only its own; Holds() answers
+//    without opening the file until it changes, and does not wait for a
+//    vault that is open
 //
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraVault/UltraVault.h"
@@ -24,10 +26,12 @@
 #include "UltraCanvasPathUtf8.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iterator>
 #include <string>
 #include <thread>
@@ -623,6 +627,89 @@ static void TestDeviceKeyVaultPrimaryPassword(const fs::path& dir) {
     fs::remove_all(dir, ec);
 }
 
+// What Holds() answers while another vault is open, asked from a thread of its
+// own: a call that opened the file would wait for the open vault. -1 when it
+// did.
+static int HoldsMeanwhile(UltraVault::DeviceKeyVault& asked, const std::string& account,
+                          UltraVault::DeviceKeyVault& open) {
+    int answer = -1;
+    std::future<bool> later;
+    open.Use([&](UltraVault::DeviceKeyVault&) {
+        later = std::async(std::launch::async, [&]() { return asked.Holds(account); });
+        if (later.wait_for(std::chrono::seconds(3)) == std::future_status::ready) answer = later.get() ? 1 : 0;
+    });
+    if (later.valid()) later.wait();
+    return answer;
+}
+
+static void TestDeviceKeyVaultHolds(const fs::path& dir) {
+    using UltraVault::DeviceKeyVault;
+    using UltraVault::UnlockStatus;
+    std::printf("device-key vault: what it holds, asked without opening it\n");
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    const std::string folder = UltraCanvas::PathToUtf8(dir / "one");
+    DeviceKeyVault vault(folder, kTestProfile);
+    DeviceKeyVault other(UltraCanvas::PathToUtf8(dir / "other"), {"other.vault", "test.other."});
+
+    Check(!DeviceKeyVault().Holds("session") && !vault.Holds(""), "no directory, no account: nothing held");
+    Check(!vault.Holds("session"), "nothing held before there is a vault");
+    Check(!fs::exists(dir / "one", ec), "and asking makes no vault, no device key and no folder");
+    Check(HoldsMeanwhile(vault, "session", other) == 0, "nor does it wait for another vault that is open");
+
+    Check(vault.Use([](DeviceKeyVault& v) { v.Store("session", "secret"); }), "a secret stored");
+    Check(vault.Holds("session"), "it is held");
+    Check(!vault.IsUnlocked(), "and the vault is closed after the question");
+    Check(HoldsMeanwhile(vault, "session", other) == 1, "asked again: known, without opening the file");
+    Check(!vault.Holds("password"), "another account's secret is not there");
+    Check(HoldsMeanwhile(vault, "password", other) == 0, "which is known from then on too");
+
+    // Written in this process, by whichever object: known without a look.
+    DeviceKeyVault again(folder, kTestProfile);
+    Check(again.Use([](DeviceKeyVault& v) { v.Store("password", "p"); }), "stored through a second object");
+    Check(HoldsMeanwhile(vault, "password", other) == 1, "the first knows of it");
+    Check(HoldsMeanwhile(vault, "session", other) == 1, "and still of the rest");
+    Check(again.Use([](DeviceKeyVault& v) { v.Remove("session"); }), "removed through the second");
+    Check(HoldsMeanwhile(vault, "session", other) == 0, "the first knows of that as well");
+    Check(HoldsMeanwhile(vault, "password", other) == 1, "and still of the rest");
+
+    // Changed by somebody else: the file as it was before, put back.
+    const fs::path file = UltraCanvas::PathFromUtf8(vault.VaultPath());
+    fs::copy_file(file, dir / "kept", fs::copy_options::overwrite_existing, ec);
+    Check(vault.Use([](DeviceKeyVault& v) { v.Remove("password"); }) && !vault.Holds("password"), "removed again");
+    fs::copy_file(dir / "kept", file, fs::copy_options::overwrite_existing, ec);
+    Check(vault.Holds("password"), "a file changed from outside is read again");
+    fs::remove(file, ec);
+    Check(!vault.Holds("password"), "a file removed holds nothing");
+    fs::copy_file(dir / "kept", file, fs::copy_options::overwrite_existing, ec);
+
+    // A device key that does not open the file: no answer, and none tried
+    // again until one of the two changes.
+    const fs::path keyFile = dir / "one" / "device.key";
+    fs::copy_file(keyFile, dir / "key", fs::copy_options::overwrite_existing, ec);
+    { std::ofstream out(keyFile, std::ios::binary | std::ios::trunc); out << "not the key"; }
+    Check(!vault.Holds("password") && vault.GetLastUnlockStatus() == UnlockStatus::WrongPassphrase,
+          "a file its key does not open");
+    Check(HoldsMeanwhile(vault, "password", other) == 0, "is not tried again and again");
+    fs::copy_file(dir / "key", keyFile, fs::copy_options::overwrite_existing, ec);
+    Check(vault.Holds("password"), "the right key back: read again");
+
+    // An application that unlocks its vault and keeps it so.
+    Check(vault.TryAutoUnlock() && vault.Store("erika", "pw") && vault.Holds("erika") && !vault.Holds("bernd"),
+          "asked of an unlocked vault");
+    Check(vault.IsUnlocked(), "which stays unlocked");
+    UltraVault::OAuthTokens tokens;
+    tokens.accessToken = "a";
+    Check(vault.StoreOAuthTokens("erika", tokens) && !vault.Holds("erika"), "tokens drop the password, and it is known");
+    Check(vault.Store("erika", "pw") && vault.Holds("erika"), "a password drops the tokens, and is known");
+
+    // Behind a Primary Password the file does not open without it.
+    Check(vault.ChangePassphrase("", "Korrekt Pferd Batterie", false) == UnlockStatus::Ok, "a Primary Password set");
+    vault.Lock();
+    Check(!vault.Holds("erika") && vault.NeedsPassphrase(), "no answer without it: NeedsPassphrase says why");
+    fs::remove_all(dir, ec);
+}
+
 int main() {
     std::printf("UltraVault tests\n");
 
@@ -636,6 +723,7 @@ int main() {
         TestDeviceKeyVaultConcurrent(fs::temp_directory_path() / "ultravault_devicekey_concurrent");
         TestDeviceKeyVaultInUtf8Folder(fs::temp_directory_path() / "ultravault_utf8_test");
         TestDeviceKeyVaultPrimaryPassword(fs::temp_directory_path() / "ultravault_primary_password");
+        TestDeviceKeyVaultHolds(fs::temp_directory_path() / "ultravault_devicekey_holds");
     } else {
         std::printf("file backend: SKIPPED (UltraCrypt backend "
                     "unavailable — built without libsodium)\n");
