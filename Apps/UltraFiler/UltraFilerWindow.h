@@ -1609,10 +1609,15 @@ private:
     std::shared_ptr<UltraCanvasButton>          scanButton;   // "Scan sub folder" / "Stop"
     std::shared_ptr<UltraCanvasContainer>       commandBarRow;   // the bar itself: its hairline, its width
     std::shared_ptr<UltraCanvasContainer>       commandBarStretch;   // the empty room before its right end
-    // What FitCommandBar takes off the bar: the captions before the
-    // dropdowns, and the width each of the bar's fixed controls had when it
-    // was last on it.
-    std::shared_ptr<UltraCanvasLabel>           viewCaption, sortCaption, videoCaption;
+    // What stands before a dropdown of the command bar and says what it
+    // sets: a word, or in a narrow window the icon in its place
+    // (FitCommandBar) - never both.
+    struct ToolCaption {
+        std::shared_ptr<UltraCanvasLabel>        label;
+        std::shared_ptr<UltraCanvasImageElement> icon;
+    };
+    ToolCaption viewCaption, sortCaption, videoCaption;
+    // The width each of the bar's fixed controls had when it was last on it.
     std::unordered_map<const UltraCanvasUIElement*, float> commandBarWidths;
     bool commandBarFitPosted = false;
     bool statusNoteIsError = false;          // the status note is painted in the danger colour

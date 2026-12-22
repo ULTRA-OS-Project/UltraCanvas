@@ -71,7 +71,8 @@
 //                  from memory, where opening the view looked up every entry on the UI thread and
 //                  only then began to read the system's list (ReadHistory); a narrow window no
 //                  longer cuts the command bar's captions: the search field gives way to 200 px,
-//                  the dropdowns' texts end in "…", then the Video setting goes (FitCommandBar)
+//                  the dropdowns' texts end in "…", then the captions turn into icons (an eye,
+//                  two arrows, a play sign in a frame), then the Video setting goes (FitCommandBar)
 // Version: 1.64.0 - a drawing program's own document (a .xar, a .cdr, a CAD drawing, a layered
 //                  image) starts the program registered for it instead of UltraViewer, when
 //                  "Start the registered program" is chosen (OpenInUltraViewer, UltraFilerOpenRules.h)
@@ -498,7 +499,7 @@ namespace {
     // ApplyLook can style them again from the theme when it changes (the
     // elements that follow the theme by themselves need no entry). Weak:
     // a drive card's button goes with the card.
-    enum class LookKind { ToolButton, FloatingButton, ToggleButton, GroundRow };
+    enum class LookKind { ToolButton, FloatingButton, ToggleButton, GroundRow, CaptionIcon };
     struct StyledElement {
         std::weak_ptr<UltraCanvasUIElement> element;
         LookKind kind;
@@ -552,6 +553,11 @@ namespace {
             if (!element) continue;
             if (e.kind == LookKind::GroundRow) {
                 element->SetBackgroundColor(look.ground);
+                continue;
+            }
+            if (e.kind == LookKind::CaptionIcon) {
+                if (auto* icon = dynamic_cast<UltraCanvasImageElement*>(element.get()))
+                    icon->SetMaskColor(look.ink);
                 continue;
             }
             auto* button = dynamic_cast<UltraCanvasButton*>(element.get());
@@ -1039,9 +1045,9 @@ namespace {
     // ("Sortieren nach") shows whole wherever the window leaves room - a fixed
     // width cut it to "Sortie…" at any window size. It never gives way: a
     // caption that reads "Sorti…" names nothing. The search field and the
-    // text in the dropdowns do, and a bar still too narrow does without the
-    // caption altogether (UltraFilerWindow::FitCommandBar). The padding on
-    // the left keeps it clear of the control before it.
+    // text in the dropdowns do, and on a bar still too narrow an icon stands
+    // in for it (MakeToolCaptionIcon, UltraFilerWindow::FitCommandBar). The
+    // padding on the left keeps it clear of the control before it.
     std::shared_ptr<UltraCanvasLabel> MakeToolLabel(const std::string& id,
                                                     const std::string& text) {
         auto l = std::make_shared<UltraCanvasLabel>(id, 0, 0, 0, 24);
@@ -1053,6 +1059,27 @@ namespace {
         l->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
                      .SetAlignSelf(CSSLayout::AlignSelf::Center);
         return l;
+    }
+
+    // The icon that takes a caption's place in a narrow window, with the
+    // caption's `text` as its tooltip and accessible name. Hidden until
+    // FitCommandBar asks for it.
+    constexpr int kCaptionIconSize = 16;
+    constexpr int kCaptionIconGap  = 6;    // before it, as the caption's padding
+    std::shared_ptr<UltraCanvasImageElement> MakeToolCaptionIcon(
+            const std::string& id, const std::string& text, const std::string& iconFile) {
+        auto icon = CreateImageFromFile(id, 0, 0, kCaptionIconSize, kCaptionIconSize,
+                                        IconPath(iconFile));
+        icon->SetFitMode(ImageFitMode::Contain);
+        icon->SetMaskColor(Look().ink);
+        Remember(icon, LookKind::CaptionIcon);
+        icon->SetMargin(0, 0, 0, static_cast<float>(kCaptionIconGap));
+        icon->SetTooltip(text);
+        icon->SetAccessibleName(text);
+        icon->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
+                        .SetAlignSelf(CSSLayout::AlignSelf::Center);
+        icon->SetVisible(false);
+        return icon;
     }
 
     // Lets a command-bar control be narrowed, but not below `px`. False when
@@ -1078,24 +1105,31 @@ namespace {
     constexpr int   kToolIconWidth   = 30;     // a button with an icon and no text
     constexpr const char* kPreviewButtonText = "Preview";
 
+    // What says what a dropdown sets: its word, the icon, or its tooltip only.
+    enum class CaptionForm { Text, Icon, Hidden };
+
     // What is on the bar as the window narrows, widest first; the first that
-    // fits is taken.
+    // fits is taken. All the captions change together: a word beside two
+    // icons would read as something else than they do.
     struct CommandBarFit {
         bool  videoSetting;       // "Video" and its dropdown
-        bool  captions;           // "View", "Order by"
+        CaptionForm captions;     // "View", "Order by", "Video"
         bool  previewText;        // the Preview button's; its icon always stays
         float searchLeastWidth;
         float viewLeastWidth;     // it has an icon
         float sortLeastWidth;
     };
     constexpr CommandBarFit kCommandBarFits[] = {
-        {true,  true,  true,  200.0f, 96.0f, 84.0f},
-        {false, true,  true,  200.0f, 96.0f, 84.0f},
-        {false, true,  true,  120.0f, 96.0f, 84.0f},
-        {false, false, true,  120.0f, 96.0f, 84.0f},
-        {false, false, false, 120.0f, 96.0f, 84.0f},
-        {false, false, false, 120.0f, 52.0f, 60.0f},
-        {false, false, false, 70.0f,  52.0f, 60.0f},
+        {true,  CaptionForm::Text,   true,  200.0f, 96.0f, 84.0f},
+        {true,  CaptionForm::Icon,   true,  200.0f, 96.0f, 84.0f},
+        {false, CaptionForm::Icon,   true,  200.0f, 96.0f, 84.0f},
+        {false, CaptionForm::Icon,   true,  120.0f, 96.0f, 84.0f},
+        {false, CaptionForm::Icon,   false, 120.0f, 96.0f, 84.0f},
+        // What is chosen says more than what it is chosen for: the icons go
+        // before the dropdowns are down to a letter and "…".
+        {false, CaptionForm::Hidden, false, 120.0f, 96.0f, 84.0f},
+        {false, CaptionForm::Hidden, false, 120.0f, 52.0f, 60.0f},
+        {false, CaptionForm::Hidden, false, 70.0f,  52.0f, 60.0f},
     };
 
     // A round icon button that floats over the edge of a pane rather than
@@ -5238,8 +5272,14 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     // It sits ahead of the sort controls: picking the layout is the more
     // frequent choice, and the icon in each entry makes it findable at a
     // glance.
-    viewCaption = MakeToolLabel("ufl-view-lbl", Tr("View"));
-    row->AddChild(viewCaption);
+    auto addCaption = [&row](ToolCaption& caption, const std::string& id,
+                             const std::string& text, const std::string& iconFile) {
+        caption.label = MakeToolLabel(id + "-lbl", text);
+        caption.icon  = MakeToolCaptionIcon(id + "-lbl-icon", text, iconFile);
+        row->AddChild(caption.label);
+        row->AddChild(caption.icon);
+    };
+    addCaption(viewCaption, "ufl-view", Tr("View"), "ultravideo/eye.svg");
 
     // 152 is wide enough for the longest English entry ("Extra large icons")
     // once the icon column and the arrow have taken their share; a longer
@@ -5275,14 +5315,13 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
             FilerViewType::BarSize, FilerViewType::TreeMap};
         if (index >= 0 && index < 8) shown->SetViewType(types[index]);
     };
-    viewDropdown->SetTooltip(Tr("View"));   // its caption goes in a narrow window
+    viewDropdown->SetTooltip(Tr("View"));   // its caption is an icon in a narrow window, then gone
     viewDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
     SetLeastWidth(*viewDropdown, kCommandBarFits[0].viewLeastWidth);
     row->AddChild(viewDropdown);
 
     // Sort field + direction. The dropdown mirrors FilerSortField order.
-    sortCaption = MakeToolLabel("ufl-sort-lbl", Tr("Order by"));
-    row->AddChild(sortCaption);
+    addCaption(sortCaption, "ufl-sort", Tr("Order by"), "menu/sort.svg");
 
     sortDropdown = CreateDropdown("ufl-sort", 0, 0, 128, 26);
     ApplyDropdownFontSize(sortDropdown.get());
@@ -5329,8 +5368,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
 
     // How the preview treats video files: full playback with sound (default),
     // a 5 second muted clip (album hover-preview style) or a still frame.
-    videoCaption = MakeToolLabel("ufl-video-lbl", Tr("Video"));
-    row->AddChild(videoCaption);
+    addCaption(videoCaption, "ufl-video", Tr("Video"), "menu/video.svg");
 
     videoModeDropdown = CreateDropdown("ufl-video-mode", 0, 0, 104, 26);
     ApplyDropdownFontSize(videoModeDropdown.get());
@@ -5348,6 +5386,7 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
             VideoPreviewMode::Still};
         if (index >= 0 && index < 3) preview->SetVideoPreviewMode(modes[index]);
     };
+    videoModeDropdown->SetTooltip(Tr("Video"));
     videoModeDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
     SetLeastWidth(*videoModeDropdown, kVideoLeastWidth);
     row->AddChild(videoModeDropdown);
@@ -5376,6 +5415,9 @@ void UltraFilerWindow::FitCommandBar() {
         if (child == sortDropdown.get())      return fit.sortLeastWidth;
         if (child == videoModeDropdown.get()) return kVideoLeastWidth;
         if (child == commandBarStretch.get()) return 0.0f;
+        if (child == viewCaption.icon.get() || child == sortCaption.icon.get() ||
+            child == videoCaption.icon.get())
+            return static_cast<float>(kCaptionIconGap + kCaptionIconSize);
         if (child == previewButton.get()) {
             if (!fit.previewText) return static_cast<float>(kToolIconWidth);
             if (previewButton->GetText().empty()) return commandBarWidths[child];
@@ -5384,11 +5426,15 @@ void UltraFilerWindow::FitCommandBar() {
         if (child->IsVisible() && child->GetWidth() > 0) width = static_cast<float>(child->GetWidth());
         return width;
     };
-    auto isVideo = [this](const UltraCanvasUIElement* child) {
-        return child == videoCaption.get() || child == videoModeDropdown.get();
-    };
-    auto isCaption = [this](const UltraCanvasUIElement* child) {
-        return child == viewCaption.get() || child == sortCaption.get();
+    // Whether `child` is on the bar at `fit`: only what the fits differ in.
+    auto isShown = [this](const UltraCanvasUIElement* child, const CommandBarFit& fit) {
+        if (child == videoModeDropdown.get()) return fit.videoSetting;
+        for (const ToolCaption* caption : {&viewCaption, &sortCaption, &videoCaption}) {
+            const bool onBar = caption != &videoCaption || fit.videoSetting;
+            if (child == caption->label.get()) return onBar && fit.captions == CaptionForm::Text;
+            if (child == caption->icon.get())  return onBar && fit.captions == CaptionForm::Icon;
+        }
+        return true;
     };
     const CommandBarFit* fit = nullptr;
     for (const CommandBarFit& candidate : kCommandBarFits) {
@@ -5396,20 +5442,20 @@ void UltraFilerWindow::FitCommandBar() {
         float needed = -kToolGap;
         for (const auto& child : commandBarRow->GetChildren()) {
             const float width = leastWidth(child.get(), candidate);
-            if (isVideo(child.get()) && !candidate.videoSetting) continue;
-            if (isCaption(child.get()) && !candidate.captions) continue;
-            needed += width + kToolGap;
+            if (isShown(child.get(), candidate)) needed += width + kToolGap;
         }
         if (needed <= room) break;
     }
 
-    auto show = [](const std::shared_ptr<UltraCanvasUIElement>& element, bool visible) {
-        if (element && element->IsVisible() != visible) element->SetVisible(visible);
+    auto show = [&isShown, fit](const std::shared_ptr<UltraCanvasUIElement>& element) {
+        const bool visible = isShown(element.get(), *fit);
+        if (element->IsVisible() != visible) element->SetVisible(visible);
     };
-    show(videoCaption, fit->videoSetting);
-    show(videoModeDropdown, fit->videoSetting);
-    show(viewCaption, fit->captions);
-    show(sortCaption, fit->captions);
+    for (const ToolCaption* caption : {&viewCaption, &sortCaption, &videoCaption}) {
+        show(caption->label);
+        show(caption->icon);
+    }
+    show(videoModeDropdown);
     if (previewButton->GetText().empty() == fit->previewText) {
         previewButton->SetIconSpacing(fit->previewText ? 5 : 0);
         previewButton->SetText(fit->previewText ? kPreviewButtonText : "");

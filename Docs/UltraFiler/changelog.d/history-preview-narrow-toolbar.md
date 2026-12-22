@@ -28,11 +28,14 @@
     it is only left out while it is away - it is forgotten, as before, when
     the History is opened without it.
 - **A narrow window no longer cuts the toolbar's captions.** *View*, *Order
-  by* and *Video* ("Ansicht", "Sortieren nach") stay whole while they are on
-  the bar. As the window narrows the search field gives way first, to a width
-  that still holds the text typed and its button; then the texts in the
-  dropdowns end in "…", which the list they open shows in full; then the Video
-  setting goes. Narrower still the two captions left go as a whole - the
-  dropdowns name themselves in a tooltip - and the Preview button keeps only
-  its icon. The search field and the Preview button stay down to a window of
-  about 620 pixels.
+  by* and *Video* ("Ansicht", "Sortieren nach") are whole or not there. As
+  the window narrows the search field gives way first, to a width that still
+  holds the text typed and its button; then the texts in the dropdowns end in
+  "…", which the list they open shows in full.
+  - Then the captions turn into icons, all at once: an eye, two arrows - the
+    context menu's *Sort* - and a play sign in a frame, each with its word as
+    a tooltip.
+  - Only after that does the Video setting go, and narrower still the Preview
+    button keeps only its icon and the icons go before the chosen view and
+    order would be down to a letter. The search field and the Preview button
+    stay down to a window of about 630 pixels.
