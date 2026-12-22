@@ -123,7 +123,10 @@ void UltraCanvasSpreadsheet::Render(IRenderContext* ctx, const Rect2Df& dirtyRec
     // application writing into a sheet directly): before they are drawn.
     if (formulaEngine_ && formulaEngine_->HasPendingChanges()) formulaEngine_->Recalculate();
 
-    if (IsEditing()) MeasureEditText(ctx);
+    if (IsEditing()) {
+        UpdateFormulaHelp();   // the missing arguments behind the text as it is now
+        MeasureEditText(ctx);
+    }
     QueueVisibleSpellChecks();
 
     ctx->PushState();
@@ -825,8 +828,8 @@ void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetShe
         } else if (style.hAlign == HorizontalAlignment::Right) {
             textX = bounds.x + bounds.width - textWidth - padding;
         } else if (style.hAlign == HorizontalAlignment::General) {
-            // Numbers and dates align right, text aligns left
-            if (cell->IsNumeric()) {
+            // Numbers and dates align right - a formula's too - text aligns left
+            if (cell->IsNumeric() || cell->TryGetNumber()) {
                 textX = bounds.x + bounds.width - textWidth - padding;
             }
         }
@@ -904,6 +907,18 @@ void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetShe
     }
 }
 
+Rect2Df UltraCanvasSpreadsheet::RangeOnScreen(const CellRange& range) const {
+    const Point2Di topLeft = CellToScreen(range.start.row, range.start.col);
+    const Point2Di bottomRight = CellToScreen(range.end.row + 1, range.end.col + 1);
+    const Rect2Df area = CellAreaRect();
+    const float beyond = 16.0f;
+    const float left = std::max(static_cast<float>(topLeft.x), area.x - beyond);
+    const float top = std::max(static_cast<float>(topLeft.y), area.y - beyond);
+    const float right = std::min(static_cast<float>(bottomRight.x), area.x + area.width + beyond);
+    const float bottom = std::min(static_cast<float>(bottomRight.y), area.y + area.height + beyond);
+    return Rect2Df(left, top, std::max(0.0f, right - left), std::max(0.0f, bottom - top));
+}
+
 void UltraCanvasSpreadsheet::RenderSelection(IRenderContext* ctx) {
     auto* sheet = GetActiveSheet();
     if (!sheet) return;
@@ -918,24 +933,12 @@ void UltraCanvasSpreadsheet::RenderSelection(IRenderContext* ctx) {
 
     // Draw selection ranges (fill)
     ctx->SetFillPaint(UltraCanvasTheme::Accented(selectionColor_));
-    for (const auto& range : selection.selections) {
-        Point2Di topLeft = CellToScreen(range.start.row, range.start.col);
-        Point2Di bottomRight = CellToScreen(range.end.row + 1, range.end.col + 1);
-
-        ctx->FillRectangle(Rect2Df(topLeft.x, topLeft.y,
-                      bottomRight.x - topLeft.x, bottomRight.y - topLeft.y));
-    }
+    for (const auto& range : selection.selections) ctx->FillRectangle(RangeOnScreen(range));
 
     // Draw selection border
     ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
     ctx->SetStrokeWidth(2.0f);
-    for (const auto& range : selection.selections) {
-        Point2Di topLeft = CellToScreen(range.start.row, range.start.col);
-        Point2Di bottomRight = CellToScreen(range.end.row + 1, range.end.col + 1);
-
-        ctx->DrawRectangle(Rect2Df(topLeft.x, topLeft.y,
-                      bottomRight.x - topLeft.x, bottomRight.y - topLeft.y));
-    }
+    for (const auto& range : selection.selections) ctx->DrawRectangle(RangeOnScreen(range));
 
     // Draw active cell (white background with border)
     Point2Di activeTopLeft = CellToScreen(selection.activeCell.row, selection.activeCell.col);
@@ -1209,7 +1212,6 @@ void UltraCanvasSpreadsheet::RenderScrollbars(IRenderContext* ctx) {
 void UltraCanvasSpreadsheet::RenderCellEditor(IRenderContext* ctx) {
     if (!IsEditing() || !cellEditor) return;
     PositionCellEditor();
-    UpdateFormulaHelp();   // the missing arguments behind the text as it is now
     UpdateEditorSpellMarks();
     Rect2Df eb = cellEditor->GetBounds();
     ctx->PushState();
@@ -1229,16 +1231,12 @@ void UltraCanvasSpreadsheet::RenderClipboardIndicator(IRenderContext* ctx) {
     auto* sheet = GetSheetByName(clipboardSheetName_);
     if (!sheet || sheet != GetActiveSheet()) return;
     
-    Point2Di topLeft = CellToScreen(clipboardRange_.start.row, clipboardRange_.start.col);
-    Point2Di bottomRight = CellToScreen(clipboardRange_.end.row + 1, clipboardRange_.end.col + 1);
-    
     ctx->PushState();
     ctx->ClipRect(CellAreaRect());
     ctx->SetStrokePaint(Colors::Black);
     ctx->SetStrokeWidth(1.0f);
     ctx->SetLineDash(UCDashPattern({4.0, 4.0}));
-    ctx->DrawRectangle(Rect2Df(topLeft.x, topLeft.y,
-                  bottomRight.x - topLeft.x, bottomRight.y - topLeft.y));
+    ctx->DrawRectangle(RangeOnScreen(clipboardRange_));
     ctx->SetLineDash(UCDashPattern{});
     ctx->PopState();
 }
@@ -1257,10 +1255,12 @@ void UltraCanvasSpreadsheet::RenderAutoFillHandle(IRenderContext* ctx) {
     ctx->PushState();
     ctx->ClipRect(CellAreaRect());
 
-    // Draw small square handle
+    // Draw small square handle - of whole columns or rows there is none in view
     int handleSize = 6;
+    const Rect2Df area = CellAreaRect();
+    const bool inView = corner.x <= area.x + area.width + handleSize && corner.y <= area.y + area.height + handleSize;
     ctx->SetFillPaint(UltraCanvasTheme::Accented(selectionBorderColor_));
-    ctx->FillRectangle(Rect2Df(corner.x - handleSize, corner.y - handleSize, handleSize, handleSize));
+    if (inView) ctx->FillRectangle(Rect2Df(corner.x - handleSize, corner.y - handleSize, handleSize, handleSize));
 
     // While the handle is dragged, a dashed outline shows the range the
     // release will fill.
@@ -2383,6 +2383,9 @@ void UltraCanvasSpreadsheet::MeasureEditText(IRenderContext* ctx) {
     ctx->PushState();
     ctx->SetFontStyle(font);
     editTextWidth_ = static_cast<int>(ctx->GetTextLineWidth(editBuffer_));
+    // The arguments a formula lacks are shown behind it.
+    if (cellEditor && !cellEditor->GetCompletionHint().empty())
+        editTextWidth_ += static_cast<int>(ctx->GetTextLineWidth(cellEditor->GetCompletionHint()));
     ctx->PopState();
 }
 

@@ -11,7 +11,8 @@
 // .xls reader.
 // Version: 1.8.0 - number formats read with their decimals, thousands, currency and red negatives, or
 //                  kept as their code, and written back (custom codes, [Red], any count of decimals,
-//                  date patterns); the default column width (sheetFormatPr) written
+//                  date patterns); a cell whose style is only its number format keeps it when read;
+//                  the default column width (sheetFormatPr) written
 // Version: 1.7.0 - array formulas: <f t="array" ref>, dynamic ones with cm and xl/metadata.xml (XLDAPR)
 //                  read and written; a plain formula is read as one value; a formula's text,
 //                  Boolean or error result is written with its type
@@ -1293,12 +1294,19 @@ private:
         }
 
         if (hasStyle) {
-            const CellStyle& style = cellStyles_[static_cast<size_t>(styleIndex)];
+            CellStyle style = cellStyles_[static_cast<size_t>(styleIndex)];
             CellStyle defaults;
+            // A built-in date format without a code keeps the one SetDate gave.
+            const bool codelessDate = style.numberFormat.formatCode.empty() &&
+                                      (category == NumberFormatCategory::Date || category == NumberFormatCategory::Time ||
+                                       category == NumberFormatCategory::DateTime);
+            if (codelessDate) style.numberFormat = cell->GetStyle().numberFormat;
             bool meaningful = !(style.font == defaults.font)
                               || style.fill.HasFill() || style.borders.HasAnyBorder()
                               || style.hAlign != defaults.hAlign
-                              || style.vAlign != defaults.vAlign || style.wrapText;
+                              || style.vAlign != defaults.vAlign || style.wrapText
+                              || style.numberFormat.category != NumberFormatCategory::General
+                              || style.numberFormat.UsesFormatCode() || style.numberFormat.negativeRed;
             if (meaningful) cell->SetStyle(style);
         }
     }

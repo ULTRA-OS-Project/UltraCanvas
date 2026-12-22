@@ -1303,6 +1303,9 @@ private:
     void RenderValidationListButton(IRenderContext* ctx);
     Point2Di CellToScreen(int row, int col) const;
     Rect2Df CellAreaRect() const;   // the scrolling cell area, below/right of the headers
+    // Where a range is drawn, ending just outside the cell area where it goes
+    // on beyond it: the last row's own place is further than a line can be drawn.
+    Rect2Df RangeOnScreen(const CellRange& range) const;
     CellAddress ScreenToCell(int x, int y) const;
     CellRange GetVisibleRange() const;
     bool IsCellVisible(int row, int col) const;

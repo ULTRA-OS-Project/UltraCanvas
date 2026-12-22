@@ -12,6 +12,7 @@
 #include <clocale>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <ctime>
 #include <vector>
 
@@ -222,6 +223,14 @@ char GroupChar() { return LocaleUsesDecimalComma() ? '.' : ','; }
 // `value` with `decimals` places, "." for the point and no grouping, whatever
 // the locale.
 std::string PlainFixed(double value, int decimals) {
+    // A half goes away from zero, as in every spreadsheet program - 1234.5 is
+    // 1235 and 1.005 with two decimals 1.01 - where printf writes 1234 and 1.00.
+    if (std::isfinite(value) && decimals >= 0 && decimals <= 15) {
+        const double scale = std::pow(10.0, decimals);
+        const double scaled = std::fabs(value) * scale;
+        if (scaled < 1e15)
+            value = std::copysign(std::floor(scaled + scaled * std::numeric_limits<double>::epsilon() + 0.5) / scale, value);
+    }
     char buffer[400];
     std::snprintf(buffer, sizeof(buffer), "%.*f", std::clamp(decimals, 0, 30), value);   // locale-ok: the point is put back below
     std::string text = buffer;
@@ -717,7 +726,7 @@ bool ParseUnsigned(const std::string& text, bool decimalComma, bool spacesGroup,
     std::string classic = digits.empty() ? "0" : digits;
     if (!tail.empty()) classic += "." + tail;
     if (!exponent.empty()) classic += "e" + exponent;
-    double parsed = 0.0;
+    double parsed = std::numeric_limits<double>::quiet_NaN();   // stays so when the number is too large
     if (!TryParseFloat(classic, parsed) || !std::isfinite(parsed)) return false;
     value = parsed;
     return true;

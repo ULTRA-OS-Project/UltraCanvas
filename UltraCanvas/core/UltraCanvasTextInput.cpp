@@ -573,6 +573,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasTextInput::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
+        if (finalBounds.width != scrolledForWidth) UpdateScrollOffset();
         // Get colors based on state
         Color backgroundColor = GetBackgroundColor();
         Color textColor = GetTextColor();
@@ -653,7 +654,9 @@ namespace UltraCanvas {
         // Re-clamp horizontal scroll only when our width changed (manual resize or
         // parent stretch); the text area width feeds UpdateScrollOffset()'s clamp.
         // Guarding on width avoids a redraw loop (UpdateScrollOffset calls RequestRedraw).
-        if (finalBounds.width != oldWidth) {
+        // A parent that sizes the field while it paints (the spreadsheet's cell
+        // editor, wider with its text) has set the bounds already.
+        if (finalBounds.width != oldWidth || finalBounds.width != scrolledForWidth) {
             UpdateScrollOffset();
         }
     }
@@ -770,6 +773,7 @@ namespace UltraCanvas {
         auto ctx = GetRenderContext();
         if (!ctx) return;
 
+        scrolledForWidth = finalBounds.width;
         Rect2Di textArea = GetTextArea();
         float caretX = GetCaretXPosition();
 

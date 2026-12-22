@@ -444,6 +444,19 @@ bool UltraCanvasSpreadsheet::AcceptProposedArgument() {
     return true;
 }
 
+namespace {
+
+// Where a function stands among those used every day; one behind them all for
+// any other.
+int EverydayRank(const std::string& name) {
+    static const std::vector<std::string> everyday = {
+        "SUM", "AVERAGE", "COUNT", "MIN", "MAX", "IF", "ROUND", "SUMIF", "COUNTIF", "COUNTA", "VLOOKUP", "XLOOKUP",
+        "TODAY", "NOW", "DATE", "LEFT", "RIGHT", "MID", "LEN", "TEXT", "ABS", "AND", "OR", "NOT", "INDEX", "MATCH"};
+    return static_cast<int>(std::find(everyday.begin(), everyday.end(), name) - everyday.begin());
+}
+
+} // namespace
+
 std::vector<AutoCompleteItem> UltraCanvasSpreadsheet::FormulaNameSuggestions() const {
     std::vector<AutoCompleteItem> items;
     if (!cellEditor || !formulaHelpEnabled_ || !formulaEngine_) return items;
@@ -462,7 +475,12 @@ std::vector<AutoCompleteItem> UltraCanvasSpreadsheet::FormulaNameSuggestions() c
     }
     const FormulaFunctionLibrary& library = formulaEngine_->GetFunctionLibrary();
     std::vector<std::string> names = library.GetFunctionNames();
-    std::sort(names.begin(), names.end());
+    // The ones used every day before the rest, so that "=su" and Tab is SUM
+    // and not SUBSTITUTE.
+    std::sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) {
+        const int everydayA = EverydayRank(a), everydayB = EverydayRank(b);
+        return everydayA != everydayB ? everydayA < everydayB : a < b;
+    });
     for (const std::string& name : names) {
         if (name.rfind(typed, 0) != 0) continue;
         const FunctionDefinition* def = library.GetFunction(name);

@@ -420,6 +420,7 @@ private:
     bool showPlaceholderAlways = false;  // Show placeholder even when focused (if text is empty)
 
     // ===== COMPLETION HINT AND MARKS =====
+    float scrolledForWidth = -1.0f;      // the width scrollOffset was worked out for
     std::string completionHint;          // SetCompletionHint
     std::vector<TextInputMark> textMarks; // SetTextMarks
 

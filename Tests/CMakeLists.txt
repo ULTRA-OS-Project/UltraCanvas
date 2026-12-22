@@ -3466,8 +3466,9 @@ message(STATUS "    Test registered: SpreadsheetOdsFormulaTest")
 
 # ===== SPREADSHEET NUMBER FORMAT TEST =====
 # Regression test for currency/percentage/date display formatting and the
-# DateTimeValue date round-trip. Header-only: exercises the real SpreadsheetCell
-# / NumberFormat / DateTimeValue with no UI stack and no link deps.
+# DateTimeValue date round-trip: the real SpreadsheetCell / NumberFormat /
+# DateTimeValue. Linked against the library: a cell writes its value through
+# UltraCanvasSpreadsheetNumberFormat.cpp.
 message(STATUS "  Building SpreadsheetNumberFormatTest...")
 add_executable(SpreadsheetNumberFormatTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetNumberFormatTest.cpp
@@ -3476,6 +3477,7 @@ target_include_directories(SpreadsheetNumberFormatTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(SpreadsheetNumberFormatTest PRIVATE cxx_std_20)
+target_link_libraries(SpreadsheetNumberFormatTest PRIVATE UltraCanvas)
 set_target_properties(SpreadsheetNumberFormatTest PROPERTIES
     OUTPUT_NAME "SpreadsheetNumberFormatTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -6320,6 +6322,40 @@ set_target_properties(SpreadsheetFunctionMenuTest PROPERTIES
 add_test(NAME SpreadsheetFunctionMenuTest COMMAND SpreadsheetFunctionMenuTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: SpreadsheetFunctionMenuTest")
+
+# ===== SPREADSHEET ENTRY TEST =====
+# Typed amounts, number format codes, Delete and cut, formulas completed, the
+# range of a new SUM, rows and columns, the cell and header menus. No window.
+message(STATUS "  Building SpreadsheetEntryTest...")
+add_executable(SpreadsheetEntryTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetEntryTest.cpp
+)
+target_include_directories(SpreadsheetEntryTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(SpreadsheetEntryTest PRIVATE cxx_std_20)
+target_link_libraries(SpreadsheetEntryTest PRIVATE UltraCanvas)
+set_target_properties(SpreadsheetEntryTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME SpreadsheetEntryTest COMMAND SpreadsheetEntryTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: SpreadsheetEntryTest")
+
+# The same in a real window, light and dark: texts over the empty cells beside
+# them, cut cells pale, the range dragged into a formula, the function list,
+# misspelled words underlined. Needs a display: build.yml runs it on Xvfb.
+message(STATUS "  Building SpreadsheetEntryWindowTest...")
+add_executable(SpreadsheetEntryWindowTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetEntryWindowTest.cpp
+)
+target_include_directories(SpreadsheetEntryWindowTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(SpreadsheetEntryWindowTest PRIVATE cxx_std_20)
+target_link_libraries(SpreadsheetEntryWindowTest PRIVATE UltraCanvas)
+set_target_properties(SpreadsheetEntryWindowTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME SpreadsheetEntryWindowTest COMMAND SpreadsheetEntryWindowTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: SpreadsheetEntryWindowTest")
 
 # ===== SPREADSHEET POINT MODE TEST =====
 # The grid's editing gestures through its own event handling, no window:

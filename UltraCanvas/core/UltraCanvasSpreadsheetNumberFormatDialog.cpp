@@ -93,12 +93,12 @@ void UltraCanvasSpreadsheet::ShowNumberFormatDialog() {
     config.defaultButton = DialogButton::OK;
     config.showIcon = false;
     config.width = 560;
-    config.height = 330;
+    config.height = 310;
     auto dialog = UltraCanvasDialogManager::CreateDialog(config);
     if (!dialog) return;
     dialog->SetMessageVisible(false);
     auto form = CreateFormGrid("NumberFormatForm", 8.0f, 12.0f);
-    form->size.height = CSSLayout::Dimension::Px(220.0f);
+    form->size.height = CSSLayout::Dimension::Px(200.0f);
 
     auto code = std::make_shared<UltraCanvasTextInput>("NumberFormatCode", 0, 0, 0, kRowHeight);
     code->SetText(state->code);

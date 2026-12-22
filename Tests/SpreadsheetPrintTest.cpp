@@ -42,6 +42,7 @@ int main(int argc, char** argv) {
     std::printf("=== Spreadsheet print and PDF pages ===\n");
     auto grid = std::make_shared<UltraCanvasSpreadsheet>("grid", 0, 0, 900, 600);
     SpreadsheetSheet& sheet = *grid->GetActiveSheet();
+    sheet.SetDefaultColumnWidth(64);   // the width the page counts below are for
     for (int r = 0; r < 100; ++r)
         for (int c = 0; c < 15; ++c) sheet.SetCellValue(r, c, static_cast<double>(r * 100 + c));
     sheet.GetCell(0, 0)->SetBold(true);
