@@ -1,14 +1,17 @@
 // Apps/ChatCube/ui/ChatCubeKeptChats.cpp
 // The kept chats on disk, encrypted (see ChatCubeKeptChats.h).
+// Version: 0.1.2 - which reactions are our own ("own")
 // Version: 0.1.1 - the drafts ("drafts": the words, the reply, the files waiting), in the same file
 // Version: 0.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeKeptChats.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasPathUtf8.h"
+
+#include <algorithm>
 
 #ifdef CHATCUBE_HAS_ULTRACRYPT
 #include "UltraCrypt/UltraCryptCore.h"
@@ -136,6 +139,7 @@ JSONValue MessageToJson(const UltraIMMessage& m) {
             JSONValue r = JSONValue::MakeObject();
             r.Set("e", emoji);
             r.Set("n", count);
+            if (std::find(m.ownReactions.begin(), m.ownReactions.end(), emoji) != m.ownReactions.end()) r.Set("own", true);
             list.Append(std::move(r));
         }
         o.Set("reactions", std::move(list));
@@ -170,8 +174,10 @@ UltraIMMessage MessageFromJson(const JSONValue& o) {
     // One still on its way when ChatCube closed went with it, or did not:
     // the history fetched when the chat opens says which.
     if (m.deliveryStatus == UltraIMDeliveryStatus::Sending) m.deliveryStatus = UltraIMDeliveryStatus::Failed;
-    for (const JSONValue& r : o["reactions"].GetElements())
+    for (const JSONValue& r : o["reactions"].GetElements()) {
         m.reactions.emplace_back(r["e"].GetString(), static_cast<int>(r["n"].GetInteger()));
+        if (r["own"].GetBoolean()) m.ownReactions.push_back(r["e"].GetString());
+    }
     return m;
 }
 

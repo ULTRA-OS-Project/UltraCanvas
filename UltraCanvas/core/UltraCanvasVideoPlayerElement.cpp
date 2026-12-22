@@ -1,7 +1,9 @@
 // core/UltraCanvasVideoPlayerElement.cpp
 // Composite UI control wrapping UltraCanvasVideoPlayer: video surface + transport bar
+// Version: 0.2.0 - full screen: the button at the bar's end, a double click on the picture, the keys of a player
+//                  that has the whole screen
 // Version: 0.1.10
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // V0.1.10: The title-safe guide (VideoPlayerStyle::showSafeArea), dashed over
 //   the picture; a Pixels zoom relative to zoomReferenceHeight.
 // V0.1.9: The picture is placed by VideoPlayerStyle::videoFit (Contain, Cover,
@@ -58,6 +60,8 @@ namespace {
         using namespace std::chrono;
         return duration<double>(steady_clock::now().time_since_epoch()).count();
     }
+    // How far Left and Right go in a player that has the whole screen.
+    constexpr double kKeySeekSec = 5.0;
     // Resolve a transport icon (SVG) under the framework resources dir.
     std::string VideoIconPath(const std::string& name) {
         return NormalizePath(GetResourcesDir() + "media/icons/" + name);
@@ -167,6 +171,18 @@ void UltraCanvasVideoPlayerElement::Seek(double s) {
 }
 void UltraCanvasVideoPlayerElement::TogglePlayPause() {
     if (player->IsPlaying()) Pause(); else Play();
+}
+
+void UltraCanvasVideoPlayerElement::SetFullScreen(bool on) {
+    if (fullScreen == on) return;
+    fullScreen = on;
+    lastInteractionTime = NowSeconds();     // the bar shows: how to get back
+    hoverPlay = hoverFullScreen = false;
+    RequestRedraw();
+}
+
+void UltraCanvasVideoPlayerElement::RequestFullScreen(bool on) {
+    if (onFullScreenRequested) onFullScreenRequested(on);
 }
 
 void UltraCanvasVideoPlayerElement::SetStyle(const VideoPlayerStyle& s) {
@@ -298,6 +314,13 @@ void UltraCanvasVideoPlayerElement::Relayout() {
     x += btn + kGap;
 
     int rightX = controlBarRect.x + controlBarRect.width - kPadding;
+
+    if (style.showFullScreenButton) {
+        fullScreenRect = Rect2Di(rightX - btn, cy - btn / 2, btn, btn);
+        rightX = fullScreenRect.x - kGap;
+    } else {
+        fullScreenRect = Rect2Di();
+    }
 
     if (style.showVolumeSlider) {
         volumeBarRect = Rect2Di(rightX - kVolumeWidth, cy - style.sliderHeight / 2,
@@ -470,6 +493,16 @@ void UltraCanvasVideoPlayerElement::DrawControlBar(IRenderContext* ctx) {
         }
     }
 
+    // Full screen, or back from it. Not greyed without a video: it is about
+    // the player's place, and the way back has to be there.
+    if (fullScreenRect.width > 0) {
+        const int isz = 16;
+        const Rect2Dd ir(fullScreenRect.x + (fullScreenRect.width - isz) / 2,
+                         fullScreenRect.y + (fullScreenRect.height - isz) / 2, isz, isz);
+        ctx->DrawMask(hoverFullScreen ? style.iconHoverColor : style.iconColor,
+                      VideoIconPath(fullScreen ? "fullscreen-exit.svg" : "fullscreen.svg"), ir, ImageFitMode::Contain);
+    }
+
     // Time label
     if (timeLabelRect.width > 0) {
         std::string label = FormatTime(pos) + " / " + FormatTime(dur);
@@ -494,13 +527,30 @@ bool UltraCanvasVideoPlayerElement::OnEvent(const UCEvent& event) {
             return true;
 
         case UCEventType::MouseLeave:
-            hoverPlay = draggingSeek = draggingVolume = false;
+            hoverPlay = hoverFullScreen = draggingSeek = draggingVolume = false;
             RequestRedraw();
             return true;
 
+        case UCEventType::KeyDown:
+            return HandleKey(event);
+
+        case UCEventType::MouseDoubleClick: {
+            // On the picture: full screen, or back. Its first press played or
+            // paused, which is not what was meant: undone.
+            if (!style.showFullScreenButton || event.button != UCMouseButton::Left) return false;
+            lastInteractionTime = NowSeconds();
+            if (!Hit(videoRect, p) || (ControlsVisible() && Hit(controlBarRect, p))) return false;
+            if (player->IsLoaded()) TogglePlayPause();
+            RequestFullScreen(!fullScreen);
+            return true;
+        }
+
         case UCEventType::MouseDown: {
             if (event.button != UCMouseButton::Left) return false;
+            // Seen to be pressed only while it is drawn.
+            const bool barShown = ControlsVisible();
             lastInteractionTime = NowSeconds();
+            if (barShown && Hit(fullScreenRect, p)) { RequestFullScreen(!fullScreen); return true; }
             if (!player->IsLoaded()) {
                 // Controls are disabled with no media: swallow clicks on the
                 // (greyed) bar so they don't fall through, but act on nothing.
@@ -544,6 +594,8 @@ bool UltraCanvasVideoPlayerElement::OnEvent(const UCEvent& event) {
             // No hover highlight on the disabled (no-media) play button.
             bool nh = player->IsLoaded() && Hit(playButtonRect, p);
             if (nh != hoverPlay) { hoverPlay = nh; RequestRedraw(); }
+            const bool nf = Hit(fullScreenRect, p);
+            if (nf != hoverFullScreen) { hoverFullScreen = nf; RequestRedraw(); }
             if (draggingSeek) {
                 float pct = std::clamp(static_cast<float>(p.x - seekBarRect.x) /
                                        std::max(1, seekBarRect.width), 0.0f, 1.0f);
@@ -588,6 +640,32 @@ bool UltraCanvasVideoPlayerElement::OnEvent(const UCEvent& event) {
     }
 }
 
+bool UltraCanvasVideoPlayerElement::HandleKey(const UCEvent& event) {
+    if (!fullScreen || event.ctrl || event.alt || event.meta) return false;
+    if (event.virtualKey == UCKeys::Escape || event.virtualKey == UCKeys::F11) {
+        RequestFullScreen(false);
+        return true;
+    }
+    if (!player->IsLoaded()) return false;
+    const double duration = player->GetDuration();
+    switch (event.virtualKey) {
+        case UCKeys::Space:
+            TogglePlayPause();
+            break;
+        case UCKeys::Left:
+            Seek(std::max(0.0, player->GetPosition() - kKeySeekSec));
+            break;
+        case UCKeys::Right:
+            Seek(duration > 0.0 ? std::min(duration, player->GetPosition() + kKeySeekSec)
+                                : player->GetPosition() + kKeySeekSec);
+            break;
+        default:
+            return false;
+    }
+    lastInteractionTime = NowSeconds();     // the bar shows where it went
+    RequestRedraw();
+    return true;
+}
 
 // ===== THE THEME =====
 VideoPlayerStyle VideoPlayerStyle::FromTheme(const UltraCanvasTheme& theme, const VideoPlayerStyle& base) {

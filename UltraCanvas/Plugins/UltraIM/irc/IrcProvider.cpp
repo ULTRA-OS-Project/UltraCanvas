@@ -1,10 +1,11 @@
 // Plugins/UltraIM/irc/IrcProvider.cpp
 // IRC - the channels and private messages of an IRC network as UltraIM conversations
+// Version: 0.1.3 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.1.2 - reactions: a TAGMSG's +draft/react / +draft/unreact on the message its +draft/reply names,
 //                  counted per emoji (each person's each emoji once); a MessageUpdate
 // Version: 0.1.1 - SignOut sets Disconnected before it answers the pending joins and whois
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "IrcProvider.h"
@@ -422,8 +423,7 @@ bool IrcProvider::SaveSession() {
 }
 
 bool IrcProvider::HasStoredSession() const {
-    Session s;
-    return LoadSession(s);
+    return vaultReady_ && vault_.Holds("session");
 }
 
 void IrcProvider::SignIn(const UltraIMCredentials& credentials, UltraIMResultCallback onResult) {
