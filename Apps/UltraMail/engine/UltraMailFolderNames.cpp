@@ -1,4 +1,5 @@
 // Apps/UltraMail/engine/UltraMailFolderNames.cpp
+// Version: 0.3.0 - NewFolderName: a JMAP account's names are plain UTF-8
 // Version: 0.2.0 - NewFolderName / CanDeleteFolder
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -113,7 +114,8 @@ std::string FolderDisplayPath(const std::string& name, const std::string& delimi
 }
 
 std::string NewFolderName(const std::string& typed, const std::string& parent,
-                          const std::vector<Folder>& accountFolders, std::string& error) {
+                          const std::vector<Folder>& accountFolders, std::string& error,
+                          MailProtocol protocol) {
     error.clear();
     const std::string name = Trimmed(typed);
     if (name.empty()) { error = "Type a name for the folder."; return std::string(); }
@@ -144,7 +146,9 @@ std::string NewFolderName(const std::string& typed, const std::string& parent,
     else if (AllBelowInbox(accountFolders, delimiter)) prefix = "INBOX" + delimiter;
     // Compared without case: many servers keep names that way, and two
     // folders told apart only by it read as one.
-    const std::string full = prefix + UltraNet_ImapUtf7Encode(name);
+    // The JMAP plug-in lists its folders as the server names them, in UTF-8.
+    const std::string full = prefix + (protocol == MailProtocol::Jmap
+                                           ? name : UltraNet_ImapUtf7Encode(name));
     bool taken = IsInbox(full);
     for (const auto& f : accountFolders) taken = taken || SameNameNoCase(f.name, full);
     if (taken) {

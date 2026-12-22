@@ -1,6 +1,6 @@
 # Datenschutzerklärung — UltraMail
 
-**Version 1.2 (Entwurf zur rechtlichen Prüfung) · 29. November 2026**
+**Version 1.3 (Entwurf zur rechtlichen Prüfung) · 22. Dezember 2026**
 
 Diese Erklärung beschreibt, welche personenbezogenen Daten die Anwendung
 **UltraMail** verarbeitet, wo diese Verarbeitung stattfindet, welche Dritten
@@ -70,10 +70,12 @@ neuen Ort.
 | Zugangsdaten | Ihr Kontopasswort, App-Passwort oder die OAuth2-Token aus der Anmeldung im Browser; das S/MIME-Zertifikat mit privatem Schlüssel, falls Sie eines für signierte und verschlüsselte Post importieren (siehe 5.11) | `vault/ultramail.vault`, verschlüsselt (siehe 3.1) |
 | Nachrichten | Die Kopfzeilen der Nachrichten in Ihren Ordnern (der Index) und der vollständige Inhalt (Text, HTML, Anhänge) der von UltraMail abgerufenen Nachrichten, eine Datei je Nachricht | `mail.db`, `mail/<Konto>/`, verschlüsselt (siehe 3.1) |
 | Anhänge | Ein Anhang, den Sie öffnen, wird als unverschlüsselte Kopie für die Anzeige ausgepackt; diese Kopien werden bei jedem Start entfernt | `attachments/` |
-| Postausgang | Von Ihnen geschriebene und gesendete Nachrichten, bis der Server sie angenommen hat; Entwürfe | `outbox.db`, verschlüsselt (siehe 3.1) |
+| Postausgang | Von Ihnen geschriebene und gesendete Nachrichten, bis der Server sie angenommen hat | `outbox.db`, verschlüsselt (siehe 3.1) |
+| Entwürfe | Nachrichten, die Sie ohne Senden geschlossen und behalten haben („Diese E-Mail im Entwürfe-Ordner speichern?“), mit ihren Anhängen, bis Sie sie senden oder löschen. An Ihren Mailserver werden sie nicht übertragen | `drafts.db`, verschlüsselt (siehe 3.1) |
 | Kontakte | Ihr Adressbuch: Namen, E-Mail-Adressen, Telefonnummern, Organisationen und Notizen, die Sie eingeben, sowie die aus Ihrer eigenen Post abgeleiteten Angaben „wartet auf Antwort“ und „angeschrieben“. Zwei Arten von Kontakten legt UltraMail selbst an: die Personen, denen Sie schreiben, und bekannte Dienste (ein Shop, ein Paketdienst), deren Post Ihr Mailserver als echt bestätigt hat. Andere Absender werden nicht aufgenommen | `contacts.db`, verschlüsselt (siehe 3.1) |
 | Absender-Symbole | Symbole der Dienste und Websites, die Ihnen schreiben (siehe 5.4) | `cache/sender-icons/` |
 | Einstellungen | Ihre Einstellungen, darunter welche Absender Bilder aus dem Netz laden dürfen und welchen Websites Sie vertrauen | `preferences.ini` |
+| Eigenes Wörterbuch | Die Wörter, die Sie beim Schreiben dem Wörterbuch hinzufügen. Die Rechtschreibung wird auf Ihrem Rechner geprüft, von der Prüfung von Windows oder macOS oder mit den unter Linux installierten Wörterbüchern; UltraMail überträgt dafür keinen Text. Die Datei teilen sich die UltraCanvas-Anwendungen | `UltraCanvas/UserDictionary.txt` neben dem UltraMail-Ordner |
 | Cloud-Speicherkonten | Die Cloud-Speicherkonten, die Sie für „Cloud-Link anhängen“ hinzufügen (siehe 5.6) | `cloud.db`, verschlüsselt (siehe 3.1) |
 | OAuth-Client-Registrierung | Falls Sie einen eigenen OAuth-Client bei Google, Microsoft oder Yahoo registrieren oder einen anderen Anmeldedienst benennen: dessen Client-ID und Secret, die Adresse des Dienstes | `oauth.ini` |
 | Zeitprotokoll | Ein Protokoll, was UltraMail gerade tut und wie lange jeder Schritt dauert, zur Leistungsdiagnose. Es nennt Konten, Ordner und Zeiten, keine Nachrichteninhalte. Es wird bei jedem Start geleert und verlässt Ihr Gerät nie. `ULTRAMAIL_TRACE=0` schaltet es ab | `trace.log` |

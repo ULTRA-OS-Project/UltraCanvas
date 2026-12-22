@@ -19,20 +19,29 @@
 // where the user left it: the folder being read keeps its place on screen
 // instead of the tree falling back to its first row.
 //
+// Messages kept as drafts on this computer are listed in the account's Drafts
+// folder. An account whose server has none gets one in the tree for as long as
+// it has drafts. A draft opens for writing and is deleted here, never on the
+// server.
+//
 // Builds the mail view on an in-memory store in a real window, so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
+// Version: 1.4.0 - drafts kept on this computer; the Add folder button
 // Version: 1.3.0 - a folder closed by hand stays closed across a rescan
 // Version: 1.2.0 - a rebuilt tree keeps the view, and a folder opened from
 //                  outside the tree is scrolled into it
 // Version: 1.1.0 - the account bar's counters as filters (ShowInbox, onFilterChanged)
 // Version: 1.0.1 - UltraMail::Folder qualified (Windows' shldisp.h has a Folder)
-// Last Modified: 2026-10-09
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasListView.h"
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasWindow.h"
+#include "UltraMailDraftStore.h"
 #include "UltraMailMailView.h"
 #include "../DisplayRequired.h"
 
@@ -385,6 +394,101 @@ int main() {
     frames();
     TEST("opening it again is remembered too",
          tree->FindNode("acct::work") && tree->FindNode("acct::work")->IsExpanded());
+
+    // ----- the Add folder button -----
+    auto* addButton = dynamic_cast<UltraCanvasButton*>(root->FindChildById("folderAdd"));
+    TEST("there is an Add folder button", addButton && addButton->onClick);
+    TEST("it is on screen, below the tree",
+         addButton && addButton->GetHeight() > 0 && addButton->GetY() >= tree->GetY() + tree->GetHeight());
+    added.clear();
+    if (addButton && addButton->onClick) addButton->onClick();
+    TEST("it adds at the top of the account on screen",
+         added.size() == 1 && added[0].first == "many" && added[0].second.empty());
+
+    // ----- drafts kept on this computer -----
+    DraftStore drafts;
+    TEST("the draft store opens", drafts.Open("folder-tree-drafts", ":memory:").success);
+    view.SetDraftStore(&drafts);
+    std::vector<MessageEnvelope> edited, deletedDrafts, deletedMail;
+    int opened = 0;
+    view.onEditDraft = [&](const MessageEnvelope& m) { edited.push_back(m); };
+    view.onDeleteDrafts = [&](const std::vector<MessageEnvelope>& m) { deletedDrafts = m; };
+    view.onDelete = [&](const MessageEnvelope& m) { deletedMail.push_back(m); };
+    view.onOpenFolder = [&](const std::string&, const std::string&) { ++opened; };
+    view.ShowAccount("erika");
+    frames();
+    TEST("without drafts there is no Drafts folder", !tree->FindNode("f::erika::Drafts"));
+
+    SavedDraft draft;
+    draft.accountId = "erika";
+    draft.draft.fromName = "Erika Example";
+    draft.draft.fromAddr = "erika@example.com";
+    draft.draft.to = {"bob@example.com"};
+    draft.draft.subject = "Unsent";
+    draft.draft.body = "To be continued";
+    drafts.Save(draft);
+    view.LocalDraftsChanged("erika");
+    frames();
+    TEST("a kept draft brings a Drafts folder to its account",
+         tree->FindNode("f::erika::Drafts") && !tree->FindNode("f::work::Drafts"));
+    opened = 0;
+    view.ShowFolder("erika", "Drafts");
+    frames();
+    TEST("the draft is listed in it",
+         view.ShownMessages().size() == 1 && view.ShownMessages()[0].subject == "Unsent");
+    TEST("the server is not asked for a folder it does not have",
+         opened == 0 && view.CurrentFolderIsLocal());
+    items = view.FolderMenuItems("f::erika::Drafts");
+    remove = Find(items, "Delete folder…");
+    TEST("the folder cannot be deleted, and says why", remove && !remove->enabled && !remove->tooltip.empty());
+    add = Find(items, "Add folder…");
+    added.clear();
+    if (add && add->onClick) add->onClick();
+    TEST("Add folder on it adds at the top of the account", added.size() == 1 && added[0].second.empty());
+
+    auto* list = dynamic_cast<UltraCanvasListView*>(root->FindChildById("messageList"));
+    TEST("a double click opens the draft for writing",
+         list && list->onItemDoubleClicked && (list->onItemDoubleClicked(0), edited.size() == 1) &&
+         LocalDraftId(edited[0].uid) == draft.id);
+    if (list && list->GetSelection()) list->GetSelection()->Select(0);
+    frames();
+    UCEvent key;
+    key.type = UCEventType::KeyDown;
+    key.virtualKey = UCKeys::Delete;
+    if (list) list->OnEvent(key);
+    TEST("Delete deletes the draft here, not on the server",
+         deletedDrafts.size() == 1 && LocalDraftId(deletedDrafts[0].uid) == draft.id && deletedMail.empty());
+
+    draft.draft.subject = "Unsent, second try";   // written on and kept again
+    drafts.Save(draft);
+    view.LocalDraftsChanged("erika");
+    frames();
+    TEST("kept again, the row shows the new version",
+         view.ShownMessages().size() == 1 && view.ShownMessages()[0].subject == "Unsent, second try");
+
+    // A Drafts folder on the server: the kept ones are listed in that one.
+    store.UpsertFolder(MakeFolder("erika", "INBOX/Entwürfe", FolderRole::Drafts));
+    MessageEnvelope onServer;
+    onServer.accountId = "erika";
+    onServer.folder = "INBOX/Entwürfe";
+    onServer.uid = 7;
+    onServer.subject = "From the web";
+    onServer.date = 1000;
+    onServer.flags = Flag_Seen;
+    store.UpsertMessage(onServer);
+    view.ShowAccount("erika");
+    view.ShowFolder("erika", "INBOX/Entwürfe");
+    frames();
+    TEST("with a Drafts folder on the server both are listed there, latest first",
+         view.ShownMessages().size() == 2 && view.ShownMessages()[0].subject == "Unsent, second try" &&
+         view.ShownMessages()[1].uid == 7);
+    TEST("and no second Drafts folder is made up",
+         !tree->FindNode("f::erika::Drafts") && !view.CurrentFolderIsLocal());
+
+    drafts.Remove(draft.id);
+    view.LocalDraftsChanged("erika");
+    frames();
+    TEST("a deleted draft leaves the list", view.ShownMessages().size() == 1);
 
     std::cerr << std::endl << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
     return failCount == 0 ? 0 : 1;

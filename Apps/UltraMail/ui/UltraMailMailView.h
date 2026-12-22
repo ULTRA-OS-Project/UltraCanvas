@@ -4,6 +4,10 @@
 // mailboxes beneath) and, on the right, the content area — either the message
 // list beside the message preview (reading pane on) or the list alone with the
 // clicked message opening in its place (reading pane off). Driven by LocalStore.
+// Version: 0.24.0 - the drafts kept on this computer (SetDraftStore) stand in the account's
+//                  Drafts folder, which is made up where the server has none; a double
+//                  click or Edit opens one (onEditDraft); an Add folder button under the
+//                  folder tree
 // Version: 0.23.0 - messages being deleted show it: MarkDeleting paints their rows red at
 //                  once and the title says "deleting {n}…"; MessageDeleted takes each row
 //                  out as the server confirms it
@@ -92,6 +96,17 @@ struct MailRowState {
 class MailView {
 public:
     void SetStore(LocalStore* store) { store_ = store; preview_.SetStore(store); }
+    // The drafts kept on this computer (not owned), listed in the account's
+    // Drafts folder beside the server's own. Tell LocalDraftsChanged after one
+    // was saved, sent or deleted.
+    void SetDraftStore(const DraftStore* drafts) { drafts_ = drafts; preview_.SetDraftStore(drafts); }
+    void LocalDraftsChanged(const std::string& accountId);
+    // One of them is to be written on: a double click on its row, Edit in its
+    // menu or in the reading pane.
+    std::function<void(const MessageEnvelope&)> onEditDraft;
+    // Some are to be deleted. They never reach onDelete / onDeleteMany, which
+    // delete on the server.
+    std::function<void(const std::vector<MessageEnvelope>&)> onDeleteDrafts;
     void SetMailDir(std::string dir) { mailDir_ = dir; preview_.SetMailDir(std::move(dir)); }
     // Signed and encrypted mail in the reading pane (MessagePreview::SetSecureKeys).
     void SetSecureKeys(SecureKeys keys) { preview_.SetSecureKeys(std::move(keys)); }
@@ -253,6 +268,9 @@ public:
 
     // The folder currently shown (for Reload, which fetches it too).
     const std::string& CurrentFolder() const { return curFolder_; }
+    // Whether that folder is only on this computer: the Drafts folder of an
+    // account whose server has none. Nothing to fetch.
+    bool CurrentFolderIsLocal() const { return IsLocalFolder(curAccount_, curFolder_); }
     // The messages the list shows, in list order (after the filter).
     const std::vector<MessageEnvelope>& ShownMessages() const { return messages_; }
 
@@ -342,6 +360,20 @@ private:
 
     // Folder tree -----------------------------------------------------------
     void RebuildFolderTree();
+    // The account's folders as the store has them and, where drafts are kept
+    // here and the server has no Drafts folder, one for them.
+    std::vector<Folder> FoldersOf(const std::string& accountId) const;
+    bool IsLocalFolder(const std::string& accountId, const std::string& folder) const;
+    // What a folder is called on screen: the server's name for it, or - for
+    // the one made up here - "Drafts" in the reader's language.
+    std::string FolderTitle(const std::string& accountId, const std::string& folder,
+                            const std::string& delimiter) const;
+    // The folder the kept drafts of the account are listed in; "" for none.
+    std::string DraftsFolderOf(const std::string& accountId) const;
+    // Adds the kept drafts to `mail` when the folder on screen is that one.
+    void AddLocalDrafts(std::vector<MessageEnvelope>& mail);
+    const DraftStore* drafts_ = nullptr;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> addFolderButton_;   // under the tree
     // Apply the folder tree width chosen in SetFolderTreeWidth. Fitting needs
     // the window's render context to measure the text: without one yet it
     // tries once more on the next turn of the event loop (allowRetry).

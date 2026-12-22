@@ -2,6 +2,7 @@
 // The app-wide preferences behind the Settings window: the remote-image
 // policy, trusted websites (domain matching) and the reading options survive
 // a save and a load, and an old file keeps the defaults.
+// Version: 0.8.0 - spell_check, spell_language, spell_auto_language
 // Version: 0.7.0 - attachments (bottom / right)
 // Version: 0.6.0 - switch_on_quiet_sec (Settings > Mail > Connection)
 // Version: 0.5.0 - the sender-icon downloads are off by default
@@ -85,6 +86,9 @@ TEST(preferences_round_trip) {
     out.accountOrder = { "work", "erika", "club" };
     out.attachmentPlacement = AttachmentPlacement::Right;
     out.sendNotification = SendNotification::StatusBar;
+    out.spellCheck = false;
+    out.spellLanguage = "de_DE";
+    out.spellAutoLanguage = false;
     REQUIRE(out.Save(path));
 
     Preferences in;
@@ -117,6 +121,9 @@ TEST(preferences_round_trip) {
     REQUIRE(in.attachmentPlacement == AttachmentPlacement::Right);
     REQUIRE(in.AttachmentsRight());
     REQUIRE(in.sendNotification == SendNotification::StatusBar);
+    REQUIRE(!in.spellCheck);
+    REQUIRE_EQ(in.spellLanguage, std::string("de_DE"));
+    REQUIRE(!in.spellAutoLanguage);
     std::remove(path.c_str());
 }
 
@@ -144,6 +151,9 @@ TEST(preferences_old_file_keeps_defaults) {
     REQUIRE(in.accountOrder.empty());                             // the store's order
     REQUIRE(in.attachmentPlacement == AttachmentPlacement::Bottom);  // under the message
     REQUIRE(in.sendNotification == SendNotification::Popup);         // a popup window
+    REQUIRE(in.spellCheck);                                       // on, in the desktop's language
+    REQUIRE(in.spellLanguage.empty());
+    REQUIRE(in.spellAutoLanguage);
     std::remove(path.c_str());
 }
 

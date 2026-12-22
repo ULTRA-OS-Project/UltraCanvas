@@ -2970,8 +2970,9 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x800x24"
           ctest --output-on-failure --no-tests=error --timeout 300 -R "^(TreeViewKeyboardTest|ListViewFocusRingTest|DropdownKeyboardTest|FontViewerFocusTest)$"
 
-      # UltraMail's four window suites - the account bar, the folder tree, the
-      # message pane, the format bar - open a real window, so "Run unit tests"
+      # UltraMail's window suites - the account bar, the folder tree, the
+      # message list, the message pane, the format bar, the compose window -
+      # open a real window, so "Run unit tests"
       # above, which has no display and selects ^UltraMailEngine$ alone, never
       # ran them. They were built by every row and run by nobody: five
       # assertions of UltraMailAccountBar had been failing since the account
@@ -2986,7 +2987,7 @@ jobs:
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
           ctest --output-on-failure --no-tests=error --timeout 600
-          -R "^(UltraMailAccountBar|UltraMailFolderTree|UltraMailMessageList|UltraMailMessagePreview|UltraMailFormatBar)$"
+          -R "^(UltraMailAccountBar|UltraMailFolderTree|UltraMailMessageList|UltraMailMessagePreview|UltraMailFormatBar|UltraMailComposeWindow)$"
 
       # UltraDesktop's Apps window: the category chosen, the categories
       # opened and the place scrolled to survive the page being built again,

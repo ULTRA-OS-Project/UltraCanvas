@@ -141,6 +141,9 @@ Apps/UltraMail/
                                   table, the sign-in service, app registration
                                   (env / oauth.ini), sign-in +
                                   token refresh, credentials for IMAP/SMTP
+    UltraMailDraftStore.{h,cpp}   the messages kept instead of sent (drafts.db,
+                                  encrypted): Save / Load / List / Remove, and
+                                  how one stands in the message list
     UltraMailComposer.{h,cpp}     Draft model + Reply/Forward/New builders
                                   (Re:/Fwd:, quoting, threading headers)
     UltraMailSignature.{h,cpp}    the account signature in a draft: plain text
@@ -197,7 +200,8 @@ Apps/UltraMail/
                                   sorted by the header clicked) | "Message"
                                   group box with the preview; the folder
                                   tree's right-click menu (Add folder…,
-                                  Delete folder…)
+                                  Delete folder…) and the Add folder button
+                                  under it; the kept drafts in the Drafts folder
     UltraMailMessagePreview.{h,cpp} message details: headers, Reply, body (HTML via
                                   HTMLReader/CSSLayout, text in a read-only area),
                                   attachment strip; the text selectable and
@@ -217,7 +221,11 @@ Apps/UltraMail/
                                   toolbar with Plain text | Formatted, the body
                                   (text area or RichTextEdit), attachment strip,
                                   Send / Attach file / Attach cloud link
-                                  (UltraCloud picker → share link into the body)
+                                  (UltraCloud picker → share link into the body);
+                                  asks about an unsent message when it closes
+    UltraMailSpellCheck.{h,cpp}   spell checking in the compose window's two
+                                  editors: the marks, the right-click menu, the
+                                  Spelling button and its menu
     UltraMailFormatBar.{h,cpp}    the formatting toolbar for a RichTextEdit, shared
                                   by the compose window and the signature editor
                                   (the compose window's adds Quote + / Quote −)
@@ -292,12 +300,13 @@ each page, *Restore default* in the bottom bar). Changes apply and are saved
 
 An account's servers and sign-in stay in its own *Account Settings*.
 
-**Folders and accounts:** a right-click on a row of the folder tree offers
+**Folders and accounts:** *Add folder* under the folder tree makes a folder at
+the top of the account on screen, and a right-click on a row of the tree offers
 *Add folder…* and *Delete folder…*. On a folder, *Add folder…* makes one
 inside it; on the account row or its inbox, at the top of the account - below
 `INBOX` on a server that keeps every folder there (Courier-style
 `INBOX.Drafts`). The name may hold any letter (it goes to the server in
-IMAP's modified UTF-7) but not the server's separator, `*`, `%` or a control
+IMAP's modified UTF-7, or as typed for a JMAP account) but not the server's separator, `*`, `%` or a control
 character, and not the name of a folder already there. *Delete folder…* asks
 first, then removes the folder and all the mail in it from the server; it is
 greyed, with the reason, for the inbox, a folder with a role (Sent, Drafts,
@@ -394,6 +403,26 @@ It is a global (account-independent) store, so it can be promoted to a shared
 The GUI executable target `UltraMail` (root CMake, `-DBUILD_ULTRAMAIL_APP=ON`)
 links the full UltraCanvas UI library. The engine and its tests build without a
 display; the GUI needs the UI toolkit.
+
+**Spelling:** misspelled words are marked while a message is written, plain or
+formatted; a right-click on one offers the suggestions, *Add to Dictionary* and
+*Ignore*. The *Spelling: English* button in the compose window opens the menu
+UltraTexter has: *Check Spelling*, *Dictionary* (the installed ones), *Detect
+Language Automatically* and *Recheck Document*. Checking is on until it is
+switched off there; the choices hold for every compose window and are kept in
+`preferences.ini` (`spell_check`, `spell_language`, `spell_auto_language`). The
+text a reply quotes is not checked. On Linux the dictionaries are the Hunspell
+ones the system has (`hunspell-en-us`, `hunspell-de-de`, …).
+
+**Drafts:** closing the compose window with something written in it asks *Save
+this email into the Draft folder?* **Yes** keeps the message, attachments
+included, in `drafts.db` on this computer; **No** discards it; Escape goes back
+to writing. Kept messages are listed in the account's Drafts folder beside the
+server's own - for an account whose server has none, the tree shows a Drafts
+folder as long as there are any. A double-click, or *Edit*, opens one to go on
+writing; keeping it again replaces it, sending it removes it. They are not
+copied to the server. For a message opened from the outbox with *Edit…*, Yes
+takes it out of the outbox and No leaves it there as it was, to be sent.
 
 **Attaching:** "Attach file…" reads a local file into the draft (the chips
 under the body show what is attached). "Attach cloud link…" goes through the

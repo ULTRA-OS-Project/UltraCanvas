@@ -1,4 +1,8 @@
 // Apps/UltraMail/ui/UltraMailApp.cpp
+// Version: 0.14.0 - an unsent message is kept in the Drafts folder on this computer when its
+//                   window is closed with Yes (KeepDraft), and opened from there again; the
+//                   compose window's spelling settings are remembered; a new folder of a JMAP
+//                   account keeps its name as typed
 // Version: 0.13.1 - the compose, message source, Contacts and Outbox windows open over the window
 //                   they were opened from, on its monitor
 // Version: 0.13.0 - a message being deleted shows it in the list at once (red, MarkDeleting) and
@@ -106,7 +110,7 @@
 // Version: 0.9.8 - replies and forwards of HTML mail keep the formatting
 // Version: 0.9.7 - the vault auto-unlocks with a local device key (Thunderbird-
 //                  style, no master-password prompt); old vaults migrate once
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailApp.h"
 #include "UltraMailHeaderText.h"
@@ -225,6 +229,7 @@ std::string UltraMailApp::SlugFromEmail(const std::string& email) {
 
 UltraMailApp::~UltraMailApp() {
     if (themeHandler_) UltraCanvas::UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
+    ComposeSpelling::SetSettings(ComposeSpelling::Settings(), nullptr);
     feed_.SetOnNotificationAction(nullptr);   // a late click finds no app
     pushAlive_->store(false);                 // a late push callback finds no app
     bodiesAlive_->store(false);               // the message files' encryption stops
@@ -267,7 +272,7 @@ bool UltraMailApp::Initialize(const std::string& dataDir, std::string* outError)
     }
     SetBodyKey(BodyKey(storageKey_));
     if (storageKey_) {
-        for (const char* file : { "mail.db", "contacts.db", "outbox.db", "cloud.db" }) {
+        for (const char* file : { "mail.db", "contacts.db", "outbox.db", "drafts.db", "cloud.db" }) {
             const UltraDbResult converted = EncryptDatabaseFile(dataDir + "/" + file, DatabaseKey(storageKey_, file));
             if (converted)
                 continue;
@@ -311,6 +316,13 @@ bool UltraMailApp::Initialize(const std::string& dataDir, std::string* outError)
     // scanned, on the sync's threads or in the reading pane.
     SetThreatScanOptions(prefs_.scamWarnings);
     SetSenderLists(prefs_.senderLists);
+    ComposeSpelling::SetSettings({ prefs_.spellCheck, prefs_.spellLanguage, prefs_.spellAutoLanguage },
+                                 [this](const SpellSettings& spelling) {
+        prefs_.spellCheck        = spelling.enabled;
+        prefs_.spellLanguage     = spelling.language;
+        prefs_.spellAutoLanguage = spelling.autoLanguage;
+        prefs_.Save(prefsPath_);
+    });
     ApplyNeedsAnswerRules();
     // The sender-icon cache (the badge left of every subject line) lives under
     // the cache directory; it is safe to point at it before the folder exists.
@@ -330,13 +342,16 @@ bool UltraMailApp::Initialize(const std::string& dataDir, std::string* outError)
     // failure here is not fatal — the rest of the client still works — but it
     // must not be silent: remember it so the feature that needs the store can
     // say what went wrong instead of doing nothing.
-    step.emplace("Open the address book and the outbox (contacts.db, outbox.db)", 0);
+    step.emplace("Open the address book, the outbox and the drafts (contacts.db, outbox.db, drafts.db)", 0);
     if (UltraDbResult c = contacts_.Open("ultramail-contacts", dataDir + "/contacts.db",
                                          DatabaseKey(storageKey_, "contacts.db")); !c)
         contactsError_ = DetailLine(c);
     if (UltraDbResult o = outbox_.Open("ultramail-outbox", dataDir + "/outbox.db",
                                        DatabaseKey(storageKey_, "outbox.db")); !o)
         outboxError_ = DetailLine(o);
+    if (UltraDbResult d = drafts_.Open("ultramail-drafts", dataDir + "/drafts.db",
+                                       DatabaseKey(storageKey_, "drafts.db")); !d)
+        draftsError_ = DetailLine(d);
 
     // The networking library itself (curl's global setup), not its plug-ins:
     // the list's first paint asks for sender icons, which are fetched on the
@@ -776,6 +791,9 @@ std::shared_ptr<UltraCanvasContainer> UltraMailApp::BuildAccountView(float width
 
     // ----- Mail area: inbox table | message details -----
     mailView_.SetStore(&store_);
+    mailView_.SetDraftStore(&drafts_);
+    mailView_.onEditDraft = [this](const MessageEnvelope& e) { EditLocalDraft(e); };
+    mailView_.onDeleteDrafts = [this](const std::vector<MessageEnvelope>& mail) { DeleteLocalDrafts(mail); };
     mailView_.SetMailDir(mailDir_);
     mailView_.onOpenAttachment = [this](const Attachment& a) { OpenAttachment(a); };
     mailView_.onCertificateLearnt = [this](const std::string& address, const std::string& pem) {
@@ -1249,7 +1267,7 @@ void UltraMailApp::HandleReload() {
         // Reload also refreshes the folder in view when it is not the inbox (the
         // account sync covers the inbox); other folders are lazily fetched.
         const std::string folder = mailView_.CurrentFolder();
-        if (!folder.empty() && folder != "INBOX")
+        if (!folder.empty() && folder != "INBOX" && !mailView_.CurrentFolderIsLocal())
             SyncFolder(target, folder, /*userInitiated=*/true);
         Refresh();
     });
@@ -1317,7 +1335,8 @@ void UltraMailApp::SaveSignature(const std::string& accountId, const Signature& 
         if (account.accountId == accountId) account.signature = signature;
 }
 
-ComposeView* UltraMailApp::OpenComposer(const Draft& draft, int64_t replacesOutboxId) {
+ComposeView* UltraMailApp::OpenComposer(const Draft& draft, int64_t replacesOutboxId,
+                                        int64_t localDraftId) {
     FinishStartup();   // the cloud accounts and the vault, before the first frame was done
     WindowConfig cfg;
     cfg.title  = draft.subject.empty() ? "New message" : draft.subject;
@@ -1350,7 +1369,7 @@ ComposeView* UltraMailApp::OpenComposer(const Draft& draft, int64_t replacesOutb
         if (OpenPgpAvailable()) methods.push_back("OpenPGP");
     }
     Draft starting = draft;
-    if (from && starting.secureMethod.empty() && replacesOutboxId <= 0 && !from->security.method.empty() &&
+    if (from && starting.secureMethod.empty() && replacesOutboxId <= 0 && localDraftId <= 0 && !from->security.method.empty() &&
         std::find(methods.begin(), methods.end(), from->security.method) != methods.end()) {
         starting.secureMethod = from->security.method;
         starting.sign = from->security.sign;
@@ -1458,9 +1477,31 @@ ComposeView* UltraMailApp::OpenComposer(const Draft& draft, int64_t replacesOutb
     // outbox / failed) is reported over the main window.
     view->onSend   = [this, raw, replacesOutboxId](const Draft& d) {
         if (!HandleSendDraft(d, replacesOutboxId)) return;
-        // The old version is being deleted now: closing must not let it go.
-        for (auto& s : composers_) if (s.window.get() == raw) s.editsOutboxId = 0;
-        raw->Close();
+        for (auto& s : composers_) {
+            if (s.window.get() != raw) continue;
+            // The old version is being deleted now: closing must not let it go.
+            s.editsOutboxId = 0;
+            // On its way: no longer a draft.
+            if (s.localDraftId != 0) {
+                drafts_.Remove(s.localDraftId);
+                s.localDraftId = 0;
+                mailView_.LocalDraftsChanged(AccountIdForSender(d.fromAddr));
+            }
+            s.view->MarkSaved();   // nothing left to ask about
+            const auto view = s.view;   // closing takes `s` out of the list
+            view->CloseWithoutAsking();
+            return;
+        }
+    };
+    // Closed unsent, with something written: kept as a draft, if wanted.
+    view->onSaveDraft = [this, raw](const Draft& d) { return KeepDraft(d, raw); };
+    if (replacesOutboxId != 0)
+        view->SetCloseHint(Tr("Yes keeps it in the Drafts folder and does not send it. No leaves the "
+                              "message in the outbox as it was, to be sent."));
+    win->onWindowClosing = [mayClose = win->onWindowClosing, weak = std::weak_ptr<ComposeView>(view)]() {
+        if (mayClose && !mayClose()) return false;   // a transfer to be asked about first
+        const auto composer = weak.lock();
+        return !composer || composer->AllowClose();
     };
     view->onCancel = [raw]() { raw->Close(); };
     win->AddChild(view->Build());
@@ -1473,8 +1514,83 @@ ComposeView* UltraMailApp::OpenComposer(const Draft& draft, int64_t replacesOutb
     };
     win->onWindowClosed = [this, raw]() { RetireComposer(raw); };
     win->Show();
-    composers_.push_back({win, view, replacesOutboxId});
+    composers_.push_back({win, view, replacesOutboxId, localDraftId});
     return rawView;
+}
+
+std::string UltraMailApp::AccountIdForSender(const std::string& address) const {
+    for (const Account& a : accounts_)
+        if (ToLowerCase(a.email) == ToLowerCase(address)) return a.accountId;
+    return SlugFromEmail(address);
+}
+
+bool UltraMailApp::KeepDraft(const Draft& draft, UltraCanvasWindow* window) {
+    for (auto& s : composers_) {
+        if (s.window.get() != window) continue;
+        SavedDraft saved;
+        saved.id = s.localDraftId;
+        saved.accountId = AccountIdForSender(draft.fromAddr);
+        saved.draft = draft;
+        if (!drafts_.IsOpen()) {
+            AlertError(window, Tr("The message could not be saved in the Drafts folder."), draftsError_);
+            return false;
+        }
+        if (UltraDbResult r = drafts_.Save(saved); !r) {
+            AlertError(window, Tr("The message could not be saved in the Drafts folder."), DetailLine(r));
+            return false;
+        }
+        s.localDraftId = saved.id;
+        // Taken from the outbox: it is a draft now, and must not go out.
+        if (s.editsOutboxId != 0) {
+            DeleteFromOutbox(s.editsOutboxId, /*quiet=*/true);
+            s.editsOutboxId = 0;
+            RefreshOutbox();
+        }
+        mailView_.LocalDraftsChanged(saved.accountId);
+        return true;
+    }
+    return false;
+}
+
+void UltraMailApp::EditLocalDraft(const MessageEnvelope& env) {
+    const int64_t id = LocalDraftId(env.uid);
+    for (const auto& s : composers_) {
+        if (s.localDraftId != id) continue;
+        s.window->RaiseAndFocus();
+        return;
+    }
+    SavedDraft saved;
+    bool found = false;
+    const UltraDbResult r = drafts_.Load(id, saved, found);
+    if (!r) {
+        AlertError(window_ ? window_.get() : nullptr, Tr("The draft could not be opened."), DetailLine(r));
+        return;
+    }
+    if (!found) { mailView_.LocalDraftsChanged(env.accountId); return; }
+    MakeRichEdit(saved.draft);   // an HTML message opens formatted
+    OpenComposer(saved.draft, /*replacesOutboxId=*/0, id);
+}
+
+void UltraMailApp::DeleteLocalDrafts(const std::vector<MessageEnvelope>& mail) {
+    if (mail.empty()) return;
+    UltraCanvasAlert::Confirm(
+        TrN("Delete {n} message for good?", "Delete {n} messages for good?",
+            static_cast<long long>(mail.size())) + "\n\n" + Tr("This cannot be undone."),
+        Tr("Delete"),
+        [this, mail](bool yes) {
+            if (!yes) return;
+            std::set<std::string> accounts;
+            for (const MessageEnvelope& m : mail) {
+                if (UltraDbResult r = drafts_.Remove(LocalDraftId(m.uid)); !r) {
+                    AlertError(window_ ? window_.get() : nullptr, Tr("The draft could not be deleted."),
+                               DetailLine(r));
+                    break;
+                }
+                accounts.insert(m.accountId);
+            }
+            for (const std::string& accountId : accounts) mailView_.LocalDraftsChanged(accountId);
+        },
+        window_ ? window_.get() : nullptr);
 }
 
 void UltraMailApp::RetireComposer(UltraCanvasWindow* window) {
@@ -2051,7 +2167,12 @@ void UltraMailApp::HandleAddFolder(const std::string& accountId, const std::stri
             std::vector<Folder> folders;
             store_.ListFolders(accountId, folders);
             std::string error;
-            const std::string name = NewFolderName(text, parent, folders, error);
+            // How the server spells a name (IMAP's own encoding, or as typed)
+            // is the protocol's.
+            MailProtocol protocol = MailProtocol::Imap;
+            for (const Account& a : accounts_)
+                if (a.accountId == accountId) protocol = SettingsFor(a).imap.protocol;
+            const std::string name = NewFolderName(text, parent, folders, error, protocol);
             if (name.empty()) {
                 // The box again, with what was typed, once the reason is read.
                 AlertWarning(window, Tr("The folder could not be added."), error,
@@ -2621,12 +2742,9 @@ bool UltraMailApp::HandleSendDraft(const Draft& draft, int64_t replacesOutboxId)
 
     // Always queue to the persistent outbox first (survives restarts / offline).
     int64_t id = 0;
-    // Filed under the account that owns the From address (its sign-in and
-    // servers send it and keep its Drafts copy); the slug for an address no
-    // account has.
-    std::string accountId = SlugFromEmail(draft.fromAddr);
-    for (const auto& a : accounts_)
-        if (ToLowerCase(a.email) == ToLowerCase(draft.fromAddr)) { accountId = a.accountId; break; }
+    // Filed under the account that owns the From address: its sign-in and
+    // servers send it and keep its Drafts copy.
+    const std::string accountId = AccountIdForSender(draft.fromAddr);
     if (UltraDbResult q = outbox_.Enqueue(accountId, smtpUrl, draft, id); !q) {
         AlertError(parent, Tr("The message could not be queued for sending, so it "
                            "has not been saved."),
@@ -4132,7 +4250,7 @@ void UltraMailApp::ImportMessages() {
     }
     const std::string accountId = selectedAccount_;
     std::string folder = mailView_.CurrentFolder();
-    if (folder.empty()) folder = "INBOX";
+    if (folder.empty() || mailView_.CurrentFolderIsLocal()) folder = "INBOX";
 
     UltraCanvas::FileDialogOptions options;
     options.title = TrF("Import messages into {0}", FolderLabel(accountId, folder));
@@ -4737,9 +4855,13 @@ void UltraMailApp::HandleDeleteAccount(const std::string& accountId) {
     if (email.empty()) return;   // already gone / unknown id
 
     UltraCanvas::UltraCanvasWindowBase* parent = window_ ? window_.get() : nullptr;
+    int kept = 0;
+    drafts_.Count(accountId, kept);
     UltraCanvasAlert::Confirm(
         "Remove " + email + "?\n\nThis deletes the mail downloaded to this "
-        "computer for the account. Mail on the server is not affected.",
+        "computer for the account. Mail on the server is not affected."
+        // Nowhere else, unlike the mail: said before it is gone.
+        + (kept > 0 ? "\n\n" + Tr("Its drafts kept on this computer are deleted as well.") : std::string()),
         "Remove account",
         [this, accountId, email, parent](bool confirmed) {
             if (!confirmed) return;
@@ -4763,6 +4885,10 @@ void UltraMailApp::HandleDeleteAccount(const std::string& accountId) {
                 AlertError(parent, Tr("The account could not be removed."), DetailLine(rm));
                 return;
             }
+
+            // ... and its unsent drafts.
+            if (UltraDbResult rm = drafts_.RemoveAccount(accountId); !rm)
+                Trace::Line("The drafts of " + accountId + " could not be deleted: " + DetailLine(rm));
 
             // Delete the downloaded mail bodies (mailDir_/<accountId>/…).
             std::error_code ec;

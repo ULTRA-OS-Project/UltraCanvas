@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailComposeWindow.cpp
+// Version: 0.16.0 - spell checking: the Spelling button, suggestions on a right
+//                   click; AllowClose asks whether to keep an unsent message
 // Version: 0.15.0 - the formatted body is a white page in either look (Theme::StyleMessagePaper);
 //                   the attachments column follows a change of the look
 // Version: 0.14.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
@@ -28,11 +30,12 @@
 //                  a body that takes the remaining height, an attachment row
 //                  shown only while there are attachments, and a bottom
 //                  toolbar (Send primary, Attach…, Cancel on the right).
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailComposeWindow.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 
+#include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasFileLoader.h"
@@ -135,6 +138,14 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
                                 : "Cloud storage is not set up in this application");
     cloudBtn->onClick = [this]() { ChooseCloudLink(); };
     toolbar->AddChild(cloudBtn);
+
+    // The language messages are checked in; its text comes with Attach below.
+    auto spellBtn = CreateButton("cSpelling", 0, 0, 120, Theme::kControlHeight, "");
+    Theme::FitToLabel(spellBtn, 120);
+    Theme::StyleSecondary(spellBtn);
+    Theme::SetButtonIcon(spellBtn, "spellcheck");
+    spellBtn->SetAcceptsFocus(false);   // the caret stays in the text
+    toolbar->AddChild(spellBtn);
 
     toolbar->AddStretchSpacer(1);
 
@@ -389,6 +400,9 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     rich_->layoutItem.SetFlexGrow(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     formatted_ = draft_.richBody != nullptr;
+    spelling_ = std::make_shared<ComposeSpelling>();
+    spelling_->SetFormatted(formatted_);
+    spelling_->Attach(body_, rich_, spellBtn, parent_);
     ShowMode();
 
     // Attachment chips under the body, or in a column at its right
@@ -399,6 +413,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     PlaceAttachments();
     RefreshAttachments();
 
+    MarkSaved();   // what is written from here on is a change
     return root_;
 }
 
@@ -471,6 +486,7 @@ void ComposeView::ShowMode() {
     if (body_) body_->SetVisible(!formatted_);
     if (rich_) rich_->SetVisible(formatted_);
     formatBar_.SetToolsVisible(formatted_);
+    if (spelling_) spelling_->SetFormatted(formatted_);
     if (mode_) {
         switchingMode_ = true;
         mode_->SetSelectedIndex(formatted_ ? 1 : 0);
@@ -600,6 +616,69 @@ void ComposeView::ShowRecipientMenu(const std::shared_ptr<UltraCanvasAutoComplet
     }
     PopupElementSettings settings;
     recipientMenu_->OpenMenu(event.pointerWindow, *parent_, settings);
+}
+
+ComposeView::State ComposeView::CurrentState() const {
+    const Draft d = CollectDraft();
+    State state;
+    for (const auto* list : { &d.to, &d.cc, &d.bcc }) state.fields += Join(*list) + "\n";
+    state.fields += d.subject + "\n" + d.secureMethod + (d.sign ? "s" : "") + (d.encrypt ? "e" : "") + "\n";
+    for (const Attachment& a : d.attachments)
+        state.fields += a.filename + ":" + std::to_string(a.data.size()) + "\n";
+    state.formatted = d.bodyIsHtml;
+    state.body = d.body;
+    state.plainBody = d.bodyIsHtml ? d.textBody : d.body;
+    return state;
+}
+
+bool ComposeView::HasUnsavedChanges() const {
+    return root_ && !(CurrentState() == saved_);
+}
+
+void ComposeView::CloseWithoutAsking() {
+    if (!parent_) return;
+    closeConfirmed_ = true;
+    // Kept open by something else: the next close asks again.
+    if (!parent_->Close()) closeConfirmed_ = false;
+}
+
+bool ComposeView::AllowClose() {
+    if (closeConfirmed_ || !onSaveDraft) return true;
+    if (closeQuestionOpen_) return false;   // asked already, not answered yet
+    if (!HasUnsavedChanges()) return true;
+
+    DialogConfig cfg;
+    cfg.title = Tr("Save draft");
+    cfg.dialogType = DialogType::Question;
+    cfg.message = Tr("Save this email into the Draft folder?");
+    cfg.details = !closeHint_.empty() ? closeHint_
+                                      : Tr("It is kept on this computer. Open it in the Drafts folder to "
+                                           "go on writing.");
+    cfg.buttons = DialogButtons::NoButtons;   // the answers are added below
+    cfg.width = 460;
+    cfg.height = 180;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(cfg);
+    if (!dialog) return true;
+    dialog->AddCustomButton(Tr("Yes"), DialogResult::Yes, DialogButtonRole::Default);
+    dialog->AddCustomButton(Tr("No"), DialogResult::No, DialogButtonRole::Normal);
+    dialog->onResult = [weak = weak_from_this()](DialogResult result) {
+        auto self = weak.lock();
+        if (!self) return;
+        self->closeQuestionOpen_ = false;
+        // Escape, or the question's own close box: back to writing.
+        if (result != DialogResult::Yes && result != DialogResult::No) return;
+        if (result == DialogResult::Yes) {
+            if (!self->onSaveDraft || !self->onSaveDraft(self->CollectDraft())) return;
+            self->MarkSaved();
+        }
+        // Once the question has finished closing - not from inside it.
+        auto close = [weak]() { if (auto view = weak.lock()) view->CloseWithoutAsking(); };
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(close);
+        else close();
+    };
+    closeQuestionOpen_ = true;
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, parent_);
+    return false;
 }
 
 Draft ComposeView::CollectDraft() const {

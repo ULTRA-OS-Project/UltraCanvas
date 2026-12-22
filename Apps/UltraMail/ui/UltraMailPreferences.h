@@ -4,6 +4,8 @@
 // the other per-user files under the data directory (preferences.ini), the
 // same way oauth.ini lives there. Not per-account server settings — those stay
 // on the Account in the local store.
+// Version: 0.18.0 - spellCheck, spellLanguage, spellAutoLanguage: the compose
+//                   window's Spelling menu
 // Version: 0.17.0 - sendNotification: a sent message is reported in a popup
 //                   window or in the status bar (Settings > Handling > Email
 //                   send notification)
@@ -201,6 +203,13 @@ struct Preferences {
     // message that could not be sent is always reported in a window: it
     // needs an answer (Retry).
     SendNotification sendNotification = SendNotification::Popup;
+
+    // The compose window's Spelling menu: whether messages are checked while
+    // they are written, the dictionary (its language code; empty = the
+    // desktop's language), and whether it follows the language of the text.
+    bool        spellCheck = true;
+    std::string spellLanguage;
+    bool        spellAutoLanguage = true;
 
     // Settings > Spam/scam warnings: which kinds of warning the content scan
     // gives - phishing, romance scams, advance-fee letters, letters in an

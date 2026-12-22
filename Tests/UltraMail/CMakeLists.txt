@@ -23,6 +23,7 @@ set(ULTRAMAIL_TEST_SOURCES
     test_richcomposer.cpp
     test_signature.cpp
     test_outbox.cpp
+    test_draftstore.cpp
     test_draftscopy.cpp
     test_scheduler.cpp
     test_oauth.cpp
@@ -191,4 +192,26 @@ if(ULTRACANVAS_LIBRARY)
         target_link_libraries(UltraMailFormatBarTest PRIVATE fmt::fmt)
     endif()
     add_test(NAME UltraMailFormatBar COMMAND UltraMailFormatBarTest)
+endif()
+
+# The compose window: "Save this email into the Draft folder?" when it is
+# closed with something written, and spell checking in its two editors. In a
+# real window as well.
+if(ULTRACANVAS_LIBRARY AND TARGET UltraCloudUI)
+    add_executable(UltraMailComposeWindowTest
+        ComposeWindowTest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../Apps/UltraMail/ui/UltraMailComposeWindow.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../Apps/UltraMail/ui/UltraMailFormatBar.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../Apps/UltraMail/ui/UltraMailSpellCheck.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../Apps/UltraMail/ui/UltraMailAttachmentStrip.cpp
+    )
+    target_compile_features(UltraMailComposeWindowTest PRIVATE cxx_std_20)
+    target_include_directories(UltraMailComposeWindowTest PRIVATE
+                               ${ULTRACANVAS_INCLUDE_DIRS}
+                               ${CMAKE_CURRENT_SOURCE_DIR}/../../Apps/UltraMail/ui)
+    target_link_libraries(UltraMailComposeWindowTest PRIVATE UltraCloudUI UltraMailEngine ${ULTRACANVAS_LIBRARY})
+    if(TARGET fmt::fmt)
+        target_link_libraries(UltraMailComposeWindowTest PRIVATE fmt::fmt)
+    endif()
+    add_test(NAME UltraMailComposeWindow COMMAND UltraMailComposeWindowTest)
 endif()
