@@ -284,8 +284,9 @@ void Help() {
 // A loaded formula keeps some of its file's spelling: ';' between arguments
 // and FALSE() in an .ods, 'Data'.A1 for a cell of another sheet.
 std::string AsExcelWrites(std::string text) {
-    for (const auto& [from, to] : {std::pair<std::string, std::string>{";", ","}, {"FALSE()", "FALSE"},
-                                   {"'Data'.", "Data!"}, {"Data.", "Data!"}}) {
+    static const std::pair<std::string, std::string> spellings[] = {
+        {";", ","}, {"FALSE()", "FALSE"}, {"'Data'.", "Data!"}, {"Data.", "Data!"}};
+    for (const auto& [from, to] : spellings) {
         for (size_t at; (at = text.find(from)) != std::string::npos;) text.replace(at, from.size(), to);
     }
     return text;
