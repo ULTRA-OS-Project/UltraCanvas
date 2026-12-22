@@ -57,9 +57,8 @@ static int failCount = 0;
 
 #define SKIP_ALL(why)                                                         \
     do {                                                                      \
-        const char* required = std::getenv("ULTRACANVAS_TEST_DISPLAY_REQUIRED"); \
-        if (required && *required && std::string(required) != "0") {          \
-            std::cerr << "FAIL: skipped where a display is required: " << why << std::endl; \
+        if (UltraCanvas::DisplayTest::DisplayRequired()) {                    \
+            std::cerr << "FAIL: a display was required, and " << why << std::endl; \
             return 1;                                                         \
         }                                                                     \
         std::cout << "SKIP: " << why << std::endl;                            \
