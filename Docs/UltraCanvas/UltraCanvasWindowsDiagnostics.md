@@ -319,7 +319,7 @@ running anything:
    gives exactly this dialog for every `.exe` in it. (The reverse — the x86_64
    package on an ARM64 machine — runs under emulation on Windows 11 and gives
    this dialog on Windows 10, which cannot emulate x64.) Check the name of the
-   ZIP you downloaded: `UCDemo-Windows-<version>-x86_64.zip` is the one for an
+   ZIP you downloaded: `UltraCanvas-Windows-<version>-x86_64.zip` is the one for an
    Intel/AMD machine.
 2. **A truncated or empty file.** A download that stopped early, or an
    extraction that gave up part-way (some tools stop silently on a long path
@@ -343,7 +343,7 @@ File size   : 21843456 bytes
     code, no event-log entry and no log to read. The reason:
     - this executable is built for ARM64 but this machine is x64. It is the
       arm64 package; the one for this PC is the x86_64 package
-      (UCDemo-Windows-<version>-x86_64.zip).
+      (UltraCanvas-Windows-<version>-x86_64.zip).
 ```
 
 `uc-diagnose.ps1 -CheckOnly .\UltraFiler.exe` does only this check (and the
@@ -665,7 +665,7 @@ executables only), so an application's CMake needs nothing for it; with
 `ULTRACANVAS_NO_ERROR_DIALOG=1` the text goes to stderr instead of a box.
 
 Two things keep packages apart in the first place. The ZIP (`package-win.sh`)
-holds one folder named after it - `UCDemo-Windows-<version>-<arch>\` - instead
+holds one folder named after it - `UltraCanvas-Windows-<version>-<arch>\` - instead
 of the files themselves, so extracting it into a folder of programs makes a
 folder of its own. And the installer's folder page reads the marker: a folder
 that holds `libUltraCanvas.dll` or `libVideoFX.dll` from another version or

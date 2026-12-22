@@ -132,7 +132,6 @@
   "Choose the private key file that signs in at the SSH server.": "Choisissez le fichier de clé privée qui vous authentifie auprès du serveur SSH.",
   "Close this tab": "Fermer cet onglet",
   "Collation": "Interclassement",
-  "Column": "Colonne",
   "Column types": "Types de colonnes",
   "Column {0} of {1}": "Colonne {0} de {1}",
   "columns only {0} has are left as they are": "les colonnes propres à {0} restent telles quelles",

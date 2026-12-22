@@ -58,8 +58,8 @@ too, in its upgrade request).
 | `POST /v1/login/challenge` | `{user_id}` → `{nonce, expires_in}` |
 | `POST /v1/login` | `{user_id, nonce, signature}` → `{token, expires_at, user_id, display_name}` |
 | `POST /v1/logout` | ends this session |
-| `PUT /v1/profile` | `{display_name?, email?, phone?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). ChatCube sends them right after an ID is made, so a new user gets the link at registration |
-| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, recovery_available, phone_codes_available, recovery_enabled, sent}` — the caller's own |
+| `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). ChatCube sends them right after an ID is made, so a new user gets the link at registration |
+| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, recovery_available, phone_codes_available, recovery_enabled, share_last_seen, sent}` — the caller's own |
 | `GET /confirm-email?token=` | the page the confirmation link opens: the address confirmed (`email_verified`), or 410 when the link expired (a day), was used, was replaced by a newer one, or the address changed since |
 | `POST /v1/profile/verify` | `{channel: "phone", code}` → the profile, the number confirmed. 400 `invalid_code`; 400 `use_the_link` for `"email"` |
 | `POST /v1/profile/verify/resend` | `{channel: "email" \| "phone"}` → a new link (the one before stops working) or code. 429 past five an hour |
@@ -70,7 +70,7 @@ too, in its upgrade request).
 | `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
 | `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token) |
 | `GET /v1/users/{id}` | `{user_id, public_key, display_name}` — contact discovery by id |
-| `GET /v1/contacts` | `{contacts: [{user_id, public_key, display_name, presence}]}` |
+| `GET /v1/contacts` | `{contacts: [{user_id, public_key, display_name, presence, last_seen?}]}` — `last_seen` in Unix seconds, of one who is offline and shares it (1.7.0; see *When someone was last online*) |
 | `PUT` / `DELETE /v1/contacts/{id}` | add / remove; an add puts you in their list too, when you were not, and tells them (`contact.added`, 1.4.0) |
 | `POST /v1/groups` | `{title, members}` → `{group_id, conversation: "group:<id>", title, owner, members, public, description, revision}` — every answer and push that carries a group has this shape |
 | `GET /v1/groups`, `GET /v1/groups/{id}` | the caller's groups |
@@ -94,13 +94,37 @@ WebSocket `/v1/ws`, JSON frames:
 | Direction | Frame |
 |---|---|
 | server → | `hello {user_id}` on connect |
-| server → | `presence {from, status: online\|offline}` — for your contacts and fellow group members |
+| server → | `presence {from, status: online\|offline, last_seen?}` — for your contacts and fellow group members; `last_seen` with `offline` only, as in `GET /v1/contacts` (1.7.0) |
 | server → | `message.new {message}` — a queued copy for you, as `GET /v1/messages` returns it |
 | server → | `group.update {group}` (`removed: true` when you left or were removed, at the revision the removal made) |
 | server → | `contact.added {contact: {user_id, public_key, display_name, presence}}` — someone added you; their chat appears before their first message (1.4.0) |
 | ↔ | `typing {to, conversation, typing}` (arrives with `from`) |
 | ↔ | `signal {to, kind, session, payload}` — `kind` is `offer`, `answer`, `ice`, `hangup`, `call-invite`, `call-accept`, `call-reject` or `call-update` (a call's camera on or off); `payload` is forwarded untouched (arrives with `from`). Not online: `signal.undeliverable {to, session}` comes back |
 | ↔ | `ping` → `pong` |
+
+## When someone was last online
+
+The relay keeps, for each user, when they were last online (1.7.0): the
+moment their last device disconnected, noted at every connection too, so a
+relay that stops without a goodbye loses no more than that one stay. It goes
+where their presence goes - to those who have them as a contact and to
+fellow group members, public groups included - as `last_seen` in Unix
+seconds, and only while they are offline. `GET /v1/users/{id}`, which needs
+no more than an id, does not say it.
+
+Each user decides whether the others are told (`share_last_seen` in
+`PUT /v1/profile`; in ChatCube, *Settings > Messages > Last online*), and the
+relay enforces it: turned off, the time kept is deleted, none is kept from
+then on, and whoever is online is sent the presence again without it.
+Turned on again, it starts with the next time they are online. It is on for
+everyone until they turn it off, existing users included. Being online or
+offline is still shown either way.
+
+A `presence`, a contact or a `contact.added` without `last_seen` means there
+is nothing to tell - not shared, or not known yet - and a client drops the
+time it had. A relay before 1.7.0 never sends one, and has no
+`share_last_seen` in the profile: that is how a client tells that the relay
+has no such switch.
 
 ## Account recovery
 
@@ -223,6 +247,7 @@ relay, or a newer one.
 | 2 | 1.1 | the owner's e-mail address and phone number |
 | 4 | 1.5 | public groups and descriptions: the `public` mark on a group (every existing group stays private), its `description` (empty), and `group_bans`, whom an owner blocked |
 | 5 | 1.6 | a group's `revision` (every existing group starts at 1) |
+| 6 | 1.7 | when a user was last online (`last_seen`, 0 for every existing user until they next connect) and whether others are told (`share_last_seen`, on) |
 | 3 | 1.2 | whether each is confirmed (`email_verified`, `phone_verified`, both starting unconfirmed - also what 1.1 kept), the confirmation and recovery links, the phone's codes, the recovery copies, recoveries under way, and the send counts behind the rate limits |
 
 Relays before 1.2 did not record a version: their databases are recognised
@@ -250,7 +275,8 @@ WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 A ChatCube newer than its relay works, but what needs the newer relay says
 so instead of happening: renaming a group needs 1.3.0 (and, with an older
 relay than 1.4.0, the person added sees the chat only once the adder writes; public groups need 1.5.0; before 1.6.0 a group carries no revision, and a
-name just changed can show its old value for a moment), and an older relay
+name just changed can show its old value for a moment; when someone was last
+online, and the switch that hides it, need 1.7.0), and an older relay
 answers ChatCube with `405 Method Not Allowed`, which ChatCube shows as "This
 relay cannot rename groups yet - it needs ChatCube relay 1.3.0 or later". On
 the server, with the layout of `deploy/chatcube-relay.service`:
@@ -264,7 +290,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.6.0"}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.7.0"}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

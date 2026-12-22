@@ -170,8 +170,9 @@ the group, so the tab is gone.
 The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in the panels):
 
 - **Documents** - *Home*: cut, copy, paste, paragraph style, font, size,
-  bold, italic, underline, strikethrough, bullets, numbering, indent,
-  alignment, *Paragraph* (indents, space before and after, line spacing,
+  bold, italic, underline, strikethrough, bullets, numbering, lists with
+  letters (a, b, c or A, B, C) and roman numerals (i, ii, iii or I, II, III),
+  indent, alignment, *Paragraph* (indents, space before and after, line spacing,
   alignment, tab stops) and *Styles* (apply a named style, change one, or
   make a new paragraph style from the selection). *Insert*: table, picture,
   chart (a column chart of sample data, selected), link, page break, *Footnote* (a footnote or an endnote, with its text or
@@ -181,13 +182,24 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   *Layout*: *Page setup* (paper, orientation, size, margins, header and
   footer distance), *Table* (width, alignment, indent, header row, fitting
   the contents, borders with their width, colour and line style, cell
-  padding, the cells' vertical alignment), *Picture* (alt text, wrapping,
+  padding, the cells' vertical alignment), *Borders* (the table box, below),
+  *Picture* (alt text, wrapping,
   position, size) and the selected chart's type, title, legend and *Delete
   chart*. *Review*:
   a new comment, the previous and next comment, *All comments* (go to, edit,
   resolve or reopen, delete), show or hide comments (and their pane); track
   changes, the previous and next change, accept, reject, accept all, reject
   all.
+
+  **A table** is inserted as a grid of thin lines, as wide as the text. The
+  lines between its columns are dragged with the mouse to change the widths,
+  the right edge to make the whole table narrower. Its look is in the *Table*
+  panel, and under *Borders* on the Layout tab
+  ([`UltraCanvasTableFormatBox`](../UltraCanvas/UltraCanvasTableFormatBox.md)):
+  eight designs (a grid, invisible lines, a frame, a header row on grey,
+  three lines, shaded rows ...), the header row, and for the selected cells,
+  their rows, their columns or the whole table each line on or off, its
+  style, width and colour, and the background colour.
 
   **The font list** is the framework's
   [`UltraCanvasFontPicker`](../UltraCanvas/UltraCanvasFontPicker.md): 130 px
