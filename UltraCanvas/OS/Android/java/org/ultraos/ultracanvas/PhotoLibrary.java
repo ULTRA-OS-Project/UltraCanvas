@@ -33,6 +33,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Log;
@@ -63,6 +64,8 @@ public final class PhotoLibrary {
     private static final int PERMISSION_REQUEST = 0x3A17;
     // Changes closer together than this are told once: a burst of photos.
     private static final long CHANGE_DELAY_MS = 700;
+    // An answer sooner than this was given without a prompt.
+    private static final long NO_PROMPT_MS = 300;
 
     // By their text, so that the class loads on Android versions before them.
     private static final String READ_IMAGES = "android.permission.READ_MEDIA_IMAGES";
@@ -84,6 +87,7 @@ public final class PhotoLibrary {
     private final ExecutorService thumbnailers = Executors.newFixedThreadPool(3);
     // UI thread only: who waits for the prompt on the screen.
     private final List<Integer> waitingForAccess = new ArrayList<Integer>();
+    private long askedAt;
     private ContentObserver observer;
 
     private final Runnable tellChanged = new Runnable() {
@@ -122,9 +126,17 @@ public final class PhotoLibrary {
             return ACCESS_FULL;
         }
         if (!preferences().getBoolean("asked", false)) return ACCESS_NOT_ASKED;
-        // After a refusal Android says whether asking again would show anything.
-        return activity.shouldShowRequestPermissionRationale(permissionsToAsk()[0]) ? ACCESS_DENIED
-                                                                                    : ACCESS_BLOCKED;
+        // "Should a reason be shown" is true after a first refusal and false
+        // again after the second, when Android no longer asks. It is false
+        // too when the prompt was closed without an answer, and then it can
+        // be asked: only after a refusal has been seen is false for good.
+        if (activity.shouldShowRequestPermissionRationale(permissionsToAsk()[0])) {
+            if (!preferences().getBoolean("refused", false)) {
+                preferences().edit().putBoolean("refused", true).apply();
+            }
+            return ACCESS_DENIED;
+        }
+        return preferences().getBoolean("refused", false) ? ACCESS_BLOCKED : ACCESS_DENIED;
     }
 
     /**
@@ -143,6 +155,7 @@ public final class PhotoLibrary {
                 waitingForAccess.add(requestId);
                 if (waitingForAccess.size() > 1) return;   // the prompt is on the screen
                 preferences().edit().putBoolean("asked", true).apply();
+                askedAt = SystemClock.elapsedRealtime();
                 activity.requestPermissions(permissionsToAsk(), PERMISSION_REQUEST);
             }
         });
@@ -154,6 +167,12 @@ public final class PhotoLibrary {
         // What is held now, not what the arrays say: with chosen photos both
         // media permissions come back refused, and that is not a refusal.
         int access = getAccess();
+        if (access == ACCESS_DENIED && SystemClock.elapsedRealtime() - askedAt < NO_PROMPT_MS
+                && !activity.shouldShowRequestPermissionRationale(permissionsToAsk()[0])) {
+            // No one answers this fast: Android refused without a prompt.
+            preferences().edit().putBoolean("refused", true).apply();
+            access = ACCESS_BLOCKED;
+        }
         List<Integer> waiting = new ArrayList<Integer>(waitingForAccess);
         waitingForAccess.clear();
         for (int requestId : waiting) nativeOnAccess(requestId, access);
