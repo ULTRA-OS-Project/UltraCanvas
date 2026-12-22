@@ -1659,6 +1659,7 @@
   "The clipboard image could not be pasted as {0}": "क्लिपबोर्ड की छवि को {0} के रूप में चिपकाया नहीं जा सका",
   "The clipboard text could not be pasted as {0}": "क्लिपबोर्ड का टेक्स्ट {0} के रूप में चिपकाया नहीं जा सका",
   "The cloud service is limiting requests - wait a moment and try again.": "क्लाउड सेवा अनुरोधों को सीमित कर रही है — कुछ क्षण प्रतीक्षा करें, फिर से प्रयास करें।",
+  "The cloud storage is full - delete files there or get more storage.": "क्लाउड स्टोरेज भर गया है – वहाँ से फ़ाइलें हटाएँ या अधिक स्टोरेज लें।",
   "The document could not be read.": "दस्तावेज़ पढ़ा नहीं जा सका।",
   "The document is damaged: a layer names a missing bitmap": "दस्तावेज़ क्षतिग्रस्त है: एक लेयर ऐसे बिटमैप का उल्लेख करती है जो मौजूद नहीं है",
   "The document is damaged: {0}": "दस्तावेज़ क्षतिग्रस्त है: {0}",

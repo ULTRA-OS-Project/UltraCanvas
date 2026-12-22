@@ -1590,6 +1590,7 @@
   "The clipboard image could not be pasted as {0}": "The clipboard image could not be pasted as {0}",
   "The clipboard text could not be pasted as {0}": "The clipboard text could not be pasted as {0}",
   "The cloud service is limiting requests - wait a moment and try again.": "The cloud service is limiting requests - wait a moment and try again.",
+  "The cloud storage is full - delete files there or get more storage.": "The cloud storage is full - delete files there or get more storage.",
   "The code was not confirmed, or was typed wrongly. Try again.": "The code was not confirmed, or was typed wrongly. Try again.",
   "The colours of this application:": "The colours of this application:",
   "The computer could not be suspended.": "The computer could not be suspended.",

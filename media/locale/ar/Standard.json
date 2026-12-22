@@ -1755,6 +1755,7 @@
   "The clipboard image could not be pasted as {0}": "تعذّر لصق صورة الحافظة باسم {0}",
   "The clipboard text could not be pasted as {0}": "تعذّر لصق نص الحافظة باسم {0}",
   "The cloud service is limiting requests - wait a moment and try again.": "تحدّ الخدمة السحابية من عدد الطلبات — انتظر قليلًا ثم حاول مرة أخرى.",
+  "The cloud storage is full - delete files there or get more storage.": "مساحة التخزين السحابي ممتلئة – احذف ملفات منها أو احصل على مساحة إضافية.",
   "The document could not be read.": "تعذّرت قراءة المستند.",
   "The document is damaged: a layer names a missing bitmap": "المستند تالف: تشير طبقة إلى صورة نقطية مفقودة",
   "The document is damaged: {0}": "المستند تالف: {0}",

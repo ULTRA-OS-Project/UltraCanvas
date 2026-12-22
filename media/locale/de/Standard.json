@@ -1659,6 +1659,7 @@
   "The clipboard image could not be pasted as {0}": "Das Bild aus der Zwischenablage konnte nicht als {0} eingefügt werden",
   "The clipboard text could not be pasted as {0}": "Der Text aus der Zwischenablage konnte nicht als {0} eingefügt werden",
   "The cloud service is limiting requests - wait a moment and try again.": "Der Cloud-Dienst begrenzt die Anfragen – warten Sie einen Moment und versuchen Sie es dann erneut.",
+  "The cloud storage is full - delete files there or get more storage.": "Der Cloud-Speicher ist voll – löschen Sie dort Dateien oder holen Sie sich mehr Speicherplatz.",
   "The document could not be read.": "Das Dokument konnte nicht gelesen werden.",
   "The document is damaged: a layer names a missing bitmap": "Das Dokument ist beschädigt: eine Ebene verweist auf eine fehlende Bitmap",
   "The document is damaged: {0}": "Das Dokument ist beschädigt: {0}",

@@ -5,9 +5,10 @@
 // (upload_session/start → append_v2 → finish), files/download,
 // files/create_folder_v2, sharing/create_shared_link_with_settings (password
 // and expiry on paid plans). Signs in with OAuth2 + PKCE, offline access.
+// Version: 0.5.0 - GetUsage
 // Version: 0.4.0 - ContentFromFile: uploads sent from the file as they go
 // Version: 0.3.0
-// Last Modified: 2026-10-20
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -18,7 +19,7 @@ namespace UltraCloud {
 // Dropbox spells the root as "" and every other path with a leading '/'.
 std::string DropboxPath(const std::string& path);
 
-class DropboxProvider : public OAuthProviderBase {
+class DropboxProvider : public OAuthProviderBase, public IStorageUsageProvider {
 public:
     // Files above this size go through an upload session (Dropbox caps a
     // single files/upload at 150 MB); chunks are multiples of 4 MiB.
@@ -52,6 +53,10 @@ public:
     Result CreateShareLink(const Account& account, const Credentials& credentials,
                            const std::string& remotePath,
                            const ShareLinkOptions& options, ShareLink& out) override;
+    // users/get_space_usage: the person's own space, or the team's when it is
+    // shared and the person has no limit in it.
+    Result GetUsage(const Account& account, const Credentials& credentials,
+                    StorageUsage& out) override;
 
 private:
     // POST an RPC-style call (JSON in, JSON out) to api.dropboxapi.com/2/<endpoint>.

@@ -1635,6 +1635,7 @@
   "The clipboard image could not be pasted as {0}": "無法將剪貼簿影像貼上為 {0}",
   "The clipboard text could not be pasted as {0}": "無法將剪貼簿文字貼上為 {0}",
   "The cloud service is limiting requests - wait a moment and try again.": "雲端服務正在限制要求——請稍候，然後再試一次。",
+  "The cloud storage is full - delete files there or get more storage.": "雲端儲存空間已滿 – 請刪除其中的檔案或取得更多空間。",
   "The document could not be read.": "無法讀取文件。",
   "The document is damaged: a layer names a missing bitmap": "文件已損毀：某個圖層參照了遺失的點陣圖",
   "The document is damaged: {0}": "文件已損毀：{0}",

@@ -1659,6 +1659,7 @@
   "The clipboard image could not be pasted as {0}": "Billedet i udklipsholderen kunne ikke indsættes som {0}",
   "The clipboard text could not be pasted as {0}": "Teksten i udklipsholderen kunne ikke indsættes som {0}",
   "The cloud service is limiting requests - wait a moment and try again.": "Skytjenesten begrænser antallet af forespørgsler – vent et øjeblik, og prøv igen.",
+  "The cloud storage is full - delete files there or get more storage.": "Skylageret er fuldt – slet filer der, eller få mere lagerplads.",
   "The document could not be read.": "Dokumentet kunne ikke læses.",
   "The document is damaged: a layer names a missing bitmap": "Dokumentet er beskadiget: et lag henviser til et manglende bitmap",
   "The document is damaged: {0}": "Dokumentet er beskadiget: {0}",

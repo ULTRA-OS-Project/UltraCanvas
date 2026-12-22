@@ -507,6 +507,7 @@
   "That password is not right.": "Essa senha não está correta.",
   "That program is this one: it is running from the folder being deleted. Close it, then delete the folder from another file manager or from a copy started elsewhere.": "Esse programa é este mesmo: ele está sendo executado a partir da pasta que está sendo excluída. Feche-o e depois exclua a pasta usando outro gerenciador de arquivos ou uma cópia iniciada em outro local.",
   "The cloud service is limiting requests - wait a moment and try again.": "O serviço na nuvem está limitando as solicitações - aguarde um momento e tente novamente.",
+  "The cloud storage is full - delete files there or get more storage.": "O armazenamento na nuvem está cheio - exclua arquivos nele ou obtenha mais espaço.",
   "The file could not be read.": "Não foi possível ler o arquivo.",
   "The file goes to your browser's downloads.": "O arquivo vai para os downloads do navegador.",
   "The file may be locked or in use by another program. Close it there, then try again.": "O arquivo pode estar bloqueado ou em uso por outro programa. Feche-o lá e tente novamente.",

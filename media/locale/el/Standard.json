@@ -1659,6 +1659,7 @@
   "The clipboard image could not be pasted as {0}": "Δεν ήταν δυνατή η επικόλληση της εικόνας του προχείρου ως {0}",
   "The clipboard text could not be pasted as {0}": "Δεν ήταν δυνατή η επικόλληση του κειμένου του προχείρου ως {0}",
   "The cloud service is limiting requests - wait a moment and try again.": "Η υπηρεσία cloud περιορίζει τα αιτήματα – περιμένετε λίγο και δοκιμάστε ξανά.",
+  "The cloud storage is full - delete files there or get more storage.": "Ο χώρος αποθήκευσης στο cloud είναι πλήρης – διαγράψτε αρχεία εκεί ή αποκτήστε περισσότερο χώρο.",
   "The document could not be read.": "Δεν ήταν δυνατή η ανάγνωση του εγγράφου.",
   "The document is damaged: a layer names a missing bitmap": "Το έγγραφο είναι κατεστραμμένο: ένα επίπεδο αναφέρεται σε bitmap που λείπει",
   "The document is damaged: {0}": "Το έγγραφο είναι κατεστραμμένο: {0}",

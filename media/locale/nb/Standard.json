@@ -1659,6 +1659,7 @@
   "The clipboard image could not be pasted as {0}": "Bildet på utklippstavlen kunne ikke limes inn som {0}",
   "The clipboard text could not be pasted as {0}": "Teksten på utklippstavlen kunne ikke limes inn som {0}",
   "The cloud service is limiting requests - wait a moment and try again.": "Skytjenesten begrenser antall forespørsler – vent litt, og prøv igjen.",
+  "The cloud storage is full - delete files there or get more storage.": "Skylagringen er full – slett filer der, eller skaff mer lagringsplass.",
   "The document could not be read.": "Dokumentet kunne ikke leses.",
   "The document is damaged: a layer names a missing bitmap": "Dokumentet er skadet: et lag viser til et punktbilde som mangler",
   "The document is damaged: {0}": "Dokumentet er skadet: {0}",

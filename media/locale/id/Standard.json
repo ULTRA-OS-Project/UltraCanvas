@@ -1635,6 +1635,7 @@
   "The clipboard image could not be pasted as {0}": "Gambar papan klip tidak dapat ditempel sebagai {0}",
   "The clipboard text could not be pasted as {0}": "Teks papan klip tidak dapat ditempel sebagai {0}",
   "The cloud service is limiting requests - wait a moment and try again.": "Layanan cloud sedang membatasi permintaan — tunggu sebentar, lalu coba lagi.",
+  "The cloud storage is full - delete files there or get more storage.": "Penyimpanan cloud penuh – hapus file di sana atau dapatkan lebih banyak penyimpanan.",
   "The document could not be read.": "Dokumen tidak dapat dibaca.",
   "The document is damaged: a layer names a missing bitmap": "Dokumen rusak: sebuah lapisan merujuk ke bitmap yang tidak ada",
   "The document is damaged: {0}": "Dokumen rusak: {0}",

@@ -2,10 +2,11 @@
 // The provider interface every cloud storage backend implements, and the
 // process-wide provider registry. Providers are stateless: every call gets
 // the account and the resolved credentials.
+// Version: 0.5.0 - IStorageUsageProvider: how much an account holds and may hold
 // Version: 0.4.0 - SetThreadDownloadContinues / DownloadContinues: a download that
 //                  continues a partial copy
 // Version: 0.3.0 - SetThreadSignInCancel / SignInCancelled
-// Last Modified: 2026-10-20
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -91,6 +92,20 @@ public:
         (void)account; (void)credentials; (void)username; (void)displayName;
         return Result::Error(ResultCode::Unsupported, "no account info");
     }
+};
+
+// ---- How full an account is ---------------------------------------------------
+// A provider whose service tells how much an account holds and how much it may
+// implements this beside ICloudProvider; CloudService::GetUsage finds it there
+// and answers Unsupported for a provider without it. An interface of its own
+// rather than a call on ICloudProvider, so provider plug-ins built against that
+// keep working.
+class IStorageUsageProvider {
+public:
+    virtual ~IStorageUsageProvider() = default;
+    // Unsupported when this account's server says neither.
+    virtual Result GetUsage(const Account& account, const Credentials& credentials,
+                            StorageUsage& out) = 0;
 };
 
 // ---- Calling a sign-in off ---------------------------------------------------

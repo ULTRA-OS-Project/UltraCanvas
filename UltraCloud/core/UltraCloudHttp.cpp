@@ -1,4 +1,5 @@
 // UltraCloud/core/UltraCloudHttp.cpp
+// Version: 0.9.0 - an upload the account has no room for is StorageFull
 // Version: 0.8.0 - DownloadToFile hands back the answer's headers (`answered`)
 // Version: 0.7.0 - DownloadToFile continues a partial copy (SetThreadDownloadContinues)
 // Version: 0.6.0 - DownloadToFile: a download is written to disk as it arrives
@@ -6,7 +7,7 @@
 //                  not a network failure
 // Version: 0.4.0 - a throttled request is sent again after the wait the
 //                  service asks for (RateLimitPolicy)
-// Last Modified: 2026-10-20
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudHttp.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -75,6 +76,15 @@ bool IsThrottled(int status, const std::string& retryAfter, const std::string& r
     if (status == 403 && (reason.rfind("rateLimitExceeded", 0) == 0 ||
                           reason.rfind("userRateLimitExceeded", 0) == 0))
         return true;
+    return false;
+}
+
+// Whether the account has no room left: 507 (RFC 4918 - Nextcloud, WebDAV,
+// OneDrive), Dropbox's 409 and Google Drive's 403 with that reason.
+bool IsStorageFull(int status, const std::string& reason) {
+    if (status == 507) return true;
+    if (status == 409) return reason.find("insufficient_space") != std::string::npos;
+    if (status == 403) return reason.rfind("storageQuotaExceeded", 0) == 0;
     return false;
 }
 
@@ -361,6 +371,9 @@ Result HttpProviderBase::FromHttp(const UltraNetResult& net, const UltraNetRespo
                           what + ": the service is limiting requests - " + WaitText(retryAfter) +
                                   " (" + statusText() + ")",
                           status);
+    } else if (IsStorageFull(status, reason)) {
+        r = Result::Error(ResultCode::StorageFull,
+                          what + ": the storage is full (" + statusText() + ")", status);
     } else if (status == 401) {
         r = Result::Error(ResultCode::AuthFailed, what + ": sign-in rejected (" + statusText() + ")",
                           status);

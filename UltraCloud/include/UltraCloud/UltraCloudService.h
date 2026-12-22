@@ -1,10 +1,11 @@
 // UltraCloud/include/UltraCloud/UltraCloudService.h
 // The app-facing facade: accounts + secrets + providers behind one object.
 // "Share this file through my default cloud account" is one call.
+// Version: 0.8.0 - GetUsage: how much an account holds and how much it may
 // Version: 0.7.0 - uploads to FTP / SFTP by way of a part name; what an
 //                  unfinished one left is removed by the next call
 // Version: 0.6.0 - TransfersInProgress: the uploads and downloads under way
-// Last Modified: 2026-10-17
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -72,6 +73,11 @@ public:
     // server did not answer is asked again straight after a later call that
     // got through; a listing then leaves out what was removed.
     Result List(const std::string& accountId, const std::string& path, std::vector<Entry>& out);
+    // How much the account holds and how much it may, asked of the service each
+    // time. Unsupported when the provider has no way to ask (FTP, SFTP) or the
+    // server does not say. An upload the account has no room for ends as
+    // ResultCode::StorageFull - the moment to offer more storage.
+    Result GetUsage(const std::string& accountId, StorageUsage& out);
     // ---- Changing what is there ---------------------------------------------
     // Forwarded to the provider, which answers Unsupported unless it can do
     // it (ProviderCapabilities::modify). `isDirectory` is what the caller

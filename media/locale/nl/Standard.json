@@ -1659,6 +1659,7 @@
   "The clipboard image could not be pasted as {0}": "De afbeelding op het klembord kon niet worden geplakt als {0}",
   "The clipboard text could not be pasted as {0}": "De tekst op het klembord kon niet worden geplakt als {0}",
   "The cloud service is limiting requests - wait a moment and try again.": "De clouddienst beperkt het aantal verzoeken – wacht even en probeer het opnieuw.",
+  "The cloud storage is full - delete files there or get more storage.": "De cloudopslag is vol – verwijder daar bestanden of neem meer opslagruimte.",
   "The document could not be read.": "Het document kon niet worden gelezen.",
   "The document is damaged: a layer names a missing bitmap": "Het document is beschadigd: een laag verwijst naar een ontbrekende bitmap",
   "The document is damaged: {0}": "Het document is beschadigd: {0}",
