@@ -11871,7 +11871,7 @@ Like the slideshow it paints all tiles, captions, badges and action buttons
 directly in `Render()` — there are no child UI elements — so a large album stays
 cheap and the whole look can be swapped by a single enum.
 
-**Version:** 1.11.0
+**Version:** 1.14.0
 **Header:** `include/UltraCanvasAlbum.h`
 **Source:** `core/UltraCanvasAlbum.cpp`
 **Namespace:** `UltraCanvas`
@@ -12240,6 +12240,16 @@ std::function<void(const std::vector<size_t>&)> onSelectionChanged;
   album->ReleaseDrag();
   ```
 - **Mouse wheel** → scroll (vertical for grids, horizontal for the filmstrip).
+- **Finger drag** (a touch screen) → scroll, the content following the
+  finger along the album's own axis (down for the grids, across for the
+  filmstrip); a fast release flings it on, and a press stops the fling. A
+  drag that starts on the album's scrollbar moves the thumb instead, and in
+  the edit modes a drag that starts on a tile reorders it, as a mouse's drag
+  does. A tap still clicks. The album answers the application's finger-drag
+  scrolling itself (`CanScrollByTouch`, `ScrollByTouch`, `ClaimsTouchDrag`),
+  because it keeps its own scroll position rather than a container's
+  scrollbars; `GetScrollPosition()` reads that position (x for the
+  filmstrip, y for the other layouts).
 
 ## Demo
 

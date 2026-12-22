@@ -98,6 +98,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetActions` | `const std::vector<AlbumAction>& GetActions() const` |  |
 | `GetSelectedIndices` | `const std::vector<size_t>& GetSelectedIndices() const` |  |
 | `IsSelected` | `bool IsSelected(size_t index) const` |  |
+| `CanScrollByTouch` | `bool CanScrollByTouch(int dx, int dy) const override` | The album keeps its own scroll position, so it answers the application's finger-drag scrolling itself: a drag along its scrolling axis (down for the grids, across for the Filmstrip) moves the content with the finger, and a fast release flings it on. A drag that starts on the album's scrollbar is the bar's, and in the … |
+| `GetScrollPosition` | `Point2Di GetScrollPosition() const` | How far the content is scrolled, in pixels: x for the Filmstrip, y for the other layouts. |
 
 ## Other methods
 
@@ -108,6 +110,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The theme's colours over the album's own layout: the panel and raised surfaces, hairlines, ink, the accent |
+| `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |
 
 ## Option types in this header
 
