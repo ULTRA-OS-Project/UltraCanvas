@@ -507,10 +507,14 @@ void ComposeView::SetFormatted(bool formatted, bool ask) {
     if (formatted == formatted_) { ShowMode(); return; }
 
     if (formatted) {
+        // Another way to write the same message is no change to it. What is
+        // formatted from here on is one.
+        const bool untouched = !HasUnsavedChanges();
         // The text as it is, "> " quotes as quote bars; written on at the top.
         rich_->SetDocument(PlainBodyToRichDocument(body_->GetText()));
         rich_->GetEditor().SetCaret(RichDocPosition(0, 0));
         formatted_ = true;
+        if (untouched) MarkSaved();
         ShowMode();
         rich_->SetFocus(true);
         return;

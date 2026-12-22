@@ -5,7 +5,7 @@
 //     Escape goes back to writing, and a draft that could not be kept leaves
 //     the window open;
 //   * a window nothing was written in, or whose message was sent, closes
-//     without the question;
+//     without the question; so does one only switched to Formatted;
 //   * misspelled words are marked in the plain and in the formatted editor,
 //     but not in the text a reply quotes;
 //   * the Spelling menu turns checking off and on for every compose window.
@@ -20,6 +20,7 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
@@ -278,6 +279,25 @@ int main() {
         c->view->CloseWithoutAsking();
         PumpUntil(app, [&]() { return c->closed; });
         TEST("a sent message's window closes without a question", c->closed && !QuestionOpen());
+    }
+
+    {
+        // A draft opened again and only looked at in the other editor.
+        auto c = Open(Message("Hello Bob,\n\nsee you at noon.\n\n> When?\n"));
+        auto* mode = c->Find<UltraCanvasSegmentedControl>("cMode");
+        auto* rich = c->Find<UltraCanvasRichTextEdit>("cRich");
+        TEST("the compose window has its Plain text | Formatted switch", mode && rich);
+        if (mode && rich) {
+            mode->SetSelectedIndex(1);
+            PumpUntil(app, [&]() { return rich->IsVisible(); });
+            TEST("switching to Formatted is no unsaved change",
+                 rich->IsVisible() && !c->view->HasUnsavedChanges());
+            rich->SelectAll();
+            rich->ToggleBold();
+            TEST("formatting the text is one", c->view->HasUnsavedChanges());
+        }
+        c->view->CloseWithoutAsking();
+        PumpUntil(app, [&]() { return c->closed; });
     }
 
     // ----- spelling -----
