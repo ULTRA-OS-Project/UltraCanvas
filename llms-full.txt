@@ -2206,6 +2206,13 @@ engine; these classes hold the pixels being edited and hand them to it.
   `SetAntialias`, and text outlines `AppendTextPath` /
   `AppendTextLayoutPath`. Base-class defaults keep other backends valid;
   the Cairo backend implements all of it. Tested by `RenderContextTest`.
+- **UltraCanvasEditMenu** (`UltraCanvasEditMenu.h`) — Cut, Copy, Paste and
+  Select All where a text element is right-clicked or a finger rests on it:
+  `ShowEditMenu` (the platform's own menu through
+  `UltraCanvasApplicationBase::ShowEditMenuNative` - Apple's on iOS - else an
+  `UltraCanvasMenu`), `GetEditCommands` (what the element can do now, read from
+  its `IAccessibleText`) and `SendEditCommand` (does it, as its key). Used by
+  `UltraCanvasTextInput` and `UltraCanvasTextArea`.
 - **UltraCanvasAccessibility** (`UltraCanvasAccessibility.h`) — the
   platform-neutral accessibility layer: `AccessibleRole`,
   `IAccessibleText` (text, caret, selection, character bounds, attributes,
@@ -52803,7 +52810,8 @@ view: the row is selected and clicked as before.
 With a finger (`event.fromTouch`) a drag still scrolls the list: the
 application takes it over, and the release it sends then lands far outside
 the cell, so a link under the finger does not open. A drag that should
-select instead is claimed with `claimsTouchDragInCell`.
+select instead is claimed with `claimsTouchDragInCell`; a finger that rests
+there before it drags still selects, and opens no context menu.
 
 ```cpp
 struct LinkedText {
@@ -87490,6 +87498,20 @@ void PasteClipboard();
 ```
 Pastes clipboard content at cursor position.
 
+#### The edit menu
+```cpp
+bool ShowEditContextMenu(const UCEvent& event);
+void SetEditContextMenu(bool enabled);
+bool GetEditContextMenu() const;
+```
+A right-click on an editable area, or a finger resting on it, opens a menu with
+**Cut**, **Copy**, **Paste** and **Select All** - on iOS Apple's own. It opens
+only when neither `onContextMenu` nor the spell checker took the click, so a
+host with a menu of its own keeps it. Each entry reaches the area as the key it
+stands for, so `onBeforeKeyDown` sees the menu's Paste as it sees Ctrl+V.
+`SetEditContextMenu(false)` turns it off. A read-only area has the Copy / Select
+All menu instead (`SetReadOnlyContextMenu`).
+
 ### Undo and Redo
 
 ```cpp
@@ -87913,6 +87935,8 @@ The text area handles the following events:
 - **Double-click**: Select word
 - **Triple-click**: Select line
 - **Drag**: Text selection
+- **Right-click, or a finger resting on the text**: the edit menu
+- **Tap on the selection**: Drops it and puts the caret there, when the finger lifts
 - **Wheel**: Vertical scrolling (3 lines per notch)
 
 ### Input Method Composition
@@ -89171,6 +89195,18 @@ void Cut();
 void Paste();
 ```
 
+A right-click on the field, or a finger resting on it, opens a menu with
+**Cut**, **Copy**, **Paste** and **Select All**; an entry that cannot do
+anything now is dimmed. On the selected text the selection stays; elsewhere the
+caret goes there first, so Paste lands where the press was. A read-only field
+offers no Cut or Paste, a password field no Cut or Copy. On iOS the menu is
+Apple's own. Turn it off where the program has a menu of its own:
+
+```cpp
+textInput->SetEditContextMenu(false);   // a right-click is a click, as before
+bool on = textInput->GetEditContextMenu();
+```
+
 `TextInputStyle::selectionColor` is painted as a band **behind** the selected
 characters, so a translucent selection colour tints the background without
 washing the text out.
@@ -89219,6 +89255,8 @@ The control handles various keyboard inputs:
 - **Click**: Position cursor
 - **Shift+Click**: Extend the selection to the click
 - **Drag**: Select text range (keeps selecting while the pointer is outside the field)
+- **Right-click, or a finger resting on the field**: the edit menu (see *Clipboard*)
+- **Tap on the selection**: Drops it and puts the caret there, when the finger lifts
 - **Click on the clear button / eye button**: Empty the field / toggle the password mask
 
 ### Input Method Composition
@@ -99066,6 +99104,31 @@ shows the player in place of a frame surface of its own gives it the same
 inset and fit, and the picture stays put. `showSafeArea` draws a dashed
 title-safe guide over the picture, `safeAreaInset` (5 % by default) of its
 width and height in from each edge, in `safeAreaColor`.
+
+**Full screen.** With `VideoPlayerStyle::showFullScreenButton` the bar ends
+in a full-screen button, and a double click on the picture does the same.
+The player does not take the screen itself: it calls `onFullScreenRequested`,
+and the host gives it the room - lays it over its window and makes that full
+screen - and says so with `SetFullScreen`. From then on the button leads
+back, and the player, given the focus, takes the keys: Escape and F11 ask to
+leave, Space plays and pauses, Left and Right go 5 seconds back and on. The
+callback comes from within the player's own event, so a host that moves the
+player to another container does it once that is over:
+
+```cpp
+auto video = CreateVideoPlayer("video", 10, 10, 640, 400);
+VideoPlayerStyle withButton = video->GetStyle();
+withButton.showFullScreenButton = true;
+video->SetStyle(withButton);
+video->onFullScreenRequested = [video](bool on) {
+    UltraCanvasApplicationBase::GetCurrent()->PostToUIThread([video, on]() {
+        if (auto* window = video->GetWindow()) window->SetFullscreen(on);
+        // ... and the player over everything else in it, or back in its place
+        video->SetFullScreen(on);
+        video->SetFocus(on);
+    });
+};
+```
 
 `UltraCanvasVideoRecorderElement` — live camera preview with a REC/stop button,
 elapsed-time readout, blinking record indicator, and a camera picker popup.
@@ -115095,6 +115158,30 @@ UltraIMResult r = UltraIM_DeleteMessage("direct", message.conversationId, messag
 | Telegram | any message | the sender (Telegram has the last word and may refuse) |
 | Mastodon | not available | the sender, any time |
 
+**Reacting to a message.** A message's `reactions` are the emoji people chose
+and how many each; `ownReactions` are those of this account among them.
+Where a provider has the `Reactions` capability - Telegram, so far; the
+others only show reactions - `UltraIM_SetReaction` gives one or takes it
+back, and `UltraIM_FetchReactionChoices` lists the emoji that message can be
+given, the most used first:
+
+```cpp
+const bool given = std::find(message.ownReactions.begin(), message.ownReactions.end(), emoji) != message.ownReactions.end();
+UltraIM_SetReaction("telegram", message.conversationId, message.messageId, emoji, !given,
+                    [](const UltraIMResult& result) {
+    if (!result) { /* result.message says why */ }
+});
+UltraIM_FetchReactionChoices("telegram", message.conversationId, message.messageId,
+                             [](const UltraIMResult& result, const std::vector<std::string>& emoji) {
+    if (!result) return;                                // PermissionDenied: this account may not react here
+    // offer them; none at all: the chat takes no reactions
+});
+```
+
+The new counts come as a `MessageUpdate` event, as when somebody else reacts.
+A messenger that allows one reaction per person puts a new one in place of
+the last by itself.
+
 **Searching the history.** `UltraIM_SearchMessages(provider, search, cb)`
 finds messages by their words, or everything of one kind - the
 *Media / Files / Links* tabs of a conversation - for a provider with the
@@ -115333,8 +115420,9 @@ without loading anything. Modules are loaded **on demand**:
   `pluginDirectory`, loaded or not (to offer them);
 - `UltraIM_HasProvider(id)` - whether that provider is registered (compiled
   in or loaded), asking it nothing; `UltraIM_GetProviderInfo` asks the
-  provider everything, its kept sign-in (`hasStoredSession`, read from its
-  vault) too, so a list of networks built at a click uses this and
+  provider everything, its kept sign-in (`hasStoredSession`) too - for which
+  the provider's vault is opened the first time, about 70 ms, and not again
+  until its file changes (`UltraVault::DeviceKeyVault::Holds`) -, so a list of networks built at a click uses this and
   `UltraIM_GetConnectionState` instead;
 - `UltraIM_LoadProvider(id)` - that one module, when its network is asked
   for (a button, a sign-in); `ProviderNotFound` when there is none;
@@ -115689,8 +115777,12 @@ own client library, through its JSON interface (`td_create_client_id` /
 `td_send` / `td_receive` / `td_execute`). **TDLib is loaded at run time, not linked** (`TdJson.h`): the
 provider builds on every platform but WebAssembly (which loads no native
 library) and works wherever a libtdjson is found - the
-`tdlib/` folder next to the provider modules, `ULTRAIM_TDJSON_PATH`, or the
-system's `libtdjson.so` / `.dylib` / `tdjson.dll` (TDLib 1.7 or later). The
+`tdlib/` folder next to the provider modules, or the
+system's `libtdjson.so` / `.dylib` / `tdjson.dll` (TDLib 1.7 or later).
+`ULTRAIM_TDJSON_PATH` names one to use instead of those: where it is set, no
+other is tried, and one that does not load fails the sign-in with
+`PluginError` - so a run pointed at a stand-in never reaches Telegram
+through the bundled library. The
 one in `tdlib/` is put there by the build: `cmake/UltraCanvasTdlib.cmake`
 fetches TDLib 1.8.69 prebuilt at configure time (the `tdjson` wheel on PyPI,
 pinned by SHA-256; Linux x86_64 and aarch64, macOS arm64, Windows x64 - on
@@ -115804,8 +115896,18 @@ process.
   the paid one (Telegram Stars) as ⭐ and first, then the most chosen. A
   Premium custom emoji has no character to name it and is left out.
   `updateMessageInteractionInfo` brings a `MessageUpdate` when they change
-  (not when only the views or replies do). Reacting from here is not
-  possible yet.
+  (not when only the views or replies do); the ones this account gave
+  (`is_chosen`) are in `ownReactions`.
+- **Reacting** (`SetReaction`, the `Reactions` capability):
+  `addMessageReaction` and `removeMessageReaction`. Telegram allows one
+  reaction per message without Premium, so a new one takes the place of the
+  last. TDLib changes the message at once and again if Telegram refuses; a
+  message further back than the 300 a chat keeps in memory is read again
+  (`getMessage`) for its `MessageUpdate`. The paid star is answered with
+  `PermissionDenied` and never sent: it costs Telegram Stars and cannot be
+  taken back. `FetchReactionChoices` lists `getMessageAvailableReactions`:
+  its top, recent and popular emoji, each once, without the custom ones and
+  those that take Premium.
 - **Search:** one chat at a time, by Telegram's own search
   (`searchChatMessages`, with its filters for photos, videos, documents and
   links): the whole history, without downloading it, and matched as
@@ -119617,7 +119719,7 @@ vault.Lock();                                       // wipes the derived key
 | Taking turns | `Use(function)`, `UseWithPassphrase(passphrase, function)` - opens this vault's file, runs the function, closes it again, under the lock every `DeviceKeyVault` in the process shares. The process has **one** open UltraVault store, so two vaults in one program (two messenger providers, say) take turns in it; a vault unlocked directly keeps working too - it re-opens its own file before each read or write when another vault took the store meanwhile (see below) |
 | Unlocking | `TryAutoUnlock()`, `Unlock(passphrase) -> UnlockStatus`, `GetLastUnlockStatus()` (why the last attempt left it closed), `DescribeUnlockStatus(status)` (that, in words), `PersistDeviceKey(passphrase)`, `IsUnlocked()`, `Lock()`, `Exists()`, `VaultPath()` |
 | A Primary Password | `NeedsPassphrase()` (a vault without a device key: it opens only with its passphrase), `ChangePassphrase(current, new, keepAsDeviceKey)`, `NewDeviceKey()`, `ForgetDeviceKey()` - see below |
-| Secrets | `Store(account, secret)`, `Retrieve(account, out)`, `Has(account)`, `Remove(account)`, `KeyFor(account)` |
+| Secrets | `Store(account, secret)`, `Retrieve(account, out)`, `Has(account)`, `Holds(account)` (whether there is one, without opening the file each time - see below), `Remove(account)`, `KeyFor(account)` |
 | OAuth2 token sets | `StoreOAuthTokens`, `RetrieveOAuthTokens`, `HasOAuthTokens`, `RemoveOAuthTokens`, `MethodFor(account) -> SignInMethod` |
 
 `UnlockStatus` tells a wrong master password (`WrongPassphrase` — also what a
@@ -119666,6 +119768,24 @@ key is written beside the old one first (`device.key.next`, which
 opens it is on disk. A device key left by an interrupted change to a Primary
 Password no longer opens the file; the application asks for the passphrase
 and, once it works, calls `ForgetDeviceKey()`.
+
+**Is there a secret?** Opening a vault derives its key, which is slow on
+purpose (Argon2id: about a tenth of a second and 64 MB), so a question asked
+at every event - "is somebody signed in here?" - must not open it. It is put
+to `Holds(account)`, on a vault that may well be closed:
+
+<!-- doc-check: UltraVault::DeviceKeyVault vault; -->
+```cpp
+if (vault.Holds("session")) { /* sign in with what is stored */ }
+```
+
+It opens the file (as `Use()` does) the first time, and again only once the
+file or its device key has changed; between, the answer comes from memory and
+waits for no other vault. Only the yes or no is remembered, for the accounts
+asked for, never a secret, and every `Store` and `Remove` in the process keeps
+it right. A vault with no file yet holds nothing, and asking makes none.
+Behind a Primary Password the file cannot be opened for the question: ask
+`NeedsPassphrase()` first.
 
 UltraVault itself is one store per process, so several `DeviceKeyVault`s
 in one program - ChatCube's three messenger providers, each with its own

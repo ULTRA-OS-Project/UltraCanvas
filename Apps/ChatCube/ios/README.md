@@ -34,7 +34,8 @@ diagnostic text.
 | Where the identity and chats are | the user's data folder | the app's container (`Library/`, which the framework's `XDG_*` folders point into) |
 | Layout | side by side, one column on a narrow window | iPad: side by side, in landscape and portrait (all four orientations, so it takes part in Split View). A Split View or Slide Over window narrower than 640 logical pixels gets the narrow-window column the desktop has |
 | iPhone | - | the phone layout: the pages and the chat take turns, menus open as sheets from the bottom (see *On an iPhone* below) |
-| Press and hold | - | opens what a right click opens: a message's or a chat's menu |
+| Press and hold | - | opens what a right click opens: a message's or a chat's menu; on a text field iOS's own menu with Cut, Copy, Paste and Select All |
+| Part of a message copied | a drag across its words, Ctrl+C | press and hold the message, *Select text*, drag across the words, *Copy* |
 
 ## On an iPhone
 

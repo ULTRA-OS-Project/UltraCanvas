@@ -745,7 +745,8 @@ view: the row is selected and clicked as before.
 With a finger (`event.fromTouch`) a drag still scrolls the list: the
 application takes it over, and the release it sends then lands far outside
 the cell, so a link under the finger does not open. A drag that should
-select instead is claimed with `claimsTouchDragInCell`.
+select instead is claimed with `claimsTouchDragInCell`; a finger that rests
+there before it drags still selects, and opens no context menu.
 
 ```cpp
 struct LinkedText {

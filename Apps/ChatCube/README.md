@@ -383,12 +383,16 @@ instead.
    one of yours that cannot be edited - selects the word under it (letters
    and digits of any script, an apostrophe inside a word included; on a
    punctuation mark that mark alone); on one of your own it opens the
-   message to edit, and on a link it opens the link once. On a phone a
-   finger's drag scrolls the chat, so press and hold the message and choose
+   message to edit, and on a link it opens the link once. On a phone or a
+   tablet a finger's drag scrolls the chat, so press and hold the message and choose
    **Select text**: its words are all selected, a drag across them chooses
    fewer, and in the field's place a bar offers **Select all**, **Copy** and
    × (done). A double tap on someone else's words starts *Select text* with
    the word under the finger chosen.
+
+   In the message field, and in every other text field, a right click or a
+   finger resting on it offers **Cut**, **Copy**, **Paste** and **Select
+   All** (on an iPhone or iPad in iOS's own menu); a double tap selects a word.
 
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at

@@ -18,6 +18,8 @@
 // resources are the bundle's share/ (core/UltraCanvasConfig.cpp's
 // exeDir + "/share/"), so path-based resource, settings and font code works
 // unchanged. See Docs/UltraCanvas/iOSPortInvestigation.md 3.2 (option A).
+// Version: 1.8.0 - Apple's edit menu (UIEditMenuInteraction) and the standard edit actions; Command with X, C, V
+//                  or A goes to the text system while a field is edited
 // Version: 1.7.0 - resizable on iPad (no UIRequiresFullScreen): the scene's smallest size is the smallest iPhone's
 // Version: 1.6.1 - a size change reaches every window, not only the one on screen
 // Version: 1.6.0 - autocorrection: the focused text before the caret is the keyboard's document; field kinds pick the keyboard
@@ -27,7 +29,7 @@
 // Version: 1.2.0 - the UIScene lifecycle: a scene delegate owns the window and the foreground events
 // Version: 1.1.0 - the view takes the software keyboard (UIKeyInput) and hardware keys
 // Version: 1.0.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -181,11 +183,14 @@ namespace {
 // followed it. The field's kind picks the keyboard (an email address, a
 // number, a phone number) and whether it corrects; a password field shows
 // no text and corrects nothing.
-@interface UltraCanvasiOSView : UIView <UITextInput, UIPointerInteractionDelegate>
+@interface UltraCanvasiOSView : UIView <UITextInput, UIPointerInteractionDelegate, UIEditMenuInteractionDelegate>
 @property (nonatomic) BOOL wantsKeyboard;
 // The pointer's shape over the view, an UCMouseCursor (SetiOSPointerCursor).
 @property (nonatomic) int pointerCursor;
 @property (nonatomic, strong) UIPointerInteraction* pointerInteraction;
+// Apple's edit menu, shown when the application asks (PresentiOSEditMenu).
+@property (nonatomic, strong) UIEditMenuInteraction* editMenu;
+- (BOOL)presentEditMenu;
 // The layer the window's frames are shown in: the view less the safe area
 // and the keyboard (contentFrame). The view's own background fills the rest.
 @property (nonatomic, readonly) CALayer* contentLayer;
@@ -265,6 +270,8 @@ namespace {
         self.pointerCursor = static_cast<int>(UltraCanvas::UCMouseCursor::Default);
         self.pointerInteraction = [[UIPointerInteraction alloc] initWithDelegate:self];
         [self addInteraction:self.pointerInteraction];
+        self.editMenu = [[UIEditMenuInteraction alloc] initWithDelegate:self];
+        [self addInteraction:self.editMenu];
 
         // The frames go into a layer of their own, inside the safe area -
         // clear of the status bar, the notch or Dynamic Island, the home
@@ -692,13 +699,83 @@ namespace {
     [self.inputDelegate selectionDidChange:self];
 }
 
+// ===== The edit menu =====
+// The framework says when: a finger resting on a field, or a secondary click
+// on it, reaches the field as a right press, and its menu here is Apple's
+// (UltraCanvasiOSApplication::ShowEditMenuNative). UIKit fills it with the
+// standard edit actions below that canPerformAction: allows, and choosing its
+// Paste is the user's consent to read the pasteboard.
+
+static NSString* const kEditMenuIdentifier = @"UltraCanvasEditMenu";
+
+- (CGRect)editMenuTarget {
+    auto* app = App();
+    if (!app) return CGRectZero;
+    const UltraCanvas::Rect2Df target = app->EditMenuTargetInWindow();
+    const CGPoint origin = _content.frame.origin;
+    return CGRectMake(origin.x + target.x, origin.y + target.y,
+                      std::max(1.0f, target.width), std::max(1.0f, target.height));
+}
+
+- (BOOL)presentEditMenu {
+    if (!self.isFirstResponder || !self.window) return NO;
+    const CGRect target = [self editMenuTarget];
+    [self.editMenu presentEditMenuWithConfiguration:
+            [UIEditMenuConfiguration configurationWithIdentifier:kEditMenuIdentifier
+                                                     sourcePoint:CGPointMake(CGRectGetMidX(target),
+                                                                             CGRectGetMinY(target))]];
+    return YES;
+}
+
+- (CGRect)editMenuInteraction:(UIEditMenuInteraction*)interaction
+   targetRectForConfiguration:(UIEditMenuConfiguration*)configuration {
+    return [self editMenuTarget];
+}
+
+// The interaction also answers a secondary click anywhere in the view by
+// itself; there the element under the pointer opens its own menu, so only
+// the menu asked for above has entries.
+- (UIMenu*)editMenuInteraction:(UIEditMenuInteraction*)interaction
+          menuForConfiguration:(UIEditMenuConfiguration*)configuration
+              suggestedActions:(NSArray<UIMenuElement*>*)suggestedActions {
+    const bool asked = [(NSObject*)configuration.identifier isEqual:kEditMenuIdentifier];
+    return [UIMenu menuWithChildren:(asked ? suggestedActions : @[])];
+}
+
+- (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
+    using UltraCanvas::UCKeys;
+    const UCKeys key = action == @selector(cut:)       ? UCKeys::X
+                     : action == @selector(copy:)      ? UCKeys::C
+                     : action == @selector(paste:)     ? UCKeys::V
+                     : action == @selector(selectAll:) ? UCKeys::A
+                                                       : UCKeys::Unknown;
+    if (key == UCKeys::Unknown) return [super canPerformAction:action withSender:sender];
+    // Not inside a composition: its text is the input method's still.
+    auto* app = App();
+    return app && self.wantsKeyboard && _marked.length == 0 && app->CanRunEditCommand(key);
+}
+
+- (void)runEditCommand:(UltraCanvas::UCKeys)key {
+    if (auto* app = App()) {
+        app->RunEditCommand(key);
+        app->WakeUpEventLoopFromView();
+    }
+}
+
+- (void)cut:(id)sender       { [self runEditCommand:UltraCanvas::UCKeys::X]; }
+- (void)copy:(id)sender      { [self runEditCommand:UltraCanvas::UCKeys::C]; }
+- (void)paste:(id)sender     { [self runEditCommand:UltraCanvas::UCKeys::V]; }
+- (void)selectAll:(id)sender { [self runEditCommand:UltraCanvas::UCKeys::A]; }
+
 // ===== A hardware keyboard =====
 // Outside text editing every press is the framework's: a key event with the
 // key's own text. While a widget edits text, a press that types (no Control
 // or Command), Return and Backspace go to the text system instead (super),
 // which hands them back as insertText: / deleteBackward / marked text - so an
 // input method composes from a hardware keyboard too, and nothing types
-// twice. Arrows, Escape, Tab, function keys and shortcuts stay key events.
+// twice. So do Command with X, C, V and A, which the system turns into the
+// standard edit actions above. Arrows, Escape, Tab, function keys and the
+// other shortcuts stay key events.
 
 - (BOOL)deliverPresses:(NSSet<UIPress*>*)presses down:(BOOL)down {
     auto* app = App();
@@ -724,6 +801,12 @@ namespace {
             (!text.empty() || ucKey == UltraCanvas::UCKeys::Return ||
              ucKey == UltraCanvas::UCKeys::Backspace)) {
             continue;   // the text system's (see above)
+        }
+        if (self.wantsKeyboard && meta && !ctrl && (flags & UIKeyModifierAlternate) == 0 &&
+            (flags & UIKeyModifierShift) == 0 &&
+            (ucKey == UltraCanvas::UCKeys::X || ucKey == UltraCanvas::UCKeys::C ||
+             ucKey == UltraCanvas::UCKeys::V || ucKey == UltraCanvas::UCKeys::A)) {
+            continue;   // the standard edit actions'
         }
         if (app) {
             app->HandleKey(down, ucKey, static_cast<int>(key.keyCode),
@@ -1024,6 +1107,16 @@ namespace UltraCanvas {
         [view refreshContext];
     }
 
+    bool PresentiOSEditMenu() {
+        UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
+        return view && [view presentEditMenu];
+    }
+
+    void MoveiOSEditMenu() {
+        UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
+        [view.editMenu updateVisibleMenuPositionAnimated:NO];
+    }
+
     void SetiOSKeyboardWanted(bool wanted) {
         UltraCanvasiOSView* view = (__bridge UltraCanvasiOSView*)GetiOSRootView();
         if (!view) return;
@@ -1040,6 +1133,7 @@ namespace UltraCanvas {
             // A composition still open when editing stops is kept as typed,
             // before the widget loses the caret it would go to.
             [view unmarkText];
+            [view.editMenu dismissMenu];
             [view resignFirstResponder];
         }
     }

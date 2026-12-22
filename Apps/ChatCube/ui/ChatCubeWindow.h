@@ -129,6 +129,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.48 - ShowMessageMenu knows a finger's press from a mouse's (Select text on an iPad)
 // Version: 0.3.47 - a video in the chat in a pane of its own under the messages, two thirds of the height, with a
 //                   bar to drag, and over the whole screen (SetVideoFullScreen)
 // Version: 0.3.46 - reacting to a message: CanReact, ToggleReaction, OpenReactionPicker
@@ -847,8 +848,9 @@ private:
     // A right click on a message: its file opened or saved to a place of
     // the user's choosing, and the message deleted - for oneself, for
     // everyone - as far as its messenger's rules allow now
-    // (UltraIM_GetDeleteChoices).
-    void ShowMessageMenu(int row, int windowX, int windowY);
+    // (UltraIM_GetDeleteChoices). `byFinger`: opened by a press and hold,
+    // which offers Select text in every layout.
+    void ShowMessageMenu(int row, int windowX, int windowY, bool byFinger);
 
     // ---- a message's words: its links, and part of it selected ----------
     // A press on a message's words (the list's onCellPressed): a mouse
