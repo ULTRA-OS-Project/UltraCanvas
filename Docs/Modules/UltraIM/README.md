@@ -95,6 +95,29 @@ UltraIM_AddGroupMembers("direct", groupId, {"3f2a9c01..."},
 UltraIM_LeaveConversation("direct", groupId, [](const UltraIMResult&) {});
 ```
 
+Contact requests: on a network where whoever is new asks first
+(`UltraIMProviderInfo::contactRequests` - ChatCube Direct), a conversation
+with someone the user has not let in has `isRequest` set. Show it as one -
+who asks, *Accept*, *Delete*, *Block* - and offer no field to write in: the
+provider refuses a message, a reaction or a call there (`PermissionDenied`),
+and sends the other side nothing, not even that the message was read.
+
+```cpp
+UltraIM_AcceptRequest("direct", conversationId, onResult);      // a chat, or the invitation to a group
+UltraIM_BlockContact("direct", contactId, onResult);            // the chat goes, nothing of theirs arrives
+UltraIM_FetchBlockedContacts("direct", [](const UltraIMResult&, const std::vector<UltraIMContact>& people) {});
+UltraIM_UnblockContact("direct", contactId, onResult);          // they may ask again
+```
+
+Deleting a request is `UltraIM_LeaveConversation`; adding the person by
+their id (`UltraIM_AddContact`) accepts it. `ConversationUpdate` follows an
+acceptance, `ConversationRemove` a block.
+
+Lines about a group's members arrive as `SystemEvent` messages. Their `text`
+is English; `notice` and `noticeNames` say the same thing for an application
+that shows it in the reader's language (`UltraIMNotice`: added, joined, left,
+removed, and the two that warn of a member list the members did not sign).
+
 Calls: ask `UltraIM_CanCall(provider, conversation, video)` before offering
 the buttons — ChatCube Direct offers 1:1 voice and video calls while its
 relay socket or a local connection to the contact is up, not group calls yet. `UltraIM_StartCall` gives the call id;
@@ -542,7 +565,14 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   `CapabilityMissing` ("needs ChatCube relay 1.5 or later").
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
-  `FetchMessages` answers from it; nothing waits for the network.
+  `FetchMessages` answers from it; nothing waits for the network. The file is
+  encrypted (`UltraDatabaseEncryption.h`) with a random key kept in the
+  identity's vault, so it opens at the sign-in - with a password set, not
+  without it; one from before is encrypted at the first sign-in. What is
+  needed earlier (the relay's address, whether the local network is on) is in
+  `direct.json` beside it. The folder and its files are the user's alone
+  (0700, 0600). Not encrypted: the pictures and files that arrived, in
+  `media` and `pictures`.
 - **Deleting** (`DeleteMessage`, `GetDeleteChoices`): anyone deletes any
   message for themselves. For everyone, its sender deletes a text until
   the other person has read it, a picture, video or file at any time, and
@@ -562,15 +592,34 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   video's or file's caption, at any time (a text never to nothing - that
   is a delete). The record keeps the new words and marks the message
   edited (`isEdited`; schema 5); the others are told with an `edit` body on
-  the message's path, and take it only from the message's own sender.
+  the message's path, and take it only from the message's own sender - and
+  only when it is newer than the last one, so an old edit sent again changes
+  nothing.
   `MessageUpdate` follows on both sides.
 - **Replies:** `replyToMessageId` rides in the body as `reply_to`; the
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record
   where the message replied to is - on arrival, on `FetchMessages` and in
   search results.
-- **Contacts:** adding someone puts us in their list too (relay 1.4.0
-  `contact.added`, or a `contact` frame on the local network), so their
-  chat appears before our first message.
+- **Contacts and requests** (`DirectPeople.cpp`): adding someone puts us in
+  their list too (relay 1.4.0 `contact.added`, or a `contact` frame on the
+  local network), so their chat appears before our first message - as a
+  request there: only what a device's owner does makes a contact, never what
+  the relay or the other side says. Until it is accepted a request keeps at
+  most ten messages (a file only by its name), opens no link and rings no
+  call, and no receipt, picture or typing goes back. At most a hundred
+  requests wait at a time. The first contact list a device reads from its
+  relay - after an update, on a computer an ID was recovered to - is taken as
+  the user's own. A name another contact has is shown with the beginning of
+  the ID.
+- **A group's members** (`DirectGroups.cpp`, `DirectRoster.h`) are those its
+  signed log names (relay 1.8.0): each change signed by whoever made it and
+  chained to the one before, checked from the first entry. A message is
+  sealed for these alone. Somebody the relay lists without an entry is sent
+  nothing, their messages are not shown, and the chat says so once
+  (`UltraIMNotice::MemberUnconfirmed`; `MemberListConflict` when the relay's
+  list and the log do not fit at all). A group from before is given its log
+  by the first member whose ChatCube can write one; until then, whoever
+  appears in it is announced (`MemberAppeared`).
 - **Progress:** a file's parts are counted as they leave (the relay took
   them, or the link acknowledged them) and as they arrive, and reported as
   `TransferProgress` at each percent.
@@ -650,7 +699,9 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   over the link when it is up, else through the relay's queue, so a file
   reaches someone offline, and a group (a copy per member), with nothing
   added to the relay. The other side keeps the parts in its store until all
-  are here, puts the file together under the cache directory, and says so
+  are here, each by who sent it - only the file's own sender's count, in the
+  size and number the file was announced with - puts the file together, and
+  says so
   with `MessageUpdate`; `DownloadAttachment` answers from disk, or once the
   last part is here. Files up to 64 MiB; our own row points at the file
   sent. A voice note (`SendVoiceNote`) is such a file of kind `audio`; its
@@ -668,6 +719,10 @@ identity, a group with a picture to it, a video call - pictures across, the came
 hung up - and voice calls: declined, answered with audio both ways, muted,
 hung up, and a call to a contact who is offline). It needs a `python3` with the relay's packages on `PATH`
 and skips without one, unless `ULTRAIM_TEST_RELAY_REQUIRED` is set (CI).
+`Tests/UltraIM/DirectSecurityTests.cpp` is the other side of it: a stranger
+with a client of its own, a member who sends parts of another's file, a relay
+whose database is changed behind its back (a member nobody added, an edit
+replayed), and the files on the disk.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local

@@ -132,7 +132,23 @@ instead.
    theirs into *Contact's ChatCube ID* and press **Add**. People on your
    network are listed under *On this network* - **Add** takes them over
    without typing anything. The person you add is told: your chat appears in
-   their list at once (or at their next sign-in), before you write.
+   their list at once (or at their next sign-in), before you write - as a
+   request they answer.
+   **Someone new writes to you.** Knowing your ID lets a person ask, no
+   more. Their chat says *Wants to chat with you*, and where the message
+   field would be are their name, their ID and three buttons: **Accept**,
+   **Delete** and **Block**. Until you accept they do not see whether you
+   are online, that you read what they wrote, or your picture; they cannot
+   call you or learn your computer's address on the internet, and of what
+   they send, ten short messages are kept (a file only by its name). Being
+   put into a group by somebody who is no contact of yours asks in the same
+   way. When a name is one another contact already has, the beginning of the
+   ID stands beside it. Writing to someone first, or adding their ID, is an
+   acceptance too.
+   **Block** - there, or in any ChatCube chat's right-click menu - deletes
+   the chat on this computer and lets nothing of theirs reach you. They are
+   not told. *Settings > Messages > Blocked people* lists them, each with
+   **Unblock**; after that they have to ask again.
 4. **Group** (beside *Add messenger*) opens the new group's form over the
    chat list: a name, the **Members** to tick - everyone you have a chat
    with on a network that makes groups, with the network beside each name
@@ -149,6 +165,14 @@ instead.
    end-to-end encrypted either way. A public group holds up to 256 people,
    and someone you take out of it cannot join again by themselves. Needs a
    relay of version 1.5.0 or later.
+   **Who is in a group is signed by its members.** The chat says who added,
+   removed or left; your messages are encrypted for the members the group's
+   own signed list names, and for nobody else. When the server lists someone
+   no member added, the chat says that too, and they are sent nothing. This
+   needs a relay of version 1.8.0 or later and a ChatCube that signs:
+   someone with an older one still reads and writes in the group but cannot
+   change its members. On an older relay, a person who appears in a group is
+   at least announced in the chat.
    **Add messenger**, beside *Group*, connects another network. Its menu
    lists, with logo and name, the messengers that are not connected yet -
    Matrix, Telegram, Mastodon, Mattermost, Zulip, Signal, XMPP, IRC, those
@@ -445,7 +469,8 @@ instead.
    a bell crossed out and its count in grey, and announces nothing - see
    *New messages* below). A person: *Voice call*, *Video call*,
    *Copy ChatCube ID* (*Copy address* on the other networks), *Add to
-   group* and *Delete chat* - the chat and its messages go from this
+   group*, *Block* (ChatCube: see *Someone new writes to you* above) and
+   *Delete chat* - the chat and its messages go from this
    computer; they keep theirs. A group: *Members*, each with *Send a
    message*, *Copy ID* and, for the group's owner, *Remove from group*;
    *Group settings…*, *Add members*, *Rename group*, *Make public* /
@@ -551,7 +576,15 @@ try the Telegram side without Telegram, point
 answers. `CHATCUBE_PLUGIN_DIR` points it elsewhere.
 Its data - the identity's key vault, contacts, history - is in the per-user
 data folder (`~/.local/share/ChatCube`, `%APPDATA%\ChatCube`,
-`~/Library/Application Support/ChatCube`).
+`~/Library/Application Support/ChatCube`), readable by you alone. ChatCube's
+own contacts and messages (`direct/direct.sqlite3`) are encrypted with a key
+that is in the vault: with a password or an authenticator set, they open
+only once you are signed in. A history from an earlier version is encrypted
+at the first sign-in. The pictures and files you received (`direct/media`)
+are not encrypted, so that other programs can open them. What of it protects
+you from what: without a password, someone who can read all of the folder
+can also open the vault - set one (*Edit profile*) on a computer others can
+get at.
 
 `ChatCube --minimized` starts with the window minimized, so messages
 arrive in the background - what *Settings > General > Startup* puts in the
@@ -596,7 +629,9 @@ build/chatcube-peer --data /tmp/bob --add <your ChatCube ID> --echo 600
 build/chatcube-peer --data /tmp/bob --picture bob.jpg --echo 600
 ```
 
-Then add Bob's ID in ChatCube and write to him.
+Then add Bob's ID in ChatCube and write to him. He accepts whoever asks;
+with `--no-accept` he leaves them waiting. Added by him first, he is the one
+who asks: *Accept* is where the message field would be.
 
 ### Screenshots without a display
 

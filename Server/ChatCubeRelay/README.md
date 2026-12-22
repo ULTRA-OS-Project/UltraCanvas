@@ -6,12 +6,14 @@ what two peers cannot do for themselves over the internet:
 
 - **accounts** without passwords: an Ed25519 key pair made on the device is
   the identity; login is challenge–response;
-- **contacts** and **presence**;
+- **contacts** and **presence**, contact requests and blocks: who is no
+  contact yet can ask, and little more;
 - **signalling** for peer-to-peer links and calls (SDP offers and answers,
   ICE candidates) over a WebSocket;
 - the **offline queue**: a 1:1 message for someone who is offline waits here
   until their device fetches and acknowledges it;
-- **groups**: membership, and fan-out of group messages;
+- **groups**: the member list its members sign, and fan-out of group
+  messages;
 - short-lived **TURN credentials** for coturn;
 - the **Telegram application's keys** (API ID and hash from my.telegram.org)
   for ChatCube's Telegram account, so they are set here once and never built
@@ -56,7 +58,7 @@ too, in its upgrade request).
 |---|---|
 | `POST /v1/register` | `{public_key, display_name, signature}` → `{user_id}` (idempotent for the same key) |
 | `POST /v1/login/challenge` | `{user_id}` → `{nonce, expires_in}` |
-| `POST /v1/login` | `{user_id, nonce, signature}` → `{token, expires_at, user_id, display_name}` |
+| `POST /v1/login` | `{user_id, nonce, signature, requests?}` → `{token, expires_at, user_id, display_name, requests}` — `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups |
 | `POST /v1/logout` | ends this session |
 | `PUT /v1/profile` | `{display_name?, email?, phone?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). ChatCube sends them right after an ID is made, so a new user gets the link at registration |
 | `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, recovery_available, phone_codes_available, recovery_enabled, sent}` — the caller's own |
@@ -70,19 +72,22 @@ too, in its upgrade request).
 | `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
 | `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token) |
 | `GET /v1/users/{id}` | `{user_id, public_key, display_name}` — contact discovery by id |
-| `GET /v1/contacts` | `{contacts: [{user_id, public_key, display_name, presence}]}` |
-| `PUT` / `DELETE /v1/contacts/{id}` | add / remove; an add puts you in their list too, when you were not, and tells them (`contact.added`, 1.4.0) |
-| `POST /v1/groups` | `{title, members}` → `{group_id, conversation: "group:<id>", title, owner, members, public, description, revision}` — every answer and push that carries a group has this shape |
+| `GET /v1/contacts` | `{contacts: [{user_id, public_key, display_name, accepted, accepted_you, presence}]}` — `accepted: false`: they ask, you have not answered; `accepted_you: false`: you ask, and `presence` is `unknown` until they answer (1.8.0) |
+| `PUT` / `DELETE /v1/contacts/{id}` | add someone, or accept their request / remove; an add puts you in their list too, when you were not, and tells them (`contact.added`, 1.4.0) - as a request, when their client knows requests |
+| `GET /v1/blocks`, `PUT` / `DELETE /v1/blocks/{id}` | the people you blocked: `{blocked: [{user_id, public_key, display_name}]}`, block, unblock (1.8.0). Nothing they send is kept, no frame of theirs is passed on, and they are not told |
+| `POST /v1/groups` | `{title, members}` or, with a signed member list (1.8.0), `{title, group_id, entry}` → `{group_id, conversation: "group:<id>", title, owner, members, public, description, revision, log_seq}` — every answer and push that carries a group has this shape; an answer has the `log` too |
 | `GET /v1/groups`, `GET /v1/groups/{id}` | the caller's groups |
 | `PATCH /v1/groups/{id}` | `{title?, description?}` — what is given changes: any member of a private group (1.3.0; the description 1.5.0, up to 500 characters), the owner alone of a public one |
-| `POST /v1/groups/{id}/members` | `{user_id}` — any member adds |
+| `GET /v1/groups/{id}/log?since=<seq>` | `{group, entries}` — the group's signed member list, from that entry on; of a public group for anyone who wants to join (1.8.0) |
+| `POST /v1/groups/{id}/log` | `{entry}` — a change of members, signed by whoever makes it: `add`, `remove`, `join`, `leave`, `public`, `private`, and `adopt` for a group from before 1.8.0. 400 `invalid_entry` when it does not hold, 403 `forbidden` when its signer may not do that, 409 `conflict` when the group has moved on (read the log, sign again) (1.8.0) |
+| `POST /v1/groups/{id}/members` | `{user_id}` — any member adds; 409 `signature_required` in a group with a signed list, here and in the calls below that change its members |
 | `DELETE /v1/groups/{id}/members/{user}` | the owner removes anyone; anyone leaves |
 | `PUT /v1/groups/{id}/public` | `{public}` — the owner lists the group for everyone, or takes it off the list (1.5.0) |
 | `GET /v1/public-groups?q=` | the public groups whose title holds `q`, the biggest first: `{groups: [{group_id, conversation, title, owner, member_count, joined}], max_members}` (1.5.0) |
 | `POST /v1/groups/{id}/join` | anyone signed in joins a public group, unless its owner blocked them (403 `banned`) or it is full (1.5.0) |
-| `PUT` / `DELETE /v1/groups/{id}/blocked/{user}` | the owner blocks (taken out when in it; cannot join again or be added by another member) and unblocks (1.5.0) |
+| `PUT` / `DELETE /v1/groups/{id}/blocked/{user}` | the owner blocks (taken out when in it - with `{entry}`, the signed `remove`, in a group with a signed list; cannot join again or be added by another member) and unblocks (1.5.0) |
 | `GET /v1/groups/{id}/blocked` | the owner's: `{blocked: [{user_id, public_key, display_name}]}` (1.5.0) |
-| `POST /v1/messages` | `{messages: [{to, message_id, conversation, envelope}]}` — offline 1:1 copies, or one copy per group member (sender and recipient must both be members of a `group:` conversation). A `message_id` already queued for that recipient is not queued twice. Envelopes up to 64 KiB |
+| `POST /v1/messages` | `{messages: [{to, message_id, conversation, envelope}]}` — offline 1:1 copies, or one copy per group member (sender and recipient must both be members of a `group:` conversation). A `message_id` already queued for that recipient is not queued twice. Envelopes up to 64 KiB. To someone who has not accepted you: 403 `not_accepted` or `too_many_requests` past the limits (see *Contact requests and blocks*) |
 | `GET /v1/messages?since=<id>` | `{messages: [{id, from, message_id, conversation, envelope, created_at}]}` |
 | `POST /v1/messages/ack` | `{ids}` — deletes them |
 | `GET /v1/turn-credentials` | `{ice_servers: [{url, username?, credential?}], ttl}` — coturn `use-auth-secret` |
@@ -97,9 +102,9 @@ WebSocket `/v1/ws`, JSON frames:
 | server → | `presence {from, status: online\|offline}` — for your contacts and fellow group members |
 | server → | `message.new {message}` — a queued copy for you, as `GET /v1/messages` returns it |
 | server → | `group.update {group}` (`removed: true` when you left or were removed, at the revision the removal made) |
-| server → | `contact.added {contact: {user_id, public_key, display_name, presence}}` — someone added you; their chat appears before their first message (1.4.0) |
+| server → | `contact.added {contact: {user_id, public_key, display_name, presence}}` — someone added you; their chat appears before their first message (1.4.0). `contact.accepted {contact}` — someone you had added accepted you (1.8.0) |
 | ↔ | `typing {to, conversation, typing}` (arrives with `from`) |
-| ↔ | `signal {to, kind, session, payload}` — `kind` is `offer`, `answer`, `ice`, `hangup`, `call-invite`, `call-accept`, `call-reject` or `call-update` (a call's camera on or off); `payload` is forwarded untouched (arrives with `from`). Not online: `signal.undeliverable {to, session}` comes back |
+| ↔ | `signal {to, kind, session, payload}` — `kind` is `offer`, `answer`, `ice`, `hangup`, `call-invite`, `call-accept`, `call-reject` or `call-update` (a call's camera on or off); `payload` is forwarded untouched (arrives with `from`). Not online, or it has not accepted you: `signal.undeliverable {to, session}` comes back |
 | ↔ | `ping` → `pong` |
 
 ## Account recovery
@@ -193,6 +198,48 @@ description, and one member may post
 copies of one message and a file's parts count once) - more is refused with
 429 `slow_down`, and ChatCube sends it a little later.
 
+## Contact requests and blocks
+
+An ID is meant to be given away, so knowing one must not be worth much
+(1.8.0). Whoever is new to someone **asks**: they are on that person's list
+as a request until its owner accepts, and until then
+
+- they are not told whether the person is online (unless the two share a
+  private group, whose members see that), and no `typing` or `signal`
+  frame of theirs is passed on - no call rings, and no link is opened that
+  would tell them the person's network address;
+- they may leave `CHATCUBE_RELAY_MESSAGES_BEFORE_ACCEPTED` messages a day
+  (30: a few words, or one small file's parts) and write to
+  `CHATCUBE_RELAY_STRANGERS_PER_DAY` such people a day (50);
+- they cannot put the person into a group (403 `not_a_contact`).
+
+Writing to someone, adding them and accepting them are the same thing to the
+relay: *your* side is open then. A person whose ChatCube is from before
+contact requests has nobody to ask, so there an add still counts at once, as
+it did.
+
+Someone **blocked** is not told: their messages are taken and thrown away,
+and they hear no more of when the person is online.
+
+## A group's signed member list
+
+The relay keeps who is in a group, but its word alone would let whoever runs
+it - or breaks into it - put a reader of their own into any group. So the
+members sign (1.8.0): every change is an entry in the group's log, signed
+with the identity key of whoever made it and naming the hash of the entry
+before. A ChatCube follows the log from its first entry and seals its
+messages for the members *that log* names. Somebody the relay lists without
+one is sent nothing, and the chat says so.
+
+A group's id is the hash of its owner and a random number, so nobody can
+write another beginning for it. The relay checks each entry by the same
+rules the clients do (`chatcube_relay/roster.py`), so nothing gets into a
+log that the members would refuse. A group from before 1.8.0 has no log
+until a member's new ChatCube writes down who is in it (`adopt`); from then
+on, changing its members needs a ChatCube that signs (409
+`signature_required` for one that does not). The name and the description
+are not in the log: these the relay could still change.
+
 ## A group's revision
 
 Every group carries a `revision` (1.6.0): 1 when it is made, one more with
@@ -223,6 +270,7 @@ relay, or a newer one.
 | 2 | 1.1 | the owner's e-mail address and phone number |
 | 4 | 1.5 | public groups and descriptions: the `public` mark on a group (every existing group stays private), its `description` (empty), and `group_bans`, whom an owner blocked |
 | 5 | 1.6 | a group's `revision` (every existing group starts at 1) |
+| 6 | 1.8 | whether a contact is `accepted` (every existing one is), whether a client knows requests, the `blocks`, and the signed member lists (`group_log`) |
 | 3 | 1.2 | whether each is confirmed (`email_verified`, `phone_verified`, both starting unconfirmed - also what 1.1 kept), the confirmation and recovery links, the phone's codes, the recovery copies, recoveries under way, and the send counts behind the rate limits |
 
 Relays before 1.2 did not record a version: their databases are recognised
@@ -250,7 +298,10 @@ WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 A ChatCube newer than its relay works, but what needs the newer relay says
 so instead of happening: renaming a group needs 1.3.0 (and, with an older
 relay than 1.4.0, the person added sees the chat only once the adder writes; public groups need 1.5.0; before 1.6.0 a group carries no revision, and a
-name just changed can show its old value for a moment), and an older relay
+name just changed can show its old value for a moment; before 1.8.0 the relay
+holds back nothing of a stranger's - ChatCube still asks its owner - and a
+group's member list is the relay's word, which ChatCube marks in the chat
+whenever someone appears in it), and an older relay
 answers ChatCube with `405 Method Not Allowed`, which ChatCube shows as "This
 relay cannot rename groups yet - it needs ChatCube relay 1.3.0 or later". On
 the server, with the layout of `deploy/chatcube-relay.service`:
@@ -264,7 +315,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.6.0"}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.8.0"}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

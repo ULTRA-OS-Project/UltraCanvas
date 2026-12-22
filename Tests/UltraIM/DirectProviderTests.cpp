@@ -2,9 +2,8 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
-// Version: 0.2.0 - who is let in (TestStrangers: a request, what it may not do, accept, block; a name that is
-//                  taken), a group's signed member list (TestRoster, TestHiddenMember), files that belong to
-//                  who sent them, an edit that comes back, and the database encrypted (TestStoreAtRest)
+// Version: 0.2.0 - people accept each other first (contact requests); what the suites share is
+//                  DirectTestSupport.h; what someone who means harm can do is DirectSecurityTests.cpp
 // Version: 0.1.16 - HasStoredSession: before and after an identity is made, and without opening the vault
 // Version: 0.1.15 - TestProfilePictureDelivery: a file that arrived is kept with the data too, and moved
 //                   there with its message's record from the cache an older version kept it in

@@ -80,6 +80,20 @@ and UltraRTC include no UltraCanvas UI header.
 - **Groups**: the sender encrypts the body once per member (fine for the
   group sizes v1 targets) and posts all copies in one request; the relay
   fans them out without being able to read any.
+- **Who is in a group** is a log its members sign, each entry chained to the
+  one before: `"chatcube-group-v1\n" group \n seq \n prev \n action \n actor
+  \n subject \n at \n note`, Ed25519. The group's id is the hash of its owner
+  and a nonce. The sender encrypts for the members the log names, so the
+  relay cannot add a reader (`DirectRoster.h`, `chatcube_relay/roster.py`).
+- **Whoever is new asks**: until the owner accepts, nothing goes back to them
+  - no receipt, presence, picture, link or call (*UltraIM README*, *Contacts
+  and requests*).
+- **On the disk** the message store is encrypted with a random key kept in
+  the identity's vault.
+- **Not yet**: forward secrecy (the key two people share does not change, so
+  a stolen identity key opens recorded messages), protection against a
+  quantum computer, a security code to compare on both screens, hiding a
+  message's size.
 - **Login to the relay** is challenge–response: the relay sends a random
   nonce, the client signs it with its identity key, the relay verifies
   against the registered public key and issues a session token. No password
@@ -136,13 +150,15 @@ POST   /v1/login/challenge     {userId}                            → {nonce}
 POST   /v1/login               {userId, nonce, signature}          → {token, expires}
 POST   /v1/logout
 GET    /v1/users/{userId}      public key + display name (contact discovery)
-GET|PUT|DELETE /v1/contacts[/{userId}]
+GET|PUT|DELETE /v1/contacts[/{userId}]     contacts, and who asks to be one
+GET|PUT|DELETE /v1/blocks[/{userId}]
 POST   /v1/messages            [{to, envelope}]   offline 1:1 or group copies
 GET    /v1/messages?since=     the caller's queue
 POST   /v1/messages/ack        {ids}              deletes acknowledged copies
 POST   /v1/groups              {title, members}   → {groupId}
 GET    /v1/groups              the caller's groups
 POST|DELETE /v1/groups/{id}/members[/{userId}]
+GET|POST /v1/groups/{id}/log   the member list the members sign
 GET    /v1/turn-credentials    short-lived coturn credentials
 WS     /v1/ws?token=           frames: presence, typing, signal.offer,
                                signal.answer, signal.ice, signal.hangup,
