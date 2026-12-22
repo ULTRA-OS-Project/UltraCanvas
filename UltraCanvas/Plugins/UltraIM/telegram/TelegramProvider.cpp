@@ -1,5 +1,6 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.13 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.2.12 - reacting: SetReaction (addMessageReaction, removeMessageReaction) and what a message
 //                   takes (getMessageAvailableReactions); which reactions are our own (ownReactions)
 // Version: 0.2.11 - reactions: a message's emoji and their counts from its interaction_info (a paid one
@@ -731,11 +732,8 @@ bool TelegramProvider::LoadSession(int32_t& apiId, std::string& apiHash, bool& t
 }
 
 bool TelegramProvider::HasStoredSession() const {
-    int32_t apiId = 0;
-    std::string apiHash, phone;
-    bool testDc = false;
     std::error_code ec;
-    return LoadSession(apiId, apiHash, testDc, phone) &&
+    return vaultReady_ && vault_.Holds("session") &&
            std::filesystem::exists(UltraCanvas::PathFromUtf8(DataPath("td")), ec);
 }
 

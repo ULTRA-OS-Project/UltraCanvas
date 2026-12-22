@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.1.13 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.1.12 - MediaPath with the data, MoveMediaOutOfCache: the files that arrived are no cache
 // Version: 0.1.11 - RefreshContacts: the contacts (and the groups) read again whenever the relay's socket
 //                  opens, so an add pushed while it was closed is not missed; PicturePath,
@@ -21,7 +22,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -405,9 +406,7 @@ bool DirectProvider::HasStoredSession() const {
     if (self->store_.GetSetting("relay_url").empty() && self->store_.GetSetting("local_network") != "1") return false;
     // Behind a password: the identity is there, SignIn asks for the password.
     if (vault_.NeedsPassphrase()) return true;
-    bool has = false;
-    self->vault_.Use([&](UltraVault::DeviceKeyVault& v) { has = v.Has("identity"); });
-    return has;
+    return self->vault_.Holds("identity");
 }
 
 std::string DirectProvider::GetAuthHint() const {
@@ -843,10 +842,7 @@ bool DirectProvider::HasRelaySession() const {
 }
 
 bool DirectProvider::HasIdentityHere() {
-    if (identity_.IsValid() || vault_.NeedsPassphrase()) return true;
-    bool has = false;
-    vault_.Use([&](UltraVault::DeviceKeyVault& v) { has = v.Has("identity"); });
-    return has;
+    return identity_.IsValid() || vault_.NeedsPassphrase() || vault_.Holds("identity");
 }
 
 void DirectProvider::StartRecovery(const std::string& server, const std::string& address,

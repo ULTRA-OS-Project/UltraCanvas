@@ -1,5 +1,6 @@
 // Plugins/UltraIM/signal/SignalProvider.cpp
 // Signal - signal-cli's accounts, contacts and groups as UltraIM conversations
+// Version: 0.2.3 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.2.2 - reactions: a data message's reaction (and one from the phone, its sync copy) counted on
 //                  the message it is on, one per person, taken back by isRemove; a MessageUpdate
 // Version: 0.2.1 - our daemon gone and not to be started again: the state says why (Error, once for one
@@ -10,7 +11,7 @@
 //                  than 0.13.13), is not left to connect directly
 // Version: 0.1.1 - a receipt that comes before the send is recorded is kept and applied, not lost
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "SignalProvider.h"
@@ -679,8 +680,7 @@ bool SignalProvider::LoadSession(std::string& daemon, std::string& number, std::
 }
 
 bool SignalProvider::HasStoredSession() const {
-    std::string daemon, number, aci;
-    return LoadSession(daemon, number, aci);
+    return vaultReady_ && vault_.Holds("session");
 }
 
 void SignalProvider::SignIn(const UltraIMCredentials& credentials, UltraIMResultCallback onResult) {
