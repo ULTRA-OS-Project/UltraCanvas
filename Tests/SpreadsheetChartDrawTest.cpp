@@ -154,9 +154,10 @@ int main() {
     Check(grid->GetSelectedChart() == 0, "a click on the chart selects it");
     Check(grid->GetSelection().start.row == 12, "...and leaves the cells' selection as it was");
 
-    // 4. Dragged 64 pixels right and 40 down: a column and two rows on.
+    // 4. Dragged a column's width right and 40 pixels down: a column and two rows on.
+    const int column = sheet.GetColumnWidth(0);
     const SpreadsheetChartAnchor before = grid->GetChart(0)->anchor;
-    DragFromTo(*grid, box.x + 50, box.y + 50, box.x + 50 + 64, box.y + 50 + 40);
+    DragFromTo(*grid, box.x + 50, box.y + 50, box.x + 50 + column, box.y + 50 + 40);
     SpreadsheetChartAnchor moved = grid->GetChart(0)->anchor;
     Check(moved.from.col == before.from.col + 1 && moved.from.row == before.from.row + 2 &&
               moved.to.col == before.to.col + 1 && moved.to.row == before.to.row + 2,

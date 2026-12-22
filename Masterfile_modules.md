@@ -946,6 +946,13 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasSpreadsheetPivotIO.cpp`,
   `core/UltraCanvasSpreadsheetPivotDialog.cpp`.
   See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#pivot-tables`.
+- **UltraCanvasSpreadsheetFormulaValues** (`UltraCanvasSpreadsheetFormulaValues.h`)
+  — what every spreadsheet calculation shares, in formulas and outside them:
+  `FormulaSum` (sums without rounding noise), `FormulaRoundNumber`,
+  `FormulaNumbersEqual`, `FormulaTextNumber` / `FormulaTextDate` (the number or
+  date a text names), `FormulaNumberText`, `CompareFormulaTexts` /
+  `CompareFormulaValues`. `core/UltraCanvasSpreadsheetFormulaValues.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#what-counts-as-what`.
 
 - **UltraCanvasPresentationOdp** (`UltraCanvasPresentationOdp.h`) — OpenDocument
   presentations (`.odp`, `.otp` templates, flat `.fodp`) read into

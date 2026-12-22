@@ -1,5 +1,6 @@
 // include/UltraCanvasListView.h
 // Model-View-Delegate ListView widget
+// Version: 1.17.0 - GetFocusedRow
 // Version: 1.16.1 - a finger resting before it drags across text it selects (claimsTouchDragInCell)
 //                   opens no context menu
 // Version: 1.16.0 - onCellPressed / onCellDragged / onCellReleased: a press in a cell the owner keeps
@@ -202,6 +203,8 @@ namespace UltraCanvas {
         // Clear the selection and reset keyboard focus to "no row" (so the next NavigateDown/Up
         // starts from the first row). Used when the list contents change under an open popup.
         void ResetSelection();
+        // The row the arrow keys are on, -1 for none.
+        int GetFocusedRow() const { return focusedRow; }
 
         void SetStyle(const ListViewStyle& style);
         const ListViewStyle& GetStyle() const;

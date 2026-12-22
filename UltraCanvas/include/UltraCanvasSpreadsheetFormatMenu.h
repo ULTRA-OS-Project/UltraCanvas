@@ -3,8 +3,10 @@
 // presets, font style, colours and column/row sizing, applied to the current
 // selection. The grid opens it on a right-click; applications can also drop it
 // behind a toolbar button.
+// Version: 1.1.0 - BuildSpreadsheetCellMenuItems (the right-click on a cell: clipboard, clear, insert and
+//                  delete rows and columns, the format entries, spelling), BuildSpreadsheetHeaderMenuItems
 // Version: 1.0.0
-// Last Modified: 2026-09-04
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -50,6 +52,16 @@ bool SpreadsheetNumberFormatsEqual(const NumberFormat& a, const NumberFormat& b)
 // checkmarks and radio state read from the active cell. Rebuild these each time
 // the menu opens so the state stays current.
 std::vector<MenuItemData> BuildSpreadsheetFormatMenuItems(UltraCanvasSpreadsheet* sheet);
+
+// The menu of a right-click on a cell: cut, copy, paste (values or formats
+// only), clear contents, inserting and deleting rows and columns, the format
+// entries above, and Spelling (BuildSpellingMenuItems).
+std::vector<MenuItemData> BuildSpreadsheetCellMenuItems(UltraCanvasSpreadsheet* sheet);
+
+// The menu of a right-click on a column header (`columns`) or a row header,
+// for the columns or rows selected: Format, width or height, insert, delete,
+// clear contents, hide, show, the clipboard.
+std::vector<MenuItemData> BuildSpreadsheetHeaderMenuItems(UltraCanvasSpreadsheet* sheet, bool columns);
 
 // The formula bar's function menu: a submenu per function category and one
 // with every function A to Z. Each entry shows the function's name and
