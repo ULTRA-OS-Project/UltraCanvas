@@ -2,8 +2,9 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
-// Version: 0.1.16 - TestLastSeen: when a contact was last online, hidden and shown again by its owner, and what
+// Version: 0.1.17 - TestLastSeen: when a contact was last online, hidden and shown again by its owner, and what
 //                   changed while the relay was not connected
+// Version: 0.1.16 - HasStoredSession: before and after an identity is made, and without opening the vault
 // Version: 0.1.15 - TestProfilePictureDelivery: a file that arrived is kept with the data too, and moved
 //                   there with its message's record from the cache an older version kept it in
 // Version: 0.1.14 - TestProfilePictureDelivery: the pictures kept with the data, moved there from the cache's
@@ -36,7 +37,7 @@
 // Version: 0.1.3 - the relay's port probed free, three tries
 // Version: 0.1.2 - the plaintext check on the sealed bytes
 // Version: 0.1.1 - TestRelayRedirect: the relay behind a redirector
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DirectCrypto.h"
@@ -53,6 +54,7 @@
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetPlugins.h"
 #include "UltraRTC/UltraRTCCore.h"
+#include "UltraVault/UltraVaultDeviceKeyVault.h"
 
 #include <atomic>
 #include <cctype>
@@ -64,6 +66,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <future>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -1187,6 +1190,7 @@ void TestLocalNetwork() {
     daveConfig.dataDirectory = UltraCanvas::PathToUtf8(base / "dave");
     CHECK(carol->Initialize(carolConfig, carolEvents.Sink()));
     CHECK(dave->Initialize(daveConfig, daveEvents.Sink()));
+    CHECK(!carol->HasStoredSession() && !dave->HasStoredSession());
 
     UltraIMCredentials login;
     login.loginType = UltraIMLoginType::KeyPair;
@@ -1203,6 +1207,20 @@ void TestLocalNetwork() {
     // The next start signs in by itself - also with a second provider's vault
     // in the same process (DeviceKeyVault::Use takes turns).
     CHECK(carol->HasStoredSession() && dave->HasStoredSession());
+    // An application asks this at every event (UltraIM_GetProviderInfo), so
+    // the vault is not opened for it - which would wait while another one is
+    // open, and derive the vault's key each time: 230 messages at once froze
+    // ChatCube for minutes.
+    {
+        UltraVault::DeviceKeyVault other(UltraCanvas::PathToUtf8(base / "other-vault"), {"other.vault", "test.other."});
+        std::future<bool> answer;
+        bool atOnce = false;
+        CHECK(other.Use([&](UltraVault::DeviceKeyVault&) {
+            answer = std::async(std::launch::async, [&]() { return carol->HasStoredSession(); });
+            atOnce = answer.wait_for(std::chrono::seconds(3)) == std::future_status::ready;
+        }));
+        CHECK(atOnce && answer.get());
+    }
 
     // Without a relay nobody far away can be found, and groups need one.
     UltraIMConversation none;

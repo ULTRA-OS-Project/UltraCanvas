@@ -1,6 +1,7 @@
 // Plugins/UltraIM/matrix/MatrixProvider.cpp
 // Matrix as an UltraIM provider
-// Version: 0.2.9 - when someone was last online: last_active_ago of an m.presence event
+// Version: 0.2.10 - when someone was last online: last_active_ago of an m.presence event
+// Version: 0.2.9 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.2.8 - reactions: the m.reaction events (m.annotation) on a message counted per key, in the sync,
 //                  the history paged back and encrypted rooms, a redaction of one taking it away; a
 //                  MessageUpdate when they change
@@ -404,8 +405,7 @@ bool MatrixProvider::LoadSession(std::string& url, std::string& userId, std::str
 }
 
 bool MatrixProvider::HasStoredSession() const {
-    std::string url, userId, deviceId, token;
-    return LoadSession(url, userId, deviceId, token);
+    return vaultReady_ && vault_.Holds("session");
 }
 
 std::string MatrixProvider::DiscoverBaseUrl(const std::string& server) {

@@ -1,7 +1,16 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.44 - a click on the picture or the name over the chat shows who it is with
+// Version: 0.3.47 - a click on the picture or the name over the chat shows who it is with
 //                   (OpenConversationInfo): the group editor, or ChatCubeUserWindow for a person
+// Version: 0.3.46 - a video played in the chat is large (a split pane, its share dragged and kept) and goes full
+//                   screen; the message played, or the newest one, stays in sight as the room changes
+// Version: 0.3.45 - reactions given: a click on a reaction under a message gives the same one or takes ours
+//                   back, React on the hover bar and in the message menu lists what it can be given
+// Version: 0.3.44 - a click on a reply's quote goes to the message it answers, lit for a moment
+//                   (JumpToMessage; older history fetched for one not loaded: LookForMessage), one on
+//                   the picture in it opens that picture, video or file; the message menu's "Go to the
+//                   replied message"; the picture in the bar over the field; every context menu with
+//                   icons (MenuIconPath), red for what deletes, blocks or leaves
 // Version: 0.3.43 - Telegram's mark on its chats (the list, the header) is its logo in its colours
 //                   (media/icons/chatcube/telegram-logo.png), as ChatCube's own is
 // Version: 0.3.42 - video previews: a video without a preview picture fetched in the background for
@@ -166,6 +175,7 @@
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasSplitPane.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasTextArea.h"
@@ -224,6 +234,7 @@ constexpr int   kMePicture = 88;        // and on the Me page
 constexpr int   kInputHeight = 28;     // the composer's text before its first fit: one row
 constexpr int   kInputMaxRows = 4;     // the composer grows to this many rows, then scrolls
 constexpr int   kTileSide = 64;         // a staged picture's tile in the composer
+constexpr int   kReplyPicture = 32;     // the picture replied to, in the bar over the field
 constexpr int   kFileTileWidth = 180;   // a staged file's tile: its name and size
 constexpr int   kTileClose = 20;        // the x on a tile
 constexpr size_t  kMenuMembers = 40;     // members listed in a group's menu before "and N more"
@@ -231,7 +242,12 @@ constexpr int64_t kTypingShownMs = 5000;
 constexpr int64_t kTypingResendMs = 3000;
 constexpr unsigned kScreenshotSettleMs = 350;   // the hidden window has left the screen by then
 constexpr int   kJumpDownInset = 16;          // the Down button off the messages' bottom right corner
+constexpr int   kVideoPaneMin = 190;          // a video in the chat: its title, a picture and the controls
+constexpr int   kVideoChatMin = 90;           // and what the messages over it keep
 constexpr unsigned kJumpDownBlinkMs = 600;    // each half of its blink
+// Longer than any platform's double-click time: 250 ms on Linux, 300 ms on
+// Android, about 500 ms by default on Windows and macOS.
+constexpr unsigned kDoubleClickWaitMs = 500;
 // The account window: a network's sign-in form, its fields this wide (the
 // window with its padding still fits a phone held upright).
 constexpr int   kAccountFormWidth = 304;
@@ -506,6 +522,11 @@ bool ChatCubeWindow::Create() {
     // Android's back key asks the window to close: from a conversation in
     // the compact layout it goes back to the list instead, as every phone app.
     window_->onWindowClosing = [this]() {
+        // A video over the whole screen: back into the chat.
+        if (videoOverlay_) {
+            SetVideoFullScreen(false);
+            return false;
+        }
         // A sheet open: it goes first.
         if (sheet_.IsOpen()) {
             sheet_.Close();
@@ -1641,10 +1662,12 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
             app->PostToUIThread([this]() {
                 relayoutPending_ = false;
                 if (messageList_) {
+                    const bool held = RevealHeld();
                     messageList_->InvalidateRowHeights();
+                    if (held) HoldReveal();
                     // The newest message measured taller than guessed: still
                     // shown to its foot while the reader follows the end.
-                    if (followEnd_) messageList_->ScrollToEnd();
+                    else if (followEnd_) messageList_->ScrollToEnd();
                     messageList_->RequestRedraw();
                 }
             });
@@ -1672,8 +1695,31 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
             ToggleForwardChoice(row);
             return;
         }
-        // Our message that was not sent: the report, why.
         const auto& all = messages_->Rows();
+        // A reaction under the words: ours as well, or no more.
+        const std::string reaction = bubbles_->ReactionAt(messages_.get(), row, posInCell);
+        if (!reaction.empty()) {
+            const UltraIMMessage message = all[static_cast<size_t>(row)].message;
+            if (!CanReact(message)) return;
+            partClicked_ = std::chrono::steady_clock::now();
+            ToggleReaction(message, reaction);
+            return;
+        }
+        // A reply's quote: its picture opens, the rest leads to the message.
+        Rect2Di quote;
+        if (row >= 0 && row < static_cast<int>(all.size()) && bubbles_->QuoteRect(messages_.get(), row, quote) &&
+            quote.Contains(posInCell)) {
+            partClicked_ = std::chrono::steady_clock::now();
+            const UltraIMMessage reply = all[static_cast<size_t>(row)].message;    // the rows change under a jump
+            const UltraIMMessage* original = messages_->QuotedMessage(reply);
+            Rect2Di picture;
+            if (original && bubbles_->QuotePictureRect(messages_.get(), row, picture) && picture.Contains(posInCell))
+                OpenQuoted(UltraIMMessage(*original));
+            else
+                JumpToMessage(reply.replyTo.messageId);
+            return;
+        }
+        // Our message that was not sent: the report, why.
         Rect2Di bubble;
         if (row >= 0 && row < static_cast<int>(all.size()) && all[static_cast<size_t>(row)].kind == MessageRow::Kind::Message &&
             all[static_cast<size_t>(row)].message.isOwn &&
@@ -1687,7 +1733,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         const auto& rows = messages_->Rows();
         // Sound plays in its bubble, a video in the chat; anything else opens.
         if (row < 0 || row >= static_cast<int>(rows.size())) return;
-        const UltraIMMessage& clicked = rows[static_cast<size_t>(row)].message;
+        const UltraIMMessage clicked = rows[static_cast<size_t>(row)].message;
         // A location's card: the place on openstreetmap.org, in the browser
         MapPlace place;
         if (LocationOf(clicked, place)) {
@@ -1695,13 +1741,17 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
             return;
         }
         if (IsAudioMessage(clicked)) ToggleVoicePlayback(row);
-        else if (clicked.type == UltraIMMessageType::Video) PlayVideoInChat(row);
-        else OpenAttachment(row);
+        else if (clicked.type == UltraIMMessageType::Video) PlayVideoInChat(clicked);
+        else OpenAttachment(clicked);
     };
     // A double click on one of our own messages changes it; on other words
     // it selects the word under it, as in any text.
     messageList_->onCellDoubleClicked = [this](int row, int, const Point2Di& at) {
         if (forwarding_) return;
+        // Its first click was on a reply's quote or a reaction, and the chat
+        // may have moved since: the second is not one on the message now under it.
+        if (std::chrono::steady_clock::now() - partClicked_ < std::chrono::milliseconds(2 * kDoubleClickWaitMs))
+            return;
         const auto& rows = messages_->Rows();
         if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
             return;
@@ -1756,17 +1806,59 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->SetBubbles(bubbles_);
     messageList_->actionEnabled = [this](int row, MessageAction action) { return MessageActionAllowed(row, action); };
     messageList_->actionShown = [this](int row, MessageAction action) {
-        return action != MessageAction::Download || MessageHasFile(row);
+        if (action == MessageAction::Download) return MessageHasFile(row);
+        if (action == MessageAction::React) return MessageActionAllowed(row, action);
+        return true;
     };
     messageList_->onMessageAction = [this](int row, MessageAction action, const Point2Di& at) {
         OnMessageAction(row, action, at);
     };
-    // The list, and over its bottom right corner the Down button: shown while
-    // the chat is scrolled up, blinking when messages came below meanwhile.
+    // The messages, and under them the video played from one of them while it
+    // is open (ShowVideoPlayer), with a bar between the two to drag.
     messagesBox_ = std::make_shared<UltraCanvasContainer>("cc-messages-box");
     messagesBox_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     messagesBox_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    messagesBox_->AddChild(messageList_);
+    messagesSplit_ = CreateVerticalSplitPane("cc-messages-split", 0, 0, 500, 400);
+    messagesSplit_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    OnLook(messagesSplit_, [](UltraCanvasSplitPane& split) {
+        SplitPaneStyle st = split.GetSplitPaneStyle();
+        st.splitterThickness = 1;
+        st.splitterHitMargin = kMobileDevice ? 10 : 5;      // a finger needs more to take hold of
+        st.splitterColor = L().line;
+        st.splitterHoverColor = L().accent;
+        st.splitterActiveColor = L().accent;
+        st.handle.shape = SplitterHandleShape::Round;
+        st.handle.crossSize = 6;
+        st.handle.axisLength = 44;
+        st.handle.color = L().inkMuted;
+        st.handle.hoverColor = L().accent;
+        st.handle.activeColor = L().accent;
+        st.handle.borderColor = Colors::Transparent;
+        st.handle.showGrip = false;
+        split.SetSplitPaneStyle(st);
+    });
+    messagesSplit_->onSplitterDragEnd = [this](size_t) {
+        if (messagesSplit_->PaneCount() < 2) return;
+        const double list = messagesSplit_->GetPaneWeight(0), video = messagesSplit_->GetPaneWeight(1);
+        if (list + video <= 0) return;
+        settings_.videoShare = std::clamp(static_cast<int>(std::lround(100.0 * video / (list + video))),
+                                          Settings::kVideoShareMin, Settings::kVideoShareMax);
+        settings_.Save();
+    };
+    messagesBox_->AddChild(messagesSplit_);
+    // The list, and over its bottom right corner the Down button: shown while
+    // the chat is scrolled up, blinking when messages came below meanwhile.
+    listPane_ = messagesSplit_->AddPane(100 - settings_.videoShare);
+    listPane_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    listPane_->AddChild(messageList_);
+    // More or less room for the messages: the one whose video opened stays
+    // in sight, and a reader at the newest message stays there.
+    messageList_->onHeightChanged = [this]() {
+        const int played = videoKeepId_.empty() ? -1 : messages_->RowOfId(videoKeepId_);
+        videoKeepId_.clear();
+        if (played >= 0) messageList_->ShowRow(played);
+        else if (followEnd_) messageList_->ScrollToEnd();
+    };
     jumpDown_ = MakeIconButton("cc-jump-down", "chevron-down", "", kIconButton, false, false);
     jumpDown_->SetIconSize(20, 20);
     if (!jumpDown_->layoutItem.position) jumpDown_->layoutItem.position = CSSLayout::Position();
@@ -1778,7 +1870,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     jumpDown_->SetTooltip(Tr("Go to the newest message"));
     jumpDown_->SetOnClick([this]() { ScrollToEnd(); });
     jumpDown_->SetVisible(false);
-    messagesBox_->AddChild(jumpDown_);
+    listPane_->AddChild(jumpDown_);
     messagesBox_->SetVisible(false);
     pane->AddChild(messagesBox_);
     // A location's map card draws again as its tiles come in
@@ -1786,15 +1878,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         if (messageList_ && messagesBox_->IsVisible()) messageList_->RequestRedraw();
     });
 
-    // ----- a video played in the chat: a player over the field, and a x -----
+    // ----- a video played in the chat: its title, a x and the player; in a
+    //       pane of its own under the messages while it is open -----
     videoPlayerPanel_ = std::make_shared<UltraCanvasContainer>("cc-video-player-panel");
     videoPlayerPanel_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    videoPlayerPanel_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    videoPlayerPanel_->SetPadding(8, 14, 10, 14);
-    OnLook(videoPlayerPanel_, [](UltraCanvasContainer& c) {
-        c.SetBackgroundColor(L().panel);
-        c.SetBorderTop(1, L().line);
-    });
+    videoPlayerPanel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    videoPlayerPanel_->SetPadding(4, 14, 10, 14);
+    OnLook(videoPlayerPanel_, [](UltraCanvasContainer& c) { c.SetBackgroundColor(L().panel); });
     auto playerBar = MakeRow("cc-video-player-bar", 8);
     videoPlayerTitle_ = MakeLabel("cc-video-player-title", "", 10.5f);
     videoPlayerTitle_->SetFontWeight(FontWeight::Bold);
@@ -1802,15 +1892,29 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     playerBar->AddChild(videoPlayerTitle_);
     auto playerClose = MakeIconButton("cc-video-player-close", "close", "", kIconButton, false, true);
     playerClose->SetTooltip(Tr("Close the video"));
-    playerClose->SetOnClick([this]() { CloseVideoPlayer(); });
+    // Once the click is over: the button's pane goes with the video.
+    playerClose->SetOnClick([this]() {
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread([this]() { CloseVideoPlayer(); });
+        else CloseVideoPlayer();
+    });
     playerBar->AddChild(playerClose);
     videoPlayerPanel_->AddChild(playerBar);
     videoPlayer_ = CreateVideoPlayer("cc-video-player", 0, 0, 560, 315);
-    videoPlayer_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    videoPlayer_->size.height = CSSLayout::Dimension::Px(315);
+    videoPlayer_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0))
+        .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    videoPlayer_->size.width = CSSLayout::Dimension::Auto();
+    videoPlayer_->size.height = CSSLayout::Dimension::Auto();
+    VideoPlayerStyle playerStyle = VideoPlayerStyle::FromTheme(UltraCanvasTheme::Current(), videoPlayer_->GetStyle());
+    playerStyle.showFullScreenButton = true;
+    videoPlayer_->SetStyle(playerStyle);
+    videoPlayer_->SetFollowTheme(true);
+    videoPlayer_->onFullScreenRequested = [this](bool on) {
+        // Once the player's event is over: it moves to another container.
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+            app->PostToUIThread([this, on]() { SetVideoFullScreen(on); });
+    };
     videoPlayerPanel_->AddChild(videoPlayer_);
     videoPlayerPanel_->SetVisible(false);
-    pane->AddChild(videoPlayerPanel_);
 
     // ----- a video message: the camera over the field while it is recorded -----
     videoNotePanel_ = MakeRow("cc-video-note", 12);
@@ -1895,6 +1999,16 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     // Replying to a message, or changing one of ours: which, and a x.
     composerBar_ = MakeRow("cc-composer-bar", 8);
     composerBar_->SetPadding(4, 8, 0, 10);
+    // The picture of the message replied to, when it has one.
+    composerBarPicture_ = std::make_shared<UltraCanvasImageElement>("cc-composer-bar-picture", 0, 0,
+                                                                    kReplyPicture, kReplyPicture);
+    composerBarPicture_->SetFitMode(ImageFitMode::Cover);
+    composerBarPicture_->SetBorderRadius(5.0f);
+    composerBarPicture_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    composerBarPicture_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kReplyPicture));
+    composerBarPicture_->size.height = CSSLayout::Dimension::Px(static_cast<float>(kReplyPicture));
+    composerBarPicture_->SetVisible(false);
+    composerBar_->AddChild(composerBarPicture_);
     auto barWords = std::make_shared<UltraCanvasContainer>("cc-composer-bar-words");
     barWords->layout.SetFlexColumn().SetFlexGap(1);
     barWords->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -3003,28 +3117,34 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
     std::vector<MenuItemData>& list = sections[0];
     // (The open one too, from the list a compact window shows in its place.)
     if (!active || (compact_ && !compactShowsChat_))
-        list.push_back(MenuItemData::Action(Tr("Open"), [this, id]() { OpenConversation(id); }));
+        list.push_back(MenuItemData::Action(Tr("Open"), MenuIconPath("chat"), [this, id]() { OpenConversation(id); }));
     if (c.unreadCount > 0 || conversations_->IsMarkedUnread(c)) {
-        list.push_back(MenuItemData::Action(Tr("Mark as read"), [this, id]() { MarkConversationRead(id); }));
+        list.push_back(MenuItemData::Action(Tr("Mark as read"), MenuIconPath("mark-read"),
+                                            [this, id]() { MarkConversationRead(id); }));
     } else if (!active) {
-        list.push_back(MenuItemData::Action(Tr("Mark as unread"), [this, id]() { SetMarkedUnread(id, true); }));
+        list.push_back(MenuItemData::Action(Tr("Mark as unread"), MenuIconPath("mark-unread"),
+                                            [this, id]() { SetMarkedUnread(id, true); }));
     }
     const bool pinned = conversations_->IsPinned(c);
-    list.push_back(MenuItemData::Action(pinned ? Tr("Unpin") : Tr("Pin to top"),
+    list.push_back(MenuItemData::Action(pinned ? Tr("Unpin") : Tr("Pin to top"), MenuIconPath(pinned ? "unpin" : "pin"),
                                         [this, id, pinned]() { SetPinned(id, !pinned); }));
     const bool muted = conversations_->IsMuted(c);
-    list.push_back(MenuItemData::Action(muted ? Tr("Unmute") : Tr("Mute"),
+    list.push_back(MenuItemData::Action(muted ? Tr("Unmute") : Tr("Mute"), MenuIconPath(muted ? "unmute" : "mute"),
                                         [this, id, muted]() { SetMuted(id, !muted); }));
 
     // ---- the person, or the group
     std::vector<MenuItemData>& who = sections[1];
-    if (c.isGroup) who.push_back(MenuItemData::Action(Tr("Group settings\xE2\x80\xA6"), [this, id]() { OpenGroupEditor(id); }));
+    if (c.isGroup) {
+        who.push_back(MenuItemData::Action(Tr("Group settings\xE2\x80\xA6"), MenuIconPath("settings"),
+                                           [this, id]() { OpenGroupEditor(id); }));
+    }
     if (!c.isGroup) {
         const auto addCall = [&](bool video) {
             const UltraIMCapabilityFlags needed = video ? UltraIMCapabilityFlags::VideoCalls
                                                         : UltraIMCapabilityFlags::VoiceCalls;
             if (!UltraIM_HasCapability(info.capabilities, needed)) return;
             MenuItemData item = MenuItemData::Action(video ? Tr("Video call") : Tr("Voice call"),
+                                                     MenuIconPath(video ? "video" : "call"),
                                                      [this, id, video]() { CallFromMenu(id, video); });
             item.enabled = callId_.empty() && UltraIM_CanCall(provider, id, video);
             who.push_back(item);
@@ -3034,6 +3154,7 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
         const std::string contact = c.directContactId;
         if (!contact.empty()) {
             who.push_back(MenuItemData::Action(provider == providerId_ ? Tr("Copy ChatCube ID") : Tr("Copy address"),
+                                               MenuIconPath("copy-id"),
                                                [this, contact]() { CopyAddress(contact); }));
         }
         // Into one of the groups of the same network it is not in yet.
@@ -3043,9 +3164,10 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
                 if (!g.isGroup || g.providerId != c.providerId) continue;
                 if (std::find(g.memberIds.begin(), g.memberIds.end(), contact) != g.memberIds.end()) continue;
                 const std::string groupId = g.conversationId;
-                groups.push_back(MenuItemData::Action(g.title, [this, groupId, contact]() { AddToGroup(groupId, contact); }));
+                groups.push_back(MenuItemData::Action(g.title, MenuIconPath("group"),
+                                                      [this, groupId, contact]() { AddToGroup(groupId, contact); }));
             }
-            if (!groups.empty()) who.push_back(MenuItemData::Submenu(Tr("Add to group"), groups));
+            if (!groups.empty()) who.push_back(MenuItemData::Submenu(Tr("Add to group"), MenuIconPath("group-add"), groups));
         }
     } else {
         // Every member with a menu of their own.
@@ -3059,39 +3181,47 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
             const bool self = member == me;
             std::vector<MenuItemData> actions;
             if (!self) {
-                actions.push_back(MenuItemData::Action(Tr("Send a message"),
+                actions.push_back(MenuItemData::Action(Tr("Send a message"), MenuIconPath("chat"),
                                                        [this, provider, member]() { MessageMember(provider, member); }));
             }
-            actions.push_back(MenuItemData::Action(Tr("Copy ID"), [this, member]() { CopyAddress(member); }));
+            actions.push_back(MenuItemData::Action(Tr("Copy ID"), MenuIconPath("copy-id"),
+                                                   [this, member]() { CopyAddress(member); }));
             // Someone else out: the owner's, where the network has one.
             if (manage && !self && (c.ownerId.empty() || c.ownerId == me)) {
-                actions.push_back(MenuItemData::Action(Tr("Remove from group"),
+                actions.push_back(MenuItemData::Action(Tr("Remove from group"), MenuIconPath("danger/person-remove"),
                                                        [this, id, member]() { RemoveMember(id, member); }));
             }
             // Blocking is ChatCube's, and the owner's.
             if (!self && provider == providerId_ && !c.ownerId.empty() && c.ownerId == me) {
-                actions.push_back(MenuItemData::Action(Tr("Block"), [this, id, member]() { BlockMember(id, member); }));
+                actions.push_back(MenuItemData::Action(Tr("Block"), MenuIconPath("danger/block"),
+                                                       [this, id, member]() { BlockMember(id, member); }));
             }
             std::string name = self ? Tr("You") : MemberName(c, member);
             if (!c.ownerId.empty() && member == c.ownerId) name = TrF("{0} (owner)", name);
-            members.push_back(MenuItemData::Submenu(name, actions));
+            members.push_back(MenuItemData::Submenu(name, MenuIconPath("person"), actions));
         }
         // A big group: the first ones, and a line saying how many more - also
         // those the network did not list (a supergroup's members past its first page).
         if (total > listed && listed > 0) {
-            MenuItemData more = MenuItemData::Action(TrN("and {n} more", "and {n} more", total - listed), []() {});
+            MenuItemData more = MenuItemData::Action(TrN("and {n} more", "and {n} more", total - listed),
+                                                     MenuIconPath("more"), []() {});
             more.enabled = false;
             members.push_back(more);
         }
-        if (!members.empty()) who.push_back(MenuItemData::Submenu(TrF("Members ({0})", total), members));
+        if (!members.empty()) {
+            who.push_back(MenuItemData::Submenu(TrF("Members ({0})", total), MenuIconPath("group"), members));
+        }
         if (manage) {
-            who.push_back(MenuItemData::Action(Tr("Add members"), [this, id]() { AskToAddMembers(id); }));
-            who.push_back(MenuItemData::Action(Tr("Rename group"), [this, id]() { AskToRenameGroup(id); }));
+            who.push_back(MenuItemData::Action(Tr("Add members"), MenuIconPath("person-add"),
+                                               [this, id]() { AskToAddMembers(id); }));
+            who.push_back(MenuItemData::Action(Tr("Rename group"), MenuIconPath("rename"),
+                                               [this, id]() { AskToRenameGroup(id); }));
         }
         // A ChatCube group's owner: listed for everyone, or for its members alone.
         if (provider == providerId_ && !c.ownerId.empty() && c.ownerId == me) {
             const bool makePublic = !c.isPublic;
             who.push_back(MenuItemData::Action(makePublic ? Tr("Make public") : Tr("Make private"),
+                                               MenuIconPath(makePublic ? "public" : "private"),
                                                [this, id, makePublic]() { SetGroupPublic(id, makePublic); }));
         }
     }
@@ -3099,6 +3229,7 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
     // ---- out of it
     if (leave) {
         sections[2].push_back(MenuItemData::Action(c.isGroup ? Tr("Leave group") : Tr("Delete chat"),
+                                                   MenuIconPath(c.isGroup ? "danger/leave" : "danger/delete"),
                                                    [this, id]() { AskToLeave(id); }));
     }
 
@@ -3479,7 +3610,8 @@ void ChatCubeWindow::AddContactById(const std::string& id) {
         networkMenu_->AddItem(MenuItemData::Header(TrF("Add {0} - on which network?", id)));
         for (const auto& [provider, name] : connected) {
             const std::string chosen = provider;
-            networkMenu_->AddItem(MenuItemData::Action(name, [this, chosen, id]() { AddContactOn(chosen, id); }));
+            const std::string icon = provider == providerId_ ? MenuIconPath("chat") : IconPath(provider);
+            networkMenu_->AddItem(MenuItemData::Action(name, icon, [this, chosen, id]() { AddContactOn(chosen, id); }));
         }
         if (OpenAsSheet(*networkMenu_)) return;
         PopupElementSettings settings;
@@ -3868,21 +4000,24 @@ void ChatCubeWindow::ShowNetworkMenu(const std::string& providerId) {
     networkRowMenu_->SetMenuType(MenuType::PopupMenu);
     networkRowMenu_->AddItem(MenuItemData::Header(NetworkName(providerId)));
     if (found->unread > 0) {
-        networkRowMenu_->AddItem(MenuItemData::Action(Tr("Open the newest unread chat"),
+        networkRowMenu_->AddItem(MenuItemData::Action(Tr("Open the newest unread chat"), MenuIconPath("mark-unread"),
                                                       later([this, providerId]() { OpenNewestUnread(providerId); })));
     }
     // A Matrix account's keys to its encrypted rooms, to keep or to move -
     // or why there are none.
     if (providerId == matrixProviderId_) {
         if (UltraIM_HasCapability(info.capabilities, UltraIMCapabilityFlags::E2EEncryption)) {
-            networkRowMenu_->AddItem(MenuItemData::Action(Tr("Export keys"), later([this]() { ExportMatrixKeys(); })));
-            networkRowMenu_->AddItem(MenuItemData::Action(Tr("Import keys"), later([this]() { ImportMatrixKeys(); })));
+            networkRowMenu_->AddItem(MenuItemData::Action(Tr("Export keys"), MenuIconPath("export-keys"),
+                                                          later([this]() { ExportMatrixKeys(); })));
+            networkRowMenu_->AddItem(MenuItemData::Action(Tr("Import keys"), MenuIconPath("import-keys"),
+                                                          later([this]() { ImportMatrixKeys(); })));
         } else {
             SetStatus(Tr("Matrix: this ChatCube was built without end-to-end encryption."));
         }
     }
     networkRowMenu_->AddItem(MenuItemData::Separator());
-    networkRowMenu_->AddItem(MenuItemData::Action(Tr("Sign out"), later([this, providerId]() { SignOutOf(providerId); })));
+    networkRowMenu_->AddItem(MenuItemData::Action(Tr("Sign out"), MenuIconPath("sign-out"),
+                                                  later([this, providerId]() { SignOutOf(providerId); })));
     if (OpenAsSheet(*networkRowMenu_, NetworkName(providerId))) return;
     networkRowMenu_->OpenMenuAnchored(WindowRectOf(found->more ? *found->more : *found->name), *window_,
                                       PopupElementSettings());
@@ -4631,6 +4766,9 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
     if (c && conversations_->IsMarkedUnread(*c)) SetMarkedUnread(conversationId, false);   // read now
     c = conversations_->Find(conversationId);
     messages_->SetGroup(c && c->isGroup);
+    ++jumpSerial_;      // a look for a message ends with the chat it was in
+    jumpId_.clear();
+    revealId_.clear();
     messages_->Clear();
     ScrollToEnd();      // a chat opens at its newest message, following it
     emptyHint_->SetVisible(false);
@@ -4673,6 +4811,7 @@ void ChatCubeWindow::LoadMessages() {
     if (conversationId.empty()) return;
     const int serial = ++searchSerial_;
     const std::string provider = activeProvider_;
+    olderShown_ = false;
     auto history = [this, conversationId, serial, provider]() {
         UltraIM_FetchMessages(provider, conversationId, "", kHistoryPage,
                               [this, conversationId, serial](const UltraIMResult& r, const std::vector<UltraIMMessage>& list) {
@@ -4680,10 +4819,13 @@ void ChatCubeWindow::LoadMessages() {
             // The user moved on, or searched meanwhile.
             if (conversationId != activeConversation_ || serial != searchSerial_) return;
             if (!r) {
+                jumpId_.clear();
                 SetStatus(TrF("Could not load the messages: {0}", r.message));
                 if (messages_->GetRowCount() > 0) return;      // what is shown stays
             }
             ShowFetchedMessages(list);
+            FindQuoted();
+            SettleJump(true);
         });
     };
     // Kept: at once, and what is new behind it.
@@ -4693,6 +4835,7 @@ void ChatCubeWindow::LoadMessages() {
         messages_->SetMessages(kept->second.messages);
         ScrollToEnd();
         for (const UltraIMMessage& m : kept->second.messages) EnsureVideoPreview(m);
+        SettleJump(false);
         history();
         return;
     }
@@ -4705,26 +4848,44 @@ void ChatCubeWindow::LoadMessages() {
         // A short history is all there: no second fetch for it.
         if (r && static_cast<int>(list.size()) < kFirstPage) {
             KeepMessages(conversationId, list);
+            SettleJump(true);
             return;
         }
+        SettleJump(false);
         history();
     });
 }
 
-void ChatCubeWindow::ShowFetchedMessages(const std::vector<UltraIMMessage>& list) {
+void ChatCubeWindow::ShowFetchedMessages(const std::vector<UltraIMMessage>& fetched) {
+    std::vector<UltraIMMessage> list = fetched;
+    // What a jump brought of the history before this page stays above it, as
+    // long as the page's first message is shown and the two meet.
+    if (olderShown_ && !list.empty()) {
+        const int meet = messages_->RowOfId(list.front().messageId);
+        std::vector<UltraIMMessage> older;
+        for (int i = 0; i < meet; ++i) {
+            const MessageRow& row = messages_->Rows()[static_cast<size_t>(i)];
+            if (row.kind == MessageRow::Kind::Message) older.push_back(row.message);
+        }
+        list.insert(list.begin(), older.begin(), older.end());
+        olderShown_ = !older.empty();
+    }
+    const bool held = RevealHeld();
     // Scrolled up, reading: stay as far from the end as before - what came
     // is older history above, or something new below.
     const bool atEnd = followEnd_;
     const MessageListView::ScrollMetrics before = messageList_->GetScrollMetrics();
     const int fromEnd = before.maxScroll - before.scrollOffset;
     messages_->SetMessages(list);
-    if (atEnd) {
+    if (held) {
+        HoldReveal();
+    } else if (atEnd) {
         ScrollToEnd();
     } else {
         const MessageListView::ScrollMetrics after = messageList_->GetScrollMetrics();
         messageList_->SetVerticalScrollOffset(std::max(0, after.maxScroll - fromEnd));
     }
-    for (const UltraIMMessage& m : list) EnsureVideoPreview(m);
+    for (const UltraIMMessage& m : fetched) EnsureVideoPreview(m);
     if (window_) window_->RequestRedraw();
 }
 
@@ -4754,6 +4915,8 @@ void ChatCubeWindow::KeepShownMessages() {
     // Nothing fetched yet (a chat left before its first page came): nothing
     // to keep, and what was kept before stays.
     if (shown.empty()) return;
+    // The newest page: older history a jump brought is fetched again when asked for.
+    if (shown.size() > static_cast<size_t>(kHistoryPage)) shown.erase(shown.begin(), shown.end() - kHistoryPage);
     KeepMessages(activeConversation_, std::move(shown));
 }
 
@@ -5011,6 +5174,197 @@ void ChatCubeWindow::ScrollToEnd() {
     UpdateJumpDown();
 }
 
+// ---- to the message a reply answers -------------------------------------------
+
+namespace {
+// How long a message gone to is kept in sight while rows are measured, and
+// how far back it is looked for: pages of kHistoryPage, and answers without
+// anything older before giving up (a Matrix page may hold no message at all).
+constexpr int kRevealMs = 2500;
+constexpr int kLookPages = 25;
+constexpr int kLookEmpty = 3;
+// How far back the pictures of quotes are looked for each time a chat opens.
+constexpr int kQuotedPages = 10;
+} // namespace
+
+// A look back through a chat's history for one message.
+struct ChatCubeWindow::OlderSearch {
+    std::string id;                         // of the message looked for
+    std::string conversation, provider;
+    int serial = 0;
+    std::string before;                     // the oldest message known so far
+    std::set<std::string> known;            // the ids shown when it began, and found since
+    std::vector<UltraIMMessage> found;      // older than those shown, oldest first
+    int pages = 0;
+    int empty = 0;
+};
+
+void ChatCubeWindow::JumpToMessage(const std::string& messageId) {
+    if (messageId.empty() || activeConversation_.empty()) return;
+    ++jumpSerial_;                  // a look for another one ends
+    jumpId_.clear();
+    if (RevealMessage(messageId)) return;
+    // Among a search's matches: the chat itself, then there.
+    if (!searchText_.empty() || shownKind_ != UltraIMSearchKind::AnyKind) {
+        searchOpen_ = false;
+        jumpId_ = messageId;
+        ClearSearch(true);
+        ApplySearchRow();
+        return;
+    }
+    LookForMessage(messageId);
+}
+
+bool ChatCubeWindow::RevealMessage(const std::string& messageId) {
+    const int row = messages_->RowOfId(messageId);
+    if (row < 0) return false;
+    revealId_ = messages_->Rows()[static_cast<size_t>(row)].message.clientMessageId;
+    revealUntil_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(kRevealMs);
+    HoldReveal();
+    messageList_->FlashMessage(revealId_);
+    return true;
+}
+
+bool ChatCubeWindow::RevealHeld() const {
+    return !revealId_.empty() && messageList_ && std::chrono::steady_clock::now() < revealUntil_ &&
+           messageList_->GetScrollMetrics().scrollOffset == revealOffset_;
+}
+
+void ChatCubeWindow::HoldReveal() {
+    const int row = messages_->RowOfId(revealId_);
+    if (row < 0) {
+        revealId_.clear();
+        return;
+    }
+    messageList_->ShowRow(row);
+    revealOffset_ = messageList_->GetScrollMetrics().scrollOffset;
+    OnMessagesScrolled(messageList_->IsAtEnd());
+}
+
+void ChatCubeWindow::SettleJump(bool all) {
+    if (jumpId_.empty()) return;
+    const std::string id = jumpId_;
+    if (RevealMessage(id)) {
+        jumpId_.clear();
+    } else if (all) {
+        jumpId_.clear();
+        LookForMessage(id);
+    }
+}
+
+void ChatCubeWindow::LookForMessage(const std::string& messageId) {
+    auto search = std::make_shared<OlderSearch>();
+    search->id = messageId;
+    search->conversation = activeConversation_;
+    search->provider = activeProvider_;
+    search->serial = ++jumpSerial_;
+    for (const MessageRow& row : messages_->Rows()) {
+        if (row.kind != MessageRow::Kind::Message || row.message.messageId.empty()) continue;
+        if (search->before.empty()) search->before = row.message.messageId;
+        search->known.insert(row.message.messageId);
+    }
+    if (search->before.empty()) return;
+    lookSerial_ = search->serial;
+    SetStatus(Tr("Looking for the message\xE2\x80\xA6"));
+    LookForMessageOn(search);
+}
+
+void ChatCubeWindow::LookForMessageOn(const std::shared_ptr<OlderSearch>& search) {
+    UltraIM_FetchMessages(search->provider, search->conversation, search->before, kHistoryPage,
+                          [this, search](const UltraIMResult& r, const std::vector<UltraIMMessage>& page) {
+        // The user moved on, jumped elsewhere, or searches.
+        if (search->serial != jumpSerial_ || search->conversation != activeConversation_ || !searchText_.empty() ||
+            shownKind_ != UltraIMSearchKind::AnyKind) {
+            if (lookSerial_ == search->serial) SetStatus("");     // no longer looking
+            return;
+        }
+        if (!r) {
+            SetStatus(TrF("Could not load the messages: {0}", r.message));
+            return;
+        }
+        // Older ones only: a network that does not page answers with what
+        // is known, which ends the look, not the order of the chat.
+        std::vector<UltraIMMessage> older;
+        for (const UltraIMMessage& m : page) {
+            if (search->known.count(m.messageId)) {
+                if (m.messageId != search->before) older.clear();
+                break;
+            }
+            older.push_back(m);
+        }
+        bool there = false;
+        for (const UltraIMMessage& m : older) {
+            search->known.insert(m.messageId);
+            there = there || m.messageId == search->id || m.clientMessageId == search->id;
+        }
+        ++search->pages;
+        if (older.empty()) {
+            ++search->empty;
+        } else {
+            search->empty = 0;
+            search->before = older.front().messageId;
+            search->found.insert(search->found.begin(), older.begin(), older.end());
+        }
+        if (there) {
+            SetStatus("");
+            messages_->Prepend(search->found);
+            olderShown_ = true;
+            RevealMessage(search->id);
+            // The previews of the videos after it, a page of them at most.
+            const auto& found = search->found;
+            const auto at = std::find_if(found.begin(), found.end(), [&](const UltraIMMessage& m) {
+                return m.messageId == search->id || m.clientMessageId == search->id;
+            });
+            for (auto it = at; it != found.end() && it - at < kHistoryPage; ++it) EnsureVideoPreview(*it);
+            if (window_) window_->RequestRedraw();
+            return;
+        }
+        if (search->empty >= kLookEmpty || search->pages >= kLookPages) {
+            SetStatus(Tr("The replied message was not found in this chat."));
+            return;
+        }
+        LookForMessageOn(search);
+    });
+}
+
+void ChatCubeWindow::FindQuoted() {
+    if (activeProvider_ != providerId_ || !searchText_.empty() || shownKind_ != UltraIMSearchKind::AnyKind) return;
+    std::set<std::string> wanted;
+    std::string before;
+    for (const MessageRow& row : messages_->Rows()) {
+        if (row.kind != MessageRow::Kind::Message) continue;
+        if (before.empty()) before = row.message.messageId;
+        const std::string& id = row.message.replyTo.messageId;
+        if (!id.empty() && !quotedGone_.count(id) && !messages_->QuotedMessage(row.message)) wanted.insert(id);
+    }
+    if (!wanted.empty() && !before.empty()) FindQuotedOn(activeConversation_, std::move(wanted), before, 1);
+}
+
+void ChatCubeWindow::FindQuotedOn(const std::string& conversationId, std::set<std::string> wanted,
+                                  const std::string& before, int page) {
+    UltraIM_FetchMessages(providerId_, conversationId, before, kHistoryPage,
+                          [this, conversationId, wanted, page](const UltraIMResult& r,
+                                                               const std::vector<UltraIMMessage>& list) {
+        if (!r || conversationId != activeConversation_) return;
+        std::set<std::string> left = wanted;
+        for (const UltraIMMessage& m : list) {
+            if (!left.erase(m.messageId)) continue;
+            messages_->KeepQuoted(m);
+            EnsureVideoPreview(m);
+        }
+        if (left.size() < wanted.size() && messageList_) messageList_->RequestRedraw();
+        if (left.empty()) return;
+        // Deleted, or further back than is looked: not asked for again.
+        if (list.empty() || page >= kQuotedPages) quotedGone_.insert(left.begin(), left.end());
+        else FindQuotedOn(conversationId, std::move(left), list.front().messageId, page + 1);
+    });
+}
+
+void ChatCubeWindow::OpenQuoted(const UltraIMMessage& original) {
+    if (original.type == UltraIMMessageType::Video) PlayVideoInChat(original);
+    else OpenAttachment(original);
+}
+
 void ChatCubeWindow::FollowNewMessage(bool added) {
     if (followEnd_) {
         messageList_->ScrollToEnd();
@@ -5060,7 +5414,7 @@ void ChatCubeWindow::UpdateJumpDown() {
     ColourJumpDown();
     if (jumpDown_->IsVisible() != show) {
         jumpDown_->SetVisible(show);
-        if (messagesBox_) messagesBox_->InvalidateLayout();
+        if (listPane_) listPane_->InvalidateLayout();
     }
     if (window_) window_->RequestRedraw();
 }
@@ -6031,12 +6385,6 @@ std::string ChatCubeWindow::SendFailureReport(const UltraIMMessage& message) con
     return out.str();
 }
 
-namespace {
-// Longer than any platform's double-click time: 250 ms on Linux, 300 ms on
-// Android, about 500 ms by default on Windows and macOS.
-constexpr unsigned kDoubleClickWaitMs = 500;
-}  // namespace
-
 void ChatCubeWindow::ShowSendFailureSoon(const UltraIMMessage& message) {
     CancelSendFailureSoon();
     auto* app = UltraCanvasApplicationBase::GetCurrent();
@@ -6104,11 +6452,7 @@ void ChatCubeWindow::ShowSendFailure(const UltraIMMessage& message) {
     }, window_.get());
 }
 
-void ChatCubeWindow::OpenAttachment(int row) {
-    const auto& rows = messages_->Rows();
-    if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
-        return;
-    const UltraIMMessage& m = rows[static_cast<size_t>(row)].message;
+void ChatCubeWindow::OpenAttachment(const UltraIMMessage& m) {
     if (m.type == UltraIMMessageType::Text || m.type == UltraIMMessageType::SystemEvent) return;
     if (m.attachment.isDownloaded && !m.attachment.localPath.empty()) {
         ShowAttachment(m.attachment.localPath);
@@ -6138,29 +6482,6 @@ void ChatCubeWindow::OpenAttachment(int row) {
 
 namespace {
 
-// A message's words on one line, at most `max` bytes (never in a letter).
-std::string OneLine(std::string text, size_t max) {
-    std::replace(text.begin(), text.end(), '\n', ' ');
-    if (text.size() <= max) return text;
-    size_t cut = max;
-    while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) --cut;
-    return text.substr(0, cut) + "\xE2\x80\xA6";
-}
-
-// What stands for a message in the bar over the field: its words, else
-// what it is.
-std::string MessageGist(const UltraIMMessage& m) {
-    if (!m.text.empty()) return m.text;
-    switch (m.type) {
-        case UltraIMMessageType::Image:   return Tr("Photo");
-        case UltraIMMessageType::Video:   return Tr("Video");
-        case UltraIMMessageType::Audio:   return Tr("Voice message");
-        case UltraIMMessageType::Sticker: return Tr("Sticker");
-        default: break;
-    }
-    return m.attachment.fileName.empty() ? Tr("File") : m.attachment.fileName;
-}
-
 bool Settled(const UltraIMMessage& m) {
     return m.deliveryStatus != UltraIMDeliveryStatus::Sending && m.deliveryStatus != UltraIMDeliveryStatus::Failed;
 }
@@ -6180,6 +6501,58 @@ bool ChatCubeWindow::CanEdit(const UltraIMMessage& message) const {
     UltraIMProviderInfo info;
     return UltraIM_GetProviderInfo(activeProvider_, info) &&
            UltraIM_HasCapability(info.capabilities, UltraIMCapabilityFlags::EditMessage);
+}
+
+bool ChatCubeWindow::CanReact(const UltraIMMessage& message) const {
+    if (message.type == UltraIMMessageType::SystemEvent || message.messageId.empty() || !Settled(message)) return false;
+    // Asked with every move of the pointer: what a network can do stays.
+    auto known = reacts_.find(activeProvider_);
+    if (known == reacts_.end()) {
+        UltraIMProviderInfo info;
+        if (!UltraIM_GetProviderInfo(activeProvider_, info)) return false;
+        known = reacts_.emplace(activeProvider_, UltraIM_HasCapability(info.capabilities, UltraIMCapabilityFlags::Reactions))
+                    .first;
+    }
+    return known->second;
+}
+
+void ChatCubeWindow::ToggleReaction(const UltraIMMessage& message, const std::string& emoji) {
+    // Telegram's star costs money (Telegram Stars) and is never taken back:
+    // not something a click here gives.
+    if (activeProvider_ == telegramProviderId_ && emoji == "\xE2\xAD\x90") {
+        SetStatus(Tr("This reaction is paid with Telegram Stars. Give it in the Telegram app."));
+        return;
+    }
+    SetStatus("");       // what it said of the reaction before
+    const bool given =
+        std::find(message.ownReactions.begin(), message.ownReactions.end(), emoji) != message.ownReactions.end();
+    UltraIM_SetReaction(activeProvider_, message.conversationId, message.messageId, emoji, !given,
+                        [this](const UltraIMResult& r) {
+        if (!r) SetStatus(TrF("Could not react to the message: {0}", r.message));
+    });
+}
+
+void ChatCubeWindow::OpenReactionPicker(const UltraIMMessage& message, const Point2Di& at) {
+    const int serial = ++reactSerial_;
+    UltraIM_FetchReactionChoices(activeProvider_, message.conversationId, message.messageId,
+                                 [this, message, at, serial](const UltraIMResult& r, const std::vector<std::string>& emoji) {
+        if (serial != reactSerial_ || message.conversationId != activeConversation_ || !window_) return;
+        if (!r) {
+            SetStatus(TrF("Could not react to the message: {0}", r.message));
+            return;
+        }
+        if (emoji.empty()) {
+            SetStatus(Tr("This chat takes no reactions."));
+            return;
+        }
+        // Ours as they are when one is picked.
+        const auto now = [this, message]() {
+            const UltraIMMessage* shown = messages_->FindMessage(message.clientMessageId);
+            return shown ? *shown : message;
+        };
+        emojiPicker_.OpenReactions(*window_, Rect2Di(at.x, at.y, 1, 1), emoji, now().ownReactions,
+                                   [this, now](const std::string& chosen) { ToggleReaction(now(), chosen); });
+    });
 }
 
 void ChatCubeWindow::StartReply(const UltraIMMessage& message) {
@@ -6358,6 +6731,9 @@ void ChatCubeWindow::UpdateComposerBar() {
         composerBarTitle_->SetText(TrF("Reply to {0}", who));
         composerBarText_->SetText(OneLine(MessageGist(replyTo_), 90));
     }
+    // The picture replied to, beside its words.
+    const std::string picture = replying && !editing ? MessagePicture(replyTo_) : std::string();
+    composerBarPicture_->SetVisible(!picture.empty() && composerBarPicture_->LoadFromFile(picture));
     composerBar_->SetVisible(editing || replying);
     const std::string key = settings_.ctrlEnterSends ? Tr("Ctrl+Enter") : Tr("Enter");
     if (editing) send_->SetTooltip(TrF("Save the change ({0})", key));
@@ -6726,30 +7102,28 @@ void ChatCubeWindow::SetSearchKind(UltraIMSearchKind kind) {
     if (window_) window_->RequestRedraw();
 }
 
-void ChatCubeWindow::PlayVideoInChat(int row) {
-    const auto& rows = messages_->Rows();
-    if (row < 0 || row >= static_cast<int>(rows.size())) return;
-    const UltraIMMessage m = rows[static_cast<size_t>(row)].message;
+void ChatCubeWindow::PlayVideoInChat(const UltraIMMessage& m) {
     const std::string title = m.attachment.fileName.empty() ? Tr("Video") : m.attachment.fileName;
     if (m.attachment.isDownloaded && !m.attachment.localPath.empty()) {
-        ShowVideoPlayer(m.attachment.localPath, title);
+        ShowVideoPlayer(m.attachment.localPath, title, m.clientMessageId);
         return;
     }
     if (!Settled(m)) return;
     SetStatus(TrF("Fetching {0}\xE2\x80\xA6", title));
     const std::string conversation = activeConversation_;
+    const std::string clientId = m.clientMessageId;
     UltraIM_DownloadAttachment(activeProvider_, m.conversationId, m.messageId,
-                               [this, title, conversation](const UltraIMResult& r, const UltraIMAttachment& a) {
+                               [this, title, conversation, clientId](const UltraIMResult& r, const UltraIMAttachment& a) {
         if (!r) {
             SetStatus(TrF("Could not fetch {0}: {1}", title, r.message));
             return;
         }
         SetStatus("");
-        if (conversation == activeConversation_) ShowVideoPlayer(a.localPath, title);
+        if (conversation == activeConversation_) ShowVideoPlayer(a.localPath, title, clientId);
     });
 }
 
-void ChatCubeWindow::ShowVideoPlayer(const std::string& path, const std::string& title) {
+void ChatCubeWindow::ShowVideoPlayer(const std::string& path, const std::string& title, const std::string& clientId) {
     if (path.empty()) return;
     StopVoicePlayback();
     CloseVideoRecorder(false);
@@ -6759,6 +7133,15 @@ void ChatCubeWindow::ShowVideoPlayer(const std::string& path, const std::string&
         return;
     }
     videoPlayerTitle_->SetText(title);
+    if (messagesSplit_->PaneCount() < 2) {
+        auto pane = messagesSplit_->AddPane(settings_.videoShare);
+        pane->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        pane->AddChild(videoPlayerPanel_);
+        messagesSplit_->SetPaneWeight(0, 100 - settings_.videoShare);
+        messagesSplit_->SetPaneMinSize(0, kVideoChatMin);
+        messagesSplit_->SetPaneMinSize(1, kVideoPaneMin);
+        videoKeepId_ = clientId;
+    }
     videoPlayerPanel_->SetVisible(true);
     videoPlayer_->Play();
     if (window_) window_->RequestRedraw();
@@ -6766,9 +7149,50 @@ void ChatCubeWindow::ShowVideoPlayer(const std::string& path, const std::string&
 
 void ChatCubeWindow::CloseVideoPlayer() {
     if (!videoPlayerPanel_ || !videoPlayerPanel_->IsVisible()) return;
+    SetVideoFullScreen(false);
     videoPlayer_->Unload();          // lets go of the file
     videoPlayerPanel_->SetVisible(false);
+    videoKeepId_.clear();
+    if (messagesSplit_->PaneCount() > 1) {
+        messagesSplit_->GetPane(1)->RemoveChild(videoPlayerPanel_);
+        messagesSplit_->RemovePane(static_cast<size_t>(1));
+        messagesSplit_->SetPaneMinSize(0, 0);
+    }
     if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeWindow::SetVideoFullScreen(bool on) {
+    if (!window_ || !videoPlayer_ || on == (videoOverlay_ != nullptr)) return;
+    if (on) {
+        if (!videoPlayerPanel_->IsVisible()) return;
+        videoOverlay_ = std::make_shared<UltraCanvasContainer>("cc-video-overlay");
+        videoOverlay_->layoutItem.SetPositionType(CSSLayout::PositionType::Absolute);
+        if (!videoOverlay_->layoutItem.position) videoOverlay_->layoutItem.position = CSSLayout::Position();
+        videoOverlay_->layoutItem.position->left = CSSLayout::Dimension::Px(0);
+        videoOverlay_->layoutItem.position->top = CSSLayout::Dimension::Px(0);
+        videoOverlay_->layoutItem.position->right = CSSLayout::Dimension::Px(0);
+        videoOverlay_->layoutItem.position->bottom = CSSLayout::Dimension::Px(0);
+        videoOverlay_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        videoOverlay_->SetBackgroundColor(Colors::Black);
+        videoPlayerPanel_->RemoveChild(videoPlayer_);
+        videoOverlay_->AddChild(videoPlayer_);
+        window_->AddChild(videoOverlay_);
+        windowWasFull_ = window_->IsFullscreen();
+        if (!windowWasFull_) window_->SetFullscreen(true);
+        videoPlayer_->SetFullScreen(true);
+        videoPlayer_->SetFocus(true);       // Escape, Space and the arrows are its
+    } else {
+        videoPlayer_->SetFullScreen(false);
+        videoOverlay_->RemoveChild(videoPlayer_);
+        videoPlayerPanel_->AddChild(videoPlayer_);
+        window_->RemoveChild(videoOverlay_);
+        videoOverlay_.reset();
+        if (!windowWasFull_) window_->SetFullscreen(false);
+        // Typing goes on; on a phone it would bring up the keyboard.
+        if (!compact_ && !kMobileDevice) input_->SetFocus(true);
+    }
+    window_->InvalidateLayout();
+    window_->RequestRedraw();
 }
 
 void ChatCubeWindow::EnsureVideoPreview(const UltraIMMessage& m) {
@@ -6782,8 +7206,10 @@ void ChatCubeWindow::EnsureVideoPreview(const UltraIMMessage& m) {
     // Made before (the chat loaded again, a search's results): at once.
     const auto apply = [this](const std::string& id, const UltraIMAttachment& found) {
         const UltraIMMessage* shown = messages_->FindMessage(id);
-        if (!shown) return;
-        UltraIMMessage updated = *shown;
+        // Not in the list, but answered by a reply there: for its quote.
+        const UltraIMMessage* quoted = shown ? nullptr : messages_->QuotedById(id);
+        if (!shown && !quoted) return;
+        UltraIMMessage updated = shown ? *shown : *quoted;
         if (!found.thumbnailPath.empty()) updated.attachment.thumbnailPath = found.thumbnailPath;
         if (found.width > 0 && found.height > 0) {
             updated.attachment.width = found.width;
@@ -6791,7 +7217,12 @@ void ChatCubeWindow::EnsureVideoPreview(const UltraIMMessage& m) {
         }
         if (found.durationSeconds > 0 && updated.attachment.durationSeconds <= 0)
             updated.attachment.durationSeconds = found.durationSeconds;
-        messages_->Upsert(updated);
+        if (!quoted) {
+            messages_->Upsert(updated);
+            return;
+        }
+        messages_->KeepQuoted(updated);
+        if (messageList_) messageList_->RequestRedraw();
     };
     auto made = previewsMade_.find(m.clientMessageId);
     if (made != previewsMade_.end()) {
@@ -6964,29 +7395,47 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
     messageMenu_->SetMenuType(MenuType::PopupMenu);
     int entries = 0;
     if (message.isOwn && message.deliveryStatus == UltraIMDeliveryStatus::Failed) {
-        messageMenu_->AddItem(MenuItemData::Action(Tr("Why was it not sent?"), [this, message]() { ShowSendFailure(message); }));
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Why was it not sent?"), MenuIconPath("alert"),
+                                                   [this, message]() { ShowSendFailure(message); }));
         messageMenu_->AddItem(MenuItemData::Separator());
         ++entries;
     }
+    if (CanReact(message)) {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("React"), MenuIconPath("react"),
+                                                   [this, message, windowX, windowY]() {
+                                                       OpenReactionPicker(message, Point2Di(windowX, windowY));
+                                                   }));
+        ++entries;
+    }
     if (CanReply(message)) {
-        messageMenu_->AddItem(MenuItemData::Action(Tr("Reply"), [this, message]() { StartReply(message); }));
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Reply"), MenuIconPath("reply"),
+                                                   [this, message]() { StartReply(message); }));
+        ++entries;
+    }
+    // A reply: to the message it answers, as a click on its quote.
+    if (!message.replyTo.messageId.empty()) {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Go to the replied message"), MenuIconPath("go-to-message"),
+                                                   [this, message]() { JumpToMessage(message.replyTo.messageId); }));
         ++entries;
     }
     if (CanForward(message)) {
-        messageMenu_->AddItem(MenuItemData::Action(TrC("message", "Forward"), [this, message]() { StartForwarding(message); }));
+        messageMenu_->AddItem(MenuItemData::Action(TrC("message", "Forward"), MenuIconPath("forward"),
+                                                   [this, message]() { StartForwarding(message); }));
         ++entries;
     }
     if (CanEdit(message)) {
-        messageMenu_->AddItem(MenuItemData::Action(Tr("Edit"), [this, message]() { StartEdit(message); }));
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Edit"), MenuIconPath("edit"),
+                                                   [this, message]() { StartEdit(message); }));
         ++entries;
     }
     // Part of the words selected: that part; the words all, in any case.
     if (selectedTextId_ == message.clientMessageId && !SelectedMessageText().empty()) {
-        messageMenu_->AddItem(MenuItemData::Action(Tr("Copy selection"), [this]() { CopyMessageSelection(); }));
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Copy selection"), MenuIconPath("copy-selection"),
+                                                   [this]() { CopyMessageSelection(); }));
         ++entries;
     }
     if (!message.text.empty()) {
-        messageMenu_->AddItem(MenuItemData::Action(Tr("Copy text"), [this, message]() {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Copy text"), MenuIconPath("copy"), [this, message]() {
             if (SetClipboardText(message.text)) SetStatus(Tr("The text is on the clipboard."));
         }));
         ++entries;
@@ -6994,26 +7443,31 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
     // A phone has no mouse to drag across the words: Select text lets a
     // finger do it.
     if (compact_ && !bubbles_->PaintedWords(messages_.get(), row).empty()) {
-        messageMenu_->AddItem(MenuItemData::Action(Tr("Select text"), [this, message]() { StartSelectText(message); }));
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Select text"), MenuIconPath("select-text"),
+                                                   [this, message]() { StartSelectText(message); }));
         ++entries;
     }
     if (hasFile && (sent || message.attachment.isDownloaded)) {
         if (entries) messageMenu_->AddItem(MenuItemData::Separator());
-        messageMenu_->AddItem(MenuItemData::Action(Tr("Open"), [this, row]() { OpenAttachment(row); }));
-        messageMenu_->AddItem(MenuItemData::Action(Tr("Save as"), [this, message]() { SaveAttachment(message); }));
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Open"), MenuIconPath("open"),
+                                                   [this, message]() { OpenAttachment(message); }));
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Save as"), MenuIconPath("save-as"),
+                                                   [this, message]() { SaveAttachment(message); }));
         entries += 2;
     }
     if (entries && (choices.forMe || choices.forEveryone)) messageMenu_->AddItem(MenuItemData::Separator());
     if (choices.forMe) {
-        messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for me"), [this, message]() {
-            DeleteMessage(message, UltraIMDeleteScope::ForMe);
-        }));
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for me"), MenuIconPath("danger/delete"),
+                                                   [this, message]() {
+                                                       DeleteMessage(message, UltraIMDeleteScope::ForMe);
+                                                   }));
         ++entries;
     }
     if (choices.forEveryone) {
-        messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for everyone"), [this, message]() {
-            DeleteMessage(message, UltraIMDeleteScope::ForEveryone);
-        }));
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for everyone"), MenuIconPath("danger/delete-everyone"),
+                                                   [this, message]() {
+                                                       DeleteMessage(message, UltraIMDeleteScope::ForEveryone);
+                                                   }));
         ++entries;
     }
     if (!entries) {
@@ -7454,6 +7908,7 @@ bool ChatCubeWindow::MessageActionAllowed(int row, MessageAction action) const {
         return false;
     const UltraIMMessage& message = rows[static_cast<size_t>(row)].message;
     switch (action) {
+        case MessageAction::React:  return CanReact(message);
         case MessageAction::Reply:  return CanReply(message);
         case MessageAction::Edit:   return CanEdit(message);
         case MessageAction::Copy:   return !message.text.empty();
@@ -7493,6 +7948,9 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
     if (!MessageActionAllowed(row, action)) return;
     const UltraIMMessage message = messages_->Rows()[static_cast<size_t>(row)].message;
     switch (action) {
+        case MessageAction::React:
+            OpenReactionPicker(message, at);
+            return;
         case MessageAction::Reply:
             StartReply(message);
             return;
@@ -7527,12 +7985,14 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
             if (!window_) return;
             messageMenu_ = std::make_shared<UltraCanvasMenu>("cc-message-delete-menu", 0, 0, 200, 0);
             messageMenu_->SetMenuType(MenuType::PopupMenu);
-            messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for me"), [this, message]() {
-                DeleteMessage(message, UltraIMDeleteScope::ForMe);
-            }));
-            messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for everyone"), [this, message]() {
-                DeleteMessage(message, UltraIMDeleteScope::ForEveryone);
-            }));
+            messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for me"), MenuIconPath("danger/delete"),
+                                                       [this, message]() {
+                                                           DeleteMessage(message, UltraIMDeleteScope::ForMe);
+                                                       }));
+            messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for everyone"), MenuIconPath("danger/delete-everyone"),
+                                                       [this, message]() {
+                                                           DeleteMessage(message, UltraIMDeleteScope::ForEveryone);
+                                                       }));
             if (OpenAsSheet(*messageMenu_)) return;
             PopupElementSettings settings;
             messageMenu_->OpenMenu(at, *window_, settings);
@@ -7732,6 +8192,7 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         SetStatus(callVideo_ ? TrF("Incoming video call from {0}", ContactName(e.contactId))
                              : TrF("Incoming call from {0}", ContactName(e.contactId)));
         if (activeConversation_.empty() && conversations_->Find(e.contactId)) OpenConversation(e.contactId);
+        SetVideoFullScreen(false);      // Accept and Decline are under it
         UpdateCallBar();
         UpdateHeader();
         return;
@@ -7993,6 +8454,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 if ((searchText_.empty() && shownKind_ == UltraIMSearchKind::AnyKind) ||
                     UltraIM_MessageMatchesSearch(e.message, shown))
                     messages_->Upsert(e.message);
+                if (!e.message.replyTo.messageId.empty()) FindQuoted();
                 EnsureVideoPreview(e.message);
                 FollowNewMessage(messages_->GetRowCount() > rowsBefore);
                 // Read only when it is in sight: not while a compact window

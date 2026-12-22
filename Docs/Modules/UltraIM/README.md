@@ -183,6 +183,30 @@ UltraIMResult r = UltraIM_DeleteMessage("direct", message.conversationId, messag
 | Telegram | any message | the sender (Telegram has the last word and may refuse) |
 | Mastodon | not available | the sender, any time |
 
+**Reacting to a message.** A message's `reactions` are the emoji people chose
+and how many each; `ownReactions` are those of this account among them.
+Where a provider has the `Reactions` capability - Telegram, so far; the
+others only show reactions - `UltraIM_SetReaction` gives one or takes it
+back, and `UltraIM_FetchReactionChoices` lists the emoji that message can be
+given, the most used first:
+
+```cpp
+const bool given = std::find(message.ownReactions.begin(), message.ownReactions.end(), emoji) != message.ownReactions.end();
+UltraIM_SetReaction("telegram", message.conversationId, message.messageId, emoji, !given,
+                    [](const UltraIMResult& result) {
+    if (!result) { /* result.message says why */ }
+});
+UltraIM_FetchReactionChoices("telegram", message.conversationId, message.messageId,
+                             [](const UltraIMResult& result, const std::vector<std::string>& emoji) {
+    if (!result) return;                                // PermissionDenied: this account may not react here
+    // offer them; none at all: the chat takes no reactions
+});
+```
+
+The new counts come as a `MessageUpdate` event, as when somebody else reacts.
+A messenger that allows one reaction per person puts a new one in place of
+the last by itself.
+
 **Searching the history.** `UltraIM_SearchMessages(provider, search, cb)`
 finds messages by their words, or everything of one kind - the
 *Media / Files / Links* tabs of a conversation - for a provider with the
@@ -432,8 +456,9 @@ without loading anything. Modules are loaded **on demand**:
   `pluginDirectory`, loaded or not (to offer them);
 - `UltraIM_HasProvider(id)` - whether that provider is registered (compiled
   in or loaded), asking it nothing; `UltraIM_GetProviderInfo` asks the
-  provider everything, its kept sign-in (`hasStoredSession`, read from its
-  vault) too, so a list of networks built at a click uses this and
+  provider everything, its kept sign-in (`hasStoredSession`) too - for which
+  the provider's vault is opened the first time, about 70 ms, and not again
+  until its file changes (`UltraVault::DeviceKeyVault::Holds`) -, so a list of networks built at a click uses this and
   `UltraIM_GetConnectionState` instead;
 - `UltraIM_LoadProvider(id)` - that one module, when its network is asked
   for (a button, a sign-in); `ProviderNotFound` when there is none;
@@ -794,8 +819,12 @@ own client library, through its JSON interface (`td_create_client_id` /
 `td_send` / `td_receive` / `td_execute`). **TDLib is loaded at run time, not linked** (`TdJson.h`): the
 provider builds on every platform but WebAssembly (which loads no native
 library) and works wherever a libtdjson is found - the
-`tdlib/` folder next to the provider modules, `ULTRAIM_TDJSON_PATH`, or the
-system's `libtdjson.so` / `.dylib` / `tdjson.dll` (TDLib 1.7 or later). The
+`tdlib/` folder next to the provider modules, or the
+system's `libtdjson.so` / `.dylib` / `tdjson.dll` (TDLib 1.7 or later).
+`ULTRAIM_TDJSON_PATH` names one to use instead of those: where it is set, no
+other is tried, and one that does not load fails the sign-in with
+`PluginError` - so a run pointed at a stand-in never reaches Telegram
+through the bundled library. The
 one in `tdlib/` is put there by the build: `cmake/UltraCanvasTdlib.cmake`
 fetches TDLib 1.8.69 prebuilt at configure time (the `tdjson` wheel on PyPI,
 pinned by SHA-256; Linux x86_64 and aarch64, macOS arm64, Windows x64 - on
@@ -910,8 +939,18 @@ process.
   the paid one (Telegram Stars) as ⭐ and first, then the most chosen. A
   Premium custom emoji has no character to name it and is left out.
   `updateMessageInteractionInfo` brings a `MessageUpdate` when they change
-  (not when only the views or replies do). Reacting from here is not
-  possible yet.
+  (not when only the views or replies do); the ones this account gave
+  (`is_chosen`) are in `ownReactions`.
+- **Reacting** (`SetReaction`, the `Reactions` capability):
+  `addMessageReaction` and `removeMessageReaction`. Telegram allows one
+  reaction per message without Premium, so a new one takes the place of the
+  last. TDLib changes the message at once and again if Telegram refuses; a
+  message further back than the 300 a chat keeps in memory is read again
+  (`getMessage`) for its `MessageUpdate`. The paid star is answered with
+  `PermissionDenied` and never sent: it costs Telegram Stars and cannot be
+  taken back. `FetchReactionChoices` lists `getMessageAvailableReactions`:
+  its top, recent and popular emoji, each once, without the custom ones and
+  those that take Premium.
 - **Search:** one chat at a time, by Telegram's own search
   (`searchChatMessages`, with its filters for photos, videos, documents and
   links): the whole history, without downloading it, and matched as

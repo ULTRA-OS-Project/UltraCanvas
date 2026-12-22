@@ -11,6 +11,8 @@
 // a wrongly shaped addProxy parses and adds nothing: a proxy told before the
 // parameters is the one in use after them, and can be listed, replaced,
 // turned off and removed.
+// Version: 0.1.10 - addMessageReaction, removeMessageReaction (the reaction where TDLib reads it),
+//                   getMessageAvailableReactions, getMessage
 // Version: 0.1.9 - every file of a media request is where TDLib reads it (a file of a kind TDLib does not
 //                 know there is refused): TDLib 1.8.65 reads it inside inputPhoto / inputVideo /
 //                 inputDocument / inputVoiceNote, and the provider's earlier layout parsed and failed later
@@ -25,7 +27,7 @@
 // Version: 0.1.2 - requestQrCodeAuthentication
 // Version: 0.1.1 - the fetched libtdjson by default
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -277,6 +279,10 @@ void TestRequests() {
         {"sendMessage (voice note)", Request::SendVoiceNote(777000, "/tmp/voice.ogg", 3, 1048576)},
         {"downloadFile", Request::DownloadFile(1, 32)},
         {"editMessageText", Request::EditText(777000, 1048576, "edited")},
+        {"addMessageReaction", Request::AddReaction(777000, 1048576, "\xF0\x9F\x91\x8D")},
+        {"removeMessageReaction", Request::RemoveReaction(777000, 1048576, "\xF0\x9F\x91\x8D")},
+        {"getMessageAvailableReactions", Request::GetAvailableReactions(777000, 1048576, 8)},
+        {"getMessage", Request::ReadMessage(777000, 1048576)},
         {"deleteMessages", Request::DeleteMessages(777000, {1048576, 2097152}, true)},
         {"viewMessages", Request::ViewMessages(777000, {1048576})},
         {"sendChatAction typing", Request::SendTyping(777000, true)},
@@ -310,6 +316,17 @@ void TestRequests() {
         const bool ok = Parses(answer);
         if (!ok) std::fprintf(stderr, "  %s: %s\n", request.first, answer["message"].GetString().c_str());
         CHECK(ok);
+    }
+
+    // The reaction is where TDLib reads it: of a kind it does not know, the
+    // request no longer parses (a field it does not know, it ignores).
+    for (TdObject request : {Request::AddReaction(777000, 1048576, "\xF0\x9F\x91\x8D"),
+                             Request::RemoveReaction(777000, 1048576, "\xF0\x9F\x91\x8D")}) {
+        TdObject kind = request["reaction_type"];
+        CHECK(TdType(kind) == "reactionTypeEmoji");
+        kind.Set("@type", TdObject("reactionTypeNoSuchThing"));
+        request.Set("reaction_type", kind);
+        CHECK(!Parses(client.Await(request, 3000)));
     }
 
     // Every file a media request names is where TDLib reads it: made a kind

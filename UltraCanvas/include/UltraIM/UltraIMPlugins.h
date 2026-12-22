@@ -1,6 +1,7 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
-// Version: 0.1.19 - ABI 15: lastSeenMs (when someone was last online), SetLastSeenShared
+// Version: 0.1.20 - ABI 16: lastSeenMs (when someone was last online), SetLastSeenShared
+// Version: 0.1.19 - ABI 15: reacting to a message (SetReaction, FetchReactionChoices)
 // Version: 0.1.18 - ABI 14: UltraIMSendOptions::picture (UltraIMPictureHandling)
 // Version: 0.1.17 - ABI 13: the owner's profile picture on UltraIMAccountProfile
 // Version: 0.1.16 - ABI 12: a group's description; blocking members
@@ -196,6 +197,23 @@ public:
                                       const std::string& newText) {
         (void)conversationId; (void)messageId; (void)newText;
         return Unsupported("editing messages");
+    }
+    // The Reactions capability: this account's reaction to a message given
+    // (chosen true) or taken back. The network's own rules hold - one
+    // reaction per person on some, a new one then taking the place of the
+    // last - and a MessageUpdate brings the message as it is afterwards,
+    // its `reactions` and `ownReactions`. PermissionDenied for one that
+    // cannot be given from here (a paid one).
+    virtual void SetReaction(const std::string& conversationId, const std::string& messageId,
+                             const std::string& emoji, bool chosen, UltraIMResultCallback onResult) {
+        (void)conversationId; (void)messageId; (void)emoji; (void)chosen;
+        if (onResult) onResult(Unsupported("reacting to messages"));
+    }
+    // What SetReaction takes for this message now. Empty: the chat allows none.
+    virtual void FetchReactionChoices(const std::string& conversationId, const std::string& messageId,
+                                      UltraIMReactionsCallback onResult) {
+        (void)conversationId; (void)messageId;
+        if (onResult) onResult(Unsupported("reacting to messages"), {});
     }
     // upToMessageId "" = everything in the conversation.
     virtual UltraIMResult MarkRead(const std::string& conversationId,
@@ -498,13 +516,15 @@ protected:
 // picturePath, pictureSupported, pictureChanged).
 // Version 14 (2026-12): how a picture may be treated on its way
 // (UltraIMSendOptions::picture, UltraIMPictureHandling).
-// Version 15 (2026-12): when someone was last online (lastSeenMs on
+// Version 15 (2026-12): reacting to a message (SetReaction,
+// FetchReactionChoices, UltraIMMessage::ownReactions).
+// Version 16 (2026-12): when someone was last online (lastSeenMs on
 // UltraIMContact, UltraIMConversation and UltraIMEvent) and whether others
 // are told the owner's (SetLastSeenShared, UltraIMAccountProfile::
 // lastSeenSupported, lastSeenShared).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 15;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 16;
 
 struct UltraIMPluginHost {
     int abiVersion;

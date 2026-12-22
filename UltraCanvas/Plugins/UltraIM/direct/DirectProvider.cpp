@@ -1,7 +1,8 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
-// Version: 0.1.13 - last online: the relay's last_seen on contacts and presence, SetLastSeenShared; a presence
+// Version: 0.1.14 - last online: the relay's last_seen on contacts and presence, SetLastSeenShared; a presence
 //                   that changed while the relay's socket was closed is told when the contacts are read again
+// Version: 0.1.13 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.1.12 - MediaPath with the data, MoveMediaOutOfCache: the files that arrived are no cache
 // Version: 0.1.11 - RefreshContacts: the contacts (and the groups) read again whenever the relay's socket
 //                  opens, so an add pushed while it was closed is not missed; PicturePath,
@@ -407,9 +408,7 @@ bool DirectProvider::HasStoredSession() const {
     if (self->store_.GetSetting("relay_url").empty() && self->store_.GetSetting("local_network") != "1") return false;
     // Behind a password: the identity is there, SignIn asks for the password.
     if (vault_.NeedsPassphrase()) return true;
-    bool has = false;
-    self->vault_.Use([&](UltraVault::DeviceKeyVault& v) { has = v.Has("identity"); });
-    return has;
+    return self->vault_.Holds("identity");
 }
 
 std::string DirectProvider::GetAuthHint() const {
@@ -868,10 +867,7 @@ bool DirectProvider::HasRelaySession() const {
 }
 
 bool DirectProvider::HasIdentityHere() {
-    if (identity_.IsValid() || vault_.NeedsPassphrase()) return true;
-    bool has = false;
-    vault_.Use([&](UltraVault::DeviceKeyVault& v) { has = v.Has("identity"); });
-    return has;
+    return identity_.IsValid() || vault_.NeedsPassphrase() || vault_.Holds("identity");
 }
 
 void DirectProvider::StartRecovery(const std::string& server, const std::string& address,

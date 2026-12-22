@@ -21,7 +21,8 @@
 // in its place, as Telegram sends before the last expires). For trying an
 // application on it, FAKE_TDJSON_ACCOUNTS seeds accounts
 // ("phone:First:username:password;..."), and an account called "echobot"
-// answers every message with "echo: <text>". The code is always 12345.
+// answers every message with "echo: <text>" (the word "reactions" with
+// several people's reactions on it). The code is always 12345.
 // The number +1 555 9999 is never answered (a network that is down), for the
 // provider's step timeout.
 // The proxy: addProxy (the `proxy` object, as TDLib 1.8.69 takes it),
@@ -46,7 +47,12 @@
 // {emoji, count}, an emoji of "paid" for Telegram's paid star, of "custom"
 // for a custom emoji) puts them on a message, kept in its interaction_info,
 // and tells every member (updateMessageInteractionInfo), as a channel's
-// readers reacting do.
+// readers reacting do. An account reacts itself with addMessageReaction and
+// removeMessageReaction: one reaction each, a new one in the place of the
+// last (as without Premium), is_chosen on its own, and refused as TDLib
+// refuses them - the paid star, and an emoji that is neither on the message
+// nor among those getMessageAvailableReactions lists.
+// Version: 0.1.12 - addMessageReaction, removeMessageReaction, getMessageAvailableReactions, getMessage
 // Version: 0.1.11 - reactions: fakeSetReactions, interaction_info and updateMessageInteractionInfo
 // Version: 0.1.10 - a media message's file and details read where TDLib 1.8.65 and later read them, inside
 //                   inputPhoto / inputVideo / inputDocument / inputVoiceNote; anywhere else the file is
@@ -68,7 +74,7 @@
 // Version: 0.1.2 - the code to the app first, by SMS on resendAuthenticationCode (as Telegram does)
 // Version: 0.1.1 - a phone number whose code never comes
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasJSON.h"
@@ -98,6 +104,15 @@ using UltraCanvas::JSONValue;
 namespace {
 
 const char* const kCode = "12345";
+
+// The reactions a message takes, the most used first (as TDLib writes them:
+// the heart without the variation selector that makes it a coloured one).
+const std::vector<const char*> kAvailableReactions = {
+    "\xF0\x9F\x91\x8D", "\xE2\x9D\xA4", "\xF0\x9F\x94\xA5", "\xF0\x9F\xA5\xB0", "\xF0\x9F\x91\x8F",
+    "\xF0\x9F\x98\x81", "\xF0\x9F\xA4\x94", "\xF0\x9F\x98\xB1", "\xF0\x9F\x91\x8E", "\xF0\x9F\xA4\xAF",
+    "\xF0\x9F\xA4\xAC", "\xF0\x9F\x98\xA2", "\xF0\x9F\x8E\x89", "\xF0\x9F\xA4\xA9", "\xF0\x9F\xA4\xAE",
+    "\xF0\x9F\x92\xA9", "\xF0\x9F\x99\x8F", "\xF0\x9F\x91\x8C", "\xF0\x9F\x95\x8A", "\xF0\x9F\xA4\xA1",
+    "\xF0\x9F\x8E\x83", "\xF0\x9F\x8D\x8C", "\xE2\x9C\x8D", "\xE2\x9A\xA1"};
 
 struct Account {
     int64_t     id = 0;
@@ -135,6 +150,7 @@ struct Message {
     int64_t     width = 0;      // a photo's size as its sender gave it (0: the fake's own 800 x 600)
     int64_t     height = 0;
     std::vector<std::pair<std::string, int64_t>> reactions; // emoji ("paid", "custom") -> how many
+    std::map<int64_t, std::string> reacted;                 // account -> the one of them it gave
 };
 
 struct ChatRec {
@@ -436,7 +452,8 @@ ChatRec* ChatOf(int64_t viewer, int64_t chatId) {
 
 // A message's messageInteractionInfo: its reactions as TDLib 1.8.69 lists
 // them (messageReactions.reactions, each a messageReaction with its type).
-JSONValue InteractionInfo(const Message& m) {
+JSONValue InteractionInfo(const Message& m, int64_t viewer) {
+    const auto own = m.reacted.find(viewer);
     JSONValue list = JSONValue::MakeArray();
     for (const auto& r : m.reactions) {
         JSONValue type;
@@ -452,7 +469,7 @@ JSONValue InteractionInfo(const Message& m) {
         JSONValue reaction = Obj("messageReaction");
         reaction.Set("type", type);
         reaction.Set("total_count", JSONValue(r.second));
-        reaction.Set("is_chosen", JSONValue(false));
+        reaction.Set("is_chosen", JSONValue(own != m.reacted.end() && own->second == r.first));
         reaction.Set("recent_sender_ids", JSONValue::MakeArray());
         list.Append(reaction);
     }
@@ -466,6 +483,19 @@ JSONValue InteractionInfo(const Message& m) {
     info.Set("forward_count", JSONValue(static_cast<int64_t>(0)));
     info.Set("reactions", reactions);
     return info;
+}
+
+// A message's reactions changed: every member of its chat is told.
+void TellReactions(const ChatRec& chat, const Message& m) {
+    for (int64_t member : chat.members) {
+        for (Client* other : ClientsOf(member)) {
+            JSONValue u = Obj("updateMessageInteractionInfo");
+            u.Set("chat_id", JSONValue(ViewId(chat, member)));
+            u.Set("message_id", JSONValue(m.id));
+            if (!m.reactions.empty()) u.Set("interaction_info", InteractionInfo(m, member));
+            Push(*other, u);
+        }
+    }
 }
 
 JSONValue MessageObject(const ChatRec& chat, const Message& m, int64_t viewer, bool pending = false) {
@@ -557,7 +587,7 @@ JSONValue MessageObject(const ChatRec& chat, const Message& m, int64_t viewer, b
         content.Set("member_user_ids", ids);
     }
     o.Set("content", content);
-    if (!m.reactions.empty()) o.Set("interaction_info", InteractionInfo(m));
+    if (!m.reactions.empty()) o.Set("interaction_info", InteractionInfo(m, viewer));
     return o;
 }
 
@@ -1243,6 +1273,9 @@ void Handle(Client& c, const JSONValue& r) {
             answer.date = ++S().clock;
             answer.text = "echo: " + m.text;
             answer.replyTo = m.id;
+            if (m.text == "reactions")
+                answer.reactions = {{"paid", 3}, {kAvailableReactions[19], 33}, {kAvailableReactions[1], 8},
+                                    {kAvailableReactions[0], 5}, {"custom", 4}, {kAvailableReactions[18], 1}};
             chat->messages.push_back(answer);
             Deliver(*chat, answer, -1);
         }
@@ -1266,6 +1299,85 @@ void Handle(Client& c, const JSONValue& r) {
                 }
             }
             return Answer(c, extra, MessageObject(*chat, m, c.user));
+        }
+        return fail(400, "Message not found");
+    }
+    if (type == "getMessage") {
+        ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
+        if (!chat) return fail(400, "Chat not found");
+        for (const auto& m : chat->messages) {
+            if (m.id == r["message_id"].GetInteger(0)) return Answer(c, extra, MessageObject(*chat, m, c.user));
+        }
+        return fail(404, "Not Found");
+    }
+    if (type == "getMessageAvailableReactions") {
+        ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
+        if (!chat) return fail(400, "Chat not found");
+        const int64_t perRow = r["row_size"].GetInteger(0);
+        if (perRow < 5 || perRow > 25) return fail(400, "Row size must be between 5 and 25");
+        // The first row at the top and the rest as popular ones, one of them
+        // in both lists; a custom emoji for Premium accounts among them.
+        JSONValue top = JSONValue::MakeArray(), popular = JSONValue::MakeArray();
+        const auto one = [](JSONValue kind, bool premium) {
+            JSONValue o = Obj("availableReaction");
+            o.Set("type", kind);
+            o.Set("needs_premium", JSONValue(premium));
+            return o;
+        };
+        for (size_t i = 0; i < kAvailableReactions.size(); ++i) {
+            JSONValue kind = Obj("reactionTypeEmoji");
+            kind.Set("emoji", JSONValue(std::string(kAvailableReactions[i])));
+            if (static_cast<int64_t>(i) < perRow) top.Append(one(kind, false));
+            if (static_cast<int64_t>(i) + 1 >= perRow) popular.Append(one(kind, false));
+        }
+        JSONValue custom = Obj("reactionTypeCustomEmoji");
+        custom.Set("custom_emoji_id", JSONValue(static_cast<int64_t>(5368324170671202286)));
+        popular.Append(one(custom, true));
+        JSONValue answer = Obj("availableReactions");
+        answer.Set("top_reactions", top);
+        answer.Set("recent_reactions", JSONValue::MakeArray());
+        answer.Set("popular_reactions", popular);
+        answer.Set("allow_custom_emoji", JSONValue(true));
+        answer.Set("are_tags", JSONValue(false));
+        return Answer(c, extra, answer);
+    }
+    if (type == "addMessageReaction" || type == "removeMessageReaction") {
+        ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
+        if (!chat) return fail(400, "Chat not found");
+        const bool add = type == "addMessageReaction";
+        const std::string kind = r["reaction_type"]["@type"].GetString();
+        if (kind == "reactionTypePaid") return fail(400, "Use addPendingPaidMessageReaction instead");
+        const std::string emoji = r["reaction_type"]["emoji"].GetString();
+        if (kind != "reactionTypeEmoji" || emoji.empty()) return fail(400, "Invalid reaction specified");
+        for (auto& m : chat->messages) {
+            if (m.id != r["message_id"].GetInteger(0)) continue;
+            const auto there = [&m](const std::string& e) {
+                return std::find_if(m.reactions.begin(), m.reactions.end(), [&e](const auto& x) { return x.first == e; });
+            };
+            auto own = m.reacted.find(c.user);
+            if (add) {
+                const bool offered = std::find(kAvailableReactions.begin(), kAvailableReactions.end(), emoji) !=
+                                     kAvailableReactions.end();
+                if (there(emoji) == m.reactions.end() && !offered)
+                    return fail(400, "The reaction isn't available for the message");
+                if (own != m.reacted.end() && own->second == emoji) return ok();
+            } else if (own == m.reacted.end() || own->second != emoji) {
+                return ok();
+            }
+            // The last one gone, whether taken back or replaced.
+            if (own != m.reacted.end()) {
+                auto last = there(own->second);
+                if (last != m.reactions.end() && --last->second <= 0) m.reactions.erase(last);
+                m.reacted.erase(own);
+            }
+            if (add) {
+                auto now = there(emoji);
+                if (now == m.reactions.end()) m.reactions.emplace_back(emoji, 1);
+                else ++now->second;
+                m.reacted[c.user] = emoji;
+            }
+            TellReactions(*chat, m);
+            return ok();
         }
         return fail(400, "Message not found");
     }
@@ -1533,15 +1645,8 @@ FAKE_TD_EXPORT const char* td_execute(const char* request) {
                 m.reactions.clear();
                 for (const auto& e : r["reactions"].GetElements())
                     m.reactions.emplace_back(e["emoji"].GetString(), e["count"].GetInteger(0));
-                for (int64_t member : chat.members) {
-                    for (Client* other : ClientsOf(member)) {
-                        JSONValue u = Obj("updateMessageInteractionInfo");
-                        u.Set("chat_id", JSONValue(ViewId(chat, member)));
-                        u.Set("message_id", JSONValue(m.id));
-                        if (!m.reactions.empty()) u.Set("interaction_info", InteractionInfo(m));
-                        Push(*other, u);
-                    }
-                }
+                m.reacted.clear();
+                TellReactions(chat, m);
                 answer = Obj("ok");
             }
         }
