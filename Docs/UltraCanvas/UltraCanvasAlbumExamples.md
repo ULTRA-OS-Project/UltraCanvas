@@ -191,6 +191,9 @@ cfg.mode          = AlbumMode::Display;
 cfg.sizingMode    = AlbumSizingMode::ItemsPerRow;  // or ImageSize
 cfg.itemsPerRow   = 4;
 cfg.targetImageWidth = 220;   // used when sizingMode == ImageSize
+cfg.pinchItemsPerRow    = true;   // two fingers change itemsPerRow (default off) ...
+cfg.pinchMinItemsPerRow = 3;      // ... between these two
+cfg.pinchMaxItemsPerRow = 7;
 cfg.targetRowHeight  = 200;   // Justified row height / Filmstrip height
 cfg.gap           = 10;
 cfg.imageDisplay  = AlbumImageDisplay::Crop;        // Crop | Zoom | Stretch | Fit
@@ -380,6 +383,7 @@ std::function<void(size_t)> onItemActivated;     // double click: open / play
 std::function<void(size_t,size_t)> onItemsReordered;  // (from, to) — edit modes
 std::function<void(size_t)> onItemRemoved;       // after RemoveItem
 std::function<void(const std::vector<size_t>&)> onSelectionChanged;
+std::function<void(int)> onItemsPerRowPinched;   // a pinch changed the items per row to this many
 ```
 
 ## Interaction
@@ -414,6 +418,25 @@ std::function<void(const std::vector<size_t>&)> onSelectionChanged;
   because it keeps its own scroll position rather than a container's
   scrollbars; `GetScrollPosition()` reads that position (x for the
   filmstrip, y for the other layouts).
+- **Pinch** (two fingers on a touch screen, with `pinchItemsPerRow` on) →
+  fingers apart for fewer, larger tiles, together for more, smaller ones,
+  between `pinchMinItemsPerRow` and `pinchMaxItemsPerRow`. The item between
+  the fingers stays between them. It works in the layouts built from columns
+  (Uniform Grid, Cards, Masonry, Mosaic); over a Justified album or a
+  Filmstrip the pinch goes on to the parent. With
+  `AlbumSizingMode::ImageSize` it goes on from the columns that size gives
+  and switches to `ItemsPerRow`. The second finger landing ends the first
+  one's press, so the photo under it is not clicked. The pinch is off by
+  default, because it changes a setting the app may show or store -
+  `onItemsPerRowPinched` hands over each new count:
+
+  ```cpp
+  AlbumConfig pinchable = album->GetConfig();
+  pinchable.pinchItemsPerRow = true;
+  album->SetConfig(pinchable);
+  int savedColumns = pinchable.itemsPerRow;
+  album->onItemsPerRowPinched = [&](int perRow) { savedColumns = perRow; };
+  ```
 
 ## Demo
 

@@ -479,6 +479,11 @@ namespace UltraCanvas {
         cfg.mode          = AlbumMode::Display;
         cfg.sizingMode    = AlbumSizingMode::ItemsPerRow;
         cfg.itemsPerRow   = 4;
+        // On a touch screen two fingers change it, over the counts the
+        // "Per row" buttons offer.
+        cfg.pinchItemsPerRow    = true;
+        cfg.pinchMinItemsPerRow = 3;
+        cfg.pinchMaxItemsPerRow = 6;
         cfg.gap           = 8;
         cfg.outerPadding  = 10;
         cfg.imageDisplay  = AlbumImageDisplay::Crop;
@@ -833,9 +838,16 @@ namespace UltraCanvas {
 
         // ----- Sizing + captions on one line -----
         auto sizeRow = MakeRow("album_size_row");
-        AppendLabeledButtons(sizeRow, "album_cols_", Tr("Per row"), kLabelW, 64, kBtnH,
+        auto perRowBtns = AppendLabeledButtons(sizeRow, "album_cols_", Tr("Per row"), kLabelW, 64, kBtnH,
                       {"3", "4", "5", "6"},
                       [albumPtr](int i) { albumPtr->SetItemsPerRow(3 + i); }, 1);  // 4 per row
+        // A pinch on the album marks its count's button.
+        std::vector<std::weak_ptr<UltraCanvasButton>> perRowMarks(perRowBtns.begin(), perRowBtns.end());
+        albumPtr->onItemsPerRowPinched = [perRowMarks](int perRow) {
+            for (size_t i = 0; i < perRowMarks.size(); ++i) {
+                if (auto b = perRowMarks[i].lock()) StyleOptionButton(b.get(), static_cast<int>(i) + 3 == perRow);
+            }
+        };
         sizeRow->AddSpacer(24);
         AppendLabeledButtons(sizeRow, "album_cap_", Tr("Caption"), 70, 92, kBtnH,
                       {Tr("Below"), Tr("Overlay"), Tr("Hidden")},

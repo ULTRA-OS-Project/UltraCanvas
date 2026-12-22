@@ -8047,8 +8047,9 @@ endif()
 # ===== ALBUM TOUCH SCROLL TEST =====
 # A finger's drag scrolls UltraCanvasAlbum and flings it on; a tap still
 # clicks, a drag on its scrollbar or (edit modes) on a tile keeps its own
-# meaning, and the Filmstrip scrolls across. Opens a window, so it skips
-# itself without a DISPLAY; run it under xvfb-run.
+# meaning, and the Filmstrip scrolls across. Two fingers pinched change the
+# items per row. Opens a window, so it skips itself without a DISPLAY; run it
+# under xvfb-run.
 # Uses the widget's typed API: only with it compiled into the core (ULTRACANVAS_WIDGETS).
 if(TARGET UltraCanvas AND "Album" IN_LIST uc_widgets_in)
     message(STATUS "  Building AlbumTouchScrollTest...")

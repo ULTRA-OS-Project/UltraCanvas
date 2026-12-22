@@ -2,6 +2,9 @@
 // Photo / video / music album widget: a self-rendered media grid with selectable
 // layout designs, per-item crop / zoom / stretch fitting, action icons and
 // visitor / user-edit / admin modes. A companion to UltraCanvasSlideshow.
+// Version: 1.15.0 - a two-finger pinch changes the items per row (AlbumConfig::pinchItemsPerRow, off by
+//                  default; onItemsPerRowPinched), the photo between the fingers staying there; a
+//                  second finger landing ends the first one's press without a click
 // Version: 1.14.0 - a finger's drag scrolls the album and flings it on (CanScrollByTouch / ScrollByTouch);
 //                  a drag that starts on its scrollbar, or on a tile in an edit mode, keeps its own meaning
 //                  (ClaimsTouchDrag); GetScrollPosition
@@ -10,7 +13,7 @@
 // Version: 1.11.0 - onItemPressed and ReleaseDrag: an owner carrying a tile's drag itself; onItemDraggedOut (1.9.0) gone
 // Version: 1.10.0 - AlbumConfig::FromTheme, ApplyTheme
 // Version: 1.9.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // V1.7.0: Automatic video poster frames (AlbumConfig::videoPosterFrames, on by
 //   default) — a Video item with no thumbnailPath now has its cover extracted
 //   from the clip itself on a background thread and cached in memory, so video
@@ -233,6 +236,17 @@ namespace UltraCanvas {
         int   targetImageHeight= 165;   // target cell height for fixed-aspect grids
         int   targetRowHeight  = 200;   // Justified row height / Filmstrip height (px)
 
+        // Two fingers pinched on a touch screen change the items per row:
+        // apart for fewer, larger tiles, together for more, smaller ones,
+        // within these limits. For the layouts built from columns (Uniform
+        // Grid, Cards, Masonry, Mosaic); in the ImageSize mode a pinch goes on
+        // from the columns that size gives, and sets ItemsPerRow. Opt-in, as
+        // it changes a setting an app may show or store (onItemsPerRowPinched
+        // says when).
+        bool  pinchItemsPerRow    = false;
+        int   pinchMinItemsPerRow = 3;
+        int   pinchMaxItemsPerRow = 7;
+
         int   gap          = 8;         // spacing between tiles (px)
         int   outerPadding = 12;        // padding around the whole album (px)
 
@@ -429,6 +443,9 @@ namespace UltraCanvas {
         std::function<void(size_t, size_t)> onItemsReordered;  // (from, to) — edit modes
         std::function<void(size_t)> onItemRemoved;        // after RemoveItem
         std::function<void(const std::vector<size_t>&)> onSelectionChanged;
+        // A pinch changed the items per row to this many (config.pinchItemsPerRow);
+        // SetItemsPerRow, the app's own change, does not call it.
+        std::function<void(int)> onItemsPerRowPinched;
 
         // ===== OVERRIDES =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
@@ -515,6 +532,14 @@ namespace UltraCanvas {
         TimerId animPreviewDelayTimerId = InvalidTimerId;   // dwell one-shot
         TimerId animPreviewStopTimerId  = InvalidTimerId;   // duration one-shot
 
+        // A pinch in progress (config.pinchItemsPerRow): what it began from,
+        // and the item between the fingers then, which stays between them.
+        bool   pinching = false;
+        double pinchBaseScale = 1.0;       // the event's scale when the album joined in
+        int    pinchBaseColumns = 1;
+        int    pinchAnchorItem = -1;
+        double pinchAnchorFraction = 0.0;  // how far down that tile the fingers were (0..1)
+
         // ===== VIDEO POSTER FRAMES (config.videoPosterFrames) =====
         // Cover frames extracted from Video items that carry no thumbnailPath.
         // Keyed by media path, so several items sharing a clip share one decode
@@ -599,6 +624,10 @@ namespace UltraCanvas {
         void RecomputeLayout();
         Rect2Di ContentBounds() const;     // inner rect (local) minus outer padding
         int  ResolveColumnCount(int availWidth) const;
+        // Layouts whose tile size follows from a number of columns.
+        bool UsesColumns() const {
+            return config.layout != AlbumLayout::Justified && config.layout != AlbumLayout::Filmstrip;
+        }
 
         void LayoutUniformGrid(const Rect2Di& area, bool cards);
         void LayoutJustified(const Rect2Di& area);
@@ -693,6 +722,13 @@ namespace UltraCanvas {
         int  ActionAt(const Point2Di& localPoint, size_t& outItem, bool& outIsMenu) const;
         int  LinkAt(const Point2Di& localPoint) const;         // -> item index or -1
         Point2Di ToContentPoint(const Point2Di& localPoint) const;
+
+        // A PinchZoom event over the album; false where a pinch changes nothing
+        // (switched off, or a layout without columns), so it goes to the parent.
+        bool HandlePinch(const UCEvent& event);
+        // The item whose tile is at, or nearest to, a content point; -1 for none.
+        int  NearestItemTo(const Point2Di& contentPoint) const;
+        const TileLayout* TileOfItem(int itemIndex) const;
 
         void OpenItemContextMenu(size_t itemIndex, const Point2Di& localPoint);
         void TriggerAction(int actionIndex, size_t itemIndex);

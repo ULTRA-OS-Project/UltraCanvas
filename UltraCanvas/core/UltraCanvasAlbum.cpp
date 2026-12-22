@@ -1,13 +1,15 @@
 // core/UltraCanvasAlbum.cpp
 // Photo / video / music album widget with selectable layout designs, per-item
 // crop / zoom / stretch fitting, action icons and visitor / edit / admin modes.
+// Version: 1.15.0 - a two-finger pinch changes the items per row (HandlePinch); a second finger landing
+//                  ends the first one's press without a click
 // Version: 1.14.0 - a finger's drag scrolls the album (CanScrollByTouch / ScrollByTouch); a drag on its
 //                  scrollbar, or on a tile in an edit mode, is not a scroll (ClaimsTouchDrag)
 // Version: 1.12.0 - Make/Register descriptor: "album" in the element registry, bundled or as a runtime module
 // Version: 1.11.0 - onItemPressed on a tile's press; ReleaseDrag forgets it for an owner carrying the tile; DragOut gone
 // Version: 1.10.0 - AlbumConfig::FromTheme
 // Version: 1.9.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // V1.8.0: A picture saved over shows its new content. The paths a paint drew
 //   go to an UltraCanvasImageFileWatch, whose worker checks the files and
 //   drops a changed one from the image cache; the album then relayouts and
@@ -875,6 +877,84 @@ namespace UltraCanvas {
         if (g.active && ScrollbarHitRect(g).Contains(local)) return true;
         // In the edit modes a drag that starts on a tile reorders it.
         return config.mode != AlbumMode::Display && TileAt(ToContentPoint(local)) >= 0;
+    }
+
+    // ===== A PINCH =====
+    const UltraCanvasAlbum::TileLayout* UltraCanvasAlbum::TileOfItem(int itemIndex) const {
+        for (const auto& t : tiles) {
+            if (static_cast<int>(t.itemIndex) == itemIndex) return &t;
+        }
+        return nullptr;
+    }
+
+    int UltraCanvasAlbum::NearestItemTo(const Point2Di& contentPoint) const {
+        int nearest = -1;
+        double nearestDistance = 0.0;
+        for (const auto& t : tiles) {
+            // How far the point is outside the tile, on each axis.
+            const double dx = std::max({t.rect.x - contentPoint.x, 0,
+                                        contentPoint.x - (t.rect.x + t.rect.width)});
+            const double dy = std::max({t.rect.y - contentPoint.y, 0,
+                                        contentPoint.y - (t.rect.y + t.rect.height)});
+            const double distance = dx * dx + dy * dy;
+            if (nearest < 0 || distance < nearestDistance) {
+                nearest = static_cast<int>(t.itemIndex);
+                nearestDistance = distance;
+            }
+        }
+        return nearest;
+    }
+
+    bool UltraCanvasAlbum::HandlePinch(const UCEvent& event) {
+        if (!config.pinchItemsPerRow || !UsesColumns() || event.scale <= 0.0f) return false;
+        EnsureLayout();
+        if (tiles.empty()) return false;
+
+        const Point2Di local(event.pointer.x, event.pointer.y);
+        int current = ResolveColumnCount(ContentBounds().width);
+        if (config.layout == AlbumLayout::Mosaic) current = std::max(2, current);
+
+        if (!pinching) {
+            pinching = true;
+            // The fingers may have begun elsewhere and moved over the album:
+            // the pinch counts from here.
+            pinchBaseScale = event.scale;
+            pinchBaseColumns = current;
+            const Point2Di at = ToContentPoint(local);
+            pinchAnchorItem = NearestItemTo(at);
+            pinchAnchorFraction = 0.0;
+            if (const TileLayout* tile = TileOfItem(pinchAnchorItem)) {
+                pinchAnchorFraction = std::clamp(
+                        static_cast<double>(at.y - tile->rect.y) / std::max(1, tile->rect.height), 0.0, 1.0);
+            }
+            return true;
+        }
+
+        // Fingers twice as far apart make tiles twice as wide: half the columns.
+        const double wanted = pinchBaseColumns * pinchBaseScale / event.scale;
+        // A little past the half-way point, so that fingers resting there do
+        // not flip the grid back and forth.
+        constexpr double kSwitchDistance = 0.6;
+        if (std::abs(wanted - current) <= kSwitchDistance) return true;
+        // An app's own count may lie outside the limits: a pinch then moves
+        // toward them, never the wrong way.
+        const int least = std::max(1, std::min(config.pinchMinItemsPerRow, pinchBaseColumns));
+        const int most  = std::max(config.pinchMaxItemsPerRow, pinchBaseColumns);
+        const int target = static_cast<int>(std::lround(
+                std::clamp(wanted, static_cast<double>(least), static_cast<double>(most))));
+        if (target == current) return true;
+
+        // A wheel's glide or a fling was aimed at the old grid.
+        CancelScrollAnimations();
+        SetItemsPerRow(target);
+        EnsureLayout();
+        if (const TileLayout* tile = TileOfItem(pinchAnchorItem)) {
+            scrollOffsetY = tile->rect.y
+                    + static_cast<int>(std::lround(pinchAnchorFraction * tile->rect.height)) - local.y;
+            ClampScroll();
+        }
+        if (onItemsPerRowPinched) onItemsPerRowPinched(target);
+        return true;
     }
 
     void UltraCanvasAlbum::ScrollThumbTo(int thumbLeadPx) {
@@ -1926,6 +2006,15 @@ namespace UltraCanvas {
                 }
                 if (dragging) { FinishDrag(); return true; }
 
+                // A second finger landed, which ends the first one's press
+                // (the touch backends send its release then): a pinch begins,
+                // and nothing was clicked.
+                if (event.fromTouch && event.touchPointCount >= 2) {
+                    dragArmed = false;
+                    dragItem = -1;
+                    return true;
+                }
+
                 if (dragItem >= 0) {
                     Point2Di local(event.pointer.x, event.pointer.y);
                     int upItem = TileAt(ToContentPoint(local));
@@ -1955,6 +2044,15 @@ namespace UltraCanvas {
                 }
                 return false;
             }
+            case UCEventType::TouchStart:
+            case UCEventType::TouchEnd:
+                // A finger landing or leaving starts the application's
+                // measurement again at 1.0: what follows is a new pinch.
+                pinching = false;
+                break;
+            case UCEventType::PinchZoom:
+                if (HandlePinch(event)) return true;
+                break;
             default:
                 break;
         }
