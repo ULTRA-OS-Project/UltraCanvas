@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.19 - lastSeenMs on UltraIMContact, UltraIMConversation and UltraIMEvent: when someone was last
+//                   online; UltraIMAccountProfile::lastSeenSupported, lastSeenShared: whether others see the owner's
 // Version: 0.1.18 - UltraIMPictureHandling, UltraIMSendOptions::picture: a picture sent as the provider
 //                   sees fit, as the application prepared it, or as the original file
 // Version: 0.1.17 - MessageDelivered: errorText, when Failed, says why (documented; the field was there)
@@ -26,7 +28,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -191,6 +193,10 @@ struct UltraIMContact {
     std::string     avatarPath;     // Local file, never a URL
     std::string     statusText;
     UltraIMPresence presence = UltraIMPresence::Unknown;
+    // When they were last online, in milliseconds since the Unix epoch, UTC;
+    // 0 while they are online, and when the network does not say or they do
+    // not share it (UltraIM_SetLastSeenShared).
+    int64_t         lastSeenMs = 0;
 };
 
 struct UltraIMConversation {
@@ -212,6 +218,7 @@ struct UltraIMConversation {
     // everyone.
     int             memberCount = 0;
     UltraIMPresence presence = UltraIMPresence::Unknown; // Of directContactId
+    int64_t         lastSeenMs = 0;     // Of directContactId, as on UltraIMContact
     std::string     lastMessageSnippet;
     int64_t         lastMessageTimeMs = 0;
     int             unreadCount = 0;
@@ -372,6 +379,12 @@ struct UltraIMAccountProfile {
     std::string picturePath;
     bool pictureSupported = false;
     bool pictureChanged = false;
+    // Whether the service can keep from others when the owner was last
+    // online (lastSeenSupported), and whether it tells them now. Read by
+    // FetchAccountProfile; an update ignores them - UltraIM_SetLastSeenShared
+    // changes it.
+    bool lastSeenSupported = false;
+    bool lastSeenShared = true;
 };
 
 // The two ways the service reaches the owner: a link by e-mail, a code by SMS.
@@ -534,6 +547,7 @@ struct UltraIMEvent {
     UltraIMConversation     conversation;
     UltraIMDeliveryStatus   deliveryStatus = UltraIMDeliveryStatus::Sent;
     UltraIMPresence         presence = UltraIMPresence::Unknown;
+    int64_t                 lastSeenMs = 0;     // PresenceChange: as on UltraIMContact
     UltraIMConnectionState  connectionState = UltraIMConnectionState::Disconnected;
     bool                    isTyping = false;
     std::string             callId;

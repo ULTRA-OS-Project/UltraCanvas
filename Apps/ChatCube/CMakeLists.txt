@@ -49,6 +49,7 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeControls.cpp
     ui/ChatCubeProfileWindow.cpp
     ui/ChatCubeGroupWindow.cpp
+    ui/ChatCubeUserWindow.cpp
     ui/ChatCubeForwardWindow.cpp
     ui/ChatCubeTheme.cpp
     ui/ChatCubeViews.cpp

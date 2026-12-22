@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.19 - ABI 15: lastSeenMs (when someone was last online), SetLastSeenShared
 // Version: 0.1.18 - ABI 14: UltraIMSendOptions::picture (UltraIMPictureHandling)
 // Version: 0.1.17 - ABI 13: the owner's profile picture on UltraIMAccountProfile
 // Version: 0.1.16 - ABI 12: a group's description; blocking members
@@ -23,7 +24,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -335,6 +336,13 @@ public:
         (void)enabled;
         if (onResult) onResult(Unsupported("account recovery"));
     }
+    // Whether the service tells others when the owner was last online
+    // (UltraIMAccountProfile::lastSeenSupported says it can keep it). Ok only
+    // when the service answered that it does as asked.
+    virtual void SetLastSeenShared(bool shared, UltraIMResultCallback onResult) {
+        (void)shared;
+        if (onResult) onResult(Unsupported("hiding when you were last online"));
+    }
     virtual void StartRecovery(const std::string& server, const std::string& address,
                                UltraIMRecoveryChallengeCallback onResult) {
         (void)server; (void)address;
@@ -490,9 +498,13 @@ protected:
 // picturePath, pictureSupported, pictureChanged).
 // Version 14 (2026-12): how a picture may be treated on its way
 // (UltraIMSendOptions::picture, UltraIMPictureHandling).
+// Version 15 (2026-12): when someone was last online (lastSeenMs on
+// UltraIMContact, UltraIMConversation and UltraIMEvent) and whether others
+// are told the owner's (SetLastSeenShared, UltraIMAccountProfile::
+// lastSeenSupported, lastSeenShared).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 14;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 15;
 
 struct UltraIMPluginHost {
     int abiVersion;

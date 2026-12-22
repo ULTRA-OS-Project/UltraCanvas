@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.26 - PresenceWord, PresenceColor, LastOnlineText; SetPresence takes when they were last online
 // Version: 0.2.25 - IsVideoClipFile: whether a file is a video clip by its first bytes
 // Version: 0.2.24 - the class comment names the reactions under a message
 // Version: 0.2.23 - MessageBubbleDelegate::SetChoosing: a box beside each message while messages are
@@ -46,7 +47,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -69,10 +70,20 @@
 
 namespace ChatCube {
 
+struct Look;            // ChatCubeTheme.h
+
 // "14:05" / "21.10.2026" in local time - or "2:05 PM" / "2026-10-21" /
 // "10/21/2026", as SetDateTimeStyle last said (Settings: Time & date).
 std::string FormatTime(int64_t timestampMs);
 std::string FormatDate(int64_t timestampMs);
+// "online", "away", "do not disturb", "offline"; "" where the network does not say.
+std::string PresenceWord(UltraIMPresence presence);
+// The colour of its dot.
+UltraCanvas::Color PresenceColor(UltraIMPresence presence, const Look& look);
+// When someone was last online, in words: "Today at 14:05", "Yesterday at
+// 14:05", "17.12.2026 at 12:31"; that they are online now; or that it is not
+// known - not said by their network, or kept to themselves.
+std::string LastOnlineText(UltraIMPresence presence, int64_t lastSeenMs);
 void SetDateTimeStyle(bool clock24, DateStyle dateStyle);
 // Whether a file is a video clip - MP4 / QuickTime or WebM / Matroska - by
 // its first bytes, whatever its name: a preview picture a network gives
@@ -404,7 +415,7 @@ public:
     // the filter keeps it out of the rows).
     int Upsert(const UltraIMConversation& conversation);
     bool Remove(const std::string& conversationId);
-    void SetPresence(const std::string& contactId, UltraIMPresence presence);
+    void SetPresence(const std::string& contactId, UltraIMPresence presence, int64_t lastSeenMs);
     // Who is typing in a conversation, in words ("typing…", "Anna is
     // typing…"), shown in its row in place of the last message; "" clears it.
     void SetTyping(const std::string& conversationId, const std::string& text);

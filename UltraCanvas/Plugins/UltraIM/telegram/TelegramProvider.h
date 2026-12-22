@@ -11,6 +11,7 @@
 // username or phone number, new groups. TDLib's networking is its own, so
 // the proxy every UltraCanvas application connects through
 // (UltraCanvasProxySettings.h) is handed to it, and again when it changes.
+// Version: 0.2.3 - when someone was last online (User::lastSeenMs)
 // Version: 0.2.2 - a picture is sent as Telegram's own apps send one - a JPEG of at most 2560 pixels a
 //                  side, made by the application's preview maker - and, when Telegram still will not
 //                  take it as a photo, as a file instead of failing (PhotoFallback)
@@ -33,7 +34,7 @@
 // Version: 0.1.1 - TDLib's connection state reported while signing in; a step TDLib does not
 //                  answer times out instead of hanging; TDLib's own log in the data folder
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -201,6 +202,7 @@ private:
         int32_t     avatarFileId = 0;    // the profile photo's small size; 0 = none
         std::string avatarPath;          // once downloaded
         UltraIMPresence presence = UltraIMPresence::Unknown;
+        int64_t     lastSeenMs = 0;      // userStatusOffline::was_online; 0 = Telegram does not say
     };
 
     // What a file TDLib downloads is for, so its arrival (updateFile) can be

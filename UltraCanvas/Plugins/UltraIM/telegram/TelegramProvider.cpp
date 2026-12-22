@@ -1,5 +1,7 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.12 - when someone was last online: was_online of userStatusOffline (Telegram gives no time for
+//                   one who hides it, only "recently" and the like)
 // Version: 0.2.11 - reactions: a message's emoji and their counts from its interaction_info (a paid one
 //                   as a star; a Premium custom emoji, which has no character, left out), and a
 //                   MessageUpdate when updateMessageInteractionInfo changes them
@@ -44,7 +46,7 @@
 // Version: 0.1.1 - TDLib's connection state reported while signing in; a step TDLib does not
 //                  answer times out instead of hanging; TDLib's own log in the data folder
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "TelegramProvider.h"
@@ -227,6 +229,13 @@ UltraIMPresence PresenceFrom(const TdObject& status) {
     if (t == "userStatusOffline" || t == "userStatusLastWeek" || t == "userStatusLastMonth")
         return UltraIMPresence::Offline;
     return UltraIMPresence::Unknown;
+}
+
+// When they were last online, in ms: 0 while they are, and for one who hides
+// it, of whom Telegram says only "recently", "within a week" or "a month".
+int64_t LastSeenFrom(const TdObject& status) {
+    if (TdType(status) != "userStatusOffline") return 0;
+    return std::max<int64_t>(0, status["was_online"].GetInteger(0)) * 1000;
 }
 
 std::string SnippetOf(const UltraIMMessage& m) {
@@ -1201,6 +1210,7 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
             const auto& names = u["usernames"]["active_usernames"].GetElements();
             user.username = names.empty() ? u["username"].GetString() : names.front().GetString();
             user.presence = PresenceFrom(u["status"]);
+            user.lastSeenMs = LastSeenFrom(u["status"]);
             TakeUserPhoto(user, u["profile_photo"]);
             for (const auto& entry : chats_) {
                 if (entry.second.userId == user.id) ConversationChanged(entry.second, events);
@@ -1210,8 +1220,10 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
             User& user = users_[id];
             user.id = id;
             const UltraIMPresence presence = PresenceFrom(update["status"]);
-            if (presence != user.presence) {
+            const int64_t lastSeen = LastSeenFrom(update["status"]);
+            if (presence != user.presence || lastSeen != user.lastSeenMs) {
                 user.presence = presence;
+                user.lastSeenMs = lastSeen;
                 for (const auto& entry : chats_) {
                     if (entry.second.userId != id || entry.second.order == 0) continue;
                     UltraIMEvent e;
@@ -1220,6 +1232,7 @@ void TelegramProvider::OnUpdate(const TdObject& update) {
                     e.contactId = std::to_string(id);
                     e.conversationId = std::to_string(entry.first);
                     e.presence = presence;
+                    e.lastSeenMs = lastSeen;
                     events.push_back(e);
                 }
             }
@@ -2167,7 +2180,10 @@ UltraIMConversation TelegramProvider::ConversationOf(const Chat& chat) const {
         if (myId_) c.memberIds.push_back(std::to_string(myId_));
         c.memberIds.push_back(c.directContactId);
         auto u = users_.find(chat.userId);
-        if (u != users_.end()) c.presence = u->second.presence;
+        if (u != users_.end()) {
+            c.presence = u->second.presence;
+            c.lastSeenMs = u->second.lastSeenMs;
+        }
     }
     if (chat.kind == ChatKind::BasicGroup || chat.kind == ChatKind::Supergroup) {
         for (const int64_t m : chat.members) c.memberIds.push_back(std::to_string(m));
@@ -2222,7 +2238,10 @@ void TelegramProvider::FetchContacts(UltraIMContactsCallback onResult) {
             contact.displayName = NameOf(chat.userId);
             contact.avatarPath = AvatarOf(chat.userId);
             auto u = users_.find(chat.userId);
-            if (u != users_.end()) contact.presence = u->second.presence;
+            if (u != users_.end()) {
+                contact.presence = u->second.presence;
+                contact.lastSeenMs = u->second.lastSeenMs;
+            }
             out.push_back(contact);
         }
     }

@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.44 - a click on the picture or the name over the chat shows who it is with
+//                   (OpenConversationInfo): the group editor, or ChatCubeUserWindow for a person
 // Version: 0.3.43 - Telegram's mark on its chats (the list, the header) is its logo in its colours
 //                   (media/icons/chatcube/telegram-logo.png), as ChatCube's own is
 // Version: 0.3.42 - video previews: a video without a preview picture fetched in the background for
@@ -128,7 +130,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -375,15 +377,9 @@ bool LooksLikeText(const std::string& s) {
     return true;
 }
 
+// A ChatCube contact's: their messages do not wait for them to be there.
 std::string PresenceText(UltraIMPresence presence) {
-    switch (presence) {
-        case UltraIMPresence::Online:       return Tr("online");
-        case UltraIMPresence::Away:         return Tr("away");
-        case UltraIMPresence::DoNotDisturb: return Tr("do not disturb");
-        case UltraIMPresence::Offline:      return Tr("offline - messages wait on the relay");
-        case UltraIMPresence::Unknown:      break;
-    }
-    return std::string();
+    return presence == UltraIMPresence::Offline ? Tr("offline - messages wait on the relay") : PresenceWord(presence);
 }
 
 // The relay as the Connecting page names it: its host, without the scheme
@@ -404,6 +400,7 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
       dataFolder_(PathToUtf8(UltraCanvasDataFolder("ChatCube"))),
       profileWindow_(std::make_unique<ChatCubeProfileWindow>(providerId_)),
       groupWindow_(std::make_unique<ChatCubeGroupWindow>()),
+      userWindow_(std::make_unique<ChatCubeUserWindow>()),
       alerts_(std::make_unique<MessageAlerts>(PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache"))) {
     SetDateTimeStyle(settings_.clock24, settings_.dateStyle);
     keptFolder_ = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "kept");
@@ -1448,6 +1445,8 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     back_->SetOnClick([this]() { ShowConversationList(); });
     back_->SetVisible(false);
     header->AddChild(back_);
+    // The picture, the name and the line under it: who the chat is with.
+    const auto showInfo = [this]() { OpenConversationInfo(); };
     // Its colours are the conversation's (UpdateHeader).
     headerAvatar_ = MakeLabel("cc-header-avatar", "", 12.0f);
     headerAvatar_->SetFontWeight(FontWeight::Bold);
@@ -1457,6 +1456,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     headerAvatar_->size.height = CSSLayout::Dimension::Px(36);
     headerAvatar_->SetBorderRadius(18.0f);
     headerAvatar_->SetVisible(false);
+    headerAvatar_->onClick = showInfo;
     header->AddChild(headerAvatar_);
     // The person's picture in its place, when the provider fetched one.
     headerPhoto_ = std::make_shared<UltraCanvasImageElement>("cc-header-photo", 0, 0, 36, 36);
@@ -1466,6 +1466,8 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     headerPhoto_->size.height = CSSLayout::Dimension::Px(36);
     headerPhoto_->SetBorderRadius(18.0f);
     headerPhoto_->SetVisible(false);
+    headerPhoto_->SetClickable(true);
+    headerPhoto_->onClick = showInfo;
     header->AddChild(headerPhoto_);
     auto titles = std::make_shared<UltraCanvasContainer>("cc-header-titles");
     titles->layout.SetFlexColumn().SetFlexGap(1);
@@ -1476,7 +1478,9 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     headerNetwork_ = MakeIconButton("cc-header-network", "group", "", kHeaderNetwork, false, true);
     headerNetwork_->size.height = CSSLayout::Dimension::Px(kHeaderNetwork);
     headerNetwork_->SetIconSize(kHeaderNetwork - 4, kHeaderNetwork - 4);
-    // A mark, not a button: the same under the pointer.
+    // A mark, not a button: the same under the pointer; a click is the name's.
+    headerNetwork_->SetOnClick(showInfo);
+    headerNetwork_->SetMouseCursor(UCMouseCursor::Hand);
     OnLook(headerNetwork_, [](UltraCanvasButton& b) {
         ButtonStyle st = b.GetStyle();
         st.cornerRadius = 0.0f;
@@ -1489,9 +1493,11 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     title_ = MakeLabel("cc-title", "", 12.5f);
     title_->SetFontWeight(FontWeight::Bold);
     title_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    title_->onClick = showInfo;
     titleLine->AddChild(title_);
     titles->AddChild(titleLine);
     subtitle_ = MakeLabel("cc-subtitle", "", 9.0f, &Look::inkMuted);
+    subtitle_->onClick = showInfo;
     titles->AddChild(subtitle_);
     header->AddChild(titles);
     // Compact: the search over the chat opens from here (side by side it is always there).
@@ -3296,6 +3302,16 @@ void ChatCubeWindow::OpenGroupEditor(const std::string& conversationId) {
     groupWindow_->Show(window_.get(), group, info.localUserId, group.providerId == providerId_);
 }
 
+void ChatCubeWindow::OpenConversationInfo() {
+    const UltraIMConversation* c = conversations_->Find(activeConversation_);
+    if (!c || !window_) return;
+    if (c->isGroup) {
+        OpenGroupEditor(c->conversationId);
+        return;
+    }
+    userWindow_->Show(window_.get(), *c, c->providerId.empty() || c->providerId == providerId_);
+}
+
 void ChatCubeWindow::BlockMember(const std::string& conversationId, const std::string& memberId) {
     const UltraIMConversation* c = conversations_->Find(conversationId);
     if (!c) return;
@@ -4977,7 +4993,7 @@ void ChatCubeWindow::UpdateHeader() {
     } else {
         // Not ChatCube Direct: no relay to wait on.
         // A network with no presence (Signal) leaves only the encryption: no dot before it.
-        const std::string presence = c->presence == UltraIMPresence::Offline ? Tr("offline") : PresenceText(c->presence);
+        const std::string presence = PresenceWord(c->presence);
         std::string line = presence;
         if (c->isEncrypted) line += (line.empty() ? std::string() : std::string(" \xC2\xB7 ")) + Tr("end-to-end encrypted");
         subtitle_->SetText(line);
@@ -7785,6 +7801,19 @@ void ChatCubeWindow::OpenSettings() {
         };
         hooks.copyMyId = [this]() { CopyMyId(); };
         hooks.signOut = [this](const std::string& providerId) { SignOutOf(providerId); };
+        hooks.fetchLastSeen = [this](std::function<void(bool, bool, bool)> onAnswer) {
+            UltraIMProviderInfo info;
+            if (!UltraIM_GetProviderInfo(providerId_, info) || info.connectionState != UltraIMConnectionState::Connected)
+                return onAnswer(false, false, true);
+            UltraIM_FetchAccountProfile(providerId_, [onAnswer](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+                onAnswer(r, p.lastSeenSupported, p.lastSeenShared);
+            });
+        };
+        hooks.shareLastSeen = [this](bool shared, std::function<void(const std::string&)> onAnswer) {
+            UltraIM_SetLastSeenShared(providerId_, shared, [onAnswer](const UltraIMResult& r) {
+                onAnswer(r ? std::string() : r.message);
+            });
+        };
         settingsWindow_ = std::make_unique<ChatCubeSettingsWindow>(settings_, version_, dataFolder_, std::move(hooks));
     }
     settingsWindow_->Show(window_.get());
@@ -8005,12 +8034,16 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 UltraIMConversation shown = c;
                 if (shown.providerId.empty()) shown.providerId = e.providerId;
                 groupWindow_->Update(shown);
+            } else if (const UltraIMConversation* known = conversations_->Find(c.conversationId)) {
+                // As the list has it: an update without a presence keeps the one known.
+                userWindow_->Update(*known);
             }
             break;
         }
         case UltraIMEventType::ConversationRemove: {
             conversations_->Remove(e.conversationId);
             groupWindow_->Removed(e.conversationId);
+            userWindow_->Removed(e.conversationId);
             if (e.conversationId != activeConversation_) DropDraft(e.conversationId);    // the open one's: CloseConversationView
             // A public group left is one to join again.
             if (e.providerId == providerId_ && e.conversationId.rfind("group:", 0) == 0) RefreshPublicGroups();
@@ -8024,7 +8057,8 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             break;
         }
         case UltraIMEventType::PresenceChange:
-            conversations_->SetPresence(e.contactId, e.presence);
+            conversations_->SetPresence(e.contactId, e.presence, e.lastSeenMs);
+            if (const UltraIMConversation* known = conversations_->Find(e.conversationId)) userWindow_->Update(*known);
             if (e.conversationId == activeConversation_) UpdateHeader();
             break;
         case UltraIMEventType::TypingChange:

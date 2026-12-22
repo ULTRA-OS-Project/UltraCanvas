@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.32 - PresenceWord, PresenceColor, LastOnlineText; when they were last online kept with the presence
 // Version: 0.2.31 - IsVideoClipFile
 // Version: 0.2.30 - a file's name in the body's own weight, no longer bold
 // Version: 0.2.29 - a message's reactions under its words: a pill per emoji with its count, in rows
@@ -58,7 +59,7 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
@@ -77,6 +78,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cctype>
 #include <cstdio>
@@ -160,17 +162,6 @@ constexpr int   kListPad = 8;            // the inset of the rounded selection
 constexpr double kAvatarRadius = 20.0;
 constexpr float kTitleFont = 10.5f;
 constexpr float kSnippetFont = 9.0f;
-
-// The colours come from the theme (ChatCubeTheme.h) at paint time, so the
-// lists look like the window around them in either look.
-Color PresenceColor(UltraIMPresence presence, const Look& look) {
-    switch (presence) {
-        case UltraIMPresence::Online:       return look.presenceOnline;
-        case UltraIMPresence::Away:         return look.presenceAway;
-        case UltraIMPresence::DoNotDisturb: return look.presenceBusy;
-        default:                            return look.presenceOffline;
-    }
-}
 
 std::tm LocalTime(int64_t timestampMs) {
     const std::time_t t = static_cast<std::time_t>(timestampMs / 1000);
@@ -358,6 +349,48 @@ std::string FormatDate(int64_t timestampMs) {
                                                                   : "%d.%m.%Y";
     std::strftime(buffer, sizeof(buffer), format, &tm);
     return buffer;
+}
+
+std::string PresenceWord(UltraIMPresence presence) {
+    switch (presence) {
+        case UltraIMPresence::Online:       return Tr("online");
+        case UltraIMPresence::Away:         return Tr("away");
+        case UltraIMPresence::DoNotDisturb: return Tr("do not disturb");
+        case UltraIMPresence::Offline:      return Tr("offline");
+        case UltraIMPresence::Unknown:      break;
+    }
+    return std::string();
+}
+
+// The colours come from the theme (ChatCubeTheme.h) at paint time, so the
+// lists look like the window around them in either look.
+Color PresenceColor(UltraIMPresence presence, const Look& look) {
+    switch (presence) {
+        case UltraIMPresence::Online:       return look.presenceOnline;
+        case UltraIMPresence::Away:         return look.presenceAway;
+        case UltraIMPresence::DoNotDisturb: return look.presenceBusy;
+        default:                            return look.presenceOffline;
+    }
+}
+
+std::string LastOnlineText(UltraIMPresence presence, int64_t lastSeenMs) {
+    if (presence == UltraIMPresence::Online) return Tr("Online now");
+    if (lastSeenMs <= 0) return Tr("Not known, or not shared");
+    const std::string time = FormatTime(lastSeenMs);
+    const auto sameDay = [](const std::tm& a, const std::tm& b) {
+        return a.tm_year == b.tm_year && a.tm_yday == b.tm_yday;
+    };
+    std::tm day = LocalTime(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::system_clock::now().time_since_epoch()).count());
+    const std::tm seen = LocalTime(lastSeenMs);
+    if (sameDay(seen, day)) return TrF("Today at {0}", time);
+    // The day before by the calendar: noon, so a clock change moves no date.
+    day.tm_mday -= 1;
+    day.tm_hour = 12;
+    day.tm_isdst = -1;
+    std::mktime(&day);
+    if (sameDay(seen, day)) return TrF("Yesterday at {0}", time);
+    return TrF("{0} at {1}", FormatDate(lastSeenMs), time);
 }
 
 std::string FormatDuration(double seconds) {
@@ -1768,8 +1801,12 @@ int ConversationListModel::Upsert(const UltraIMConversation& conversation) {
     });
     if (known != all_.end()) {
         const UltraIMPresence presence = known->presence;
+        const int64_t lastSeenMs = known->lastSeenMs;
         *known = conversation;
-        if (conversation.presence == UltraIMPresence::Unknown) known->presence = presence;
+        if (conversation.presence == UltraIMPresence::Unknown) {
+            known->presence = presence;
+            known->lastSeenMs = lastSeenMs;
+        }
     } else {
         all_.push_back(conversation);
     }
@@ -1800,13 +1837,17 @@ bool ConversationListModel::Remove(const std::string& conversationId) {
     return true;
 }
 
-void ConversationListModel::SetPresence(const std::string& contactId, UltraIMPresence presence) {
+void ConversationListModel::SetPresence(const std::string& contactId, UltraIMPresence presence,
+                                        int64_t lastSeenMs) {
     for (UltraIMConversation& c : all_) {
-        if (c.directContactId == contactId) c.presence = presence;
+        if (c.directContactId != contactId) continue;
+        c.presence = presence;
+        c.lastSeenMs = lastSeenMs;
     }
     for (size_t i = 0; i < list_.size(); ++i) {
         if (list_[i].directContactId == contactId) {
             list_[i].presence = presence;
+            list_[i].lastSeenMs = lastSeenMs;
             NotifyRowChanged(static_cast<int>(i));
         }
     }

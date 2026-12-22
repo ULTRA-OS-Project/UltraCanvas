@@ -14,6 +14,7 @@
 // the ones no longer used taken out of TDLib's database; a kind TDLib has
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
+// Version: 0.1.14 - when Bob was last online, on the presence, the chat and the contact
 // Version: 0.1.13 - reactions: each emoji and its count, the paid star first, a custom emoji left out, and
 //                   taken back again
 // Version: 0.1.12 - UltraIMSendOptions::picture: the original goes as a file, a prepared picture as it is
@@ -1027,12 +1028,26 @@ void TestTelegram() {
         UltraIM_SetPreviewMaker(UltraIMPreviewMaker());
     }
 
-    // Bob goes: Alice sees him offline.
+    // Bob goes: Alice sees him offline, and since when (was_online).
+    const auto lastSeenOfBob = [&]() {
+        std::pair<int64_t, int64_t> chatAndContact{-1, -1};
+        alice->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& list) {
+            for (const auto& c : list) if (c.directContactId == std::to_string(bobId)) chatAndContact.first = c.lastSeenMs;
+        });
+        alice->FetchContacts([&](const UltraIMResult&, const std::vector<UltraIMContact>& list) {
+            for (const auto& c : list) if (c.contactId == std::to_string(bobId)) chatAndContact.second = c.lastSeenMs;
+        });
+        return chatAndContact;
+    };
+    CHECK(lastSeenOfBob() == std::make_pair(int64_t{0}, int64_t{0}));       // online: no time
     bob->Shutdown();
+    UltraIMEvent bobGone;
     CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
         return e.type == UltraIMEventType::PresenceChange && e.contactId == std::to_string(bobId) &&
                e.presence == UltraIMPresence::Offline;
-    }));
+    }, &bobGone));
+    CHECK(bobGone.lastSeenMs > 0 && bobGone.lastSeenMs % 1000 == 0);
+    CHECK(lastSeenOfBob() == std::make_pair(bobGone.lastSeenMs, bobGone.lastSeenMs));
 
     // The stored session: nothing asked, the chats come back.
     alice->Shutdown();
