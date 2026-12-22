@@ -539,7 +539,7 @@ int main() {
         TEST("... and no label is asked for", labelled.empty());
 
         h.Drag(mid, Point2Di(mid.x, mid.y - 30), 6, 5, 120);   // a scroll shows it
-        const int small = y();
+        const int scrolledBefore = y();
         bool selecting = false;
         c = days->GetConfig();
         c.holdToSelect = true;
@@ -559,7 +559,7 @@ int main() {
         // Down past the album's lower edge and out at the side.
         h.FingerMove(lower, Point2Di(onHandle.x + 60, onHandle.y + 400));
         const int bottom = y();
-        TEST("the handle dragged to the bottom scrolls to the end", bottom > small + 500);
+        TEST("the handle dragged to the bottom scrolls to the end", bottom > scrolledBefore + 500);
         TEST("... and the label is asked for the item at the top there", labelled.back() > 30);
         h.FingerUp(Point2Di(onHandle.x + 60, onHandle.y + 400));
         h.FingerDown(Point2Di(500, 500));

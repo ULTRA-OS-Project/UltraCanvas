@@ -105,17 +105,17 @@ namespace AndroidPhotos {
             strings_.push_back(AndroidJni::ToJString(env_, utf8));
             return strings_.back();
         }
-        template <class... Args> bool Void(Args... args) {
+        template <class... Args> bool CallVoid(Args... args) {
             if (!Ready()) return false;
             env_->CallVoidMethod(object_, method_, args...);
             return !AndroidJni::ClearException(env_, name_);
         }
-        int Int() {
+        int CallInt() {
             if (!Ready()) return 0;
             const jint value = env_->CallIntMethod(object_, method_);
             return AndroidJni::ClearException(env_, name_) ? 0 : static_cast<int>(value);
         }
-        bool Bool() {
+        bool CallBool() {
             if (!Ready()) return false;
             const jboolean value = env_->CallBooleanMethod(object_, method_);
             return !AndroidJni::ClearException(env_, name_) && value == JNI_TRUE;
@@ -133,7 +133,7 @@ namespace AndroidPhotos {
     public:
         AndroidPhotoLibrary() {
             g_open.push_back(this);
-            Call("watch", "()V").Void();
+            Call("watch", "()V").CallVoid();
         }
         ~AndroidPhotoLibrary() override {
             *alive_ = false;
@@ -141,23 +141,23 @@ namespace AndroidPhotos {
         }
 
         PhotoLibraryAccess GetAccess() override {
-            return static_cast<PhotoLibraryAccess>(Call("getAccess", "()I").Int());
+            return static_cast<PhotoLibraryAccess>(Call("getAccess", "()I").CallInt());
         }
 
         void RequestAccess(std::function<void(PhotoLibraryAccess)> onAnswer) override {
             const int id = Expect([onAnswer = std::move(onAnswer)](Reply reply) {
                 if (onAnswer) onAnswer(static_cast<PhotoLibraryAccess>(reply.number));
             });
-            if (!Call("requestAccess", "(I)V").Void(static_cast<jint>(id))) Answer(id, {});
+            if (!Call("requestAccess", "(I)V").CallVoid(static_cast<jint>(id))) Answer(id, {});
         }
 
-        bool OpenAccessSettings() override { return Call("openAccessSettings", "()Z").Bool(); }
+        bool OpenAccessSettings() override { return Call("openAccessSettings", "()Z").CallBool(); }
 
         void ListItems(std::function<void(std::vector<PhotoLibraryItem>)> onListed) override {
             const int id = Expect([onListed = std::move(onListed)](Reply reply) {
                 if (onListed) onListed(std::move(reply.items));
             });
-            if (!Call("listItems", "(I)V").Void(static_cast<jint>(id))) Answer(id, {});
+            if (!Call("listItems", "(I)V").CallVoid(static_cast<jint>(id))) Answer(id, {});
         }
 
         void RequestThumbnail(const PhotoLibraryItem& item, int side, const std::string& outputPath,
@@ -166,7 +166,7 @@ namespace AndroidPhotos {
                 if (onDone) onDone(reply.number != 0);
             });
             Call call("requestThumbnail", "(IJZILjava/lang/String;)V");
-            if (!call.Ready() || !call.Void(static_cast<jint>(id), IdOf(item),
+            if (!call.Ready() || !call.CallVoid(static_cast<jint>(id), IdOf(item),
                                             static_cast<jboolean>(item.isVideo ? JNI_TRUE : JNI_FALSE),
                                             static_cast<jint>(side), call.Text(outputPath)))
                 Answer(id, {});
@@ -178,7 +178,7 @@ namespace AndroidPhotos {
                 if (onReady) onReady(std::move(reply.text));
             });
             Call call("requestFile", "(IJZLjava/lang/String;)V");
-            if (!call.Ready() || !call.Void(static_cast<jint>(id), IdOf(item),
+            if (!call.Ready() || !call.CallVoid(static_cast<jint>(id), IdOf(item),
                                             static_cast<jboolean>(item.isVideo ? JNI_TRUE : JNI_FALSE),
                                             call.Text(cacheFolder)))
                 Answer(id, {});
