@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.45 - reactions given: a click on a reaction under a message gives the same one or takes ours
+//                   back, React on the hover bar and in the message menu lists what it can be given
 // Version: 0.3.44 - a click on a reply's quote goes to the message it answers, lit for a moment
 //                   (JumpToMessage; older history fetched for one not loaded: LookForMessage), one on
 //                   the picture in it opens that picture, video or file; the message menu's "Go to the
@@ -1678,11 +1680,20 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
             return;
         }
         const auto& all = messages_->Rows();
+        // A reaction under the words: ours as well, or no more.
+        const std::string reaction = bubbles_->ReactionAt(messages_.get(), row, posInCell);
+        if (!reaction.empty()) {
+            const UltraIMMessage message = all[static_cast<size_t>(row)].message;
+            if (!CanReact(message)) return;
+            partClicked_ = std::chrono::steady_clock::now();
+            ToggleReaction(message, reaction);
+            return;
+        }
         // A reply's quote: its picture opens, the rest leads to the message.
         Rect2Di quote;
         if (row >= 0 && row < static_cast<int>(all.size()) && bubbles_->QuoteRect(messages_.get(), row, quote) &&
             quote.Contains(posInCell)) {
-            quoteClicked_ = std::chrono::steady_clock::now();
+            partClicked_ = std::chrono::steady_clock::now();
             const UltraIMMessage reply = all[static_cast<size_t>(row)].message;    // the rows change under a jump
             const UltraIMMessage* original = messages_->QuotedMessage(reply);
             Rect2Di picture;
@@ -1721,9 +1732,9 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     // it selects the word under it, as in any text.
     messageList_->onCellDoubleClicked = [this](int row, int, const Point2Di& at) {
         if (forwarding_) return;
-        // Its first click was on a reply's quote, and the chat may have
-        // moved since: the second is not one on the message now under it.
-        if (std::chrono::steady_clock::now() - quoteClicked_ < std::chrono::milliseconds(2 * kDoubleClickWaitMs))
+        // Its first click was on a reply's quote or a reaction, and the chat
+        // may have moved since: the second is not one on the message now under it.
+        if (std::chrono::steady_clock::now() - partClicked_ < std::chrono::milliseconds(2 * kDoubleClickWaitMs))
             return;
         const auto& rows = messages_->Rows();
         if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
@@ -1779,7 +1790,9 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->SetBubbles(bubbles_);
     messageList_->actionEnabled = [this](int row, MessageAction action) { return MessageActionAllowed(row, action); };
     messageList_->actionShown = [this](int row, MessageAction action) {
-        return action != MessageAction::Download || MessageHasFile(row);
+        if (action == MessageAction::Download) return MessageHasFile(row);
+        if (action == MessageAction::React) return MessageActionAllowed(row, action);
+        return true;
     };
     messageList_->onMessageAction = [this](int row, MessageAction action, const Point2Di& at) {
         OnMessageAction(row, action, at);
@@ -6412,6 +6425,58 @@ bool ChatCubeWindow::CanEdit(const UltraIMMessage& message) const {
            UltraIM_HasCapability(info.capabilities, UltraIMCapabilityFlags::EditMessage);
 }
 
+bool ChatCubeWindow::CanReact(const UltraIMMessage& message) const {
+    if (message.type == UltraIMMessageType::SystemEvent || message.messageId.empty() || !Settled(message)) return false;
+    // Asked with every move of the pointer: what a network can do stays.
+    auto known = reacts_.find(activeProvider_);
+    if (known == reacts_.end()) {
+        UltraIMProviderInfo info;
+        if (!UltraIM_GetProviderInfo(activeProvider_, info)) return false;
+        known = reacts_.emplace(activeProvider_, UltraIM_HasCapability(info.capabilities, UltraIMCapabilityFlags::Reactions))
+                    .first;
+    }
+    return known->second;
+}
+
+void ChatCubeWindow::ToggleReaction(const UltraIMMessage& message, const std::string& emoji) {
+    // Telegram's star costs money (Telegram Stars) and is never taken back:
+    // not something a click here gives.
+    if (activeProvider_ == telegramProviderId_ && emoji == "\xE2\xAD\x90") {
+        SetStatus(Tr("This reaction is paid with Telegram Stars. Give it in the Telegram app."));
+        return;
+    }
+    SetStatus("");       // what it said of the reaction before
+    const bool given =
+        std::find(message.ownReactions.begin(), message.ownReactions.end(), emoji) != message.ownReactions.end();
+    UltraIM_SetReaction(activeProvider_, message.conversationId, message.messageId, emoji, !given,
+                        [this](const UltraIMResult& r) {
+        if (!r) SetStatus(TrF("Could not react to the message: {0}", r.message));
+    });
+}
+
+void ChatCubeWindow::OpenReactionPicker(const UltraIMMessage& message, const Point2Di& at) {
+    const int serial = ++reactSerial_;
+    UltraIM_FetchReactionChoices(activeProvider_, message.conversationId, message.messageId,
+                                 [this, message, at, serial](const UltraIMResult& r, const std::vector<std::string>& emoji) {
+        if (serial != reactSerial_ || message.conversationId != activeConversation_ || !window_) return;
+        if (!r) {
+            SetStatus(TrF("Could not react to the message: {0}", r.message));
+            return;
+        }
+        if (emoji.empty()) {
+            SetStatus(Tr("This chat takes no reactions."));
+            return;
+        }
+        // Ours as they are when one is picked.
+        const auto now = [this, message]() {
+            const UltraIMMessage* shown = messages_->FindMessage(message.clientMessageId);
+            return shown ? *shown : message;
+        };
+        emojiPicker_.OpenReactions(*window_, Rect2Di(at.x, at.y, 1, 1), emoji, now().ownReactions,
+                                   [this, now](const std::string& chosen) { ToggleReaction(now(), chosen); });
+    });
+}
+
 void ChatCubeWindow::StartReply(const UltraIMMessage& message) {
     // An edit under way is given up: the words it took the field from come back.
     if (!editing_.clientMessageId.empty()) {
@@ -7206,6 +7271,13 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
         messageMenu_->AddItem(MenuItemData::Separator());
         ++entries;
     }
+    if (CanReact(message)) {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("React"), MenuIconPath("react"),
+                                                   [this, message, windowX, windowY]() {
+                                                       OpenReactionPicker(message, Point2Di(windowX, windowY));
+                                                   }));
+        ++entries;
+    }
     if (CanReply(message)) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Reply"), MenuIconPath("reply"),
                                                    [this, message]() { StartReply(message); }));
@@ -7707,6 +7779,7 @@ bool ChatCubeWindow::MessageActionAllowed(int row, MessageAction action) const {
         return false;
     const UltraIMMessage& message = rows[static_cast<size_t>(row)].message;
     switch (action) {
+        case MessageAction::React:  return CanReact(message);
         case MessageAction::Reply:  return CanReply(message);
         case MessageAction::Edit:   return CanEdit(message);
         case MessageAction::Copy:   return !message.text.empty();
@@ -7746,6 +7819,9 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
     if (!MessageActionAllowed(row, action)) return;
     const UltraIMMessage message = messages_->Rows()[static_cast<size_t>(row)].message;
     switch (action) {
+        case MessageAction::React:
+            OpenReactionPicker(message, at);
+            return;
         case MessageAction::Reply:
             StartReply(message);
             return;

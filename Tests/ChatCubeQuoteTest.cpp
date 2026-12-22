@@ -10,6 +10,7 @@
 //     message twice and keeps the rows after it, each day with one date line;
 //   - what stands for a message in a quote (MessageGist): its words, else
 //     what it is; on one line, cut between letters (OneLine).
+// And how a reaction's emoji is written to be drawn in colour (ColourEmoji).
 // Opens no window.
 // Version: 1.0.0
 // Last Modified: 2026-12-22
@@ -128,8 +129,23 @@ static void Gists() {
     TEST("never inside a letter", OneLine("a\xC3\xA4\xC3\xB6", 2) == "a\xE2\x80\xA6");
 }
 
+static void Colours() {
+    const std::string heart = "\xE2\x9D\xA4", coloured = "\xEF\xB8\x8F", dove = "\xF0\x9F\x95\x8A",
+                      fire = "\xF0\x9F\x94\xA5", joiner = "\xE2\x80\x8D", thumbs = "\xF0\x9F\x91\x8D",
+                      hand = "\xE2\x9C\x8D", tone = "\xF0\x9F\x8F\xBD";
+    TEST("a heart is a coloured one", ColourEmoji(heart) == heart + coloured);
+    TEST("said already, it is left", ColourEmoji(heart + coloured) == heart + coloured);
+    TEST("a dove", ColourEmoji(dove) == dove + coloured);
+    TEST("a heart on fire stays one emoji", ColourEmoji(heart + joiner + fire) == heart + coloured + joiner + fire);
+    TEST("not between a hand and its skin tone", ColourEmoji(hand + tone) == hand + tone);
+    TEST("one in colour by itself is left", ColourEmoji(thumbs) == thumbs);
+    TEST("a server's own emoji is its name", ColourEmoji(":partyparrot:") == ":partyparrot:");
+    TEST("nothing stays nothing", ColourEmoji("").empty());
+}
+
 int main() {
     QuotedMessages();
+    Colours();
     OlderHistory();
     Gists();
     std::cerr << (testCount - failCount) << " of " << testCount << " passed" << std::endl;

@@ -14,6 +14,9 @@
 // the ones no longer used taken out of TDLib's database; a kind TDLib has
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
+// Version: 0.1.14 - reacting: an emoji given, seen by both and marked as one's own, another in its place,
+//                   taken back; the choices; the paid star and one that is not offered refused; on a
+//                   message further back than those kept
 // Version: 0.1.13 - reactions: each emoji and its count, the paid star first, a custom emoji left out, and
 //                   taken back again
 // Version: 0.1.12 - UltraIMSendOptions::picture: the original goes as a file, a prepared picture as it is
@@ -32,7 +35,7 @@
 // Version: 0.1.2 - the code asked for another way
 // Version: 0.1.1 - the step timeout
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -52,6 +55,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -560,6 +564,57 @@ void TestTelegram() {
         }));
         CHECK(TdType(SetReactions("1", {{thumbs, 1}})) != "ok");     // no such message
     }
+    // Reacting: one's own emoji on a message, seen by both sides and marked
+    // as given on one's own only; one each, so another takes its place.
+    {
+        using Reactions = std::vector<std::pair<std::string, int>>;
+        const std::string thumbs = "\xF0\x9F\x91\x8D", fire = "\xF0\x9F\x94\xA5", star = "\xE2\xAD\x90",
+                          balloon = "\xF0\x9F\x8E\x88";
+        CHECK(UltraIM_HasCapability(bob->GetCapabilities(), UltraIMCapabilityFlags::Reactions));
+        const std::string there = got.conversationId, id = got.message.messageId;
+        const auto shows = [&id](Events& events, const Reactions& all, const std::vector<std::string>& own) {
+            return events.WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == id &&
+                       e.message.reactions == all && e.message.ownReactions == own && e.message.text == "hi bob!";
+            });
+        };
+        const auto give = [&](const std::string& messageId, const std::string& emoji, bool chosen) {
+            return Await([&](UltraIMResultCallback done) {
+                bob->SetReaction(there, messageId, emoji, chosen, std::move(done));
+            });
+        };
+        CHECK(TdType(SetReactions(id, {{thumbs, 3}, {"paid", 2}})) == "ok");
+        CHECK(shows(bobEvents, {{star, 2}, {thumbs, 3}}, {}));
+        CHECK(give(id, thumbs, true));
+        CHECK(shows(bobEvents, {{star, 2}, {thumbs, 4}}, {thumbs}));
+        CHECK(shows(aliceEvents, {{star, 2}, {thumbs, 4}}, {}));        // hers to see, not her own
+        CHECK(give(id, fire, true));
+        CHECK(shows(bobEvents, {{star, 2}, {thumbs, 3}, {fire, 1}}, {fire}));
+        CHECK(give(id, fire, false));
+        CHECK(give(id, fire, false));                                     // gone already: nothing to do
+        CHECK(shows(aliceEvents, {{star, 2}, {thumbs, 3}}, {}));
+
+        // The star costs money and stays: never sent. What is not offered,
+        // and a message or a chat that is not there: refused, saying so.
+        UltraIMResult refused = give(id, star, true);
+        CHECK(refused.code == UltraIMResultCode::PermissionDenied && !refused.message.empty());
+        CHECK(!give(id, balloon, true));
+        CHECK(!give(id, "", true));
+        CHECK(!give("424242", thumbs, true));
+
+        // What can be given: each emoji once, the most used first, the
+        // custom one that takes Premium left out.
+        std::vector<std::string> offered;
+        CHECK(Await([&](UltraIMResultCallback done) {
+            bob->FetchReactionChoices(there, id, [&offered, done](const UltraIMResult& r, const std::vector<std::string>& emoji) {
+                offered = emoji;
+                done(r);
+            });
+        }));
+        CHECK(offered.size() == 24 && offered.front() == thumbs);
+        CHECK(std::set<std::string>(offered.begin(), offered.end()).size() == offered.size());
+        CHECK(TdType(SetReactions(id, {})) == "ok");
+    }
     UltraIMSendOptions o2;
     o2.clientMessageId = "alice-2";
     CHECK(alice->SendText(dm.conversationId, "oops", o2));
@@ -792,6 +847,23 @@ void TestTelegram() {
         CHECK(!result && result.code == UltraIMResultCode::CapabilityMissing);
         Search(*bob, "123456789", "message", UltraIMSearchKind::AnyKind, 50, "", &result);
         CHECK(!result && result.code == UltraIMResultCode::NotFound);
+    }
+
+    // Reacting to a message further back than the 300 a chat keeps: read
+    // again once the reaction is given, so it shows there as well.
+    {
+        const std::string fire = "\xF0\x9F\x94\xA5";
+        for (int i = 0; i < 310; ++i) alice->SendText(dm.conversationId, "more " + std::to_string(i), UltraIMSendOptions());
+        CHECK(bobEvents.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "more 309"); }));
+        CHECK(!bob->GetDeleteChoices(got.conversationId, got.message.messageId).forMe);      // not kept any more
+        const size_t before = CountOf(bobEvents, [](const UltraIMEvent&) { return true; });
+        CHECK(Await([&](UltraIMResultCallback done) {
+            bob->SetReaction(got.conversationId, got.message.messageId, fire, true, std::move(done));
+        }));
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == got.message.messageId &&
+                   e.message.ownReactions == std::vector<std::string>{fire} && &e >= &bobEvents.list[before];
+        }));
     }
 
     // The group after it is made: its members and creator (the basic group's

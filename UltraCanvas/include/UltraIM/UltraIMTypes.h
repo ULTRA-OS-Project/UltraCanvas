@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.19 - UltraIMMessage::ownReactions, UltraIMReactionsCallback; the Reactions capability is
+//                   giving them (UltraIM_SetReaction, UltraIM_FetchReactionChoices)
 // Version: 0.1.18 - UltraIMPictureHandling, UltraIMSendOptions::picture: a picture sent as the provider
 //                   sees fit, as the application prepared it, or as the original file
 // Version: 0.1.17 - MessageDelivered: errorText, when Failed, says why (documented; the field was there)
@@ -26,7 +28,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -105,6 +107,7 @@ struct UltraIMMessage {
     UltraIMDeliveryStatus deliveryStatus = UltraIMDeliveryStatus::Sent;
 
     std::vector<std::pair<std::string, int>> reactions; // emoji -> count
+    std::vector<std::string> ownReactions;  // the emoji of `reactions` this account gave
 };
 
 // ============================================================================
@@ -249,7 +252,7 @@ enum class UltraIMCapabilityFlags : uint32_t {
     VideoCalls      = 1u << 5,
     GroupCalls      = 1u << 6,
     Stickers        = 1u << 7,
-    Reactions       = 1u << 8,
+    Reactions       = 1u << 8,   // UltraIM_SetReaction: react to a message (reactions are shown without it)
     EditMessage     = 1u << 9,
     DeleteMessage   = 1u << 10,
     ReadReceipts    = 1u << 11,
@@ -624,6 +627,10 @@ using UltraIMSearchCallback       = std::function<void(const UltraIMResult& resu
 using UltraIMFetchPage            = std::function<void(const std::string& conversationId,
                                                        const std::string& beforeMessageId, int limit,
                                                        UltraIMMessagesCallback onResult)>;
+// What this account can react to one message with, the network's own order
+// (the ones it puts first are the ones used most).
+using UltraIMReactionsCallback    = std::function<void(const UltraIMResult& result,
+                                                       const std::vector<std::string>& emoji)>;
 using UltraIMStickerPacksCallback = std::function<void(const UltraIMResult& result,
                                                        const std::vector<UltraIMStickerPack>& packs)>;
 using UltraIMKeyExportCallback    = std::function<void(const UltraIMResult& result, const std::string& data)>;

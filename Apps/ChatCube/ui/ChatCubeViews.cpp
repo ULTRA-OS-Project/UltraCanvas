@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.33 - the reactions' pills kept for a click (ReactionAt), the hand over them where the network
+//                   takes reactions, our own in the accent; their emoji always in colour (ColourEmoji);
+//                   React on the hover bar
 // Version: 0.2.32 - a reply's quote with the original's picture as a small tile (a mark for a file, sound or
 //                   place), in its words as they are now ("Photo" for one without words); the quote and
 //                   its tile kept for a click (QuoteRect, QuotePictureRect), the hand over them; a
@@ -443,6 +446,26 @@ const std::string& MessagePicture(const UltraIMMessage& message) {
     return HasPicture(message) ? PicturePath(message) : none;
 }
 
+std::string ColourEmoji(const std::string& emoji) {
+    // The signs below U+3300 that are emoji, and the dove, are drawn as text
+    // unless U+FE0F follows them; every other emoji is in colour by itself.
+    std::string out;
+    for (size_t i = 0; i < emoji.size();) {
+        const unsigned char lead = static_cast<unsigned char>(emoji[i]);
+        const size_t length = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+        const std::string letter = emoji.substr(i, length);
+        i += length;
+        out += letter;
+        const bool sign = (length == 3 && letter >= "\xE2\x80\xBC" && letter < "\xE3\x8C\x80" &&
+                           letter != "\xEF\xB8\x8F") ||
+                          letter == "\xF0\x9F\x95\x8A";
+        // Not after one that says how it is drawn, nor before a skin tone.
+        const bool said = emoji.compare(i, 2, "\xEF\xB8") == 0 || emoji.compare(i, 3, "\xF0\x9F\x8F") == 0;
+        if (sign && !said) out += "\xEF\xB8\x8F";
+    }
+    return out;
+}
+
 std::string OneLine(std::string text, size_t max) {
     std::replace(text.begin(), text.end(), '\n', ' ');
     if (text.size() <= max) return text;
@@ -697,6 +720,7 @@ void MessageBubbleDelegate::SetViewWidth(int width) {
     bubble_.clear();
     quote_.clear();
     quotePicture_.clear();
+    pills_.clear();
     // The list laid its rows out with the estimates of the old width (a
     // picture's height follows the bubble's width): lay out again.
     if (onHeightsChanged) onHeightsChanged();
@@ -779,6 +803,19 @@ bool MessageBubbleDelegate::BubbleRect(const IListModel* model, int row, Rect2Di
 
 bool MessageBubbleDelegate::QuoteRect(const IListModel* model, int row, Rect2Di& outRect) const {
     return PlaceOf(quote_, model, row, outRect);
+}
+
+std::string MessageBubbleDelegate::ReactionAt(const IListModel* model, int row, const Point2Di& posInCell) const {
+    const auto* messages = dynamic_cast<const MessageListModel*>(model);
+    if (!messages || row < 0 || row >= static_cast<int>(messages->Rows().size())) return std::string();
+    const MessageRow& r = messages->Rows()[static_cast<size_t>(row)];
+    if (r.kind != MessageRow::Kind::Message) return std::string();
+    auto pills = pills_.find(r.message.clientMessageId);
+    if (pills == pills_.end()) return std::string();
+    for (const auto& [emoji, box] : pills->second) {
+        if (box.Contains(posInCell)) return emoji;
+    }
+    return std::string();
 }
 
 bool MessageBubbleDelegate::QuotePictureRect(const IListModel* model, int row, Rect2Di& outRect) const {
@@ -1054,7 +1091,9 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     // Reactions: each pill's words and width, laid out in rows as wide as
     // the bubble can be; the widest row widens the bubble as far as it may.
     struct ReactionPill {
+        std::string emoji;      // as the message names it
         std::string words;
+        bool own = false;
         int width = 0;
         int rowIndex = 0;
         int x = 0;              // from the content's left edge
@@ -1070,7 +1109,9 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         reactionRows = 1;
         for (const auto& [emoji, count] : m.reactions) {
             ReactionPill pill;
-            pill.words = emoji + " " + UltraLocalisation::FormatInteger(count);
+            pill.emoji = emoji;
+            pill.words = ColourEmoji(emoji) + " " + UltraLocalisation::FormatInteger(count);
+            pill.own = std::find(m.ownReactions.begin(), m.ownReactions.end(), emoji) != m.ownReactions.end();
             pill.width = ctx->GetTextLineWidth(pill.words) + 2 * kReactionPadH;
             if (x > 0 && x + pill.width > room) {
                 ++reactionRows;
@@ -1137,6 +1178,7 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     }
     quote_.erase(m.clientMessageId);
     quotePicture_.erase(m.clientMessageId);
+    pills_.erase(m.clientMessageId);
     if (quoted) {
         // On a shade of the bubble, a bar in the sender's colour.
         const Rect2Dd box(x, y, contentWidth, kQuoteHeight);
@@ -1331,7 +1373,8 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     y += bodyHeight;
 
     if (!pills.empty()) {
-        // On a shade of the bubble, the emoji and its count.
+        // On a shade of the bubble, the emoji and its count; one we gave
+        // on the accent.
         y += kReactionTop;
         const Color pillFill = m.isOwn ? Color(0, 0, 0, 22) : look.well;
         ctx->SetFontSize(kReactionFont);
@@ -1339,12 +1382,16 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         ctx->SetTextWrap(TextWrap::WrapNone);
         ctx->SetTextAlignment(TextAlignment::Center);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-        ctx->SetTextPaint(m.isOwn ? look.bubbleOwnInk : look.ink);
+        auto& places = pills_[m.clientMessageId];
         for (const ReactionPill& pill : pills) {
             const Rect2Dd box(x + pill.x, y + pill.rowIndex * (kReactionHeight + kReactionGap), pill.width,
                               kReactionHeight);
-            ctx->DrawFilledRectangle(box, pillFill, 0.0f, Colors::Transparent, kReactionHeight / 2.0f);
+            ctx->DrawFilledRectangle(box, pill.own ? look.accent : pillFill, 0.0f, Colors::Transparent,
+                                     kReactionHeight / 2.0f);
+            ctx->SetTextPaint(pill.own ? look.onAccent : m.isOwn ? look.bubbleOwnInk : look.ink);
             ctx->DrawTextInRect(pill.words, box);
+            places.emplace_back(pill.emoji, Rect2Di(static_cast<int>(box.x - rowRect.x), static_cast<int>(box.y - cell.y),
+                                                    static_cast<int>(box.width), static_cast<int>(box.height)));
         }
         y += reactionsHeight - kReactionTop;
     }
@@ -1491,6 +1538,7 @@ std::string ActionWords(MessageAction action) {
         case MessageAction::Delete: return Tr("Delete");
         case MessageAction::Download: return Tr("Download the file");
         case MessageAction::Forward: return TrC("message", "Forward");
+        case MessageAction::React:  return Tr("React");
     }
     return std::string();
 }
@@ -1534,6 +1582,22 @@ void PaintActionGlyph(IRenderContext* ctx, MessageAction action, const Rect2Di& 
             ctx->DrawLine(neck1, Point2Dd(b.x + n.x, b.y + n.y));
             ctx->DrawLine(neck2, Point2Dd(b.x - n.x, b.y - n.y));
             ctx->DrawLine(Point2Dd(b.x + n.x, b.y + n.y), Point2Dd(b.x - n.x, b.y - n.y));
+            break;
+        }
+        case MessageAction::React: {
+            // A smiling face: its outline, the eyes and the mouth.
+            const double face = r * 1.2;
+            ctx->DrawCircle(Point2Dd(cx, cy), face);
+            for (double side : {-1.0, 1.0})
+                ctx->DrawLine(Point2Dd(cx + side * face * 0.36, cy - face * 0.36),
+                              Point2Dd(cx + side * face * 0.36, cy - face * 0.12));
+            Point2Dd last(cx - face * 0.5, cy + face * 0.2);
+            for (int i = 1; i <= 8; ++i) {
+                const double t = 3.14159265358979 * i / 8.0;
+                const Point2Dd p(cx - face * 0.5 * std::cos(t), cy + face * 0.2 + face * 0.38 * std::sin(t));
+                ctx->DrawLine(last, p);
+                last = p;
+            }
             break;
         }
         case MessageAction::Copy:
@@ -1624,11 +1688,13 @@ int MessageListView::RowAt(int y) const {
 }
 
 std::vector<MessageAction> MessageListView::BarActions(int row) const {
-    static const MessageAction kOrder[] = {MessageAction::Reply, MessageAction::Forward, MessageAction::Edit,
-                                           MessageAction::Copy, MessageAction::Download, MessageAction::Delete};
+    static const MessageAction kOrder[] = {MessageAction::React,    MessageAction::Reply, MessageAction::Forward,
+                                           MessageAction::Edit,     MessageAction::Copy,  MessageAction::Download,
+                                           MessageAction::Delete};
     std::vector<MessageAction> actions;
     for (MessageAction a : kOrder) {
-        const bool shown = actionShown ? actionShown(row, a) : a != MessageAction::Download;
+        const bool shown = actionShown ? actionShown(row, a)
+                                       : a != MessageAction::Download && a != MessageAction::React;
         if (shown) actions.push_back(a);
     }
     return actions;
@@ -1773,7 +1839,8 @@ bool MessageListView::OnEvent(const UCEvent& event) {
     // over the bar too.
     if (HasOwnedPress()) return UltraCanvasListView::OnEvent(event);
     if (event.type == UCEventType::MouseMove && !event.fromTouch && bubbles_) {
-        // A link and a reply's quote show the hand, a message's words the text cursor.
+        // A link, a reply's quote and a reaction that can be given show the
+        // hand, a message's words the text cursor.
         UCMouseCursor cursor = UCMouseCursor::Default;
         const int row = Contains(event.pointer) ? RowAt(event.pointer.y) : -1;
         if (row >= 0) {
@@ -1781,7 +1848,9 @@ bool MessageListView::OnEvent(const UCEvent& event) {
             const Point2Di at(event.pointer.x - cell.x, event.pointer.y - cell.y);
             Rect2Di quote;
             if (!bubbles_->LinkAt(GetModel(), row, at).empty() ||
-                (bubbles_->QuoteRect(GetModel(), row, quote) && quote.Contains(at)))
+                (bubbles_->QuoteRect(GetModel(), row, quote) && quote.Contains(at)) ||
+                (!bubbles_->ReactionAt(GetModel(), row, at).empty() && actionShown &&
+                 actionShown(row, MessageAction::React)))
                 cursor = UCMouseCursor::Hand;
             else if (bubbles_->TextIndexAt(GetModel(), row, at, false) >= 0) cursor = UCMouseCursor::Text;
         }

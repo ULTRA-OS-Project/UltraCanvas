@@ -4,6 +4,8 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.27 - reactions given from here: the pill under a point (ReactionAt), our own ones in the
+//                   accent; MessageAction::React; ColourEmoji
 // Version: 0.2.26 - a reply's quote: the picture of the message replied to as a small tile (QuotePictureRect),
 //                   the quote itself (QuoteRect); MessageListModel::QuotedMessage, RowOfId, Prepend,
 //                   KeepQuoted;
@@ -107,6 +109,11 @@ const std::string& MessagePicture(const UltraIMMessage& message);
 std::string MessageGist(const UltraIMMessage& message);
 // A text on one line, at most `max` bytes (never cut inside a letter).
 std::string OneLine(std::string text, size_t max);
+// An emoji written so that it is drawn in colour: a heart, a dove or a
+// writing hand sent without its variation selector (as Telegram names its
+// reactions) is a black sign otherwise. To show only: what is sent back is
+// the emoji as it came.
+std::string ColourEmoji(const std::string& emoji);
 // How many are in a group: memberCount where the network lists only a first
 // page of them (a big Telegram supergroup), else everyone in memberIds.
 long long MemberCount(const UltraIMConversation& conversation);
@@ -211,7 +218,7 @@ private:
 // words the quote of the message it answers, with that message's picture as a
 // small tile when it has one (QuoteRect, QuotePictureRect); the caption under
 // the picture; the reactions under the words as pills (emoji and count,
-// wrapping onto more rows); the time and, for own messages, the ticks
+// wrapping onto more rows; the ones we gave in the accent, ReactionAt); the time and, for own messages, the ticks
 //   ...  sending   ✓ sent   ✓✓ delivered   ✓✓ (green) read   ! failed
 // GetRowHeight has no render context, so a bubble's height is measured when
 // it is painted and cached per message and width; when a measurement differs
@@ -242,6 +249,9 @@ public:
     // (a click opens that picture, video or file). False for a row without.
     bool QuoteRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
     bool QuotePictureRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
+    // The reaction whose pill is under a point of the row (posInCell's
+    // space), as the message names it; "" for none.
+    std::string ReactionAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell) const;
     // A message gone to: its row lit in the accent, `strength` 1 full to 0
     // not at all ("" none). The list is not repainted by this.
     void SetHighlight(const std::string& clientId, double strength) {
@@ -322,6 +332,7 @@ private:
     std::map<std::string, UltraCanvas::Rect2Di> bubble_; // client id -> what BubbleRect answers
     std::map<std::string, UltraCanvas::Rect2Di> quote_;        // client id -> what QuoteRect answers
     std::map<std::string, UltraCanvas::Rect2Di> quotePicture_; // client id -> what QuotePictureRect answers
+    std::map<std::string, std::vector<std::pair<std::string, UltraCanvas::Rect2Di>>> pills_; // client id -> its reactions
     std::string highlightId_;                            // SetHighlight
     double highlight_ = 0.0;
     std::map<std::string, PaintedText> texts_;           // client id -> its words as last painted
@@ -337,7 +348,9 @@ private:
 // What the hover action bar over a message offers.
 // Download is shown on a message that carries a file only (actionShown).
 // Forward starts choosing the messages to forward, this one chosen.
-enum class MessageAction { Reply, Edit, Copy, Delete, Download, Forward };
+// React lists the emoji the message can be given; shown where the network
+// takes reactions (actionShown), and there a reaction's pill is a button too.
+enum class MessageAction { Reply, Edit, Copy, Delete, Download, Forward, React };
 
 // The list the messages are shown in: an UltraCanvasListView that says when
 // its rows were scrolled - by the reader (the wheel, the scrollbar, a finger,
@@ -373,7 +386,7 @@ public:
 
     // ---- the hover action bar --------------------------------------------
     // Over the top right corner of the bubble under the pointer, as a
-    // tooltip sits: Reply, Forward, Edit, Copy, Download (a message with a file) and
+    // tooltip sits: React, Reply, Forward, Edit, Copy, Download (a message with a file) and
     // Delete as small icons, like UltraFiler's icon menu over a file. A button the message does not allow
     // (actionEnabled false) is greyed and does nothing; a press on one calls
     // onMessageAction with the row and where the button is in the window
@@ -382,7 +395,7 @@ public:
     // flashes with a check mark (FlashAction).
     std::function<bool(int row, MessageAction action)> actionEnabled;
     // Whether the bar has the button at all for this row (unset: every one
-    // but Download); Download stands before Delete when it is shown.
+    // but Download and React); Download stands before Delete when it is shown.
     std::function<bool(int row, MessageAction action)> actionShown;
     std::function<void(int row, MessageAction action, const UltraCanvas::Point2Di& buttonBottomLeftInWindow)>
         onMessageAction;

@@ -183,6 +183,30 @@ UltraIMResult r = UltraIM_DeleteMessage("direct", message.conversationId, messag
 | Telegram | any message | the sender (Telegram has the last word and may refuse) |
 | Mastodon | not available | the sender, any time |
 
+**Reacting to a message.** A message's `reactions` are the emoji people chose
+and how many each; `ownReactions` are those of this account among them.
+Where a provider has the `Reactions` capability - Telegram, so far; the
+others only show reactions - `UltraIM_SetReaction` gives one or takes it
+back, and `UltraIM_FetchReactionChoices` lists the emoji that message can be
+given, the most used first:
+
+```cpp
+const bool given = std::find(message.ownReactions.begin(), message.ownReactions.end(), emoji) != message.ownReactions.end();
+UltraIM_SetReaction("telegram", message.conversationId, message.messageId, emoji, !given,
+                    [](const UltraIMResult& result) {
+    if (!result) { /* result.message says why */ }
+});
+UltraIM_FetchReactionChoices("telegram", message.conversationId, message.messageId,
+                             [](const UltraIMResult& result, const std::vector<std::string>& emoji) {
+    if (!result) return;                                // PermissionDenied: this account may not react here
+    // offer them; none at all: the chat takes no reactions
+});
+```
+
+The new counts come as a `MessageUpdate` event, as when somebody else reacts.
+A messenger that allows one reaction per person puts a new one in place of
+the last by itself.
+
 **Searching the history.** `UltraIM_SearchMessages(provider, search, cb)`
 finds messages by their words, or everything of one kind - the
 *Media / Files / Links* tabs of a conversation - for a provider with the
@@ -892,8 +916,18 @@ process.
   the paid one (Telegram Stars) as ⭐ and first, then the most chosen. A
   Premium custom emoji has no character to name it and is left out.
   `updateMessageInteractionInfo` brings a `MessageUpdate` when they change
-  (not when only the views or replies do). Reacting from here is not
-  possible yet.
+  (not when only the views or replies do); the ones this account gave
+  (`is_chosen`) are in `ownReactions`.
+- **Reacting** (`SetReaction`, the `Reactions` capability):
+  `addMessageReaction` and `removeMessageReaction`. Telegram allows one
+  reaction per message without Premium, so a new one takes the place of the
+  last. TDLib changes the message at once and again if Telegram refuses; a
+  message further back than the 300 a chat keeps in memory is read again
+  (`getMessage`) for its `MessageUpdate`. The paid star is answered with
+  `PermissionDenied` and never sent: it costs Telegram Stars and cannot be
+  taken back. `FetchReactionChoices` lists `getMessageAvailableReactions`:
+  its top, recent and popular emoji, each once, without the custom ones and
+  those that take Premium.
 - **Search:** one chat at a time, by Telegram's own search
   (`searchChatMessages`, with its filters for photos, videos, documents and
   links): the whole history, without downloading it, and matched as

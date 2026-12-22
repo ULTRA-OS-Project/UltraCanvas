@@ -129,6 +129,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.46 - reacting to a message: CanReact, ToggleReaction, OpenReactionPicker
 // Version: 0.3.45 - a reply's quote leads to the message it answers: JumpToMessage (older history fetched
 //                   for it when it is not shown, LookForMessage), RevealMessage / HoldReveal, and its
 //                   picture opens (OpenQuoted; of a message older than those loaded: FindQuoted); the picture in the bar over the field; OpenAttachment
@@ -608,6 +609,13 @@ private:
     bool CanReply(const UltraIMMessage& message) const;
     bool CanEdit(const UltraIMMessage& message) const;
     void StartReply(const UltraIMMessage& message);
+    // Reactions, where the network takes them: a click on a reaction's pill
+    // gives the same one, or takes ours back; React (the hover bar, the
+    // message menu) lists what the message can be given, by a point of the
+    // window. The network's MessageUpdate shows the outcome.
+    bool CanReact(const UltraIMMessage& message) const;
+    void ToggleReaction(const UltraIMMessage& message, const std::string& emoji);
+    void OpenReactionPicker(const UltraIMMessage& message, const UltraCanvas::Point2Di& at);
     void StartEdit(const UltraIMMessage& message);
     void SaveEdit(const std::string& text);
     void ClearComposerMode();
@@ -1191,7 +1199,11 @@ private:
     int         lookSerial_ = 0;       // of the look the status line speaks of
     bool        olderShown_ = false;
     std::set<std::string> quotedGone_;    // FindQuoted: not in the history, or too far back
-    std::chrono::steady_clock::time_point quoteClicked_{};
+    // A click on a quote or a reaction: a second one soon after is no double
+    // click on the message, whose rows may have moved.
+    std::chrono::steady_clock::time_point partClicked_{};
+    mutable std::map<std::string, bool> reacts_;    // CanReact: a network's answer, asked once
+    int         reactSerial_ = 0;                   // the picker asked for last
     std::string revealId_;             // its client id; "" none
     int         revealOffset_ = 0;     // where the list was scrolled for it
     std::chrono::steady_clock::time_point revealUntil_{};

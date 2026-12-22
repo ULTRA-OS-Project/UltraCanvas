@@ -15,7 +15,7 @@
   comes back first. The message's menu has it as **Go to the replied
   message**. A message that was deleted, or is too far back, is said so in
   the status line.
-- **The context menus have icons.** A set of 37 line icons drawn for them
+- **The context menus have icons.** A set of 38 line icons drawn for them
   (`media/icons/chatcube/menu/`): the menus of a message, of a chat with
   its members' and groups' submenus, of a network's row, and the question on
   which network to add someone - as menus and as the phone's sheets. They
