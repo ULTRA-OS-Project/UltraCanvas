@@ -33,6 +33,7 @@ namespace {
 constexpr float kSidePadding   = 16.0f;
 constexpr float kButtonHeight  = 44.0f;    // a finger's
 constexpr float kSwitchHeight  = 44.0f;
+constexpr float kSwitchWidth   = 420.0f;   // at most: on a tablet it does not run from edge to edge
 constexpr float kTitleSize     = 26.0f;
 constexpr float kMessageWidth  = 320.0f;
 constexpr int   kPhoneWidth    = 600;      // below this a window is a phone's
@@ -275,6 +276,9 @@ void UltraAlbumWindow::BuildHeader() {
     groupingSwitch_->AddSegment(Tr("Days"));
     groupingSwitch_->SetSelectedIndex(static_cast<int>(settings_.grouping));
     groupingSwitch_->layoutItem.SetFlexShrink(0);
+    CSSLayout::BoxConstraints limits = groupingSwitch_->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+    limits.maxWidth = CSSLayout::Dimension::Px(kSwitchWidth);
+    groupingSwitch_->boxConstraints = limits;
     groupingSwitch_->onSegmentSelected = [this](int index) {
         if (index >= 0 && index <= 2) SetGrouping(static_cast<Grouping>(index));
     };

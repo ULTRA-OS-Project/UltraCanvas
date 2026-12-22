@@ -102,7 +102,8 @@ private:
 
 std::vector<PhotoLibraryItem> Photos(int count, int videoEvery = 9) {
     std::vector<PhotoLibraryItem> out;
-    const int64_t now = static_cast<int64_t>(std::time(nullptr));
+    // The same photos each time: their dates name their thumbnails.
+    static const int64_t now = static_cast<int64_t>(std::time(nullptr));
     for (int i = 0; i < count; ++i) {
         PhotoLibraryItem item;
         item.id = std::to_string(100000 - i);
@@ -327,6 +328,10 @@ static void TestNextStart(TestApplication& app, const std::string& folder) {
     Test("the columns of the last start", b.album.Album()->GetConfig().itemsPerRow == 5);
     Test("and its grouping", b.album.Album()->GetItems()[0].section == UltraAlbum::MonthTitle(gallery.items[0].takenAt));
     Test("a thumbnail made then is there at once", !b.album.Album()->GetItems()[0].thumbnailPath.empty());
+    if (std::getenv("ULTRAALBUM_TEST_SHOTS")) {
+        b.album.Window()->SetWindowSize(1100, 800);
+        b.Shot("tablet");
+    }
     b.album.Window()->onWindowResize(1100, 800);
     Test("a tablet has more columns, not larger tiles", b.album.Album()->GetConfig().itemsPerRow == 13);
 }
