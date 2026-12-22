@@ -450,6 +450,10 @@ namespace UltraCanvas {
         UltraCanvasWindowBase* win = anchor.GetWindow();
         if (!win) return;
         Close();
+        // In the window before it is measured (OpenPopup would put it there
+        // after): a caption measures its text against the drawing context of
+        // what it is in, and would get no width without one.
+        win->AddChild(shared_from_this());
         DressAsPopup(true);
         Sync();
         CSSLayout::LayoutContext lctx;

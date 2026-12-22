@@ -230,6 +230,10 @@ int Run() {
     const Rect2Df at = anchor->GetBoundsInWindow();
     Check(std::fabs(under.x - at.x) < 1.5f && std::fabs(under.y - (at.y + at.height)) < 1.5f && under.height > 200.0f
               && under.y + under.height <= 700.0f, "...right under it, inside the window (" + std::to_string(under.height) + " high)");
+    auto* heading = Find<UltraCanvasUIElement>(*popup, "popup.scope-caption");
+    Check(heading && heading->GetWidth() > 60 && heading->GetHeight() > 8, "...with its captions");
+    auto* styleField = Find<UltraCanvasUIElement>(*popup, "popup.style");
+    Check(styleField && styleField->GetWidth() < 190, "...the fields beside theirs");
     auto* grid = Find<UltraCanvasButton>(*popup, "popup.design-grid");
     if (grid) Click(app, window, Middle(grid->GetBoundsInWindow()));
     Check(grid && Sides(cell(1, 1)) == "tblr", "a design clicked in it");
