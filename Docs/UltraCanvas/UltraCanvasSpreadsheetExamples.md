@@ -1099,6 +1099,12 @@ shows `#NAME?` - for planning the next round:
 they are common in existing workbooks and need the formula's own position or
 a reference as a value, which the evaluator does not hand to functions yet.
 
+Two operators are missing as well: the intersection of ranges (a space,
+`=A1:C3 B2:D4`) and their union (`=SUM((A1,B2))`); both are `#NAME?`. And an
+`.ods` LibreOffice saved with *Case sensitive* on (its default for its own
+files) has `="a"="A"` FALSE there; here texts are always compared without
+regard to case, as in Excel.
+
 ## Column widths
 
 A new sheet's columns are 85 pixels wide (`SpreadsheetLimits::DefaultColumnWidth`),
