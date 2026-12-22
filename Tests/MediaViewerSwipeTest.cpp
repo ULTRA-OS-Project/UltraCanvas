@@ -159,6 +159,9 @@ int main() {
     auto window = CreateWindow(cfg);
     if (!window) return Skip("the window could not be created");
     auto viewer = CreateMediaViewer("Viewer", 0, 0, 480, 800);
+    // Stretched to the window, as UltraCanvasMediaViewerWindow does.
+    window->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    viewer->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     window->AddChild(viewer);
     window->Show();
     Bench b{ app, window, viewer };
@@ -172,6 +175,7 @@ int main() {
     viewer->SetFiles(photos, 1);
     b.Frame();
     const Rect2Df view = b.Surface().GetBoundsInWindow();
+    Check(view.width == 480.0f, "the display is as wide as a phone's window, however long the toolbar is");
     const Point2Di mid(static_cast<int>(view.x + view.width / 2), static_cast<int>(view.y + view.height / 2));
     const int width = static_cast<int>(view.width);
     auto index = [&] { return static_cast<int>(viewer->GetCurrentIndex()); };
@@ -187,6 +191,12 @@ int main() {
           "both neighbours are decoded");
     b.Frame();
     if (const char* shot = std::getenv("MEDIAVIEWER_TEST_SHOT")) {
+        // Twice more: without an event loop a frame reaches the display with
+        // the next one.
+        for (int i = 0; i < 2; ++i) {
+            window->RequestRedraw();
+            b.Frame();
+        }
         const std::string command = "import -window root '" + std::string(shot) + "'";
         if (std::system(command.c_str()) != 0) std::cout << "  (no picture: " << command << ")\n";
     }

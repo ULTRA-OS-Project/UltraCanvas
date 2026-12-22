@@ -344,6 +344,9 @@ static void TestPhotos(TestApplication& app, const std::string& folder) {
     const bool opened = viewer && b.Until([&] { return !viewer->IsLoading() && viewer->GetCount() > 0; });
     Test("a tapped photo opens with the whole library behind it",
          opened && viewer->GetCount() == 402 && viewer->GetCurrentIndex() == 5 && viewer->CanSwipe());
+    if (viewer) viewer->GetWindow()->UpdateAndRender();
+    const auto display = viewer ? viewer->FindChildById("MV_Surface") : nullptr;
+    Test("and fits its window", display && display->GetWidth() == viewer->GetWindow()->GetWidth());
     if (viewer) viewer->Next();
     Test("the next one is the grid's next", viewer && viewer->GetCurrentIndex() == 6 &&
                                             viewer->GetCurrentPath() == gallery.file &&
