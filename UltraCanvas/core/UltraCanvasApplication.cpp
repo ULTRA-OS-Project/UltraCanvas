@@ -1,5 +1,7 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.28.2 - a hold goes to the element that was pressed, moved with it: the keyboard its press
+//                  raised moves a field at the bottom of a phone's screen away from the finger
 // Version: 1.28.1 - a finger's press starts no hover tooltip: a tap left the element's tooltip up on a
 //                  phone, with no mouse to move away
 // Version: 1.28.0 - press and hold: a finger resting on one spot for half a second sends the element
@@ -70,7 +72,7 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -2629,9 +2631,8 @@ namespace UltraCanvas {
     // ===== FINGER-DRAG SCROLLING =====
 
     namespace {
-        // How far a finger moves before its press is taken for a drag, in
-        // logical pixels: Android's touch slop is 8 dp, iOS's about 10 points.
-        constexpr int kTouchScrollSlop = 10;
+        // How far a finger moves before its press is taken for a drag.
+        constexpr int kTouchScrollSlop = UltraCanvasApplicationBase::TouchDragSlop;
         // The finger's speed when it lets go is measured over its last
         // positions in this window; a finger that rested this long before
         // lifting has stopped, and the content stays where it is.
@@ -2683,6 +2684,7 @@ namespace UltraCanvas {
                 ts.start = ts.last = event.pointerWindow;
                 if (!stoppedFling) {
                     ts.pressed = window->FindElementAtPoint(event.pointerWindow, true);
+                    if (ts.pressed) ts.pressedAt = ts.pressed->GetPositionInWindow();
                     // Resting here a moment makes it a hold.
                     StartTouchHold();
                 }
@@ -2825,8 +2827,12 @@ namespace UltraCanvas {
         // A hold inside an open popup (a menu, a drop-down's list) is a press
         // like any other: what it would open, it opens with a tap.
         if (window->GetActivePopupElement()) return;
-        UltraCanvasUIElement* under = window->FindElementAtPoint(ts.start, true);
-        if (!under) return;
+        // What was pressed, which may have moved since: the point goes with it.
+        UltraCanvasUIElement* under = ts.pressed;
+        if (!under || !under->IsVisible() || under->GetWindow() != window) return;
+        const Point2Df movedTo = under->GetPositionInWindow();
+        const Point2Di at(ts.start.x + static_cast<int>(std::lround(movedTo.x - ts.pressedAt.x)),
+                          ts.start.y + static_cast<int>(std::lround(movedTo.y - ts.pressedAt.y)));
 
         UCEvent press;
         press.type = UCEventType::MouseDown;
@@ -2835,7 +2841,7 @@ namespace UltraCanvas {
         press.touchPointCount = 1;
         press.targetWindow = window->GetWindowWeakPtr();
         press.nativeWindowHandle = window->GetNativeHandle();
-        press.pointerWindow = ts.start;
+        press.pointerWindow = at;
         press.pointer = press.pointerWindow;
         press.pointerGlobal = press.pointerWindow;
         // No hover from a finger: the press is the element's first word.

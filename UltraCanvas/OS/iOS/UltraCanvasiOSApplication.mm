@@ -1,5 +1,7 @@
 // OS/iOS/UltraCanvasiOSApplication.mm
 // iOS platform implementation for UltraCanvas Framework.
+// Version: 1.9.0 - Apple's edit menu for a text field: ShowEditMenuNative, and the commands it runs on the
+//                  focused element (RunEditCommand); the keyboard stays while text is selected in a field
 // Version: 1.8.0 - the windows are a stack (UltraCanvasScreenWindowStack): the top one presents and takes
 //                  the fingers, the pointer and the keys; a press stays with the window it began in; the
 //                  view's size and the background reach every window; the destructor destroys the windows
@@ -12,7 +14,7 @@
 // Version: 1.2.0 - composition: marked text as TextComposition, the caret rect for the IME
 // Version: 1.1.0 - the software and hardware keyboards, host appearance
 // Version: 1.0.0
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -27,6 +29,7 @@
 #include "UltraCanvasHostAppearance.h"
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasAccessibility.h"
+#include "UltraCanvasEditMenu.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasUtilsUtf8.h"
 
@@ -119,6 +122,7 @@ namespace UltraCanvas {
         screenWindows.ForEach([widthPoints, heightPoints](UltraCanvasiOSWindow* win) {
             win->HandleViewResized(widthPoints, heightPoints);
         });
+        windowResized = true;
     }
 
     // ===== INITIALIZATION =====
@@ -154,8 +158,12 @@ namespace UltraCanvas {
 
     void UltraCanvasiOSApplication::CollectAndProcessNativeEvents() {
         // Text editing stopped last turn and nothing claimed the caret since:
-        // lower the keyboard now.
-        if (pendingKeyboardHide) {
+        // lower the keyboard now. Not while the focused element still is an
+        // editable text: a field hides its caret while text is selected in
+        // it (a text area, while the caret is scrolled out of sight), and
+        // without the keyboard the view is no editor, so Apple's edit menu
+        // could not open on the selection. It goes when the focus does.
+        if (pendingKeyboardHide && !FocusedTextIsEditable()) {
             pendingKeyboardHide = false;
             SetiOSKeyboardWanted(false);
         }
@@ -196,6 +204,14 @@ namespace UltraCanvas {
         if (textContextDirty) {
             textContextDirty = false;
             RefreshiOSTextContext();
+        }
+        if (windowResized) {
+            windowResized = false;
+            MoveiOSEditMenu();   // the frame laid out for the new size is drawn
+        }
+        if (editMenuWanted &&
+            (PresentiOSEditMenu() || std::chrono::steady_clock::now() > editMenuDeadline)) {
+            editMenuWanted = false;
         }
         @autoreleasepool {
             [CATransaction flush];
@@ -696,6 +712,86 @@ namespace UltraCanvas {
             }
         }
         return iOSTextKind::Text;
+    }
+
+    // ===== THE EDIT MENU =====
+
+    bool UltraCanvasiOSApplication::ShowEditMenuNative(UltraCanvasUIElement& element,
+                                                       const Point2Di& /*positionInWindow*/) {
+        if (!GetEditCommands(element).paste || !GetiOSRootView()) return false;
+        // The field may have been given the focus by this very press; the
+        // view becomes the keyboard's editor when its caret is next drawn.
+        editMenuWanted = true;
+        editMenuDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+        return true;
+    }
+
+    bool UltraCanvasiOSApplication::FocusedTextIsEditable() {
+        UltraCanvasUIElement* focused = GetFocusedElement();
+        return focused && GetEditCommands(*focused).paste;
+    }
+
+    bool UltraCanvasiOSApplication::CanRunEditCommand(UCKeys key) {
+        UltraCanvasUIElement* focused = GetFocusedElement();
+        if (!focused) return false;
+        const EditCommands commands = GetEditCommands(*focused);
+        switch (key) {
+            case UCKeys::X: return commands.cut;
+            case UCKeys::C: return commands.copy;
+            case UCKeys::V: {
+                if (!commands.paste) return false;
+                // Neither question reads the content, so iOS asks the user
+                // nothing. A picture is for the elements that take one, not
+                // for a line of text.
+                UIPasteboard* board = [UIPasteboard generalPasteboard];
+                return board.hasStrings ||
+                       (board.hasImages && !dynamic_cast<UltraCanvasTextInput*>(focused));
+            }
+            case UCKeys::A: {
+                if (!commands.selectAll) return false;
+                IAccessibleText* text = focused->GetAccessibleTextInterface();
+                int start = 0, end = 0;
+                const bool allSelected = text && text->GetSelection(start, end) && start == 0 &&
+                                         end >= text->GetCharacterCount();
+                return !allSelected;
+            }
+            default: return false;
+        }
+    }
+
+    void UltraCanvasiOSApplication::RunEditCommand(UCKeys key) {
+        UltraCanvasUIElement* focused = GetFocusedElement();
+        if (!focused) return;
+        textContextDirty = true;
+        SendEditCommand(*focused, key);
+        // As in Apple's own fields: with everything selected, the menu comes
+        // back with Cut and Copy.
+        if (key == UCKeys::A) ShowEditMenuNative(*focused, Point2Di(0, 0));
+    }
+
+    Rect2Df UltraCanvasiOSApplication::EditMenuTargetInWindow() {
+        UltraCanvasUIElement* focused = GetFocusedElement();
+        if (!focused) return Rect2Df(0, 0, 0, 0);
+        const Rect2Df box = focused->GetBoundsInWindow();
+        Rect2Df target = CaretRectInWindow();
+        IAccessibleText* text = focused->GetAccessibleTextInterface();
+        int start = 0, end = 0;
+        if (text && text->GetSelection(start, end) && start != end) {
+            const Rect2Df first = text->GetCharacterBounds(start);
+            const Rect2Df last = text->GetCharacterBounds(end);
+            if (first.height > 0.0f && last.height > 0.0f) {
+                // On one line from its start to its end, else whole lines.
+                target = first.y == last.y
+                        ? Rect2Df(std::min(first.x, last.x), first.y, std::abs(last.x - first.x), first.height)
+                        : Rect2Df(box.x, first.y, box.width, last.y + last.height - first.y);
+            }
+        }
+        // The part of it that shows: a long text is scrolled in its field.
+        const float left = std::clamp(target.x, box.x, box.x + box.width);
+        const float top = std::clamp(target.y, box.y, box.y + box.height);
+        const float right = std::clamp(target.x + target.width, left, box.x + box.width);
+        const float bottom = std::clamp(target.y + target.height, top, box.y + box.height);
+        return Rect2Df(left, top, right - left, bottom - top);
     }
 
     void UltraCanvasiOSApplication::HandleDeleteBackward() {
