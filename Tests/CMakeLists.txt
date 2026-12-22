@@ -6484,6 +6484,22 @@ add_test(NAME SpreadsheetRecalcTest COMMAND SpreadsheetRecalcTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: SpreadsheetRecalcTest")
 
+# ROW, COLUMN, OFFSET and INDIRECT: the formula's own cell, the cells they end
+# up reading followed, other sheets, .xlsx and .ods. No window.
+message(STATUS "  Building SpreadsheetReferenceFunctionsTest...")
+add_executable(SpreadsheetReferenceFunctionsTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetReferenceFunctionsTest.cpp
+)
+target_include_directories(SpreadsheetReferenceFunctionsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(SpreadsheetReferenceFunctionsTest PRIVATE cxx_std_20)
+target_link_libraries(SpreadsheetReferenceFunctionsTest PRIVATE UltraCanvas)
+set_target_properties(SpreadsheetReferenceFunctionsTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME SpreadsheetReferenceFunctionsTest COMMAND SpreadsheetReferenceFunctionsTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: SpreadsheetReferenceFunctionsTest")
+
 # ===== SPREADSHEET ROW UNDO TEST =====
 # Inserting and deleting rows and columns undo and redo exactly: cells, row
 # heights, merges, the formulas on the sheet and on others naming it. No window.

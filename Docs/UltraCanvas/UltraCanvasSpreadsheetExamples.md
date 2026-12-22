@@ -35,6 +35,7 @@
 - [Named ranges](#named-ranges)
 - [Formula language and functions](#formula-language-and-functions)
   - [What counts as what](#what-counts-as-what)
+  - [Cells found by calculation](#cells-found-by-calculation)
 - [Arrays and spills](#arrays-and-spills)
 - [Functions not yet supported](#functions-not-yet-supported)
 - [Column widths](#column-widths)
@@ -927,7 +928,7 @@ The engine follows Excel where programs differ:
   that never was, so dates before 1 March 1900 differ from it by a day (as
   LibreOffice's do).
 
-`Tests/Spreadsheet/FormulaReference.tsv` lists 5,600 formulas over every
+`Tests/Spreadsheet/FormulaReference.tsv` lists 5,800 formulas over every
 function with the results they must have. `scripts/make_formula_reference.py`
 has LibreOffice calculate them; where Excel's rules differ, the line holds the
 result they give, worked out from its documentation, and says why. `SpreadsheetFormulaReferenceTest` compares them
@@ -943,7 +944,7 @@ sheet) is calculated first; a circular reference reads the value it has.
 
 | Category | Functions |
 |---|---|
-| Lookup | `VLOOKUP`, `HLOOKUP`, `LOOKUP`, `XLOOKUP`, `INDEX`, `MATCH`, `CHOOSE`, `ROWS`, `COLUMNS` |
+| Lookup | `VLOOKUP`, `HLOOKUP`, `LOOKUP`, `XLOOKUP`, `INDEX`, `MATCH`, `CHOOSE`, `ROWS`, `COLUMNS`, `ROW`, `COLUMN`, `OFFSET`, `INDIRECT` |
 | Conditional | `SUMIF`, `SUMIFS`, `COUNTIF`, `COUNTIFS`, `AVERAGEIF`, `AVERAGEIFS`, `MAXIFS`, `MINIFS`, `COUNTBLANK`, `SUMPRODUCT`, `SUBTOTAL` |
 | Math | `SUM`, `PRODUCT`, `SUMSQ`, `ABS`, `SQRT`, `POWER`, `EXP`, `LN`, `LOG`, `LOG10`, `MOD`, `QUOTIENT`, `INT`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `TRUNC`, `CEILING`, `FLOOR`, `CEILING.MATH`, `FLOOR.MATH`, `MROUND`, `EVEN`, `ODD`, `SIGN`, `FACT`, `COMBIN`, `GCD`, `LCM`, `PI`, `RAND`, `RANDBETWEEN`, `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `ATAN2`, `SINH`, `COSH`, `TANH`, `DEGREES`, `RADIANS` |
 | Statistical | `AVERAGE`, `MEDIAN`, `MODE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `LARGE`, `SMALL`, `RANK`, `PERCENTILE`, `QUARTILE`, `STDEV`, `STDEVP`, `VAR`, `VARP` (and the `STDEV.S`, `STDEV.P`, `VAR.S`, `VAR.P`, `MODE.SNGL`, `RANK.EQ` names) |
@@ -1004,6 +1005,54 @@ million values; `args[0].named` is the range as it was written.
 A function of single values that should take arrays element by element, as
 the built-in `ABS` or `IF` do, sets `FunctionDefinition::elementWise`.
 
+### Cells found by calculation
+
+`ROW(A5)` and `COLUMN(A5)` say where a cell is, `ROW()` and `COLUMN()` where the
+formula itself is - after a copy, a sort or an inserted row its new place. A
+range gives one number for each row or column: `=ROW(A5:A7)` is 5, 6, 7. In a
+conditional format, `=MOD(ROW(),2)=0` colours every second row.
+
+`OFFSET` and `INDIRECT` give cells, not values, so every function that reads a
+range takes them:
+
+| Formula | Reads |
+|---|---|
+| `=OFFSET(A1,2,1)` | B3: two rows down, one column to the right |
+| `=SUM(OFFSET(A1,0,0,B1,1))` | as many cells from A1 down as B1 says |
+| `=SUM(OFFSET(E10,0,0,-3,1))` | E8:E10: a negative height goes upwards, a negative width to the left |
+| `=INDIRECT("A"&B1)` | the cell of column A in the row B1 says |
+| `=SUM(INDIRECT("'"&B1&"'!C2:C9"))` | C2:C9 of the sheet whose name is in B1 |
+| `=INDIRECT("R[-1]C",FALSE)` | the cell above the formula, in R1C1 notation |
+| `=SUM(INDIRECT("Amounts"))` | a named range |
+| `=SUM(B2:OFFSET(B10,-1,0))` | from B2 to the row above B10, also when rows are inserted there |
+
+- Off the sheet, a height or width of 0, and a text that names no cells are
+  `#REF!`.
+- Such a formula is calculated again on every change, because which cells it
+  reads shows only when it is calculated. `INDIRECT`'s text stays as it is when
+  rows are inserted or a sheet is renamed.
+- Between two references `:` gives all cells from the one to the other, also
+  when an end is calculated: `=SUM(A1:INDEX(A:A,9))`. `IF`, `IFS`, `SWITCH`,
+  `CHOOSE` and `INDEX` count as the cells they pick where cells are asked for
+  (`=ROW(INDEX(A1:A9,4))`), and so does a name of `LET`.
+- With an array for the rows, columns or texts, `OFFSET` and `INDIRECT` give one
+  range for each element, which a function reads one by one. That counts what a
+  filter leaves visible,
+  `=SUMPRODUCT(SUBTOTAL(103,OFFSET(B2,ROW(B2:B99)-ROW(B2),0))*(B2:B99="open"))`,
+  and adds up several sheets,
+  `=SUMPRODUCT(SUMIF(INDIRECT("'"&H1:H3&"'!A1:A9"),"North",INDIRECT("'"&H1:H3&"'!B1:B9")))`.
+- Of a whole column `ROW(A:A)` gives the rows down to the last one in use, as
+  many values as `A:A` itself has in a calculation.
+
+<!-- doc-check: std::shared_ptr<UltraCanvasSpreadsheet> grid; -->
+```cpp
+SpreadsheetSheet* sheet = grid->GetActiveSheet();
+sheet->SetCellFormula(0, 3, "=SUM(OFFSET(A1,0,0,C1,1))");       // D1: the first C1 rows of column A
+sheet->SetCellFormula(1, 3, "=INDIRECT(\"A\"&C2)");             // D2: the row C2 says
+sheet->SetCellFormula(9, 1, "=SUM(B1:OFFSET(B10,-1,0))");       // B10: everything above it
+grid->Recalculate();
+```
+
 ## Arrays and spills
 
 A range is a value of its own: `=A1:A3*10` is three values, `=SUM(A1:A5*B1:B5)`
@@ -1022,8 +1071,9 @@ and below - it *spills*, as in Excel 365. The formula stays in its own cell
 formula, which shows and is read like any other (`IsSpilledValue()`,
 `GetSpillAnchor()`). When a cell in the way is not empty, or is merged, the
 anchor shows `#SPILL!` and spills nothing; clearing the cell lets it spill
-again. Typing into a spilled cell makes it an ordinary cell, and so blocks the
-spill. A spill follows its source: when the result grows, shrinks or changes,
+again. `=A:A` is `#SPILL!` anywhere but in row 1: a whole column fits from
+there only. Typing into a spilled cell makes it an ordinary cell, and so blocks
+the spill. A spill follows its source: when the result grows, shrinks or changes,
 the cells it covers change with it, the ones it leaves are emptied, and every
 formula reading them is calculated again.
 
@@ -1084,7 +1134,7 @@ shows `#NAME?` - for planning the next round:
 
 | Category | Missing |
 |---|---|
-| Lookup and reference | `ROW`, `COLUMN`, `OFFSET`, `INDIRECT`, `ADDRESS`, `AREAS`, `HYPERLINK`, `FORMULATEXT`, `GETPIVOTDATA`, `HSTACK`, `VSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`, `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND` |
+| Lookup and reference | `ADDRESS`, `AREAS`, `HYPERLINK`, `FORMULATEXT`, `GETPIVOTDATA`, `HSTACK`, `VSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`, `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND` |
 | Math | `AGGREGATE`, `CEILING.PRECISE`, `FLOOR.PRECISE`, `ISO.CEILING`, `MMULT`, `MDETERM`, `MINVERSE`, `MUNIT`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `SERIESSUM`, `PERMUT`, `PERMUTATIONA`, `COMBINA`, `MULTINOMIAL`, `FACTDOUBLE`, `SQRTPI`, `ROMAN`, `ARABIC`, `BASE`, `DECIMAL`, `ACOSH`, `ASINH`, `ATANH`, `ACOT`, `ACOTH`, `COT`, `COTH`, `CSC`, `CSCH`, `SEC`, `SECH` |
 | Statistical | `AVERAGEA`, `MAXA`, `MINA`, `STDEVA`, `STDEVPA`, `VARA`, `VARPA`, `AVEDEV`, `DEVSQ`, `GEOMEAN`, `HARMEAN`, `TRIMMEAN`, `CORREL`, `PEARSON`, `RSQ`, `COVAR`, `COVARIANCE.P`, `COVARIANCE.S`, `SLOPE`, `INTERCEPT`, `STEYX`, `FORECAST`, `FORECAST.LINEAR`, `TREND`, `GROWTH`, `LINEST`, `LOGEST`, `FREQUENCY`, `KURT`, `SKEW`, `SKEW.P`, `PERCENTILE.INC`, `PERCENTILE.EXC`, `QUARTILE.INC`, `QUARTILE.EXC`, `PERCENTRANK` (and `.INC`, `.EXC`), `RANK.AVG`, `MODE.MULT`, `STANDARDIZE`, `PROB`, `FISHER`, `FISHERINV`, `GAMMA`, `GAMMALN`; the distributions and tests: `NORM.DIST`, `NORM.INV`, `NORM.S.DIST`, `NORM.S.INV` (and `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`), `T.DIST` (`.2T`, `.RT`), `T.INV` (`.2T`), `T.TEST`, `CHISQ.DIST`, `CHISQ.INV`, `CHISQ.TEST`, `F.DIST`, `F.INV`, `F.TEST`, `BINOM.DIST`, `BINOM.INV`, `POISSON.DIST`, `EXPON.DIST`, `GAMMA.DIST`, `GAMMA.INV`, `BETA.DIST`, `BETA.INV`, `LOGNORM.DIST`, `LOGNORM.INV`, `WEIBULL.DIST`, `CONFIDENCE.NORM`, `CONFIDENCE.T`, `Z.TEST` |
 | Text | `TEXTBEFORE`, `TEXTAFTER`, `TEXTSPLIT`, `FIXED`, `DOLLAR`, `NUMBERVALUE`, `UNICHAR`, `UNICODE`, `ARRAYTOTEXT`, `VALUETOTEXT`, `LENB`, `LEFTB` |

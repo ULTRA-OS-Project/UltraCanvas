@@ -2,6 +2,8 @@
 // Formula engine implementation - parser, evaluator, and function library.
 // The functions live in UltraCanvasSpreadsheetFormulaFunctions.cpp, the
 // conversion and comparison rules in UltraCanvasSpreadsheetFormulaValues.cpp.
+// Version: 1.5.0 - ROW, COLUMN, OFFSET, INDIRECT: an expression's cells as a result (EvaluateReference),
+//                  of which OFFSET(A1,{0;1},0) gives several; A1:INDEX(A:A,9)
 // Version: 1.4.0 - every operator checked against LibreOffice and Excel: 2^3^2 is 64; a text that is
 //                  no number is #VALUE! in a calculation; comparison across types and to 15 digits;
 //                  a result too large is #NUM!; =A1 of an empty cell is 0; IF, IFERROR, IFS, SWITCH
@@ -313,7 +315,7 @@ std::unique_ptr<FormulaNode> FormulaParser::ParseUnary() {
 }
 
 std::unique_ptr<FormulaNode> FormulaParser::ParsePercent() {
-    auto operand = ParsePrimary();
+    auto operand = ParseRange();
     if (!operand) return nullptr;
 
     while (Check(FormulaTokenType::Operator) && Current().text == "%") {
@@ -321,6 +323,17 @@ std::unique_ptr<FormulaNode> FormulaParser::ParsePercent() {
         operand = FormulaNode::UnaryOperation("%", std::move(operand));
     }
     return operand;
+}
+
+std::unique_ptr<FormulaNode> FormulaParser::ParseRange() {
+    auto left = ParsePrimary();
+    while (left && Check(FormulaTokenType::Colon)) {
+        Advance();
+        auto right = ParsePrimary();
+        if (!right) return nullptr;
+        left = FormulaNode::BinaryOperation(":", std::move(left), std::move(right));
+    }
+    return left;
 }
 
 std::unique_ptr<FormulaNode> FormulaParser::ParsePrimary() {
@@ -647,16 +660,19 @@ struct ScopedValue {
 
 FormulaValue FormulaEvaluator::Evaluate(const SpreadsheetFormula& formula) {
     if (!formula.IsValid()) return FormulaValue::Error(CellErrorType::NameError);
+    ScopedValue<CellAddress> cellScope(formulaCell_, formula.GetOwnerCell());   // =MOD(ROW(),2)=0
     FormulaValue v = Evaluate(formula.GetAST());
     return v.TopLeft();
 }
 
 FormulaValue FormulaEvaluator::EvaluateArrayFormula(const SpreadsheetFormula& formula, const CellAddress& at,
-                                                    bool implicitIntersection) {
+                                                    bool implicitIntersection, int fillsRows, int fillsCols) {
     if (!formula.IsValid()) return FormulaValue::Error(CellErrorType::NameError);
     // A cell calculated while another is (a reference to a dirty formula)
     // has its own context; the other's is restored afterwards.
     ScopedValue<CellAddress> cellScope(formulaCell_, at);
+    ScopedValue<int> rowsScope(formulaRows_, fillsRows);
+    ScopedValue<int> colsScope(formulaCols_, fillsCols);
     ScopedValue<bool> intersectScope(implicitIntersection_, implicitIntersection);
     ScopedValue<bool> contextScope(arrayContext_, false);
     ScopedValue<bool> keepScope(keepRange_, false);
@@ -680,12 +696,14 @@ FormulaValue FormulaEvaluator::Evaluate(const FormulaNode* node) {
         case FormulaNodeType::RangeRef:
             return RangeValue(node->rangeRef, keepRange);
         case FormulaNodeType::BinaryOp:
+            if (node->op == ":") return ReferenceValue(EvaluateReference(node), keepRange);
             return EvaluateBinaryOp(node);
         case FormulaNodeType::UnaryOp:
             return EvaluateUnaryOp(node);
         case FormulaNodeType::FunctionCall: {
             FormulaValue chosen;
             if (EvaluateChoice(node, UpperName(node->functionName), keepRange, chosen)) return chosen;
+            if (CalculatesReference(node)) return ReferenceValue(EvaluateReference(node), keepRange);
             return EvaluateFunction(node);
         }
         case FormulaNodeType::Array:
@@ -732,6 +750,32 @@ CellRange FormulaEvaluator::UsedPart(const CellRange& range) const {
     if (toLastRow) part.end.row = std::max(range.start.row, std::min(range.end.row, lastRow));
     if (toLastCol) part.end.col = std::max(range.start.col, std::min(range.end.col, lastCol));
     return part;
+}
+
+bool FormulaEvaluator::FillsWholeSheet(const FormulaNode* node, bool rows) const {
+    if (!node) return false;
+    bool byElement = false;
+    switch (node->nodeType) {
+        case FormulaNodeType::RangeRef:
+            return rows ? node->rangeRef.RowCount() >= SpreadsheetLimits::MaxRows
+                        : node->rangeRef.ColCount() >= SpreadsheetLimits::MaxColumns;
+        case FormulaNodeType::BinaryOp:
+            byElement = node->op != ":";
+            break;
+        case FormulaNodeType::UnaryOp:
+            byElement = node->op != "@";
+            break;
+        case FormulaNodeType::FunctionCall: {
+            const std::string name = UpperName(node->functionName);
+            const FunctionDefinition* func = functionLibrary_.GetFunction(name);
+            byElement = name == (rows ? "ROW" : "COLUMN") || (func && func->elementWise);
+            break;
+        }
+        default:
+            break;
+    }
+    return byElement && std::any_of(node->children.begin(), node->children.end(),
+                                    [&](const auto& child) { return FillsWholeSheet(child.get(), rows); });
 }
 
 FormulaValue FormulaEvaluator::RangeValue(const CellRange& range, bool keepRange) {
@@ -873,7 +917,7 @@ FormulaValue FormulaEvaluator::EvaluateLet(const FormulaNode* node) {
     for (size_t i = 0; i + 1 < n; i += 2) {
         const FormulaNode* name = node->children[i].get();
         if (name->nodeType != FormulaNodeType::NamedRef) return FormulaValue::Error(CellErrorType::NameError);
-        FormulaValue value = Evaluate(node->children[i + 1].get());
+        FormulaValue value = EvaluateForName(node->children[i + 1].get());
         localNames_.emplace_back(UpperName(name->namedRef), std::move(value));
     }
     return Evaluate(node->children.back().get());
@@ -911,7 +955,7 @@ FormulaValue FormulaEvaluator::EvaluateInvoke(const FormulaNode* node) {
     const FormulaValue callee = Evaluate(node->children[0].get());
     if (!callee.IsLambda()) return callee.IsError() ? callee : FormulaValue::Error(CellErrorType::ValueError);
     std::vector<FormulaValue> arguments;
-    for (size_t i = 1; i < node->children.size(); ++i) arguments.push_back(Evaluate(node->children[i].get()));
+    for (size_t i = 1; i < node->children.size(); ++i) arguments.push_back(EvaluateForName(node->children[i].get()));
     return CallLambda(callee, arguments);
 }
 
@@ -926,11 +970,13 @@ FormulaValue FormulaEvaluator::EvaluateFunction(const FormulaNode* node) {
         if (const FormulaValue* local = FindLocalName(upper); local && local->IsLambda()) {
             const FormulaValue callee = *local;
             std::vector<FormulaValue> arguments;
-            for (const auto& child : node->children) arguments.push_back(Evaluate(child.get()));
+            for (const auto& child : node->children) arguments.push_back(EvaluateForName(child.get()));
             return CallLambda(callee, arguments);
         }
         return FormulaValue::Error(CellErrorType::NameError);
     }
+    // Where a reference is, not what is in it.
+    if (upper == "ROW" || upper == "COLUMN") return EvaluateRowOrColumn(node, upper == "ROW");
 
     // A function of single values called with arrays: once per element.
     if (func->elementWise) {
@@ -945,6 +991,7 @@ FormulaValue FormulaEvaluator::EvaluateFunction(const FormulaNode* node) {
     std::vector<std::vector<FormulaValue>> rangeArgs;
     std::vector<FunctionCallArgument> order;
     std::vector<std::pair<size_t, FormulaValue>> perElement;   // arrays given for single values
+    std::vector<std::pair<size_t, FormulaReference>> perArea;  // arguments that are several areas each
 
     ScopedValue<bool> context(arrayContext_, arrayContext_ || func->forcesArrays);
     auto asRange = [&](FunctionCallArgument& a, const CellRange& range) {
@@ -969,8 +1016,27 @@ FormulaValue FormulaEvaluator::EvaluateFunction(const FormulaNode* node) {
                    GetNamedRange(child->namedRef).IsValid()) {
             asRange(a, GetNamedRange(child->namedRef));
         } else {
+            FormulaReference cells;
+            if (!single && CalculatesReference(child)) {
+                cells = EvaluateReference(child);
+                if (cells.IsReference() && !cells.IsOneArea()) {
+                    // SUBTOTAL(3, OFFSET(B2, ROW(B2:B9)-2, 0)): each area by itself.
+                    a.isRange = a.isReference = true;
+                    a.index = rangeArgs.size();
+                    rangeArgs.emplace_back();
+                    perArea.emplace_back(order.size(), std::move(cells));
+                    order.push_back(std::move(a));
+                    continue;
+                }
+                if (cells.IsReference() && !cells.areas.front().range.IsSingleCell()) {
+                    asRange(a, cells.areas.front().range);
+                    order.push_back(std::move(a));
+                    continue;
+                }
+                if (cells.IsReference()) cells.value = GetCellValue(cells.areas.front().range.start);
+            }
             keepRange_ = !single;
-            FormulaValue v = Evaluate(child);
+            FormulaValue v = cells.IsReference() || !cells.value.IsEmpty() ? cells.value : Evaluate(child);
             keepRange_ = false;
             if (v.IsArray() && !single) {
                 // An array is handed on as a range of its shape, so the
@@ -985,6 +1051,9 @@ FormulaValue FormulaEvaluator::EvaluateFunction(const FormulaNode* node) {
                 if (child->nodeType == FormulaNodeType::CellRef) {
                     a.isReference = true;
                     a.range.start = a.range.end = child->cellRef;
+                } else if (cells.IsReference()) {
+                    a.isReference = true;
+                    a.range = cells.areas.front().range;
                 } else if (v.IsEmpty() && child->nodeType != FormulaNodeType::Literal) {
                     a.isReference = true;   // an empty cell a function gave
                     a.range = CellRange(-1, -1, -1, -1);
@@ -1006,14 +1075,398 @@ FormulaValue FormulaEvaluator::EvaluateFunction(const FormulaNode* node) {
             : slot(s), saved(o) { std::swap(slot, saved); }
         ~Publish() { std::swap(slot, saved); }
     } publish(callArguments_, order);
-    if (perElement.empty()) return func->implementation(args, rangeArgs, this);
+    if (perElement.empty() && perArea.empty()) return func->implementation(args, rangeArgs, this);
 
     std::vector<FormulaValue> operands;
     for (const auto& [index, value] : perElement) operands.push_back(value);
+    for (const auto& [position, cells] : perArea) {   // the areas by their numbers
+        std::vector<FormulaValue> numbers;
+        for (size_t k = 0; k < cells.areas.size(); ++k) numbers.push_back(FormulaValue::Number(static_cast<double>(k)));
+        operands.push_back(FormulaValue::Array(cells.rows, cells.cols, std::move(numbers)));
+    }
     return ElementWise(operands, [&](const std::vector<FormulaValue>& values) {
-        for (size_t k = 0; k < values.size(); ++k) args[perElement[k].first] = values[k];
+        for (size_t k = 0; k < perElement.size(); ++k) args[perElement[k].first] = values[k];
+        for (size_t k = 0; k < perArea.size(); ++k) {
+            const auto& [position, cells] = perArea[k];
+            const auto& area = cells.areas[static_cast<size_t>(values[perElement.size() + k].GetNumber())];
+            FunctionCallArgument& a = callArguments_[position];
+            a.named = area.range;
+            a.range = UsedPart(area.range);
+            a.isReference = area.error == CellErrorType::NoError;
+            if (!a.isReference) a.range = a.named = CellRange(0, 0, 0, 0);
+            rangeArgs[a.index] = a.isReference ? FlattenRange(a.range)
+                                               : std::vector<FormulaValue>{FormulaValue::Error(area.error)};
+        }
         return func->implementation(args, rangeArgs, this).TopLeft();
     });
+}
+
+// ============================================================================
+// REFERENCES AS RESULTS (OFFSET, INDIRECT, ROW ...)
+// ============================================================================
+
+bool FormulaEvaluator::CalculatesReference(const FormulaNode* node) const {
+    if (node->nodeType == FormulaNodeType::BinaryOp) return node->op == ":";
+    if (node->nodeType != FormulaNodeType::FunctionCall) return false;
+    const std::string name = UpperName(node->functionName);
+    return (name == "OFFSET" || name == "INDIRECT") && !FindLocalName(name);
+}
+
+FormulaReference FormulaEvaluator::EvaluateReference(const FormulaNode* node) {
+    auto to = [this](const CellRange& range) {
+        if (!range.start.sheetName.empty() && spreadsheet_ && !spreadsheet_->GetSheetByName(range.start.sheetName)) {
+            return FormulaReference::NoCells(FormulaValue::Error(CellErrorType::ReferenceError));
+        }
+        return FormulaReference::To(range);
+    };
+    if (!node) return {};
+    switch (node->nodeType) {
+        case FormulaNodeType::CellRef:
+            return to(CellRange(node->cellRef));
+        case FormulaNodeType::RangeRef:
+            return to(node->rangeRef);
+        case FormulaNodeType::SpillRef: {
+            const CellRange range = ResolveSpillRange(node->cellRef);
+            return range.IsValid() ? to(range)
+                                   : FormulaReference::NoCells(FormulaValue::Error(CellErrorType::ReferenceError));
+        }
+        case FormulaNodeType::NamedRef: {
+            if (const FormulaValue* local = FindLocalName(UpperName(node->namedRef))) {
+                return local->reference ? to(*local->reference) : FormulaReference::NoCells(*local);
+            }
+            const CellRange range = GetNamedRange(node->namedRef);
+            return range.IsValid() ? to(range)
+                                   : FormulaReference::NoCells(FormulaValue::Error(NamedRangeError(node->namedRef)));
+        }
+        case FormulaNodeType::BinaryOp:
+            if (node->op == ":") return ReferenceOfRange(node);
+            break;
+        case FormulaNodeType::FunctionCall: {
+            const std::string name = UpperName(node->functionName);
+            if (FindLocalName(name)) break;
+            if (name == "OFFSET") return ReferenceOfOffset(node);
+            if (name == "INDIRECT") return ReferenceOfIndirect(node);
+            if (name == "INDEX") return ReferenceOfIndex(node);
+            if (name == "IF" || name == "IFS" || name == "SWITCH" || name == "CHOOSE") {
+                FormulaReference given;
+                FormulaValue value;
+                if (!EvaluateChoice(node, name, true, value, &given)) break;
+                if (!given.IsReference()) given.value = std::move(value);
+                return given;
+            }
+            break;
+        }
+        default:
+            break;
+    }
+    return FormulaReference::NoCells(Evaluate(node));
+}
+
+FormulaReference FormulaEvaluator::ReferencePerElement(const std::vector<FormulaValue>& operands,
+                                                       const AreaFunction& area) {
+    // The elements are worked out like any other array's, each by the number
+    // of the area made for it.
+    std::vector<CellRange> made;
+    const FormulaValue numbers = ElementWise(operands, [&](const std::vector<FormulaValue>& v) {
+        CellRange range(CellAddress(-1, -1));
+        const CellErrorType error = area(v, range);
+        if (error != CellErrorType::NoError) return FormulaValue::Error(error);
+        made.push_back(range);
+        return FormulaValue::Number(static_cast<double>(made.size() - 1));
+    });
+    if (numbers.IsError()) return FormulaReference::NoCells(numbers);
+    FormulaReference result;
+    result.rows = numbers.ArrayRows();
+    result.cols = numbers.ArrayCols();
+    for (int r = 0; r < result.rows; ++r) {
+        for (int c = 0; c < result.cols; ++c) {
+            const FormulaValue& number = numbers.ArrayAt(r, c);
+            FormulaReference::Area one;
+            if (number.IsError()) one.error = number.GetError();
+            else one.range = made[static_cast<size_t>(number.GetNumber())];
+            result.areas.push_back(std::move(one));
+        }
+    }
+    return result;
+}
+
+namespace {
+
+// Was an argument left out - not given, or nothing between its commas?
+bool IsLeftOut(const FormulaNode* node, size_t i) {
+    return i >= node->children.size() || (node->children[i]->nodeType == FormulaNodeType::Literal &&
+                                          node->children[i]->literalValue.IsEmpty());
+}
+
+} // namespace
+
+FormulaReference FormulaEvaluator::ReferenceOfOffset(const FormulaNode* node) {
+    // OFFSET(reference, rows, cols, [height], [width])
+    const size_t n = node->children.size();
+    if (n < 3 || n > 5) return FormulaReference::NoCells(FormulaValue::Error(CellErrorType::ValueError));
+    const FormulaReference base = EvaluateReference(node->children[0].get());
+    if (!base.IsReference()) {
+        return FormulaReference::NoCells(base.value.IsError() ? base.value
+                                                              : FormulaValue::Error(CellErrorType::ValueError));
+    }
+    std::vector<FormulaValue> numbers;
+    for (size_t k = 0; k < base.areas.size(); ++k) numbers.push_back(FormulaValue::Number(static_cast<double>(k)));
+    std::vector<FormulaValue> operands{FormulaValue::Array(base.rows, base.cols, std::move(numbers))};
+    for (size_t i = 1; i < 5; ++i) {
+        operands.push_back(IsLeftOut(node, i) ? FormulaValue::Empty() : Evaluate(node->children[i].get()));
+    }
+    const bool ownHeight = IsLeftOut(node, 3), ownWidth = IsLeftOut(node, 4);
+
+    return ReferencePerElement(operands, [&](const std::vector<FormulaValue>& v, CellRange& range) {
+        const FormulaReference::Area& from = base.areas[static_cast<size_t>(v[0].GetNumber())];
+        if (from.error != CellErrorType::NoError) return from.error;
+        double by[4] = {0, 0, 0, 0};
+        for (size_t i = 0; i < 4; ++i) {
+            const CellErrorType error = FormulaValueToNumber(v[i + 1], by[i]);
+            if (error != CellErrorType::NoError) return error;
+            by[i] = std::trunc(by[i]);
+        }
+        // From the first cell moved on, as many as asked for - to the left
+        // and upwards when the number is negative.
+        auto line = [](int start, int size, double offset, double count, bool own, int limit, int& first, int& last) {
+            if (own) count = size;
+            if (count == 0) return false;
+            double a = start + offset, b = a + count - (count > 0 ? 1 : -1);
+            if (a > b) std::swap(a, b);
+            if (a < 0 || b >= limit) return false;
+            first = static_cast<int>(a);
+            last = static_cast<int>(b);
+            return true;
+        };
+        int top = 0, bottom = 0, left = 0, right = 0;
+        const CellRange& r = from.range;
+        if (!line(r.start.row, r.RowCount(), by[0], by[2], ownHeight, SpreadsheetLimits::MaxRows, top, bottom) ||
+            !line(r.start.col, r.ColCount(), by[1], by[3], ownWidth, SpreadsheetLimits::MaxColumns, left, right)) {
+            return CellErrorType::ReferenceError;
+        }
+        range = CellRange(top, left, bottom, right);
+        range.start.sheetName = range.end.sheetName = r.start.sheetName;
+        return CellErrorType::NoError;
+    });
+}
+
+namespace {
+
+// "R3C2", "R[-1]C", "R2C1:R5C1", "R3" (a whole row), "C[1]" (a whole column),
+// with a sheet's name before it: the cells it means in a formula in `from`.
+// False when the text is no such reference; one off the sheet is an invalid
+// range.
+bool ReadR1C1Reference(const std::string& text, const CellAddress& from, CellRange& range) {
+    std::string sheet;
+    size_t at = 0;
+    if (const size_t mark = text.rfind('!'); mark != std::string::npos) {
+        sheet = text.substr(0, mark);
+        at = mark + 1;
+        if (sheet.size() > 1 && sheet.front() == '\'' && sheet.back() == '\'') {
+            std::string plain;
+            for (size_t i = 1; i + 1 < sheet.size(); ++i) {
+                plain += sheet[i];
+                if (sheet[i] == '\'' && sheet[i + 1] == '\'' && i + 2 < sheet.size()) ++i;
+            }
+            sheet = std::move(plain);
+        }
+        if (sheet.empty()) return false;
+    }
+    // R or C with its number: -1 when it is off the sheet.
+    auto axis = [&](char letter, int here, int limit, bool& given, int& line) {
+        given = at < text.size() && std::toupper(static_cast<unsigned char>(text[at])) == letter;
+        if (!given) return true;
+        ++at;
+        const bool relative = at < text.size() && text[at] == '[';
+        if (relative) ++at;
+        const bool minus = relative && at < text.size() && text[at] == '-';
+        if (relative && at < text.size() && (text[at] == '-' || text[at] == '+')) ++at;
+        const size_t digits = at;
+        long long number = 0;
+        while (at < text.size() && std::isdigit(static_cast<unsigned char>(text[at])) && at - digits < 9) {
+            number = number * 10 + (text[at++] - '0');
+        }
+        const bool none = at == digits;
+        if (relative && (none || at >= text.size() || text[at++] != ']')) return false;
+        const long long result = relative || none ? here + (minus ? -number : number) : number - 1;
+        line = result >= 0 && result < limit && (here >= 0 || !(relative || none)) ? static_cast<int>(result) : -1;
+        return true;
+    };
+    auto part = [&](CellRange& cells) {
+        bool hasRow = false, hasCol = false;
+        int row = 0, col = 0;
+        if (!axis('R', from.row, SpreadsheetLimits::MaxRows, hasRow, row) ||
+            !axis('C', from.col, SpreadsheetLimits::MaxColumns, hasCol, col) || (!hasRow && !hasCol)) {
+            return false;
+        }
+        cells = CellRange(CellAddress(-1, -1));
+        if (row >= 0 && col >= 0) {
+            cells = CellRange(row, col, hasRow ? row : SpreadsheetLimits::MaxRows - 1,
+                              hasCol ? col : SpreadsheetLimits::MaxColumns - 1);
+        }
+        return true;
+    };
+    CellRange first, last;
+    if (!part(first)) return false;
+    last = first;
+    if (at < text.size() && text[at] == ':') {
+        ++at;
+        if (!part(last)) return false;
+    }
+    if (at != text.size()) return false;
+    range = CellRange(CellAddress(-1, -1));
+    if (first.IsValid() && last.IsValid()) {
+        range = CellRange(std::min(first.start.row, last.start.row), std::min(first.start.col, last.start.col),
+                          std::max(first.end.row, last.end.row), std::max(first.end.col, last.end.col));
+        range.start.sheetName = range.end.sheetName = sheet;
+    }
+    return true;
+}
+
+} // namespace
+
+CellErrorType FormulaEvaluator::CellsNamedBy(const std::string& text, bool a1Style, CellRange& range) const {
+    constexpr CellErrorType kNone = CellErrorType::ReferenceError;
+    const size_t from = text.find_first_not_of(" \t");
+    if (from == std::string::npos || text[from] == '=') return kNone;
+    const std::string name = text.substr(from, text.find_last_not_of(" \t") - from + 1);
+
+    auto found = [&]() {
+        if (!range.IsValid()) return kNone;
+        const std::string& sheet = range.start.sheetName;
+        return !sheet.empty() && spreadsheet_ && !spreadsheet_->GetSheetByName(sheet) ? kNone : CellErrorType::NoError;
+    };
+    if (!a1Style && ReadR1C1Reference(name, formulaCell_, range)) return found();
+
+    const std::vector<FormulaToken> tokens = FormulaTokenizer(name).Tokenize();
+    if (tokens.size() != 2 || tokens.back().type != FormulaTokenType::EndOfFormula) return kNone;
+    const FormulaToken& token = tokens.front();
+    range = CellRange(CellAddress(-1, -1));
+    if (token.type == FormulaTokenType::NamedRef) range = GetNamedRange(token.text);
+    else if (!a1Style) return kNone;
+    else if (token.type == FormulaTokenType::CellRef) range = CellRange(token.cellRef);
+    else if (token.type == FormulaTokenType::RangeRef) range = token.rangeRef;
+    else if (token.type == FormulaTokenType::SpillRef) range = ResolveSpillRange(token.cellRef);
+    return found();
+}
+
+FormulaReference FormulaEvaluator::ReferenceOfIndirect(const FormulaNode* node) {
+    // INDIRECT(ref_text, [a1]); INDIRECT("R1C1",) reads R1C1, as in Excel.
+    const size_t n = node->children.size();
+    if (n < 1 || n > 2) return FormulaReference::NoCells(FormulaValue::Error(CellErrorType::ValueError));
+    std::vector<FormulaValue> operands{Evaluate(node->children[0].get())};
+    operands.push_back(n > 1 ? Evaluate(node->children[1].get()) : FormulaValue::Boolean(true));
+    return ReferencePerElement(operands, [this](const std::vector<FormulaValue>& v, CellRange& range) {
+        if (v[0].IsError()) return v[0].GetError();
+        bool a1Style = true;
+        const CellErrorType error = FormulaValueToTruth(v[1], a1Style);
+        if (error != CellErrorType::NoError) return error;
+        return v[0].IsText() ? CellsNamedBy(v[0].GetText(), a1Style, range) : CellErrorType::ReferenceError;
+    });
+}
+
+FormulaReference FormulaEvaluator::ReferenceOfIndex(const FormulaNode* node) {
+    // INDEX(reference, row_num, [column_num]) - 0 is all of them.
+    const size_t n = node->children.size();
+    auto asValue = [&]() { return FormulaReference::NoCells(EvaluateFunction(node)); };
+    if (n < 2 || n > 3) return asValue();
+    const FormulaReference base = EvaluateReference(node->children[0].get());
+    if (!base.IsOneArea()) return asValue();
+    double number[2] = {0, 0};
+    for (size_t i = 1; i < n; ++i) {
+        const FormulaValue v = Evaluate(node->children[i].get());
+        if (v.IsArray()) return asValue();
+        const CellErrorType error = FormulaValueToNumber(v, number[i - 1]);
+        if (error != CellErrorType::NoError) return FormulaReference::NoCells(FormulaValue::Error(error));
+        number[i - 1] = std::trunc(number[i - 1]);
+    }
+    CellRange range = base.areas.front().range;
+    if (n == 2 && range.RowCount() == 1) { number[1] = number[0]; number[0] = 1; }
+    if (number[0] < 0 || number[1] < 0) return FormulaReference::NoCells(FormulaValue::Error(CellErrorType::ValueError));
+    if (number[0] > range.RowCount() || number[1] > range.ColCount()) {
+        return FormulaReference::NoCells(FormulaValue::Error(CellErrorType::ReferenceError));
+    }
+    if (number[0] > 0) range.start.row = range.end.row = range.start.row + static_cast<int>(number[0]) - 1;
+    if (number[1] > 0) range.start.col = range.end.col = range.start.col + static_cast<int>(number[1]) - 1;
+    return FormulaReference::To(range);
+}
+
+FormulaReference FormulaEvaluator::ReferenceOfRange(const FormulaNode* node) {
+    // From the first corner of the two references to the last.
+    CellRange ends[2];
+    for (size_t i = 0; i < 2; ++i) {
+        const FormulaReference side = EvaluateReference(node->children[i].get());
+        if (!side.IsOneArea()) {
+            return FormulaReference::NoCells(side.value.IsError() ? side.value
+                                                                  : FormulaValue::Error(CellErrorType::ValueError));
+        }
+        ends[i] = side.areas.front().range;
+    }
+    auto sheetOf = [this](const CellRange& r) -> const SpreadsheetSheet* {
+        return r.start.sheetName.empty() || !spreadsheet_ ? currentSheet_ : spreadsheet_->GetSheetByName(r.start.sheetName);
+    };
+    if (sheetOf(ends[0]) != sheetOf(ends[1])) {
+        return FormulaReference::NoCells(FormulaValue::Error(CellErrorType::ValueError));
+    }
+    CellRange all(std::min(ends[0].start.row, ends[1].start.row), std::min(ends[0].start.col, ends[1].start.col),
+                  std::max(ends[0].end.row, ends[1].end.row), std::max(ends[0].end.col, ends[1].end.col));
+    all.start.sheetName = all.end.sheetName = ends[0].start.sheetName;
+    return FormulaReference::To(all);
+}
+
+FormulaValue FormulaEvaluator::ReferenceValue(const FormulaReference& reference, bool keepRange) {
+    if (!reference.IsReference()) return reference.value;
+    if (reference.IsOneArea()) return RangeValue(reference.areas.front().range, keepRange);
+    // Several areas where values are expected: what is in the cell each is.
+    std::vector<FormulaValue> cells;
+    for (const FormulaReference::Area& area : reference.areas) {
+        if (area.error != CellErrorType::NoError) cells.push_back(FormulaValue::Error(area.error));
+        else if (area.range.IsSingleCell()) cells.push_back(GetCellValue(area.range.start));
+        else cells.push_back(FormulaValue::Error(CellErrorType::ValueError));
+    }
+    return FormulaValue::Array(reference.rows, reference.cols, std::move(cells));
+}
+
+FormulaValue FormulaEvaluator::EvaluateRowOrColumn(const FormulaNode* node, bool row) {
+    if (node->children.size() > 1) return FormulaValue::Error(CellErrorType::ValueError);
+    FormulaReference reference;
+    if (node->children.empty()) {
+        if (!formulaCell_.IsValid()) return FormulaValue::Error(CellErrorType::ValueError);
+        reference = FormulaReference::To(CellRange(formulaCell_.row, formulaCell_.col, formulaCell_.row + formulaRows_ - 1,
+                                                   formulaCell_.col + formulaCols_ - 1));
+    } else {
+        reference = EvaluateReference(node->children[0].get());
+    }
+    if (!reference.IsReference()) {
+        return reference.value.IsError() ? reference.value : FormulaValue::Error(CellErrorType::ValueError);
+    }
+    auto first = [row](const CellRange& r) {
+        return FormulaValue::Number((row ? r.start.row : r.start.col) + 1.0);
+    };
+    std::vector<FormulaValue> numbers;
+    if (!reference.IsOneArea()) {   // ROW(OFFSET(A1, {0;1}, 0)): each area's first
+        for (const FormulaReference::Area& area : reference.areas) {
+            numbers.push_back(area.error == CellErrorType::NoError ? first(area.range) : FormulaValue::Error(area.error));
+        }
+        return FormulaValue::Array(reference.rows, reference.cols, std::move(numbers));
+    }
+    // One number for every row (one below the other) or column (side by side);
+    // of A:A as many as are read of it anywhere else. Where a file without
+    // dynamic arrays expects one value, the first.
+    const CellRange range = UsedPart(reference.areas.front().range);
+    const int count = row ? range.RowCount() : range.ColCount();
+    if (count == 1 || (implicitIntersection_ && !arrayContext_)) return first(range);
+    for (int i = 0; i < count; ++i) {
+        numbers.push_back(FormulaValue::Number((row ? range.start.row : range.start.col) + 1.0 + i));
+    }
+    return FormulaValue::Array(row ? count : 1, row ? 1 : count, std::move(numbers));
+}
+
+FormulaValue FormulaEvaluator::EvaluateForName(const FormulaNode* node) {
+    const FormulaReference reference = EvaluateReference(node);
+    FormulaValue v = ReferenceValue(reference, false);
+    v.reference = reference.IsOneArea() ? std::make_shared<const CellRange>(reference.areas.front().range) : nullptr;
+    return v;
 }
 
 FormulaValue FormulaEvaluator::CallPerElement(const FunctionDefinition& func, std::vector<FormulaValue> operands) {
@@ -1032,7 +1485,7 @@ FormulaValue FormulaEvaluator::CallPerElement(const FunctionDefinition& func, st
 }
 
 bool FormulaEvaluator::EvaluateChoice(const FormulaNode* node, const std::string& name, bool keepRange,
-                                      FormulaValue& result) {
+                                      FormulaValue& result, FormulaReference* reference) {
     enum class Kind { If, IfError, IfNa, Ifs, Switch, Choose };
     static const std::unordered_map<std::string, Kind> kinds = {
         {"IF", Kind::If}, {"IFERROR", Kind::IfError}, {"IFNA", Kind::IfNa},
@@ -1055,6 +1508,11 @@ bool FormulaEvaluator::EvaluateChoice(const FormulaNode* node, const std::string
         const FormulaNode* child = node->children[i].get();
         if (child->nodeType == FormulaNodeType::Literal && child->literalValue.IsEmpty()) {
             result = FormulaValue::Number(0);
+            return true;
+        }
+        if (reference) {
+            *reference = EvaluateReference(child);
+            result = reference->value;
             return true;
         }
         keepRange_ = keepRange;
@@ -1364,7 +1822,16 @@ FormulaValue SpreadsheetFormulaEngine::EvaluateCell(SpreadsheetCell* cell, Sprea
     auto formula = cell->GetFormula();
     if (formula && formula->IsValid()) {
         const bool intersect = cell->GetFormulaArrayMode() == FormulaArrayMode::SingleValue;
-        result = evaluator_->EvaluateArrayFormula(*formula, cell->GetAddress(), intersect);
+        const bool fixed = cell->GetFormulaArrayMode() == FormulaArrayMode::FixedRange;
+        result = evaluator_->EvaluateArrayFormula(*formula, cell->GetAddress(), intersect,
+                                                  fixed ? cell->GetArrayRows() : 1, fixed ? cell->GetArrayCols() : 1);
+        // =A:A anywhere but in row 1 has no room, however few rows are in use;
+        // spilling those would make them more, and more again.
+        if (result.IsArray() && cell->GetFormulaArrayMode() == FormulaArrayMode::Spilling &&
+            ((cell->GetRow() > 0 && evaluator_->FillsWholeSheet(formula->GetAST(), true)) ||
+             (cell->GetColumn() > 0 && evaluator_->FillsWholeSheet(formula->GetAST(), false)))) {
+            result = FormulaValue::Error(CellErrorType::Spill);
+        }
     } else {
         result = FormulaValue::Error(CellErrorType::NameError);
     }

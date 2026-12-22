@@ -7,6 +7,8 @@
 // workbook globals (fonts, formats, the shared string table, the sheet list,
 // defined names), and each worksheet follows as its own BOF..EOF substream,
 // located by the stream offset its BOUNDSHEET record gives.
+// Version: 1.2.0 - formulas with a calculated range (A1:OFFSET(A9,-1,0)) or an argument left out are
+//                  read as formulas
 // Version: 1.1.0 - ExcelNumberFormat: a cell format from an Excel code or a built-in number
 // Version: 1.0.1 - BIFF5 code-page text through DecodeWindowsCodePage (UltraCanvasTextUtils)
 // Version: 1.0.0
@@ -1147,6 +1149,17 @@ private:
                     case 0x0C: if (!binary(">=", kCompare)) return false; break;
                     case 0x0D: if (!binary(">", kCompare)) return false; break;
                     case 0x0E: if (!binary("<>", kCompare)) return false; break;
+                    case 0x11: {   // tRange: A1:OFFSET(A9,-1,0)
+                        Operand last, first;
+                        if (!pop(last) || !pop(first)) return false;
+                        Operand r;
+                        r.text = wrap(first, first.precedence < kPrimary) + ":" + wrap(last, last.precedence < kPrimary);
+                        stack.push_back(std::move(r));
+                        break;
+                    }
+                    case 0x16:     // tMissArg: OFFSET(A1,1,0,,2)
+                        stack.push_back(Operand());
+                        break;
                     case 0x12:
                     case 0x13: {
                         Operand o;
@@ -1255,9 +1268,8 @@ private:
                     }
                     default:
                         // tExp/tTbl inside a formula, union, intersection,
-                        // range operator, missing argument, error constant,
-                        // the extended tokens: not expressible - keep the
-                        // cached value.
+                        // error constant, the extended tokens: not
+                        // expressible - keep the cached value.
                         return false;
                 }
                 continue;

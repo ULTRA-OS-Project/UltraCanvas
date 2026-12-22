@@ -14,6 +14,7 @@
 // difference.
 // Every one is checked against LibreOffice's and Excel's results:
 // Tests/Spreadsheet/FormulaReference.tsv.
+// Version: 1.3.0 - ROW, COLUMN, OFFSET, INDIRECT (worked out by the evaluator, which knows the cells)
 // Version: 1.2.0 - all functions in this file, on one set of conversion rules
 //                  (UltraCanvasSpreadsheetFormulaValues.h): an error or a text that is no number in
 //                  an argument is the result, dates and percentages are read from text, criteria too;
@@ -790,6 +791,16 @@ void RegisterLookups(FormulaFunctionLibrary& lib) {
         [](const CallArgs& a) -> FormulaValue { return Num(a.Named(0).rows); });
     Add(lib, "COLUMNS", 1, 1, "Lookup", "Number of columns in a range",
         [](const CallArgs& a) -> FormulaValue { return Num(a.Named(0).cols); });
+
+    // These are about cells, not what is in them, so the evaluator works them
+    // out from the formula itself (EvaluateRowOrColumn, EvaluateReference);
+    // here are their names, arguments and that OFFSET and INDIRECT are
+    // calculated on every change: which cells they read shows only then.
+    auto byEvaluator = [](const CallArgs&) -> FormulaValue { return Err(CellErrorType::ValueError); };
+    Add(lib, "ROW", 0, 1, "Lookup", "Row number of a reference, or of the formula's own cell", byEvaluator);
+    Add(lib, "COLUMN", 0, 1, "Lookup", "Column number of a reference, or of the formula's own cell", byEvaluator);
+    Add(lib, "OFFSET", 3, 5, "Lookup", "The cells a number of rows and columns away from a reference", byEvaluator, true);
+    Add(lib, "INDIRECT", 1, 2, "Lookup", "The cells that a text names", byEvaluator, true);
 }
 
 void RegisterConditional(FormulaFunctionLibrary& lib) {
@@ -2667,7 +2678,7 @@ void FormulaFunctionLibrary::ApplyArgumentNames() {
         { "AVERAGEIFS", "average_range, criteria_range1, criteria1" },
         { "CEILING", "number, significance?" }, { "CEILING.MATH", "number, significance?, mode?" }, { "CHAR", "number" },
         { "CHOOSE", "index_num, value1" }, { "CLEAN", "text" }, { "CODE", "text" },
-        { "COLUMNS", "array" }, { "COMBIN", "number, number_chosen" },
+        { "COLUMN", "reference?" }, { "COLUMNS", "array" }, { "COMBIN", "number, number_chosen" },
         { "CONCAT", "text1, text2?" }, { "CONCATENATE", "text1, text2?" },
         { "COS", "number" }, { "COSH", "number" }, { "COUNT", "value1, value2?" },
         { "COUNTA", "value1, value2?" }, { "COUNTBLANK", "range" },
@@ -2685,6 +2696,7 @@ void FormulaFunctionLibrary::ApplyArgumentNames() {
         { "HOUR", "serial_number" }, { "IF", "logical_test, value_if_true, value_if_false?" },
         { "IFERROR", "value, value_if_error" }, { "IFNA", "value, value_if_na" },
         { "IFS", "logical_test1, value_if_true1" }, { "INDEX", "array, row_num, column_num?" },
+        { "INDIRECT", "ref_text, a1?" },
         { "INT", "number" }, { "ISBLANK", "value" }, { "ISERR", "value" }, { "ISERROR", "value" },
         { "ISEVEN", "number" }, { "ISLOGICAL", "value" }, { "ISNA", "value" },
         { "ISNONTEXT", "value" }, { "ISNUMBER", "value" }, { "ISODD", "number" },
@@ -2700,7 +2712,7 @@ void FormulaFunctionLibrary::ApplyArgumentNames() {
         { "MODE.SNGL", "number1, number2?" }, { "MONTH", "serial_number" },
         { "MROUND", "number, multiple" }, { "N", "value" }, { "NA", "" }, { "NOT", "logical" },
         { "NOW", "" }, { "NPV", "rate, value1" }, { "ODD", "number" },
-        { "OR", "logical1, logical2?" }, { "PERCENTILE", "array, k" }, { "PI", "" },
+        { "OFFSET", "reference, rows, cols, height?, width?" }, { "OR", "logical1, logical2?" }, { "PERCENTILE", "array, k" }, { "PI", "" },
         { "PMT", "rate, nper, pv, fv?, type?" }, { "POWER", "number, power" },
         { "PRODUCT", "number1, number2?" }, { "PROPER", "text" },
         { "PV", "rate, nper, pmt, fv?, type?" }, { "QUARTILE", "array, quart" },
@@ -2710,7 +2722,7 @@ void FormulaFunctionLibrary::ApplyArgumentNames() {
         { "REPLACE", "old_text, start_num, num_chars, new_text" },
         { "REPT", "text, number_times" }, { "RIGHT", "text, num_chars?" },
         { "ROUND", "number, num_digits" }, { "ROUNDDOWN", "number, num_digits" },
-        { "ROUNDUP", "number, num_digits" }, { "ROWS", "array" },
+        { "ROUNDUP", "number, num_digits" }, { "ROW", "reference?" }, { "ROWS", "array" },
         { "SEARCH", "find_text, within_text, start_num?" }, { "SECOND", "serial_number" },
         { "SIGN", "number" }, { "SIN", "number" }, { "SINH", "number" }, { "SMALL", "array, k" },
         { "SQRT", "number" }, { "STDEV", "number1, number2?" }, { "STDEV.P", "number1, number2?" },

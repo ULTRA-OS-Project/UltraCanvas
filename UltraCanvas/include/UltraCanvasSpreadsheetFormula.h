@@ -1,5 +1,9 @@
 // include/UltraCanvasSpreadsheetFormula.h
 // Formula parser and evaluation engine (OpenFormula compatible)
+// Version: 1.8.0 - references as results: FormulaReference (OFFSET, INDIRECT, INDEX, and the range an
+//                  IF or a CHOOSE picks), ROW and COLUMN, the ':' between two of them
+//                  (A1:OFFSET(A9,-1,0)); a formula evaluated by itself knows its cell; a LET name
+//                  keeps the cells it was given; FillsWholeSheet: =A:A below row 1 is #SPILL!
 // Version: 1.7.0 - TRUE() and FALSE() are read as calls; a number as text by FormulaNumberText;
 //                  FunctionCallArgument::isReference, FunctionDefinition::singleValue and
 //                  forcesArrays; the functions of 1.0 are registered with the others; SUMIF and
@@ -151,6 +155,9 @@ struct FormulaValue {
     CellValueVariant value;
     std::shared_ptr<const FormulaArray> array;
     std::shared_ptr<const FormulaLambda> lambda;
+    // The cells a LET name or a LAMBDA parameter was given, for what asks
+    // where they are: LET(r, A5:A9, ROW(r)). Set on such a name's value only.
+    std::shared_ptr<const CellRange> reference;
 
     FormulaValue() = default;
 
@@ -439,6 +446,9 @@ private:
     std::unique_ptr<FormulaNode> ParsePower();
     std::unique_ptr<FormulaNode> ParseUnary();
     std::unique_ptr<FormulaNode> ParsePercent();
+    // A1:OFFSET(A9, -1, 0), start:end - the ranges the tokenizer cannot read
+    // as one, because an end of them is calculated or named.
+    std::unique_ptr<FormulaNode> ParseRange();
     std::unique_ptr<FormulaNode> ParsePrimary();
     std::unique_ptr<FormulaNode> ParseFunctionCall(const std::string& name);
     // {1,2;3,4}: constants (a sign allowed), ',' between columns, ';' between rows.
@@ -448,6 +458,38 @@ private:
     bool ParseArguments(std::vector<std::unique_ptr<FormulaNode>>& args);
 
     void Error(const std::string& message);
+};
+
+// ============================================================================
+// REFERENCES AS RESULTS
+// ============================================================================
+
+// What an expression refers to: the cells written (A1:B3), or those a
+// function gives (OFFSET, INDIRECT, INDEX, the branch an IF picks). Mostly one
+// area; OFFSET(A1, {0;1}, 0) and INDIRECT(B1:B3) give one for every element of
+// their array, rows x cols of them, each of which may be an error instead.
+struct FormulaReference {
+    struct Area {
+        CellRange range{CellAddress(-1, -1)};
+        CellErrorType error = CellErrorType::NoError;
+    };
+    int rows = 1;
+    int cols = 1;
+    std::vector<Area> areas;   // none: the expression is `value`, not cells
+    FormulaValue value;
+
+    bool IsReference() const { return !areas.empty(); }
+    bool IsOneArea() const { return areas.size() == 1; }
+    static FormulaReference To(const CellRange& range) {
+        FormulaReference r;
+        r.areas.push_back({range, CellErrorType::NoError});
+        return r;
+    }
+    static FormulaReference NoCells(FormulaValue v) {
+        FormulaReference r;
+        r.value = std::move(v);
+        return r;
+    }
 };
 
 // ============================================================================
@@ -487,13 +529,16 @@ public:
     bool DependsOn(const CellAddress& cell) const;
     bool DependsOnRange(const CellRange& range) const;
 
-    // The functions it calls (NOW, SUM ...), and whether it names a range -
-    // which may cover any cell, so such a formula is recalculated on any change.
+    // The functions it calls (NOW, SUM ...), and whether it names a range or
+    // calculates one (A1:INDEX(A:A, 9)) - which may cover any cell, so such a
+    // formula is recalculated on any change.
     const std::vector<std::string>& GetFunctionNames() const { return functionNames_; }
     bool ReadsNamedRanges() const { return readsNamedRanges_; }
     
     // Get AST (for evaluation)
     const FormulaNode* GetAST() const { return ast_.get(); }
+    // The cell it was written for (ROW() is that cell's row).
+    const CellAddress& GetOwnerCell() const { return ownerCell_; }
     
     // A formula's text is moved by ShiftFormulaReferences (copied or filled)
     // and MoveFormulaReferencesForRowsColumns (rows or columns inserted or
@@ -684,9 +729,11 @@ public:
     // gives one - what the engine spills. With `implicitIntersection` (a
     // formula read from a file that has no dynamic arrays) a range where one
     // value is expected gives the cell on the formula's row or column, as
-    // Excel before dynamic arrays and LibreOffice read it.
+    // Excel before dynamic arrays and LibreOffice read it. A fixed array
+    // formula (Ctrl+Shift+Enter) says how many rows and columns it fills:
+    // ROW() there is the row of each of them.
     FormulaValue EvaluateArrayFormula(const SpreadsheetFormula& formula, const CellAddress& at,
-                                      bool implicitIntersection);
+                                      bool implicitIntersection, int fillsRows = 1, int fillsCols = 1);
 
     // The cells spilled from `anchor` (A1#): the anchor and its spill. Not
     // valid when the cell spills nothing (A1# is then #REF!).
@@ -716,6 +763,11 @@ public:
     // `hiddenToo` (functions 101-111) - in any hidden row.
     bool IsLeftOutOfSubtotal(const CellAddress& cell, bool hiddenToo) const;
     
+    // Does the expression have as many rows (or columns) as the sheet - A:A,
+    // A:A*2, ROW(A:A)? Only the part in use is read, but a formula giving all
+    // of it has room to spill from the first row alone.
+    bool FillsWholeSheet(const FormulaNode* node, bool rows) const;
+
     // Calls a LAMBDA value with these arguments (the lambda functions use it).
     FormulaValue CallLambda(const FormulaValue& lambda, const std::vector<FormulaValue>& arguments);
 
@@ -723,8 +775,11 @@ private:
     std::vector<FunctionCallArgument> callArguments_;
     FormulaCellResolver resolveFormulaCell_;
 
-    // The cell whose formula is evaluated, for implicit intersection.
+    // The cell whose formula is evaluated, for implicit intersection, ROW()
+    // and INDIRECT("R[-1]C", FALSE); with the size a fixed array formula fills.
     CellAddress formulaCell_{-1, -1};
+    int formulaRows_ = 1;
+    int formulaCols_ = 1;
     bool implicitIntersection_ = false;
     // Inside an argument of a function that calculates over whole ranges
     // (SUMPRODUCT), where a range stays one even with implicit intersection.
@@ -740,10 +795,34 @@ private:
     FormulaValue EvaluateBinaryOp(const FormulaNode* node);
     FormulaValue EvaluateUnaryOp(const FormulaNode* node);
     FormulaValue EvaluateFunction(const FormulaNode* node);
+    // The cells a node refers to, without reading them - or its value, when
+    // it is none: a number, an error, an array calculated.
+    FormulaReference EvaluateReference(const FormulaNode* node);
+    FormulaReference ReferenceOfOffset(const FormulaNode* node);
+    FormulaReference ReferenceOfIndirect(const FormulaNode* node);
+    FormulaReference ReferenceOfIndex(const FormulaNode* node);
+    FormulaReference ReferenceOfRange(const FormulaNode* node);   // left:right
+    // One area for every element of the operands, by `area`, which gives an
+    // error or fills in the cells.
+    using AreaFunction = std::function<CellErrorType(const std::vector<FormulaValue>&, CellRange&)>;
+    static FormulaReference ReferencePerElement(const std::vector<FormulaValue>& operands, const AreaFunction& area);
+    // The cells a text names, as INDIRECT reads it: "B3", "Sheet2!A1:B9",
+    // "A:C", a named range; or R1C1, with the formula's cell for R[-1]C.
+    CellErrorType CellsNamedBy(const std::string& text, bool a1Style, CellRange& range) const;
+    // What is in the cells referred to.
+    FormulaValue ReferenceValue(const FormulaReference& reference, bool keepRange);
+    // Does the node call a function (or ':') that gives cells?
+    bool CalculatesReference(const FormulaNode* node) const;
+    // ROW([reference]) and COLUMN([reference]).
+    FormulaValue EvaluateRowOrColumn(const FormulaNode* node, bool row);
+    // A value for a LET name or a LAMBDA parameter, which remembers its cells.
+    FormulaValue EvaluateForName(const FormulaNode* node);
     // IF, IFERROR, IFNA, IFS, SWITCH and CHOOSE evaluate only the argument
     // they give. False when a condition is an array: the function is then
-    // called once per element, like any other.
-    bool EvaluateChoice(const FormulaNode* node, const std::string& name, bool keepRange, FormulaValue& result);
+    // called once per element, like any other. With `reference` the argument
+    // given is not read: the cells it refers to are what is asked for.
+    bool EvaluateChoice(const FormulaNode* node, const std::string& name, bool keepRange, FormulaValue& result,
+                        FormulaReference* reference = nullptr);
     FormulaValue CallPerElement(const FunctionDefinition& func, std::vector<FormulaValue> operands);
     FormulaValue EvaluateArrayLiteral(const FormulaNode* node);
     FormulaValue EvaluateInvoke(const FormulaNode* node);
@@ -1240,6 +1319,9 @@ inline void SpreadsheetFormula::CollectDependencies(const FormulaNode* node) {
             break;
         case FormulaNodeType::NamedRef:
             readsNamedRanges_ = true;
+            break;
+        case FormulaNodeType::BinaryOp:   // the cells between two references
+            if (node->op == ":") readsNamedRanges_ = true;
             break;
         case FormulaNodeType::FunctionCall: {
             functionNames_.push_back(node->functionName);

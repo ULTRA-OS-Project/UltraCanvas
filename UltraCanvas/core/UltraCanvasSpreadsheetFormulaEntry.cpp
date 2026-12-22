@@ -4,6 +4,7 @@
 // missing (greyed behind the text, the brackets added when the entry ends),
 // the box naming and explaining the argument at the caret, the cells the
 // formula reads outlined in the sheet, and the range a new SUM is given.
+// Version: 1.1.0 - the arguments of OFFSET, INDIRECT, ROW and COLUMN explained
 // Version: 1.0.0
 // Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
@@ -106,7 +107,7 @@ const FunctionArgDef* ArgumentAt(const FunctionDefinition& def, int index) {
 // "sum_range" as a reader reads it: "sum range"; the cells of an aggregate
 // function, which Excel names number1, as what they are.
 std::string ArgumentLabel(const std::string& function, const std::string& argument) {
-    static const std::set<std::string> cells = {"range", "array", "array1", "ref", "ref1", "values"};
+    static const std::set<std::string> cells = {"range", "array", "array1", "ref", "ref1", "values", "reference"};
     if (cells.count(argument) || (FormulaAggregatesRange(function) && argument != "k" && argument != "quart")) {
         return Tr("cell range");
     }
@@ -196,10 +197,10 @@ std::string FormulaArgumentHelp(const std::string& functionName, const std::stri
     if (name == "criteria") return Tr("The condition the cells must meet: a value, or a comparison in quotes such as \">10\"");
     if (name == "num_digits") return Tr("How many decimal places to keep");
     if (has("logical") || name == "ignore_empty" || name == "range_lookup" || name == "by_col" ||
-        name == "exactly_once" || name == "no_switch" || name == "whole_number" || name == "include") {
+        name == "exactly_once" || name == "no_switch" || name == "whole_number" || name == "include" || name == "a") {   // INDIRECT's a1
         return Tr("True or false: a comparison such as A1>5, or TRUE or FALSE");
     }
-    if (has("range") || has("array") || has("vector") || name == "ref" || name == "values" || name == "dates") {
+    if (has("range") || has("array") || has("vector") || name == "ref" || name == "reference" || name == "values" || name == "dates") {
         return Tr("The cells to read: a range as A1:A10");
     }
     if (name == "serial_number" || name == "start_date" || name == "end_date" || name == "date_text") {
