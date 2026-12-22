@@ -295,7 +295,10 @@ namespace UltraCanvas {
         //
         // Blocking: a folder of a few hundred shortcuts is read, or a file
         // parsed, or Spotlight asked. Call it off the UI thread; it uses
-        // nothing of the window system and is safe on a worker.
+        // nothing of the window system and is safe on a worker. On Windows
+        // the first call reads every shortcut and a later one only those
+        // written since, so a program that shows the list keeps it current
+        // by asking again in the background.
         static std::vector<SystemRecentFile> ListSystemRecentFiles(size_t maxItems = 0);
 
         // ===== TYPED OBJECT LOADERS =====
