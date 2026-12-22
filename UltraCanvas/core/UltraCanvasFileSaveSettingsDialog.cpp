@@ -11,8 +11,8 @@
 // settings window's), its rows and columns scaled to it, and is as wide as
 // its captions and controls need.
 // Version: 1.6.0 - a preview beside the controls where the picture is given (FileSavePicture::pixels):
-//                  a part of the file as it will be written, at 200 %, a map to choose the part, and
-//                  the file's size; a setting another one switches off is greyed out (Quality while
+//                  a part of the file as it will be written, enlarged 1 to 5 times, left of it a map
+//                  to choose the part, and the file's size; a setting another one switches off is greyed out (Quality while
 //                  Lossless is on); a slider's number follows while it is dragged
 // Version: 1.5.1 - a slider's value is as tall as its row, not 24 px: at a small type size the last
 //                  setting was cut off at the bottom
@@ -79,11 +79,11 @@ namespace UltraCanvas {
             float sliderGap = kSliderGap;
             int sliderWidth = 214;
             int spinnerWidth = 92;
-            // The preview beside the form: a square as wide as its column, and
-            // under it the map, a third of the height. It shows a picture, not
-            // text, so it shrinks less than the rows do.
-            int previewWidth = 260;
-            int previewHeight = 402;
+            // The preview beside the form: the map with the zoom list, and
+            // right of it the square. They show a picture, not text, so they
+            // shrink less than the rows do.
+            int previewHeight = 260;
+            int previewWidth = 260 + 12 + 160;
             float previewGap = 28.0f;
 
             explicit Metrics(float size) : fontSize(size) {
@@ -99,8 +99,8 @@ namespace UltraCanvas {
                 const int sizeRow = 2 * spinnerWidth + px(14) + px(22) + 3 * static_cast<int>(kCellGap);
                 controlWidth = std::max(px(kControlWidth), sizeRow);
                 sliderWidth = controlWidth - valueWidth - static_cast<int>(sliderGap);
-                previewWidth = std::max(240, px(260));
-                previewHeight = (previewWidth + 8) * 3 / 2;
+                previewHeight = std::max(240, px(260));
+                previewWidth = previewHeight + 12 + std::max(140, px(160));
                 previewGap = std::round(28.0f * k);
             }
 
@@ -515,8 +515,9 @@ namespace UltraCanvas {
 
             auto preview = CreateExportPreview("SaveSettingsPreviewPicture", static_cast<float>(m.previewWidth),
                                                static_cast<float>(m.previewHeight));
+            preview->SetFontSize(fontSize);
             auto heading = std::make_shared<UltraCanvasLabel>("SaveSettingsPreviewCaption", 0, 0, m.previewWidth,
-                    m.rowHeight, Tr("Preview") + " (" + UltraLocalisation::FormatPercent(preview->GetZoom()) + ")");
+                    m.rowHeight, Tr("Preview"));
             auto status = std::make_shared<UltraCanvasLabel>("SaveSettingsPreviewStatus", 0, 0, m.previewWidth,
                                                              m.rowHeight, "");
             for (const auto& label : {heading, status}) {

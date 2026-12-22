@@ -1,14 +1,16 @@
 # UltraCanvasExportPreview
 
 What a picture will look like in the file it is about to be saved as. The
-square on top shows a piece of the picture at 200 %; the small picture under
-it is all of it, with a frame round that piece. Drag the frame to look elsewhere.
+square on the right shows a piece of the picture enlarged; the small picture
+left of it is all of it, with a frame round that piece. Drag the frame to look
+elsewhere; the *Zoom* list under the small picture enlarges the piece 1 to 5
+times.
 
 The [save settings dialog](UltraCanvasFileDialog.md#a-preview-of-the-file) has
 one beside its controls as soon as the caller gives the picture's pixels, so a
 program rarely needs to place one itself.
 
-**Header:** `UltraCanvasExportPreview.h` · **Base:** `UltraCanvasUIElement`
+**Header:** `UltraCanvasExportPreview.h` · **Base:** `UltraCanvasContainer`
 
 <!-- doc-check: std::shared_ptr<UltraCanvasContainer> row; std::shared_ptr<VectorStorage::VectorDocument> drawing; std::shared_ptr<UltraCanvasLabel> sizeLabel; -->
 ```cpp
@@ -20,7 +22,7 @@ picture.height = 1123;
 picture.drawing = true;
 picture.pixels = UltraCanvasFileLoader::DrawingPixels(drawing);
 
-auto preview = CreateExportPreview("ExportPreview", 260, 402);
+auto preview = CreateExportPreview("ExportPreview", 432, 260);
 preview->SetPicture(picture);
 UltraCanvasExportPreview* raw = preview.get();
 preview->onStateChanged = [raw, sizeLabel]() {
@@ -40,8 +42,8 @@ preview->ShowExport(webp, FileSaveImageSize());     // again on every change of 
   writer and the options those settings give, to a temporary file, and that
   file is read back. A low JPEG quality shows its blocks, an indexed PNG its
   bands, a type without transparency its white ground.
-- One pixel of the file is a sharp square of 2 × 2 (`SetZoom` changes the
-  factor). A see-through part shows a chequered ground.
+- At 2×, as it starts, one pixel of the file is a sharp square of 2 × 2; the
+  list, or `SetZoom`, makes it 1 to 5. A see-through part shows a chequered ground.
 - It opens on the part of the picture with the most detail - a page of a
   drawing is mostly empty paper - and stays where the person moves it.
 - `GetFileSize()` is the size of the file written. What the writer adds from
@@ -55,6 +57,7 @@ preview->ShowExport(webp, FileSaveImageSize());     // again on every change of 
 | press or drag on the small picture | the frame goes there |
 | drag the enlarged part | it goes with the pointer |
 | the arrow keys | a tenth of the part, with Shift most of it |
+| choose a *Zoom* | it is enlarged that many times, about the same middle |
 
 ## How long it takes
 
@@ -77,7 +80,7 @@ library shuts down (`FinishBackgroundWork`); nothing to do for a program.
 
 | Call | What it does |
 |---|---|
-| `UltraCanvasExportPreview(identifier, x, y, w, h)` | The element. The enlarged part is a square, at most as wide as the element; the small picture has what is left under it, a third of the height at least. |
+| `UltraCanvasExportPreview(identifier, x, y, w, h)` | The element. The enlarged part is a square on the right, at most as high as the element; the small picture and the zoom list have what is left beside it, a third of the width at least. |
 | `CreateExportPreview(identifier, w, h)` | The same at 0, 0. |
 | `CanPreview(extensionOrPath)` | Static: whether this build writes *and* reads the type. |
 | `SetPicture(const FileSavePicture&)` | The picture: size, whether it is a drawing, and `pixels`. |
@@ -85,7 +88,8 @@ library shuts down (`FinishBackgroundWork`); nothing to do for a program.
 | `GetState()` / `onStateChanged` | `Empty`, `Updating`, `Ready`, `Failed`. |
 | `GetFileSize()` | The file's bytes, or 0 while not known. |
 | `GetFailureText()` | Why there is no preview, in the person's language. |
-| `SetZoom(double)` / `GetZoom()` | How much the part is enlarged, 1 to 16; 2 by default. |
+| `SetZoom(int)` / `GetZoom()` | How much the part is enlarged, 1 to 5 (`kMostZoom`); 2 by default. The list shows it. |
+| `SetFontSize(float)` | The size of the zoom list's text; the theme's body size unless set. |
 | `GetVisibleArea()` / `SetVisibleAreaCenter(point)` / `onVisibleAreaChanged` | The part shown, in pixels of the exported picture. |
 | `GetExportedPixels(Rect2Di* area)` | The exported pixels at hand and where they lie. |
 | `GetZoomBounds()` / `GetMapBounds()` | Where the two pictures are drawn in the element. |

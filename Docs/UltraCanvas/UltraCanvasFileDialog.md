@@ -479,8 +479,8 @@ media viewer offers an SVG this way and draws it again at the size chosen.
 #### A preview of the file
 
 Given the picture's pixels as well, the settings show what the file will look
-like: a square part of it at 200 %, a small picture of the whole on which that part
-is chosen, and about how large the file will be. It is the file itself,
+like: a square part of it enlarged, left of it a small picture of the whole on which
+that part is chosen with a *Zoom* list (1 to 5 times), and about how large the file will be. It is the file itself,
 written in the background with the settings on the screen and read back, so it
 follows every change of a control
 ([UltraCanvasExportPreview](UltraCanvasExportPreview.md)):

@@ -1,8 +1,9 @@
 // include/UltraCanvasExportPreview.h
 // What a picture will look like in the file it is about to be saved as: a
-// square part of it enlarged, and under that a small map of the whole picture with a frame
-// round the part. Drag the frame - or the enlarged part itself, or use the
-// arrow keys - to look elsewhere.
+// square part of it enlarged, and left of that a small map of the whole
+// picture with a frame round the part. Drag the frame - or the enlarged part
+// itself, or use the arrow keys - to look elsewhere; the list under the map
+// says how much the part is enlarged, 1 to 5 times.
 //
 // What it shows is no simulation: the picture is written with the image
 // writer's own options for the settings given, to a temporary file, and that
@@ -21,7 +22,7 @@
 //   picture.height = 1123;
 //   picture.drawing = true;
 //   picture.pixels = UltraCanvasFileLoader::DrawingPixels(drawing);
-//   auto preview = CreateExportPreview("ExportPreview", 260, 402);
+//   auto preview = CreateExportPreview("ExportPreview", 432, 260);
 //   preview->SetPicture(picture);
 //   preview->ShowExport(UltraCanvasFileLoader::GetSaveSettings("webp"), FileSaveImageSize());
 //   row->AddChild(preview);
@@ -31,7 +32,7 @@
 // Author: UltraCanvas Framework
 #pragma once
 
-#include "UltraCanvasUIElement.h"
+#include "UltraCanvasContainer.h"
 #include "UltraCanvasFileSaveSettings.h"
 #include "UltraCanvasImage.h"
 
@@ -49,7 +50,7 @@ namespace UltraCanvas {
         Failed      // no preview: GetFailureText() says why
     };
 
-    class UltraCanvasExportPreview : public UltraCanvasUIElement {
+    class UltraCanvasExportPreview : public UltraCanvasContainer {
     public:
         UltraCanvasExportPreview(const std::string& identifier, float x, float y, float w, float h);
         ~UltraCanvasExportPreview() override;
@@ -73,10 +74,15 @@ namespace UltraCanvas {
         const std::string& GetFailureText() const;
         std::function<void()> onStateChanged;
 
-        // How much the enlarged part is enlarged: 2 is two screen pixels for
-        // one of the picture's.
-        void SetZoom(double factor);
-        double GetZoom() const;
+        // How much the part is enlarged, 1 to 5: 2, as it starts, is two
+        // screen pixels for one of the picture's. The list under the map sets
+        // it too.
+        static constexpr int kMostZoom = 5;
+        void SetZoom(int factor);
+        int GetZoom() const;
+
+        // The size of the zoom list's text; the theme's body size unless set.
+        void SetFontSize(float size);
 
         // The part shown, in pixels of the exported picture.
         Rect2Dd GetVisibleArea() const;
@@ -98,11 +104,9 @@ namespace UltraCanvas {
 
         // ===== OVERRIDES =====
         bool AcceptsFocus() const override { return true; }
-        AccessibleRole GetAccessibleRole() const override { return AccessibleRole::Image; }
-        bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override {
-            (void)pressInWindow; (void)dx; (void)dy;
-            return true;
-        }
+        AccessibleRole GetAccessibleRole() const override { return AccessibleRole::Group; }
+        bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override;
+        void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override;
         void ApplyTheme(const UltraCanvasTheme& theme) override;
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;

@@ -1,6 +1,6 @@
 // core/UltraCanvasExportPreview.cpp
 // The export preview: writes the picture with the image writer, reads the file
-// back, and shows a part of it enlarged over a map of the whole. See the header.
+// back, and shows a part of it enlarged beside a map of the whole. See the header.
 //
 // One change of the settings is one Job. Its thread makes the map, then the
 // part shown (a piece of the picture, cut on the codecs' block grid so it is
@@ -16,7 +16,10 @@
 #include "UltraCanvasExportPreview.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasDebug.h"
+#include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasFormLayout.h"
+#include "UltraCanvasLabel.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTheme.h"
@@ -37,11 +40,15 @@
 namespace UltraCanvas {
 
     namespace {
-        // Between the enlarged part and the map.
-        constexpr double kGap = 8.0;
-        // The least the map gets of the height: the square above it is no
+        // Between the map and the enlarged part, and between the map and the
+        // zoom list under it.
+        constexpr double kGap = 12.0;
+        constexpr double kRowGap = 8.0;
+        // The least the map gets of the width: the square beside it is no
         // larger than leaves it that.
         constexpr double kMapShare = 1.0 / 3.0;
+        // A press this far beside the map still takes the frame along.
+        constexpr double kMapSlack = 6.0;
         // How long the controls rest before a preview is made.
         constexpr unsigned kSettleMs = 160;
         // Pieces are cut on this grid - a multiple of every codec's block
@@ -147,7 +154,8 @@ namespace UltraCanvas {
             int width = 0;    // the exported picture
             int height = 0;
             Size2Di mapSize;  // the map's picture, in screen pixels
-            // Nobody chose a part yet: the thread finds the one worth looking at.
+            // No part was chosen at this size yet: the thread finds the one
+            // worth looking at.
             bool chooseArea = false;
             Rect2Dd area;     // the part shown when the job started
             bool wholeOnly = false;
@@ -223,14 +231,15 @@ namespace UltraCanvas {
             const int y1 = std::clamp(up(shown.y + shown.height), y0 + 1, height);
             return Rect2Di(x0, y0, x1 - x0, y1 - y0);
         }
+#endif // HAS_LIBVIPS
 
         // Where there is most to see: the centre, in the exported picture, of
         // the part with the most detail - a page of a drawing is mostly empty
         // paper, and its middle would show a white preview. Between equals,
         // the one nearer the middle.
-        Point2Dd MostDetailed(const UCPixmap& map, const Job& job) {
+        Point2Dd MostDetailed(const UCPixmap& map, const Size2Di& picture, const Size2Dd& part) {
             const int w = map.GetWidth(), h = map.GetHeight();
-            const Point2Dd middle(job.width / 2.0, job.height / 2.0);
+            const Point2Dd middle(picture.width / 2.0, picture.height / 2.0);
             if (w < 4 || h < 4) return middle;
             std::vector<double> sums(static_cast<size_t>(w + 1) * (h + 1), 0.0);
             auto differ = [](uint32_t a, uint32_t b) {
@@ -251,26 +260,42 @@ namespace UltraCanvas {
                             sums[static_cast<size_t>(y) * (w + 1) + x + 1] + row;
                 }
             }
-            const int boxW = std::clamp(static_cast<int>(std::lround(job.area.width * w / job.width)), 1, w);
-            const int boxH = std::clamp(static_cast<int>(std::lround(job.area.height * h / job.height)), 1, h);
+            const int boxW = std::clamp(static_cast<int>(std::lround(part.width * w / picture.width)), 1, w);
+            const int boxH = std::clamp(static_cast<int>(std::lround(part.height * h / picture.height)), 1, h);
+            // How much there is to see in the box whose corner is (x, y).
+            auto detail = [&](int x, int y, int bw, int bh) {
+                auto sum = [&](int sx, int sy) { return sums[static_cast<size_t>(sy) * (w + 1) + sx]; };
+                return sum(x + bw, y + bh) - sum(x, y + bh) - sum(x + bw, y) + sum(x, y);
+            };
             double best = 0.0;
-            Point2Dd at = middle;
+            int bestX = 0, bestY = 0;
             for (int y = 0; y + boxH <= h; ++y) {
                 for (int x = 0; x + boxW <= w; ++x) {
-                    auto sum = [&](int sx, int sy) { return sums[static_cast<size_t>(sy) * (w + 1) + sx]; };
-                    const double detail = sum(x + boxW, y + boxH) - sum(x, y + boxH) - sum(x + boxW, y) + sum(x, y);
-                    const double cx = x + boxW / 2.0, cy = y + boxH / 2.0;
-                    const double off = std::hypot((cx - w / 2.0) / w, (cy - h / 2.0) / h);
-                    const double score = detail * (1.0 - 0.3 * off);
+                    const double off = std::hypot((x + boxW / 2.0 - w / 2.0) / w, (y + boxH / 2.0 - h / 2.0) / h);
+                    const double score = detail(x, y, boxW, boxH) * (1.0 - 0.3 * off);
                     if (score > best) {
                         best = score;
-                        at = Point2Dd(cx * job.width / w, cy * job.height / h);
+                        bestX = x;
+                        bestY = y;
                     }
                 }
             }
-            return at;
+            if (best <= 0.0) return middle;
+            // What was found, in the middle of the view: the pull towards the
+            // picture's middle leaves a word on a page at the view's edge.
+            const double found = detail(bestX, bestY, boxW, boxH);
+            double sumX = 0.0, sumY = 0.0;
+            for (int x = 0; x < boxW; ++x) sumX += (x + 0.5) * detail(bestX + x, bestY, 1, boxH);
+            for (int y = 0; y < boxH; ++y) sumY += (y + 0.5) * detail(bestX, bestY + y, boxW, 1);
+            const int x = std::clamp(bestX + static_cast<int>(std::lround(sumX / found - boxW / 2.0)), 0, w - boxW);
+            const int y = std::clamp(bestY + static_cast<int>(std::lround(sumY / found - boxH / 2.0)), 0, h - boxH);
+            // Not where that would lose some of it again.
+            if (detail(x, y, boxW, boxH) >= 0.9 * found) {
+                bestX = x;
+                bestY = y;
+            }
+            return Point2Dd((bestX + boxW / 2.0) * picture.width / w, (bestY + boxH / 2.0) * picture.height / h);
         }
-#endif // HAS_LIBVIPS
 
         Rect2Dd Meet(const Rect2Dd& a, const Rect2Dd& b) {
             const double x0 = std::max(a.x, b.x), y0 = std::max(a.y, b.y);
@@ -316,12 +341,18 @@ namespace UltraCanvas {
         uint64_t fileSize = 0;
         std::string message;
 
-        double zoom = 2.0;
+        int zoom = 2;
+        std::shared_ptr<UltraCanvasContainer> zoomRow;   // "Zoom:" and the list
+        std::shared_ptr<UltraCanvasLabel> zoomCaption;
+        std::shared_ptr<UltraCanvasDropdown> zoomList;
+        float rowHeight = 28.0f;
         Size2Di exportSize;
         Point2Dd center;
-        // `center` was chosen by a person. Until then every job looks for the
-        // part worth showing: the same one, as long as the size stays.
-        bool centered = false;
+        bool centered = false;   // `center` was chosen by a person
+        // The export size the part worth showing was looked for at, until a
+        // person chooses: a change of quality or zoom stays where it is, a
+        // new size is looked over again.
+        Size2Di searched;
 
         std::shared_ptr<UCPixmap> map;
         std::shared_ptr<UCPixmap> shown;
@@ -330,6 +361,40 @@ namespace UltraCanvas {
         bool dragging = false;
         bool draggingMap = false;
         Point2Dd dragLast;
+
+        // Where everything is, in an element of w by h: the map at the top
+        // left, the zoom list under it, the square on the right.
+        struct Places {
+            Rect2Dd square;
+            Rect2Dd map;
+            Rect2Dd row;
+        };
+        Places Place(double w, double h) const {
+            Places p;
+            const double side = std::max(1.0, std::floor(std::min(h, w - std::round(w * kMapShare) - kGap)));
+            p.square = Rect2Dd(std::max(0.0, std::floor(w - side)), 0, side, side);
+            const double column = std::max(1.0, p.square.x - kGap);
+            const double high = std::max(1.0, h - rowHeight - kRowGap);
+            p.map = Rect2Dd(0, 0, column, high);
+            if (exportSize.width > 0 && exportSize.height > 0) {
+                const double k = std::min(column / exportSize.width, high / exportSize.height);
+                const double mapW = std::max(1.0, std::round(exportSize.width * k));
+                p.map = Rect2Dd(std::floor((column - mapW) / 2), 0, mapW,
+                                std::max(1.0, std::round(exportSize.height * k)));
+            }
+            p.row = Rect2Dd(0, p.map.height + kRowGap, column, rowHeight);
+            return p;
+        }
+        static bool OnMap(const Rect2Dd& map, const Point2Dd& at) {
+            return Rect2Dd(map.x - kMapSlack, map.y - kMapSlack, map.width + 2 * kMapSlack,
+                           map.height + 2 * kMapSlack).Contains(at);
+        }
+        void PlaceRow(double w, double h) {
+            if (w <= 0 || h <= 0) return;
+            const Rect2Dd r = Place(w, h).row;
+            self->PlaceChildAt(zoomRow, Rect2Df(static_cast<float>(r.x), static_cast<float>(r.y),
+                                                static_cast<float>(r.width), static_cast<float>(r.height)));
+        }
 
         Color ground{240, 240, 240, 255};
         Color line{200, 200, 200, 255};
@@ -403,6 +468,7 @@ namespace UltraCanvas {
             else
                 center = Point2Dd(w / 2.0, h / 2.0);
             exportSize = Size2Di(w, h);
+            PlaceRow(self->GetWidth(), self->GetHeight());   // under a map of another height
         }
 
         // Whether the pixels at hand cover the part shown.
@@ -414,18 +480,33 @@ namespace UltraCanvas {
                    want.y + want.height <= shownArea.y + shownArea.height;
         }
 
-        void MoveTo(const Point2Dd& to) {
-            const Rect2Dd before = Area();
-            // Kept inside, so a drag past the edge does not have to come back
-            // the same way before the picture moves again.
+        // `at` as a centre that keeps the part inside the picture: moved on
+        // from there, a part at the edge moves at once.
+        Point2Dd Inside(const Point2Dd& at) const {
             const Size2Dd s = AreaSize();
             auto inside = [](double c, double length, int total) {
                 return total <= length ? total / 2.0 : std::clamp(c, length / 2.0, total - length / 2.0);
             };
-            center = Point2Dd(inside(to.x, s.width, exportSize.width), inside(to.y, s.height, exportSize.height));
+            return Point2Dd(inside(at.x, s.width, exportSize.width), inside(at.y, s.height, exportSize.height));
+        }
+
+        bool SeesAll() const {
+            const Size2Dd s = AreaSize();
+            return exportSize.width <= s.width && exportSize.height <= s.height;
+        }
+
+        void MoveTo(const Point2Dd& to) {
+            const Rect2Dd before = Area();
+            center = Inside(to);
             centered = true;
+            Moved(before);
+        }
+
+        // After `center` or `zoom` changed: shows it, and has made what is
+        // missing.
+        void Moved(const Rect2Dd& before) {
             const Rect2Dd now = Area();
-            if (now.x == before.x && now.y == before.y) return;
+            if (now.x == before.x && now.y == before.y && now.width == before.width) return;
             self->RequestRedraw();
             if (!Covered() && state != ExportPreviewState::Failed && !settingsChanged) Schedule(false);
             if (self->onVisibleAreaChanged) self->onVisibleAreaChanged(now);
@@ -496,7 +577,7 @@ namespace UltraCanvas {
         next->wholeOnly = next->options.format == UCImageSaveFormat::ICO ||
                           (palette && count <= kPaletteWholePixels);
         next->area = Area();
-        next->chooseArea = !centered;
+        next->chooseArea = !centered && (searched.width != next->width || searched.height != next->height);
         const Rect2Dd box = self->GetMapBounds();
         // Twice the box, for a screen of twice the density, but never more
         // than the picture has.
@@ -527,15 +608,17 @@ namespace UltraCanvas {
                     const bool chosen = next->chooseArea && map;
                     Point2Dd at(area.x + area.width / 2, area.y + area.height / 2);
                     if (chosen) {
-                        at = MostDetailed(*map, *next);
+                        at = MostDetailed(*map, Size2Di(next->width, next->height), Size2Dd(area.width, area.height));
                         area.x = std::clamp(at.x - area.width / 2, 0.0, std::max(0.0, next->width - area.width));
                         area.y = std::clamp(at.y - area.height / 2, 0.0, std::max(0.0, next->height - area.height));
                     }
                     Post(to, next, [map, chosen, at](Impl& i) {
                         i.map = map;
                         if (chosen && !i.centered) {
-                            i.MoveTo(at);
-                            i.centered = false;
+                            const Rect2Dd before = i.Area();
+                            i.center = at;
+                            i.searched = i.exportSize;
+                            i.Moved(before);
                         }
                         i.self->RequestRedraw();
                     });
@@ -608,9 +691,29 @@ namespace UltraCanvas {
 
     UltraCanvasExportPreview::UltraCanvasExportPreview(const std::string& identifier,
                                                        float x, float y, float w, float h)
-        : UltraCanvasUIElement(identifier, x, y, w, h), impl(std::make_unique<Impl>()) {
+        : UltraCanvasContainer(identifier, x, y, w, h), impl(std::make_unique<Impl>()) {
         impl->self = this;
         impl->link->owner = this;
+
+        impl->zoomRow = CreateFormCellRow(identifier + "-zoom-row", 8.0f);
+        impl->zoomCaption = std::make_shared<UltraCanvasLabel>(identifier + "-zoom-caption", 0, 0, 0, 0, Tr("Zoom") + ":");
+        impl->zoomCaption->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
+        impl->zoomCaption->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        impl->zoomList = std::make_shared<UltraCanvasDropdown>(identifier + "-zoom", 0, 0, 60, 28);
+        impl->zoomList->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        for (int factor = 1; factor <= kMostZoom; ++factor)
+            impl->zoomList->AddItem(std::to_string(factor) + "\u00D7", std::to_string(factor));
+        impl->zoomList->SetSelectedIndex(impl->zoom - 1, false);
+        impl->zoomList->SetAccessibleName(Tr("Zoom level"));
+        impl->zoomList->SetTooltip(Tr("Zoom level"));
+        impl->zoomList->onSelectionChanged = [this](int index, const DropdownItem&) {
+            if (index >= 0) SetZoom(index + 1);
+        };
+        impl->zoomRow->AddChild(impl->zoomCaption);
+        impl->zoomRow->AddChild(impl->zoomList);
+        AddChild(impl->zoomRow);
+        impl->PlaceRow(w, h);
+
         SetAccessibleName(Tr("Preview"));
         SetTooltip(Tr("Drag the frame in the small picture to choose the part shown enlarged"));
         ApplyThemeIfFollowing();
@@ -640,6 +743,7 @@ namespace UltraCanvas {
         impl->map.reset();
         impl->shown.reset();
         impl->centered = false;
+        impl->searched = Size2Di(0, 0);
         impl->exportSize = Size2Di(0, 0);
         if (picture.HasSize()) impl->SetExportSize(picture.width, picture.height);
         if (!impl->settings.format.empty()) impl->Schedule(true);
@@ -663,12 +767,28 @@ namespace UltraCanvas {
     uint64_t UltraCanvasExportPreview::GetFileSize() const { return impl->fileSize; }
     const std::string& UltraCanvasExportPreview::GetFailureText() const { return impl->message; }
 
-    void UltraCanvasExportPreview::SetZoom(double factor) {
-        impl->zoom = std::clamp(factor, 1.0, 16.0);
-        if (!impl->Covered() && impl->job) impl->Schedule(false);
-        RequestRedraw();
+    void UltraCanvasExportPreview::SetZoom(int factor) {
+        factor = std::clamp(factor, 1, kMostZoom);
+        impl->zoomList->SetSelectedIndex(factor - 1, false);
+        if (factor == impl->zoom) return;
+        const Rect2Dd before = impl->Area();
+        const bool sawAll = impl->SeesAll();
+        impl->zoom = factor;
+        // The same middle, enlarged more or less. Where all of the picture
+        // was in view there was none: the part worth looking at, then.
+        if (sawAll && !impl->centered && impl->map && !impl->SeesAll())
+            impl->center = MostDetailed(*impl->map, impl->exportSize, impl->AreaSize());
+        impl->Moved(before);
     }
-    double UltraCanvasExportPreview::GetZoom() const { return impl->zoom; }
+    int UltraCanvasExportPreview::GetZoom() const { return impl->zoom; }
+
+    void UltraCanvasExportPreview::SetFontSize(float size) {
+        impl->zoomCaption->SetFontSize(size);
+        impl->zoomList->SetFontSize(size);
+        impl->rowHeight = std::max(20.0f, std::round(size * 28.0f / 12.0f));
+        impl->zoomList->SetElementSize(Size2Df(60, impl->rowHeight));
+        impl->PlaceRow(GetWidth(), GetHeight());
+    }
 
     Rect2Dd UltraCanvasExportPreview::GetVisibleArea() const { return impl->Area(); }
     void UltraCanvasExportPreview::SetVisibleAreaCenter(const Point2Dd& center) { impl->MoveTo(center); }
@@ -678,23 +798,18 @@ namespace UltraCanvas {
         return impl->shown;
     }
 
-    Rect2Dd UltraCanvasExportPreview::GetZoomBounds() const {
-        // A square cut out of the picture, in the middle of a wider element.
-        const double w = GetWidth(), h = GetHeight();
-        const double side = std::max(1.0, std::floor(std::min<double>(w, h - std::round(h * kMapShare) - kGap)));
-        return Rect2Dd(std::floor(std::max(0.0, w - side) / 2), 0, side, side);
+    Rect2Dd UltraCanvasExportPreview::GetZoomBounds() const { return impl->Place(GetWidth(), GetHeight()).square; }
+    Rect2Dd UltraCanvasExportPreview::GetMapBounds() const { return impl->Place(GetWidth(), GetHeight()).map; }
+
+    void UltraCanvasExportPreview::Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) {
+        impl->PlaceRow(finalRect.width, finalRect.height);
+        UltraCanvasContainer::Arrange(finalRect, ctx);
     }
 
-    Rect2Dd UltraCanvasExportPreview::GetMapBounds() const {
-        const double boxW = GetWidth();
-        // Under the square, all that is left.
-        const double top = GetZoomBounds().height + kGap;
-        const double boxH = std::max(1.0, GetHeight() - top);
-        const Size2Di e = impl->exportSize;
-        if (e.width <= 0 || e.height <= 0) return Rect2Dd(0, top, boxW, boxH);
-        const double k = std::min(boxW / e.width, boxH / e.height);
-        const double w = std::max(1.0, std::round(e.width * k)), h = std::max(1.0, std::round(e.height * k));
-        return Rect2Dd(std::round((boxW - w) / 2), top + std::round((boxH - h) / 2), w, h);
+    bool UltraCanvasExportPreview::ClaimsTouchDrag(const Point2Di& pressInWindow, int /*dx*/, int /*dy*/) const {
+        const Point2Df origin = GetPositionInWindow();
+        const Point2Dd at(pressInWindow.x - origin.x, pressInWindow.y - origin.y);
+        return GetZoomBounds().Contains(at) || Impl::OnMap(GetMapBounds(), at);
     }
 
     void UltraCanvasExportPreview::FinishBackgroundWork() { Threads().Finish(); }
@@ -707,8 +822,9 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
-    void UltraCanvasExportPreview::Render(IRenderContext* ctx, const Rect2Df& /*dirtyRect*/) {
+    void UltraCanvasExportPreview::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
         if (!ctx || GetWidth() <= 0 || GetHeight() <= 0) return;
+        UltraCanvasContainer::Render(ctx, dirtyRect);   // the zoom list
         const Impl& i = *impl;
         const Rect2Dd zoomBounds = GetZoomBounds();
         const Rect2Dd mapBounds = GetMapBounds();
@@ -796,8 +912,8 @@ namespace UltraCanvas {
         switch (event.type) {
             case UCEventType::MouseDown: {
                 if (event.button != UCMouseButton::Left || i.exportSize.width <= 0) return false;
-                const Rect2Dd zoomBounds = GetZoomBounds();
-                const bool inMap = at.y >= zoomBounds.y + zoomBounds.height + kGap / 2;
+                const bool inMap = Impl::OnMap(mapBounds, at);
+                if (!inMap && !GetZoomBounds().Contains(at)) return false;
                 i.dragging = true;
                 i.draggingMap = inMap;
                 i.dragLast = at;
@@ -813,8 +929,9 @@ namespace UltraCanvas {
                 } else {
                     // The picture goes with the pointer. What the rounding to
                     // whole pixels leaves over stays in `center`.
-                    i.MoveTo(Point2Dd(i.center.x - (at.x - i.dragLast.x) / i.zoom,
-                                      i.center.y - (at.y - i.dragLast.y) / i.zoom));
+                    const Point2Dd from = i.Inside(i.center);
+                    i.MoveTo(Point2Dd(from.x - (at.x - i.dragLast.x) / i.zoom,
+                                      from.y - (at.y - i.dragLast.y) / i.zoom));
                     i.dragLast = at;
                 }
                 return true;
@@ -828,7 +945,7 @@ namespace UltraCanvas {
                 // A tenth of the view, or with Shift most of it.
                 const Rect2Dd area = i.Area();
                 const double part = event.shift ? 0.9 : 0.1;
-                const Point2Dd c = i.center;
+                const Point2Dd c = i.Inside(i.center);
                 switch (event.virtualKey) {
                     case UCKeys::Left:  i.MoveTo(Point2Dd(c.x - area.width * part, c.y)); return true;
                     case UCKeys::Right: i.MoveTo(Point2Dd(c.x + area.width * part, c.y)); return true;

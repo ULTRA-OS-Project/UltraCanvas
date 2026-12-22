@@ -1576,8 +1576,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
 
 - **UltraCanvasExportPreview** (`UltraCanvasExportPreview.h`) — what a picture
   will look like in the file it is saved as: written with the image writer on a
-  thread and read back, a part of it at 200 % over a map of the whole on which
-  the part is chosen, and the file's size. The save settings dialog has one.
+  thread and read back, a square part of it enlarged 1 to 5 times beside a map
+  of the whole on which the part is chosen, and the file's size. The save settings dialog has one.
   `SetPicture`, `ShowExport`, `GetFileSize`, `SetVisibleAreaCenter`,
   `CanPreview`, `CreateExportPreview`. See
   `Docs/UltraCanvas/UltraCanvasExportPreview.md`.

@@ -7,7 +7,7 @@
 // The preview (UltraCanvasExportPreview) shows the pixels the export writes:
 // compared with a file written with the same settings. It opens on the part
 // with something to see, the frame on its map chooses another, by pointer and
-// by keyboard, and a drawing is drawn again at the size chosen. A dialog
+// by keyboard, the list under the map enlarges it 1 to 5 times, and a drawing is drawn again at the size chosen. A dialog
 // closed while a preview is being made ends cleanly.
 //
 // Opens real windows, so it runs under Xvfb (xvfb-run -a) and skips itself
@@ -20,6 +20,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
+#include "UltraCanvasDropdown.h"
 #include "UltraCanvasExportPreview.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasImage.h"
@@ -323,11 +324,15 @@ int main() {
             TEST("It opens on the part with the detail", area.x > kW / 2 && area.y > kH / 2);
             TEST("... at twice the size: half the view's pixels", std::abs(area.width * 2 - preview->GetZoomBounds().width) < 0.01);
 
-            TEST("... a square cut out of the picture, over the map",
-                 preview->GetZoomBounds().width == preview->GetZoomBounds().height && area.width == area.height &&
-                 preview->GetZoomBounds().width == preview->GetWidth() &&
-                 preview->GetMapBounds().y >= preview->GetZoomBounds().height &&
-                 preview->GetMapBounds().y + preview->GetMapBounds().height <= preview->GetHeight());
+            const Rect2Dd square = preview->GetZoomBounds(), beside = preview->GetMapBounds();
+            TEST("... a square cut out of the picture",
+                 square.width == square.height && area.width == area.height && square.height == preview->GetHeight());
+            TEST("... with the map left of it", beside.x >= 0 && beside.x + beside.width < square.x);
+            auto* zoom = o.Find<UltraCanvasDropdown>("SaveSettingsPreviewPicture-zoom");
+            const Rect2Df list = zoom ? zoom->GetBoundsInWindow() : Rect2Df();
+            TEST("... and the zoom list under the map, left of the square too",
+                 zoom && list.y >= at.y + beside.y + beside.height && list.Bottom() <= at.Bottom() &&
+                 list.x >= at.x && list.Right() < at.x + square.x && list.width >= 40);
 
             auto* quality = o.Find<UltraCanvasSlider>("SaveSetting_quality");
             const uint64_t before = preview->GetFileSize();
@@ -364,12 +369,44 @@ int main() {
                 const uint32_t want = shown ? shown->GetPixel(static_cast<int>(area.x) + i, static_cast<int>(area.y) + i) : 0;
                 for (int d = 0; d < 2; ++d) {
                     Color got;
-                    o.dialog->GetPixelColor(static_cast<int>(at.x) + 2 * i + d, static_cast<int>(at.y) + 2 * i + d, got);
+                    o.dialog->GetPixelColor(static_cast<int>(at.x + square.x) + 2 * i + d, static_cast<int>(at.y) + 2 * i + d, got);
                     if (got.r != ((want >> 16) & 255) || got.g != ((want >> 8) & 255) || got.b != (want & 255)) ++wrong;
                 }
             }
             TEST("Enlarged to sharp squares", wrong == 0);
             Screenshot(o, "preview-jpg");
+
+            // The zoom list: 1 to 5, about the same middle.
+            auto middle = [&]() {
+                const Rect2Dd a = preview->GetVisibleArea();
+                return Point2Dd(a.x + a.width / 2, a.y + a.height / 2);
+            };
+            TEST("The list offers 1 to 5 and stands at 2", zoom && zoom->GetItemCount() == 5 && zoom->GetSelectedIndex() == 1);
+            const Point2Dd at2 = middle();
+            if (zoom) zoom->SetSelectedIndex(4);
+            TEST("5 shows a fifth of the square's pixels, about the same middle",
+                 preview->GetZoom() == 5 && std::abs(preview->GetVisibleArea().width * 5 - square.width) < 0.01 &&
+                 std::abs(middle().x - at2.x) <= 1 && std::abs(middle().y - at2.y) <= 1);
+            o.dialog->UpdateAndRender();
+            area = preview->GetVisibleArea();
+            wrong = 0;
+            for (int i = 3; i < 40; i += 7) {
+                const uint32_t want = shown ? shown->GetPixel(static_cast<int>(area.x) + i, static_cast<int>(area.y) + i) : 0;
+                for (int d = 0; d < 5; ++d) {
+                    Color got;
+                    o.dialog->GetPixelColor(static_cast<int>(at.x + square.x) + 5 * i + d,
+                                            static_cast<int>(at.y) + 5 * i + d, got);
+                    if (got.r != ((want >> 16) & 255) || got.g != ((want >> 8) & 255) || got.b != (want & 255)) ++wrong;
+                }
+            }
+            TEST("... in sharp squares of 5", wrong == 0);
+            Screenshot(o, "preview-jpg-5");
+            if (zoom) zoom->SetSelectedIndex(0);
+            TEST("1 shows the square's own pixels", preview->GetVisibleArea().width == square.width);
+            Screenshot(o, "preview-jpg-1");
+            preview->SetZoom(2);
+            TEST("Set by the program, the list follows; the middle is the first one's again",
+                 zoom && zoom->GetSelectedIndex() == 1 && std::abs(middle().x - at2.x) <= 1 && std::abs(middle().y - at2.y) <= 1);
 
             // The map: pressed at a quarter in, then dragged to the middle.
             const Rect2Dd map = preview->GetMapBounds();
@@ -396,9 +433,9 @@ int main() {
 
             // The enlarged part goes with the pointer.
             const Rect2Dd before2 = preview->GetVisibleArea();
-            Mouse(app, o.dialog, UCEventType::MouseDown, Point2Dd(at.x + 50, at.y + 50));
-            Mouse(app, o.dialog, UCEventType::MouseMove, Point2Dd(at.x + 90, at.y + 70));
-            Mouse(app, o.dialog, UCEventType::MouseUp, Point2Dd(at.x + 90, at.y + 70));
+            Mouse(app, o.dialog, UCEventType::MouseDown, Point2Dd(at.x + square.x + 50, at.y + 50));
+            Mouse(app, o.dialog, UCEventType::MouseMove, Point2Dd(at.x + square.x + 90, at.y + 70));
+            Mouse(app, o.dialog, UCEventType::MouseUp, Point2Dd(at.x + square.x + 90, at.y + 70));
             const Rect2Dd after2 = preview->GetVisibleArea();
             TEST("Dragging the enlarged part moves it half as far",
                  before2.x - after2.x == 20 && before2.y - after2.y == 10);
@@ -406,6 +443,29 @@ int main() {
             Key(app, o, UCKeys::Left);
             TEST("The arrow keys move it too", preview->GetVisibleArea().x < after2.x);
         }
+        if (o.dialog) o.dialog->CloseDialog(DialogResult::Cancel);
+    }
+
+    // ===== A WORD ON AN EMPTY PAGE =====
+    {
+        FileSavePicture page;
+        page.width = 800;
+        page.height = 1100;
+        page.pixels = [](int, int, FileSavePixels& out) {
+            out.width = 800;
+            out.height = 1100;
+            out.rgba.assign(800u * 1100u * 4u, 255);
+            for (int y = 200; y < 220; ++y)
+                for (int x = 100; x < 180; ++x)
+                    if ((x / 6 + y / 6) % 2) for (int c = 0; c < 3; ++c) out.rgba[(static_cast<size_t>(y) * 800 + x) * 4 + c] = 0;
+            return true;
+        };
+        Opened o = Open("png", page);
+        const bool done = o.preview && PumpUntil(app, o.dialog, [&]() {
+            return o.preview->GetState() == ExportPreviewState::Ready; });
+        const Rect2Dd seen = o.preview ? o.preview->GetVisibleArea() : Rect2Dd();
+        TEST("A word on an empty page is found, and shown in the middle",
+             done && std::abs(seen.x + seen.width / 2 - 140) < 15 && std::abs(seen.y + seen.height / 2 - 210) < 15);
         if (o.dialog) o.dialog->CloseDialog(DialogResult::Cancel);
     }
 
