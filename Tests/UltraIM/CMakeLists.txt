@@ -37,17 +37,21 @@ add_test(NAME UltraIMTests COMMAND UltraIMTests)
 # starts the relay from Server/ChatCubeRelay with the python3 it finds and
 # skips when that python has no fastapi / uvicorn / cryptography.
 if(TARGET UltraIMDirectCore)
-    add_executable(DirectProviderTests DirectProviderTests.cpp)
-    target_compile_features(DirectProviderTests PRIVATE cxx_std_20)
-    target_link_libraries(DirectProviderTests PRIVATE UltraIMDirectCore)
-    target_compile_definitions(DirectProviderTests PRIVATE
-        ULTRAIM_RELAY_DIR="${CMAKE_SOURCE_DIR}/Server/ChatCubeRelay"
-        ULTRAIM_NET_PLUGIN_DIR="${CMAKE_BINARY_DIR}/Plugins/UltraNet")
+    # DirectSecurityTests: against a stranger, a member of a group, the relay's
+    # operator and whoever reads the disk.
+    foreach(_direct_test DirectProviderTests DirectSecurityTests)
+        add_executable(${_direct_test} ${_direct_test}.cpp)
+        target_compile_features(${_direct_test} PRIVATE cxx_std_20)
+        target_link_libraries(${_direct_test} PRIVATE UltraIMDirectCore)
+        target_compile_definitions(${_direct_test} PRIVATE
+            ULTRAIM_RELAY_DIR="${CMAKE_SOURCE_DIR}/Server/ChatCubeRelay"
+            ULTRAIM_NET_PLUGIN_DIR="${CMAKE_BINARY_DIR}/Plugins/UltraNet")
+        add_test(NAME ${_direct_test} COMMAND ${_direct_test})
+        set_tests_properties(${_direct_test} PROPERTIES TIMEOUT 300)
+    endforeach()
     if(TARGET UltraNetMdnsPlugin)
         add_dependencies(DirectProviderTests UltraNetMdnsPlugin)
     endif()
-    add_test(NAME DirectProviderTests COMMAND DirectProviderTests)
-    set_tests_properties(DirectProviderTests PROPERTIES TIMEOUT 300)
 endif()
 
 # Matrix: against a real homeserver, Synapse, which matrix_test_server.py

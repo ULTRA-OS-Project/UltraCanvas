@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.21 - contact requests: UltraIMConversation::isRequest, UltraIMProviderInfo::contactRequests;
+//                   UltraIMNotice, UltraIMMessage::notice, noticeNames: what a SystemEvent says
 // Version: 0.1.19 - UltraIMMessage::ownReactions, UltraIMReactionsCallback; the Reactions capability is
 //                   giving them (UltraIM_SetReaction, UltraIM_FetchReactionChoices)
 // Version: 0.1.18 - UltraIMPictureHandling, UltraIMSendOptions::picture: a picture sent as the provider
@@ -86,6 +88,20 @@ struct UltraIMReplyContext {
     std::string textSnippet;        // First ~80 characters of the original
 };
 
+// What a SystemEvent message says, for an application that puts it in its own
+// words and language; `text` holds the sentence in English all the same. The
+// people are in UltraIMMessage::noticeNames: who did it, then whom it is about.
+enum class UltraIMNotice {
+    Other,              // only `text` says it
+    MemberAdded,        // {who, whom}
+    MemberJoined,       // {who}
+    MemberAppeared,     // {who}: in the group now, and the server does not say who added them
+    MemberLeft,         // {who}
+    MemberRemoved,      // {who, whom}
+    MemberUnconfirmed,  // {whom}: the server lists them, no member has signed for them - they are sent nothing
+    MemberListConflict  // {}: the server's member list is not the one the members signed
+};
+
 struct UltraIMMessage {
     std::string messageId;          // Provider-assigned id (the client id until confirmed)
     std::string clientMessageId;    // Id the sender generated; matches an optimistic row
@@ -108,6 +124,10 @@ struct UltraIMMessage {
 
     std::vector<std::pair<std::string, int>> reactions; // emoji -> count
     std::vector<std::string> ownReactions;  // the emoji of `reactions` this account gave
+
+    // A SystemEvent's meaning.
+    UltraIMNotice            notice = UltraIMNotice::Other;
+    std::vector<std::string> noticeNames;
 };
 
 // ============================================================================
@@ -226,6 +246,10 @@ struct UltraIMConversation {
     bool            isPublic = false;
     // What the group is about, in a few lines ("" = none; UltraIM_SetGroupDescription).
     std::string     description;
+    // Someone the owner has not let in yet wrote, or put them in this group:
+    // to be accepted (UltraIM_AcceptRequest), left (UltraIM_LeaveConversation)
+    // or blocked (UltraIM_BlockContact). Until then nothing can be written in it.
+    bool            isRequest = false;
 };
 
 // A public group as the directory lists it (UltraIM_FetchPublicGroups).
@@ -456,6 +480,9 @@ struct UltraIMProviderInfo {
     // ("Send it by SMS instead"); "" when the service offers none. Asked for
     // with UltraIM_ResendAuthCode.
     std::string             authResendHint;
+    // Whoever is not a contact asks first (UltraIMConversation::isRequest),
+    // and people can be blocked (UltraIM_BlockContact).
+    bool                    contactRequests = false;
 };
 
 // How a picture handed to SendImage may be treated on its way.

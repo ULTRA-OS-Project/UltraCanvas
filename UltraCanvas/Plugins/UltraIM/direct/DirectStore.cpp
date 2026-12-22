@@ -1,22 +1,30 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.2.0 - the file encrypted; StartFile; schema 6: contacts' states, requests, the parts by sender,
+//                  when a message was edited, a file's hash, the groups' verified member lists
 // Version: 0.1.4 - RewriteAttachmentPaths
 // Version: 0.1.3 - HasOutbox
 // Version: 0.1.2 - RemoveMessage, IsReadReported, NoteDeleted / IsDeleted; schema 4: the deleted table
 // Version: 0.1.1 - Search; schema 3: the links table (message ids only) and messages by type
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DirectStore.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
+#include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasTextUtils.h"
 
 #include "UltraDatabase/UltraDatabase.h"
+#include "UltraDatabase/UltraDatabaseEncryption.h"
 #include "UltraIM/UltraIMCore.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <filesystem>
 #include <sstream>
+#include <system_error>
 
 namespace UltraIMDirect {
 
@@ -70,6 +78,26 @@ const std::vector<UltraDbMigration>& Migrations() {
         // A message changed by its sender after it was sent (EditText).
         {5, "edited messages",
          "ALTER TABLE messages ADD COLUMN edited INTEGER NOT NULL DEFAULT 0;"},
+        // Contacts by what the owner decided (ContactState): whoever has a
+        // chat of their own here was talked to, and stays accepted; the
+        // others are only known by their key. What was deleted is noted with
+        // its sender, a file's parts are kept with theirs (those already
+        // here take it from the file's message; parts without one go).
+        {6, "requests, blocked contacts, parts by sender, signed member lists",
+         "ALTER TABLE contacts ADD COLUMN state INTEGER NOT NULL DEFAULT 0;"
+         "ALTER TABLE contacts ADD COLUMN they_accepted INTEGER NOT NULL DEFAULT 1;"
+         "UPDATE contacts SET state=2 WHERE user_id IN "
+         "  (SELECT direct_contact FROM conversations WHERE is_group=0);"
+         "ALTER TABLE conversations ADD COLUMN request INTEGER NOT NULL DEFAULT 0;"
+         "ALTER TABLE messages ADD COLUMN edited_ms INTEGER NOT NULL DEFAULT 0;"
+         "ALTER TABLE messages ADD COLUMN file_hash TEXT NOT NULL DEFAULT '';"
+         "ALTER TABLE parts RENAME TO parts_before;"
+         "CREATE TABLE parts("
+         "  sender TEXT NOT NULL, file_id TEXT NOT NULL, seq INTEGER NOT NULL, data BLOB NOT NULL,"
+         "  ts INTEGER NOT NULL, PRIMARY KEY(sender, file_id, seq));"
+         "CREATE TABLE rosters("
+         "  conv TEXT PRIMARY KEY, seq INTEGER NOT NULL, head TEXT NOT NULL, owner TEXT NOT NULL,"
+         "  public INTEGER NOT NULL, members TEXT NOT NULL, unconfirmed TEXT NOT NULL DEFAULT '');"},
     };
     return steps;
 }
@@ -110,6 +138,25 @@ UltraIMAttachment AttachmentFromJson(const std::string& text) {
     return a;
 }
 
+// What a notice in the chat says (SystemEvent), in the same column: its kind
+// and the names in it, so the application can say it in its own language.
+std::string NoticeToJson(const UltraIMMessage& m) {
+    UltraCanvas::JSONValue o = UltraCanvas::JSONValue::MakeObject();
+    o.Set("event", UltraCanvas::JSONValue(static_cast<int64_t>(m.notice)));
+    UltraCanvas::JSONValue names = UltraCanvas::JSONValue::MakeArray();
+    for (const std::string& name : m.noticeNames) names.Append(UltraCanvas::JSONValue(name));
+    o.Set("names", names);
+    return UltraCanvas::JSON::Serialize(o);
+}
+
+void NoticeFromJson(const std::string& text, UltraIMMessage& m) {
+    UltraCanvas::JSONParseResult parsed;
+    const UltraCanvas::JSONValue o = UltraCanvas::JSON::Parse(text, &parsed);
+    if (!parsed.success || !o.IsObject()) return;
+    m.notice = static_cast<UltraIMNotice>(o["event"].GetInteger(0));
+    for (const auto& name : o["names"].GetElements()) m.noticeNames.push_back(name.GetString());
+}
+
 std::string JoinIds(const std::vector<std::string>& ids) {
     std::string out;
     for (const auto& id : ids) {
@@ -140,6 +187,18 @@ UltraIMConversation ConversationFromRow(const UltraDbRow& r, const std::string& 
     c.lastMessageTimeMs = r["last_ts"].AsInt64();
     c.lastMessageSnippet = r["snippet"].AsString();
     c.unreadCount = r["unread"].AsInt();
+    c.isRequest = r["request"].AsInt() != 0;
+    return c;
+}
+
+StoredContact ContactFromRow(const UltraDbRow& r) {
+    StoredContact c;
+    c.userId = r["user_id"].AsString();
+    c.displayName = r["display_name"].AsString();
+    c.publicKey = r["public_key"].AsString();
+    c.presence = static_cast<UltraIMPresence>(r["presence"].AsInt());
+    c.state = static_cast<ContactState>(r["state"].AsInt());
+    c.theyAccepted = r["they_accepted"].AsInt() != 0;
     return c;
 }
 
@@ -158,8 +217,15 @@ UltraIMMessage MessageFromRow(const UltraDbRow& r, const std::string& providerId
     m.deliveryStatus = static_cast<UltraIMDeliveryStatus>(r["status"].AsInt());
     m.isOwn = r["own"].AsInt() != 0;
     m.isEdited = r["edited"].AsInt() != 0;
-    m.attachment = AttachmentFromJson(r["attachment"].AsString());
+    if (m.type == UltraIMMessageType::SystemEvent) NoticeFromJson(r["attachment"].AsString(), m);
+    else m.attachment = AttachmentFromJson(r["attachment"].AsString());
     return m;
+}
+
+// The last message of a conversation; the notices in it are none.
+const char* const kLastMessage = "SELECT * FROM messages WHERE conv=? AND type<>? ORDER BY seq DESC LIMIT 1";
+std::vector<UltraDbValue> LastMessageOf(const std::string& conversationId) {
+    return {conversationId, static_cast<int>(UltraIMMessageType::SystemEvent)};
 }
 
 std::string Snippet(const UltraIMMessage& m) {
@@ -180,25 +246,166 @@ std::string Snippet(const UltraIMMessage& m) {
 
 } // namespace
 
+// ============================================================================
+// THE SETTINGS OF THE START
+// ============================================================================
+
+void MakePrivate(const std::string& path) {
+#if defined(_WIN32)
+    (void)path;
+#else
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path p = UltraCanvas::PathFromUtf8(path);
+    const bool folder = fs::is_directory(p, ec);
+    if (ec || !fs::exists(p, ec)) return;
+    fs::permissions(p, folder ? fs::perms::owner_all : (fs::perms::owner_read | fs::perms::owner_write),
+                    fs::perm_options::replace, ec);
+#endif
+}
+
+void StartFile::Open(const std::string& path) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    path_ = path;
+    values_.clear();
+    if (path_.empty()) return;
+    std::FILE* f = UltraCanvas::OpenFileUtf8(path_, "rb");
+    if (!f) return;
+    std::string text;
+    char buffer[4096];
+    size_t n = 0;
+    while ((n = std::fread(buffer, 1, sizeof(buffer), f)) > 0) text.append(buffer, n);
+    std::fclose(f);
+    UltraCanvas::JSONParseResult parsed;
+    const UltraCanvas::JSONValue o = UltraCanvas::JSON::Parse(text, &parsed);
+    if (!parsed.success || !o.IsObject()) return;
+    for (const auto& member : o.GetMembers()) values_[member.first] = member.second.GetString();
+}
+
+bool StartFile::Exists() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::error_code ec;
+    return !path_.empty() && std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(path_), ec);
+}
+
+std::string StartFile::Get(const std::string& key) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = values_.find(key);
+    return it == values_.end() ? std::string() : it->second;
+}
+
+void StartFile::Set(const std::string& key, const std::string& value) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = values_.find(key);
+    if (it != values_.end() && it->second == value) return;
+    values_[key] = value;
+    Write();
+}
+
+// Beside it first, then moved over it: a crash leaves the old one or the new.
+bool StartFile::Write() const {
+    if (path_.empty()) return true;
+    namespace fs = std::filesystem;
+    UltraCanvas::JSONValue o = UltraCanvas::JSONValue::MakeObject();
+    for (const auto& entry : values_) o.Set(entry.first, UltraCanvas::JSONValue(entry.second));
+    const std::string text = UltraCanvas::JSON::Serialize(o);
+    const std::string next = path_ + ".new";
+    std::FILE* f = UltraCanvas::OpenFileUtf8(next, "wb");
+    if (!f) return false;
+    MakePrivate(next);
+    bool ok = std::fwrite(text.data(), 1, text.size(), f) == text.size();
+    ok = std::fclose(f) == 0 && ok;
+    std::error_code ec;
+    if (ok) fs::rename(UltraCanvas::PathFromUtf8(next), UltraCanvas::PathFromUtf8(path_), ec);
+    if (!ok || ec) {
+        fs::remove(UltraCanvas::PathFromUtf8(next), ec);
+        return false;
+    }
+    return true;
+}
+
+// ============================================================================
+// THE DATABASE
+// ============================================================================
+
 Store::~Store() {
     Close();
 }
 
-bool Store::Open(const std::string& path, const std::string& providerId, std::string& error) {
+std::map<std::string, std::string> Store::SettingsOfPlainFile(const std::string& path) {
+    std::map<std::string, std::string> out;
+    if (UltraDb_InspectSqliteFile(path) != UltraDbSqliteFileKind::Plain) return out;
+    UltraDbConnectionConfig config;
+    config.name = "chatcube-direct-settings-" + UltraIM_NewClientMessageId();
+    config.driver = "sqlite";
+    config.database = path;
+    if (!UltraDb_RegisterConnection(config)) return out;
+    UltraDbResultSet rows;
+    if (UltraDb_Query(config.name, "SELECT key, value FROM settings", rows)) {
+        for (const auto& r : rows) out[r["key"].AsString()] = r["value"].AsString();
+    }
+    UltraDb_CloseConnection(config.name);
+    return out;
+}
+
+bool Store::IsOpen() {
     std::lock_guard<std::mutex> lock(mutex_);
+    return !connection_.empty();
+}
+
+bool Store::Open(const std::string& path, const std::string& providerId, std::string& error, const StoreKey& key) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!connection_.empty()) return true;
+    namespace fs = std::filesystem;
     providerId_ = providerId;
+    const bool onDisk = path != ":memory:";
+    if (onDisk && key) {
+        const UltraDbSqliteFileKind kind = UltraDb_InspectSqliteFile(path);
+        if (kind == UltraDbSqliteFileKind::Plain) {
+            const UltraDbResult sealed = UltraDb_SetSqliteFileEncryption(path, nullptr, key.get());
+            if (!sealed) {
+                error = sealed.message;
+                return false;
+            }
+        } else if (kind == UltraDbSqliteFileKind::Encrypted && !UltraDb_SqliteKeyOpens(path, *key)) {
+            std::error_code ec;
+            const fs::path file = UltraCanvas::PathFromUtf8(path);
+            fs::path aside = file;
+            aside += ".unreadable";
+            fs::rename(file, aside, ec);
+            if (ec) {
+                error = "the file is encrypted with another key";
+                return false;
+            }
+            for (const char* beside : {"-wal", "-shm", "-journal"}) {
+                fs::path rest = file;
+                rest += beside;
+                fs::remove(rest, ec);
+            }
+        }
+    }
     connection_ = "chatcube-direct-" + UltraIM_NewClientMessageId();
     UltraDbConnectionConfig config;
     config.name = connection_;
     config.driver = "sqlite";
     config.database = path;
+    if (onDisk) config.encryptionKey = key;
+    if (onDisk) {
+        // The file made this user's alone before anything is in it: SQLite
+        // gives the files it keeps beside it the same rights.
+        std::error_code ec;
+        if (!fs::exists(UltraCanvas::PathFromUtf8(path), ec)) {
+            if (std::FILE* f = UltraCanvas::OpenFileUtf8(path, "ab")) std::fclose(f);
+        }
+        for (const char* beside : {"", "-wal", "-shm"}) MakePrivate(path + beside);
+    }
     UltraDbResult registered = UltraDb_RegisterConnection(config);
     if (!registered) {
         error = registered.message;
         connection_.clear();
         return false;
     }
-    if (path != ":memory:") {
+    if (onDisk) {
         UltraDb_Exec(connection_, "PRAGMA journal_mode=WAL");
         UltraDb_Exec(connection_, "PRAGMA synchronous=NORMAL");
     }
@@ -208,6 +415,18 @@ bool Store::Open(const std::string& path, const std::string& providerId, std::st
         UltraDb_CloseConnection(connection_);
         connection_.clear();
         return false;
+    }
+    // Schema 6's parts of files on their way in: theirs who sent the file's
+    // message, the bytes instead of their base64.
+    UltraDbResultSet before;
+    if (UltraDb_Query(connection_, "SELECT p.file_id, p.seq, p.data, m.sender, m.ts FROM parts_before p "
+                                   "JOIN messages m ON m.file_id = p.file_id AND m.own = 0", before)) {
+        for (const auto& r : before) {
+            UltraDb_Exec(connection_, "INSERT OR IGNORE INTO parts(sender, file_id, seq, data, ts) VALUES(?,?,?,?,?)",
+                         {r["sender"].AsString(), r["file_id"].AsString(), r["seq"].AsInt(),
+                          UltraDbValue(UltraCanvas::Base64Decode(r["data"].AsString())), r["ts"].AsInt64()});
+        }
+        UltraDb_Exec(connection_, "DROP TABLE parts_before");
     }
     return true;
 }
@@ -249,14 +468,9 @@ void Store::UpsertContact(const StoredContact& c) {
 bool Store::GetContact(const std::string& userId, StoredContact& out) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
-    if (!UltraDb_Query(connection_, "SELECT user_id, display_name, public_key, presence FROM contacts WHERE user_id=?",
-                       {userId}, rows) || rows.Empty())
+    if (!UltraDb_Query(connection_, "SELECT * FROM contacts WHERE user_id=?", {userId}, rows) || rows.Empty())
         return false;
-    const auto& r = rows.Row(0);
-    out.userId = r["user_id"].AsString();
-    out.displayName = r["display_name"].AsString();
-    out.publicKey = r["public_key"].AsString();
-    out.presence = static_cast<UltraIMPresence>(r["presence"].AsInt());
+    out = ContactFromRow(rows.Row(0));
     return true;
 }
 
@@ -264,18 +478,65 @@ std::vector<StoredContact> Store::ListContacts() {
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<StoredContact> out;
     UltraDbResultSet rows;
-    if (!UltraDb_Query(connection_, "SELECT user_id, display_name, public_key, presence FROM contacts "
-                                    "ORDER BY display_name", rows))
-        return out;
-    for (const auto& r : rows) {
-        StoredContact c;
-        c.userId = r["user_id"].AsString();
-        c.displayName = r["display_name"].AsString();
-        c.publicKey = r["public_key"].AsString();
-        c.presence = static_cast<UltraIMPresence>(r["presence"].AsInt());
-        out.push_back(std::move(c));
-    }
+    if (!UltraDb_Query(connection_, "SELECT * FROM contacts ORDER BY display_name", rows)) return out;
+    for (const auto& r : rows) out.push_back(ContactFromRow(r));
     return out;
+}
+
+std::vector<StoredContact> Store::ListContacts(ContactState state) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<StoredContact> out;
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT * FROM contacts WHERE state=? ORDER BY display_name",
+                       {static_cast<int>(state)}, rows))
+        return out;
+    for (const auto& r : rows) out.push_back(ContactFromRow(r));
+    return out;
+}
+
+ContactState Store::GetContactState(const std::string& userId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT state FROM contacts WHERE user_id=?", {userId}, rows) || rows.Empty())
+        return ContactState::Known;
+    return static_cast<ContactState>(rows.Row(0)["state"].AsInt());
+}
+
+void Store::SetContactState(const std::string& userId, ContactState state) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "UPDATE contacts SET state=? WHERE user_id=?", {static_cast<int>(state), userId});
+}
+
+void Store::SetTheyAccepted(const std::string& userId, bool accepted) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "UPDATE contacts SET they_accepted=? WHERE user_id=?", {accepted ? 1 : 0, userId});
+}
+
+// ---- groups' member lists ------------------------------------------------------
+
+bool Store::GetRoster(const std::string& conversationId, StoredRoster& out) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT * FROM rosters WHERE conv=?", {conversationId}, rows) || rows.Empty())
+        return false;
+    const auto& r = rows.Row(0);
+    out.conversationId = conversationId;
+    out.seq = r["seq"].AsInt64();
+    out.head = r["head"].AsString();
+    out.owner = r["owner"].AsString();
+    out.isPublic = r["public"].AsInt() != 0;
+    out.members = SplitIds(r["members"].AsString());
+    out.unconfirmed = SplitIds(r["unconfirmed"].AsString());
+    return true;
+}
+
+void Store::PutRoster(const StoredRoster& x) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_,
+                 "INSERT OR REPLACE INTO rosters(conv, seq, head, owner, public, members, unconfirmed) "
+                 "VALUES(?,?,?,?,?,?,?)",
+                 {x.conversationId, x.seq, x.head, x.owner, x.isPublic ? 1 : 0, JoinIds(x.members),
+                  JoinIds(x.unconfirmed)});
 }
 
 // ---- conversations -----------------------------------------------------------
@@ -283,11 +544,11 @@ std::vector<StoredContact> Store::ListContacts() {
 void Store::UpsertConversation(const UltraIMConversation& c) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDb_Exec(connection_,
-                 "INSERT INTO conversations(id, title, is_group, direct_contact, members, last_ts, snippet, unread) "
-                 "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, "
+                 "INSERT INTO conversations(id, title, is_group, direct_contact, members, last_ts, snippet, unread, "
+                 "request) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, "
                  "is_group=excluded.is_group, direct_contact=excluded.direct_contact, members=excluded.members",
                  {c.conversationId, c.title, c.isGroup ? 1 : 0, c.directContactId, JoinIds(c.memberIds),
-                  c.lastMessageTimeMs, c.lastMessageSnippet, c.unreadCount});
+                  c.lastMessageTimeMs, c.lastMessageSnippet, c.unreadCount, c.isRequest ? 1 : 0});
 }
 
 bool Store::GetConversation(const std::string& id, UltraIMConversation& out) {
@@ -311,10 +572,40 @@ std::vector<UltraIMConversation> Store::ListConversations() {
 bool Store::RemoveConversation(const std::string& id) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResult r = UltraDb_Exec(connection_, "DELETE FROM conversations WHERE id=?", {id});
+    UltraDb_Exec(connection_, "INSERT OR IGNORE INTO deleted(key, ts) "
+                              "SELECT 'm/' || conv || '/' || sender || '/' || client_id, ts FROM messages "
+                              "WHERE conv=? AND own=0 AND type<>?",
+                 {id, static_cast<int>(UltraIMMessageType::SystemEvent)});
+    UltraDb_Exec(connection_, "INSERT OR IGNORE INTO deleted(key, ts) "
+                              "SELECT 'f/' || sender || '/' || file_id, ts FROM messages "
+                              "WHERE conv=? AND own=0 AND file_id<>''", {id});
     UltraDb_Exec(connection_, "DELETE FROM links WHERE msg_seq IN (SELECT seq FROM messages WHERE conv=?)", {id});
     UltraDb_Exec(connection_, "DELETE FROM messages WHERE conv=?", {id});
     UltraDb_Exec(connection_, "DELETE FROM outbox WHERE conv=?", {id});
     return r && r.affectedRows > 0;
+}
+
+void Store::SetRequest(const std::string& conversationId, bool request) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "UPDATE conversations SET request=? WHERE id=?", {request ? 1 : 0, conversationId});
+}
+
+int Store::CountRequests() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT COUNT(*) AS n FROM conversations WHERE request<>0", rows) || rows.Empty())
+        return 0;
+    return rows.Row(0)["n"].AsInt();
+}
+
+int Store::CountIncoming(const std::string& conversationId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT COUNT(*) AS n FROM messages WHERE conv=? AND own=0 AND type<>?",
+                       {conversationId, static_cast<int>(UltraIMMessageType::SystemEvent)}, rows) ||
+        rows.Empty())
+        return 0;
+    return rows.Row(0)["n"].AsInt();
 }
 
 void Store::ClearUnread(const std::string& conversationId) {
@@ -332,8 +623,12 @@ bool Store::AddMessage(const UltraIMMessage& m) {
         "attachment, file_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
         {m.conversationId, m.clientMessageId, m.senderId, m.senderName, m.timestampMs, static_cast<int>(m.type),
          m.text, m.replyTo.messageId, static_cast<int>(m.deliveryStatus), m.isOwn ? 1 : 0,
-         AttachmentToJson(m.attachment), m.attachment.remoteUrl});
+         m.type == UltraIMMessageType::SystemEvent ? NoticeToJson(m) : AttachmentToJson(m.attachment),
+         m.attachment.remoteUrl});
     if (!r || r.affectedRows == 0) return false;
+    // A notice (who came, who left) stands in the chat; it is no message to
+    // read, and the chat's last line stays the last message.
+    if (m.type == UltraIMMessageType::SystemEvent) return true;
     if (!UltraIM_ExtractLinks(m.text).empty()) {
         UltraDb_Exec(connection_,
                      "INSERT OR IGNORE INTO links(msg_seq) SELECT seq FROM messages WHERE conv=? AND client_id=?",
@@ -361,7 +656,18 @@ bool Store::UpdateStatus(const std::string& conversationId, const std::string& c
     return r && r.affectedRows > 0;
 }
 
-bool Store::EditText(const std::string& conversationId, const std::string& clientId, const std::string& text) {
+int64_t Store::EditedMs(const std::string& conversationId, const std::string& clientId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT edited_ms FROM messages WHERE conv=? AND client_id=?",
+                       {conversationId, clientId}, rows) ||
+        rows.Empty())
+        return 0;
+    return rows.Row(0)["edited_ms"].AsInt64();
+}
+
+bool Store::EditText(const std::string& conversationId, const std::string& clientId, const std::string& text,
+                     int64_t editedMs) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
     if (!UltraDb_Query(connection_, "SELECT seq FROM messages WHERE conv=? AND client_id=?", {conversationId, clientId},
@@ -369,7 +675,8 @@ bool Store::EditText(const std::string& conversationId, const std::string& clien
         rows.Empty())
         return false;
     const int64_t seq = (*rows.begin())["seq"].AsInt64();
-    UltraDbResult r = UltraDb_Exec(connection_, "UPDATE messages SET text=?, edited=1 WHERE seq=?", {text, seq});
+    UltraDbResult r = UltraDb_Exec(connection_, "UPDATE messages SET text=?, edited=1, edited_ms=? "
+                                                "WHERE seq=? AND edited_ms<?", {text, editedMs, seq, editedMs});
     if (!r || r.affectedRows == 0) return false;
     // The links it holds now, for a search by links.
     UltraDb_Exec(connection_, "DELETE FROM links WHERE msg_seq=?", {seq});
@@ -377,8 +684,7 @@ bool Store::EditText(const std::string& conversationId, const std::string& clien
         UltraDb_Exec(connection_, "INSERT OR IGNORE INTO links(msg_seq) VALUES(?)", {seq});
     // The conversation's last line, when it is the last message.
     UltraDbResultSet last;
-    if (UltraDb_Query(connection_, "SELECT * FROM messages WHERE conv=? ORDER BY seq DESC LIMIT 1", {conversationId},
-                      last) &&
+    if (UltraDb_Query(connection_, kLastMessage, LastMessageOf(conversationId), last) &&
         !last.Empty() && (*last.begin())["seq"].AsInt64() == seq)
         UltraDb_Exec(connection_, "UPDATE conversations SET snippet=? WHERE id=?",
                      {Snippet(MessageFromRow(*last.begin(), providerId_)), conversationId});
@@ -403,7 +709,8 @@ bool Store::RemoveMessage(const std::string& conversationId, const std::string& 
     const UltraDbRow& row = *rows.begin();
     removed = MessageFromRow(row, providerId_);
     const int64_t seq = row["seq"].AsInt64();
-    const bool unread = row["own"].AsInt() == 0 && row["read_reported"].AsInt() == 0;
+    const bool own = row["own"].AsInt() != 0;
+    const bool unread = !own && row["read_reported"].AsInt() == 0 && removed.type != UltraIMMessageType::SystemEvent;
     const std::string fileId = row["file_id"].AsString();
 
     UltraDb_Exec(connection_, "DELETE FROM links WHERE msg_seq=?", {seq});
@@ -414,15 +721,19 @@ bool Store::RemoveMessage(const std::string& conversationId, const std::string& 
         const std::string partIds = "c-" + fileId + "-";
         UltraDb_Exec(connection_, "DELETE FROM outbox WHERE substr(client_id, 1, ?)=?",
                      {static_cast<int64_t>(partIds.size()), partIds});
-        UltraDb_Exec(connection_, "DELETE FROM parts WHERE file_id=?", {fileId});
+        UltraDb_Exec(connection_, "DELETE FROM parts WHERE sender=? AND file_id=?", {removed.senderId, fileId});
         UltraDb_Exec(connection_, "INSERT OR IGNORE INTO deleted(key, ts) VALUES(?, ?)",
-                     {DeletedFileKey(fileId), removed.timestampMs});
+                     {DeletedFileKey(removed.senderId, fileId), removed.timestampMs});
     }
+    // A copy of it that comes once more - the relay may keep what it was told
+    // is delivered - does not bring it back.
+    if (!own)
+        UltraDb_Exec(connection_, "INSERT OR IGNORE INTO deleted(key, ts) VALUES(?, ?)",
+                     {DeletedMessageKey(conversationId, removed.senderId, clientId), removed.timestampMs});
     // The conversation's last line is the message before it now.
     UltraDbResultSet last;
     std::string snippet;
-    if (UltraDb_Query(connection_, "SELECT * FROM messages WHERE conv=? ORDER BY seq DESC LIMIT 1", {conversationId},
-                      last) &&
+    if (UltraDb_Query(connection_, kLastMessage, LastMessageOf(conversationId), last) &&
         !last.Empty())
         snippet = Snippet(MessageFromRow(*last.begin(), providerId_));
     UltraDb_Exec(connection_, "UPDATE conversations SET snippet=?, unread=MAX(0, unread-?) WHERE id=?",
@@ -451,42 +762,83 @@ bool Store::IsDeleted(const std::string& key) {
     return UltraDb_Query(connection_, "SELECT 1 FROM deleted WHERE key=?", {key}, rows) && !rows.Empty();
 }
 
-bool Store::FindMessageByFile(const std::string& fileId, UltraIMMessage& out) {
+bool Store::FindMessageByFile(const std::string& sender, const std::string& fileId, UltraIMMessage& out) {
     if (fileId.empty()) return false;
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
-    if (!UltraDb_Query(connection_, "SELECT * FROM messages WHERE file_id=? ORDER BY seq DESC LIMIT 1", {fileId}, rows) ||
+    if (!UltraDb_Query(connection_, "SELECT * FROM messages WHERE file_id=? AND sender=? ORDER BY seq LIMIT 1",
+                       {fileId, sender}, rows) ||
         rows.Empty())
         return false;
     out = MessageFromRow(rows.Row(0), providerId_);
     return true;
 }
 
-void Store::AddPart(const std::string& fileId, int seq, const std::string& data) {
+void Store::SetFileHash(const std::string& conversationId, const std::string& clientId, const std::string& sha256) {
     std::lock_guard<std::mutex> lock(mutex_);
-    UltraDb_Exec(connection_, "INSERT OR IGNORE INTO parts(file_id, seq, data) VALUES(?,?,?)", {fileId, seq, data});
+    UltraDb_Exec(connection_, "UPDATE messages SET file_hash=? WHERE conv=? AND client_id=?",
+                 {sha256, conversationId, clientId});
 }
 
-int Store::CountParts(const std::string& fileId) {
+std::string Store::FileHash(const std::string& conversationId, const std::string& clientId) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
-    if (!UltraDb_Query(connection_, "SELECT COUNT(*) AS n FROM parts WHERE file_id=?", {fileId}, rows) || rows.Empty())
+    if (!UltraDb_Query(connection_, "SELECT file_hash FROM messages WHERE conv=? AND client_id=?",
+                       {conversationId, clientId}, rows) ||
+        rows.Empty())
+        return std::string();
+    return rows.Row(0)["file_hash"].AsString();
+}
+
+void Store::AddPart(const std::string& sender, const std::string& fileId, int seq, const std::vector<uint8_t>& data,
+                    int64_t nowMs) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "INSERT OR IGNORE INTO parts(sender, file_id, seq, data, ts) VALUES(?,?,?,?,?)",
+                 {sender, fileId, seq, UltraDbValue(data), nowMs});
+}
+
+int Store::CountParts(const std::string& sender, const std::string& fileId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT COUNT(*) AS n FROM parts WHERE sender=? AND file_id=?", {sender, fileId},
+                       rows) ||
+        rows.Empty())
         return 0;
     return rows.Row(0)["n"].AsInt();
 }
 
-std::vector<std::string> Store::Parts(const std::string& fileId) {
+std::vector<std::vector<uint8_t>> Store::Parts(const std::string& sender, const std::string& fileId) {
     std::lock_guard<std::mutex> lock(mutex_);
-    std::vector<std::string> out;
+    std::vector<std::vector<uint8_t>> out;
     UltraDbResultSet rows;
-    if (!UltraDb_Query(connection_, "SELECT data FROM parts WHERE file_id=? ORDER BY seq", {fileId}, rows)) return out;
-    for (const auto& r : rows) out.push_back(r["data"].AsString());
+    if (!UltraDb_Query(connection_, "SELECT data FROM parts WHERE sender=? AND file_id=? ORDER BY seq",
+                       {sender, fileId}, rows))
+        return out;
+    for (const auto& r : rows) out.push_back(r["data"].AsBlob());
     return out;
 }
 
-void Store::RemoveParts(const std::string& fileId) {
+void Store::RemoveParts(const std::string& sender, const std::string& fileId) {
     std::lock_guard<std::mutex> lock(mutex_);
-    UltraDb_Exec(connection_, "DELETE FROM parts WHERE file_id=?", {fileId});
+    UltraDb_Exec(connection_, "DELETE FROM parts WHERE sender=? AND file_id=?", {sender, fileId});
+}
+
+int Store::CountOrphanParts(const std::string& sender) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT COUNT(*) AS n FROM parts p WHERE p.sender=? AND NOT EXISTS "
+                                    "(SELECT 1 FROM messages m WHERE m.file_id=p.file_id AND m.sender=p.sender)",
+                       {sender}, rows) ||
+        rows.Empty())
+        return 0;
+    return rows.Row(0)["n"].AsInt();
+}
+
+void Store::RemoveOrphanParts(int64_t beforeMs) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "DELETE FROM parts WHERE ts<? AND NOT EXISTS "
+                              "(SELECT 1 FROM messages m WHERE m.file_id=parts.file_id AND m.sender=parts.sender)",
+                 {beforeMs});
 }
 
 bool Store::FindMessage(const std::string& conversationId, const std::string& clientId, UltraIMMessage& out) {
@@ -591,8 +943,9 @@ std::vector<std::string> Store::UnreadIncoming(const std::string& conversationId
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<std::string> out;
     UltraDbResultSet rows;
-    if (!UltraDb_Query(connection_, "SELECT client_id FROM messages WHERE conv=? AND own=0 AND read_reported=0",
-                       {conversationId}, rows))
+    if (!UltraDb_Query(connection_, "SELECT client_id FROM messages WHERE conv=? AND own=0 AND read_reported=0 "
+                                    "AND type<>?",
+                       {conversationId, static_cast<int>(UltraIMMessageType::SystemEvent)}, rows))
         return out;
     for (const auto& r : rows) out.push_back(r["client_id"].AsString());
     UltraDb_Exec(connection_, "UPDATE messages SET read_reported=1 WHERE conv=? AND own=0", {conversationId});
@@ -602,7 +955,9 @@ std::vector<std::string> Store::UnreadIncoming(const std::string& conversationId
 int Store::RewriteAttachmentPaths(const std::function<std::string(const std::string& path)>& moved) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
-    if (!moved || !UltraDb_Query(connection_, "SELECT seq, attachment FROM messages WHERE attachment <> ''", rows))
+    if (!moved || !UltraDb_Query(connection_, "SELECT seq, attachment FROM messages WHERE attachment <> '' "
+                                               "AND type <> ?",
+                                  {static_cast<int>(UltraIMMessageType::SystemEvent)}, rows))
         return 0;
     int changed = 0;
     for (const auto& r : rows) {

@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.21 - ABI 17: contact requests (HasContactRequests, AcceptRequest) and blocking people
+//                   (BlockContact, UnblockContact, FetchBlockedContacts); UltraIMNotice
 // Version: 0.1.19 - ABI 15: reacting to a message (SetReaction, FetchReactionChoices)
 // Version: 0.1.18 - ABI 14: UltraIMSendOptions::picture (UltraIMPictureHandling)
 // Version: 0.1.17 - ABI 13: the owner's profile picture on UltraIMAccountProfile
@@ -455,6 +457,29 @@ public:
         if (onResult) onResult(Unsupported("blocking group members"), {});
     }
 
+    // ---- Contact requests; people blocked -----------------------------------------
+    // True when whoever is not a contact waits to be let in: their
+    // conversation (or the group they put the owner in) is a request
+    // (UltraIMConversation::isRequest) until AcceptRequest, and nothing of the
+    // owner's - a receipt, a picture, an address - goes there. Someone blocked
+    // reaches the owner no more, and is not told; their conversation is gone.
+    virtual bool HasContactRequests() const { return false; }
+    virtual void AcceptRequest(const std::string& conversationId, UltraIMResultCallback onResult) {
+        (void)conversationId;
+        if (onResult) onResult(Unsupported("contact requests"));
+    }
+    virtual void BlockContact(const std::string& contactId, UltraIMResultCallback onResult) {
+        (void)contactId;
+        if (onResult) onResult(Unsupported("blocking people"));
+    }
+    virtual void UnblockContact(const std::string& contactId, UltraIMResultCallback onResult) {
+        (void)contactId;
+        if (onResult) onResult(Unsupported("blocking people"));
+    }
+    virtual void FetchBlockedContacts(UltraIMContactsCallback onResult) {
+        if (onResult) onResult(Unsupported("blocking people"), {});
+    }
+
 protected:
     static UltraIMResult Unsupported(const std::string& what) {
         return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
@@ -510,9 +535,13 @@ protected:
 // (UltraIMSendOptions::picture, UltraIMPictureHandling).
 // Version 15 (2026-12): reacting to a message (SetReaction,
 // FetchReactionChoices, UltraIMMessage::ownReactions).
+// Version 17 (2026-12): contact requests and blocked people
+// (HasContactRequests, AcceptRequest, BlockContact, UnblockContact,
+// FetchBlockedContacts, UltraIMConversation::isRequest,
+// UltraIMProviderInfo::contactRequests); UltraIMNotice on UltraIMMessage.
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 15;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 17;
 
 struct UltraIMPluginHost {
     int abiVersion;

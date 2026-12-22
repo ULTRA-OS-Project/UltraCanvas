@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.18 - UltraIM_AcceptRequest, _BlockContact, _UnblockContact, _FetchBlockedContacts
 // Version: 0.1.16 - UltraIM_SetReaction, UltraIM_FetchReactionChoices: reacting to a message
 // Version: 0.1.15 - UltraIM_HasProvider: whether a provider is registered, asking it nothing
 // Version: 0.1.14 - providers on demand: UltraIM_ListProviderModules, _LoadProvider, _GetUsedProviders,
@@ -190,6 +191,18 @@ void UltraIM_UnblockGroupMember(const std::string& providerId, const std::string
                                 const std::string& memberId, UltraIMResultCallback onResult);
 void UltraIM_FetchBlockedMembers(const std::string& providerId, const std::string& conversationId,
                                  UltraIMContactsCallback onResult);
+// Contact requests (UltraIMProviderInfo::contactRequests): a conversation with
+// isRequest set is opened by accepting it - ConversationUpdate follows - or
+// deleted (UltraIM_LeaveConversation). Someone blocked is no contact any
+// more, their conversation is deleted and nothing they send arrives; they are
+// not told. Unblocked, they may ask again.
+void UltraIM_AcceptRequest(const std::string& providerId, const std::string& conversationId,
+                           UltraIMResultCallback onResult);
+void UltraIM_BlockContact(const std::string& providerId, const std::string& contactId,
+                          UltraIMResultCallback onResult);
+void UltraIM_UnblockContact(const std::string& providerId, const std::string& contactId,
+                            UltraIMResultCallback onResult);
+void UltraIM_FetchBlockedContacts(const std::string& providerId, UltraIMContactsCallback onResult);
 
 // ---- Sending -----------------------------------------------------------------
 // Return at once; the outcome arrives as a MessageDelivered event carrying

@@ -1,5 +1,6 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.15 - UltraIM_AcceptRequest, _BlockContact, _UnblockContact, _FetchBlockedContacts
 // Version: 0.1.13 - UltraIM_SetReaction, UltraIM_FetchReactionChoices
 // Version: 0.1.12 - UltraIM_HasProvider
 // Version: 0.1.11 - providers on demand: UltraIM_LoadProvider, UltraIM_ListProviderModules, the
@@ -181,6 +182,7 @@ UltraIMProviderInfo DescribeProvider(const IUltraIMProviderPlugin& provider) {
     info.authStep = provider.GetAuthStep();
     info.authHint = provider.GetAuthHint();
     info.authResendHint = provider.GetAuthResendHint();
+    info.contactRequests = provider.HasContactRequests();
     info.hasStoredSession = provider.HasStoredSession();
     return info;
 }
@@ -1082,6 +1084,50 @@ void UltraIM_FetchBlockedMembers(const std::string& providerId, const std::strin
     }
     provider->FetchBlockedMembers(conversationId,
                                   callback ? callback : [](const UltraIMResult&, const std::vector<UltraIMContact>&) {});
+}
+
+namespace {
+// Accept, block and unblock: about one conversation or one person.
+void ForwardPersonCall(const std::string& providerId, const std::string& id, UltraIMResultCallback onResult,
+                       void (IUltraIMProviderPlugin::*call)(const std::string&, UltraIMResultCallback)) {
+    auto callback = Redispatch<UltraIMResult>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId));
+        return;
+    }
+    if (id.empty()) {
+        if (callback) callback(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Nobody named"));
+        return;
+    }
+    ((*provider).*call)(id, callback ? callback : [](const UltraIMResult&) {});
+}
+} // namespace
+
+void UltraIM_AcceptRequest(const std::string& providerId, const std::string& conversationId,
+                           UltraIMResultCallback onResult) {
+    ForwardPersonCall(providerId, conversationId, std::move(onResult), &IUltraIMProviderPlugin::AcceptRequest);
+}
+
+void UltraIM_BlockContact(const std::string& providerId, const std::string& contactId,
+                          UltraIMResultCallback onResult) {
+    ForwardPersonCall(providerId, contactId, std::move(onResult), &IUltraIMProviderPlugin::BlockContact);
+}
+
+void UltraIM_UnblockContact(const std::string& providerId, const std::string& contactId,
+                            UltraIMResultCallback onResult) {
+    ForwardPersonCall(providerId, contactId, std::move(onResult), &IUltraIMProviderPlugin::UnblockContact);
+}
+
+void UltraIM_FetchBlockedContacts(const std::string& providerId, UltraIMContactsCallback onResult) {
+    auto callback = Redispatch<UltraIMResult, std::vector<UltraIMContact>>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId), {});
+        return;
+    }
+    provider->FetchBlockedContacts(callback ? callback
+                                            : [](const UltraIMResult&, const std::vector<UltraIMContact>&) {});
 }
 
 // ============================================================================
