@@ -561,6 +561,12 @@ entry is what the list says, not what the disk holds - its file may have been
 moved or deleted, or sit on a share that is gone - so check it before showing
 it, on that same worker: a share that is gone answers slowly.
 
+On Windows the first call opens every shortcut, a later one in the same
+program only those written since. A program that shows the list keeps it
+ready by asking at start-up and again when its window comes to the front
+(`onWindowFocus`), rather than when the user opens the view: UltraFiler's
+History does.
+
 <!-- doc-check: void ShowRecent(const std::vector<std::string>& paths); -->
 ```cpp
 #include "UltraCanvasFileLoader.h"

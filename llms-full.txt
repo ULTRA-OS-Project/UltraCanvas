@@ -30687,8 +30687,8 @@ FILE: Docs/UltraCanvas/UltraCanvasDropDownExamples.md
 
 The UltraCanvasDropDown is an interactive dropdown/combobox component that provides a user-friendly way to select from a list of options. It's part of the UltraCanvas Framework and offers styling, item icons, single or multiple selection, keyboard navigation, scrolling support, and event handling capabilities.
 
-**Version:** 1.4.0  
-**Last Modified:** 2026-11-14  
+**Version:** 1.5.0  
+**Last Modified:** 2026-12-22  
 **Author:** UltraCanvas Framework
 
 ## File Structure
@@ -31260,6 +31260,10 @@ flex row - a toolbar, a form line - where an automatic width is the
 content's. In block flow an automatic width fills the line, as any block's
 does.
 
+In a row that can run out of room, let the button give way down to a least
+width: it ends its text in "…" there, and the list it opens still shows every
+item whole. A caption beside it is better left at its full width.
+
 ```cpp
 auto row = std::make_shared<UltraCanvasContainer>("toolbar", 0, 0, 600, 32);
 row->layout.SetFlexRow().SetFlexGap(4);
@@ -31270,7 +31274,9 @@ video->AddItem("5 s clip");
 video->AddItem("Still image");
 video->SetSelectedIndex(0, false);
 video->SetFitWidthToItems(true);   // 104 px, or what a translation needs
-video->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+video->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+video->boxConstraints = CSSLayout::BoxConstraints{};
+video->boxConstraints->minWidth = CSSLayout::Dimension::Px(84);   // "Automati…", never less
 row->AddChild(video);
 ```
 
@@ -31327,6 +31333,7 @@ Planned features for future versions:
 
 ## Version History
 
+- **1.5.0** (2026-12-22): A button narrower than its text ends it in "…"
 - **1.4.0** (2026-11-14): Icons drawn as masks in the item's text colour: `DropdownItem::iconAsMask`, `DropdownStyle::iconsAsMask`, `SetIconsAsMask()`
 - **1.2.5** (2026-10-07): Match the header: real `DropdownStyle` fields, `float` constructors and `CreateDropdown()`, multi-selection and icon API, list-view popup; removed the nonexistent DropdownStyles presets, DropdownBuilder, CreateAutoDropdown and shadow fields
 - **1.2.4** (2025-01-17): Popup rendering support
@@ -35450,6 +35457,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Finished copies and moves](#finished-copies-and-moves)
 - [File list (search results)](#file-list-search-results)
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
+  - [A file list read in the background](#a-file-list-read-in-the-background)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
 - [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
@@ -37534,6 +37542,12 @@ fires); it returns `false` when that path is not among the displayed entries.
 Use it to point the view at a file right after opening its folder — the
 UltraFiler does that when a tile of its History view is activated.
 
+`ActivateSelectedEntry()` opens the one selected entry as a double-click on it
+or Enter does, and returns `false` when not exactly one is selected. It is for
+a host whose layout changes on the first click of a double-click: a preview
+pane that comes up beside the display moves the files, and the second click
+lands somewhere else than the first.
+
 ## Hover icon menu
 
 When enabled (`SetHoverIconMenuEnabled`, default on, also toggled by
@@ -38805,6 +38819,37 @@ back to the top each time. Called before any `ShowFileList()`,
 `AppendToFileList()` behaves like one. The list is sorted like a folder
 listing after every batch unless `SetFileListOrderPreserved(true)` keeps the
 given order.
+
+### A file list read in the background
+
+`ShowFileList()` looks every path up on the calling thread. For a list from
+all over the filesystem that is the wrong one: a few hundred lookups are
+noticeable, and one path on a network drive that is gone can hold the window
+up for many seconds. `UpdateFileList(entries)` takes entries that were
+already read - on a worker thread, with the static
+`StatEntryForPath(path, entry)`, which uses no widget and returns `false`
+when nothing is at the path - and does not look them up again:
+
+```cpp
+std::thread([display = filer, paths = recentlyUsedPaths]() {
+    std::vector<FilerEntry> read;
+    for (const std::string& path : paths) {
+        FilerEntry entry;
+        if (UltraCanvasFilerWidget::StatEntryForPath(path, entry)) read.push_back(std::move(entry));
+    }
+    UltraCanvasApplication::GetInstance()->PostToUIThread([display, read]() {
+        display->UpdateFileList(read);
+    });
+}).detach();
+```
+
+It brings the list on display up to date rather than starting it anew: the
+scroll position, the selection on the entries still listed and the
+thumbnails of the files that did not change stay. `UpdateFileList(entries,
+true)` shows it from the top with nothing selected - for a view that is being
+opened - and still keeps the thumbnails. While a name is being typed the
+update waits for the rename to end. `Refresh()` reads the list from the disk
+again, as it does after `ShowFileList()`.
 
 ## Name filter (filter-as-you-type)
 
@@ -105930,6 +105975,12 @@ blocks: make it on a worker thread and hand the answer to the UI thread. An
 entry is what the list says, not what the disk holds - its file may have been
 moved or deleted, or sit on a share that is gone - so check it before showing
 it, on that same worker: a share that is gone answers slowly.
+
+On Windows the first call opens every shortcut, a later one in the same
+program only those written since. A program that shows the list keeps it
+ready by asking at start-up and again when its window comes to the front
+(`onWindowFocus`), rather than when the user opens the view: UltraFiler's
+History does.
 
 <!-- doc-check: void ShowRecent(const std::vector<std::string>& paths); -->
 ```cpp

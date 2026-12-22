@@ -104,6 +104,9 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.71.0 - UpdateFileList / StatEntryForPath: a file list read on a worker thread put on
+//                  display without looking its entries up again, the scroll position, the
+//                  selection and the thumbnails kept; ActivateSelectedEntry
 // Version: 1.70.1 - FileOperationCaption takes a FileOperationVerb, not an English word
 // Version: 1.70.0 - every file question in the delete question's look: BuildOperationHead (the
 //                  entry's icon, the question, the places as breadcrumbs), BuildOperationFigures
@@ -216,7 +219,7 @@
 // Version: 1.40.0 - RequestBackgroundStop / BackgroundStopped: a host can let the workers
 //                  end before it destroys the widget
 // Version: 1.39.2
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -1039,6 +1042,23 @@ namespace UltraCanvas {
         // ShowFileList() it behaves like one.
         void AppendToFileList(const std::vector<std::string>& paths);
 
+        // Reads what a file list shows of `path` - name, sizes, dates, type -
+        // into `e`; false when nothing is there. Uses no widget and is safe on
+        // a worker thread, which is where a list from all over the filesystem
+        // is best read: a share that is gone can take many seconds to say so.
+        static bool StatEntryForPath(const std::string& path, FilerEntry& e);
+        // The file list on display becomes `read`, in that order: entries the
+        // caller has read with StatEntryForPath(). Unlike ShowFileList() it
+        // does not look them up on the disk again, and what the user is
+        // looking at stays: the scroll position, the selection on the entries
+        // still listed, the thumbnails of the files that did not change. For
+        // a list kept current in the background (UltraFiler's History). While
+        // a name is being typed the update waits for the rename to end, as
+        // Refresh() does. With `fromTop` - and on a display that shows no file
+        // list yet - the list starts at its top with nothing selected, the
+        // thumbnails still kept: a view that is opened, not brought up to date.
+        void UpdateFileList(std::vector<FilerEntry> read, bool fromTop = false);
+
         // Show a file list exactly in the order the paths were handed over
         // instead of sorting it — for lists whose order is the information
         // (a most-recently-used history, a ranked result list). While this is
@@ -1830,6 +1850,11 @@ namespace UltraCanvas {
         // not among the entries currently displayed. Lets a host point the
         // view at one file after opening its folder.
         bool SelectPath(const std::string& path);
+        // Opens the selected entry as a double-click on it or Enter does - for
+        // a host that knows what a click meant better than where it landed
+        // (the first click of a double-click changed the layout). False when
+        // not exactly one entry is selected.
+        bool ActivateSelectedEntry();
         // Scroll so the first selected entry is fully in view. The scroll is
         // applied against the next recomputed layout, so a resize still in
         // flight — e.g. the host opening a preview pane that narrows the
@@ -2332,6 +2357,8 @@ namespace UltraCanvas {
         double dimmedEntryOpacity = 0.38;
         bool showHiddenFiles = false;
         std::string fileListEmptyMessage;   // SetFileListEmptyMessage
+        // UpdateFileList's entries, for the scan it starts and no other.
+        std::optional<std::vector<FilerEntry>> fileListRead;
         // Hidden-items notice (SetHiddenItemsNotice): when the host
         // wants the strip at all, how many entries the last scan left out,
         // and the "Show hidden files" button of the strip - another real
@@ -3281,9 +3308,6 @@ namespace UltraCanvas {
         void ScanRealDirectory(const std::string& path, bool includeHidden,
                                std::vector<FilerEntry>& out,
                                int* hiddenSkipped = nullptr) const;
-        // Fills `e` by stat-ing `path` (name, sizes, times, type info); false
-        // when the path no longer exists. Used by the file-list display.
-        bool StatEntryForPath(const std::string& path, FilerEntry& e) const;
         // `e` as the display lists it: an entry handed in by its path alone
         // (EntriesForPaths - a delete from the folder tree) has no type, no
         // icon and no date, and is read with StatEntryForPath; one that
@@ -3300,7 +3324,7 @@ namespace UltraCanvas {
         void SortEntries();
         void EnsureEffectiveSizes();   // dir weights from the async folder stats
 
-        void ApplyEntryTypeInfo(FilerEntry& e) const;
+        static void ApplyEntryTypeInfo(FilerEntry& e);
         // Reads a .lnk and fills the entry from it: what it points at, and
         // with it the type, the category and the icon the entry is drawn
         // with. A file that ends in .lnk but is not a shell link is left as

@@ -8,11 +8,15 @@
 //     rescan, none is decoded again;
 //   * changed (new content, new time): only that file is decoded again, in
 //     the background, and its slot is finished again afterwards;
-//   * another folder: everything is let go, as before.
+//   * another folder: everything is let go, as before;
+//   * a file list brought up to date with entries read beforehand
+//     (UpdateFileList, UltraFiler's History): the thumbnails, the selection
+//     and the order handed over stay, and the disk is not asked again.
 //
 // Runs on a display (Xvfb in CI); skips without one.
+// Version: 1.1.0 - UpdateFileList
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
@@ -29,6 +33,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <vector>
 
 using namespace UltraCanvas;
 namespace fs = std::filesystem;
@@ -133,6 +138,40 @@ int main() {
     std::cout << "\nAnother folder\n";
     filer->SetPath(PathToUtf8(root / "elsewhere"));
     Check(held() == 0, "the thumbnails of the folder left are let go");
+
+    std::cout << "\nA file list read beforehand\n";
+    auto read = [&](const std::vector<int>& numbers) {
+        std::vector<FilerEntry> entries;
+        for (int n : numbers) {
+            FilerEntry e;
+            if (UltraCanvasFilerWidget::StatEntryForPath(
+                        PathToUtf8(root / "folder" / ("picture" + std::to_string(n) + ".png")), e))
+                entries.push_back(std::move(e));
+        }
+        return entries;
+    };
+    filer->SetFileListOrderPreserved(true);
+    Check(read({2}).empty(), "a file that is not there is not read");
+    filer->UpdateFileList(read({3, 0, 5, 1}));
+    Check(filer->IsShowingFileList() && filer->GetEntries().size() == 4 &&
+          filer->GetEntries()[0].name == "picture3.png" && filer->GetEntries()[2].name == "picture5.png",
+          "four files are listed in the order handed over");
+    Check(RenderUntil(*window, [&] { return held() == 4 && pending() == 0; }), "their thumbnails are made");
+    filer->SelectPath(filer->GetEntries()[1].path);
+    std::vector<FilerEntry> current = read({4, 3, 0, 5});
+    fs::remove(root / "folder" / "picture5.png", ec);   // gone since it was read
+    int selectionChanges = 0;
+    filer->onSelectionChanged = [&](const std::vector<FilerEntry>&) { ++selectionChanges; };
+    filer->UpdateFileList(current);
+    Check(filer->GetEntries().size() == 4 && filer->GetEntries()[0].name == "picture4.png",
+          "brought up to date: one joined at the top, one left");
+    Check(filer->GetEntries()[3].name == "picture5.png", "the entries are taken as read, not looked up again");
+    Check(held() == 3, "the thumbnails of the three still listed are held");
+    Check(selectionChanges == 0 && filer->GetSelectedEntries().size() == 1 &&
+          filer->GetSelectedEntries()[0].name == "picture0.png", "and the same file is selected, one place further on");
+    filer->UpdateFileList(current, /*fromTop=*/true);
+    Check(filer->GetSelectedEntries().empty() && held() >= 3, "shown from the top nothing is selected, the thumbnails stay");
+    filer->onSelectionChanged = nullptr;
 
     window->Close();
     fs::remove_all(root, ec);
