@@ -1,11 +1,12 @@
 // Apps/UltraOffice/UltraOfficePanels.cpp
 // The tool panels built from a tool table (UltraOfficePanels.h).
 //
+// Version: 0.4.0 - an element of a tool's own (panelElement) is kept in step with the document too
 // Version: 0.3.0 - a TableSize tool: its button opens the grid a new table's size is picked on
 // Version: 0.2.0 - a value's description where it has no number (ToolValue::describe); the size box
 //                  beside the font reads "-" while no size is shown (a language's "Size" did not fit)
 // Version: 0.1.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficePanels.h"
 #include "UltraOfficeToolbar.h"   // FontListSettings, AttachTableSizePicker

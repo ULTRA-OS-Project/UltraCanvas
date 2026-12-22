@@ -178,6 +178,7 @@ namespace UltraCanvas {
         // Four words of any language side by side in a narrow panel.
         SegmentedControlStyle narrow = scopeChoice->GetStyle();
         narrow.paddingHorizontal = 4;
+        narrow.minFontSize = 8.0f;
         scopeChoice->SetStyle(narrow);
         scopeChoice->SetFollowTheme(true);
         scopeChoice->SetWidthMode(SegmentWidthMode::FitContent);
