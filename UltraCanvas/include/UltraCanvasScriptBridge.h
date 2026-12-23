@@ -79,6 +79,8 @@ public:
     std::string Find(const std::string& name) const override;
     std::shared_ptr<IUltraScriptConnection> Connect(const std::string& name, std::string& error) override;
     void Prepare(const std::vector<std::string>& names, Progress progress, Done done) override;
+    std::vector<UltraScriptPermission> Permissions() const override;
+    bool Revoke(const UltraScriptPermission& permission) override;
 
 private:
     UltraCanvasScriptBridge() = default;

@@ -19,6 +19,7 @@
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
+#include "DisplayTestSupport.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
@@ -64,6 +65,10 @@ void Check(bool ok, const std::string& what) {
 }
 
 int Skip(const std::string& why) {
+    if (DisplayTest::DisplayRequired()) {
+        std::cerr << "FAIL: a display was required, and " << why << std::endl;
+        return 1;
+    }
     std::cerr << "SKIP: whole suite (" << why << ")" << std::endl;
     return 0;
 }
@@ -418,7 +423,11 @@ int Run(UltraCanvasApplication& app, const std::filesystem::path& root) {
     std::cerr << "\n-- at the end --" << std::endl;
     std::vector<UltraMsgPermission> kept;
     Check(UltraMsg_ListPermissions(hub, kept) && kept.size() == 1 && kept[0].callerName == "Scripter", "the permission is on the list");
-    if (!kept.empty()) Check(static_cast<bool>(UltraMsg_RevokePermission(hub, kept[0].caller, kept[0].target)), "and can be taken back");
+    const std::vector<UltraScriptPermission> shown = s.bridge->Permissions();
+    Check(shown.size() == 1 && shown[0].from == "Scripter" && shown[0].to == "Lamps", "by the names the applications have");
+    if (!shown.empty()) Check(s.bridge->Revoke(shown[0]) && s.bridge->Permissions().empty(), "and can be taken back");
+    s.Fails("application(\"Lamps\").name", "has not been allowed");
+    Check(s.Prepare({ "Lamps" }, press("Yes")).empty(), "then it is asked again");
     {
         // The application goes in the middle of a script.
         story.clear();
