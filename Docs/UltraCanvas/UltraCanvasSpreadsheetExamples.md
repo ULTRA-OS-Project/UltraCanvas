@@ -67,8 +67,8 @@
 
 **UltraCanvasSpreadsheet** is a full-featured, editable spreadsheet grid component. It supports multiple worksheets, sparse cell storage, an OpenFormula-compatible formula engine, rich per-cell formatting (fonts, fills, borders, number formats), merged cells, freeze panes, sorting/filtering, find/replace, undo/redo, and file import/export for OpenDocument (`.ods`), Excel (`.xlsx`) and CSV/TSV, plus import of legacy Excel 97-2003 and 5.0/95 workbooks (`.xls`, see [`UltraCanvasSpreadsheetXls`](UltraCanvasSpreadsheetXls.md)). Each cell is strongly typed (text, number, boolean, date/time, currency, percentage, error, or formula) and rendered with a built-in formula bar, sheet tabs, scrollbars, and row/column headers.
 
-**Version:** 1.21.0
-**Last Modified:** 2026-12-22
+**Version:** 1.23.0
+**Last Modified:** 2026-12-23
 **Header:** `include/UltraCanvasSpreadsheet.h`
 **Namespace:** `UltraCanvas`
 **Base Class:** `UltraCanvasContainer`
@@ -89,7 +89,7 @@
 - **Rows and Columns**: Insert, delete, hide, show and size them from a header's own menu, for as many as are selected (see [Row and column headers](#row-and-column-headers))
 - **Number Formats by Code**: `0.0 "kg"`, `[Red]`, up to four parts, typed in a dialog with a live sample; *Highlight negative numbers* (see [Number formats](#number-formats))
 - **Text Over the Edge**: a text wider than its cell runs over the empty cells beside it, on screen and on paper (see [Text over the edge of its cell](#text-over-the-edge-of-its-cell))
-- **Spell Checking**: misspelled words underlined, corrections on a right-click, the dictionaries and the detection of the language UltraTexter uses (see [Spell checking](#spell-checking))
+- **Spell Checking**: misspelled words underlined, corrections on a right-click or F7 and as you type, the dictionaries and the detection of the language UltraTexter uses (see [Spell checking](#spell-checking))
 - **Data Tools**: Sorting, auto-filter, find/replace, named ranges, and data validation
 - **Fill Handle**: Drag the small square at the selection's bottom-right corner down, up, right or left to fill: number series continue, "Item 1" counts on, formulas shift their references; Ctrl-drag copies instead, a double-click fills down beside the neighbouring data, Ctrl+D / Ctrl+R fill down / right (see [Fill handle](#fill-handle))
 - **Header Sort Buttons**: Select a block of rows and each of its column headers shows an up/down button; clicking one sorts only that block by that column, with the block's other columns moving along (see [Sorting a selection from the header](#sorting-a-selection-from-the-header))
@@ -1300,12 +1300,34 @@ false, and stays off, when no dictionary is installed.
 
 A right-click on an underlined word has the corrections first, then *Add to
 Dictionary* and *Ignore*; `BuildSpellingMenuItems()` returns the switch, the
-dictionaries, the detection and *Recheck Document* for a menu of the
-application's.
+dictionaries, the detection, *Correct Spelling as You Type* and *Recheck
+Document* for a menu of the application's.
+
+**F7** opens that menu without the mouse, its first correction highlighted: arrow
+keys, Enter, Escape. While a text is typed the word is the one the caret is in
+or behind; otherwise the active cell's, else the one entered last, else the last
+one before the active cell, else the first one after it, of the cells in view.
+F7 again goes to the one before. `OpenSpellSuggestions()` does the same, and the
+key is `UltraCanvasSpellChecker::SetSuggestionShortcut`. The context-menu key and
+Shift+F10 open the active cell's menu (`OpenContextMenuAtActiveCell()`).
+
+With `UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(true)` a
+misspelled word is **corrected once it has been entered** - at the space or
+punctuation after it, the last one when the entry ends - when there is no doubt
+what was meant
+([which ones](UltraCanvasSpellChecker.md#correcting-words-as-they-are-typed)).
+Formulas, and cells with a validation rule, are left as entered. Undo brings the
+word back as typed, and it is then left alone; `SetAutoCorrectEnabled(false)` on
+the grid switches it off for that grid.
 
 <!-- doc-check: std::shared_ptr<UltraCanvasSpreadsheet> grid; UltraCanvasMenu* spellingMenu; -->
 ```cpp
-grid->onSpellCheckChange = [](bool on) { /* keep it in the settings */ };
+grid->onSpellCheckChange = [](bool on) {
+    // `on` for the settings, and what else the menu may have switched:
+    const UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+    const bool detects = service.GetLanguageDetectionOptions().enabled;
+    const bool corrects = service.GetAutoCorrectOptions().enabled;
+};
 grid->SetSpellCheckEnabled(true);
 
 for (const SpellError& error : grid->GetCellSpellErrors(4, 0)) {

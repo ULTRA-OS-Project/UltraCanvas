@@ -1871,6 +1871,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - Dictionary: `AddToUserDictionary` / `RemoveFromUserDictionary` /
     `IgnoreWord` / `ClearIgnoredWords` / `RequestRecheck`, with
     `SetUserDictionaryPath` / `Load` / `Save`.
+  - Correcting as you type (off by default): `SetAutoCorrectEnabled` /
+    `SetAutoCorrectOptions` (`SpellAutoCorrectOptions`), `GetAutoCorrection`,
+    `QueueAutoCorrection` for the elements, `RejectAutoCorrection` when one is
+    undone. The key that opens the suggestions of a misspelled word, F7:
+    `SetSuggestionShortcut` (`SpellSuggestionShortcut`), `IsSuggestionShortcut`.
   - Menus: `BuildSpellCheckMenu` (a lambda-provided submenu that shows live
     state), `BuildSpellCheckMenuItems`, `BuildLanguageMenuItems` (radio group,
     with an optional handler so the application decides what picking a
@@ -1878,7 +1883,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `namespace SpellCheckText` — UTF-8 tokenizer and byte/codepoint mapping;
     `namespace SpellCheckRendering` — squiggle drawing over `IRenderContext`,
     usable by any component that can produce a word rectangle.
-  Wired into `UltraCanvasTextArea` via `SetSpellCheckEnabled`; the byte-range →
+  Wired into `UltraCanvasTextArea`, `UltraCanvasRichTextEdit` and
+  `UltraCanvasSpreadsheet` via `SetSpellCheckEnabled` (each with
+  `OpenSpellSuggestions` and an opt-out `SetAutoCorrectEnabled`); the byte-range →
   screen-rectangle mapping it needs is the element's own
   `GetCharacterRangeBounds`, which is equally usable for search highlighting,
   diff marks and comment anchors. Two element hooks exist for host

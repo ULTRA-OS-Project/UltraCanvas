@@ -285,7 +285,9 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   pivot*. *Review*: the active cell's comment (add, change, delete) and
   link (a web or mail address, or a cell of the workbook; open, remove);
   *Check spelling* underlines the misspelled words of the cells, corrections on
-  a right-click, and the list beside it has the dictionary
+  a right-click or with F7 (arrow keys and Enter choose one), and the list
+  beside it has the dictionary; *Spelling* in a cell's menu has *Correct
+  Spelling as You Type*
   ([Spell checking](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#spell-checking)).
   *Page*: set and clear the print area, landscape, fit to width, gridlines,
   headings.
@@ -560,7 +562,7 @@ folder (`UltraCanvasAppSettings`), read and written through the model in
 | `documentNavigator`, `documentNavigatorWidth` | shown or not; its width in pixels |
 | `documentFit`, `documentWidthShare` | `pageWidth`, `wholePage`, `widthShare` or `actual`; 0.1 to 1 |
 | `sheetGridlines` | shown or not |
-| `sheetSpellCheck`, `spellLanguage`, `spellDetectLanguage` | whether the cells' spelling is checked (off); the dictionary, as `de_DE` (empty: the desktop's language); whether the language is detected from the text (on). Set by *Review*'s tools, not in the settings window |
+| `sheetSpellCheck`, `spellLanguage`, `spellDetectLanguage`, `spellAutoCorrect` | whether the cells' spelling is checked (off); the dictionary, as `de_DE` (empty: the desktop's language); whether the language is detected from the text (on); whether a misspelled word is corrected once it has been entered (off). Set by *Review*'s tools, not in the settings window |
 | `slideSize`, `showOnSecondScreen`, `presenterView` | `16:9` or `4:3`; on or off; on or off |
 | `toolLayout`, `toolRail` | `panels` (the default) or `toolbar`; the icon rail chosen or not |
 | `documentPanels`, `spreadsheetPanels`, `presentationPanels` | a kind's panels: their order, the open ones and the rail, as `UltraCanvasToolPanelStack::SaveState` writes them (`order=style,font,paragraph,clipboard,...;open=font,paragraph;rail=0`); empty: the defaults; not reset by *Restore defaults* |

@@ -29,6 +29,7 @@
 - [Menu Builder Pattern](#menu-builder-pattern)
 - [Event Handling](#event-handling)
   - [Keyboard Navigation](#keyboard-navigation)
+  - [Opened by a Key](#opened-by-a-key)
 - [Usage Examples](#usage-examples)
   - [Creating a Menu Bar](#creating-a-menu-bar)
   - [Creating a Context Menu](#creating-a-context-menu)
@@ -51,8 +52,8 @@
 
 **UltraCanvasMenu** is a comprehensive menu component in the UltraCanvas framework that provides flexible menu functionality including menu bars, popup context menus, and hierarchical submenu support. It offers rich styling options, keyboard navigation, scrolling for long menus, and cross-platform compatibility.
 
-**Version:** 1.6.0 - a popup menu is shown in a window of its own, above every other window  
-**Last Modified:** 2026-11-09  
+**Version:** 1.24.0 - a context menu opened by a key: its first entry highlighted  
+**Last Modified:** 2026-12-23  
 **Author:** UltraCanvas Framework
 
 ## Features
@@ -623,6 +624,32 @@ The menu system handles the following events:
   key's press, one popup per press; the release closes nothing - not the
   parent menu, and not the window under the last popup, where a window closes
   on an Escape's release (the settings pages).
+
+### Opened by a Key
+
+A menu opened by the mouse has nothing highlighted until the pointer or an arrow
+key says so. One opened by a key should have its first entry highlighted, so
+Enter takes it and the arrow keys go on from there: call `HighlightFirstItem()`
+once it is open. `HighlightFirstItemOf(window)` does it for the menu on top in a
+window, whoever opened it.
+
+`IsContextMenuKey(event)` tells the key that asks for a context menu - the
+context-menu key, or Shift+F10 on a keyboard without one - and
+`ContextMenuEventAt(element, position)` makes the right-click it stands for, so
+an element needs one handler for both:
+
+<!-- doc-check: struct NoteList : UltraCanvasUIElement { Rect2Di selectedRow; bool ShowRowMenu(const UCEvent& event); bool HandleKey(const UCEvent& event); }; -->
+```cpp
+bool NoteList::HandleKey(const UCEvent& event) {
+    if (!UltraCanvasMenu::IsContextMenuKey(event)) return false;
+    const Point2Di at(selectedRow.x, selectedRow.y + selectedRow.height);   // element-local
+    if (!ShowRowMenu(UltraCanvasMenu::ContextMenuEventAt(*this, at))) return false;
+    UltraCanvasMenu::HighlightFirstItemOf(*GetWindow());
+    return true;
+}
+```
+
+The text area, the rich text editor and the spreadsheet do so already.
 
 ## Usage Examples
 

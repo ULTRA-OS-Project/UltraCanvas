@@ -13,8 +13,8 @@ and the element drains the finished result while it draws.
 **Header:** `UltraCanvasSpellChecker.h`
 **Implementation:** `UltraCanvasSpellChecker.cpp`
 **Backend interface:** `ISpellCheckBackend.h`
-**Version:** 1.1.0 - `SpellCheckStyle::FromTheme`: the marks from the theme
-**Last Modified:** 2026-11-10
+**Version:** 1.5.0 - words corrected as they are typed; a key that opens the suggestions
+**Last Modified:** 2026-12-23
 **Author:** UltraCanvas Framework
 
 ## Backends
@@ -81,6 +81,7 @@ Produces:
 Tools
 └── Spell Check
     ├── ☑ Enable Spell Check
+    ├── ☐ Correct Spelling as You Type
     ├── ─────────────────────
     ├── ○ Deutsch (Germany)          ← only dictionaries actually installed
     ├── ● English (United States)
@@ -90,8 +91,8 @@ Tools
 ```
 
 The submenu is lambda-provided, so it is rebuilt every time it opens: the
-enable check mark and the active-language radio always show live state. The
-host does **not** need to rebuild its menu bar when the language changes.
+enable and correct check marks and the active-language radio always show live
+state. The host does **not** need to rebuild its menu bar when the language changes.
 
 Language entries are radio items sharing one group, so `UltraCanvasMenu`
 enforces exclusivity itself.
@@ -139,6 +140,7 @@ thread may replace it while a render pass reads it.
 spell.onSpellLanguageChange   = [](const std::string& code) { /* new dictionary */ };
 spell.onSpellModeChange       = [](SpellCheckMode mode)     { /* enabled/disabled */ };
 spell.onSpellDictionaryChange = [](const std::string& word) { /* word added/removed */ };
+spell.onSpellAutoCorrectChange = [](bool on)                { /* correcting switched on/off */ };
 ```
 
 `RequestRecheck()` (what the menu's "Recheck Document" calls) clears the ignore
@@ -149,6 +151,131 @@ An element that keeps its results by word or by text, as the spreadsheet does
 for its cells, compares `GetDictionaryGeneration()` when it draws: the number
 rises whenever a word may be judged differently - another language, a word
 added, ignored or taken away, a recheck. It takes no lock.
+
+## Correcting words as they are typed
+
+Off by default; one switch for every element, like the dictionary:
+
+```cpp
+spell.SetAutoCorrectEnabled(true);          // from now on "teh " becomes "the "
+spell.onSpellAutoCorrectChange = [](bool on) { /* keep it in the settings */ };
+```
+
+`BuildSpellCheckMenu()` has the same switch as *Correct Spelling as You Type*
+(`SpellMenuOptions::showAutoCorrectToggle`, `autoCorrectLabel`). That is all an
+application has to do: `UltraCanvasTextArea`, `UltraCanvasRichTextEdit` and
+`UltraCanvasSpreadsheet` correct while their own spell check is on. One of them
+is left out with `SetAutoCorrectEnabled(false)` on the element - UltraTexter
+does so for source code.
+
+**When.** At the character that ends the word: a space, a line break, or
+closing punctuation (`,` `;` `!` `?`, closing brackets and quotes). A full stop,
+colon or apostrophe waits for the character after it, because `example.com` and
+`don't` are not finished there. The spreadsheet also takes the end of the entry
+for one. Text that is pasted, or was there before, is only marked.
+
+**What.** Only a word where there is no doubt what was meant; anything else
+stays marked, for the user to choose. The correction must be
+
+- closer to what was typed than any other suggestion, by the way typing goes
+  wrong: a missing apostrophe or accent (0.25), two neighbouring letters
+  swapped or a doubled letter typed once (0.5), another letter wrong, missing
+  or extra (1; 1.5 for the first one);
+- the first suggestion of the dictionary, or closer by far than that one;
+- no further away than `maximumDistance`, and at most 0.5 for a word of up to
+  four letters, a capitalised word - a name, more often than not - and one that
+  may be two words run together.
+
+| Typed | Becomes | |
+|---|---|---|
+| `teh`, `recieve` | `the`, `receive` | letters swapped |
+| `dont`; German `fuer` | `don't`; `für` | apostrophe, accent |
+| `adress`, `begining` | `address`, `beginning` | a doubled letter typed once |
+| `wich` | stays, marked | *which*, *witch*, *wick*, … |
+| `Lenz`, `frontend` | stays, marked | a name; two words |
+| `HTTP`, `camelCase`, `abc123` | stays | skipped by the check as well |
+
+The capitals of the word are kept: `Teh` becomes `The`. Words the options skip
+(`shouldSkipRange` included), added or ignored words are never corrected, nor is
+any while most of the text is flagged: it is in another language than the
+dictionary. `GetAutoCorrection(word)` tells what a word would become.
+
+```cpp
+SpellAutoCorrectOptions correcting = spell.GetAutoCorrectOptions();
+correcting.enabled = true;
+correcting.minimumWordLength = 4;     // default 3
+correcting.maximumDistance = 0.5;     // default 1.0; 0.5: swapped and doubled letters, accents, no wrong letter
+spell.SetAutoCorrectOptions(correcting);
+```
+
+**Taking it back.** Every correction is an undo step of its own: Ctrl+Z right
+after it brings back the word as typed, and that word is not corrected again
+until the program ends (`RejectAutoCorrection`, `ClearRejectedAutoCorrections`).
+It stays marked until it is ignored or added to the dictionary.
+
+### In an element of your own
+
+The dictionary takes a while to work out its suggestions, so the word is looked
+up on the worker thread, ahead of any check, and the answer comes back while the
+user types on. Call `QueueAutoCorrection()` after each typed character; it finds
+out itself whether that character ended a word:
+
+<!-- doc-check: struct NoteField : std::enable_shared_from_this<NoteField> { uint64_t spellContext = 1; std::string text; SpellCheckOptions options; void ReplaceRange(size_t startByte, size_t byteLength, const std::string& with); void AfterTyping(size_t caretByte); }; -->
+```cpp
+void NoteField::AfterTyping(size_t caretByte) {
+    std::weak_ptr<NoteField> weak = weak_from_this();
+    UltraCanvasSpellChecker::Instance().QueueAutoCorrection(
+        spellContext, text, caretByte, options,
+        [weak](const SpellAutoCorrection& found) {
+            // The worker thread: do nothing here but hand it over.
+            UltraCanvasApplication::GetInstance()->PostToUIThread([weak, found]() {
+                auto field = weak.lock();
+                if (!field) return;
+                SpellError word = found.error;
+                // The text went on meanwhile; false when the word was changed.
+                if (!SpellCheckText::RelocateError(word, found.text, field->text)) return;
+                field->ReplaceRange(word.startByte, word.byteLength, found.correction);
+            });
+        });
+}
+```
+
+Replace the word as an undo step of its own that leaves the caret where it is,
+and call `RejectAutoCorrection(word)` when that step is undone.
+
+## Choosing a correction by keyboard
+
+**F7** opens the menu a right-click on a misspelled word opens, with the first
+suggestion highlighted: the arrow keys choose another, Enter takes it, Escape
+leaves the word as it is. The mouse is not needed and the caret stays where it
+was. The word is the one the caret is in or behind; else the last one before
+the caret - usually the one just typed; else the first one after it. F7 again
+goes back to the one before.
+
+The context-menu key, and Shift+F10 on a keyboard without one, open the context
+menu at the caret, which begins with the suggestions when the caret is at a
+misspelled word.
+
+Both work in `UltraCanvasTextArea`, `UltraCanvasRichTextEdit` and
+`UltraCanvasSpreadsheet` while their spell check is on, also with the
+application's own menu (`onContextMenu`). The key is one setting for all:
+
+```cpp
+SpellSuggestionShortcut shortcut;          // F7
+shortcut.key = UCKeys::Period;
+shortcut.ctrl = true;                      // Ctrl+. as in many code editors
+spell.SetSuggestionShortcut(shortcut);     // key = UCKeys::Unknown: no key at all
+
+// Named in a menu of the application's own, which opens it as well:
+MenuItemData entry = MenuItemData::ActionWithShortcut(
+    "Spelling Suggestions", spell.GetSuggestionShortcut().ToText(),
+    [this]() { textArea->OpenSpellSuggestions(); });
+```
+
+An element of your own asks `IsSuggestionShortcut(event)`, picks the word with
+`SpellCheckText::FindErrorNearCaret()` and `FindPreviousError()`, opens its menu
+and calls `UltraCanvasMenu::HighlightFirstItemOf(window)`; see
+[Opened by a key](UltraCanvasMenuExamples.md#opened-by-a-key).
 
 ## Threading model
 
@@ -233,6 +360,9 @@ options.shouldSkipRange = [snapshot](size_t startByte, size_t byteLength) -> boo
 | `SpellLanguageDetectionOptions` | Automatic language detection: `enabled` (off by default), `triggerErrorRate` (0.70), `acceptErrorRate` (0.15), `minimumWords`, `maximumSampleWords` |
 | `SpellLanguageGuess` | What `DetectLanguage()` found: `languageCode`, `errorRate`, `sampledWords` |
 | `SpellCheckStyle` | Mark style, colours, wave geometry, stroke width |
+| `SpellAutoCorrectOptions` | Correcting as you type: `enabled` (off by default), `minimumWordLength` (3), `maximumDistance` (1.0) |
+| `SpellAutoCorrection` | What `QueueAutoCorrection()` hands back: `contextId`, `text`, `error` (the word as typed), `correction` |
+| `SpellSuggestionShortcut` | The key that opens the suggestions: `key` (F7), `ctrl`, `shift`, `alt`, `meta`; `Matches(event)`, `ToText()` |
 | `SpellMenuOptions` | Labels and section toggles for `BuildSpellCheckMenu()` |
 | `SpellLanguageInfo` | Dictionary descriptor: `code`, `displayName`, `nativeName`, `isAvailable` |
 | `SpellCheckText::WordSpan` | Tokenizer output: byte/char/line/column position of one candidate word |
@@ -354,6 +484,25 @@ void SetContextNotifier(uint64_t contextId, std::function<void()> notifier);
 bool HasPendingWork() const;
 ```
 
+### Correcting and the suggestion key
+```cpp
+void SetAutoCorrectOptions(const SpellAutoCorrectOptions& options);
+SpellAutoCorrectOptions GetAutoCorrectOptions() const;
+void SetAutoCorrectEnabled(bool enabled);
+bool IsAutoCorrectEnabled() const;            // switched on, and the checker is running
+std::string GetAutoCorrection(const std::string& word) const;   // synchronous, slow
+bool QueueAutoCorrection(uint64_t contextId, const std::string& text, size_t caretByte,
+                         const SpellCheckOptions& options,
+                         std::function<void(const SpellAutoCorrection&)> onCorrection);
+void RejectAutoCorrection(const std::string& word, bool reject = true);
+bool IsAutoCorrectionRejected(const std::string& word) const;
+void ClearRejectedAutoCorrections();
+
+void SetSuggestionShortcut(const SpellSuggestionShortcut& shortcut);
+SpellSuggestionShortcut GetSuggestionShortcut() const;
+bool IsSuggestionShortcut(const UCEvent& event) const;
+```
+
 ### Dictionary
 ```cpp
 bool AddToUserDictionary(const std::string& word);
@@ -400,6 +549,11 @@ bool LooksLikeUrlOrEmail(const std::string& word);
 std::string ToLowerAscii(const std::string& word);
 const SpellError* FindErrorAtByteOffset(const std::vector<SpellError>& errors, size_t byteOffset);
 bool RebaseErrors(std::vector<SpellError>& errors, const std::string& before, const std::string& after);
+bool RelocateError(SpellError& error, const std::string& before, const std::string& after);
+const SpellError* FindErrorNearCaret(const std::vector<SpellError>& errors, size_t caretByte);
+const SpellError* FindPreviousError(const std::vector<SpellError>& errors, size_t startByte);
+bool FindCompletedWord(const std::string& text, size_t caretByte, WordSpan& outWord);
+double CorrectionDistance(const std::string& typed, const std::string& correction);
 }
 ```
 
@@ -521,8 +675,8 @@ UltraCanvasSpellChecker::Instance().SetStyle(SpellCheckStyle::FromTheme(UltraCan
 
 | Test | What it covers |
 |---|---|
-| `Tests/SpellCheckerTest.cpp` | Tokenizer, skip rules, language names, dictionary, async queue, rebasing errors across an edit, language detection (against a word-list backend, so no dictionary is needed), shutdown. Framework-independent |
-| `Tests/TextAreaSpellCheckTest.cpp` | The element: results reaching it, byte-offset → screen-rectangle mapping, applying a suggestion. Needs a display; runs under Xvfb |
+| `Tests/SpellCheckerTest.cpp` | Tokenizer, skip rules, which words are corrected and which are not, the suggestion key, language names, dictionary, async queue, rebasing errors across an edit, language detection (against a word-list backend, so no dictionary is needed), shutdown. Framework-independent |
+| `Tests/TextAreaSpellCheckTest.cpp` | The element: results reaching it, byte-offset → screen-rectangle mapping, applying a suggestion, words corrected while typing and taken back, the suggestions by keyboard. Needs a display; runs under Xvfb. `RichTextEditElementTest` and `SpreadsheetEntryWindowTest` do the same for those elements |
 | `Tests/TexterMarkdownSpellRangesTest.cpp` | UltraTexter's markdown skip scanner: what counts as code, a link target, math or front matter. No dictionary or display needed |
 
 Both skip rather than fail when no dictionary (or no display) is present.
