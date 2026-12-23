@@ -124,6 +124,7 @@ int main(int argc, char* argv[]) {
             return EXIT_FAILURE;
         }
         window->Show();
+        instance.SetScriptable(false);   // secrets are on screen here: no script of another application gets in
         instance.ListenRaise();   // a later start brings this window forward
         app.Run();
         instance.Close();         // no request reaches the window once it starts to go

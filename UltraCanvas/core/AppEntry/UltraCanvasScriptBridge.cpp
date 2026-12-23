@@ -425,9 +425,9 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
             if (code == "NotHandled" && started && Clock::now() < deadline) { std::this_thread::sleep_for(milliseconds(200)); continue; }
             if (code == "NotHandled") return TrF("{0} cannot be controlled by scripts", name);
             if (code == "Gone") return TrF("{0} is not running", name);
-            return TrF("{0} did not answer", name);
+            return TrF("No answer came from {0}", name);
         }
-        return TrF("{0} did not answer", name);
+        return TrF("No answer came from {0}", name);
     }
 };
 

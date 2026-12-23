@@ -6,19 +6,21 @@
 the Modern, Natural and Classic syntaxes, their executor, the standard library, the objects an
 application shows a script and the dictionary of them. ArtCreator is the
 first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
-A recorder writes scripts of what a person does. Not yet: scripts that reach
-another application, and a script editor all applications share.
-**Version:** 1.2.0
+A recorder writes scripts of what a person does. A script controls other
+applications, too, once their user has allowed it. Not yet: a script editor
+all applications share.
+**Version:** 1.3.0
 **Last Modified:** 2026-12-23
 
 An application describes its objects - their properties and commands, typed -
 and runs scripts on them. A script can do what the application offers and
-nothing else: there is no way from the language to files, the network, other
-programs or native code.
+nothing else: there is no way from the language to files, the network or
+native code, and to other applications only through
+[`application()`](#other-applications).
 
 - Headers: `UltraCanvas/include/UltraScript/`
 - Implementation: `UltraCanvas/core/UltraScript/`, part of the shared core
-- Test: `Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
+- Test: `Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`, `Tests/UltraScriptExchangeTest.cpp`; across applications, `Tests/UltraScriptApplicationsTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
 
 | Header | |
 |---|---|
@@ -28,6 +30,10 @@ programs or native code.
 | `UltraScriptObject.h` | `IUltraScriptable`, `UltraScriptClassOf<T>`, `UltraScriptEnvironment`, the dictionary |
 | `UltraScriptExecutor.h` | `UltraScriptExecutor`, `UltraScriptLimits` |
 | `UltraScriptRecorder.h` | `UltraScriptRecorder`: what a person does, as a script |
+| `UltraScriptApplications.h` | `UltraScriptApplications`: `application()` in a script, and what an application gives the scripts of others |
+| `UltraScriptInterface.h` | the windows, elements and menus of any application, as objects |
+| `UltraScriptExchange.h` | objects of one program in a script of another, as JSON; no transport |
+| `UltraCanvasScriptBridge.h` | the transport: UltraMessage, with the permission. Not in the core library |
 
 ## Giving an application scripts
 
@@ -130,6 +136,117 @@ In Natural and Classic only the objects a script meets decide what a word
 means - `clear selection of document` is `clearSelection()` when the document
 has that. So the writer needs the environment the script runs in, and says
 with the line when something has no words in the other syntax.
+
+## Other applications
+
+```js
+const paint = application("UltraPaint");
+paint.window().choose("Image", "Resize...");
+const dialog = paint.window("Resize Image");
+dialog.field("Width").value = 800;
+dialog.button("OK").click();
+```
+
+```applescript
+tell application "UltraPaint"
+    tell window "Resize Image"
+        set value of field "Width" to 800
+        click button "OK"
+    end tell
+end tell
+```
+
+**Every application can be controlled** that runs one copy per user
+(`ultracanvas_single_instance()` in CMake,
+[`UltraCanvasSingleInstance`](../../UltraCanvas/UltraCanvasSingleInstance.md)):
+nothing has to be written for it. A script finds in it
+
+| | |
+|---|---|
+| the application | `name`, `windows`, `window(title)`, `activate()`, `open(path)` |
+| a window | `title`, `open`, `elements`, `element(name)`, `button(name)`, `checkbox(name)`, `field(name)`, `dropdown(name)`, `slider(name)`, `showTab(title)`, `choose(menu, entry)`, `entries(menu)`, `activate()`, `close()` |
+| an element | `name`, `id`, `kind`, `value`, `on`, `choices`, `enabled`, `visible`, `bounds`, `elements`, `click()` |
+
+- Elements go by the name a screen reader says, which is their text or label,
+  or by their identifier; menu entries by their label or command id. The
+  second of each is the same in every language of the application. An icon
+  button without a text needs `SetAccessibleName()` - for blind people as
+  much as for scripts.
+- It is what a person could do: what is hidden, switched off or behind an open
+  dialog is refused, and a password can be filled in but not read. Dialogs of
+  the operating system - a file dialog - are not reached; `open(path)` opens a
+  file instead.
+- A click does its work once the script goes on, so a dialog it opens is
+  there for the next line.
+- `SetScriptable(false)` before `Listen()` keeps scripts out of an
+  application.
+
+**It asks first.** The first time, the application to be controlled asks its
+user, in a window of its own, whether the other one may. The answer *Yes* is
+kept by the message broker for that program file; *No* is not, so the next
+script asks again. ArtCreator lists what has been allowed, with a button to
+take it back (*Script > Script Permissions*), and so does
+`ultramsg permissions`.
+
+### An application that runs scripts
+
+`application()` is added to the environment, and before the script the
+applications it names are made ready: started, with the user's leave, and
+asked.
+
+```cpp
+#include "UltraScript/UltraScriptApplications.h"
+#include "UltraScript/UltraScriptExecutor.h"
+
+using namespace UltraCanvas;
+
+void RunWithOthers(const std::string& script) {
+    UltraScriptApplications::Prepare(UltraScriptApplications::NamedIn(script),
+        [](const std::string& waitingFor) { ShowLine(waitingFor); },
+        [script](const std::string& refusal) {                  // on the UI thread; at once when nothing is named
+            if (!refusal.empty()) { ShowLine(refusal); return; }
+            UltraScriptEnvironment names;                       // ... and the application's own
+            UltraScriptApplications others("Lamps");
+            others.AddTo(names);
+            UltraScriptResult result = UltraScriptExecutor(names).Execute(script);
+            others.End(result);                                 // before its own work is kept
+            if (!result.success) ShowLine(result.ErrorText());
+        });
+}
+```
+
+`Prepare` finds names written out, `application("X")`; one put together while
+the script runs works only when that application is running and has allowed it
+before. `End` tells the others whether the script succeeded, and makes it fail
+when one of them has gone meanwhile.
+
+### An application with objects of its own
+
+What its scripts find, scripts of others find too, once it says so:
+
+```cpp
+#include "UltraScript/UltraScriptApplications.h"
+
+using namespace UltraCanvas;
+
+void ServeOthers() {
+    UltraScriptApplications::SetVisitor([](UltraScriptVisit& visit) {
+        visit.names->SetGlobal("lamp", UltraScriptValue(std::shared_ptr<IUltraScriptable>(std::make_shared<LampObject>())), "The desk lamp.");
+        visit.begin = [] { return std::string(); };             // the first use of it; a reason refuses
+        visit.end = [](bool keep) { ShowLine(keep ? "kept" : "taken back"); };
+    });
+}
+```
+
+Its globals become properties of the application, its functions commands, and
+what a global called `app` can do is said of the application itself. Between
+`begin` and `end` the application does nothing else: its window waits for the
+script's next line as for one of its own, so a script is one undo step there
+too, and one that fails leaves nothing behind. For that reason its windows
+and menus cannot be used in the same script after that - before it, they can.
+
+An application that is a program without a window, or has its own way to ask,
+starts `UltraCanvasScriptBridge` itself on its UltraMessage endpoint.
 
 ## Recording what a person does
 
@@ -237,8 +354,7 @@ log "sum " & total & ", sorted " & sort(list)
 - What a function sets is its own, unless it says `global x`.
 - The language's words are the same in capitals: `If ... Then`. Names are
   not. A name that is such a word is written `|end|`.
-- `try`, `considering`, `whose` and references to other applications are not
-  part of it.
+- `try`, `considering` and `whose` are not part of it.
 
 ## Where it differs from the specification
 
@@ -252,4 +368,7 @@ log "sum " & total & ", sorted " & sort(list)
 - The recorder writes what an action came to, told by the application after
   it, instead of events caught on their way to the elements: a script of
   clicks would only fit the window it was recorded in.
+- Other applications answer `script.*` verbs about objects they have handed
+  out, not `ui.*` verbs about paths (specification §17.3 says why). Recording
+  across applications, `on message` handlers and schedules are not there.
 - Colours are written `#RRGGBB`, or `#RRGGBBAA` when they are not solid.
