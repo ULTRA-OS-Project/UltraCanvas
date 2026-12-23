@@ -912,6 +912,7 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/FontFinder/CHANGELOG.md` | FontFinder — openly licensed fonts, tried and installed from the ULTRA OS font mirror |
 | `Docs/UltraCharMap/CHANGELOG.md` | UltraCharMap — the character map: every character of any font, inserted into a text or copied |
 | `Docs/UltraToDo/CHANGELOG.md` | UltraToDo — the task list, with reminders and alarms |
+| `Docs/UltraAlbum/CHANGELOG.md` | UltraAlbum — the phone's photos and videos, by day, month and year |
 | `Docs/UOSSettings/CHANGELOG.md` | UOS-Settings — the ULTRA OS settings |
 | `Docs/UOSLocalisation/CHANGELOG.md` | UOS-Localisation — the ULTRA OS translation editor |
 | `Docs/UltraOffice/CHANGELOG.md` | UltraOffice — documents, spreadsheets and presentations |

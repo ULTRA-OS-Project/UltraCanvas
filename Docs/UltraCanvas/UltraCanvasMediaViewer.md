@@ -790,6 +790,99 @@ viewer->SetAutoReplay(true);
 viewer->onAutoReplayChanged = [](bool on) { /* keep it in the settings */ };
 ```
 
+### Swiping with a finger
+
+A finger drawn to the left turns to the next file, to the right to the
+previous one. A picture follows the finger with its neighbour beside it; let
+go about a third of the way or further, or with a flick, it slides on, else it springs
+back. There is nothing to switch on: `CanSwipe()` says whether a swipe turns
+now.
+
+- The list needs more than one file, and a picture has to be fitted: one that
+  is zoomed in is moved by the finger instead.
+- A video or a sound turns too, when the finger lets go; it does not follow it.
+- The first and the last file follow a little and spring back. (Next, Previous
+  and the arrow keys go round.)
+- The neighbours are decoded on a thread of their own once a finger has
+  touched the window - from the start on a phone - and
+  `IsNeighbourReady(step)` tells whether one is. A swipe faster than that
+  slides in an empty space, and the picture appears when it is there.
+- A finger's tap turns nothing (in the [layout for a phone](#layout-for-a-phone)
+  it hides the bars). A mouse's click on a picture still turns to the next
+  file, and a mouse's drag never swipes.
+
+An element of your own can do the same: `ScrollByTouch` is handed the finger's
+movement, and `EndScrollByTouch(vx, vy)` (`UltraCanvasUIElement`) its speed
+when it lets go; answered with true, the element settles by itself and is not
+flung on.
+
+### Layout for a phone
+
+The toolbar and the path bar are made for a mouse and a wide window.
+`SetPhoneLayout(true)` puts others in their place, every button 44 points high:
+
+- **above the picture** a Back button, what is shown in two lines, and *More
+  options* (three dots), which opens the viewer's menu: Previous, Next, the
+  slideshow, and the zoom where the file has one;
+- **under it** the information line, Details, and Unlock or Repair where the
+  file needs it.
+
+A finger's tap on the picture hides both bars, and another brings them back. A
+swipe and a double tap leave them as they are, and over a file that is no
+picture - a tap on a video pauses it - they are never left hidden. A slideshow
+started from the menu runs without them; the tap that pauses it brings them
+back.
+
+```cpp
+#include "UltraCanvasMediaViewer.h"
+using namespace UltraCanvas;
+
+auto viewer = CreateMediaViewer("Viewer", 0, 0, 360, 780);
+viewer->SetPhoneLayout(true);
+// Leaving is the host's to do; without an action there is no Back button.
+viewer->SetBackAction([] { /* show the list again */ });
+// What stands between the two buttons, for each entry of the list. Without
+// it: the file's name over its number ("2 / 40").
+viewer->SetCaptionProvider([](size_t index) {
+    return UltraCanvasMediaViewer::Caption{ "Yesterday", "16:42, photo " + std::to_string(index + 1) };
+});
+```
+
+The action runs inside the button's click, so a host that destroys the viewer
+there posts that (`UltraCanvasApplication::PostToUIThread`).
+[UltraCanvasMediaViewerWindow](UltraCanvasMediaViewerWindow.md) does all of it
+with `phoneLayout` in its options. The palette for the backdrop of transparent
+pictures, the colour adjustments and the zoom figure are left out.
+`SetTopBarsVisible` and `SetInfoBarVisible` show and hide these bars as they
+do the others, and `SetPhoneLayout(false)` brings the others back.
+
+### Files fetched when they are reached
+
+A photo library hands out its files one by one, and a cloud folder's are not
+there until they are asked for. `SetFilesOnRequest` takes the number of files
+and a function that fetches one:
+
+```cpp
+#include "UltraCanvasMediaViewer.h"
+using namespace UltraCanvas;
+
+auto viewer = CreateMediaViewer("Viewer", 0, 0, 1200, 800);
+
+// 20000 photos, the 500th first; nothing is fetched but that one and,
+// where a finger is in use, the two beside it.
+viewer->SetFilesOnRequest(20000, 499,
+    [](size_t index, std::function<void(const std::string& path)> onReady) {
+        // Now or later, on the UI thread; "" when it cannot be read.
+        onReady("/photos/" + std::to_string(index) + ".jpg");
+    });
+```
+
+The order is yours and no entry is left out. While the current file is on its
+way the ring turns and `IsLoading()` is true; one that cannot be had is said
+on the display, and the next one is a swipe away. An answer that comes after
+another list was set is dropped. `SetFilesOnRequestWhenShown` is the form for a
+window shown first.
+
 ### Auto-replay
 
 `SetAutoReplay(true)` (the repeat toggle on the toolbar) plays the whole list
@@ -834,7 +927,7 @@ an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
 FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
 where the viewer shows its own toolbar the right click opens its menu instead)
-browse, Space toggles the slideshow, F11 full screen; the widget claims the window keyboard
+(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen; the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.
 

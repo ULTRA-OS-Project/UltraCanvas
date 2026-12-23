@@ -1,0 +1,17 @@
+[Desktop Entry]
+# The freedesktop shortcut for UltraAlbum. `Icon=UltraAlbum` is resolved
+# through the icon themes; the install rules put media/appicon/UltraAlbum.png
+# and .svg into share/icons/hicolor.
+Type=Application
+Version=1.5
+Name=UltraAlbum
+GenericName=Photo Album
+Comment=Your photos and videos, by day, month and year
+Exec=UltraAlbum
+TryExec=UltraAlbum
+Icon=UltraAlbum
+Terminal=false
+StartupNotify=true
+StartupWMClass=UltraAlbum
+Categories=Graphics;Photography;Viewer;
+Keywords=photos;videos;album;gallery;pictures;

@@ -1323,6 +1323,7 @@
   "month|November": "Listopad",
   "month|October": "Říjen",
   "month|September": "Září",
+  "More options": "Další možnosti",
   "Move": "Přesunout",
   "Move \"{0}\" into \"{1}\"?": "Přesunout „{0}“ do složky „{1}“?",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {
@@ -1862,6 +1863,7 @@
   "This computer cannot start programs when you sign in.": "Tento počítač nemůže spouštět programy při přihlášení.",
   "This document has no comments.": "Tento dokument nemá žádné komentáře.",
   "This document has no named styles.": "Tento dokument nemá žádné pojmenované styly.",
+  "This file cannot be opened. It may be gone.": "Tento soubor nelze otevřít. Možná už neexistuje.",
   "This font contains no glyphs": "Toto písmo neobsahuje žádné glyfy",
   "This image carries no metadata to copy": "Tento obrázek neobsahuje žádná metadata ke zkopírování",
   "This system cannot run a proxy configuration script.": "Tento systém nemůže spustit konfigurační skript proxy.",

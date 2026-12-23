@@ -110,6 +110,15 @@
    "components": []
   },
   {
+   "id": "app.ultraalbum",
+   "name": "UltraAlbum",
+   "kind": "app",
+   "description": "Photo album",
+   "icon": "UltraAlbum",
+   "internal": false,
+   "components": []
+  },
+  {
    "id": "app.ultraauthenticator",
    "name": "UltraAuthenticator",
    "kind": "app",

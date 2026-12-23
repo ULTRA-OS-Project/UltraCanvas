@@ -1871,6 +1871,15 @@ package_if_built "UltraToDo" build_app_bundle \
     "public.app-category.productivity" \
     ""
 
+# Package UltraAlbum, the photos and videos by day, month and year
+package_if_built "UltraAlbum" build_app_bundle \
+    "UltraAlbum" \
+    "UltraAlbum" \
+    "com.cloverleaf.UltraAlbum" \
+    "media/appicon/UltraAlbum.png" \
+    "public.app-category.photography" \
+    ""
+
 # Package UltraAccount, the ULTRA OS account: sign-up, the email and phone
 # verified, the subscription, the recovery keys
 package_if_built "UltraAccount" build_app_bundle \
