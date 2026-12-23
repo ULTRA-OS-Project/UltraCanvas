@@ -11,7 +11,7 @@ formats, and does not re-decode on every frame the way an ad-hoc
 
 | Element | What it is for | Callbacks |
 |---|---|---|
-| [`UltraCanvasAlbum`](../Elements/UltraCanvasAlbum.md) | A gallery or a timed slideshow | `onItemClicked`, `onItemPressed`, `onLinkClicked`, `onItemActivated`, `onItemsReordered`, `onItemRemoved`, `onSelectionChanged` (+8 inherited) |
+| [`UltraCanvasAlbum`](../Elements/UltraCanvasAlbum.md) | A gallery or a timed slideshow | `SetItemSections`, `onThumbnailNeeded`, `onItemClicked`, `onItemPressed`, `onLinkClicked`, `onItemActivated`, `onItemsReordered`, `onItemRemoved` … (+8 inherited) |
 | [`UltraCanvasAudioPlayerElement`](../Elements/UltraCanvasAudioPlayerElement.md) | Video / audio playback | `onPlay`, `onPause`, `onStop`, `onSeek`, `onEnded`, `onFileOpened`, `onOpenCancelled` (+8 inherited) |
 | [`UltraCanvasAudioRecorderElement`](../Elements/UltraCanvasAudioRecorderElement.md) | Video / audio capture | `onRecordStarted`, `onRecordStopped`, `onBufferReady`, `onSaved`, `onSaveCancelled`, `onDiscarded`, `onPermissionChanged` (+8 inherited) |
 | [`UltraCanvasBadge`](../Elements/UltraCanvasBadge.md) | Count or status pill | `onClick` (+5 inherited) |
@@ -25,7 +25,7 @@ formats, and does not re-decode on every frame the way an ad-hoc
 | [`UltraCanvasLaTeXView`](../Elements/UltraCanvasLaTeXView.md) | A LaTeX formula (equation, matrix, ...) as an element | (+5 inherited) |
 | [`UltraCanvasLabel`](../Elements/UltraCanvasLabel.md) | Static text - selectable and copyable with `SetSelectable`, or across many labels with one `UltraCanvasTextSelection` | `onClick`, `onLinkActivated`, `onLinkHovered`, `onHoverEnter`, `onHoverLeave`, `onTextChanged` (+5 inherited) |
 | [`UltraCanvasLevelMeter`](../Elements/UltraCanvasLevelMeter.md) | Audio waveform, input level | (+5 inherited) |
-| [`UltraCanvasMediaViewer`](../Elements/UltraCanvasMediaViewer.md) | Any media file — image, video, audio, PDF, text, spreadsheet, eBook, font | `onCurrentFileChanged`, `onAutoReplayChanged`, `onFullScreenChanged`, `onTransparentBackgroundChanged`, `SetSettingsAction` (+8 inherited) |
+| [`UltraCanvasMediaViewer`](../Elements/UltraCanvasMediaViewer.md) | Any media file — image, video, audio, PDF, text, spreadsheet, eBook, font | `onCurrentFileChanged`, `onAutoReplayChanged`, `onFullScreenChanged`, `onTransparentBackgroundChanged`, `SetBackAction`, `SetSettingsAction` (+8 inherited) |
 | [`UltraCanvasPaintSurface`](../Elements/UltraCanvasPaintSurface.md) | **Edit** a bitmap: layers, selection, brushes, zoom / pan with pixel grid (the model is `UCRasterDocument`, the brushes `UltraCanvasBrushEngine.h`) | `onToolPress`, `onToolDrag`, `onToolRelease`, `onToolHover`, `onToolDoubleClick`, `onToolKey`, `onDrawOverlay`, `onViewChanged` … (+5 inherited) |
 | [`UltraCanvasPresenterView`](../Elements/UltraCanvasPresenterView.md) | The **presenter's screen** beside a show: the slide shown and the next, the speaker notes, the time with pause and reset, "Slide N of M", buttons that drive the player; `StartSlideShow` opens both on two monitors | `SetClock` (+8 inherited) |
 | [`UltraCanvasSTLElement`](../Elements/UltraCanvasSTLElement.md) | A 3D mesh from an `.stl` file — shaded, orbited with the mouse (with or without GL) | `onLoadError`, `onLoadComplete` (+5 inherited) |

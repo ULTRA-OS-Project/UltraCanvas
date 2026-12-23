@@ -52,6 +52,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onAutoReplayChanged` | `std::function<void(bool on)> onAutoReplayChanged` | The toggle was flipped (by the user or SetAutoReplay) - for a host that keeps the choice in its settings. |
 | `onFullScreenChanged` | `std::function<void(bool on)> onFullScreenChanged` | Full screen began or ended (by the user or SetFullScreen). |
 | `onTransparentBackgroundChanged` | `std::function<void(TransparentImageBackground, const Color&)> onTransparentBackgroundChanged` | Fired whenever the backdrop changes through the strip, so a host can remember the choice (the UltraFiler saves it to its settings). |
+| `SetBackAction()` | `void SetBackAction(std::function<void()> action)` | What the header's Back button does - leaving the viewer is the host's to do, so without one there is no button. It runs inside the button's click: a host that destroys the viewer posts that (PostToUIThread). UltraCanvasMediaViewerWindow closes its window. |
 | `SetSettingsAction()` | `void SetSettingsAction(std::function<void()> action, const std::string& tooltip = "Settings")` | A gear at the right end of the info bar, beside Details, that runs `action` - the host's settings (UltraViewer's: how long before the passwords are forgotten). Hidden while no action is set; an empty one hides it again. |
 
 **Inherited callbacks:**
@@ -68,11 +69,13 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetFiles` | `void SetFiles(const std::vector<std::string>& files, size_t startIndex = 0)` | Show an explicit list of files (directories in the list are expanded). |
 | `ShowOpenDialog` | `void ShowOpenDialog()` | Native open dialog (multi-select) through UltraCanvasFileLoader. Picking a single file browses its folder (OpenFile); picking several sets them as the playlist (SetFiles). |
 | `SetFilesWhenShown` | `void SetFilesWhenShown(const std::vector<std::string>& files, size_t startIndex = 0)` |  |
+| `SetFilesOnRequest` | `void SetFilesOnRequest(size_t count, size_t startIndex, FileRequest request, const std::string& startPath = "")` |  |
+| `SetFilesOnRequestWhenShown` | `void SetFilesOnRequestWhenShown(size_t count, size_t startIndex, FileRequest request, const std::string& startPath)` | The same for a host that shows its window first (OpenFileWhenShown). |
 | `SetSlideshowIntervalSeconds` | `void SetSlideshowIntervalSeconds(double sec)` |  |
 | `SetAutoReplay` | `void SetAutoReplay(bool on)` | Play the whole list and start it again at the front (the repeat toggle on the toolbar). On: a video or a sound that ends moves on to the next entry by itself - slideshow or not - and the entry after the last is the first, so the list plays round for as long as it is left (a list of one replays that file). The … |
 | `SetPresentationOutline` | `void SetPresentationOutline(bool outline)` | A deck (.pptx, .odp ...) is shown as its slides, drawn as pages in the document view - zoom, the thumbnail strip, the page keys, search - its speaker notes on the info bar. With the outline chosen it is shown as the outline of its slides in the text view instead (the O key toggles). Builds without the PDF view always … |
 | `SetFullScreen` | `void SetFullScreen(bool on)` | The file on show alone on the whole screen: the window goes full screen and the bars above and below the picture are put aside. The toolbar's full-screen button, F11 and Display &gt; Full screen in the context menu (a right-click on the picture) toggle it; Escape ends it and restores the window as it was. Works for every … |
-| `ShowContextMenu` | `void ShowContextMenu(const Point2Di& windowPoint)` | A right-click on the picture (or the player, the drawing, the model...) opens the viewer's menu: Previous, Next, the slideshow, and Display with Full screen and the zoom. The document view, the spreadsheet and the text views keep the menus of their own. Public so a host and a test can open it at a point in the window. |
+| `ShowContextMenu` | `void ShowContextMenu(const Point2Di& windowPoint)` | A right-click on the picture (or the player, the drawing, the model...) opens the viewer's menu: Previous, Next, the slideshow, and Display with Full screen and the zoom - in the phone layout one list of rows for a finger, without Full screen: a tap does that. The document view, the spreadsheet and the text views keep … |
 | `SetTransition` | `void SetTransition(MediaTransition t)` |  |
 | `SetVideoPreviewMode` | `void SetVideoPreviewMode(VideoPreviewMode mode)` | Selects what happens when a video file is shown (see VideoPreviewMode). Changing the mode also applies it to a currently shown video: Autoplay resumes playback with sound, PreviewClip restarts the muted clip and Still pauses. |
 | `SetVideoPreviewClipSeconds` | `void SetVideoPreviewClipSeconds(float seconds)` | Length of the muted PreviewClip playback (default 5 s, like the UltraCanvasAlbum hover preview). |
@@ -86,6 +89,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetModelViewPose` | `bool SetModelViewPose(const ModelViewPose& pose)` |  |
 | `SetTopBarsVisible` | `void SetTopBarsVisible(bool visible)` | Show/hide everything above the display surface: the folder breadcrumb, the toolbar and the adjustments panel. Hosts that embed the viewer as a plain preview pane (e.g. the UltraFiler preview) turn them off and provide their own navigation. Default: visible. |
 | `SetInfoBarVisible` | `void SetInfoBarVisible(bool visible)` | Show/hide the info bar under the display surface (file name, size, zoom, the Details button). A host that wants nothing but the picture - UltraClipboard's classic hover preview - turns it off. Default: visible. |
+| `SetPhoneLayout` | `void SetPhoneLayout(bool on)` | For a window the size of a phone, worked with a finger: in place of the path bar and the toolbar a header with a Back button, what is shown (two lines, see SetCaptionProvider) and a "more" button - the viewer's menu - and under the picture the information line with Details, every button 44 points high. A finger's tap … |
+| `SetCaptionProvider` | `void SetCaptionProvider(CaptionProvider provider)` |  |
+| `SetPhoneBarsHidden` | `void SetPhoneBarsHidden(bool hidden)` | The phone layout's bars, put aside by a tap or this. |
 | `SetRememberPasswords` | `void SetRememberPasswords(bool remember)` |  |
 | `SetForgetPasswordsAfterIdle` | `void SetForgetPasswordsAfterIdle(std::chrono::seconds idle)` |  |
 | `SetGrabFocusOnAttach` | `void SetGrabFocusOnAttach(bool grab)` | Whether the widget takes the keyboard focus when it is added to a window (default true). Turn it off when the host wants to place the initial focus itself. |
@@ -96,11 +102,13 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
-| `IsLoading` | `bool IsLoading() const` | True from one of those until its file is opened; the path it shows. |
+| `IsLoading` | `bool IsLoading() const` | True from one of the WhenShown calls until its file is opened, and while the current file is being fetched; the path it shows, if known. |
 | `GetLoadingPath` | `const std::string& GetLoadingPath() const` |  |
 | `GetCount` | `size_t GetCount() const` |  |
 | `GetCurrentIndex` | `size_t GetCurrentIndex() const` |  |
 | `GetCurrentPath` | `std::string GetCurrentPath() const` |  |
+| `CanSwipe` | `bool CanSwipe() const` | Whether a finger's swipe turns to another file now: there is more than one, and what is on show is a picture that fits, a video or a sound. |
+| `IsNeighbourReady` | `bool IsNeighbourReady(int step) const` | Whether the file `step` away (-1, 1) is decoded and ready to slide in. |
 | `IsSlideshowPlaying` | `bool IsSlideshowPlaying() const` |  |
 | `GetSlideshowIntervalSeconds` | `double GetSlideshowIntervalSeconds() const` |  |
 | `GetAutoReplay` | `bool GetAutoReplay() const` |  |
@@ -126,6 +134,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetModelMesh` | `const Mesh3D* GetModelMesh() const` | The mesh on show, so a host can rasterize it without reading the file a second time. Null when the current file is not a 3D model. |
 | `GetTopBarsVisible` | `bool GetTopBarsVisible() const` |  |
 | `GetInfoBarVisible` | `bool GetInfoBarVisible() const` |  |
+| `IsPhoneLayout` | `bool IsPhoneLayout() const` |  |
 | `GetAvailableTools` | `MediaViewerTools GetAvailableTools() const` | Which view / edit tools apply to what is on show (see MediaViewerTools), decided on every load. The toolbar shows only these groups, and the adjustments panel folds away while colour does not apply (it comes back with the next bitmap if its toggle is still on). A host with its own controls can ask the same question. … |
 | `IsLocked` | `bool IsLocked() const` | A password-protected file the viewer can open with its password - a layered *.ucd image (UCD 2.2) or a PDF - first shows what it can without it: the *.ucd's thumbnail (nothing when it is private), a note for the PDF. An Unlock button comes up in the info bar and the toolbar (Enter does the same), and the Details say … |
 | `CanRepairShownVideo` | `bool CanRepairShownVideo()` | Whether the shown file is a video Repair can work on. |
@@ -133,6 +142,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetForgetPasswordsAfterIdle` | `std::chrono::seconds GetForgetPasswordsAfterIdle() const` |  |
 | `IsUnlocked` | `bool IsUnlocked() const` | The shown file is password-protected and showing whole: opened with its password, typed or kept. The info bar says "unlocked" beside its kind, and the Details say so. |
 | `GetGrabFocusOnAttach` | `bool GetGrabFocusOnAttach() const` |  |
+| `CanScrollByTouch` | `bool CanScrollByTouch(int dx, int dy) const override` | A finger's swipe to the next or the previous file (CanSwipe). |
 | `IsSupportedMedia` | `static bool IsSupportedMedia(const std::string& path)` | Whether a path is a media file this viewer can display. |
 | `IsHtmlFile` | `static bool IsHtmlFile(const std::string& path)` | Whether a file the viewer shows as Text is a page it renders rather than its source: .html / .htm / .xhtml / .xht / .shtml, and an .xml whose content is XHTML (an &lt;html&gt; root or the XHTML DOCTYPE - the start of the file is read for that). Other XML stays source text. |
 | `IsMailMessageFile` | `static bool IsMailMessageFile(const std::string& path)` | An e-mail message (.eml, Apple Mail's .emlx, an Outlook .msg) shown as the message - header, body rendered, attachments listed with Open and Save - in the same page view. A .msg must be a compound file (another program's .msg is text). An .eml / .emlx needs UltraNet's MIME reader (ULTRACANVAS_HAS_NET); without it they … |
@@ -165,6 +175,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ZoomIn` | `void ZoomIn()` | One step in, one step out, and back to the fit - what the toolbar's zoom buttons and the + / - / 0 keys do, on whichever view is showing: the image surface, the PDF view (a PDF, a word-processing document, a deck's slides), the drawing view, or an e-book's text scale. For a host that hides the toolbar and keeps the … |
 | `ZoomOut` | `void ZoomOut()` |  |
 | `ZoomToFit` | `void ZoomToFit()` |  |
+| `ArePhoneBarsHidden` | `bool ArePhoneBarsHidden() const` |  |
 | `RepairVideo` | `void RepairVideo()` | A damaged MP4 / MOV (VideoFileInfo::damage) says what is wrong in the Details - a File structure section - and on the info bar. Where the damage leaves something to repair (UltraCanvasFileLoader:: CanRepairVideoFile: an index out of reach, or one that is there with a rewrapper registered - VideoFX's), a Repair button … |
 | `Print` | `void Print()` | Print... on the toolbar (Ctrl+P while the viewer shows its toolbar): the OS print dialog, then the printer it names. A picture prints as it is shown - its adjustments, turn and mirror applied, as Save writes it - and a drawing as vectors, each on the page that fits it: the paper chosen, turned to the picture, the … |
 | `Unlock` | `void Unlock()` | Asks for the password in a dialog over the viewer's window - again when it is not right - and shows the file whole once it is. |
@@ -174,6 +185,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `FocusForKeyboard` | `bool FocusForKeyboard()` | Give the widget the window keyboard focus, so the browsing keys work without clicking into it first. |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
+| `EndScrollByTouch` | `bool EndScrollByTouch(float vx, float vy) override` |  |
+| `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` | Lays the children out, then fits the Details panel over the active view (and the loading ring over the middle of the display). |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` | Draws the children; the first frame drawn while a file is loading (OpenFileWhenShown) sends it on its way. |
 | `ClassifyFile` | `static MediaKind ClassifyFile(const std::string& path)` | Which view a file opens in, from its name alone - nothing is read. An unknown extension answers Image (what the viewer tries last), so ask IsSupportedMedia first when that matters. A host uses it to decide what is worth fetching before it can be shown: UltraFiler downloads a picture, a vector drawing or a 3D model … |
@@ -283,6 +297,15 @@ How the viewer behaves when a video file becomes the shown item.
 | `PreviewClip` | play the first few seconds muted, then pause |
 | `Still` | (the UltraCanvasAlbum hover-preview style) show the prerolled first frame, paused |
 
+### struct `Caption`
+
+What the header says of entry `index` of the list: a photo's day, say, over its time and place. Without a provider the file's name over its number. Asked again for each file shown, also while it is fetched.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `title` | `std::string title` |  |
+| `detail` | `std::string detail` | the second line; "" leaves it out |
+
 ### enum `MediaLock`
 
 The shown file is password-protected and not unlocked: which kind, so Unlock knows how to open it (see IsLocked()).
@@ -294,6 +317,16 @@ The shown file is password-protected and not unlocked: which kind, so Unlock kno
 | `PDF` |  |
 | `Presentation` |  |
 | `WordDocument` |  |
+
+### struct `Neighbour`
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `index` | `size_t index = 0` |  |
+| `path` | `std::string path` |  |
+| `bounds` | `Size2Df bounds` | the surface it was fitted to |
+| `image` | `std::shared_ptr<UCImage> image` |  |
+| `pixmap` | `std::shared_ptr<UCPixmap> pixmap` |  |
 
 ---
 

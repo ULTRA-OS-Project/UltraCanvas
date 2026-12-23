@@ -19,11 +19,11 @@ Self-rendered like the slideshow: tiles, captions, badges and action icons are a
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasAlbumExamples](../../UltraCanvas/UltraCanvasAlbumExamples.md)
+- [UltraCanvasPhotoLibrary](../../UltraCanvas/UltraCanvasPhotoLibrary.md)
 - [UltraCanvasFilerWidget](../../UltraCanvas/UltraCanvasFilerWidget.md)
 - [UltraCanvasImageFileWatch](../../UltraCanvas/UltraCanvasImageFileWatch.md)
 - [UltraCanvasSlideEdit](../../UltraCanvas/UltraCanvasSlideEdit.md)
 - [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
-- [UltraCanvasVideo](../../UltraCanvas/UltraCanvasVideo.md)
 
 ## Creating it
 
@@ -50,6 +50,8 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 
 | Callback | Signature | When it fires |
 |---|---|---|
+| `SetItemSections()` | `void SetItemSections(const std::function<AlbumSection(const AlbumItem&)>& sectionOf)` | Groups the items anew (days, months, years) without replacing them: `sectionOf` is asked once for each, and what is selected stays so. The item at the top of the view stays there. |
+| `onThumbnailNeeded` | `std::function<void(size_t)> onThumbnailNeeded` | For a library too large to make every thumbnail beforehand. While it is set, an item without a thumbnailPath - or with one that can no longer be read - draws as a quiet empty tile, never from its own full-size file, and its index is handed over here: the ones in view, then those within a view's height above and below. … |
 | `onItemClicked` | `std::function<void(size_t)> onItemClicked` | single click / tap |
 | `onItemPressed` | `std::function<void(size_t)> onItemPressed` | The left button pressed on a tile, before anything is decided: an app that carries the tile's drag itself arms it here and, once its drag starts, calls ReleaseDrag() so the album's own reorder (edit modes) does not follow the same press. |
 | `onLinkClicked` | `std::function<void(size_t)> onLinkClicked` | subtitle link row clicked |
@@ -57,6 +59,9 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onItemsReordered` | `std::function<void(size_t, size_t)> onItemsReordered` | (from, to) — edit modes |
 | `onItemRemoved` | `std::function<void(size_t)> onItemRemoved` | after RemoveItem |
 | `onSelectionChanged` | `std::function<void(const std::vector<size_t>&)> onSelectionChanged` | _Selection changed_ |
+| `onSelectingChanged` | `std::function<void(bool)> onSelectingChanged` | the selecting state began / ended |
+| `fastScrollLabel` | `std::function<std::string(size_t)> fastScrollLabel` | What the fast-scroll handle's label reads for the item at the top of the view ("December 2026"); asked while the handle is dragged. |
+| `onItemsPerRowPinched` | `std::function<void(int)> onItemsPerRowPinched` | A pinch changed the items per row to this many (config.pinchItemsPerRow); SetItemsPerRow, the app's own change, does not call it. |
 
 **Inherited callbacks:**
 
@@ -81,6 +86,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetItems` | `void SetItems(const std::vector<AlbumItem>& items)` |  |
 | `ClearItems` | `void ClearItems()` |  |
 | `RemoveItem` | `bool RemoveItem(size_t index)` |  |
+| `SetItemThumbnail` | `void SetItemThumbnail(size_t index, const std::string& path)` | The thumbnail asked for by onThumbnailNeeded is there: the tile draws `path` from now on. The layout stays as it is, so set the item's aspectRatio beforehand for a layout that follows it. |
 | `AddAction` | `void AddAction(const AlbumAction& action)` |  |
 | `ClearActions` | `void ClearActions()` |  |
 | `ClearSelection` | `void ClearSelection()` |  |
@@ -98,6 +104,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetActions` | `const std::vector<AlbumAction>& GetActions() const` |  |
 | `GetSelectedIndices` | `const std::vector<size_t>& GetSelectedIndices() const` |  |
 | `IsSelected` | `bool IsSelected(size_t index) const` |  |
+| `IsSelecting` | `bool IsSelecting() const` |  |
 | `CanScrollByTouch` | `bool CanScrollByTouch(int dx, int dy) const override` | The album keeps its own scroll position, so it answers the application's finger-drag scrolling itself: a drag along its scrolling axis (down for the grids, across for the Filmstrip) moves the content with the finger, and a fast release flings it on. A drag that starts on the album's scrollbar is the bar's, and in the … |
 | `GetScrollPosition` | `Point2Di GetScrollPosition() const` | How far the content is scrolled, in pixels: x for the Filmstrip, y for the other layouts. |
 
@@ -106,6 +113,9 @@ Everything that configures the element: appearance, behaviour and content.
 | Member | Signature | Notes |
 |---|---|---|
 | `MoveItem` | `bool MoveItem(size_t from, size_t to)` |  |
+| `SelectAll` | `void SelectAll()` |  |
+| `BeginSelecting` | `void BeginSelecting()` | The selecting state of a phone's gallery: every tile shows a check mark, and a tap selects or deselects instead of clicking. Begun by the app (a Select button) or by a hold (config.holdToSelect); it lasts until EndSelecting, which clears the selection. |
+| `EndSelecting` | `void EndSelecting()` |  |
 | `ReleaseDrag` | `void ReleaseDrag()` | The owner carries the pressed tile itself (its drag, armed from onItemPressed, has started): the press is forgotten, so no click and no reorder follows it. |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
@@ -224,10 +234,23 @@ The translucent backing drawn behind each kebab / action glyph.
 | `link` | `std::string link` | optional link target for the subtitle row; when |
 | `linkIconPath` | `std::string linkIconPath` | set, the subtitle is drawn as a clickable link and onLinkClicked fires instead of a tile click optional icon drawn before the link text (e.g. |
 | `id` | `std::string id` | a YouTube badge); only used when `link` is set optional stable id passed back to callbacks |
+| `section` | `std::string section` | Items next to each other with the same `section` stand together under a header that reads it ("Sunday 14 December"); empty = no header. sectionDetail is the header's quieter text at the right end (a place), taken from the section's first item. Not in the Mosaic and Filmstrip layouts. See also SetItemSections. |
+| `sectionDetail` | `std::string sectionDetail` |  |
 | `mediaType` | `AlbumMediaType mediaType = AlbumMediaType::Photo` |  |
+| `badgeText` | `std::string badgeText` | A short text on the tile's lower right corner, in place of the media badge: a video's length ("0:24"). |
+| `favourite` | `bool favourite = false` | A heart on the tile's lower left corner. |
 | `focusPoint` | `Point2Df focusPoint{0.5f, 0.5f}` | Focus point (0..1) used when the image is cropped / zoomed. (0,0) keeps the top-left, (0.5,0.5) centers, (1,1) keeps the bottom-right. |
 | `aspectRatio` | `double aspectRatio = 0.0` | Known aspect ratio (width / height). 0 = derive from the bitmap; used by Justified / Masonry so the layout can run without decoding every image. |
 | `featured` | `bool featured = false` | Promote this item in the Mosaic layout (spans a 2x2 block). The first featured item wins; if none is flagged, item 0 is treated as featured. |
+
+### struct `AlbumSection`
+
+The section an item belongs to (SetItemSections).
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `title` | `std::string title` |  |
+| `detail` | `std::string detail` |  |
 
 ### struct `AlbumAction`
 
@@ -255,6 +278,9 @@ Rendered as an overlay icon button and/or a context-menu row depending on config
 | `targetImageWidth` | `int targetImageWidth = 220` | used when sizingMode == ImageSize (px) |
 | `targetImageHeight` | `int targetImageHeight= 165` | target cell height for fixed-aspect grids |
 | `targetRowHeight` | `int targetRowHeight = 200` | Justified row height / Filmstrip height (px) |
+| `pinchItemsPerRow` | `bool pinchItemsPerRow = false` | Two fingers pinched on a touch screen change the items per row: apart for fewer, larger tiles, together for more, smaller ones, within these limits. For the layouts built from columns (Uniform Grid, Cards, Masonry, Mosaic); in the ImageSize mode a pinch goes on from the columns that size gives, and sets ItemsPerRow. … |
+| `pinchMinItemsPerRow` | `int pinchMinItemsPerRow = 3` |  |
+| `pinchMaxItemsPerRow` | `int pinchMaxItemsPerRow = 7` |  |
 | `gap` | `int gap = 8` | spacing between tiles (px) |
 | `outerPadding` | `int outerPadding = 12` | padding around the whole album (px) |
 | `imageDisplay` | `AlbumImageDisplay imageDisplay = AlbumImageDisplay::Crop` |  |
@@ -289,6 +315,14 @@ Rendered as an overlay icon button and/or a context-menu row depending on config
 | `badgeIconColor` | `Color badgeIconColor = Color(255, 255, 255, 255)` |  |
 | `allowSelection` | `bool allowSelection = false` |  |
 | `selectionColor` | `Color selectionColor = Color(0, 122, 224, 255)` |  |
+| `holdToSelect` | `bool holdToSelect = false` | A finger resting on a tile selects it and starts the selecting state (BeginSelecting) in every mode, and dragged on from there selects every tile between - in place of the item menu a hold opens otherwise. Opt-in. |
+| `sectionHeaderHeight` | `int sectionHeaderHeight = 40` | px |
+| `sectionFontSize` | `float sectionFontSize = 15.0f` | title; the detail is two points smaller |
+| `sectionInset` | `int sectionInset = 4` | px from the tiles' edges to the texts |
+| `sectionSpacing` | `int sectionSpacing = 8` | px between a section and the next header |
+| `stickySectionHeaders` | `bool stickySectionHeaders = true` | the current one stays at the top while scrolling |
+| `fastScrollHandle` | `bool fastScrollHandle = false` | In place of the thin scrollbar, a handle a finger can take hold of (the layouts that scroll down). It shows while the album scrolls and for fastScrollHideMs after (0 = always), and while it is dragged a label beside it says where: what fastScrollLabel answers, or the section's title. Opt-in. |
+| `fastScrollHideMs` | `int fastScrollHideMs = 1500` |  |
 | `hoverScrim` | `bool hoverScrim = true` | darken a tile slightly on hover |
 | `hoverZoom` | `bool hoverZoom = false` | subtle image zoom on hover (Crop/Zoom) |
 | `videoHoverPreview` | `bool videoHoverPreview = false` | While the cursor rests on a Video tile, play a short muted preview of the clip in place of its static thumbnail (YouTube / file-browser style). Playback starts after a dwell delay so a cursor merely crossing the grid never spins up a decoder, and stops by itself after hoverPreviewDurationSec (reverting to the … |
@@ -314,6 +348,15 @@ Computed tile geometry (in content space — before scroll offset).
 | `rect` | `Rect2Di rect` | the whole tile (image + caption-below strip) |
 | `imageRect` | `Rect2Di imageRect` | image sub-region of the tile |
 | `itemIndex` | `size_t itemIndex` |  |
+
+### struct `SectionLayout`
+
+The headers, from top to bottom; empty when no item has a section.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `header` | `Rect2Di header` | content space; no height for untitled items |
+| `firstItem` | `size_t firstItem` |  |
 
 ### enum `PosterState`
 
@@ -373,6 +416,8 @@ Scrollbar geometry (vertical for the scrolling layouts, horizontal for the films
 | `thumb` | `Rect2Di thumb` | draggable thumb |
 | `travel` | `int travel = 0` | pixels the thumb can move |
 | `maxScroll` | `int maxScroll = 0` |  |
+| `handle` | `bool handle = false` | the finger-sized handle, not the thin bar |
+| `shown` | `bool shown = true` | the handle hides while nothing scrolls |
 
 ---
 

@@ -865,7 +865,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`cmake/UltraCanvasSingleInstance.cmake`) compiles
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
-  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
+  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, UltraAlbum, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
@@ -1903,6 +1903,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `CMakeLists.txt`. UltraFiler carries devices as remote drives
   (`UltraFilerDeviceProvider.h`). See
   `Docs/UltraCanvas/UltraCanvasPortableDevices.md`.
+
+- **UltraCanvasPhotoLibrary** (`UltraCanvasPhotoLibrary.h`) — the photos and
+  videos of the device, read only, behind the platform's permission: `Open`,
+  `GetAccess` / `RequestAccess` / `OpenAccessSettings` (`PhotoLibraryAccess`:
+  NotAsked, Denied, Blocked, Limited - Android 14's chosen photos - , Full),
+  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `onChanged`;
+  every call and answer on the UI thread. Backends: Android's MediaStore
+  (`OS/Android/UltraCanvasAndroidPhotoLibrary.cpp` with `PhotoLibrary.java`);
+  the Pictures and Videos folders on desktops
+  (`core/UltraCanvasPhotoLibrary.cpp`); none yet on iOS and in the browser.
+  Used by UltraAlbum. See `Docs/UltraCanvas/UltraCanvasPhotoLibrary.md`.
 
 - **UltraCanvasSessionLock** (`UltraCanvasSessionLock.h`) — a call when the
   desktop session locks and when it unlocks, so a program forgets what should
@@ -7422,6 +7433,24 @@ description and attached files, the most urgent first.
 **Built on:** UltraMessage (notifications), FileLoader (the file dialogs).
 **Version:** 0.1.0 (2026-11-17).
 
+### UltraAlbum
+
+**Purpose:** the photos and videos of a phone in one grid, by day, month and
+year. A phone's application first: Android now, iOS to follow.
+
+**Capabilities:**
+- Reads the phone's gallery after the permission prompt, all of it or the
+  photos the user chose (Android 14), and follows its changes.
+- Date headers that stay in sight, a scroll handle naming the month, a pinch
+  for the number of columns, hold and drag to select.
+- Thumbnails made on demand and kept in a cache of up to 500 MB; no internet
+  permission.
+- On a computer it reads the Pictures and Videos folders.
+
+**Built on:** UltraCanvasPhotoLibrary, UltraCanvasAlbum,
+UltraCanvasMediaViewer.
+**Version:** 0.1.0 (2026-12-22).
+
 ### UltraCleaner
 
 **Purpose:** finds and removes the leftovers macOS, Windows and Linux leave
@@ -11843,8 +11872,10 @@ FILE: Docs/UltraCanvas/UltraCanvasAlbumExamples.md
   - [Construction & Factory](#construction--factory)
   - [Items](#items)
   - [Automatic video poster frames](#automatic-video-poster-frames)
+  - [Thumbnails on demand](#thumbnails-on-demand)
   - [Pictures saved over](#pictures-saved-over)
   - [Configuration](#configuration)
+  - [Section headers](#section-headers)
   - [Image fit](#image-fit)
   - [Hover video preview](#hover-video-preview)
   - [Hover animation preview (GIF / animated WebP)](#hover-animation-preview-gif--animated-webp)
@@ -11868,7 +11899,7 @@ Like the slideshow it paints all tiles, captions, badges and action buttons
 directly in `Render()` — there are no child UI elements — so a large album stays
 cheap and the whole look can be swapped by a single enum.
 
-**Version:** 1.14.0
+**Version:** 1.17.0
 **Header:** `include/UltraCanvasAlbum.h`
 **Source:** `core/UltraCanvasAlbum.cpp`
 **Namespace:** `UltraCanvas`
@@ -11878,6 +11909,8 @@ cheap and the whole look can be swapped by a single enum.
 
 - **Six layout designs** — Uniform Grid, Justified, Masonry, Mosaic, Filmstrip, Cards
 - **Mixed media** — photo / video / music items with type badges and cover/poster thumbnails
+- **Thumbnails on demand** — the app is asked for the thumbnails of the tiles in view, for libraries of thousands of photos (`onThumbnailNeeded`)
+- **Length and favourite marks** — a short text at a tile's lower right (`badgeText`), a heart at its lower left (`favourite`)
 - **Automatic video poster frames** — a Video item with no cover has one extracted from the clip itself in the background and cached in memory (`videoPosterFrames`), so nothing has to be written next to read-only media
 - **Three viewer modes** — `Display` (visitor), `UserEdit` (owner), `Admin`
 - **Sizing by items-per-row OR by target image size**
@@ -11886,6 +11919,8 @@ cheap and the whole look can be swapped by a single enum.
 - **Captions** — below the image, overlaid on a scrim, or hidden
 - **Appearance** — background colour, item background, border + border colour, corner radius, drop shadow
 - **Selection + drag-to-reorder** in edit / admin modes
+- **Section headers** — items grouped by day, month, year or anything else, the current header pinned at the top while scrolling
+- **For phones** — pinch for more or fewer columns, a finger-sized fast-scroll handle with a label, hold and drag to select
 - **Manual scrolling** — vertical for grid layouts, horizontal for the filmstrip
 - **Hover previews** — optional inline playback while a tile is hovered: a muted video preview on Video tiles (`videoHoverPreview`) and animated GIF / WebP playback on image tiles (`animationHoverPreview`)
 
@@ -11945,6 +11980,10 @@ struct AlbumItem {
     Point2Df focusPoint{0.5f, 0.5f};   // 0..1 crop / zoom focus
     double   aspectRatio = 0.0;        // 0 = derive from bitmap
     bool     featured = false;         // promoted in the Mosaic layout
+    std::string section;               // the header the item stands under (see Section headers)
+    std::string sectionDetail;         // the header's quieter text at the right end
+    std::string badgeText;             // on the picture's lower right, in place of the type badge ("0:24")
+    bool     favourite = false;        // a small heart on the picture's lower left
 };
 
 AlbumItem photo;
@@ -12004,6 +12043,34 @@ How it behaves:
 behind this and can be called directly when an app *does* want to keep poster
 files on disk — see its own docs.
 
+### Thumbnails on demand
+
+A phone's library is thousands of photos of several megabytes each: neither
+their thumbnails nor their files can be there when the album opens. With
+`onThumbnailNeeded` set, the album asks for them as they come into view and
+never decodes a photo's own file or a video's frame for a tile:
+
+```cpp
+album->onThumbnailNeeded = [&](size_t index) { wanted.push_back(index); };
+
+// Later, on the UI thread, when the picture for item 7 has been made:
+album->SetItemThumbnail(7, "/path/to/cache/7.jpg");
+```
+
+- It is called **while the album paints**, for each visible tile without a
+  readable thumbnail, first to last, then for the tiles of one view's height
+  above and below. Note the index and do the work after the paint
+  (`PostToUIThread`); change nothing on the album from inside it.
+- It is called again at every paint until the thumbnail is there, so what is
+  asked for last is what is in view now: replace the waiting list rather
+  than adding to it.
+- A tile that waits is an empty tile, with its badge, not the placeholder.
+- `SetItemThumbnail` changes one item in place: the scroll position, the
+  selection and the layout stay. An index that is not there is ignored.
+
+`Apps/UltraAlbum` does this with
+[`UltraCanvasPhotoLibrary`](UltraCanvasPhotoLibrary.md) and a cache on disk.
+
 ### Pictures saved over
 
 A photo edited and saved over while the album shows it is drawn as it is now,
@@ -12024,6 +12091,14 @@ cfg.mode          = AlbumMode::Display;
 cfg.sizingMode    = AlbumSizingMode::ItemsPerRow;  // or ImageSize
 cfg.itemsPerRow   = 4;
 cfg.targetImageWidth = 220;   // used when sizingMode == ImageSize
+cfg.pinchItemsPerRow    = true;   // two fingers change itemsPerRow (default off) ...
+cfg.pinchMinItemsPerRow = 3;      // ... between these two
+cfg.pinchMaxItemsPerRow = 7;
+cfg.holdToSelect     = true;      // a finger's hold on a tile starts selecting (default off)
+cfg.fastScrollHandle = true;      // a handle a finger can drag, not the thin bar (default off)
+cfg.fastScrollHideMs = 1500;      // it hides this long after a scroll; 0 = always there
+cfg.sectionHeaderHeight  = 40;    // px; the texts are sectionFontSize points
+cfg.stickySectionHeaders = true;  // the current header stays at the top (default)
 cfg.targetRowHeight  = 200;   // Justified row height / Filmstrip height
 cfg.gap           = 10;
 cfg.imageDisplay  = AlbumImageDisplay::Crop;        // Crop | Zoom | Stretch | Fit
@@ -12053,6 +12128,34 @@ album->SetConfig(cfg);
 
 Convenience setters: `SetLayout`, `SetMode`, `SetImageDisplay`,
 `SetActionDisplay`, `SetItemsPerRow`, `SetTargetImageSize`.
+
+### Section headers
+
+Items next to each other with the same `section` stand together under a header
+that reads it, with `sectionDetail` (a place, a count) at the right end where
+there is room for both. While its items scroll by, the header stays at the top
+and the next one pushes it out (`stickySectionHeaders`); a tap on a header
+clicks nothing. An item without a section gets no header. Section headers work
+in the Uniform Grid, Cards, Justified and Masonry layouts; Mosaic and Filmstrip
+leave them out.
+
+The album compares the texts and does not sort: hand the items over in order.
+`SetItemSections` groups what is already there anew - days to months, say -
+and keeps the item at the top of the view, and the selection, where they are:
+
+```cpp
+// the app knows each photo's date by its id
+std::function<std::string(const std::string&)> monthOf = [](const std::string& id) {
+    return id < "2026-12" ? std::string("November 2026") : std::string("December 2026");
+};
+album->SetItemSections([monthOf](const AlbumItem& item) {
+    return AlbumSection{monthOf(item.id), ""};
+});
+```
+
+An item the user drags to another section (edit modes) keeps its own `section`
+and splits that section in two; an app that wants it to join sets the sections
+again in `onItemsReordered`.
 
 ### Image fit
 
@@ -12213,6 +12316,10 @@ std::function<void(size_t)> onItemActivated;     // double click: open / play
 std::function<void(size_t,size_t)> onItemsReordered;  // (from, to) — edit modes
 std::function<void(size_t)> onItemRemoved;       // after RemoveItem
 std::function<void(const std::vector<size_t>&)> onSelectionChanged;
+std::function<void(bool)> onSelectingChanged;     // the selecting state began / ended
+std::function<void(int)> onItemsPerRowPinched;   // a pinch changed the items per row to this many
+std::function<void(size_t)> onThumbnailNeeded;   // a tile in view has no thumbnail (called while painting)
+std::function<std::string(size_t)> fastScrollLabel;  // what the handle's label reads for the item at the top
 ```
 
 ## Interaction
@@ -12247,13 +12354,56 @@ std::function<void(const std::vector<size_t>&)> onSelectionChanged;
   because it keeps its own scroll position rather than a container's
   scrollbars; `GetScrollPosition()` reads that position (x for the
   filmstrip, y for the other layouts).
+- **Pinch** (two fingers on a touch screen, with `pinchItemsPerRow` on) →
+  fingers apart for fewer, larger tiles, together for more, smaller ones,
+  between `pinchMinItemsPerRow` and `pinchMaxItemsPerRow`. The item between
+  the fingers stays between them. It works in the layouts built from columns
+  (Uniform Grid, Cards, Masonry, Mosaic); over a Justified album or a
+  Filmstrip the pinch goes on to the parent. With
+  `AlbumSizingMode::ImageSize` it goes on from the columns that size gives
+  and switches to `ItemsPerRow`. The second finger landing ends the first
+  one's press, so the photo under it is not clicked. The pinch is off by
+  default, because it changes a setting the app may show or store -
+  `onItemsPerRowPinched` hands over each new count:
+
+  ```cpp
+  AlbumConfig pinchable = album->GetConfig();
+  pinchable.pinchItemsPerRow = true;
+  album->SetConfig(pinchable);
+  int savedColumns = pinchable.itemsPerRow;
+  album->onItemsPerRowPinched = [&](int perRow) { savedColumns = perRow; };
+  ```
+- **Fast-scroll handle** (with `fastScrollHandle` on, in the layouts that
+  scroll down) → it shows while the album scrolls; dragged, it runs through
+  the whole album, and a label beside it says where: what `fastScrollLabel`
+  answers for the item at the top, or else that item's section. It hides
+  `fastScrollHideMs` after the last scroll, and a hidden handle takes no press.
+- **Hold** a tile (a touch screen, with `holdToSelect` on) → selects it and
+  starts the selecting state, in every mode and in place of the item menu; the
+  finger dragged on selects the tiles in between, gives them up again when it
+  goes back, and scrolls the album near its edges. Begun on a selected tile,
+  the drag takes tiles out. While selecting, every tile shows a check mark and
+  a tap checks or unchecks it instead of clicking. An app begins and ends the
+  same state itself with `BeginSelecting()` and `EndSelecting()`, which clears
+  the selection; `SelectAll()` selects every item:
+
+  ```cpp
+  AlbumConfig phone = album->GetConfig();
+  phone.fastScrollHandle = true;
+  phone.holdToSelect     = true;
+  album->SetConfig(phone);
+  album->fastScrollLabel = [&](size_t index) { return album->GetItems()[index].section; };
+  bool selectionBar = false;   // the app's Share / Delete bar
+  album->onSelectingChanged = [&](bool on) { selectionBar = on; };
+  ```
 
 ## Demo
 
 The demo page (`Apps/DemoApp/UltraCanvasAlbumExamples.cpp`, Widgets → Album)
 shows a mixed photo/video/music album with button rows to switch the layout
 design, image-fit mode, viewer mode, action-icon display, items-per-row and
-caption placement at runtime.
+caption placement at runtime. "Phone view" groups the items by kind under
+headers and turns on the fast-scroll handle and hold-to-select.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasAlert.md
@@ -33095,7 +33245,7 @@ leaves them out, with the applications that use them:
 cmake -S . -B build -DULTRACANVAS_WIDGETS= -DBUILD_ULTRAVIDEO=OFF -DBUILD_DEMO_APP=OFF \
       -DBUILD_ULTRAPAINT_APP=OFF -DBUILD_ARTCREATOR_APP=OFF \
       -DBUILD_ULTRAFILER_APP=OFF -DBUILD_ULTRAVIEWER_APP=OFF -DBUILD_ULTRAMAIL=OFF \
-      -DBUILD_EMAILCLEANER=OFF -DBUILD_CHATCUBE=OFF -DBUILD_ULTRACLIPBOARD=OFF -DBUILD_ULTRASNIP=OFF
+      -DBUILD_EMAILCLEANER=OFF -DBUILD_CHATCUBE=OFF -DBUILD_ULTRACLIPBOARD=OFF -DBUILD_ULTRASNIP=OFF -DBUILD_ULTRAALBUM=OFF
 ```
 
 An application that uses a widget's typed API (its class, its `Create…`
@@ -56017,6 +56167,99 @@ viewer->SetAutoReplay(true);
 viewer->onAutoReplayChanged = [](bool on) { /* keep it in the settings */ };
 ```
 
+### Swiping with a finger
+
+A finger drawn to the left turns to the next file, to the right to the
+previous one. A picture follows the finger with its neighbour beside it; let
+go about a third of the way or further, or with a flick, it slides on, else it springs
+back. There is nothing to switch on: `CanSwipe()` says whether a swipe turns
+now.
+
+- The list needs more than one file, and a picture has to be fitted: one that
+  is zoomed in is moved by the finger instead.
+- A video or a sound turns too, when the finger lets go; it does not follow it.
+- The first and the last file follow a little and spring back. (Next, Previous
+  and the arrow keys go round.)
+- The neighbours are decoded on a thread of their own once a finger has
+  touched the window - from the start on a phone - and
+  `IsNeighbourReady(step)` tells whether one is. A swipe faster than that
+  slides in an empty space, and the picture appears when it is there.
+- A finger's tap turns nothing (in the [layout for a phone](#layout-for-a-phone)
+  it hides the bars). A mouse's click on a picture still turns to the next
+  file, and a mouse's drag never swipes.
+
+An element of your own can do the same: `ScrollByTouch` is handed the finger's
+movement, and `EndScrollByTouch(vx, vy)` (`UltraCanvasUIElement`) its speed
+when it lets go; answered with true, the element settles by itself and is not
+flung on.
+
+### Layout for a phone
+
+The toolbar and the path bar are made for a mouse and a wide window.
+`SetPhoneLayout(true)` puts others in their place, every button 44 points high:
+
+- **above the picture** a Back button, what is shown in two lines, and *More
+  options* (three dots), which opens the viewer's menu: Previous, Next, the
+  slideshow, and the zoom where the file has one;
+- **under it** the information line, Details, and Unlock or Repair where the
+  file needs it.
+
+A finger's tap on the picture hides both bars, and another brings them back. A
+swipe and a double tap leave them as they are, and over a file that is no
+picture - a tap on a video pauses it - they are never left hidden. A slideshow
+started from the menu runs without them; the tap that pauses it brings them
+back.
+
+```cpp
+#include "UltraCanvasMediaViewer.h"
+using namespace UltraCanvas;
+
+auto viewer = CreateMediaViewer("Viewer", 0, 0, 360, 780);
+viewer->SetPhoneLayout(true);
+// Leaving is the host's to do; without an action there is no Back button.
+viewer->SetBackAction([] { /* show the list again */ });
+// What stands between the two buttons, for each entry of the list. Without
+// it: the file's name over its number ("2 / 40").
+viewer->SetCaptionProvider([](size_t index) {
+    return UltraCanvasMediaViewer::Caption{ "Yesterday", "16:42, photo " + std::to_string(index + 1) };
+});
+```
+
+The action runs inside the button's click, so a host that destroys the viewer
+there posts that (`UltraCanvasApplication::PostToUIThread`).
+[UltraCanvasMediaViewerWindow](UltraCanvasMediaViewerWindow.md) does all of it
+with `phoneLayout` in its options. The palette for the backdrop of transparent
+pictures, the colour adjustments and the zoom figure are left out.
+`SetTopBarsVisible` and `SetInfoBarVisible` show and hide these bars as they
+do the others, and `SetPhoneLayout(false)` brings the others back.
+
+### Files fetched when they are reached
+
+A photo library hands out its files one by one, and a cloud folder's are not
+there until they are asked for. `SetFilesOnRequest` takes the number of files
+and a function that fetches one:
+
+```cpp
+#include "UltraCanvasMediaViewer.h"
+using namespace UltraCanvas;
+
+auto viewer = CreateMediaViewer("Viewer", 0, 0, 1200, 800);
+
+// 20000 photos, the 500th first; nothing is fetched but that one and,
+// where a finger is in use, the two beside it.
+viewer->SetFilesOnRequest(20000, 499,
+    [](size_t index, std::function<void(const std::string& path)> onReady) {
+        // Now or later, on the UI thread; "" when it cannot be read.
+        onReady("/photos/" + std::to_string(index) + ".jpg");
+    });
+```
+
+The order is yours and no entry is left out. While the current file is on its
+way the ring turns and `IsLoading()` is true; one that cannot be had is said
+on the display, and the next one is a swipe away. An answer that comes after
+another list was set is dropped. `SetFilesOnRequestWhenShown` is the form for a
+window shown first.
+
 ### Auto-replay
 
 `SetAutoReplay(true)` (the repeat toggle on the toolbar) plays the whole list
@@ -56061,7 +56304,7 @@ an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
 FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
 where the viewer shows its own toolbar the right click opens its menu instead)
-browse, Space toggles the slideshow, F11 full screen; the widget claims the window keyboard
+(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen; the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.
 
@@ -56399,7 +56642,8 @@ thing itself.
 
 It hosts an `UltraCanvasMediaViewer`, so it needs no per-format case of its own:
 images, video, audio, documents, spreadsheets, e-books, 3D models and fonts all
-open the same way, and Prev / Next walk the rest of the folder.
+open the same way, and Prev / Next - or a finger's swipe - walk the rest of the
+folder.
 
 `UltraCanvasImageViewer` is still the right choice for a picture that wants zoom
 and pan over a dark lightbox. This is the general one.
@@ -56443,6 +56687,9 @@ and decoding a large picture no longer hold the window back.
 | --- | --- | --- |
 | `title` | empty | Window title; empty means the name of the file on show, following the arrow keys. |
 | `browseFolder` | `true` | Open the rest of the folder as a playlist, so the next file is one key away. `false` shows the one file alone. |
+| `requestFile`, `fileCount`, `fileIndex` | none | The files to walk in place of the folder, in your order, each fetched when it is reached: `UltraCanvasMediaViewer::SetFilesOnRequest`. The path given to `Show` is number `fileIndex`. For a photo library's items. |
+| `phoneLayout` | `false` | The viewer's [layout for a phone](UltraCanvasMediaViewer.md#layout-for-a-phone), with a Back button that closes the window. The window is then as narrow as its host (otherwise at least 640 wide, for the toolbar). |
+| `caption` | none | What the phone layout's header says of each file: `UltraCanvasMediaViewer::SetCaptionProvider`. |
 | `width` / `height` | 1040 × 720 | Size used when there is no `host`. |
 | `background` | dark | The window's background. |
 
@@ -56470,7 +56717,9 @@ the ones that come back false.
 
 ## Closing the file
 
-`Close()` calls `CloseFile()` on the viewer before dropping the window, so no
+`Close()` calls `CloseFile()` on the viewer before dropping the window, and so
+does closing the window by its title bar, a phone's back key or the Back
+button: no video goes on playing, and no
 document engine is left holding the file — on Windows an open handle blocks a
 rename, which is exactly the trap a file manager falls into. A host that shows
 the same file in a preview pane should close *that* before opening the window,
@@ -65208,6 +65457,97 @@ computed project duration, critical path and on-time probability.
   with parallel critical branches this is the union of those branches.
 - A cyclic dependency graph disables scheduling (`ComputeSchedule()` returns
   `false`); the chart still renders using the last valid layout.
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasPhotoLibrary.md
+==============================================================================
+
+# UltraCanvasPhotoLibrary
+
+<!-- doc-check: void ShowPhotos(const std::vector<PhotoLibraryItem>& photos); -->
+<!-- doc-check: void ShowTile(const std::string& id, const std::string& path); -->
+<!-- doc-check: void ShowPhoto(const std::string& path); -->
+<!-- doc-check: std::unique_ptr<UltraCanvasPhotoLibrary> library; PhotoLibraryItem item; std::string cache; -->
+
+The photos and videos of the device, read only: what the phone's own gallery
+shows, newest first, after the permission the platform asks for. An app does
+not search a phone's storage itself - it may not - and it does not have to:
+the system keeps the list, the dates, the favourites and small pictures.
+
+```cpp
+#include "UltraCanvasPhotoLibrary.h"
+
+library = UltraCanvasPhotoLibrary::Open();
+library->onChanged = [&]() { library->ListItems(ShowPhotos); };
+
+if (CanReadPhotos(library->GetAccess()))
+    library->ListItems(ShowPhotos);
+else
+    library->RequestAccess([&](PhotoLibraryAccess answer) {
+        if (CanReadPhotos(answer)) library->ListItems(ShowPhotos);
+    });
+```
+
+Every call is made on the UI thread and answered there, later; none waits for
+the disk. An answer never comes after the library has been destroyed.
+
+## Platforms
+
+| | Backend |
+|---|---|
+| Android 9 on | MediaStore, through `PhotoLibrary.java`. The app's activity must be `UltraCanvasActivity` |
+| Linux, Windows, macOS | the user's Pictures and Videos folders with everything below them, or `PhotoLibraryOptions::folders`; the date is the camera's (EXIF), or the file's |
+| iOS, browser | none yet: `GetAccess()` is `Unavailable` and the listing empty |
+
+On Android the manifest names what is asked for: `READ_MEDIA_IMAGES`,
+`READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED` and, up to Android 12,
+`READ_EXTERNAL_STORAGE` (`Apps/UltraAlbum/android/AndroidManifest.xml`).
+
+## Access
+
+| `PhotoLibraryAccess` | Meaning | What to offer |
+|---|---|---|
+| `Unavailable` | this platform has no backend | nothing |
+| `NotAsked` | the user has not been asked | `RequestAccess` |
+| `Denied` | refused; the system will ask again | `RequestAccess` |
+| `Blocked` | refused for good; the system no longer asks | `OpenAccessSettings` |
+| `Limited` | only the photos the user chose (Android 14) | what is there, and `RequestAccess` again to choose others |
+| `Full` | everything | - |
+
+`CanReadPhotos` is true for the last two. The user can change the answer in
+the system's settings at any time, which nothing announces: read `GetAccess()`
+again when the window comes back to the front (`onWindowFocus`). Under
+`Limited` list again then too: which photos are chosen may have changed though
+the access has not.
+
+## Calls
+
+| Call | |
+|---|---|
+| `Open(options)` | the platform's library; never null |
+| `GetAccess()` | the access now, without asking |
+| `RequestAccess(done)` | the system's prompt; `done` with the access after it |
+| `OpenAccessSettings()` | the app's page in the system's settings; false where there is none |
+| `ListItems(done)` | every photo and video, newest first |
+| `RequestThumbnail(item, side, outputPath, done)` | writes a JPEG or PNG whose shorter side is about `side` pixels, turned upright; `done(false)` when it could not be made |
+| `RequestFile(item, cacheFolder, done)` | a path the framework's readers can open: the file itself, or a copy in `cacheFolder` where the platform gives out no path; empty when the photo is gone |
+| `onChanged` | the gallery changed: photos taken, deleted, edited or marked. Bursts are gathered into one call |
+
+```cpp
+library->RequestThumbnail(item, 256, cache + "/" + item.id + ".jpg",
+                          [&](bool made) { if (made) ShowTile(item.id, cache + "/" + item.id + ".jpg"); });
+library->RequestFile(item, cache, ShowPhoto);
+```
+
+A `PhotoLibraryItem` has its `id` (stable while the photo exists; a path on a
+desktop), `isVideo`, `takenAt` and `modifiedAt` (seconds since 1970),
+`width` / `height` (0 when not known), `durationMs`, `favourite`, `fileSize`,
+`name` and `album` (the folder's name).
+
+For a grid of them, `UltraCanvasAlbum::onThumbnailNeeded` says which
+thumbnails are wanted now
+([UltraCanvasAlbum](UltraCanvasAlbumExamples.md)); `Apps/UltraAlbum` puts the
+two together, with a cache on disk.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasPieChartExamples.md
@@ -125471,6 +125811,88 @@ UltraNotifications --version | --help
 applications on Linux, Windows and macOS.
 
 ==============================================================================
+FILE: Docs/UltraAlbum/README.md
+==============================================================================
+
+# UltraAlbum
+
+The photos and videos of your phone in one grid, newest first, by day, month
+or year. It reads the phone's own gallery and has no internet permission:
+nothing leaves the phone.
+
+## Contents
+
+- [Using it](#using-it)
+- [Access to your photos](#access-to-your-photos)
+- [Thumbnails](#thumbnails)
+- [On a computer](#on-a-computer)
+- [Building](#building)
+- [Not there yet](#not-there-yet)
+
+## Using it
+
+| | |
+|---|---|
+| Drag up or down | scrolls; a quick flick runs on |
+| The handle at the right edge | drags through the whole library and names the month |
+| Pinch | more or fewer columns, three to seven on a phone, kept for the next start |
+| *Years*, *Months*, *Days* | what the headers group by, kept for the next start |
+| Tap | opens the photo or video |
+| Swipe over an open one | to the left the next (older) one, to the right the previous |
+| Tap an open one | hides what stands above and below it, and brings it back; a video pauses |
+| The arrow at the upper left, or the back key | returns to the grid |
+| The three dots at the upper right | the slideshow, the zoom, the previous and the next one |
+| *Select*, or hold a photo | selects; hold and drag selects all between. *Done* or the back key ends it |
+
+A video shows its length at the lower right, a favourite a heart at the lower
+left. A photo taken or deleted meanwhile appears or goes by itself. The look
+is light or dark as the phone's.
+
+## Access to your photos
+
+The first page says what the access is for; *Allow access* brings up the
+phone's own question. After that:
+
+| Your answer | What UltraAlbum shows |
+|---|---|
+| Allow all | everything |
+| Select photos (Android 14 and later) | the photos you chose, with *Choose more* above them |
+| Don't allow | a page with *Ask again* |
+| Don't allow, twice | Android no longer asks: *Open settings* leads to the switch |
+
+A change made in the phone's settings is seen when you come back.
+
+## Thumbnails
+
+Made as they come into view and kept in the app's cache, up to 500 MB; above
+that the oldest go. Clearing the app's cache in the phone's settings only
+means they are made again.
+
+## On a computer
+
+UltraAlbum also builds for Linux, Windows and macOS, to be developed and
+tried there. It then shows the Pictures and Videos folders, with the folders
+in them, or the ones it is started with:
+
+```sh
+UltraAlbum ~/Pictures/Holiday
+```
+
+A photo's date is the one the camera wrote, or the file's.
+
+## Building
+
+The CMake target is `UltraAlbum` (option `BUILD_ULTRAALBUM`). For a phone see
+`Apps/UltraAlbum/android/README.md`. The tests are `UltraAlbumTests` (dates,
+the gallery's listing, the thumbnail store) and `UltraAlbumWindowTest` (the
+window over a gallery the test plays).
+
+## Not there yet
+
+Albums, search, sharing, deleting and editing; a pinch to zoom an open photo;
+HEIC photos full size on Android; the iPhone.
+
+==============================================================================
 FILE: Docs/UltraSnip/README.md
 ==============================================================================
 
@@ -130729,43 +131151,6 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/search-per-account.md
-==============================================================================
-
-- **The search field no longer filters the next account.** What was typed there
-  stayed when another account was chosen, and that account's list showed only
-  the messages matching it. The search belongs to its account now, as the
-  filter does already: the next account starts with an empty field and all of
-  its mail, and coming back fills the search in again and asks *Keep filter* or
-  *Reset filter*.
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/spelling-drafts-folders.md
-==============================================================================
-
-- **Spell checking in the compose window**, with the features UltraTexter has.
-  Misspelled words are marked while the message is written, plain or
-  formatted; a right-click offers the suggestions, *Add to Dictionary* and
-  *Ignore*, and now also Undo, Redo, Cut, Copy, Paste and Select All. The
-  *Spelling: English* button opens the menu with *Check Spelling*,
-  *Dictionary*, *Detect Language Automatically* and *Recheck Document*. It is
-  on until switched off, for every compose window, and the text a reply quotes
-  is left alone.
-- **An unsent message can be kept as a draft.** Closing the compose window with
-  something written asks "Save this email into the Draft folder?" Yes keeps the
-  message with its attachments on this computer (`drafts.db`, encrypted like
-  the rest of the mail), No discards it, Escape goes back to writing. Until now
-  the text was gone without a word. The drafts are listed in the account's
-  Drafts folder - one is shown for an account whose server has none - and a
-  double-click or *Edit* opens one to go on writing; once sent, it leaves the
-  folder. For a message corrected from the outbox, Yes takes it out of the
-  outbox.
-- **Folders can be added to a JMAP account, and deleted from it.** Both failed
-  with "not implemented": the JMAP plug-in had never learned to. *Add folder*
-  is also a button under the folder tree now; it was only in the right-click
-  menu, where nothing pointed to it.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md
