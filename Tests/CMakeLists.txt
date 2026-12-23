@@ -2505,6 +2505,51 @@ else()
     message(STATUS "  DropdownKeyboardTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== SPINNER DROPDOWN TEST =====
+# The spinner as an editable combo box (SpinnerLayout::DropdownRight): its
+# arrow and Alt+Down open the list of values given, the field takes any other
+# and applies it as it is typed, Escape takes it back.
+# Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SpinnerDropdownTest...")
+    add_executable(SpinnerDropdownTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SpinnerDropdownTest.cpp
+    )
+    target_include_directories(SpinnerDropdownTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SpinnerDropdownTest PRIVATE cxx_std_20)
+    target_link_libraries(SpinnerDropdownTest PRIVATE UltraCanvas)
+    set_target_properties(SpinnerDropdownTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SpinnerDropdownTest COMMAND SpinnerDropdownTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SpinnerDropdownTest")
+else()
+    message(STATUS "  SpinnerDropdownTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SAVE SETTINGS PREVIEW TEST =====
+# The save settings' preview shows the pixels the export writes, and a setting
+# another one switches off (Quality while Lossless is on) is greyed out.
+# Opens windows, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SaveSettingsPreviewTest...")
+    add_executable(SaveSettingsPreviewTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SaveSettingsPreviewTest.cpp
+    )
+    target_include_directories(SaveSettingsPreviewTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SaveSettingsPreviewTest PRIVATE cxx_std_20)
+    target_link_libraries(SaveSettingsPreviewTest PRIVATE UltraCanvas)
+    set_target_properties(SaveSettingsPreviewTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SaveSettingsPreviewTest COMMAND SaveSettingsPreviewTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SaveSettingsPreviewTest")
+else()
+    message(STATUS "  SaveSettingsPreviewTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== FILE DIALOG TEST =====
 # The name a Save hands back (the chosen type's extension, always run), and
 # the dialog itself: the Up arrow and view glyphs centred in their buttons,

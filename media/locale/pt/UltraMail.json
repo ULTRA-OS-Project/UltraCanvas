@@ -706,7 +706,6 @@
   "Update contacts the server now.": "Atualizar contacta já o servidor.",
   "Update in the toolbar always reports at once. A server that cannot be reached at all is tried again every minute and reported after ten minutes, whatever is set here.": "Atualizar na barra de ferramentas comunica sempre de imediato. Um servidor que não pode ser contactado de todo é tentado novamente a cada minuto e comunicado após dez minutos, seja o que for que estiver definido aqui.",
   "Update tries again; the account's settings page lets you correct the sign-in.": "Atualizar tenta novamente; a página de definições da conta permite-lhe corrigir o início de sessão.",
-  "Updating…": "A atualizar…",
   "View source": "Ver código-fonte",
   "Waiting for reply": "À espera de resposta",
   "Waiting to be sent": "À espera de ser enviada",

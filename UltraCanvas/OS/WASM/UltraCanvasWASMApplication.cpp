@@ -1,5 +1,6 @@
 // OS/WASM/UltraCanvasWASMApplication.cpp
 // WebAssembly (Emscripten) platform application implementation
+// Version: 2.5.1 - the export previews still being made are waited for before the image library shuts down
 // Version: 2.5.0 - the browser window's resize reaches the windows: a maximized one fills the
 //                  viewport again, every one takes a changed pixel ratio (zoom)
 // Version: 2.4.0 - DetectHostAppearanceNative: prefers-color-scheme, prefers-contrast and
@@ -9,7 +10,7 @@
 //   keyboard while the focused element draws compositions; its composition
 //   events become TextComposition events
 // Version: 2.1.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasApplication.h"
@@ -18,6 +19,7 @@
 #include "UltraCanvasWASMClipboard.h"
 #include "../../include/UltraCanvasClipboard.h"
 #include "../../include/UltraCanvasImage.h"
+#include "../../include/UltraCanvasExportPreview.h"
 #include "../../include/UltraCanvasDebug.h"
 
 #include <fontconfig/fontconfig.h>
@@ -334,6 +336,7 @@ namespace UltraCanvas {
 
         ShutdownClipboard();
         ShutdownNative();
+        UltraCanvasExportPreview::FinishBackgroundWork();
         UCImage::ShutdownImageSubsysterm();
 
         emscripten_cancel_main_loop();

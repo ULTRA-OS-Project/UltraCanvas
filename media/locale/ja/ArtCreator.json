@@ -289,7 +289,6 @@
   "Line Width": "線の幅",
   "Line width in pixels": "線の幅 (ピクセル)",
   "Line width in points": "線の幅 (ポイント)",
-  "Line width in points, from a 0.25 pt hairline": "線の幅 (ポイント)。最小は 0.25 pt の極細線",
   "Line width {0} px": "線の幅 {0} px",
   "Line with the line colour": "線の色で線を描く",
   "Lock the aspect ratio: width and height scale together": "縦横比を固定: 幅と高さが連動して拡大・縮小されます",

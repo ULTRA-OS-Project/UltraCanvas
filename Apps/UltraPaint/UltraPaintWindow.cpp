@@ -3,6 +3,8 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.10.0 - Save as and Export give the picture to the dialog's Settings, which show a preview of
+//                   the file
 // Version: 2.9.0 - the Adjust menu shows the adjustments' panel in the right panel's place (every
 //                  adjustment in one column, previewed live, a histogram of all channels above them);
 //                  the Adjust submenu, the Curves and the Colour to Alpha windows are gone
@@ -91,7 +93,7 @@
 //                  buttons in the palette and the toolbar; every menu entry has an
 //                  icon from the 16 px menu set (media/icons/ultrapaint/16)
 // Version: 1.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraPaintWindow.h"
@@ -3391,6 +3393,19 @@ void UltraPaintWindow::CmdSave(const std::function<void()>& afterSaved) {
     if (SaveToPath(document->GetFilePath()) && afterSaved) afterSaved();
 }
 
+// The picture as it is saved, its layers put together: what the Save
+// dialog's Settings show a preview of.
+static FileSavePixelSource PixelsOf(const std::shared_ptr<UCRasterDocument>& picture) {
+    return [picture](int, int, FileSavePixels& out) {
+        const auto flat = picture ? picture->Flatten() : nullptr;
+        if (!flat || !flat->IsValid()) return false;
+        out.width = flat->GetWidth();
+        out.height = flat->GetHeight();
+        out.rgba.assign(flat->Data(), flat->Data() + static_cast<size_t>(out.width) * out.height * 4);
+        return true;
+    };
+}
+
 void UltraPaintWindow::CmdSaveAs(const std::function<void()>& afterSaved) {
     CommitTextEdit();
     if (!document) return;
@@ -3405,6 +3420,7 @@ void UltraPaintWindow::CmdSaveAs(const std::function<void()>& afterSaved) {
         // The picture's size, so the Settings of a bitmap type offer to write
         // it at another size.
         .SetImageSize(document->GetWidth(), document->GetHeight())
+        .SetPicturePixels(PixelsOf(document))
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::SaveFileDialog(opts, [this, afterSaved](DialogResult r, const std::string& path,
                                                                    const FileSaveImageSize& size) {
@@ -3433,6 +3449,7 @@ void UltraPaintWindow::CmdExport() {
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetDefaultFileName(document->GetFilePath().empty() ? "untitled.png" : FileNameOf(document->GetFilePath()))
         .SetImageSize(document->GetWidth(), document->GetHeight())
+        .SetPicturePixels(PixelsOf(document))
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path,
                                                        const FileSaveImageSize& size) {
