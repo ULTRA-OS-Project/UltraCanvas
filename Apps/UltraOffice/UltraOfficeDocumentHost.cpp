@@ -13,6 +13,8 @@
 // chosen and the share. A new document starts with the Settings window's
 // font, size and page.
 //
+// Version: 0.14.0 - Review: Check spelling and its dictionary, both remembered; a menu at a right-click with the
+//                   corrections of a misspelled word, the clipboard and Spelling
 // Version: 0.13.0 - the Table panel's and the Layout tab's Borders: the framework's table box
 //                  (UltraCanvasTableFormatBox) - designs, header row, the lines of the cells, rows, columns or
 //                  the table, their style, width and colour, the cells' background; an inserted table is a grid
@@ -50,10 +52,11 @@
 //                  cross-reference and footnote (Insert), page setup, table and picture
 //                  (Layout, a new tab), comments and tracked changes (Review, a new tab)
 // Version: 0.1.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
+#include "UltraOfficeSpelling.h"
 #include "UltraOfficeToolbar.h"
 #include "UltraOfficeTools.h"
 
@@ -63,11 +66,13 @@
 #include "UltraCanvasDocumentNavigator.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasRichDocument.h"
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasRichTextEditDialogs.h"
 #include "UltraCanvasRichTextPrint.h"
+#include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasSplitPane.h"
 #include "UltraCanvasTableFormatBox.h"
 #include "UltraCanvasSpreadsheetChart.h"   // SpreadsheetChartChoices: the chart kinds the sheet offers
@@ -148,6 +153,20 @@ public:
         edit->onCommentActivated = [this, edit](int index) {
             ShowCommentDialog(*edit, index, [this](bool) { Sync(); });
         };
+        edit->onSpellCheckChange = [this](bool on) {
+            if (settings_) {
+                OfficeSettings settings(*settings_);
+                settings.SetDocumentSpellCheck(on);
+                RememberSpelling(settings);
+                settings.Save();
+            }
+            Sync();
+        };
+        // Only a document in view is asked: a check reports when it is drawn.
+        edit->onSpellLanguageSuggested = [](const std::string& language) {
+            UltraCanvasSpellChecker::Instance().SetLanguage(language);
+        };
+        edit->onContextMenu = [this](const UCEvent& event) { return ShowContextMenu(event); };
         // The document fills a split whose right pane, when shown, is the
         // navigator over the same element.
         split_ = std::make_shared<UltraCanvasSplitPane>("office-document-split", SplitOrientation::Horizontal);
@@ -183,7 +202,8 @@ public:
         // already shows: a zoom of its own stays).
         if (prefs.GetDocumentFit() != appliedFit_ || std::abs(prefs.GetWidthShare() - share_) > 0.001f)
             ApplyFit(prefs.GetDocumentFit(), prefs.GetWidthShare());
-        SyncView();
+        ApplySpelling();
+        Sync();
     }
 
     std::shared_ptr<UltraCanvasToolbar> GetViewToolbar() override { return bars_.ViewBar(); }
@@ -293,6 +313,11 @@ public:
         // one follows the choice when it comes forward.
         if (settings_ && OfficeSettings(*settings_).GetShowNavigator() != navigatorShown_)
             ShowNavigator(!navigatorShown_, false);
+        // ...and the spelling, switched in another document.
+        if (settings_ && OfficeSettings(*settings_).GetDocumentSpellCheck() != editor_->IsSpellCheckEnabled()) {
+            ApplySpelling();
+            Sync();
+        }
         editor_->SetFocus(true);
     }
 
@@ -312,6 +337,8 @@ private:
     std::shared_ptr<UltraCanvasDocumentNavigator> navigator_;
     std::shared_ptr<UltraCanvasContainer> navigatorPane_;     // the split's right pane while it is shown
     UltraCanvasAppSettings* settings_ = nullptr;              // the window's
+    std::shared_ptr<UltraCanvasMenu> contextMenu_;
+    bool applyingSpelling_ = false;
     bool navigatorShown_ = false;
     bool keepPictureProportions_ = true;   // the Picture panel's width and height scale each other
     static constexpr double kPointsPerCm = 72.0 / 2.54;
@@ -349,6 +376,49 @@ private:
         auto box = CreateTableFormatBox(id, editor_);
         box->onChanged = [this]() { Sync(); };
         return box;
+    }
+
+    // Spelling as it was left; no dictionary is looked for while it is off.
+    void ApplySpelling() {
+        const OfficeSettings settings(*settings_);
+        PrepareSpelling(settings);
+        if (!settings.GetDocumentSpellCheck()) {
+            editor_->SetSpellCheckEnabled(false);
+            return;
+        }
+        if (editor_->IsSpellCheckEnabled() || applyingSpelling_) return;
+        applyingSpelling_ = true;   // starting the checker tells its language, and the window comes back here
+        if (UltraCanvasSpellChecker::Instance().MakeReady()) editor_->SetSpellCheckEnabled(true);
+        applyingSpelling_ = false;
+    }
+
+    // A right-click, or its key: what a misspelled word there is corrected to,
+    // the clipboard, and the Spelling menu.
+    bool ShowContextMenu(const UCEvent& event) {
+        if (!window_) return false;
+        std::vector<MenuItemData> items = editor_->BuildSpellSuggestionItems(Point2Di(event.pointer.x, event.pointer.y));
+        if (!items.empty()) items.push_back(MenuItemData::Separator());
+        auto add = [&items](const std::string& label, const std::string& shortcut, bool enabled, std::function<void()> act) {
+            MenuItemData item = MenuItemData::ActionWithShortcut(label, shortcut, std::move(act));
+            item.enabled = enabled;
+            items.push_back(std::move(item));
+        };
+        const bool selected = editor_->HasSelection() || editor_->HasSelectedImage();
+        add(Tr("Cut"), "Ctrl+X", selected, Act([](auto& e) { e.Cut(); }));
+        add(Tr("Copy"), "Ctrl+C", selected, Act([](auto& e) { e.Copy(); }));
+        add(Tr("Paste"), "Ctrl+V", true, Act([](auto& e) { e.Paste(); }));
+        items.push_back(MenuItemData::Separator());
+        UltraCanvasRichTextEdit* edit = editor_.get();
+        items.push_back(MenuItemData::Submenu(Tr("Spelling"), [edit]() { return edit->BuildSpellingMenuItems(); }));
+
+        contextMenu_ = std::make_shared<UltraCanvasMenu>("office-document-menu", 0, 0, 240, 0);
+        contextMenu_->SetMenuType(MenuType::PopupMenu);
+        for (MenuItemData& item : items) contextMenu_->AddItem(std::move(item));
+        PopupElementSettings popup;
+        popup.closeByEscapeKey = true;
+        popup.closeByClickOutside = true;
+        contextMenu_->OpenMenu(event.pointerWindow, *window_, popup);
+        return true;
     }
 
     // Every tool acts on the document and then brings the toolbar into step:
@@ -612,8 +682,11 @@ private:
                              Act([](auto& e) { e.RemoveSelectedChart(); }))).labelOnBar = true;
         }
 
-        // Review: comments | tracked changes.
+        // Review: spelling | comments | tracked changes.
         w.Tab("review", Tr("Review"), "office-document-review");
+        AddSpellingSwitch(w, "doc", P::Review, [edit]() { return edit->IsSpellCheckEnabled(); },
+                          [this, edit](bool on) { edit->RequestSpellCheck(on); Sync(); edit->SetFocus(true); });
+        w.NextGroup();
         w.Button("doc-comment", "clipboard/edit.svg", Tr("Comment"), Tr("Comment: comment on the selection"), P::Review,
                  Dialog([](auto& e, RichDialogClosed done) { ShowCommentDialog(e, -1, std::move(done)); }));
         w.Button("doc-prevcomment", "texter/angle-left.svg", Tr("Previous comment"), Tr("Previous comment"), P::Review,
@@ -693,6 +766,10 @@ private:
 
         // The panels' own: what the bars leave to the dialogs, a value each.
         w.PanelsOnly();
+        // Beside the full Review bar there is no room for it; the menu at a
+        // right-click has it too.
+        AddDictionaryList(w, "doc", P::Review, [edit]() { return edit->IsSpellCheckEnabled(); },
+                          [edit]() { edit->SetFocus(true); });
         w.Toggle("doc-superscript", "superscript.svg", Tr("Superscript"), Tr("Superscript"), P::Font,
                  Act([](auto& e) { e.ToggleSuperscript(); }), [state]() { return RichCharFormatState::IsOn(state().superscript); });
         w.Toggle("doc-subscript", "subscript.svg", Tr("Subscript"), Tr("Subscript"), P::Font,

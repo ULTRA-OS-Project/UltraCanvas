@@ -113,6 +113,7 @@
   "Add Layer": "Thêm lớp",
   "Add the field picked above to: {0}": "Thêm trường đã chọn ở trên vào: {0}",
   "Add to Dictionary": "Thêm vào từ điển",
+  "Add to Replacement List...": "Thêm vào danh sách thay thế...",
   "Address": "Địa chỉ",
   "Address to open": "Địa chỉ cần mở",
   "Administrator permission was not granted; {n} item left in place.": {
@@ -512,6 +513,7 @@
   "Removable drives are not removed on this platform yet.": "Nền tảng này chưa hỗ trợ tháo ổ đĩa di động.",
   "Sent to the printer: {0}": "Đã gửi đến máy in: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "Một giá trị trên mặt đồng hồ. Đọc số đầu tiên; số đầu tiên của cột thứ hai đặt mức tối đa.",
+  "One word without spaces, such as mfg, co2 or (c). It is replaced as you type, while spelling is checked and corrected as you type.": "Một từ không có dấu cách, ví dụ mfg, co2 hoặc (c). Từ này được thay thế khi gõ, trong khi chính tả được kiểm tra và sửa khi gõ.",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "Các phần của một tổng thể dạng vòng. Đọc tên và một cột số.",
   "Parts of a whole as slices. Reads names and one column of numbers.": "Các phần của một tổng thể dạng lát. Đọc tên và một cột số.",
   "Picture {0}": "Hình {0}",
@@ -811,6 +813,7 @@
   "Copying {n} item to \"{0}\"": {
     "other": "Đang sao chép {n} mục vào “{0}”"
   },
+  "Correct Spelling as You Type": "Sửa chính tả khi gõ",
   "Corrupt project: bad canvas size": "Dự án bị hỏng: kích thước khung vẽ không hợp lệ",
   "Corrupt project: missing layer data": "Dự án bị hỏng: thiếu dữ liệu lớp",
   "Corrupt project: undecodable layer": "Dự án bị hỏng: không giải mã được lớp",
@@ -1547,6 +1550,10 @@
   "replace when different": "thay thế nếu khác",
   "replace when newer": "thay thế nếu mới hơn",
   "replace when older": "thay thế nếu cũ hơn",
+  "Replaced by": "Thay bằng",
+  "Replaced by:": "Thay bằng:",
+  "Replacement List": "Danh sách thay thế",
+  "Replacement List...": "Danh sách thay thế...",
   "Reset": "Đặt lại",
   "Reset all": "Đặt lại tất cả",
   "Reset channel": "Đặt lại kênh",
@@ -1911,6 +1918,8 @@
   "weekday|We": "T4",
   "Western Europe (ISO-8859-1)": "Tây Âu (ISO-8859-1)",
   "Western Europe (Windows-1252)": "Tây Âu (Windows-1252)",
+  "What you type": "Nội dung gõ",
+  "What you type:": "Nội dung gõ:",
   "Where this program is installed could not be found.": "Không tìm thấy nơi cài đặt chương trình này.",
   "White": "Trắng",
   "White, blue": "Trắng, xanh dương",

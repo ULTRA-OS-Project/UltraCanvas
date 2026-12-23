@@ -1,3 +1,21 @@
+#### 2026-12-23 *1.104*
+- **Misspelled words can be corrected as you type** (*Edit → Spelling → Correct
+  Spelling as You Type*, off until you switch it on): "teh" becomes "the" at the
+  space after it. Only where there is no doubt what was meant; Ctrl+Z right
+  after it brings the word back, which is then left alone. In plain text,
+  Markdown and word-processing documents, not in source code.
+- **F7 opens the suggestions of a misspelled word**, the one at or before the
+  caret: arrow keys and Enter choose one, F7 again goes to the one before. Also
+  as *Edit → Spelling → Spelling Suggestions*. The context-menu key and
+  Shift+F10 open the editor's menu at the caret.
+- **A replacement list of your own** (*Edit → Spelling → Replacement List...*):
+  "mfg" becomes "Mit freundlichen Grüßen" at the space after it, while *Correct
+  Spelling as You Type* is on. *Add to Replacement List...* below the suggestions
+  of a misspelled word adds that word. The list is shared with the other
+  UltraCanvas applications.
+- **The closest suggestion is the first one**: "wich" offers "which" at the top,
+  so F7 and Enter correct it.
+
 #### 2026-12-18 *1.103*
 - **View > Tab List Order: the drop-down list left of the tab bar lists the
   tab used last first.** With many files open, the one just left is the

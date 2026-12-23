@@ -1298,6 +1298,8 @@ Color shown = AdaptDocumentColorToPage(Color(0, 0, 0), style.pageColor, style.te
 | Ctrl+A / C / X / V | Select all, copy, cut, paste |
 | Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z | Undo / redo |
 | Ctrl+B / I / U | Bold, italic, underline |
+| F7 | The suggestions of the misspelled word at or before the caret (see [Spell checking](#spell-checking)) |
+| Context-menu key, Shift+F10 | The context menu at the caret, its first entry highlighted |
 | Ctrl+click on a link | `onLinkClicked` (a plain click just places the caret, so links stay editable) |
 
 ## Autoformat as you type
@@ -1530,6 +1532,53 @@ editor->onContextMenu = [this](const UCEvent& event) {
 
 This is the same contract `UltraCanvasTextArea` offers, and UltraTexter uses it
 so a right-click in a `.docx` tab gives one menu rather than two.
+
+The spelling entries of such a menu, and a toolbar button for it, are ready made;
+UltraOffice's documents are built from them:
+
+```cpp
+std::vector<MenuItemData> items = editor->BuildSpellSuggestionItems(at);   // element-local; empty off a misspelled word
+items.push_back(MenuItemData::Submenu("Spelling", [editor = editor]() { return editor->BuildSpellingMenuItems(); }));
+
+editor->RequestSpellCheck(true);                // as a person's click: says so when there is no dictionary
+editor->onSpellCheckChange = [](bool on) {
+    // `on` for the settings, and what else the menu may have switched:
+    const UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+    const bool detects = service.GetLanguageDetectionOptions().enabled;
+    const bool corrects = service.GetAutoCorrectOptions().enabled;
+};
+```
+
+Another dictionary, a word added or ignored anywhere: the document is checked
+again by itself.
+
+**By keyboard.** F7 opens that menu - the host's as well - at the misspelled word
+the caret is in or behind, else at the last one before the caret, else at the
+first one after it, with the first suggestion highlighted: arrow keys, Enter,
+Escape. F7 again goes to the one before. `OpenSpellSuggestions()` does the same
+and returns false when no word is marked; the key is
+`UltraCanvasSpellChecker::SetSuggestionShortcut`.
+
+**Correcting as you type.** With the service's switch on (off by default), a
+misspelled word is replaced once it has been typed when there is no doubt what
+was meant ([which ones](UltraCanvasSpellChecker.md#correcting-words-as-they-are-typed)):
+
+```cpp
+UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(true);
+editor->SetAutoCorrectEnabled(false);        // but not in this editor
+```
+
+The user's own [replacement list](UltraCanvasSpellChecker.md#the-replacement-list)
+(`mfg`: *Mit freundlichen Grüßen*) works under the same switch.
+The word keeps its formatting; code, formulas, fields and table cells are left
+as typed. Each correction is an undo step of its own, and a word whose
+correction was undone is not corrected again. The editing core's call is
+`CorrectWord(range, replacement, automatic)`, which keeps the caret, the
+selection and the format chosen for the next letter; undoing an automatic one
+runs `onAutoCorrectionUndone`.
+
+Text deleted while changes are tracked is not checked. The words of table cells
+are not checked either.
 
 ## Undo
 

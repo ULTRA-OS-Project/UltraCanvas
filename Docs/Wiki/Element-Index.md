@@ -159,7 +159,7 @@ All 220 element classes, A-Z, with their group and header.
 | [`UltraCanvasRating`](Elements/UltraCanvasRating.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasRating.h` | 2 own, 5 inherited |
 | [`UltraCanvasReferencePointPicker`](Elements/UltraCanvasReferencePointPicker.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasReferencePointPicker.h` | 1 own, 5 inherited |
 | [`UltraCanvasRequirementDiagram`](Elements/UltraCanvasRequirementDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasRequirementDiagram.h` | 12 own, 5 inherited |
-| [`UltraCanvasRichTextEdit`](Elements/UltraCanvasRichTextEdit.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasRichTextEdit.h` | 13 own, 5 inherited |
+| [`UltraCanvasRichTextEdit`](Elements/UltraCanvasRichTextEdit.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasRichTextEdit.h` | 14 own, 5 inherited |
 | [`UltraCanvasRidgelineChart`](Elements/UltraCanvasRidgelineChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/Engine/Charts/UltraCanvasRidgelineChart.h` | 2 own, 6 inherited |
 | [`UltraCanvasSankeyDiagram`](Elements/UltraCanvasSankeyDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasSankey.h` | 4 own, 5 inherited |
 | [`UltraCanvasScatterPlot3DElement`](Elements/UltraCanvasScatterPlot3DElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasScatterPlot3D.h` | 0 own, 6 inherited |

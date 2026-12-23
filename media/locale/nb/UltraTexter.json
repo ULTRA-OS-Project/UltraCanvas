@@ -205,6 +205,7 @@
   "Spell checked against {0} ({1}) - click to change": "Stavekontroll mot {0} ({1}) – klikk for å endre",
   "Spell checked against {0} ({1}), detected automatically - click to change": "Stavekontroll mot {0} ({1}), oppdaget automatisk – klikk for å endre",
   "Spell checking is off - click to turn it on or pick a dictionary": "Stavekontroll er av – klikk for å slå den på eller velge en ordbok",
+  "Spelling Suggestions": "Staveforslag",
   "Spelling: no dictionary": "Stavekontroll: ingen ordbok",
   "Spelling: off": "Stavekontroll: av",
   "Spelling: {0}": "Stavekontroll: {0}",

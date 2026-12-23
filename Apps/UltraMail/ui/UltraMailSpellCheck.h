@@ -2,15 +2,17 @@
 // Spell checking in the compose window, with the features UltraTexter has: the
 // words that are misspelled are marked while the message is written, a right
 // click offers the suggestions (and Add to Dictionary / Ignore), and the
-// "Spelling: English" button opens the Spelling menu - Check Spelling, the
-// Dictionary list, Detect Language Automatically, Recheck Document.
+// "Spelling: English" button opens the Spelling menu - Check Spelling, Correct
+// Spelling as You Type, the user's Replacement List, the Dictionary list,
+// Detect Language Automatically, Recheck Document.
 //
 // The checking itself is the framework's (UltraCanvasSpellChecker and the two
 // editors). The dictionary in use is one for the whole program, so the settings
 // here are too: a change made in one compose window reaches the others.
 //
-// The text a reply quotes is not checked: it is someone else's, and often in
-// another language than the answer.
+// The text a reply quotes is neither checked nor corrected: it is someone
+// else's, and often in another language than the answer.
+// Version: 0.2.0 - Correct Spelling as You Type, Replacement List
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -34,6 +36,7 @@ struct SpellSettings {
     bool        enabled = true;
     std::string language;            // a dictionary's code; empty = the desktop's language
     bool        autoLanguage = true; // switch to the installed language the text is written in
+    bool        autoCorrect = false; // correct a word, and apply the replacement list, once it is typed
 };
 
 // One compose window's share of it. Create it with std::make_shared.

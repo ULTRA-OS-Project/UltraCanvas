@@ -205,6 +205,7 @@
   "Spell checked against {0} ({1}) - click to change": "Oikoluku: {0} ({1}) – vaihda napsauttamalla",
   "Spell checked against {0} ({1}), detected automatically - click to change": "Oikoluku: {0} ({1}), tunnistettu automaattisesti – vaihda napsauttamalla",
   "Spell checking is off - click to turn it on or pick a dictionary": "Oikoluku on pois päältä – ota se käyttöön tai valitse sanakirja napsauttamalla",
+  "Spelling Suggestions": "Oikeinkirjoitusehdotukset",
   "Spelling: no dictionary": "Oikoluku: ei sanakirjaa",
   "Spelling: off": "Oikoluku: pois",
   "Spelling: {0}": "Oikoluku: {0}",

@@ -4,6 +4,7 @@
 // workbook-scoped features (sheet management, named ranges, undo/redo).
 // Rendering, event handling, editing, navigation and clipboard live in
 // core/UltraCanvasSpreadsheet.cpp - this file MUST NOT redefine those.
+// Version: 1.8.0 - undoing the spell checker's correction keeps the word as entered
 // Version: 1.7.0 - SetRowsHidden; hiding and filtering rows recalculate SUBTOTAL
 // Version: 1.6.0 - ClearSelectionContents, SetSelectionNegativeRed, ConvertSelectionTextToNumbers;
 //                  the decimals of a format written by its code
@@ -1894,6 +1895,7 @@ void UltraCanvasSpreadsheet::Undo() {
     recordingUndo_ = wasRecording;
 
     undoStack_.pop();
+    if (!action.correctedWord.empty()) NoteCorrectionUndone(action.correctedWord, true);
 
     if (onUndoStackChange) onUndoStackChange();
 }
@@ -1945,6 +1947,7 @@ void UltraCanvasSpreadsheet::Redo() {
     recordingUndo_ = wasRecording;
 
     redoStack_.pop();
+    if (!action.correctedWord.empty()) NoteCorrectionUndone(action.correctedWord, false);
 
     if (onUndoStackChange) onUndoStackChange();
 }
