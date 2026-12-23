@@ -100,7 +100,7 @@ and about 100 component docs in `Docs/UltraCanvas/`.
   sunburst, treemap, bubble, funnel, waterfall, Marimekko, radar, polar,
   heatmap, contour and 3D surface, 3D scatter, spectrogram, candlesticks,
   Gantt, Kanban, timeline. A chart engine lets you write new chart types.
-- **31 diagram types (25 diagrams and 6 infographics):** flow chart, UML class and sequence, ER, SysML
+- **32 diagram types (26 diagrams and 6 infographics):** flow chart, UML class and sequence, ER, SysML
   requirements, PERT, mind map, Sankey, Venn, word cloud, fishbone, git
   graph, node editor, parliament, matrices / House of Quality, ticker board,
   gauges (including the framework's progress bar).
