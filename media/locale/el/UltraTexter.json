@@ -205,6 +205,7 @@
   "Spell checked against {0} ({1}) - click to change": "Ορθογραφικός έλεγχος με {0} ({1}) - κάντε κλικ για αλλαγή",
   "Spell checked against {0} ({1}), detected automatically - click to change": "Ορθογραφικός έλεγχος με {0} ({1}), αυτόματος εντοπισμός - κάντε κλικ για αλλαγή",
   "Spell checking is off - click to turn it on or pick a dictionary": "Ο ορθογραφικός έλεγχος είναι ανενεργός - κάντε κλικ για να τον ενεργοποιήσετε ή να επιλέξετε λεξικό",
+  "Spelling Suggestions": "Προτάσεις ορθογραφίας",
   "Spelling: no dictionary": "Ορθογραφία: κανένα λεξικό",
   "Spelling: off": "Ορθογραφία: ανενεργή",
   "Spelling: {0}": "Ορθογραφία: {0}",

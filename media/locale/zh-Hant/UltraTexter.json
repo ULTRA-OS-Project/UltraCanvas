@@ -203,6 +203,7 @@
   "Spell checked against {0} ({1}) - click to change": "依 {0} ({1}) 檢查拼字 - 按一下以變更",
   "Spell checked against {0} ({1}), detected automatically - click to change": "依 {0} ({1}) 檢查拼字（自動偵測）- 按一下以變更",
   "Spell checking is off - click to turn it on or pick a dictionary": "拼字檢查已關閉 - 按一下以開啟或選擇字典",
+  "Spelling Suggestions": "拼字建議",
   "Spelling: no dictionary": "拼字：無字典",
   "Spelling: off": "拼字：關",
   "Spelling: {0}": "拼字：{0}",

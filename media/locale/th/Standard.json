@@ -113,6 +113,7 @@
   "Add Layer": "เพิ่มเลเยอร์",
   "Add the field picked above to: {0}": "เพิ่มเขตข้อมูลที่เลือกด้านบนไปที่: {0}",
   "Add to Dictionary": "เพิ่มลงในพจนานุกรม",
+  "Add to Replacement List...": "เพิ่มลงในรายการแทนที่...",
   "Address": "ที่อยู่",
   "Address to open": "ที่อยู่ที่จะเปิด",
   "Administrator permission was not granted; {n} item left in place.": {
@@ -512,6 +513,7 @@
   "Removable drives are not removed on this platform yet.": "แพลตฟอร์มนี้ยังไม่รองรับการถอดไดรฟ์แบบถอดได้",
   "Sent to the printer: {0}": "ส่งไปยังเครื่องพิมพ์แล้ว: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "ค่าเดียวบนหน้าปัด อ่านตัวเลขแรก ตัวเลขแรกของคอลัมน์ที่สองกำหนดค่าสูงสุด",
+  "One word without spaces, such as mfg, co2 or (c). It is replaced as you type, while spelling is checked and corrected as you type.": "คำเดียวที่ไม่มีช่องว่าง เช่น mfg, co2 หรือ (c) คำนี้จะถูกแทนที่ขณะพิมพ์ เมื่อเปิดการตรวจสอบการสะกดและการแก้ไขการสะกดขณะพิมพ์",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "ส่วนต่าง ๆ ของภาพรวมเป็นวงแหวน อ่านชื่อและคอลัมน์ตัวเลข",
   "Parts of a whole as slices. Reads names and one column of numbers.": "ส่วนต่าง ๆ ของภาพรวมเป็นชิ้น อ่านชื่อและคอลัมน์ตัวเลข",
   "Picture {0}": "รูปภาพ {0}",
@@ -811,6 +813,7 @@
   "Copying {n} item to \"{0}\"": {
     "other": "กำลังคัดลอก {n} รายการไปยัง “{0}”"
   },
+  "Correct Spelling as You Type": "แก้ไขการสะกดขณะพิมพ์",
   "Corrupt project: bad canvas size": "โปรเจกต์เสียหาย: ขนาดผืนผ้าใบไม่ถูกต้อง",
   "Corrupt project: missing layer data": "โปรเจกต์เสียหาย: ไม่มีข้อมูลเลเยอร์",
   "Corrupt project: undecodable layer": "โปรเจกต์เสียหาย: ถอดรหัสเลเยอร์ไม่ได้",
@@ -1547,6 +1550,10 @@
   "replace when different": "แทนที่ถ้าต่างกัน",
   "replace when newer": "แทนที่ถ้าใหม่กว่า",
   "replace when older": "แทนที่ถ้าเก่ากว่า",
+  "Replaced by": "แทนที่ด้วย",
+  "Replaced by:": "แทนที่ด้วย:",
+  "Replacement List": "รายการแทนที่",
+  "Replacement List...": "รายการแทนที่...",
   "Reset": "รีเซ็ต",
   "Reset all": "รีเซ็ตทั้งหมด",
   "Reset channel": "รีเซ็ตแชนเนล",
@@ -1911,6 +1918,8 @@
   "weekday|We": "พ",
   "Western Europe (ISO-8859-1)": "ยุโรปตะวันตก (ISO-8859-1)",
   "Western Europe (Windows-1252)": "ยุโรปตะวันตก (Windows-1252)",
+  "What you type": "ข้อความที่พิมพ์",
+  "What you type:": "ข้อความที่พิมพ์:",
   "Where this program is installed could not be found.": "ไม่พบตำแหน่งที่ติดตั้งโปรแกรมนี้",
   "White": "ขาว",
   "White, blue": "ขาว ฟ้า",

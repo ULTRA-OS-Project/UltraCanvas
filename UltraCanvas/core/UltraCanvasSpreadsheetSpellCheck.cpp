@@ -3,20 +3,24 @@
 // being typed are checked by the shared service (UltraCanvasSpellChecker) on
 // its own thread; the results are kept by the cell's text, so scrolling,
 // sorting and pasting check nothing twice.
+// Version: 1.2.0 - the Spelling menu is the checker's (BuildSpellingMenuItems), with the replacement list
+// Version: 1.1.0 - words corrected as they are entered; the corrections opened from the keyboard; the
+//                  Spelling menu's "Correct Spelling as You Type"; a correction in the text being
+//                  typed leaves the caret where it was
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasAutoComplete.h"
 #include "UltraCanvasMenu.h"
-#include "UltraCanvasModalDialog.h"
+#include "UltraCanvasSpellCheckDialogs.h"
 #include "UltraCanvasSpellChecker.h"
-#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <string>
@@ -47,6 +51,20 @@ struct UltraCanvasSpreadsheet::SpellState {
 
     // Where the last paint drew the marks, by cell.
     std::map<std::pair<int, int>, std::vector<Rect2Df>> marks;
+
+    // The words corrected in the text being typed: what it was before and
+    // after each, to know the undo of one when it comes.
+    struct EditorCorrection { std::string before, after, word; };
+    std::vector<EditorCorrection> editorCorrections;
+
+    // The cell of the last entry, and where OpenSpellSuggestions opened the
+    // menu last, for the next press to go on from: in a cell, in the editor
+    // (with the caret then). npos for none.
+    CellAddress lastEntry{ -1, -1 };
+    CellAddress lastCell{ -1, -1 };
+    size_t lastByte = std::string::npos;
+    size_t lastEditorByte = std::string::npos;
+    size_t lastEditorCaret = std::string::npos;
 
     // The notifier runs on the checker's thread and may outlive the grid.
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
@@ -94,9 +112,7 @@ bool UltraCanvasSpreadsheet::SetSpellCheckEnabled(bool enabled) {
         return true;
     }
     UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
-    if (!service.IsInitialized() && !service.Initialize()) return false;
-    if (service.GetAvailableLanguages().empty()) return false;
-    if (!service.IsEnabled()) service.SetMode(SpellCheckMode::AsYouType);
+    if (!service.MakeReady()) return false;
 
     spell_ = std::make_shared<SpellState>();
     // A finished check asks for the frame that draws it.
@@ -121,11 +137,7 @@ void UltraCanvasSpreadsheet::RequestSpellCheck(bool enabled) {
         if (onSpellCheckChange) onSpellCheckChange(enabled);
         return;
     }
-    UltraCanvasDialogManager::ShowInformation(
-        Tr("No spell check dictionaries were found on this system.\n\n"
-           "Install a dictionary for your language (for example the "
-           "hunspell or myspell package for it) and try again."),
-        Tr("Spell Check Unavailable"), nullptr, GetWindow());
+    ShowSpellCheckUnavailable(GetWindow());
 }
 
 void UltraCanvasSpreadsheet::RunSpellCheck() {
@@ -144,6 +156,7 @@ void UltraCanvasSpreadsheet::QueueVisibleSpellChecks() {
     if (!spell_) return;
     SpellState& state = *spell_;
     state.marks.clear();   // this paint draws them anew
+    if (!(GetActiveCell() == state.lastCell)) state.lastByte = std::string::npos;   // moved on by other means
     UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
     if (!service.IsEnabled()) return;
 
@@ -257,6 +270,7 @@ bool UltraCanvasSpreadsheet::ApplySpellSuggestion(int row, int col, const SpellE
 void UltraCanvasSpreadsheet::CheckEditorSpelling() {
     if (!spell_ || !cellEditor) return;
     SpellState& state = *spell_;
+    state.lastEditorByte = std::string::npos;
     const std::string& text = cellEditor->GetText();
     if (text.empty() || text[0] == '=') {
         state.editorErrors.clear();
@@ -290,6 +304,123 @@ void UltraCanvasSpreadsheet::UpdateEditorSpellMarks() {
     cellEditor->SetTextMarks(std::move(marks));
 }
 
+bool UltraCanvasSpreadsheet::ReplaceEditorWord(const SpellError& error, const std::string& replacement) {
+    if (!cellEditor) return false;
+    std::string text = cellEditor->GetText();
+    if (error.startByte + error.byteLength > text.size() ||
+        text.compare(error.startByte, error.byteLength, error.word) != 0) {
+        return false;
+    }
+    // The caret keeps its place in the text; one in the word goes behind it.
+    size_t caret = cellEditor->GetCaretPosition();
+    if (caret >= error.startByte + error.byteLength) caret = caret - error.byteLength + replacement.size();
+    else if (caret > error.startByte) caret = error.startByte + replacement.size();
+    text.replace(error.startByte, error.byteLength, replacement);
+    cellEditor->SetText(text);
+    cellEditor->SetSelection(caret, caret);
+    editBuffer_ = text;
+    CheckEditorSpelling();
+    if (onFormulaBarChange) onFormulaBarChange();
+    Invalidate();
+    return true;
+}
+
+// ============================================================================
+// WORDS CORRECTED AS THEY ARE ENTERED
+// ============================================================================
+
+void UltraCanvasSpreadsheet::CorrectEditorTyping(const std::string& before) {
+    if (!spell_ || !cellEditor) return;
+    const std::string& now = cellEditor->GetText();
+    // An undo leads from the text after a correction back to the one before.
+    for (const SpellState::EditorCorrection& correction : spell_->editorCorrections) {
+        const bool undone = before == correction.after && now == correction.before;
+        if (undone || (before == correction.before && now == correction.after)) {
+            NoteCorrectionUndone(correction.word, undone);
+            return;
+        }
+    }
+    // One character more, in front of the caret: typed. A paste is not.
+    const size_t caret = cellEditor->GetCaretPosition();
+    if (now.size() <= before.size() || now.size() - before.size() > 4) return;
+    const size_t length = now.size() - before.size();
+    if (caret < length || caret > now.size() || now.compare(0, caret - length, before, 0, caret - length) != 0 ||
+        now.compare(caret, std::string::npos, before, caret - length, std::string::npos) != 0) {
+        return;
+    }
+    RequestAutoCorrection(editingCell_.row, editingCell_.col, now, caret);
+}
+
+void UltraCanvasSpreadsheet::CorrectCellEntry(int row, int col, const std::string& entered) {
+    if (!spell_) return;
+    spell_->lastEntry = CellAddress(row, col);
+    spell_->editorCorrections.clear();
+    // The end of the entry completes its last word, as the line break in front
+    // of a caret would.
+    RequestAutoCorrection(row, col, entered + "\n", entered.size() + 1);
+}
+
+void UltraCanvasSpreadsheet::RequestAutoCorrection(int row, int col, const std::string& text, size_t caretByte) {
+    UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+    if (!spell_ || !autoCorrectEnabled_ || !service.IsAutoCorrectEnabled()) return;
+    const auto* sheet = GetActiveSheet();
+    if (!sheet || text.empty() || text[0] == '=') return;
+    // What a rule allows - an entry of a list, say - is not for the dictionary.
+    if (sheet->GetEffectiveValidation(row, col)) return;
+
+    // The cells' context: whether the dictionary is that of the text shows in
+    // all the cells in view, not in the few words of one.
+    const uint64_t sheetId = sheet->GetId();
+    std::shared_ptr<std::atomic<bool>> alive = spell_->alive;
+    service.QueueAutoCorrection(spell_->CellContext(), text, caretByte, SpellCheckOptions(),
+        [this, alive, sheetId, row, col](const SpellAutoCorrection& correction) {
+            if (!alive->load()) return;
+            auto* app = UltraCanvasApplication::GetInstance();
+            if (!app) return;
+            app->PostToUIThread([this, alive, sheetId, row, col, correction]() {
+                if (alive->load()) ApplyAutoCorrection(sheetId, row, col, correction);
+            });
+        });
+}
+
+void UltraCanvasSpreadsheet::ApplyAutoCorrection(uint64_t sheetId, int row, int col,
+                                                 const SpellAutoCorrection& correction) {
+    if (!spell_ || !autoCorrectEnabled_ || !UltraCanvasSpellChecker::Instance().IsAutoCorrectEnabled()) return;
+    const auto* sheet = GetActiveSheet();
+    if (!sheet || sheet->GetId() != sheetId) return;
+    // The line break that stood for the end of the entry is not in the cell.
+    std::string queued = correction.text;
+    if (!queued.empty() && queued.back() == '\n') queued.pop_back();
+    SpellError word = correction.error;
+
+    if (cellEditor && IsEditing() && editingCell_ == CellAddress(row, col)) {
+        // Typing went on meanwhile, and the user may be back in the word.
+        if (cellEditor->HasSelection() || !cellEditor->GetCompositionText().empty()) return;
+        const std::string before = cellEditor->GetText();
+        if (!SpellCheckText::RelocateError(word, queued, before)) return;
+        const size_t caret = cellEditor->GetCaretPosition();
+        if (caret >= word.startByte && caret <= word.startByte + word.byteLength) return;
+        if (ReplaceEditorWord(word, correction.correction)) {
+            spell_->editorCorrections.push_back({ before, cellEditor->GetText(), word.word });
+        }
+        return;
+    }
+
+    // The entry has ended: the cell is corrected.
+    const SpreadsheetCell* cell = sheet->GetCellIfExists(row, col);
+    if (!IsCheckedCell(cell) || !SpellCheckText::RelocateError(word, queued, cell->GetText())) return;
+    const uint64_t serial = undoPushSerial_;
+    if (ApplySpellSuggestion(row, col, word, correction.correction) && undoPushSerial_ == serial + 1 &&
+        !undoStack_.empty()) {
+        undoStack_.top().correctedWord = word.word;
+    }
+}
+
+void UltraCanvasSpreadsheet::NoteCorrectionUndone(const std::string& word, bool undone) {
+    // Taken back: the word was meant as it was entered.
+    UltraCanvasSpellChecker::Instance().RejectAutoCorrection(word, undone);
+}
+
 // ============================================================================
 // THE MENUS
 // ============================================================================
@@ -320,41 +451,161 @@ std::vector<MenuItemData> UltraCanvasSpreadsheet::BuildSpellSuggestionItems(int 
 }
 
 bool UltraCanvasSpreadsheet::ShowEditorSpellMenu(const UCEvent& event) {
-    UltraCanvasWindowBase* window = GetWindow();
-    if (!spell_ || !cellEditor || !window) return false;
+    if (!spell_ || !cellEditor) return false;
     const size_t at = cellEditor->GetTextPositionAt(Point2Di(event.pointer.x, event.pointer.y));
     const SpellError* hit = SpellCheckText::FindErrorAtByteOffset(spell_->editorErrors, at);
-    if (!hit) return false;
-    const SpellError error = *hit;   // a new result replaces the list
+    return hit && OpenEditorSpellMenu(*hit, event.pointerWindow);
+}
+
+bool UltraCanvasSpreadsheet::OpenEditorSpellMenu(const SpellError& misspelled, const Point2Di& windowPosition) {
+    UltraCanvasWindowBase* window = GetWindow();
+    if (!spell_ || !cellEditor || !window) return false;
+    const SpellError error = misspelled;   // a new result replaces the list
     std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
     spellMenu_ = std::make_shared<UltraCanvasMenu>(GetIdentifier() + "_SpellMenu", 0, 0, 220, 0);
     spellMenu_->SetMenuType(MenuType::PopupMenu);
     for (const MenuItemData& item : UltraCanvasSpellChecker::BuildSuggestionMenuItems(
              error, [weakSelf, error](const std::string& replacement) {
                  auto self = std::static_pointer_cast<UltraCanvasSpreadsheet>(weakSelf.lock());
-                 if (!self || !self->cellEditor) return;
-                 std::string text = self->cellEditor->GetText();
-                 if (error.startByte + error.byteLength > text.size() ||
-                     text.compare(error.startByte, error.byteLength, error.word) != 0) {
-                     return;
-                 }
-                 text.replace(error.startByte, error.byteLength, replacement);
-                 const size_t caret = error.startByte + replacement.size();
-                 self->cellEditor->SetText(text);
-                 self->cellEditor->SetSelection(caret, caret);
-                 self->cellEditor->SetFocus(true);
-                 self->editBuffer_ = text;
-                 self->CheckEditorSpelling();
-                 if (self->onFormulaBarChange) self->onFormulaBarChange();
-                 self->Invalidate();
+                 if (self && self->ReplaceEditorWord(error, replacement)) self->cellEditor->SetFocus(true);
              })) {
         spellMenu_->AddItem(item);
     }
     PopupElementSettings settings;
     settings.closeByEscapeKey = true;
     settings.closeByClickOutside = true;
-    spellMenu_->OpenMenu(event.pointerWindow, *window, settings);
+    spellMenu_->OpenMenu(windowPosition, *window, settings);
     return true;
+}
+
+// ----- From the keyboard -----
+
+bool UltraCanvasSpreadsheet::HandleContextMenuKey(const UCEvent& event) {
+    if (spell_ && UltraCanvasSpellChecker::Instance().IsSuggestionShortcut(event)) return OpenSpellSuggestions();
+    return UltraCanvasMenu::IsContextMenuKey(event) && OpenContextMenuAtActiveCell();
+}
+
+bool UltraCanvasSpreadsheet::OpenEditorSuggestions() {
+    UltraCanvasWindowBase* window = GetWindow();
+    if (!spell_ || !cellEditor || !window || spell_->editorErrors.empty()) return false;
+    SpellState& state = *spell_;
+    const size_t caret = cellEditor->GetCaretPosition();
+    const bool again = state.lastEditorByte != std::string::npos && state.lastEditorCaret == caret;
+    const SpellError* found = again ? SpellCheckText::FindPreviousError(state.editorErrors, state.lastEditorByte)
+                                    : SpellCheckText::FindErrorNearCaret(state.editorErrors, caret);
+    if (!found) return false;
+    state.lastEditorByte = found->startByte;
+    state.lastEditorCaret = caret;
+    // Below the word, or at the field's edge when it is scrolled away.
+    const Rect2Df word = cellEditor->GetTextPositionBounds(found->startByte);
+    const Rect2Df field = cellEditor->GetLocalBounds();
+    const Point2Df origin = cellEditor->GetPositionInWindow();
+    const Point2Di at(static_cast<int>(origin.x + std::clamp(word.x, 0.0f, std::max(0.0f, field.width - 1.0f))),
+                      static_cast<int>(origin.y + word.y + word.height));
+    const Rect2Di wordInWindow(at.x, static_cast<int>(origin.y + word.y), static_cast<int>(word.width),
+                               static_cast<int>(std::ceil(word.height)));
+    return OpenEditorSpellMenu(*found, at) && UltraCanvasMenu::HighlightFirstItemOf(*window, wordInWindow);
+}
+
+bool UltraCanvasSpreadsheet::OpenSpellSuggestions() {
+    if (!spell_) return false;
+    if (IsEditing()) return OpenEditorSuggestions();
+    SpellState& state = *spell_;
+
+    // The misspelled words in view, in reading order.
+    struct Place { int row; int col; size_t index; size_t byte; };
+    const auto before = [](const Place& place, const CellAddress& cell, size_t byte) {
+        if (place.row != cell.row) return place.row < cell.row;
+        return place.col != cell.col ? place.col < cell.col : place.byte < byte;
+    };
+    std::vector<Place> places;
+    const CellRange visible = GetVisibleRange();
+    for (int row = visible.start.row; row <= visible.end.row; ++row) {
+        for (int col = visible.start.col; col <= visible.end.col; ++col) {
+            const std::vector<SpellError> errors = GetCellSpellErrors(row, col);
+            for (size_t i = 0; i < errors.size(); ++i) places.push_back({ row, col, i, errors[i].startByte });
+        }
+    }
+    if (places.empty()) return false;
+
+    const CellAddress active = GetActiveCell();
+    const auto firstOf = [&places](const CellAddress& cell) {
+        return std::find_if(places.begin(), places.end(),
+                            [&cell](const Place& place) { return place.row == cell.row && place.col == cell.col; });
+    };
+    // The last place before (cell, byte): the last of all in front of the first.
+    const auto lastBefore = [&](const CellAddress& cell, size_t byte) {
+        auto after = std::find_if(places.begin(), places.end(),
+                                  [&](const Place& place) { return !before(place, cell, byte); });
+        return after == places.begin() ? places.end() - 1 : after - 1;
+    };
+    auto chosen = places.end();
+    if (active == state.lastCell && state.lastByte != std::string::npos) {
+        chosen = lastBefore(state.lastCell, state.lastByte);
+    } else {
+        chosen = firstOf(active);
+        if (chosen == places.end()) chosen = firstOf(state.lastEntry);
+        if (chosen == places.end()) {
+            chosen = before(places.front(), active, 0) ? lastBefore(active, 0) : places.begin();
+        }
+    }
+
+    // At the word's mark, by which the menu knows which one is meant.
+    const Rect2Di cell = GetCellBounds(chosen->row, chosen->col);
+    Point2Di at(cell.x + 1, cell.y + cell.height);
+    const auto drawn = state.marks.find({ chosen->row, chosen->col });
+    if (drawn != state.marks.end() && chosen->index < drawn->second.size()) {
+        at.x = static_cast<int>(drawn->second[chosen->index].x) + 1;
+    }
+    if (!(active == CellAddress(chosen->row, chosen->col))) SelectCell(chosen->row, chosen->col);
+    state.lastCell = CellAddress(chosen->row, chosen->col);
+    state.lastByte = chosen->byte;
+    Invalidate();
+    return OpenCellMenuAt(chosen->row, chosen->col, at);
+}
+
+bool UltraCanvasSpreadsheet::OpenContextMenuAtActiveCell() {
+    UltraCanvasWindowBase* window = GetWindow();
+    if (!window) return false;
+    if (IsEditing()) {
+        if (!cellEditor) return false;
+        // A right-click at the caret: the word's corrections or the edit menu.
+        const Rect2Df caret = cellEditor->GetTextPositionBounds(cellEditor->GetCaretPosition());
+        const Point2Di at(static_cast<int>(caret.x), static_cast<int>(caret.y + caret.height) - 1);
+        const UCEvent click = UltraCanvasMenu::ContextMenuEventAt(*cellEditor, at);
+        const Rect2Di caretInWindow(click.pointerWindow.x, click.pointerWindow.y - at.y + static_cast<int>(caret.y),
+                                    static_cast<int>(caret.width), static_cast<int>(caret.height));
+        return cellEditor->OnEvent(click) && UltraCanvasMenu::HighlightFirstItemOf(*window, caretInWindow);
+    }
+    const CellAddress active = GetActiveCell();
+    const Rect2Di cell = GetCellBounds(active.row, active.col);
+    return OpenCellMenuAt(active.row, active.col, Point2Di(cell.x + 1, cell.y + cell.height));
+}
+
+bool UltraCanvasSpreadsheet::OpenCellMenuAt(int row, int col, const Point2Di& at) {
+    UltraCanvasWindowBase* window = GetWindow();
+    if (!window) return false;
+    const Point2Df origin = GetPositionInWindow();
+    const Point2Di place(static_cast<int>(origin.x) + at.x, static_cast<int>(origin.y) + at.y);
+    if (onCellContextMenu) {
+        onCellContextMenu(row, col, place.x, place.y);
+    } else if (formatMenuEnabled_) {
+        ShowFormatMenuAt(place.x, place.y);
+    } else {
+        // The grid has no menu of its own here, but the corrections need one.
+        const std::vector<MenuItemData> items = BuildSpellSuggestionItems(row, col, at);
+        if (items.empty()) return false;
+        spellMenu_ = std::make_shared<UltraCanvasMenu>(GetIdentifier() + "_SpellMenu", 0, 0, 220, 0);
+        spellMenu_->SetMenuType(MenuType::PopupMenu);
+        for (const MenuItemData& item : items) spellMenu_->AddItem(item);
+        PopupElementSettings settings;
+        settings.closeByEscapeKey = true;
+        settings.closeByClickOutside = true;
+        spellMenu_->OpenMenu(place, *window, settings);
+    }
+    const Rect2Di cell = GetCellBounds(row, col);
+    return UltraCanvasMenu::HighlightFirstItemOf(
+        *window, Rect2Di(place.x, static_cast<int>(origin.y) + cell.y, cell.width, cell.height));
 }
 
 std::vector<MenuItemData> UltraCanvasSpreadsheet::BuildSpellingMenuItems() {
@@ -362,49 +613,18 @@ std::vector<MenuItemData> UltraCanvasSpreadsheet::BuildSpellingMenuItems() {
     auto withGrid = [weakSelf](const std::function<void(UltraCanvasSpreadsheet&)>& act) {
         if (auto self = std::static_pointer_cast<UltraCanvasSpreadsheet>(weakSelf.lock())) act(*self);
     };
-    std::vector<MenuItemData> items;
-    items.push_back(MenuItemData::Checkbox(Tr("Check spelling"), IsSpellCheckEnabled(), [withGrid](bool on) {
+    SpellingMenuTarget target;
+    target.isChecking = IsSpellCheckEnabled();
+    target.check = [withGrid](bool on) {
         withGrid([on](UltraCanvasSpreadsheet& self) { self.RequestSpellCheck(on); });
-    }));
-    items.push_back(MenuItemData::Separator());
-    // Asked for when it opens: until then no dictionary is looked for.
-    items.push_back(MenuItemData::Submenu(Tr("Dictionary"), [withGrid]() {
-        std::vector<MenuItemData> languages;
-        UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
-        if (service.IsInitialized() || service.Initialize()) {
-            // Picking a dictionary is how a person says "check my spelling, in
-            // this language": it turns checking on.
-            languages = UltraCanvasSpellChecker::BuildLanguageMenuItems(true, [withGrid](const std::string& language) {
-                if (!UltraCanvasSpellChecker::Instance().SetLanguage(language)) return;
-                withGrid([](UltraCanvasSpreadsheet& self) {
-                    if (!self.IsSpellCheckEnabled()) self.RequestSpellCheck(true);
-                });
-            });
-        }
-        if (languages.empty()) {
-            MenuItemData none = MenuItemData::Action(Tr("(no dictionaries installed)"), []() {});
-            none.enabled = false;
-            languages.push_back(none);
-        }
-        return languages;
-    }));
-    items.push_back(MenuItemData::Checkbox(
-        Tr("Detect Language Automatically"),
-        UltraCanvasSpellChecker::Instance().GetLanguageDetectionOptions().enabled, [withGrid](bool on) {
-            UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
-            SpellLanguageDetectionOptions options = service.GetLanguageDetectionOptions();
-            options.enabled = on;
-            service.SetLanguageDetectionOptions(options);
-            withGrid([](UltraCanvasSpreadsheet& self) {
-                self.RunSpellCheck();
-                if (self.onSpellCheckChange) self.onSpellCheckChange(self.IsSpellCheckEnabled());
-            });
-        }));
-    MenuItemData recheck = MenuItemData::Action(Tr("Recheck Document"),
-                                                []() { UltraCanvasSpellChecker::Instance().RequestRecheck(); });
-    recheck.enabled = IsSpellCheckEnabled();
-    items.push_back(recheck);
-    return items;
+    };
+    target.onSettingsChange = [withGrid]() {
+        withGrid([](UltraCanvasSpreadsheet& self) {
+            self.RunSpellCheck();
+            if (self.onSpellCheckChange) self.onSpellCheckChange(self.IsSpellCheckEnabled());
+        });
+    };
+    return UltraCanvasSpellChecker::BuildSpellingMenuItems(target);
 }
 
 } // namespace UltraCanvas

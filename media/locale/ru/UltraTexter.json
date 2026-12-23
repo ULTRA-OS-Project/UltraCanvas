@@ -207,6 +207,7 @@
   "Spell checked against {0} ({1}) - click to change": "Орфография проверяется по словарю {0} ({1}) — нажмите, чтобы изменить",
   "Spell checked against {0} ({1}), detected automatically - click to change": "Орфография проверяется по словарю {0} ({1}), определён автоматически — нажмите, чтобы изменить",
   "Spell checking is off - click to turn it on or pick a dictionary": "Проверка орфографии выключена — нажмите, чтобы включить её или выбрать словарь",
+  "Spelling Suggestions": "Варианты исправления",
   "Spelling: no dictionary": "Орфография: нет словаря",
   "Spelling: off": "Орфография: выкл.",
   "Spelling: {0}": "Орфография: {0}",

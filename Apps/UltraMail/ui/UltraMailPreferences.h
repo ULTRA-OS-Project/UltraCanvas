@@ -4,6 +4,7 @@
 // the other per-user files under the data directory (preferences.ini), the
 // same way oauth.ini lives there. Not per-account server settings — those stay
 // on the Account in the local store.
+// Version: 0.19.0 - spellAutoCorrect
 // Version: 0.18.0 - spellCheck, spellLanguage, spellAutoLanguage: the compose
 //                   window's Spelling menu
 // Version: 0.17.0 - sendNotification: a sent message is reported in a popup
@@ -206,10 +207,12 @@ struct Preferences {
 
     // The compose window's Spelling menu: whether messages are checked while
     // they are written, the dictionary (its language code; empty = the
-    // desktop's language), and whether it follows the language of the text.
+    // desktop's language), whether it follows the language of the text, and
+    // whether words are corrected as they are typed.
     bool        spellCheck = true;
     std::string spellLanguage;
     bool        spellAutoLanguage = true;
+    bool        spellAutoCorrect = false;
 
     // Settings > Spam/scam warnings: which kinds of warning the content scan
     // gives - phishing, romance scams, advance-fee letters, letters in an
