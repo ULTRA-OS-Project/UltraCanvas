@@ -1,3 +1,41 @@
+#### 2026-12-23 *0.9.739*
+- **The last setting of a picture format's save settings is no longer cut
+  off.** At Windows' text size the *WebP settings* dialog showed only the upper
+  half of *Keep transparency*: each slider row stood 3 px taller than the
+  dialog was sized for. AVIF, JPEG XL, PNG and JPEG lost a few pixels the same
+  way.
+- **The save settings show what the file will look like.** Beside the controls
+  of a picture type - JPEG, PNG, WebP, AVIF, TIFF, GIF and the others the build
+  writes and reads - there is now a square part of the picture enlarged, left
+  of it a small picture of the whole with a frame that chooses the part and a
+  *Zoom* list from 1 to 5 times, and about how large the file will be. It is
+  the real file, written in the background with the settings on the screen, and
+  follows every change of them. In the media viewer's *Save image as* and *Save
+  drawing as*, and in any program that passes the picture
+  (`FileDialogOptions::SetPicturePixels`). The new element is
+  `UltraCanvasExportPreview`.
+- **Quality is greyed out while Lossless is on**, where it has no effect on the
+  picture (WebP, AVIF, HEIF, JPEG XL, JPEG 2000), and WebP's *Transparency
+  quality* also without *Keep transparency*. A format says so with
+  `FileSaveSettingSpec::UnusedWhen`.
+- **A lossless AVIF or HEIF is lossless now.** It was still written at the
+  Quality that was set and with colour at half the resolution, so colours at
+  sharp edges bled: by up to 9 steps of 255 in a test picture, now 1 at most,
+  which is the rounding of the format's colour model. Such files get larger.
+- The number beside a slider in the save settings follows while the slider is
+  dragged, not only when it is let go.
+- **The spinner can be an editable combo box.** `SpinnerLayout::DropdownRight`
+  is a field to type in with one arrow that opens the list of values,
+  `SetDropdownValues` says which values the list offers (instead of the
+  min / max / step grid), and `SetUpdateWhileTyping` applies a value with every
+  key rather than on Return; Escape goes back to the value before the typing.
+  Alt+Down opens the list, and Up, Down and Return go through it. ArtCreator's
+  line width is the first to use it.
+  - A double click types into a numeric spinner whose click opens the list
+    (`SetDropdownEnabled`), as its documentation said; it did nothing.
+  - While a spinner's list was open, Up and Down stepped the value behind it.
+    They move through the list now, and Return chooses.
+
 #### 2026-12-22 *0.9.738*
 - **Spreadsheet: every calculation checked against LibreOffice**, and against
   Excel's rules where the two differ. 5,600 formulas over all functions and operators, with the results they must
