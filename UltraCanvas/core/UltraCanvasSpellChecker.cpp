@@ -1,5 +1,6 @@
 // core/UltraCanvasSpellChecker.cpp
 // Implementation of the cross-platform spell checking service
+// Version: 1.8.0 - a hyphenated word keeps its other half: "cross-platfrom" is offered "cross-platform"
 // Version: 1.7.0 - suggestions come closest first (SortByCloseness), a capitalised word's from its
 //                  lower-case spelling too; the user's replacement list (SetReplacement), its file
 //                  beside the user dictionary
@@ -721,13 +722,16 @@ void SortByCloseness(const std::string& typed, std::vector<std::string>& suggest
     // "wi ch" is seldom what "wich" was meant to be.
     constexpr double kTakenApart = 1.0;
 
-    const bool typedApart = typed.find_first_of(" -") != std::string::npos;
+    const auto joints = [](const std::string& text) {
+        return std::count_if(text.begin(), text.end(), [](char c) { return c == ' ' || c == '-'; });
+    };
+    const auto typedJoints = joints(typed);
     // Whole thousandths: the same steps added up in another order are the same.
     std::vector<std::pair<long, std::string>> ranked;
     ranked.reserve(suggestions.size());
     for (std::string& suggestion : suggestions) {
         double distance = WeighedDistance(typed, suggestion, weights);
-        if (!typedApart && suggestion.find_first_of(" -") != std::string::npos) distance += kTakenApart;
+        if (joints(suggestion) > typedJoints) distance += kTakenApart;
         const long rank = std::lround(distance * 1000.0);
         ranked.emplace_back(rank, std::move(suggestion));
     }
@@ -1213,6 +1217,39 @@ bool UltraCanvasSpellChecker::IsCorrect(const std::string& word) const {
     return backend->IsWordCorrect(word);
 }
 
+// The words a hyphen joins, "cross" and "platform", and the byte each starts at.
+// A suggestion may have a space there.
+struct HyphenatedPart {
+    size_t start = 0;
+    std::string text;
+};
+
+static bool IsJoint(uint32_t cp) { return cp == '-' || cp == ' ' || cp == 0x2010 || cp == 0x2011; }
+
+static std::vector<HyphenatedPart> SplitAtHyphens(const std::string& word) {
+    std::vector<HyphenatedPart> parts(1);
+    size_t byteCount = 1;
+    for (size_t at = 0; at < word.size(); at += byteCount) {
+        if (IsJoint(SpellCheckText::DecodeCodepoint(word, at, byteCount))) parts.push_back({at + byteCount, std::string()});
+        else parts.back().text.append(word, at, byteCount);
+    }
+    // Not a word at each side of every hyphen: nothing to take apart.
+    for (const HyphenatedPart& part : parts) {
+        if (part.text.empty()) return {};
+    }
+    return parts;
+}
+
+static std::string WithoutHyphens(const std::string& word) {
+    std::string letters;
+    size_t byteCount = 1;
+    for (size_t at = 0; at < word.size(); at += byteCount) {
+        const uint32_t cp = SpellCheckText::DecodeCodepoint(word, at, byteCount);
+        if (!IsJoint(cp)) letters.append(word, at, byteCount);
+    }
+    return letters;
+}
+
 std::vector<std::string> UltraCanvasSpellChecker::GetSuggestions(const std::string& word,
                                                                 int maxCount) const {
     using namespace SpellCheckText;
@@ -1235,9 +1272,81 @@ std::vector<std::string> UltraCanvasSpellChecker::GetSuggestions(const std::stri
 
 std::vector<std::string> UltraCanvasSpellChecker::LookUpSuggestions(const std::string& word, int maxCount) const {
     if (word.empty()) return {};
-    std::lock_guard<std::mutex> lock(backendMutex);
-    if (!backend) return {};
-    return backend->GetSuggestions(word, maxCount);
+    const auto lookUp = [this, maxCount](const std::string& text) {
+        std::lock_guard<std::mutex> lock(backendMutex);
+        return backend ? backend->GetSuggestions(text, maxCount) : std::vector<std::string>();
+    };
+    std::vector<std::string> suggestions = lookUp(word);
+    const std::vector<HyphenatedPart> parts = SplitAtHyphens(word);
+    if (parts.size() < 2) return suggestions;
+
+    // The checkers of macOS and Windows take a hyphen for the end of a word:
+    // for "cross-platfrom" they suggest "platform", which would replace both
+    // halves. So each half that is wrong is looked up by itself and put back
+    // where it stood.
+    std::vector<size_t> wrong;
+    std::vector<std::vector<std::string>> forPart(parts.size());
+    for (size_t i = 0; i < parts.size(); ++i) {
+        if (IsCorrect(parts[i].text)) continue;
+        wrong.push_back(i);
+        for (std::string& suggestion : lookUp(parts[i].text)) {
+            // "plat from" takes apart what the hyphen already has.
+            if (suggestion.find_first_of(" -") == std::string::npos) forPart[i].push_back(std::move(suggestion));
+        }
+    }
+
+    constexpr double kSameWord = 2.0;   // farther apart, one is no misspelling of the other
+    const auto isForOnePart = [&](const std::string& suggestion) {
+        for (const std::vector<std::string>& offered : forPart) {
+            if (std::find(offered.begin(), offered.end(), suggestion) != offered.end()) return true;
+        }
+        // "email" for "e-mial" is the whole of it, "platform" is not.
+        return SpellCheckText::CorrectionDistance(WithoutHyphens(word), WithoutHyphens(suggestion)) > kSameWord;
+    };
+    std::vector<std::string> whole;
+    const auto add = [&whole, &word](std::string suggestion) {
+        if (suggestion != word && std::find(whole.begin(), whole.end(), suggestion) == whole.end())
+            whole.push_back(std::move(suggestion));
+    };
+    // What the dictionary has for the whole word, unless half of it is lost or
+    // still misspelled.
+    for (std::string& suggestion : suggestions) {
+        const bool isKept = SplitAtHyphens(suggestion).size() >= parts.size() ? IsHyphenatedCorrect(suggestion)
+                                                                              : !isForOnePart(suggestion);
+        if (isKept) add(std::move(suggestion));
+    }
+
+    // One half corrected; "multi" may be no word by itself and right all the same.
+    const size_t before = whole.size();
+    for (const size_t i : wrong) {
+        for (const std::string& suggestion : forPart[i]) {
+            std::string corrected = word;
+            corrected.replace(parts[i].start, parts[i].text.size(), suggestion);
+            if (IsHyphenatedCorrect(corrected)) add(std::move(corrected));
+        }
+    }
+    // Several are wrong: the closest for each of them. One that is close to
+    // nothing is a name, and stays: "UltraCanvas-baesd".
+    if (whole.size() == before && wrong.size() > 1) {
+        std::string corrected = word;
+        for (auto i = wrong.rbegin(); i != wrong.rend(); ++i) {   // from the end, so the places stay right
+            if (forPart[*i].empty()) continue;
+            SpellCheckText::SortByCloseness(parts[*i].text, forPart[*i]);
+            const std::string& closest = forPart[*i].front();
+            if (SpellCheckText::CorrectionDistance(parts[*i].text, closest) <= kSameWord)
+                corrected.replace(parts[*i].start, parts[*i].text.size(), closest);
+        }
+        add(std::move(corrected));
+    }
+    return whole;
+}
+
+bool UltraCanvasSpellChecker::IsHyphenatedCorrect(const std::string& word) const {
+    if (IsCorrect(word)) return true;
+    for (const HyphenatedPart& part : SplitAtHyphens(word)) {
+        if (!IsCorrect(part.text)) return false;
+    }
+    return true;
 }
 
 // The words CheckText never looks up. Shared with DetectLanguage, so a

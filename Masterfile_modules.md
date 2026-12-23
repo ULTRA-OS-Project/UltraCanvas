@@ -1879,7 +1879,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     Codes are matched separator- and case-insensitively, so `en_US` from a
     settings file selects the `en-US` a Windows or macOS backend enumerates.
   - Checking: `IsCorrect`, `GetSuggestions` (closest first,
-    `SpellCheckText::SortByCloseness`), `CheckText` (synchronous), and the
+    `SpellCheckText::SortByCloseness`; a hyphenated word whole), `CheckText` (synchronous), and the
     asynchronous `QueueCheckText` / `TryTakeResult` / `CancelContext` /
     `SetContextNotifier` pair-with-drain used by text elements.
   - Dictionary: `AddToUserDictionary` / `RemoveFromUserDictionary` /

@@ -1,5 +1,6 @@
 // include/UltraCanvasSpellChecker.h
 // Cross-platform spell checking service with runtime language switching and menu integration
+// Version: 1.6.1 - suggestions for a hyphenated word keep its other half
 // Version: 1.6.0 - suggestions closest first (SpellCheckText::SortByCloseness); the user's own
 //                  replacement list (SetReplacement, SpellReplacement), FindWordToCorrect
 // Version: 1.5.0 - words are corrected once they are typed (SpellAutoCorrectOptions,
@@ -312,7 +313,8 @@ public:
     // ===== SYNCHRONOUS CHECKING =====
     bool IsCorrect(const std::string& word) const;
     // The words the dictionary offers for `word`, the closest to it first
-    // (SpellCheckText::SortByCloseness).
+    // (SpellCheckText::SortByCloseness). For a hyphenated word they are whole:
+    // "cross-platform" for "cross-platfrom", never "platform" alone.
     std::vector<std::string> GetSuggestions(const std::string& word, int maxCount = 8) const;
     std::vector<SpellError> CheckText(const std::string& text,
                                       const SpellCheckOptions& options = SpellCheckOptions()) const;
@@ -559,8 +561,11 @@ private:
     bool ServeAutoCorrection();
 
     bool IsWordAcceptable(const std::string& word) const;
-    // The backend's suggestions in its own order.
+    // The backend's suggestions in its own order; for "cross-platfrom" always
+    // the whole of it, whichever half the backend answers for.
     std::vector<std::string> LookUpSuggestions(const std::string& word, int maxCount) const;
+    // As it stands, or each of the words its hyphens join.
+    bool IsHyphenatedCorrect(const std::string& word) const;
     // SetPreferredLanguage's, if one was said and its dictionary is there.
     bool StartInPreferredLanguage();
     // GetAutoCorrection without the replacement list.

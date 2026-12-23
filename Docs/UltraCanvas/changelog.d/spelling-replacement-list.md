@@ -5,6 +5,11 @@
   capital also gets the ordinary word's suggestions ("Teh": *The*).
   `GetSuggestions` returns them so; `SpellCheckText::SortByCloseness` sorts a
   list of your own.
+- **A misspelled hyphenated word keeps its other half.** On macOS and Windows
+  "cross-platfrom" was offered only *platform*, which replaced both halves; it is
+  offered *cross-platform* now, and corrected to that as you type. A half the
+  dictionary does not know stays as typed: "UltraCanvas-baesd" becomes
+  *UltraCanvas-based*.
 - **The user's own replacement list.** Pairs such as "mfg" → "Mit freundlichen
   Grüßen" are applied while words are corrected as they are typed, in the text
   area, the rich text editor and the spreadsheet. *Replacement List...* in the

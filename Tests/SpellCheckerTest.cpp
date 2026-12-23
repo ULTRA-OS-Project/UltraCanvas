@@ -1,5 +1,6 @@
 // SpellCheckerTest.cpp
 // Test suite for the UltraCanvasSpellChecker service, tokenizer and backends
+// Version: 1.5.0 - hyphenated words, with a dictionary that answers for one half
 // Version: 1.4.0 - the order of the suggestions; the replacement list: what it answers,
 //                  its file, the words it ends, the menus
 // Version: 1.3.0 - automatic correction: the distance, the completed word, what is
@@ -187,6 +188,46 @@ private:
     std::condition_variable changed;
     bool entered = false;
     bool open = false;
+};
+
+// A checker that takes a hyphen for the end of a word, as those of macOS and
+// Windows do: "cross-platfrom" is wrong because of "platfrom", and "platform"
+// is all it suggests for the two of them.
+class HalvesSpellBackend : public ISpellCheckBackend {
+public:
+    std::string GetBackendName() const override { return "halves"; }
+    bool Initialize() override { return true; }
+    void Shutdown() override {}
+    std::vector<SpellLanguageInfo> EnumerateLanguages() override {
+        SpellLanguageInfo info = ResolveSpellLanguageNames("en-US");
+        info.code = "en-US";
+        info.isAvailable = true;
+        return { info };
+    }
+    bool SetLanguage(const std::string& languageCode) override { return languageCode == "en-US"; }
+    std::string GetLanguage() const override { return "en-US"; }
+
+    bool IsWordCorrect(const std::string& word) override { return WrongHalf(word).empty(); }
+    std::vector<std::string> GetSuggestions(const std::string& word, int) override {
+        static const std::map<std::string, std::vector<std::string>> suggestions = {
+            {"platfrom", {"platform", "plat from", "playroom"}}, {"corss", {"cross", "corps"}},
+            {"Corss", {"Corps"}}, {"freindly", {"friendly"}}, {"lwa", {"law", "Lea"}}, {"mial", {"mail", "meal"}},
+            {"xyzzy", {}}};
+        const auto found = suggestions.find(WrongHalf(word));
+        return found == suggestions.end() ? std::vector<std::string>() : found->second;
+    }
+
+private:
+    static std::string WrongHalf(const std::string& word) {
+        static const std::set<std::string> known = {"cross", "platform", "user", "friendly", "mother", "in", "law",
+                                                    "e", "mail", "meal", "corps", "lea", "playroom"};
+        std::string half;
+        for (size_t start = 0; start <= word.size(); start += half.size() + 1) {
+            half = word.substr(start, word.find('-', start) - start);
+            if (known.count(SpellCheckText::ToLowerAscii(half)) == 0) return half;
+        }
+        return std::string();
+    }
 };
 
 // A backend with a small word list per language, so language detection can be
@@ -1186,6 +1227,35 @@ int main() {
         { "abc123d", { "abcd" } },
         { "blorfquaz", { "blockade" } },
     };
+    {
+        // A dictionary that answers for one half of a hyphenated word.
+        service.SetBackend(std::make_unique<HalvesSpellBackend>());
+        service.SetMode(SpellCheckMode::AsYouType);
+        const auto first = [&service](const std::string& word) {
+            const std::vector<std::string> suggestions = service.GetSuggestions(word);
+            return suggestions.empty() ? std::string() : suggestions.front();
+        };
+        const std::vector<std::string> forPlatform = service.GetSuggestions("cross-platfrom");
+        TEST("A hyphenated word keeps its other half",
+             !forPlatform.empty() && forPlatform.front() == "cross-platform");
+        TEST("One half is no suggestion for the whole",
+             std::count(forPlatform.begin(), forPlatform.end(), "platform") == 0 &&
+             std::count(forPlatform.begin(), forPlatform.end(), "playroom") == 0);
+        TEST("The first half misspelled", first("corss-platform") == "cross-platform");
+        TEST("Both halves misspelled", first("corss-platfrom") == "cross-platform");
+        TEST("The capital stays", first("Cross-platfrom") == "Cross-platform" && first("Corss-platform") == "Cross-platform");
+        TEST("The last of three", first("mother-in-lwa") == "mother-in-law");
+        TEST("A hyphen that does not break the line stays one",
+             first("cross\xE2\x80\x91platfrom") == "cross\xE2\x80\x91platform");
+        TEST("Short halves", service.GetSuggestions("e-mial") == std::vector<std::string>({ "e-mail", "e-meal" }));
+        TEST("A half that is a name stays as typed", first("xyzzy-platfrom") == "xyzzy-platform");
+        TEST("Nothing to suggest for the wrong half", service.GetSuggestions("cross-xyzzy").empty());
+        const std::vector<SpellError> found = service.CheckText("cross-platfrom user", SpellCheckOptions());
+        TEST("The whole word is the one marked", found.size() == 1 && found[0].word == "cross-platfrom");
+        TEST("Corrected as it is typed, it is the whole word again",
+             service.GetAutoCorrection("cross-platfrom") == "cross-platform" &&
+             service.GetAutoCorrection("user-freindly") == "user-friendly");
+    }
     {
         service.SetPreferredLanguage("de_DE");
         service.SetBackend(std::make_unique<FakeSpellBackend>(std::vector<std::string>{ "en-US", "de-DE" }, ""));

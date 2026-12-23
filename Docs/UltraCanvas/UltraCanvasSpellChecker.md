@@ -186,6 +186,13 @@ one that was meant is usually the one Enter takes: `wich` offers *which*,
 a capital the suggestions for the ordinary word are looked up as well (`Teh`:
 *The*).
 
+A hyphenated word is replaced as a whole, so its suggestions are whole words too:
+`cross-platfrom` offers *cross-platform*. The checkers of macOS and Windows look
+at each side of a hyphen by itself and answer *platform*; the service puts a
+corrected half back where it stood, corrects several (`corss-platfrom`), and
+leaves one that resembles nothing in the dictionary as typed (`UltraCanvas-baesd`:
+*UltraCanvas-based*).
+
 `SpellCheckText::SortByCloseness(typed, suggestions)` does the sorting, for a
 list from elsewhere too. It weighs the slips as `CorrectionDistance()` does -
 [the numbers](#correcting-words-as-they-are-typed) - and where that is the same
