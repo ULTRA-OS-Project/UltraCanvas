@@ -10,6 +10,7 @@
 // with the tool panels, beside the grid with the toolbar; each change in it is applied to the
 // pivot at once.
 //
+// Version: 0.14.0 - the spelling tools are shared with the documents (UltraOfficeSpelling.h)
 // Version: 0.13.0 - correcting misspelled words as they are entered is remembered
 // Version: 0.12.0 - Insert: rows and columns inserted and deleted; Data: the function list, SUM over the values
 //                   beside the cell; Home: a custom number format, negative numbers in red; Review: spelling,
@@ -37,6 +38,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
+#include "UltraOfficeSpelling.h"
 #include "UltraOfficeToolbar.h"
 #include "UltraOfficeTools.h"
 
@@ -51,7 +53,6 @@
 #include "UltraCanvasSpreadsheetPivot.h"
 #include "UltraCanvasSpreadsheetPivotPanel.h"
 #include "UltraCanvasModalDialog.h"
-#include "UltraCanvasSpellChecker.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -85,19 +86,6 @@ std::string StatusNumber(double value) {
         if (!text.empty() && text.back() == '.') text.pop_back();
     }
     return text;
-}
-
-// The dictionaries installed, by the name their speakers give the language.
-std::vector<SpellLanguageInfo> SpellLanguages() {
-    std::vector<SpellLanguageInfo> languages;
-    for (SpellLanguageInfo& language : UltraCanvasSpellChecker::Instance().GetAvailableLanguages()) {
-        if (!language.isAvailable) continue;
-        if (language.nativeName.empty()) language.nativeName = language.displayName.empty() ? language.code : language.displayName;
-        languages.push_back(std::move(language));
-    }
-    std::sort(languages.begin(), languages.end(),
-              [](const SpellLanguageInfo& a, const SpellLanguageInfo& b) { return a.nativeName < b.nativeName; });
-    return languages;
 }
 
 class SpreadsheetHost final : public OfficeHost {
@@ -135,9 +123,7 @@ public:
             if (settings_) {
                 OfficeSettings settings(*settings_);
                 settings.SetSheetSpellCheck(on);
-                const UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
-                settings.SetSpellDetectLanguage(service.GetLanguageDetectionOptions().enabled);
-                settings.SetSpellAutoCorrect(service.GetAutoCorrectOptions().enabled);
+                RememberSpelling(settings);
                 settings.Save();
             }
             Sync();
@@ -282,15 +268,7 @@ private:
         }
         if (sheet_->IsSpellCheckEnabled() || applyingSpelling_) return;
         applyingSpelling_ = true;   // starting the checker tells its language, and the window comes back here
-        // Read before the checker starts: it starts in the desktop's language,
-        // which is then remembered as the one in use.
-        const std::string language = settings.GetSpellLanguage();
-        UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
-        SpellLanguageDetectionOptions detection = service.GetLanguageDetectionOptions();
-        detection.enabled = settings.GetSpellDetectLanguage();
-        service.SetLanguageDetectionOptions(detection);
-        service.SetAutoCorrectEnabled(settings.GetSpellAutoCorrect());
-        if (sheet_->SetSpellCheckEnabled(true) && !language.empty()) service.SetLanguage(language);
+        if (StartSpelling(settings)) sheet_->SetSpellCheckEnabled(true);
         applyingSpelling_ = false;
     }
 
@@ -521,36 +499,9 @@ private:
                  Act([](auto& s) { s.RemoveCellHyperlink(s.GetActiveCell().row, s.GetActiveCell().col); })).labelOnBar = true;
 
         w.NextGroup();
-        w.Toggle("sheet-spelling", "office/spelling.svg", Tr("Check spelling"),
-                 Tr("Check spelling"), P::Insert,
-                 [this]() { sheet_->RequestSpellCheck(!sheet_->IsSpellCheckEnabled()); Sync(); },
-                 [sheet]() { return sheet->IsSpellCheckEnabled(); }).labelOnBar = true;
-        {
-            // Filled while checking is on: until then no dictionary is looked for.
-            ToolEntry& dictionary = w.List("sheet-dictionary", Tr("Dictionary"), Tr("Dictionary"), P::Insert);
-            dictionary.list.placeholder = Tr("Dictionary");
-            dictionary.list.items = [sheet]() {
-                std::vector<std::string> names;
-                if (sheet->IsSpellCheckEnabled())
-                    for (const SpellLanguageInfo& language : SpellLanguages()) names.push_back(language.nativeName);
-                return names;
-            };
-            dictionary.list.choose = [this](int index) {
-                const auto languages = SpellLanguages();
-                if (index < 0 || index >= static_cast<int>(languages.size())) return;
-                UltraCanvasSpellChecker::Instance().SetLanguage(languages[static_cast<size_t>(index)].code);
-                sheet_->SetFocus(true);
-            };
-            dictionary.list.selected = [sheet]() {
-                if (!sheet->IsSpellCheckEnabled()) return -1;
-                const std::string current = UltraCanvasSpellChecker::Instance().GetLanguage();
-                const auto languages = SpellLanguages();
-                for (size_t i = 0; i < languages.size(); ++i)
-                    if (languages[i].code == current) return static_cast<int>(i);
-                return -1;
-            };
-            dictionary.isEnabled = [sheet]() { return sheet->IsSpellCheckEnabled(); };
-        }
+        AddSpellingTools(w, "sheet", P::Insert, true, [sheet]() { return sheet->IsSpellCheckEnabled(); },
+                         [this](bool on) { sheet_->RequestSpellCheck(on); Sync(); },
+                         [this]() { sheet_->SetFocus(true); });
 
         // Page: how the sheet prints - the print area | paper turned or not,
         // fitted to the page's width, gridlines and row and column headings.

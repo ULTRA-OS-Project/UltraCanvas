@@ -511,6 +511,7 @@ std::vector<MenuItemData> UltraCanvasTextEditor::BuildSpellingMenuItems() {
         });
     correct.enabled = config.spellCheckEnabled;
     items.push_back(std::move(correct));
+    items.push_back(UltraCanvasSpellChecker::BuildReplacementListMenuItem());
 
     // The key itself is the editing element's; here it is found.
     const DocumentTab* active = GetActiveDocument();

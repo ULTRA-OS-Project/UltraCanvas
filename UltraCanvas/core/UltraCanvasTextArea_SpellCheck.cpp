@@ -1,5 +1,6 @@
 // core/UltraCanvasTextArea_SpellCheck.cpp
 // Spell check integration and character-range geometry for UltraCanvasTextArea
+// Version: 1.4.0 - the words of the user's replacement list (FindWordToCorrect)
 // Version: 1.3.0 - the word just typed is corrected (RequestAutoCorrection); the suggestions
 //                  and the context menu opened by a key (OpenSpellSuggestions,
 //                  OpenContextMenuAtCaret); a correction keeps the caret and the view
@@ -388,7 +389,7 @@ void UltraCanvasTextArea::RequestAutoCorrection(size_t caretByte) {
     // Asked here as well as by the service: most keys complete no word, and
     // the host's options may take a pass over the whole text.
     SpellCheckText::WordSpan word;
-    if (!SpellCheckText::FindCompletedWord(textContent, caretByte, word)) return;
+    if (!service.FindWordToCorrect(textContent, caretByte, word)) return;
 
     if (spellContextId == 0) spellContextId = reinterpret_cast<uint64_t>(this);
     SpellCheckOptions options = spellOptions;

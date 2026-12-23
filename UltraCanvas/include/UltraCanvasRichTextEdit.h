@@ -18,6 +18,8 @@
 // UltraCanvasDropdown, UltraCanvasButton and UltraCanvasColorPicker, and drive
 // them from GetFormatState() plus the formatting methods below.
 //
+// Version: 1.32.0 - RequestSpellCheck, BuildSpellingMenuItems, BuildSpellSuggestionItems, onSpellCheckChange: the
+//                   spelling entries of an application's own menu and toolbar, as UltraCanvasSpreadsheet has them
 // Version: 1.31.0 - a misspelled word is corrected once it has been typed (SetAutoCorrectEnabled, with
 //                   UltraCanvasSpellChecker's SpellAutoCorrectOptions); F7 opens the suggestions at a misspelled
 //                   word (OpenSpellSuggestions), the context-menu key and Shift+F10 the context menu at the caret
@@ -687,6 +689,16 @@ public:
     const SpellCheckOptions& GetSpellCheckOptions() const { return spellOptions; }
     // Re-checks now (after changing dictionary or user words).
     void RunSpellCheck();
+    // SetSpellCheckEnabled as a menu or a toolbar button runs it: the service
+    // is started, and a message says why when there is no dictionary.
+    void RequestSpellCheck(bool enabled);
+    // Check spelling, correcting as typed, the replacement list, the
+    // dictionaries, automatic detection and a recheck: the Spelling entry of
+    // an application's own menu.
+    std::vector<MenuItemData> BuildSpellingMenuItems();
+    // The corrections for the misspelled word at an element-local point, for
+    // the top of an application's own context menu; empty when there is none.
+    std::vector<MenuItemData> BuildSpellSuggestionItems(const Point2Di& at);
     const std::vector<SpellError>& GetSpellErrors() const { return spellErrors; }
     // The error under an element-local point, or null.
     const SpellError* GetSpellErrorAtPosition(int x, int y);
@@ -930,6 +942,10 @@ public:
     // THREADING: see SpellCheckOptions::shouldSkipRange — the hook it installs
     // runs on the spell worker thread.
     std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck;
+    // Checking turned on or off by RequestSpellCheck or from the Spelling menu,
+    // or correcting as typed or automatic detection switched there: for an
+    // application that remembers them.
+    std::function<void(bool)> onSpellCheckChange;
     // A finished check suggests another dictionary (automatic detection, see
     // SpellLanguageDetectionOptions). The element does not switch: the language
     // is shared, so the host decides. UI thread, outside the render pass.
@@ -1580,6 +1596,7 @@ private:
     bool spellCheckEnabled = false;
     std::vector<SpellError> spellErrors;
     std::vector<int> spellBlockStarts;
+    uint64_t spellGeneration = 0;     // the dictionary's, at the last check asked for
     std::string spellText;            // the text the errors on hand describe
     uint64_t spellPendingJobId = 0;   // the job whose result describes the document now
     uint64_t spellContextId = 0;

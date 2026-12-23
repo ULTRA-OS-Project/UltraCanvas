@@ -1,6 +1,7 @@
 // Apps/UltraOffice/UltraOfficeSettings.cpp
 // See the header.
 //
+// Version: 0.7.0 - spelling in a document ("documentSpellCheck")
 // Version: 0.6.0 - misspelled words corrected as they are entered ("spellAutoCorrect")
 // Version: 0.5.0 - spelling ("sheetSpellCheck", "spellLanguage", "spellDetectLanguage")
 // Version: 0.4.0 - the Start tab's tools note dismissed ("toolPanelsNoteDismissed")
@@ -46,6 +47,7 @@ const char* kDocumentFitKey = "documentFit";
 const char* kWidthShareKey = "documentWidthShare";
 const char* kGridlinesKey = "sheetGridlines";
 const char* kSheetSpellKey = "sheetSpellCheck";
+const char* kDocumentSpellKey = "documentSpellCheck";
 const char* kSpellLanguageKey = "spellLanguage";
 const char* kSpellDetectKey = "spellDetectLanguage";
 const char* kSpellCorrectKey = "spellAutoCorrect";
@@ -71,7 +73,7 @@ constexpr float kDefaultShare = 0.6f;
 void OfficeSettings::RestoreDefaults() {
     for (const char* key : {kAuthorKey, kLanguageKey, kThemeKey, kRecentCountKey, kReopenKey, kFormatKey, kAutosaveKey,
                             kRecoveryKey, kAutosaveMinutesKey, kDocumentFontKey, kDocumentFontSizeKey, kPageSizeKey,
-                            kNavigatorKey, kDocumentFitKey, kWidthShareKey, kGridlinesKey, kSheetSpellKey,
+                            kNavigatorKey, kDocumentFitKey, kWidthShareKey, kGridlinesKey, kSheetSpellKey, kDocumentSpellKey,
                             kSpellLanguageKey, kSpellDetectKey, kSpellCorrectKey, kSlideSizeKey,
                             kSecondScreenKey, kPresenterKey, kToolLayoutKey, kToolRailKey})
         store_.Remove(key);
@@ -251,6 +253,8 @@ bool OfficeSettings::GetShowGridlines() const { return store_.GetBool(kGridlines
 void OfficeSettings::SetShowGridlines(bool show) { store_.Set(kGridlinesKey, show); }
 bool OfficeSettings::GetSheetSpellCheck() const { return store_.GetBool(kSheetSpellKey, false); }
 void OfficeSettings::SetSheetSpellCheck(bool on) { store_.Set(kSheetSpellKey, on); }
+bool OfficeSettings::GetDocumentSpellCheck() const { return store_.GetBool(kDocumentSpellKey, false); }
+void OfficeSettings::SetDocumentSpellCheck(bool on) { store_.Set(kDocumentSpellKey, on); }
 
 // ===== SPELLING =====
 

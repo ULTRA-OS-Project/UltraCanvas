@@ -1,5 +1,7 @@
 // include/UltraCanvasSpellChecker.h
 // Cross-platform spell checking service with runtime language switching and menu integration
+// Version: 1.6.0 - suggestions closest first (SpellCheckText::SortByCloseness); the user's own
+//                  replacement list (SetReplacement, SpellReplacement), FindWordToCorrect
 // Version: 1.5.0 - words are corrected once they are typed (SpellAutoCorrectOptions,
 //                  QueueAutoCorrection, GetAutoCorrection) and the key that opens
 //                  the suggestions at a misspelled word (SpellSuggestionShortcut)
@@ -169,6 +171,15 @@ struct SpellAutoCorrection {
     std::string correction;   // what belongs there
 };
 
+// ===== REPLACEMENT LIST =====
+// The user's own pairs, applied where words are corrected as they are typed:
+// "mfg" becomes "Mit freundlichen Grüßen". One list for every application of
+// the user's, kept beside the user dictionary.
+struct SpellReplacement {
+    std::string typed;         // without white space: "mfg", "co2", "(c)"
+    std::string replacement;   // one line of text
+};
+
 // ===== SUGGESTION SHORTCUT =====
 // The key that opens the context menu with the suggestions at a misspelled
 // word, to pick one without the mouse: F7, the spelling key of word
@@ -232,8 +243,20 @@ struct SpellMenuOptions {
     bool showLanguageList = true;
     bool showDictionaryActions = true;
     bool showAutoCorrectToggle = true;    // the switch of SpellAutoCorrectOptions
+    bool showReplacementList = true;      // "Replacement List...", which opens the user's own pairs
     bool useNativeLanguageNames = true;   // "Deutsch" instead of "German"
     std::string iconPath;                 // Optional icon for the submenu
+};
+
+namespace SpellCheckText { struct WordSpan; }   // below, with the text utilities
+
+// What BuildSpellingMenuItems needs to know of the element, or the document,
+// whose spelling the menu is about. The functions may outlive it: they are
+// called when an entry is chosen.
+struct SpellingMenuTarget {
+    bool isChecking = false;                   // its spelling is checked now
+    std::function<void(bool on)> check;        // the user switched that on or off
+    std::function<void()> onSettingsChange;    // correcting or detection was switched: check again, remember it
 };
 
 // ===== SPELL CHECKER SERVICE =====
@@ -244,6 +267,11 @@ public:
     static UltraCanvasSpellChecker& Instance();
 
     // ===== LIFECYCLE =====
+    // Whether spelling can be checked: starts the service when it is not
+    // running, with checking as the user types on. False when this system has
+    // no backend or no dictionary (ShowSpellCheckUnavailable says so).
+    bool MakeReady();
+
     // Selects the native backend for the current platform and falls back to
     // Hunspell when that fails. Safe to call more than once.
     bool Initialize();
@@ -277,6 +305,8 @@ public:
 
     // ===== SYNCHRONOUS CHECKING =====
     bool IsCorrect(const std::string& word) const;
+    // The words the dictionary offers for `word`, the closest to it first
+    // (SpellCheckText::SortByCloseness).
     std::vector<std::string> GetSuggestions(const std::string& word, int maxCount = 8) const;
     std::vector<SpellError> CheckText(const std::string& text,
                                       const SpellCheckOptions& options = SpellCheckOptions()) const;
@@ -331,7 +361,8 @@ public:
     // Switched on, and the checker itself is running.
     bool IsAutoCorrectEnabled() const;
 
-    // What `word` would be corrected to, or an empty string: it is spelled
+    // What `word` would be corrected to, or an empty string: what the
+    // replacement list has for it, else the dictionary's word. Empty when it is spelled
     // correctly, it is one the checker skips, a correction of it was rejected,
     // or it is not certain what was meant. Answers whether or not correcting
     // is switched on. Synchronous and slow (the dictionary works out its
@@ -340,7 +371,7 @@ public:
 
     // An element calls this after each character the user types, with the text
     // and the caret behind that character. When the character has completed a
-    // word (SpellCheckText::FindCompletedWord), the word is looked up on the
+    // word (FindWordToCorrect), the word is looked up on the
     // worker thread, ahead of any queued check, and `onCorrection` is called
     // when it is to be replaced - never otherwise. Returns whether a word was
     // queued. `options` are the ones the element checks with, so what is
@@ -369,6 +400,37 @@ public:
     void RejectAutoCorrection(const std::string& word, bool reject = true);
     bool IsAutoCorrectionRejected(const std::string& word) const;
     void ClearRejectedAutoCorrections();
+
+    // The word that the character in front of the caret has completed and that
+    // QueueAutoCorrection would look at: one of the replacement list, which may
+    // hold digits and signs ("co2", "(c)"), or the one
+    // SpellCheckText::FindCompletedWord finds. An element asks this before it
+    // goes to any trouble: most keys complete no word.
+    bool FindWordToCorrect(const std::string& text, size_t caretByte, SpellCheckText::WordSpan& outWord) const;
+
+    // ===== REPLACEMENT LIST =====
+    // A word typed as `typed` is replaced by `replacement` where words are
+    // corrected as they are typed, whatever the dictionary says about it, and
+    // the suggestion menu offers it first. A pair in lower case also answers a
+    // capital at the start of a sentence, which the replacement then gets
+    // ("Teh": "The"); "MFG" is not "mfg". Undoing a replacement leaves that
+    // word alone until the program ends, as with any other correction.
+    //
+    // Saved at once. False when nothing was changed: `typed` has white space in
+    // it (CanBeReplaced), `replacement` is empty, more than one line or the same.
+    bool SetReplacement(const std::string& typed, const std::string& replacement);
+    bool RemoveReplacement(const std::string& typed);
+    std::vector<SpellReplacement> GetReplacements() const;   // in alphabetical order of what is typed
+    // What `word` is replaced by, with its capital; empty when it is not.
+    std::string GetReplacement(const std::string& word) const;
+    static bool CanBeReplaced(const std::string& typed);
+
+    // The list's file: "ReplacementList.txt" beside the user dictionary, a pair
+    // a line with a tab between. Setting the path reads the list there.
+    void SetReplacementListPath(const std::string& filePath);
+    std::string GetReplacementListPath() const;
+    bool LoadReplacementList();
+    bool SaveReplacementList() const;
 
     // ===== SUGGESTION SHORTCUT =====
     // The key every element with spell checking opens its suggestions by.
@@ -437,8 +499,19 @@ public:
         bool useNativeNames = true,
         std::function<void(const std::string&)> onSelect = nullptr);
 
-    // Suggestion items for a right-click context menu on a misspelled word.
-    // onApply receives the replacement text chosen by the user.
+    // The Spelling menu of an element that checks its own text: the switch,
+    // correcting as typed, the replacement list, the dictionaries (picking one
+    // turns checking on), automatic detection and a recheck. In the user's
+    // language. UltraCanvasSpreadsheet and UltraCanvasRichTextEdit return it as
+    // their BuildSpellingMenuItems().
+    static std::vector<MenuItemData> BuildSpellingMenuItems(const SpellingMenuTarget& target);
+
+    // "Replacement List...", for a menu an application builds by itself.
+    static MenuItemData BuildReplacementListMenuItem();
+
+    // Suggestion items for a right-click context menu on a misspelled word:
+    // what the replacement list has for it, then the dictionary's words, the
+    // closest first. onApply receives the replacement text chosen by the user.
     static std::vector<MenuItemData> BuildSuggestionMenuItems(
         const SpellError& error,
         std::function<void(const std::string&)> onApply,
@@ -450,6 +523,7 @@ public:
     std::function<void(SpellCheckMode)> onSpellModeChange;
     std::function<void(const std::string&)> onSpellDictionaryChange; // word added/removed
     std::function<void(bool)> onSpellAutoCorrectChange;              // correcting switched on or off
+    std::function<void()> onSpellReplacementsChange;                 // the replacement list was changed
 
     UltraCanvasSpellChecker(const UltraCanvasSpellChecker&) = delete;
     UltraCanvasSpellChecker& operator=(const UltraCanvasSpellChecker&) = delete;
@@ -466,7 +540,7 @@ private:
     };
 
     struct AutoCorrectJob {
-        SpellAutoCorrection correction;   // `correction.correction` still empty
+        SpellAutoCorrection correction;   // `correction.correction` is empty until looked up, but for a replacement
         SpellCheckOptions options;
         std::function<void(const SpellAutoCorrection&)> onCorrection;
     };
@@ -479,6 +553,15 @@ private:
     bool ServeAutoCorrection();
 
     bool IsWordAcceptable(const std::string& word) const;
+    // The backend's suggestions in its own order.
+    std::vector<std::string> LookUpSuggestions(const std::string& word, int maxCount) const;
+    // GetAutoCorrection without the replacement list.
+    std::string LookUpCorrection(const std::string& word) const;
+    // The word of the replacement list the character in front of the caret has completed.
+    bool FindReplacement(const std::string& text, size_t caretByte,
+                         SpellCheckText::WordSpan& outWord, std::string& outReplacement) const;
+    void CollectReplacementWords();   // with dictionaryMutex held
+    bool IsInReplacement(const std::string& word) const;
     std::vector<SpellError> CheckTextCounted(const std::string& text,
                                              const SpellCheckOptions& options,
                                              int& checkedWordCount,
@@ -497,6 +580,9 @@ private:
     std::unordered_set<std::string> ignoredWords;
     std::unordered_set<std::string> rejectedCorrections;   // lower case, as typed
     std::string userDictionaryPath;
+    std::unordered_map<std::string, std::string> replacements;   // by what is typed
+    std::unordered_set<std::string> replacementWords;            // the words of the replacements, lower case: the user's own
+    std::string replacementListPath;
 
     mutable std::mutex stateMutex;
     SpellCheckMode mode = SpellCheckMode::AsYouType;
@@ -618,6 +704,13 @@ namespace SpellCheckText {
     // first one, which is seldom the slip); the sum of them where there are
     // several.
     double CorrectionDistance(const std::string& typed, const std::string& correction);
+
+    // Sorts what a dictionary suggests for `typed` by how close it is to it:
+    // CorrectionDistance, with the likelier slip first where that is the same
+    // for several - a letter left out, above all a silent "h" ("wich":
+    // "which"), one vowel for another - and two words for one behind the rest.
+    // What is still equal keeps the dictionary's order.
+    void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions);
 
 } // namespace SpellCheckText
 

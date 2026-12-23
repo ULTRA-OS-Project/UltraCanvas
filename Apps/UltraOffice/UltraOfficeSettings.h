@@ -6,6 +6,7 @@
 // with Save(). No window or display is needed, so the model is tested on its
 // own (Tests/UltraOfficeSettingsTest.cpp).
 //
+// Version: 0.8.0 - spelling in a document: on or off, apart from the spreadsheets'
 // Version: 0.7.0 - misspelled words corrected as they are entered
 // Version: 0.6.0 - spelling in a spreadsheet: on or off, the dictionary, automatic detection
 // Version: 0.5.0 - up to 50 recent files kept, 50 by default; kRecentInMenu: File > Open recent lists 12
@@ -157,9 +158,12 @@ public:
     // ===== SPREADSHEETS =====
     bool GetShowGridlines() const;
     void SetShowGridlines(bool show);
-    // Misspelled words underlined: off by default, as in UltraTexter.
+    // Misspelled words underlined, in a spreadsheet and in a document: off by
+    // default, as in UltraTexter.
     bool GetSheetSpellCheck() const;
     void SetSheetSpellCheck(bool on);
+    bool GetDocumentSpellCheck() const;
+    void SetDocumentSpellCheck(bool on);
 
     // ===== SPELLING =====
     // The dictionary picked last, as the checker names it ("de_DE"; empty:

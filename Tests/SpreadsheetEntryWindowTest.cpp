@@ -22,6 +22,7 @@
 //
 // Usage: SpreadsheetEntryWindowTest
 // Exit code is the number of failed checks.
+// Version: 1.2.0 - the replacement list as cells are entered
 // Version: 1.1.0 - words corrected as they are entered, and from the keyboard
 // Version: 1.0.0
 // Last Modified: 2026-12-23
@@ -388,6 +389,21 @@ void RunCorrections(Harness& h) {
     grid.Redo();
     Check(textOf(4, 1) == "green" && !service.IsAutoCorrectionRejected("gren"), "until the correction is redone");
 
+    // The user's own replacements, in the text and at the end of the entry.
+    service.SetReplacement("rf", "roof");
+    service.SetReplacement("mfg", "Mit freundlichen Gr\u00FC\u00DFen");
+    grid.SelectCell(12, 1);
+    h.Type("a rf ");
+    h.Pump(2000, [&grid] { return grid.GetEditBuffer() == "a roof "; });
+    Check(grid.GetEditBuffer() == "a roof ", "a word of the replacement list is replaced: " + grid.GetEditBuffer());
+    h.Type("is mfg");
+    h.Key(UCKeys::Return);
+    Check(becomes(12, 1, "a roof is Mit freundlichen Gr\u00FC\u00DFen"), "and one that ends the entry");
+    grid.Undo();
+    Check(textOf(12, 1) == "a roof is mfg", "undo gives it back as it was entered: " + textOf(12, 1));
+    service.ClearRejectedAutoCorrections();
+    service.SetReplacementListPath("");
+
     // Undone in the editor.
     grid.SelectCell(5, 1);
     h.Type("teh ");
@@ -515,6 +531,7 @@ int main() {
     }
     window->Show();
     app.StartTimer(10, true, [](TimerId) {});   // RunOnce waits for the next event: one is always near
+    UltraCanvasSpellChecker::Instance().SetReplacementListPath("");   // not the list of whoever runs this
     UltraCanvasSpellChecker::Instance().SetBackend(std::make_unique<WordListBackend>());
 
     for (const ThemePolicy policy : {ThemePolicy::Light, ThemePolicy::Dark}) {

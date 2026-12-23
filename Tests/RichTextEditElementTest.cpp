@@ -29,6 +29,11 @@
 #include "UltraCanvasZipPackage.h"
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasListView.h"
+#include "UltraCanvasModalDialog.h"
+#include "UltraCanvasSpellCheckDialogs.h"
+#include "UltraCanvasTextInput.h"
 #include "UltraCanvasSpellChecker.h"
 #include "DisplayTestSupport.h"
 #include "../libspecific/Cairo/RenderContextCairo.h"
@@ -3973,6 +3978,7 @@ int main() {
     std::cerr << "\n--- Spelling corrected while typing ---" << std::endl;
     {
         UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+        service.SetReplacementListPath("");   // not the list of whoever runs this
         service.Initialize();
         service.SetBackend(std::make_unique<MistakesBackend>(std::map<std::string, std::vector<std::string>>{
             {"teh", {"the", "tech"}}, {"dont", {"don't"}}, {"sentance", {"sentence", "sentience"}},
@@ -4097,7 +4103,109 @@ int main() {
         TEST("And the two are not checked as one word",
              settle([&]() { return !service.HasPendingWork(); }) && writer->GetSpellErrors().empty());
         words.SetTrackChanges(false);
+        // ----- The user's own replacements -----
+        const std::string greeting = "Mit freundlichen Gr\u00FC\u00DFen";
+        service.SetReplacement("mfg", greeting);
+        start("");
+        type("Danke ");
+        words.ToggleBold();
+        type("mfg");
+        words.ToggleBold();
+        type(" ");
+        TEST("A word of the replacement list is replaced", becomes(0, "Danke " + greeting + " "));
+        TEST("In the formatting it had", words.GetBlock(0).runs.size() > 1 && words.GetBlock(0).runs[1].bold &&
+                                         words.GetBlock(0).runs[1].text == greeting);
+        press(UCKeys::Z, "", false, true);
+        TEST("Undo gives back what was typed", words.BlockText(0) == "Danke mfg ");
+        type("und mfg\n");
+        TEST("And it is left alone from then on", stays(0, "Danke mfg und mfg"));
+        service.ClearRejectedAutoCorrections();
         service.SetAutoCorrectEnabled(false);
+
+        // ----- A host's own Spelling menu -----
+        {
+            std::vector<bool> told;
+            writer->onSpellCheckChange = [&told](bool on) { told.push_back(on); };
+            std::vector<MenuItemData> items = writer->BuildSpellingMenuItems();
+            TEST("The Spelling menu begins with its switch, which is on",
+                 !items.empty() && items[0].label == "Check spelling" && items[0].checked);
+            if (!items.empty() && items[0].onToggle) items[0].onToggle(false);
+            TEST("The switch reaches the element, and the host", !writer->IsSpellCheckEnabled() &&
+                                                                 told == std::vector<bool>{false});
+            TEST("No suggestions while nothing is checked", writer->BuildSpellSuggestionItems(Point2Di(5, 5)).empty());
+            writer->RequestSpellCheck(true);
+            TEST("And on again", writer->IsSpellCheckEnabled() && told.size() == 2 && told.back());
+            items = writer->BuildSpellingMenuItems();
+            if (items.size() > 1 && items[1].onToggle) items[1].onToggle(true);
+            TEST("Correcting as you type, switched there, is told too",
+                 service.IsAutoCorrectEnabled() && told.size() == 3);
+            service.SetAutoCorrectEnabled(false);
+            writer->onSpellCheckChange = nullptr;
+
+            // A word added elsewhere is not marked here any more.
+            start("A mistaek here\n");
+            TEST("A word is flagged", settle([&]() { return writer->GetSpellErrors().size() == 1; }));
+            service.IgnoreWord("mistaek");
+            TEST("Ignored anywhere, the mark goes", settle([&]() { return writer->GetSpellErrors().empty(); }));
+            service.ClearIgnoredWords();
+            service.RequestRecheck();
+            TEST("And comes back", settle([&]() { return writer->GetSpellErrors().size() == 1; }));
+        }
+
+        // ----- The replacement list's window -----
+        {
+            const auto frames = [&](int count) {
+                for (int i = 0; i < count; ++i) {
+                    app.ProcessPostedTasks();
+                    DisplayTest::Frame(window, {writer});
+                }
+            };
+            service.SetReplacement("btw", "by the way");
+            std::shared_ptr<UltraCanvasModalDialog> dialog = ShowSpellReplacementsDialog(window.get(), "teh", "the");
+            TEST("The window opens", dialog != nullptr);
+            if (dialog) {
+                frames(5);
+                auto* typedField = dynamic_cast<UltraCanvasTextInput*>(dialog->FindChildById("SpellReplacementTyped"));
+                auto* textField = dynamic_cast<UltraCanvasTextInput*>(dialog->FindChildById("SpellReplacementText"));
+                auto* add = dynamic_cast<UltraCanvasButton*>(dialog->FindChildById("SpellReplacementAdd"));
+                auto* remove = dynamic_cast<UltraCanvasButton*>(dialog->FindChildById("SpellReplacementRemove"));
+                auto* list = dynamic_cast<UltraCanvasListView*>(dialog->FindChildById("SpellReplacementList"));
+                TEST("With its fields and its list", typedField && textField && add && remove && list);
+                if (typedField && textField && add && remove && list) {
+                    TEST("The word it was opened for is filled in", typedField->GetText() == "teh" && textField->GetText() == "the");
+                    TEST("Ready to be added, nothing to remove", !add->IsDisabled() && remove->IsDisabled() && add->GetText() == "Add");
+                    TEST("The list shows the pairs", list->GetModel() && list->GetModel()->GetRowCount() == 2);
+                    if (add->onClick) add->onClick();
+                    TEST("Add adds it", service.GetReplacement("teh") == "the" && list->GetModel()->GetRowCount() == 3);
+                    TEST("And clears the fields for the next one", typedField->GetText().empty() && textField->GetText().empty() &&
+                                                                   add->IsDisabled() && remove->IsDisabled());
+
+                    typedField->SetText("mfg");
+                    if (typedField->onTextChanged) typedField->onTextChanged("mfg");
+                    TEST("A word of the list can be removed", !remove->IsDisabled());
+                    textField->SetText("Mit bestem Dank");
+                    if (textField->onTextChanged) textField->onTextChanged("Mit bestem Dank");
+                    TEST("Or changed", !add->IsDisabled() && add->GetText() == "Change");
+                    if (textField->onEnterPressed) textField->onEnterPressed("Mit bestem Dank");
+                    TEST("Enter changes it", service.GetReplacement("mfg") == "Mit bestem Dank" && list->GetModel()->GetRowCount() == 3);
+
+                    typedField->SetText("two words");
+                    textField->SetText("x");
+                    if (textField->onTextChanged) textField->onTextChanged("x");
+                    TEST("Two words cannot be added", add->IsDisabled());
+
+                    if (list->onSelectionChanged) list->onSelectionChanged({0});
+                    TEST("A row fills the fields", typedField->GetText() == "btw" && textField->GetText() == "by the way");
+                    if (remove->onClick) remove->onClick();
+                    TEST("Remove removes it", service.GetReplacement("btw").empty() && list->GetModel()->GetRowCount() == 2);
+                }
+                dialog->CloseDialog(DialogResult::Cancel);
+                frames(5);
+                TEST("Closed", UltraCanvasDialogManager::GetCurrentModalDialog() == nullptr);
+            }
+            service.SetReplacementListPath("");
+            DisplayTest::FocusElement(app, window, writer);
+        }
 
         // ----- The suggestions from the keyboard -----
         const std::string sample = "Here a sentance and thiss word.\n\nA later mistaek.\n";

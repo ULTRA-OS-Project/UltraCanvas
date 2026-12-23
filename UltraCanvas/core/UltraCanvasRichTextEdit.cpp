@@ -7,6 +7,8 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.32.0 - the Spelling menu and the suggestions for a host's own (BuildSpellingMenuItems,
+//                   BuildSpellSuggestionItems, RequestSpellCheck); the words of the replacement list
 // Version: 1.31.0 - words corrected as they are typed (RequestAutoCorrection, ApplyAutoCorrection); the context
 //                   menu from the keyboard (OpenSpellSuggestions, OpenContextMenuAtCaret); a chosen correction
 //                   leaves the caret and the view; tracked deletions are blank to the spell checker
@@ -107,6 +109,7 @@
 #include "UltraCanvasOfficeClipboard.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasPdfSurface.h"
+#include "UltraCanvasSpellCheckDialogs.h"
 #include "UltraCanvasUtils.h"           // OpenURL
 #include "UltraCanvasVectorPreview.h"   // a metafile picture drawn through the vector readers
 #include "DataFormats/UltraCanvasVectorStorage.h"
@@ -5338,6 +5341,15 @@ void UltraCanvasRichTextEdit::RunSpellCheck() {
     QueueSpellCheck();
 }
 
+void UltraCanvasRichTextEdit::RequestSpellCheck(bool enabled) {
+    if (enabled && !UltraCanvasSpellChecker::Instance().MakeReady()) {
+        ShowSpellCheckUnavailable(GetWindow());
+        return;
+    }
+    SetSpellCheckEnabled(enabled);
+    if (onSpellCheckChange) onSpellCheckChange(enabled);
+}
+
 // Results are drained while rendering, so a check that finishes after an edit's
 // repaint would sit undelivered until something else redrew. This asks for that
 // frame. The notifier runs on the worker thread and can outlive this element,
@@ -5382,6 +5394,7 @@ void UltraCanvasRichTextEdit::QueueSpellCheck() {
 
     // Queuing replaces any job still pending for this element, so holding a key
     // down builds no backlog.
+    spellGeneration = service.GetDictionaryGeneration();
     spellPendingJobId = service.QueueCheckText(spellContextId, text, options);
 }
 
@@ -5454,7 +5467,7 @@ void UltraCanvasRichTextEdit::RequestAutoCorrection() {
     const std::string blockText = SpellBlockText(block) + "\n";
     const size_t completedAt = caret.byteOffset > 0 ? static_cast<size_t>(caret.byteOffset) : blockText.size();
     SpellCheckText::WordSpan word;
-    if (!SpellCheckText::FindCompletedWord(blockText, completedAt, word)) return;
+    if (!service.FindWordToCorrect(blockText, completedAt, word)) return;
 
     const RichBlockType type = editor.GetBlock(block).type;
     if (type == RichBlockType::CodeBlock || type == RichBlockType::MathBlock) return;
@@ -5600,39 +5613,56 @@ bool UltraCanvasRichTextEdit::OpenContextMenuAtCaret() {
                                       static_cast<int>(caretRect.width), static_cast<int>(caretRect.height)));
 }
 
-bool UltraCanvasRichTextEdit::ShowSpellSuggestionMenu(const UCEvent& event) {
-    if (!spellCheckEnabled) return false;
-
-    const SpellError* hit = GetSpellErrorAtPosition(event.pointer.x, event.pointer.y);
-    if (!hit) return false;
-
-    auto window = GetWindow();
-    if (!window) return false;
-
+std::vector<MenuItemData> UltraCanvasRichTextEdit::BuildSpellSuggestionItems(const Point2Di& at) {
+    if (!spellCheckEnabled) return {};
+    const SpellError* hit = GetSpellErrorAtPosition(at.x, at.y);
+    if (!hit) return {};
     // The menu outlives this call, and applying a suggestion re-runs the check
     // and rebuilds spellErrors — which `hit` points into. Copy the error so the
     // callbacks below never dereference freed storage.
     const SpellError error = *hit;
+    std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
+    auto withSelf = [weakSelf](const std::function<void(UltraCanvasRichTextEdit&)>& act) {
+        if (auto self = std::static_pointer_cast<UltraCanvasRichTextEdit>(weakSelf.lock())) act(*self);
+    };
+    return UltraCanvasSpellChecker::BuildSuggestionMenuItems(
+        error,
+        [withSelf, error](const std::string& replacement) {
+            withSelf([&](UltraCanvasRichTextEdit& self) { self.ApplySpellSuggestion(error, replacement); });
+        },
+        [withSelf]() { withSelf([](UltraCanvasRichTextEdit& self) { self.RunSpellCheck(); }); });
+}
+
+std::vector<MenuItemData> UltraCanvasRichTextEdit::BuildSpellingMenuItems() {
+    std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
+    auto withSelf = [weakSelf](const std::function<void(UltraCanvasRichTextEdit&)>& act) {
+        if (auto self = std::static_pointer_cast<UltraCanvasRichTextEdit>(weakSelf.lock())) act(*self);
+    };
+    SpellingMenuTarget target;
+    target.isChecking = spellCheckEnabled;
+    target.check = [withSelf](bool on) {
+        withSelf([on](UltraCanvasRichTextEdit& self) { self.RequestSpellCheck(on); });
+    };
+    target.onSettingsChange = [withSelf]() {
+        withSelf([](UltraCanvasRichTextEdit& self) {
+            self.RunSpellCheck();
+            if (self.onSpellCheckChange) self.onSpellCheckChange(self.IsSpellCheckEnabled());
+        });
+    };
+    return UltraCanvasSpellChecker::BuildSpellingMenuItems(target);
+}
+
+bool UltraCanvasRichTextEdit::ShowSpellSuggestionMenu(const UCEvent& event) {
+    if (!spellCheckEnabled) return false;
+
+    std::vector<MenuItemData> items = BuildSpellSuggestionItems(Point2Di(event.pointer.x, event.pointer.y));
+    auto window = GetWindow();
+    if (items.empty() || !window) return false;
 
     spellSuggestionMenu = std::make_shared<UltraCanvasMenu>(
         "RichTextEditSpellSuggestions", 0, 0, 220, 0);
     spellSuggestionMenu->SetMenuType(MenuType::PopupMenu);
-
-    std::weak_ptr<UltraCanvasRichTextEdit> weakSelf =
-        std::static_pointer_cast<UltraCanvasRichTextEdit>(shared_from_this());
-
-    for (MenuItemData& item : UltraCanvasSpellChecker::BuildSuggestionMenuItems(
-             error,
-             [weakSelf, error](const std::string& replacement) {
-                 if (auto self = weakSelf.lock()) {
-                     self->ApplySpellSuggestion(error, replacement);
-                 }
-             },
-             [weakSelf]() {
-                 if (auto self = weakSelf.lock()) self->RunSpellCheck();
-             })) {
-        spellSuggestionMenu->AddItem(std::move(item));
-    }
+    for (MenuItemData& item : items) spellSuggestionMenu->AddItem(std::move(item));
 
     spellSuggestionMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
     return true;
@@ -5675,6 +5705,9 @@ void UltraCanvasRichTextEdit::DrawSpellErrorMarks(IRenderContext* ctx) {
     if (!ctx || !spellCheckEnabled) return;
 
     UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+
+    // Another dictionary, a word added or ignored: what was found holds no more.
+    if (service.IsEnabled() && service.GetDictionaryGeneration() != spellGeneration) QueueSpellCheck();
 
     // Drain anything the worker finished since the last frame. The block table
     // is rebuilt with it: the offsets in a fresh result index the text as it is

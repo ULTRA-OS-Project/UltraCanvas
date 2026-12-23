@@ -3,6 +3,7 @@
 // being typed are checked by the shared service (UltraCanvasSpellChecker) on
 // its own thread; the results are kept by the cell's text, so scrolling,
 // sorting and pasting check nothing twice.
+// Version: 1.2.0 - the Spelling menu is the checker's (BuildSpellingMenuItems), with the replacement list
 // Version: 1.1.0 - words corrected as they are entered; the corrections opened from the keyboard; the
 //                  Spelling menu's "Correct Spelling as You Type"; a correction in the text being
 //                  typed leaves the caret where it was
@@ -14,9 +15,8 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasAutoComplete.h"
 #include "UltraCanvasMenu.h"
-#include "UltraCanvasModalDialog.h"
+#include "UltraCanvasSpellCheckDialogs.h"
 #include "UltraCanvasSpellChecker.h"
-#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <atomic>
@@ -112,9 +112,7 @@ bool UltraCanvasSpreadsheet::SetSpellCheckEnabled(bool enabled) {
         return true;
     }
     UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
-    if (!service.IsInitialized() && !service.Initialize()) return false;
-    if (service.GetAvailableLanguages().empty()) return false;
-    if (!service.IsEnabled()) service.SetMode(SpellCheckMode::AsYouType);
+    if (!service.MakeReady()) return false;
 
     spell_ = std::make_shared<SpellState>();
     // A finished check asks for the frame that draws it.
@@ -139,11 +137,7 @@ void UltraCanvasSpreadsheet::RequestSpellCheck(bool enabled) {
         if (onSpellCheckChange) onSpellCheckChange(enabled);
         return;
     }
-    UltraCanvasDialogManager::ShowInformation(
-        Tr("No spell check dictionaries were found on this system.\n\n"
-           "Install a dictionary for your language (for example the "
-           "hunspell or myspell package for it) and try again."),
-        Tr("Spell Check Unavailable"), nullptr, GetWindow());
+    ShowSpellCheckUnavailable(GetWindow());
 }
 
 void UltraCanvasSpreadsheet::RunSpellCheck() {
@@ -619,59 +613,18 @@ std::vector<MenuItemData> UltraCanvasSpreadsheet::BuildSpellingMenuItems() {
     auto withGrid = [weakSelf](const std::function<void(UltraCanvasSpreadsheet&)>& act) {
         if (auto self = std::static_pointer_cast<UltraCanvasSpreadsheet>(weakSelf.lock())) act(*self);
     };
-    std::vector<MenuItemData> items;
-    items.push_back(MenuItemData::Checkbox(Tr("Check spelling"), IsSpellCheckEnabled(), [withGrid](bool on) {
+    SpellingMenuTarget target;
+    target.isChecking = IsSpellCheckEnabled();
+    target.check = [withGrid](bool on) {
         withGrid([on](UltraCanvasSpreadsheet& self) { self.RequestSpellCheck(on); });
-    }));
-    MenuItemData correct = MenuItemData::Checkbox(
-        Tr("Correct Spelling as You Type"), UltraCanvasSpellChecker::Instance().GetAutoCorrectOptions().enabled,
-        [withGrid](bool on) {
-            UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(on);
-            withGrid([](UltraCanvasSpreadsheet& self) {
-                if (self.onSpellCheckChange) self.onSpellCheckChange(self.IsSpellCheckEnabled());
-            });
+    };
+    target.onSettingsChange = [withGrid]() {
+        withGrid([](UltraCanvasSpreadsheet& self) {
+            self.RunSpellCheck();
+            if (self.onSpellCheckChange) self.onSpellCheckChange(self.IsSpellCheckEnabled());
         });
-    correct.enabled = IsSpellCheckEnabled();
-    items.push_back(correct);
-    items.push_back(MenuItemData::Separator());
-    // Asked for when it opens: until then no dictionary is looked for.
-    items.push_back(MenuItemData::Submenu(Tr("Dictionary"), [withGrid]() {
-        std::vector<MenuItemData> languages;
-        UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
-        if (service.IsInitialized() || service.Initialize()) {
-            // Picking a dictionary is how a person says "check my spelling, in
-            // this language": it turns checking on.
-            languages = UltraCanvasSpellChecker::BuildLanguageMenuItems(true, [withGrid](const std::string& language) {
-                if (!UltraCanvasSpellChecker::Instance().SetLanguage(language)) return;
-                withGrid([](UltraCanvasSpreadsheet& self) {
-                    if (!self.IsSpellCheckEnabled()) self.RequestSpellCheck(true);
-                });
-            });
-        }
-        if (languages.empty()) {
-            MenuItemData none = MenuItemData::Action(Tr("(no dictionaries installed)"), []() {});
-            none.enabled = false;
-            languages.push_back(none);
-        }
-        return languages;
-    }));
-    items.push_back(MenuItemData::Checkbox(
-        Tr("Detect Language Automatically"),
-        UltraCanvasSpellChecker::Instance().GetLanguageDetectionOptions().enabled, [withGrid](bool on) {
-            UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
-            SpellLanguageDetectionOptions options = service.GetLanguageDetectionOptions();
-            options.enabled = on;
-            service.SetLanguageDetectionOptions(options);
-            withGrid([](UltraCanvasSpreadsheet& self) {
-                self.RunSpellCheck();
-                if (self.onSpellCheckChange) self.onSpellCheckChange(self.IsSpellCheckEnabled());
-            });
-        }));
-    MenuItemData recheck = MenuItemData::Action(Tr("Recheck Document"),
-                                                []() { UltraCanvasSpellChecker::Instance().RequestRecheck(); });
-    recheck.enabled = IsSpellCheckEnabled();
-    items.push_back(recheck);
-    return items;
+    };
+    return UltraCanvasSpellChecker::BuildSpellingMenuItems(target);
 }
 
 } // namespace UltraCanvas

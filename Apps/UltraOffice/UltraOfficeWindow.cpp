@@ -159,12 +159,12 @@ UltraOfficeWindow::~UltraOfficeWindow() {
 void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
     layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     // One checker for every document: its dictionary, picked or detected, is
-    // remembered, and the open spreadsheets' tools show it.
+    // remembered, and the tools of the open documents and spreadsheets show it.
     UltraCanvasSpellChecker::Instance().onSpellLanguageChange = [this](const std::string& code) {
         prefs_.SetSpellLanguage(code);
         settings_.Save();
         for (auto& doc : documents_)
-            if (doc->host && doc->host->GetKind() == OfficeKind::Spreadsheet) doc->host->ApplySettings();
+            if (doc->host && doc->host->GetKind() != OfficeKind::Presentation) doc->host->ApplySettings();
     };
     InstallEventFilter("office-shortcuts", [this](const UCEvent& event) { return HandleShortcut(event); },
                        {UCEventType::KeyDown});

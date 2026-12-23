@@ -1,5 +1,6 @@
 // TextAreaSpellCheckTest.cpp
 // Runtime test for UltraCanvasTextArea spell check and character-range geometry
+// Version: 1.2.0 - the replacement list while typing
 // Version: 1.1.0 - words corrected as they are typed, and their undo; the suggestions
 //                  opened and chosen from the keyboard (F7, the context-menu key)
 // Version: 1.0.0
@@ -155,6 +156,7 @@ int main() {
     }
     if (!haveDictionary) SKIP_ALL("no English dictionary installed");
     service.SetMode(SpellCheckMode::AsYouType);
+    service.SetReplacementListPath("");   // not the list of whoever runs this
 
     WindowConfig cfg;
     cfg.title = "TextAreaSpellCheckTest";
@@ -488,6 +490,33 @@ int main() {
                  !top.empty() && !after.empty() && top.front().y == after.front().y);
             TEST("Nor the caret", area->GetCursorPosition().lineIndex == 0);
         }
+
+        // The user's own replacements.
+        const std::string greeting = "Mit freundlichen Gr\xC3\xBC\xC3\x9F" "en";
+        service.SetReplacement("mfg", greeting);
+        service.SetReplacement("(c)", "\xC2\xA9");
+        start("");
+        keys.Type("Danke, mfg ");
+        TEST("A word of the replacement list is replaced", becomes("Danke, " + greeting + " "));
+        TEST("The caret goes with it", area->GetCursorPosition().columnIndex == 31);
+        keys.Type("Ada");
+        TEST("And typing goes on behind it", area->GetText() == "Danke, " + greeting + " Ada");
+        TEST("Its words are not corrected", stays("Danke, " + greeting + " Ada"));
+        start("");
+        keys.Type("Mfg,");
+        TEST("With a capital, and ended by a comma", becomes(greeting + ","));
+        start("");
+        keys.Type("(c) ");
+        TEST("A sign too, once", becomes("\xC2\xA9 ") && stays("\xC2\xA9 "));
+        start("");
+        keys.Type("mfg ");
+        becomes(greeting + " ");
+        keys.Press(UCKeys::Z, "", false, true);
+        TEST("Undo gives back what was typed", area->GetText() == "mfg ");
+        keys.Type("und mfg ");
+        TEST("And it is left alone from then on", stays("mfg und mfg "));
+        service.ClearRejectedAutoCorrections();
+        service.SetReplacementListPath("");
 
         service.SetAutoCorrectEnabled(false);
     }
