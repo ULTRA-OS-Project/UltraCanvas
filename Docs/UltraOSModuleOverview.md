@@ -8,6 +8,14 @@ own documentation is under `Docs/Modules/<Name>/` or `Docs/UltraCanvas/`. For
 how UltraCanvas compares with Qt, GTK and others, see
 [UltraCanvasComparison.md](UltraCanvasComparison.md).
 
+Most modules are built on well-established open-source libraries rather
+than written from scratch: the module gives applications one stable API and
+keeps the library behind it out of its public headers, so a library can be
+replaced without touching the applications. A few, such as SmartHome,
+UltraCloud and FileLoader, need no third-party library at all. The libraries
+each module uses are listed at the end of this document, in
+[Open-source libraries the modules build on](#open-source-libraries-the-modules-build-on).
+
 **Status legend:** ✅ implemented and in the build · 🟡 partly implemented ·
 📝 specified or proposed only
 
@@ -529,3 +537,51 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | UltraWinManager / UltraWinSetup | Windows-application management | UltraWin |
 | UltraCanvasStart | Sets a computer up for writing UltraCanvas apps | core |
 | UltraMessageCli | Command-line client for UltraMessage | UltraMessage |
+
+---
+
+## Open-source libraries the modules build on
+
+The libraries behind each module. *Optional* means the module still builds
+without the library and reports the missing feature at run time; *runtime
+only* means the program is started as a separate process, never linked;
+*bundled* means a copy is kept in the repository. Versions, platforms and
+packages are in [Dependencies.md](Dependencies.md), and the licences in
+[`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
+
+| Module | Open-source libraries |
+|---|---|
+| UltraCanvas core | Cairo (2D rendering), Pango, HarfBuzz, FreeType and FontConfig (text and fonts), GLib, GTK 3 (Linux dialogs and printing), libvips with libpng, libjpeg-turbo, libtiff, libwebp, giflib, libheif and libjxl (images), TinyXML2, fmt, miniaudio (bundled), GStreamer (optional, video on Linux), yyjson, miniz, KissFFT and qrcodegen (bundled), Hunspell and Enchant (optional, spell checking) |
+| Chart and diagram plugins | None beyond the core |
+| UltraLocalisation | yyjson (bundled) |
+| FileLoader | None beyond the core |
+| File-format plugins | MuPDF with mujs and gumbo (PDF), libcdr and librevenge (CorelDRAW, bundled and patched), LCMS2 and ICU (optional), MicroTeX (LaTeX formulas) |
+| HTMLReader | None beyond the core |
+| PixelFX | libvips |
+| AudioFX | FFmpeg, libsndfile, FFTW3, libFLAC, libvorbis and libogg, libopusenc and opusfile, LAME (optional) |
+| VideoFX | FFmpeg (libavformat, libavcodec, libavfilter, libavutil, libswscale; optional), nlohmann/json (bundled), OpenCV's face-detection data (no OpenCV code linked) |
+| IODeviceManager | CUPS (printers), SANE (scanners), V4L2 (cameras), libudev (hot-plug); all optional |
+| OCR | Tesseract |
+| Vectorizer | VTracer |
+| QRCode and Barcode | qrcodegen (bundled), zbar (optional, decoding) |
+| UltraNet | libcurl, OpenSSL (on Linux; Windows and macOS use the system's TLS), nlohmann/json (bundled, JMAP) |
+| NetworkMonitor | None beyond the core |
+| UltraDatabase | SQLite, libpq (PostgreSQL, optional), MariaDB Connector/C (MySQL / MariaDB, optional) |
+| UltraCrypt | libsodium, OpenSSL 3 libcrypto (X.509, S/MIME, PKCS #12; optional) |
+| UltraVault | None beyond the core (encryption through UltraCrypt) |
+| VirtualFS | libarchive, zlib, Zstandard and LZ4 (optional) |
+| UltraCloud | None beyond the core (yyjson for the providers' JSON) |
+| UltraAI | nlohmann/json (bundled), llama.cpp and ggml (local models; the local runtime is runtime only), Moonshine Voice with ONNX Runtime (local text-to-speech, optional) |
+| UltraMessage | None beyond the core |
+| UltraIM | TDLib (Telegram), signal-cli (Signal, runtime only) |
+| UltraRTC (calls and peer-to-peer links for ChatCube) | libdatachannel with libjuice, usrsctp, libsrtp and plog (bundled), OpenSSL |
+| WasmHost | wasmtime |
+| UltraWin | Wine and winetricks (runtime only), QEMU with KVM (VM tier, runtime only), FreeRDP (VM tier), yyjson (bundled) |
+| UltraAndroid | Not built yet |
+| UltraScript | Not built yet |
+| SmartHome | None: Matter, Thread, Zigbee, Z-Wave and KNX are written in-tree; TweetNaCl (bundled, Z-Wave security) and the Matter root certificates are the only outside parts |
+| OAuth sign-in service | FastAPI (a Python server) |
+
+UltraMail's signed and encrypted mail adds GPGME with GnuPG (OpenPGP), and
+UltraSite adds Brotli (optional) for its compressed copies, and
+ChatCube uses rlottie for animated stickers.
