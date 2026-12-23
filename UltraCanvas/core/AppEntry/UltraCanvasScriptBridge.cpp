@@ -104,6 +104,8 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
     std::deque<UltraMsgMessage> waiting;
     bool posted = false;                                     // Serve() is on its way to the UI thread
     bool serving = false;                                    // and at work there
+    int ahead = 0;                                           // actions that come before the next request
+    int acting = 0;                                          // and are at work
 
     // ----- a script at work here; on the UI thread -----
     struct Visit {
@@ -157,11 +159,56 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
         std::unique_lock<std::mutex> lock(mutex);
         if (waiting.size() >= kMostWaiting) { lock.unlock(); Refuse(request, "Busy", options.name + " is busy"); return; }
         waiting.push_back(request);
-        const bool call = !serving && !posted;
-        if (call) posted = true;
+        const bool inside = acting > 0;
+        const bool call = !serving && !posted && ahead == 0;
+        if (call && !inside) posted = true;
         lock.unlock();
         wake.notify_all();
-        if (call) Post([self = shared_from_this()]() { self->Serve(); });
+        if (call) inside ? ServeInside() : ServeNext();
+    }
+
+    void ServeNext() { Post([self = shared_from_this()]() { self->Serve(); }); }
+
+    // For an action that is still at work when this is reached - a dialog with
+    // an event loop of its own: the script goes on from there.
+    void ServeInside() {
+        Post([self = shared_from_this()]() {
+            std::unique_lock<std::mutex> lock(self->mutex);
+            const bool inside = self->acting > 0;
+            lock.unlock();
+            if (inside) self->Serve();
+        });
+    }
+
+    // What a request leaves to be done once it is answered: a click, the
+    // entry of a menu. No other request is carried out before it, or a
+    // script's next line could come first; and what the action itself puts
+    // off is done before that, too.
+    void Act(std::function<void()> action) {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            ++ahead;
+        }
+        Post([self = shared_from_this(), action = std::move(action)]() {
+            {
+                std::lock_guard<std::mutex> lock(self->mutex);
+                --self->ahead;
+                ++self->acting;
+            }
+            struct Finished {
+                State& bridge;
+                ~Finished() {
+                    std::unique_lock<std::mutex> lock(bridge.mutex);
+                    --bridge.acting;
+                    const bool call = !bridge.waiting.empty() && !bridge.serving && !bridge.posted && bridge.ahead == 0;
+                    if (call) bridge.posted = true;
+                    lock.unlock();
+                    if (call) bridge.ServeNext();
+                }
+            } finished{*self};
+            self->ServeInside();
+            action();
+        });
     }
 
     bool Holds() const { return visit && visit->begun && visit->application.holdsWindow; }
@@ -173,7 +220,7 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
         posted = false;
         if (serving) return;
         serving = true;
-        while (!stopped) {
+        while (!stopped && ahead == 0) {
             if (waiting.empty()) {
                 if (!Holds()) break;
                 if (wake.wait_for(lock, milliseconds(500), [this] { return !waiting.empty() || stopped; })) continue;
@@ -294,7 +341,7 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
         if (const auto& visitor = UltraScriptApplications::Visitor()) visitor(visit->application);
         visit->program = std::make_shared<UltraScriptProgramObject>(options.name);
         UltraScriptInterfaceOptions windows;
-        windows.post = [self = shared_from_this()](std::function<void()> task) { self->Post(std::move(task)); };
+        windows.post = [self = shared_from_this()](std::function<void()> action) { self->Act(std::move(action)); };
         windows.activate = options.activate;
         windows.open = options.open;
         AddUltraScriptInterface(*visit->program, windows);
