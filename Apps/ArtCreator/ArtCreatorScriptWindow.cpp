@@ -8,9 +8,12 @@
 #include "ArtCreatorDialogs.h"
 #include "ArtCreatorScript.h"
 #include "ArtCreatorSettings.h"
+#include "UltraCanvasApplication.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSplitPane.h"
+#include "UltraScript/UltraScriptApplications.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -256,8 +259,13 @@ void ArtCreatorScriptWindow::Run() {
     // Kept before it runs: whatever the script does, it is not lost.
     SaveDraft();
     code->ClearMarkers();
-    std::string lines;
-    const UltraScriptResult result = onRun(code->GetText(), [&lines](const std::string& line) { lines += line + "\n"; });
+    const auto lines = std::make_shared<std::string>();
+    onRun(code->GetText(), [lines](const std::string& line) { *lines += line + "\n"; },
+          [this, still = std::weak_ptr<bool>(here)](const std::string& waiting) { if (!still.expired()) output->SetText(waiting + "\n"); },
+          [this, still = std::weak_ptr<bool>(here), lines](const UltraScriptResult& result) { if (!still.expired()) ShowResult(result, *lines); });
+}
+
+void ArtCreatorScriptWindow::ShowResult(const UltraScriptResult& result, std::string lines) {
     if (result.success) {
         if (!result.value.IsNull()) lines += "= " + result.valueText + "\n";
     } else {
@@ -353,6 +361,59 @@ void ArtCreatorScriptWindow::ShowReference() {
     referenceWindow->SetTransientParent(this);
     referenceWindow->CenterOnParent(this);
     referenceWindow->Show();
+}
+
+// ===== PERMISSIONS =====
+
+ArtCreatorScriptPermissionsWindow::ArtCreatorScriptPermissionsWindow() : UltraCanvasWindow() {
+    config_.title = Tr("Script Permissions");
+    config_.width = 520; config_.height = 360;
+    config_.minWidth = 360; config_.minHeight = 220;
+    config_.resizable = true;
+    config_.deleteOnClose = true;
+    StyleDialog(*this, config_);
+    auto intro = CreateLabel("asp-intro", 0, 0, 0, 0, Tr("Scripts of an application on the left may control the one on the right. An application asks before it lets another one in; once removed here, it asks again."));
+    intro->SetWrap(TextWrap::WrapWord);
+    intro->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    AddChild(intro);
+    list = std::make_shared<UltraCanvasContainer>("asp-list", 0, 0, 0, 0);
+    list->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    list->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    AddChild(list);
+    Fill();
+}
+
+void ArtCreatorScriptPermissionsWindow::Fill() {
+    list->ClearChildren();
+    const auto transport = UltraScriptApplications::Transport();
+    const auto permissions = transport ? transport->Permissions() : std::vector<UltraScriptPermission>();
+    int number = 0;
+    const auto label = [](const std::string& id, const std::string& text) {
+        auto l = CreateLabel(id, 0, 0, 0, 28, text);
+        l->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        return l;
+    };
+    for (const auto& p : permissions) {
+        const std::string id = std::to_string(++number);
+        auto row = std::make_shared<UltraCanvasContainer>("asp-row-" + id, 0, 0, 0, 30);
+        row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        auto text = label("asp-text-" + id, p.from + " \xE2\x86\x92 " + p.to);
+        text->SetTooltip(p.fromProgram);
+        row->AddChild(text);
+        auto remove = std::make_shared<UltraCanvasButton>("asp-remove-" + id, 0, 0, 84, 28, Tr("Remove"));
+        remove->SetAccessibleName(TrF("Remove: {0} may control {1}", p.from, p.to));
+        SizeButtonToText(remove);
+        // Later: the button is gone with its row.
+        remove->onClick = [this, p]() {
+            if (const auto now = UltraScriptApplications::Transport()) now->Revoke(p);
+            if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+                app->PostToUIThread([weak = std::weak_ptr<UltraCanvasContainer>(list), this]() { if (weak.lock()) Fill(); });
+        };
+        row->AddChild(remove);
+        list->AddChild(row);
+    }
+    if (permissions.empty()) list->AddChild(label("asp-none", Tr("No application may control another.")));
 }
 
 } // namespace UltraCanvas

@@ -69,6 +69,12 @@ public:
     virtual bool End(bool keep, std::string& error) = 0;
 };
 
+// "from" may control "to": its user has allowed it, in "to".
+struct UltraScriptPermission {
+    std::string from, fromProgram, to;                       // names to show, and the program file
+    std::string caller, target;                              // the transport's own
+};
+
 class IUltraScriptTransport {
 public:
     using Progress = std::function<void(const std::string& what)>;
@@ -82,6 +88,9 @@ public:
     virtual std::shared_ptr<IUltraScriptConnection> Connect(const std::string& name, std::string& error) = 0;
     // Both callbacks on the UI thread, `done` once.
     virtual void Prepare(const std::vector<std::string>& names, Progress progress, Done done) = 0;
+    // What has been allowed on this computer, between any applications.
+    virtual std::vector<UltraScriptPermission> Permissions() const = 0;
+    virtual bool Revoke(const UltraScriptPermission& permission) = 0;
 };
 
 // ===== FOR ONE RUN OF A SCRIPT =====
