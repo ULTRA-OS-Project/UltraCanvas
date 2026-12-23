@@ -92,7 +92,7 @@ class RecoveryCase(TestCase):
             "code_challenge": challenge(), "code_challenge_method": "S256"})
         # Ours, yet asked: anything on the machine can claim to be it.
         self.assertContains(response, "UltraAccount")
-        self.assertContains(response, "Keep and remove the recovery keys of your applications")
+        self.assertContains(response, "To keep and remove the recovery keys of your applications")
         tokens = self.sign_in()
         self.assertEqual(set(tokens["scope"].split()), set(SCOPE.split()))
         self.assertIn("refresh_token", tokens)

@@ -38,9 +38,9 @@ SCOPES = {
     "openid": "Sign you in",
     "profile": "Your name",
     "email": "Your email address",
-    "offline_access": "Stay signed in while you are away",
-    "recovery_keys": "Keep and remove the recovery keys of your applications",
-    "cloud_storage": "Read, store and delete your files in the cloud storage",
+    "offline_access": "To stay signed in while you are away",
+    "recovery_keys": "To keep and remove the recovery keys of your applications",
+    "cloud_storage": "To read, store and delete your files in the cloud storage",
 }
 LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
