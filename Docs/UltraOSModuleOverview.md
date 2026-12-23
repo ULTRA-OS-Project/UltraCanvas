@@ -105,6 +105,9 @@ and about 100 component docs in `Docs/UltraCanvas/`.
   graph, node editor, parliament, matrices / House of Quality, ticker board,
   gauges (including the framework's progress bar).
 
+**Docs:** every chart, diagram and infographic by name, with its variants:
+[UltraCanvasShowcaseCatalogue.md](UltraCanvasShowcaseCatalogue.md).
+
 ### UltraLocalisation
 
 **Purpose:** shows the text of every application in the person's language.

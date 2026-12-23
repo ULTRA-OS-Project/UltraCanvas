@@ -29,6 +29,9 @@ before adding cross-module code.
 - `Docs/UltraCanvas/UltraCanvasUIElements.md` — **the UI element catalogue:
   what exists, and which element to use for what.** Start here when building
   UI; the per-component docs below only help once you know the name.
+- `Docs/UltraCanvasShowcaseCatalogue.md` — every element, chart, diagram,
+  infographic, widget and tool the DemoApp shows, by name, with its variants
+  and the counts per category.
 - `Docs/UltraCanvas/` — ~100 per-component/per-subsystem docs with buildable
   C++ examples. Naming: `UltraCanvas<Component>.md` or
   `UltraCanvas<Component>Examples.md` (e.g. `UltraCanvasButtonExamples.md`,
