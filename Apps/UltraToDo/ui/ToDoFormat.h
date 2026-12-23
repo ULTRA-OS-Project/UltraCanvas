@@ -3,6 +3,7 @@
 // moment ("Today, 14:00"; "Tue, 17 Nov 2026"), what a task's urgency says
 // ("Overdue by 3 h", "Start in 2 d 4 h") and the line a reminder or an alarm
 // is announced with. All through Tr (UltraLocalisation).
+// Version: 0.2.0 - WarningTitle, WarningText: what the daily check says
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -11,6 +12,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace UltraToDo {
 
@@ -37,6 +39,13 @@ std::string TimeLeftText(const ToDoTask& task, int64_t now);
 std::string MarkerText(const ToDoTask& task, int64_t now);
 // What a reminder or an alarm says about its task.
 std::string NoticeText(const ToDoTask& task, ToDoNoticeKind kind, int64_t now);
+
+// What the daily check says of the tasks it names (TasksToWarnOf): the title
+// of its notification and its dialog, and a line for each - its title and
+// "Overdue by 2 d", "Start in 3 h" - at most `maxLines` of them, then how
+// many more there are.
+std::string WarningTitle();
+std::string WarningText(const std::vector<ToDoTask>& tasks, int64_t now, size_t maxLines);
 
 // The current time, in seconds since the epoch.
 int64_t NowSeconds();

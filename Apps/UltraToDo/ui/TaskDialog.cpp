@@ -1,10 +1,14 @@
 // Apps/UltraToDo/ui/TaskDialog.cpp
 // See TaskDialog.h.
+// Version: 0.3.0 - pictures and files pasted (Ctrl+V, Paste) and dropped; the attachments with thumbnails,
+//                  in a list that scrolls
 // Version: 0.2.0 - follows the theme: its surface, buttons by role and texts by ink, also while open
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "TaskDialog.h"
 
+#include "ClipboardFiles.h"
+#include "ThumbnailLoader.h"
 #include "ToDoFormat.h"
 #include "ToDoTheme.h"
 
@@ -14,6 +18,7 @@
 #include "UltraCanvasDatePicker.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasImageElement.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSpinner.h"
@@ -32,6 +37,11 @@ namespace UltraToDo {
 
 namespace {
 constexpr float kLabelWidth = 130.0f;
+// The list of attachments shows three files and the start of a fourth, then
+// scrolls; a file's thumbnail there keeps the panels' shape.
+constexpr float kAttachmentListHeight = 112.0f;
+constexpr float kRowThumbHeight = Theme::kControlHeight - 4.0f;
+constexpr float kRowThumbWidth = kRowThumbHeight * Theme::kThumbWidth / Theme::kThumbHeight;
 
 // What the dialog collects while it is open: the files added, the ones taken
 // off, and what the list of attachments shows.
@@ -39,6 +49,7 @@ struct AttachmentEdits {
     std::vector<ToDoAttachment> kept;     // already on the task, still on it
     std::vector<std::string> added;       // paths chosen in this dialog
     std::vector<std::string> removed;     // ToDoAttachment::file of the ones taken off
+    TaskDialogFiles files;                // the window's: thumbnails, folders
 };
 
 std::shared_ptr<UltraCanvasContainer> MakeRow(const std::string& id, float height) {
@@ -63,8 +74,16 @@ std::string FileNameOf(const std::string& path) {
 // takes it off again.
 void FillAttachmentList(UltraCanvasContainer* list, const std::shared_ptr<AttachmentEdits>& edits) {
     list->ClearChildren();
-    auto addRow = [list, &edits](const std::string& id, const std::string& name, std::function<void()> remove) {
+    auto addRow = [list, &edits](const std::string& id, const std::string& name, const std::string& path,
+                                 std::function<void()> remove) {
         auto row = MakeRow(id, Theme::kControlHeight);
+        if (edits->files.thumbnails) {
+            auto image = CreateImageElement(id + ".thumb", kRowThumbWidth, kRowThumbHeight);
+            image->SetFitMode(ImageFitMode::Contain);
+            image->layoutItem.SetFlexShrink(0);
+            edits->files.thumbnails->Request(path, image);
+            row->AddChild(image);
+        }
         auto label = Theme::MakeRoleLine(id + ".name", name, Theme::kControlHeight, Theme::SizeBody());
         label->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         row->AddChild(label);
@@ -79,9 +98,18 @@ void FillAttachmentList(UltraCanvasContainer* list, const std::shared_ptr<Attach
         row->AddChild(button);
         list->AddChild(row);
     };
+    // The files added in this dialog on top, the last one first.
+    for (size_t i = edits->added.size(); i-- > 0;) {
+        const std::string path = edits->added[i];
+        addRow("tdAdded" + std::to_string(i), FileNameOf(path), path, [edits, path]() {
+            auto& added = edits->added;
+            added.erase(std::remove(added.begin(), added.end(), path), added.end());
+        });
+    }
     for (size_t i = 0; i < edits->kept.size(); ++i) {
         const std::string file = edits->kept[i].file;
-        addRow("tdAttached" + std::to_string(i), edits->kept[i].name, [edits, file]() {
+        const std::string path = edits->files.pathOf ? edits->files.pathOf(file) : std::string();
+        addRow("tdAttached" + std::to_string(i), edits->kept[i].name, path, [edits, file]() {
             auto& kept = edits->kept;
             kept.erase(std::remove_if(kept.begin(), kept.end(),
                                       [&file](const ToDoAttachment& a) { return a.file == file; }),
@@ -89,17 +117,21 @@ void FillAttachmentList(UltraCanvasContainer* list, const std::shared_ptr<Attach
             edits->removed.push_back(file);
         });
     }
-    for (size_t i = 0; i < edits->added.size(); ++i) {
-        const std::string path = edits->added[i];
-        addRow("tdAdded" + std::to_string(i), FileNameOf(path), [edits, path]() {
-            auto& added = edits->added;
-            added.erase(std::remove(added.begin(), added.end(), path), added.end());
-        });
-    }
     if (edits->kept.empty() && edits->added.empty()) {
         list->AddChild(Theme::MakeRoleLine("tdNoAttachments", Tr("No files attached"), Theme::kControlHeight,
                                            Theme::SizeBody(), LabelVariant::Faint));
     }
+}
+
+// Files chosen, pasted or dropped: each once, and shown.
+void AddFiles(UltraCanvasContainer* list, const std::shared_ptr<AttachmentEdits>& edits,
+              const std::vector<std::string>& paths) {
+    if (paths.empty()) return;
+    for (const std::string& path : paths)
+        if (std::find(edits->added.begin(), edits->added.end(), path) == edits->added.end())
+            edits->added.push_back(path);
+    FillAttachmentList(list, edits);
+    list->ScrollToVertical(0);
 }
 } // namespace
 
@@ -114,7 +146,7 @@ std::string ReminderChoiceText(int minutes) {
     return TrF("{0} before the latest start", FormatDuration(minutes));
 }
 
-void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
+void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task, TaskDialogFiles files,
                       std::function<void(TaskDialogResult&)> onSave) {
     const bool editing = !task.id.empty();
     const int64_t now = NowSeconds();
@@ -122,7 +154,7 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
     DialogConfig config;
     config.title      = editing ? Tr("Edit task") : Tr("New task");
     config.width      = 600;
-    config.height     = 580;
+    config.height     = 600;
     config.dialogType = DialogType::Custom;
     config.buttons    = DialogButtons::NoButtons;
     config.showIcon   = false;
@@ -248,11 +280,17 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
     // ----- attachments -----
     auto edits = std::make_shared<AttachmentEdits>();
     edits->kept = task.attachments;
-    auto attachments = CreateContainer("tdAttachments", 0, 0, 0, 0);
+    edits->added = files.attach;
+    edits->files = std::move(files);
+    auto attachments = CreateContainer("tdAttachments", 0, 0, 0, kAttachmentListHeight);
     attachments->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    attachments->size.height = CSSLayout::Dimension::Auto();
+    ContainerStyle listStyle = attachments->GetContainerStyle();
+    listStyle.autoShowScrollbars = true;
+    listStyle.autoShowHorizontalScrollbar = false;
+    attachments->SetContainerStyle(listStyle);
     attachments->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     FillAttachmentList(attachments.get(), edits);
+    std::shared_ptr<UltraCanvasButton> pasteButton;
     {
         auto row = CreateContainer("tdAttachRow", 0, 0, 0, 0);
         row->layout.SetFlexRow().SetFlexGap(Theme::kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
@@ -268,14 +306,19 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
             options.parentWindow = dlg;
             UltraCanvasFileLoader::OpenMultipleFilesDialog(
                 options, [list, edits](DialogResult result, const std::vector<std::string>& paths) {
-                    if (result != DialogResult::OK) return;
-                    for (const std::string& path : paths)
-                        if (std::find(edits->added.begin(), edits->added.end(), path) == edits->added.end())
-                            edits->added.push_back(path);
-                    FillAttachmentList(list, edits);
+                    if (result == DialogResult::OK) AddFiles(list, edits, paths);
                 });
         };
-        row->AddChild(attach);
+        pasteButton = Theme::MakePill("tdPaste", Tr("Paste"), 96);
+        pasteButton->SetTooltip(Tr("Attach the picture or the files on the clipboard (Ctrl+V)"));
+        auto ways = CreateContainer("tdAttachWays", 0, 0, 0, 0);
+        ways->layout.SetFlexColumn().SetFlexGap(Theme::kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        ways->size.width = CSSLayout::Dimension::Auto();
+        ways->size.height = CSSLayout::Dimension::Auto();
+        ways->layoutItem.SetFlexShrink(0);
+        ways->AddChild(attach);
+        ways->AddChild(pasteButton);
+        row->AddChild(ways);
         form->AddChild(row);
     }
 
@@ -287,6 +330,30 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
     error->SetTextColor(Theme::Danger());
     error->layoutItem.SetFlexShrink(0);
     dialog->AddChild(error);
+
+    // ----- pasting and dropping -----
+    // The button says why nothing was attached; Ctrl+V does only where there
+    // was something to attach, and leaves text to the field with the focus.
+    pasteButton->onClick = [list = attachments.get(), edits, error = error.get()]() {
+        const AttachableFiles found = FilesOnClipboard(edits->files.pasteFolder, /*textFirst=*/false);
+        AddFiles(list, edits, found.files);
+        error->SetText(found.Problem());
+    };
+    dialog->InstallEventFilter(
+        "tdFiles",
+        [list = attachments.get(), edits, error = error.get()](const UCEvent& event) {
+            AttachableFiles found;
+            if (event.type == UCEventType::Drop) {
+                found = FilesAmong(event.droppedFiles);
+            } else if (IsPasteKey(event)) {
+                found = FilesOnClipboard(edits->files.pasteFolder, /*textFirst=*/true);
+            }
+            if (found.files.empty() && found.folders == 0 && !found.unreadablePicture) return false;
+            AddFiles(list, edits, found.files);
+            error->SetText(found.Problem());
+            return true;
+        },
+        {UCEventType::KeyDown, UCEventType::Drop});
 
     // ----- Cancel / Save -----
     auto buttons = MakeRow("tdButtons", Theme::kControlHeight + 4);
@@ -380,9 +447,10 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
 
     UltraCanvasDialogManager::ShowDialog(
         dialog,
-        [result, onSave, themeHandler](DialogResult r) {
+        [result, onSave, themeHandler, edits](DialogResult r) {
             UltraCanvasTheme::RemoveChangeHandler(themeHandler);
             if (r == DialogResult::OK && onSave) onSave(*result);
+            if (edits->files.onClosed) edits->files.onClosed();
         },
         parent);
     dlg->SetFocusedElement(title.get());

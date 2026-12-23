@@ -16,9 +16,14 @@
 //   reminder   `reminderMinutes` before the latest start (0: at the start)
 //   alarm      at the planned end, when the task is still open
 //
+// Both are given once. The daily check is not: every day, and whenever the
+// computer starts or wakes up, it warns of the tasks that have to be started
+// and of the overdue ones, until they are done (TasksToWarnOf).
+//
 // Times are seconds since the epoch; a planned end without a time of day is
 // the end of that day (23:59:59, local time). Nothing here reads a clock or
 // touches a file: `now` is always handed in, so the tests run on fixed times.
+// Version: 0.3.0 - the daily check: TasksToWarnOf, DailyCheckDue, ReturnCheckDue
 // Version: 0.2.0 - started (Start / Pause), UrgencyLevel for the marker; a started task is not reminded to start
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -116,6 +121,27 @@ struct ToDoNotice {
 std::vector<ToDoNotice> DueNotices(const std::vector<ToDoTask>& tasks, int64_t now);
 // Records a notice as given, so it is not due again.
 void MarkNoticeGiven(ToDoTask& task, const ToDoNotice& notice);
+
+// ----- the daily check -----
+// The tasks the check warns of at `now`, the most urgent first: the open ones
+// past their planned end, and those not started that have to be started by the
+// end of this day - the check comes in the morning, and a task to start at
+// three in the afternoon would otherwise be named the day after. Neither
+// asks whether a reminder or an alarm was given: a task is named every time
+// until it is done.
+std::vector<ToDoTask> TasksToWarnOf(const std::vector<ToDoTask>& tasks, int64_t now);
+
+// Whether the check of this day is still to come: none was made today
+// (`lastCheck`; 0: never), and it is kDailyCheckHour or later. A start of the
+// program asks NewDay alone, whatever the hour.
+constexpr int kDailyCheckHour = 8;
+bool NewDay(int64_t lastCheck, int64_t now);
+bool DailyCheckDue(int64_t lastCheck, int64_t now);
+// Whether the user coming back - the computer woke up, or was unlocked - is
+// told again: on a new day, or kReturnCheckGap after the last check, so that
+// locking the screen for a coffee does not repeat it.
+constexpr int64_t kReturnCheckGap = 60 * 60;
+bool ReturnCheckDue(int64_t lastCheck, int64_t now);
 
 // ----- local time -----
 // A local date and time as seconds since the epoch, and back.

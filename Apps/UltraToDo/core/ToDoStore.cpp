@@ -1,5 +1,6 @@
 // Apps/UltraToDo/core/ToDoStore.cpp
 // See ToDoStore.h.
+// Version: 0.2.0 - LastCheck, PastedFolder
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ToDoStore.h"
@@ -26,6 +27,7 @@ namespace {
 const char* const kDataFolderName = "UltraToDo";
 const char* const kTaskFileName = "tasks.json";
 const char* const kAttachmentFolder = "attachments";
+const char* const kPastedFolder = "pasted";
 constexpr int kFormat = 1;
 
 fs::path TaskFile(const std::string& folder) {
@@ -127,6 +129,7 @@ bool ToDoStore::Load(std::string& error) {
     error.clear();
     tasks_.clear();
     nextId_ = 1;
+    lastCheck_ = 0;
     const fs::path file = TaskFile(folder_);
     std::error_code ec;
     if (!fs::exists(file, ec)) return true;
@@ -146,6 +149,7 @@ bool ToDoStore::Load(std::string& error) {
         if (!task.id.empty()) tasks_.push_back(std::move(task));
     }
     nextId_ = std::max<int64_t>(1, root.Get("nextId").GetInteger(1));
+    lastCheck_ = root.Get("lastCheck").GetInteger();
     return true;
 }
 
@@ -156,6 +160,7 @@ bool ToDoStore::Save(std::string& error) const {
     JSONValue root = JSONValue::MakeObject();
     root.Set("format", kFormat);
     root.Set("nextId", nextId_);
+    root.Set("lastCheck", lastCheck_);
     JSONValue list = JSONValue::MakeArray();
     for (const ToDoTask& task : tasks_) list.Append(ToJson(task));
     root.Set("tasks", std::move(list));
@@ -299,6 +304,15 @@ bool ToDoStore::RemoveAttachment(const std::string& taskId, const std::string& f
 
 std::string ToDoStore::AttachmentPath(const std::string& taskId, const std::string& file) const {
     return PathToUtf8(AttachmentFolderOf(folder_, taskId) / PathFromUtf8(file));
+}
+
+std::string ToDoStore::PastedFolder() const {
+    return PathToUtf8(PathFromUtf8(folder_) / kPastedFolder);
+}
+
+void ToDoStore::ClearPasted() const {
+    std::error_code ec;
+    fs::remove_all(PathFromUtf8(PastedFolder()), ec);
 }
 
 } // namespace UltraToDo

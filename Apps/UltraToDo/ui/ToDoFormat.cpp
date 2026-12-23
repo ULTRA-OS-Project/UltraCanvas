@@ -1,5 +1,6 @@
 // Apps/UltraToDo/ui/ToDoFormat.cpp
 // See ToDoFormat.h.
+// Version: 0.2.0 - WarningTitle, WarningText
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ToDoFormat.h"
@@ -11,6 +12,7 @@
 
 using UltraCanvas::Tr;
 using UltraCanvas::TrF;
+using UltraCanvas::TrN;
 
 namespace UltraToDo {
 
@@ -149,6 +151,25 @@ std::string NoticeText(const ToDoTask& task, ToDoNoticeKind kind, int64_t now) {
     return TrF("Time to start \"{0}\". Latest start: {1}. Planned end: {2}.", task.title,
                FormatMoment(LatestStartOf(task), true, now),
                FormatMoment(task.due, task.dueHasTime, now));
+}
+
+std::string WarningTitle() {
+    return Tr("Tasks overdue or to start today");
+}
+
+std::string WarningText(const std::vector<ToDoTask>& tasks, int64_t now, size_t maxLines) {
+    std::string text;
+    size_t lines = 0;
+    for (const ToDoTask& task : tasks) {
+        if (lines == maxLines) break;
+        if (lines++ > 0) text += "\n";
+        text += task.title + "   ·   " + UrgencyText(task, now);
+    }
+    if (tasks.size() > lines) {
+        const int more = static_cast<int>(tasks.size() - lines);
+        text += "\n" + TrN("and {n} more", "and {n} more", more);
+    }
+    return text;
 }
 
 } // namespace UltraToDo

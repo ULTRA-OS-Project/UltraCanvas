@@ -1,7 +1,8 @@
 // Tests/UltraToDoTests.cpp
 // Unit tests for UltraToDo's task model and store (Apps/UltraToDo/core):
 // the latest start, the urgency, the list's order, which reminders and
-// alarms are due (and that each is given once), and the task file and the
+// alarms are due (and that each is given once), the daily check - which
+// tasks it warns of, and when it is due - and the task file and the
 // attachments, under a Thai-and-emoji folder. Every time is handed in, so
 // nothing sleeps; no UI.
 //
@@ -146,6 +147,57 @@ static void TestDayWithoutTime() {
     Check(parts.hour == 23 && parts.minute == 59 && parts.second == 59, "its last second");
 }
 
+static std::string Ids(const std::vector<ToDoTask>& tasks) {
+    std::string ids;
+    for (const ToDoTask& t : tasks) ids += (ids.empty() ? "" : " ") + t.id;
+    return ids;
+}
+
+static void TestDailyCheck() {
+    std::printf("The daily check warns of overdue tasks and those to start today, until they are done\n");
+    const int64_t morning = MakeLocalTime(2026, 12, 23, 9, 0, 0);
+    ToDoTask overdue = Task("overdue", MakeLocalTime(2026, 12, 20, 12, 0, 0), 60);
+    ToDoTask late = Task("late", morning + 2 * kHour, 5 * 60);                     // should have been started
+    ToDoTask afternoon = Task("afternoon", MakeLocalTime(2026, 12, 23, 17, 0, 0), 120);   // start at 15:00
+    ToDoTask today = Task("today", EndOfLocalDay(2026, 12, 23), 0);                // some time today
+    ToDoTask tomorrow = Task("tomorrow", MakeLocalTime(2026, 12, 24, 12, 0, 0), 60);
+    ToDoTask someday = Task("someday", 0, 60);
+    ToDoTask done = overdue;
+    done.id = "done";
+    done.done = true;
+    std::vector<ToDoTask> tasks = {tomorrow, someday, today, done, afternoon, late, overdue};
+    Check(Ids(TasksToWarnOf(tasks, morning)) == "overdue late afternoon today",
+          "overdue, then to start, the most urgent first: " + Ids(TasksToWarnOf(tasks, morning)));
+
+    // A reminder and an alarm given do not end it; the next day it is all
+    // there again, and what was due is overdue.
+    for (ToDoTask& t : tasks) t.remindedFor = t.alarmedFor = t.due;
+    Check(Ids(TasksToWarnOf(tasks, morning + 24 * kHour)) == "overdue late afternoon today tomorrow",
+          "the day after: " + Ids(TasksToWarnOf(tasks, morning + 24 * kHour)));
+
+    // A started task is not to be started, but it can be overdue.
+    std::vector<ToDoTask> started = {late};
+    started[0].started = morning - kHour;
+    Check(TasksToWarnOf(started, morning).empty(), "a started task is not named");
+    Check(TasksToWarnOf(started, morning + 3 * kHour).size() == 1, "until it is overdue");
+    started[0].done = true;
+    Check(TasksToWarnOf(started, morning + 3 * kHour).empty(), "done: not any more");
+
+    const int64_t early = MakeLocalTime(2026, 12, 23, 7, 59, 0);
+    Check(DailyCheckDue(0, morning), "never checked: due");
+    Check(!DailyCheckDue(early - 12 * kHour, early), "a new day, but not eight yet: not due by the clock");
+    Check(NewDay(early - 12 * kHour, early), "a start of the program does not wait for eight");
+    Check(DailyCheckDue(early - 12 * kHour, early + 60), "at eight: due");
+    Check(!DailyCheckDue(early, morning + 10 * kHour), "checked today: not due until tomorrow");
+    Check(DailyCheckDue(morning, morning + 24 * kHour), "the next day: due");
+
+    Check(!ReturnCheckDue(morning, morning + 20 * 60), "back after 20 minutes: not told again");
+    Check(ReturnCheckDue(morning, morning + kHour), "back after an hour: told again");
+    Check(ReturnCheckDue(MakeLocalTime(2026, 12, 22, 23, 50, 0), MakeLocalTime(2026, 12, 23, 0, 10, 0)),
+          "back on a new day: told again");
+    Check(ReturnCheckDue(morning + 48 * kHour, morning), "a clock set back does not silence it");
+}
+
 static void WriteFile(const fs::path& path, const std::string& text) {
     std::FILE* f = OpenFileUtf8(PathToUtf8(path), "wb");
     if (!f) return;
@@ -209,16 +261,40 @@ static void TestStore() {
     Check(ToDoSettings::Load(folder).Compact() && ToDoSettings::Load(folder).Supervised(),
           "settings: the compact display read back, the level kept");
 
+    Check(ToDoSettings::Load(folder).dailyCheck && !ToDoSettings::Load(folder).startupAsked,
+          "settings: the daily check on, starting with the computer not asked yet");
+    settings.dailyCheck = false;
+    settings.startupAsked = true;
+    Check(settings.Save(folder, error), "settings saved: " + error);
+    Check(!ToDoSettings::Load(folder).dailyCheck && ToDoSettings::Load(folder).startupAsked,
+          "settings: both read back");
+    WriteFile(PathFromUtf8(folder) / "settings.json", "{\"management\": \"supervised\"}");
+    Check(ToDoSettings::Load(folder).dailyCheck, "settings: on in a file from before there was a daily check");
+
+    // A pasted picture waits in the store's folder until the task has its copy.
+    const fs::path pasted = PathFromUtf8(again.PastedFolder());
+    fs::create_directories(pasted, ec);
+    WriteFile(pasted / PathFromUtf8("รูปภาพ.png"), "picture");
+    Check(again.AddAttachment(id, PathToUtf8(pasted / PathFromUtf8("รูปภาพ.png")), error), "pasted: " + error);
+    again.ClearPasted();
+    Check(!fs::exists(pasted, ec), "the pasted folder is cleared");
+    read = again.Find(id);
+    Check(read && fs::exists(PathFromUtf8(again.AttachmentPath(id, read->attachments.back().file)), ec),
+          "the task keeps its copy");
+
     if (read && !read->attachments.empty()) {
         const std::string file = read->attachments[0].file;
         const std::string copy = again.AttachmentPath(id, file);
         Check(again.RemoveAttachment(id, file) && !fs::exists(PathFromUtf8(copy), ec), "an attachment taken off");
     }
     Check(again.SetStarted(id, true, kNow + 5) && again.Find(id)->started == kNow + 5, "started");
+    Check(again.LastCheck() == 0, "no daily check made yet");
+    again.SetLastCheck(kNow + 7);
     Check(again.Save(error), "saved with the start: " + error);
     {
         ToDoStore third(folder);
         Check(third.Load(error) && third.Find(id) && third.Find(id)->started == kNow + 5, "the start is kept");
+        Check(third.LastCheck() == kNow + 7, "and when the daily check was made");
     }
     Check(again.SetDone(id, true, kNow + 1) && again.Find(id)->done, "marked done");
     Check(again.Remove(id) && !again.Find(id), "removed");
@@ -232,6 +308,7 @@ int main() {
     TestNotices();
     TestUrgencyLevelAndStart();
     TestDayWithoutTime();
+    TestDailyCheck();
     TestStore();
     std::printf("\n%d checks, %d failed\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

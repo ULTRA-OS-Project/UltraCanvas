@@ -30,6 +30,8 @@ add_executable(UltraToDo
     ui/TaskDialog.cpp
     ui/SettingsDialog.cpp
     ui/ToDoFormat.cpp
+    ui/ClipboardFiles.cpp
+    ui/ThumbnailLoader.cpp
 )
 
 # One instance per user: a second start brings the running one forward

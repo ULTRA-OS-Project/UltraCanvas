@@ -1,5 +1,6 @@
 // Apps/UltraToDo/core/ToDoTask.cpp
 // See ToDoTask.h.
+// Version: 0.3.0 - the daily check
 // Version: 0.2.0 - UrgencyLevel; no reminder to start a task already started
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -116,6 +117,34 @@ void MarkNoticeGiven(ToDoTask& task, const ToDoNotice& notice) {
     } else {
         task.remindedFor = notice.when;
     }
+}
+
+std::vector<ToDoTask> TasksToWarnOf(const std::vector<ToDoTask>& tasks, int64_t now) {
+    const LocalTimeParts today = SplitLocalTime(now);
+    const int64_t dayEnd = EndOfLocalDay(today.year, today.month, today.day);
+    std::vector<ToDoTask> named;
+    for (const ToDoTask& task : tasks) {
+        if (task.done || !task.HasDue()) continue;
+        const bool overdue = now >= task.due;
+        const bool toStart = task.started == 0 && LatestStartOf(task) <= dayEnd;
+        if (overdue || toStart) named.push_back(task);
+    }
+    SortByUrgency(named, now);
+    return named;
+}
+
+bool NewDay(int64_t lastCheck, int64_t now) {
+    if (lastCheck <= 0) return true;
+    const LocalTimeParts last = SplitLocalTime(lastCheck), today = SplitLocalTime(now);
+    return last.year != today.year || last.month != today.month || last.day != today.day;
+}
+
+bool DailyCheckDue(int64_t lastCheck, int64_t now) {
+    return NewDay(lastCheck, now) && SplitLocalTime(now).hour >= kDailyCheckHour;
+}
+
+bool ReturnCheckDue(int64_t lastCheck, int64_t now) {
+    return NewDay(lastCheck, now) || now - lastCheck >= kReturnCheckGap;
 }
 
 int64_t MakeLocalTime(int year, int month, int day, int hour, int minute, int second) {

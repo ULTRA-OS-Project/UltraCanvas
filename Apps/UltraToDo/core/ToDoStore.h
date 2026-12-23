@@ -3,6 +3,8 @@
 //
 //   <data>/UltraToDo/tasks.json                    every task
 //   <data>/UltraToDo/attachments/<task id>/<file>  the files attached to one
+//   <data>/UltraToDo/pasted/<file>                 a picture pasted from the clipboard, until
+//                                                  the task it goes to is saved
 //
 // (<data> is the framework's data folder root: ~/.local/share, %APPDATA%,
 // ~/Library/Application Support - UltraCanvasDataFolder.h.) A file attached
@@ -11,6 +13,7 @@
 //
 // The task file is written beside itself and renamed into place, so a write
 // that fails leaves the list as it was.
+// Version: 0.2.0 - LastCheck: when the daily check was last made; the folder pasted pictures wait in
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -52,6 +55,11 @@ public:
     // Records a reminder or an alarm as given (MarkNoticeGiven).
     bool MarkGiven(const ToDoNotice& notice);
 
+    // When the daily check was last made (DailyCheckDue); 0: never. Kept with
+    // the tasks, so a second start on one day knows of the first.
+    int64_t LastCheck() const { return lastCheck_; }
+    void SetLastCheck(int64_t when) { lastCheck_ = when; }
+
     // Copies the file at `sourcePath` (UTF-8) into the task's folder and adds
     // it to the task. A second file of one name is kept as "name (2).ext".
     bool AddAttachment(const std::string& taskId, const std::string& sourcePath, std::string& error);
@@ -60,12 +68,18 @@ public:
     // The copy's path (UTF-8).
     std::string AttachmentPath(const std::string& taskId, const std::string& file) const;
 
+    // Where a picture pasted from the clipboard is written before a task takes
+    // its copy (UTF-8); ClearPasted deletes what is in it.
+    std::string PastedFolder() const;
+    void ClearPasted() const;
+
 private:
     ToDoTask* FindMutable(const std::string& id);
 
     std::string folder_;
     std::vector<ToDoTask> tasks_;
     int64_t nextId_ = 1;
+    int64_t lastCheck_ = 0;
 };
 
 } // namespace UltraToDo
