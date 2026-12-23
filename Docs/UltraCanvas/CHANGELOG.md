@@ -1,3 +1,77 @@
+#### 2026-12-23 *0.9.741*
+- **Album: two fingers change how many photos fit in a row.** With the new
+  `AlbumConfig::pinchItemsPerRow` a pinch on a touch screen goes between
+  `pinchMinItemsPerRow` and `pinchMaxItemsPerRow` (3 and 7 by default):
+  fingers apart for larger photos, together for more of them. The photo
+  between the fingers stays there, and `onItemsPerRowPinched` tells the app
+  the new count. It works in the Uniform Grid, Cards, Masonry and Mosaic
+  layouts and is off by default; the demo's Album page has it on.
+- **Album: photos grouped under headers.** Items with the same
+  `AlbumItem::section` (a day, a month, a year) stand under a header, and the
+  current one stays at the top while its photos scroll by. `SetItemSections`
+  groups anew without losing the place or the selection. In the Uniform Grid,
+  Cards, Justified and Masonry layouts.
+- **Album: a scroll handle for fingers.** With
+  `AlbumConfig::fastScrollHandle` a large handle takes the thin scrollbar's
+  place; dragged, it shows where it is ("December 2026", from
+  `fastScrollLabel` or the section), and it hides when nothing scrolls.
+- **Album: hold a photo, then drag, to select.** With
+  `AlbumConfig::holdToSelect` a finger's hold starts selecting, its drag takes
+  the photos in between and scrolls on at the edges, and a tap then checks or
+  unchecks. `BeginSelecting`, `EndSelecting` and `SelectAll` do it from the
+  app. The demo's Album page has all three under "Phone view".
+- **Album: the scrollbar keeps a drag that leaves the album**, and its
+  position no longer overflows in very long albums.
+- **Album: thumbnails made as they come into view.** With the new
+  `onThumbnailNeeded` the album names the tiles in view that have no
+  thumbnail, then those just above and below, and `SetItemThumbnail` puts one
+  in place without moving the grid or losing the selection. A library of
+  20,000 photos opens at once, and no full-size photo is read for a tile.
+- **Album: a length on videos and a heart on favourites.**
+  `AlbumItem::badgeText` is drawn on a tile's lower right and
+  `AlbumItem::favourite` puts a heart on its lower left.
+- **The media viewer turns to the next file with a finger's swipe.** The
+  picture follows the finger with its neighbour beside it, and slides on or
+  springs back when let go. A zoomed-in picture is moved by the finger as
+  before, and the first and the last file do not go round.
+  - A finger's tap on a picture no longer turns to the next file; a mouse's
+    click still does. A pinch begun on a picture could turn it as well.
+  - A fitted picture is no longer dragged off its place by a finger.
+- **A layout for a phone in the media viewer** (`SetPhoneLayout`;
+  `MediaViewerWindowOptions::phoneLayout` for its window): a Back button, a
+  caption of two lines and a menu above the picture, the information line and
+  Details under it, all of a size for a finger. A tap on the picture hides
+  both bars and brings them back.
+- **The media viewer's window lets go of its file however it is closed.**
+  Closed by its title bar or a phone's back key, a video went on playing
+  unseen until the next file was opened.
+- **`UltraCanvasMediaViewer::SetFilesOnRequest`: a list whose files are fetched
+  when they are reached**, for a photo library or a cloud folder; for the
+  viewer's window `MediaViewerWindowOptions::requestFile`.
+- **`UltraCanvasUIElement::EndScrollByTouch`** tells an element that a finger
+  scrolled when the finger lets go and how fast it was, so that it can settle
+  by itself in place of being flung on.
+- **New: UltraCanvasPhotoLibrary, the photos and videos of the device.** An
+  app asks for access, lists what is there newest first, and has small
+  pictures or the file itself handed to it, every answer on the UI thread.
+  - Android reads the phone's gallery (MediaStore). Android 14's "Select
+    photos" is an answer of its own, `Limited`, and asking again lets the
+    user choose others; a refusal for good is told apart from one that can be
+    asked about again.
+  - Linux, Windows and macOS read the Pictures and Videos folders, or folders
+    the app names. iOS and the browser have no backend yet.
+- **Android: the build also makes the UltraAlbum app** and runs it on an
+  Android 14 emulator: the permission prompt, the grid, a photo opened
+  and swiped, one that arrives meanwhile, access to chosen photos only
+  (`scripts/android-emulator-ultraalbum.sh`).
+- **A pinch that starts on a button no longer clicks it.** The touch
+  backends end the first finger's press when a second one lands, and every
+  widget took that release for a click. The application now ends that press
+  far outside, as it does for a drag that scrolls; a slider or a drawing
+  surface (`ClaimsTouchDrag`) is let go where the first finger was - on iOS
+  that release had carried the second finger's place. `TouchScrollTest`
+  covers it.
+
 #### 2026-12-23 *0.9.740*
 - **The JMAP plug-in makes and deletes folders.** `CreateFolder` and
   `DeleteFolder` (`Mailbox/set`) reported "not implemented", the default of

@@ -692,6 +692,24 @@ description and attached files, the most urgent first.
 **Built on:** UltraMessage (notifications), FileLoader (the file dialogs).
 **Version:** 0.1.0 (2026-11-17).
 
+### UltraAlbum
+
+**Purpose:** the photos and videos of a phone in one grid, by day, month and
+year. A phone's application first: Android now, iOS to follow.
+
+**Capabilities:**
+- Reads the phone's gallery after the permission prompt, all of it or the
+  photos the user chose (Android 14), and follows its changes.
+- Date headers that stay in sight, a scroll handle naming the month, a pinch
+  for the number of columns, hold and drag to select.
+- Thumbnails made on demand and kept in a cache of up to 500 MB; no internet
+  permission.
+- On a computer it reads the Pictures and Videos folders.
+
+**Built on:** UltraCanvasPhotoLibrary, UltraCanvasAlbum,
+UltraCanvasMediaViewer.
+**Version:** 0.1.0 (2026-12-22).
+
 ### UltraCleaner
 
 **Purpose:** finds and removes the leftovers macOS, Windows and Linux leave

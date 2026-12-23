@@ -1310,6 +1310,7 @@
   "month|November": "november",
   "month|October": "október",
   "month|September": "szeptember",
+  "More options": "További lehetőségek",
   "Move": "Áthelyezés",
   "Move \"{0}\" into \"{1}\"?": "„{0}” áthelyezése ide: „{1}”?",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {
@@ -1843,6 +1844,7 @@
   "This computer cannot start programs when you sign in.": "Ez a számítógép nem tud programokat indítani bejelentkezéskor.",
   "This document has no comments.": "Ennek a dokumentumnak nincsenek megjegyzései.",
   "This document has no named styles.": "Ennek a dokumentumnak nincsenek elnevezett stílusai.",
+  "This file cannot be opened. It may be gone.": "Ez a fájl nem nyitható meg. Lehet, hogy már nincs meg.",
   "This font contains no glyphs": "Ez a betűtípus nem tartalmaz glifeket",
   "This image carries no metadata to copy": "Ez a kép nem tartalmaz másolható metaadatokat",
   "This system cannot run a proxy configuration script.": "Ez a rendszer nem tud proxybeállító szkriptet futtatni.",

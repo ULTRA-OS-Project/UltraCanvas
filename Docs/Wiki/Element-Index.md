@@ -23,7 +23,7 @@ All 220 element classes, A-Z, with their group and header.
 | [`SmartHomeSensorDisplay`](Elements/SmartHomeSensorDisplay.md) | [Module widgets — Smart Home](Groups/Module-widgets-Smart-Home.md) | `SmartHome/ui/UltraCanvasSmartHomeDeviceControl.h` | 0 own, 8 inherited |
 | [`SmartHomeThermostatControl`](Elements/SmartHomeThermostatControl.md) | [Module widgets — Smart Home](Groups/Module-widgets-Smart-Home.md) | `SmartHome/ui/UltraCanvasSmartHomeDeviceControl.h` | 1 own, 8 inherited |
 | [`UltraCanvasAdjacencyDiagram`](Elements/UltraCanvasAdjacencyDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasAdjacencyDiagram.h` | 4 own, 5 inherited |
-| [`UltraCanvasAlbum`](Elements/UltraCanvasAlbum.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasAlbum.h` | 7 own, 8 inherited |
+| [`UltraCanvasAlbum`](Elements/UltraCanvasAlbum.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasAlbum.h` | 12 own, 8 inherited |
 | [`UltraCanvasApplicationBase`](Elements/UltraCanvasApplicationBase.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasApplication.h` | 7 own, 0 inherited |
 | [`UltraCanvasArcDiagram`](Elements/UltraCanvasArcDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasArcDiagram.h` | 4 own, 5 inherited |
 | [`UltraCanvasAreaChartElement`](Elements/UltraCanvasAreaChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasSpecificChartElements.h` | 0 own, 6 inherited |
@@ -123,8 +123,8 @@ All 220 element classes, A-Z, with their group and header.
 | [`UltraCanvasMapView`](Elements/UltraCanvasMapView.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasMapView.h` | 2 own, 5 inherited |
 | [`UltraCanvasMarkdownDisplay`](Elements/UltraCanvasMarkdownDisplay.md) | [Codes and documents](Groups/Codes-and-documents.md) | `UltraCanvas/include/Plugins/Text/UltraCanvasMarkdown.h` | 3 own, 5 inherited |
 | [`UltraCanvasMatrixDiagram`](Elements/UltraCanvasMatrixDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasMatrixDiagram.h` | 7 own, 6 inherited |
-| [`UltraCanvasMediaSurface`](Elements/UltraCanvasMediaSurface.md) | [Base classes and other elements](Groups/Base-And-Other-Elements.md) | `UltraCanvas/include/UltraCanvasMediaViewer.h` | 4 own, 5 inherited |
-| [`UltraCanvasMediaViewer`](Elements/UltraCanvasMediaViewer.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasMediaViewer.h` | 5 own, 8 inherited |
+| [`UltraCanvasMediaSurface`](Elements/UltraCanvasMediaSurface.md) | [Base classes and other elements](Groups/Base-And-Other-Elements.md) | `UltraCanvas/include/UltraCanvasMediaViewer.h` | 5 own, 5 inherited |
+| [`UltraCanvasMediaViewer`](Elements/UltraCanvasMediaViewer.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasMediaViewer.h` | 6 own, 8 inherited |
 | [`UltraCanvasMekkoChartElement`](Elements/UltraCanvasMekkoChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasMekkoChart.h` | 0 own, 6 inherited |
 | [`UltraCanvasMenu`](Elements/UltraCanvasMenu.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasMenu.h` | 4 own, 5 inherited |
 | [`UltraCanvasMessageCenter`](Elements/UltraCanvasMessageCenter.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/Plugins/UltraMessage/UltraCanvasMessageCenter.h` | 4 own, 8 inherited |

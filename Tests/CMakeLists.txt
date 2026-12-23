@@ -8290,8 +8290,10 @@ endif()
 # ===== ALBUM TOUCH SCROLL TEST =====
 # A finger's drag scrolls UltraCanvasAlbum and flings it on; a tap still
 # clicks, a drag on its scrollbar or (edit modes) on a tile keeps its own
-# meaning, and the Filmstrip scrolls across. Opens a window, so it skips
-# itself without a DISPLAY; run it under xvfb-run.
+# meaning, and the Filmstrip scrolls across. Two fingers pinched change the
+# items per row. Section headers stay at the top, the fast-scroll handle
+# follows a finger, and a hold and its drag select. Opens a window, so it
+# skips itself without a DISPLAY; run it under xvfb-run.
 # Uses the widget's typed API: only with it compiled into the core (ULTRACANVAS_WIDGETS).
 if(TARGET UltraCanvas AND "Album" IN_LIST uc_widgets_in)
     message(STATUS "  Building AlbumTouchScrollTest...")
@@ -10208,6 +10210,44 @@ if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "    Test registered: MediaViewerLoadingTest")
 else()
     message(STATUS "  MediaViewerLoadingTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# Swiping to the next photo, and a list whose files are fetched when reached.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerSwipeTest...")
+    add_executable(MediaViewerSwipeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerSwipeTest.cpp
+    )
+    target_include_directories(MediaViewerSwipeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerSwipeTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerSwipeTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerSwipeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerSwipeTest COMMAND MediaViewerSwipeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerSwipeTest")
+else()
+    message(STATUS "  MediaViewerSwipeTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# The viewer's layout for a phone: Back, the caption, the menu, a tap that hides them.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerPhoneLayoutTest...")
+    add_executable(MediaViewerPhoneLayoutTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerPhoneLayoutTest.cpp
+    )
+    target_include_directories(MediaViewerPhoneLayoutTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerPhoneLayoutTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerPhoneLayoutTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerPhoneLayoutTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerPhoneLayoutTest COMMAND MediaViewerPhoneLayoutTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerPhoneLayoutTest")
+else()
+    message(STATUS "  MediaViewerPhoneLayoutTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
 # MediaViewerWordDocumentTest - a .odt / .docx / .doc opens in the document

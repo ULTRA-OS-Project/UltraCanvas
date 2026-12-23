@@ -1326,6 +1326,7 @@
   "month|November": "Listopad",
   "month|October": "Październik",
   "month|September": "Wrzesień",
+  "More options": "Więcej opcji",
   "Move": "Przenieś",
   "Move \"{0}\" into \"{1}\"?": "Przenieść „{0}” do folderu „{1}”?",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {
@@ -1869,6 +1870,7 @@
   "This computer cannot start programs when you sign in.": "Ten komputer nie może uruchamiać programów po zalogowaniu.",
   "This document has no comments.": "Ten dokument nie ma komentarzy.",
   "This document has no named styles.": "Ten dokument nie ma nazwanych stylów.",
+  "This file cannot be opened. It may be gone.": "Nie można otworzyć tego pliku. Mógł zniknąć.",
   "This font contains no glyphs": "Ta czcionka nie zawiera glifów",
   "This image carries no metadata to copy": "Ten obraz nie zawiera metadanych do skopiowania",
   "This system cannot run a proxy configuration script.": "Ten system nie może uruchomić skryptu konfiguracji proxy.",

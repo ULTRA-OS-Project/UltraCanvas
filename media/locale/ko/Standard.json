@@ -1294,6 +1294,7 @@
   "month|November": "11월",
   "month|October": "10월",
   "month|September": "9월",
+  "More options": "추가 옵션",
   "Move": "이동",
   "Move \"{0}\" into \"{1}\"?": "\"{0}\"을(를) \"{1}\"(으)로 이동하시겠습니까?",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {
@@ -1817,6 +1818,7 @@
   "This computer cannot start programs when you sign in.": "이 컴퓨터는 로그인할 때 프로그램을 시작할 수 없습니다.",
   "This document has no comments.": "이 문서에는 메모가 없습니다.",
   "This document has no named styles.": "이 문서에는 이름 있는 스타일이 없습니다.",
+  "This file cannot be opened. It may be gone.": "이 파일을 열 수 없습니다. 없어졌을 수 있습니다.",
   "This font contains no glyphs": "이 글꼴에는 글리프가 없습니다",
   "This image carries no metadata to copy": "이 이미지에는 복사할 메타데이터가 없습니다",
   "This system cannot run a proxy configuration script.": "이 시스템에서는 프록시 구성 스크립트를 실행할 수 없습니다.",

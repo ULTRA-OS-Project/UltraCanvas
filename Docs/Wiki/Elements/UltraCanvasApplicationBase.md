@@ -84,6 +84,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetCapturedElement` | `UltraCanvasUIElement* GetCapturedElement()` |  |
 | `FindWindow` | `UltraCanvasWindow* FindWindow(NativeWindowHandle nativeHandle)` |  |
 | `GetCurrentEvent` | `const UCEvent& GetCurrentEvent()` |  |
+| `IsTouchHeld` | `bool IsTouchHeld() const` | Whether a finger that rested on an element, which took the hold, is still down. Its mouse moves go nowhere; an element that goes on with it (the album's hold-and-drag selection) follows the touches. |
 | `GetHostAppearance` | `const HostAppearance& GetHostAppearance()` | What the desktop says now - dark or light, high contrast, reduced motion, its accent, its interface and monospace fonts, its text scale (UltraCanvasHostAppearance.h) - read on the first call and kept; the platform's change event (WM_SETTINGCHANGE, AppKit's effectiveAppearance) reads it again. … |
 | `GetAppLook` | `std::string GetAppLook() const` | Light or dark for this application alone, whatever the desktop and Appearance.conf say: "system" (the default: what they say), "light" or "dark". It is the look line of the application's own appearance file, Appearance.&lt;App&gt;.conf in the settings folder (UltraCanvasAppearanceSettings.h), applied over the host after … |
 | `GetThemePolicy` | `ThemePolicy GetThemePolicy() const` |  |

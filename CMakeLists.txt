@@ -388,6 +388,7 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRANOTIFICATIONS OFF CACHE BOOL "Build the UltraNotifications application")
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
+    set(BUILD_ULTRAALBUM OFF CACHE BOOL "Build the UltraAlbum application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
@@ -531,6 +532,7 @@ if(IOS)
     set(BUILD_ULTRANOTIFICATIONS OFF CACHE BOOL "Build the UltraNotifications application")
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
+    set(BUILD_ULTRAALBUM OFF CACHE BOOL "Build the UltraAlbum application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
@@ -1013,6 +1015,18 @@ endif()
 option(BUILD_ULTRATODO "Build the UltraToDo application" ON)
 if(BUILD_ULTRATODO)
     add_subdirectory(Apps/UltraToDo)
+endif()
+
+# ===== ULTRAALBUM =====
+# The photos and videos of a phone by day, month and year: libUltraAlbum.so
+# for its APK on Android (Apps/UltraAlbum/android), an executable that reads
+# folders on a desktop. iOS and the browser have no photo library backend yet
+# (UltraCanvasPhotoLibrary.h), so it is off there.
+option(BUILD_ULTRAALBUM "Build the UltraAlbum application" ON)
+# UltraAlbum builds the album and the media viewer by their classes.
+ultracanvas_require_widgets(BUILD_ULTRAALBUM UltraAlbum Album MediaViewer)
+if(BUILD_ULTRAALBUM)
+    add_subdirectory(Apps/UltraAlbum)
 endif()
 
 # ===== FONTFINDER =====
@@ -3204,6 +3218,32 @@ if (BUILD_TESTS)
             RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
         )
         add_test(NAME UltraToDoTests COMMAND UltraToDoTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
+    # UltraAlbum's dates and thumbnails, and the photo library beneath them:
+    # Android's listing read, EXIF dates, folders listed with their pictures.
+    # Headless.
+    if(TARGET UltraAlbumCore)
+        add_executable(UltraAlbumTests Tests/UltraAlbumTests.cpp)
+        target_link_libraries(UltraAlbumTests PRIVATE UltraAlbumCore)
+        set_target_properties(UltraAlbumTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAlbumTests COMMAND UltraAlbumTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+    # UltraAlbum's window over a gallery the test plays: what each answer to
+    # the permission question shows, limited access, changes of the gallery.
+    # Opens a real window, so it runs under Xvfb and skips itself without a
+    # DISPLAY.
+    if(TARGET UltraAlbumUi)
+        add_executable(UltraAlbumWindowTest Tests/UltraAlbumWindowTest.cpp)
+        target_link_libraries(UltraAlbumWindowTest PRIVATE UltraAlbumUi)
+        set_target_properties(UltraAlbumWindowTest PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAlbumWindowTest COMMAND UltraAlbumWindowTest
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
