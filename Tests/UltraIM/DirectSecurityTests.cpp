@@ -5,8 +5,9 @@
 // The relay is a real one (Server/ChatCubeRelay) on this computer; what its
 // operator could do is done in its database. The stranger is a client of its
 // own making (Stranger), so it sends what ChatCube would not.
+// Version: 0.1.1 - what DirectSessionTests.cpp needs too moved to DirectTestSupport.h
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -36,37 +37,6 @@ bool FolderHolds(const fs::path& dir, const std::string& what) {
         }
     }
     return false;
-}
-
-// Statements on a database file, one connection for all of them.
-bool Sql(const fs::path& database, const std::vector<std::string>& statements) {
-    UltraDbConnectionConfig config;
-    config.name = "security-raw";
-    config.driver = "sqlite";
-    config.database = UltraCanvas::PathToUtf8(database);
-    bool ok = static_cast<bool>(UltraDb_RegisterConnection(config));
-    for (const std::string& statement : statements) {
-        const UltraDbResult r = UltraDb_Exec("security-raw", statement);
-        if (!r) std::fprintf(stderr, "  sql: %s\n    %s\n", r.message.c_str(), statement.substr(0, 200).c_str());
-        ok = ok && r;
-    }
-    UltraDb_CloseConnection("security-raw");
-    return ok;
-}
-
-std::string SqlText(const fs::path& database, const std::string& query) {
-    UltraDbConnectionConfig config;
-    config.name = "security-raw";
-    config.driver = "sqlite";
-    config.database = UltraCanvas::PathToUtf8(database);
-    UltraDb_RegisterConnection(config);
-    UltraDbResultSet rows;
-    std::string out;
-    if (UltraDb_Query("security-raw", query, rows)) {
-        for (const auto& r : rows) out = r["x"].AsString();
-    }
-    UltraDb_CloseConnection("security-raw");
-    return out;
 }
 
 // ============================================================================
@@ -473,36 +443,6 @@ struct Stranger {
     }
 };
 
-UltraIMResult Say(Person& from, const std::string& conversation, const std::string& text) {
-    UltraIMSendOptions o;
-    o.clientMessageId = UltraIM_NewClientMessageId();
-    return from.provider->SendText(conversation, text, o);
-}
-
-void Nap(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
-
-bool Befriend(Person& a, Person& b) {
-    UltraIMConversation chat;
-    return WaitConversation([&](UltraIMConversationCallback cb) { a.provider->AddContact(b.id, cb); }, chat) &&
-           WaitConversation([&](UltraIMConversationCallback cb) { b.provider->AddContact(a.id, cb); }, chat);
-}
-
-UltraIMConversation ChatOf(Person& p, const std::string& id) {
-    UltraIMConversation out;
-    p.provider->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& list) {
-        for (const auto& c : list) {
-            if (c.conversationId == id) out = c;
-        }
-    });
-    return out;
-}
-
-std::vector<UltraIMMessage> History(Person& p, const std::string& id) {
-    std::vector<UltraIMMessage> out;
-    p.provider->FetchMessages(id, "", 100, [&](const UltraIMResult&, const std::vector<UltraIMMessage>& m) { out = m; });
-    return out;
-}
-
 bool HasNotice(Person& p, const std::string& id, UltraIMNotice what) {
     for (const UltraIMMessage& m : History(p, id)) {
         if (m.type == UltraIMMessageType::SystemEvent && m.notice == what) return true;
@@ -514,14 +454,6 @@ std::vector<UltraIMContact> BlockedOf(Person& p) {
     std::vector<UltraIMContact> out;
     p.provider->FetchBlockedContacts([&](const UltraIMResult&, const std::vector<UltraIMContact>& l) { out = l; });
     return out;
-}
-
-ProviderTimings Quick() {
-    ProviderTimings t;
-    t.relayFallbackMs = 1000;
-    t.linkTimeoutMs = 4000;
-    t.lanDiscoveryMs = 0;
-    return t;
 }
 
 // Mal knows Bob's ID, and calls himself Alice, as Bob's contact is called.

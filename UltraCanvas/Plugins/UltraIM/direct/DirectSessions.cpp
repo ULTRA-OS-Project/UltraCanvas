@@ -183,8 +183,9 @@ Sessions::Opened Sessions::Open(const Identity& me, const std::vector<uint8_t>& 
     RatchetSession session;
     bool begun = false;
     if (store_.GetSession(e.from, h.session, state)) {
-        // Over for so long that nothing of it can still be on its way.
-        if (state.empty()) return Opened::Before;
+        // Over, its keys gone (Purge): not begun once more by an old copy of
+        // its first message - and if they still write in it, they are asked.
+        if (state.empty()) return Opened::No;
         const bool ok = RatchetSession::Unpack(state, session);
         Wipe(state);
         if (!ok) return Opened::No;
