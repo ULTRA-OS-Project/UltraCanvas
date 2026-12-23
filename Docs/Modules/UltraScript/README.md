@@ -6,9 +6,10 @@
 the Modern syntax, its executor, the standard library, the objects an
 application shows a script and the dictionary of them. ArtCreator is the
 first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
-Not yet: the recorder, the Natural and Classic syntax, scripts that reach
-another application, and a script editor all applications share.
-**Version:** 1.0.0
+A recorder writes scripts of what a person does. Not yet: the Natural and
+Classic syntax, scripts that reach another application, and a script editor
+all applications share.
+**Version:** 1.1.0
 **Last Modified:** 2026-12-23
 
 An application describes its objects - their properties and commands, typed -
@@ -26,6 +27,7 @@ programs or native code.
 | `UltraScriptParser.h` | text to `UltraScriptProgram` |
 | `UltraScriptObject.h` | `IUltraScriptable`, `UltraScriptClassOf<T>`, `UltraScriptEnvironment`, the dictionary |
 | `UltraScriptExecutor.h` | `UltraScriptExecutor`, `UltraScriptLimits` |
+| `UltraScriptRecorder.h` | `UltraScriptRecorder`: what a person does, as a script |
 
 ## Giving an application scripts
 
@@ -80,6 +82,52 @@ if (!result.success) ShowLine(result.ErrorText());      // "Line 1: ..."
   `VectorHistory::BeginGroup` / `EndGroup` / `CancelGroup` do that for a
   drawing.
 
+## Recording what a person does
+
+`UltraScriptRecorder` makes a script of steps. The application says what each
+action came to, in statements about its objects; the recorder names them,
+says one thing for several objects in a loop, sets a page or a selection only
+when it is another one, and takes steps out and back in with Undo and Redo.
+
+```cpp
+#include "UltraScript/UltraScriptRecorder.h"
+
+using namespace UltraCanvas;
+
+std::string RecordedExample() {
+    UltraScriptRecorder recorder;
+    // How a script finds an object it did not make.
+    recorder.onReach = [](const std::string& key) {
+        return UltraScriptRecorder::Reach{ "document.shape(" + UltraScriptRecorder::Text(key) + ")", "shape" };
+    };
+
+    UltraScriptRecorder::Step draw("Rectangle");                // the label Undo shows
+    draw.Make("el_7", "rectangle", "document.rectangle(10, 10, 50, 30)");
+    recorder.Add(draw);
+
+    UltraScriptRecorder::Step paint("Fill Colour");
+    paint.Edit({ "el_7", "el_2" }, { ".fill = " + UltraScriptRecorder::Colour(Color(255, 0, 0)) });
+    recorder.Add(paint);
+
+    recorder.TakeBack();        // Undo
+    recorder.BringBack();       // Redo
+    return recorder.Script();
+    // const rectangle1 = document.rectangle(10, 10, 50, 30);
+    // for (shape in [rectangle1, document.shape("el_2")]) shape.fill = "#FF0000";
+}
+```
+
+- An object goes by a key of the application's; inside a statement write
+  `Object(key)` or `Objects(keys)`, never a name.
+- `Step::Need` says what must be set for the statements after it - the page,
+  the selection -, `Step::Leave` what the ones before left it at.
+- What cannot be said: `Step::Note` for a comment, or an `onReach` that
+  returns nothing. The person sees it in the script instead of missing it.
+- For a drawing, `VectorHistory::BeforeLastStep` and `AfterLastStep` are what
+  to compare; ArtCreator does (`Apps/ArtCreator/ArtCreatorScriptRecorder.cpp`).
+- Tell the person that they are being recorded for as long as they are, and
+  show them the script before it is used.
+
 ## Limits
 
 `UltraScriptExecutor::limits`: 30 seconds, 200 functions deep, 8 MB for one
@@ -124,4 +172,7 @@ log("sum " + total + ", sorted " + list.sort());
   thread.
 - The dictionary's XML has no `code` attributes (Apple's four-letter codes)
   and lists the names a script starts out with as `<global>`.
+- The recorder writes what an action came to, told by the application after
+  it, instead of events caught on their way to the elements: a script of
+  clicks would only fit the window it was recorded in.
 - Colours are written `#RRGGBB`, or `#RRGGBBAA` when they are not solid.

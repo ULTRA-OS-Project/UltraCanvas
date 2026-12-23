@@ -151,6 +151,10 @@ history.onChanged = [&] {
 };
 ```
 
+`BeforeLastStep()` and `AfterLastStep()` are the document before and after
+the step Undo would take back - the history's own snapshots, to read only,
+null when there is none. Compared, they say what was done.
+
 ## Hit testing
 
 ```cpp

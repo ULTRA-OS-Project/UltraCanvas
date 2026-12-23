@@ -11,6 +11,7 @@
 // The raster counterpart is UCRasterDocument / UCRasterSelection; the
 // split is the same: the model edits without a window, the element shows
 // it, the application owns the tools.
+// Version: 1.5.0 - VectorHistory::BeforeLastStep / AfterLastStep: what the last step changed
 // Version: 1.4.1 - ReserveId; GenerateId repeats no Id of a document EnsureIds has seen
 // Version: 1.4.0 - VectorHistory::BeginGroup / EndGroup / CancelGroup: many edits as one undo step
 // Version: 1.3.0 - VectorHistory::LastChange: what the change just reported was - an edit, an undo, a

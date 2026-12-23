@@ -11,6 +11,8 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.25.0 - StartRecording / StopRecording (ArtCreatorScriptRecorder); RunCommand: the panels'
+//                  buttons run the menus' commands; the looks before a colour preview are kept for Undo
 // Version: 1.24.0 - scripts: RunScript, the Script menu's editor and Run Script (ArtCreatorScript);
 //                  RefreshDrawing, the part of OnDocumentChanged a script puts off to its end
 // Version: 1.23.0 - SetLineWidth

@@ -12,6 +12,8 @@ which reads like JavaScript.
   can use. What is in the editor is kept between starts; *Save* writes it to
   a file (`.ultrascript`).
 - **Script > Run Script...** runs a script from a file without the editor.
+- **Script > Record Script** writes one for you: see
+  [Recording a script](#recording-a-script).
 
 ## What a script does to the drawing
 
@@ -26,6 +28,33 @@ which reads like JavaScript.
 - **It reaches the drawing and nothing else**: no files, no other programs,
   no network. A script from a stranger can spoil the drawing shown, which
   Undo repairs.
+
+## Recording a script
+
+*Script > Record Script*, do something to the drawing with the mouse, the
+panels and the menus, then *Script > Stop Recording* - or the button at the
+left of the status bar, where the steps are counted while you record. The
+script opens in the Script Editor, to be looked at, changed, saved and run.
+
+- **What changed is recorded, not the mouse.** A rectangle drawn, moved and
+  filled is a rectangle made, a `move` and a colour. Moved twice, it says one
+  move; undone, it says nothing.
+- **What was selected when you started is `selected`.** Select three shapes,
+  record how you align and colour them, and the script does the same to
+  whatever is selected when you run it. A shape you click on later is spoken
+  of by its name, `document.shape("el_4")`; give it a better one with
+  `shape.name = "sign"` first.
+- **It draws the same whatever the panels show**: it begins with
+  `document.plainStyle = true` and says each colour and line itself. Take
+  that line and the colours out, and it draws with the panels' settings.
+- **What scripts have no word for is noted**: `// Not recorded: Contour`.
+  These are contours and bevels, blends and moulds drawn by hand, pictures
+  put on the page, fills with a pattern or a picture, transparency that runs
+  across a shape, words in a style of their own, the page's size, and a page
+  deleted or renamed.
+- It records the drawing shown when you started, on all its pages. Another
+  tab is left out; closing the drawing ends the recording, closing the window
+  drops it. No script runs while one is recorded.
 
 ## Examples
 
@@ -64,6 +93,18 @@ for (shape in document.selection) {
 }
 ```
 
+```js
+// A sunset: a gradient behind a circle with a soft shadow.
+const sky = document.rectangle(0, 0, document.width, document.height);
+sky.line = null;
+sky.linearGradient(point(0, 0), point(0, document.height), ["#1B2A6B", [0.7, "#F08A4B"], [1, "#FFE3A1"]]);
+sky.toBack();
+const sun = document.circle(document.width / 2, document.height * 0.7, mm(25));
+sun.fill = "#FFD75E";
+sun.line = null;
+sun.shadow(0, 6, 12, 0.4);
+```
+
 ## The objects
 
 Lengths are in points, 72 to the inch; `mm(10)`, `cm(1)`, `inch(1)` and
@@ -80,6 +121,7 @@ of the page, `y` down from its top. A property marked *r* can only be read.
 | `layers` *r*, `activeLayer` | the layer at the back first; new shapes go on the active one |
 | `shapes` *r* | the shapes of the page on all its layers, the one at the back first; a group is one shape |
 | `selection` | a list of shapes |
+| `plainStyle` | `true`: what the script draws from there on has a black line 1 point wide, no fill and black upright letters, whatever the panels show |
 
 | Command | |
 |---|---|
@@ -93,7 +135,7 @@ of the page, `y` down from its top. A property marked *r* can only be read.
 | `group(shapes)`, `selectAll()`, `clearSelection()` | |
 
 A new shape goes on the active layer, in the colours and with the line the
-panels show, and is what the command returns:
+panels show (or plain, with `plainStyle`), and is what the command returns:
 `document.circle(50, 50, 20).fill = "red"`.
 
 **A shape**
@@ -106,14 +148,22 @@ panels show, and is what the command returns:
 | `rotation` | in degrees, anticlockwise |
 | `fill`, `line` | a colour, or `null` for none; `fillKind` *r* tells a gradient or a pattern |
 | `lineWidth`, `opacity`, `visible`, `selected` | the opacity goes from 0 to 1 |
+| `dash` | `"solid"`, `"dotted"`, `"dashed"`, `"dash-dot"`, `"long-dashes"` |
+| `startArrow`, `endArrow`, `arrowSize` | `"none"`, `"triangle"`, `"open"`, `"circle"`, `"square"`, `"diamond"`, `"bar"` ... as in the option bar; the size is 1 as a rule |
+| `lineProfile`, `brush` | `"even"`, `"taper-to-end"`, `"taper-from-start"`, `"taper-both"`, `"bulge"`; `"none"`, `"dots"`, `"dashes"`, `"hearts"` |
+| `feather` | how far its edges fade out, in points; 0 for sharp ones |
 | `cornerRadius` | of a rectangle |
-| `text`, `fontFamily`, `fontSize`, `bold`, `italic` | of a text |
+| `data` | of a path: its SVG path data, as before it was moved, turned or scaled |
+| `text`, `fontFamily`, `fontSize`, `bold`, `italic`, `underline` | of a text; `"\n"` in it begins a new line |
+| `align`, `letterSpacing`, `lineSpacing` | of a text: `"left"`, `"center"`, `"right"`; points between letters; heights of a letter from line to line |
 | `shapes` *r* | of a group |
 
 | Command | |
 |---|---|
 | `move(dx, dy)`, `moveTo(x, y)`, `resize(width, height)` | |
-| `scale(factor, factorY)`, `rotate(degrees, about)`, `skew(degrees)` | about its middle; `rotate` takes another point |
+| `scale(factor, factorY, about)`, `rotate(degrees, about)`, `skew(degrees)` | about its middle; `scale` and `rotate` take another point |
+| `linearGradient(from, to, colors)`, `radialGradient(center, edge, colors)` | a fill of two or more colours between two points of the page; `colors` is a list of colours, or of `[position, color]` with the position from 0 to 1 |
+| `shadow(dx, dy, blur, darkness, color, kind)`, `removeShadow()` | all but the first two may be left out; the kind is `"wall"`, `"floor"` or `"glow"` |
 | `duplicate(dx, dy)`, `delete()` | |
 | `toFront()`, `toBack()`, `forward()`, `backward()`, `moveToLayer(layer)` | |
 | `ungroup()`, `convertToPath()` | |

@@ -3,6 +3,8 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.25.0 - a recording follows the drawing and shows in the status bar; Undo of a colour
+//                  dragged in the picker or on the ramp gives back the looks from before the drag
 // Version: 1.24.0 - RefreshDrawing; while a script runs, what shows the drawing waits for its end
 // Version: 1.23.0 - Export's settings show a preview of the file, the drawing drawn at the size chosen
 // Version: 1.22.0 - SetLineWidth: one way to change the line width, for every tool's width field and the
@@ -1519,10 +1521,10 @@ void ArtCreatorWindow::BuildStatusBar() {
         return l;
     };
     // Shown while a script is recorded, in front of everything else.
-    statusRecording = mk("ac-st-recording", 130, false);
+    statusRecording = mk("ac-st-recording", 160, false);
     statusRecording->SetTextColor(Color(190, 20, 20, 255));
     statusRecording->SetVisible(false);
-    stopRecording = std::make_shared<UltraCanvasButton>("ac-st-stop", 0, 0, 110, kStatusHeight - 4, Tr("Stop Recording"));
+    stopRecording = std::make_shared<UltraCanvasButton>("ac-st-stop", 0, 0, 140, kStatusHeight - 4, Tr("Stop Recording"));
     ButtonStyle stopStyle = stopRecording->GetStyle();
     stopStyle.fontSize = 11.0f;
     stopRecording->SetStyle(stopStyle);
