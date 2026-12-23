@@ -1,5 +1,7 @@
 // UltraCanvasMenu.cpp
 // Interactive menu component with styling options and submenu support
+// Version: 1.22.0 - HighlightFirstItem, ContextMenuEventAt; the arrow keys no longer spin for ever in a
+//                  menu whose entries are all disabled
 // Version: 1.21.0 - a HeaderSwitch header: its switch drawn and measured, a click or Enter flips it, the menu stays open
 // Version: 1.20.0 - a Checkbox or Radio entry with closesMenu closes the menu after its toggle
 // Version: 1.19.0 - a menu opened at a point that fits the window moves up to fit it whole, rather
@@ -31,7 +33,7 @@
 //                  progress was computed and never drawn); activating an item
 //                  without an application no longer dereferences a null one
 // Version: 1.9.0 - round Checkbox indicators, aligned check and icon columns
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include <algorithm>
@@ -1422,27 +1424,59 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasMenu::NavigateUp() {
-        if (items.empty()) return;
+        // With nothing to stop at - every entry disabled - the highlight stays.
+        if (std::none_of(items.begin(), items.end(), IsNavigable)) return;
 
         do {
             activeIndex = (activeIndex <= 0) ? static_cast<int>(items.size()) - 1 : activeIndex - 1;
-        } while (activeIndex >= 0 &&
-                 (!items[activeIndex].visible ||
-                  items[activeIndex].type == MenuItemType::Separator ||
-                  (items[activeIndex].type == MenuItemType::Header && !items[activeIndex].HasSwitch()) ||
-                  !items[activeIndex].enabled));
+        } while (!IsNavigable(items[activeIndex]));
     }
 
     void UltraCanvasMenu::NavigateDown() {
-        if (items.empty()) return;
+        if (std::none_of(items.begin(), items.end(), IsNavigable)) return;
 
         do {
             activeIndex = (activeIndex >= static_cast<int>(items.size()) - 1) ? 0 : activeIndex + 1;
-        } while (activeIndex < static_cast<int>(items.size()) &&
-                 (!items[activeIndex].visible ||
-                  items[activeIndex].type == MenuItemType::Separator ||
-                  (items[activeIndex].type == MenuItemType::Header && !items[activeIndex].HasSwitch()) ||
-                  !items[activeIndex].enabled));
+        } while (!IsNavigable(items[activeIndex]));
+    }
+
+    void UltraCanvasMenu::HighlightFirstItem() {
+        activeIndex = -1;
+        NavigateDown();
+        RequestRedraw();
+    }
+
+    bool UltraCanvasMenu::HighlightFirstItemOf(UltraCanvasWindowBase& window) {
+        PopupElement* popup = window.GetActivePopupElement();
+        auto* menu = popup ? dynamic_cast<UltraCanvasMenu*>(popup->element) : nullptr;
+        if (!menu) return false;
+        menu->HighlightFirstItem();
+        return true;
+    }
+
+    bool UltraCanvasMenu::IsContextMenuKey(const UCEvent& event) {
+        if (event.type != UCEventType::KeyDown || event.ctrl || event.alt || event.meta) return false;
+        return (event.virtualKey == UCKeys::Menu && !event.shift) ||
+               (event.virtualKey == UCKeys::F10 && event.shift);
+    }
+
+    UCEvent UltraCanvasMenu::ContextMenuEventAt(const UltraCanvasUIElement& element, const Point2Di& position) {
+        UCEvent event;
+        event.type = UCEventType::MouseDown;
+        event.button = UCMouseButton::Right;
+        event.pointer = position;
+        const Point2Df origin = element.GetPositionInWindow();
+        event.pointerWindow = Point2Di(static_cast<int>(origin.x) + position.x,
+                                       static_cast<int>(origin.y) + position.y);
+        event.pointerGlobal = event.pointerWindow;
+        if (UltraCanvasWindowBase* window = element.GetWindow()) {
+            int x = 0, y = 0;
+            window->GetContentScreenOrigin(x, y);
+            event.pointerGlobal = window->PhysicalToLogical(Point2Di(x, y));
+            event.pointerGlobal.x += event.pointerWindow.x;
+            event.pointerGlobal.y += event.pointerWindow.y;
+        }
+        return event;
     }
 
     void UltraCanvasMenu::OpenSubmenuFromKeyboard() {

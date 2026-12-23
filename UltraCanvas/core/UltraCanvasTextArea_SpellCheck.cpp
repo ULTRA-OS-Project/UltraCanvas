@@ -1,10 +1,13 @@
 // core/UltraCanvasTextArea_SpellCheck.cpp
 // Spell check integration and character-range geometry for UltraCanvasTextArea
+// Version: 1.3.0 - the word just typed is corrected (RequestAutoCorrection); the suggestions
+//                  and the context menu opened by a key (OpenSpellSuggestions,
+//                  OpenContextMenuAtCaret); a correction keeps the caret and the view
 // Version: 1.2.0 - marks are moved across an edit instead of dropped (no more
 //                  flicker below the caret); stale results are discarded by job
 //                  id; onSpellLanguageSuggested relays automatic detection
 // Version: 1.1.1
-// Last Modified: 2026-10-24
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 //
 // Split out of UltraCanvasTextArea.cpp for the same reason as the _Markdown and
@@ -182,6 +185,9 @@ bool UltraCanvasTextArea::ReplaceTextRange(size_t startByte, size_t byteLength,
     EditStep step(*this, TextEditKind::Replace,
                   startByte < textContent.size() ? textContent.substr(startByte, byteLength) : std::string(),
                   replacement);
+    // Before the range is selected: undoing gives back the text as it was, not
+    // with the word selected for the next key to replace.
+    SaveState();
 
     // Reuse the selection path so the edit is undoable, reshards correctly and
     // raises onTextChanged exactly like a typed edit.
@@ -268,6 +274,7 @@ void UltraCanvasTextArea::RunSpellCheck() {
 
 void UltraCanvasTextArea::QueueSpellCheck() {
     if (!spellCheckEnabled) return;
+    lastSuggestionByte = std::string::npos;   // other text, other words to go through
 
     // First, whether or not a check can be queued: the marks on hand are drawn
     // against the current text either way.
@@ -340,9 +347,151 @@ bool UltraCanvasTextArea::ApplySpellSuggestion(const SpellError& error,
     const size_t startByte = error.startByte;
     const size_t byteLength = error.byteLength;
 
-    if (!ReplaceTextRange(startByte, byteLength, replacement)) return false;
+    if (!ReplaceKeepingCaret(startByte, byteLength, replacement)) return false;
     QueueSpellCheck();
     return true;
+}
+
+size_t UltraCanvasTextArea::CaretByteOffset() const {
+    size_t byteOffset = 0;
+    return LineColumnToByteOffset(cursorPosition, byteOffset) ? byteOffset : std::string::npos;
+}
+
+bool UltraCanvasTextArea::ReplaceKeepingCaret(size_t startByte, size_t byteLength,
+                                              const std::string& replacement) {
+    const size_t caret = CaretByteOffset();
+    const float scrollY = verticalScrollOffset;
+    const float scrollX = horizontalScrollOffset;
+    if (!ReplaceTextRange(startByte, byteLength, replacement)) return false;
+
+    // It leaves the caret behind the replacement, and the view there with it:
+    // right for a caret that was in the word, not for one further on.
+    if (caret == std::string::npos || (caret > startByte && caret < startByte + byteLength)) return true;
+    const size_t back = caret <= startByte ? caret : caret - byteLength + replacement.size();
+    LineColumnIndex position;
+    if (ByteOffsetToLineColumn(back, position)) {
+        SetCursorPosition(position);
+        verticalScrollOffset = scrollY;
+        horizontalScrollOffset = scrollX;
+        if (onCursorPositionChanged) onCursorPositionChanged(cursorPosition);
+    }
+    return true;
+}
+
+// ----- Correcting the word just typed -----
+
+void UltraCanvasTextArea::RequestAutoCorrection(size_t caretByte) {
+    if (!spellCheckEnabled || !autoCorrectEnabled || isReadOnly) return;
+    UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+    if (!service.IsAutoCorrectEnabled()) return;
+
+    // Asked here as well as by the service: most keys complete no word, and
+    // the host's options may take a pass over the whole text.
+    SpellCheckText::WordSpan word;
+    if (!SpellCheckText::FindCompletedWord(textContent, caretByte, word)) return;
+
+    if (spellContextId == 0) spellContextId = reinterpret_cast<uint64_t>(this);
+    SpellCheckOptions options = spellOptions;
+    if (onPrepareSpellCheck) onPrepareSpellCheck(options, textContent);
+
+    // The answer comes on the worker thread and may outlive this element: the
+    // same two guarded hops as RegisterSpellResultNotifier.
+    std::shared_ptr<std::atomic<bool>> alive = spellAlive;
+    service.QueueAutoCorrection(spellContextId, textContent, caretByte, options,
+        [this, alive](const SpellAutoCorrection& correction) {
+            if (!alive->load()) return;
+            auto* app = UltraCanvasApplication::GetInstance();
+            if (!app) return;
+            app->PostToUIThread([this, alive, correction]() {
+                if (alive->load()) ApplyAutoCorrection(correction);
+            });
+        });
+}
+
+void UltraCanvasTextArea::ApplyAutoCorrection(const SpellAutoCorrection& correction) {
+    if (!spellCheckEnabled || !autoCorrectEnabled || isReadOnly || displayOnly ||
+        editingMode == TextAreaEditingMode::Hex) return;
+    if (!UltraCanvasSpellChecker::Instance().IsAutoCorrectEnabled()) return;
+    // Typing went on meanwhile. A selection would be lost with the edit, and
+    // an input method's composition with the caret's line.
+    if (HasSelection() || !preeditText.empty() || editStepDepth > 0) return;
+
+    SpellError word = correction.error;
+    if (!SpellCheckText::RelocateError(word, correction.text, textContent)) return;
+    // The user has gone back to the word: it is theirs to finish.
+    const size_t caret = CaretByteOffset();
+    if (caret == std::string::npos ||
+        (caret >= word.startByte && caret <= word.startByte + word.byteLength)) return;
+
+    const size_t steps = undoStack.size();
+    if (!ReplaceKeepingCaret(word.startByte, word.byteLength, correction.correction)) return;
+    if (!undoStack.empty() && (undoStack.size() > steps || steps == maxUndoStackSize)) {
+        undoStack.back().autoCorrected = true;   // so that undoing it is understood
+    }
+}
+
+// ----- The context menu from the keyboard -----
+
+bool UltraCanvasTextArea::PointAtSpellError(const SpellError& error, Point2Di& outPosition) {
+    LineColumnIndex position;
+    if (!ByteOffsetToLineColumn(error.startByte, position)) return false;
+
+    // The view moves to the word as it would to the caret; the caret stays.
+    const LineColumnIndex caret = cursorPosition;
+    cursorPosition = position;
+    EnsureCursorVisible();
+    cursorPosition = caret;
+
+    const std::vector<Rect2Df> bounds = GetCharacterRangeBounds(error.startByte, error.byteLength);
+    if (bounds.empty()) return false;
+    // On the word, for the hit test, at its lower left corner, for the menu to
+    // open below it.
+    const Rect2Df& word = bounds.front();
+    outPosition = Point2Di(static_cast<int>(word.x) + 1, static_cast<int>(word.y + word.height) - 1);
+    return true;
+}
+
+bool UltraCanvasTextArea::OpenContextMenuAt(const Point2Di& position) {
+    UltraCanvasWindowBase* window = GetWindow();
+    if (!window) return false;
+    const UCEvent click = UltraCanvasMenu::ContextMenuEventAt(*this, position);
+    const bool opened = (onContextMenu && onContextMenu(click)) ||
+                        ShowSpellSuggestionMenu(click) ||
+                        ShowReadOnlyContextMenu(click) ||
+                        ShowEditContextMenu(click);
+    if (opened) UltraCanvasMenu::HighlightFirstItemOf(*window);
+    return opened;
+}
+
+bool UltraCanvasTextArea::OpenSpellSuggestions() {
+    if (!spellCheckEnabled || isReadOnly || spellErrors.empty()) return false;
+    const size_t caret = CaretByteOffset();
+    if (caret == std::string::npos) return false;
+
+    const bool again = lastSuggestionByte != std::string::npos && lastSuggestionCaret == caret;
+    const SpellError* found = again ? SpellCheckText::FindPreviousError(spellErrors, lastSuggestionByte)
+                                    : SpellCheckText::FindErrorNearCaret(spellErrors, caret);
+    Point2Di position;
+    if (!found || !PointAtSpellError(*found, position)) return false;
+    lastSuggestionByte = found->startByte;
+    lastSuggestionCaret = caret;
+    RequestRedraw();
+    return OpenContextMenuAt(position);
+}
+
+bool UltraCanvasTextArea::OpenContextMenuAtCaret() {
+    if (editingMode == TextAreaEditingMode::Hex) return false;
+    Point2Di position;
+    const size_t caret = CaretByteOffset();
+    if (spellCheckEnabled && !isReadOnly && caret != std::string::npos) {
+        const SpellError* error = SpellCheckText::FindErrorNearCaret(spellErrors, caret);
+        if (error && caret >= error->startByte && caret <= error->startByte + error->byteLength &&
+            PointAtSpellError(*error, position)) return OpenContextMenuAt(position);
+    }
+    EnsureCursorVisible();
+    Rect2Di caretRect = LineColumnToCursorPos(cursorPosition);
+    if (!caretRect.IsValid()) return false;
+    return OpenContextMenuAt(Point2Di(caretRect.x, caretRect.y + caretRect.height - 1));
 }
 
 bool UltraCanvasTextArea::ShowSpellSuggestionMenu(const UCEvent& event) {

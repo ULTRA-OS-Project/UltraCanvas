@@ -1,15 +1,19 @@
 // include/UltraCanvasSpellChecker.h
 // Cross-platform spell checking service with runtime language switching and menu integration
+// Version: 1.5.0 - words are corrected once they are typed (SpellAutoCorrectOptions,
+//                  QueueAutoCorrection, GetAutoCorrection) and the key that opens
+//                  the suggestions at a misspelled word (SpellSuggestionShortcut)
 // Version: 1.4.0 - GetDictionaryGeneration: an element that keeps results by word or text sees when they are stale
 // Version: 1.3.0 - SpellCheckStyle::FromTheme: the marks from the theme (danger, the accent)
 // Version: 1.2.0 - automatic language detection (DetectLanguage, SpellLanguageDetectionOptions)
 // Version: 1.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasCommonTypes.h"
+#include "UltraCanvasEvent.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasMenu.h"
 #include "ISpellCheckBackend.h"
@@ -136,6 +140,56 @@ struct SpellLanguageGuess {
     int sampledWords = 0;       // words the guess is based on
 };
 
+// ===== AUTOMATIC CORRECTION =====
+// A misspelled word is replaced as soon as it has been typed - at the space,
+// line break or closing punctuation after it - when there is no doubt what was
+// meant: "teh" becomes "the", "dont" becomes "don't". One switch for every
+// element, like the dictionary. Off by default.
+//
+// "No doubt" is decided by SpellCheckText::CorrectionDistance: no other
+// suggestion is as close as the correction, the dictionary puts it first (or
+// it is closer by far), and it is within maximumDistance of what was typed.
+// Words of up to four letters, capitalised ones (a name, more often than not)
+// and those that may be two words run together get half a point at most, so
+// "Lenz" does not become "Lens" nor "frontend" "fronted"; and a capitalised
+// word never loses a letter ("Zimmermann", "Weiss"). Words the checker skips -
+// URLs, identifiers, capitals, words with digits - and ignored ones are never
+// corrected.
+struct SpellAutoCorrectOptions {
+    bool enabled = false;
+    int minimumWordLength = 3;       // shorter words are left as typed
+    double maximumDistance = 1.0;    // one wrong, missing or extra letter; 0.5: two letters swapped
+};
+
+// What QueueAutoCorrection hands back.
+struct SpellAutoCorrection {
+    uint64_t contextId = 0;
+    std::string text;         // the text the word was found in, as it was queued
+    SpellError error;         // the word as typed, and where it stands in `text`
+    std::string correction;   // what belongs there
+};
+
+// ===== SUGGESTION SHORTCUT =====
+// The key that opens the context menu with the suggestions at a misspelled
+// word, to pick one without the mouse: F7, the spelling key of word
+// processors, unless the application chooses another. UCKeys::Unknown: none.
+struct SpellSuggestionShortcut {
+    UCKeys key = UCKeys::F7;
+    bool ctrl = false;
+    bool shift = false;
+    bool alt = false;
+    bool meta = false;
+
+    // True when `event` is a press of exactly this combination.
+    bool Matches(const UCEvent& event) const {
+        return key != UCKeys::Unknown && event.type == UCEventType::KeyDown && event.virtualKey == key &&
+               event.ctrl == ctrl && event.shift == shift && event.alt == alt && event.meta == meta;
+    }
+    // As a menu item shows it: "F7", "Ctrl+Shift+S". Empty for a key without
+    // a printable name, and for none.
+    std::string ToText() const;
+};
+
 // ===== VISUAL STYLE =====
 struct SpellCheckStyle {
     SpellErrorMarkStyle markStyle = SpellErrorMarkStyle::WavyUnderline;
@@ -172,10 +226,12 @@ struct SpellMenuOptions {
     std::string enableLabel = "Enable Spell Check";
     std::string addToDictionaryLabel = "Add to Dictionary...";
     std::string recheckLabel = "Recheck Document";
+    std::string autoCorrectLabel;         // empty: "Correct Spelling as You Type", in the user's language
     std::string noDictionaryLabel = "(no dictionaries installed)";
     bool showEnableToggle = true;
     bool showLanguageList = true;
     bool showDictionaryActions = true;
+    bool showAutoCorrectToggle = true;    // the switch of SpellAutoCorrectOptions
     bool useNativeLanguageNames = true;   // "Deutsch" instead of "German"
     std::string iconPath;                 // Optional icon for the submenu
 };
@@ -265,6 +321,61 @@ public:
     // clears it.
     void SetContextNotifier(uint64_t contextId, std::function<void()> notifier);
 
+    // ===== AUTOMATIC CORRECTION =====
+    // The elements call QueueAutoCorrection as their text is typed, so an
+    // application only has to switch this on. Changing `enabled` calls
+    // onSpellAutoCorrectChange.
+    void SetAutoCorrectOptions(const SpellAutoCorrectOptions& options);
+    SpellAutoCorrectOptions GetAutoCorrectOptions() const;
+    void SetAutoCorrectEnabled(bool enabled);
+    // Switched on, and the checker itself is running.
+    bool IsAutoCorrectEnabled() const;
+
+    // What `word` would be corrected to, or an empty string: it is spelled
+    // correctly, it is one the checker skips, a correction of it was rejected,
+    // or it is not certain what was meant. Answers whether or not correcting
+    // is switched on. Synchronous and slow (the dictionary works out its
+    // suggestions) - use QueueAutoCorrection while the user types.
+    std::string GetAutoCorrection(const std::string& word) const;
+
+    // An element calls this after each character the user types, with the text
+    // and the caret behind that character. When the character has completed a
+    // word (SpellCheckText::FindCompletedWord), the word is looked up on the
+    // worker thread, ahead of any queued check, and `onCorrection` is called
+    // when it is to be replaced - never otherwise. Returns whether a word was
+    // queued. `options` are the ones the element checks with, so what is
+    // skipped there (code, links) is not corrected either; and while most of
+    // a context's words are flagged - the text is in another language than
+    // the dictionary - none is corrected.
+    //
+    // The text may have changed by the time the answer arrives:
+    // SpellCheckText::RelocateError finds the word again. Replace it as an
+    // undo step of its own, and call RejectAutoCorrection when that step is
+    // undone.
+    //
+    // THREADING: `onCorrection` is invoked on the worker thread, under the
+    // same terms as SetContextNotifier's function. CancelContext drops what is
+    // still queued.
+    bool QueueAutoCorrection(uint64_t contextId,
+                             const std::string& text,
+                             size_t caretByte,
+                             const SpellCheckOptions& options,
+                             std::function<void(const SpellAutoCorrection&)> onCorrection);
+
+    // The user took a correction back, so this word means what it says: it is
+    // not corrected again until the program ends. It stays marked - ignoring
+    // it is a separate decision. `reject` false takes that back, for an undone
+    // step that is redone.
+    void RejectAutoCorrection(const std::string& word, bool reject = true);
+    bool IsAutoCorrectionRejected(const std::string& word) const;
+    void ClearRejectedAutoCorrections();
+
+    // ===== SUGGESTION SHORTCUT =====
+    // The key every element with spell checking opens its suggestions by.
+    void SetSuggestionShortcut(const SpellSuggestionShortcut& shortcut);
+    SpellSuggestionShortcut GetSuggestionShortcut() const;
+    bool IsSuggestionShortcut(const UCEvent& event) const;
+
     // ===== DICTIONARY MANAGEMENT =====
     bool AddToUserDictionary(const std::string& word);
     bool RemoveFromUserDictionary(const std::string& word);
@@ -338,6 +449,7 @@ public:
     std::function<void(const std::string&)> onSpellLanguageChange;  // new language code
     std::function<void(SpellCheckMode)> onSpellModeChange;
     std::function<void(const std::string&)> onSpellDictionaryChange; // word added/removed
+    std::function<void(bool)> onSpellAutoCorrectChange;              // correcting switched on or off
 
     UltraCanvasSpellChecker(const UltraCanvasSpellChecker&) = delete;
     UltraCanvasSpellChecker& operator=(const UltraCanvasSpellChecker&) = delete;
@@ -353,14 +465,24 @@ private:
         SpellCheckOptions options;
     };
 
+    struct AutoCorrectJob {
+        SpellAutoCorrection correction;   // `correction.correction` still empty
+        SpellCheckOptions options;
+        std::function<void(const SpellAutoCorrection&)> onCorrection;
+    };
+
     void StartWorker();
     void StopWorker();
     void WorkerLoop();
+    // Takes the oldest queued word and answers it. Worker thread only; false
+    // when none was queued.
+    bool ServeAutoCorrection();
 
     bool IsWordAcceptable(const std::string& word) const;
     std::vector<SpellError> CheckTextCounted(const std::string& text,
                                              const SpellCheckOptions& options,
-                                             int& checkedWordCount) const;
+                                             int& checkedWordCount,
+                                             const std::function<void()>& betweenWords = nullptr) const;
     // Fills result.suggestedLanguage when automatic detection applies to it.
     void SuggestLanguageForResult(const SpellCheckJob& job, SpellCheckResult& result);
     std::vector<std::string> LanguageDetectionCandidates() const;
@@ -373,12 +495,15 @@ private:
     mutable std::mutex dictionaryMutex;
     std::unordered_set<std::string> userDictionary;
     std::unordered_set<std::string> ignoredWords;
+    std::unordered_set<std::string> rejectedCorrections;   // lower case, as typed
     std::string userDictionaryPath;
 
     mutable std::mutex stateMutex;
     SpellCheckMode mode = SpellCheckMode::AsYouType;
     SpellCheckStyle style;
     SpellLanguageDetectionOptions detectionOptions;
+    SpellAutoCorrectOptions autoCorrectOptions;
+    SpellSuggestionShortcut suggestionShortcut;
     std::vector<SpellLanguageInfo> cachedLanguages;
     std::atomic<bool> initialized{false};
     std::atomic<uint64_t> dictionaryGeneration{1};
@@ -386,6 +511,17 @@ private:
     mutable std::mutex jobMutex;
     std::condition_variable jobSignal;
     std::deque<SpellCheckJob> pendingJobs;
+    // Words waiting to be corrected. Served before the next check and between
+    // the words of a running one: a correction that arrives a second later,
+    // three words on, is worse than none.
+    std::deque<AutoCorrectJob> pendingCorrections;
+    std::atomic<int> pendingCorrectionCount{0};   // of the above, readable without the lock
+    // Per context, how its last check came out. Guarded by jobMutex.
+    struct CheckTally {
+        int checked = 0;
+        int misspelled = 0;
+    };
+    std::unordered_map<uint64_t, CheckTally> checkTallies;
     std::unordered_map<uint64_t, uint64_t> latestJobPerContext;
     // Per context, the last detection: the language it ran against, how many
     // words the text had and what it found. A detection loads every
@@ -447,9 +583,41 @@ namespace SpellCheckText {
                       const std::string& before,
                       const std::string& after);
 
+    // One error moved the same way. False when the edit touched its word; the
+    // error is then left as it was.
+    bool RelocateError(SpellError& error, const std::string& before, const std::string& after);
+
     // Returns the error under a byte offset, or nullptr. For context menus.
     const SpellError* FindErrorAtByteOffset(const std::vector<SpellError>& errors,
                                             size_t byteOffset);
+
+    // The error the suggestion shortcut means with the caret at `caretByte`:
+    // the one the caret is in or at either end of, else the last one before
+    // it - the word just typed - else the first one after it. nullptr when
+    // there are none. `errors` in text order, as CheckText returns them.
+    const SpellError* FindErrorNearCaret(const std::vector<SpellError>& errors,
+                                         size_t caretByte);
+    // The error before the one at `startByte`, the last one before the first:
+    // where pressing the shortcut again goes.
+    const SpellError* FindPreviousError(const std::vector<SpellError>& errors,
+                                        size_t startByte);
+
+    // The word that the character typed in front of the caret has completed:
+    // the one before the white space, or before closing punctuation (, ; ! ?
+    // and closing brackets and quotes). A full stop, colon or apostrophe does
+    // not complete a word by itself ("example.com", "don't") but the space
+    // after it does. False when nothing was completed, or when the word is
+    // part of a path, an address, a markup or code token.
+    bool FindCompletedWord(const std::string& text, size_t caretByte, WordSpan& outWord);
+
+    // How far `correction` is from what was typed, by how such slips happen: 0
+    // the same, 0.25 for an apostrophe, an accent (also one spelled out,
+    // "fuer") or the capitals, 0.5 for two
+    // neighbouring letters swapped or a doubled letter typed once (or the
+    // reverse), 1 for any other letter wrong, missing or extra (1.5 for the
+    // first one, which is seldom the slip); the sum of them where there are
+    // several.
+    double CorrectionDistance(const std::string& typed, const std::string& correction);
 
 } // namespace SpellCheckText
 
