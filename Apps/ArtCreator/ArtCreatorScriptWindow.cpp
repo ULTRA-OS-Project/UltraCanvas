@@ -128,6 +128,7 @@ ArtCreatorScriptWindow::ArtCreatorScriptWindow() : UltraCanvasWindow() {
     code->SetShowLineNumbers(true);
     code->SetHighlightCurrentLine(true);            // where an error is
     code->SetTabSize(4);
+    code->SetOnTextChanged([this](const std::string&) { code->ClearMarkers(); });    // it spoke of the text before
     pane(3.0, code);
     output = CodeArea("acs-output");
     output->SetReadOnly(true);
@@ -149,6 +150,7 @@ ArtCreatorScriptWindow::ArtCreatorScriptWindow() : UltraCanvasWindow() {
 }
 
 void ArtCreatorScriptWindow::SetScript(const std::string& script) {
+    code->ClearMarkers();
     code->SetText(script);
     output->SetText("");
 }
@@ -157,6 +159,7 @@ void ArtCreatorScriptWindow::Run() {
     if (!onRun) return;
     // Kept before it runs: whatever the script does, it is not lost.
     SaveDraft();
+    code->ClearMarkers();
     std::string lines;
     const UltraScriptResult result = onRun(code->GetText(), [&lines](const std::string& line) { lines += line + "\n"; });
     if (result.success) {
@@ -164,6 +167,7 @@ void ArtCreatorScriptWindow::Run() {
     } else {
         lines += result.ErrorText() + "\n";
         if (result.errorLine > 0) {
+            code->AddErrorMarker(result.errorLine - 1, result.errorMessage);
             code->GoToLine(result.errorLine - 1);
             code->SetFocus(true);
         }

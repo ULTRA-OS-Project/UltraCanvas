@@ -7851,6 +7851,27 @@ else()
     message(STATUS "  TextAreaSearchHighlightTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TEXTAREA MARKER TEST =====
+# Error and warning markers are drawn, and their message is found and shown.
+# Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaMarkerTest...")
+    add_executable(TextAreaMarkerTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaMarkerTest.cpp
+    )
+    target_include_directories(TextAreaMarkerTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaMarkerTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaMarkerTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaMarkerTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaMarkerTest COMMAND TextAreaMarkerTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaMarkerTest")
+else()
+    message(STATUS "  TextAreaMarkerTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXTAREA MARKDOWN SELECTION TEST =====
 # A selection over rendered Markdown (table cells, a rule) and a search match in
 # a table cell, read back from the window. Skips without DISPLAY.

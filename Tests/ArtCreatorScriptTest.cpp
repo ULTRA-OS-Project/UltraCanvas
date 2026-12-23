@@ -238,6 +238,17 @@ int main() {
         script->SetScript("log(\"one\");\nlgo(\"two\");\n");
         script->Run();
         Check(script->GetOutput().find("one\n") == 0 && script->GetOutput().find("Did you mean log?") != std::string::npos, "an error stands under what was written: " + script->GetOutput());
+        auto* codeArea = dynamic_cast<UltraCanvasTextArea*>(script->FindChildById("acs-code"));
+        // The message of any line in view, wherever its marker is drawn.
+        const auto marked = [&]() {
+            script->UpdateAndRender();
+            for (int y = 0; codeArea && y < codeArea->GetHeight(); y += 4)
+                if (const std::string message = codeArea->GetMarkerMessageAt(2, y); !message.empty()) return message;
+            return std::string();
+        };
+        Check(marked().find("lgo") != std::string::npos, "and its line is marked: " + marked());
+        if (codeArea) codeArea->InsertText(" ");
+        Check(marked().empty(), "until the script is changed");
         script->SetScript("6 * 7");
         script->Run();
         Check(script->GetOutput() == "= 42\n" || script->GetOutput() == "= 42", "a value is shown: " + script->GetOutput());

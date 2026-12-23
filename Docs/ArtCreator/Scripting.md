@@ -8,7 +8,7 @@ which reads like JavaScript.
 
 - **Script > Script Editor** opens a window to write and run one. *Run* or
   F5 runs it, what it writes with `log()` stands below it, an error names
-  its line and puts the caret there. *Reference* lists every word a script
+  its line, marks it and puts the caret there. *Reference* lists every word a script
   can use. What is in the editor is kept between starts; *Save* writes it to
   a file (`.ultrascript`).
 - **Script > Run Script...** runs a script from a file without the editor.

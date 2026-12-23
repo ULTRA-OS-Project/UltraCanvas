@@ -1,5 +1,6 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.22.0 - error and warning markers are drawn (they were only kept)
 // Version: 3.20.0 - a right press on an editable area nobody has a menu for opens the edit menu
 //                 (ShowEditContextMenu); a finger's press on the selection keeps it, its tremor
 //                 selects nothing
@@ -52,7 +53,7 @@
 //                 says "Remote image:" / "Missing image:" instead of "🌐" / "⚠"
 // Version: 3.7.3 - style.scrollbarWidth / scrollbarCornerRadius / scrollbarThumbInset
 //                 replace the fixed 15px square scrollbar
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -1752,6 +1753,7 @@ namespace UltraCanvas {
             // Inside the text clip so marks never bleed over the gutter or the
             // scrollbars, and after the glyphs so they sit on top of them.
             DrawSpellErrorMarks(ctx);
+            DrawMarkerUnderlines(ctx);
             ctx->PopState();
 
             // Grey hint drawn over the (empty) text area, whether focused or not,
@@ -1856,6 +1858,7 @@ namespace UltraCanvas {
                 context->SetTextPaint(style.lineNumbersColor);
                 context->SetFontWeight(FontWeight::Normal);
             }
+            DrawMarkerBar(context, i, Rect2Dd(bounds.x, numY, gutterW, ll->bounds.height));
             if (ll->logicalLineNumber) {
                 context->DrawTextInRect(std::to_string(ll->logicalLineNumber),
                                         Rect2Dd(bounds.x, numY, gutterW - 4, ll->bounds.height));
@@ -2147,6 +2150,10 @@ namespace UltraCanvas {
                 if (hiddenCharacterTooltipShown) {
                     UltraCanvasTooltipManager::HideTooltip();
                     hiddenCharacterTooltipShown = false;
+                }
+                if (markerTooltipShown) {
+                    UltraCanvasTooltipManager::HideTooltip();
+                    markerTooltipShown = false;
                 }
                 return false;
             case UCEventType::MouseDoubleClick:
@@ -2483,6 +2490,8 @@ namespace UltraCanvas {
 
         // --- Hidden characters: the code of the one under the pointer ---
         const bool overHiddenCharacter = !isSelectingText && UpdateHiddenCharacterTooltip(event);
+        // --- Markers: what is wrong with the line under the pointer ---
+        if (!overHiddenCharacter && !isSelectingText) UpdateMarkerTooltip(event);
 
         // --- Scrollbar hover cursor --- (element-local coordinates)
         if (!isSelectingText) {
@@ -4172,8 +4181,100 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasTextArea::ClearMarkers() {
+        if (markers.empty()) return;
         markers.clear();
+        if (markerTooltipShown) {
+            UltraCanvasTooltipManager::HideTooltip();
+            markerTooltipShown = false;
+        }
         RequestRedraw();
+    }
+
+    const UltraCanvasTextArea::Marker* UltraCanvasTextArea::MarkerOfLine(int lineIndex) const {
+        const Marker* found = nullptr;
+        for (const Marker& marker : markers) {
+            if (marker.line == lineIndex && (!found || marker.type < found->type)) found = &marker;
+        }
+        return found;
+    }
+
+    void UltraCanvasTextArea::DrawMarkerBar(IRenderContext* ctx, int lineIndex, const Rect2Dd& gutterLineRect) {
+        const Marker* marker = MarkerOfLine(lineIndex);
+        if (!marker) return;
+        ctx->SetFillPaint(marker->type == Marker::Error ? style.errorMarkerColor : style.warningMarkerColor);
+        ctx->FillRectangle(Rect2Dd(gutterLineRect.x, gutterLineRect.y, 4, gutterLineRect.height));
+    }
+
+    void UltraCanvasTextArea::DrawMarkerUnderlines(IRenderContext* ctx) {
+        if (markers.empty()) return;
+        SpellCheckStyle wave;       // the look of a misspelling's line, in the marker's colour
+        // At the foot of the line, not below it: a caret put on the line scrolls
+        // it just into view, and the view's edge would cut the wave off.
+        wave.verticalOffset = -(wave.waveAmplitude + wave.strokeWidth * 0.5f);
+        ctx->PushState();
+        for (const Marker& marker : markers) {
+            if (marker.line < 0 || marker.line >= static_cast<int>(std::min(lines.size(), lineLayouts.size()))) continue;
+            // What is in view only: a build log can have thousands.
+            const LineLayoutBase* line = GetActualLineLayout(marker.line);
+            if (!line) continue;
+            const float top = static_cast<float>(line->bounds.y) - static_cast<float>(verticalScrollOffset);
+            if (top >= visibleTextArea.height || top + line->bounds.height <= 0) continue;
+            if (MarkerOfLine(marker.line) != &marker) continue;         // one line, one colour
+            // From the first letter to the last: not under the indentation.
+            const std::string& text = lines[marker.line];
+            const size_t first = text.find_first_not_of(" \t\r\n");
+            size_t lineStart = 0;
+            wave.markColor = marker.type == Marker::Error ? style.errorMarkerColor : style.warningMarkerColor;
+            if (first != std::string::npos && LineColumnToByteOffset({marker.line, 0}, lineStart)) {
+                const size_t last = text.find_last_not_of(" \t\r\n");
+                for (const Rect2Df& part : GetCharacterRangeBounds(lineStart + first, last + 1 - first))
+                    SpellCheckRendering::DrawSpellErrorMark(ctx, part, wave, SpellErrorKind::Misspelled);
+                continue;
+            }
+            // An empty line, a script that ends too early: a short one where
+            // the text would begin.
+            SpellCheckRendering::DrawSpellErrorMark(
+                ctx, Rect2Df(static_cast<float>(visibleTextArea.x), static_cast<float>(visibleTextArea.y) + top,
+                             12.0f, static_cast<float>(line->bounds.height)),
+                wave, SpellErrorKind::Misspelled);
+        }
+        ctx->PopState();
+    }
+
+    std::string UltraCanvasTextArea::GetMarkerMessageAt(int x, int y) {
+        std::string messages;
+        if (markers.empty() || editingMode == TextAreaEditingMode::Hex) return messages;
+        // The text and the gutter beside it, not the scrollbars.
+        if (x < 0 || x >= visibleTextArea.x + visibleTextArea.width) return messages;
+        if (y < visibleTextArea.y || y >= visibleTextArea.y + visibleTextArea.height) return messages;
+        const float contentY = static_cast<float>(y - visibleTextArea.y) + verticalScrollOffset;
+        for (int i = 0; i < static_cast<int>(lineLayouts.size()); ++i) {
+            const LineLayoutBase* line = GetActualLineLayout(i);
+            if (!line) continue;
+            if (line->bounds.y > contentY) break;
+            if (contentY >= line->bounds.y + line->bounds.height) continue;
+            for (const Marker& marker : markers) {
+                if (marker.line != i || marker.message.empty()) continue;
+                if (!messages.empty()) messages += "\n";
+                messages += marker.message;
+            }
+            break;
+        }
+        return messages;
+    }
+
+    void UltraCanvasTextArea::UpdateMarkerTooltip(const UCEvent& event) {
+        const std::string message = GetMarkerMessageAt(event.pointer.x, event.pointer.y);
+        auto* win = GetWindow();
+        if (message.empty() || !win) {
+            if (markerTooltipShown) {
+                UltraCanvasTooltipManager::HideTooltip();
+                markerTooltipShown = false;
+            }
+            return;
+        }
+        UltraCanvasTooltipManager::UpdateAndShowTooltip(win, message, event.pointerWindow);
+        markerTooltipShown = true;
     }
 
 // ===== AUTO-COMPLETE =====

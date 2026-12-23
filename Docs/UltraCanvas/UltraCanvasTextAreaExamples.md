@@ -36,6 +36,7 @@
   - [Single Selection](#single-selection)
   - [Performance Optimization](#performance-optimization)
 - [Integration with Other Components](#integration-with-other-components)
+- [Error and Warning Markers](#error-and-warning-markers)
 - [Spell Checking](#spell-checking)
   - [Options](#options)
   - [Supplying your own context menu](#supplying-your-own-context-menu)
@@ -1085,6 +1086,32 @@ editorPane->layout.SetFlexColumn();
 editorPane->AddChild(textArea);
 textArea->layoutItem.SetFlexGrow(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 previewPane->AddChild(previewPanel);
+```
+
+## Error and Warning Markers
+
+What a compiler, a linter or a script says about a line (drawn since 3.28.0;
+before, a marker was only kept):
+
+```cpp
+textArea->ClearMarkers();                                  // those of the last run
+textArea->AddErrorMarker(11, "lgo is not defined. Did you mean log?");
+textArea->AddWarningMarker(3, "total is never used");      // the first line is 0
+```
+
+The line's text gets a wavy line under it, and with line numbers on a bar
+beside its number, in `TextAreaStyle::errorMarkerColor` or
+`warningMarkerColor`. The message shows as a tooltip while the pointer is on
+the line or its number; `GetMarkerMessageAt(x, y)` returns it for a point of the
+element. Of several markers on one line an error is the one drawn, and all
+their messages are told. An empty line gets a short mark where its text would
+begin.
+
+A marker stays at its line number whatever is typed, so clear them once the
+text they speak of changes:
+
+```cpp
+textArea->SetOnTextChanged([textArea](const std::string&) { textArea->ClearMarkers(); });
 ```
 
 ## Spell Checking
