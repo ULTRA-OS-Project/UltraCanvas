@@ -574,6 +574,25 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   lists them. `RemoveGroupMember` alone only takes someone out. A newcomer sees what
   is written after they join. On an older relay the three answer
   `CapabilityMissing` ("needs ChatCube relay 1.5 or later").
+- **Encryption** (`DirectRatchet.h`, `DirectSessions.h`, `DirectKeys.cpp`;
+  the protocol: `Docs/Research/ChatCubeDirectPlan.md` §4): every message is
+  sealed with a key of its own that both sides throw away once it is used, so
+  a stolen device or identity key does not open what was recorded before. The
+  keys come from X25519 and ML-KEM-768 together, so a later quantum computer
+  does not open it either. The private keys are in the record (schema 7:
+  `prekeys`, `peers`, `sessions`, `message_keys`), which is encrypted and
+  overwrites what it deletes. The public keys to begin a session with are at
+  the relay (1.9.0), sent over the local network's connection, and inside a
+  message to somebody whose ChatCube or relay is older.
+  - *What cannot be read* - this device's record was lost, or an old copy of
+    it brought back - is asked for again by itself (a `resend` body), and the
+    sender's ChatCube sends it once more, a file's parts read anew from the
+    file. So a copy of what the relay took stays in the outbox until the other
+    side says it arrived, for at most 35 days; seven in a group, where nobody
+    says so.
+  - *One device at a time*: a session belongs to one device. With the same
+    identity on two, only the one the session is with reads a message at
+    once; the other asks for it.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -739,6 +758,10 @@ and skips without one, unless `ULTRAIM_TEST_RELAY_REQUIRED` is set (CI).
 with a client of its own, a member who sends parts of another's file, a relay
 whose database is changed behind its back (a member nobody added, an edit
 replayed), and the files on the disk.
+`Tests/UltraIM/DirectSessionTests.cpp`: the sessions - messages out of order,
+both sides beginning at once, a record lost or brought back; a thief with
+both devices and everything that ever passed the relay, who opens none of it;
+a relay without prekeys.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local

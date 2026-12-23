@@ -2614,9 +2614,10 @@ jobs:
       #
       # The suites that sign in to a fake server need python3 and fork.
       # Windows prints "skipped" for them and is not asked either; of
-      # DirectProviderTests and DirectSecurityTests it runs what needs neither -
-      # envelopes, the message store and its encryption, through Windows' file
-      # names, and a group's signed member list. On macOS they run on the
+      # DirectProviderTests, DirectSecurityTests and DirectSessionTests it runs
+      # what needs neither - envelopes, the sessions, the message store and its
+      # encryption, through Windows' file names, and a group's signed member
+      # list. On macOS they run on the
       # Apple silicon row alone: the Intel runner is five to ten times slower
       # (see "Restore ccache"), these suites wait on clocks, and what they add
       # over Linux - the system's sockets, its LibreSSL, its python - does not
@@ -2656,7 +2657,7 @@ jobs:
               suites="$suites TelegramTdlibTests" ;;
           esac
           if [ "${{ runner.os }}" = "Windows" ]; then
-            suites="$suites DirectProviderTests DirectSecurityTests"
+            suites="$suites DirectProviderTests DirectSecurityTests DirectSessionTests"
           fi
           # Which WebSocket client this row's UltraNet runs on: libcurl's
           # where the libcurl it links lists ws, its own where not.
@@ -2809,7 +2810,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: build
         env:
-          # DirectProviderTests, DirectSecurityTests: no relay is a failure, not a skip.
+          # DirectProviderTests, DirectSecurityTests, DirectSessionTests: no relay is a failure, not a skip.
           ULTRAIM_TEST_RELAY_REQUIRED: 1
           # Avahi is up (started for the IPP test): DirectProviderTests' two
           # ChatCubes must find each other over mDNS, not skip.
