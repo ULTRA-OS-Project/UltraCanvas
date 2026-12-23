@@ -523,6 +523,13 @@ private:
     // selection's strokes.
     void ApplyLineGallery(const std::string& label);
     void ApplyFillColour(const Color& c, bool commit);
+    // While the mouse is down in the colour picker or on the gradient ramp the
+    // drawing shows the colour under it, outside the undo history: what the
+    // shapes looked like before is kept, and the undo step begins there.
+    struct LooksBefore { VectorStorage::VectorStyle style; std::vector<std::optional<Color>> words; };
+    std::map<std::string, LooksBefore> beforePreview;       // by the shape's Id
+    void KeepLooksBeforePreview();
+    void RestoreLooksBeforePreview();
     void ApplyLineColour(const Color& c, bool commit);
     void ApplyRamp(bool commit);
 

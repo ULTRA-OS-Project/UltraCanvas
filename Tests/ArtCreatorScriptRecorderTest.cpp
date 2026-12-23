@@ -245,6 +245,14 @@ void TestRecorder(UltraCanvasApplication& app) {
         s.Do("edit.undo");
     }, { "document.selectAll()", "for (shape in shapes1) shape.fill = \"#DC1E28\"" }, { "delete" });
 
+    Recorded(app, "a colour dragged in the picker and undone", std::string(kThree) + "document.selection = [a];", [&](Studio& s) {
+        s.Fill(red);
+        s.Line(blue);
+        s.Do("edit.undo");
+        s.Do("edit.undo");
+        s.Do("arrange.to-front");
+    }, { "app.run(\"arrange.to-front\")" }, { "fill" });
+
     Recorded(app, "the menus on what is selected", std::string(kThree) + "document.selection = [a, b, c];", [&](Studio& s) {
         s.Do("align.left");
         s.Do("distribute.vcentres");
@@ -273,7 +281,7 @@ void TestRecorder(UltraCanvasApplication& app) {
         s.Do("arrange.mirror-v");
         s.Do("edit.duplicate");
         s.Line(blue);
-    }, { "app.run(\"combine.add\")", "document.selection[0]" }, { "Not recorded" });
+    }, { "Select the shapes", "app.run(\"combine.add\")", "document.selection[0]" }, { "Not recorded" });
 
     Recorded(app, "the option bar: place, size, angle", kThree, [&](Studio& s) {
         s.Key(UCKeys::V);
