@@ -11,6 +11,7 @@
 // The raster counterpart is UCRasterDocument / UCRasterSelection; the
 // split is the same: the model edits without a window, the element shows
 // it, the application owns the tools.
+// Version: 1.4.0 - VectorHistory::BeginGroup / EndGroup / CancelGroup: many edits as one undo step
 // Version: 1.3.0 - VectorHistory::LastChange: what the change just reported was - an edit, an undo, a
 //                  redo, a cancelled edit (the document as it was) or a clear
 // Version: 1.2.1 - ConvertToPath keeps the element's effects
@@ -19,7 +20,7 @@
 // Version: 1.1.0 - SnapToPixels / SnapToPixel: shapes onto the pixel grid of
 //                  the size an icon is shown at
 // Version: 1.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -144,8 +145,22 @@ public:
     // BeginEdit + edit() + EndEdit in one call.
     void Record(const std::string& label, const std::function<void()>& edit, bool coalesce = false);
 
-    bool CanUndo() const { return !undoStack.empty(); }
-    bool CanRedo() const { return !redoStack.empty(); }
+    // Many edits as one undo step - a script, a batch. Between BeginGroup and
+    // EndGroup every BeginEdit / EndEdit / Record works as always and is
+    // reported, but leaves no entry of its own; EndGroup leaves one, called
+    // `label`, for all of them - none when nothing was edited. CancelGroup
+    // puts the document back as it was at BeginGroup. Changing the document
+    // directly in a group is fine: say so with MarkGroupEdited. Groups do not
+    // nest, and undo and redo wait until the group has ended. An edit still
+    // open when the group ends is taken as it stands.
+    void BeginGroup(const std::string& label);
+    void MarkGroupEdited() { if (grouping) groupEdited = true; }
+    void EndGroup();
+    void CancelGroup();
+    bool IsGrouping() const { return grouping; }
+
+    bool CanUndo() const { return !grouping && !undoStack.empty(); }
+    bool CanRedo() const { return !grouping && !redoStack.empty(); }
     std::string UndoLabel() const { return undoStack.empty() ? "" : undoStack.back().label; }
     std::string RedoLabel() const { return redoStack.empty() ? "" : redoStack.back().label; }
     void Undo();
@@ -157,8 +172,8 @@ public:
     size_t GetMemoryLimit() const { return memoryLimit; }
     size_t MemoryUsed() const { return memoryUsed; }
 
-    // Fired after EndEdit, Undo, Redo, CancelEdit and Clear: the document
-    // changed under everyone holding it.
+    // Fired after EndEdit, Undo, Redo, CancelEdit, EndGroup, CancelGroup and
+    // Clear: the document changed under everyone holding it.
     std::function<void()> onChanged;
 
     // What the change onChanged reports was. A cancelled edit puts back the
@@ -180,6 +195,7 @@ private:
         size_t bytes = 0;
     };
     void Apply(const VectorDocument& snapshot);
+    void Push(Entry entry);
     void Trim();
     void Fire(Change change) { lastChange = change; if (onChanged) onChanged(); }
 
@@ -189,6 +205,10 @@ private:
     std::shared_ptr<VectorDocument> pending;
     std::string pendingLabel;
     bool editing = false;
+    std::shared_ptr<VectorDocument> groupBefore;
+    std::string groupLabel;
+    bool grouping = false;
+    bool groupEdited = false;
     Change lastChange = Change::Nothing;
     size_t memoryLimit = 256u * 1024u * 1024u;
     size_t memoryUsed = 0;

@@ -119,6 +119,13 @@ history.EndEdit();
 // Repeated nudges collapse into one step.
 history.Record("Nudge", [&] { TranslateElements(selection.Elements(), 1, 0); }, /*coalesce*/ true);
 
+// Several edits, one undo step (a script, a macro): BeginEdit / EndEdit and
+// Record inside work as always and leave no entries of their own.
+history.BeginGroup("Run Script");
+history.Record("Move", [&] { TranslateElements(selection.Elements(), 10, 0); });
+history.MarkGroupEdited();      // for a change made without BeginEdit
+history.EndGroup();             // or CancelGroup(): as it was at BeginGroup
+
 history.Undo();  history.Redo();  history.UndoLabel();
 history.SetMemoryLimit(256 * 1024 * 1024);
 ```

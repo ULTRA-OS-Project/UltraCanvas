@@ -11,6 +11,7 @@
 //
 // Usage: VectorEditTest
 // Exit code is the number of failed checks.
+// Version: 1.5.0 - VectorHistory groups: many edits as one undo step, given up as one
 // Version: 1.4.1 - VectorHistory::LastChange: edit, undo, redo, and a click's cancelled edit
 // Version: 1.4.0 - the canvas's scrollbars: shown while the page is not all in view, scrolled by
 //                  position, by the thumb and by the wheel, off the tool's hands
@@ -18,7 +19,7 @@
 // Version: 1.3.0 - PaintBounds: a line's width in the box, caps, joins, transforms
 // Version: 1.2.0 - the canvas's turned frame, rotation handle and kept rotation centre
 // Version: 1.1.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBezierPath.h"
@@ -267,6 +268,40 @@ int main() {
         history.CancelEdit();
         Check(changes == before + 1 && history.LastChange() == VectorHistory::Change::Cancel && history.UndoCount() == entries,
               "a click is a cancel: listeners refresh, nothing is recorded");
+        // A group: a script's many edits, undone at once.
+        const auto boundsOfR1 = [&]() { return DocumentBounds(doc->FindElementById("r1")); };
+        history.BeginGroup("Script");
+        Check(history.IsGrouping() && !history.CanUndo() && !history.CanRedo(), "nothing can be undone while a group is open");
+        history.Record("Move", [&]() { TranslateElements({doc->FindElementById("r1")}, 5, 0); });
+        history.Record("Move", [&]() { TranslateElements({doc->FindElementById("r1")}, 5, 0); });
+        Check(history.UndoCount() == entries && history.LastChange() == VectorHistory::Change::Edit, "an edit in a group is reported and leaves no entry");
+        history.Undo();
+        Check(NearRect(boundsOfR1(), 50, 10, 100, 50), "Undo does nothing in an open group");
+        history.BeginEdit("Drag");
+        TranslateElements({doc->FindElementById("r1")}, 100, 0);
+        history.CancelEdit();
+        Check(NearRect(boundsOfR1(), 50, 10, 100, 50), "an edit given up in a group goes back to where that edit began");
+        history.EndGroup();
+        Check(!history.IsGrouping() && history.UndoCount() == entries + 1 && history.UndoLabel() == "Script", "the group is one entry under its own name");
+        history.Undo();
+        Check(NearRect(boundsOfR1(), 40, 10, 100, 50), "undoing it takes back every edit of the group");
+        history.Redo();
+        Check(NearRect(boundsOfR1(), 50, 10, 100, 50), "and redoing it brings them all back");
+        history.Undo();
+        history.BeginGroup("Nothing");
+        history.EndGroup();
+        Check(history.UndoCount() == entries && history.CanRedo(), "a group without an edit leaves no entry and keeps redo");
+        history.BeginGroup("Direct");
+        TranslateElements({doc->FindElementById("r1")}, 7, 0);
+        history.MarkGroupEdited();
+        history.CancelGroup();
+        Check(NearRect(boundsOfR1(), 40, 10, 100, 50) && history.UndoCount() == entries && history.LastChange() == VectorHistory::Change::Cancel,
+              "a group given up puts back what was changed directly too");
+        history.BeginGroup("Open edit");
+        history.BeginEdit("Drag");
+        TranslateElements({doc->FindElementById("r1")}, 9, 0);
+        history.CancelGroup();
+        Check(NearRect(boundsOfR1(), 40, 10, 100, 50) && !history.IsEditing(), "also when an edit was still open in it");
         history.SetMemoryLimit(1);
         Check(history.UndoCount() == 1, "the memory budget keeps at least one entry");
         // Re-take the live pointers: the snapshots replaced the objects.

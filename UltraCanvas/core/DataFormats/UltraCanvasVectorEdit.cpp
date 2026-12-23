@@ -1,5 +1,6 @@
 // core/DataFormats/UltraCanvasVectorEdit.cpp
 // The editing layer over VectorStorage::VectorDocument: see the header.
+// Version: 1.4.0 - VectorHistory groups: many edits as one undo step
 // Version: 1.3.0 - VectorHistory says what each change it reports was (LastChange): an edit, an undo, a
 //                  redo, a cancelled edit or a clear
 // Version: 1.2.2 - ConvertToPath keeps the element's effects (shadow, feather, contour, bevel)
@@ -7,7 +8,7 @@
 // Version: 1.2.0 - PaintBounds / OwnPaintBounds
 // Version: 1.1.0 - SnapToPixels / SnapToPixel
 // Version: 1.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorEdit.h"
@@ -441,6 +442,8 @@ void VectorHistory::SetDocument(std::shared_ptr<VectorDocument> document) {
     redoStack.clear();
     pending.reset();
     editing = false;
+    groupBefore.reset();
+    grouping = groupEdited = false;
     memoryUsed = 0;
 }
 
@@ -472,6 +475,12 @@ void VectorHistory::BeginEdit(const std::string& label) {
 void VectorHistory::EndEdit(bool coalesce) {
     if (!doc || !editing) return;
     editing = false;
+    if (grouping) {
+        pending.reset();
+        groupEdited = true;
+        Fire(Change::Edit);
+        return;
+    }
     Entry entry;
     entry.label = pendingLabel;
     entry.before = pending;
@@ -485,12 +494,52 @@ void VectorHistory::EndEdit(bool coalesce) {
         last.bytes = EstimateBytes(*last.before) + EstimateBytes(*last.after);
         memoryUsed += last.bytes;
     } else {
-        entry.bytes = EstimateBytes(*entry.before) + EstimateBytes(*entry.after);
-        memoryUsed += entry.bytes;
-        undoStack.push_back(std::move(entry));
+        Push(std::move(entry));
     }
     Trim();
     Fire(Change::Edit);
+}
+
+void VectorHistory::Push(Entry entry) {
+    entry.bytes = EstimateBytes(*entry.before) + EstimateBytes(*entry.after);
+    memoryUsed += entry.bytes;
+    undoStack.push_back(std::move(entry));
+}
+
+void VectorHistory::BeginGroup(const std::string& label) {
+    if (!doc || editing || grouping) return;
+    groupBefore = doc->Clone();
+    groupLabel = label;
+    grouping = true;
+    groupEdited = false;
+}
+
+void VectorHistory::EndGroup() {
+    if (!doc || !grouping) return;
+    if (editing) { editing = false; pending.reset(); groupEdited = true; }
+    grouping = false;
+    if (groupEdited) {
+        Entry entry;
+        entry.label = groupLabel;
+        entry.before = groupBefore;
+        entry.after = doc->Clone();
+        redoStack.clear();
+        Push(std::move(entry));
+        Trim();
+    }
+    groupBefore.reset();
+    if (groupEdited) Fire(Change::Edit);
+}
+
+void VectorHistory::CancelGroup() {
+    if (!doc || !grouping) return;
+    const bool edited = groupEdited || editing;
+    editing = false;
+    pending.reset();
+    grouping = false;
+    if (edited && groupBefore) Apply(*groupBefore);
+    groupBefore.reset();
+    if (edited) Fire(Change::Cancel);
 }
 
 void VectorHistory::CancelEdit() {
@@ -514,7 +563,7 @@ void VectorHistory::Apply(const VectorDocument& snapshot) {
 }
 
 void VectorHistory::Undo() {
-    if (!doc || editing || undoStack.empty()) return;
+    if (!doc || editing || grouping || undoStack.empty()) return;
     Entry entry = std::move(undoStack.back());
     undoStack.pop_back();
     Apply(*entry.before);
@@ -523,7 +572,7 @@ void VectorHistory::Undo() {
 }
 
 void VectorHistory::Redo() {
-    if (!doc || editing || redoStack.empty()) return;
+    if (!doc || editing || grouping || redoStack.empty()) return;
     Entry entry = std::move(redoStack.back());
     redoStack.pop_back();
     Apply(*entry.after);
