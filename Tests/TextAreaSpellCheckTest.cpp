@@ -595,6 +595,35 @@ int main() {
              OpenMenuOf(window) != nullptr && !seen.empty() && seen.front().y >= 0.0f);
         keys.Press(UCKeys::Escape);
 
+        // On the last line in view the menu has no room below: it opens above
+        // the word, not over it - an application's own menu as well.
+        start(page.substr(page.find('\n') + 1) + "sentance here");
+        PumpUntil(window, area, [&area]() { return area->GetSpellErrors().size() == 1; });
+        area->SetCursorPosition({120, 13});
+        area->EnsureCursorVisible();
+        DisplayTest::Frame(window, {area});
+        std::shared_ptr<UltraCanvasMenu> hostMenu;
+        for (const bool host : { false, true }) {
+            if (host) {
+                area->onContextMenu = [&hostMenu, &window](const UCEvent& event) {
+                    hostMenu = std::make_shared<UltraCanvasMenu>("HostMenu", 0, 0, 150, 0);
+                    hostMenu->SetMenuType(MenuType::PopupMenu);
+                    for (int i = 0; i < 5; ++i) hostMenu->AddItem(MenuItemData::Action("Entry", []() {}));
+                    hostMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
+                    return true;
+                };
+            }
+            keys.Press(UCKeys::F7);
+            DisplayTest::Frame(window, {area});
+            UltraCanvasMenu* low = OpenMenuOf(window);
+            const std::vector<Rect2Df> word = area->GetCharacterRangeBounds(120 * 15, 8);
+            TEST((host ? "A host's menu on the last line does not cover the word" : "The menu on the last line does not cover the word"),
+                 low && !word.empty() && low->GetBoundsInWindow().height > 0 &&
+                 low->GetBoundsInWindow().y + low->GetBoundsInWindow().height <= area->GetPositionInWindow().y + word.front().y + 1.0f);
+            keys.Press(UCKeys::Escape);
+        }
+        area->onContextMenu = nullptr;
+
         // Nothing marked: the key is not the area's.
         start("All is well.");
         PumpUntil(window, area, [&area]() { return area->GetSpellErrors().empty(); });

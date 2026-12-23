@@ -247,10 +247,10 @@ and call `RejectAutoCorrection(word)` when that step is undone.
 
 **F7** opens the menu a right-click on a misspelled word opens, with the first
 suggestion highlighted: the arrow keys choose another, Enter takes it, Escape
-leaves the word as it is. The mouse is not needed and the caret stays where it
-was. The word is the one the caret is in or behind; else the last one before
-the caret - usually the one just typed; else the first one after it. F7 again
-goes back to the one before.
+leaves the word as it is. The mouse is not needed, the caret stays where it was,
+and the menu opens below the word or above it, never over it. The word is the one
+the caret is in or behind; else the last one before the caret - usually the one
+just typed; else the first one after it. F7 again goes back to the one before.
 
 The context-menu key, and Shift+F10 on a keyboard without one, open the context
 menu at the caret, which begins with the suggestions when the caret is at a
@@ -274,7 +274,7 @@ MenuItemData entry = MenuItemData::ActionWithShortcut(
 
 An element of your own asks `IsSuggestionShortcut(event)`, picks the word with
 `SpellCheckText::FindErrorNearCaret()` and `FindPreviousError()`, opens its menu
-and calls `UltraCanvasMenu::HighlightFirstItemOf(window)`; see
+and calls `UltraCanvasMenu::HighlightFirstItemOf(window, word)`; see
 [Opened by a key](UltraCanvasMenuExamples.md#opened-by-a-key).
 
 ## Threading model

@@ -9,8 +9,9 @@
   to stay out of it. An element of your own calls `QueueAutoCorrection`.
 - **The suggestions of a misspelled word open by keyboard: F7.** The menu a
   right-click opens appears at the word at or before the caret with its first
-  suggestion highlighted, so the arrow keys and Enter choose one; F7 again goes
-  to the misspelled word before. Works in the text area, the rich text editor
+  suggestion highlighted, so the arrow keys and Enter choose one; it opens below
+  the word or above it, never over it. F7 again goes to the misspelled word
+  before. Works in the text area, the rich text editor
   and the spreadsheet, also with an application's own menu. Another key:
   `SetSuggestionShortcut`.
 - **The context-menu key and Shift+F10 open the context menu** at the caret of a

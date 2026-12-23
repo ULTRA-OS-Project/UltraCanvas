@@ -1362,10 +1362,11 @@ private:
     // makes the correction it comes back with.
     void RequestAutoCorrection();
     void ApplyAutoCorrection(const SpellAutoCorrection& correction);
-    // What a right-click at `position` opens, from a key.
-    bool OpenContextMenuAt(const Point2Di& position);
-    // Where on the word to click, scrolled into view.
-    bool PointAtSpellError(const SpellError& error, Point2Di& outPosition);
+    // What a right-click at the lower left corner of `subject` - a word, the
+    // caret - opens, from a key. The menu does not cover it.
+    bool OpenContextMenuFor(const Rect2Di& subject);
+    // The word's box, scrolled into view.
+    bool ShowSpellError(const SpellError& error, Rect2Di& outWord);
     void ScrollToPosition(const RichDocPosition& position, bool toTop);
     // Element-local rectangles covering a byte range of one block, one per
     // visual line the range crosses.

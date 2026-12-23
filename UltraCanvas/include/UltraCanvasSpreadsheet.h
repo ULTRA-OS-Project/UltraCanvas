@@ -308,8 +308,8 @@ private:
     // The keyboard's right-click: true when the key was one and opened a menu.
     bool HandleContextMenuKey(const UCEvent& event);
     bool OpenEditorSuggestions();
-    // The cell's menu at a point of the grid (element-local), its first entry
-    // highlighted.
+    // The cell's menu at a point of the grid (element-local) at its lower
+    // edge, its first entry highlighted. The menu does not cover the cell.
     bool OpenCellMenuAt(int row, int col, const Point2Di& at);
     Rect2Df EditorRect() const;   // cell rect or formula-bar text rect
     

@@ -433,7 +433,7 @@ void UltraCanvasTextArea::ApplyAutoCorrection(const SpellAutoCorrection& correct
 
 // ----- The context menu from the keyboard -----
 
-bool UltraCanvasTextArea::PointAtSpellError(const SpellError& error, Point2Di& outPosition) {
+bool UltraCanvasTextArea::ShowSpellError(const SpellError& error, Rect2Di& outWord) {
     LineColumnIndex position;
     if (!ByteOffsetToLineColumn(error.startByte, position)) return false;
 
@@ -445,22 +445,28 @@ bool UltraCanvasTextArea::PointAtSpellError(const SpellError& error, Point2Di& o
 
     const std::vector<Rect2Df> bounds = GetCharacterRangeBounds(error.startByte, error.byteLength);
     if (bounds.empty()) return false;
-    // On the word, for the hit test, at its lower left corner, for the menu to
-    // open below it.
     const Rect2Df& word = bounds.front();
-    outPosition = Point2Di(static_cast<int>(word.x) + 1, static_cast<int>(word.y + word.height) - 1);
+    outWord = Rect2Di(static_cast<int>(word.x) + 1, static_cast<int>(word.y),
+                      static_cast<int>(word.width), static_cast<int>(word.height));
     return true;
 }
 
-bool UltraCanvasTextArea::OpenContextMenuAt(const Point2Di& position) {
+bool UltraCanvasTextArea::OpenContextMenuFor(const Rect2Di& subject) {
     UltraCanvasWindowBase* window = GetWindow();
     if (!window) return false;
+    // Still on it, for the hit test, and as low as that allows: the menu opens
+    // below.
+    const Point2Di position(subject.x, subject.y + subject.height - 1);
     const UCEvent click = UltraCanvasMenu::ContextMenuEventAt(*this, position);
     const bool opened = (onContextMenu && onContextMenu(click)) ||
                         ShowSpellSuggestionMenu(click) ||
                         ShowReadOnlyContextMenu(click) ||
                         ShowEditContextMenu(click);
-    if (opened) UltraCanvasMenu::HighlightFirstItemOf(*window);
+    if (opened) {
+        UltraCanvasMenu::HighlightFirstItemOf(
+            *window, Rect2Di(click.pointerWindow.x, click.pointerWindow.y - position.y + subject.y,
+                             subject.width, subject.height));
+    }
     return opened;
 }
 
@@ -472,27 +478,27 @@ bool UltraCanvasTextArea::OpenSpellSuggestions() {
     const bool again = lastSuggestionByte != std::string::npos && lastSuggestionCaret == caret;
     const SpellError* found = again ? SpellCheckText::FindPreviousError(spellErrors, lastSuggestionByte)
                                     : SpellCheckText::FindErrorNearCaret(spellErrors, caret);
-    Point2Di position;
-    if (!found || !PointAtSpellError(*found, position)) return false;
+    Rect2Di word;
+    if (!found || !ShowSpellError(*found, word)) return false;
     lastSuggestionByte = found->startByte;
     lastSuggestionCaret = caret;
     RequestRedraw();
-    return OpenContextMenuAt(position);
+    return OpenContextMenuFor(word);
 }
 
 bool UltraCanvasTextArea::OpenContextMenuAtCaret() {
     if (editingMode == TextAreaEditingMode::Hex) return false;
-    Point2Di position;
     const size_t caret = CaretByteOffset();
     if (spellCheckEnabled && !isReadOnly && caret != std::string::npos) {
         const SpellError* error = SpellCheckText::FindErrorNearCaret(spellErrors, caret);
+        Rect2Di word;
         if (error && caret >= error->startByte && caret <= error->startByte + error->byteLength &&
-            PointAtSpellError(*error, position)) return OpenContextMenuAt(position);
+            ShowSpellError(*error, word)) return OpenContextMenuFor(word);
     }
     EnsureCursorVisible();
     Rect2Di caretRect = LineColumnToCursorPos(cursorPosition);
     if (!caretRect.IsValid()) return false;
-    return OpenContextMenuAt(Point2Di(caretRect.x, caretRect.y + caretRect.height - 1));
+    return OpenContextMenuFor(caretRect);
 }
 
 bool UltraCanvasTextArea::ShowSpellSuggestionMenu(const UCEvent& event) {

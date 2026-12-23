@@ -1365,11 +1365,12 @@ namespace UltraCanvas {
         bool ReplaceKeepingCaret(size_t startByte, size_t byteLength, const std::string& replacement);
         // The byte offset of the caret, npos when it is nowhere.
         size_t CaretByteOffset() const;
-        // What a right-click at `position` opens, from a key.
-        bool OpenContextMenuAt(const Point2Di& position);
-        // Where on the word to click, scrolled into view. False when it has
-        // no place on screen.
-        bool PointAtSpellError(const SpellError& error, Point2Di& outPosition);
+        // What a right-click at the lower left corner of `subject` - a word,
+        // the caret - opens, from a key. The menu does not cover it.
+        bool OpenContextMenuFor(const Rect2Di& subject);
+        // The word's box, scrolled into view. False when it has no place on
+        // screen.
+        bool ShowSpellError(const SpellError& error, Rect2Di& outWord);
         // Emits one rectangle per visual line covered by [sourceStartCp, sourceEndCp)
         // within a single line layout, splitting on soft-wrap boundaries.
         void AppendLineRangeBounds(LineLayoutBase* line, int sourceStartCp, int sourceEndCp,

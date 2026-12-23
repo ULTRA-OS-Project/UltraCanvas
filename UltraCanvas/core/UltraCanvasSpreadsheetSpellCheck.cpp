@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <string>
@@ -507,7 +508,9 @@ bool UltraCanvasSpreadsheet::OpenEditorSuggestions() {
     const Point2Df origin = cellEditor->GetPositionInWindow();
     const Point2Di at(static_cast<int>(origin.x + std::clamp(word.x, 0.0f, std::max(0.0f, field.width - 1.0f))),
                       static_cast<int>(origin.y + word.y + word.height));
-    return OpenEditorSpellMenu(*found, at) && UltraCanvasMenu::HighlightFirstItemOf(*window);
+    const Rect2Di wordInWindow(at.x, static_cast<int>(origin.y + word.y), static_cast<int>(word.width),
+                               static_cast<int>(std::ceil(word.height)));
+    return OpenEditorSpellMenu(*found, at) && UltraCanvasMenu::HighlightFirstItemOf(*window, wordInWindow);
 }
 
 bool UltraCanvasSpreadsheet::OpenSpellSuggestions() {
@@ -574,9 +577,11 @@ bool UltraCanvasSpreadsheet::OpenContextMenuAtActiveCell() {
         if (!cellEditor) return false;
         // A right-click at the caret: the word's corrections or the edit menu.
         const Rect2Df caret = cellEditor->GetTextPositionBounds(cellEditor->GetCaretPosition());
-        const UCEvent click = UltraCanvasMenu::ContextMenuEventAt(
-            *cellEditor, Point2Di(static_cast<int>(caret.x), static_cast<int>(caret.y + caret.height / 2.0f)));
-        return cellEditor->OnEvent(click) && UltraCanvasMenu::HighlightFirstItemOf(*window);
+        const Point2Di at(static_cast<int>(caret.x), static_cast<int>(caret.y + caret.height) - 1);
+        const UCEvent click = UltraCanvasMenu::ContextMenuEventAt(*cellEditor, at);
+        const Rect2Di caretInWindow(click.pointerWindow.x, click.pointerWindow.y - at.y + static_cast<int>(caret.y),
+                                    static_cast<int>(caret.width), static_cast<int>(caret.height));
+        return cellEditor->OnEvent(click) && UltraCanvasMenu::HighlightFirstItemOf(*window, caretInWindow);
     }
     const CellAddress active = GetActiveCell();
     const Rect2Di cell = GetCellBounds(active.row, active.col);
@@ -604,7 +609,9 @@ bool UltraCanvasSpreadsheet::OpenCellMenuAt(int row, int col, const Point2Di& at
         settings.closeByClickOutside = true;
         spellMenu_->OpenMenu(place, *window, settings);
     }
-    return UltraCanvasMenu::HighlightFirstItemOf(*window);
+    const Rect2Di cell = GetCellBounds(row, col);
+    return UltraCanvasMenu::HighlightFirstItemOf(
+        *window, Rect2Di(place.x, static_cast<int>(origin.y) + cell.y, cell.width, cell.height));
 }
 
 std::vector<MenuItemData> UltraCanvasSpreadsheet::BuildSpellingMenuItems() {

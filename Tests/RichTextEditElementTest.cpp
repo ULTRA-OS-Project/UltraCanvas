@@ -4173,6 +4173,22 @@ int main() {
         TEST("The view stays with the word", std::abs(writer->GetScrollOffset() - there) < 2.0f);
         TEST("And the caret where it was", words.GetCaret() == RichDocPosition(0, 0));
 
+        // With the caret on the last line in view there is no room for the
+        // menu below the word.
+        start(pages);
+        settle([&]() { return writer->GetSpellErrors().size() == 2; });
+        words.SetCaret({words.GetBlockCount() - 1, 15});
+        press(UCKeys::Left);
+        DisplayTest::Frame(window, {writer});
+        press(UCKeys::F7);
+        DisplayTest::Frame(window, {writer});
+        const Rect2Df line = writer->GetCaretRectForTest();
+        const Rect2Df menu = openMenu() ? openMenu()->GetBoundsInWindow() : Rect2Df();
+        TEST("The menu opens above the word then, not over it",
+             firstItem() == "sentence" && menu.height > 0 &&
+             menu.y + menu.height <= writer->GetPositionInWindow().y + line.y + 1.0f);
+        press(UCKeys::Escape);
+
         service.Shutdown();
         window->RemoveChild(writer);
     }

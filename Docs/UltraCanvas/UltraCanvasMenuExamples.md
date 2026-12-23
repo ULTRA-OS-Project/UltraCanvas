@@ -630,8 +630,10 @@ The menu system handles the following events:
 A menu opened by the mouse has nothing highlighted until the pointer or an arrow
 key says so. One opened by a key should have its first entry highlighted, so
 Enter takes it and the arrow keys go on from there: call `HighlightFirstItem()`
-once it is open. `HighlightFirstItemOf(window)` does it for the menu on top in a
-window, whoever opened it.
+once it is open. `HighlightFirstItemOf(window, subject)` does it for the menu on
+top in a window, whoever opened it. `subject` is what the menu is about, in window
+coordinates - the row, the word, the caret's line: where there is no room below it
+the menu ends above it, rather than cover what the user is choosing for.
 
 `IsContextMenuKey(event)` tells the key that asks for a context menu - the
 context-menu key, or Shift+F10 on a keyboard without one - and
@@ -642,9 +644,13 @@ an element needs one handler for both:
 ```cpp
 bool NoteList::HandleKey(const UCEvent& event) {
     if (!UltraCanvasMenu::IsContextMenuKey(event)) return false;
-    const Point2Di at(selectedRow.x, selectedRow.y + selectedRow.height);   // element-local
-    if (!ShowRowMenu(UltraCanvasMenu::ContextMenuEventAt(*this, at))) return false;
-    UltraCanvasMenu::HighlightFirstItemOf(*GetWindow());
+    // At the row's lower left corner; selectedRow is element-local.
+    const Point2Di at(selectedRow.x, selectedRow.y + selectedRow.height - 1);
+    const UCEvent click = UltraCanvasMenu::ContextMenuEventAt(*this, at);
+    if (!ShowRowMenu(click)) return false;
+    UltraCanvasMenu::HighlightFirstItemOf(
+        *GetWindow(), Rect2Di(click.pointerWindow.x, click.pointerWindow.y + 1 - selectedRow.height,
+                              selectedRow.width, selectedRow.height));
     return true;
 }
 ```

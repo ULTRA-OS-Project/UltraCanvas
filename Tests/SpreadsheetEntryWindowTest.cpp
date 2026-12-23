@@ -455,6 +455,27 @@ void RunCorrections(Harness& h) {
     Check(topItem() == "huose>house", "Shift+F10 opens the cell's menu with them: " + topItem());
     h.Key(UCKeys::Escape);
 
+    // At the bottom of the window the menu opens above the cell, not over it.
+    int low = 9;
+    while (grid.GetCellBounds(low + 1, 1).y + 80 < static_cast<int>(grid.GetLocalBounds().height)) ++low;
+    grid.SetCellValue(low, 1, std::string("huose"));
+    grid.SelectCell(low, 1);
+    h.Pump(2000, [&grid, &low] { return grid.GetCellSpellErrors(low, 1).size() == 1; });
+    h.Pump();
+    h.Key(UCKeys::F7);
+    h.Pump();
+    {
+        PopupElement* popup = h.window->GetActivePopupElement();
+        const Rect2Df menu = popup ? popup->element->GetBoundsInWindow() : Rect2Df();
+        const float cellTop = grid.GetPositionInWindow().y + static_cast<float>(grid.GetCellBounds(low, 1).y);
+        Check(topItem() == "huose>house" && menu.height > 0 && menu.y + menu.height <= cellTop + 1.0f,
+              "the menu of a cell at the bottom does not cover it: ends at " + std::to_string(menu.y + menu.height) +
+                  ", the cell begins at " + std::to_string(cellTop));
+    }
+    h.Shoot("e-corrections-above");
+    h.Key(UCKeys::Escape);
+    grid.SetCellValue(low, 1, std::string());
+
     // And in the text being typed.
     grid.SelectCell(9, 1);
     h.Type("teh house ");

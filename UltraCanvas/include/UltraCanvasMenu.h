@@ -517,8 +517,11 @@ namespace UltraCanvas {
         void HighlightFirstItem();
         // The same for the menu on top in `window`, whoever opened it - an
         // element's own or one the host put up in answer to onContextMenu.
-        // False when no menu is open.
-        static bool HighlightFirstItemOf(UltraCanvasWindowBase& window);
+        // `subject` is what the menu is about, in window coordinates - a word,
+        // the caret's line, a cell: a menu opened at a point of it that has no
+        // room below then ends above it instead of covering it. False when no
+        // menu is open.
+        static bool HighlightFirstItemOf(UltraCanvasWindowBase& window, const Rect2Di& subject = Rect2Di());
 
         // The key that asks for a context menu: the context-menu key, or
         // Shift+F10 on a keyboard without one.

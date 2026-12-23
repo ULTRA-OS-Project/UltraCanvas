@@ -1,6 +1,6 @@
 // UltraCanvasMenu.cpp
 // Interactive menu component with styling options and submenu support
-// Version: 1.22.0 - HighlightFirstItem, ContextMenuEventAt; the arrow keys no longer spin for ever in a
+// Version: 1.22.0 - HighlightFirstItem (the menu then stays clear of what it is about), ContextMenuEventAt; the arrow keys no longer spin for ever in a
 //                  menu whose entries are all disabled
 // Version: 1.21.0 - a HeaderSwitch header: its switch drawn and measured, a click or Enter flips it, the menu stays open
 // Version: 1.20.0 - a Checkbox or Radio entry with closesMenu closes the menu after its toggle
@@ -1446,11 +1446,18 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
-    bool UltraCanvasMenu::HighlightFirstItemOf(UltraCanvasWindowBase& window) {
+    bool UltraCanvasMenu::HighlightFirstItemOf(UltraCanvasWindowBase& window, const Rect2Di& subject) {
         PopupElement* popup = window.GetActivePopupElement();
         auto* menu = popup ? dynamic_cast<UltraCanvasMenu*>(popup->element) : nullptr;
         if (!menu) return false;
         menu->HighlightFirstItem();
+        // OpenMenu's point becomes an anchor that reaches up to the subject's
+        // top. One opened for a widget, or somewhere else, is where it belongs.
+        const Rect2Di point = menu->anchorRect;
+        if (point.width == 0 && point.height == 0 && point.y > subject.y && point.y <= subject.y + subject.height) {
+            menu->anchorRect = Rect2Di(point.x, subject.y, 1, point.y - subject.y);
+            menu->InvalidateLayout();
+        }
         return true;
     }
 
