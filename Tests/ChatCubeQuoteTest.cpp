@@ -11,14 +11,20 @@
 //   - what stands for a message in a quote (MessageGist): its words, else
 //     what it is; on one line, cut between letters (OneLine).
 // And how a reaction's emoji is written to be drawn in colour (ColourEmoji).
+// And the chat list (ConversationListModel): a chat that changed goes alone
+// to its place - pinned first, newest first - in the order a sort of every
+// chat gives, through the filters, its row alone redrawn when it stays.
 // Opens no window.
+// Version: 1.1.0 - the chat list: one chat put in its place by Upsert, against a whole sort
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ChatCubeViews.h"
 
+#include <algorithm>
 #include <iostream>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -143,11 +149,109 @@ static void Colours() {
     TEST("nothing stays nothing", ColourEmoji("").empty());
 }
 
+static UltraIMConversation Chat(const std::string& id, int64_t time, const std::string& provider = "telegram") {
+    UltraIMConversation c;
+    c.providerId = provider;
+    c.conversationId = id;
+    c.title = "Chat " + id;
+    c.lastMessageSnippet = "said in " + id;
+    c.lastMessageTimeMs = time;
+    return c;
+}
+
+static std::vector<std::string> Ids(const std::vector<UltraIMConversation>& list) {
+    std::vector<std::string> ids;
+    for (const auto& c : list) ids.push_back(c.conversationId);
+    return ids;
+}
+
+static void ChatList() {
+    ConversationListModel model;
+    int dataChanged = 0, rowChanged = 0, rowsChanged = 0;
+    model.onDataChanged = [&]() { ++dataChanged; };
+    model.onRowChanged = [&](int) { ++rowChanged; };
+    model.onRowsChanged = [&]() { ++rowsChanged; };
+    model.SetConversations({Chat("a", 100), Chat("b", 300), Chat("c", 200), Chat("d", 50, "matrix")});
+    TEST("newest first", Ids(model.Conversations()) == std::vector<std::string>({"b", "c", "a", "d"}));
+    TEST("two networks mix", model.MixesNetworks());
+
+    // A message in the oldest: it goes to the top.
+    dataChanged = rowChanged = rowsChanged = 0;
+    TEST("a new message takes it to the top", model.Upsert(Chat("a", 400)) == 0);
+    TEST("the rest keep their order", Ids(model.Conversations()) == std::vector<std::string>({"a", "b", "c", "d"}));
+    TEST("moved: the rows are set again", dataChanged == 1 && rowsChanged == 1);
+
+    // Read, nothing newer: it stays, and only its row is drawn again.
+    dataChanged = rowChanged = rowsChanged = 0;
+    UltraIMConversation read = Chat("c", 200);
+    read.unreadCount = 0;
+    TEST("read where it is: its row", model.Upsert(read) == 2);
+    TEST("staying: its row alone redrawn", rowChanged == 1 && dataChanged == 0 && rowsChanged == 0);
+    TEST("and the order is the same", Ids(model.Conversations()) == std::vector<std::string>({"a", "b", "c", "d"}));
+
+    // A presence not told keeps the one known.
+    UltraIMConversation online = Chat("b", 300);
+    online.presence = UltraIMPresence::Online;
+    online.lastSeenMs = 12345;
+    model.Upsert(online);
+    model.Upsert(Chat("b", 300));
+    const UltraIMConversation* b = model.Find("b");
+    TEST("an update without a presence keeps it", b && b->presence == UltraIMPresence::Online && b->lastSeenMs == 12345);
+
+    // A new chat, into its place.
+    TEST("a new one into its place", model.Upsert(Chat("e", 250)) == 2);
+    TEST("between the newer and the older", Ids(model.Conversations()) == std::vector<std::string>({"a", "b", "e", "c", "d"}));
+
+    // Pinned ones stay first, whatever comes in the others.
+    model.SetMarks({ConversationListModel::MarkKey(Chat("d", 0, "matrix"))}, {}, {});
+    TEST("pinned first", model.Conversations().front().conversationId == "d");
+    TEST("a newer message does not pass the pinned one", model.Upsert(Chat("c", 900)) == 1);
+
+    // Filtered out: no row, before or after; let through, it gets one.
+    model.SetProviderFilter({"matrix"});
+    dataChanged = rowChanged = rowsChanged = 0;
+    TEST("filtered out: no row", model.Upsert(Chat("a", 950)) == -1);
+    TEST("nothing shown changed", dataChanged == 0 && rowChanged == 0 && rowsChanged == 0);
+    TEST("but it is kept", model.Find("a") && model.Find("a")->lastMessageTimeMs == 950);
+    model.SetProviderFilter({});
+    TEST("let through again, in its place", Ids(model.Conversations()) == std::vector<std::string>({"d", "a", "c", "b", "e"}));
+    model.SetTextFilter("chat e");
+    TEST("the words filter too", Ids(model.Conversations()) == std::vector<std::string>({"e"}));
+    TEST("a change to one the words keep out: no row", model.Upsert(Chat("b", 1000)) == -1);
+    TEST("one they let through: its row", model.Upsert(Chat("e", 1001)) == 0);
+    model.SetTextFilter("");
+
+    // Many changes, one at a time: the order is the one a sort of every chat gives.
+    std::mt19937 random(7);
+    ConversationListModel many;
+    std::vector<UltraIMConversation> chats;
+    for (int i = 0; i < 60; ++i) chats.push_back(Chat(std::to_string(i), 1000 + (i * 37) % 500, i % 4 ? "telegram" : "matrix"));
+    many.SetConversations(chats);
+    many.SetMarks({ConversationListModel::MarkKey(chats[5]), ConversationListModel::MarkKey(chats[8])}, {}, {});
+    many.SetProviderFilter({"telegram"});
+    bool same = true;
+    for (int round = 0; round < 300; ++round) {
+        UltraIMConversation& c = chats[random() % chats.size()];
+        c.lastMessageTimeMs = 1000 + static_cast<int64_t>(random() % 2000);
+        many.Upsert(c);
+        ConversationListModel sorted;
+        sorted.SetConversations(chats);
+        sorted.SetMarks({ConversationListModel::MarkKey(chats[5]), ConversationListModel::MarkKey(chats[8])}, {}, {});
+        sorted.SetProviderFilter({"telegram"});
+        if (Ids(many.Conversations()) != Ids(sorted.Conversations()) || Ids(many.All()) != Ids(sorted.All())) {
+            same = false;
+            break;
+        }
+    }
+    TEST("300 changes: the order of a whole sort, rows and all", same);
+}
+
 int main() {
     QuotedMessages();
     Colours();
     OlderHistory();
     Gists();
+    ChatList();
     std::cerr << (testCount - failCount) << " of " << testCount << " passed" << std::endl;
     return failCount == 0 ? 0 : 1;
 }

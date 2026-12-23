@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.36 - a chat that changed goes alone to its place in the chat list (Upsert): the others are not
+//                   sorted and copied again; a new message no longer copies the whole chat to see it is the newest
 // Version: 0.2.35 - PresenceWord, PresenceColor, LastOnlineText; when they were last online kept with the presence
 // Version: 0.2.34 - the message list says when it was laid out higher or lower (onHeightChanged)
 // Version: 0.2.33 - the reactions' pills kept for a click (ReactionAt), the hand over them where the network
@@ -67,7 +69,7 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
@@ -655,13 +657,22 @@ int MessageListModel::Upsert(const UltraIMMessage& message) {
         NotifyRowChanged(existing);
         return existing;
     }
+    // The newest shown: a new message comes after it, and the whole chat is
+    // copied only for one that does not.
+    const UltraIMMessage* newest = nullptr;
+    for (auto it = rows_.rbegin(); it != rows_.rend(); ++it) {
+        if (it->kind == MessageRow::Kind::Message) {
+            newest = &it->message;
+            break;
+        }
+    }
     // Older than the newest shown (history a provider brings late - a Matrix
     // invitation's messages arrive once it is accepted): into its place.
-    std::vector<UltraIMMessage> shownMessages;
-    for (const auto& r : rows_) {
-        if (r.kind == MessageRow::Kind::Message) shownMessages.push_back(r.message);
-    }
-    if (!shownMessages.empty() && message.timestampMs < shownMessages.back().timestampMs) {
+    if (newest && message.timestampMs < newest->timestampMs) {
+        std::vector<UltraIMMessage> shownMessages;
+        for (const auto& r : rows_) {
+            if (r.kind == MessageRow::Kind::Message) shownMessages.push_back(r.message);
+        }
         auto at = std::upper_bound(shownMessages.begin(), shownMessages.end(), message.timestampMs,
                                    [](int64_t ts, const UltraIMMessage& m) { return ts < m.timestampMs; });
         shownMessages.insert(at, message);
@@ -669,13 +680,7 @@ int MessageListModel::Upsert(const UltraIMMessage& message) {
         return FindRow(message.clientMessageId);
     }
     // A new day starts with its date.
-    std::string lastDate;
-    for (auto it = rows_.rbegin(); it != rows_.rend(); ++it) {
-        if (it->kind == MessageRow::Kind::Message) {
-            lastDate = FormatDate(it->message.timestampMs);
-            break;
-        }
-    }
+    const std::string lastDate = newest ? FormatDate(newest->timestampMs) : std::string();
     const std::string date = FormatDate(message.timestampMs);
     if (!date.empty() && date != lastDate) {
         MessageRow separator;
@@ -2017,12 +2022,8 @@ bool ConversationListModel::IsMuted(const UltraIMConversation& conversation) con
 // Every conversation in the list's order, then the rows: those the filter
 // lets through.
 void ConversationListModel::Sort() {
-    std::stable_sort(all_.begin(), all_.end(), [this](const UltraIMConversation& a, const UltraIMConversation& b) {
-        const bool pa = IsPinned(a), pb = IsPinned(b);
-        if (pa != pb) return pa;
-        if (a.lastMessageTimeMs != b.lastMessageTimeMs) return a.lastMessageTimeMs > b.lastMessageTimeMs;
-        return a.title < b.title;
-    });
+    std::stable_sort(all_.begin(), all_.end(),
+                     [this](const UltraIMConversation& a, const UltraIMConversation& b) { return Before(a, b); });
     mixesNetworks_ = false;
     for (const UltraIMConversation& c : all_) {
         if (c.providerId != all_.front().providerId) {
@@ -2036,12 +2037,22 @@ void ConversationListModel::Sort() {
     }
     list_.clear();
     for (const UltraIMConversation& c : all_) {
-        if (!filter_.empty() && filter_.count(c.providerId) == 0) continue;
-        if (!textFilter_.empty() && ToLowerCase(c.title).find(textFilter_) == std::string::npos &&
-            ToLowerCase(c.lastMessageSnippet).find(textFilter_) == std::string::npos)
-            continue;
-        list_.push_back(c);
+        if (Shows(c)) list_.push_back(c);
     }
+}
+
+// Pinned first, newest first among them and among the rest, then by name.
+bool ConversationListModel::Before(const UltraIMConversation& a, const UltraIMConversation& b) const {
+    const bool pa = IsPinned(a), pb = IsPinned(b);
+    if (pa != pb) return pa;
+    if (a.lastMessageTimeMs != b.lastMessageTimeMs) return a.lastMessageTimeMs > b.lastMessageTimeMs;
+    return a.title < b.title;
+}
+
+bool ConversationListModel::Shows(const UltraIMConversation& c) const {
+    if (!filter_.empty() && filter_.count(c.providerId) == 0) return false;
+    return textFilter_.empty() || ToLowerCase(c.title).find(textFilter_) != std::string::npos ||
+           ToLowerCase(c.lastMessageSnippet).find(textFilter_) != std::string::npos;
 }
 
 void ConversationListModel::RowsChanged() {
@@ -2070,24 +2081,54 @@ void ConversationListModel::SetConversations(std::vector<UltraIMConversation> co
     RowsChanged();
 }
 
+// One conversation changed - a message came, it was read, someone came
+// online: it alone goes to its place, in every conversation and in the rows.
+// The rest is neither sorted nor copied again: with a few thousand chats,
+// each holding its members, that took tens of milliseconds a time, and a
+// network tells of several changes per message - long enough to hold the
+// window up before it showed the message.
 int ConversationListModel::Upsert(const UltraIMConversation& conversation) {
+    UltraIMConversation updated = conversation;
     const auto known = std::find_if(all_.begin(), all_.end(), [&](const UltraIMConversation& c) {
         return c.conversationId == conversation.conversationId;
     });
     if (known != all_.end()) {
-        const UltraIMPresence presence = known->presence;
-        const int64_t lastSeenMs = known->lastSeenMs;
-        *known = conversation;
         if (conversation.presence == UltraIMPresence::Unknown) {
-            known->presence = presence;
-            known->lastSeenMs = lastSeenMs;
+            updated.presence = known->presence;
+            updated.lastSeenMs = known->lastSeenMs;
         }
-    } else {
-        all_.push_back(conversation);
+        all_.erase(known);
     }
-    Sort();
-    RowsChanged();
-    return FindRow(conversation.conversationId);
+    const auto before = [this](const UltraIMConversation& a, const UltraIMConversation& b) { return Before(a, b); };
+    all_.insert(std::upper_bound(all_.begin(), all_.end(), updated, before), updated);
+    if (!mixesNetworks_) {
+        mixesNetworks_ = std::any_of(all_.begin(), all_.end(),
+                                     [&](const UltraIMConversation& c) { return c.providerId != updated.providerId; });
+    }
+
+    const int oldRow = FindRow(updated.conversationId);
+    const bool shown = Shows(updated);
+    // Where it was, between the same neighbours: only its row is drawn again.
+    if (oldRow >= 0 && shown) {
+        const size_t i = static_cast<size_t>(oldRow);
+        const bool stays = (i == 0 || !Before(updated, list_[i - 1])) &&
+                           (i + 1 == list_.size() || !Before(list_[i + 1], updated));
+        if (stays) {
+            list_[i] = std::move(updated);
+            NotifyRowChanged(oldRow);
+            return oldRow;
+        }
+    }
+    if (oldRow >= 0) list_.erase(list_.begin() + oldRow);
+    int row = -1;
+    if (shown) {
+        const auto at = std::upper_bound(list_.begin(), list_.end(), updated, before);
+        row = static_cast<int>(at - list_.begin());
+        list_.insert(at, std::move(updated));
+    }
+    // Neither shown before nor now: the rows are as they were.
+    if (oldRow >= 0 || row >= 0) RowsChanged();
+    return row;
 }
 
 std::string ConversationListModel::PictureOfContact(const std::string& providerId,

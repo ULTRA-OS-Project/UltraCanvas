@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.52 - a new message's chime and notification come in the loop's next turn, after the window was
+//                   drawn with the message in it (before, the chime could ring a second before it showed)
 // Version: 0.3.51 - Report (the chat's menu, a message's menu): to the network's moderators, the reason from the
 //                   network's own list, the words it asks for
 // Version: 0.3.50 - a group's Block (the member menu, the group editor) on Telegram too, where it is a ban
@@ -8533,7 +8535,11 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
     UpdateKept(e);
     switch (e.type) {
         case UltraIMEventType::MessageReceive:
-            AlertNewMessage(e);
+            // The chime and the notification once the message is on the
+            // screen, never before it: posted, they come in the loop's next
+            // turn - after this turn has drawn the window, with the message
+            // in it and whatever else the network brought with it.
+            OnUI([this, e]() { AlertNewMessage(e); });
             // Their message is here: they are no longer typing it.
             SetTyping(e.conversationId, e.message.senderId.empty() ? e.contactId : e.message.senderId, false);
             if (e.conversationId == activeConversation_) {

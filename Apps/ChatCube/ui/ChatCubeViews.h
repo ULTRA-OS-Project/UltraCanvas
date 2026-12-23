@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.30 - ConversationListModel::Before, Shows: the order and the filters, for one chat put in its place
 // Version: 0.2.29 - PresenceWord, PresenceColor, LastOnlineText; SetPresence takes when they were last online
 // Version: 0.2.28 - MessageListView::onHeightChanged: more or less room for the messages
 // Version: 0.2.27 - reactions given from here: the pill under a point (ReactionAt), our own ones in the
@@ -55,7 +56,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -550,6 +551,8 @@ public:
 
 private:
     void Sort();
+    bool Before(const UltraIMConversation& a, const UltraIMConversation& b) const;   // the list's order
+    bool Shows(const UltraIMConversation& c) const;                                  // the filters let it through
     void RowsChanged();                             // NotifyDataChanged, then onRowsChanged
     std::vector<UltraIMConversation> all_;          // every conversation, sorted
     std::vector<UltraIMConversation> list_;         // the rows: those of all_ the filter lets through
