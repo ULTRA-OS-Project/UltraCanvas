@@ -14,6 +14,8 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.8.0 - the running applications by last use (UltraDesktopAppOrder); the bars of each
+//                  screen (ScreenBars, DesktopScreenKey)
 // Version: 1.7.0 - the info bar's Chat item; a program's number on its taskbar button
 //                  (UltraDesktopProgramNumbers: names, notices by their kind, both sources)
 // Version: 1.6.0 - the organiser's tools ordered by use: toolOrder, toolUses, NoteToolUsed, OrderTools
@@ -28,6 +30,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopAppCategories.h"
+#include "UltraDesktopAppOrder.h"
 #include "UltraDesktopBatteryWatch.h"
 #include "UltraDesktopIdleWatch.h"
 #include "UltraDesktopProgramNumbers.h"
@@ -714,6 +717,95 @@ void TestLayout() {
     Check(whole, "each layout has a name and its own picture");
 }
 
+// The running applications by last use: at the end the settings name, those
+// never used beyond the oldest one, and the choice kept across a save.
+void TestAppOrder() {
+    std::cout << "\nThe order of the running applications\n";
+    using Keys = std::vector<std::string>;
+    const std::vector<RunningApp> bar = {{"mail", {1}}, {"web", {2, 3}}, {"text", {4}}, {"music", {5}}};
+    Check(OrderByLastUse(bar, {}, true) == Keys({"mail", "web", "text", "music"}) &&
+              OrderByLastUse(bar, {}, false) == Keys({"mail", "web", "text", "music"}),
+          "nothing used yet: as they are, whichever end is the last one's");
+    Check(OrderByLastUse(bar, {4}, true) == Keys({"text", "mail", "web", "music"}), "the one used last comes first");
+    Check(OrderByLastUse(bar, {4}, false) == Keys({"mail", "web", "music", "text"}), "or last, at the other end");
+    Check(OrderByLastUse(bar, {3, 4, 2, 1}, true) == Keys({"web", "text", "mail", "music"}),
+          "the latest of an application's windows counts, the one never used is at the far end");
+    Check(OrderByLastUse(bar, {3, 4, 2, 1}, false) == Keys({"music", "mail", "text", "web"}),
+          "the other end is the same order turned around");
+    Check(OrderByLastUse(bar, {99, 5}, true).front() == "music", "a window that is not on the bar changes nothing");
+    Check(OrderByLastUse({}, {1, 2}, true).empty(), "an empty bar stays empty");
+
+    DesktopSettings settings;
+    Check(settings.appOrder == "automatic", "the applications are ordered by last use by default");
+    Check(settings.LastUsedFirst(true) && !settings.LastUsedFirst(false),
+          "the last used one is at the top of an upright bar, on the right of a lying one");
+    settings.appOrder = "manual";
+    settings.appOrderVertical = "bottom";
+    settings.appOrderHorizontal = "left";
+    Check(!settings.LastUsedFirst(true) && settings.LastUsedFirst(false), "each place can be the other end");
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()) && loaded.appOrder == "manual" && loaded.appOrderVertical == "bottom" &&
+              loaded.appOrderHorizontal == "left",
+          "the order and the two places are kept across a save");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"appOrder":"random","appOrderVertical":"left","appOrderHorizontal":"top"})") &&
+              odd.appOrder == "automatic" && odd.appOrderVertical == "top" && odd.appOrderHorizontal == "right",
+          "unknown values read as the defaults");
+}
+
+// Each screen's bars: the main screen's are the settings a file has always
+// had, the others' an entry each, by the monitor's name or its place.
+void TestScreenBars() {
+    std::cout << "\nThe bars of each screen\n";
+    DesktopSettings settings;
+    ScreenBars main = settings.MainBars();
+    Check(main.layout == "bars" && main.taskbar && main.toolbar && main.taskbarEdge == TaskbarEdge::Left &&
+              main.toolbarEdge == TaskbarEdge::Right,
+          "the main screen has the taskbar on the left and the toolbar on the right");
+    Check(settings.BarsOn("HDMI-1").Empty(), "another screen shows the wallpaper alone until it is given bars");
+
+    main.toolbar = false;
+    main.taskbarEdge = TaskbarEdge::Right;
+    settings.SetBarsOn(main);
+    Check(!settings.toolbarShown && settings.taskbarEdge == TaskbarEdge::Right && settings.screens.empty(),
+          "the main screen's bars are the settings of their own, not an entry");
+    ScreenBars other;
+    other.screen = "HDMI-1";
+    other.layout = "dock";
+    other.toolbarEdge = TaskbarEdge::Bottom;
+    settings.SetBarsOn(other);
+    other.layout = "panel";
+    settings.SetBarsOn(other);
+    Check(settings.screens.size() == 1 && settings.BarsOn("HDMI-1") == other, "one entry a screen, the latest");
+
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()) && loaded.MainBars() == settings.MainBars() &&
+              loaded.screens == settings.screens,
+          "every screen's bars are kept across a save");
+    DesktopSettings old;
+    Check(old.FromJson(R"({"layout":"dock","taskbarEdge":"top"})") && old.MainBars().layout == "dock" &&
+              old.MainBars().taskbarEdge == TaskbarEdge::Top && old.taskbarShown && old.toolbarShown &&
+              old.screens.empty(),
+          "a file from before has its bars on the main screen, both shown");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"toolbarEdge":"middle","screens":[{"layout":"dock"},7,)"
+                       R"({"screen":"DP-1","layout":"cube","taskbar":true,"taskbarEdge":"up"}]})") &&
+              odd.toolbarEdge == TaskbarEdge::Right && odd.screens.size() == 1 && odd.screens[0].layout == "bars" &&
+              odd.screens[0].taskbar && !odd.screens[0].toolbar && odd.screens[0].taskbarEdge == TaskbarEdge::Left,
+          "an entry without a screen is dropped, unknown values read as the defaults");
+
+    Check(DesktopScreenKey("DP-2", 0, 0, 2560, 1440) == "DP-2", "a screen is kept by its name");
+    Check(DesktopScreenKey("", 1920, 0, 1920, 1080) == "1920x1080+1920+0" &&
+              DesktopScreenKey("", -1280, 40, 1280, 1024) == "1280x1024-1280+40",
+          "without a name, by its size and place");
+    bool edges = true;
+    for (const TaskbarEdge edge : {TaskbarEdge::Left, TaskbarEdge::Top, TaskbarEdge::Bottom, TaskbarEdge::Right}) {
+        TaskbarEdge read = TaskbarEdge::Left;
+        edges = edges && ParseTaskbarEdge(TaskbarEdgeName(edge), read) && read == edge;
+    }
+    Check(edges, "the four edges read back by their names");
+}
+
 // The traffic panel: the span kept across a save, and the samples laid out
 // as the graph's columns.
 void TestTraffic() {
@@ -1086,6 +1178,8 @@ int main() {
     TestPinnedAndSuite();
     TestStartupDefaults();
     TestLayout();
+    TestAppOrder();
+    TestScreenBars();
     TestTraffic();
     TestBatteryAndRamDisc();
     TestBatteryWarnings();

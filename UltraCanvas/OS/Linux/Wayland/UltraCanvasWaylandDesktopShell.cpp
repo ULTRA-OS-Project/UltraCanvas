@@ -49,6 +49,7 @@
 // in UltraCanvasWaylandPortals.cpp. A window's bounds and position are
 // the compositor's alone (no protocol tells a taskbar where a window is):
 // GetWindowBounds and MoveWindowTo answer false.
+// Version: 0.4.2 - ListScreens gives each output its name (wl_output v4)
 // Version: 0.4.1 - GetPointerPosition answers false: a client is not told where
 //                  the pointer is on the screen
 // Version: 0.4.0 - CaptureWindowImage (ext-image-copy-capture-v1 through
@@ -1139,22 +1140,25 @@ bool MoveWindowToVirtualDesktop(uint64_t, int) { return false; }
 // the compositor announced is it.
 std::vector<DesktopScreenInfo> ListScreens() {
     std::vector<DesktopScreenInfo> screens;
-    auto push = [&screens](int x, int y, int width, int height) {
+    auto push = [&screens](int x, int y, int width, int height, const std::string& name) {
         if (width <= 0 || height <= 0) return;
         DesktopScreenInfo screen;
         screen.x = x;
         screen.y = y;
         screen.width = width;
         screen.height = height;
+        screen.name = name;   // "DP-1"
         screens.push_back(screen);
     };
     if (auto* app = App()) {
-        for (const auto& output : app->GetOutputs()) push(output.x, output.y, output.Width(), output.Height());
+        for (const auto& output : app->GetOutputs()) {
+            push(output.x, output.y, output.Width(), output.Height(), output.name);
+        }
     } else {
         std::lock_guard<std::mutex> lock(g_shellMutex);
         if (Sync()) {
             for (const auto& output : g_shell->outputs) {
-                if (output.done) push(output.x, output.y, output.Width(), output.Height());
+                if (output.done) push(output.x, output.y, output.Width(), output.Height(), output.name);
             }
         }
     }
