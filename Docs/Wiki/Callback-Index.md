@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 886 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 888 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -658,6 +658,7 @@ Every callback of every element - 886 in all - A-Z by name. A callback is a publ
 | `onStageClick` | [`UltraCanvasFunnelChart`](Elements/UltraCanvasFunnelChart.md) | `std::function<void(size_t stageIndex)> onStageClick` |
 | `onStageHover` | [`UltraCanvasFunnelChart`](Elements/UltraCanvasFunnelChart.md) | `std::function<void(size_t stageIndex)> onStageHover` |
 | `onStartChanged` | [`UltraCanvasDateRangePicker`](Elements/UltraCanvasDateRangePicker.md) | `std::function<void(const UCDate&)> onStartChanged` |
+| `onStateChanged` | [`UltraCanvasExportPreview`](Elements/UltraCanvasExportPreview.md) | `std::function<void()> onStateChanged` |
 | `onStateChanged` | [`UltraCanvasLabeledToggleBase`](Elements/UltraCanvasLabeledToggleBase.md) | `std::function<void(CheckedState oldState, CheckedState newState)> onStateChanged` |
 | `onStatus` | [`UltraCanvasLocalisationEditor`](Elements/UltraCanvasLocalisationEditor.md) | `std::function<void(const std::string& status)> onStatus` |
 | `onStatusChange` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(const std::string&)> onStatusChange` |
@@ -745,6 +746,7 @@ Every callback of every element - 886 in all - A-Z by name. A callback is a publ
 | `onViewportChange` | [`UltraCanvasRequirementDiagram`](Elements/UltraCanvasRequirementDiagram.md) | `std::function<void(double zoom, double panX, double panY)> onViewportChange` |
 | `onViewportChanged` | [`UltraCanvasMindMap`](Elements/UltraCanvasMindMap.md) | `std::function<void(double, double, double)> onViewportChanged` |
 | `onViewTypeChanged` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(FilerViewType)> onViewTypeChanged` |
+| `onVisibleAreaChanged` | [`UltraCanvasExportPreview`](Elements/UltraCanvasExportPreview.md) | `std::function<void(const Rect2Dd&)> onVisibleAreaChanged` |
 | `onVisibleMonthChanged` | [`UltraCanvasCalendarView`](Elements/UltraCanvasCalendarView.md) | `std::function<void(int, int)> onVisibleMonthChanged` |
 | `onWeightsChanged` | [`UltraCanvasSplitPane`](Elements/UltraCanvasSplitPane.md) | `std::function<void(const std::vector<double>&)> onWeightsChanged` |
 | `onWheelStyleChanged` | [`UltraCanvasColorPicker`](Elements/UltraCanvasColorPicker.md) | `std::function<void(ColorPickerWheelStyle)> onWheelStyleChanged` |

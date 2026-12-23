@@ -1784,6 +1784,14 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
 
+- **UltraCanvasExportPreview** (`UltraCanvasExportPreview.h`) — what a picture
+  will look like in the file it is saved as: written with the image writer on a
+  thread and read back, a square part of it enlarged 1 to 5 times beside a map
+  of the whole on which the part is chosen, and the file's size. The save settings dialog has one.
+  `SetPicture`, `ShowExport`, `GetFileSize`, `SetVisibleAreaCenter`,
+  `CanPreview`, `CreateExportPreview`. See
+  `Docs/UltraCanvas/UltraCanvasExportPreview.md`.
+
 - **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
   line at a width in screen pixels, for a line width field: the width at the
   view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
@@ -2384,7 +2392,10 @@ passes `FileDialogOptions::SetImageSize`, or `SetDrawingSize` for a drawing,
 which has no pixel size and is drawn sharp at any) comes back through the
 `SaveFileDialog` overload that reports it, never stored. The media viewer's
 Save as (UltraViewer) offers it and draws a drawing again at the size
-chosen.
+chosen. With the picture's pixels (`FileDialogOptions::SetPicturePixels`,
+`PicturePixels` / `DrawingPixels`) those settings show a preview of the file
+(`UltraCanvasExportPreview`); a setting another one leaves without effect
+(`FileSaveSettingSpec::UnusedWhen`) is greyed out.
 
 A dialog's file types come from the format inventory, never an application's
 own list: `AddLoadTypes(opts, label, {categories})` (one Open filter of every
@@ -34142,6 +34153,111 @@ The model-layer pieces are unit-tested in `Tests/ChartEngineTest.cpp`.
    engine places them.
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasExportPreview.md
+==============================================================================
+
+# UltraCanvasExportPreview
+
+What a picture will look like in the file it is about to be saved as. The
+square on the right shows a piece of the picture enlarged; the small picture
+left of it is all of it, with a frame round that piece. Drag the frame to look
+elsewhere; the *Zoom* list under the small picture enlarges the piece 1 to 5
+times.
+
+The [save settings dialog](UltraCanvasFileDialog.md#a-preview-of-the-file) has
+one beside its controls as soon as the caller gives the picture's pixels, so a
+program rarely needs to place one itself.
+
+**Header:** `UltraCanvasExportPreview.h` · **Base:** `UltraCanvasContainer`
+
+<!-- doc-check: std::shared_ptr<UltraCanvasContainer> row; std::shared_ptr<VectorStorage::VectorDocument> drawing; std::shared_ptr<UltraCanvasLabel> sizeLabel; -->
+```cpp
+#include "UltraCanvasExportPreview.h"
+
+FileSavePicture picture;
+picture.width = 794;                 // the drawing's page, at 96 DPI
+picture.height = 1123;
+picture.drawing = true;
+picture.pixels = UltraCanvasFileLoader::DrawingPixels(drawing);
+
+auto preview = CreateExportPreview("ExportPreview", 432, 260);
+preview->SetPicture(picture);
+UltraCanvasExportPreview* raw = preview.get();
+preview->onStateChanged = [raw, sizeLabel]() {
+    if (raw->GetState() == ExportPreviewState::Ready && raw->GetFileSize() > 0)
+        sizeLabel->SetText(std::to_string(raw->GetFileSize()));
+};
+row->AddChild(preview);
+
+FileSaveSettings webp = UltraCanvasFileLoader::GetSaveSettings("webp");
+webp.SetInt("quality", 30);
+preview->ShowExport(webp, FileSaveImageSize());     // again on every change of a control
+```
+
+## What it shows
+
+- **The file itself, not a simulation.** The picture is written with the image
+  writer and the options those settings give, to a temporary file, and that
+  file is read back. A low JPEG quality shows its blocks, an indexed PNG its
+  bands, a type without transparency its white ground.
+- At 2×, as it starts, one pixel of the file is a sharp square of 2 × 2; the
+  list, or `SetZoom`, makes it 1 to 5. A see-through part shows a chequered ground.
+- It opens on the part of the picture with the most detail - a page of a
+  drawing is mostly empty paper - and stays where the person moves it.
+- `GetFileSize()` is the size of the file written. What the writer adds from
+  the original - a colour profile, a camera's notes - is not in it, so say
+  "about".
+
+## Moving the part shown
+
+| Do this | and |
+|---|---|
+| press or drag on the small picture | the frame goes there |
+| drag the enlarged part | it goes with the pointer |
+| the arrow keys | a tenth of the part, with Shift most of it |
+| choose a *Zoom* | it is enlarged that many times, about the same middle |
+
+## How long it takes
+
+`ShowExport` returns at once. When the controls have rested for a moment, a
+thread writes the part shown first, on its own, and then the whole file, which
+replaces it and gives the size. A change in between drops the work under way.
+Where the part took so long that the whole file would take more than five
+seconds (AVIF at its slowest, of a large picture), only the parts looked at
+are made: the state becomes `Ready` with `GetFileSize()` 0. For a palette (GIF,
+an indexed PNG) and an icon the whole file is always made, since a part of it
+would have other colours.
+
+A picture of more than 100 million pixels has no preview (`Failed`, with the
+reason in `GetFailureText()`).
+
+`UltraCanvasApplication` waits for previews still being made before the image
+library shuts down (`FinishBackgroundWork`); nothing to do for a program.
+
+## API
+
+| Call | What it does |
+|---|---|
+| `UltraCanvasExportPreview(identifier, x, y, w, h)` | The element. The enlarged part is a square on the right, at most as high as the element; the small picture and the zoom list have what is left beside it, a third of the width at least. |
+| `CreateExportPreview(identifier, w, h)` | The same at 0, 0. |
+| `CanPreview(extensionOrPath)` | Static: whether this build writes *and* reads the type. |
+| `SetPicture(const FileSavePicture&)` | The picture: size, whether it is a drawing, and `pixels`. |
+| `ShowExport(settings, size)` | Shows it as those settings (`FileSaveSettings::format`) write it at that size. |
+| `GetState()` / `onStateChanged` | `Empty`, `Updating`, `Ready`, `Failed`. |
+| `GetFileSize()` | The file's bytes, or 0 while not known. |
+| `GetFailureText()` | Why there is no preview, in the person's language. |
+| `SetZoom(int)` / `GetZoom()` | How much the part is enlarged, 1 to 5 (`kMostZoom`); 2 by default. The list shows it. |
+| `SetFontSize(float)` | The size of the zoom list's text; the theme's body size unless set. |
+| `GetVisibleArea()` / `SetVisibleAreaCenter(point)` / `onVisibleAreaChanged` | The part shown, in pixels of the exported picture. |
+| `GetExportedPixels(Rect2Di* area)` | The exported pixels at hand and where they lie. |
+| `GetZoomBounds()` / `GetMapBounds()` | Where the two pictures are drawn in the element. |
+
+`FileSavePicture::pixels` (a `FileSavePixelSource`) is asked on the UI thread:
+a bitmap once, at its own size, a drawing at each size chosen.
+`UltraCanvasFileLoader::PicturePixels(image)` and `DrawingPixels(document)`
+make one.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasFileAssociations.md
 ==============================================================================
 
@@ -34868,6 +34984,46 @@ UltraCanvasFileLoader::SaveFileDialog(opts, [w, h](DialogResult r, const std::st
 `ShowSaveSettingsDialog(extensionOrPath, picture, size, parent, onClosed)`
 takes the same as a `FileSavePicture` (`width`, `height`, `drawing`). The
 media viewer offers an SVG this way and draws it again at the size chosen.
+
+#### A preview of the file
+
+Given the picture's pixels as well, the settings show what the file will look
+like: a square part of it enlarged, left of it a small picture of the whole on which
+that part is chosen with a *Zoom* list (1 to 5 times), and about how large the file will be. It is the file itself,
+written in the background with the settings on the screen and read back, so it
+follows every change of a control
+([UltraCanvasExportPreview](UltraCanvasExportPreview.md)):
+
+<!-- doc-check: int pageWidth = 0, pageHeight = 0; std::shared_ptr<UCImage> image; std::shared_ptr<VectorStorage::VectorDocument> drawing; -->
+```cpp
+FileDialogOptions forPicture;
+forPicture.SetImageSize(image->GetWidth(), image->GetHeight())
+          .SetPicturePixels(UltraCanvasFileLoader::PicturePixels(image));
+
+FileDialogOptions forDrawing;                        // drawn again at each size chosen
+forDrawing.SetDrawingSize(pageWidth, pageHeight)
+          .SetPicturePixels(UltraCanvasFileLoader::DrawingPixels(drawing));
+```
+
+A program with pixels of its own gives a function that fills a
+`FileSavePixels` (straight RGBA, top row first). It is called on the UI thread
+and only when the settings are opened. `FileSavePicture::pixels` is the same
+for `ShowSaveSettingsDialog`. A type this build cannot read back (or without
+libvips) has its settings as before, without a preview.
+
+#### Settings without effect
+
+While *Lossless* is on, *Quality* says nothing about the picture, and the
+dialog greys it out; the same goes for *Transparency quality* without
+*Keep transparency*. A format of your own says so with
+`FileSaveSettingSpec::UnusedWhen(otherKey, otherValue)`:
+
+```cpp
+auto quality = FileSaveSettingSpec::Number("quality", "Quality", 1, 100, 80)
+        .UnusedWhen("lossless", "true");
+```
+
+A greyed setting keeps its value.
 
 #### Opened from a settings window
 
@@ -81478,6 +81634,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSpinner.md
 - [Factory Functions](#factory-functions)
 - [Key API](#key-api)
 - [Keyboard Reference](#keyboard-reference)
+- [An editable combo box](#an-editable-combo-box)
 - [Following the theme](#following-the-theme)
 - [Notes](#notes)
 
@@ -81496,7 +81653,7 @@ A value can be changed four ways:
 - **Typing** a value directly into the editable field (numeric modes)
 
 **File Location**: `include/UltraCanvasSpinner.h`
-**Version**: 1.8.0 - a Decimal value in the person's language's number format
+**Version**: 1.10.0 - an editable combo box: `SpinnerLayout::DropdownRight`, `SetDropdownValues`, `SetUpdateWhileTyping`
 **Author**: UltraCanvas Framework
 
 ## Features
@@ -81514,6 +81671,8 @@ A value can be changed four ways:
 - ✅ **SidesHorizontal** – `[dec] value [inc]` stepper with buttons flanking the field
 - ✅ **FieldOnly** – the field alone, no step buttons; typing, the arrow keys and the
   mouse wheel still change the value (`HasButtons()` is false)
+- ✅ **DropdownRight** – an editable combo box: a field to type in and one ▼ button that
+  opens the list of values (`HasDropButton()` is true, `HasButtons()` false)
 
 ### Button Glyphs (`SpinnerButtonGlyph`)
 - ✅ **Triangle** – filled triangle pointing up/down or left/right
@@ -81534,6 +81693,9 @@ body text - in whole pixels and never past its button.
   clicking the field selects the current value so typing replaces it
 - ✅ Optional **value dropdown** (`SetDropdownEnabled(true)`) — a combobox-style
   popup of every available value, opened by clicking the field
+- ✅ **Values of your own in the list** (`SetDropdownValues`), in place of the
+  min / max / step grid; the field still takes any other
+- ✅ A typed value **applied as it is typed** (`SetUpdateWhileTyping(true)`)
 - ✅ A held arrow button **repeats** its step (after 400 ms, then every 60 ms,
   while the pointer stays on it; `SetButtonRepeat`)
 - ✅ Buttons render disabled at the range limits (unless wrapping)
@@ -81621,12 +81783,17 @@ void SetEditable(bool);
 // Value dropdown (optional combobox-style picker)
 void SetDropdownEnabled(bool);          // click the field to pick from a popup list
 bool IsDropdownEnabled() const;
+void SetDropdownValues(const std::vector<double>&);   // what the list offers; empty: the step grid
 void OpenValueDropdown();
 void CloseValueDropdown();
 
+// Typing
+void SetUpdateWhileTyping(bool);        // onValueChanged with every key, not only on Return
+bool IsEditing() const;                 // a value is being typed
+
 // Layout / style
-void SetLayout(SpinnerLayout);          // UpDownRight, SidesHorizontal, FieldOnly
-bool HasButtons() const;                // false for FieldOnly
+void SetLayout(SpinnerLayout);          // UpDownRight, SidesHorizontal, FieldOnly, DropdownRight
+bool HasButtons() const;                // step buttons: false for FieldOnly and DropdownRight
 void SetButtonGlyph(SpinnerButtonGlyph);
 void SetButtonThickness(float);
 SpinnerVisualStyle& GetStyle();
@@ -81651,6 +81818,36 @@ bool IsStepping() const;                         // a run of steps is open
 | digits / `.` / `,` / `-` | Begin typing a value (editable numeric modes); `.` and `,` both type the language's decimal separator |
 | `Enter` | Commit the typed value |
 | `Esc` | Cancel the edit and revert |
+| `Alt`+`Down` | Open or close the value list, where there is one; in the open list `Up` / `Down` move and `Enter` chooses |
+
+## An editable combo box
+
+A field to type any value in, with an arrow that opens the usual ones -
+ArtCreator's line width:
+
+```cpp
+auto width = CreateSpinner("lineWidth", 0, 0, 90, 24);
+width->SetDecimals(2);
+width->SetSnapToStep(false);            // 0.57 stays 0.57
+width->SetRange(0, 400);
+width->SetValue(2);
+width->SetSuffix(" pt");
+width->SetLayout(SpinnerLayout::DropdownRight);
+width->SetDropdownValues({ 0, 0.25, 0.5, 0.75, 1, 2, 4, 8, 16, 24, 36 });
+width->SetUpdateWhileTyping(true);      // the drawing follows every key
+width->onValueChanged = [](double v) { /* draw it */ };
+```
+
+The layout needs no `SetDropdownEnabled`: its button opens the list, and a
+click on the field types (with `SetEditable(false)` it opens the list too).
+The arrow keys and the wheel step the value as in every layout.
+
+With `SetUpdateWhileTyping(true)` each key that makes a number inside the
+range calls `onValueChanged`, so typing 12.5 reports 1, 12 and 12.5; a number
+past the range waits for `Enter` or the focus leaving, which take the nearest
+value. `Esc` goes back to the value before the typing. `IsEditing()` is true
+in those calls and `onEditingFinished` ends them (after `Esc` too), so a
+caller that keeps undo makes the whole typing one step.
 
 ## Following the theme
 
@@ -81711,7 +81908,8 @@ radius->SetFontSize(11.0f);
   the field opens a popup listing every available value (the list items in List
   mode, or the `min..max` grid stepped by `step` in numeric modes). Editable
   numeric fields can still be typed into via a **double-click**. Numeric grids
-  larger than 512 entries are not listed (the arrows / typing remain available).
+  larger than 512 entries are not listed (the arrows / typing remain available);
+  `SetDropdownValues` lists a chosen few instead.
   The list opens under the field, or above it when there is no room below -
   never over the field (`UltraCanvasMenu::OpenMenuAnchored`).
 
@@ -97295,6 +97493,7 @@ formats, and does not re-decode on every frame the way an ad-hoc
 | Several tools sharing one slot of a palette or toolbar - the slot shows one, a bar of the whole group folds out while the pointer rests on it, the slot then shows the tool last picked (or always the main one) ([doc](UltraCanvasToolGroupButton.md)) | `UltraCanvasToolGroupButton` (`UltraCanvasToolbar::AddToolGroup`) | `UltraCanvasToolGroupButton.h` |
 | A rule or a gap | `UltraCanvasSeparator`, `UltraCanvasSpacer` | matching `*.h` |
 | The S-curve between two groups on one bar (a taskbar's system group flowing into its running apps) — one group's colour up to the curve, the next group's after it ([doc](UltraCanvasWaveSeparator.md)) | `UltraCanvasWaveSeparator` | `UltraCanvasWaveSeparator.h` |
+| What a picture will look like in the file it is saved as: a square part enlarged 1 to 5 times, a small map of the whole to choose the part on, and the file's size ([doc](UltraCanvasExportPreview.md)) | `UltraCanvasExportPreview` | `UltraCanvasExportPreview.h` |
 | A sample of a line at a width in screen pixels, beside a line width field: the width at the view's zoom, in the line's colour ([doc](UltraCanvasStrokePreview.md)) | `UltraCanvasStrokePreview` | `UltraCanvasStrokePreview.h` |
 
 Positioning inside a container is the CSS layout engine's job (`layout` /
@@ -106342,7 +106541,9 @@ a bitmap type's settings, for that save only: the size comes back through the
 `GetImageExportOptions(path, size, options)` writes at it. A drawing (SVG,
 a page of shapes) has no pixel size of its own: `SetDrawingSize` gives the
 size it is drawn at, offers the same row, and the caller draws it again at the
-size chosen. See *Save settings*
+size chosen. With the picture's pixels too (`SetPicturePixels`, made by
+`PicturePixels(image)` or `DrawingPixels(document)`) those settings show a
+preview of the file. See *Save settings*
 in [the file dialog's documentation](../../UltraCanvas/UltraCanvasFileDialog.md#save-settings).
 
 ### A Drawing Saved as a Bitmap
@@ -125182,6 +125383,14 @@ encryption does not protect against that; leaving such programs' copies out,
 or pausing the recording, does.
 
 ==============================================================================
+FILE: Docs/UltraClipboard/changelog.d/save-settings-preview.md
+==============================================================================
+
+- **Save image as shows what the file will look like**: a part of the picture,
+  enlarged 1 to 5 times, and about how large the file will be, in the dialog's
+  *Settings*.
+
+==============================================================================
 FILE: Docs/UltraNotifications/README.md
 ==============================================================================
 
@@ -125477,6 +125686,14 @@ change is kept in the settings folder and shows at the next start.
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
+
+==============================================================================
+FILE: Docs/UltraSnip/changelog.d/save-settings-preview.md
+==============================================================================
+
+- **Save as shows what the file will look like**: a part of the picture,
+  enlarged 1 to 5 times, and about how large the file will be, in the dialog's
+  *Settings*.
 
 ==============================================================================
 FILE: Docs/FontFinder/README.md
@@ -126070,6 +126287,45 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/save-settings-preview.md
+==============================================================================
+
+- **Save as shows what the file will look like.** The dialog's *Settings* have a
+  preview: a square part of the picture, enlarged, as the file will show it;
+  left of it a small picture of the whole with a frame that chooses the part,
+  and a *Zoom* list from 1 to 5 times; and about how large the file will be.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/export-preview.md
+==============================================================================
+
+- **Export shows what the file will look like.** The settings of a picture type
+  have a preview: a square part of the drawing, enlarged, as the file will show
+  it; left of it a small picture of the page with a frame that chooses the part,
+  and a *Zoom* list from 1 to 5 times; and about how large the file will be. It
+  follows the settings and the size chosen.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/line-width-list.md
+==============================================================================
+
+- **The line width has a list of widths, and follows what is typed.** The
+  *Line width* field in the option bar was a number with two small step
+  arrows. Its arrow now opens a list - 0, 0.25, 0.5, 0.75, 1, 2, 4, 8, 16, 24
+  and 36 pt - and any other width is typed into the field. The drawing changes
+  with every key, not only on Return; Esc goes back to the width before, and
+  one typed number is one undo step. The arrow keys and the wheel still step
+  the width.
+  - **With the drawing tools the width changes the selected object too**, as
+    the line's style, arrowheads and brush did already: a rectangle just drawn
+    takes a new width without a change to the Selector.
+  - **0 is no line.** The object keeps the line's colour, dashes and
+    arrowheads for when it has a width again. An open line drawn at 0 becomes
+    a hairline, so that it can be seen.
+  - Stepping a selected line's width with the Selector no longer stops after
+    one step: the field was rebuilt under the key that was held.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md

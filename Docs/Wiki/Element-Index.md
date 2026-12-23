@@ -2,7 +2,7 @@
 
 # Element index
 
-All 219 element classes, A-Z, with their group and header.
+All 220 element classes, A-Z, with their group and header.
 
 | Element | Group | Header | Callbacks |
 |---|---|---|---|
@@ -86,6 +86,7 @@ All 219 element classes, A-Z, with their group and header.
 | [`UltraCanvasEngineWaterfallChart`](Elements/UltraCanvasEngineWaterfallChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/Engine/Charts/UltraCanvasEngineWaterfallChart.h` | 0 own, 6 inherited |
 | [`UltraCanvasEPSElement`](Elements/UltraCanvasEPSElement.md) | [Codes and documents](Groups/Codes-and-documents.md) | `UltraCanvas/Plugins/Vector/EPS/UltraCanvasEPSPlugin.h` | 0 own, 5 inherited |
 | [`UltraCanvasERDiagram`](Elements/UltraCanvasERDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasERDiagram.h` | 9 own, 5 inherited |
+| [`UltraCanvasExportPreview`](Elements/UltraCanvasExportPreview.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasExportPreview.h` | 2 own, 8 inherited |
 | [`UltraCanvasFileDialog`](Elements/UltraCanvasFileDialog.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasModalDialog.h` | 3 own, 4 inherited |
 | [`UltraCanvasFileDragIcon`](Elements/UltraCanvasFileDragIcon.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasFileDragIcon.h` | 5 own, 5 inherited |
 | [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasFileLoader.h` | 15 own, 0 inherited |
