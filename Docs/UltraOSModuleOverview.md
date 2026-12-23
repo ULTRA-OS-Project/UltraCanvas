@@ -45,14 +45,16 @@ each module uses are listed at the end of this document, in
 | [UltraVault](#ultravault) | System-wide store for credentials and secrets | 🟡 |
 | [VirtualFS](#virtualfs) | Archives as folders, compression, RAM discs | ✅ |
 | [UltraCloud](#ultracloud) | Cloud storage accounts, uploads and share links | ✅ |
+| [UltraSite](#ultrasite) | Builds a website's finished HTML, CSS and scripts for any static host | ✅ |
 | [UltraAI](#ultraai) | Provider-agnostic AI: LLM, speech, vision, generation | ✅ |
 | [UltraMessage](#ultramessage) | Messages, notifications and commands between applications | 🟡 |
 | [UltraIM](#ultraim) | Instant messaging: one API over ChatCube Direct, Matrix, Telegram, Mastodon, Mattermost, Zulip, Signal, XMPP and IRC | ✅ |
+| [UltraRTC](#ultrartc) | Real-time communication (WebRTC): peer-to-peer links, data channels, audio and video calls | ✅ |
 | [WasmHost](#wasmhost) | Sandboxed WebAssembly runtime for applications | 🟡 |
 | [UltraWin](#ultrawin) | Windows applications on Linux as native windows | 🟡 |
 | [UltraAndroid](#ultraandroid) | Android applications on Linux as native windows | 📝 |
 | [UltraScript](#ultrascript) | Scripting and automation language (an AppleScript equivalent) | 📝 |
-| [SmartHome](#smarthome) | Smart-home devices: Matter, Thread, Zigbee, Z-Wave, KNX | 🟡 |
+| [SmartHome](#smarthome) | Smart-home devices: Matter, Thread, Zigbee, Z-Wave, KNX | ✅ |
 | [OAuth sign-in service](#oauth-sign-in-service) | Server that brokers OAuth2 sign-ins for mail and cloud | ✅ |
 
 ---
@@ -378,6 +380,24 @@ no application talks to a cloud provider on its own.
 
 **Docs:** `Docs/Modules/UltraCloud/README.md`.
 
+### UltraSite
+
+**Purpose:** turns a list of a website's pages into a folder any static host
+serves: finished HTML pages, one stylesheet and small script modules.
+
+**Capabilities:**
+- Every page is final HTML when it reaches the browser and works with
+  JavaScript turned off; the scripts only add behaviour.
+- Content-hashed assets cached for good, the sitemap, the 404 page and the
+  host's cache and security rules.
+- The build fails on a broken link or anchor, or a page over its size budget.
+- Compressed `.gz` and `.br` copies, picture variants in AVIF and WebP, and a
+  preview server.
+- Used by UltraPress and the UltraStore web store; also builds documentation
+  sites.
+
+**Docs:** `Docs/Modules/UltraSite/README.md`.
+
 ---
 
 ## AI, messaging and runtimes
@@ -429,6 +449,20 @@ Telegram (TDLib), Mastodon, Mattermost, Zulip, Signal (signal-cli), XMPP
 (TCP or WebSocket) and IRC, each tested against a stand-in server.
 
 **Docs:** `Docs/Modules/UltraIM/README.md`.
+
+### UltraRTC
+
+**Purpose:** real-time communication (WebRTC) behind an UltraCanvas-owned
+API (`UltraRtc_*`), so no engine type appears in an application.
+
+**Capabilities:**
+- Peer connections, data channels, and audio and video calls.
+- DTLS always on, with the remote certificate checked against the
+  fingerprint in the signed offer, so a relay in the middle cannot listen in.
+- Events delivered through one dispatcher onto the UI thread.
+- First user: ChatCube Direct, for peer-to-peer chat and calls.
+
+**Docs:** `Docs/Modules/UltraRTC/README.md`.
 
 ### WasmHost
 
@@ -487,8 +521,11 @@ application.
 threads), a dashboard panel, device cards and other widgets. It has
 protocol back ends for Matter, Thread, Zigbee, Z-Wave and KNX.
 
-**Status:** the engine and UI targets build. Every protocol back end is
-switched off until its vendor SDK is vendored.
+**Status:** the engine and UI targets build, and all five protocol back
+ends are on by default. Each is written in-tree (Matter's controller stack and
+crypto, Thread discovery over mDNS, Zigbee's ASH / EZSP, the Z-Wave Serial API
+with S0 / S2 security, KNXnet/IP), so no vendor SDK is needed.
+SmartHomeCenter is the application on it.
 
 **Docs:** `SmartHome/STATUS.md`, `Docs/Modules/Smarthome/README.md`.
 
@@ -537,6 +574,21 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | UltraWinManager / UltraWinSetup | Windows-application management | UltraWin |
 | UltraCanvasStart | Sets a computer up for writing UltraCanvas apps | core |
 | UltraMessageCli | Command-line client for UltraMessage | UltraMessage |
+| UltraOffice | Documents, spreadsheets and presentations in one window | core, FileLoader |
+| UltraStore | The app store | UltraNet, UltraCrypt, UltraDatabase |
+| UOS-Localisation | The translation editor | UltraLocalisation |
+| UltraNotifications | Every notification after its pop-up has gone | UltraMessage |
+| UltraToDo | Task list, the most urgent first | UltraMessage, FileLoader |
+| UltraSnip | Screenshots and screen recordings | core (`DesktopShell`), VideoFX |
+| FontFinder | Openly licensed fonts to try and install | UltraNet, UltraCrypt |
+| UltraCharMap | Every character of a font, to insert or copy | core |
+| UltraAccount | The one ULTRA OS account | UltraNet |
+| UltraFeedback | Error reports, wishes and proposals to the team | UltraNet (through UltraAccount) |
+| SmartHomeCenter | Every room and device of the home in one window | SmartHome |
+| MobilePC | An Android phone as a desktop computer on a TV or monitor | core (Android back end) |
+| UltraDBAdmin | Database browser and SQL console, also in a browser | UltraDatabase, UltraVault |
+| ultralocalisation-draft | Drafts a translation catalogue | UltraLocalisation, UltraAI |
+| UltraStoreAdmin, UltraFeedback Admin, UltraNewsAdmin, UltraAI ServerAdmin | The team's internal admin tools | UltraNet, UltraCrypt, UltraDatabase |
 
 ---
 
@@ -561,7 +613,7 @@ packages are in [Dependencies.md](Dependencies.md), and the licences in
 | AudioFX | FFmpeg, libsndfile, FFTW3, libFLAC, libvorbis and libogg, libopusenc and opusfile, LAME (optional) |
 | VideoFX | FFmpeg (libavformat, libavcodec, libavfilter, libavutil, libswscale; optional), nlohmann/json (bundled), OpenCV's face-detection data (no OpenCV code linked) |
 | IODeviceManager | CUPS (printers), SANE (scanners), V4L2 (cameras), libudev (hot-plug); all optional |
-| OCR | Tesseract |
+| OCR | Tesseract, ONNX Runtime (optional second engine) |
 | Vectorizer | VTracer |
 | QRCode and Barcode | qrcodegen (bundled), zbar (optional, decoding) |
 | UltraNet | libcurl, OpenSSL (on Linux; Windows and macOS use the system's TLS), nlohmann/json (bundled, JMAP) |
@@ -571,10 +623,11 @@ packages are in [Dependencies.md](Dependencies.md), and the licences in
 | UltraVault | None beyond the core (encryption through UltraCrypt) |
 | VirtualFS | libarchive, zlib, Zstandard and LZ4 (optional) |
 | UltraCloud | None beyond the core (yyjson for the providers' JSON) |
+| UltraSite | zlib, Brotli (optional), libsodium through UltraCrypt (optional), libvips (picture variants) |
 | UltraAI | nlohmann/json (bundled), llama.cpp and ggml (local models; the local runtime is runtime only), Moonshine Voice with ONNX Runtime (local text-to-speech, optional) |
 | UltraMessage | None beyond the core |
-| UltraIM | TDLib (Telegram), signal-cli (Signal, runtime only) |
-| UltraRTC (calls and peer-to-peer links for ChatCube) | libdatachannel with libjuice, usrsctp, libsrtp and plog (bundled), OpenSSL |
+| UltraIM | TDLib (Telegram; downloaded and loaded at run time), signal-cli (Signal, runtime only) |
+| UltraRTC | libdatachannel with libjuice, usrsctp, libsrtp and plog (bundled), OpenSSL |
 | WasmHost | wasmtime |
 | UltraWin | Wine and winetricks (runtime only), QEMU with KVM (VM tier, runtime only), FreeRDP (VM tier), yyjson (bundled) |
 | UltraAndroid | Not built yet |
@@ -582,6 +635,6 @@ packages are in [Dependencies.md](Dependencies.md), and the licences in
 | SmartHome | None: Matter, Thread, Zigbee, Z-Wave and KNX are written in-tree; TweetNaCl (bundled, Z-Wave security) and the Matter root certificates are the only outside parts |
 | OAuth sign-in service | FastAPI (a Python server) |
 
-UltraMail's signed and encrypted mail adds GPGME with GnuPG (OpenPGP), and
-UltraSite adds Brotli (optional) for its compressed copies, and
-ChatCube uses rlottie for animated stickers.
+Two applications add libraries of their own: UltraMail's signed and
+encrypted mail uses GPGME with GnuPG (OpenPGP), and ChatCube uses rlottie
+for animated stickers.

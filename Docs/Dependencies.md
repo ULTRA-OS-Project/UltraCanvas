@@ -42,6 +42,7 @@ built by `scripts/macos-deps.sh` - see `MacOS/deps/README.md`. Mirrors the in-ap
   - [AudioFX module](#audiofx-module)
   - [FileLoader module](#fileloader-module)
   - [IODeviceManager module](#iodevicemanager-module)
+  - [OCR module](#ocr-module)
   - [PixelFX module](#pixelfx-module)
   - [Smart Home module](#smart-home-module)
   - [Ultra AI module](#ultra-ai-module)
@@ -49,10 +50,14 @@ built by `scripts/macos-deps.sh` - see `MacOS/deps/README.md`. Mirrors the in-ap
   - [UltraCrypt module](#ultracrypt-module)
   - [UltraMail: signed and encrypted mail](#ultramail-signed-and-encrypted-mail)
   - [UltraDatabase module](#ultradatabase-module)
+  - [UltraIM module](#ultraim-module)
+  - [UltraLocalisation module](#ultralocalisation-module)
   - [Ultra Net module](#ultra-net-module)
+  - [UltraRTC module](#ultrartc-module)
   - [UltraSite module](#ultrasite-module)
   - [UltraVault module](#ultravault-module)
   - [UltraWin module](#ultrawin-module)
+  - [Vectorizer module](#vectorizer-module)
   - [VideoFX module](#videofx-module)
   - [VirtualFS module](#virtualfs-module)
   - [WasmHost module](#wasmhost-module)
@@ -329,6 +334,15 @@ reaches DeviceExplorer too: without libudev its tree only changes when the user
 presses **Rescan**. macOS and Windows have no watcher yet, so the same applies
 there whatever is installed.
 
+### OCR module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Text recognition (tier 1, the default engine) | Tesseract 5 (`libtesseract-dev`) with its `tessdata` language files | Tesseract 5 (`brew install tesseract`) | Tesseract 5 (MSYS2 / vcpkg) |
+| Second engine (tier 2, optional) | ONNX Runtime (`OnnxOCREngine`) | the same | the same |
+
+> See `Docs/Modules/OCR/` for the engine choice and the language catalogue.
+
 ### PixelFX module
 
 | Purpose | Linux | macOS | Windows |
@@ -471,6 +485,20 @@ build of this module pulls in no third party at all.
 > the shared library - CMake asks for it by name and leaves the driver out
 > when only `libmariadb.a` is there (`THIRD_PARTY_LICENSES.md`).
 
+### UltraIM module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Telegram provider | TDLib's libtdjson (downloaded by `cmake/UltraCanvasTdlib.cmake`, loaded at run time, not linked) | the same | the same |
+| Signal provider | signal-cli (**runtime only**, started as a program) | the same | the same |
+| ChatCube Direct, Matrix, Mastodon, Mattermost, Zulip, XMPP, IRC | (core only) - written in-tree over UltraNet | (core only) | (core only) |
+
+### UltraLocalisation module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Translation catalogues (JSON) | yyjson (bundled) | yyjson (bundled) | yyjson (bundled) |
+
 ### Ultra Net module
 
 | Purpose | Linux | macOS | Windows |
@@ -487,6 +515,13 @@ build of this module pulls in no third party at all.
 > core and needs only **nlohmann/json** ([json.nlohmann.me](https://json.nlohmann.me/),
 > [github.com/nlohmann/json](https://github.com/nlohmann/json), MIT), vendored
 > as a single header at `UltraCanvas/third_party/nlohmann/json.hpp`.
+
+### UltraRTC module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| WebRTC: ICE, DTLS, SCTP data channels, SRTP media | libdatachannel with libjuice, usrsctp, libsrtp and plog (vendored under `UltraCanvas/third_party/libdatachannel`, built statically, linked privately) | the same | the same |
+| DTLS | OpenSSL (the module is built only where OpenSSL is found; elsewhere every call reports `Unsupported`) | OpenSSL | OpenSSL |
 
 ### UltraSite module
 
@@ -525,6 +560,15 @@ build of this module pulls in no third party at all.
 > dependency and appears in no package manifest as required. The Stage 2 VM
 > tier will add QEMU/KVM (runtime, child process) and FreeRDP (linked,
 > Apache 2) — tracked when that stage lands.
+
+### Vectorizer module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Bitmap-to-SVG tracing | VTracer (Rust, built with Cargo through Corrosion) | the same | the same |
+
+> Building the plugin needs a Rust toolchain (`cargo`); see
+> `Docs/Modules/Vectorizer/README.md` §6.
 
 ### VideoFX module
 
