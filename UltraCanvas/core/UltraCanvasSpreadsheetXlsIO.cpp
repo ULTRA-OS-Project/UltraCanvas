@@ -10,9 +10,11 @@
 // LoadXLSX, delimited text to LoadCSV, and the HTML tables and Excel 2003 XML
 // that applications export under the name are read the way Excel reads them.
 // There is no .xls writer: save as .xlsx or .ods.
+// Version: 1.2.1 - times over 24 hours and the time of a date keep their whole value
+// Version: 1.2.0 - decimals, thousands, currency, red negatives and codes of a number format are read; columns 64 px wide unless the file says otherwise
 // Version: 1.1.1 - a formula is read as one value (FormulaArrayMode::SingleValue): .xls has no spills
 // Version: 1.1.0
-// Last Modified: 2026-10-17
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"
@@ -211,12 +213,13 @@ private:
         style.indent = f.indent;
         style.locked = f.locked;
         style.hidden = f.formulaHidden;
-        style.numberFormat.category = CategoryOf(format);
         // Ids below 164 are Excel's built-in formats, which Excel itself
         // renders in the reader's locale (14 is "the short date"); only a
         // workbook's own codes are kept, as the .xlsx loader does.
         const bool customCode = f.numberFormatId >= 164 && f.numberFormatCode != "General";
-        if (customCode) style.numberFormat.formatCode = f.numberFormatCode;
+        style.numberFormat = ExcelNumberFormat(f.numberFormatId, customCode ? f.numberFormatCode : std::string());
+        style.numberFormat.category = customCode && style.numberFormat.category == NumberFormatCategory::Custom
+                                          ? NumberFormatCategory::Custom : CategoryOf(format);
 
         const CellStyle defaults;
         const bool meaningful = !(style.font == defaults.font) || style.fill.HasFill() ||
@@ -224,7 +227,8 @@ private:
                                 style.hAlign != defaults.hAlign ||
                                 style.vAlign != defaults.vAlign || style.wrapText ||
                                 style.shrinkToFit || style.textRotation != 0 ||
-                                style.indent != 0 || customCode;
+                                style.indent != 0 || customCode ||
+                                style.numberFormat.category != NumberFormatCategory::General;
         if (meaningful) styles_[index] = std::make_shared<CellStyle>(style);
         return styles_[index];
     }
@@ -243,21 +247,16 @@ private:
             category = NumberFormatCategory::General;
         }
         switch (category) {
-            case NumberFormatCategory::Date: {
-                int y, m, d;
-                DateTimeValue(Serial(value)).ToDate(y, m, d);
-                cell->SetDate(y, m, d);
+            // The number stays as it is: 1.5 under h:mm is 36 hours.
+            case NumberFormatCategory::Date:
+                cell->SetDateSerial(Serial(value), CellValueType::Date);
                 break;
-            }
             case NumberFormatCategory::DateTime:
-                cell->SetDateTime(DateTimeValue(Serial(value)));
+                cell->SetDateSerial(Serial(value), CellValueType::DateTime);
                 break;
-            case NumberFormatCategory::Time: {
-                int h, m, s;
-                DateTimeValue(value).ToTime(h, m, s);
-                cell->SetTime(h, m, s);
+            case NumberFormatCategory::Time:
+                cell->SetDateSerial(value, CellValueType::Time);
                 break;
-            }
             case NumberFormatCategory::Percentage:
                 cell->SetPercentage(value);
                 break;
@@ -349,6 +348,7 @@ private:
     }
 
     void LoadSheet(const XlsSheet& s, SpreadsheetSheet* sheet) {
+        sheet->SetDefaultColumnWidth(SpreadsheetLimits::ExcelColumnWidth);   // no DEFCOLWIDTH: 8 characters
         if (s.defaultColumnWidthChars > 0 && s.defaultColumnWidthChars != 8) {
             // DEFCOLWIDTH counts characters without the cell padding.
             sheet->SetDefaultColumnWidth(

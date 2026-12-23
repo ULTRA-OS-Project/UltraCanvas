@@ -69,6 +69,7 @@
     "To",
     "Unread",
     "Unsubscribe",
+    "Updating…",
     "{0}: {1}"
   ],
   "\"Re:\" or \"Fw:\" from a sender you never wrote to": "\"Re:\" or \"Fw:\" from a sender you never wrote to",
@@ -776,7 +777,6 @@
   "Update contacts the server now.": "Update contacts the server now.",
   "Update in the toolbar always reports at once. A server that cannot be reached at all is tried again every minute and reported after ten minutes, whatever is set here.": "Update in the toolbar always reports at once. A server that cannot be reached at all is tried again every minute and reported after ten minutes, whatever is set here.",
   "Update tries again; the account's settings page lets you correct the sign-in.": "Update tries again; the account's settings page lets you correct the sign-in.",
-  "Updating…": "Updating…",
   "View source": "View source",
   "Waiting for reply": "Waiting for reply",
   "Waiting to be sent": "Waiting to be sent",

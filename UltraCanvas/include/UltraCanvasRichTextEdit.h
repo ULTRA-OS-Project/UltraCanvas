@@ -18,6 +18,10 @@
 // UltraCanvasDropdown, UltraCanvasButton and UltraCanvasColorPicker, and drive
 // them from GetFormatState() plus the formatting methods below.
 //
+// Version: 1.30.0 - tables: the columns' lines are dragged with the pointer (their widths, one undo step); the
+//                   view's own grid is one continuous grid; SetCellBorders, RestyleCellBorders, GetCellBorders,
+//                   ApplyTableDesign, shading of a row, a column or the table (RichTableScope), InsertTable with
+//                   a look of its own (RichTableDesign), SetTableColumnWidths
 // Version: 1.29.0 - Paste takes a clipboard picture and picture files copied in a file manager; a drop and
 //                   InsertImageFromFile / InsertInlineImageFromFile take every picture type this build
 //                   reads (UltraCanvasOfficeClipboard.h: LoadOfficePicture) and refuse a file that is none
@@ -96,6 +100,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -570,7 +575,17 @@ public:
     // the span bookkeeping. Each returns false when the caret is not in a
     // table (or the operation does not apply), which is also what tells a menu
     // whether to offer the item.
+    //
+    // The lines between a table's columns can be dragged with the pointer
+    // (it turns into a left-right arrow over one): the two columns beside a
+    // line share their width anew, and the table's right edge - the left one
+    // of a table at the right, both of a centred one - sets the last
+    // (first) column's width and the table's. One undo step on release,
+    // Escape while dragging takes it back; see SetTableColumnWidths.
     void InsertTable(int rows, int columns, bool headerRow = false);
+    // With lines and fills of its own (RichTableDesigns): it looks on the
+    // page as it does in the saved file.
+    void InsertTable(int rows, int columns, const RichTableDesign& design);
     bool IsCaretInTable() const;
     // Geometry of the table the caret is in, for a menu that wants to say
     // "Delete row 2 of 5". Zeroes when the caret is not in a table.
@@ -609,6 +624,26 @@ public:
     // the same given to them: one undo step.
     bool GetCellShading(std::string& colour) const { return editor.GetCellShading(colour); }
     bool SetCellShading(const std::string& colour);
+    bool GetCellShading(RichTableScope scope, std::string& colour) const { return editor.GetCellShading(scope, colour); }
+    bool SetCellShading(RichTableScope scope, const std::string& colour);
+    // The lines round and between the cells of a scope - the selected cells
+    // (the caret's), their rows, their columns or the whole table: read, set
+    // (a width of 0 takes them away), and those already there given another
+    // width, style or colour. See UCRichDocumentEditor's of the same names.
+    bool GetCellBorders(RichTableScope scope, RichCellBorderState& out) const { return editor.GetCellBorders(scope, out); }
+    bool SetCellBorders(RichTableScope scope, const RichTableLines& lines, const RichBorder& line);
+    bool RestyleCellBorders(RichTableScope scope, const RichBorder& line, bool width, bool style, bool color);
+    // The caret's table given a ready-made look (RichTableDesigns).
+    bool ApplyTableDesign(const RichTableDesign& design);
+    // The caret's table's column widths (UCRichDocumentEditor::SetTableColumnWidths).
+    bool SetTableColumnWidths(const std::vector<float>& widths, std::optional<float> tableWidthPt = std::nullopt);
+    // The line between two columns (or the table's edge) at an element-local
+    // point that a press there would drag; false for none. `line` counts from
+    // the table's left edge: 1 is the right side of the first column.
+    bool GetColumnLineAt(const Point2Df& localPoint, int& blockIndex, int& line) const;
+    // The width of each column of that table as it is laid out, in points
+    // (empty for a block that is no table, or before it is laid out).
+    std::vector<float> GetLaidOutColumnWidths(int blockIndex) const;
 
     // ===== AUTOFORMAT AS YOU TYPE =====
     // On by default: typed quotes become “curly”, "--" a dash, "..." an
@@ -901,6 +936,10 @@ private:
         std::vector<std::unique_ptr<BlockLayout>> cells;
         std::vector<int> cellColumns;
         std::vector<int> cellRows;
+        // Tables: the x of every column line (one more than there are
+        // columns), and the room the table may take from the block's left.
+        std::vector<float> columnEdges;
+        float tableRoom = 0.0f;
         // Table cells: where the text sits inside `bounds` (padding plus
         // vertical alignment) - used alike by drawing, caret and hit testing.
         float textTop = 0.0f;
@@ -1008,7 +1047,8 @@ private:
     // The check list item whose box is under an element-local point, or -1.
     int CheckboxAtPoint(const Point2Df& localPoint) const;
     float WidestSiblingLabel(IRenderContext* ctx, const std::vector<RichDocBlock>& blocks, int index) const;
-    void DrawDocumentCellFrame(IRenderContext* ctx, const RichTableCell& cell, const Rect2Dd& rect) const;
+    void DrawTableLines(IRenderContext* ctx, const RichDocBlock& block, const BlockLayout& bl,
+                        float originX, float originY) const;
     void DrawParagraphFrame(IRenderContext* ctx, const std::vector<RichDocBlock>& blocks, int index,
                             const BlockLayout& bl, float originX, float originY) const;
     void ApplyRunAttributes(ITextLayout* layout, const RichDocBlock& block,
@@ -1464,6 +1504,23 @@ private:
     bool imageSelected = false;
     RichDocPosition selectedImage;
     RichDocPosition imageSelectionAnchor, imageSelectionCaret;   // what SelectImage set
+    // A column line being dragged: the table's columns as they are laid out
+    // meanwhile (pixels), and as they were when it began.
+    struct ColumnDrag {
+        int blockIndex = -1;
+        int line = 0;
+        float startX = 0.0f;
+        std::vector<float> startWidths;
+        std::vector<float> widths;
+        float room = 0.0f;          // the widest the table may get
+        bool Moved() const { return widths != startWidths; }
+        bool AtEdge() const { return line == 0 || line == static_cast<int>(widths.size()); }
+    };
+    std::optional<ColumnDrag> columnDrag;
+    bool columnLineHover = false;   // the pointer is over one: the cursor says so
+    void MoveColumnLine(float x);
+    void FinishColumnDrag(bool keep);
+
     int resizeHandle = -1;
     Rect2Df resizeStartRect{0, 0, 0, 0};
     Point2Df resizeStartPoint{0, 0};

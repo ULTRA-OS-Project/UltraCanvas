@@ -96,6 +96,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetModel` | `IListModel* GetModel() const` |  |
 | `GetDelegate` | `IItemDelegate* GetDelegate() const` |  |
 | `GetSelection` | `IListSelection* GetSelection() const` |  |
+| `GetFocusedRow` | `int GetFocusedRow() const` | The row the arrow keys are on, -1 for none. |
 | `GetStyle` | `const ListViewStyle& GetStyle() const` |  |
 | `GetRowHeight` | `int GetRowHeight() const` |  |
 | `GetVariableRowHeights` | `bool GetVariableRowHeights() const` |  |

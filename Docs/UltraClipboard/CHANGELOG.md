@@ -1,3 +1,8 @@
+#### 2026-12-23 *0.1.22*
+- **Save image as shows what the file will look like**: a part of the picture,
+  enlarged 1 to 5 times, and about how large the file will be, in the dialog's
+  *Settings*.
+
 #### 2026-12-16 *0.1.21*
 - **Tidier entries.** The line under an entry's title no longer names the
   program it was copied from. A picture is titled *Image* in your language

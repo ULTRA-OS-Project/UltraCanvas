@@ -706,7 +706,6 @@
   "Update contacts the server now.": "A Frissítés most megkeresi a kiszolgálót.",
   "Update in the toolbar always reports at once. A server that cannot be reached at all is tried again every minute and reported after ten minutes, whatever is set here.": "Az eszköztár Frissítés gombja mindig azonnal jelent. Az egyáltalán nem elérhető kiszolgálót percenként újra próbálja, és tíz perc után jelez, bármi legyen itt beállítva.",
   "Update tries again; the account's settings page lets you correct the sign-in.": "A Frissítés újra próbálkozik; a fiók beállítási oldalán javíthatja a bejelentkezést.",
-  "Updating…": "Frissítés…",
   "View source": "Forrás megtekintése",
   "Waiting for reply": "Válaszra vár",
   "Waiting to be sent": "Küldésre vár",

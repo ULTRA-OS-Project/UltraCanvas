@@ -1,6 +1,11 @@
 // core/UltraCanvasSpreadsheetFileIO.cpp
 // Spreadsheet file I/O implementation (ODS, XLSX, CSV); LoadFromFile also
 // dispatches .xls to LoadXLS (UltraCanvasSpreadsheetXlsIO.cpp)
+// Version: 1.10.0 - .ods: dates with their time of day, times over 24 hours, formulas' date, time and
+//                  error results, error cells, whole columns and rows, a quote in a formula's text;
+//                  a formula not calculated since it was read is written as ODF too; the settings of the
+//                  calculation (texts without regard to case, wildcards in criteria)
+// Version: 1.9.0 - a number format's code is written and read (uc:format-code beside the ODF elements); red negatives
 // Version: 1.8.1 - a decrypted .ods package is read through UCZipReadMemory: miniz's own
 //                  in-memory callback adds an offset from a damaged directory to the
 //                  buffer unchecked
@@ -30,7 +35,7 @@
 // Version: 1.0.3 - CSV rows through CSVFormatRecord (UltraCanvasCSVImport.h); with "quote all fields"
 //                  an empty cell is written "" as every other field is
 // Version: 1.0.2
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include <stdexcept>   // predeclare std::runtime_error for libspecific/Cairo/ImageCairo.h
@@ -89,6 +94,9 @@ namespace ODS {
     constexpr const char* NS_STYLE = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
     constexpr const char* NS_FO = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
     constexpr const char* NS_NUMBER = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
+    // The framework's own attributes, which other programs skip: a number
+    // format's code to the letter (uc:format-code on its data style).
+    constexpr const char* NS_ULTRACANVAS = "urn:ultracanvas:spreadsheet:1.0";
 }
 
 // ============================================================================
@@ -145,10 +153,15 @@ double ParseODSDate(const std::string& dateStr) {
 
 // Parse time from ODS format (PT12H30M45S)
 double ParseODSTime(const std::string& timeStr) {
+    if (timeStr.size() > 1 && timeStr[0] == '-') return -ParseODSTime(timeStr.substr(1));
     if (timeStr.empty() || timeStr[0] != 'P') return 0.0;
     
-    double hours = 0, minutes = 0, seconds = 0;
+    double days = 0, hours = 0, minutes = 0, seconds = 0;
     size_t pos = timeStr.find('T');
+    const size_t dPos = timeStr.find('D');   // P1DT12H
+    if (dPos != std::string::npos && (pos == std::string::npos || dPos < pos)) {
+        TryParseFloat(timeStr.substr(1, dPos - 1), days);
+    }
     if (pos != std::string::npos) {
         std::string timePart = timeStr.substr(pos + 1);
         size_t hPos = timePart.find('H');
@@ -168,7 +181,21 @@ double ParseODSTime(const std::string& timeStr) {
         }
     }
     
-    return (hours * 3600 + minutes * 60 + seconds) / 86400.0;
+    return ((days * 24 + hours) * 3600 + minutes * 60 + seconds) / 86400.0;
+}
+
+// "2024-01-15" or "2024-01-15T10:30:00.5" as the number of the date.
+bool ParseODSDate(const std::string& text, double& serial) {
+    int y = 0, m = 0, d = 0, h = 0, min = 0, read = 0;
+    if (sscanf(text.c_str(), "%d-%d-%d%n", &y, &m, &d, &read) != 3) return false;
+    serial = DateTimeValue::FromDate(y, m, d).serialNumber;
+    if (static_cast<size_t>(read) >= text.size() || text[static_cast<size_t>(read)] != 'T') return true;
+    int more = 0;
+    if (sscanf(text.c_str() + read, "T%d:%d:%n", &h, &min, &more) < 2) return true;
+    double seconds = 0.0;
+    if (more > 0) TryParseFloat(text.substr(static_cast<size_t>(read + more)), seconds);
+    serial += (h * 3600.0 + min * 60.0 + seconds) / 86400.0;
+    return true;
 }
 
 // Parse border style
@@ -1217,6 +1244,14 @@ private:
     NumberFormat ParseNumberFormatStyle(tinyxml2::XMLElement* styleElem,
                                         const std::string& tag) {
         NumberFormat fmt;
+        // This program's own file states the code itself.
+        if (const std::string code = GetAttr(styleElem, "uc:format-code"); !code.empty()) {
+            fmt = NumberFormatFromCode(code);
+            if (tag == "number:time-style" && fmt.category == NumberFormatCategory::Date) {
+                fmt.category = NumberFormatCategory::Time;
+            }
+            return fmt;
+        }
         if (tag == "number:currency-style")        fmt.category = NumberFormatCategory::Currency;
         else if (tag == "number:percentage-style") fmt.category = NumberFormatCategory::Percentage;
         else if (tag == "number:date-style")       fmt.category = NumberFormatCategory::Date;
@@ -1225,8 +1260,15 @@ private:
 
         bool negativeRed = false;
         std::string dateCode;              // built for date/time styles
+        // The same as a format code, for what dateCode has no letters for: the
+        // names of months and days, AM/PM, hours beyond 24, tenths of seconds.
+        std::string fullCode;
+        bool needsFullCode = false;
+        const bool overflow = GetAttr(styleElem, "number:truncate-on-overflow") == "false";
         int numberIndex = -1, symbolIndex = -1, childIndex = 0;
         std::vector<int> spaceTextIndices; // number:text children that are blank
+        std::string textBefore, textAfter; // the words around a plain number: "kg"
+        int integerDigits = 1;
         bool sawNumber = false;
 
         for (auto* child = styleElem->FirstChildElement();
@@ -1242,6 +1284,7 @@ private:
                 numberIndex = childIndex;
                 sawNumber = true;
                 fmt.decimalPlaces = GetAttrInt(child, "number:decimal-places", 0);
+                integerDigits = GetAttrInt(child, "number:min-integer-digits", 1);
                 if (GetAttr(child, "number:grouping") == "true")
                     fmt.useThousandsSeparator = true;
             } else if (name == "number:currency-symbol") {
@@ -1250,16 +1293,41 @@ private:
                 if (t) fmt.currencySymbol = t;
             } else if (name == "number:day") {
                 dateCode += (GetAttr(child, "number:style") == "long") ? "DD" : "D";
+                fullCode += (GetAttr(child, "number:style") == "long") ? "dd" : "d";
             } else if (name == "number:month") {
-                dateCode += (GetAttr(child, "number:style") == "long") ? "MM" : "M";
+                const bool isLong = GetAttr(child, "number:style") == "long";
+                dateCode += isLong ? "MM" : "M";
+                if (GetAttr(child, "number:textual") == "true") {   // January, Jan
+                    fullCode += isLong ? "mmmm" : "mmm";
+                    needsFullCode = true;
+                } else {
+                    fullCode += isLong ? "mm" : "m";
+                }
+            } else if (name == "number:day-of-week") {
+                dateCode += "D";
+                fullCode += (GetAttr(child, "number:style") == "long") ? "dddd" : "ddd";
+                needsFullCode = true;
+            } else if (name == "number:am-pm") {
+                fullCode += "AM/PM";
+                needsFullCode = true;
             } else if (name == "number:year") {
                 dateCode += (GetAttr(child, "number:style") == "long") ? "YYYY" : "YY";
+                fullCode += (GetAttr(child, "number:style") == "long") ? "yyyy" : "yy";
             } else if (name == "number:hours") {
                 dateCode += (GetAttr(child, "number:style") == "long") ? "HH" : "H";
+                const std::string hours = (GetAttr(child, "number:style") == "long") ? "hh" : "h";
+                fullCode += overflow ? "[" + hours + "]" : hours;
+                needsFullCode = needsFullCode || overflow;
             } else if (name == "number:minutes") {
                 dateCode += "NN";
+                fullCode += "mm";
             } else if (name == "number:seconds") {
                 dateCode += "SS";
+                fullCode += "ss";
+                if (const int places = GetAttrInt(child, "number:decimal-places", 0); places > 0) {
+                    fullCode += "." + std::string(static_cast<size_t>(std::min(places, 9)), '0');
+                    needsFullCode = true;
+                }
             } else if (name == "number:text") {
                 // tinyxml2 drops pure-whitespace text nodes (GetText() == null);
                 // such an empty number:text almost always stood for a single
@@ -1267,12 +1335,31 @@ private:
                 const char* t = child->GetText();
                 std::string txt = (t && *t) ? t : " ";
                 dateCode += txt;   // literal separators (used only for date/time)
+                fullCode += txt.find_first_not_of(" .:/-,") == std::string::npos ? txt : "\"" + txt + "\"";
+                (sawNumber ? textAfter : textBefore) += txt;
                 bool blank = txt.find_first_not_of(" \t\xC2\xA0") == std::string::npos;
                 if (blank) spaceTextIndices.push_back(childIndex);
             }
         }
 
         fmt.negativeRed = negativeRed;
+
+        // Words around a plain number ("12.5 kg"), or leading zeros: a code.
+        // The minus in front belongs to a red negative's own style.
+        if (fmt.category == NumberFormatCategory::Number && sawNumber) {
+            if (negativeRed && textBefore.rfind("-", 0) == 0) textBefore.erase(0, 1);
+            if (!textBefore.empty() || !textAfter.empty() || integerDigits > 1) {
+                auto quoted = [](const std::string& words) {
+                    return words.empty() ? words : "\"" + words + "\"";
+                };
+                std::string digits(static_cast<size_t>(std::clamp(integerDigits, 1, 30)), '0');
+                if (fmt.useThousandsSeparator) digits = digits.size() < 4 ? "#,##0" : digits;
+                if (fmt.decimalPlaces > 0) digits += "." + std::string(static_cast<size_t>(std::min(fmt.decimalPlaces, 30)), '0');
+                const std::string code = quoted(textBefore) + digits + quoted(textAfter);
+                fmt.formatCode = negativeRed ? code + ";[Red]-" + code : code;
+                fmt.useFormatCode = true;
+            }
+        }
 
         if (fmt.category == NumberFormatCategory::Currency) {
             fmt.currencySymbolAfter = (symbolIndex > numberIndex);
@@ -1301,6 +1388,10 @@ private:
             else if (hasTime && !hasDate) fmt.category = NumberFormatCategory::Time;
             else                          fmt.category = NumberFormatCategory::Date;
             if (!dateCode.empty()) fmt.formatCode = dateCode;
+            if (needsFullCode) {
+                fmt.formatCode = fullCode;
+                fmt.useFormatCode = true;
+            }
         }
 
         return fmt;
@@ -1590,7 +1681,7 @@ private:
             sheet->SetAutoFilter(range);
             std::map<int, std::vector<std::string>> values;   // field -> values
             if (auto* filter = db->FirstChildElement("table:filter")) {
-                CollectFilterValues(filter, values);
+                if (!CollectFilterValues(filter, values)) sheet->SetFilterHasOtherConditions();
             }
             for (const auto& [field, list] : values) {
                 ColumnFilter columnFilter;
@@ -1601,15 +1692,18 @@ private:
         }
     }
 
-    static void CollectFilterValues(const tinyxml2::XMLElement* elem,
+    // False when there is a condition other than "=" among them.
+    static bool CollectFilterValues(const tinyxml2::XMLElement* elem,
                                     std::map<int, std::vector<std::string>>& values) {
+        bool onlyValues = true;
         for (auto* child = elem->FirstChildElement(); child; child = child->NextSiblingElement()) {
             std::string name = child->Name();
             if (name == "table:filter-and" || name == "table:filter-or") {
-                CollectFilterValues(child, values);
+                if (!CollectFilterValues(child, values)) onlyValues = false;
                 continue;
             }
-            if (name != "table:filter-condition" || GetAttr(child, "table:operator") != "=") continue;
+            if (name != "table:filter-condition") continue;
+            if (GetAttr(child, "table:operator") != "=") { onlyValues = false; continue; }
             std::vector<std::string>& list = values[GetAttrInt(child, "table:field-number", 0)];
             bool anyItem = false;
             for (auto* item = child->FirstChildElement("table:filter-set-item"); item;
@@ -1619,6 +1713,7 @@ private:
             }
             if (!anyItem) list.push_back(GetAttr(child, "table:value"));
         }
+        return onlyValues;
     }
 
     // A hidden run longer than this many rows ("hide everything below") is
@@ -1877,6 +1972,13 @@ private:
                 cell->SetFormulaResult(
                     GetAttr(cellElem, "office:boolean-value") == "true",
                     CellValueType::Boolean);
+            } else if (double serial = 0.0; valueType == "date" && ParseODSDate(GetAttr(cellElem, "office:date-value"), serial)) {
+                cell->SetFormulaResult(serial, CellValueType::Number);
+            } else if (valueType == "time") {
+                cell->SetFormulaResult(ParseODSTime(GetAttr(cellElem, "office:time-value")), CellValueType::Number);
+            } else if (const CellErrorType error = CellErrorFromString(GetCellText(cellElem));
+                       error != CellErrorType::NoError && GetAttr(cellElem, "calcext:value-type") == "error") {
+                cell->SetFormulaResult(error, CellValueType::Error);
             } else {
                 cell->SetFormulaResult(GetCellText(cellElem), CellValueType::Text);
             }
@@ -1894,15 +1996,14 @@ private:
         }
         else if (valueType == "date") {
             std::string dateStr = GetAttr(cellElem, "office:date-value");
-            int y = 0, m = 0, d = 0;
-            if (sscanf(dateStr.c_str(), "%d-%d-%d", &y, &m, &d) == 3) {
-                cell->SetDate(y, m, d);
+            double serial = 0.0;
+            if (ParseODSDate(dateStr, serial)) {
+                cell->SetDateSerial(serial, serial == std::floor(serial) ? CellValueType::Date : CellValueType::DateTime);
             }
         }
         else if (valueType == "time") {
             std::string timeStr = GetAttr(cellElem, "office:time-value");
-            int totalSec = static_cast<int>(ParseODSTime(timeStr) * 86400.0 + 0.5);
-            cell->SetTime((totalSec / 3600) % 24, (totalSec / 60) % 60, totalSec % 60);
+            cell->SetDateSerial(ParseODSTime(timeStr), CellValueType::Time);   // 36 hours stay 36
         }
         else if (valueType == "boolean") {
             bool value = (GetAttr(cellElem, "office:boolean-value") == "true");
@@ -2377,6 +2478,7 @@ private:
            << "xmlns:style=\"" << ODS::NS_STYLE << "\" "
            << "xmlns:fo=\"" << ODS::NS_FO << "\" "
            << "xmlns:number=\"" << ODS::NS_NUMBER << "\" "
+           << "xmlns:uc=\"" << ODS::NS_ULTRACANVAS << "\" "
            // The "of:" of every table:formula names this namespace: without
            // it LibreOffice cannot tell the formula's syntax and shows Err.
            << "xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" "
@@ -2454,6 +2556,10 @@ private:
         // Body
         ss << "<office:body>\n";
         ss << "<office:spreadsheet>\n";
+        // How this engine compares texts and criteria. Without it a program
+        // takes OpenDocument's defaults: "a"="A" would be FALSE there.
+        ss << "<table:calculation-settings table:case-sensitive=\"false\" table:automatic-find-labels=\"false\" "
+              "table:use-regular-expressions=\"false\" table:use-wildcards=\"true\"/>\n";
         
         // The validations the cells name, then each sheet
         WriteContentValidations(ss);
@@ -2570,7 +2676,9 @@ private:
             }
             ss << "<table:table-row table:style-name=\""
                << GetOrCreateRowStyle(sheet->GetRowHeight(row), IsBreak(print.rowBreaks, row)) << "\"";
-            if (sheet->IsRowHidden(row)) ss << " table:visibility=\"collapse\"";
+            if (sheet->IsRowHidden(row)) {
+                ss << (sheet->IsRowFiltered(row) ? " table:visibility=\"filter\"" : " table:visibility=\"collapse\"");
+            }
             ss << ">\n";
 
             // Write cells (a row holds at least one)
@@ -2732,6 +2840,10 @@ private:
         
         // Value type and value
         switch (cell->GetValueType()) {
+            case CellValueType::Error:   // ODF has none: LibreOffice writes the formula =#N/A
+                ss << " table:formula=\"of:=" << EscapeXml(CellErrorToString(cell->GetError())) << "\""
+                   << " office:value-type=\"string\" office:string-value=\"\" calcext:value-type=\"error\"";
+                break;
             case CellValueType::Number:
                 ss << " office:value-type=\"float\"";
                 ss << " office:value=\"" << FormatFloatRoundTrip(cell->GetNumber()) << "\"";
@@ -2770,6 +2882,8 @@ private:
                 } else if (auto boolean = cell->TryGetBoolean()) {
                     ss << " office:value-type=\"boolean\"";
                     ss << " office:boolean-value=\"" << (*boolean ? "true" : "false") << "\"";
+                } else if (std::holds_alternative<CellErrorType>(cell->GetRawValue())) {
+                    ss << " office:value-type=\"string\" office:string-value=\"\" calcext:value-type=\"error\"";
                 } else {
                     ss << " office:value-type=\"string\"";
                 }
@@ -2856,15 +2970,16 @@ private:
         std::stringstream ss;
         ss << static_cast<int>(f.category) << "|" << f.decimalPlaces << "|"
            << f.useThousandsSeparator << "|" << f.currencySymbol << "|"
-           << f.currencySymbolAfter << "|" << f.negativeRed << "|" << f.formatCode;
+           << f.currencySymbolAfter << "|" << f.negativeRed << "|" << f.useFormatCode << "|" << f.formatCode;
         return ss.str();
     }
 
     // Returns the ODF data-style name for a format, creating it on first use.
     // General/Text formats need no data style, so return "".
     std::string GetOrCreateNumberStyle(const NumberFormat& fmt) {
-        if (fmt.category == NumberFormatCategory::General ||
-            fmt.category == NumberFormatCategory::Text) {
+        if (!fmt.UsesFormatCode() &&
+            ((fmt.category == NumberFormatCategory::General && !fmt.negativeRed) ||
+             fmt.category == NumberFormatCategory::Text)) {
             return "";
         }
         std::string key = NumberStyleKey(fmt);
@@ -2949,11 +3064,98 @@ private:
         flush();
     }
 
+    // A format written by its code. ODF has elements instead of codes: they
+    // say what other programs show, and an attribute of our own keeps the code
+    // to the letter (other programs skip attributes they do not know).
+    void WriteCodeStyleDefinition(std::stringstream& ss, const std::string& name, const std::string& code) {
+        const std::string codeAttr = " uc:format-code=\"" + EscapeXml(code) + "\"";
+        auto words = [&ss, this](const std::string& text) {
+            if (!text.empty()) ss << "<number:text>" << EscapeXml(text) << "</number:text>";
+        };
+        if (IsDateFormatCode(code)) {
+            const std::vector<DateFormatCodePart> parts = DescribeDateFormatCode(code);
+            const bool date = std::any_of(parts.begin(), parts.end(), [](const DateFormatCodePart& part) {
+                return !part.literal && (part.text[0] == 'y' || part.text[0] == 'd' || part.text[0] == 'm');
+            });
+            const std::string element = date ? "number:date-style" : "number:time-style";
+            // [h]: hours beyond 24 are shown, not taken off.
+            const bool overflow = std::any_of(parts.begin(), parts.end(), [](const DateFormatCodePart& part) {
+                return !part.literal && part.text[0] == '[';
+            });
+            ss << "<" << element << " style:name=\"" << name << "\"" << codeAttr
+               << (overflow && !date ? " number:truncate-on-overflow=\"false\"" : "") << ">";
+            for (const DateFormatCodePart& part : parts) {
+                if (part.literal) { words(part.text); continue; }
+                const std::string longStyle = part.text.size() == 2 || part.text.size() == 4 ? " number:style=\"long\"" : "";
+                switch (part.text[0]) {
+                    case 'y': ss << "<number:year" << (part.text.size() > 2 ? " number:style=\"long\"" : "") << "/>"; break;
+                    case 'm': ss << "<number:month" << (part.text.size() > 2 ? " number:textual=\"true\"" : "") << longStyle << "/>"; break;
+                    case 'd': ss << (part.text.size() > 2 ? "<number:day-of-week" : "<number:day") << longStyle << "/>"; break;
+                    case 'h': case '[': ss << "<number:hours" << longStyle << "/>"; break;
+                    case 'n': ss << "<number:minutes" << longStyle << "/>"; break;
+                    case 's': ss << "<number:seconds" << longStyle << "/>"; break;
+                    case 'a': ss << "<number:am-pm/>"; break;
+                    default: break;
+                }
+            }
+            ss << "</" << element << ">\n";
+            return;
+        }
+        // The last section is the style itself, the others (positive,
+        // negative) are styles it points to for their values.
+        const std::vector<NumberFormatCodeSection> sections = DescribeNumberFormatCode(code);
+        const size_t last = sections.size() - 1;
+        for (size_t i = 0; i < sections.size(); ++i) {
+            const NumberFormatCodeSection& section = sections[i];
+            const std::string element = section.percent ? "number:percentage-style" : "number:number-style";
+            ss << "<" << element << " style:name=\"" << name;
+            if (i < last) ss << "P" << i << "\" style:volatile=\"true\">";
+            else ss << "\"" << codeAttr << ">";
+            if (section.color) ss << "<style:text-properties fo:color=\"" << ColorToHex(*section.color) << "\"/>";
+            words(section.before);
+            if (section.digits || section.general) {
+                ss << (section.scientific ? "<number:scientific-number" : "<number:number")
+                   << " number:min-integer-digits=\"" << std::max(section.general ? 1 : 0, section.integerDigits) << "\"";
+                if (!section.general) ss << " number:decimal-places=\"" << section.decimals << "\"";
+                if (section.scientific) ss << " number:min-exponent-digits=\"" << section.exponentDigits << "\"";
+                if (section.grouping) ss << " number:grouping=\"true\"";
+                ss << "/>";
+            }
+            words(section.after);
+            if (i == last && last == 1) {
+                ss << "<style:map style:condition=\"value()&gt;=0\" style:apply-style-name=\"" << name << "P0\"/>";
+            } else if (i == last && last == 2) {
+                ss << "<style:map style:condition=\"value()&gt;0\" style:apply-style-name=\"" << name << "P0\"/>"
+                   << "<style:map style:condition=\"value()&lt;0\" style:apply-style-name=\"" << name << "P1\"/>";
+            }
+            ss << "</" << element << ">\n";
+        }
+    }
+
     // Serialize a NumberFormat as an ODF number:*-style (inverse of
     // ParseNumberFormatStyle), so currency/percentage/date/number formats
     // survive a save round-trip.
     void WriteNumberStyleDefinition(std::stringstream& ss, const std::string& name,
                                     const NumberFormat& fmt) {
+        if (fmt.UsesFormatCode() ||
+            (fmt.negativeRed && (fmt.category == NumberFormatCategory::Number || fmt.category == NumberFormatCategory::General ||
+                                 fmt.category == NumberFormatCategory::Percentage ||
+                                 fmt.category == NumberFormatCategory::Scientific)) ||
+            fmt.category == NumberFormatCategory::Scientific) {
+            WriteCodeStyleDefinition(ss, name, NumberFormatToCode(fmt));
+            return;
+        }
+        const bool time = fmt.category == NumberFormatCategory::Time;
+        if ((time || fmt.category == NumberFormatCategory::Date || fmt.category == NumberFormatCategory::DateTime) &&
+            fmt.formatCode.find("NN") == std::string::npos) {
+            // Without a code a date is shown as the grid does (FormatDateTime).
+            const bool coded = !fmt.formatCode.empty() && fmt.formatCode != "General";
+            WriteCodeStyleDefinition(ss, name, coded ? fmt.formatCode
+                                                     : time ? "hh:mm:ss"
+                                                     : fmt.category == NumberFormatCategory::Date ? "yyyy-mm-dd"
+                                                                                                  : "yyyy-mm-dd hh:mm:ss");
+            return;
+        }
         auto grouping = [&]() { return fmt.useThousandsSeparator ? " number:grouping=\"true\"" : ""; };
         switch (fmt.category) {
             case NumberFormatCategory::Number:
@@ -3138,6 +3340,18 @@ private:
     }
 
     static std::string ODSRangeRef(const CellRange& range) {
+        // Whole columns [.A:.C] and rows [.1:.3].
+        const bool columns = range.start.row == 0 && range.end.row == SpreadsheetLimits::MaxRows - 1;
+        const bool rows = range.start.col == 0 && range.end.col == SpreadsheetLimits::MaxColumns - 1;
+        if (columns != rows) {
+            auto line = [&](const CellAddress& at) {
+                const ReferenceType kind = columns ? at.colRef : at.rowRef;
+                return std::string(kind == ReferenceType::Absolute ? "$" : "") +
+                       (columns ? CellAddress::ColumnToLetter(at.col) : std::to_string(at.row + 1));
+            };
+            return "[" + (range.start.sheetName.empty() ? "" : QuoteSheetName(range.start.sheetName)) + "." +
+                   line(range.start) + ":." + line(range.end) + "]";
+        }
         std::string startSheet =
             range.start.sheetName.empty() ? "" : QuoteSheetName(range.start.sheetName);
         // The end keeps its own sheet only when it differs from the start's.
@@ -3149,6 +3363,28 @@ private:
                endSheet + "." + BareCell(range.end) + "]";
     }
 
+    // How strongly an operation holds its operands together: the parser's
+    // order, which is OpenFormula's too (-2^2 is 4).
+    static int BindingStrength(const FormulaNode* node) {
+        if (!node) return 9;
+        if (node->nodeType == FormulaNodeType::UnaryOp) {
+            if (node->op == "@") return BindingStrength(node->children.empty() ? nullptr : node->children[0].get());
+            return node->op == "%" ? 7 : 6;
+        }
+        if (node->nodeType == FormulaNodeType::Literal && node->literalValue.IsNumber() && node->literalValue.GetNumber() < 0) return 6;
+        if (node->nodeType != FormulaNodeType::BinaryOp) return 9;
+        if (node->op == "^") return 5;
+        if (node->op == "*" || node->op == "/") return 4;
+        if (node->op == "+" || node->op == "-") return 3;
+        return node->op == "&" ? 2 : 1;
+    }
+
+    // An operand, in brackets when it would fall apart without them.
+    static std::string EmitOperand(const FormulaNode* node, const SpreadsheetSheet* sheet, int strength) {
+        const std::string text = EmitODS(node, sheet);
+        return BindingStrength(node) < strength ? "(" + text + ")" : text;
+    }
+
     // `sheet` is the formula's own: an A1# on it is written as the block A1
     // spills now, since ODF has no spill reference.
     static std::string EmitODS(const FormulaNode* node, const SpreadsheetSheet* sheet = nullptr) {
@@ -3157,7 +3393,11 @@ private:
             case FormulaNodeType::Literal: {
                 const FormulaValue& v = node->literalValue;
                 if (v.IsEmpty()) return "";   // an argument left out
-                if (v.IsText()) return "\"" + v.GetText() + "\"";
+                if (v.IsText()) {   // a quote in the text is doubled
+                    std::string quoted = "\"";
+                    for (char c : v.GetText()) quoted.append(c == '"' ? 2 : 1, c);
+                    return quoted + "\"";
+                }
                 if (v.IsBoolean()) return v.GetBoolean() ? "TRUE()" : "FALSE()";
                 if (v.IsError()) return CellErrorToString(v.GetError());
                 // An ODS formula uses the comma (or semicolon) as its
@@ -3191,7 +3431,13 @@ private:
                 std::string out = "{";
                 for (size_t i = 0; i < node->children.size(); ++i) {
                     if (i) out += node->arrayCols > 0 && i % static_cast<size_t>(node->arrayCols) == 0 ? "|" : ";";
-                    out += EmitODS(node->children[i].get(), sheet);
+                    const FormulaNode* one = node->children[i].get();
+                    // Constants only here: TRUE, not the call TRUE().
+                    if (one->nodeType == FormulaNodeType::Literal && one->literalValue.IsBoolean()) {
+                        out += one->literalValue.GetBoolean() ? "TRUE" : "FALSE";
+                    } else {
+                        out += EmitODS(one, sheet);
+                    }
                 }
                 return out + "}";
             }
@@ -3199,16 +3445,23 @@ private:
                 return node->namedRef;
             case FormulaNodeType::BinaryOp:
                 if (node->children.size() == 2) {
-                    return "(" + EmitODS(node->children[0].get(), sheet) + node->op +
-                           EmitODS(node->children[1].get(), sheet) + ")";
+                    // From left to right: 1-(2-3) needs its brackets, (1-2)-3 not.
+                    const int strength = BindingStrength(node);
+                    // (-2)^2 keeps its brackets: -2^2 is the same here and in
+                    // LibreOffice, but not to every reader.
+                    const FormulaNode* left = node->children[0].get();
+                    const bool sign = node->op == "^" && BindingStrength(left) == 6;
+                    return EmitOperand(left, sheet, sign ? 7 : strength) + node->op +
+                           EmitOperand(node->children[1].get(), sheet, strength + 1);
                 }
                 return "";
             case FormulaNodeType::UnaryOp:
                 if (node->children.size() == 1) {
-                    if (node->op == "%") return "(" + EmitODS(node->children[0].get(), sheet) + "%)";
+                    const int strength = BindingStrength(node);
+                    if (node->op == "%") return EmitOperand(node->children[0].get(), sheet, strength) + "%";
                     // LibreOffice intersects where one value is expected anyway.
                     if (node->op == "@") return EmitODS(node->children[0].get(), sheet);
-                    return "(" + node->op + EmitODS(node->children[0].get(), sheet) + ")";
+                    return node->op + EmitOperand(node->children[0].get(), sheet, strength);
                 }
                 return "";
             case FormulaNodeType::FunctionCall: {
@@ -3239,7 +3492,9 @@ private:
         if (formula && formula->GetAST()) {
             return "=" + EmitODS(formula->GetAST(), sheet);
         }
-        // Fall back to the stored text when no parsed AST is available.
+        // A cell of a file just read has not been calculated, and so not parsed.
+        SpreadsheetFormula parsed(cell->GetFormulaText(), CellAddress(0, 0));
+        if (parsed.Parse() && parsed.IsValid() && parsed.GetAST()) return "=" + EmitODS(parsed.GetAST(), sheet);
         return cell->GetFormulaText();
     }
 
@@ -3249,18 +3504,32 @@ private:
     // for pre-1970 dates). Keeps load/save symmetric with the loader.
     std::string FormatODSDate(double serial) {
         int y = 0, m = 0, d = 0;
-        DateTimeValue(serial).ToDate(y, m, d);
+        // Its time of day too, to the microsecond: a date's format may hide it.
+        const double days = std::floor(serial);
+        long long micros = std::llround((serial - days) * 86400.0 * 1e6);
+        const bool nextDay = micros >= 86400000000LL;
+        DateTimeValue(nextDay ? days + 1 : days).ToDate(y, m, d);
         std::stringstream ss;
         ss << std::setfill('0') << std::setw(4) << y << "-"
            << std::setw(2) << m << "-" << std::setw(2) << d;
+        if (micros > 0 && !nextDay) ss << "T" << ClockText(micros, ':', ':', "");
         return ss.str();
     }
 
     std::string FormatODSTime(double serial) {
-        int h = 0, m = 0, s = 0;
-        DateTimeValue(serial).ToTime(h, m, s);
+        // 1.5 is PT36H00M00S: the days are hours too.
+        const long long micros = std::llround(std::fabs(serial) * 86400.0 * 1e6);
+        return (serial < 0 && micros > 0 ? "-PT" : "PT") + ClockText(micros, 'H', 'M', "S");
+    }
+
+    // hh<a>mm<b>ss[.ffffff]<end>
+    static std::string ClockText(long long micros, char a, char b, const char* end) {
+        const long long seconds = micros / 1000000, rest = micros % 1000000;
         std::stringstream ss;
-        ss << "PT" << h << "H" << m << "M" << s << "S";
+        ss << std::setfill('0') << std::setw(2) << seconds / 3600 << a << std::setw(2) << seconds % 3600 / 60 << b
+           << std::setw(2) << seconds % 60;
+        if (rest) ss << '.' << std::setw(6) << rest;
+        ss << end;
         return ss.str();
     }
     
@@ -3328,8 +3597,6 @@ private:
         SpreadsheetFormula parsed(text, CellAddress(0, 0));
         if (parsed.Parse() && parsed.IsValid() && parsed.GetAST()) {
             std::string odf = EmitODS(parsed.GetAST());
-            // EmitODS wraps each operation in parentheses; one around the
-            // whole is not needed.
             return odf;
         }
         return text.substr(1);

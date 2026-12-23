@@ -946,6 +946,13 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasSpreadsheetPivotIO.cpp`,
   `core/UltraCanvasSpreadsheetPivotDialog.cpp`.
   See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#pivot-tables`.
+- **UltraCanvasSpreadsheetFormulaValues** (`UltraCanvasSpreadsheetFormulaValues.h`)
+  — what every spreadsheet calculation shares, in formulas and outside them:
+  `FormulaSum` (sums without rounding noise), `FormulaRoundNumber`,
+  `FormulaNumbersEqual`, `FormulaTextNumber` / `FormulaTextDate` (the number or
+  date a text names), `FormulaNumberText`, `CompareFormulaTexts` /
+  `CompareFormulaValues`. `core/UltraCanvasSpreadsheetFormulaValues.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#what-counts-as-what`.
 
 - **UltraCanvasPresentationOdp** (`UltraCanvasPresentationOdp.h`) — OpenDocument
   presentations (`.odp`, `.otp` templates, flat `.fodp`) read into
@@ -1574,6 +1581,14 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
 
+- **UltraCanvasExportPreview** (`UltraCanvasExportPreview.h`) — what a picture
+  will look like in the file it is saved as: written with the image writer on a
+  thread and read back, a square part of it enlarged 1 to 5 times beside a map
+  of the whole on which the part is chosen, and the file's size. The save settings dialog has one.
+  `SetPicture`, `ShowExport`, `GetFileSize`, `SetVisibleAreaCenter`,
+  `CanPreview`, `CreateExportPreview`. See
+  `Docs/UltraCanvas/UltraCanvasExportPreview.md`.
+
 - **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
   line at a width in screen pixels, for a line width field: the width at the
   view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
@@ -1602,6 +1617,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `SetSlotShowsLastPicked` (adaptive: the tool last picked; static: always
   the first). `UltraCanvasToolbar::AddToolGroup` adds one with the toolbar's
   button look. See `Docs/UltraCanvas/UltraCanvasToolGroupButton.md`.
+
+- **UltraCanvasTableFormatBox** (`UltraCanvasTableFormatBox.h`) — the table
+  tools of a word processor in one box, for the table an
+  `UltraCanvasRichTextEdit`'s caret is in: ready-made designs shown as small
+  pictures (`RichTableDesigns`), the header row, the lines of the selected
+  cells, their rows, columns or the whole table (all, outside, inside, none,
+  each side, between rows or columns; style, width, colour) and the cells'
+  background. In a panel or as a popup (`OpenBelow`, `Toggle`, `Close`);
+  `SetEditor`, `Sync`, `onChanged`; each change is one undo step. Core in
+  `core/UltraCanvasTableFormatBox.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasTableFormatBox.md`.
 
 - **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
   size of a new table picked on a grid: the pointer lights rows × columns
@@ -2174,7 +2200,10 @@ passes `FileDialogOptions::SetImageSize`, or `SetDrawingSize` for a drawing,
 which has no pixel size and is drawn sharp at any) comes back through the
 `SaveFileDialog` overload that reports it, never stored. The media viewer's
 Save as (UltraViewer) offers it and draws a drawing again at the size
-chosen.
+chosen. With the picture's pixels (`FileDialogOptions::SetPicturePixels`,
+`PicturePixels` / `DrawingPixels`) those settings show a preview of the file
+(`UltraCanvasExportPreview`); a setting another one leaves without effect
+(`FileSaveSettingSpec::UnusedWhen`) is greyed out.
 
 A dialog's file types come from the format inventory, never an application's
 own list: `AddLoadTypes(opts, label, {categories})` (one Open filter of every

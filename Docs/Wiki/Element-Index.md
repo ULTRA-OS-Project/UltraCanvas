@@ -2,7 +2,7 @@
 
 # Element index
 
-All 218 element classes, A-Z, with their group and header.
+All 220 element classes, A-Z, with their group and header.
 
 | Element | Group | Header | Callbacks |
 |---|---|---|---|
@@ -86,6 +86,7 @@ All 218 element classes, A-Z, with their group and header.
 | [`UltraCanvasEngineWaterfallChart`](Elements/UltraCanvasEngineWaterfallChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/Engine/Charts/UltraCanvasEngineWaterfallChart.h` | 0 own, 6 inherited |
 | [`UltraCanvasEPSElement`](Elements/UltraCanvasEPSElement.md) | [Codes and documents](Groups/Codes-and-documents.md) | `UltraCanvas/Plugins/Vector/EPS/UltraCanvasEPSPlugin.h` | 0 own, 5 inherited |
 | [`UltraCanvasERDiagram`](Elements/UltraCanvasERDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasERDiagram.h` | 9 own, 5 inherited |
+| [`UltraCanvasExportPreview`](Elements/UltraCanvasExportPreview.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasExportPreview.h` | 2 own, 8 inherited |
 | [`UltraCanvasFileDialog`](Elements/UltraCanvasFileDialog.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasModalDialog.h` | 3 own, 4 inherited |
 | [`UltraCanvasFileDragIcon`](Elements/UltraCanvasFileDragIcon.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasFileDragIcon.h` | 5 own, 5 inherited |
 | [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasFileLoader.h` | 15 own, 0 inherited |
@@ -179,7 +180,7 @@ All 218 element classes, A-Z, with their group and header.
 | [`UltraCanvasSpiralChart`](Elements/UltraCanvasSpiralChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/Engine/Charts/UltraCanvasSpiralChart.h` | 1 own, 6 inherited |
 | [`UltraCanvasSplitPane`](Elements/UltraCanvasSplitPane.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasSplitPane.h` | 4 own, 8 inherited |
 | [`UltraCanvasSplitter`](Elements/UltraCanvasSplitter.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasSplitPane.h` | 0 own, 5 inherited |
-| [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasSpreadsheet.h` | 24 own, 8 inherited |
+| [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasSpreadsheet.h` | 26 own, 8 inherited |
 | [`UltraCanvasSpreadsheetPivotPanel`](Elements/UltraCanvasSpreadsheetPivotPanel.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasSpreadsheetPivotPanel.h` | 1 own, 8 inherited |
 | [`UltraCanvasStartPage`](Elements/UltraCanvasStartPage.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasStartPage.h` | 7 own, 8 inherited |
 | [`UltraCanvasStepper`](Elements/UltraCanvasStepper.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasStepper.h` | 2 own, 5 inherited |
@@ -188,12 +189,13 @@ All 218 element classes, A-Z, with their group and header.
 | [`UltraCanvasSunburstChart`](Elements/UltraCanvasSunburstChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasSunburstChart.h` | 6 own, 6 inherited |
 | [`UltraCanvasSWOTDiagram`](Elements/UltraCanvasSWOTDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasSWOTDiagram.h` | 4 own, 6 inherited |
 | [`UltraCanvasTabbedContainer`](Elements/UltraCanvasTabbedContainer.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasTabbedContainer.h` | 11 own, 8 inherited |
+| [`UltraCanvasTableFormatBox`](Elements/UltraCanvasTableFormatBox.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasTableFormatBox.h` | 2 own, 8 inherited |
 | [`UltraCanvasTableSizePicker`](Elements/UltraCanvasTableSizePicker.md) | [Buttons and choices](Groups/Buttons-and-choices.md) | `UltraCanvas/include/UltraCanvasTableSizePicker.h` | 3 own, 5 inherited |
 | [`UltraCanvasTagInput`](Elements/UltraCanvasTagInput.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasChip.h` | 4 own, 5 inherited |
 | [`UltraCanvasTernaryChart`](Elements/UltraCanvasTernaryChart.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/Engine/Charts/UltraCanvasTernaryChart.h` | 3 own, 6 inherited |
 | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasTextArea.h` | 12 own, 5 inherited |
 | [`UltraCanvasTextFormatBar`](Elements/UltraCanvasTextFormatBar.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasTextFormatBar.h` | 4 own, 8 inherited |
-| [`UltraCanvasTextInput`](Elements/UltraCanvasTextInput.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasTextInput.h` | 9 own, 5 inherited |
+| [`UltraCanvasTextInput`](Elements/UltraCanvasTextInput.md) | [Text entry](Groups/Text-entry.md) | `UltraCanvas/include/UltraCanvasTextInput.h` | 10 own, 5 inherited |
 | [`UltraCanvasTheme`](Elements/UltraCanvasTheme.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasTheme.h` | 0 own, 0 inherited |
 | [`UltraCanvasTickerBoard`](Elements/UltraCanvasTickerBoard.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasTickerBoard.h` | 2 own, 5 inherited |
 | [`UltraCanvasTimeClockView`](Elements/UltraCanvasTimeClockView.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasTimePicker.h` | 2 own, 5 inherited |

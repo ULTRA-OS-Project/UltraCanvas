@@ -695,7 +695,6 @@
   "Update contacts the server now.": "업데이트는 지금 서버에 연결합니다.",
   "Update in the toolbar always reports at once. A server that cannot be reached at all is tried again every minute and reported after ten minutes, whatever is set here.": "도구 모음의 업데이트는 항상 즉시 결과를 알려 줍니다. 전혀 연결할 수 없는 서버는 여기 설정과 관계없이 1분마다 다시 시도하며 10분 후에 알립니다.",
   "Update tries again; the account's settings page lets you correct the sign-in.": "업데이트를 누르면 다시 시도하며, 계정 설정 페이지에서 로그인 정보를 수정할 수 있습니다.",
-  "Updating…": "업데이트하는 중…",
   "View source": "소스 보기",
   "Waiting for reply": "답변 대기 중",
   "Waiting to be sent": "보내기 대기 중",

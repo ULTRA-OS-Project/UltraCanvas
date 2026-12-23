@@ -49,6 +49,7 @@
 #include "UltraCanvasSlideEdit.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasTableFormatBox.h"
 #include "UltraCanvasToolGroupButton.h"
 #include "UltraCanvasToolbar.h"
 #include "UltraCanvasWindow.h"
@@ -118,22 +119,24 @@ ExpectedBars DocumentBars() {
     return {{{"Home", "doc-cut doc-copy doc-paste | doc-style doc-font doc-size | doc-bold doc-italic doc-underline doc-strike | "
                       "doc-lists doc-align | doc-paragraph doc-styles"},
              {"Insert", "doc-table doc-picture doc-chart doc-link | doc-pagebreak | doc-footnote doc-toc doc-caption doc-crossref"},
-             {"Layout", "doc-pagesetup | doc-tableprops doc-pictureprops | doc-chart-type doc-chart-title doc-chart-legend "
+             {"Layout", "doc-pagesetup | doc-tableprops doc-table-format doc-pictureprops | doc-chart-type doc-chart-title doc-chart-legend "
                         "doc-chart-delete"},
              {"Review", "doc-comment doc-prevcomment doc-nextcomment doc-comments doc-showcomments | doc-track doc-prevchange "
                         "doc-nextchange doc-accept doc-reject doc-acceptall doc-rejectall"}},
             "| doc-navigator doc-pageview | doc-fitwidth doc-fitpage doc-fitshare doc-share | doc-zoomout doc-zoom doc-zoomin",
-            {{"doc-lists", "doc-bullets doc-numbers doc-outdent doc-indent"},
+            {{"doc-lists", "doc-bullets doc-numbers doc-letters doc-letters-upper doc-roman doc-roman-upper doc-outdent doc-indent"},
              {"doc-align", "doc-left doc-centre doc-right doc-justify"}}};
 }
 
 ExpectedBars SpreadsheetBars() {
     return {{{"Home", "sheet-cut sheet-copy sheet-paste | sheet-bold sheet-italic | sheet-left sheet-centre sheet-right sheet-wrap | "
-                      "sheet-format sheet-currency sheet-percent sheet-moredec sheet-lessdec"},
-             {"Insert", "sheet-chart sheet-chart-type sheet-chart-properties sheet-chart-delete | sheet-pivot"},
-             {"Data", "sheet-sortup sheet-sortdown sheet-filter | sheet-filldown sheet-fillright | sheet-sum | sheet-conditional "
+                      "sheet-format sheet-currency sheet-percent sheet-moredec sheet-lessdec sheet-negative-red"},
+             {"Insert", "sheet-insert-row sheet-insert-column sheet-delete-row sheet-delete-column | sheet-chart sheet-chart-type "
+                        "sheet-chart-properties sheet-chart-delete | sheet-pivot"},
+             {"Data", "sheet-sortup sheet-sortdown sheet-filter | sheet-filldown sheet-fillright | sheet-sum sheet-functions | sheet-conditional "
                       "sheet-validation | sheet-pivot-refresh sheet-pivot-source sheet-pivot-fields sheet-pivot-delete"},
-             {"Review", "sheet-comment sheet-comment-delete | sheet-link sheet-link-open sheet-link-remove"},
+             {"Review", "sheet-comment sheet-comment-delete | sheet-link sheet-link-open sheet-link-remove | sheet-spelling "
+                        "sheet-dictionary"},
              {"Page", "sheet-print-area sheet-print-area-clear | sheet-landscape sheet-fit-width sheet-print-gridlines "
                       "sheet-print-headings"}},
             "| sheet-freeze sheet-unfreeze sheet-gridlines | sheet-zoomout sheet-zoom sheet-zoomin",
@@ -388,44 +391,25 @@ int main() {
                                                                    std::to_string(rows) + " x " + std::to_string(columns) + ")");
         }
         Check(tools.Applies(ToolContext::InTable), "...and applies with the caret in the table Insert made");
-        // The border style: solid on the view's grid; a style chosen there
-        // gives the table lines of the grid's width in it, one undo step.
-        if (const ToolEntry* lineStyle = Entry(*document, "doc-table-borderstyle")) {
-            const bool wired = lineStyle->list.choose && lineStyle->list.selected && lineStyle->list.items;
-            Check(wired && lineStyle->list.items().size() == 4 && lineStyle->list.selected() == 0,
-                  "doc-table-borderstyle: four styles, solid on the view's grid");
-            RichTableProperties own;
-            if (wired) lineStyle->list.choose(3);   // Double
-            Check(wired && lineStyle->list.selected() == 3 && edit->GetTableProperties(own) &&
-                      own.borderStyle == RichBorderStyle::Double && std::fabs(own.borderWidthPt - 0.75f) < 1e-3,
-                  "doc-table-borderstyle: Double chosen reads back, on lines of the grid's width");
-            Check(edit->Undo() && edit->GetTableProperties(own) && own.borderWidthPt < 0.0f,
-                  "doc-table-borderstyle: one undo step");
-        }
-        RoundTrip(*document, "doc-table-border", 1.5);
-        if (const ToolEntry* lineStyle = Entry(*document, "doc-table-borderstyle")) {
-            bool all = lineStyle->list.choose && lineStyle->list.selected;
-            for (int choice : {1, 2, 3, 0}) {
-                if (!all) break;
-                lineStyle->list.choose(choice);
-                all = lineStyle->list.selected() == choice;
-            }
-            RichTableProperties own;
-            Check(all && edit->GetTableProperties(own) && own.borderWidthPt == 1.5f,
-                  "doc-table-borderstyle: dashed, dotted, double and solid chosen read back, the width kept");
-            // Lines of two styles: "-".
-            const int at = edit->GetEditor().GetCaret().blockIndex;
-            auto& blocks = edit->GetEditor().GetDocument()->blocks;
-            if (at >= 0 && at < static_cast<int>(blocks.size()) && !blocks[static_cast<size_t>(at)].tableRows.empty()) {
-                blocks[static_cast<size_t>(at)].tableRows.back().cells.back().borderBottom.style = RichBorderStyle::Dotted;
-                Check(lineStyle->list.selected && lineStyle->list.selected() == -1,
-                      "doc-table-borderstyle: lines of two styles show none");
-                blocks[static_cast<size_t>(at)].tableRows.back().cells.back().borderBottom.style = RichBorderStyle::Solid;
+        // The table made is a grid of thin lines of its own; the table box
+        // is under a button on the Layout bar.
+        RichCellBorderState lines;
+        Check(edit->GetCellBorders(RichTableScope::Table, lines) && lines.drawn == RichTableLines::All() && !lines.widthMixed &&
+                  lines.line == UCRichDocumentEditor::DefaultTableLine(),
+              "doc-table: the table made is a grid of thin lines");
+        if (const ToolEntry* borders = Entry(*document, "doc-table-format")) {
+            auto* button = BarButton(*document, "doc-table-format");
+            Check(button && button->onClick && !button->IsDisabled() && borders->isEnabled && borders->isEnabled(),
+                  "doc-table-format: a button on the Layout bar, on in a table");
+            auto element = borders->panelElement ? borders->panelElement(true) : nullptr;
+            auto* box = dynamic_cast<UltraCanvasTableFormatBox*>(element.get());
+            Check(box && box->GetEditor().get() == edit, "doc-table-format: the panel's element is the table box of this document");
+            if (box) {
+                Check(box->SetHeaderRow(true) && edit->GetEditor().GetBlock(edit->GetEditor().GetCaret().blockIndex).tableRows[0].header,
+                      "doc-table-format: a header row set in it");
+                Check(edit->Undo(), "doc-table-format: one undo step");
             }
         }
-        const bool header = IsOn(*document, "doc-table-header");
-        if (const ToolEntry* toggle = Entry(*document, "doc-table-header")) toggle->execute();
-        Check(IsOn(*document, "doc-table-header") != header, "doc-table-header: its toggle changes the header row");
         Check(!tools.Applies(ToolContext::PictureSelected), "the Picture panel does not apply with no picture selected");
         // A picture the file gives no size of (0: its own pixel size): the
         // Picture panel shows its own size, 64 x 32 px at 96 to the inch,
@@ -566,6 +550,44 @@ int main() {
             Check(category() == NumberFormatCategory::General && !IsOn(*spreadsheet, "sheet-currency"),
                   "sheet-currency clicked on again: B2 back to General");
         }
+        // Negative numbers in red, a number format of its own kind.
+        if (const ToolEntry* red = Entry(*spreadsheet, "sheet-negative-red")) {
+            red->execute();
+            Check(sheet->GetActiveCellNegativeRed() && IsOn(*spreadsheet, "sheet-negative-red"), "sheet-negative-red: on, and pressed");
+            red->execute();
+            Check(!sheet->GetActiveCellNegativeRed(), "...and off again");
+        }
+        if (const ToolEntry* format = Entry(*spreadsheet, "sheet-format")) {
+            NumberFormat code;
+            code.category = NumberFormatCategory::Custom;
+            code.formatCode = "0.0 \"kg\"";
+            code.useFormatCode = true;
+            sheet->SetSelectionNumberFormat(code);
+            Check(format->list.items && format->list.items().size() == 7 && format->list.selected() == 6,
+                  "sheet-format: a format code reads as the custom entry, the last");
+            sheet->SetSelectionNumberFormat(NumberFormat::General());
+        }
+
+        // Rows and columns, SUM and spelling.
+        sheet->SelectCell(1, 1);
+        if (const ToolEntry* insert = Entry(*spreadsheet, "sheet-insert-row")) insert->execute();
+        Check(sheet->GetCellNumber(2, 1) == 42.0, "sheet-insert-row: 42 moves from B2 to B3");
+        if (const ToolEntry* remove = Entry(*spreadsheet, "sheet-delete-row")) remove->execute();
+        Check(sheet->GetCellNumber(1, 1) == 42.0, "sheet-delete-row: and back");
+        sheet->SelectCell(1, 1);
+        if (const ToolEntry* insert = Entry(*spreadsheet, "sheet-insert-column")) insert->execute();
+        Check(sheet->GetCellNumber(1, 2) == 42.0, "sheet-insert-column: 42 moves to C2");
+        if (const ToolEntry* remove = Entry(*spreadsheet, "sheet-delete-column")) remove->execute();
+        Check(sheet->GetCellNumber(1, 1) == 42.0, "sheet-delete-column: and back");
+        sheet->SelectCell(2, 1);
+        if (const ToolEntry* sum = Entry(*spreadsheet, "sheet-sum")) sum->execute();
+        Check(sheet->IsEditing() && sheet->GetEditBuffer() == "=SUM(B2)", "sheet-sum: the cell above is taken, " + sheet->GetEditBuffer());
+        sheet->CancelEditing();
+        const ToolEntry* dictionary = Entry(*spreadsheet, "sheet-dictionary");
+        Check(!IsOn(*spreadsheet, "sheet-spelling") && dictionary && dictionary->isEnabled && !dictionary->isEnabled() &&
+                  dictionary->list.items().empty(),
+              "sheet-spelling: off at first, no dictionary looked for");
+        sheet->SelectCell(1, 1);
         Check(!spreadsheet->GetTools().Applies(ToolContext::ChartSelected), "the Chart panel does not apply with no chart selected");
         Check(!spreadsheet->GetTools().Applies(ToolContext::PivotCell), "the Pivot panel does not apply outside a pivot table");
     } else {

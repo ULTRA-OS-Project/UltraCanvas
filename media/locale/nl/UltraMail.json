@@ -706,7 +706,6 @@
   "Update contacts the server now.": "Bijwerken neemt nu contact op met de server.",
   "Update in the toolbar always reports at once. A server that cannot be reached at all is tried again every minute and reported after ten minutes, whatever is set here.": "Bijwerken in de werkbalk meldt altijd meteen. Een server die helemaal niet bereikbaar is, wordt elke minuut opnieuw geprobeerd en na tien minuten gemeld, wat hier ook is ingesteld.",
   "Update tries again; the account's settings page lets you correct the sign-in.": "Bijwerken probeert opnieuw; op de instellingenpagina van het account kunt u de aanmelding corrigeren.",
-  "Updating…": "Bijwerken…",
   "View source": "Bron bekijken",
   "Waiting for reply": "Wacht op antwoord",
   "Waiting to be sent": "Wacht om te worden verzonden",

@@ -145,6 +145,11 @@ spell.onSpellDictionaryChange = [](const std::string& word) { /* word added/remo
 list and every cached result, then fires `onSpellDictionaryChange` so open
 documents re-queue.
 
+An element that keeps its results by word or by text, as the spreadsheet does
+for its cells, compares `GetDictionaryGeneration()` when it draws: the number
+rises whenever a word may be judged differently - another language, a word
+added, ignored or taken away, a recheck. It takes no lock.
+
 ## Threading model
 
 ```

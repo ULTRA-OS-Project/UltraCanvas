@@ -2,6 +2,7 @@
 // The UltraOffice window: tabs, the Start tab, the per-document panes, the
 // File menu, opening, saving, closing, and the recovery copies.
 //
+// Version: 0.16.0 - the spelling dictionary in use is remembered, and the open spreadsheets' tools show it
 // Version: 0.15.0 - the Start tab: the UltraOffice logo above the name; every text at the theme's size
 //                   (the page measures the tools note itself)
 // Version: 0.14.0 - File > Open recent ends with "More recent files...": the Start tab with all of them shown
@@ -28,7 +29,7 @@
 // Version: 0.3.0 - recovered documents offered on the Start tab, so the window never waits on the question
 // Version: 0.2.0 - autosave every minute and crash recovery
 // Version: 0.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeWindow.h"
 #include "UltraOfficeSettingsDialog.h"
@@ -43,6 +44,7 @@
 #include "UltraCanvasOfficeClipboard.h"   // IsOfficePictureFile
 #include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -146,6 +148,7 @@ UltraOfficeWindow::UltraOfficeWindow() : UltraCanvasWindow(), settings_("UltraOf
 }
 
 UltraOfficeWindow::~UltraOfficeWindow() {
+    UltraCanvasSpellChecker::Instance().onSpellLanguageChange = nullptr;
     if (GetSettingsDialog()) CloseSettingsDialog();   // its controls act on this window
     if (autosaveTimer_)
         if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(autosaveTimer_);
@@ -155,6 +158,14 @@ UltraOfficeWindow::~UltraOfficeWindow() {
 
 void UltraOfficeWindow::Initialize(const std::vector<std::string>& paths) {
     layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    // One checker for every document: its dictionary, picked or detected, is
+    // remembered, and the open spreadsheets' tools show it.
+    UltraCanvasSpellChecker::Instance().onSpellLanguageChange = [this](const std::string& code) {
+        prefs_.SetSpellLanguage(code);
+        settings_.Save();
+        for (auto& doc : documents_)
+            if (doc->host && doc->host->GetKind() == OfficeKind::Spreadsheet) doc->host->ApplySettings();
+    };
     InstallEventFilter("office-shortcuts", [this](const UCEvent& event) { return HandleShortcut(event); },
                        {UCEventType::KeyDown});
     // Files dropped anywhere on the window - the Start tab, the tab strip, a

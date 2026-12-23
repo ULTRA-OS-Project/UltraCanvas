@@ -136,7 +136,6 @@
   "Choose the private key file that signs in at the SSH server.": "יש לבחור את קובץ המפתח הפרטי שמשמש להתחברות לשרת ה-SSH.",
   "Close this tab": "סגירת הלשונית",
   "Collation": "סדר מיון",
-  "Column": "עמודה",
   "Column types": "סוגי עמודות",
   "Column {0} of {1}": "עמודה {0} של {1}",
   "columns only {0} has are left as they are": "עמודות שקיימות רק ב-{0} נשארות כפי שהן",

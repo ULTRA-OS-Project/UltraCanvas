@@ -132,7 +132,6 @@
   "Choose the private key file that signs in at the SSH server.": "वह निजी कुंजी फ़ाइल चुनें जो SSH सर्वर पर साइन इन करती है।",
   "Close this tab": "यह टैब बंद करें",
   "Collation": "कोलेशन",
-  "Column": "कॉलम",
   "Column types": "कॉलम प्रकार",
   "Column {0} of {1}": "{1} का कॉलम {0}",
   "columns only {0} has are left as they are": "जो कॉलम केवल {0} में हैं वे जैसे हैं वैसे छोड़ दिए जाते हैं",

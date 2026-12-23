@@ -1,8 +1,10 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
 // Version: 1.29.0 - the end of a finger's scroll goes to the element first (EndScrollByTouch), then flings it
-// Version: 1.28.3 - a second finger landing ends the first one's press without a click: a pinch that
+// Version: 1.28.4 - a second finger landing ends the first one's press without a click: a pinch that
 //                  began on a button pressed it (EndTouchPressForGesture)
+// Version: 1.28.3 - the export previews still being made are waited for before the image library shuts
+//                  down (UltraCanvasExportPreview::FinishBackgroundWork)
 // Version: 1.28.2 - a hold goes to the element that was pressed, moved with it: the keyboard its press
 //                  raised moves a field at the bottom of a phone's screen away from the finger
 // Version: 1.28.1 - a finger's press starts no hover tooltip: a tap left the element's tooltip up on a
@@ -79,6 +81,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
+#include "UltraCanvasExportPreview.h"
 #include "UltraCanvasSettingsWatcher.h"
 #include "UltraCanvasSettingsFolder.h"
 #include <algorithm>
@@ -183,6 +186,7 @@ namespace UltraCanvas {
         // ShutdownImageSubsysterm): left running into exit, it loaded
         // ImageMagick's coders after libgomp's finaliser and aborted the
         // exit in goacc_register (UCImageRaster::FinishImageMagickWarmUp).
+        UltraCanvasExportPreview::FinishBackgroundWork();   // the same, for a preview
         UCImage::FinishImageMagickWarmUp();
         if (themeHandler != 0) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
         themeHandler = 0;
@@ -1669,6 +1673,7 @@ namespace UltraCanvas {
         StopSettingsWatcher();
         ShutdownNative();
 
+        UltraCanvasExportPreview::FinishBackgroundWork();
         UCImage::ShutdownImageSubsysterm();
         RunAfterMainLoop();
     }

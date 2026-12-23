@@ -297,7 +297,9 @@ a bitmap type's settings, for that save only: the size comes back through the
 `GetImageExportOptions(path, size, options)` writes at it. A drawing (SVG,
 a page of shapes) has no pixel size of its own: `SetDrawingSize` gives the
 size it is drawn at, offers the same row, and the caller draws it again at the
-size chosen. See *Save settings*
+size chosen. With the picture's pixels too (`SetPicturePixels`, made by
+`PicturePixels(image)` or `DrawingPixels(document)`) those settings show a
+preview of the file. See *Save settings*
 in [the file dialog's documentation](../../UltraCanvas/UltraCanvasFileDialog.md#save-settings).
 
 ### A Drawing Saved as a Bitmap

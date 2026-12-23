@@ -1,5 +1,18 @@
 // include/UltraCanvasSpreadsheetFormula.h
 // Formula parser and evaluation engine (OpenFormula compatible)
+// Version: 1.8.0 - references as results: FormulaReference (OFFSET, INDIRECT, INDEX, and the range an
+//                  IF or a CHOOSE picks), ROW and COLUMN, the ':' between two of them
+//                  (A1:OFFSET(A9,-1,0)); a formula evaluated by itself knows its cell; a LET name
+//                  keeps the cells it was given; FillsWholeSheet: =A:A below row 1 is #SPILL!
+// Version: 1.7.0 - TRUE() and FALSE() are read as calls; a number as text by FormulaNumberText;
+//                  FunctionCallArgument::isReference, FunctionDefinition::singleValue and
+//                  forcesArrays; the functions of 1.0 are registered with the others; SUMIF and
+//                  AVERAGEIF depend on all the cells they add; references read in one place
+//                  (ReadReference): whole columns and rows (A:C, 1:3), Sheet1!A1 beside Sheet1.A1; a
+//                  character no formula has is an error, not passed over (=1\2 was 12);
+//                  FunctionCallArgument::named; MarkFunctionDirty
+// Version: 1.6.0 - help while a formula is typed: FormulaNameAtCaret, FormulaCompletionHint,
+//                  CompleteFormulaText, FormulaArgumentHelp, FormulaAggregatesRange
 // Version: 1.5.0 - arrays: FormulaValue::Array, array constants {1,2;3,4}, ranges and element-wise
 //                  arithmetic as arrays, A1# spill references, the @ operator, LET and LAMBDA,
 //                  omitted arguments; the engine spills a dynamic array result (#SPILL! when
@@ -12,7 +25,7 @@
 //                  others): MarkRangeDirty, MarkAllDirty, HasPendingChanges; GetFunctionNames,
 //                  ReadsNamedRanges
 // Version: 1.1.0
-// Last Modified: 2026-10-09
+// Last Modified: 2026-12-22
 // V1.1.0: error literals (#N/A, #DIV/0!, ...) tokenize instead of stalling the
 //   tokenizer on their '#'; a number becomes text as a spreadsheet writes it
 //   (12.5, not 12.500000); FormulaEvaluator::GetCallArguments gives a
@@ -50,7 +63,7 @@ enum class FormulaTokenType {
     Boolean,        // TRUE / FALSE
     Error,          // #VALUE!, #REF!, etc.
     CellRef,        // A1, $B$2, Sheet1.C3
-    RangeRef,       // A1:B10
+    RangeRef,       // A1:B10, whole columns A:C, whole rows 1:3
     NamedRef,       // Named range reference
     Function,       // SUM, AVERAGE, IF, etc.
     Operator,       // +, -, *, /, ^, &, =, <, >, etc.
@@ -63,7 +76,8 @@ enum class FormulaTokenType {
     EndOfFormula,
     LeftBrace,      // { - an array constant {1,2;3,4}: ',' between columns, ';' between rows
     RightBrace,     // }
-    SpillRef        // A1# - the whole array spilled from A1
+    SpillRef,       // A1# - the whole array spilled from A1
+    Unknown         // a character no formula has: the formula is wrong
 };
 
 // ============================================================================
@@ -126,6 +140,11 @@ struct FormulaToken {
 struct FormulaArray;
 struct FormulaLambda;
 
+// A number as text and a text as number, by the rules every formula follows
+// (UltraCanvasSpreadsheetFormulaValues.h, which has the others too).
+std::string FormulaNumberText(double v);
+bool FormulaTextNumber(const std::string& text, double& number);
+
 // One value, or - with `array` set - a block of values (a range read as a
 // value, an array constant {1,2;3,4}, the result of FILTER, SEQUENCE or of
 // arithmetic on ranges), or - with `lambda` set - a LAMBDA not yet called.
@@ -136,6 +155,9 @@ struct FormulaValue {
     CellValueVariant value;
     std::shared_ptr<const FormulaArray> array;
     std::shared_ptr<const FormulaLambda> lambda;
+    // The cells a LET name or a LAMBDA parameter was given, for what asks
+    // where they are: LET(r, A5:A9, ROW(r)). Set on such a name's value only.
+    std::shared_ptr<const CellRange> reference;
 
     FormulaValue() = default;
 
@@ -199,9 +221,9 @@ struct FormulaValue {
     std::string GetText() const {
         if (auto* v = std::get_if<std::string>(&value)) return *v;
         // As a spreadsheet writes a number into text (=A1&"", CONCATENATE):
-        // up to 15 significant digits, no trailing zeros, '.' whatever the
-        // locale - 12.5, not std::to_string's locale-dependent 12.500000.
-        if (auto* n = std::get_if<double>(&value)) return FormatFloatClassic(*n, 15);
+        // up to 15 significant digits, no trailing zeros, the locale's
+        // decimal point - 12.5, not std::to_string's 12.500000.
+        if (auto* n = std::get_if<double>(&value)) return FormulaNumberText(*n);
         if (auto* b = std::get_if<bool>(&value)) return *b ? "TRUE" : "FALSE";
         if (auto* e = std::get_if<CellErrorType>(&value)) return CellErrorToString(*e);
         return "";
@@ -218,7 +240,8 @@ struct FormulaValue {
         return CellErrorType::NoError;
     }
     
-    // Convert to number (with type coercion)
+    // The value as a number, 0 where it is none. A formula that must say
+    // #VALUE! for such a text uses FormulaValueToNumber.
     double ToNumber() const {
         switch (type) {
             case CellValueType::Number:
@@ -230,11 +253,8 @@ struct FormulaValue {
             case CellValueType::Boolean:
                 return GetBoolean() ? 1.0 : 0.0;
             case CellValueType::Text: {
-                // Text that looks like a number counts as one; text that does
-                // not counts as zero, which is what the old catch produced.
                 double parsed = 0.0;
-                TryParseFloat(GetText(), parsed);
-                return parsed;
+                return FormulaTextNumber(GetText(), parsed) ? parsed : 0.0;
             }
             default:
                 return 0.0;
@@ -317,14 +337,22 @@ private:
     FormulaToken ReadNumber();
     FormulaToken ReadString();
     FormulaToken ReadIdentifier();
-    FormulaToken ReadOperator();
-    FormulaToken ReadCellReference(const std::string& prefix = "");
-    FormulaToken ReadQuotedSheetReference();
+    // A reference at the current place, with or without its sheet: A1, $B$2,
+    // A1:B10, A:C, 1:3, A1#, Sheet1.A1, Sheet1!A1, 'My sheet'!A1:B2,
+    // Sheet1.A1:Sheet1.B2. False (and nothing read) when there is none.
+    bool ReadReference(FormulaToken& token);
     // An error literal (#N/A, #DIV/0!, #VALUE!, ...). A '#' that starts none
     // is consumed as #NAME?, so the tokenizer always moves on.
     FormulaToken ReadErrorLiteral();
     
-    bool IsAlpha(char c) const { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_'; }
+    // A letter of any script counts: a name may be "Größe".
+    bool IsAlpha(char c) const {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || static_cast<unsigned char>(c) >= 0x80;
+    }
+    // A no-break space, as pasted from a web page.
+    bool IsNoBreakSpace(size_t i) const {
+        return i + 1 < formula_.size() && formula_[i] == '\xC2' && formula_[i + 1] == '\xA0';
+    }
     bool IsDigit(char c) const { return c >= '0' && c <= '9'; }
     bool IsAlphaNum(char c) const { return IsAlpha(c) || IsDigit(c); }
 };
@@ -418,6 +446,9 @@ private:
     std::unique_ptr<FormulaNode> ParsePower();
     std::unique_ptr<FormulaNode> ParseUnary();
     std::unique_ptr<FormulaNode> ParsePercent();
+    // A1:OFFSET(A9, -1, 0), start:end - the ranges the tokenizer cannot read
+    // as one, because an end of them is calculated or named.
+    std::unique_ptr<FormulaNode> ParseRange();
     std::unique_ptr<FormulaNode> ParsePrimary();
     std::unique_ptr<FormulaNode> ParseFunctionCall(const std::string& name);
     // {1,2;3,4}: constants (a sign allowed), ',' between columns, ';' between rows.
@@ -427,6 +458,38 @@ private:
     bool ParseArguments(std::vector<std::unique_ptr<FormulaNode>>& args);
 
     void Error(const std::string& message);
+};
+
+// ============================================================================
+// REFERENCES AS RESULTS
+// ============================================================================
+
+// What an expression refers to: the cells written (A1:B3), or those a
+// function gives (OFFSET, INDIRECT, INDEX, the branch an IF picks). Mostly one
+// area; OFFSET(A1, {0;1}, 0) and INDIRECT(B1:B3) give one for every element of
+// their array, rows x cols of them, each of which may be an error instead.
+struct FormulaReference {
+    struct Area {
+        CellRange range{CellAddress(-1, -1)};
+        CellErrorType error = CellErrorType::NoError;
+    };
+    int rows = 1;
+    int cols = 1;
+    std::vector<Area> areas;   // none: the expression is `value`, not cells
+    FormulaValue value;
+
+    bool IsReference() const { return !areas.empty(); }
+    bool IsOneArea() const { return areas.size() == 1; }
+    static FormulaReference To(const CellRange& range) {
+        FormulaReference r;
+        r.areas.push_back({range, CellErrorType::NoError});
+        return r;
+    }
+    static FormulaReference NoCells(FormulaValue v) {
+        FormulaReference r;
+        r.value = std::move(v);
+        return r;
+    }
 };
 
 // ============================================================================
@@ -466,13 +529,16 @@ public:
     bool DependsOn(const CellAddress& cell) const;
     bool DependsOnRange(const CellRange& range) const;
 
-    // The functions it calls (NOW, SUM ...), and whether it names a range -
-    // which may cover any cell, so such a formula is recalculated on any change.
+    // The functions it calls (NOW, SUM ...), and whether it names a range or
+    // calculates one (A1:INDEX(A:A, 9)) - which may cover any cell, so such a
+    // formula is recalculated on any change.
     const std::vector<std::string>& GetFunctionNames() const { return functionNames_; }
     bool ReadsNamedRanges() const { return readsNamedRanges_; }
     
     // Get AST (for evaluation)
     const FormulaNode* GetAST() const { return ast_.get(); }
+    // The cell it was written for (ROW() is that cell's row).
+    const CellAddress& GetOwnerCell() const { return ownerCell_; }
     
     // A formula's text is moved by ShiftFormulaReferences (copied or filled)
     // and MoveFormulaReferencesForRowsColumns (rows or columns inserted or
@@ -523,6 +589,14 @@ struct FunctionDefinition {
     // functions in ApplyArrayBehaviour's table. Last, so the brace-initialised
     // definitions keep their order.
     bool elementWise = false;
+    // In a function that takes ranges, the arguments (from 0) that are single
+    // values all the same - the lookup value of VLOOKUP, the criterion of
+    // COUNTIF: an array given for one calls the function once per element
+    // (=COUNTIF(A1:A9, {"a","b"})). None when empty.
+    std::function<bool(size_t)> singleValue;
+    // Calculates its arguments over whole ranges even in a formula read from
+    // a file without dynamic arrays, as SUMPRODUCT does everywhere.
+    bool forcesArrays = false;
 };
 
 // ============================================================================
@@ -557,19 +631,8 @@ public:
     std::vector<std::string> GetSignatureArguments(const std::string& name) const;
     
 private:
-    // Register built-in functions
-    void RegisterMathFunctions();
-    void RegisterStatisticalFunctions();
-    void RegisterLogicalFunctions();
-    void RegisterTextFunctions();
-    void RegisterDateTimeFunctions();
-    void RegisterLookupFunctions();
-    void RegisterInformationFunctions();
-    void RegisterFinancialFunctions();
-    // The Excel-compatible set (UltraCanvasSpreadsheetFormulaFunctions.cpp):
-    // lookups, conditional aggregation, rounding, statistics, character-wise
-    // text functions, dates, IS* and the newer logical functions.
-    void RegisterExcelFunctions();
+    // Every built-in function (UltraCanvasSpreadsheetFormulaFunctions.cpp).
+    void RegisterBuiltInFunctions();
     // Gives every built-in function its argument names (one table, in
     // UltraCanvasSpreadsheetFormulaFunctions.cpp); run after registration.
     void ApplyArgumentNames();
@@ -586,6 +649,29 @@ private:
 bool FindFormulaCallAtCaret(const std::string& formula, size_t caret,
                             std::string& functionName, int& argumentIndex);
 
+// The name being typed at the caret - the "SU" of "=1+SU|" - as byte offsets;
+// false inside text in quotes, behind "$" or ":", and where the letters go on
+// or a "(" follows already. (UltraCanvasSpreadsheetFormulaEntry.cpp)
+bool FormulaNameAtCaret(const std::string& formula, size_t caret, size_t& start, size_t& end);
+
+// The formula with the brackets - and the quotation mark - it still lacks:
+// "=SUM(A1:A3" becomes "=SUM(A1:A3)". Anything else comes back unchanged.
+std::string CompleteFormulaText(const std::string& formula);
+
+// What a formula being typed lacks behind its end, for showing greyed there:
+// " {criteria})" for "=SUMIF(A1:A9," - each argument that cannot be left out
+// in braces, and the closing brackets. `proposed`, when not empty, stands in
+// for the argument at the end, when nothing of it is typed.
+std::string FormulaCompletionHint(const std::string& formula, const FormulaFunctionLibrary& library,
+                                  const std::string& proposed = std::string());
+
+// What an argument is, in the reader's language, by the name the signature
+// gives it: "criteria" is "The condition the cells must meet: ...".
+std::string FormulaArgumentHelp(const std::string& functionName, const std::string& argumentName);
+
+// Does the function make one value of a range of cells (SUM, AVERAGE, MAX, ...)?
+bool FormulaAggregatesRange(const std::string& functionName);
+
 // ============================================================================
 // FORMULA EVALUATOR
 // ============================================================================
@@ -598,7 +684,14 @@ bool FindFormulaCallAtCaret(const std::string& formula, size_t caret,
 struct FunctionCallArgument {
     bool isRange = false;
     size_t index = 0;     // into the value list or the range list
-    CellRange range;      // the range itself, when isRange
+    CellRange range;      // the range itself, when isRange: the cells read
+    // What the formula names, which is more for whole columns and rows: only
+    // the part of A:A down to the last cell in use is read.
+    CellRange named;
+    // Cells of a sheet, not a value written or calculated: SUM adds the text
+    // "5" given to it but passes over the one in a cell. `range` is then
+    // where they are, for a single cell too.
+    bool isReference = false;
 };
 
 class FormulaEvaluator {
@@ -636,9 +729,11 @@ public:
     // gives one - what the engine spills. With `implicitIntersection` (a
     // formula read from a file that has no dynamic arrays) a range where one
     // value is expected gives the cell on the formula's row or column, as
-    // Excel before dynamic arrays and LibreOffice read it.
+    // Excel before dynamic arrays and LibreOffice read it. A fixed array
+    // formula (Ctrl+Shift+Enter) says how many rows and columns it fills:
+    // ROW() there is the row of each of them.
     FormulaValue EvaluateArrayFormula(const SpreadsheetFormula& formula, const CellAddress& at,
-                                      bool implicitIntersection);
+                                      bool implicitIntersection, int fillsRows = 1, int fillsCols = 1);
 
     // The cells spilled from `anchor` (A1#): the anchor and its spill. Not
     // valid when the cell spills nothing (A1# is then #REF!).
@@ -662,7 +757,17 @@ public:
     // The arguments of the function call whose implementation is running,
     // in the order written (empty outside a call).
     const std::vector<FunctionCallArgument>& GetCallArguments() const { return callArguments_; }
+
+    // Whether SUBTOTAL leaves a cell of a referenced range out: one that
+    // holds a SUBTOTAL itself, one in a row a filter hides, or - with
+    // `hiddenToo` (functions 101-111) - in any hidden row.
+    bool IsLeftOutOfSubtotal(const CellAddress& cell, bool hiddenToo) const;
     
+    // Does the expression have as many rows (or columns) as the sheet - A:A,
+    // A:A*2, ROW(A:A)? Only the part in use is read, but a formula giving all
+    // of it has room to spill from the first row alone.
+    bool FillsWholeSheet(const FormulaNode* node, bool rows) const;
+
     // Calls a LAMBDA value with these arguments (the lambda functions use it).
     FormulaValue CallLambda(const FormulaValue& lambda, const std::vector<FormulaValue>& arguments);
 
@@ -670,21 +775,55 @@ private:
     std::vector<FunctionCallArgument> callArguments_;
     FormulaCellResolver resolveFormulaCell_;
 
-    // The cell whose formula is evaluated, for implicit intersection.
+    // The cell whose formula is evaluated, for implicit intersection, ROW()
+    // and INDIRECT("R[-1]C", FALSE); with the size a fixed array formula fills.
     CellAddress formulaCell_{-1, -1};
+    int formulaRows_ = 1;
+    int formulaCols_ = 1;
     bool implicitIntersection_ = false;
-    // Inside an argument of a function that takes ranges and arrays, where a
-    // range stays a range even with implicit intersection.
+    // Inside an argument of a function that calculates over whole ranges
+    // (SUMPRODUCT), where a range stays one even with implicit intersection.
     bool arrayContext_ = false;
+    // The node evaluated next is an argument that takes a range, so a range
+    // it gives - itself, or the branch an IF or a CHOOSE picks - stays one.
+    bool keepRange_ = false;
     // The names LET (and a called LAMBDA) give, innermost last, upper case.
     std::vector<std::pair<std::string, FormulaValue>> localNames_;
 
     FormulaValue EvaluateLiteral(const FormulaNode* node);
     FormulaValue EvaluateCellRef(const FormulaNode* node);
-    FormulaValue EvaluateRangeRef(const FormulaNode* node);
     FormulaValue EvaluateBinaryOp(const FormulaNode* node);
     FormulaValue EvaluateUnaryOp(const FormulaNode* node);
     FormulaValue EvaluateFunction(const FormulaNode* node);
+    // The cells a node refers to, without reading them - or its value, when
+    // it is none: a number, an error, an array calculated.
+    FormulaReference EvaluateReference(const FormulaNode* node);
+    FormulaReference ReferenceOfOffset(const FormulaNode* node);
+    FormulaReference ReferenceOfIndirect(const FormulaNode* node);
+    FormulaReference ReferenceOfIndex(const FormulaNode* node);
+    FormulaReference ReferenceOfRange(const FormulaNode* node);   // left:right
+    // One area for every element of the operands, by `area`, which gives an
+    // error or fills in the cells.
+    using AreaFunction = std::function<CellErrorType(const std::vector<FormulaValue>&, CellRange&)>;
+    static FormulaReference ReferencePerElement(const std::vector<FormulaValue>& operands, const AreaFunction& area);
+    // The cells a text names, as INDIRECT reads it: "B3", "Sheet2!A1:B9",
+    // "A:C", a named range; or R1C1, with the formula's cell for R[-1]C.
+    CellErrorType CellsNamedBy(const std::string& text, bool a1Style, CellRange& range) const;
+    // What is in the cells referred to.
+    FormulaValue ReferenceValue(const FormulaReference& reference, bool keepRange);
+    // Does the node call a function (or ':') that gives cells?
+    bool CalculatesReference(const FormulaNode* node) const;
+    // ROW([reference]) and COLUMN([reference]).
+    FormulaValue EvaluateRowOrColumn(const FormulaNode* node, bool row);
+    // A value for a LET name or a LAMBDA parameter, which remembers its cells.
+    FormulaValue EvaluateForName(const FormulaNode* node);
+    // IF, IFERROR, IFNA, IFS, SWITCH and CHOOSE evaluate only the argument
+    // they give. False when a condition is an array: the function is then
+    // called once per element, like any other. With `reference` the argument
+    // given is not read: the cells it refers to are what is asked for.
+    bool EvaluateChoice(const FormulaNode* node, const std::string& name, bool keepRange, FormulaValue& result,
+                        FormulaReference* reference = nullptr);
+    FormulaValue CallPerElement(const FunctionDefinition& func, std::vector<FormulaValue> operands);
     FormulaValue EvaluateArrayLiteral(const FormulaNode* node);
     FormulaValue EvaluateInvoke(const FormulaNode* node);
     // LET(name1, value1, ..., calculation) and LAMBDA(param..., body), which
@@ -693,7 +832,11 @@ private:
     FormulaValue EvaluateLambda(const FormulaNode* node);
     // A range's cells as a value: an array, or one value for one cell (or the
     // cell where the formula's row or column crosses it, when intersecting).
-    FormulaValue RangeValue(const CellRange& range);
+    FormulaValue RangeValue(const CellRange& range, bool keepRange = false);
+    // The part of whole columns or rows (A:C, 1:3) that is in use on any
+    // sheet, so that A:A and Sheet2.B:B keep the same length; any other range
+    // as it is.
+    CellRange UsedPart(const CellRange& range) const;
     const FormulaValue* FindLocalName(const std::string& name) const;
     // `fn` applied element by element over operands broadcast to one shape:
     // a single row or column stretches over the other's rows or columns;
@@ -772,6 +915,9 @@ public:
     // Rows or columns moved, or a sheet was replaced: the next Recalculate
     // recalculates everything (RecalculateAll).
     void MarkAllDirty() { recalculateAllPending_ = true; changedRanges_.clear(); }
+    // The formulas calling `function` (upper case) are to be calculated again:
+    // SUBTOTAL when rows were hidden or shown.
+    void MarkFunctionDirty(const std::string& function);
     // Something was marked and not recalculated yet.
     bool HasPendingChanges() const { return recalculateAllPending_ || !changedRanges_.empty(); }
     
@@ -829,8 +975,11 @@ private:
 // ============================================================================
 
 inline void FormulaTokenizer::SkipWhitespace() {
-    while (pos_ < formula_.size() && (formula_[pos_] == ' ' || formula_[pos_] == '\t')) {
-        ++pos_;
+    while (pos_ < formula_.size()) {
+        const char c = formula_[pos_];
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') ++pos_;
+        else if (IsNoBreakSpace(pos_)) pos_ += 2;
+        else break;
     }
 }
 
@@ -894,7 +1043,7 @@ inline FormulaToken FormulaTokenizer::ReadIdentifier() {
     int startPos = static_cast<int>(pos_);
     std::string ident;
     
-    while (pos_ < formula_.size() && (IsAlphaNum(Peek()) || Peek() == '$' || Peek() == '.')) {
+    while (pos_ < formula_.size() && (IsAlphaNum(Peek()) || Peek() == '$' || Peek() == '.') && !IsNoBreakSpace(pos_)) {
         ident += Advance();
     }
     
@@ -902,11 +1051,13 @@ inline FormulaToken FormulaTokenizer::ReadIdentifier() {
     std::string upper = ident;
     for (auto& c : upper) c = toupper(c);
     
-    if (upper == "TRUE") {
-        return FormulaToken::Boolean(true, startPos);
-    }
-    if (upper == "FALSE") {
-        return FormulaToken::Boolean(false, startPos);
+    // TRUE and FALSE are constants, and functions when brackets follow.
+    if (upper == "TRUE" || upper == "FALSE") {
+        size_t look = pos_;
+        while (look < formula_.size() && (formula_[look] == ' ' || formula_[look] == '\t')) ++look;
+        if (look >= formula_.size() || formula_[look] != '(') {
+            return FormulaToken::Boolean(upper == "TRUE", startPos);
+        }
     }
     
     // Check for error values
@@ -938,37 +1089,6 @@ inline FormulaToken FormulaTokenizer::ReadIdentifier() {
         }
     }
 
-    // Check if it's a cell reference (starts with letter or $, has digit)
-    bool hasLetter = false, hasDigit = false;
-    for (char c : ident) {
-        if (IsAlpha(c)) hasLetter = true;
-        if (IsDigit(c)) hasDigit = true;
-    }
-
-    if (hasLetter && hasDigit) {
-        // Looks like cell reference - check if followed by :
-        if (pos_ < formula_.size() && formula_[pos_] == ':') {
-            ++pos_;
-            std::string second;
-            while (pos_ < formula_.size() && (IsAlphaNum(Peek()) || Peek() == '$')) {
-                second += Advance();
-            }
-            CellAddress start = CellAddress::FromString(ident);
-            CellAddress end = CellAddress::FromString(second);
-            return FormulaToken::RangeReference(CellRange(start, end), startPos);
-        }
-        
-        CellAddress addr = CellAddress::FromString(ident);
-        if (addr.IsValid()) {
-            FormulaToken ref = FormulaToken::CellReference(addr, startPos);
-            if (Peek() == '#') {   // A1#: the array spilled from A1
-                Advance();
-                ref.type = FormulaTokenType::SpillRef;
-            }
-            return ref;
-        }
-    }
-    
     // Check if followed by ( - then it's a function
     SkipWhitespace();
     if (pos_ < formula_.size() && formula_[pos_] == '(') {
@@ -977,66 +1097,6 @@ inline FormulaToken FormulaTokenizer::ReadIdentifier() {
     
     // Named range or unknown identifier
     return FormulaToken(FormulaTokenType::NamedRef, ident, startPos);
-}
-
-inline FormulaToken FormulaTokenizer::ReadQuotedSheetReference() {
-    // Reads a sheet-qualified reference whose sheet name is single-quoted, e.g.
-    // 'Sheet Name'.B55 or 'Sheet Name'.B4:C40. ODF quotes any sheet name that
-    // contains spaces or special characters; the plain ReadIdentifier path only
-    // handles unquoted, space-free names. We reassemble the textual reference and
-    // let CellAddress/CellRange::FromString interpret it (they already strip the
-    // surrounding quotes and split the sheet from the cell on the '.').
-    int startPos = static_cast<int>(pos_);
-
-    auto readQuotedName = [&]() -> std::string {
-        std::string q;
-        q += Advance();  // opening quote
-        while (pos_ < formula_.size()) {
-            char c = Advance();
-            if (c == '\'') {
-                if (Peek() == '\'') { q += "''"; Advance(); continue; }  // '' escapes a quote
-                q += '\'';
-                break;
-            }
-            q += c;
-        }
-        return q;
-    };
-    auto readCellPart = [&]() -> std::string {
-        std::string p;
-        while (pos_ < formula_.size() && (IsAlphaNum(Peek()) || Peek() == '$')) {
-            p += Advance();
-        }
-        return p;
-    };
-
-    std::string startStr = readQuotedName();       // 'Sheet Name'
-    if (Peek() == '.') startStr += Advance();       // sheet/cell separator
-    startStr += readCellPart();                     // 'Sheet Name'.B4
-
-    if (Peek() == ':') {
-        Advance();  // consume ':'
-        std::string endStr;
-        if (Peek() == '\'') {                       // 'S1'.A1:'S2'.B2
-            endStr = readQuotedName();
-            if (Peek() == '.') endStr += Advance();
-            endStr += readCellPart();
-        } else {
-            if (Peek() == '.') Advance();           // tolerate a bare leading '.'
-            endStr = readCellPart();
-        }
-        CellAddress start = CellAddress::FromString(startStr);
-        CellAddress end = CellAddress::FromString(endStr);
-        if (end.sheetName.empty()) end.sheetName = start.sheetName;
-        return FormulaToken::RangeReference(CellRange(start, end), startPos);
-    }
-
-    FormulaToken ref = FormulaToken::CellReference(CellAddress::FromString(startStr), startPos);
-    if (Peek() == '#') {   // 'Sheet'.A1#
-        Advance();
-        ref.type = FormulaTokenType::SpillRef;
-    }
-    return ref;
 }
 
 inline FormulaToken FormulaTokenizer::ReadErrorLiteral() {
@@ -1081,16 +1141,16 @@ inline std::vector<FormulaToken> FormulaTokenizer::Tokenize() {
         
         char c = Peek();
         int startPos = static_cast<int>(pos_);
+        FormulaToken reference;
         
-        if (IsDigit(c) || (c == '.' && pos_ + 1 < formula_.size() && IsDigit(formula_[pos_ + 1]))) {
+        if (ReadReference(reference)) {
+            tokens.push_back(std::move(reference));
+        }
+        else if (IsDigit(c) || (c == '.' && pos_ + 1 < formula_.size() && IsDigit(formula_[pos_ + 1]))) {
             tokens.push_back(ReadNumber());
         }
         else if (c == '"') {
             tokens.push_back(ReadString());
-        }
-        else if (c == '\'') {
-            // Single-quoted, sheet-qualified reference: 'Sheet Name'.A1
-            tokens.push_back(ReadQuotedSheetReference());
         }
         else if (c == '#') {
             tokens.push_back(ReadErrorLiteral());
@@ -1141,7 +1201,9 @@ inline std::vector<FormulaToken> FormulaTokenizer::Tokenize() {
             tokens.push_back(FormulaToken(FormulaTokenType::Operator, op, startPos));
         }
         else {
-            ++pos_;  // Skip unknown character
+            // Never passed over: =1\2 is a mistake, not 12.
+            tokens.push_back(FormulaToken(FormulaTokenType::Unknown, std::string(1, c), startPos));
+            ++pos_;
         }
         if (pos_ == passStart) ++pos_;
     }
@@ -1258,9 +1320,29 @@ inline void SpreadsheetFormula::CollectDependencies(const FormulaNode* node) {
         case FormulaNodeType::NamedRef:
             readsNamedRanges_ = true;
             break;
-        case FormulaNodeType::FunctionCall:
-            functionNames_.push_back(node->functionName);
+        case FormulaNodeType::BinaryOp:   // the cells between two references
+            if (node->op == ":") readsNamedRanges_ = true;
             break;
+        case FormulaNodeType::FunctionCall: {
+            functionNames_.push_back(node->functionName);
+            // SUMIF(A1:A9, x, B1) adds from B1:B9: the range to add takes the
+            // size of the first, and the formula depends on all of it.
+            std::string name = node->functionName;
+            for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            if ((name == "SUMIF" || name == "AVERAGEIF") && node->children.size() > 2 &&
+                node->children[0] && node->children[2] && node->children[0]->nodeType == FormulaNodeType::RangeRef) {
+                const FormulaNode& target = *node->children[2];
+                const bool range = target.nodeType == FormulaNodeType::RangeRef;
+                if (range || target.nodeType == FormulaNodeType::CellRef) {
+                    CellRange all;
+                    all.start = all.end = range ? target.rangeRef.start : target.cellRef;
+                    all.end.row += node->children[0]->rangeRef.end.row - node->children[0]->rangeRef.start.row;
+                    all.end.col += node->children[0]->rangeRef.end.col - node->children[0]->rangeRef.start.col;
+                    rangeDependencies_.push_back(all);
+                }
+            }
+            break;
+        }
         default:
             break;
     }

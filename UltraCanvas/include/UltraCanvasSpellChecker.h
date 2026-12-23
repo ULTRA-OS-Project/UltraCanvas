@@ -1,9 +1,10 @@
 // include/UltraCanvasSpellChecker.h
 // Cross-platform spell checking service with runtime language switching and menu integration
+// Version: 1.4.0 - GetDictionaryGeneration: an element that keeps results by word or text sees when they are stale
 // Version: 1.3.0 - SpellCheckStyle::FromTheme: the marks from the theme (danger, the accent)
 // Version: 1.2.0 - automatic language detection (DetectLanguage, SpellLanguageDetectionOptions)
 // Version: 1.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -277,6 +278,14 @@ public:
     void RequestRecheck();
     bool IsWordIgnored(const std::string& word) const;
 
+    // Rises whenever a word checked before may be judged differently now:
+    // another language, a word added to or taken from the user dictionary,
+    // ignored, or a recheck asked for. An element that keeps its results
+    // compares it when it draws - it takes no lock, so it never waits for the
+    // worker - and every context's notifier is called when it rises, so each
+    // gets to draw.
+    uint64_t GetDictionaryGeneration() const { return dictionaryGeneration.load(); }
+
     void SetUserDictionaryPath(const std::string& filePath);
     std::string GetUserDictionaryPath() const;
     bool LoadUserDictionary();
@@ -356,6 +365,7 @@ private:
     void SuggestLanguageForResult(const SpellCheckJob& job, SpellCheckResult& result);
     std::vector<std::string> LanguageDetectionCandidates() const;
     std::string ResolveDefaultUserDictionaryPath() const;
+    void RaiseDictionaryGeneration();
 
     mutable std::mutex backendMutex;
     std::unique_ptr<ISpellCheckBackend> backend;
@@ -371,6 +381,7 @@ private:
     SpellLanguageDetectionOptions detectionOptions;
     std::vector<SpellLanguageInfo> cachedLanguages;
     std::atomic<bool> initialized{false};
+    std::atomic<uint64_t> dictionaryGeneration{1};
 
     mutable std::mutex jobMutex;
     std::condition_variable jobSignal;

@@ -37,9 +37,10 @@
 //     pivot.target = CellAddress(0, 0);
 //     RefreshSpreadsheetPivot(pivot, report, [&](const std::string&) { return &data; });
 //
+// Version: 1.1.0 - PivotOutputCell::error: an error in the source is the result
 // Version: 1.0.0 - SpreadsheetPivotTable: row, column, filter and value fields, summaries, show-as, totals,
 //                  sort, item filters, date and number grouping; computed into cells, drilled into
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -157,6 +158,7 @@ struct PivotOutputCell {
     PivotCellKind kind = PivotCellKind::Value;
     bool isNumber = false;
     double number = 0.0;
+    CellErrorType error = CellErrorType::NoError;   // instead of the number: an error in the source
     std::string text;
     bool percent = false;                  // a share, shown as a percentage
     int rowEntry = -1;                     // a value cell: which row and column of the table

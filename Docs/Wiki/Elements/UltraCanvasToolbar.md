@@ -19,7 +19,7 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasToolbarLayout](../../UltraCanvas/UltraCanvasToolbarLayout.md)
 - [UltraCanvasToolGroupButton](../../UltraCanvas/UltraCanvasToolGroupButton.md)
 - [UltraCanvasSidebarNavigation](../../UltraCanvas/UltraCanvasSidebarNavigation.md)
-- [UltraCanvasTableSizePicker](../../UltraCanvas/UltraCanvasTableSizePicker.md)
+- [UltraCanvasTableFormatBox](../../UltraCanvas/UltraCanvasTableFormatBox.md)
 
 ## Creating it
 

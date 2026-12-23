@@ -132,7 +132,6 @@
   "Choose the private key file that signs in at the SSH server.": "Kies het bestand met de privésleutel waarmee bij de SSH-server wordt aangemeld.",
   "Close this tab": "Dit tabblad sluiten",
   "Collation": "Sortering",
-  "Column": "Kolom",
   "Column types": "Kolomtypen",
   "Column {0} of {1}": "Kolom {0} van {1}",
   "columns only {0} has are left as they are": "kolommen die alleen {0} heeft, blijven ongewijzigd",
