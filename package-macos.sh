@@ -792,10 +792,41 @@ check_min_macos() {
 # secure timestamp, or ad hoc and offline with --no-sign.
 sign_code() {
     if $DO_SIGN; then
-        codesign --force --timestamp --options runtime --sign "$IDENTITY" "$@"
+        codesign_timestamped --options runtime "$@"
     else
         codesign --force --timestamp=none --options runtime --sign - "$@"
     fi
+}
+
+# codesign_timestamped [codesign options] PATH... - sign with the Developer ID
+# and a secure timestamp, with retries. Every such signature asks Apple's
+# timestamp server, and a release asks it well over a hundred times: 0.9.738
+# was lost on 2026-12-22 to a single "The timestamp service is not available."
+# in the middle of the suite, its build and tests green on every platform.
+# Only an answer about the timestamp is tried again, SIGN_ATTEMPTS times
+# (default 8) with the pauses of retry_stapler, about six minutes in all; a
+# signature that fails for another reason (the certificate, a stray file in
+# a bundle) ends the run at once, as before. codesign names the file before
+# its message ("<path>: <message>"), so the path is cut off before looking.
+codesign_timestamped() {
+    local attempts="${SIGN_ATTEMPTS:-8}" attempt wait output status
+    for attempt in $(seq 1 "$attempts"); do
+        status=0
+        output=$(codesign --force --timestamp --sign "$IDENTITY" "$@" 2>&1) || status=$?
+        if [ -n "$output" ]; then printf '%s\n' "$output"; fi
+        if [ "$status" -eq 0 ]; then return 0; fi
+        if ! printf '%s\n' "$output" | sed 's/^.*: //' | grep -i "timestamp" > /dev/null; then
+            return "$status"
+        fi
+        if [ "$attempt" -lt "$attempts" ]; then
+            wait=$((20 + (attempt - 1) * 15))
+            if [ "$wait" -gt 60 ]; then wait=60; fi
+            echo "  No timestamp from Apple (attempt $attempt of $attempts); signing again in $wait s"
+            sleep "$wait"
+        fi
+    done
+    echo "  ERROR: Apple's timestamp service gave no timestamp in $attempts attempts"
+    return "$status"
 }
 
 codesign_bundle() {
@@ -2131,7 +2162,7 @@ README
     # unsigned build's image stays unsigned.
     if $DO_SIGN; then
         echo "  Signing DMG..."
-        codesign --force --timestamp --sign "$IDENTITY" "$out_dir/$dmg_name"
+        codesign_timestamped "$out_dir/$dmg_name"
         codesign --verify --verbose=2 "$out_dir/$dmg_name"
     fi
     if $NOTARIZE; then
