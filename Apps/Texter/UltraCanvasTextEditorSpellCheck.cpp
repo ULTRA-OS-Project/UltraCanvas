@@ -1,5 +1,6 @@
 // Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp
 // Spell checking and the editor context menu for UltraTexter
+// Version: 1.8.0 - Replacement List... in the Spelling menu
 // Version: 1.7.0 - Correct Spelling as You Type and Spelling Suggestions (F7) in the Spelling menu
 // Version: 1.6.0 - comments, a picture's alt text, captions, paragraphs, styles and a table's
 //                  properties in the framework's document dialogs (UltraCanvasRichTextEditDialogs.h),

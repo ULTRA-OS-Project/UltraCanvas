@@ -185,11 +185,23 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   padding, the cells' vertical alignment), *Borders* (the table box, below),
   *Picture* (alt text, wrapping,
   position, size) and the selected chart's type, title, legend and *Delete
-  chart*. *Review*:
+  chart*. *Review*: *Check spelling*;
   a new comment, the previous and next comment, *All comments* (go to, edit,
   resolve or reopen, delete), show or hide comments (and their pane); track
   changes, the previous and next change, accept, reject, accept all, reject
   all.
+
+  **Spelling.** *Check spelling* (off until you switch it on, then remembered)
+  underlines the misspelled words. A right-click on one, or F7 at or after it,
+  has the corrections, the closest first - arrow keys and Enter choose one - and
+  *Add to Dictionary*, *Ignore* and *Add to Replacement List...*. *Spelling* in
+  the same menu has the dictionary (also a list in the *Review* panel), *Detect
+  Language Automatically*, *Correct Spelling as You Type*, which replaces a word
+  once it is typed when there is no doubt what was meant, and *Replacement
+  List...* for pairs of your own: `mfg` becomes *Mit freundlichen Grüßen*. The
+  dictionary, the correcting and the list are shared with the spreadsheets, the
+  switch is not. The words of a table's cells are not checked
+  ([Spell checking](../UltraCanvas/UltraCanvasRichTextEdit.md#spell-checking)).
 
   **A table** is inserted as a grid of thin lines, as wide as the text. The
   lines between its columns are dragged with the mouse to change the widths,
@@ -287,7 +299,7 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   *Check spelling* underlines the misspelled words of the cells, corrections on
   a right-click or with F7 (arrow keys and Enter choose one), and the list
   beside it has the dictionary; *Spelling* in a cell's menu has *Correct
-  Spelling as You Type*
+  Spelling as You Type* and the *Replacement List...*
   ([Spell checking](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#spell-checking)).
   *Page*: set and clear the print area, landscape, fit to width, gridlines,
   headings.
@@ -562,7 +574,7 @@ folder (`UltraCanvasAppSettings`), read and written through the model in
 | `documentNavigator`, `documentNavigatorWidth` | shown or not; its width in pixels |
 | `documentFit`, `documentWidthShare` | `pageWidth`, `wholePage`, `widthShare` or `actual`; 0.1 to 1 |
 | `sheetGridlines` | shown or not |
-| `sheetSpellCheck`, `spellLanguage`, `spellDetectLanguage`, `spellAutoCorrect` | whether the cells' spelling is checked (off); the dictionary, as `de_DE` (empty: the desktop's language); whether the language is detected from the text (on); whether a misspelled word is corrected once it has been entered (off). Set by *Review*'s tools, not in the settings window |
+| `sheetSpellCheck`, `documentSpellCheck`, `spellLanguage`, `spellDetectLanguage`, `spellAutoCorrect` | whether the cells' spelling is checked (off); the documents' (off); the dictionary, as `de_DE` (empty: the desktop's language); whether the language is detected from the text (on); whether a misspelled word is corrected once it has been entered (off). Set by *Review*'s tools and the *Spelling* menu, not in the settings window |
 | `slideSize`, `showOnSecondScreen`, `presenterView` | `16:9` or `4:3`; on or off; on or off |
 | `toolLayout`, `toolRail` | `panels` (the default) or `toolbar`; the icon rail chosen or not |
 | `documentPanels`, `spreadsheetPanels`, `presentationPanels` | a kind's panels: their order, the open ones and the rail, as `UltraCanvasToolPanelStack::SaveState` writes them (`order=style,font,paragraph,clipboard,...;open=font,paragraph;rail=0`); empty: the defaults; not reset by *Restore defaults* |

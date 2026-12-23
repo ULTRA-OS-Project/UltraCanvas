@@ -32,18 +32,13 @@ std::vector<SpellLanguageInfo> SpellLanguages() {
 
 } // namespace
 
-bool StartSpelling(const OfficeSettings& settings) {
-    // Read before the checker starts: it starts in the desktop's language,
-    // which is then remembered as the one in use.
-    const std::string language = settings.GetSpellLanguage();
+void PrepareSpelling(const OfficeSettings& settings) {
     UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
     SpellLanguageDetectionOptions detection = service.GetLanguageDetectionOptions();
     detection.enabled = settings.GetSpellDetectLanguage();
     service.SetLanguageDetectionOptions(detection);
     service.SetAutoCorrectEnabled(settings.GetSpellAutoCorrect());
-    if (!service.MakeReady()) return false;
-    if (!language.empty()) service.SetLanguage(language);
-    return true;
+    service.SetPreferredLanguage(settings.GetSpellLanguage());
 }
 
 void RememberSpelling(OfficeSettings& settings) {
@@ -52,12 +47,14 @@ void RememberSpelling(OfficeSettings& settings) {
     settings.SetSpellAutoCorrect(service.GetAutoCorrectOptions().enabled);
 }
 
-void AddSpellingTools(ToolWriter& writer, const std::string& prefix, ToolPanel panel, bool labelOnBar,
-                      std::function<bool()> isChecking, std::function<void(bool on)> check,
-                      std::function<void()> focus) {
-    writer.Toggle(prefix + "-spelling", "office/spelling.svg", Tr("Check spelling"), Tr("Check spelling"), panel,
-                  [isChecking, check]() { check(!isChecking()); }, isChecking).labelOnBar = labelOnBar;
+ToolEntry& AddSpellingSwitch(ToolWriter& writer, const std::string& prefix, ToolPanel panel,
+                             std::function<bool()> isChecking, std::function<void(bool on)> check) {
+    return writer.Toggle(prefix + "-spelling", "office/spelling.svg", Tr("Check spelling"), Tr("Check spelling"), panel,
+                         [isChecking, check]() { check(!isChecking()); }, isChecking);
+}
 
+ToolEntry& AddDictionaryList(ToolWriter& writer, const std::string& prefix, ToolPanel panel,
+                             std::function<bool()> isChecking, std::function<void()> focus) {
     ToolEntry& dictionary = writer.List(prefix + "-dictionary", Tr("Dictionary"), Tr("Dictionary"), panel);
     dictionary.list.placeholder = Tr("Dictionary");
     dictionary.list.items = [isChecking]() {
@@ -81,6 +78,7 @@ void AddSpellingTools(ToolWriter& writer, const std::string& prefix, ToolPanel p
         return -1;
     };
     dictionary.isEnabled = isChecking;
+    return dictionary;
 }
 
 } // namespace UltraOffice

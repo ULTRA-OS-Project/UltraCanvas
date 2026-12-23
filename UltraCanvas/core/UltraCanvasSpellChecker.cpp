@@ -917,8 +917,7 @@ bool UltraCanvasSpellChecker::Initialize() {
     initialized.store(true);
     StartWorker();
 
-    const std::string preferred = DetectPreferredLanguage();
-    if (!preferred.empty()) SetLanguage(preferred);
+    if (!StartInPreferredLanguage()) SetLanguage(DetectPreferredLanguage());
 
     // The one line that tells a bug report whether checking can work at all:
     // which backend answered, how many dictionaries it found, and which one is
@@ -971,6 +970,21 @@ void UltraCanvasSpellChecker::SetBackend(std::unique_ptr<ISpellCheckBackend> new
     }
     initialized.store(true);
     StartWorker();
+    StartInPreferredLanguage();
+}
+
+bool UltraCanvasSpellChecker::StartInPreferredLanguage() {
+    std::string preferred;
+    {
+        std::lock_guard<std::mutex> lock(stateMutex);
+        preferred = preferredLanguage;
+    }
+    return !preferred.empty() && SetLanguage(preferred);
+}
+
+void UltraCanvasSpellChecker::SetPreferredLanguage(const std::string& languageCode) {
+    std::lock_guard<std::mutex> lock(stateMutex);
+    preferredLanguage = languageCode;
 }
 
 std::string UltraCanvasSpellChecker::GetBackendName() const {
@@ -2163,10 +2177,17 @@ void UltraCanvasSpellChecker::WorkerLoop() {
             result.errors.begin(), result.errors.end(), [](const SpellError& error) {
                 return error.kind == SpellErrorKind::Misspelled;
             }));
+        // What the replacement list put in the text ("Mit freundlichen Grüßen"
+        // in an English letter) does not make it one in another language.
+        const int fromTheList = static_cast<int>(std::count_if(
+            result.errors.begin(), result.errors.end(), [this](const SpellError& error) {
+                return error.kind == SpellErrorKind::Misspelled && IsInReplacement(error.word);
+            }));
         {
             std::lock_guard<std::mutex> lock(jobMutex);
             if (latestJobPerContext.count(job.contextId) != 0) {
-                checkTallies[job.contextId] = {result.checkedWordCount, result.misspelledCount};
+                checkTallies[job.contextId] = {result.checkedWordCount - fromTheList,
+                                               result.misspelledCount - fromTheList};
             }
         }
         SuggestLanguageForResult(job, result);

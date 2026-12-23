@@ -1533,6 +1533,25 @@ editor->onContextMenu = [this](const UCEvent& event) {
 This is the same contract `UltraCanvasTextArea` offers, and UltraTexter uses it
 so a right-click in a `.docx` tab gives one menu rather than two.
 
+The spelling entries of such a menu, and a toolbar button for it, are ready made;
+UltraOffice's documents are built from them:
+
+```cpp
+std::vector<MenuItemData> items = editor->BuildSpellSuggestionItems(at);   // element-local; empty off a misspelled word
+items.push_back(MenuItemData::Submenu("Spelling", [editor = editor]() { return editor->BuildSpellingMenuItems(); }));
+
+editor->RequestSpellCheck(true);                // as a person's click: says so when there is no dictionary
+editor->onSpellCheckChange = [](bool on) {
+    // `on` for the settings, and what else the menu may have switched:
+    const UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+    const bool detects = service.GetLanguageDetectionOptions().enabled;
+    const bool corrects = service.GetAutoCorrectOptions().enabled;
+};
+```
+
+Another dictionary, a word added or ignored anywhere: the document is checked
+again by itself.
+
 **By keyboard.** F7 opens that menu - the host's as well - at the misspelled word
 the caret is in or behind, else at the last one before the caret, else at the
 first one after it, with the first suggestion highlighted: arrow keys, Enter,
@@ -1549,6 +1568,8 @@ UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(true);
 editor->SetAutoCorrectEnabled(false);        // but not in this editor
 ```
 
+The user's own [replacement list](UltraCanvasSpellChecker.md#the-replacement-list)
+(`mfg`: *Mit freundlichen Grüßen*) works under the same switch.
 The word keeps its formatting; code, formulas, fields and table cells are left
 as typed. Each correction is an undo step of its own, and a word whose
 correction was undone is not corrected again. The editing core's call is

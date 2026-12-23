@@ -1298,10 +1298,11 @@ its dictionaries, the words added to them, and the detection of the language a
 text is written in. Formulas, numbers and dates are not checked. It returns
 false, and stays off, when no dictionary is installed.
 
-A right-click on an underlined word has the corrections first, then *Add to
-Dictionary* and *Ignore*; `BuildSpellingMenuItems()` returns the switch, the
-dictionaries, the detection, *Correct Spelling as You Type* and *Recheck
-Document* for a menu of the application's.
+A right-click on an underlined word has the corrections first, the closest at the
+top, then *Add to Dictionary*, *Ignore* and *Add to Replacement List...*;
+`BuildSpellingMenuItems()` returns the switch, the dictionaries, the detection,
+*Correct Spelling as You Type*, *Replacement List...* and *Recheck Document* for a
+menu of the application's.
 
 **F7** opens that menu without the mouse, its first correction highlighted: arrow
 keys, Enter, Escape. While a text is typed the word is the one the caret is in
@@ -1315,7 +1316,9 @@ With `UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(true)` a
 misspelled word is **corrected once it has been entered** - at the space or
 punctuation after it, the last one when the entry ends - when there is no doubt
 what was meant
-([which ones](UltraCanvasSpellChecker.md#correcting-words-as-they-are-typed)).
+([which ones](UltraCanvasSpellChecker.md#correcting-words-as-they-are-typed)), and
+one of the user's own [replacement list](UltraCanvasSpellChecker.md#the-replacement-list)
+is replaced (`mfg`: *Mit freundlichen Grüßen*).
 Formulas, and cells with a validation rule, are left as entered. Undo brings the
 word back as typed, and it is then left alone; `SetAutoCorrectEnabled(false)` on
 the grid switches it off for that grid.

@@ -1187,6 +1187,10 @@ int main() {
         { "blorfquaz", { "blockade" } },
     };
     {
+        service.SetPreferredLanguage("de_DE");
+        service.SetBackend(std::make_unique<FakeSpellBackend>(std::vector<std::string>{ "en-US", "de-DE" }, ""));
+        TEST("The checker starts in the language a program remembered", service.GetLanguage() == "de-DE");
+        service.SetPreferredLanguage("");
         service.SetBackend(std::make_unique<SuggestingSpellBackend>(
             std::set<std::string>{ "the", "and", "correct" }, hunspellAnswers));
         service.SetMode(SpellCheckMode::AsYouType);
@@ -1459,6 +1463,11 @@ int main() {
 
         service.QueueCheckText(9201, "dies sind lauter andere Worte teh", SpellCheckOptions());
         TEST("In a text of another language too", type("dies sind lauter andere Worte teh mfg ") == greeting);
+        service.QueueCheckText(9201, "the " + greeting + ", " + greeting + " teh", SpellCheckOptions());
+        for (int attempt = 0; attempt < 300 && service.HasPendingWork(); ++attempt)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));   // the check in hand
+        TEST("Which the words of a replacement do not make it", type("the " + greeting + ", " + greeting + " teh ") == "the");
         SpellCheckOptions code;
         code.shouldSkipRange = [](size_t, size_t) { return true; };
         TEST("Not in code", type("mfg ", code).empty());

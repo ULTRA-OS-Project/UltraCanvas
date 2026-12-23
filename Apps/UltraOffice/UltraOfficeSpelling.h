@@ -18,21 +18,23 @@
 
 namespace UltraOffice {
 
-// Starts the checker with the dictionary, the automatic detection and the
-// correcting of the settings. False when this system has no dictionary.
-// Starting it tells its language, on which the window brings every tab into
-// step: a host keeps out of its own way while this runs.
-bool StartSpelling(const OfficeSettings& settings);
+// The dictionary, the automatic detection and the correcting of the settings,
+// for the checker to start with. It is not started, and no dictionary looked
+// for: said while spelling is off too, so that whatever turns it on - the
+// tool, a menu - finds them.
+void PrepareSpelling(const OfficeSettings& settings);
 
 // Automatic detection and correcting as the checker has them now, into the
 // settings; the caller saves them. (The dictionary is the window's to keep.)
 void RememberSpelling(OfficeSettings& settings);
 
-// "Check spelling" (`prefix`-spelling) and the list of dictionaries
-// (`prefix`-dictionary), which is filled while the spelling is checked: until
-// then no dictionary is looked for.
-void AddSpellingTools(ToolWriter& writer, const std::string& prefix, ToolPanel panel, bool labelOnBar,
-                      std::function<bool()> isChecking, std::function<void(bool on)> check,
-                      std::function<void()> focus);
+// "Check spelling" (`prefix`-spelling).
+ToolEntry& AddSpellingSwitch(ToolWriter& writer, const std::string& prefix, ToolPanel panel,
+                             std::function<bool()> isChecking, std::function<void(bool on)> check);
+
+// The list of dictionaries (`prefix`-dictionary), filled while the spelling is
+// checked: until then no dictionary is looked for.
+ToolEntry& AddDictionaryList(ToolWriter& writer, const std::string& prefix, ToolPanel panel,
+                             std::function<bool()> isChecking, std::function<void()> focus);
 
 } // namespace UltraOffice

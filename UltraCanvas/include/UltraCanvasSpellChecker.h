@@ -293,6 +293,12 @@ public:
     // dictionary.
     std::string DetectPreferredLanguage() const;
 
+    // The language to start in where there is a dictionary for it, in place of
+    // the desktop's: the one a program remembered. Said before the service
+    // starts, which nothing here does - a program can say it with its spelling
+    // turned off, and whatever turns it on later starts in it.
+    void SetPreferredLanguage(const std::string& languageCode);
+
     // Maps a language code onto the way the active backend spells it, so a code
     // out of a settings file ("en_US") still selects the enumerated dictionary
     // ("en-US"). Returns the input unchanged when nothing in the list matches.
@@ -555,6 +561,8 @@ private:
     bool IsWordAcceptable(const std::string& word) const;
     // The backend's suggestions in its own order.
     std::vector<std::string> LookUpSuggestions(const std::string& word, int maxCount) const;
+    // SetPreferredLanguage's, if one was said and its dictionary is there.
+    bool StartInPreferredLanguage();
     // GetAutoCorrection without the replacement list.
     std::string LookUpCorrection(const std::string& word) const;
     // The word of the replacement list the character in front of the caret has completed.
@@ -591,6 +599,7 @@ private:
     SpellAutoCorrectOptions autoCorrectOptions;
     SpellSuggestionShortcut suggestionShortcut;
     std::vector<SpellLanguageInfo> cachedLanguages;
+    std::string preferredLanguage;
     std::atomic<bool> initialized{false};
     std::atomic<uint64_t> dictionaryGeneration{1};
 

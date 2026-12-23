@@ -12,8 +12,9 @@ and the element drains the finished result while it draws.
 
 **Header:** `UltraCanvasSpellChecker.h`
 **Implementation:** `UltraCanvasSpellChecker.cpp`
+**Its windows:** `UltraCanvasSpellCheckDialogs.h` (the replacement list; "no dictionary")
 **Backend interface:** `ISpellCheckBackend.h`
-**Version:** 1.5.0 - words corrected as they are typed; a key that opens the suggestions
+**Version:** 1.6.0 - suggestions closest first; the user's own replacement list; a Spelling menu for an element
 **Last Modified:** 2026-12-23
 **Author:** UltraCanvas Framework
 
@@ -82,6 +83,7 @@ Tools
 └── Spell Check
     ├── ☑ Enable Spell Check
     ├── ☐ Correct Spelling as You Type
+    ├── Replacement List...
     ├── ─────────────────────
     ├── ○ Deutsch (Germany)          ← only dictionaries actually installed
     ├── ● English (United States)
@@ -117,6 +119,29 @@ std::vector<MenuItemData> ownLanguages = UltraCanvasSpellChecker::BuildLanguageM
     true, [this](const std::string& code) { OnDictionaryPicked(code); });
 ```
 
+### Spelling menu of one element
+
+`BuildSpellCheckMenu()` switches the service, for the whole application. The
+menu of one element, or of one document, that has a switch of its own is
+`BuildSpellingMenuItems()`: *Check spelling*, *Correct Spelling as You Type*,
+*Replacement List...*, *Dictionary* (picking one turns checking on), *Detect
+Language Automatically* and *Recheck Document*, in the user's language.
+`UltraCanvasSpreadsheet` and `UltraCanvasRichTextEdit` return it, filled in, as
+their own `BuildSpellingMenuItems()`; for another element:
+
+<!-- doc-check: struct Note { bool checked = false; void Check(bool on); void CheckAgain(); }; std::shared_ptr<Note> note; -->
+```cpp
+SpellingMenuTarget target;
+target.isChecking = note->checked;
+target.check = [note = note](bool on) { note->Check(on); };
+target.onSettingsChange = [note = note]() { note->CheckAgain(); };   // correcting or detection was switched
+std::vector<MenuItemData> spelling = UltraCanvasSpellChecker::BuildSpellingMenuItems(target);
+```
+
+`MakeReady()` starts the service with checking as you type on, and returns false
+when there is no dictionary; `ShowSpellCheckUnavailable(window)`
+(`UltraCanvasSpellCheckDialogs.h`) tells the user so.
+
 ### Settings and style
 
 ```cpp
@@ -141,6 +166,7 @@ spell.onSpellLanguageChange   = [](const std::string& code) { /* new dictionary 
 spell.onSpellModeChange       = [](SpellCheckMode mode)     { /* enabled/disabled */ };
 spell.onSpellDictionaryChange = [](const std::string& word) { /* word added/removed */ };
 spell.onSpellAutoCorrectChange = [](bool on)                { /* correcting switched on/off */ };
+spell.onSpellReplacementsChange = []()                      { /* the replacement list changed */ };
 ```
 
 `RequestRecheck()` (what the menu's "Recheck Document" calls) clears the ignore
@@ -151,6 +177,23 @@ An element that keeps its results by word or by text, as the spreadsheet does
 for its cells, compares `GetDictionaryGeneration()` when it draws: the number
 rises whenever a word may be judged differently - another language, a word
 added, ignored or taken away, a recheck. It takes no lock.
+
+## The order of the suggestions
+
+`GetSuggestions()`, and with it every menu, lists the closest word first, so the
+one that was meant is usually the one Enter takes: `wich` offers *which*,
+*winch*, *witch* - the dictionary's own order starts with *wite*. For a word with
+a capital the suggestions for the ordinary word are looked up as well (`Teh`:
+*The*).
+
+`SpellCheckText::SortByCloseness(typed, suggestions)` does the sorting, for a
+list from elsewhere too. It weighs the slips as `CorrectionDistance()` does -
+[the numbers](#correcting-words-as-they-are-typed) - and where that is the same
+for several puts the likelier one first: a letter left out, above all a silent
+*h*, then one vowel typed for another. Two words for one come behind the rest,
+and what is still equal keeps the dictionary's order. On 10 400 known English
+misspellings the word meant is the first one for 95 of 100 (90 in the
+dictionary's order), and for 93 of 100 short, common ones (76).
 
 ## Correcting words as they are typed
 
@@ -213,12 +256,56 @@ after it brings back the word as typed, and that word is not corrected again
 until the program ends (`RejectAutoCorrection`, `ClearRejectedAutoCorrections`).
 It stays marked until it is ignored or added to the dictionary.
 
+### The replacement list
+
+Pairs of the user's own, for the same mechanism: `mfg` becomes *Mit freundlichen
+Grüßen* at the space after it. They work wherever words are corrected as they are
+typed, under the same switch, and before anything the dictionary says.
+
+*Replacement List...* in the spelling menus opens the window they are kept in,
+and *Add to Replacement List...* below the suggestions of a misspelled word opens
+it with that word filled in. An application with a menu of its own takes
+`BuildReplacementListMenuItem()`, or opens the window:
+
+<!-- doc-check: UltraCanvasWindowBase* window; -->
+```cpp
+#include "UltraCanvasSpellCheckDialogs.h"
+
+ShowSpellReplacementsDialog(window);                       // the list
+ShowSpellReplacementsDialog(window, "wich", "which");      // with a pair to add filled in
+
+UltraCanvasSpellChecker::Instance().SetReplacement("mfg", "Mit freundlichen Grüßen");
+std::string text = UltraCanvasSpellChecker::Instance().GetReplacement("mfg");
+UltraCanvasSpellChecker::Instance().RemoveReplacement("mfg");
+```
+
+- What is typed is one word without white space; it may hold digits and signs
+  (`co2`, `(c)`). The replacement is one line of any text.
+- A pair in lower case also answers a capital at the start of a sentence, which
+  the replacement then gets: `btw` / *by the way* turns `Btw` into *By the way*.
+  `MFG` is another word. A pair with capitals of its own (`USt`) is matched as it
+  is written.
+- It applies in a text of another language than the dictionary's too, but not
+  where the check is told to skip (`shouldSkipRange`: code), nor in the middle of
+  something longer (`info@mfg`).
+- A replacement that ends in its own word (`gmbh` / *Muster gmbh*) is made once,
+  not again at the next comma, and the words of a replacement are never
+  "corrected" by the dictionary.
+- Undo gives back what was typed, which is then left alone until the program ends
+  or the pair is changed.
+
+One list serves every application of the user's: `ReplacementList.txt` beside
+the user dictionary, a pair a line with a tab between, saved at each change and
+read again before it, so two open applications do not undo each other's changes.
+`SetReplacementListPath()` gives an application a list of its own.
+
 ### In an element of your own
 
 The dictionary takes a while to work out its suggestions, so the word is looked
 up on the worker thread, ahead of any check, and the answer comes back while the
 user types on. Call `QueueAutoCorrection()` after each typed character; it finds
-out itself whether that character ended a word:
+out itself whether that character ended a word (`FindWordToCorrect()`), and
+answers for the replacement list as well:
 
 <!-- doc-check: struct NoteField : std::enable_shared_from_this<NoteField> { uint64_t spellContext = 1; std::string text; SpellCheckOptions options; void ReplaceRange(size_t startByte, size_t byteLength, const std::string& with); void AfterTyping(size_t caretByte); }; -->
 ```cpp
@@ -363,7 +450,9 @@ options.shouldSkipRange = [snapshot](size_t startByte, size_t byteLength) -> boo
 | `SpellAutoCorrectOptions` | Correcting as you type: `enabled` (off by default), `minimumWordLength` (3), `maximumDistance` (1.0) |
 | `SpellAutoCorrection` | What `QueueAutoCorrection()` hands back: `contextId`, `text`, `error` (the word as typed), `correction` |
 | `SpellSuggestionShortcut` | The key that opens the suggestions: `key` (F7), `ctrl`, `shift`, `alt`, `meta`; `Matches(event)`, `ToText()` |
+| `SpellReplacement` | A pair of the replacement list: `typed`, `replacement` |
 | `SpellMenuOptions` | Labels and section toggles for `BuildSpellCheckMenu()` |
+| `SpellingMenuTarget` | What `BuildSpellingMenuItems()` is about: `isChecking`, `check(on)`, `onSettingsChange()` |
 | `SpellLanguageInfo` | Dictionary descriptor: `code`, `displayName`, `nativeName`, `isAvailable` |
 | `SpellCheckText::WordSpan` | Tokenizer output: byte/char/line/column position of one candidate word |
 
@@ -387,6 +476,7 @@ Defaults in `SpellCheckOptions`, all individually switchable:
 ```cpp
 static UltraCanvasSpellChecker& Instance();
 bool Initialize();
+bool MakeReady();                 // Initialize, a dictionary found, checking as typed on
 void Shutdown();
 bool IsInitialized() const;
 void SetBackend(std::unique_ptr<ISpellCheckBackend> backend);
@@ -400,6 +490,7 @@ bool SetLanguage(const std::string& languageCode);
 std::string GetLanguage() const;
 SpellLanguageInfo GetLanguageInfo(const std::string& languageCode) const;
 std::string DetectPreferredLanguage() const;
+void SetPreferredLanguage(const std::string& languageCode);   // before Initialize
 std::string ResolveAvailableLanguageCode(const std::string& requested) const;
 ```
 
@@ -418,6 +509,11 @@ Windows' preferred UI languages and default locale, macOS's Language &
 Region); then the backend's `GetPreferredLanguageHint()` as a tie-breaker;
 for each, the same base language with any region; then the first available
 dictionary.
+
+An application that remembers the dictionary says so with
+`SetPreferredLanguage()`. It starts nothing, so it can be said while spelling is
+turned off: whatever turns it on later - a menu, a toolbar button - starts in
+that language, where there is a dictionary for it.
 
 ### Automatic language detection
 ```cpp
@@ -472,7 +568,7 @@ SpellCheckStyle GetStyle() const;         // by value - see above
 ### Checking
 ```cpp
 bool IsCorrect(const std::string& word) const;
-std::vector<std::string> GetSuggestions(const std::string& word, int maxCount = 8) const;
+std::vector<std::string> GetSuggestions(const std::string& word, int maxCount = 8) const;   // closest first
 std::vector<SpellError> CheckText(const std::string& text,
                                   const SpellCheckOptions& options = SpellCheckOptions()) const;
 
@@ -494,6 +590,7 @@ std::string GetAutoCorrection(const std::string& word) const;   // synchronous, 
 bool QueueAutoCorrection(uint64_t contextId, const std::string& text, size_t caretByte,
                          const SpellCheckOptions& options,
                          std::function<void(const SpellAutoCorrection&)> onCorrection);
+bool FindWordToCorrect(const std::string& text, size_t caretByte, SpellCheckText::WordSpan& outWord) const;
 void RejectAutoCorrection(const std::string& word, bool reject = true);
 bool IsAutoCorrectionRejected(const std::string& word) const;
 void ClearRejectedAutoCorrections();
@@ -501,6 +598,19 @@ void ClearRejectedAutoCorrections();
 void SetSuggestionShortcut(const SpellSuggestionShortcut& shortcut);
 SpellSuggestionShortcut GetSuggestionShortcut() const;
 bool IsSuggestionShortcut(const UCEvent& event) const;
+```
+
+### Replacement list
+```cpp
+bool SetReplacement(const std::string& typed, const std::string& replacement);   // saved at once
+bool RemoveReplacement(const std::string& typed);
+std::vector<SpellReplacement> GetReplacements() const;
+std::string GetReplacement(const std::string& word) const;
+static bool CanBeReplaced(const std::string& typed);
+void SetReplacementListPath(const std::string& filePath);
+std::string GetReplacementListPath() const;
+bool LoadReplacementList();
+bool SaveReplacementList() const;
 ```
 
 ### Dictionary
@@ -529,6 +639,8 @@ static std::vector<MenuItemData> BuildSpellCheckMenuItems(const SpellMenuOptions
 static std::vector<MenuItemData> BuildLanguageMenuItems(
     bool useNativeNames = true,
     std::function<void(const std::string&)> onSelect = nullptr);
+static std::vector<MenuItemData> BuildSpellingMenuItems(const SpellingMenuTarget& target);
+static MenuItemData BuildReplacementListMenuItem();
 static std::vector<MenuItemData> BuildSuggestionMenuItems(
     const SpellError& error,
     std::function<void(const std::string&)> onApply,
@@ -554,6 +666,7 @@ const SpellError* FindErrorNearCaret(const std::vector<SpellError>& errors, size
 const SpellError* FindPreviousError(const std::vector<SpellError>& errors, size_t startByte);
 bool FindCompletedWord(const std::string& text, size_t caretByte, WordSpan& outWord);
 double CorrectionDistance(const std::string& typed, const std::string& correction);
+void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions);
 }
 ```
 
@@ -675,8 +788,8 @@ UltraCanvasSpellChecker::Instance().SetStyle(SpellCheckStyle::FromTheme(UltraCan
 
 | Test | What it covers |
 |---|---|
-| `Tests/SpellCheckerTest.cpp` | Tokenizer, skip rules, which words are corrected and which are not, the suggestion key, language names, dictionary, async queue, rebasing errors across an edit, language detection (against a word-list backend, so no dictionary is needed), shutdown. Framework-independent |
-| `Tests/TextAreaSpellCheckTest.cpp` | The element: results reaching it, byte-offset → screen-rectangle mapping, applying a suggestion, words corrected while typing and taken back, the suggestions by keyboard. Needs a display; runs under Xvfb. `RichTextEditElementTest` and `SpreadsheetEntryWindowTest` do the same for those elements |
+| `Tests/SpellCheckerTest.cpp` | Tokenizer, skip rules, the order of the suggestions, which words are corrected and which are not, the replacement list and its file, the suggestion key, language names, dictionary, async queue, rebasing errors across an edit, language detection (against a word-list backend, so no dictionary is needed), shutdown. Framework-independent |
+| `Tests/TextAreaSpellCheckTest.cpp` | The element: results reaching it, byte-offset → screen-rectangle mapping, applying a suggestion, words corrected while typing and taken back, the suggestions by keyboard. Needs a display; runs under Xvfb. `RichTextEditElementTest` (with the replacement list's window) and `SpreadsheetEntryWindowTest` do the same for those elements |
 | `Tests/TexterMarkdownSpellRangesTest.cpp` | UltraTexter's markdown skip scanner: what counts as code, a link target, math or front matter. No dictionary or display needed |
 
 Both skip rather than fail when no dictionary (or no display) is present.

@@ -157,8 +157,8 @@ ExpectedBars DocumentBars() {
              {"Insert", "doc-table doc-picture doc-chart doc-link | doc-pagebreak | doc-footnote doc-toc doc-caption doc-crossref"},
              {"Layout", "doc-pagesetup | doc-tableprops doc-table-format doc-pictureprops | doc-chart-type doc-chart-title doc-chart-legend "
                         "doc-chart-delete"},
-             {"Review", "doc-comment doc-prevcomment doc-nextcomment doc-comments doc-showcomments | doc-track doc-prevchange "
-                        "doc-nextchange doc-accept doc-reject doc-acceptall doc-rejectall | doc-spelling doc-dictionary"}},
+             {"Review", "doc-spelling | doc-comment doc-prevcomment doc-nextcomment doc-comments doc-showcomments | doc-track doc-prevchange "
+                        "doc-nextchange doc-accept doc-reject doc-acceptall doc-rejectall"}},
             "| doc-navigator doc-pageview | doc-fitwidth doc-fitpage doc-fitshare doc-share | doc-zoomout doc-zoom doc-zoomin",
             {{"doc-lists", "doc-bullets doc-numbers doc-letters doc-letters-upper doc-roman doc-roman-upper doc-outdent doc-indent"},
              {"doc-align", "doc-left doc-centre doc-right doc-justify"}}};
@@ -536,15 +536,19 @@ int main() {
                   dictionary->list.items().empty() && !speller.IsInitialized(),
               "doc-spelling: off at first, no dictionary looked for");
         speller.SetReplacementListPath("");
-        speller.SetBackend(std::make_unique<OneMistakeBackend>());
         UltraCanvasAppSettings store = UltraCanvasAppSettings::AtFile(PathToUtf8(settingsFolder / "spelling.json"));
         OfficeSettings(store).SetSpellLanguage("de_DE");
         document->AttachSettings(&store);
+        Check(!speller.IsInitialized(), "...nor with the settings, while they have it off");
+        speller.SetBackend(std::make_unique<OneMistakeBackend>());
         edit->SetMarkdown("A mistaek here\n");
         if (spelling && spelling->execute) spelling->execute();
         Check(edit->IsSpellCheckEnabled() && IsOn(*document, "doc-spelling") && OfficeSettings(store).GetDocumentSpellCheck() &&
                   !OfficeSettings(store).GetSheetSpellCheck(),
               "doc-spelling: on, and remembered, for the documents only");
+        Check(speller.GetLanguage() == "de_DE" && speller.GetLanguageDetectionOptions().enabled &&
+                  OfficeSettings(store).GetSpellLanguage() == "de_DE" && OfficeSettings(store).GetSpellDetectLanguage(),
+              "...in the dictionary remembered, the detection still on");
         auto wait = [&](const std::function<bool()>& done) {
             for (int i = 0; i < 60 && !done(); ++i) Pump(app, *window, 50);
             return done();

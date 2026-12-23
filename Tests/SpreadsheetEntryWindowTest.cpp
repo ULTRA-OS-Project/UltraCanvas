@@ -401,6 +401,7 @@ void RunCorrections(Harness& h) {
     Check(becomes(12, 1, "a roof is Mit freundlichen Gr\u00FC\u00DFen"), "and one that ends the entry");
     grid.Undo();
     Check(textOf(12, 1) == "a roof is mfg", "undo gives it back as it was entered: " + textOf(12, 1));
+    grid.SetCellValue(12, 1, std::string());
     service.ClearRejectedAutoCorrections();
     service.SetReplacementListPath("");
 

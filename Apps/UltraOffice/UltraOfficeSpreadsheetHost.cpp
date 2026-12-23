@@ -262,13 +262,14 @@ private:
     // No dictionary is looked for while it is off.
     void ApplySpelling() {
         const OfficeSettings settings(*settings_);
+        PrepareSpelling(settings);
         if (!settings.GetSheetSpellCheck()) {
             sheet_->SetSpellCheckEnabled(false);
             return;
         }
         if (sheet_->IsSpellCheckEnabled() || applyingSpelling_) return;
         applyingSpelling_ = true;   // starting the checker tells its language, and the window comes back here
-        if (StartSpelling(settings)) sheet_->SetSpellCheckEnabled(true);
+        sheet_->SetSpellCheckEnabled(true);
         applyingSpelling_ = false;
     }
 
@@ -499,9 +500,10 @@ private:
                  Act([](auto& s) { s.RemoveCellHyperlink(s.GetActiveCell().row, s.GetActiveCell().col); })).labelOnBar = true;
 
         w.NextGroup();
-        AddSpellingTools(w, "sheet", P::Insert, true, [sheet]() { return sheet->IsSpellCheckEnabled(); },
-                         [this](bool on) { sheet_->RequestSpellCheck(on); Sync(); },
-                         [this]() { sheet_->SetFocus(true); });
+        AddSpellingSwitch(w, "sheet", P::Insert, [sheet]() { return sheet->IsSpellCheckEnabled(); },
+                          [this](bool on) { sheet_->RequestSpellCheck(on); Sync(); }).labelOnBar = true;
+        AddDictionaryList(w, "sheet", P::Insert, [sheet]() { return sheet->IsSpellCheckEnabled(); },
+                          [this]() { sheet_->SetFocus(true); });
 
         // Page: how the sheet prints - the print area | paper turned or not,
         // fitted to the page's width, gridlines and row and column headings.

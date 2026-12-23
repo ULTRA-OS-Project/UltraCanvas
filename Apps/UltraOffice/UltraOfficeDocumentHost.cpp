@@ -381,13 +381,14 @@ private:
     // Spelling as it was left; no dictionary is looked for while it is off.
     void ApplySpelling() {
         const OfficeSettings settings(*settings_);
+        PrepareSpelling(settings);
         if (!settings.GetDocumentSpellCheck()) {
             editor_->SetSpellCheckEnabled(false);
             return;
         }
         if (editor_->IsSpellCheckEnabled() || applyingSpelling_) return;
         applyingSpelling_ = true;   // starting the checker tells its language, and the window comes back here
-        if (StartSpelling(settings)) editor_->SetSpellCheckEnabled(true);
+        if (UltraCanvasSpellChecker::Instance().MakeReady()) editor_->SetSpellCheckEnabled(true);
         applyingSpelling_ = false;
     }
 
@@ -681,8 +682,11 @@ private:
                              Act([](auto& e) { e.RemoveSelectedChart(); }))).labelOnBar = true;
         }
 
-        // Review: comments | tracked changes.
+        // Review: spelling | comments | tracked changes.
         w.Tab("review", Tr("Review"), "office-document-review");
+        AddSpellingSwitch(w, "doc", P::Review, [edit]() { return edit->IsSpellCheckEnabled(); },
+                          [this, edit](bool on) { edit->RequestSpellCheck(on); Sync(); edit->SetFocus(true); });
+        w.NextGroup();
         w.Button("doc-comment", "clipboard/edit.svg", Tr("Comment"), Tr("Comment: comment on the selection"), P::Review,
                  Dialog([](auto& e, RichDialogClosed done) { ShowCommentDialog(e, -1, std::move(done)); }));
         w.Button("doc-prevcomment", "texter/angle-left.svg", Tr("Previous comment"), Tr("Previous comment"), P::Review,
@@ -711,10 +715,6 @@ private:
                  Act([](auto& e) { e.AcceptAllChanges(); })).labelOnBar = true;
         w.Button("doc-rejectall", "", Tr("Reject all"), Tr("Reject every change"), P::Review,
                  Act([](auto& e) { e.RejectAllChanges(); })).labelOnBar = true;
-        w.NextGroup();
-        AddSpellingTools(w, "doc", P::Review, false, [edit]() { return edit->IsSpellCheckEnabled(); },
-                         [this, edit](bool on) { edit->RequestSpellCheck(on); Sync(); edit->SetFocus(true); },
-                         [edit]() { edit->SetFocus(true); });
 
         // The view group: navigator, pages | page width, whole page, text
         // width [share] | zoom out, [zoom], zoom in.
@@ -766,6 +766,10 @@ private:
 
         // The panels' own: what the bars leave to the dialogs, a value each.
         w.PanelsOnly();
+        // Beside the full Review bar there is no room for it; the menu at a
+        // right-click has it too.
+        AddDictionaryList(w, "doc", P::Review, [edit]() { return edit->IsSpellCheckEnabled(); },
+                          [edit]() { edit->SetFocus(true); });
         w.Toggle("doc-superscript", "superscript.svg", Tr("Superscript"), Tr("Superscript"), P::Font,
                  Act([](auto& e) { e.ToggleSuperscript(); }), [state]() { return RichCharFormatState::IsOn(state().superscript); });
         w.Toggle("doc-subscript", "subscript.svg", Tr("Subscript"), Tr("Subscript"), P::Font,
