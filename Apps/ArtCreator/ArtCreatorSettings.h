@@ -10,13 +10,15 @@
 // rotation handle (handles.rotation) and whether the transform bar shows
 // the rotation centre on the page or from the middle of the selection
 // (transform.centre); the Selector's panel and the bar change those. And the
-// fonts chosen last in the text bar's font list (text.recentfonts), and
-// whether the page manager shows (view.pages).
+// fonts chosen last in the text bar's font list (text.recentfonts),
+// whether the page manager shows (view.pages), and the syntax chosen in the
+// Script Editor (script.syntax).
 //
 // Every open window - in this process or another - keeps its own copy, read
 // when it opened, and changes the file through Update: the file is read
 // again, only the change is made to it, and it is written whole by a rename,
 // so a window never writes another's changes back to what they were.
+// Version: 1.9.0 - script.syntax: the syntax scripts are written in
 // Version: 1.8.0 - panels.folded: the right-hand cards folded to their title (colour, gradient,
 //                  layers, pages, icon)
 // Version: 1.7.0 - view.pages: whether the page manager shows
@@ -28,13 +30,14 @@
 // Version: 1.2.0 - picker.userpalettes: the palettes made with "Add palette"
 // Version: 1.1.0 - picker.palettes: the palette rows under the colour picker
 // Version: 1.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "UltraCanvasColorPicker.h"    // ColorPickerWheelStyle and its names
 #include "UltraCanvasVectorCanvas.h"   // VectorRotationHandleStyle
 #include "UltraCanvasSettingsFolder.h"
+#include "UltraScript/UltraScriptParser.h"
 
 #include <filesystem>
 #include <fstream>
@@ -100,6 +103,11 @@ public:
     // names separated by commas (which no family name has).
     std::vector<std::string> recentFonts;
 
+    // ===== SCRIPTS =====
+    // The syntax chosen in the Script Editor's list; a recorded script is
+    // written in it too.
+    UltraScriptSyntax scriptSyntax = UltraScriptSyntax::Modern;
+
     // ===== THE FILE =====
     // Empty when the environment names no home to keep settings in.
     static std::filesystem::path ConfigFolder() {
@@ -163,6 +171,10 @@ public:
             else if (it->second == "light") look = Look::Light;
             else if (it->second == "dark") look = Look::Dark;
         }
+        it = kv.find("script.syntax");
+        if (it != kv.end())
+            for (const auto s : { UltraScriptSyntax::Modern, UltraScriptSyntax::Natural, UltraScriptSyntax::Classic })
+                if (it->second == UltraScriptSyntaxName(s)) scriptSyntax = s;
         it = kv.find("text.recentfonts");
         if (it != kv.end()) recentFonts = SplitNames(it->second);
         return true;
@@ -212,6 +224,7 @@ private:
         file << "view.pages = " << (showPageManager ? "shown" : "hidden") << "\n";
         file << "panels.folded = " << JoinNames(foldedPanels) << "\n";
         file << "look = " << (look == Look::Light ? "light" : look == Look::Dark ? "dark" : "desktop") << "\n";
+        file << "script.syntax = " << UltraScriptSyntaxName(scriptSyntax) << "\n";
         if (!recentFonts.empty()) file << "text.recentfonts = " << JoinNames(recentFonts) << "\n";
         file.flush();
         return file.good();

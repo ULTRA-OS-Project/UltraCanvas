@@ -20,6 +20,7 @@
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "UltraCanvasCommandRegistry.h"
 #include "UltraScript/UltraScriptExecutor.h"
+#include "UltraScript/UltraScriptWriter.h"
 
 #include <functional>
 #include <memory>
@@ -64,12 +65,16 @@ namespace ArtScriptWords {
 
 class ArtCreatorScriptHost {
 public:
+    // In any of UltraScript's syntaxes: which one, its lines tell.
     static UltraScriptResult Run(ArtCreatorWindow& window, const std::string& script,
                                  const std::function<void(const std::string&)>& log);
 
     // Everything a script can say, to read, and as the dictionary's XML.
-    static std::string ReferenceText();
+    static std::string ReferenceText(UltraScriptSyntax syntax = UltraScriptSyntax::Modern);
     static std::string DictionaryXml();
+
+    // The same script in another syntax, for the editor.
+    static UltraScriptWritten Translate(const std::string& script, UltraScriptSyntax from, UltraScriptSyntax to);
 
     // Why app.run() refuses a command of the menus; empty when it runs it.
     static std::string RefusalOf(const MenuCommand& command);

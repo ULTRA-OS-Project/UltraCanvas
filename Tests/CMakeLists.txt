@@ -2433,6 +2433,13 @@ if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
     )
     add_test(NAME ArtCreatorScriptTest COMMAND ArtCreatorScriptTest
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    # Every script of the test once more, written in the other syntaxes.
+    foreach(syntax Natural Classic)
+        add_test(NAME ArtCreatorScriptTest${syntax} COMMAND ArtCreatorScriptTest
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        set_tests_properties(ArtCreatorScriptTest${syntax} PROPERTIES
+            ENVIRONMENT "ULTRASCRIPT_TEST_SYNTAX=${syntax}")
+    endforeach()
     message(STATUS "    Test registered: ArtCreatorScriptTest")
 else()
     message(STATUS "  ArtCreatorScriptTest skipped (UltraCanvas target not present)")

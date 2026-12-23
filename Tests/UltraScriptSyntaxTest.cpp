@@ -83,6 +83,18 @@ const UltraScriptClassOf<Shape>& ShapeClass() {
             all.erase(std::remove_if(all.begin(), all.end(), [&s](const auto& o) { return o.get() == &s; }), all.end());
             return Value();
         });
+        c.Command("toFront", "In front of the others", {}, Type::Void, [](Shape& s, Call&) {
+            auto& all = s.sheet->shapes;
+            const auto it = std::find_if(all.begin(), all.end(), [&s](const auto& o) { return o.get() == &s; });
+            if (it != all.end()) std::rotate(it, it + 1, all.end());
+            return Value();
+        });
+        c.Command("convertToDot", "Makes a dot of it", {}, Type::Void, [](Shape& s, Call&) { s.size = 1; return Value(); });
+        c.Command("moveToShape", "Moves it to where that one is", {{"shape", TypeRef::Object("Shape"), ""}}, Type::Void, [](Shape& s, Call& a) {
+            const auto& to = static_cast<Shape&>(*a[0].ObjectValue());
+            s.x = to.x; s.y = to.y;
+            return Value();
+        });
         return c;
     }();
     return shape;
@@ -103,6 +115,16 @@ const UltraScriptClassOf<Sheet>& SheetClass() {
         const std::vector<UltraScriptParameter> three = {{"x", Type::Number, ""}, {"y", Type::Number, ""}, {"size", Type::Number, ""}};
         c.Command("circle", "Draws", three, TypeRef::Object("Shape"), [](Sheet& s, Call& a) { return Object(s.Add("circle", a[0].Number(), a[1].Number(), a[2].Number())); }).Making("at");
         c.Command("square", "Draws", three, TypeRef::Object("Shape"), [](Sheet& s, Call& a) { return Object(s.Add("square", a[0].Number(), a[1].Number(), a[2].Number())); }).Making("at");
+        c.Command("label", "Writes", {{"text", Type::String, ""}, {"x", Type::Number, ""}, {"y", Type::Number, ""}}, TypeRef::Object("Shape"), [](Sheet& s, Call& a) {
+            auto o = s.Add("label", a[1].Number(), a[2].Number(), 0);
+            o->name = a[0].Text();
+            return Object(o);
+        }).Making("at");
+        c.Command("newShape", "Makes one of that name", {{"name", Type::String, ""}}, TypeRef::Object("Shape"), [](Sheet& s, Call& a) {
+            auto o = s.Add("new", 0, 0, 0);
+            o->name = a[0].Text();
+            return Object(o);
+        }).Making("");
         c.Command("shape", "Finds", {{"name", Type::String, ""}}, TypeRef::Object("Shape"), [](Sheet& s, Call& a) {
             for (const auto& o : s.shapes) if (o->name == a[0].Text()) return Object(o);
             return a.Fail("There is no shape called " + a[0].Text());
@@ -229,6 +251,10 @@ void TestSentences() {
     says(sun + "delete sun\nlog number of shapes of document", "0\n");
     says(sun + "delete shape \"circle1\" of document", "");
     says(sun + "set name of shape \"circle1\" to \"Sun\" in document\nmove shape \"Sun\" by 1, 1 in document", "Sun 11 21 5 0 1 null\n");
+    says("make label \"Hi\" at 1, 2 in document\nset n to \"Yo\"\nmake a label (n & \"!\") in document at 3, 4\nmake new shape \"A\" in document\ntell document to make new shape \"B\"",
+         "= Shape \"B\"\nHi 1 2 0 0 1 null\nYo! 3 4 0 0 1 null\nA 0 0 0 0 1 null\nB 0 0 0 0 1 null\n");
+    says(sun + "set moon to make circle at 1, 2, 3 in document\nbring sun to front\nconvert sun to dot\nmove sun to moon", "circle2 1 2 3 0 1 null\ncircle1 1 2 1 0 1 null\n");
+    says(sun + "make circle at 1, 2, 3 in document\ntell sun\nbring to front\nconvert to dot\nmove to shape \"circle2\" of document\nend tell", "circle2 1 2 3 0 1 null\ncircle1 1 2 1 0 1 null\n");
     // Every one of them
     const std::string three = "repeat with i from 1 to 3\nmake circle at i * 10, 0, 5 in document\nend repeat\n";
     says(three + "log number of shapes of document\nlog x of every shape of document\nlog name of first shape of document\nlog x of last shape of document", "3\n[10, 20, 30]\ncircle1\n30\ncircle1 10 0 5 0 1 null\ncircle2 20 0 5 0 1 null\ncircle3 30 0 5 0 1 null\n");
@@ -237,6 +263,7 @@ void TestSentences() {
     // tell
     says("tell document\nset sun to make circle at 1, 2, 3\nlog width\nlog number of shapes\ntell sun\nset x to 5\nmove by 1, 1\nlog it is sun\nlog its x\nend tell\nend tell\nlog x of sun", "200\n1\ntrue\n6\n6\ncircle1 6 3 3 0 1 null\n");
     says(sun + "tell sun to move by 1, 1\ntell sun to delete", "");
+    says(three + "convert every shape of document to dot", "circle1 10 0 1 0 1 null\ncircle2 20 0 1 0 1 null\ncircle3 30 0 1 0 1 null\n");
     says(three + "tell every shape of document\nset y to x\nend tell", "circle1 10 10 5 0 1 null\ncircle2 20 20 5 0 1 null\ncircle3 30 30 5 0 1 null\n");
     says("set x to 7\n" + sun + "tell sun\nset y to my x\nset size to x\nend tell", "circle1 10 7 10 0 1 null\n");
     says(three + "tell document\nlog group shapes\nlog group {shape \"circle1\"}\nend tell", "3\n1\ncircle1 10 0 5 0 1 null\ncircle2 20 0 5 0 1 null\ncircle3 30 0 5 0 1 null\n");
@@ -316,6 +343,9 @@ const char* const kScripts[] = {
 
     "document.circle(1, 1, 1);\ndocument.square(2, 2, 2);\ndocument.shape(\"circle1\").x += 10;\ndocument.shape(\"square2\").name = \"it\";\nfor (s in document.shapes) { s.fill = \"blue\"; s.visible = !s.visible; if (s.visible) s.delete(); }\n"
     "document.selectAll();\nlog(document.selection.length);\ndocument.clearSelection();\nlog(document.shapes[0].name + document.shapes[1].name);\nlog(document.group(document.shapes));\nlog(last(document.shapes).x);\n",
+
+    "const a = document.circle(1, 2, 3);\nconst b = document.label(\"Hi\", 4, 5);\na.toFront();\na.convertToDot();\na.moveToShape(b);\nb.toFront();\nb.angle = 5;\ndocument.label(b.name + 1, a.x + 1, 6);\n"
+    "document.newShape(\"N\");\ndocument.newShape(b.name).toFront();\nfor (s in document.shapes) { s.convertToDot(); s.toFront(); s.moveToShape(a); s.moveTo(s.x + 1, 2); }\n",
 
     "let width = 5;\nlet name = \"n\";\ndocument.circle(width, width, width);\ndocument.circle(width + 1, document.width, width);\nconst c = document.shapes[1];\nlet y = 9;\nc.x = y;\nc.y = width;\nc.name = name + c.name;\nlog(width);\n",
 };

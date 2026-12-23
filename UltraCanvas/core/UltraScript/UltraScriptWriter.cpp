@@ -288,6 +288,8 @@ private:
             case Kind::Name: return ReadName(n);
             case Kind::Member: return ReadMember(n, Value(*n.children[0]));
             case Kind::Call: {
+                for (const auto& ending : UltraScriptReading::EndingCommands(n))
+                    if (const Told* t = ToldWith(ending, false); t && TakesNothing(known.TypeOf(*t->object), ending)) return CallOf(n, CopyOf(*t->object), ending, {});
                 auto values = Values(n, 0);
                 if (!n.flag) return CallOf(n, nullptr, n.text, std::move(values));
                 if (values.empty() && !ToldWith(n.text, false)) if (const Told* t = ToldWith(n.text, true)) return MemberOf(n, CopyOf(*t->object), n.text);
@@ -296,6 +298,7 @@ private:
             case Kind::MemberCall:
                 if (n.flag) return Sentence(n, nullptr);
                 return CallOf(n, Value(*n.children[0]), n.text, Values(n, 1));
+            case Kind::Make: return Makes(n);
             case Kind::IsWhat: {
                 auto left = Value(*n.children[0]);
                 const TypeRef t = known.TypeOf(*left);
@@ -322,6 +325,29 @@ private:
         }
     }
 
+    // make new layer: newLayer, when what it is made in has that.
+    NodePtr Makes(const Node& n) {
+        const std::string words[] = { n.flag ? JoinWords({ "new", n.text }) : std::string(), n.text };
+        if (n.children[0]) {
+            auto object = Value(*n.children[0]);
+            const TypeRef t = known.TypeOf(*object);
+            for (const auto& w : words) if (!w.empty() && HasCommand(t, w, true)) return CallOf(n, std::move(object), w, Values(n, 1));
+            return CallOf(n, std::move(object), n.text, Values(n, 1));
+        }
+        for (const auto& w : words) {
+            if (w.empty()) continue;
+            if (const Told* t = ToldWith(w, false)) return CallOf(n, CopyOf(*t->object), w, Values(n, 1));
+            if (functions.count(w) || known.names.FindFunction(w)) return CallOf(n, nullptr, w, Values(n, 1));
+        }
+        return CallOf(n, nullptr, n.text, Values(n, 1));
+    }
+
+    bool TakesNothing(const TypeRef& t, const std::string& command) const {
+        const auto* c = known.CommandOf(t, command);
+        if (!c && Knowledge::IsUnknown(t)) c = known.AnyCommand(command);
+        return c && c->parameters.empty();
+    }
+
     // ----- sentences -----
     // `statements`: where a command to every object of a list goes, as a loop.
     // Without it that is refused.
@@ -340,11 +366,18 @@ private:
             if (const Told* t = joined.empty() ? nullptr : ToldWith(joined, false)) return CallOf(n, CopyOf(*t->object), joined, Values(n, 1));
             object = Value(what);
         }
+        for (const auto& ending : UltraScriptReading::EndingCommands(n)) {
+            const TypeRef t = known.TypeOf(*object);
+            if (TakesNothing(t, ending)) return CallOf(n, std::move(object), ending, {});
+            if (t.type == Type::List && TakesNothing(Knowledge::ItemOf(t), ending)) return ToEvery(n, ending, std::move(object), {}, statements);
+        }
         return Speak(n, n.text, joint, std::move(object), Values(n, 1), statements);
     }
 
     NodePtr Speak(const Node& n, const std::string& verb, const std::string& joint, NodePtr object, std::vector<NodePtr> values, NodePtr* statements) {
-        const std::string verbs[] = { joint.empty() ? std::string() : JoinWords({ verb, joint }), verb };
+        const std::string kind = joint.empty() || values.size() != 1 ? std::string() : known.TypeOf(*values.front()).className;
+        const std::string verbs[] = { kind.empty() || known.TypeOf(*values.front()).type != Type::Object ? std::string() : JoinWords({ verb, joint, kind }),
+                                      joint.empty() ? std::string() : JoinWords({ verb, joint }), verb };
         if (object) {
             const TypeRef t = known.TypeOf(*object);
             for (const auto& v : verbs) if (HasCommand(t, v, false)) return CallOf(n, std::move(object), v, std::move(values));
@@ -354,18 +387,7 @@ private:
             if (t.type == Type::List) {
                 for (const auto& v : verbs) {
                     const bool its = !v.empty() && (t.className.empty() ? !elsewhere && known.AnyCommand(v) : known.CommandOf(Knowledge::ItemOf(t), v) != nullptr);
-                    if (!its) continue;
-                    if (!statements) Refuse(n, "What " + verb + " answers for every object of a list is a sentence only: go through the list with repeat");
-                    const std::string item = ItemName(*object);
-                    auto loop = New(Kind::ForEach, n, item);
-                    Add(loop, std::move(object));
-                    known.See(*loop);
-                    auto body = New(Kind::Block, n);
-                    Add(body, CallOf(n, NameNode(n, item), v, std::move(values)));
-                    Add(loop, std::move(body));
-                    used.erase(item);
-                    Add(*statements, std::move(loop));
-                    return nullptr;
+                    if (its) return ToEvery(n, v, std::move(object), std::move(values), statements);
                 }
             } else if (!elsewhere) {
                 for (const auto& v : verbs) if (HasCommand(t, v, true)) return CallOf(n, std::move(object), v, std::move(values));
@@ -383,6 +405,20 @@ private:
             values.insert(values.begin() + static_cast<std::ptrdiff_t>(place), std::move(object));
         }
         return CallOf(n, std::move(object), verb, std::move(values));
+    }
+
+    NodePtr ToEvery(const Node& n, const std::string& command, NodePtr list, std::vector<NodePtr> values, NodePtr* statements) {
+        if (!statements) Refuse(n, "What " + n.text + " answers for every object of a list is a sentence only: go through the list with repeat");
+        const std::string item = ItemName(*list);
+        auto loop = New(Kind::ForEach, n, item);
+        Add(loop, std::move(list));
+        known.See(*loop);
+        auto body = New(Kind::Block, n);
+        Add(body, CallOf(n, NameNode(n, item), command, std::move(values)));
+        Add(loop, std::move(body));
+        used.erase(item);
+        Add(*statements, std::move(loop));
+        return nullptr;
     }
 
     // shapes: shape.
@@ -976,11 +1012,11 @@ private:
     }
 
     // " by 45 about point(1, 2)": a value whose name is such a word gets it.
-    std::string Said(const Node& n, const UltraScriptCommand* command, const std::string& word) {
+    std::string Said(const Node& n, const UltraScriptCommand* command, const std::string& word, size_t from = 1) {
         std::string text;
-        for (size_t i = 1; i < n.children.size(); ++i) {
-            const bool named = i > 1 && command && i <= command->parameters.size() && IsPreposition(command->parameters[i - 1].name);
-            text += i == 1 ? " " + word + " " : named ? " " + command->parameters[i - 1].name + " " : ", ";
+        for (size_t i = from; i < n.children.size(); ++i) {
+            const bool named = i > from && command && i <= command->parameters.size() && IsPreposition(command->parameters[i - 1].name);
+            text += i == from ? " " + word + " " : named ? " " + command->parameters[i - 1].name + " " : ", ";
             text += Value(*n.children[i]);
         }
         return text;
@@ -993,7 +1029,14 @@ private:
         if (!command && values == 1 && Between(n.text)) { own = kCompare; return Value(object, kJoin) + Between(n.text) + Value(*n.children[1], kJoin); }
         if (command && command->makes && !IsEnglishReserved(n.text)) {
             if (!whole) own = kOr - 1;
-            return "make " + MemberText(n.text) + (values ? Said(n, command, command->word.empty() ? "with" : command->word) : std::string()) +
+            std::string what = "make " + MemberText(n.text);
+            size_t from = 1;
+            if (values && (command->parameters.front().type.type == Type::String || command->word.empty())) {      // text "Hello" at 10, 20
+                const Node& first = *n.children[from++];
+                const std::string text = Value(first);
+                what += " " + (IsText(first) || (IsNumber(first) && !IsNegative(first)) ? text : "(" + text + ")");
+            }
+            return what + (n.children.size() > from ? Said(n, command, command->word.empty() ? "with" : command->word, from) : std::string()) +
                    (IsTold(object) ? std::string() : " in " + Value(object, kReference));
         }
         if (values == 1 && command && command->word.empty() && !IsEnglishReserved(n.text) && (IsText(*n.children[1]) || (IsNumber(*n.children[1]) && !IsNegative(*n.children[1]))))
@@ -1012,13 +1055,20 @@ private:
         const std::string whole = MemberCallOf(n, own, true);
         if (!command || IsText(object)) return own < kReference || (n.children.size() == 2 && whole.find('(') == std::string::npos) ? "get " + whole : whole;
         const std::string what = IsTold(object) ? std::string() : " " + Value(object, kReference);
-        const auto words = SplitWords(n.text);
+        auto words = SplitWords(n.text);
         const auto plain = [](const std::string& w) { return !IsEnglishReserved(w) && !w.empty() && w[0] >= 'a' && w[0] <= 'z' && w != "get" && w != "make" && w != "copy" && w != "append" && w != "number" && w != "every"; };
         if (words.size() == 1 && plain(n.text)) {
             if (values == 0) return n.text + what;
             const Node& first = *n.children[1];
             if (command->word.empty()) return values == 1 && (IsText(first) || IsNumber(first)) && !IsNegative(first) ? n.text + " " + LiteralText(first) + Of(object) : n.text + "(" + Values(n, 1) + ")" + Of(object);
             return n.text + what + Said(n, command, command->word);
+        }
+        if (values == 0 && words.size() == 2 && words[0] == "to" && plain(words[1])) return (words[1] == "back" ? "send" : "bring") + what + " to " + words[1];     // toFront
+        if (words.size() > 2 && plain(words[0]) && IsPreposition(words[1])) {
+            if (values == 0 && words.size() == 3 && plain(words[2])) return words[0] + what + " " + words[1] + " " + words[2];                                          // convertToPath
+            const TypeRef& first = command->parameters.empty() ? TypeRef() : command->parameters.front().type;
+            if (values == 1 && first.type == Type::Object && JoinWords({ words[0], words[1], first.className }) == n.text && known.TypeOf(*n.children[1]).type == Type::Object)
+                return words[0] + what + " " + words[1] + " " + Value(*n.children[1]);                                                                                 // moveToLayer
         }
         if (words.size() == 2 && plain(words[0])) {
             if (values > 0 && IsPreposition(words[1])) return words[0] + what + Said(n, command, words[1]);        // moveTo

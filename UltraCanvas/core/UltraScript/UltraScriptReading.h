@@ -87,6 +87,10 @@ bool IsEnglishReserved(const std::string& word);
 std::string JoinWords(const std::vector<std::string>& words, size_t from = 0, size_t to = std::string::npos);
 // lineWidth: "line", "width". A word that is no such name stays one.
 std::vector<std::string> SplitWords(const std::string& name);
+// "bring sun to front", "convert sun to path": the commands without values
+// this can be - toFront, convertToPath. Empty for a sentence that ends in more
+// than one plain word.
+std::vector<std::string> EndingCommands(const Node& sentence);
 // "shape": "shapes".
 std::string PluralOf(const std::string& noun);
 
