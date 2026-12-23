@@ -4,6 +4,12 @@
 // mailboxes beneath) and, on the right, the content area — either the message
 // list beside the message preview (reading pane on) or the list alone with the
 // clicked message opening in its place (reading pane off). Driven by LocalStore.
+// Version: 0.24.1 - the search belongs to its account, as the filter does: it no longer
+//                  narrows the next account's list
+// Version: 0.24.0 - the drafts kept on this computer (SetDraftStore) stand in the account's
+//                  Drafts folder, which is made up where the server has none; a double
+//                  click or Edit opens one (onEditDraft); an Add folder button under the
+//                  folder tree
 // Version: 0.23.0 - messages being deleted show it: MarkDeleting paints their rows red at
 //                  once and the title says "deleting {n}…"; MessageDeleted takes each row
 //                  out as the server confirms it
@@ -92,6 +98,17 @@ struct MailRowState {
 class MailView {
 public:
     void SetStore(LocalStore* store) { store_ = store; preview_.SetStore(store); }
+    // The drafts kept on this computer (not owned), listed in the account's
+    // Drafts folder beside the server's own. Tell LocalDraftsChanged after one
+    // was saved, sent or deleted.
+    void SetDraftStore(const DraftStore* drafts) { drafts_ = drafts; preview_.SetDraftStore(drafts); }
+    void LocalDraftsChanged(const std::string& accountId);
+    // One of them is to be written on: a double click on its row, Edit in its
+    // menu or in the reading pane.
+    std::function<void(const MessageEnvelope&)> onEditDraft;
+    // Some are to be deleted. They never reach onDelete / onDeleteMany, which
+    // delete on the server.
+    std::function<void(const std::vector<MessageEnvelope>&)> onDeleteDrafts;
     void SetMailDir(std::string dir) { mailDir_ = dir; preview_.SetMailDir(std::move(dir)); }
     // Signed and encrypted mail in the reading pane (MessagePreview::SetSecureKeys).
     void SetSecureKeys(SecureKeys keys) { preview_.SetSecureKeys(std::move(keys)); }
@@ -253,6 +270,9 @@ public:
 
     // The folder currently shown (for Reload, which fetches it too).
     const std::string& CurrentFolder() const { return curFolder_; }
+    // Whether that folder is only on this computer: the Drafts folder of an
+    // account whose server has none. Nothing to fetch.
+    bool CurrentFolderIsLocal() const { return IsLocalFolder(curAccount_, curFolder_); }
     // The messages the list shows, in list order (after the filter).
     const std::vector<MessageEnvelope>& ShownMessages() const { return messages_; }
 
@@ -342,6 +362,20 @@ private:
 
     // Folder tree -----------------------------------------------------------
     void RebuildFolderTree();
+    // The account's folders as the store has them and, where drafts are kept
+    // here and the server has no Drafts folder, one for them.
+    std::vector<Folder> FoldersOf(const std::string& accountId) const;
+    bool IsLocalFolder(const std::string& accountId, const std::string& folder) const;
+    // What a folder is called on screen: the server's name for it, or - for
+    // the one made up here - "Drafts" in the reader's language.
+    std::string FolderTitle(const std::string& accountId, const std::string& folder,
+                            const std::string& delimiter) const;
+    // The folder the kept drafts of the account are listed in; "" for none.
+    std::string DraftsFolderOf(const std::string& accountId) const;
+    // Adds the kept drafts to `mail` when the folder on screen is that one.
+    void AddLocalDrafts(std::vector<MessageEnvelope>& mail);
+    const DraftStore* drafts_ = nullptr;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> addFolderButton_;   // under the tree
     // Apply the folder tree width chosen in SetFolderTreeWidth. Fitting needs
     // the window's render context to measure the text: without one yet it
     // tries once more on the next turn of the event loop (allowRetry).
@@ -513,7 +547,8 @@ private:
     std::string                  reportedAccount_;  // and for which account
     void ReportFilter();
     // The filter an account was left with - the "Show emails" kind with the
-    // folder it was set in, and the panel's conditions - by account. Another
+    // folder it was set in, the panel's conditions and what the search field
+    // holds - by account. Another
     // account's list starts unfiltered; coming back (its card, the tree) puts
     // the filter on again and asks whether to keep it. A counter of the account
     // bar sets a filter of its own and drops the parked one; OpenMessage (a
@@ -522,8 +557,15 @@ private:
         std::string     folder;     // the kind holds in this folder only
         MessageFilter   filter;
         MessageCriteria criteria;
+        std::string     search;
     };
     std::map<std::string, ParkedFilter> parkedFilters_;
+    // Whether anything narrows the list: any of the three.
+    bool Narrowed() const {
+        return filter_.Active() || criteria_.Active() || !searchWords_.empty();
+    }
+    ParkedFilter CurrentFilter() const { return {curFolder_, filter_, criteria_, searchText_}; }
+    void ClearFilter();              // all three off; the list is not rebuilt
     std::string                  askFilterAccount_;     // asked about once its list is shown
     bool                         quietAccountSwitch_ = false;   // OpenMessage
     void ParkFilter();               // leaving curAccount_ (curFolder_ still its own)
@@ -532,7 +574,8 @@ private:
     void OpenKeepFilterQuestion();   // "Keep filter" / "Reset filter"
     bool                         askPosted_ = false;
     void PutCriteria(MessageCriteria criteria);   // criteria_ and the panel's fields, no rebuild
-    std::string DescribeFilter(const MessageFilter& filter, const MessageCriteria& criteria) const;
+    std::string DescribeFilter(const MessageFilter& filter, const MessageCriteria& criteria,
+                               const std::string& search) const;
     MessageSort                  sort_;
     // True while the list's selection is set by code (a rebuild, a re-sort):
     // the selection callback then neither shows the row nor marks it read -
@@ -543,6 +586,8 @@ private:
     // in the sender's name or address or in the subject (case-insensitive).
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> search_;
     std::string                  searchText_;
+    void PutSearch(const std::string& text);   // into the field too; the list is not rebuilt
+    void SetSearchText(const std::string& text);   // the text and its words
     // Its words: as typed, and lower-cased for the messages' text.
     std::vector<std::pair<std::string, std::string>> searchWords_;
     // What the downloaded messages of one folder say (UltraMailBodyText.h),

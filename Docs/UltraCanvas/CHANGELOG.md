@@ -1,3 +1,10 @@
+#### 2026-12-23 *0.9.740*
+- **The JMAP plug-in makes and deletes folders.** `CreateFolder` and
+  `DeleteFolder` (`Mailbox/set`) reported "not implemented", the default of
+  `IMailboxProtocolPlugin`. A path such as `Work/2026` makes the folder inside
+  its parent; a folder deleted takes its mail with it, as over IMAP, and one
+  with folders below it is refused by the server.
+
 #### 2026-12-23 *0.9.739*
 - **The last setting of a picture format's save settings is no longer cut
   off.** At Windows' text size the *WebP settings* dialog showed only the upper

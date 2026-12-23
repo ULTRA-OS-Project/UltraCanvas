@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailMessagePreview.cpp
+// Version: 0.30.0 - a draft kept on this computer (SetDraftStore) is shown from its database,
+//                   with Edit and Delete in place of Reply, Forward and More
 // Version: 0.29.1 - the tooltip of a code's own copy button goes through TrF (it was English only)
 // Version: 0.29.0 - a code's copy button says it has copied as UltraFiler's icon menu does: it
 //                   turns green with a white check mark (and "Copied") for a moment
@@ -92,7 +94,7 @@
 // Version: 0.4.3 - From/To are auto-height labels (never cropped); the HTML body
 //                  fills the pane width (reflows) and gets a horizontal scrollbar
 //                  when content cannot reflow, instead of being clipped.
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailMessagePreview.h"
 #include "UltraMailStorage.h"
@@ -431,15 +433,20 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
         return src;
     };
 
-    auto replyBtn = makeActionButton("prevReply", "Reply", "undo.svg");
-    replyBtn->onClick = [this, selfIdentity, source]() {
+    // A draft kept on this computer: written on instead of answered.
+    editBtn_ = makeActionButton("prevEditDraft", Tr("Edit"), "ultramail/edit.svg");
+    editBtn_->onClick = [this]() { if (onEditDraft && hasMessage_) onEditDraft(curEnv_); };
+    editBtn_->SetVisible(false);
+
+    replyBtn_ = makeActionButton("prevReply", "Reply", "undo.svg");
+    replyBtn_->onClick = [this, selfIdentity, source]() {
         if (!onReply || !hasMessage_) return;
         std::string selfName, selfAddr; selfIdentity(selfName, selfAddr);
         onReply(source(), selfName, selfAddr);
     };
 
-    auto forwardBtn = makeActionButton("prevForward", "Forward", "redo.svg");
-    forwardBtn->onClick = [this, selfIdentity, source]() {
+    forwardBtn_ = makeActionButton("prevForward", "Forward", "redo.svg");
+    forwardBtn_->onClick = [this, selfIdentity, source]() {
         if (!onForward || !hasMessage_) return;
         std::string selfName, selfAddr; selfIdentity(selfName, selfAddr);
         onForward(source(), selfName, selfAddr);
@@ -452,7 +459,7 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     deleteBtn->onClick = [this]() { if (onDelete && hasMessage_) onDelete(curEnv_); };
 
     // "More" opens a popup menu with the less-frequent actions.
-    auto moreBtn = makeActionButton("prevMore", "More", "");
+    moreBtn_ = makeActionButton("prevMore", "More", "");
     moreMenu_ = std::make_shared<UltraCanvasMenu>("prevMoreMenu", 0, 0, 200, 0);
     moreMenu_->SetMenuType(MenuType::PopupMenu);
     moreMenu_->AddItem(MenuItemData::Action(Tr("Mark as Unread"), [this]() {
@@ -461,8 +468,8 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     moreMenu_->AddItem(MenuItemData::Action(Tr("View source"), [this]() {
         if (onViewSource && hasMessage_) onViewSource(current_.subject, curRaw_);
     }));
-    UltraCanvasButton* moreRaw = moreBtn.get();
-    moreBtn->onClick = [this, moreRaw]() {
+    UltraCanvasButton* moreRaw = moreBtn_.get();
+    moreBtn_->onClick = [this, moreRaw]() {
         auto* win = moreRaw->GetWindow();
         if (!win || !moreMenu_) return;
         // Anchored to the button (window coordinates): under it, or above
@@ -1887,7 +1894,13 @@ void MessagePreview::Show(const MessageEnvelope& env) {
     }
     if (actions_) actions_->SetVisible(true);
     // "Junk" moves a message into the Junk mailbox — pointless when already there.
-    if (junkBtn_) junkBtn_->SetVisible(!junkFolder_);
+    // A draft kept on this computer was never received: it is written on, not
+    // answered or reported.
+    const bool draft = IsLocalDraftUid(env.uid);
+    if (junkBtn_) junkBtn_->SetVisible(!draft && !junkFolder_);
+    for (const auto& button : { replyBtn_, forwardBtn_, moreBtn_ })
+        if (button) button->SetVisible(!draft);
+    if (editBtn_) editBtn_->SetVisible(draft);
     if (header_) header_->SetVisible(true);
     if (rule_)   rule_->SetVisible(true);
     if (from_) {
@@ -1919,8 +1932,21 @@ void MessagePreview::Show(const MessageEnvelope& env) {
     // compressed, but unlike a bare ifstream it reports why a read failed, so an
     // unreadable file says so instead of looking as if it were never downloaded.
     // Then opened with the mailbox's body key: stored mail is sealed at rest.
+    // A kept draft has no such file: its text is made from the drafts database.
+    auto load = [&]() {
+        if (!draft) return UltraCanvas::UltraCanvasFileLoader::LoadFile(PathToUtf8(path));
+        UltraCanvas::FileBytesResult made;
+        SavedDraft saved;
+        bool found = false;
+        if (drafts_ && drafts_->Load(LocalDraftId(env.uid), saved, found) && found) {
+            const std::string text = DraftMessageText(saved);
+            made.bytes.assign(text.begin(), text.end());
+            made.success = true;
+        }
+        return made;
+    };
     std::error_code ec;
-    bodyMissing_ = !fs::exists(path, ec);
+    bodyMissing_ = !draft && !fs::exists(path, ec);
     if (bodyMissing_) {
         RenderBody("(message body not downloaded yet)", false);
         attachmentStrip_.SetAttachments({});
@@ -1928,10 +1954,10 @@ void MessagePreview::Show(const MessageEnvelope& env) {
         current_.body.clear();
         current_.attachments.clear();
         curRaw_.clear();
-    } else if (auto loaded = UltraCanvas::UltraCanvasFileLoader::LoadFile(PathToUtf8(path));
-               !loaded.success) {
+    } else if (auto loaded = load(); !loaded.success) {
         RenderBody("(this message's body could not be read)\n\n"
-                   + (loaded.error.empty() ? PathToUtf8(path) : loaded.error), false);
+                   + (!loaded.error.empty() ? loaded.error : draft ? std::string() : PathToUtf8(path)),
+                   false);
         attachmentStrip_.SetAttachments({});
         SyncAttachmentColumn();
         current_.body.clear();
@@ -1999,7 +2025,8 @@ void MessagePreview::Show(const MessageEnvelope& env) {
     // Who the message is from, in the same badge the list row wears, and the
     // warning strip when the scan found something.
     step.emplace("Scam and spam scan, sender badge, sender checks", 0);
-    const MessageSecurity security = SecurityFor(env, raw);
+    // The reader's own draft is not scanned: nobody sent it.
+    const MessageSecurity security = draft ? MessageSecurity{} : SecurityFor(env, raw);
     const SenderStatus    status   = badges_.Classify(env, security, junkFolder_);
     if (avatarHost_) {
         shownBadge_ = badges_.Resolve(env, security, junkFolder_);
@@ -2023,7 +2050,7 @@ void MessagePreview::Show(const MessageEnvelope& env) {
     // server's topmost Authentication-Results); none until its body is here.
     if (authRow_) {
         authRow_->ClearChildren();
-        if (!raw.empty()) {
+        if (!raw.empty() && !draft) {
             int n = 0;
             std::vector<AuthCheck> checks = DescribeMessageAuthentication(received.empty() ? raw : received);
             if (!received.empty()) {
@@ -2038,7 +2065,13 @@ void MessagePreview::Show(const MessageEnvelope& env) {
                 authRow_->AddChild(MakeAuthTag("prevAuth" + std::to_string(n++), check));
         }
     }
-    ShowSecurityWarning(status, security, raw);
+    if (draft) {
+        linkCaution_.reset();
+        if (warning_) warning_->SetVisible(false);
+        if (warningAddContact_) warningAddContact_->SetVisible(false);
+    } else {
+        ShowSecurityWarning(status, security, raw);
+    }
 
     // The body, with its images: the message's own always, remote ones when
     // the reader has allowed this sender - never for a suspicious message.

@@ -429,6 +429,41 @@ TEST(jmap_mailbox_patch_and_destroy_requests) {
     REQUIRE_EQ(del["methodCalls"][0][1]["destroy"][1].get<std::string>(), std::string("M8"));
 }
 
+// Add folder / Delete folder: Mailbox/set, the new folder's parent by its id.
+TEST(jmap_mailbox_create_and_destroy_requests) {
+    json top = json::parse(BuildMailboxCreateRequest("A1", "f", "Projekte \xC3\xBC", ""));
+    REQUIRE_EQ(top["methodCalls"][0][0].get<std::string>(), std::string("Mailbox/set"));
+    REQUIRE_EQ(top["methodCalls"][0][1]["accountId"].get<std::string>(), std::string("A1"));
+    const json& made = top["methodCalls"][0][1]["create"]["f"];
+    REQUIRE_EQ(made["name"].get<std::string>(), std::string("Projekte \xC3\xBC"));
+    REQUIRE(made.contains("parentId"));
+    CHECK(made["parentId"].is_null());                   // the top level
+    CHECK(made["isSubscribed"] == true);
+
+    json sub = json::parse(BuildMailboxCreateRequest("A1", "f", "2026", "MB-work"));
+    REQUIRE_EQ(sub["methodCalls"][0][1]["create"]["f"]["parentId"].get<std::string>(),
+               std::string("MB-work"));
+
+    json del = json::parse(BuildMailboxDestroyRequest("A1", "MB-old"));
+    REQUIRE_EQ(del["methodCalls"][0][0].get<std::string>(), std::string("Mailbox/set"));
+    const json& gone = del["methodCalls"][0][1];
+    REQUIRE_EQ(gone["destroy"].size(), (std::size_t)1);
+    REQUIRE_EQ(gone["destroy"][0].get<std::string>(), std::string("MB-old"));
+    CHECK(gone["onDestroyRemoveEmails"] == true);        // with the mail in it
+}
+
+TEST(jmap_split_folder_path) {
+    std::string parent, name;
+    SplitFolderPath("Projects", parent, name);
+    CHECK(parent.empty());
+    REQUIRE_EQ(name, std::string("Projects"));
+    SplitFolderPath("Work/Projects/2026", parent, name);
+    REQUIRE_EQ(parent, std::string("Work/Projects"));
+    REQUIRE_EQ(name, std::string("2026"));
+    SplitFolderPath("Work/", parent, name);
+    CHECK(name.empty());
+}
+
 TEST(jmap_import_request_and_upload_response) {
     json req = json::parse(BuildEmailImportRequest("A1", "m", "B9", "MB-drafts",
                                                    UltraNetMailFlags::Draft | UltraNetMailFlags::Seen));
@@ -619,6 +654,16 @@ TEST(jmap_plugin_exposes_mailbox_interface) {
                                  UltraNetMailFlags::Seen, true, opt);
     CHECK(!bool(w));
     REQUIRE_EQ(w.code, UltraNetResultCode::InvalidUrl);
+    // Folders are made and deleted by this plug-in (the interface's default
+    // answers "not implemented"), and a folder without a name is refused first.
+    auto c = mailbox->CreateFolder("imap://not-jmap/", "Projects", opt);
+    CHECK(!bool(c));
+    REQUIRE_EQ(c.code, UltraNetResultCode::InvalidUrl);
+    REQUIRE_EQ(mailbox->CreateFolder("jmap://mail.example.com/", "Work/", opt).code,
+               UltraNetResultCode::InvalidState);
+    auto d = mailbox->DeleteFolder("imap://not-jmap/", "Projects", opt);
+    CHECK(!bool(d));
+    REQUIRE_EQ(d.code, UltraNetResultCode::InvalidUrl);
     // SendMail takes the jmap:// URL from the options, as the SMTP plug-in does.
     UltraNetMailMessage msg;
     msg.from = "erika@example.com"; msg.to = {"bob@example.org"};

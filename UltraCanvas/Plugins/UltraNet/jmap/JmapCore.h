@@ -1,4 +1,6 @@
 // UltraCanvas/Plugins/UltraNet/jmap/JmapCore.h
+// Version: 0.4.0 - Mailbox/set: a folder made (BuildMailboxCreateRequest,
+//                  SplitFolderPath) and removed (BuildMailboxDestroyRequest)
 // Version: 0.3.3 - Guarded / GuardedVoid moved to common/UltraNetPluginGuard.h
 // Version: 0.3.2 - Guarded / GuardedVoid: an exception inside a plug-in
 //                  entry point becomes a PluginError result
@@ -229,6 +231,30 @@ inline std::string BuildMailboxGetRequest(const std::string& accountId) {
 
 // Email/query one page of ids in a mailbox, oldest first (ascending receivedAt
 // keeps uid assignment stable — see UidMap below).
+// Mailbox/set making one mailbox called `name` below `parentId` (empty: at the
+// top level, a null parentId). `creationId` names it in the answer's "created"
+// map. Subscribed, so other clients of the account list it too.
+inline std::string BuildMailboxCreateRequest(const std::string& accountId,
+                                             const std::string& creationId,
+                                             const std::string& name,
+                                             const std::string& parentId) {
+    json mailbox = {{"name", name}, {"parentId", nullptr}, {"isSubscribed", true}};
+    if (!parentId.empty()) mailbox["parentId"] = parentId;
+    json args = {{"accountId", accountId}, {"create", {{creationId, mailbox}}}};
+    return BuildRequest({{"Mailbox/set", args}});
+}
+
+// Mailbox/set destroying `mailboxId` with the mail in it, as IMAP DELETE does
+// (without onDestroyRemoveEmails the server refuses a mailbox that holds any).
+// Mail that is in another mailbox as well stays there.
+inline std::string BuildMailboxDestroyRequest(const std::string& accountId,
+                                              const std::string& mailboxId) {
+    json args = {{"accountId", accountId},
+                 {"destroy", json::array({mailboxId})},
+                 {"onDestroyRemoveEmails", true}};
+    return BuildRequest({{"Mailbox/set", args}});
+}
+
 inline std::string BuildEmailQueryRequest(const std::string& accountId,
                                           const std::string& mailboxId,
                                           int position, int limit) {
@@ -623,6 +649,15 @@ inline void BuildFolderList(const std::vector<JmapMailbox>& mailboxes,
         f.attributes.push_back("jmap-id=" + m.id);
         out.push_back(std::move(f));
     }
+}
+
+// The parts of a folder path to be made: everything before its last "/" (the
+// folder it goes into, "" at the top level) and the name after it.
+inline void SplitFolderPath(const std::string& path, std::string& outParent,
+                            std::string& outName) {
+    const std::size_t cut = path.rfind('/');
+    outParent = cut == std::string::npos ? std::string{} : path.substr(0, cut);
+    outName   = cut == std::string::npos ? path : path.substr(cut + 1);
 }
 
 // Resolve a folder path (as produced by BuildFolderList) back to a mailbox.

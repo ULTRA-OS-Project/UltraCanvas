@@ -1,6 +1,6 @@
 # Privacy declaration — UltraMail
 
-**Version 1.2 (draft for legal review) · 29 November 2026**
+**Version 1.3 (draft for legal review) · 22 December 2026**
 
 This declaration explains what personal data the **UltraMail** application
 processes, where that processing happens, which third parties it contacts and
@@ -64,10 +64,12 @@ the first start of a later version moves it, whole, to the new place.
 | Credentials | Your account password, app password or the OAuth2 tokens obtained when you sign in through the browser; the S/MIME certificate and private key, if you import one for signed and encrypted mail (see 5.11) | `vault/ultramail.vault`, encrypted (see 3.1) |
 | Messages | The headers of the messages in your folders (the index), and the full content (text, HTML, attachments) of those UltraMail has fetched, one file per message | `mail.db`, `mail/<account>/`, encrypted (see 3.1) |
 | Attachments | An attachment you open is extracted as a plain copy for the viewer; these copies are removed at every start | `attachments/` |
-| Outbox | Messages you have written and sent, until the server has accepted them; drafts | `outbox.db`, encrypted (see 3.1) |
+| Outbox | Messages you have written and sent, until the server has accepted them | `outbox.db`, encrypted (see 3.1) |
+| Drafts | Messages you closed without sending and chose to keep ("Save this email into the Draft folder?"), with their attachments, until you send or delete them. They are not sent to your mail server | `drafts.db`, encrypted (see 3.1) |
 | Contacts | Your address book: names, e-mail addresses, phone numbers, organisations and notes you enter, plus the "needs an answer" and "written to" information derived from your own mail. UltraMail adds two kinds of contact by itself: the people you write to, and well-known services (a shop, a parcel carrier) whose mail your mail server verified. Other senders are not added | `contacts.db`, encrypted (see 3.1) |
 | Sender icons | Icons of the services and websites that write to you (see 5.4) | `cache/sender-icons/` |
 | Preferences | Your settings, including which senders may load remote pictures and which websites you trust | `preferences.ini` |
+| Personal dictionary | The words you add with *Add to Dictionary* while writing. The spelling is checked on your computer, by the checker of Windows or macOS or with the dictionaries installed on Linux; UltraMail sends no text away for it. The file is shared with the other UltraCanvas applications | `UltraCanvas/UserDictionary.txt`, beside the UltraMail folder |
 | Cloud storage accounts | The cloud storage accounts you add for "Attach cloud link" (see 5.6) | `cloud.db`, encrypted (see 3.1) |
 | OAuth client registration | If you register your own OAuth client with Google, Microsoft or Yahoo, or name another sign-in service: its client id and secret, the service's address | `oauth.ini` |
 | Timing trace | A log of what UltraMail is doing and how long each step takes, for performance diagnosis. It names accounts and folders and timings, not message contents. It is emptied at every start and never leaves your device. `ULTRAMAIL_TRACE=0` turns it off | `trace.log` |
