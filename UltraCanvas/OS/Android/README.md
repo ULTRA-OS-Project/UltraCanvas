@@ -390,7 +390,9 @@ it on. The press it began ends with a release far outside, so the button under
 the finger does not click. A slider along its axis, a scrollbar and the
 drawing and panning canvases keep the drag as their own (`ClaimsTouchDrag`).
 The `MouseUp` sent when a second finger lands carries `touchPointCount`, so a
-pinch that starts mid-scroll ends it without a fling. Desktop mode's touchpad
+pinch that starts mid-scroll ends it without a fling, and one that starts on a
+button does not click it: the core ends that press far outside too. What a
+finger drags (`ClaimsTouchDrag`) is let go where the first finger was. Desktop mode's touchpad
 is a mouse, not a finger, and never scrolls this way.
 
 ## Text input (soft keyboard and IME)

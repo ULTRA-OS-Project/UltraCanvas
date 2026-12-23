@@ -1,5 +1,7 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.22.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click;
+//                  IsTouchHeld: a finger's hold that an element took is still down
 // Version: 1.22.0 - ShowEditMenuNative: the platform's own Cut / Copy / Paste menu for a text element
 //                  (iOS); TouchDragSlop: how far a finger moves before its press is a drag
 // Version: 1.21.0 - press and hold: a finger resting on one spot gets what a right click gets there
@@ -378,6 +380,12 @@ namespace UltraCanvas {
         // clicked: a release far outside, to the element holding the mouse
         // or the one pressed; the hover is left.
         void EndTouchPress(UltraCanvasWindowBase* window);
+        // The same, released at `at` with `fingers` down (UCEvent::touchPointCount).
+        void EndTouchPress(UltraCanvasWindowBase* window, const Point2Di& at, int fingers);
+        // A second finger landed: the first one's press ends where nothing
+        // can be clicked - but what a finger drags (ClaimsTouchDrag, or an
+        // element holding the mouse in a drag) is let go where that finger is.
+        void EndTouchPressForGesture(UltraCanvasWindowBase* window, int fingers);
         // The innermost element under `start` that scrolls with a drag of
         // (dx, dy), or none - also when an element on the way claims it.
         UltraCanvasUIElement* FindTouchScroller(UltraCanvasWindowBase* window, const Point2Di& start,
@@ -590,6 +598,10 @@ namespace UltraCanvas {
 
         // ===== MOUSE CAPTURE =====
         void CaptureMouse(UltraCanvasUIElement* element);
+        // Whether a finger that rested on an element, which took the hold, is
+        // still down. Its mouse moves go nowhere; an element that goes on
+        // with it (the album's hold-and-drag selection) follows the touches.
+        bool IsTouchHeld() const { return touchHeld; }
         void ReleaseMouse();
 
         // ===== THE HOST'S LOOK =====

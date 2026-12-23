@@ -1,0 +1,36 @@
+{
+  "@language": "ca",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} foto",
+    "other": "{n} fotos"
+  },
+  "1 selected": {
+    "one": "{n} seleccionada",
+    "other": "{n} seleccionades"
+  },
+  "1 video": {
+    "one": "{n} vídeo",
+    "other": "{n} vídeos"
+  },
+  "Allow access": "Permet l'accés",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Permet les fotos i els vídeos a Permisos, a la configuració d'UltraAlbum.",
+  "Ask again": "Torna a demanar-ho",
+  "Choose more": "Tria'n més",
+  "Choose photos": "Tria fotos",
+  "Days": "Dies",
+  "No access to your photos": "Sense accés a les teves fotos",
+  "No photos here": "No hi ha fotos aquí",
+  "No photos yet": "Encara no hi ha fotos",
+  "Only the photos you chose are shown.": "Només es mostren les fotos que has triat.",
+  "Open settings": "Obre la configuració",
+  "Reading your photos": "S'estan llegint les teves fotos",
+  "See your photos here": "Mira les teves fotos aquí",
+  "Select": "Selecciona",
+  "The photos and videos you take appear here.": "Les fotos i els vídeos que facis apareixen aquí.",
+  "This photo cannot be opened. Its file may be gone.": "Aquesta foto no es pot obrir. Potser el fitxer ja no hi és.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum encara no pot llegir les fotos d'aquest dispositiu.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum no té permís per llegir les fotos i els vídeos d'aquest dispositiu, de manera que no hi ha res per mostrar.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum mostra les fotos i els vídeos d'aquest dispositiu. S'hi queden: no es puja res.",
+  "You have not chosen any photos for UltraAlbum.": "No has triat cap foto per a UltraAlbum."
+}
