@@ -339,6 +339,27 @@ int Run(UltraCanvasApplication& app, const std::filesystem::path& root) {
     std::cerr << "\n-- elements --" << std::endl;
     s.Is(w + "w.button(\"Switch On\").click(); w.button(\"go\").kind", "button");
     Check(lamps.Happened() == "go;", "a click is a click");
+    s.Is(w + "for (let i = 0; i < 150; i++) { w.button(\"Switch On\").click(); w.field(\"Name\").value = \"n\" + i; } 1", "1");
+    {
+        std::string inOrder;
+        for (int i = 0; i < 150; ++i) inOrder += "go;name n" + std::to_string(i) + ";";
+        Check(lamps.Happened() == inOrder, "a click has done its work before the next line does its own, each time");
+    }
+    {
+        // An entry that waits in an event loop of its own until something
+        // else is clicked, as a dialog of the system does.
+        bool released = false, inTime = false;
+        lamps.go->SetOnClick([&] { released = true; });
+        lamps.menu->GetItems()[0].subItems[0].onClick = [&] {
+            const auto start = std::chrono::steady_clock::now();
+            while (!released && std::chrono::steady_clock::now() - start < std::chrono::seconds(10)) app.RunOnce();
+            inTime = released;
+        };
+        s.Is(w + "w.choose(\"File\", \"New Lamp\"); w.button(\"Switch On\").click(); w.button(\"Switch On\").kind", "button");
+        Check(inTime, "an action that waits does not hold up the script it waits for");
+        lamps.go->SetOnClick([&lamps] { lamps.Note("go"); });
+        lamps.menu->GetItems()[0].subItems[0].onClick = [&lamps] { lamps.Note("new"); };
+    }
     s.Is(w + "w.button(\"switch on\") == w.element(\"go\")", "true");
     s.Fails(w + "w.button(\"Switch Off\").click()", "Switch Off is switched off now");
     s.Is(w + "w.button(\"Switch Off\").enabled", "false");
