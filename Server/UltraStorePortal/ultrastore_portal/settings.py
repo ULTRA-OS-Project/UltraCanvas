@@ -1,6 +1,7 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
+Version: 0.23.0 - PAYMENT_PROVIDER=stripe and its settings
 Version: 0.22.0 - the app storage (cloud storage; its settings are the operator's, in the database)
 Version: 0.20.0 - the template library portal_pictures (web/pictures.py); MAX_PICTURE_WIDTH, MAX_PICTURE_HEIGHT
 Version: 0.19.0 - the team's applications sign in at the portal (OPERATOR_SESSION_HOURS); FEEDBACK_OPERATOR_SESSION_SECRET went
@@ -313,15 +314,25 @@ def _under_root(name: str) -> str:
 CATALOG_URL = BASE_URL + "/v1"
 MARKET_URL = BASE_URL
 
-# Buying (billing/services.py). The provider: "skrill" (Skrill Quick
-# Checkout, Paysafe), "test" (a button in the provider's place - a
-# developer's machine and the tests only), or empty: the store sells
-# nothing, shows the prices and names no payment service in the catalog.
+# Buying (billing/services.py). The provider the store sells through:
+# "stripe", "skrill" (Skrill Quick Checkout, Paysafe), "test" (a button in
+# the provider's place - a developer's machine and the tests only), or empty:
+# the store sells nothing, shows the prices and names no payment service in
+# the catalog. An order keeps the provider it was paid through: the settings
+# of one the store sold through before stay while its subscriptions run.
 PAYMENT_PROVIDER = env("PAYMENT_PROVIDER").lower()
-if PAYMENT_PROVIDER not in ("", "skrill", "test"):
-    raise ImproperlyConfigured(f"ULTRASTORE_PORTAL_PAYMENT_PROVIDER is skrill, test or empty: {PAYMENT_PROVIDER}")
+if PAYMENT_PROVIDER not in ("", "stripe", "skrill", "test"):
+    raise ImproperlyConfigured(f"ULTRASTORE_PORTAL_PAYMENT_PROVIDER is stripe, skrill, test or empty: {PAYMENT_PROVIDER}")
 if PAYMENT_PROVIDER == "test" and not (DEBUG or RUNNING_TESTS):
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_PAYMENT_PROVIDER=test sells for nothing: it runs only with ULTRASTORE_PORTAL_DEBUG=1")
+# The Stripe account: the secret key - a restricted key is better, with the
+# rights README.md names - and the signing secret of the webhook endpoint
+# <root>/v1/stripe/webhook (whsec_...).
+STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY")
+STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET")
+STRIPE_API_URL = env("STRIPE_API_URL", "https://api.stripe.com")
+if STRIPE_SECRET_KEY and not STRIPE_SECRET_KEY.startswith(("sk_", "rk_")):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_STRIPE_SECRET_KEY is not a secret key: it begins with sk_ or rk_")
 # The Skrill merchant account: where the money goes, the secret word the
 # status reports are signed with, the merchant id, and the API password for
 # refunds and for ending a recurring payment (the merchant portal, Developer

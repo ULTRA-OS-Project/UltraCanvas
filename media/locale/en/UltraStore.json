@@ -196,7 +196,7 @@
   "Cached catalog, sequence {0}": "Cached catalog, sequence {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Cached catalog, sequence {0}, fetched {1} from {2}",
   "Cancelled before it started": "Cancelled before it started",
-  "Cancelled; nothing was charged unless Skrill says so": "Cancelled; nothing was charged unless Skrill says so",
+  "Cancelled; nothing was charged unless the payment service says so": "Cancelled; nothing was charged unless the payment service says so",
   "Cancelling…": "Cancelling…",
   "cannot place {0}": "cannot place {0}",
   "Cannot read {0}": "Cannot read {0}",

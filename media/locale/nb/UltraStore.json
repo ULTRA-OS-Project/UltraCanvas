@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Hurtigbufret katalog, sekvens {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Hurtigbufret katalog, sekvens {0}, hentet {1} fra {2}",
   "Cancelled before it started": "Avbrutt før start",
-  "Cancelled; nothing was charged unless Skrill says so": "Avbrutt; ingenting ble belastet med mindre Skrill sier noe annet",
+  "Cancelled; nothing was charged unless the payment service says so": "Avbrutt; ingenting ble belastet med mindre betalingstjenesten sier noe annet",
   "Cancelling…": "Avbryter…",
   "cannot place {0}": "kan ikke plassere {0}",
   "Cannot read {0}": "Kan ikke lese {0}",

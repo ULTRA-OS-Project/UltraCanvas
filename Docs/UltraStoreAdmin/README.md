@@ -349,7 +349,7 @@ store's README, *Packaging an application for the store*).
    codes in the catalog, QR codes and links, the ledger and the report.
    Built; superseded as the design by UltraAffiliates (the note above *The
    pieces*).
-5. **Payment**: Paysafe with Skrill Quick Checkout (the store's README,
+5. **Payment**: Stripe, or Paysafe with Skrill Quick Checkout (the store's README,
    *Payment*), the signed URLs for `restricted/`, the catalog naming the
    service from the `payment.*` settings. `sale sync`, which pulled the
    sales into the ledger, went with the payment service (2026-12-04).

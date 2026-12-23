@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Κατάλογος από την κρυφή μνήμη, αύξων αριθμός {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Κατάλογος από την κρυφή μνήμη, αύξων αριθμός {0}, λήφθηκε {1} από {2}",
   "Cancelled before it started": "Ακυρώθηκε πριν ξεκινήσει",
-  "Cancelled; nothing was charged unless Skrill says so": "Ακυρώθηκε· δεν έγινε καμία χρέωση, εκτός αν το Skrill αναφέρει κάτι άλλο",
+  "Cancelled; nothing was charged unless the payment service says so": "Ακυρώθηκε· δεν έγινε καμία χρέωση, εκτός αν η υπηρεσία πληρωμών αναφέρει κάτι άλλο",
   "Cancelling…": "Ακύρωση…",
   "cannot place {0}": "δεν είναι δυνατή η τοποθέτηση: {0}",
   "Cannot read {0}": "Δεν είναι δυνατή η ανάγνωση: {0}",

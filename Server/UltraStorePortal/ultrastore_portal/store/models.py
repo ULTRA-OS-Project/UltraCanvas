@@ -68,7 +68,7 @@ class Publisher(models.Model):
     description = models.TextField(blank=True, max_length=2000, help_text="A few lines about who you are.")
     # For the payouts (billing/payouts.py): where the publisher's share goes,
     # and who it is to the tax office. Seen by the publisher's owner and the operator.
-    payout_details = models.TextField(blank=True, max_length=500, help_text="Where your share is paid: the account holder and IBAN (with the BIC outside the SEPA area), or a Skrill address.")
+    payout_details = models.TextField(blank=True, max_length=500, help_text="Where your share is paid: the account holder and IBAN (with the BIC outside the SEPA area).")
     legal_name = models.CharField(max_length=200, blank=True, help_text="The name the account is held in: yours, or the company's.")
     vat_id = models.CharField("VAT id", max_length=32, blank=True, help_text="If you have one.")
     state = models.CharField(max_length=16, choices=STATES, default=APPLIED, db_index=True)

@@ -16,6 +16,7 @@ from ultrastore_portal.affiliates.models import AffiliateProfile, Attribution, B
 from ultrastore_portal.billing import payouts
 from ultrastore_portal.billing import services as billing
 from ultrastore_portal.billing.models import Order, Payment, VatRate
+from ultrastore_portal.billing.providers import Report, skrill
 from ultrastore_portal.identity import provider
 from ultrastore_portal.identity.models import Client, Grant
 from ultrastore_portal.storage import services
@@ -52,7 +53,7 @@ class StorageCase(PortalCase):
     def pay(self, order: Order, **report) -> Order:
         """The provider's report on this order's first payment."""
         with self.captureOnCommitCallbacks(execute=True):
-            billing.report_status(billing.test_report(order, **report))
+            billing.apply(billing.test_report(order, **report))
         order.refresh_from_db()
         return order
 
@@ -175,7 +176,7 @@ class BuyingTests(StorageCase):
         self.assertEqual((order.amount, order.paid_until), (Decimal("19.90"), billing.add_cycle(today, "year")))
         # The offer's new price and its end are for new buyers: this one is renewed as it was bought.
         self.offer(yearly="29.90", active=False)
-        billing.process_recurring(billing.test_report(order, recurring=True))
+        billing.apply(billing.test_report(order, Report.RENEWED))
         order.refresh_from_db()
         self.assertEqual((order.payments.last().amount, order.paid_until), (Decimal("19.90"), billing.add_cycle(billing.add_cycle(today, "year"), "year")))
         self.assertEqual(self.mine()["limit_bytes"], 100 * GB)
@@ -246,7 +247,7 @@ class BuyingTests(StorageCase):
         billing.refund(self.bought(), self.operator)
         self.assertEqual((self.mine()["limit_bytes"], self.mine()["paid"]), (5 * GB, []))
         order = self.bought()
-        self.pay(order, status="-3", transaction_id=order.provider_transaction)
+        self.pay(order, kind=Report.CHARGEBACK, payment=order.provider_transaction)
         self.assertEqual((order.status, self.mine()["limit_bytes"]), (Order.CHARGEBACK, 5 * GB))
 
     def test_a_token_is_asked_for(self):
@@ -263,9 +264,8 @@ class ProviderTests(StorageCase):
         """The old subscription is ended at the provider; when that fails the
         new one stands all the same, and the buyer sees both."""
         answers = []
-        self.addCleanup(setattr, billing, "api_call", billing.api_call)
-        billing.api_call = lambda url, fields: answers.append(fields) or "<?xml version='1.0'?><response><error><error_msg>NO</error_msg></error></response>"
-        from ultrastore_portal.billing import skrill
+        self.addCleanup(setattr, skrill, "api_call", skrill.api_call)
+        skrill.api_call = lambda url, fields: answers.append(fields) or "<?xml version='1.0'?><response><error><error_msg>NO</error_msg></error></response>"
 
         def paid(order):
             fields = {"merchant_id": "4711", "transaction_id": order.public_id, "mb_transaction_id": "9" + order.public_id[:6], "mb_amount": "1.99",

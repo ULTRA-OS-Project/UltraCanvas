@@ -73,7 +73,9 @@ sign-in and the sign-in of the team's applications (*The operator's
 staff*); 0.20.0 publishes the pictures as WebP and AVIF at the sizes the
 pages show them, with a detail view (*The pictures*); 0.21.0 is ULTRA OS
 News, the posts the desktop's widget shows (*ULTRA OS News*); 0.22.0 sells
-cloud storage (*Cloud storage*); *What comes next* names the rest.
+cloud storage (*Cloud storage*); 0.23.0 sells through a payment provider
+that can be changed, Stripe first (*Payment providers*); *What comes next*
+names the rest.
 
 ## Decisions
 
@@ -85,7 +87,7 @@ cloud storage (*Cloud storage*); *What comes next* names the rest.
 | Compatibility with the earlier services? | **None kept** - they were not in use (decided 2026-11-20). The portal names no payment, account or marketplace service in the catalog. What is kept is the **catalog's format** (`catalog.json`, schema 2, the Ed25519 signature beside it), because it is the buyer client's, not a service's: the native UltraStore reads the portal's catalog with the parser and the verifier it has. |
 | Which stack? | **Django 5.2 LTS**, with its own accounts, forms, admin site and migrations, and three dependencies in all: Django, `cryptography` (the catalog's Ed25519 signature) and Pillow (checking uploaded pictures). No front-end build: server-rendered pages on **Bootstrap 5.3**, with Dropzone for the upload areas - both copied into `static/portal/vendor/` as published, nothing fetched from another host - a theme stylesheet and one script of the portal's own (*The pages*). The JSON service is plain Django views - ten read-only endpoints do not need a REST framework. |
 | Which database? | **MySQL in production** (decided 2026-11-20; MySQL 8.0 is what the tests run on, MariaDB speaks the same driver), SQLite for tests and development only. PostgreSQL works as well; the tests run on all three in CI. |
-| Who sells? | **The store, through Skrill Quick Checkout** (Paysafe) - the provider the store's design had settled on. The buyer pays on Skrill's page, the store never sees a card, and only Skrill's signed server-to-server report pays an order. The buyer client's protocol is kept like the catalog's format: `POST /v1/checkout`, the order polled with its secret, the `ULIC1` licence, the signed link (`Apps/UltraStore/core/Purchase.cpp`). |
+| Who sells? | **The store, through a payment provider that can be changed** (decided 2026-12-23): Stripe now, Skrill Quick Checkout (Paysafe) kept beside it, each behind one interface (`billing/providers/`, *Payment providers*). The buyer pays on the provider's page, the store never sees a card, and only the provider's signed server-to-server report pays an order. The buyer client's protocol is kept like the catalog's format: `POST /v1/checkout`, the order polled with its secret, the `ULIC1` licence, the signed link (`Apps/UltraStore/core/Purchase.cpp`). |
 | Where do packages live? | **Private until published.** An upload goes into the package store under its SHA-256, which no web server serves; the publish lays the packages of *published* releases out beside the catalog. A build in review is reachable by the reviewer alone. |
 | What is reviewed? | **Every publisher once, every release each time.** A listing edit of an app that is already public is live at once - see *What comes next*. |
 
@@ -157,7 +159,8 @@ the catalog's `payment_url` is the root):
 | `POST /v1/orders/<order>/subscription/cancel?secret=` | the buyer ends a subscription |
 | `GET /v1/licences/<licence id>` | `{licence_id, app, status, cycle, valid_until, revoked_reason}`: `valid`, `expired` or `revoked` |
 | `GET /v1/keys` | `{licence_public_key, environment}` |
-| `POST /v1/skrill/status`, `/v1/skrill/recurring` | Skrill's signed reports (form fields) → `OK` |
+| `POST /v1/stripe/webhook` | Stripe's signed events (JSON) → `OK`; 404 while the store has no Stripe account |
+| `POST /v1/skrill/status`, `/v1/skrill/recurring` | Skrill's signed reports (form fields) → `OK`; 404 while the store has no Skrill account |
 
 ### The catalog
 
@@ -373,14 +376,14 @@ catalog (the native store then sends *Buy* to the publisher's page).
    becomes the account's when its owner opens it signed in with the
    address it was bought under. The order is still reached by its secret,
    and its JSON says nothing of who bought.
-2. The buyer's browser opens `/pay/<order>/`, a form posted at once to
-   Skrill (`pay_to_email`, the order as `transaction_id`, the amount, the
-   return and cancel pages, `status_url`).
-3. Skrill posts its report to `POST /v1/skrill/status`, signed with the
-   secret word (`md5sig`). The signature, the amount and the currency are
-   checked against the order; status 2 pays it: the licence is issued, the
-   receipt numbered, the buyer mailed. A repeat changes nothing, a forgery
-   is a 403, another amount a 400 noted on the order. **The browser coming
+2. The buyer's browser opens `/pay/<order>/` and is sent on to the payment
+   provider's page - a Checkout page of Stripe's, or a form posted at once to
+   Skrill - with the order's reference, the amount, and where to come back to.
+3. The provider reports to the portal, server to server, and signs it. The
+   signature, the amount and the currency are checked against the order; a
+   payment that went through pays it: the licence is issued, the receipt
+   numbered, the buyer mailed. A repeat changes nothing, a forgery is refused,
+   another amount is noted on the order and pays nothing. **The browser coming
    back proves nothing and pays nothing.**
 4. The UltraStore app polls the order with its secret, keeps the licence and
    fetches the package through a signed link. A web buyer lands on
@@ -402,25 +405,43 @@ in `deploy/nginx.conf`), for ten minutes. A paid app *with* a trial keeps
 its package public: the trial installs the same build, and the licence
 gates what the trial lacks.
 
-**A subscription** is an app priced monthly or yearly: Quick Checkout's
+**A subscription** is an app priced monthly or yearly: the provider's
 recurring billing. The first report pays the order and sets the paid
 period; the licence is valid until that plus the grace days
-(`ULTRASTORE_PORTAL_GRACE_DAYS`, 7), in which Skrill retries a failed
-renewal. Each renewal Skrill reports (`POST /v1/skrill/recurring`) starts
-the next period where the paid one ends and re-issues the licence under the
-same id; a failed one marks the subscription `failing`, a cancelled one
-`cancelled`. The buyer cancels from the store's app or the order's page
-(Skrill is told through its API); the licence lasts until the paid period
-ends.
+(`ULTRASTORE_PORTAL_GRACE_DAYS`, 7), in which the provider retries a failed
+renewal. Each renewal it reports starts the next period where the paid one
+ends and re-issues the licence under the same id; a failed one marks the
+subscription `failing`, a cancelled one `cancelled`. The buyer cancels from
+the store's app or the order's page (the provider is told through its API);
+the licence lasts until the paid period ends.
 
 **Refunds and chargebacks.** The operator refunds from the order's page
-(`/operator/orders/<n>/`): the latest payment, whole or in part, through
-Skrill's refund API (`ULTRASTORE_PORTAL_SKRILL_API_PASSWORD`). The licence
-is taken back when everything paid is refunded, or when the operator says
-so; a partial refund leaves it. A chargeback comes as Skrill's report
-(status -3) and takes the licence back at once. A licence taken back is no
-longer handed out, its downloads are refused, and `GET /v1/licences/<id>`
-answers `revoked`.
+(`/operator/orders/<n>/`): the latest payment that has something left, whole
+or in part, through the API of the provider it was paid through. The licence
+is taken back when everything paid is refunded, when the running period of a
+subscription is refunded whole, or when the operator says so; a partial
+refund leaves it. A chargeback takes it back at once. A licence taken back
+is no longer handed out, its downloads are refused, and
+`GET /v1/licences/<id>` answers `revoked`.
+
+**Whoever has no licence any more is not charged any more** (0.23.0). Taking
+a subscription's licence back ends its recurring payment at the provider in
+the same step, whether a refund, a chargeback or the operator took it.
+Does the provider not answer, the refund stands, the order says so
+(*Buyers who may still be charged* on `/operator/`), and it is asked again:
+from the order's page, and every day by `ultrastore-portal money maintain`.
+Until 0.22.0 the recurring payment was left running; the update marks the
+subscriptions that were refunded or charged back before, and the first
+`money maintain` ends them. In the same spirit:
+
+- a renewal that arrives after the licence was taken back, and an order paid
+  a second time (two tabs), is given back at once, by itself;
+- a buyer who disputes a payment at the bank is charged no more; the licence
+  stays until the dispute is lost;
+- a refund made on the provider's own pages is taken into the books, with
+  everything that follows from it;
+- what the provider refuses is written on the order and mailed to nobody: the
+  operator's pages show it.
 
 **The store's fee and the publisher's share** (0.7.0). The store keeps a
 fee of every payment - **15 %** of what the buyer paid
@@ -504,7 +525,7 @@ the last day of last month) writes them; each says what to pay and where -
 the publisher's payout details as they stood. The operator pays it at the
 bank or the provider and marks it paid with the transfer's reference, which
 is refused empty. The publisher's owner says where the share goes on the
-publisher profile (the account holder and IBAN, or a Skrill address, with
+publisher profile (the account holder and IBAN, with
 the legal name and a VAT id) - the owner alone: another member neither sees
 nor changes it. `/console/sales/` shows what is not paid out yet and every
 payout; `/console/payouts/<n>/` is its statement, payment by payment.
@@ -519,15 +540,66 @@ bought.
 
 **The test provider.** `ULTRASTORE_PORTAL_PAYMENT_PROVIDER=test` (refused
 without `ULTRASTORE_PORTAL_DEBUG=1`) puts a page with *Pay*, *Let the
-payment fail* and *Cancel* where Skrill's is; the button sends the same
-signed report through the same code, so a developer's machine sells end to
-end with no money moving.
+payment fail* and *Cancel* where the provider's is; the button sends a
+report through the code every provider's goes through, so a developer's
+machine sells end to end with no money moving.
 
-**Not exercised against Skrill itself.** The integration is written to
-Skrill's Quick Checkout and Automated Payments Interface guides and tested
-against reports signed the documented way and a faked API; its first
-meeting with Skrill is a sandbox run with a merchant account in test mode.
-Until that run, treat the field names and the refund calls as unproven.
+### Payment providers
+
+Every provider is one module of `billing/providers/` behind the same
+interface (`base.py`, `Provider`), and nothing outside that folder knows
+which one the store sells through:
+
+| What the portal needs | `Provider` | Stripe | Skrill |
+|---|---|---|---|
+| the buyer on the page that takes the money | `hand_off(purchase)` | a Checkout Session, the browser sent to its address | a form posted to Quick Checkout |
+| what happened to the money | a `Report` read from the provider's own address: `paid`, `pending`, `cancelled`, `failed`, `renewed`, `renewal_failed`, `ended`, `disputed`, `chargeback`, `refunded`, `refund_failed` | `/v1/stripe/webhook`, signed (`Stripe-Signature`), at most five minutes old | `/v1/skrill/status` and `/v1/skrill/recurring`, signed (`md5sig`) |
+| money given back | `refund(payment, …)` | `POST /v1/refunds` | the refund API |
+| nobody charged any more | `end_recurring(recurring)` | the subscription cancelled at once | the recurring payment cancelled |
+| what is wrong with the set-up | `missing()`, `problems()` | the settings; the webhook endpoint and its events | the settings |
+
+`billing.apply(report)` is the one place a report changes an order, a basket
+or an advertising top-up. **Another provider** is a module with those four
+methods, its entry in `providers/__init__.py`, an address in
+`api/billing.py`, and its name in `settings.py`; the orders, the licences,
+the invoices, the refunds and the pages stay as they are.
+
+**Changing the provider** is `ULTRASTORE_PORTAL_PAYMENT_PROVIDER`. An order
+keeps the provider that has its money: renewals, refunds and the end of a
+subscription go to that one, and its address goes on answering while its
+settings are there. So the settings of the provider before **stay until its
+last subscription is over**; without them those can neither be refunded nor
+ended here. An order that is still open is paid through the new one.
+
+**Setting Stripe up:**
+
+1. In Stripe, make a **restricted key** with these rights and no others:
+   Checkout Sessions, Charges and Refunds, and Subscriptions *write*;
+   Invoices and Webhook Endpoints *read*. (Stripe's answer to a request it
+   refuses names the right that is missing; the log has it.) It is
+   `ULTRASTORE_PORTAL_STRIPE_SECRET_KEY` (`rk_…`; a secret key, `sk_…`, works
+   too and may do everything).
+2. Add a **webhook endpoint** `<BASE_URL>/v1/stripe/webhook` with the API
+   version `2026-12-16.endive` and these events: `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `checkout.session.expired`,
+   `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`,
+   `charge.dispute.created`, `charge.dispute.closed`, `refund.created`,
+   `refund.failed`. Its signing secret is
+   `ULTRASTORE_PORTAL_STRIPE_WEBHOOK_SECRET` (`whsec_…`).
+3. `ULTRASTORE_PORTAL_PAYMENT_PROVIDER=stripe`, restart, and
+   `ultrastore-portal money provider`: it asks Stripe and names what is
+   missing or wrong.
+4. Once a day, from a systemd timer: `ultrastore-portal money maintain`.
+
+A key with `_test_` in it is Stripe's test mode: no real money moves, and
+the JSON service answers `environment: sandbox`.
+
+**Not exercised against Stripe or Skrill themselves.** Both are written to
+the providers' published interfaces and tested against stand-ins that sign
+and answer the documented way. The first meeting is a run in test mode: one
+purchase, one renewal, one refund, one cancelled subscription. Until that
+run, treat the field names and the calls as unproven.
 
 ## One sign-in for every service
 
@@ -944,9 +1016,10 @@ anyone anything.
   to the design's question T1 may change a note; the mechanics stay.
 - **Skrill pays it** (0.15.0) where the affiliate gave a **Skrill
   address** in their profile and the store's Skrill API is configured
-  (`SKRILL_PAY_TO_EMAIL`, `SKRILL_API_PASSWORD`): *Pay through Skrill* on
+  (`SKRILL_PAY_TO_EMAIL`, `SKRILL_API_PASSWORD`; whichever provider the store
+  sells through, and without them nobody is asked for an address): *Pay through Skrill* on
   the payout's page sends the gross from the store's Skrill account
-  (the Automated Payments Interface's send money, `billing/skrill.py`)
+  (the Automated Payments Interface's send money, `billing/providers/skrill.py`)
   and marks the payout paid with Skrill's transaction id. Skrill is given
   the payout's number as the transfer's reference, so a second try pays
   nothing twice. Everything else is still paid at the bank and marked paid
@@ -1670,7 +1743,9 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `MAX_PICTURE_WIDTH` (1920), `MAX_PICTURE_HEIGHT` (1440) | the largest picture published - a screenshot's and a shop picture's detail view (*The pictures*) |
 | `SMTP_URL`, `MAIL_FROM` | the mail; without `SMTP_URL` it goes to the log |
 | `SIGNING_SEED`, `TRUSTED_KEYS`, `SEQUENCE_FLOOR` | the catalog's key, keys being rotated in, the sequence to count on from |
-| `PAYMENT_PROVIDER` | `skrill`, `test` (with `DEBUG` only), or empty: nothing is sold |
+| `PAYMENT_PROVIDER` | the provider the store sells through: `stripe`, `skrill`, `test` (with `DEBUG` only), or empty: nothing is sold (*Payment providers*) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | the Stripe account: a restricted key (`rk_…`) or the secret key (`sk_…`), and the signing secret of the webhook endpoint (`whsec_…`) |
+| `STRIPE_API_URL` | `https://api.stripe.com` |
 | `SKRILL_PAY_TO_EMAIL`, `SKRILL_SECRET_WORD`, `SKRILL_MERCHANT_ID`, `SKRILL_API_PASSWORD` | the Skrill merchant account; the API password for refunds and ending a recurring payment |
 | `SKRILL_PAY_URL`, `SKRILL_API_URL` | `https://pay.skrill.com`, `https://www.skrill.com/app`; another host when Skrill gives a test endpoint |
 | `LICENCE_SEED`, `GRACE_DAYS` (7) | the licence key, a subscription's grace |
@@ -1733,7 +1808,9 @@ ultrastore_portal/
     tax.py         VAT by the buyer's country, the rates, invoices and credit notes, a quarter's figures
     payouts.py     what a publisher is owed, the payouts, marking one paid
     licence.py     the ULIC1 token
-    skrill.py      Quick Checkout's form and signature, the refund and recurring API
+    providers/     who takes the money, behind one interface: base.py (Provider, Purchase, Report), stripe.py (Checkout, the
+                   signed events, refunds, subscriptions), skrill.py (Quick Checkout's form and signature, the refund and
+                   recurring API), dummy.py (the test provider)
   news/            ULTRA OS News: models.py (Post: draft, scheduled, live, ended), services.py (the JSON card,
                    the Atom feed, the ETag, publish and withdraw - audited)
   storage/         cloud storage: models.py (StoragePlan, StoragePurchase), services.py (the variables, an account's limit,
@@ -1757,8 +1834,9 @@ deploy/            the environment file, the systemd unit, the nginx server
 
 In the order the store needs it:
 
-1. **The Skrill sandbox run** - a merchant account in test mode, one
-   purchase, one renewal, one refund (*Buying*, the last paragraph).
+1. **The run in Stripe's test mode** - one purchase, one renewal, one
+   refund, one cancelled subscription (*Payment providers*, the last
+   paragraph).
 2. **Tax and payouts, what is left of them.** VAT by the buyer's country,
    invoices and credit notes, a quarter's figures and the publishers'
    payouts are built (*Buying*, 0.9.0). Left: a business buyer's VAT id and

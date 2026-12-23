@@ -574,7 +574,7 @@ the commands when given one.
   `Docs/UltraStoreAdmin/README.md`.
 - The payment service it reported sales from (`Server/UltraStorePay`) was
   removed 2026-12-04: the UltraStore portal (`Server/UltraStorePortal`)
-  sells - Skrill Quick Checkout, the status report verified, the licence
+  sells - Stripe or Skrill Quick Checkout, the signed report verified, the licence
   and the receipt, the signed download URLs - and keeps its own sales.
 
 ### UltraDesktop

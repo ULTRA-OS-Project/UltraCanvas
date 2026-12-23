@@ -1,6 +1,8 @@
 """A purchase: the order a store or a visitor opened, and every movement of
 money on it - the sale, a subscription's renewals, refunds, a chargeback.
 
+Version: 0.13.0 - room for any provider's ids; recurring_end_due: a
+                  recurring payment the provider still has to end
 Version: 0.12.0 - an order of the store's own cloud storage (is_storage)
 Version: 0.11.0 - an order's buyer: the account that bought, when it is known
 Version: 0.10.0 - a payment's boost_amount: what of the publisher's share an
@@ -60,7 +62,7 @@ class Order(models.Model):
     language = models.CharField(max_length=8, blank=True)
     country = models.CharField(max_length=2, blank=True, help_text="Where the buyer is, ISO 3166-1 (XX: outside the EU); it decides the VAT rate. Empty: the seller's country.")
     provider = models.CharField(max_length=16)
-    provider_transaction = models.CharField(max_length=64, blank=True)
+    provider_transaction = models.CharField(max_length=255, blank=True)
     payer_email = models.EmailField(blank=True)
     # The account that bought, when the buyer was signed in (the buy page) or
     # the client sent the account's access token (POST /v1/checkout). An
@@ -75,8 +77,10 @@ class Order(models.Model):
     cycle = models.CharField(max_length=8, blank=True)
     paid_until = models.DateField(null=True, blank=True)
     valid_until = models.DateField(null=True, blank=True)
-    rec_payment_id = models.CharField(max_length=64, blank=True)
+    rec_payment_id = models.CharField(max_length=255, blank=True)
     subscription_status = models.CharField(max_length=16, blank=True)
+    recurring_end_due = models.BooleanField(default=False, db_index=True,
+                                            help_text="The licence is taken back and the provider has not ended the recurring payment yet: asked for every day.")
     # What the purchase includes, as the listing had it when the order was paid.
     updates = models.CharField(max_length=8, blank=True)
     updates_until = models.DateField(null=True, blank=True)
@@ -123,8 +127,8 @@ class Payment(models.Model):
     kind = models.CharField(max_length=16, choices=KINDS)
     amount = models.DecimalField(max_digits=9, decimal_places=2)
     currency = models.CharField(max_length=3)
-    provider_transaction = models.CharField(max_length=64, blank=True, db_index=True)
-    reverses = models.CharField(max_length=64, blank=True, help_text="The provider's transaction a refund or a chargeback takes back.")
+    provider_transaction = models.CharField(max_length=255, blank=True, db_index=True)
+    reverses = models.CharField(max_length=255, blank=True, help_text="The provider's transaction a refund or a chargeback takes back.")
     # The split, written when the money moves (split.py): the store's fee of
     # this amount at the percentage in force then; the rest is the publisher's.
     fee_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0, help_text="The store's fee when the money moved, in percent.")
