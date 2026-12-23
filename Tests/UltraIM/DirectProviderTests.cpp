@@ -39,7 +39,7 @@
 // Version: 0.1.3 - the relay's port probed free, three tries
 // Version: 0.1.2 - the plaintext check on the sealed bytes
 // Version: 0.1.1 - TestRelayRedirect: the relay behind a redirector
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -317,6 +317,7 @@ void TestStoreSearch() {
         CHECK(UltraDb_Exec("store-search-raw", "ALTER TABLE messages DROP COLUMN edited"));
         for (const char* column : {"messages DROP COLUMN edited_ms", "messages DROP COLUMN file_hash",
                                    "contacts DROP COLUMN state", "contacts DROP COLUMN they_accepted",
+                                   "contacts DROP COLUMN verified_ms",
                                    "conversations DROP COLUMN request"})
             CHECK(UltraDb_Exec("store-search-raw", std::string("ALTER TABLE ") + column));
         for (const char* table : {"rosters", "prekeys", "peers", "sessions", "message_keys"})
@@ -1624,6 +1625,16 @@ void TestLastSeen(const std::string& relayUrl, const fs::path& base, const Provi
     CHECK(gina.events.WaitFor(hansIs(UltraIMPresence::Offline, true), &got, 30));
     CHECK(std::abs(got.lastSeenMs - nowMs()) < 15000);
     CHECK(listed().presence == UltraIMPresence::Offline && listed().lastSeenMs == got.lastSeenMs);
+    // Another change of the chat says it too, or the window over it would forget the time.
+    gina.events.Clear();
+    UltraIMResult compared;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { gina.provider->SetContactVerified(hans.id, true, cb); }, compared) &&
+          compared);
+    CHECK(gina.events.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConversationUpdate && e.conversationId == hans.id &&
+               e.conversation.isVerified && e.conversation.presence == UltraIMPresence::Offline &&
+               e.conversation.lastSeenMs == got.lastSeenMs;
+    }));
     {
         int64_t atContacts = 0;
         gina.provider->FetchContacts([&](const UltraIMResult&, const std::vector<UltraIMContact>& all) {

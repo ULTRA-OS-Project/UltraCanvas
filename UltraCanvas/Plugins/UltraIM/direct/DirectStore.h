@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.4.0 - SetVerified, VerifiedMs: whose security code was compared (schema 8)
 // Version: 0.3.0 - what sessions with forward secrecy keep (DirectSessions.h; schema 7): prekeys, sessions, the
 //                  keys of messages passed over; what was erased overwritten in the file; the copies the
 //                  relay took kept until their arrival is confirmed (SettleOutbox, SendAgain)
@@ -161,6 +162,10 @@ public:
     std::vector<StoredContact> ListContacts(ContactState state);
     ContactState GetContactState(const std::string& userId);
     void SetContactState(const std::string& userId, ContactState state);
+    // When the owner compared the security code with them (0: not). It is of
+    // the key they have: with another one it would be gone (UpsertContact).
+    void    SetVerified(const std::string& userId, int64_t ms);
+    int64_t VerifiedMs(const std::string& userId);
     void SetTheyAccepted(const std::string& userId, bool accepted);
 
     // ---- groups' member lists -------------------------------------------------

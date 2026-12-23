@@ -1,5 +1,6 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.16 - UltraIM_FetchSecurityCode, UltraIM_SetContactVerified
 // Version: 0.1.15 - UltraIM_AcceptRequest, _BlockContact, _UnblockContact, _FetchBlockedContacts
 // Version: 0.1.14 - UltraIM_SetLastSeenShared
 // Version: 0.1.13 - UltraIM_SetReaction, UltraIM_FetchReactionChoices
@@ -21,7 +22,7 @@
 // Version: 0.1.2 - the account's profile and its sign-in protection
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"
@@ -1129,6 +1130,29 @@ void UltraIM_FetchBlockedContacts(const std::string& providerId, UltraIMContacts
     }
     provider->FetchBlockedContacts(callback ? callback
                                             : [](const UltraIMResult&, const std::vector<UltraIMContact>&) {});
+}
+
+void UltraIM_FetchSecurityCode(const std::string& providerId, const std::string& contactId,
+                               UltraIMSecurityCodeCallback onResult) {
+    auto callback = Redispatch<UltraIMResult, UltraIMSecurityCode>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId), {});
+        return;
+    }
+    provider->FetchSecurityCode(contactId,
+                                callback ? callback : [](const UltraIMResult&, const UltraIMSecurityCode&) {});
+}
+
+void UltraIM_SetContactVerified(const std::string& providerId, const std::string& contactId, bool verified,
+                                UltraIMResultCallback onResult) {
+    auto callback = Redispatch<UltraIMResult>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId));
+        return;
+    }
+    provider->SetContactVerified(contactId, verified, callback ? callback : [](const UltraIMResult&) {});
 }
 
 // ============================================================================

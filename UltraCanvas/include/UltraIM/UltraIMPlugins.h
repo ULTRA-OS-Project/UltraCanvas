@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.22 - FetchSecurityCode, SetContactVerified; ABI version 18
 // Version: 0.1.21 - ABI 17: contact requests (HasContactRequests, AcceptRequest) and blocking people
 //                   (BlockContact, UnblockContact, FetchBlockedContacts); UltraIMNotice
 // Version: 0.1.20 - ABI 16: lastSeenMs (when someone was last online), SetLastSeenShared
@@ -27,7 +28,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -488,6 +489,21 @@ public:
         if (onResult) onResult(Unsupported("blocking people"), {});
     }
 
+    // ---- The security code --------------------------------------------------------
+    // FetchSecurityCode answers what the owner and one person compare to know
+    // that they have each other's key (UltraIMSecurityCode); CapabilityMissing
+    // from a network that has none, or does not tell. SetContactVerified keeps
+    // on this device that they matched, or takes it back; the conversation
+    // follows (UltraIMConversation::isVerified, ConversationUpdate).
+    virtual void FetchSecurityCode(const std::string& contactId, UltraIMSecurityCodeCallback onResult) {
+        (void)contactId;
+        if (onResult) onResult(Unsupported("security codes"), {});
+    }
+    virtual void SetContactVerified(const std::string& contactId, bool verified, UltraIMResultCallback onResult) {
+        (void)contactId; (void)verified;
+        if (onResult) onResult(Unsupported("security codes"));
+    }
+
 protected:
     static UltraIMResult Unsupported(const std::string& what) {
         return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
@@ -551,9 +567,11 @@ protected:
 // (HasContactRequests, AcceptRequest, BlockContact, UnblockContact,
 // FetchBlockedContacts, UltraIMConversation::isRequest,
 // UltraIMProviderInfo::contactRequests); UltraIMNotice on UltraIMMessage.
+// Version 18 (2026-12): the security code (FetchSecurityCode,
+// SetContactVerified, UltraIMSecurityCode, UltraIMConversation::isVerified).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 17;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 18;
 
 struct UltraIMPluginHost {
     int abiVersion;

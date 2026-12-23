@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.51 - "verified" over the chat with someone whose security code was compared
 // Version: 0.3.50 - chat requests: Accept, Delete and Block in place of the field (BuildRequestBar); Block in a
 //                   chat's menu; the people blocked for Settings > Messages > Blocked people
 // Version: 0.3.49 - the account window opens over the main window, centred on it and on its monitor
@@ -3452,7 +3453,9 @@ void ChatCubeWindow::OpenConversationInfo() {
         OpenGroupEditor(c->conversationId);
         return;
     }
-    userWindow_->Show(window_.get(), *c, c->providerId.empty() || c->providerId == providerId_);
+    UltraIMConversation person = *c;
+    if (person.providerId.empty()) person.providerId = providerId_;
+    userWindow_->Show(window_.get(), person, person.providerId == providerId_);
 }
 
 void ChatCubeWindow::BlockMember(const std::string& conversationId, const std::string& memberId) {
@@ -5242,7 +5245,8 @@ void ChatCubeWindow::UpdateHeader() {
                            (c->isPublic ? " \xC2\xB7 " + Tr("public group") : std::string()) +
                            (c->isEncrypted ? " \xC2\xB7 " + Tr("end-to-end encrypted") : std::string()));
     } else if (c->providerId == providerId_) {
-        subtitle_->SetText(PresenceText(c->presence));
+        subtitle_->SetText(PresenceText(c->presence) +
+                           (c->isVerified ? " \xC2\xB7 " + TrC("person", "verified") : std::string()));
     } else {
         // Not ChatCube Direct: no relay to wait on.
         // A network with no presence (Signal) leaves only the encryption: no dot before it.

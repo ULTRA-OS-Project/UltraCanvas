@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.22 - UltraIMSecurityCode; UltraIMConversation::isVerified
 // Version: 0.1.21 - contact requests: UltraIMConversation::isRequest, UltraIMProviderInfo::contactRequests;
 //                   UltraIMNotice, UltraIMMessage::notice, noticeNames: what a SystemEvent says
 // Version: 0.1.20 - lastSeenMs on UltraIMContact, UltraIMConversation and UltraIMEvent: when someone was last
@@ -32,7 +33,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -257,6 +258,22 @@ struct UltraIMConversation {
     // to be accepted (UltraIM_AcceptRequest), left (UltraIM_LeaveConversation)
     // or blocked (UltraIM_BlockContact). Until then nothing can be written in it.
     bool            isRequest = false;
+    // The owner compared the security code with the other person of a 1:1
+    // conversation, and it was the same (UltraIM_SetContactVerified).
+    bool            isVerified = false;
+};
+
+// What two people compare - face to face, in a call - to be sure that they
+// write to each other and to nobody in between (UltraIM_FetchSecurityCode).
+struct UltraIMSecurityCode {
+    // Digits in groups to read out, the same on both people's screens.
+    std::vector<std::string> groups;
+    bool    isVerified = false;         // the owner said that they matched
+    int64_t verifiedMs = 0;             // when
+    // Every message has a key of its own that is thrown away, so a key stolen
+    // later opens no old ones. False: the other side's program is older, or
+    // nothing was written yet.
+    bool    hasForwardSecrecy = false;
 };
 
 // A public group as the directory lists it (UltraIM_FetchPublicGroups).
@@ -655,6 +672,8 @@ using UltraIMConversationsCallback = std::function<void(const UltraIMResult& res
                                                         const std::vector<UltraIMConversation>& conversations)>;
 using UltraIMConversationCallback = std::function<void(const UltraIMResult& result,
                                                        const UltraIMConversation& conversation)>;
+using UltraIMSecurityCodeCallback = std::function<void(const UltraIMResult& result,
+                                                       const UltraIMSecurityCode& code)>;
 using UltraIMPublicGroupsCallback = std::function<void(const UltraIMResult& result,
                                                        const std::vector<UltraIMPublicGroup>& groups)>;
 using UltraIMContactsCallback     = std::function<void(const UltraIMResult& result,
