@@ -1291,6 +1291,7 @@
   "month|November": "十一月",
   "month|October": "十月",
   "month|September": "九月",
+  "More options": "更多选项",
   "Move": "移动",
   "Move \"{0}\" into \"{1}\"?": "要将“{0}”移动到“{1}”吗？",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {

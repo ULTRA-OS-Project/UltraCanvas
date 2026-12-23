@@ -616,6 +616,20 @@ void UltraAlbumWindow::OpenPhoto(size_t index) {
         options.requestFile = [this, shown, opened](size_t i, std::function<void(const std::string&)> ready) {
             library_->RequestFile((*shown)[i], opened, [ready = std::move(ready)](std::string file) { ready(file); });
         };
+        // A tablet has no other way back on the screen either.
+#ifdef __ANDROID__
+        options.phoneLayout = true;
+#else
+        options.phoneLayout = window_->GetWidth() < kPhoneWidth;
+#endif
+        // The day, and under it the time and the album it is in.
+        options.caption = [shown](size_t i) {
+            const PhotoLibraryItem& photo = (*shown)[i];
+            UltraCanvasMediaViewer::Caption caption{GroupTitle(photo.takenAt, Grouping::Days, Now()),
+                                                    UltraLocalisation::FormatTime(static_cast<std::time_t>(photo.takenAt))};
+            if (!photo.album.empty()) caption.detail += " \xC2\xB7 " + photo.album;
+            return caption;
+        };
         if (path.empty() || !viewer_.Show(path, window_.get(), options)) {
             ShowNotice(Tr("This photo cannot be opened. Its file may be gone."), "");
             return;
@@ -626,6 +640,11 @@ void UltraAlbumWindow::OpenPhoto(size_t index) {
         viewer->onCurrentFileChanged = [title = viewer->onCurrentFileChanged](const std::string& file) {
             if (title) title(file);
             debugOutput << "UltraAlbum: showing " << file << std::endl;
+        };
+        UltraCanvasWindowBase* window = viewer->GetWindow();
+        window->onWindowClosed = [closed = window->onWindowClosed] {
+            if (closed) closed();
+            debugOutput << "UltraAlbum: back in the grid" << std::endl;
         };
     });
 }

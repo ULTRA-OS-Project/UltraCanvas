@@ -1132,6 +1132,7 @@
   "month|November": "November",
   "month|October": "October",
   "month|September": "September",
+  "More options": "More options",
   "Move": "Move",
   "Move \"{0}\" into \"{1}\"?": "Move \"{0}\" into \"{1}\"?",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {

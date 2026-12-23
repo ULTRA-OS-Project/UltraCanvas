@@ -5,7 +5,8 @@
 #   2. "Allow access" brings up Android's own prompt, answered "Allow all";
 #   3. the grid shows the pictures, with a thumbnail made for each in view;
 #   4. a tap opens the newest photo, a swipe shows the next one and a swipe
-#      back the first again, the back key closes it;
+#      back the first again; a tap on it hides the bars and another brings
+#      them back; the Back button closes it, and opened again the back key;
 #   5. a picture that arrives while UltraAlbum runs appears by itself;
 #   6. access cut down to chosen photos (Android 14's "Select photos", none
 #      chosen yet): UltraAlbum says so and offers to choose some.
@@ -167,8 +168,29 @@ say "swiped to $shown"
 shot swiped
 swipe 0.15 0.85
 [ "$shown" = "$first" ] || fail "a swipe back did not show the first photo again (shows '$shown')"
-adb shell input keyevent KEYCODE_BACK
+adb shell input tap "$(px "$x + $w / 2")" "$(py "$y + $h / 2")"
+shot tapped
+adb shell input tap "$(px "$x + $w / 2")" "$(py "$y + $h / 2")"
+shot tapped-again
+# The Back button, in the window's upper left corner.
+closings() { applog | grep -c 'UltraAlbum: back in the grid' || true; }
+closed() { # closed COUNT WHAT
+    local waited
+    for ((waited = 0; waited < 20; waited += 2)); do
+        [ "$(closings)" -ge "$1" ] && return 0
+        sleep 2
+    done
+    fail "$2 over an open photo did not close it"
+}
+adb shell input tap "$(px 26)" "$(py 26)"
+closed 1 "the Back button"
 shot back
+alive || fail "the Back button closed UltraAlbum"
+adb shell input tap "$(px "$x + $w / 8")" "$(py "$y + 40 + $w / 8")"
+sleep 6
+adb shell input keyevent KEYCODE_BACK
+closed 2 "the back key"
+shot back-key
 alive || fail "the back key over an open photo closed UltraAlbum"
 
 # 5. A picture arrives.

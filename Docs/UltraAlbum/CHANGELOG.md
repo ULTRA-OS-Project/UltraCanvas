@@ -12,7 +12,9 @@
   month while it is dragged, a pinch for more or fewer columns (kept for the
   next start), and hold a photo and drag to select several.
 - **A tap opens** the photo or video full size, and a swipe turns to the next
-  or the previous one, through the whole library.
+  or the previous one, through the whole library. Above it stand a Back
+  button, the day, the time and the album, and a menu with the slideshow and
+  the zoom; another tap hides all that and leaves the photo alone.
 - Videos show their length and favourites a heart. New photos appear by
   themselves, and the look is light or dark as the phone's.
 - The thumbnails are made as they come into view and kept, up to 500 MB. The

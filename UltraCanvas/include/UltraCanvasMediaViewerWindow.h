@@ -13,6 +13,8 @@
 // models and fonts all open the same way, and the arrow keys walk the rest of
 // the folder. UltraCanvasImageViewer remains the right choice for a picture
 // that wants zoom and pan over a dark lightbox; this is the general one.
+// Version: 1.3.0 - MediaViewerWindowOptions::phoneLayout, with a Back button that closes the window, and
+//                  caption; closed by the system or the title bar, it lets go of the file too
 // Version: 1.2.0 - MediaViewerWindowOptions::requestFile: a list of files fetched when reached
 // Version: 1.1.0 - shown at once, the file opened after a frame of its loading state;
 //                  the title follows the file on show
@@ -47,6 +49,11 @@ namespace UltraCanvas {
         UltraCanvasMediaViewer::FileRequest requestFile;
         size_t fileCount = 0;
         size_t fileIndex = 0;
+        // The viewer's layout for a phone and a finger
+        // (UltraCanvasMediaViewer::SetPhoneLayout), its Back button closing
+        // the window; `caption` is what its header says of each file.
+        bool phoneLayout = false;
+        UltraCanvasMediaViewer::CaptionProvider caption;
         // Size used when there is no host window to match.
         int width = 1040;
         int height = 720;
@@ -76,7 +83,7 @@ namespace UltraCanvas {
                   UltraCanvasWindowBase* host = nullptr,
                   const MediaViewerWindowOptions& options = {});
         void Close();
-        bool IsOpen() const { return window != nullptr; }
+        bool IsOpen() const { return window && window->GetState() != WindowState::Closed; }
 
         // The viewer inside, for a caller that wants to drive it - start a
         // slideshow, step to the next file - or null while nothing is open.

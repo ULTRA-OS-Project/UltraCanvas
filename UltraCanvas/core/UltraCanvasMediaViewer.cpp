@@ -1,6 +1,7 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.42.0 - the phone layout (SetPhoneLayout): header, touch-sized bar, a menu of one list
 // Version: 1.41.0 - a finger's swipe turns to the next or previous file: the picture follows it
 //                   with its neighbour, decoded on a thread, beside it (ScrollByTouch,
 //                   EndScrollByTouch); SetFilesOnRequest fetches a list's files when reached;
@@ -328,6 +329,32 @@ static UltraCanvasTheme DarkChromeLook() {
 static void KeepDarkChrome(UltraCanvasUIElement& element) {
     element.ApplyTheme(DarkChromeLook());
     element.SetFollowTheme(false);
+}
+
+// The grounds of the viewer, and of the phone layout, where the bars and the
+// picture stand on one.
+static constexpr Color kViewerGround(24, 24, 28, 255);
+static constexpr Color kInfoBarGround(18, 18, 22, 255);
+static constexpr Color kPhoneGround(14, 14, 16, 255);
+static constexpr float kPhoneButton = 44.0f;   // the least a finger hits surely
+static constexpr float kPhoneBar = 52.0f;      // both bars: the picture's middle stays when they go
+static constexpr float kPhoneInset = 4.0f;
+
+// A button of the phone layout: nothing but its icon until it is pressed.
+static void MakePhoneButton(UltraCanvasButton& button) {
+    KeepDarkChrome(button);
+    button.SetElementSize(Size2Df(kPhoneButton, kPhoneButton));
+    button.SetIconSize(20, 20);
+    button.SetIconPosition(ButtonIconPosition::Center);
+    button.SetIconSpacing(0);
+    button.SetUseIconAsMask(true);
+    button.SetIconMaskColor(Color(242, 242, 244, 255));
+    button.SetColors(Colors::Transparent, Color(255, 255, 255, 20), Color(255, 255, 255, 40),
+                     Colors::Transparent);
+    button.SetBorder(0.0f, Colors::Transparent);
+    button.SetCornerRadius(kPhoneButton / 2);
+    button.SetAcceptsFocus(false);   // no ring round it after each tap
+    button.layoutItem.SetFlexGrow(0).SetFlexShrink(0);
 }
 
 // The image's error message, cut to what a person can use: libvips reports a
@@ -1712,12 +1739,16 @@ bool UltraCanvasMediaSurface::OnEvent(const UCEvent& event) {
                     if (pressButton == UCMouseButton::Left)       onNavigate(1);
                     else if (pressButton == UCMouseButton::Right)  onNavigate(-1);
                 }
+                // The release of a press that a swipe took over is outside.
+                if (!wasDrag && onTap && event.fromTouch && event.touchPointCount < 2 && Contains(event.pointer))
+                    onTap();
                 return true;
             }
             return false;
 
         case UCEventType::MouseDoubleClick:
             ResetView();   // back to fit-to-window
+            if (event.fromTouch && onTap) onTap();   // takes the first tap's back
             return true;
 
         case UCEventType::Drop:
@@ -1982,8 +2013,9 @@ std::shared_ptr<UltraCanvasUIElement> UltraCanvasMediaViewer::BuildAdjustSlider(
 }
 
 void UltraCanvasMediaViewer::BuildUI(float w, float h) {
-    SetBackgroundColor(Color(24, 24, 28, 255));
+    SetBackgroundColor(kViewerGround);
     layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    BuildPhoneHeader();
 
     // ----- FOLDER BREADCRUMB (top, UltraFiler's path bar) -----
     // Built by BuildFolderBreadcrumb, the shared folder path mechanism (see
@@ -2204,6 +2236,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
                        .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     surface->onNavigate = [this](int d) { if (d < 0) Previous(); else Next(); };
     surface->onViewChanged = [this] { UpdateInfoBar(); };
+    surface->onTap = [this] { if (phoneLayout) SetPhoneBarsHidden(!phoneBarsHidden); };
     surface->onDecodeFailed = [this] {
         // Nothing to zoom, turn or recolour once the pixels did not decode.
         UpdateToolAvailability();
@@ -2492,7 +2525,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
 
     // ----- BOTTOM INFO BAR -----
     bottomBar = std::make_shared<UltraCanvasContainer>("MV_Bottom", 0, 0, 0, 26);
-    bottomBar->SetBackgroundColor(Color(18, 18, 22, 255));
+    bottomBar->SetBackgroundColor(kInfoBarGround);
     bottomBar->layout.SetFlexRow().SetFlexGap(8)
                      .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     bottomBar->SetPadding(2, 10, 2, 10);
@@ -2549,17 +2582,17 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     KeepDarkChrome(*repairButton);
     bottomBar->AddChild(repairButton);
 
-    auto detailsBtn = std::make_shared<UltraCanvasButton>("MV_Details", 0, 0, 28, 20, "");
-    detailsBtn->SetIcon(ViewerIconPath("file-info.svg"));
-    detailsBtn->SetIconSize(14, 14);
-    detailsBtn->SetIconPosition(ButtonIconPosition::Center);
-    detailsBtn->SetIconSpacing(0);
-    detailsBtn->SetUseIconAsMask(true);
-    detailsBtn->SetTooltip(Tr("Details"));
-    detailsBtn->onClick = [this] { ToggleDetails(); };
-    detailsBtn->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    KeepDarkChrome(*detailsBtn);
-    bottomBar->AddChild(detailsBtn);
+    detailsButton = std::make_shared<UltraCanvasButton>("MV_Details", 0, 0, 28, 20, "");
+    detailsButton->SetIcon(ViewerIconPath("file-info.svg"));
+    detailsButton->SetIconSize(14, 14);
+    detailsButton->SetIconPosition(ButtonIconPosition::Center);
+    detailsButton->SetIconSpacing(0);
+    detailsButton->SetUseIconAsMask(true);
+    detailsButton->SetTooltip(Tr("Details"));
+    detailsButton->onClick = [this] { ToggleDetails(); };
+    detailsButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    KeepDarkChrome(*detailsButton);
+    bottomBar->AddChild(detailsButton);
 
     // The host's settings (SetSettingsAction); up only once there are some.
     settingsButton = std::make_shared<UltraCanvasButton>("MV_Settings", 0, 0, 28, 20, "");
@@ -4249,6 +4282,9 @@ void UltraCanvasMediaViewer::ShowView(MediaKind kind) {
     if (pluginView)  pluginView->SetVisible(kind == MediaKind::Vector);
     if (videoPlayer) videoPlayer->SetVisible(kind == MediaKind::Video);
     if (audioPlayer) audioPlayer->SetVisible(kind == MediaKind::Audio);
+    // A tap here is the player's or the document's, not the bars': they are
+    // not left hidden over it. A slide show's tap pauses it whatever it shows.
+    if (kind != MediaKind::Image && !slideshowPlaying) SetPhoneBarsHidden(false);
 }
 
 void UltraCanvasMediaViewer::SetInfoBarVisible(bool visible) {
@@ -4261,13 +4297,181 @@ void UltraCanvasMediaViewer::SetInfoBarVisible(bool visible) {
 void UltraCanvasMediaViewer::SetTopBarsVisible(bool visible) {
     if (topBarsVisible == visible) return;
     topBarsVisible = visible;
-    if (toolbar) toolbar->SetVisible(visible);
+    if (toolbar) toolbar->SetVisible(visible && !phoneLayout);
+    if (phoneHeader) phoneHeader->SetVisible(visible && phoneLayout);
     // The adjustments panel opens through its toolbar toggle; it never stays
     // open while the bars are hidden, and comes back with them if the toggle
     // is still on.
     ApplyToolAvailability();
     UpdateBreadcrumb();
     RequestRedraw();
+}
+
+// ===== PHONE LAYOUT =====
+
+void UltraCanvasMediaViewer::BuildPhoneHeader() {
+    phoneHeader = std::make_shared<UltraCanvasContainer>("MV_PhoneHeader", 0, 0, 0, kPhoneBar);
+    phoneHeader->SetBackgroundColor(kPhoneGround);
+    phoneHeader->layout.SetFlexRow().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    phoneHeader->SetPadding(kPhoneInset, kPhoneInset, kPhoneInset, kPhoneInset);
+    phoneHeader->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+
+    backButton = std::make_shared<UltraCanvasButton>("MV_Back", 0, 0, kPhoneButton, kPhoneButton, "");
+    backButton->SetIcon(ViewerIconPath("angle-left.svg"));
+    MakePhoneButton(*backButton);
+    backButton->SetTooltip(Tr("Back"));
+    backButton->onClick = [this] { if (backAction) backAction(); };
+    backButton->SetVisible(false);
+    phoneHeader->AddChild(backButton);
+
+    auto lines = std::make_shared<UltraCanvasContainer>("MV_Caption", 0, 0, 0, kPhoneButton);
+    lines->SetBackgroundColor(Colors::Transparent);
+    lines->layout.SetFlexColumn()
+                 .SetFlexAlignItems(CSSLayout::AlignItems::Stretch)
+                 .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
+    lines->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    const auto line = [&lines](const char* id, float height, float size, const Color& color) {
+        auto label = std::make_shared<UltraCanvasLabel>(id, 0, 0, 0, height, "");
+        KeepDarkChrome(*label);
+        label->SetFontSize(size);
+        label->SetTextColor(color);
+        label->SetAlignment(TextAlignment::Center);
+        label->SetWrap(TextWrap::WrapNone);
+        label->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        lines->AddChild(label);
+        return label;
+    };
+    captionTitle = line("MV_CaptionTitle", 20, 15, Color(242, 242, 244, 255));
+    captionTitle->SetFontWeight(FontWeight::Bold);
+    captionDetail = line("MV_CaptionDetail", 16, 12, Color(163, 163, 173, 255));
+    phoneHeader->AddChild(lines);
+
+    moreButton = std::make_shared<UltraCanvasButton>("MV_More", 0, 0, kPhoneButton, kPhoneButton, "");
+    moreButton->SetIcon(ViewerIconPath("more.svg"));
+    MakePhoneButton(*moreButton);
+    moreButton->SetTooltip(Tr("More options"));
+    moreButton->onClick = [this] { OpenMoreMenu(); };
+    phoneHeader->AddChild(moreButton);
+
+    phoneHeader->SetVisible(false);
+    AddChild(phoneHeader);
+}
+
+void UltraCanvasMediaViewer::SetPhoneLayout(bool on) {
+    if (phoneLayout == on) return;
+    SetPhoneBarsHidden(false);
+    phoneLayout = on;
+    SetBackgroundColor(on ? kPhoneGround : kViewerGround);
+    surface->SetCanvasColor(on ? kPhoneGround : kViewerGround);
+
+    // The bar below is the same one, at a finger's size.
+    bottomBar->SetBackgroundColor(on ? kPhoneGround : kInfoBarGround);
+    bottomBar->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(on ? kPhoneBar : 26.0f));
+    if (on) bottomBar->SetPadding(kPhoneInset, kPhoneInset, kPhoneInset, 16);
+    else bottomBar->SetPadding(2, 10, 2, 10);
+    infoLabel->SetFontSize(on ? 12.0f : 11.0f);
+    for (UltraCanvasButton* button : { unlockButton.get(), repairButton.get() }) {
+        button->SetElementSize(on ? Size2Df(104, kPhoneButton) : Size2Df(78, 20));
+        button->SetFontSize(on ? 14.0f : 11.0f);
+    }
+    for (UltraCanvasButton* button : { detailsButton.get(), settingsButton.get() }) {
+        if (on) {
+            if (!desktopBarButton) desktopBarButton = std::make_shared<ButtonStyle>(button->GetStyle());
+            MakePhoneButton(*button);
+        } else {
+            button->SetStyle(*desktopBarButton);
+            button->SetElementSize(Size2Df(28, 20));
+            button->SetAcceptsFocus(true);
+        }
+    }
+    if (detailsText) static_cast<UltraCanvasTextArea*>(detailsText.get())->SetFontSize(on ? 14.0f : 11.0f);
+
+    if (toolbar) toolbar->SetVisible(topBarsVisible && !on);
+    phoneHeader->SetVisible(topBarsVisible && on);
+    ApplyToolAvailability();
+    UpdateBreadcrumb();
+    UpdateTransparencyPalette();
+    UpdateInfoBar();
+    InvalidateLayout();
+    RequestRedraw();
+}
+
+void UltraCanvasMediaViewer::SetBackAction(std::function<void()> action) {
+    backAction = std::move(action);
+    backButton->SetVisible(static_cast<bool>(backAction));
+}
+
+void UltraCanvasMediaViewer::SetCaptionProvider(CaptionProvider provider) {
+    captionProvider = std::move(provider);
+    UpdatePhoneHeader();
+}
+
+void UltraCanvasMediaViewer::UpdatePhoneHeader() {
+    if (!phoneLayout || !captionTitle) return;
+    Caption caption;
+    if (playlist.empty()) {
+        if (!captionProvider) caption.title = BaseName(loadingPath);
+    } else if (captionProvider) {
+        caption = captionProvider(currentIndex);
+    } else {
+        caption.title = BaseName(playlist[currentIndex]);
+        if (playlist.size() > 1)
+            caption.detail = std::to_string(currentIndex + 1) + " / " + std::to_string(playlist.size());
+    }
+    captionTitle->SetText(caption.title);
+    captionDetail->SetText(caption.detail);
+    captionDetail->SetVisible(!caption.detail.empty());
+}
+
+void UltraCanvasMediaViewer::SetPhoneBarsHidden(bool hidden) {
+    if (!phoneLayout || phoneBarsHidden == hidden) return;
+    phoneBarsHidden = hidden;
+    // A tap in full screen brings the bars back, so it ends that.
+    if (!hidden && fullScreen) SetFullScreen(false);
+    SetTopBarsVisible(!hidden);
+    SetInfoBarVisible(!hidden);
+}
+
+void UltraCanvasMediaViewer::AddPhoneMenuItems(UltraCanvasMenu& menu) {
+    MenuStyle style = MenuStyle::Dark();
+    style.itemHeight = static_cast<int>(kPhoneButton);
+    style.paddingLeft = style.paddingRight = 16;
+    style.minWidth = 220;
+    style.font.fontSize = 15.0f;
+    menu.SetStyle(style);
+
+    // No key names: there are no keys.
+    if (playlist.size() > 1) {
+        menu.AddItem(MenuItemData::Action(Tr("Previous"), [this] { Previous(); }));
+        menu.AddItem(MenuItemData::Action(Tr("Next"), [this] { Next(); }));
+    }
+    menu.AddItem(MenuItemData::Action(slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow"),
+                                      [this] {
+                                          ToggleSlideshow();
+                                          // Nothing but the pictures; the tap that pauses it brings
+                                          // the bars back.
+                                          SetPhoneBarsHidden(slideshowPlaying);
+                                      }));
+    if (tools.zoom) {
+        menu.AddItem(MenuItemData::Separator());
+        menu.AddItem(MenuItemData::Action(Tr("Zoom In"), [this] { ZoomIn(); }));
+        menu.AddItem(MenuItemData::Action(Tr("Zoom Out"), [this] { ZoomOut(); }));
+        menu.AddItem(MenuItemData::Action(Tr("Fit"), [this] { ZoomToFit(); }));
+    }
+}
+
+void UltraCanvasMediaViewer::OpenMoreMenu() {
+    auto* win = GetWindow();
+    if (!win) return;
+    contextMenu = std::make_shared<UltraCanvasMenu>(GetIdentifier() + "_ContextMenu", 0, 0, 200, 0);
+    contextMenu->SetMenuType(MenuType::PopupMenu);
+    AddPhoneMenuItems(*contextMenu);
+    PopupElementSettings settings;
+    settings.popupOwner = weak_from_this();
+    const Rect2Df b = moreButton->GetBoundsInWindow();
+    contextMenu->OpenMenuAnchored(Rect2Di(static_cast<int>(b.x), static_cast<int>(b.y), static_cast<int>(b.width),
+                                          static_cast<int>(b.height)),
+                                  *win, settings, 2, MenuAnchorAlign::Right);
 }
 
 void UltraCanvasMediaViewer::SetTransparentBackground(TransparentImageBackground mode) {
@@ -4328,7 +4532,7 @@ void UltraCanvasMediaViewer::UpdateTransparencyPalette() {
     // cannot draw.
     const UltraCanvasVectorElement* vv = ActiveVectorView();
     const bool drawing = vv && vv->GetDocument();
-    bool show = transparencyPaletteEnabled && surface != nullptr &&
+    bool show = transparencyPaletteEnabled && !phoneLayout && surface != nullptr &&
                 (drawing || activeKind == MediaKind::Image);
     if (show && !drawing) {
         auto img = surface->GetImage();
@@ -4356,7 +4560,7 @@ bool UltraCanvasMediaViewer::GetFitEnlarges() const {
 
 void UltraCanvasMediaViewer::UpdateBreadcrumb() {
     if (!breadcrumb) return;
-    if (currentFolder.empty() || !topBarsVisible) {
+    if (currentFolder.empty() || !topBarsVisible || phoneLayout) {
         breadcrumb->Clear();
         breadcrumb->SetVisible(false);
         return;
@@ -4933,7 +5137,7 @@ void UltraCanvasMediaViewer::ApplyToolAvailability() {
         show("mv_sep3", tools.zoom && tools.transform);
         show("mv_sep4", (tools.zoom || tools.transform) && edit);
     }
-    if (adjustPanel) adjustPanel->SetVisible(adjustPanelOpen && tools.colour && topBarsVisible);
+    if (adjustPanel) adjustPanel->SetVisible(adjustPanelOpen && tools.colour && topBarsVisible && !phoneLayout);
     if (unlockButton) unlockButton->SetVisible(tools.unlock);
     if (repairButton) repairButton->SetVisible(tools.repair);
     RequestRedraw();
@@ -5743,7 +5947,8 @@ void UltraCanvasMediaViewer::SetInfoZoom(double percent) {
         snprintf(zbuf, sizeof(zbuf), "%.0f%%", percent);
         text = zbuf;
     }
-    const bool show = !text.empty();
+    // A phone's line has no room for it.
+    const bool show = !text.empty() && !phoneLayout;
     if (zoomLabel->GetText() == text && zoomLabel->IsVisible() == show) return;
     zoomLabel->SetText(text);
     zoomLabel->SetVisible(show);
@@ -5752,6 +5957,7 @@ void UltraCanvasMediaViewer::SetInfoZoom(double percent) {
 
 void UltraCanvasMediaViewer::UpdateInfoBar() {
     UpdateZoomBox();
+    UpdatePhoneHeader();
     if (!infoLabel) return;
     // Whichever branch below shows something that zooms says how far; the
     // rest leave the zoom label down.
@@ -6904,7 +7110,7 @@ bool UltraCanvasMediaViewer::IsOnDisplayArea(const Point2Di& windowPoint) const 
     const Point2Df p(static_cast<float>(windowPoint.x), static_cast<float>(windowPoint.y));
     if (!GetBoundsInWindow().Contains(p)) return false;
     // The bars around the display, and the Details panel floating over it.
-    const UltraCanvasUIElement* around[] = { breadcrumb.get(), toolbar.get(), adjustPanel.get(),
+    const UltraCanvasUIElement* around[] = { phoneHeader.get(), breadcrumb.get(), toolbar.get(), adjustPanel.get(),
                                              backdropBar.get(), bottomBar.get(), detailsView.get() };
     for (const UltraCanvasUIElement* e : around)
         if (e && e->IsVisible() && e->GetBoundsInWindow().Contains(p)) return false;
@@ -6916,6 +7122,13 @@ void UltraCanvasMediaViewer::ShowContextMenu(const Point2Di& windowPoint) {
     if (!win) return;
     contextMenu = std::make_shared<UltraCanvasMenu>(GetIdentifier() + "_ContextMenu", 0, 0, 200, 0);
     contextMenu->SetMenuType(MenuType::PopupMenu);
+    PopupElementSettings settings;
+    settings.popupOwner = weak_from_this();
+    if (phoneLayout) {
+        AddPhoneMenuItems(*contextMenu);
+        contextMenu->OpenMenu(windowPoint, *win, settings);
+        return;
+    }
 
     // Key names as the toolbar's tooltips give them.
     const bool several = playlist.size() > 1;
@@ -6944,8 +7157,6 @@ void UltraCanvasMediaViewer::ShowContextMenu(const Point2Di& windowPoint) {
     }
     contextMenu->AddItem(MenuItemData::Submenu(Tr("Display"), display));
 
-    PopupElementSettings settings;
-    settings.popupOwner = weak_from_this();
     contextMenu->OpenMenu(windowPoint, *win, settings);
 }
 
@@ -7261,13 +7472,14 @@ bool UltraCanvasMediaViewer::HandleFilteredKey(const UCEvent& event) {
         if (event.button == UCMouseButton::Left) {
             if (!slideshowPlaying) return false;
             PauseSlideshow();
+            SetPhoneBarsHidden(false);
             return true;
         }
         // The right button opens the viewer's menu, where the viewer has its
         // own controls (not in a host's preview pane) and the view under the
         // pointer has no menu of its own: the document view, the spreadsheet
         // and the text views keep theirs.
-        if (!topBarsVisible && !fullScreen) return false;
+        if (!topBarsVisible && !fullScreen && !phoneBarsHidden) return false;
         if (text || activeKind == MediaKind::Document || activeKind == MediaKind::Sheet) return false;
         if (activeKind == MediaKind::Text && !webShown) return false;
         ShowContextMenu(event.pointerWindow);

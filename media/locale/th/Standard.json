@@ -1291,6 +1291,7 @@
   "month|November": "พฤศจิกายน",
   "month|October": "ตุลาคม",
   "month|September": "กันยายน",
+  "More options": "ตัวเลือกเพิ่มเติม",
   "Move": "ย้าย",
   "Move \"{0}\" into \"{1}\"?": "ย้าย “{0}” ไปยัง “{1}” หรือไม่",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {

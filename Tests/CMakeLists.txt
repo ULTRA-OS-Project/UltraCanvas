@@ -10231,6 +10231,25 @@ else()
     message(STATUS "  MediaViewerSwipeTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# The viewer's layout for a phone: Back, the caption, the menu, a tap that hides them.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerPhoneLayoutTest...")
+    add_executable(MediaViewerPhoneLayoutTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerPhoneLayoutTest.cpp
+    )
+    target_include_directories(MediaViewerPhoneLayoutTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerPhoneLayoutTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerPhoneLayoutTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerPhoneLayoutTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerPhoneLayoutTest COMMAND MediaViewerPhoneLayoutTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerPhoneLayoutTest")
+else()
+    message(STATUS "  MediaViewerPhoneLayoutTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
 # MediaViewerWordDocumentTest - a .odt / .docx / .doc opens in the document
 # view as its pages; a password-protected .odt waits for Unlock. Xvfb. Uses
 # UltraCanvasMediaViewer's classes: only with MediaViewer compiled into the

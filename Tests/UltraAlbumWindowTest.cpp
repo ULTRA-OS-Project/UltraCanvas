@@ -347,11 +347,39 @@ static void TestPhotos(TestApplication& app, const std::string& folder) {
     if (viewer) viewer->GetWindow()->UpdateAndRender();
     const auto display = viewer ? viewer->FindChildById("MV_Surface") : nullptr;
     Test("and fits its window", display && display->GetWidth() == viewer->GetWindow()->GetWidth());
+    const auto text = [&viewer](const char* id) {
+        const auto* label = viewer ? dynamic_cast<UltraCanvasLabel*>(viewer->FindChildById(id)) : nullptr;
+        return label ? label->GetText() : std::string();
+    };
+    const PhotoLibraryItem& fifth = gallery.items[5];
+    Test("in the layout for a phone", viewer && viewer->IsPhoneLayout());
+    Test("under its day", text("MV_CaptionTitle") ==
+                                  UltraAlbum::GroupTitle(fifth.takenAt, UltraAlbum::Grouping::Days, std::time(nullptr)));
+    Test("and its time and album", text("MV_CaptionDetail").rfind(UltraLocalisation::FormatTime(
+                                           static_cast<std::time_t>(fifth.takenAt)), 0) == 0 &&
+                                   (fifth.album.empty() ||
+                                    text("MV_CaptionDetail").find(fifth.album) != std::string::npos));
+    for (int i = 0; viewer && i < 3; ++i) {
+        viewer->RequestRedraw();
+        viewer->GetWindow()->UpdateAndRender();
+    }
+    b.Shot("opened");
     if (viewer) viewer->Next();
     Test("the next one is the grid's next", viewer && viewer->GetCurrentIndex() == 6 &&
                                             viewer->GetCurrentPath() == gallery.file &&
                                             gallery.filesAsked == std::vector<std::string>{
                                                     gallery.items[5].id, gallery.items[6].id });
+    auto* back = viewer ? dynamic_cast<UltraCanvasButton*>(viewer->FindChildById("MV_Back")) : nullptr;
+    Test("Back is there", back && back->IsVisible());
+    if (back) {
+        std::weak_ptr<UltraCanvasWindowBase> shown = viewer->GetWindow()->GetWindowWeakPtr();
+        back->onClick();
+        const auto closed = [&shown] {
+            const auto window = shown.lock();
+            return !window || window->GetState() == WindowState::Closed;
+        };
+        Test("and returns to the grid", b.Until(closed) && b.album.Window()->GetState() != WindowState::Closed);
+    }
 
     // Grouped by month, five columns, and at the next start again.
     Find<UltraCanvasSegmentedControl>(b.album.Window(), "ua-grouping")->SetSelectedIndex(1);

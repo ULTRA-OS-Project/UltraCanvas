@@ -1307,6 +1307,7 @@
   "month|November": "marraskuu",
   "month|October": "lokakuu",
   "month|September": "syyskuu",
+  "More options": "Lisää vaihtoehtoja",
   "Move": "Siirrä",
   "Move \"{0}\" into \"{1}\"?": "Siirretäänkö ”{0}” kansioon ”{1}”?",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {

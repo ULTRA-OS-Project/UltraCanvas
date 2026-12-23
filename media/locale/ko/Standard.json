@@ -1291,6 +1291,7 @@
   "month|November": "11월",
   "month|October": "10월",
   "month|September": "9월",
+  "More options": "추가 옵션",
   "Move": "이동",
   "Move \"{0}\" into \"{1}\"?": "\"{0}\"을(를) \"{1}\"(으)로 이동하시겠습니까?",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {

@@ -1323,6 +1323,7 @@
   "month|November": "Listopad",
   "month|October": "Říjen",
   "month|September": "Září",
+  "More options": "Další možnosti",
   "Move": "Přesunout",
   "Move \"{0}\" into \"{1}\"?": "Přesunout „{0}“ do složky „{1}“?",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {

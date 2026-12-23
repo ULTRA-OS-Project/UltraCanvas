@@ -1323,6 +1323,7 @@
   "month|November": "Листопад",
   "month|October": "Жовтень",
   "month|September": "Вересень",
+  "More options": "Інші параметри",
   "Move": "Перемістити",
   "Move \"{0}\" into \"{1}\"?": "Перемістити «{0}» до папки «{1}»?",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {

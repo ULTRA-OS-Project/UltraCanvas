@@ -1323,6 +1323,7 @@
   "month|November": "Listopad",
   "month|October": "Październik",
   "month|September": "Wrzesień",
+  "More options": "Więcej opcji",
   "Move": "Przenieś",
   "Move \"{0}\" into \"{1}\"?": "Przenieść „{0}” do folderu „{1}”?",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {

@@ -807,13 +807,54 @@ now.
   touched the window - from the start on a phone - and
   `IsNeighbourReady(step)` tells whether one is. A swipe faster than that
   slides in an empty space, and the picture appears when it is there.
-- A finger's tap turns nothing. A mouse's click on a picture still does, and
-  a mouse's drag never swipes.
+- A finger's tap turns nothing (in the [layout for a phone](#layout-for-a-phone)
+  it hides the bars). A mouse's click on a picture still turns to the next
+  file, and a mouse's drag never swipes.
 
 An element of your own can do the same: `ScrollByTouch` is handed the finger's
 movement, and `EndScrollByTouch(vx, vy)` (`UltraCanvasUIElement`) its speed
 when it lets go; answered with true, the element settles by itself and is not
 flung on.
+
+### Layout for a phone
+
+The toolbar and the path bar are made for a mouse and a wide window.
+`SetPhoneLayout(true)` puts others in their place, every button 44 points high:
+
+- **above the picture** a Back button, what is shown in two lines, and *More
+  options* (three dots), which opens the viewer's menu: Previous, Next, the
+  slideshow, and the zoom where the file has one;
+- **under it** the information line, Details, and Unlock or Repair where the
+  file needs it.
+
+A finger's tap on the picture hides both bars, and another brings them back. A
+swipe and a double tap leave them as they are, and over a file that is no
+picture - a tap on a video pauses it - they are never left hidden. A slideshow
+started from the menu runs without them; the tap that pauses it brings them
+back.
+
+```cpp
+#include "UltraCanvasMediaViewer.h"
+using namespace UltraCanvas;
+
+auto viewer = CreateMediaViewer("Viewer", 0, 0, 360, 780);
+viewer->SetPhoneLayout(true);
+// Leaving is the host's to do; without an action there is no Back button.
+viewer->SetBackAction([] { /* show the list again */ });
+// What stands between the two buttons, for each entry of the list. Without
+// it: the file's name over its number ("2 / 40").
+viewer->SetCaptionProvider([](size_t index) {
+    return UltraCanvasMediaViewer::Caption{ "Yesterday", "16:42, photo " + std::to_string(index + 1) };
+});
+```
+
+The action runs inside the button's click, so a host that destroys the viewer
+there posts that (`UltraCanvasApplication::PostToUIThread`).
+[UltraCanvasMediaViewerWindow](UltraCanvasMediaViewerWindow.md) does all of it
+with `phoneLayout` in its options. The palette for the backdrop of transparent
+pictures, the colour adjustments and the zoom figure are left out.
+`SetTopBarsVisible` and `SetInfoBarVisible` show and hide these bars as they
+do the others, and `SetPhoneLayout(false)` brings the others back.
 
 ### Files fetched when they are reached
 

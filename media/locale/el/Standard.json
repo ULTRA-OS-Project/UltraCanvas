@@ -1307,6 +1307,7 @@
   "month|November": "Νοέμβριος",
   "month|October": "Οκτώβριος",
   "month|September": "Σεπτέμβριος",
+  "More options": "Περισσότερες επιλογές",
   "Move": "Μετακίνηση",
   "Move \"{0}\" into \"{1}\"?": "Μετακίνηση του «{0}» στον φάκελο «{1}»;",
   "Move cancelled - {0} of {n} item moved to \"{1}\"": {

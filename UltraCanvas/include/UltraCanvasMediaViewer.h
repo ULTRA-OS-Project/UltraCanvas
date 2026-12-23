@@ -86,6 +86,10 @@
 // (SetTransparencyPaletteVisible turns it off, onTransparentBackgroundChanged
 // reports what was picked).
 //
+// On a phone the bars are others (SetPhoneLayout): above the picture Back, what
+// is shown and a menu, below it the information line and Details, all of a
+// size for a finger; a tap on the picture hides them.
+//
 // IsPlayingMedia says whether a shown video or sound is playing, so a host
 // that reopens a file which changed on disk can leave one being played alone.
 //
@@ -94,6 +98,9 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.42.0 - the phone layout (SetPhoneLayout): a header with Back (SetBackAction), the
+//                   file's caption (SetCaptionProvider) and a menu, a touch-sized bar below, and a
+//                   finger's tap on the picture that hides both and brings them back
 // Version: 1.41.0 - a finger's swipe turns to the next or previous file (CanSwipe), its picture beside
 //                   the one on show; SetFilesOnRequest: a list whose files are fetched when reached;
 //                   a finger's tap no longer turns to the next file
@@ -212,6 +219,7 @@ namespace UltraCanvas {
 class UltraCanvasToolbar;
 class UltraCanvasMenu;               // the right-click menu
 class UltraCanvasButton;
+struct ButtonStyle;
 class UltraCanvasDropdown;
 class UltraCanvasLabel;
 class UltraCanvasSlider;
@@ -439,6 +447,9 @@ public:
     // +1 == next) and when the view geometry changes (to refresh the info bar).
     std::function<void(int)> onNavigate;
     std::function<void()>    onViewChanged;
+    // A finger's tap on the picture; a double tap (which fits it again)
+    // reports a second one.
+    std::function<void()>    onTap;
     // Called when files are dropped onto the surface (so the host viewer can
     // load them). Lets the drop work whether the event lands on the surface or
     // bubbles up to the viewer.
@@ -699,7 +710,8 @@ public:
     // ===== CONTEXT MENU =====
     // A right-click on the picture (or the player, the drawing, the model...)
     // opens the viewer's menu: Previous, Next, the slideshow, and Display
-    // with Full screen and the zoom. The document view, the spreadsheet and
+    // with Full screen and the zoom - in the phone layout one list of rows
+    // for a finger, without Full screen: a tap does that. The document view, the spreadsheet and
     // the text views keep the menus of their own. Public so a host and a
     // test can open it at a point in the window.
     void ShowContextMenu(const Point2Di& windowPoint);
@@ -835,6 +847,36 @@ public:
     // UltraClipboard's classic hover preview - turns it off. Default: visible.
     void SetInfoBarVisible(bool visible);
     bool GetInfoBarVisible() const { return infoBarVisible; }
+
+    // ===== PHONE LAYOUT =====
+    // For a window the size of a phone, worked with a finger: in place of the
+    // path bar and the toolbar a header with a Back button, what is shown
+    // (two lines, see SetCaptionProvider) and a "more" button - the viewer's
+    // menu - and under the picture the information line with Details, every
+    // button 44 points high. A finger's tap on the picture hides both bars and
+    // brings them back; so does what has no picture to tap, such as a video.
+    // The palette for the backdrop of a transparent picture and the colour
+    // adjustments are left out. SetTopBarsVisible is the header here, full
+    // screen and the slide show put both bars aside as they do the others.
+    void SetPhoneLayout(bool on);
+    bool IsPhoneLayout() const { return phoneLayout; }
+    // What the header's Back button does - leaving the viewer is the host's
+    // to do, so without one there is no button. It runs inside the button's
+    // click: a host that destroys the viewer posts that (PostToUIThread).
+    // UltraCanvasMediaViewerWindow closes its window.
+    void SetBackAction(std::function<void()> action);
+    // What the header says of entry `index` of the list: a photo's day, say,
+    // over its time and place. Without a provider the file's name over its
+    // number. Asked again for each file shown, also while it is fetched.
+    struct Caption {
+        std::string title;
+        std::string detail;   // the second line; "" leaves it out
+    };
+    using CaptionProvider = std::function<Caption(size_t index)>;
+    void SetCaptionProvider(CaptionProvider provider);
+    // The phone layout's bars, put aside by a tap or this.
+    void SetPhoneBarsHidden(bool hidden);
+    bool ArePhoneBarsHidden() const { return phoneBarsHidden; }
 
     // ===== TOOLS FOR THE SHOWN FILE =====
     // Which view / edit tools apply to what is on show (see MediaViewerTools),
@@ -1221,8 +1263,23 @@ private:
     bool playButtonShowsPause = false;
     // A deck shown as its slides (not locked, not as its outline).
     bool ShowingSlides() const;
-    bool topBarsVisible = true;    // breadcrumb + toolbars above the surface
+    bool topBarsVisible = true;    // breadcrumb + toolbars, or the phone header, above the surface
     bool infoBarVisible = true;    // the info bar under it
+
+    // ----- The phone layout (SetPhoneLayout) -----
+    void BuildPhoneHeader();
+    void UpdatePhoneHeader();           // the caption of the file on show
+    void AddPhoneMenuItems(UltraCanvasMenu& menu);
+    void OpenMoreMenu();                // under the header's button
+    bool phoneLayout = false;
+    bool phoneBarsHidden = false;
+    std::function<void()> backAction;
+    CaptionProvider captionProvider;
+    std::shared_ptr<UltraCanvasContainer> phoneHeader;
+    std::shared_ptr<UltraCanvasButton>    backButton;
+    std::shared_ptr<UltraCanvasButton>    moreButton;
+    std::shared_ptr<UltraCanvasLabel>     captionTitle, captionDetail;
+    std::shared_ptr<ButtonStyle> desktopBarButton;   // the info bar's icon buttons outside it
 
     std::shared_ptr<UltraCanvasBreadcrumb>   breadcrumb;
     std::shared_ptr<UltraCanvasToolbar>      toolbar;   // browse / slideshow / view / edit
@@ -1383,6 +1440,7 @@ private:
     SessionLockListenerId sessionLockListener = 0;
     std::shared_ptr<UltraCanvasButton> unlockButton;   // in the info bar
     std::shared_ptr<UltraCanvasButton> repairButton;   // in the info bar: a damaged video
+    std::shared_ptr<UltraCanvasButton> detailsButton;  // ... the Details
     std::shared_ptr<UltraCanvasButton> settingsButton; // ... and the host's settings (SetSettingsAction)
     std::function<void()> settingsAction;
 

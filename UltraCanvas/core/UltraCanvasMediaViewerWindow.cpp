@@ -1,5 +1,6 @@
 // core/UltraCanvasMediaViewerWindow.cpp
 // One file, full size, in its own window.
+// Version: 1.3.0 - the phone layout; a window closed by the system lets go of its file
 // Version: 1.2.0 - a list of files fetched when reached (requestFile)
 // Version: 1.1.0 - the window appears at once with the loading ring and the file's name,
 //                  and the file opens after that (OpenFileWhenShown); the title follows
@@ -9,6 +10,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaViewerWindow.h"
+#include "UltraCanvasApplication.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -30,6 +32,7 @@ namespace UltraCanvas {
         if (viewer) viewer->CloseFile();
         viewer.reset();
         if (window) {
+            window->onWindowClosed = nullptr;
             window->Close();
             window.reset();
         }
@@ -53,7 +56,8 @@ namespace UltraCanvas {
         if (host) {
             // Over the host window, at its size, so it opens where the user is
             // looking rather than at the screen origin.
-            cfg.width = std::max(640, static_cast<int>(host->GetWidth()));
+            // The desktop toolbar needs some room; the phone layout does not.
+            cfg.width = std::max(options.phoneLayout ? 320 : 640, static_cast<int>(host->GetWidth()));
             cfg.height = std::max(480, static_cast<int>(host->GetHeight()));
             int hx = 0, hy = 0;
             host->GetWindowPosition(hx, hy);
@@ -77,6 +81,23 @@ namespace UltraCanvas {
         viewer->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                           .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         window->AddChild(viewer);
+        if (options.phoneLayout) {
+            viewer->SetPhoneLayout(true);
+            viewer->SetCaptionProvider(options.caption);
+            // Closed once the button is done with its click.
+            viewer->SetBackAction([shown = std::weak_ptr<UltraCanvasWindow>(window)] {
+                auto* app = UltraCanvasApplication::GetInstance();
+                if (!app) return;
+                app->PostToUIThread([shown] {
+                    if (auto open = shown.lock()) open->Close();
+                });
+            });
+        }
+        // Closed by its title bar, the system's back key or Back: nothing goes
+        // on playing in it, and the file is let go of.
+        window->onWindowClosed = [closed = std::weak_ptr<UltraCanvasMediaViewer>(viewer)] {
+            if (auto open = closed.lock()) open->CloseFile();
+        };
 
         // The title is the file on show, browsing included - unless the
         // caller gave one of its own.
