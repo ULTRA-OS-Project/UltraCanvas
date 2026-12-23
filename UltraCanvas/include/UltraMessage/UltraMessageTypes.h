@@ -265,6 +265,21 @@ struct UltraMsgFieldSpec {
     bool required = false;
 };
 
+// ---------------------------------------------------------------------------
+// Permissions (§10): which application may drive which
+// ---------------------------------------------------------------------------
+
+// Allowed once by the user, for one caller, its program file and one target.
+// Application ids are written without the ".instance" of a single-instance
+// endpoint, so both endpoints of a program are the same application.
+struct UltraMsgPermission {
+    std::string caller;              // "org.ultraos.artcreator"
+    std::string callerName;          // what it calls itself: "ArtCreator"
+    std::string callerProgram;       // its program file as the broker found it; empty where the OS does not say
+    std::string target;              // "org.ultraos.ultrapaint"
+    int64_t     grantedAtMs = 0;
+};
+
 struct UltraMsgTopicSchema {
     std::string topic;               // exact topic or a pattern such as "app.command.*"
     int version = 1;
