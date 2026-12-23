@@ -1,5 +1,7 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.14 - UltraIM_SetLastSeenShared
+// Version: 0.1.13 - UltraIM_SetReaction, UltraIM_FetchReactionChoices
 // Version: 0.1.12 - UltraIM_HasProvider
 // Version: 0.1.11 - providers on demand: UltraIM_LoadProvider, UltraIM_ListProviderModules, the
 //                   networks in use kept (ultraim-providers.txt) and loaded by UltraIM_LoadUsedProviders
@@ -18,7 +20,7 @@
 // Version: 0.1.2 - the account's profile and its sign-in protection
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"
@@ -1167,6 +1169,30 @@ UltraIMResult UltraIM_EditMessage(const std::string& providerId, const std::stri
     return provider->EditMessage(conversationId, messageId, newText);
 }
 
+void UltraIM_SetReaction(const std::string& providerId, const std::string& conversationId,
+                         const std::string& messageId, const std::string& emoji, bool chosen,
+                         UltraIMResultCallback onResult) {
+    auto callback = Redispatch<UltraIMResult>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId));
+        return;
+    }
+    provider->SetReaction(conversationId, messageId, emoji, chosen, callback ? callback : [](const UltraIMResult&) {});
+}
+
+void UltraIM_FetchReactionChoices(const std::string& providerId, const std::string& conversationId,
+                                  const std::string& messageId, UltraIMReactionsCallback onResult) {
+    auto callback = Redispatch<UltraIMResult, std::vector<std::string>>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId), {});
+        return;
+    }
+    provider->FetchReactionChoices(conversationId, messageId,
+                                   callback ? callback : [](const UltraIMResult&, const std::vector<std::string>&) {});
+}
+
 UltraIMResult UltraIM_MarkRead(const std::string& providerId, const std::string& conversationId,
                                const std::string& upToMessageId) {
     ProviderPtr provider = FindProvider(providerId);
@@ -1332,6 +1358,12 @@ void UltraIM_ResendContactCode(const std::string& providerId, UltraIMContactChan
 void UltraIM_SetRecoveryEnabled(const std::string& providerId, bool enabled, UltraIMResultCallback onResult) {
     ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
         p.SetRecoveryEnabled(enabled, std::move(cb));
+    });
+}
+
+void UltraIM_SetLastSeenShared(const std::string& providerId, bool shared, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.SetLastSeenShared(shared, std::move(cb));
     });
 }
 

@@ -7,12 +7,16 @@
 // workbook globals (fonts, formats, the shared string table, the sheet list,
 // defined names), and each worksheet follows as its own BOF..EOF substream,
 // located by the stream offset its BOUNDSHEET record gives.
+// Version: 1.2.0 - formulas with a calculated range (A1:OFFSET(A9,-1,0)) or an argument left out are
+//                  read as formulas
+// Version: 1.1.0 - ExcelNumberFormat: a cell format from an Excel code or a built-in number
 // Version: 1.0.1 - BIFF5 code-page text through DecodeWindowsCodePage (UltraCanvasTextUtils)
 // Version: 1.0.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetXls.h"
+#include "UltraCanvasSpreadsheetNumberFormat.h"
 #include "UltraCanvasCompoundFile.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTextUtils.h"
@@ -1145,6 +1149,17 @@ private:
                     case 0x0C: if (!binary(">=", kCompare)) return false; break;
                     case 0x0D: if (!binary(">", kCompare)) return false; break;
                     case 0x0E: if (!binary("<>", kCompare)) return false; break;
+                    case 0x11: {   // tRange: A1:OFFSET(A9,-1,0)
+                        Operand last, first;
+                        if (!pop(last) || !pop(first)) return false;
+                        Operand r;
+                        r.text = wrap(first, first.precedence < kPrimary) + ":" + wrap(last, last.precedence < kPrimary);
+                        stack.push_back(std::move(r));
+                        break;
+                    }
+                    case 0x16:     // tMissArg: OFFSET(A1,1,0,,2)
+                        stack.push_back(Operand());
+                        break;
                     case 0x12:
                     case 0x13: {
                         Operand o;
@@ -1253,9 +1268,8 @@ private:
                     }
                     default:
                         // tExp/tTbl inside a formula, union, intersection,
-                        // range operator, missing argument, error constant,
-                        // the extended tokens: not expressible - keep the
-                        // cached value.
+                        // error constant, the extended tokens: not
+                        // expressible - keep the cached value.
                         return false;
                 }
                 continue;
@@ -2369,6 +2383,49 @@ NumberFormatCategory ExcelNumberFormatCategory(int numFmtId, const std::string& 
             || code.find('#') != std::string::npos) return NumberFormatCategory::Number;
     }
     return NumberFormatCategory::General;
+}
+
+NumberFormat ExcelNumberFormat(int numFmtId, const std::string& formatCode) {
+    const NumberFormatCategory category = ExcelNumberFormatCategory(numFmtId, formatCode);
+    std::string code = formatCode == "General" ? std::string() : formatCode;
+    if (code.empty()) {
+        // The built-in ones a program writes without their code; the dates
+        // (14 to 22) follow the reader's own region, so they keep only their kind.
+        switch (numFmtId) {
+            case 1: code = "0"; break;
+            case 2: code = "0.00"; break;
+            case 3: code = "#,##0"; break;
+            case 4: code = "#,##0.00"; break;
+            case 9: code = "0%"; break;
+            case 10: code = "0.00%"; break;
+            case 11: code = "0.00E+00"; break;
+            case 12: code = "# ?/?"; break;
+            case 13: code = "# ??/??"; break;
+            case 37: code = "#,##0;(#,##0)"; break;
+            case 38: code = "#,##0;[Red](#,##0)"; break;
+            case 39: code = "#,##0.00;(#,##0.00)"; break;
+            case 40: code = "#,##0.00;[Red](#,##0.00)"; break;
+            case 48: code = "##0.0E+0"; break;
+            default: break;
+        }
+    }
+    NumberFormat format;
+    format.category = category;
+    if (code.empty()) return format;
+    const bool date = category == NumberFormatCategory::Date || category == NumberFormatCategory::Time ||
+                      category == NumberFormatCategory::DateTime;
+    if (!date) {
+        const NumberFormat read = NumberFormatFromCode(code);
+        if (!read.UsesFormatCode() && (read.category == category || category == NumberFormatCategory::General)) {
+            format = read;
+            format.formatCode = code;
+            return format;
+        }
+    }
+    format.formatCode = code;
+    format.useFormatCode = true;
+    if (category == NumberFormatCategory::General) format.category = NumberFormatCategory::Custom;
+    return format;
 }
 
 } // namespace UltraCanvas

@@ -3,13 +3,16 @@
 // records, each field's values made items (grouped where the field says),
 // the records summed up for every row and column of the table, the table
 // laid out as cells and written onto a sheet.
+// Version: 1.1.0 - exact sums and variances; an error in the source is the result; items differing in case only
+//                  are one; 0.3 falls into the group from 0.3 on
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetPivot.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetSheet.h"
+#include "UltraCanvasSpreadsheetFormulaValues.h"
 #include "UltraCanvasTextUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -135,9 +138,11 @@ void NumberRangeEnds(const SpreadsheetSheet& source, const CellRange& range, int
 struct Accumulator {
     long long count = 0;          // cells with anything in them
     long long numbers = 0;
-    double sum = 0.0;
-    double sumSquares = 0.0;
+    FormulaSum sum;
+    double mean = 0.0;            // Welford's: exact for large numbers close together
+    double squares = 0.0;         // the squared deviations from the mean
     double product = 1.0;
+    CellErrorType error = CellErrorType::NoError;   // the first error in the source
     double low = std::numeric_limits<double>::infinity();
     double high = -std::numeric_limits<double>::infinity();
 
@@ -145,8 +150,10 @@ struct Accumulator {
         if (filled) ++count;
         if (!isNumber) return;
         ++numbers;
-        sum += value;
-        sumSquares += value * value;
+        sum.Add(value);
+        const double away = value - mean;
+        mean += away / static_cast<double>(numbers);
+        squares += away * (value - mean);
         product *= value;
         low = std::min(low, value);
         high = std::max(high, value);
@@ -155,16 +162,12 @@ struct Accumulator {
     // The summary's result; false where it has none (an average of no numbers).
     bool Result(PivotSummary summary, double& out) const {
         const double n = static_cast<double>(numbers);
-        auto variance = [&](bool sample) {
-            const double mean = sum / n;
-            const double squares = std::max(0.0, sumSquares - n * mean * mean);
-            return squares / (sample ? n - 1.0 : n);
-        };
+        auto variance = [&](bool sample) { return squares / (sample ? n - 1.0 : n); };
         switch (summary) {
-            case PivotSummary::Sum: out = sum; return true;
+            case PivotSummary::Sum: out = sum.Result(); return true;
             case PivotSummary::Count: out = static_cast<double>(count); return true;
             case PivotSummary::CountNumbers: out = n; return true;
-            case PivotSummary::Average: if (numbers == 0) return false; out = sum / n; return true;
+            case PivotSummary::Average: if (numbers == 0) return false; out = sum.Result() / n; return true;
             case PivotSummary::Max: if (numbers == 0) return false; out = high; return true;
             case PivotSummary::Min: if (numbers == 0) return false; out = low; return true;
             case PivotSummary::Product: if (numbers == 0) return false; out = product; return true;
@@ -183,21 +186,24 @@ bool ItemBefore(const PivotItem& a, const PivotItem& b) {
     if (a.blank != b.blank) return b.blank;
     if (a.isNumber != b.isNumber) return a.isNumber;
     if (a.isNumber) return a.sortNumber < b.sortNumber;
-    std::string la = a.label, lb = b.label;
-    for (char& c : la) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    for (char& c : lb) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if (la != lb) return la < lb;
-    return a.label < b.label;
+    const int order = CompareFormulaTexts(a.label, b.label);
+    return order != 0 ? order < 0 : a.label < b.label;
 }
 
 // The source read: each field's items, and each record's item per field
 // and value per value field.
+// What makes two cells the same item: "North" and "north" are one, as in the
+// other programs. The item is named as it was first met.
+std::string ItemIdentity(const PivotItem& item) {
+    return (item.blank ? "b" : item.isNumber ? "n" : "t") + FormulaLowerText(item.key);
+}
+
 struct PivotData {
     CellRange range;
     std::vector<std::string> names;
     struct FieldItems {
         std::vector<PivotItem> items;          // in the field's order
-        std::map<std::string, int> byKey;      // key -> index in `items`
+        std::map<std::string, int> byKey;      // lower-case key -> index in `items`
         std::set<int> hidden;
     };
     // All the axis fields in one list: rows, then columns, then filters.
@@ -209,6 +215,7 @@ struct PivotData {
         std::vector<char> filled;              // per value field
         std::vector<char> isNumber;
         std::vector<double> values;
+        std::vector<CellErrorType> errors;
     };
     std::vector<Record> records;
     int sourceRecords = 0;
@@ -244,11 +251,12 @@ void ReadPivotData(const SpreadsheetPivotTable& pivot, const SpreadsheetSheet& s
         for (size_t f = 0; f < data.fields.size(); ++f) {
             const PivotItem item =
                 SpreadsheetPivotCellItem(source, r, data.range.start.col + data.fields[f]->column, groupings[f]);
-            auto it = metIndex[f].find(item.key);
+            const std::string identity = ItemIdentity(item);
+            auto it = metIndex[f].find(identity);
             int index = 0;
             if (it == metIndex[f].end()) {
                 index = static_cast<int>(met[f].size());
-                metIndex[f][item.key] = index;
+                metIndex[f][identity] = index;
                 met[f].push_back(item);
             } else {
                 index = it->second;
@@ -262,6 +270,7 @@ void ReadPivotData(const SpreadsheetPivotTable& pivot, const SpreadsheetSheet& s
             record.filled.push_back(cell && !cell->IsEmpty() ? 1 : 0);
             record.isNumber.push_back(isNumber ? 1 : 0);
             record.values.push_back(number);
+            record.errors.push_back(cell && cell->HasError() ? cell->GetError() : CellErrorType::NoError);
         }
         raw.push_back(std::move(record));
     }
@@ -282,10 +291,10 @@ void ReadPivotData(const SpreadsheetPivotTable& pivot, const SpreadsheetSheet& s
         for (size_t i = 0; i < order.size(); ++i) {
             renumber[f][static_cast<size_t>(order[i])] = static_cast<int>(i);
             items.items.push_back(met[f][static_cast<size_t>(order[i])]);
-            items.byKey[items.items.back().key] = static_cast<int>(i);
+            items.byKey[FormulaLowerText(items.items.back().key)] = static_cast<int>(i);
         }
         for (const std::string& key : data.fields[f]->hiddenItems) {
-            auto it = items.byKey.find(key);
+            auto it = items.byKey.find(FormulaLowerText(key));
             if (it != items.byKey.end()) items.hidden.insert(it->second);
         }
     }
@@ -400,18 +409,20 @@ PivotItem SpreadsheetPivotCellItem(const SpreadsheetSheet& source, int row, int 
                 item.label = ">" + NumberLabel(grouping.end);
                 return item;
             }
-            const double low = grouping.start + std::floor((number - grouping.start) / grouping.step) * grouping.step;
+            // 0.3 is in the group from 0.3 on, though 0.3/0.1 is 2.9999999999999996.
+            const double group = std::floor(FormulaCleanNumber((number - grouping.start) / grouping.step));
+            const double low = FormulaCleanNumber(grouping.start + group * grouping.step);
             item.sortNumber = low;
             item.key = ItemKeyOfNumber(low);
             const bool whole = std::floor(grouping.start) == grouping.start && std::floor(grouping.step) == grouping.step;
-            item.label = NumberLabel(low) + "-" + NumberLabel(whole ? low + grouping.step - 1 : low + grouping.step);
+            item.label = NumberLabel(low) + "-" + NumberLabel(whole ? low + grouping.step - 1 : FormulaCleanNumber(low + grouping.step));
             return item;
         }
     }
     if (isNumber) {
         item.isNumber = true;
         item.sortNumber = number;
-        item.key = ItemKeyOfNumber(number);
+        item.key = ItemKeyOfNumber(FormulaCleanNumber(number));   // 0.1+0.2 and 0.3 are one item
         item.label = cell->GetDisplayValue();
         if (item.label.empty()) item.label = NumberLabel(number);
         return item;
@@ -600,7 +611,9 @@ bool ComputeSpreadsheetPivot(const SpreadsheetPivotTable& pivot, const Spreadshe
                 std::vector<Accumulator>& acc = sums[rowKey + PathKey(colPath, dc)];
                 if (acc.empty()) acc.resize(static_cast<size_t>(V));
                 for (int v = 0; v < V; ++v) {
-                    acc[static_cast<size_t>(v)].Add(record.filled[static_cast<size_t>(v)] != 0,
+                    Accumulator& one = acc[static_cast<size_t>(v)];
+                    if (one.error == CellErrorType::NoError) one.error = record.errors[static_cast<size_t>(v)];
+                    one.Add(record.filled[static_cast<size_t>(v)] != 0,
                                                    record.isNumber[static_cast<size_t>(v)] != 0,
                                                    record.values[static_cast<size_t>(v)]);
                 }
@@ -761,7 +774,11 @@ bool ComputeSpreadsheetPivot(const SpreadsheetPivotTable& pivot, const Spreadshe
             auto it = sums.find(PathKey(e.items, e.items.size()) + "|" + PathKey(c.items, c.items.size()));
             if (it == sums.end()) continue;
             double value = 0.0;
-            if (!it->second[static_cast<size_t>(v)].Result(field.summary, value)) continue;
+            // An error in the source is the result of all but the counts, as
+            // it is in SUM: a total without it would look right and be wrong.
+            const bool counts = field.summary == PivotSummary::Count || field.summary == PivotSummary::CountNumbers;
+            CellErrorType error = counts ? CellErrorType::NoError : it->second[static_cast<size_t>(v)].error;
+            if (error == CellErrorType::NoError && !it->second[static_cast<size_t>(v)].Result(field.summary, value)) continue;
             bool percent = false;
             if (field.showAs != PivotShowAs::Value) {
                 std::string denominatorKey;
@@ -770,7 +787,11 @@ bool ComputeSpreadsheetPivot(const SpreadsheetPivotTable& pivot, const Spreadshe
                 else denominatorKey = "|" + PathKey(c.items, c.items.size());
                 auto whole = sums.find(denominatorKey);
                 double total = 0.0;
-                if (whole == sums.end() || !whole->second[static_cast<size_t>(v)].Result(field.summary, total) ||
+                if (!counts && whole != sums.end() && error == CellErrorType::NoError) {
+                    error = whole->second[static_cast<size_t>(v)].error;
+                }
+                if (error != CellErrorType::NoError) total = 1.0;
+                else if (whole == sums.end() || !whole->second[static_cast<size_t>(v)].Result(field.summary, total) ||
                     total == 0.0) {
                     continue;
                 }
@@ -785,7 +806,8 @@ bool ComputeSpreadsheetPivot(const SpreadsheetPivotTable& pivot, const Spreadshe
                         : (totalRow || totalCol)       ? PivotCellKind::SubtotalValue
                                                        : PivotCellKind::Value;
             cell.isNumber = true;
-            cell.number = value;
+            cell.number = error == CellErrorType::NoError ? value : 0.0;
+            cell.error = error;
             cell.percent = percent;
             cell.rowEntry = static_cast<int>(i);
             cell.colEntry = static_cast<int>(j);
@@ -901,7 +923,8 @@ bool RefreshSpreadsheetPivot(SpreadsheetPivotTable& pivot, SpreadsheetSheet& tar
         cell.Clear();
         NumberFormat format = NumberFormat::General();
         if (one.isNumber) {
-            cell.SetNumber(one.number);
+            if (one.error == CellErrorType::NoError) cell.SetNumber(one.number);
+            else cell.SetError(one.error);
             const auto key = std::make_pair(one.valueField, one.percent);
             auto it = formats.find(key);
             if (it == formats.end()) {

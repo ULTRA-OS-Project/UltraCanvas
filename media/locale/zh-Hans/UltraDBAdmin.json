@@ -130,7 +130,6 @@
   "Choose the private key file that signs in at the SSH server.": "选择用于登录 SSH 服务器的私钥文件。",
   "Close this tab": "关闭此标签页",
   "Collation": "排序规则",
-  "Column": "列",
   "Column types": "列类型",
   "Column {0} of {1}": "{1} 的列 {0}",
   "columns only {0} has are left as they are": "只有 {0} 才有的列保持不变",

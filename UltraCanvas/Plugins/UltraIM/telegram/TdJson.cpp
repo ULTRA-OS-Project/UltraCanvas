@@ -1,8 +1,9 @@
 // Plugins/UltraIM/telegram/TdJson.cpp
 // Telegram provider - TDLib's JSON interface, loaded at run time
+// Version: 0.1.2 - the library ULTRAIM_TDJSON_PATH names is the only one tried, no longer the last
 // Version: 0.1.1 - SetLogFile (TDLib's own log); what is sent and received on the debug stream
 // Version: 0.1.0
-// Last Modified: 2026-10-25
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -106,10 +107,17 @@ TdJsonLibrary::~TdJsonLibrary() {
 bool TdJsonLibrary::Load(const std::vector<std::string>& candidates, std::string& error) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (api_.send) return true;
-    std::vector<std::string> paths = candidates;
-    const std::string fromEnv = UltraCanvas::GetEnvUtf8("ULTRAIM_TDJSON_PATH");
-    if (!fromEnv.empty()) paths.push_back(fromEnv);
-    paths.push_back(PlatformName());
+    // Named by hand, it is that one or none: whoever points this at a
+    // stand-in (a test's libfaketdjson) must not end up talking to Telegram
+    // through the bundled library because of a mistyped path.
+    const std::string named = UltraCanvas::GetEnvUtf8("ULTRAIM_TDJSON_PATH");
+    std::vector<std::string> paths;
+    if (!named.empty()) {
+        paths.push_back(named);
+    } else {
+        paths = candidates;
+        paths.push_back(PlatformName());
+    }
     std::string reasons;
     for (const auto& path : paths) {
         if (path.empty()) continue;
@@ -142,7 +150,9 @@ bool TdJsonLibrary::Load(const std::vector<std::string>& candidates, std::string
                     << Parse(version)["value"].GetString("?") << std::endl;
         return true;
     }
-    error = "TDLib (libtdjson) was not found - install it, or set ULTRAIM_TDJSON_PATH" + reasons;
+    error = (named.empty() ? "TDLib (libtdjson) was not found - install it, or set ULTRAIM_TDJSON_PATH"
+                           : "The TDLib (libtdjson) ULTRAIM_TDJSON_PATH names could not be loaded - correct the path, or unset it") +
+            reasons;
     debugOutput << "[Telegram] " << error << std::endl;
     return false;
 }

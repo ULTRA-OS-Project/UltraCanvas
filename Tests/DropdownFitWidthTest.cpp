@@ -4,13 +4,16 @@
 // entries, and German "Automatisch abspielen" read "Automatisch al…". The
 // width given stays the least the button takes: short entries keep it, a
 // long one widens the button, adding or removing items moves it, and
-// turning the switch off returns to the width given.
+// turning the switch off returns to the width given. In a row too narrow for
+// it a button that may shrink ends its text in "…", and stops at the least
+// width it is given.
 //
 // Usage: DropdownFitWidthTest
 // Exit code is the number of failed checks.
+// Version: 1.2.0 - a button narrower than its text
 // Version: 1.1.0 - an item's picture from memory in a wide box (DropdownItem::picture, iconWidth)
 // Version: 1.0.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDropdown.h"
@@ -81,10 +84,29 @@ struct Row {
         row->AddChild(dropdown);
         row->AddChild(after);
     }
-    void LayOut() { ::LayOut(row, 1000, 40); }
+    void LayOut(float width = 1000) { ::LayOut(row, width, 40); }
 };
 
 const char* kLong = "Automatisch abspielen mit Ton";
+
+// The button's pixels, with `text` chosen.
+std::vector<uint32_t> Drawn(MeasuredDropdown& dropdown, const std::string& text) {
+    dropdown.ClearItems();
+    dropdown.AddItem(text);
+    dropdown.SetSelectedIndex(0, false);
+    const int w = static_cast<int>(dropdown.GetWidth());
+    std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(w, 26), nullptr);
+    ctx->Clear(Color(255, 255, 255, 255));
+    dropdown.Render(ctx.get(), Rect2Df(0, 0, static_cast<float>(w), 26));
+    std::vector<uint32_t> pixels;
+    UCPixmap shot;
+    if (!shot.Init(w, 26)) return pixels;
+    ctx->FlushToSurface(shot.GetSurface(), Point2Dd(0, 0));
+    shot.MarkDirty();
+    for (int y = 0; y < 26; ++y)
+        for (int x = 0; x < w; ++x) pixels.push_back(shot.GetPixel(x, y));
+    return pixels;
+}
 
 } // namespace
 
@@ -153,6 +175,34 @@ int main() {
         r.LayOut();
         std::printf("  (%.1f px at the first font, %.1f px at twice its size)\n", small, r.dropdown->GetWidth());
         Check(r.dropdown->GetWidth() > small + 10.f, "twice the font size widens the button");
+    }
+
+    std::printf("\n-- in a row too narrow for it --\n");
+    {
+        Row r(104);
+        r.dropdown->AddItem(kLong);
+        r.dropdown->SetSelectedIndex(0, false);
+        r.dropdown->SetFitWidthToItems(true);
+        r.dropdown->layoutItem.SetFlexShrink(1);
+        BoxConstraints least;
+        least.minWidth = Dimension::Px(84);
+        r.dropdown->boxConstraints = least;
+        r.LayOut();
+        Check(r.dropdown->GetWidth() >= r.dropdown->NeededFor(kLong) - 0.5f, "with room it is as wide as its text");
+        r.LayOut(150);
+        Check(r.dropdown->GetWidth() == 120.f, "150 px less the 30 of the next control leave it 120");
+        r.LayOut(60);
+        Check(r.dropdown->GetWidth() == 84.f, "and it stops at the least width given");
+
+        r.LayOut(150);
+        const std::vector<uint32_t> narrow = Drawn(*r.dropdown, kLong);
+        std::string readsAs;
+        for (size_t n = std::string(kLong).size() - 1; n > 0 && readsAs.empty(); --n) {
+            const std::string cut = std::string(kLong).substr(0, n) + "\xE2\x80\xA6";
+            if (Drawn(*r.dropdown, cut) == narrow) readsAs = cut;
+        }
+        std::printf("  (it reads \"%s\")\n", readsAs.c_str());
+        Check(!narrow.empty() && !readsAs.empty(), "the text it has no room for ends in an ellipsis");
     }
 
     std::printf("\n-- a picture from memory, in a wide box --\n");

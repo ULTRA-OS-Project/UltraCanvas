@@ -1,0 +1,272 @@
+// Apps/ChatCube/ui/ChatCubeUserWindow.cpp
+// Who the open chat is with - see the header.
+// Version: 0.1.0
+// Last Modified: 2026-12-22
+// Author: UltraCanvas Framework / ULTRA OS
+
+#include "ChatCubeUserWindow.h"
+#include "ChatCubeControls.h"
+#include "ChatCubeViews.h"
+
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasClipboard.h"
+#include "UltraCanvasContainer.h"
+#include "UltraCanvasImage.h"
+#include "UltraCanvasImageElement.h"
+#include "UltraCanvasLabel.h"
+#include "UltraCanvasWindow.h"
+#include "UltraLocalisation/UltraLocalisation.h"
+
+using namespace UltraCanvas;
+
+namespace ChatCube {
+
+namespace {
+
+constexpr int kWindowWidth = 380;
+constexpr int kWindowHeight = 400;
+constexpr int kContentWidth = 328;              // fits a phone's window too
+constexpr int kCardPadding = 16;
+constexpr int kFieldWidth = kContentWidth - 2 * kCardPadding;
+constexpr int kAvatarSide = 96;
+constexpr int kPresenceDot = 9;
+
+// A caption over what it names, with an element beside that when given.
+std::shared_ptr<UltraCanvasContainer> Field(const std::string& id, const std::shared_ptr<UltraCanvasLabel>& caption,
+                                            const std::shared_ptr<UltraCanvasLabel>& value,
+                                            const std::shared_ptr<UltraCanvasUIElement>& beside = nullptr) {
+    auto column = std::make_shared<UltraCanvasContainer>(id);
+    column->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    column->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    column->AddChild(caption);
+    value->SetWrap(TextWrap::WrapWord);
+    if (!beside) {
+        value->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth));
+        column->AddChild(value);
+        return column;
+    }
+    auto row = MakeRow(id + "-row", 8);
+    row->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth));
+    value->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    row->AddChild(value);
+    row->AddChild(beside);
+    column->AddChild(row);
+    return column;
+}
+
+} // namespace
+
+ChatCubeUserWindow::~ChatCubeUserWindow() {
+    Close();
+}
+
+void ChatCubeUserWindow::Close() {
+    if (window_) {
+        // Closed from its own button, the window is still handling that
+        // click: it is let go once the click is over.
+        std::shared_ptr<UltraCanvasWindow> old = std::move(window_);
+        if (!closed_) old->Close();
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread([old]() {});
+    }
+    closed_ = true;
+}
+
+bool ChatCubeUserWindow::IsOpenFor(const std::string& conversationId) const {
+    return window_ && !closed_ && chat_.conversationId == conversationId;
+}
+
+void ChatCubeUserWindow::Show(UltraCanvasWindowBase* host, const UltraIMConversation& chat, bool direct) {
+    chat_ = chat;
+    direct_ = direct;
+    if (!window_ || closed_) {
+        Close();
+        Build(host);
+        if (!window_) return;
+        Fill();
+        window_->Show();
+        return;
+    }
+    status_->SetText("");
+    Fill();
+    window_->RaiseAndFocus();
+}
+
+void ChatCubeUserWindow::Update(const UltraIMConversation& chat) {
+    if (!IsOpenFor(chat.conversationId)) return;
+    chat_ = chat;
+    Fill();
+}
+
+void ChatCubeUserWindow::Removed(const std::string& conversationId) {
+    if (IsOpenFor(conversationId)) Close();
+}
+
+void ChatCubeUserWindow::Build(UltraCanvasWindowBase* host) {
+    WindowConfig wc;
+    wc.title = "ChatCube";          // the person's name, once filled
+    wc.width = kWindowWidth;
+    wc.height = kWindowHeight;
+    wc.resizable = true;
+    wc.type = WindowType::Dialog;
+    wc.backgroundColor = L().ground;
+    // Over the main window, centred on it (Create does that for a window
+    // with a parent and no place of its own).
+    wc.parentWindow = host;
+    window_ = CreateWindow(wc);
+    if (!window_ || !window_->IsCreated()) {
+        window_.reset();
+        return;
+    }
+    closed_ = false;
+    window_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    window_->onWindowClosed = [this]() { closed_ = true; };
+    // Escape closes, as in ChatCube's other secondary windows.
+    window_->eventCallback = [this](const UCEvent& event) {
+        if (event.type == UCEventType::KeyUp && event.virtualKey == UCKeys::Escape) {
+            Close();
+            return true;
+        }
+        return false;
+    };
+
+    auto page = std::make_shared<UltraCanvasContainer>("cc-user-page");
+    OnLook(page, [](UltraCanvasContainer& c) {
+        ContainerStyle st = ContainerStyle::FromTheme(UltraCanvasTheme::Current(), c.GetContainerStyle());
+        st.autoShowScrollbars = true;
+        st.autoShowHorizontalScrollbar = false;
+        c.SetContainerStyle(st);
+    });
+    page->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    page->SetPadding(20, 16, 16, 16);
+    window_->AddChild(page);
+
+    // ---- the person: the picture (or the initials in its place), the name, the presence ----
+    initials_ = MakeLabel("cc-user-initials", "", 30.0f);
+    initials_->SetFontWeight(FontWeight::Bold);
+    initials_->SetAlignment(TextAlignment::Center);
+    initials_->size.width = CSSLayout::Dimension::Px(kAvatarSide);
+    initials_->size.height = CSSLayout::Dimension::Px(kAvatarSide);
+    initials_->SetBorderRadius(kAvatarSide / 2.0f);
+    page->AddChild(initials_);
+    photo_ = std::make_shared<UltraCanvasImageElement>("cc-user-photo", 0, 0, kAvatarSide, kAvatarSide);
+    photo_->SetFitMode(ImageFitMode::Cover);
+    photo_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    photo_->size.width = CSSLayout::Dimension::Px(kAvatarSide);
+    photo_->size.height = CSSLayout::Dimension::Px(kAvatarSide);
+    photo_->SetBorderRadius(kAvatarSide / 2.0f);
+    photoPath_.clear();
+    page->AddChild(photo_);
+    name_ = MakeLabel("cc-user-name", "", 15.0f);
+    name_->SetFontWeight(FontWeight::Bold);
+    name_->SetAlignment(TextAlignment::Center);
+    name_->SetWrap(TextWrap::WrapWord);
+    name_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kContentWidth));
+    name_->SetMargin(8, 0, 0, 0);
+    page->AddChild(name_);
+    presenceRow_ = MakeRow("cc-user-presence", 6);
+    presenceRow_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
+    presenceDot_ = std::make_shared<UltraCanvasContainer>("cc-user-presence-dot");
+    presenceDot_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    presenceDot_->size.width = CSSLayout::Dimension::Px(kPresenceDot);
+    presenceDot_->size.height = CSSLayout::Dimension::Px(kPresenceDot);
+    presenceDot_->SetBorderRadius(kPresenceDot / 2.0f);
+    presenceRow_->AddChild(presenceDot_);
+    presence_ = MakeLabel("cc-user-presence-text", "", kTextFont, &Look::inkMuted);
+    presenceRow_->AddChild(presence_);
+    page->AddChild(presenceRow_);
+
+    // ---- the address and the time ------------------------------------------------
+    auto card = std::make_shared<UltraCanvasContainer>("cc-user-card");
+    card->layout.SetFlexColumn().SetFlexGap(12).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    card->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    card->size.width = CSSLayout::Dimension::Px(static_cast<float>(kContentWidth));
+    card->SetPadding(14, kCardPadding, 14, kCardPadding);
+    card->SetMargin(12, 0, 0, 0);
+    OnLook(card, [](UltraCanvasContainer& c) {
+        c.SetBackgroundColor(L().panel);
+        c.SetBorders(1.0f, L().line, 14.0f);
+    });
+    idCaption_ = MakeLabel("cc-user-id-caption", "", 9.0f, &Look::inkMuted);
+    id_ = MakeLabel("cc-user-id", "", kTextFont);
+    auto copy = MakeIconButton("cc-user-copy", "copy");
+    copy->SetTooltip(Tr("Copy"));
+    copy->SetOnClick([this]() { CopyId(); });
+    card->AddChild(Field("cc-user-id-field", idCaption_, id_, copy));
+    lastSeen_ = MakeLabel("cc-user-last-online", "", kTextFont);
+    lastSeenField_ = Field("cc-user-last-online-field",
+                           MakeLabel("cc-user-last-online-caption", Tr("Last online"), 9.0f, &Look::inkMuted),
+                           lastSeen_);
+    card->AddChild(lastSeenField_);
+    page->AddChild(card);
+
+    // ---- what Copy did, and Close, at the foot -----------------------------------
+    auto spacer = std::make_shared<UltraCanvasContainer>("cc-user-spacer");
+    spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    page->AddChild(spacer);
+    auto bottom = MakeRow("cc-user-bottom", 10);
+    bottom->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
+    bottom->size.width = CSSLayout::Dimension::Px(static_cast<float>(kContentWidth));
+    status_ = MakeLabel("cc-user-status", "", 9.0f, &Look::inkMuted);
+    status_->SetWrap(TextWrap::WrapWord);
+    status_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    bottom->AddChild(status_);
+    auto close = MakeButton("cc-user-close", Tr("Close"), 90);
+    close->SetOnClick([this]() { Close(); });
+    bottom->AddChild(close);
+    page->AddChild(bottom);
+
+    // The look changed: the page's colours, and those that depend on the person.
+    OnLook(window_, [this](UltraCanvasWindow& w) {
+        w.SetBackgroundColor(L().ground);
+        ApplyColours();
+        w.RequestRedraw();
+    });
+}
+
+void ChatCubeUserWindow::Fill() {
+    if (!window_) return;
+    const std::string address = chat_.directContactId.empty() ? chat_.conversationId : chat_.directContactId;
+    window_->SetWindowTitle(TrF("{0} - ChatCube", chat_.title));
+    bool photo = false;
+    if (!chat_.avatarPath.empty()) {
+        if (chat_.avatarPath != photoPath_) {
+            photoPath_ = chat_.avatarPath;
+            photo_->LoadFromFile(chat_.avatarPath);
+        }
+        UCImagePtr image = UCImage::Get(chat_.avatarPath);
+        photo = image && image->IsValid();
+    }
+    initials_->SetText(Initials(chat_.title));
+    initials_->SetVisible(!photo);
+    photo_->SetVisible(photo);
+    name_->SetText(chat_.title);
+
+    const std::string presence = PresenceWord(chat_.presence);
+    presence_->SetText(presence);
+    presenceRow_->SetVisible(!presence.empty());
+    idCaption_->SetText(direct_ ? Tr("ChatCube ID") : Tr("Address"));
+    id_->SetText(direct_ ? GroupUserId(address) : address);
+    lastSeen_->SetText(LastOnlineText(chat_.presence, chat_.lastSeenMs));
+    // A network that says nothing of who is online says nothing of when either.
+    lastSeenField_->SetVisible(!presence.empty() || chat_.lastSeenMs > 0);
+    ApplyColours();
+    window_->RequestRedraw();
+}
+
+void ChatCubeUserWindow::ApplyColours() {
+    if (!initials_ || !presenceDot_) return;
+    const Color avatar = AvatarColor(chat_.conversationId, L());
+    initials_->SetBackgroundColor(avatar);
+    initials_->SetTextColor(InkOn(avatar));
+    presenceDot_->SetBackgroundColor(PresenceColor(chat_.presence, L()));
+}
+
+void ChatCubeUserWindow::CopyId() {
+    const std::string address = chat_.directContactId.empty() ? chat_.conversationId : chat_.directContactId;
+    if (SetClipboardText(address)) status_->SetText(Tr("Copied"));
+    if (window_) window_->RequestRedraw();
+}
+
+} // namespace ChatCube

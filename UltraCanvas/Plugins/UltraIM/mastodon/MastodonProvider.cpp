@@ -1,5 +1,6 @@
 // Plugins/UltraIM/mastodon/MastodonProvider.cpp
 // Mastodon - the direct messages of a Mastodon server as UltraIM conversations
+// Version: 0.1.4 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.1.3 - a video's preview picture: the frame the server made (preview_url), fetched by itself
 //                  into the media folder as the message's thumbnailPath (QueueMedia)
 // Version: 0.1.2 - reactions: a status's favourites as a star and its emoji reactions (pleroma.emoji_reactions,
@@ -7,7 +8,7 @@
 // Version: 0.1.1 - the accounts' pictures: avatar_static fetched into the media folder, on the chats,
 //                  contacts and messages (avatarPath, senderAvatarPath)
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "MastodonProvider.h"
@@ -442,8 +443,7 @@ bool MastodonProvider::LoadSession(std::string& base, std::string& token) const 
 }
 
 bool MastodonProvider::HasStoredSession() const {
-    std::string base, token;
-    return LoadSession(base, token);
+    return vaultReady_ && vault_.Holds("session");
 }
 
 void MastodonProvider::SignIn(const UltraIMCredentials& credentials, UltraIMResultCallback onResult) {

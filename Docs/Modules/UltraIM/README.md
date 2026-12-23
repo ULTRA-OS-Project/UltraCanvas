@@ -183,6 +183,30 @@ UltraIMResult r = UltraIM_DeleteMessage("direct", message.conversationId, messag
 | Telegram | any message | the sender (Telegram has the last word and may refuse) |
 | Mastodon | not available | the sender, any time |
 
+**Reacting to a message.** A message's `reactions` are the emoji people chose
+and how many each; `ownReactions` are those of this account among them.
+Where a provider has the `Reactions` capability - Telegram, so far; the
+others only show reactions - `UltraIM_SetReaction` gives one or takes it
+back, and `UltraIM_FetchReactionChoices` lists the emoji that message can be
+given, the most used first:
+
+```cpp
+const bool given = std::find(message.ownReactions.begin(), message.ownReactions.end(), emoji) != message.ownReactions.end();
+UltraIM_SetReaction("telegram", message.conversationId, message.messageId, emoji, !given,
+                    [](const UltraIMResult& result) {
+    if (!result) { /* result.message says why */ }
+});
+UltraIM_FetchReactionChoices("telegram", message.conversationId, message.messageId,
+                             [](const UltraIMResult& result, const std::vector<std::string>& emoji) {
+    if (!result) return;                                // PermissionDenied: this account may not react here
+    // offer them; none at all: the chat takes no reactions
+});
+```
+
+The new counts come as a `MessageUpdate` event, as when somebody else reacts.
+A messenger that allows one reaction per person puts a new one in place of
+the last by itself.
+
 **Searching the history.** `UltraIM_SearchMessages(provider, search, cb)`
 finds messages by their words, or everything of one kind - the
 *Media / Files / Links* tabs of a conversation - for a provider with the
@@ -363,6 +387,17 @@ computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
 both.
 
+**Online, and when last.** A contact and a 1:1 conversation carry the other
+person's `presence` and `lastSeenMs`, when they were last online in
+milliseconds since the Unix epoch; a `PresenceChange` event brings both. It
+is 0 while they are online, and when the network does not say or they do not
+share it - a host that had a time drops it. ChatCube Direct (relay 1.7.0 and
+later), Telegram and Matrix fill it. `UltraIM_SetLastSeenShared(provider,
+shared, cb)` says whether the service tells others when the *owner* was last
+online; `UltraIMAccountProfile::lastSeenSupported` whether it has that switch,
+`lastSeenShared` how it stands. `Ok` means the service answered that it does as
+asked; one without the switch answers `CapabilityMissing`.
+
 End-to-end encrypted conversations say so (`UltraIMConversation::isEncrypted`).
 Their keys travel as a passphrase-protected text:
 `UltraIM_ExportEncryptionKeys(provider, passphrase, cb)` hands it back, to
@@ -421,8 +456,9 @@ without loading anything. Modules are loaded **on demand**:
   `pluginDirectory`, loaded or not (to offer them);
 - `UltraIM_HasProvider(id)` - whether that provider is registered (compiled
   in or loaded), asking it nothing; `UltraIM_GetProviderInfo` asks the
-  provider everything, its kept sign-in (`hasStoredSession`, read from its
-  vault) too, so a list of networks built at a click uses this and
+  provider everything, its kept sign-in (`hasStoredSession`) too - for which
+  the provider's vault is opened the first time, about 70 ms, and not again
+  until its file changes (`UltraVault::DeviceKeyVault::Holds`) -, so a list of networks built at a click uses this and
   `UltraIM_GetConnectionState` instead;
 - `UltraIM_LoadProvider(id)` - that one module, when its network is asked
   for (a button, a sign-in); `ProviderNotFound` when there is none;
@@ -543,6 +579,11 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record
   where the message replied to is - on arrival, on `FetchMessages` and in
   search results.
+- **Last online:** the relay (1.7.0 and later) keeps when each user's last
+  device disconnected and sends it with their presence (`last_seen`) to those
+  who see that, unless they turned it off (`share_last_seen` in
+  `PUT /v1/profile`) - it then keeps none. The provider holds the time in
+  memory only, and drops it with the first record that has none.
 - **Contacts:** adding someone puts us in their list too (relay 1.4.0
   `contact.added`, or a `contact` frame on the local network), so their
   chat appears before our first message.
@@ -689,7 +730,8 @@ other over mDNS alone, which skips without a responder unless
   lines. Our own message is sent under the client
   message id as its transaction id, so its echo matches the optimistic row;
   `Sent` when the server took it, `Read` when someone's read receipt covers
-  it. Typing, presence of the other person in a direct chat, unread counts.
+  it. Typing, presence of the other person in a direct chat (with
+  `last_active_ago` as `lastSeenMs`), unread counts.
   `FetchMessages` pages older history back with `/messages`.
 - **Reactions:** the `m.reaction` events (`m.annotation`) on a message,
   counted per key - from the sync, the history paged back and encrypted
@@ -777,8 +819,12 @@ own client library, through its JSON interface (`td_create_client_id` /
 `td_send` / `td_receive` / `td_execute`). **TDLib is loaded at run time, not linked** (`TdJson.h`): the
 provider builds on every platform but WebAssembly (which loads no native
 library) and works wherever a libtdjson is found - the
-`tdlib/` folder next to the provider modules, `ULTRAIM_TDJSON_PATH`, or the
-system's `libtdjson.so` / `.dylib` / `tdjson.dll` (TDLib 1.7 or later). The
+`tdlib/` folder next to the provider modules, or the
+system's `libtdjson.so` / `.dylib` / `tdjson.dll` (TDLib 1.7 or later).
+`ULTRAIM_TDJSON_PATH` names one to use instead of those: where it is set, no
+other is tried, and one that does not load fails the sign-in with
+`PluginError` - so a run pointed at a stand-in never reaches Telegram
+through the bundled library. The
 one in `tdlib/` is put there by the build: `cmake/UltraCanvasTdlib.cmake`
 fetches TDLib 1.8.69 prebuilt at configure time (the `tdjson` wheel on PyPI,
 pinned by SHA-256; Linux x86_64 and aarch64, macOS arm64, Windows x64 - on
@@ -885,15 +931,26 @@ process.
   attachments, the group's service messages as system lines; edits
   (`MessageUpdate`), deletion for everyone (`MessageDelete`); our own message
   reported `Sent` under its client message id once TDLib has sent it, then
-  `Read` when the other side's read mark passes it; typing, presence, unread
-  counts; `FetchMessages` pages back with `getChatHistory`.
+  `Read` when the other side's read mark passes it; typing, presence (with
+  `was_online` as `lastSeenMs`; none for one who hides it, of whom Telegram
+  says only "recently" and the like), unread counts; `FetchMessages` pages back with `getChatHistory`.
 - **Reactions:** a message's `reactions` are its emoji and how many chose
   each, from its `interaction_info` (a channel post's 🔥 83, ❤️ 24, ...):
   the paid one (Telegram Stars) as ⭐ and first, then the most chosen. A
   Premium custom emoji has no character to name it and is left out.
   `updateMessageInteractionInfo` brings a `MessageUpdate` when they change
-  (not when only the views or replies do). Reacting from here is not
-  possible yet.
+  (not when only the views or replies do); the ones this account gave
+  (`is_chosen`) are in `ownReactions`.
+- **Reacting** (`SetReaction`, the `Reactions` capability):
+  `addMessageReaction` and `removeMessageReaction`. Telegram allows one
+  reaction per message without Premium, so a new one takes the place of the
+  last. TDLib changes the message at once and again if Telegram refuses; a
+  message further back than the 300 a chat keeps in memory is read again
+  (`getMessage`) for its `MessageUpdate`. The paid star is answered with
+  `PermissionDenied` and never sent: it costs Telegram Stars and cannot be
+  taken back. `FetchReactionChoices` lists `getMessageAvailableReactions`:
+  its top, recent and popular emoji, each once, without the custom ones and
+  those that take Premium.
 - **Search:** one chat at a time, by Telegram's own search
   (`searchChatMessages`, with its filters for photos, videos, documents and
   links): the whole history, without downloading it, and matched as

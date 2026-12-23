@@ -1,5 +1,8 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.20.0 - a right press on an editable area nobody has a menu for opens the edit menu
+//                 (ShowEditContextMenu); a finger's press on the selection keeps it, its tremor
+//                 selects nothing
 // Version: 3.19.0 - 2026-12-05 - ApplyDarkTheme and ApplyTheme set the punctuation, assembly and
 //                 register colours (black, unreadable on a dark ground, until now); ApplyLightTheme
 //                 puts them and the default colour back to black after the dark preset
@@ -49,7 +52,7 @@
 //                 says "Remote image:" / "Missing image:" instead of "🌐" / "⚠"
 // Version: 3.7.3 - style.scrollbarWidth / scrollbarCornerRadius / scrollbarThumbInset
 //                 replace the fixed 15px square scrollbar
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -59,6 +62,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasClipboard.h"
+#include "UltraCanvasEditMenu.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasUtilsUtf8.h"
 #include "UltraCanvasListView.h"
@@ -1593,6 +1597,11 @@ namespace UltraCanvas {
         return true;
     }
 
+    bool UltraCanvasTextArea::ShowEditContextMenu(const UCEvent& event) {
+        if (!editContextMenu || isReadOnly || displayOnly) return false;
+        return ShowEditMenu(*this, event, editMenu);   // nothing to offer in hex mode
+    }
+
     void UltraCanvasTextArea::CutSelection() {
         if (!HasSelection() || isReadOnly) return;
 
@@ -2295,8 +2304,10 @@ namespace UltraCanvas {
 
             const bool handled = (onContextMenu && onContextMenu(event)) ||
                                  ShowSpellSuggestionMenu(event) ||
-                                 ShowReadOnlyContextMenu(event);
+                                 ShowReadOnlyContextMenu(event) ||
+                                 ShowEditContextMenu(event);
             if (handled) {
+                fingerOnSelection = false;   // the release that ends the press is no tap
                 // Safe now that the menu is built: an action that works at the
                 // caret - Paste above all - acts where the user clicked.
                 if (textMode && !keepSelection && hit.IsValid()) {
@@ -2359,6 +2370,16 @@ namespace UltraCanvas {
         }
 
         // --- Single click ---
+        // A finger on the selection leaves it be for now (fingerOnSelection).
+        fingerPress = event.fromTouch;
+        fingerPressAt = event.pointerWindow;
+        fingerOnSelection = event.fromTouch && !event.shift && IsPositionInsideSelection(event.pointer);
+        if (fingerOnSelection) {
+            selectionAnchor = {clickedLine, clickedCol};
+            isSelectingText = true;
+            UltraCanvasApplication::GetInstance()->CaptureMouse(this);
+            return true;
+        }
         SetCursorPosition({clickedLine, clickedCol});
 
         if (event.shift && selectionStart.lineIndex >= 0) {
@@ -2490,6 +2511,13 @@ namespace UltraCanvas {
 
         // --- Text drag selection ---
         if (isSelectingText && selectionAnchor.lineIndex >= 0) {
+            if (fingerPress) {
+                const int dx = event.pointerWindow.x - fingerPressAt.x;
+                const int dy = event.pointerWindow.y - fingerPressAt.y;
+                constexpr int slop = UltraCanvasApplicationBase::TouchDragSlop;
+                if (dx * dx + dy * dy < slop * slop) return true;
+                fingerPress = fingerOnSelection = false;
+            }
             LineColumnIndex drag = PosToLineColumn({event.pointer.x, event.pointer.y});
             if (drag.lineIndex < 0) return true;
 
@@ -2524,6 +2552,13 @@ namespace UltraCanvas {
         // Finalize text selection dragging
         if (isSelectingText) {
             isSelectingText = false;
+            // A tap on the selection puts the caret there, as elsewhere.
+            if (fingerOnSelection && Contains(event.pointer)) {
+                ClearSelection();
+                SetCursorPosition(selectionAnchor);
+                if (onCursorPositionChanged) onCursorPositionChanged(cursorPosition);
+            }
+            fingerPress = fingerOnSelection = false;
             selectionAnchor = LineColumnIndex::INVALID;
 
             // If start equals end, there's no real selection — clear it

@@ -509,7 +509,7 @@ dispatch with its one-row input: `macos-arm64`, `macos-intel`,
 `linux-x86_64`, `linux-arm64`, `windows-x86_64`, `windows-arm64` - the rows
 ticked and nothing else (the other inputs' rows do not apply), e.g. an
 x86_64 macOS disk image of a branch or of main, uploaded as the run's
-`UCDemo-MacOS-<version>-x86_64-unsigned` artifact. Such a run is named
+`UltraCanvas-MacOS-<version>-x86_64-unsigned` artifact. Such a run is named
 "Build - <rows>", has a concurrency group of its own and is left out of a
 commit's "Build result" like the scheduled warm-up; Windows arm64 builds
 and tests there but does not package outside a release. With `release`
@@ -881,8 +881,8 @@ entry.
 The **first line of a changelog is the single source of truth** for a version,
 and **every application keeps its own changelog and versions itself**. The
 framework changelog covers the framework — `UltraCanvas/`, the modules, the
-build system, CI — plus DemoApp, which is the framework's showcase and is named
-`UCDemo-<ULTRACANVAS_VERSION>` by the packaging scripts.
+build system, CI — plus DemoApp, which is the framework's showcase and ships in
+the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 
 | Changelog | Drives |
 |---|---|

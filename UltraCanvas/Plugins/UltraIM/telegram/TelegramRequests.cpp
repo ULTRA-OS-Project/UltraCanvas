@@ -1,5 +1,6 @@
 // Plugins/UltraIM/telegram/TelegramRequests.cpp
 // Telegram provider - the TDLib requests it sends
+// Version: 0.1.12 - AddReaction, RemoveReaction, GetAvailableReactions, ReadMessage
 // Version: 0.1.11 - the media messages in the layout of the TDLib in use (MediaContent): TDLib 1.8.65 and
 //                   later read the file inside inputPhoto / inputVideo / inputDocument / inputVoiceNote,
 //                   and answered the earlier layout with "400 InputFile is not specified"
@@ -14,7 +15,7 @@
 // Version: 0.1.2 - RequestQrCode
 // Version: 0.1.1 - ResendCode
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "TelegramRequests.h"
@@ -284,6 +285,43 @@ TdObject EditText(int64_t chatId, int64_t messageId, const std::string& text) {
     o.Set("chat_id", TdObject(chatId));
     o.Set("message_id", TdObject(messageId));
     o.Set("input_message_content", Text(text));
+    return o;
+}
+
+TdObject AddReaction(int64_t chatId, int64_t messageId, const std::string& emoji) {
+    TdObject o = Make("addMessageReaction");
+    o.Set("chat_id", TdObject(chatId));
+    o.Set("message_id", TdObject(messageId));
+    TdObject kind = Make("reactionTypeEmoji");
+    kind.Set("emoji", TdObject(emoji));
+    o.Set("reaction_type", kind);
+    o.Set("is_big", TdObject(false));
+    o.Set("update_recent_reactions", TdObject(true));
+    return o;
+}
+
+TdObject RemoveReaction(int64_t chatId, int64_t messageId, const std::string& emoji) {
+    TdObject o = Make("removeMessageReaction");
+    o.Set("chat_id", TdObject(chatId));
+    o.Set("message_id", TdObject(messageId));
+    TdObject kind = Make("reactionTypeEmoji");
+    kind.Set("emoji", TdObject(emoji));
+    o.Set("reaction_type", kind);
+    return o;
+}
+
+TdObject GetAvailableReactions(int64_t chatId, int64_t messageId, int32_t perRow) {
+    TdObject o = Make("getMessageAvailableReactions");
+    o.Set("chat_id", TdObject(chatId));
+    o.Set("message_id", TdObject(messageId));
+    o.Set("row_size", TdObject(static_cast<int64_t>(perRow)));
+    return o;
+}
+
+TdObject ReadMessage(int64_t chatId, int64_t messageId) {
+    TdObject o = Make("getMessage");
+    o.Set("chat_id", TdObject(chatId));
+    o.Set("message_id", TdObject(messageId));
     return o;
 }
 

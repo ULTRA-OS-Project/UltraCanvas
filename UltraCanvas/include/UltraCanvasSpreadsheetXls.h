@@ -27,8 +27,9 @@
 // a message saying so. Excel 2.x-4.0 worksheets (BIFF2-4, no compound file)
 // are refused too.
 // Specification: [MS-XLS] Excel Binary File Format (.xls) Structure.
+// Version: 1.1.0 - ExcelNumberFormat
 // Version: 1.0.0
-// Last Modified: 2026-10-09
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -213,5 +214,9 @@ std::string XlsCellText(const XlsCell& cell);
 // percentage, currency, ... The numFmt ids (0-49 built in, 164+ custom) and
 // codes are the same in .xls and .xlsx, so the .xlsx loader uses this too.
 NumberFormatCategory ExcelNumberFormatCategory(int numFmtId, const std::string& formatCode);
+// The cell format for the same: decimals, thousands, currency and red
+// negatives read off the code, or - a date, "0.0 \"kg\"", a code with parts -
+// the code itself, which then writes the value (NumberFormat::useFormatCode).
+NumberFormat ExcelNumberFormat(int numFmtId, const std::string& formatCode);
 
 } // namespace UltraCanvas

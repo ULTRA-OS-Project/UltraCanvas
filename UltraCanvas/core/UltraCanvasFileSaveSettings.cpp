@@ -3,11 +3,14 @@
 // (SaveSettings.conf) and the image writer's options made from them. See
 // UltraCanvasFileSaveSettings.h. The dialog that edits them is in
 // UltraCanvasFileSaveSettingsDialog.cpp.
+// Version: 1.3.0 - settings another one switches off (UnusedWhen: Quality when Lossless is on,
+//                  WebP's Transparency quality without transparency too); the writer's options from
+//                  settings that are not stored yet
 // Version: 1.2.1 - the settings' captions, choices and help are named for the catalogue
 //                  (SettingTextsForCatalogue); the dialog shows them in the reader's language
 // Version: 1.2.0 - SetImageExportOptions: the image writer's options stored back
 // Version: 1.1.0 - bitmap formats, and the image writer's options at a chosen size
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileSaveSettings.h"
@@ -144,6 +147,18 @@ namespace UltraCanvas {
         return defaultValue;
     }
 
+    FileSaveSettingSpec& FileSaveSettingSpec::UnusedWhen(const std::string& otherKey,
+                                                         const std::string& otherValue) {
+        unusedWhen.push_back({otherKey, otherValue});
+        return *this;
+    }
+
+    bool FileSaveSettingSpec::IsUnused(const FileSaveSettings& settings) const {
+        for (const FileSaveSettingCondition& condition : unusedWhen)
+            if (settings.Get(condition.key) == condition.value) return true;
+        return false;
+    }
+
     const std::string& FileSaveFormat::Key() const {
         static const std::string none;
         return extensions.empty() ? none : extensions.front();
@@ -223,17 +238,20 @@ namespace UltraCanvas {
 
             formats.push_back({"WebP", {"webp"}, {
                 Spec::Number("quality", "Quality", 0, 100, 80,
-                             "Higher keeps more detail and makes a bigger file. Unused when lossless."),
+                             "Higher keeps more detail and makes a bigger file. Unused when lossless.")
+                        .UnusedWhen("lossless", "true"),
                 Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly."),
                 Spec::Number("effort", "Effort", 0, 6, 4,
                              "How hard the encoder works: higher is slower and smaller."),
                 Spec::Number("alphaQuality", "Transparency quality", 0, 100, 100,
-                             "Quality of the alpha channel; 100 keeps it exact."),
+                             "Quality of the alpha channel; 100 keeps it exact.")
+                        .UnusedWhen("lossless", "true").UnusedWhen("transparency", "false"),
                 TransparencySetting()}});
 
             formats.push_back({"AVIF", {"avif"}, {
                 Spec::Number("quality", "Quality", 0, 100, 65,
-                             "Higher keeps more detail and makes a bigger file. Unused when lossless."),
+                             "Higher keeps more detail and makes a bigger file. Unused when lossless.")
+                        .UnusedWhen("lossless", "true"),
                 Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly."),
                 Spec::Number("speed", "Speed", 0, 9, 6,
                              "0 encodes slowest and smallest, 9 fastest and largest."),
@@ -244,7 +262,8 @@ namespace UltraCanvas {
 
             formats.push_back({"HEIF", {"heif", "heic"}, {
                 Spec::Number("quality", "Quality", 0, 100, 50,
-                             "Higher keeps more detail and makes a bigger file. Unused when lossless."),
+                             "Higher keeps more detail and makes a bigger file. Unused when lossless.")
+                        .UnusedWhen("lossless", "true"),
                 Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly."),
                 Spec::Choice("depth", "Bit depth", {
                         {"8bit", "8 bits a channel"},
@@ -276,7 +295,8 @@ namespace UltraCanvas {
 
             formats.push_back({"JPEG XL", {"jxl"}, {
                 Spec::Number("quality", "Quality", 0, 100, 75,
-                             "Higher keeps more detail and makes a bigger file. Unused when lossless."),
+                             "Higher keeps more detail and makes a bigger file. Unused when lossless.")
+                        .UnusedWhen("lossless", "true"),
                 Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly."),
                 Spec::Number("effort", "Effort", 1, 9, 7,
                              "How hard the encoder works: higher is slower and smaller."),
@@ -284,7 +304,8 @@ namespace UltraCanvas {
 
             formats.push_back({"JPEG 2000", {"jp2", "j2k", "jpf"}, {
                 Spec::Number("quality", "Quality", 0, 100, 75,
-                             "Higher keeps more detail and makes a bigger file. Unused when lossless."),
+                             "Higher keeps more detail and makes a bigger file. Unused when lossless.")
+                        .UnusedWhen("lossless", "true"),
                 Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly.")}});
 
             formats.push_back({"Netpbm", {"ppm", "pgm", "pbm", "pfm"}, {
@@ -825,6 +846,11 @@ namespace UltraCanvas {
 
     bool UltraCanvasFileLoader::GetImageExportOptions(const std::string& path,
                                                       UCImageSave::ImageExportOptions& out) {
+        return GetImageExportOptions(path, GetSaveSettings(path), out);
+    }
+
+    bool UltraCanvasFileLoader::GetImageExportOptions(const std::string& path, const FileSaveSettings& s,
+                                                      UCImageSave::ImageExportOptions& out) {
         const std::string ext = ExtensionOf(path);
         const UCImageSaveFormat imageFormat = ImageFormatFor(ext);
         if (imageFormat == UCImageSaveFormat::Autodetect) return false;
@@ -833,7 +859,6 @@ namespace UltraCanvas {
         opts.format = imageFormat;
         // Every value has a fallback: a format without settings (BMP), or one
         // re-registered with other keys, keeps the writer's defaults.
-        const FileSaveSettings s = GetSaveSettings(ext);
         opts.preserveTransparency = s.GetBool("transparency", opts.preserveTransparency);
         switch (imageFormat) {
             case UCImageSaveFormat::PNG:

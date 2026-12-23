@@ -1,11 +1,12 @@
 // Plugins/UltraIM/mattermost/MattermostProvider.cpp
 // Mattermost - the channels and direct messages of a Mattermost server as UltraIM conversations
+// Version: 0.2.2 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.2.1 - reactions: a post's metadata.reactions, each emoji (its Mattermost name as the
 //                  character, a custom one as :name:) with how many chose it; a MessageUpdate when they change
 // Version: 0.2.0 - typing indicators both ways: POST /api/v4/users/me/typing, and a WebSocket for the
 //                  others' typing (its UltraNet callbacks chained to those installed before)
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "MattermostProvider.h"
@@ -666,8 +667,7 @@ void MattermostProvider::ForgetSession() {
 }
 
 bool MattermostProvider::HasStoredSession() const {
-    std::string base, token;
-    return LoadSession(base, token);
+    return vaultReady_ && vault_.Holds("session");
 }
 
 void MattermostProvider::SignIn(const UltraIMCredentials& credentials, UltraIMResultCallback onResult) {

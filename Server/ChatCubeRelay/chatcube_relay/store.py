@@ -50,6 +50,9 @@ class User:
     user_id: str
     public_key: bytes
     display_name: str
+    # When they were last online, in Unix seconds (relay 1.7): 0 when it is
+    # not known, or they do not share it.
+    last_seen: int = 0
 
 
 @dataclass
@@ -95,12 +98,39 @@ class Store:
     def get_user(self, user_id: str) -> User | None:
         with self._lock:
             row = self._db.execute(
-                "SELECT user_id, public_key, display_name FROM users WHERE user_id=?", (user_id,)).fetchone()
-        return User(row["user_id"], bytes(row["public_key"]), row["display_name"]) if row else None
+                "SELECT user_id, public_key, display_name, last_seen FROM users WHERE user_id=?",
+                (user_id,)).fetchone()
+        return User(row["user_id"], bytes(row["public_key"]), row["display_name"], row["last_seen"]) if row else None
 
     def set_display_name(self, user_id: str, display_name: str) -> None:
         with self._lock:
             self._db.execute("UPDATE users SET display_name=? WHERE user_id=?", (display_name, user_id))
+
+    # ---- when a user was last online -------------------------------------------
+
+    def note_seen(self, user_id: str) -> int:
+        """The user is online, or was until now: the time kept. Answers it -
+        0, and nothing kept, for one who does not share it."""
+        now = int(time.time())
+        with self._lock:
+            cur = self._db.execute("UPDATE users SET last_seen=? WHERE user_id=? AND share_last_seen=1",
+                                   (now, user_id))
+        return now if cur.rowcount else 0
+
+    def shares_last_seen(self, user_id: str) -> bool:
+        with self._lock:
+            row = self._db.execute("SELECT share_last_seen FROM users WHERE user_id=?", (user_id,)).fetchone()
+        return bool(row and row["share_last_seen"])
+
+    def set_share_last_seen(self, user_id: str, share: bool) -> bool:
+        """Whether others are told when the user was last online. Turned off,
+        the time kept is forgotten too, so there is none to tell. Answers
+        whether that changed anything."""
+        with self._lock:
+            cur = self._db.execute(
+                "UPDATE users SET share_last_seen=?, last_seen=CASE WHEN ? THEN last_seen ELSE 0 END "
+                "WHERE user_id=? AND share_last_seen<>?", (int(share), int(share), user_id, int(share)))
+        return cur.rowcount > 0
 
     # ---- the owner's e-mail and phone, and their verification -------------------
 
@@ -331,10 +361,10 @@ class Store:
     def contacts(self, owner: str) -> list[User]:
         with self._lock:
             rows = self._db.execute(
-                "SELECT u.user_id, u.public_key, u.display_name FROM contacts c "
+                "SELECT u.user_id, u.public_key, u.display_name, u.last_seen FROM contacts c "
                 "JOIN users u ON u.user_id = c.contact WHERE c.owner=? ORDER BY u.display_name",
                 (owner,)).fetchall()
-        return [User(r["user_id"], bytes(r["public_key"]), r["display_name"]) for r in rows]
+        return [User(r["user_id"], bytes(r["public_key"]), r["display_name"], r["last_seen"]) for r in rows]
 
     def watchers(self, user_id: str) -> list[str]:
         """Everyone who should hear this user's presence: whoever has them as a

@@ -185,6 +185,22 @@ int main() {
         SetWidth(solid, 5.0f);
         TEST("a solid line's width is just its width", Near(solid.Width, 5.0) && solid.DashArray.empty());
 
+        // no line, and a line again: typing "0.5" passes through "0"
+        StrokeData gone = Stroke(4.0f);
+        Apply(gone, dashed);
+        const std::vector<double> full = gone.DashArray;
+        SetWidth(gone, 0.0f);
+        TEST("a width of 0 is taken", Near(gone.Width, 0.0));
+        TEST("and the line still reads as dashed", StyleRead(gone).dash == 2);
+        SetWidth(gone, 4.0f);
+        TEST("a width again brings its dashes back as they were",
+             gone.DashArray.size() == full.size() && Near(gone.DashArray[0], full[0]) && Near(gone.DashArray[1], full[1]));
+        StrokeData chosen = Stroke(0.0f);
+        Apply(chosen, dashed);
+        SetWidth(chosen, 4.0f);
+        TEST("a style chosen while there is no line fits the width it gets",
+             chosen.DashArray.size() == full.size() && Near(chosen.DashArray[0], full[0]));
+
         // a width set past the gallery (the model's own field): the pattern no longer fits
         StrokeData stale = Stroke(2.0f);
         Apply(stale, dashed);

@@ -58,6 +58,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onFocusGained` | `std::function<void()> onFocusGained` | _Focus gained_ |
 | `onFocusLost` | `std::function<void()> onFocusLost` | _Focus lost_ |
 | `onCleared` | `std::function<void()> onCleared` | _Cleared_ |
+| `onRightClick` | `std::function<bool(const UCEvent&)> onRightClick` | A right press in the field, before the field acts on it: true when the caller took it (opened a menu at event.pointerWindow), and then neither the caret nor the selection moves. Unset, it is a press like any other. |
 | `onPasswordVisibilityChanged` | `std::function<void(bool)> onPasswordVisibilityChanged` | Fired whenever the password mask is toggled (by the eye button or code). |
 
 **Inherited callbacks:**
@@ -81,6 +82,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `ClearValidationRules` | `void ClearValidationRules()` | Removes every rule, the caller's and the input type's. |
 | `SetShowValidationState` | `void SetShowValidationState(bool show)` |  |
 | `SetShowPlaceholderAlways` | `void SetShowPlaceholderAlways(bool show)` |  |
+| `SetCompletionHint` | `void SetCompletionHint(const std::string& hint)` | What the field proposes after the user's own text - the arguments and the closing bracket a formula still lacks - painted right behind the text in the placeholder colour. Never part of GetText(), and the caret never enters it: typing goes on in front of it. Nothing in password mode. Set it again as the text changes; … |
+| `SetTextMarks` | `void SetTextMarks(std::vector<TextInputMark> marks)` | Wavy marks under parts of the text, for whoever checks it: the spelling of a cell being edited. The offsets are those of the text at the moment of the call; the caller sets them again when the text changes. Not painted in password mode. |
 | `SetShowClearButton` | `void SetShowClearButton(bool show)` | TextInputType::Search turns it on; a call here is the caller's own choice, which a later change of type leaves alone. |
 | `SetClearButtonText` | `void SetClearButtonText(const std::string& text)` | A word on the clear button ("Reset", "Clear") instead of the cross: it becomes a small button inside the right end of the field, as wide as the word. It behaves exactly as the cross does - shown while there is text, and a click empties the field and calls onTextChanged and onCleared. An empty text puts the cross back. |
 | `SetShowPasswordToggle` | `void SetShowPasswordToggle(bool show)` | In-field eye button, on by default. Ignored unless the input is in password mode, so it is safe to switch on before SetInputType(). |
@@ -89,6 +92,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetFormatter` | `void SetFormatter(const TextFormatter& textFormatter)` | The formatter's placeholder ("(555) 123-4567", "$0.00", "MM/DD/YYYY") is used only while the field has none; a placeholder already set stays. |
 | `SetSelection` | `void SetSelection(size_t start, size_t end)` |  |
 | `ClearSelection` | `void ClearSelection()` |  |
+| `SetEditContextMenu` | `void SetEditContextMenu(bool enabled)` | Whether a right-click, or a finger resting on the field, opens the menu with Cut, Copy, Paste and Select All (on by default; the platform's own where it has one, UltraCanvasEditMenu.h). Off, a right-click is a click. |
 | `SetCaretPosition` | `void SetCaretPosition(size_t position)` |  |
 | `SetStyle` | `void SetStyle(const TextInputStyle& inputStyle)` |  |
 | `SetFontSize` | `void SetFontSize(float size)` |  |
@@ -114,6 +118,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsValid` | `bool IsValid() const` |  |
 | `GetLastValidationResult` | `const ValidationResult& GetLastValidationResult() const` |  |
 | `IsShowPlaceholderAlways` | `bool IsShowPlaceholderAlways() const` |  |
+| `GetCompletionHint` | `const std::string& GetCompletionHint() const` |  |
+| `GetTextMarks` | `const std::vector<TextInputMark>& GetTextMarks() const` |  |
+| `GetTextPositionAt` | `size_t GetTextPositionAt(const Point2Di& point)` | The byte offset in GetText() nearest to a point of the field (element- local coordinates), as a click there would place the caret. |
 | `IsShowClearButton` | `bool IsShowClearButton() const` |  |
 | `GetClearButtonText` | `const std::string& GetClearButtonText() const` |  |
 | `IsShowPasswordToggle` | `bool IsShowPasswordToggle() const` |  |
@@ -121,6 +128,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetFormatter` | `const TextFormatter& GetFormatter() const` |  |
 | `HasSelection` | `bool HasSelection() const` |  |
 | `GetSelectedText` | `std::string GetSelectedText() const` |  |
+| `GetEditContextMenu` | `bool GetEditContextMenu() const` |  |
 | `GetCaretPosition` | `size_t GetCaretPosition() const` |  |
 | `CanUndo` | `bool CanUndo() const` |  |
 | `CanRedo` | `bool CanRedo() const` |  |
@@ -282,6 +290,16 @@ Methods: `Default`, `FromTheme`, `Material`, `Flat`, `Outlined`, `Underlined`
 | `selectionStart` | `size_t selectionStart` |  |
 | `selectionEnd` | `size_t selectionEnd` |  |
 | `timestamp` | `std::chrono::steady_clock::time_point timestamp` |  |
+
+### struct `TextInputMark`
+
+A wavy mark under part of the field's text: a misspelled word. Byte offsets into GetText().
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `startByte` | `size_t startByte = 0` |  |
+| `byteLength` | `size_t byteLength = 0` |  |
+| `color` | `Color color = Color(220, 38, 38, 255)` |  |
 
 ### struct `RuleEntry`
 

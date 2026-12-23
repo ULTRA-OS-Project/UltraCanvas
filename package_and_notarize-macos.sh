@@ -28,7 +28,7 @@ fi
 
 "$SCRIPT_DIR/package-macos.sh" --notarize
 
-PACKAGE_ZIP="UCDemo-MacOS-$VERSION-$(uname -m).zip"
+PACKAGE_ZIP="UltraCanvas-MacOS-$VERSION-$(uname -m).zip"
 cd "$SCRIPT_DIR/dist-macos"
 rm -f "$SCRIPT_DIR/$PACKAGE_ZIP"
 # The whole suite folder: its apps load their libraries from the shared

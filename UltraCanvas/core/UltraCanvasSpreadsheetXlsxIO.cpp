@@ -9,6 +9,13 @@
 // borders, alignment, wrap). Number formats are classified by
 // ExcelNumberFormatCategory (UltraCanvasSpreadsheetXls.h), shared with the
 // .xls reader.
+// Version: 1.9.0 - the formulas cells share (filled down in Excel) read in every cell, not the first only;
+//                  errors read as errors; dates from 1904 and ISO dates; times over 24 hours; a formula nobody
+//                  can read is written as text, since Excel refuses a file with one
+// Version: 1.8.0 - number formats read with their decimals, thousands, currency and red negatives, or
+//                  kept as their code, and written back (custom codes, [Red], any count of decimals,
+//                  date patterns); a cell whose style is only its number format keeps it when read;
+//                  the default column width (sheetFormatPr) written
 // Version: 1.7.0 - array formulas: <f t="array" ref>, dynamic ones with cm and xl/metadata.xml (XLDAPR)
 //                  read and written; a plain formula is read as one value; a formula's text,
 //                  Boolean or error result is written with its type
@@ -26,7 +33,7 @@
 //                  and print settings (_xlnm.Print_Area, _xlnm.Print_Titles, printOptions, pageMargins,
 //                  pageSetup, headerFooter, rowBreaks / colBreaks); worksheet numbers written dot-decimal
 // Version: 1.2.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"
@@ -624,6 +631,7 @@ public:
         for (const NamedRange& named : spreadsheet_->GetNamedRangeList()) {
             spreadsheet_->RemoveNamedRange(named.name, named.sheetScope);
         }
+        if (auto* properties = root->FirstChildElement("workbookPr")) date1904_ = AttrFlag(properties, "date1904");
         // By position in <sheets>, which is what a defined name's
         // localSheetId counts; null where a sheet could not be read.
         std::vector<SpreadsheetSheet*> sheetsByPosition;
@@ -670,6 +678,13 @@ private:
     std::vector<bool> dynamicCellMetadata_;
     // The array formulas of the sheet being read.
     std::vector<CellAddress> arrayAnchors_;
+    // The formulas of that sheet several cells share (filled down in Excel):
+    // only the first has the text, with the references as they read there.
+    struct SharedFormula { std::string formula; int row = 0, col = 0; };
+    std::map<std::string, SharedFormula> sharedFormulas_;
+    // Dates count from 1904-01-01 (workbooks of Excel for the Mac), 1462 days
+    // after the day 0 of the others.
+    bool date1904_ = false;
 
     // xl/metadata.xml: which cell metadata blocks say "dynamic array".
     void LoadCellMetadata() {
@@ -940,8 +955,7 @@ private:
             auto custom = customFormats.find(numFmtId);
             if (custom != customFormats.end()) formatCode = custom->second;
             NumberFormatCategory category = ExcelNumberFormatCategory(numFmtId, formatCode);
-            style.numberFormat.category = category;
-            if (!formatCode.empty()) style.numberFormat.formatCode = formatCode;
+            style.numberFormat = ExcelNumberFormat(numFmtId, formatCode);
             cellStyles_.push_back(style);
             xfCategories_.push_back(category);
         }
@@ -953,7 +967,9 @@ private:
         auto* root = doc.FirstChildElement("worksheet");
         if (!root) return;
 
-        // Sheet-wide default column width, when the workbook overrides Excel's.
+        // Sheet-wide default column width, when the workbook overrides Excel's
+        // (which is narrower than this grid's own).
+        sheet->SetDefaultColumnWidth(SpreadsheetLimits::ExcelColumnWidth);
         if (auto* fmt = root->FirstChildElement("sheetFormatPr")) {
             double defaultWidth = fmt->DoubleAttribute("defaultColWidth", 0);
             if (defaultWidth > 0) {
@@ -1019,6 +1035,7 @@ private:
 
         if (auto* sheetData = root->FirstChildElement("sheetData")) {
             arrayAnchors_.clear();
+            sharedFormulas_.clear();
             int rowIndex = 0;
             for (auto* row = sheetData->FirstChildElement("row"); row;
                  row = row->NextSiblingElement("row")) {
@@ -1095,7 +1112,10 @@ private:
         for (auto* column = autoFilter->FirstChildElement("filterColumn"); column;
              column = column->NextSiblingElement("filterColumn")) {
             auto* filters = column->FirstChildElement("filters");
-            if (!filters) continue;
+            if (!filters) {   // customFilters, top10, dynamicFilter: the rows stay as the file has them
+                sheet->SetFilterHasOtherConditions();
+                continue;
+            }
             ColumnFilter filter;
             filter.op = FilterOperator::Equals;
             for (auto* f = filters->FirstChildElement("filter"); f;
@@ -1174,6 +1194,20 @@ private:
         readBreaks("colBreaks", print.colBreaks, SpreadsheetLimits::MaxColumns);
     }
 
+    // A number of the file under a date format, counted from our day 0.
+    double DateValue(double value, NumberFormatCategory category) const {
+        const bool date = category == NumberFormatCategory::Date || category == NumberFormatCategory::DateTime;
+        return date1904_ && date ? value + 1462.0 : value;
+    }
+
+    // <c t="d">: "2024-01-15" or "2024-01-15T10:30:00Z" (strict OOXML).
+    static bool FormulaTextDateTime(std::string text, double& serial) {
+        const size_t t = text.find('T');
+        if (t != std::string::npos) text[t] = ' ';
+        if (!text.empty() && text.back() == 'Z') text.pop_back();
+        return FormulaTextNumber(text, serial);
+    }
+
     void ParseCell(tinyxml2::XMLElement* c, SpreadsheetSheet* sheet, int row, int col) {
         std::string type = Attr(c, "t");
         auto* v = c->FirstChildElement("v");
@@ -1190,10 +1224,21 @@ private:
         if (!cell) return;
 
         bool hasFormula = false;
+        std::string formula;
         if (f && f->GetText()) {
             // Excel's Data!B5 is the engine's 'Data'.B5 (and _xlfn.IFS its IFS).
-            std::string formula = ExcelFormulaToNative(f->GetText());
+            formula = ExcelFormulaToNative(f->GetText());
             if (!formula.empty() && formula[0] != '=') formula = "=" + formula;
+        }
+        if (f && std::string(Attr(f, "t")) == "shared") {
+            const std::string index = Attr(f, "si");
+            if (!formula.empty()) {
+                sharedFormulas_[index] = {formula, row, col};
+            } else if (auto it = sharedFormulas_.find(index); it != sharedFormulas_.end()) {
+                formula = ShiftFormulaReferences(it->second.formula, row - it->second.row, col - it->second.col);
+            }
+        }
+        if (!formula.empty()) {
             cell->SetFormula(formula);
             hasFormula = true;
             // <f t="array" ref="B1:B3">: an array formula over that block -
@@ -1240,8 +1285,13 @@ private:
             } else if (type == "b") {
                 cell->SetFormulaResult(value == "1" || value == "true",
                                        CellValueType::Boolean);
+            } else if (type == "e") {
+                const CellErrorType error = CellErrorFromString(value);
+                cell->SetFormulaResult(error != CellErrorType::NoError ? error : CellErrorType::Unknown, CellValueType::Error);
+            } else if (double serial = 0.0; type == "d" && FormulaTextDateTime(value, serial)) {
+                cell->SetFormulaResult(serial, CellValueType::Number);
             } else if (!value.empty()) {
-                cell->SetFormulaResult(std::atof(value.c_str()), CellValueType::Number);
+                cell->SetFormulaResult(DateValue(std::atof(value.c_str()), category), CellValueType::Number);
             }
         } else if (type == "s") {
             size_t index = static_cast<size_t>(std::atoll(value.c_str()));
@@ -1255,27 +1305,25 @@ private:
         } else if (type == "b") {
             cell->SetBoolean(value == "1" || value == "true");
         } else if (type == "e") {
-            cell->SetText(value);   // keep the error string visible
+            const CellErrorType error = CellErrorFromString(value);
+            if (error != CellErrorType::NoError) cell->SetError(error);
+            else cell->SetText(value);   // keep the error string visible
+        } else if (double serial = 0.0; type == "d" && FormulaTextDateTime(value, serial)) {
+            cell->SetDateSerial(serial, serial == std::floor(serial) ? CellValueType::Date : CellValueType::DateTime);
         } else if (!value.empty()) {
-            double number = std::atof(value.c_str());
+            const double number = DateValue(std::atof(value.c_str()), category);
             // The number format decides whether the serial is a date/time/etc.
+            // The number stays as it is: 1.5 under h:mm is 36 hours.
             switch (category) {
-                case NumberFormatCategory::Date: {
-                    int y, m, d;
-                    DateTimeValue(number).ToDate(y, m, d);
-                    cell->SetDate(y, m, d);
+                case NumberFormatCategory::Date:
+                    cell->SetDateSerial(number, CellValueType::Date);
                     break;
-                }
-                case NumberFormatCategory::DateTime: {
-                    cell->SetDateTime(DateTimeValue(number));
+                case NumberFormatCategory::DateTime:
+                    cell->SetDateSerial(number, CellValueType::DateTime);
                     break;
-                }
-                case NumberFormatCategory::Time: {
-                    int h, m, s;
-                    DateTimeValue(number).ToTime(h, m, s);
-                    cell->SetTime(h, m, s);
+                case NumberFormatCategory::Time:
+                    cell->SetDateSerial(number, CellValueType::Time);
                     break;
-                }
                 case NumberFormatCategory::Percentage:
                     cell->SetPercentage(number);
                     break;
@@ -1289,12 +1337,19 @@ private:
         }
 
         if (hasStyle) {
-            const CellStyle& style = cellStyles_[static_cast<size_t>(styleIndex)];
+            CellStyle style = cellStyles_[static_cast<size_t>(styleIndex)];
             CellStyle defaults;
+            // A built-in date format without a code keeps the one SetDate gave.
+            const bool codelessDate = style.numberFormat.formatCode.empty() &&
+                                      (category == NumberFormatCategory::Date || category == NumberFormatCategory::Time ||
+                                       category == NumberFormatCategory::DateTime);
+            if (codelessDate) style.numberFormat = cell->GetStyle().numberFormat;
             bool meaningful = !(style.font == defaults.font)
                               || style.fill.HasFill() || style.borders.HasAnyBorder()
                               || style.hAlign != defaults.hAlign
-                              || style.vAlign != defaults.vAlign || style.wrapText;
+                              || style.vAlign != defaults.vAlign || style.wrapText
+                              || style.numberFormat.category != NumberFormatCategory::General
+                              || style.numberFormat.UsesFormatCode() || style.numberFormat.negativeRed;
             if (meaningful) cell->SetStyle(style);
         }
     }
@@ -1680,6 +1735,36 @@ private:
             && format.category != NumberFormatCategory::General) {
             category = format.category;
         }
+        const bool date = category == NumberFormatCategory::Date || category == NumberFormatCategory::Time ||
+                          category == NumberFormatCategory::DateTime;
+        auto custom = [&](const std::string& code) {
+            xf.customFormatCode = code;
+            xf.numFmtId = nextCustomNumFmt_;   // fixed up in DedupXf
+        };
+        if (format.UsesFormatCode()) {
+            custom(format.formatCode);
+            return;
+        }
+        if (date && !format.formatCode.empty() && format.formatCode != "General") {
+            // The grid's own date codes write the minutes NN, Excel's MM.
+            std::string code = format.formatCode;
+            for (size_t at = code.find("NN"); at != std::string::npos; at = code.find("NN", at)) code.replace(at, 2, "MM");
+            custom(code);
+            return;
+        }
+        // The built-in ids have two decimals or none and no colour.
+        const bool plainDecimals = format.decimalPlaces == 0 || format.decimalPlaces == 2;
+        const bool numeric = category == NumberFormatCategory::Number || category == NumberFormatCategory::Percentage ||
+                             category == NumberFormatCategory::Scientific;
+        if ((!date && category != NumberFormatCategory::Text && format.negativeRed) ||
+            category == NumberFormatCategory::Accounting ||
+            (numeric && (!plainDecimals || (format.useThousandsSeparator && category != NumberFormatCategory::Number) ||
+                         (category == NumberFormatCategory::Scientific && format.decimalPlaces != 2)))) {
+            NumberFormat written = format;
+            written.category = category;
+            custom(NumberFormatToCode(written));
+            return;
+        }
         switch (category) {
             case NumberFormatCategory::Date: xf.numFmtId = 14; break;
             case NumberFormatCategory::Time: xf.numFmtId = 21; break;
@@ -1705,12 +1790,6 @@ private:
                     xf.numFmtId = (format.decimalPlaces > 0) ? 4 : 3;
                 } else {
                     xf.numFmtId = (format.decimalPlaces > 0) ? 2 : 1;
-                }
-                break;
-            case NumberFormatCategory::Custom:
-                if (!format.formatCode.empty() && format.formatCode != "General") {
-                    xf.customFormatCode = format.formatCode;
-                    xf.numFmtId = nextCustomNumFmt_;
                 }
                 break;
             default:
@@ -1787,7 +1866,7 @@ private:
     }
 
     // The elements are written in the order the schema gives them (sheetPr,
-    // sheetViews, cols, sheetData, autoFilter, mergeCells, printOptions,
+    // sheetViews, sheetFormatPr, cols, sheetData, autoFilter, mergeCells, printOptions,
     // pageMargins, pageSetup, headerFooter, rowBreaks, colBreaks): Excel
     // refuses a worksheet whose elements are out of order.
     std::string BuildWorksheetXml(const SpreadsheetSheet* sheet) {
@@ -1817,6 +1896,13 @@ private:
                 << "</sheetView></sheetViews>\n";
         }
 
+        // The width of the columns nobody sized, so they open as wide in Excel.
+        const int defaultWidth = sheet->GetDefaultColumnWidth();
+        if (defaultWidth != SpreadsheetLimits::ExcelColumnWidth) {
+            xml << "<sheetFormatPr defaultColWidth=\"" << (defaultWidth / kPixelsPerWidthChar)
+                << "\" defaultRowHeight=\"" << (SpreadsheetLimits::DefaultRowHeight / kPixelsPerPoint) << "\"/>\n";
+        }
+
         // Columns: the sized ones up to the last used column, and every hidden
         // one wherever it is; neighbours that agree share one <col> run.
         int lastColumn = used.end.col;
@@ -1828,7 +1914,7 @@ private:
         for (int col = 0; col <= lastColumn;) {
             int width = sheet->GetColumnWidth(col);
             bool hidden = sheet->IsColumnHidden(col);
-            if (width == SpreadsheetLimits::DefaultColumnWidth && !hidden) { ++col; continue; }
+            if (width == defaultWidth && !hidden) { ++col; continue; }
             int end = col;
             while (end + 1 <= lastColumn && sheet->GetColumnWidth(end + 1) == width &&
                    sheet->IsColumnHidden(end + 1) == hidden) {
@@ -1837,7 +1923,7 @@ private:
             cols << "<col min=\"" << (col + 1) << "\" max=\"" << (end + 1)
                  << "\" width=\"" << (width / kPixelsPerWidthChar) << "\"";
             if (hidden) cols << " hidden=\"1\"";
-            if (width != SpreadsheetLimits::DefaultColumnWidth) cols << " customWidth=\"1\"";
+            if (width != defaultWidth) cols << " customWidth=\"1\"";
             cols << "/>";
             col = end + 1;
         }
@@ -1973,6 +2059,12 @@ private:
         std::string formula;
         if (cell.HasFormula()) {
             // Back into Excel's syntax: 'Data'.B5 is Data!B5 to Excel.
+            SpreadsheetFormula parsed(cell.GetFormulaText(), CellAddress(row, col));
+            if (!cell.GetFormula() && !(parsed.Parse() && parsed.IsValid())) {
+                // Excel does not open a file with a formula it cannot read.
+                xml << " t=\"s\"><v>" << SharedString(cell.GetFormulaText()) << "</v></c>";
+                return;
+            }
             formula = NativeFormulaToExcel(cell.GetFormulaText());
             if (!formula.empty() && formula[0] == '=') formula = formula.substr(1);
         }

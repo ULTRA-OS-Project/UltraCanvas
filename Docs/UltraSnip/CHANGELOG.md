@@ -1,3 +1,8 @@
+#### 2026-12-23 *0.1.20*
+- **Save as shows what the file will look like**: a part of the picture,
+  enlarged 1 to 5 times, and about how large the file will be, in the dialog's
+  *Settings*.
+
 #### 2026-12-16 *0.1.19*
 - **Print Screen always brings up the bar.** With *Full screen* as the shape
   on the bar, the key skipped the bar and took the screen at once; with two

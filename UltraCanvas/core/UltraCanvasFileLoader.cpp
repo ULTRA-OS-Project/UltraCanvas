@@ -1,6 +1,7 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
+// Version: 1.21.0 - DrawingPixels, PicturePixels: the picture for the save settings' preview
 // Version: 1.20.0 - LoadVectorPages / SaveVectorPages and their extension lists: a drawing with
 //                  pages, a word-processing document laid out as pages (MuPDF builds)
 // Version: 1.19.0 - in a browser (__EMSCRIPTEN__) Open, Open multiple and Save are the browser's: its file
@@ -36,7 +37,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -299,6 +300,7 @@ namespace UltraCanvas {
         config.imageWidth       = opts.imageWidth;
         config.imageHeight      = opts.imageHeight;
         config.imageIsDrawing   = opts.imageIsDrawing;
+        config.picturePixels    = opts.picturePixels;
         // A folder has no file filter; a file dialog takes the caller's (the
         // dialog lists every file when there are none).
         if (type != FileDialogType::SelectFolder) config.filters = opts.filters;
@@ -785,6 +787,47 @@ namespace UltraCanvas {
         }
         if (notes) *notes = std::move(collected);
         return ok;
+    }
+
+    namespace {
+        bool TakeLayerPixels(const UCRasterLayer& layer, FileSavePixels& out) {
+            if (!layer.IsValid()) return false;
+            out.width = layer.GetWidth();
+            out.height = layer.GetHeight();
+            out.rgba.assign(layer.Data(),
+                            layer.Data() + static_cast<size_t>(out.width) * static_cast<size_t>(out.height) * 4);
+            return true;
+        }
+    }
+
+    FileSavePixelSource UltraCanvasFileLoader::DrawingPixels(
+            std::shared_ptr<const VectorStorage::VectorDocument> document) {
+        if (!document) return nullptr;
+        return [document](int width, int height, FileSavePixels& out) {
+            VectorRasterOptions options;
+            options.width = width;
+            options.height = height;
+            std::string error;
+            auto layer = RasterizeVectorDocument(*document, options, error);
+            return layer && TakeLayerPixels(*layer, out);
+        };
+    }
+
+    FileSavePixelSource UltraCanvasFileLoader::PicturePixels(std::shared_ptr<UCImage> picture) {
+        if (!picture) return nullptr;
+        return [picture](int, int, FileSavePixels& out) {
+#ifdef HAS_LIBVIPS
+            try {
+                UCRasterLayer layer;
+                return layer.FromPixelFX(PixelFX::PFXImage(picture->GetVImage())) && TakeLayerPixels(layer, out);
+            } catch (...) {
+                return false;   // did not decode: no preview
+            }
+#else
+            (void)out;
+            return false;
+#endif
+        };
     }
 
     Size2Di UltraCanvasFileLoader::GetVectorDocumentPixelSize(const VectorStorage::VectorDocument& document) {

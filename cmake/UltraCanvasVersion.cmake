@@ -52,8 +52,8 @@
 # a change to it is described in its own file. 
 #
 # DemoApp is deliberately NOT in this list. It is the framework's own showcase:
-# its artefacts are named UCDemo-<ULTRACANVAS_VERSION> by the packaging scripts
-# and by CI, so it versions with the framework by design, and giving it a second
+# it ships in the suite's packages, UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>
+# from the packaging scripts and CI, so it versions with the framework by design, and giving it a second
 # number would be exactly the duplication this module exists to prevent.
 #
 # Expected first line of a changelog: `#### YYYY-MM-DD *x.y.z*`

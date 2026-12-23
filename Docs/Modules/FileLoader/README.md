@@ -297,7 +297,9 @@ a bitmap type's settings, for that save only: the size comes back through the
 `GetImageExportOptions(path, size, options)` writes at it. A drawing (SVG,
 a page of shapes) has no pixel size of its own: `SetDrawingSize` gives the
 size it is drawn at, offers the same row, and the caller draws it again at the
-size chosen. See *Save settings*
+size chosen. With the picture's pixels too (`SetPicturePixels`, made by
+`PicturePixels(image)` or `DrawingPixels(document)`) those settings show a
+preview of the file. See *Save settings*
 in [the file dialog's documentation](../../UltraCanvas/UltraCanvasFileDialog.md#save-settings).
 
 ### A Drawing Saved as a Bitmap
@@ -560,6 +562,12 @@ blocks: make it on a worker thread and hand the answer to the UI thread. An
 entry is what the list says, not what the disk holds - its file may have been
 moved or deleted, or sit on a share that is gone - so check it before showing
 it, on that same worker: a share that is gone answers slowly.
+
+On Windows the first call opens every shortcut, a later one in the same
+program only those written since. A program that shows the list keeps it
+ready by asking at start-up and again when its window comes to the front
+(`onWindowFocus`), rather than when the user opens the view: UltraFiler's
+History does.
 
 <!-- doc-check: void ShowRecent(const std::vector<std::string>& paths); -->
 ```cpp

@@ -1149,6 +1149,13 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasSpreadsheetPivotIO.cpp`,
   `core/UltraCanvasSpreadsheetPivotDialog.cpp`.
   See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#pivot-tables`.
+- **UltraCanvasSpreadsheetFormulaValues** (`UltraCanvasSpreadsheetFormulaValues.h`)
+  — what every spreadsheet calculation shares, in formulas and outside them:
+  `FormulaSum` (sums without rounding noise), `FormulaRoundNumber`,
+  `FormulaNumbersEqual`, `FormulaTextNumber` / `FormulaTextDate` (the number or
+  date a text names), `FormulaNumberText`, `CompareFormulaTexts` /
+  `CompareFormulaValues`. `core/UltraCanvasSpreadsheetFormulaValues.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#what-counts-as-what`.
 
 - **UltraCanvasPresentationOdp** (`UltraCanvasPresentationOdp.h`) — OpenDocument
   presentations (`.odp`, `.otp` templates, flat `.fodp`) read into
@@ -1777,6 +1784,14 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
 
+- **UltraCanvasExportPreview** (`UltraCanvasExportPreview.h`) — what a picture
+  will look like in the file it is saved as: written with the image writer on a
+  thread and read back, a square part of it enlarged 1 to 5 times beside a map
+  of the whole on which the part is chosen, and the file's size. The save settings dialog has one.
+  `SetPicture`, `ShowExport`, `GetFileSize`, `SetVisibleAreaCenter`,
+  `CanPreview`, `CreateExportPreview`. See
+  `Docs/UltraCanvas/UltraCanvasExportPreview.md`.
+
 - **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
   line at a width in screen pixels, for a line width field: the width at the
   view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
@@ -1805,6 +1820,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `SetSlotShowsLastPicked` (adaptive: the tool last picked; static: always
   the first). `UltraCanvasToolbar::AddToolGroup` adds one with the toolbar's
   button look. See `Docs/UltraCanvas/UltraCanvasToolGroupButton.md`.
+
+- **UltraCanvasTableFormatBox** (`UltraCanvasTableFormatBox.h`) — the table
+  tools of a word processor in one box, for the table an
+  `UltraCanvasRichTextEdit`'s caret is in: ready-made designs shown as small
+  pictures (`RichTableDesigns`), the header row, the lines of the selected
+  cells, their rows, columns or the whole table (all, outside, inside, none,
+  each side, between rows or columns; style, width, colour) and the cells'
+  background. In a panel or as a popup (`OpenBelow`, `Toggle`, `Close`);
+  `SetEditor`, `Sync`, `onChanged`; each change is one undo step. Core in
+  `core/UltraCanvasTableFormatBox.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasTableFormatBox.md`.
 
 - **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
   size of a new table picked on a grid: the pointer lights rows × columns
@@ -2206,6 +2232,13 @@ engine; these classes hold the pixels being edited and hand them to it.
   `SetAntialias`, and text outlines `AppendTextPath` /
   `AppendTextLayoutPath`. Base-class defaults keep other backends valid;
   the Cairo backend implements all of it. Tested by `RenderContextTest`.
+- **UltraCanvasEditMenu** (`UltraCanvasEditMenu.h`) — Cut, Copy, Paste and
+  Select All where a text element is right-clicked or a finger rests on it:
+  `ShowEditMenu` (the platform's own menu through
+  `UltraCanvasApplicationBase::ShowEditMenuNative` - Apple's on iOS - else an
+  `UltraCanvasMenu`), `GetEditCommands` (what the element can do now, read from
+  its `IAccessibleText`) and `SendEditCommand` (does it, as its key). Used by
+  `UltraCanvasTextInput` and `UltraCanvasTextArea`.
 - **UltraCanvasAccessibility** (`UltraCanvasAccessibility.h`) — the
   platform-neutral accessibility layer: `AccessibleRole`,
   `IAccessibleText` (text, caret, selection, character bounds, attributes,
@@ -2359,7 +2392,10 @@ passes `FileDialogOptions::SetImageSize`, or `SetDrawingSize` for a drawing,
 which has no pixel size and is drawn sharp at any) comes back through the
 `SaveFileDialog` overload that reports it, never stored. The media viewer's
 Save as (UltraViewer) offers it and draws a drawing again at the size
-chosen.
+chosen. With the picture's pixels (`FileDialogOptions::SetPicturePixels`,
+`PicturePixels` / `DrawingPixels`) those settings show a preview of the file
+(`UltraCanvasExportPreview`); a setting another one leaves without effect
+(`FileSaveSettingSpec::UnusedWhen`) is greyed out.
 
 A dialog's file types come from the format inventory, never an application's
 own list: `AddLoadTypes(opts, label, {categories})` (one Open filter of every
@@ -5223,14 +5259,16 @@ Three facts about CI decide how a cloud-only developer works:
   A draft PR counts. The Build workflow can also be started by hand against a
   branch from the Actions tab (`workflow_dispatch`).
 - **Every leg uploads the packaged application as a workflow artifact**, kept
-  for seven days: `UCDemo-Windows-<version>-<arch>`,
-  `UCDemo-MacOS-<version>-<arch>` and `UltraCanvas-Linux-<version>-<arch>`.
+  for seven days: `UltraCanvas-Windows-<version>-<arch>`,
+  `UltraCanvas-MacOS-<version>-<arch>` and
+  `UltraCanvas-Linux-<version>-<arch>.tar.gz` (the tarball itself; GitHub zips
+  the other two).
   That download is how you run and look at the app without compiling it.
   The macOS one is a disk image holding an `UltraCanvas` folder: copy the
   whole folder to Applications, because its apps share the `Frameworks/`
   inside it and do not start when moved out on their own. Only a build on
   `main` is signed and notarized; a pull request's is named
-  `UCDemo-MacOS-<version>-<arch>-unsigned`, and macOS calls its apps
+  `UltraCanvas-MacOS-<version>-<arch>-unsigned`, and macOS calls its apps
   *damaged* until you run
   `xattr -dr com.apple.quarantine /Applications/UltraCanvas` (the read-me in
   the image says the same).
@@ -5929,7 +5967,7 @@ notarised bundle a release ships; it needs a Developer ID certificate in the
 keychain and the notarisation credentials the script names. CI runs it only on
 pushes to `main`; pull requests get the unsigned bundle. `--no-sign` signs ad
 hoc, so the bundles still carry a valid signature, and names the disk image
-`UCDemo-MacOS-<version>-<arch>-unsigned.dmg`. Once a browser has downloaded
+`UltraCanvas-MacOS-<version>-<arch>-unsigned.dmg`. Once a browser has downloaded
 such an image, macOS refuses its apps - on Apple silicon with *"… is damaged
 and can't be opened"*. Nothing is damaged: copy the `UltraCanvas` folder to
 Applications and run `xattr -dr com.apple.quarantine /Applications/UltraCanvas`,
@@ -5943,10 +5981,8 @@ application out of the suite with a `Contents/Frameworks/` of its own and
 puts it in a disk image of its own beside the bundle,
 `dist-store-macos/<App>-MacOS-<version>-<arch>.dmg` (`-unsigned` with
 `--no-sign`); `<version>` is the application's own, from its changelog. Its
-user drags the one app to Applications. CI makes UltraMail's on every macOS
-row it builds and uploads it as the `UltraMail-MacOS-<arch>` artifact
-(`-unsigned` off a release build): arm64 always, x86_64 when the run builds
-the Intel row (the `ci:macos-intel` label, or a dispatch with `intel` set).
+user drags the one app to Applications. CI builds no application on its own:
+every one is in the suite's image.
 
 An app runs on the oldest macOS that *all* of its binaries allow, and that
 includes the libraries in the suite's shared `Frameworks/`: macOS refuses to
@@ -6026,49 +6062,16 @@ app's desktop entry (`Apps/<App>/<App>.desktop`), and has nothing of the
 suite's desktop. Installed again over an earlier version, it runs that
 version's uninstaller first. Its uninstaller removes exactly its own files,
 and only the notification registrations of programs in its own folder. CI
-builds UltraMail's wherever a Windows row packages (x86_64 always, ARM on a
-release build), installs, updates and uninstalls it once, and uploads it as
-the `UltraMail-Setup-Windows-<arch>` artifact. A release build of `main`
-publishes it as well: it is attached to the GitHub release `v<version>`
-beside the SDKs, and put on the UltraOS server with them
-(`scripts/upload-sdk-website.sh --app UltraMail`, once `ULTRAOS_SFTP_HOST`
-is set). There the newest version keeps a name that never changes, the link
-for a download page:
-`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`
-(`-arm64.exe` once a release dispatch has built the ARM row). Each version
-stays in `apps/UltraMail/<version>/`, with a `SHA256SUMS`.
+builds no application's installer on its own: every one is in the suite's
+package and installer.
 
-Windows SmartScreen warns about an unsigned download, and about one signed
-with the self-signed certificate of `SignUltraDemo.ps1`. So before a release
-or the website gets the installer, the `sign-ultramail` job of
-`.github/workflows/build.yml` signs it with **Azure Artifact Signing** (the
-service Microsoft called Trusted Signing until 2025). The job runs on an x64
-runner, because the signing action does not run on Windows ARM; it signs the
-arm64 installer from there too. Set up once, in the Azure portal: an Artifact
-Signing account, the company's identity validation, a *Public Trust*
-certificate profile, and an app registration with the *Artifact Signing
-Certificate Profile Signer* role on the account. The app registration needs
-a federated credential for GitHub Actions on this repository's `main` branch
-(`repo:ULTRA-OS-Project/UltraCanvas:ref:refs/heads/main`), so no client
-secret is stored. Then, in the repository's *Settings > Secrets and
-variables > Actions*, each as a variable or a secret:
-
-| Setting | What it is |
-|---|---|
-| `AZURE_SIGNING_ENDPOINT` | the signing account's regional endpoint, `https://<region>.codesigning.azure.net/` |
-| `AZURE_SIGNING_ACCOUNT` | the Artifact Signing account's name |
-| `AZURE_SIGNING_PROFILE` | its Public Trust certificate profile's name |
-| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | the app registration, its tenant, the subscription |
-
-Until `AZURE_SIGNING_ENDPOINT` is set, the installer is published unsigned,
-and the job says so. Once it is set, a missing setting fails the job. So does
-a signature that does not verify, or one without a timestamp: an Artifact
-Signing certificate is valid for three days, and only the timestamp keeps the
-signature good after that. A failed signing publishes no installer at all,
-rather than an unsigned one, and holds up nothing else. To sign an installer
-built by hand, sign it with a code-signing certificate from a public
-certificate authority (`signtool sign /fd SHA256 /tr <timestamp URL> /td
-SHA256 ...`).
+To offer one for download, `scripts/upload-sdk-website.sh --app <App>
+<folder> <version>` puts it on the UltraOS server, with a name that never
+changes for the newest version. Windows SmartScreen warns about an unsigned
+download, and about one signed with the self-signed certificate of
+`SignUltraDemo.ps1`: sign the installer first with a code-signing certificate
+from a public certificate authority (`signtool sign /fd SHA256 /tr <timestamp
+URL> /td SHA256 ...`).
 
 </details>
 
@@ -6540,13 +6543,7 @@ other settings. The *SDK website check* workflow
 tests those settings without a release: it logs in, writes, renames and
 removes a probe file in the directory. Run with a version in its `latest`
 input, it sets `LATEST` to that version instead, after checking that the
-version's `SHA256SUMS` is there. The same job puts UltraMail's Windows
-installer on the server for its download page, under UltraMail's own version
-(`scripts/upload-sdk-website.sh --app UltraMail`): `apps/UltraMail/<version>/`
-with a `SHA256SUMS`, and the newest under a name that never changes,
-`https://start.ultraos.eu/pub/apps/UltraMail/UltraMail-Setup-Windows-x86_64.exe`,
-signed by the `sign-ultramail` job once Azure Artifact Signing is set up
-(`Docs/GettingStarted.md`, Windows). Each version of `main` also has a GitHub release tagged
+version's `SHA256SUMS` is there. Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the
 version's changelog section as its notes), and the archives are its assets at
@@ -11871,7 +11868,7 @@ Like the slideshow it paints all tiles, captions, badges and action buttons
 directly in `Render()` — there are no child UI elements — so a large album stays
 cheap and the whole look can be swapped by a single enum.
 
-**Version:** 1.11.0
+**Version:** 1.14.0
 **Header:** `include/UltraCanvasAlbum.h`
 **Source:** `core/UltraCanvasAlbum.cpp`
 **Namespace:** `UltraCanvas`
@@ -12240,6 +12237,16 @@ std::function<void(const std::vector<size_t>&)> onSelectionChanged;
   album->ReleaseDrag();
   ```
 - **Mouse wheel** → scroll (vertical for grids, horizontal for the filmstrip).
+- **Finger drag** (a touch screen) → scroll, the content following the
+  finger along the album's own axis (down for the grids, across for the
+  filmstrip); a fast release flings it on, and a press stops the fling. A
+  drag that starts on the album's scrollbar moves the thumb instead, and in
+  the edit modes a drag that starts on a tile reorders it, as a mouse's drag
+  does. A tap still clicks. The album answers the application's finger-drag
+  scrolling itself (`CanScrollByTouch`, `ScrollByTouch`, `ClaimsTouchDrag`),
+  because it keeps its own scroll position rather than a container's
+  scrollbars; `GetScrollPosition()` reads that position (x for the
+  filmstrip, y for the other layouts).
 
 ## Demo
 
@@ -14346,6 +14353,7 @@ FILE: Docs/UltraCanvas/UltraCanvasAutoCompleteExamples.md
   - [Display Text vs. Programmatic Value (Country Codes)](#display-text-vs-programmatic-value-country-codes)
   - [Dynamic Suggestion Provider](#dynamic-suggestion-provider)
   - [Large List with Automatic Scrollbar](#large-list-with-automatic-scrollbar)
+  - [Completing the Word at the Caret](#completing-the-word-at-the-caret)
   - [Listening to Popup and Text Events](#listening-to-popup-and-text-events)
   - [Custom Popup Style](#custom-popup-style)
 - [Following the theme](#following-the-theme)
@@ -14356,7 +14364,7 @@ FILE: Docs/UltraCanvas/UltraCanvasAutoCompleteExamples.md
 
 **UltraCanvasAutoComplete** is a text input control with a popup suggestion list. It inherits from `UltraCanvasTextInput` and uses an internal `UltraCanvasListView` to display filtered suggestions as the user types. Items can be supplied as a static list or generated on demand through a dynamic suggestion provider callback.
 
-**Version:** 4.1.0 - `AutoCompleteStyle::FromTheme`, `ApplyTheme`: the list follows the theme with the field
+**Version:** 4.5.0 - `onApplyItem`, `SetTabCompletes`: suggestions that complete a part of the text; 4.1.0 - `AutoCompleteStyle::FromTheme`, `ApplyTheme`: the list follows the theme with the field
 **Header:** `include/UltraCanvasAutoComplete.h`
 **Namespace:** `UltraCanvas`
 **Base Class:** `UltraCanvasTextInput`
@@ -14456,6 +14464,9 @@ void SetCloseOnSelect(bool value);
 
 bool GetAutoSelectFirst() const;
 void SetAutoSelectFirst(bool value);
+
+bool GetTabCompletes() const;
+void SetTabCompletes(bool value);   // Tab picks; Enter only a highlighted row
 ```
 
 ## AutoCompleteStyle Structure
@@ -14473,6 +14484,7 @@ struct AutoCompleteStyle {
     float itemHeight      = 24.0f;
     int   maxVisibleItems = 8;
     int   maxPopupWidth   = 400;
+    int   minPopupWidth   = 100;        // however narrow the field is
 
     // Font (popup items)
     std::string fontFamily;
@@ -14502,6 +14514,10 @@ std::function<std::vector<AutoCompleteItem>(const std::string&)> onRequestSugges
 // A right press on a suggestion: its index, the item and the event.
 // Unset, a right press picks the row like a left one.
 std::function<void(int, const AutoCompleteItem&, const UCEvent&)> onItemContextMenu;
+
+// Puts a picked suggestion into the text itself and returns true.
+// Unset, or false, the suggestion replaces the whole text.
+std::function<bool(int, const AutoCompleteItem&)> onApplyItem;
 ```
 
 In addition, callbacks inherited from `UltraCanvasTextInput` (such as `onTextChanged`) remain available.
@@ -14658,6 +14674,32 @@ statesAC->AddItem("Wyoming",       "WY");
 
 statesAC->onItemSelected = [](int index, const AutoCompleteItem& item) {
     std::cerr << "State: " << item.text << " (" << item.value << ")" << std::endl;
+};
+```
+
+### Completing the Word at the Caret
+
+A field whose suggestions complete a part of the text - the word at the caret, a
+function's name in a formula - puts the picked one in itself (`onApplyItem`).
+With `SetTabCompletes(true)` Tab takes the first suggestion, or the highlighted
+one, and Enter ends the entry as it is unless a row was chosen with the arrow
+keys, so a text that is complete without a suggestion stays as typed:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasAutoComplete> field; -->
+```cpp
+field->SetTabCompletes(true);
+field->SetMinCharsToTrigger(1);
+field->onRequestSuggestions = [](const std::string& text) {
+    std::vector<AutoCompleteItem> fitting;
+    const std::string word = text.substr(text.find_last_of(' ') + 1);
+    for (const char* unit : {"kilogram", "kilometre", "litre"})
+        if (!word.empty() && std::string(unit).rfind(word, 0) == 0) fitting.emplace_back(unit);
+    return fitting;
+};
+field->onApplyItem = [raw = field.get()](int, const AutoCompleteItem& item) {
+    const std::string text = raw->GetText();
+    raw->SetText(text.substr(0, text.find_last_of(' ') + 1) + item.text);
+    return true;
 };
 ```
 
@@ -30670,8 +30712,8 @@ FILE: Docs/UltraCanvas/UltraCanvasDropDownExamples.md
 
 The UltraCanvasDropDown is an interactive dropdown/combobox component that provides a user-friendly way to select from a list of options. It's part of the UltraCanvas Framework and offers styling, item icons, single or multiple selection, keyboard navigation, scrolling support, and event handling capabilities.
 
-**Version:** 1.4.0  
-**Last Modified:** 2026-11-14  
+**Version:** 1.5.0  
+**Last Modified:** 2026-12-22  
 **Author:** UltraCanvas Framework
 
 ## File Structure
@@ -31243,6 +31285,10 @@ flex row - a toolbar, a form line - where an automatic width is the
 content's. In block flow an automatic width fills the line, as any block's
 does.
 
+In a row that can run out of room, let the button give way down to a least
+width: it ends its text in "…" there, and the list it opens still shows every
+item whole. A caption beside it is better left at its full width.
+
 ```cpp
 auto row = std::make_shared<UltraCanvasContainer>("toolbar", 0, 0, 600, 32);
 row->layout.SetFlexRow().SetFlexGap(4);
@@ -31253,7 +31299,9 @@ video->AddItem("5 s clip");
 video->AddItem("Still image");
 video->SetSelectedIndex(0, false);
 video->SetFitWidthToItems(true);   // 104 px, or what a translation needs
-video->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+video->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+video->boxConstraints = CSSLayout::BoxConstraints{};
+video->boxConstraints->minWidth = CSSLayout::Dimension::Px(84);   // "Automati…", never less
 row->AddChild(video);
 ```
 
@@ -31310,6 +31358,7 @@ Planned features for future versions:
 
 ## Version History
 
+- **1.5.0** (2026-12-22): A button narrower than its text ends it in "…"
 - **1.4.0** (2026-11-14): Icons drawn as masks in the item's text colour: `DropdownItem::iconAsMask`, `DropdownStyle::iconsAsMask`, `SetIconsAsMask()`
 - **1.2.5** (2026-10-07): Match the header: real `DropdownStyle` fields, `float` constructors and `CreateDropdown()`, multi-selection and icon API, list-view popup; removed the nonexistent DropdownStyles presets, DropdownBuilder, CreateAutoDropdown and shadow fields
 - **1.2.4** (2025-01-17): Popup rendering support
@@ -34104,6 +34153,111 @@ The model-layer pieces are unit-tested in `Tests/ChartEngineTest.cpp`.
    engine places them.
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasExportPreview.md
+==============================================================================
+
+# UltraCanvasExportPreview
+
+What a picture will look like in the file it is about to be saved as. The
+square on the right shows a piece of the picture enlarged; the small picture
+left of it is all of it, with a frame round that piece. Drag the frame to look
+elsewhere; the *Zoom* list under the small picture enlarges the piece 1 to 5
+times.
+
+The [save settings dialog](UltraCanvasFileDialog.md#a-preview-of-the-file) has
+one beside its controls as soon as the caller gives the picture's pixels, so a
+program rarely needs to place one itself.
+
+**Header:** `UltraCanvasExportPreview.h` · **Base:** `UltraCanvasContainer`
+
+<!-- doc-check: std::shared_ptr<UltraCanvasContainer> row; std::shared_ptr<VectorStorage::VectorDocument> drawing; std::shared_ptr<UltraCanvasLabel> sizeLabel; -->
+```cpp
+#include "UltraCanvasExportPreview.h"
+
+FileSavePicture picture;
+picture.width = 794;                 // the drawing's page, at 96 DPI
+picture.height = 1123;
+picture.drawing = true;
+picture.pixels = UltraCanvasFileLoader::DrawingPixels(drawing);
+
+auto preview = CreateExportPreview("ExportPreview", 432, 260);
+preview->SetPicture(picture);
+UltraCanvasExportPreview* raw = preview.get();
+preview->onStateChanged = [raw, sizeLabel]() {
+    if (raw->GetState() == ExportPreviewState::Ready && raw->GetFileSize() > 0)
+        sizeLabel->SetText(std::to_string(raw->GetFileSize()));
+};
+row->AddChild(preview);
+
+FileSaveSettings webp = UltraCanvasFileLoader::GetSaveSettings("webp");
+webp.SetInt("quality", 30);
+preview->ShowExport(webp, FileSaveImageSize());     // again on every change of a control
+```
+
+## What it shows
+
+- **The file itself, not a simulation.** The picture is written with the image
+  writer and the options those settings give, to a temporary file, and that
+  file is read back. A low JPEG quality shows its blocks, an indexed PNG its
+  bands, a type without transparency its white ground.
+- At 2×, as it starts, one pixel of the file is a sharp square of 2 × 2; the
+  list, or `SetZoom`, makes it 1 to 5. A see-through part shows a chequered ground.
+- It opens on the part of the picture with the most detail - a page of a
+  drawing is mostly empty paper - and stays where the person moves it.
+- `GetFileSize()` is the size of the file written. What the writer adds from
+  the original - a colour profile, a camera's notes - is not in it, so say
+  "about".
+
+## Moving the part shown
+
+| Do this | and |
+|---|---|
+| press or drag on the small picture | the frame goes there |
+| drag the enlarged part | it goes with the pointer |
+| the arrow keys | a tenth of the part, with Shift most of it |
+| choose a *Zoom* | it is enlarged that many times, about the same middle |
+
+## How long it takes
+
+`ShowExport` returns at once. When the controls have rested for a moment, a
+thread writes the part shown first, on its own, and then the whole file, which
+replaces it and gives the size. A change in between drops the work under way.
+Where the part took so long that the whole file would take more than five
+seconds (AVIF at its slowest, of a large picture), only the parts looked at
+are made: the state becomes `Ready` with `GetFileSize()` 0. For a palette (GIF,
+an indexed PNG) and an icon the whole file is always made, since a part of it
+would have other colours.
+
+A picture of more than 100 million pixels has no preview (`Failed`, with the
+reason in `GetFailureText()`).
+
+`UltraCanvasApplication` waits for previews still being made before the image
+library shuts down (`FinishBackgroundWork`); nothing to do for a program.
+
+## API
+
+| Call | What it does |
+|---|---|
+| `UltraCanvasExportPreview(identifier, x, y, w, h)` | The element. The enlarged part is a square on the right, at most as high as the element; the small picture and the zoom list have what is left beside it, a third of the width at least. |
+| `CreateExportPreview(identifier, w, h)` | The same at 0, 0. |
+| `CanPreview(extensionOrPath)` | Static: whether this build writes *and* reads the type. |
+| `SetPicture(const FileSavePicture&)` | The picture: size, whether it is a drawing, and `pixels`. |
+| `ShowExport(settings, size)` | Shows it as those settings (`FileSaveSettings::format`) write it at that size. |
+| `GetState()` / `onStateChanged` | `Empty`, `Updating`, `Ready`, `Failed`. |
+| `GetFileSize()` | The file's bytes, or 0 while not known. |
+| `GetFailureText()` | Why there is no preview, in the person's language. |
+| `SetZoom(int)` / `GetZoom()` | How much the part is enlarged, 1 to 5 (`kMostZoom`); 2 by default. The list shows it. |
+| `SetFontSize(float)` | The size of the zoom list's text; the theme's body size unless set. |
+| `GetVisibleArea()` / `SetVisibleAreaCenter(point)` / `onVisibleAreaChanged` | The part shown, in pixels of the exported picture. |
+| `GetExportedPixels(Rect2Di* area)` | The exported pixels at hand and where they lie. |
+| `GetZoomBounds()` / `GetMapBounds()` | Where the two pictures are drawn in the element. |
+
+`FileSavePicture::pixels` (a `FileSavePixelSource`) is asked on the UI thread:
+a bitmap once, at its own size, a drawing at each size chosen.
+`UltraCanvasFileLoader::PicturePixels(image)` and `DrawingPixels(document)`
+make one.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasFileAssociations.md
 ==============================================================================
 
@@ -34831,6 +34985,46 @@ UltraCanvasFileLoader::SaveFileDialog(opts, [w, h](DialogResult r, const std::st
 takes the same as a `FileSavePicture` (`width`, `height`, `drawing`). The
 media viewer offers an SVG this way and draws it again at the size chosen.
 
+#### A preview of the file
+
+Given the picture's pixels as well, the settings show what the file will look
+like: a square part of it enlarged, left of it a small picture of the whole on which
+that part is chosen with a *Zoom* list (1 to 5 times), and about how large the file will be. It is the file itself,
+written in the background with the settings on the screen and read back, so it
+follows every change of a control
+([UltraCanvasExportPreview](UltraCanvasExportPreview.md)):
+
+<!-- doc-check: int pageWidth = 0, pageHeight = 0; std::shared_ptr<UCImage> image; std::shared_ptr<VectorStorage::VectorDocument> drawing; -->
+```cpp
+FileDialogOptions forPicture;
+forPicture.SetImageSize(image->GetWidth(), image->GetHeight())
+          .SetPicturePixels(UltraCanvasFileLoader::PicturePixels(image));
+
+FileDialogOptions forDrawing;                        // drawn again at each size chosen
+forDrawing.SetDrawingSize(pageWidth, pageHeight)
+          .SetPicturePixels(UltraCanvasFileLoader::DrawingPixels(drawing));
+```
+
+A program with pixels of its own gives a function that fills a
+`FileSavePixels` (straight RGBA, top row first). It is called on the UI thread
+and only when the settings are opened. `FileSavePicture::pixels` is the same
+for `ShowSaveSettingsDialog`. A type this build cannot read back (or without
+libvips) has its settings as before, without a preview.
+
+#### Settings without effect
+
+While *Lossless* is on, *Quality* says nothing about the picture, and the
+dialog greys it out; the same goes for *Transparency quality* without
+*Keep transparency*. A format of your own says so with
+`FileSaveSettingSpec::UnusedWhen(otherKey, otherValue)`:
+
+```cpp
+auto quality = FileSaveSettingSpec::Number("quality", "Quality", 1, 100, 80)
+        .UnusedWhen("lossless", "true");
+```
+
+A greyed setting keeps its value.
+
 #### Opened from a settings window
 
 The dialog is drawn in the theme's body size unless it is given another:
@@ -35433,6 +35627,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Finished copies and moves](#finished-copies-and-moves)
 - [File list (search results)](#file-list-search-results)
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
+  - [A file list read in the background](#a-file-list-read-in-the-background)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
 - [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
@@ -37517,6 +37712,12 @@ fires); it returns `false` when that path is not among the displayed entries.
 Use it to point the view at a file right after opening its folder — the
 UltraFiler does that when a tile of its History view is activated.
 
+`ActivateSelectedEntry()` opens the one selected entry as a double-click on it
+or Enter does, and returns `false` when not exactly one is selected. It is for
+a host whose layout changes on the first click of a double-click: a preview
+pane that comes up beside the display moves the files, and the second click
+lands somewhere else than the first.
+
 ## Hover icon menu
 
 When enabled (`SetHoverIconMenuEnabled`, default on, also toggled by
@@ -38788,6 +38989,37 @@ back to the top each time. Called before any `ShowFileList()`,
 `AppendToFileList()` behaves like one. The list is sorted like a folder
 listing after every batch unless `SetFileListOrderPreserved(true)` keeps the
 given order.
+
+### A file list read in the background
+
+`ShowFileList()` looks every path up on the calling thread. For a list from
+all over the filesystem that is the wrong one: a few hundred lookups are
+noticeable, and one path on a network drive that is gone can hold the window
+up for many seconds. `UpdateFileList(entries)` takes entries that were
+already read - on a worker thread, with the static
+`StatEntryForPath(path, entry)`, which uses no widget and returns `false`
+when nothing is at the path - and does not look them up again:
+
+```cpp
+std::thread([display = filer, paths = recentlyUsedPaths]() {
+    std::vector<FilerEntry> read;
+    for (const std::string& path : paths) {
+        FilerEntry entry;
+        if (UltraCanvasFilerWidget::StatEntryForPath(path, entry)) read.push_back(std::move(entry));
+    }
+    UltraCanvasApplication::GetInstance()->PostToUIThread([display, read]() {
+        display->UpdateFileList(read);
+    });
+}).detach();
+```
+
+It brings the list on display up to date rather than starting it anew: the
+scroll position, the selection on the entries still listed and the
+thumbnails of the files that did not change stay. `UpdateFileList(entries,
+true)` shows it from the top with nothing selected - for a view that is being
+opened - and still keeps the thumbnails. While a name is being typed the
+update waits for the rename to end. `Refresh()` reads the list from the disk
+again, as it does after `ShowFileList()`.
 
 ## Name filter (filter-as-you-type)
 
@@ -52793,7 +53025,8 @@ view: the row is selected and clicked as before.
 With a finger (`event.fromTouch`) a drag still scrolls the list: the
 application takes it over, and the release it sends then lands far outside
 the cell, so a link under the finger does not open. A drag that should
-select instead is claimed with `claimsTouchDragInCell`.
+select instead is claimed with `claimsTouchDragInCell`; a finger that rests
+there before it drags still selects, and opens no context menu.
 
 ```cpp
 struct LinkedText {
@@ -72222,7 +72455,7 @@ with it (one undo step), `EndList` makes them plain paragraphs again:
 RichListMarker lettered;
 lettered.ordered = true;
 lettered.numberFormat = RichNumberFormat::LowerLetter;   // a. b. c.
-editor->SetListMarker(lettered);
+editor->SetListMarker(lettered);                         // also UpperLetter A. B., LowerRoman i. ii., UpperRoman I. II.
 RichListMarker marker;
 bool mixed = false;
 const bool inList = editor->GetListMarker(marker, mixed);   // false: no list item
@@ -72410,6 +72643,7 @@ user means — "insert a row below *this* one":
 
 ```cpp
 editor->InsertTable(3, 4, /*headerRow=*/true);   // caret lands in the first cell
+editor->InsertTable(3, 4, *FindRichTableDesign("grid"));   // with lines of its own, as Word and Writer insert one
 
 editor->InsertRowAbove();      editor->InsertRowBelow();
 editor->InsertColumnLeft();    editor->InsertColumnRight();
@@ -72510,6 +72744,63 @@ if (editor->GetCellShading(fill)) {              // false: no table, or cells th
     // fill == "#FFC000"
 }
 ```
+
+#### A table's lines and designs
+
+Which cells a change is for is a `RichTableScope`: the selected `Cells` (or
+the caret's), their whole `Row`s or `Column`s, or the `Table`. Which of their
+lines, a `RichTableLines`: the four sides round the block and the lines inside
+it. A line between two cells is one line: drawn or taken away on both.
+
+```cpp
+const RichBorder red{1.5f, "#C00000", RichBorderStyle::Solid};
+editor->SetCellBorders(RichTableScope::Row, RichTableLines::Outside(), red);
+editor->SetCellBorders(RichTableScope::Table, RichTableLines::Inside(), RichBorder());   // width 0: taken away
+RichBorder dashed;
+dashed.style = RichBorderStyle::Dashed;
+editor->RestyleCellBorders(RichTableScope::Table, dashed, /*width*/ false, /*style*/ true, /*color*/ false);
+editor->SetCellShading(RichTableScope::Column, "#FFF2CC");
+
+RichCellBorderState state;
+if (editor->GetCellBorders(RichTableScope::Cells, state)) {
+    const bool framed = state.drawn.top && state.drawn.bottom && state.drawn.left && state.drawn.right;
+    const bool oneWidth = state.anyDrawn && !state.widthMixed;   // then state.line.widthPt
+    (void)framed; (void)oneWidth;
+}
+```
+
+A `RichTableDesign` is a look of the whole table - its lines, its header row
+and the fill of its rows. `RichTableDesigns()` lists the framework's ("grid",
+"none" for invisible lines, "frame", "rows", "header", "threelines", "bands",
+"blue"):
+
+```cpp
+if (const RichTableDesign* design = FindRichTableDesign("header")) editor->ApplyTableDesign(*design);
+```
+
+A table on the view's own grid gets lines of its own with the first of these
+calls: the grid it was drawn with, changed as asked. A row or a column added
+later takes the lines, the frame included, along. All of it in one box for a
+person: [UltraCanvasTableFormatBox](UltraCanvasTableFormatBox.md).
+
+#### Column widths
+
+**A line between two columns is dragged with the mouse**: over it the pointer
+is a left-right arrow; the columns follow while it is dragged, and letting go
+is one undo step. The column on one side grows by what the other loses. The
+right edge of the table changes the last column and the table's width; dragged
+back to the text's edge the table is as wide as the text again. A column
+keeps a least width, Escape takes a drag back, a line inside a merged cell is
+none, and a read-only view drags nothing. In code:
+
+```cpp
+editor->SetTableColumnWidths({100.0f, 200.0f, 150.0f});             // points; their proportions count
+editor->SetTableColumnWidths({100.0f, 100.0f}, /*tableWidthPt*/ 200.0f);   // a narrower table; 0: as wide as the text
+```
+
+`GetLaidOutColumnWidths(blockIndex)` says how wide the columns are drawn, and
+`GetColumnLineAt(point, blockIndex, line)` whether there is a line to drag at
+a point.
 
 #### Selecting a block of cells
 
@@ -73447,8 +73738,9 @@ out:
   `backgroundColor`, and its rows abut so the lines are continuous. A side with
   no border draws nothing when read-only, and a faint `style.tableGuideColor`
   guide when editable. Tables from Markdown or built in the editor keep the
-  `style.tableBorderColor` grid. Rows and columns inserted into a framed table
-  copy their neighbour's frame and fill.
+  `style.tableBorderColor` grid, its rows abutting too. Rows and columns
+  inserted into a framed table copy their neighbour's lines and fill; the
+  frame stays round the table.
 - **Border line styles:** each `RichBorder` has a `style` - `Solid`,
   `Dotted`, `Dashed` or `Double` - read from and written to ODT and DOCX
   (read from DOC). A double border is drawn as two thin lines together as
@@ -76788,6 +77080,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSegmentedControlExamples.md
   - [A Tooltip for Each Segment](#a-tooltip-for-each-segment)
   - [A Count in Each Segment](#a-count-in-each-segment)
   - [One Character per Segment (a Pager)](#one-character-per-segment-a-pager)
+  - [Captions That Have to Fit](#captions-that-have-to-fit)
   - [An Icon Above Each Caption](#an-icon-above-each-caption)
   - [Variable-Length Segments with a Custom Theme](#variable-length-segments-with-a-custom-theme)
 - [Keyboard Navigation](#keyboard-navigation)
@@ -76991,6 +77284,7 @@ struct SegmentedControlStyle {
 
     // Icons
     int iconSize = 16;
+    float minFontSize = 0.0f;  // captions too wide for the control are drawn smaller, down to this; 0: never
     bool iconAsMask = false;   // tint one-colour icons with the segment's text colour
     bool iconAbove = false;    // the icon above the caption, not beside it
 
@@ -77240,6 +77534,24 @@ to get it centred:
 auto pager = CreateSegmentedControl("pager", 50, 820, 80, 28);
 pager->AddSegment("\u2039");   // ‹
 pager->AddSegment("\u203A");   // ›
+```
+
+### Captions That Have to Fit
+
+In a narrow place - a tool panel - four words side by side may fit in one
+language and not in the next, where they end in an ellipsis. With
+`minFontSize` the control draws all its captions smaller first, just as small
+as they need to fit, and shortens them only below that size. Its preferred
+size stays the one at full size:
+
+```cpp
+auto scope = CreateSegmentedControl("scope", 0, 0, 240, 26);
+SegmentedControlStyle narrow = scope->GetStyle();
+narrow.paddingHorizontal = 4;
+narrow.minFontSize = 8.0f;
+scope->SetStyle(narrow);
+scope->SetFollowTheme(true);
+scope->SetWidthMode(SegmentWidthMode::FitContent);
 ```
 
 ### An Icon Above Each Caption
@@ -80909,6 +81221,11 @@ spell.onSpellDictionaryChange = [](const std::string& word) { /* word added/remo
 list and every cached result, then fires `onSpellDictionaryChange` so open
 documents re-queue.
 
+An element that keeps its results by word or by text, as the spreadsheet does
+for its cells, compares `GetDictionaryGeneration()` when it draws: the number
+rises whenever a word may be judged differently - another language, a word
+added, ignored or taken away, a recheck. It takes no lock.
+
 ## Threading model
 
 ```
@@ -81317,6 +81634,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSpinner.md
 - [Factory Functions](#factory-functions)
 - [Key API](#key-api)
 - [Keyboard Reference](#keyboard-reference)
+- [An editable combo box](#an-editable-combo-box)
 - [Following the theme](#following-the-theme)
 - [Notes](#notes)
 
@@ -81335,7 +81653,7 @@ A value can be changed four ways:
 - **Typing** a value directly into the editable field (numeric modes)
 
 **File Location**: `include/UltraCanvasSpinner.h`
-**Version**: 1.8.0 - a Decimal value in the person's language's number format
+**Version**: 1.10.0 - an editable combo box: `SpinnerLayout::DropdownRight`, `SetDropdownValues`, `SetUpdateWhileTyping`
 **Author**: UltraCanvas Framework
 
 ## Features
@@ -81353,6 +81671,8 @@ A value can be changed four ways:
 - ✅ **SidesHorizontal** – `[dec] value [inc]` stepper with buttons flanking the field
 - ✅ **FieldOnly** – the field alone, no step buttons; typing, the arrow keys and the
   mouse wheel still change the value (`HasButtons()` is false)
+- ✅ **DropdownRight** – an editable combo box: a field to type in and one ▼ button that
+  opens the list of values (`HasDropButton()` is true, `HasButtons()` false)
 
 ### Button Glyphs (`SpinnerButtonGlyph`)
 - ✅ **Triangle** – filled triangle pointing up/down or left/right
@@ -81373,6 +81693,9 @@ body text - in whole pixels and never past its button.
   clicking the field selects the current value so typing replaces it
 - ✅ Optional **value dropdown** (`SetDropdownEnabled(true)`) — a combobox-style
   popup of every available value, opened by clicking the field
+- ✅ **Values of your own in the list** (`SetDropdownValues`), in place of the
+  min / max / step grid; the field still takes any other
+- ✅ A typed value **applied as it is typed** (`SetUpdateWhileTyping(true)`)
 - ✅ A held arrow button **repeats** its step (after 400 ms, then every 60 ms,
   while the pointer stays on it; `SetButtonRepeat`)
 - ✅ Buttons render disabled at the range limits (unless wrapping)
@@ -81460,12 +81783,17 @@ void SetEditable(bool);
 // Value dropdown (optional combobox-style picker)
 void SetDropdownEnabled(bool);          // click the field to pick from a popup list
 bool IsDropdownEnabled() const;
+void SetDropdownValues(const std::vector<double>&);   // what the list offers; empty: the step grid
 void OpenValueDropdown();
 void CloseValueDropdown();
 
+// Typing
+void SetUpdateWhileTyping(bool);        // onValueChanged with every key, not only on Return
+bool IsEditing() const;                 // a value is being typed
+
 // Layout / style
-void SetLayout(SpinnerLayout);          // UpDownRight, SidesHorizontal, FieldOnly
-bool HasButtons() const;                // false for FieldOnly
+void SetLayout(SpinnerLayout);          // UpDownRight, SidesHorizontal, FieldOnly, DropdownRight
+bool HasButtons() const;                // step buttons: false for FieldOnly and DropdownRight
 void SetButtonGlyph(SpinnerButtonGlyph);
 void SetButtonThickness(float);
 SpinnerVisualStyle& GetStyle();
@@ -81490,6 +81818,36 @@ bool IsStepping() const;                         // a run of steps is open
 | digits / `.` / `,` / `-` | Begin typing a value (editable numeric modes); `.` and `,` both type the language's decimal separator |
 | `Enter` | Commit the typed value |
 | `Esc` | Cancel the edit and revert |
+| `Alt`+`Down` | Open or close the value list, where there is one; in the open list `Up` / `Down` move and `Enter` chooses |
+
+## An editable combo box
+
+A field to type any value in, with an arrow that opens the usual ones -
+ArtCreator's line width:
+
+```cpp
+auto width = CreateSpinner("lineWidth", 0, 0, 90, 24);
+width->SetDecimals(2);
+width->SetSnapToStep(false);            // 0.57 stays 0.57
+width->SetRange(0, 400);
+width->SetValue(2);
+width->SetSuffix(" pt");
+width->SetLayout(SpinnerLayout::DropdownRight);
+width->SetDropdownValues({ 0, 0.25, 0.5, 0.75, 1, 2, 4, 8, 16, 24, 36 });
+width->SetUpdateWhileTyping(true);      // the drawing follows every key
+width->onValueChanged = [](double v) { /* draw it */ };
+```
+
+The layout needs no `SetDropdownEnabled`: its button opens the list, and a
+click on the field types (with `SetEditable(false)` it opens the list too).
+The arrow keys and the wheel step the value as in every layout.
+
+With `SetUpdateWhileTyping(true)` each key that makes a number inside the
+range calls `onValueChanged`, so typing 12.5 reports 1, 12 and 12.5; a number
+past the range waits for `Enter` or the focus leaving, which take the nearest
+value. `Esc` goes back to the value before the typing. `IsEditing()` is true
+in those calls and `onEditingFinished` ends them (after `Esc` too), so a
+caller that keeps undo makes the whole typing one step.
 
 ## Following the theme
 
@@ -81550,7 +81908,8 @@ radius->SetFontSize(11.0f);
   the field opens a popup listing every available value (the list items in List
   mode, or the `min..max` grid stepped by `step` in numeric modes). Editable
   numeric fields can still be typed into via a **double-click**. Numeric grids
-  larger than 512 entries are not listed (the arrows / typing remain available).
+  larger than 512 entries are not listed (the arrows / typing remain available);
+  `SetDropdownValues` lists a chosen few instead.
   The list opens under the field, or above it when there is no room below -
   never over the field (`UltraCanvasMenu::OpenMenuAnchored`).
 
@@ -82218,13 +82577,20 @@ FILE: Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md
   - [8. Reading Cell Values Back](#8-reading-cell-values-back)
 - [Named ranges](#named-ranges)
 - [Formula language and functions](#formula-language-and-functions)
+  - [What counts as what](#what-counts-as-what)
+  - [Cells found by calculation](#cells-found-by-calculation)
 - [Arrays and spills](#arrays-and-spills)
 - [Functions not yet supported](#functions-not-yet-supported)
 - [Column widths](#column-widths)
+- [Text over the edge of its cell](#text-over-the-edge-of-its-cell)
+- [Number formats](#number-formats)
+- [Row and column headers](#row-and-column-headers)
+- [Spell checking](#spell-checking)
 - [Cell formatting menu](#cell-formatting-menu)
 - [Function menu](#function-menu)
 - [Sorting from the context menu](#sorting-from-the-context-menu)
 - [Fill handle](#fill-handle)
+- [Typing a formula](#typing-a-formula)
 - [Pointing at cells in a formula](#pointing-at-cells-in-a-formula)
 - [Sheet tab menu](#sheet-tab-menu)
 - [Sorting a selection from the header](#sorting-a-selection-from-the-header)
@@ -82244,8 +82610,8 @@ FILE: Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md
 
 **UltraCanvasSpreadsheet** is a full-featured, editable spreadsheet grid component. It supports multiple worksheets, sparse cell storage, an OpenFormula-compatible formula engine, rich per-cell formatting (fonts, fills, borders, number formats), merged cells, freeze panes, sorting/filtering, find/replace, undo/redo, and file import/export for OpenDocument (`.ods`), Excel (`.xlsx`) and CSV/TSV, plus import of legacy Excel 97-2003 and 5.0/95 workbooks (`.xls`, see [`UltraCanvasSpreadsheetXls`](UltraCanvasSpreadsheetXls.md)). Each cell is strongly typed (text, number, boolean, date/time, currency, percentage, error, or formula) and rendered with a built-in formula bar, sheet tabs, scrollbars, and row/column headers.
 
-**Version:** 1.0.1
-**Last Modified:** 2026-10-07
+**Version:** 1.21.0
+**Last Modified:** 2026-12-22
 **Header:** `include/UltraCanvasSpreadsheet.h`
 **Namespace:** `UltraCanvas`
 **Base Class:** `UltraCanvasContainer`
@@ -82262,6 +82628,11 @@ FILE: Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md
 - **Column Widths From the Document**: Widths and row heights stored in an imported `.ods` / `.xlsx` are applied to the grid; any column the file does not size is auto-fitted to its content, measured with the font actually in use (see [Column widths](#column-widths))
 - **Function Menu**: an **fx** button at the end of the formula bar lists every formula function by category and A to Z, and inserts the one picked (see [Function menu](#function-menu))
 - **Cell Formatting Menu**: Alignment, number-format presets with live samples, font style and size, text/background colour, sorting, and column/row sizing — on a right-click in the grid, or from your own toolbar button (see [Cell formatting menu](#cell-formatting-menu))
+- **Help With a Formula**: function names are suggested while one is typed, the arguments still missing stand greyed behind the caret, a box explains the one being typed, brackets are closed, and `=SUM(` proposes the numbers above or left of the cell (see [Typing a formula](#typing-a-formula))
+- **Rows and Columns**: Insert, delete, hide, show and size them from a header's own menu, for as many as are selected (see [Row and column headers](#row-and-column-headers))
+- **Number Formats by Code**: `0.0 "kg"`, `[Red]`, up to four parts, typed in a dialog with a live sample; *Highlight negative numbers* (see [Number formats](#number-formats))
+- **Text Over the Edge**: a text wider than its cell runs over the empty cells beside it, on screen and on paper (see [Text over the edge of its cell](#text-over-the-edge-of-its-cell))
+- **Spell Checking**: misspelled words underlined, corrections on a right-click, the dictionaries and the detection of the language UltraTexter uses (see [Spell checking](#spell-checking))
 - **Data Tools**: Sorting, auto-filter, find/replace, named ranges, and data validation
 - **Fill Handle**: Drag the small square at the selection's bottom-right corner down, up, right or left to fill: number series continue, "Item 1" counts on, formulas shift their references; Ctrl-drag copies instead, a double-click fills down beside the neighbouring data, Ctrl+D / Ctrl+R fill down / right (see [Fill handle](#fill-handle))
 - **Header Sort Buttons**: Select a block of rows and each of its column headers shows an up/down button; clicking one sorts only that block by that column, with the block's other columns moving along (see [Sorting a selection from the header](#sorting-a-selection-from-the-header))
@@ -82391,6 +82762,9 @@ void SetSelectionAlignment(HorizontalAlignment h, VerticalAlignment v);
 void SetSelectionNumberFormat(const NumberFormat& format);
 void SetSelectionWrapText(bool wrap);
 void AdjustSelectionDecimalPlaces(int delta);   // +1 / -1: the "increase/decrease decimals" commands
+void SetSelectionNegativeRed(bool red);         // negative numbers in red, whatever the format
+void ShowNumberFormatDialog();                  // a format typed as its code
+int  ConvertSelectionTextToNumbers();           // "-1481.11 €" kept as text becomes the amount
 
 // Read the active cell's formatting back (used to tick the formatting menu)
 CellFont             GetActiveCellFont() const;
@@ -82399,6 +82773,7 @@ HorizontalAlignment  GetActiveCellHAlign() const;
 VerticalAlignment    GetActiveCellVAlign() const;
 NumberFormat         GetActiveCellNumberFormat() const;
 bool                 GetActiveCellWrapText() const;
+bool                 GetActiveCellNegativeRed() const;
 ```
 
 A cell's text is drawn centred in its row, on the middle of its capitals,
@@ -82424,6 +82799,16 @@ void InsertRowsAt(int row, int count = 1);
 void DeleteRowsAt(int row, int count = 1);
 void InsertColumnsAt(int col, int count = 1);
 void DeleteColumnsAt(int col, int count = 1);
+
+// The same for the rows and columns of the selection (the header menu)
+void InsertSelectedRows(bool after = false);     // as many as are selected, above or below them
+void InsertSelectedColumns(bool after = false);  // ... left or right of them
+void DeleteSelectedRows();
+void DeleteSelectedColumns();
+void SetSelectedRowsHidden(bool hidden);         // false: the hidden ones beside them too
+void SetSelectedColumnsHidden(bool hidden);
+void PromptRowHeight();                          // asks for the size in pixels
+void PromptColumnWidth();
 
 bool MergeSelection();
 void UnmergeSelection();
@@ -82467,11 +82852,20 @@ and otherwise another program's HTML table (spanned cells kept apart) or
 tab-, comma- or semicolon-separated text, each value read as if typed.
 Every paste is one undo step.
 
+A cut cell stays in its place until it is pasted, its text pale - most of the
+way to the cell's own background, so on a dark fill it is dim, not bright - and
+the dashed outline around the block. Escape ends the cut and the text is as
+before.
+
+**Delete**, the number pad's Del and **Backspace** empty the selected cells in
+one undo step (`ClearSelectionContents`); their formats stay.
+
 ```cpp
 void Cut();
 void Copy();
 void Paste();
 void PasteSpecial(const PasteOptions& options);
+void ClearSelectionContents();                           // the Delete key
 std::string RangeAsText(const CellRange& range) const;   // what Copy puts on the clipboard
 std::string RangeAsHtml(const CellRange& range) const;
 bool PasteHtml(const std::string& html);                 // another program's cells, at the active cell
@@ -82502,7 +82896,7 @@ bool IsHeaderSortEnabled() const;
 void SetHeaderSortEnabled(bool enabled);
 int  GetHeaderSortColumn() const;      // -1 unless the current selection was header-sorted
 bool GetHeaderSortAscending() const;
-bool IsSortFormulaWarningEnabled() const;   // OK/Cancel warning before sorting formulas
+bool IsSortFormulaWarningEnabled() const;   // OK/Cancel warning before sorting formulas that read other rows
 void SetSortFormulaWarningEnabled(bool enabled);
 ```
 
@@ -82584,7 +82978,7 @@ workbook opened and saved again comes back as it was:
 | | `.xlsx` | `.ods` |
 |---|---|---|
 | Frozen rows and columns | the frozen `pane` of `sheetViews` | the split (mode 2) in `settings.xml` |
-| Hidden rows and columns | `hidden="1"` | `table:visibility="collapse"` |
+| Hidden rows and columns | `hidden="1"` | `table:visibility="collapse"`, `"filter"` for the rows a filter hides |
 | Named ranges, the workbook's and a sheet's | `definedNames` (a sheet's with `localSheetId`) | `table:named-expressions` of the document and of the table |
 | Auto-filter, and columns filtered to values | `autoFilter`, `_xlnm._FilterDatabase` | `table:database-range` with filter buttons |
 | Print area | `_xlnm.Print_Area` | `table:print-ranges` |
@@ -82594,6 +82988,14 @@ workbook opened and saved again comes back as it was:
 | Validation rules | `dataValidations` | `table:content-validations`, named by the cells |
 | Comments | the comments part, and the legacy VML drawing Excel shows them with | `office:annotation` in the cell |
 | Links | `hyperlinks` (an address through the sheet's relationships, a place as `location`) | a `text:a` in the cell's text |
+
+Values are read as the file means them: an `.xlsx` that shares one formula
+between cells (`t="shared"`) gives each cell its own, dates of a workbook that
+counts from 1904 are moved to this calendar, an error (`#N/A`) is an error, not
+a text, and dates and times over 24 hours keep their full value in both
+formats. An `.ods` is written with the comparison settings the results here
+are based on (texts without regard to case, wildcards in criteria), so
+LibreOffice calculates the same ones.
 
 Header and footer texts are kept in Excel's codes (`&P` page, `&N` pages,
 `&A` sheet, `&F` file, `&D` date, `&T` time, `&&` an ampersand), which an
@@ -82662,7 +83064,8 @@ public:
     void SetTime(int hour, int minute, int second);
     void SetCurrency(double amount, const std::string& currencyCode = "USD");
     void SetPercentage(double value);                 // 0.5 = 50%
-    void SetValueFromString(const std::string& input); // auto-detects type
+    // Auto-detects the type; decimalComma: "1.234,50" is what a person types
+    void SetValueFromString(const std::string& input, bool decimalComma = LocaleUsesDecimalComma());
 
     // Formatting
     void SetBold(bool bold = true);
@@ -82700,8 +83103,14 @@ struct NumberFormat {
     static NumberFormat Time(const std::string& format = "HH:MM:SS");
     static NumberFormat Scientific(int decimals = 2);
     static NumberFormat Text();
+
+    bool negativeRed = false;       // negative values in red, in every category
+    std::string formatCode;         // the format as its code ...
+    bool useFormatCode = false;     // ... which then writes the value
 };
 ```
+
+A code is described under [Number formats](#number-formats).
 
 ### Addresses and Ranges
 
@@ -83013,18 +83422,60 @@ grid->RemoveNamedRange("Total", "Jan");                       // that one only
 
 ## Formula language and functions
 
-Formulas are written as in Excel and LibreOffice, with one difference: a
-reference to another sheet is written `'Sheet Name'.A1` (the OpenDocument
-form), not Excel's `Sheet Name!A1`. Loading an `.xlsx` translates Excel's form
-(and drops the `_xlfn.` prefix Excel stores before its newer functions), and
-saving one writes it back, so a workbook round-trips through Excel; loading an
-`.ods` translates OpenDocument's bracketed form the same way. A sheet name may
-hold spaces, dots and quotes (`'It''s'.A1`). A reference to a sheet that does
-not exist is `#REF!`.
+Formulas are written as in Excel and LibreOffice. A reference to another
+sheet is `'Sheet Name'.A1` (the OpenDocument form, which the point-and-click
+entry writes) or `'Sheet Name'!A1` (Excel's); the quotes can be left out where
+the name holds only letters, digits and `_` and is not itself a cell (`Q1`).
+A sheet name may hold spaces, dots and quotes (`'It''s'.A1`). `A:A`, `$B:$D`
+and `1:3` are whole columns and rows. A reference to a sheet that does not
+exist is `#REF!`.
+
+Loading an `.xlsx` drops the `_xlfn.` prefix Excel stores before its newer
+functions, and saving one writes it back, so a workbook round-trips through
+Excel; loading an `.ods` translates OpenDocument's bracketed form the same way.
+
+A formula that cannot be read as a whole is an error, never a result of the
+part that could be: `=A1A2`, `=SUM(A1:A)`, `=1.2.3` and `=2×3` are `#NAME?`.
 
 Error values can be written as literals — `=IF(ISNA(A1),#N/A,A1*2)`,
-`=IFERROR(#DIV/0!,0)` — and a number turned into text reads the way the cell
-shows it: `=A1&" pie"` with 12.5 in A1 is `12.5 pie`.
+`=IFERROR(#DIV/0!,0)`.
+
+### What counts as what
+
+The engine follows Excel where programs differ:
+
+- **Numbers in texts.** An operator or a function that expects a number reads
+  a text that is one: `="5"+1` is 6, also `"1,234.5"`, `"50%"`, `"$5"`,
+  `"2024-01-15"` and `"12:30"`, in the reader's own way of writing them. Any
+  other text is `#VALUE!`. An empty cell is 0, `TRUE` is 1.
+- **Numbers in ranges.** `SUM`, `AVERAGE`, `MAX`, `STDEV` and their kin add
+  only the numbers of a range: texts, even `'5`, and TRUE and FALSE in cells
+  are passed over. Given directly they count: `=SUM(1,"2",TRUE)` is 4.
+- **Comparing.** Numbers come before texts, texts before FALSE, FALSE before
+  TRUE; so `=TRUE=1` is FALSE. Texts are compared without regard to case
+  (`EXACT` regards it).
+- **Errors** go through every calculation: the first one met is the result.
+  `COUNT`, `COUNTA`, `IFERROR` and the `IS...` functions take them as values.
+- **Order of operators.** `%`, then a sign, `^`, `*` `/`, `+` `-`, `&`, and the
+  comparisons; the same level from left to right. So `=-2^2` is 4 and
+  `=2^3^2` is 64, as in Excel and LibreOffice.
+- **Rounding.** Sums are exact to the last digit a double holds
+  (`FormulaSum`), a difference that is only binary noise is 0
+  (`=0.1+0.2-0.3`), numbers equal to 15 digits are equal, and `ROUND` rounds
+  the number as it is written: `=ROUND(2.675,2)` is 2.68.
+- **A number turned into text** has up to 15 digits and the reader's decimal
+  point: `=A1&" pie"` with 12.5 in A1 is `12.5 pie`, on a German desktop
+  `12,5 pie`.
+- **Dates** are days counted from 30 December 1899, up to 31 December 9999; a
+  date before the first is `#NUM!`. Excel's calendar has a 29 February 1900
+  that never was, so dates before 1 March 1900 differ from it by a day (as
+  LibreOffice's do).
+
+`Tests/Spreadsheet/FormulaReference.tsv` lists 5,800 formulas over every
+function with the results they must have. `scripts/make_formula_reference.py`
+has LibreOffice calculate them; where Excel's rules differ, the line holds the
+result they give, worked out from its documentation, and says why. `SpreadsheetFormulaReferenceTest` compares them
+all. A new function comes with its lines there.
 
 **Calculation order.** A formula reading another formula cell gets that cell's
 current result with its type — a number stays a number. A cell not yet
@@ -83036,9 +83487,9 @@ sheet) is calculated first; a circular reference reads the value it has.
 
 | Category | Functions |
 |---|---|
-| Lookup | `VLOOKUP`, `HLOOKUP`, `LOOKUP`, `XLOOKUP`, `INDEX`, `MATCH`, `CHOOSE`, `ROWS`, `COLUMNS` |
+| Lookup | `VLOOKUP`, `HLOOKUP`, `LOOKUP`, `XLOOKUP`, `INDEX`, `MATCH`, `CHOOSE`, `ROWS`, `COLUMNS`, `ROW`, `COLUMN`, `OFFSET`, `INDIRECT` |
 | Conditional | `SUMIF`, `SUMIFS`, `COUNTIF`, `COUNTIFS`, `AVERAGEIF`, `AVERAGEIFS`, `MAXIFS`, `MINIFS`, `COUNTBLANK`, `SUMPRODUCT`, `SUBTOTAL` |
-| Math | `SUM`, `PRODUCT`, `SUMSQ`, `ABS`, `SQRT`, `POWER`, `EXP`, `LN`, `LOG`, `LOG10`, `MOD`, `QUOTIENT`, `INT`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `TRUNC`, `CEILING`, `FLOOR`, `MROUND`, `EVEN`, `ODD`, `SIGN`, `FACT`, `COMBIN`, `GCD`, `LCM`, `PI`, `RAND`, `RANDBETWEEN`, `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `ATAN2`, `SINH`, `COSH`, `TANH`, `DEGREES`, `RADIANS` |
+| Math | `SUM`, `PRODUCT`, `SUMSQ`, `ABS`, `SQRT`, `POWER`, `EXP`, `LN`, `LOG`, `LOG10`, `MOD`, `QUOTIENT`, `INT`, `ROUND`, `ROUNDUP`, `ROUNDDOWN`, `TRUNC`, `CEILING`, `FLOOR`, `CEILING.MATH`, `FLOOR.MATH`, `MROUND`, `EVEN`, `ODD`, `SIGN`, `FACT`, `COMBIN`, `GCD`, `LCM`, `PI`, `RAND`, `RANDBETWEEN`, `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `ATAN2`, `SINH`, `COSH`, `TANH`, `DEGREES`, `RADIANS` |
 | Statistical | `AVERAGE`, `MEDIAN`, `MODE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `LARGE`, `SMALL`, `RANK`, `PERCENTILE`, `QUARTILE`, `STDEV`, `STDEVP`, `VAR`, `VARP` (and the `STDEV.S`, `STDEV.P`, `VAR.S`, `VAR.P`, `MODE.SNGL`, `RANK.EQ` names) |
 | Text | `LEN`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `REPLACE`, `SUBSTITUTE`, `CONCATENATE`, `CONCAT`, `TEXTJOIN`, `UPPER`, `LOWER`, `PROPER`, `TRIM`, `CLEAN`, `REPT`, `EXACT`, `CHAR`, `CODE`, `VALUE`, `TEXT`, `T` |
 | Date and time | `DATE`, `TIME`, `TODAY`, `NOW`, `YEAR`, `MONTH`, `DAY`, `HOUR`, `MINUTE`, `SECOND`, `WEEKDAY`, `EDATE`, `EOMONTH`, `DAYS`, `DATEDIF`, `DATEVALUE` |
@@ -83062,8 +83513,14 @@ An argument can be left out where the function has a default:
 
 Text functions count characters, not bytes: `=LEN("ขาย")` is 3. The
 criteria of `SUMIF`, `COUNTIF` and their kin are Excel's: a value (`30`,
-`"apple"`), a comparison (`">25"`, `"<>x"`, `"<=2024-01-01"` is text), and the
-wildcards `*`, `?` and `~` (`"a*"`); `""` matches empty cells.
+`"apple"`), a comparison (`">25"`, `"<>x"`, `">=2024-01-01"`), and the
+wildcards `*`, `?` and `~` (`"a*"`), which match texts only; `""` matches empty
+cells. A number matches a cell holding it as a number or as a text, never TRUE
+or an empty cell; `<>` counts every other cell, the empty ones too.
+
+`SUBTOTAL` leaves out other `SUBTOTAL` cells and the rows a filter hides; with
+101 to 111 the rows hidden by hand too. It is calculated again when rows are
+hidden, shown or filtered.
 
 A function an application registers itself can read its arguments in the
 order they were written, with each range's rows and columns, through the
@@ -83085,8 +83542,59 @@ rowCount.implementation = [](const std::vector<FormulaValue>&,
 engine->GetFunctionLibrary().RegisterFunction(rowCount);
 ```
 
+An argument's `range` is clipped to the cells the sheet uses, so `A:A` is not a
+million values; `args[0].named` is the range as it was written.
+
 A function of single values that should take arrays element by element, as
 the built-in `ABS` or `IF` do, sets `FunctionDefinition::elementWise`.
+
+### Cells found by calculation
+
+`ROW(A5)` and `COLUMN(A5)` say where a cell is, `ROW()` and `COLUMN()` where the
+formula itself is - after a copy, a sort or an inserted row its new place. A
+range gives one number for each row or column: `=ROW(A5:A7)` is 5, 6, 7. In a
+conditional format, `=MOD(ROW(),2)=0` colours every second row.
+
+`OFFSET` and `INDIRECT` give cells, not values, so every function that reads a
+range takes them:
+
+| Formula | Reads |
+|---|---|
+| `=OFFSET(A1,2,1)` | B3: two rows down, one column to the right |
+| `=SUM(OFFSET(A1,0,0,B1,1))` | as many cells from A1 down as B1 says |
+| `=SUM(OFFSET(E10,0,0,-3,1))` | E8:E10: a negative height goes upwards, a negative width to the left |
+| `=INDIRECT("A"&B1)` | the cell of column A in the row B1 says |
+| `=SUM(INDIRECT("'"&B1&"'!C2:C9"))` | C2:C9 of the sheet whose name is in B1 |
+| `=INDIRECT("R[-1]C",FALSE)` | the cell above the formula, in R1C1 notation |
+| `=SUM(INDIRECT("Amounts"))` | a named range |
+| `=SUM(B2:OFFSET(B10,-1,0))` | from B2 to the row above B10, also when rows are inserted there |
+
+- Off the sheet, a height or width of 0, and a text that names no cells are
+  `#REF!`.
+- Such a formula is calculated again on every change, because which cells it
+  reads shows only when it is calculated. `INDIRECT`'s text stays as it is when
+  rows are inserted or a sheet is renamed.
+- Between two references `:` gives all cells from the one to the other, also
+  when an end is calculated: `=SUM(A1:INDEX(A:A,9))`. `IF`, `IFS`, `SWITCH`,
+  `CHOOSE` and `INDEX` count as the cells they pick where cells are asked for
+  (`=ROW(INDEX(A1:A9,4))`), and so does a name of `LET`.
+- With an array for the rows, columns or texts, `OFFSET` and `INDIRECT` give one
+  range for each element, which a function reads one by one. That counts what a
+  filter leaves visible,
+  `=SUMPRODUCT(SUBTOTAL(103,OFFSET(B2,ROW(B2:B99)-ROW(B2),0))*(B2:B99="open"))`,
+  and adds up several sheets,
+  `=SUMPRODUCT(SUMIF(INDIRECT("'"&H1:H3&"'!A1:A9"),"North",INDIRECT("'"&H1:H3&"'!B1:B9")))`.
+- Of a whole column `ROW(A:A)` gives the rows down to the last one in use, as
+  many values as `A:A` itself has in a calculation.
+
+<!-- doc-check: std::shared_ptr<UltraCanvasSpreadsheet> grid; -->
+```cpp
+SpreadsheetSheet* sheet = grid->GetActiveSheet();
+sheet->SetCellFormula(0, 3, "=SUM(OFFSET(A1,0,0,C1,1))");       // D1: the first C1 rows of column A
+sheet->SetCellFormula(1, 3, "=INDIRECT(\"A\"&C2)");             // D2: the row C2 says
+sheet->SetCellFormula(9, 1, "=SUM(B1:OFFSET(B10,-1,0))");       // B10: everything above it
+grid->Recalculate();
+```
 
 ## Arrays and spills
 
@@ -83106,8 +83614,9 @@ and below - it *spills*, as in Excel 365. The formula stays in its own cell
 formula, which shows and is read like any other (`IsSpilledValue()`,
 `GetSpillAnchor()`). When a cell in the way is not empty, or is merged, the
 anchor shows `#SPILL!` and spills nothing; clearing the cell lets it spill
-again. Typing into a spilled cell makes it an ordinary cell, and so blocks the
-spill. A spill follows its source: when the result grows, shrinks or changes,
+again. `=A:A` is `#SPILL!` anywhere but in row 1: a whole column fits from
+there only. Typing into a spilled cell makes it an ordinary cell, and so blocks
+the spill. A spill follows its source: when the result grows, shrinks or changes,
 the cells it covers change with it, the ones it leaves are emptied, and every
 formula reading them is calculated again.
 
@@ -83168,8 +83677,8 @@ shows `#NAME?` - for planning the next round:
 
 | Category | Missing |
 |---|---|
-| Lookup and reference | `ROW`, `COLUMN`, `OFFSET`, `INDIRECT`, `ADDRESS`, `AREAS`, `HYPERLINK`, `FORMULATEXT`, `GETPIVOTDATA`, `HSTACK`, `VSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`, `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND` |
-| Math | `AGGREGATE`, `CEILING.MATH`, `CEILING.PRECISE`, `FLOOR.MATH`, `FLOOR.PRECISE`, `ISO.CEILING`, `MMULT`, `MDETERM`, `MINVERSE`, `MUNIT`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `SERIESSUM`, `PERMUT`, `PERMUTATIONA`, `COMBINA`, `MULTINOMIAL`, `FACTDOUBLE`, `SQRTPI`, `ROMAN`, `ARABIC`, `BASE`, `DECIMAL`, `ACOSH`, `ASINH`, `ATANH`, `ACOT`, `ACOTH`, `COT`, `COTH`, `CSC`, `CSCH`, `SEC`, `SECH` |
+| Lookup and reference | `ADDRESS`, `AREAS`, `HYPERLINK`, `FORMULATEXT`, `GETPIVOTDATA`, `HSTACK`, `VSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `TOCOL`, `TOROW`, `WRAPROWS`, `WRAPCOLS`, `EXPAND` |
+| Math | `AGGREGATE`, `CEILING.PRECISE`, `FLOOR.PRECISE`, `ISO.CEILING`, `MMULT`, `MDETERM`, `MINVERSE`, `MUNIT`, `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `SERIESSUM`, `PERMUT`, `PERMUTATIONA`, `COMBINA`, `MULTINOMIAL`, `FACTDOUBLE`, `SQRTPI`, `ROMAN`, `ARABIC`, `BASE`, `DECIMAL`, `ACOSH`, `ASINH`, `ATANH`, `ACOT`, `ACOTH`, `COT`, `COTH`, `CSC`, `CSCH`, `SEC`, `SECH` |
 | Statistical | `AVERAGEA`, `MAXA`, `MINA`, `STDEVA`, `STDEVPA`, `VARA`, `VARPA`, `AVEDEV`, `DEVSQ`, `GEOMEAN`, `HARMEAN`, `TRIMMEAN`, `CORREL`, `PEARSON`, `RSQ`, `COVAR`, `COVARIANCE.P`, `COVARIANCE.S`, `SLOPE`, `INTERCEPT`, `STEYX`, `FORECAST`, `FORECAST.LINEAR`, `TREND`, `GROWTH`, `LINEST`, `LOGEST`, `FREQUENCY`, `KURT`, `SKEW`, `SKEW.P`, `PERCENTILE.INC`, `PERCENTILE.EXC`, `QUARTILE.INC`, `QUARTILE.EXC`, `PERCENTRANK` (and `.INC`, `.EXC`), `RANK.AVG`, `MODE.MULT`, `STANDARDIZE`, `PROB`, `FISHER`, `FISHERINV`, `GAMMA`, `GAMMALN`; the distributions and tests: `NORM.DIST`, `NORM.INV`, `NORM.S.DIST`, `NORM.S.INV` (and `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`), `T.DIST` (`.2T`, `.RT`), `T.INV` (`.2T`), `T.TEST`, `CHISQ.DIST`, `CHISQ.INV`, `CHISQ.TEST`, `F.DIST`, `F.INV`, `F.TEST`, `BINOM.DIST`, `BINOM.INV`, `POISSON.DIST`, `EXPON.DIST`, `GAMMA.DIST`, `GAMMA.INV`, `BETA.DIST`, `BETA.INV`, `LOGNORM.DIST`, `LOGNORM.INV`, `WEIBULL.DIST`, `CONFIDENCE.NORM`, `CONFIDENCE.T`, `Z.TEST` |
 | Text | `TEXTBEFORE`, `TEXTAFTER`, `TEXTSPLIT`, `FIXED`, `DOLLAR`, `NUMBERVALUE`, `UNICHAR`, `UNICODE`, `ARRAYTOTEXT`, `VALUETOTEXT`, `LENB`, `LEFTB` |
 | Date and time | `NETWORKDAYS`, `NETWORKDAYS.INTL`, `WORKDAY`, `WORKDAY.INTL`, `WEEKNUM`, `ISOWEEKNUM`, `YEARFRAC`, `DAYS360`, `TIMEVALUE` |
@@ -83183,7 +83692,18 @@ shows `#NAME?` - for planning the next round:
 they are common in existing workbooks and need the formula's own position or
 a reference as a value, which the evaluator does not hand to functions yet.
 
+Two operators are missing as well: the intersection of ranges (a space,
+`=A1:C3 B2:D4`) and their union (`=SUM((A1,B2))`); both are `#NAME?`. And an
+`.ods` LibreOffice saved with *Case sensitive* on (its default for its own
+files) has `="a"="A"` FALSE there; here texts are always compared without
+regard to case, as in Excel.
+
 ## Column widths
+
+A new sheet's columns are 85 pixels wide (`SpreadsheetLimits::DefaultColumnWidth`),
+the 0.89 inch of a new LibreOffice Calc sheet; an Excel file that names no width
+keeps Excel's 64 (`ExcelColumnWidth`), so its pages and charts stay as they were
+laid out.
 
 A spreadsheet document may or may not say how wide its columns are, and the grid
 handles both cases without the application doing anything.
@@ -83228,6 +83748,118 @@ bool authored = sheet->HasExplicitColumnWidth(0);
 sheet->SetColumnWidth(0, 120, /*explicitWidth*/ true);
 ```
 
+## Text over the edge of its cell
+
+A text wider than its cell runs on over the cells beside it while those are
+empty, and is cut at the first one that is not - to the right for a
+left-aligned text, to the left for a right-aligned one, both ways for a centred
+one. The gridlines under it are left out. A text whose cell is scrolled out of
+view is still drawn where it reaches into it, and paper shows the same
+(`SpreadsheetPrintPages`), from one page on to the next.
+
+Numbers, dates and results never run over: a number cut off would read as
+another number. Nor does a text that wraps, shrinks to fit or is turned, one in
+a merged cell, or one spread across it (`Justify`, `Fill`). `UltraCanvasSpreadsheet::GetCellTextOverflow`
+tells how far a cell's text reaches, for a painter of your own around
+`PaintCell`.
+
+## Number formats
+
+**What is typed is what it says.** `1,234.50`, `45%`, `$5`, `-1481.11 €`,
+`CHF 1'250.-` and `1.5e3` are numbers, the money ones with that currency as
+the cell's format, so they count in a sum. With a decimal comma in the
+computer's settings `1.234,50 €` is read the same way. Files are read by the
+file's own rules instead (`SetValueFromString(text, false)`).
+
+An amount another program stored as text - it stands at the left and `SUM`
+leaves it out - becomes the amount with *Convert text to numbers* in the
+[formatting menu](#cell-formatting-menu), or `ConvertSelectionTextToNumbers()`.
+
+**Highlight negative numbers** (`SetSelectionNegativeRed`) shows them in red and
+keeps the format as it is. A cell's own text colour stays for the others.
+
+**A format of your own** is typed as its code, in the dialog behind *Custom
+format...* (`ShowNumberFormatDialog()`), with the active cell's value shown in it
+as you type and a list of examples:
+
+| In a code | Stands for |
+|---|---|
+| `0` | a digit, always written: `000` writes 7 as `007` |
+| `#` | a digit, only when there is one |
+| `.` `,` | the decimal point; the thousands (`#,##0.00`) - behind the digits it divides by 1000 |
+| `%` | times 100, with the sign |
+| `E+00` | scientific |
+| `# ?/?` | a fraction |
+| `"kg"`, `\x` | text as it is; `$`, `€`, `-`, `(`, `)` and spaces need no quotes |
+| `[Red]`, `[Blue]`, `[Green]`, ... | the colour |
+| `[>=100]` | the part is for these values |
+| `yyyy` `mm` `dd` `hh` `ss` | a date and time; `[h]` counts hours past 24 |
+| `;` | up to four parts: positive`;`negative`;`zero`;`text |
+| `@` | the text, in the fourth part |
+
+A code is always written with `.` and `,`, whatever the computer's settings, as
+it is in `.xlsx` and `.ods`; both formats keep it. The functions behind it are in
+`UltraCanvasSpreadsheetNumberFormat.h`:
+
+```cpp
+#include "UltraCanvasSpreadsheetNumberFormat.h"
+
+SpreadsheetFormattedValue shown = FormatValueWithCode(-12.5, "0.00 \"kg\";[Red]-0.00 \"kg\"");
+// shown.text is "-12.50 kg", shown.color is red
+
+std::string error;
+bool good = CheckNumberFormatCode("0.00 \"kg", error);   // false: the quotation mark is not closed
+
+NumberFormat weight = NumberFormatFromCode("0.0 \"kg\"");
+```
+
+## Row and column headers
+
+A press on a header selects its row or column, a drag over several selects them
+all, and **Shift**+click selects up to the one clicked. A right-click opens the
+headers' own menu, for every row or column selected:
+
+- *Format*, the [formatting menu](#cell-formatting-menu) below the headers' own entries
+- *Column width...* or *Row height...*, and *Optimal width* or *Optimal height*
+- *Insert columns left* and *right*, *Insert rows above* and *below*: as many as
+  are selected
+- *Delete columns*, *Delete rows*, *Clear contents*
+- *Hide* and *Show*: *Show* brings back the hidden ones in the selection and
+  right beside it
+- cut, copy, paste, *Paste values only* and *Paste formats only*
+
+The menu of a cell has *Insert* and *Delete* with the same commands.
+`BuildSpreadsheetHeaderMenuItems(grid, columns)` returns the items for a menu of
+your own, `ShowHeaderMenuAt(columns, x, y)` opens it.
+
+## Spell checking
+
+`SetSpellCheckEnabled(true)` underlines the misspelled words of the text cells in
+view and of the text being typed, in the cell and in the formula bar. It is the
+checker of the text editor ([`UltraCanvasSpellChecker`](UltraCanvasSpellChecker.md)):
+its dictionaries, the words added to them, and the detection of the language a
+text is written in. Formulas, numbers and dates are not checked. It returns
+false, and stays off, when no dictionary is installed.
+
+A right-click on an underlined word has the corrections first, then *Add to
+Dictionary* and *Ignore*; `BuildSpellingMenuItems()` returns the switch, the
+dictionaries, the detection and *Recheck Document* for a menu of the
+application's.
+
+<!-- doc-check: std::shared_ptr<UltraCanvasSpreadsheet> grid; UltraCanvasMenu* spellingMenu; -->
+```cpp
+grid->onSpellCheckChange = [](bool on) { /* keep it in the settings */ };
+grid->SetSpellCheckEnabled(true);
+
+for (const SpellError& error : grid->GetCellSpellErrors(4, 0)) {
+    // error.startByte, error.byteLength in the cell's text
+}
+for (const MenuItemData& item : grid->BuildSpellingMenuItems()) spellingMenu->AddItem(item);
+```
+
+`RequestSpellCheck(true)` is the same for a button a person presses: it says so
+when no dictionary is installed.
+
 ## Cell formatting menu
 
 `UltraCanvasSpreadsheetFormatMenu.h` builds the standard formatting menu for the
@@ -83238,9 +83870,10 @@ column/row sizing, and merge/unmerge. Each number preset shows a live sample ren
 formatter the cells use, so the menu shows exactly what the cell will show.
 
 The grid opens it on a right-click, with no application code at all — the click
-selects the cell under the cursor (or keeps a multi-cell selection, or the whole
-column/row when the click lands on a header) and pops the menu up there. Turn it
-off with `SetFormatMenuEnabled(false)`, or replace it by setting
+selects the cell under the cursor (or keeps a multi-cell selection) and pops the
+menu up there, below cut, copy, paste, *Clear contents*, *Insert* and *Delete*
+(`BuildSpreadsheetCellMenuItems`). A header has
+[a menu of its own](#row-and-column-headers). Turn both off with `SetFormatMenuEnabled(false)`, or replace it by setting
 `onCellContextMenu`.
 
 To put the same menu behind a toolbar button:
@@ -83286,6 +83919,9 @@ Picking one inserts the call:
 | editing a formula | `NAME()` at the caret |
 | on a formula cell, not editing | the formula wrapped: `=A1/B1` becomes `=ROUND(A1/B1)` |
 | on any other cell | `=NAME()` |
+
+SUM and the other functions that take a range of numbers take the proposed one
+with them, or the cells selected (see [Typing a formula](#typing-a-formula)).
 
 The caret is left inside the call - between the parentheses, or before the
 closing one of a wrapped formula - ready for the arguments.
@@ -83335,8 +83971,9 @@ release the new cells are filled from the selection, repeating its pattern:
 
 | Selection holds | The new cells get |
 |---|---|
-| two or more numbers in a column (or row) | the series continued: `1, 2` → `3, 4, 5`; `10, 20` → `30, 40`; also backwards when dragged up or left |
-| one text ending in a number | the number counted on: `Item 1` → `Item 2`, `Item 3` |
+| two or more numbers in a column (or row) | the series continued: `1, 2` → `3, 4, 5`; `10, 20` → `30, 40`; `0.1, 0.2` → `0.3` without rounding noise; uneven steps along their trend (the straight line closest to them, as `TREND`); also backwards when dragged up or left |
+| two or more dates on the same day of the month | the same day of the months after: 15 January, 15 February → 15 March; other dates go on by days |
+| one text ending in a number | the number counted on: `Item 1` → `Item 2`, `Item 3`; `Item 007` → `Item 008` |
 | a formula | the formula with its relative references shifted by the distance moved: `=C2*$D$1` one row down is `=C3*$D$1` |
 | anything else (one number, plain text) | a copy |
 
@@ -83365,6 +84002,36 @@ From code, select the source and call `AutoFillSelection(destination)`; the
 sheet-level `SpreadsheetSheet::AutoFill` does the same without selection or
 undo, and `ShiftFormulaReferences` shifts a formula's text on its own.
 
+## Typing a formula
+
+While a formula is typed, in the cell or in the formula bar:
+
+- **Function names are suggested** as soon as a letter of one is typed - `=su`
+  lists SUM first, then SUBSTITUTE, SUMIF and the others, each with its call and
+  what it does. Tab takes the first one with its bracket; Up and Down choose
+  another, for Tab or Enter.
+- **What is missing stands greyed** behind the caret: after `=IF(A1>5,` that is
+  `{value_if_true}, {value_if_false})`. It is no part of the text.
+- **A box under the editor** has the call, the argument being typed in bold,
+  what the function does, and what belongs into that argument: "The condition the
+  cells must meet: a value, or a comparison in quotes such as \">10\"".
+- **The brackets are closed** when the formula is entered: `=ROUND(SUM(A1:A5),2`
+  is `=ROUND(SUM(A1:A5),2)`. A text's closing quotation mark is added too.
+- **A range is proposed** for the functions that add up numbers (SUM, AVERAGE,
+  COUNT, MIN, MAX, PRODUCT, STDEV and the like): the numbers above the cell, or
+  those left of it when there are none above. Empty cells between them are
+  included, a heading is not; right below a total it is the total alone. It stands greyed behind `=SUM(`; Tab or Enter takes
+  it, typing or pointing at other cells replaces it.
+
+What is typed in the formula bar shows in the cell at once, over the cells beside
+it when it is longer, and the other way round.
+
+`InsertFunction("SUM")` starts the formula with that range; with several cells
+selected it takes those and writes the result below or beside them.
+`ProposeFunctionRange("SUM", row, col)` gives the range on its own, and
+`SetFormulaHelpEnabled(false)` turns the suggestions, the greyed arguments and
+the closing of brackets off.
+
 ## Pointing at cells in a formula
 
 While a cell (or the formula bar) is being edited and its text is a formula,
@@ -83372,7 +84039,7 @@ the grid is a way to type references — as in Excel and LibreOffice Calc:
 
 1. Type `=SUM(` in C10.
 2. Drag over C2:C8. `C2:C8` appears at the caret as the drag goes, and the
-   range is outlined in colour on the grid.
+   range is tinted and outlined in colour on the grid.
 3. Type `)` and press Enter: `=SUM(C2:C8)`.
 
 A click types a single cell's address. The pointer is a crosshair over the
@@ -83503,19 +84170,25 @@ grid->SortSelectionByColumn(2, SortOrder::Descending); // by column C
 grid->SetHeaderSortEnabled(false);                     // no header buttons
 ```
 
-Formulas inside a sorted block move as they are: their references are not
-rewritten, so a row formula such as `=D3/C3` keeps pointing at row 3 after
-it moves. Formulas that cover the whole block (a `SUM(C2:C8)` in the totals
-row) are unaffected as long as they sit outside it.
+Ascending, a column has its numbers first (dates and amounts of money by
+their value), then texts, FALSE and TRUE, then errors; empty cells are last in
+either direction.
 
-So when the block holds formulas, the header button asks first: an OK/Cancel
-warning names the block and how many formula cells it contains, and explains
-that they will keep their references. OK sorts, Cancel leaves the block as it
-is. In the demo, select `A2:E10` (the months *and* the totals row) to see it.
-Turn the warning off with `SetSortFormulaWarningEnabled(false)`.
-`SortSelectionByColumn` itself never asks — code that calls it has decided —
-and `SpreadsheetSheet::CountFormulaCells(range)` gives the count if you want
-to warn in your own way.
+A formula inside a sorted block moves with its row, and its relative
+references with it, as when it is copied: `=D3/C3` in row 3 is `=D8/C8` in
+row 8 and still gives its own row's result. Fixed parts (`$D$1`) stay, and
+formulas outside the block (a `SUM(C2:C8)` in the totals row) are unaffected.
+
+A formula that reads other rows is another matter: a running total
+`=E2+D3` reads the row above its new place, which holds other data after
+sorting. When the block holds such formulas, the header button asks first: an
+OK/Cancel warning names the block and how many of them it contains. OK sorts,
+Cancel leaves the block as it is. In the demo, select `A2:E10` (the months
+*and* the totals row) to see it. Turn the warning off with
+`SetSortFormulaWarningEnabled(false)`. `SortSelectionByColumn` itself never
+asks — code that calls it has decided — and
+`SpreadsheetSheet::CountFormulasReadingOtherRows(range)` gives the count if
+you want to warn in your own way.
 
 ## Data validation
 
@@ -83758,7 +84431,8 @@ area, or every cell in use, and follows the sheet's `PrintSettings`:
 Pages run down, then across. Hidden rows and columns are left out, a merged
 block is drawn once per page it reaches, and every cell is drawn by
 `UltraCanvasSpreadsheet::PaintCell`, the grid's own painter, so paper shows
-what the screen does: 100 % on paper is the size on screen at 100 %.
+what the screen does, a [text over the edge of its cell](#text-over-the-edge-of-its-cell)
+included: 100 % on paper is the size on screen at 100 %.
 `SetTitleRows` / `SetTitleColumns` repeat lines on every page after the ones
 they are on.
 
@@ -84004,6 +84678,10 @@ fields, each a column of the source:
   `NumberRange` of a `step`, from an automatic or a set `start` to an
   `end`. `grandTotalRow` and `grandTotalColumn` turn the totals at the
   bottom and at the right on or off.
+
+Items that differ only in case are one item, as in Excel. An error in a value
+column is the result of the sums it belongs to (`PivotOutputCell::error`);
+the counts count it as an entry.
 
 `ComputeSpreadsheetPivot` lays the summary out as cells (`PivotOutput`):
 the filters, a blank row, the caption and the column fields' names, the
@@ -86604,6 +87282,179 @@ The UltraCanvasTabbedContainer is **not** thread-safe. All operations should be 
 - **UltraOS:** Full support
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasTableFormatBox.md
+==============================================================================
+
+# UltraCanvas Table Format Box
+
+## Contents
+
+- [Overview](#overview)
+- [What is in it](#what-is-in-it)
+- [Example](#example)
+- [Key API](#key-api)
+- [Designs of your own](#designs-of-your-own)
+- [Notes](#notes)
+
+## Overview
+
+**UltraCanvasTableFormatBox** holds the table tools of a word processor in one
+box: ready-made designs, the header row, the cells' borders and their
+background - for the table the caret of an
+[UltraCanvasRichTextEdit](UltraCanvasRichTextEdit.md) is in. It goes into a
+tool panel as a column of rows, or opens as a popup under a button.
+
+**File Location**: `include/UltraCanvasTableFormatBox.h`
+**Version**: 1.0.0
+**Author**: UltraCanvas Framework
+
+## What is in it
+
+- **Designs**, each a small picture of itself: a grid, invisible lines, a
+  frame only, lines between the rows, a grid with a header row, three lines,
+  shaded rows, a blue grid. A click gives the whole table that look: its
+  lines, its header row and the fill of its rows.
+- **Header row**: the first row is one - bold on grey, and repeated at the top
+  of every page the table runs on to.
+- **Borders and background**: what the rest applies to - the selected *cells*
+  (or the caret's), their *rows*, their *columns*, or the whole *table*.
+- **The lines**, a button each: all, outside, inside, none (invisible),
+  between the rows, between the columns; top, bottom, left, right. A button
+  is pressed while its lines are drawn; pressing it draws them, pressing it
+  again takes them away. One that the cells cannot have (one cell has nothing
+  inside it) is off.
+- **How a line is drawn**: style (solid, dashed, dotted, double), width in
+  points and colour (the first swatch is automatic, the text's colour).
+  Changing one changes the lines the cells have at once, and is what the next
+  line is drawn with.
+- **The cell background**: a swatch, or none (the first).
+
+The box shows what the cells have; a value they do not agree on is blank.
+Every change is one undo step of the editor. Outside a table, and in a
+read-only editor, the box is off.
+
+## Example
+
+Under a button of a toolbar:
+
+```cpp
+#include "UltraCanvasTableFormatBox.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasToolbar.h"
+using namespace UltraCanvas;
+
+std::shared_ptr<UltraCanvasTableFormatBox> AddBordersButton(UltraCanvasToolbar& bar,
+                                                            const std::shared_ptr<UltraCanvasRichTextEdit>& editor) {
+    auto button = bar.AddButton("borders", "Borders", "", nullptr);
+    button->SetAcceptsFocus(false);   // the document keeps the keyboard
+    auto box = CreateTableFormatBox("table-box", editor);
+    button->onClick = [box, anchor = button.get()]() { box->Toggle(*anchor); };
+    // The box follows the caret.
+    editor->onSelectionChanged = [box]() { box->Sync(); };
+    return box;
+}
+```
+
+In a panel it is a child like any other; given no width it takes its place's:
+
+```cpp
+#include "UltraCanvasTableFormatBox.h"
+#include "UltraCanvasRichTextEdit.h"
+using namespace UltraCanvas;
+
+void AddToPanel(UltraCanvasContainer& panel, const std::shared_ptr<UltraCanvasRichTextEdit>& editor) {
+    auto box = std::make_shared<UltraCanvasTableFormatBox>("table-box");
+    box->SetEditor(editor);
+    box->onChanged = []() { /* mark the document changed, say */ };
+    panel.AddChild(box);
+}
+```
+
+## Key API
+
+```cpp
+class UltraCanvasTableFormatBox : public UltraCanvasContainer {
+    // the table
+    void SetEditor(const std::shared_ptr<UltraCanvasRichTextEdit>& edit);   // held weakly
+    void Sync();                                   // after the caret, the selection or the document changed
+    // what the lines and the background apply to
+    void SetScope(RichTableScope to);              // Cells (at first), Row, Column, Table
+    RichTableScope GetScope() const;
+    const RichBorder& GetLine() const;             // what the next line is drawn with
+    // what it offers
+    void SetDesigns(const std::vector<RichTableDesign>& designs);
+    static std::string GetDesignName(const std::string& designId);   // translated
+    void SetPalette(const std::vector<Color>& colors);
+    // what its buttons do, for keys and menus of your own; false: nothing changed
+    bool SetLines(const RichTableLines& lines, bool drawn);
+    bool SetLineWidth(float widthPt);
+    bool SetLineStyle(RichBorderStyle lineStyle);
+    bool SetLineColor(const std::string& hex);     // empty: automatic
+    bool SetBackground(const std::string& hex);    // empty: none
+    bool SetHeaderRow(bool on);
+    bool ApplyDesign(const RichTableDesign& design);
+    // as a popup
+    void OpenBelow(UltraCanvasUIElement& anchor);
+    void Close();
+    bool IsOpen() const;
+    void Toggle(UltraCanvasUIElement& anchor);
+    void SetPopupWidth(float width);               // 270
+    // callbacks
+    std::function<void()> onChanged;
+    std::function<void()> onClosed;
+};
+
+std::shared_ptr<UltraCanvasTableFormatBox> CreateTableFormatBox(const std::string& identifier,
+                                                                const std::shared_ptr<UltraCanvasRichTextEdit>& editor);
+```
+
+The document work is the editor's own and can be called without the box -
+`GetCellBorders`, `SetCellBorders`, `RestyleCellBorders`, `SetCellShading`,
+`ApplyTableDesign`: see
+[A table's lines and designs](UltraCanvasRichTextEdit.md#a-tables-lines-and-designs).
+
+## Designs of your own
+
+A `RichTableDesign` states the lines round the table, between the rows and
+between the columns, the header row and the fills; a border of width 0 is no
+line. `RichTableDesigns()` are the framework's eight - "grid", "none",
+"frame", "rows", "header", "threelines", "bands", "blue":
+
+```cpp
+#include "UltraCanvasTableFormatBox.h"
+using namespace UltraCanvas;
+
+void OfferHouseStyle(UltraCanvasTableFormatBox& box) {
+    RichTableDesign house;
+    house.id = "house";
+    house.outerTop = house.outerBottom = RichBorder{1.5f, "#00539C", RichBorderStyle::Solid};
+    house.rows = RichBorder{0.5f, "#B0C4DE", RichBorderStyle::Solid};
+    house.headerRow = true;
+    house.headerFill = "#DCE6F1";
+    std::vector<RichTableDesign> designs = RichTableDesigns();
+    designs.insert(designs.begin(), house);
+    box.SetDesigns(designs);
+}
+```
+
+## Notes
+
+- The children have names of their own under the box's, for a test or a tour:
+  `<id>.design-<design>`, `<id>.header`, `<id>.scope`, `<id>.line-<name>`
+  (all, outside, inside, none, horizontal, vertical, top, bottom, left,
+  right), `<id>.style`, `<id>.width`, `<id>.colour`, `<id>.background`.
+- The box holds the editor by a weak reference, so an editor whose callback
+  holds the box is no ownership cycle.
+- A click in it puts the keyboard back into the text; typing a width leaves
+  it in the field.
+- As a popup it stays open for more than one change; a click outside, Escape
+  and its button close it.
+- UltraOffice's *Table* panel and the *Borders* button of its Layout tab are
+  the reference user (`Apps/UltraOffice/UltraOfficeDocumentHost.cpp`).
+- Test: `Tests/TableFormatBoxTest.cpp`.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTableSizePicker.md
 ==============================================================================
 
@@ -87480,6 +88331,20 @@ void PasteClipboard();
 ```
 Pastes clipboard content at cursor position.
 
+#### The edit menu
+```cpp
+bool ShowEditContextMenu(const UCEvent& event);
+void SetEditContextMenu(bool enabled);
+bool GetEditContextMenu() const;
+```
+A right-click on an editable area, or a finger resting on it, opens a menu with
+**Cut**, **Copy**, **Paste** and **Select All** - on iOS Apple's own. It opens
+only when neither `onContextMenu` nor the spell checker took the click, so a
+host with a menu of its own keeps it. Each entry reaches the area as the key it
+stands for, so `onBeforeKeyDown` sees the menu's Paste as it sees Ctrl+V.
+`SetEditContextMenu(false)` turns it off. A read-only area has the Copy / Select
+All menu instead (`SetReadOnlyContextMenu`).
+
 ### Undo and Redo
 
 ```cpp
@@ -87903,6 +88768,8 @@ The text area handles the following events:
 - **Double-click**: Select word
 - **Triple-click**: Select line
 - **Drag**: Text selection
+- **Right-click, or a finger resting on the text**: the edit menu
+- **Tap on the selection**: Drops it and puts the caret there, when the finger lifts
 - **Wheel**: Vertical scrolling (3 lines per notch)
 
 ### Input Method Composition
@@ -88690,6 +89557,7 @@ FILE: Docs/UltraCanvas/UltraCanvasTextInputExamples.md
   - [Operations](#operations)
 - [Clear Button](#clear-button)
 - [Auto-completion](#auto-completion)
+- [Completion hint and marks](#completion-hint-and-marks)
 - [Password Reveal ("Show Password")](#password-reveal-show-password)
   - [In-field eye button](#in-field-eye-button)
   - [Explicit "Show password" flag](#explicit-show-password-flag)
@@ -88724,8 +89592,8 @@ FILE: Docs/UltraCanvas/UltraCanvasTextInputExamples.md
 
 **UltraCanvasTextInput** is an advanced text input component within the UltraCanvas Framework that provides comprehensive text editing capabilities with validation, formatting, and feedback systems. It supports multiple input types, real-time validation, custom formatting, undo/redo functionality, and extensive customization options. It is a single-line field; for multi-line text use `UltraCanvasTextArea`.
 
-**Version:** 1.5.0  
-**Last Modified:** 2026-12-02  
+**Version:** 1.18.0  
+**Last Modified:** 2026-12-22  
 **Author:** UltraCanvas Framework
 
 ## Key Features
@@ -88739,6 +89607,8 @@ FILE: Docs/UltraCanvas/UltraCanvasTextInputExamples.md
 - **Clipboard**: Copy, cut and paste from the keyboard or from code
 - **Clear Button**: Optional in-field button that empties the field - a cross, or a word such as "Reset"
 - **Placeholder Text**: Contextual hints when field is empty
+- **Completion Hint**: What is still missing, greyed behind the text (see [Completion hint and marks](#completion-hint-and-marks))
+- **Marks**: Wavy lines under parts of the text, for misspelled words
 - **Read-only Mode**: Disable editing while maintaining visual presentation
 - **UTF-8 Text**: Every position the field keeps is a character boundary, so accented, umlauted and non-Latin text edits like any other (see [Text and UTF-8](#text-and-utf-8))
 
@@ -89161,6 +90031,18 @@ void Cut();
 void Paste();
 ```
 
+A right-click on the field, or a finger resting on it, opens a menu with
+**Cut**, **Copy**, **Paste** and **Select All**; an entry that cannot do
+anything now is dimmed. On the selected text the selection stays; elsewhere the
+caret goes there first, so Paste lands where the press was. A read-only field
+offers no Cut or Paste, a password field no Cut or Copy. On iOS the menu is
+Apple's own. Turn it off where the program has a menu of its own:
+
+```cpp
+textInput->SetEditContextMenu(false);   // a right-click is a click, as before
+bool on = textInput->GetEditContextMenu();
+```
+
 `TextInputStyle::selectionColor` is painted as a band **behind** the selected
 characters, so a translucent selection colour tints the background without
 washing the text out.
@@ -89209,6 +90091,8 @@ The control handles various keyboard inputs:
 - **Click**: Position cursor
 - **Shift+Click**: Extend the selection to the click
 - **Drag**: Select text range (keeps selecting while the pointer is outside the field)
+- **Right-click, or a finger resting on the field**: the edit menu (see *Clipboard*)
+- **Tap on the selection**: Drops it and puts the caret there, when the finger lifts
 - **Click on the clear button / eye button**: Empty the field / toggle the password mask
 
 ### Input Method Composition
@@ -89268,6 +90152,9 @@ std::function<void(size_t, size_t)> onSelectionChanged;
 
 // The clear button emptied the field
 std::function<void()> onCleared;
+
+// A right press, before the field acts on it; return true if handled (a menu opened)
+std::function<bool(const UCEvent&)> onRightClick;
 
 // The password mask was toggled (see Password Reveal)
 std::function<void(bool)> onPasswordVisibilityChanged;
@@ -89464,6 +90351,38 @@ demo's component tree has such a filter field over it
 text input takes it. For a field with a drop-down of suggestions use
 `UltraCanvasAutoComplete` — see
 [UltraCanvasAutoComplete](UltraCanvasAutoCompleteExamples.md).
+
+## Completion hint and marks
+
+`SetCompletionHint` puts a text behind the user's own in the placeholder colour:
+what an entry still lacks. It is never part of `GetText()`, the caret never
+enters it, and typing goes on in front of it. The spreadsheet shows a formula's
+missing arguments with it. Set it again whenever the text changes; an empty one
+removes it.
+
+`SetTextMarks` draws a wavy line under parts of the text, given in bytes of
+`GetText()`: misspelled words. They too belong to the text they were set for.
+`GetTextPositionAt` tells which byte a point of the field is at, and
+`onRightClick` is where to open the corrections:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasTextInput> field; -->
+```cpp
+field->SetText("12.5");
+field->SetCompletionHint(" kg");
+
+TextInputMark mark;
+mark.startByte = 0;
+mark.byteLength = 2;
+field->SetTextMarks({mark});
+
+field->onRightClick = [raw = field.get()](const UCEvent& event) {
+    const size_t at = raw->GetTextPositionAt(event.pointer);
+    const std::vector<TextInputMark>& marks = raw->GetTextMarks();
+    return !marks.empty() && at <= marks.front().startByte + marks.front().byteLength;   // true: handled here
+};
+```
+
+Neither is drawn in password mode.
 
 ## Password Reveal ("Show Password")
 
@@ -89743,6 +90662,7 @@ bool AcceptsFocus() const override { return true; }
 
 ## Version History
 
+- **1.18.0** (2026-12-22): `SetCompletionHint`, `SetTextMarks`, `GetTextPositionAt` and `onRightClick`
 - **1.5.0** (2026-12-02): `GetAccessibleTextInterface()` - the text, caret, selection and character boxes for a screen reader (none in password mode), and the events when they change
 - **1.4.0** (2026-10-07): `SetFormatter` keeps a placeholder you set and fills an empty one; the rules a type adds are replaced when the type changes; losing the focus validates; one key press is one undo step; float geometry for every factory and the builder; when to use `unformatFunction`
 - **1.3.1** (2026-10-07): Matched the API to the header: constructors, validation and formatter members, callbacks, builder; removed members that do not exist (Multiline type, auto-complete setters, history settings)
@@ -96512,6 +97432,7 @@ from an external "Show password" checkbox. See
 | Pick one (or several) of a row of chips - categories, filters, tags ([doc](UltraCanvasChipGroup.md)) | `UltraCanvasChipGroup` | `UltraCanvasChipGroup.h` |
 | A value on a range | `UltraCanvasSlider` | `UltraCanvasSlider.h` |
 | Which point of a box stays put - a 3 x 3 grid of corners, edge midpoints and centre, for a transform bar's scale / rotate / move ([doc](UltraCanvasReferencePointPicker.md)) | `UltraCanvasReferencePointPicker` | `UltraCanvasReferencePointPicker.h` |
+| A document table's designs, header row, cell borders and background in one box, for the table the caret is in - in a panel, or a popup under a button ([doc](UltraCanvasTableFormatBox.md)) | `UltraCanvasTableFormatBox` | `UltraCanvasTableFormatBox.h` |
 | The size of a new table - a grid of squares lit from the top-left to the pointer, "3 × 4 table" under it, a click picks; grows at its edge; a popup under its button (`AttachTo`) ([doc](UltraCanvasTableSizePicker.md)) | `UltraCanvasTableSizePicker` | `UltraCanvasTableSizePicker.h` |
 | A tone / mapping curve (Curves) | `UltraCanvasCurveEditor` | `UltraCanvasCurveEditor.h` |
 | The stops of a gradient (a colour ramp) | `UltraCanvasGradientEditor` | `UltraCanvasGradientEditor.h` |
@@ -96572,6 +97493,7 @@ formats, and does not re-decode on every frame the way an ad-hoc
 | Several tools sharing one slot of a palette or toolbar - the slot shows one, a bar of the whole group folds out while the pointer rests on it, the slot then shows the tool last picked (or always the main one) ([doc](UltraCanvasToolGroupButton.md)) | `UltraCanvasToolGroupButton` (`UltraCanvasToolbar::AddToolGroup`) | `UltraCanvasToolGroupButton.h` |
 | A rule or a gap | `UltraCanvasSeparator`, `UltraCanvasSpacer` | matching `*.h` |
 | The S-curve between two groups on one bar (a taskbar's system group flowing into its running apps) — one group's colour up to the curve, the next group's after it ([doc](UltraCanvasWaveSeparator.md)) | `UltraCanvasWaveSeparator` | `UltraCanvasWaveSeparator.h` |
+| What a picture will look like in the file it is saved as: a square part enlarged 1 to 5 times, a small map of the whole to choose the part on, and the file's size ([doc](UltraCanvasExportPreview.md)) | `UltraCanvasExportPreview` | `UltraCanvasExportPreview.h` |
 | A sample of a line at a width in screen pixels, beside a line width field: the width at the view's zoom, in the line's colour ([doc](UltraCanvasStrokePreview.md)) | `UltraCanvasStrokePreview` | `UltraCanvasStrokePreview.h` |
 
 Positioning inside a container is the CSS layout engine's job (`layout` /
@@ -99057,6 +99979,31 @@ inset and fit, and the picture stays put. `showSafeArea` draws a dashed
 title-safe guide over the picture, `safeAreaInset` (5 % by default) of its
 width and height in from each edge, in `safeAreaColor`.
 
+**Full screen.** With `VideoPlayerStyle::showFullScreenButton` the bar ends
+in a full-screen button, and a double click on the picture does the same.
+The player does not take the screen itself: it calls `onFullScreenRequested`,
+and the host gives it the room - lays it over its window and makes that full
+screen - and says so with `SetFullScreen`. From then on the button leads
+back, and the player, given the focus, takes the keys: Escape and F11 ask to
+leave, Space plays and pauses, Left and Right go 5 seconds back and on. The
+callback comes from within the player's own event, so a host that moves the
+player to another container does it once that is over:
+
+```cpp
+auto video = CreateVideoPlayer("video", 10, 10, 640, 400);
+VideoPlayerStyle withButton = video->GetStyle();
+withButton.showFullScreenButton = true;
+video->SetStyle(withButton);
+video->onFullScreenRequested = [video](bool on) {
+    UltraCanvasApplicationBase::GetCurrent()->PostToUIThread([video, on]() {
+        if (auto* window = video->GetWindow()) window->SetFullscreen(on);
+        // ... and the player over everything else in it, or back in its place
+        video->SetFullScreen(on);
+        video->SetFocus(on);
+    });
+};
+```
+
 `UltraCanvasVideoRecorderElement` — live camera preview with a REC/stop button,
 elapsed-time readout, blinking record indicator, and a camera picker popup.
 `OpenCamera()`, `StartRecording()/StopRecording()`, `ShowSaveDialog()`.
@@ -101327,7 +102274,7 @@ running anything:
    gives exactly this dialog for every `.exe` in it. (The reverse — the x86_64
    package on an ARM64 machine — runs under emulation on Windows 11 and gives
    this dialog on Windows 10, which cannot emulate x64.) Check the name of the
-   ZIP you downloaded: `UCDemo-Windows-<version>-x86_64.zip` is the one for an
+   ZIP you downloaded: `UltraCanvas-Windows-<version>-x86_64.zip` is the one for an
    Intel/AMD machine.
 2. **A truncated or empty file.** A download that stopped early, or an
    extraction that gave up part-way (some tools stop silently on a long path
@@ -101351,7 +102298,7 @@ File size   : 21843456 bytes
     code, no event-log entry and no log to read. The reason:
     - this executable is built for ARM64 but this machine is x64. It is the
       arm64 package; the one for this PC is the x86_64 package
-      (UCDemo-Windows-<version>-x86_64.zip).
+      (UltraCanvas-Windows-<version>-x86_64.zip).
 ```
 
 `uc-diagnose.ps1 -CheckOnly .\UltraFiler.exe` does only this check (and the
@@ -101673,7 +102620,7 @@ executables only), so an application's CMake needs nothing for it; with
 `ULTRACANVAS_NO_ERROR_DIALOG=1` the text goes to stderr instead of a box.
 
 Two things keep packages apart in the first place. The ZIP (`package-win.sh`)
-holds one folder named after it - `UCDemo-Windows-<version>-<arch>\` - instead
+holds one folder named after it - `UltraCanvas-Windows-<version>-<arch>\` - instead
 of the files themselves, so extracting it into a folder of programs makes a
 folder of its own. And the installer's folder page reads the marker: a folder
 that holds `libUltraCanvas.dll` or `libVideoFX.dll` from another version or
@@ -105594,7 +106541,9 @@ a bitmap type's settings, for that save only: the size comes back through the
 `GetImageExportOptions(path, size, options)` writes at it. A drawing (SVG,
 a page of shapes) has no pixel size of its own: `SetDrawingSize` gives the
 size it is drawn at, offers the same row, and the caller draws it again at the
-size chosen. See *Save settings*
+size chosen. With the picture's pixels too (`SetPicturePixels`, made by
+`PicturePixels(image)` or `DrawingPixels(document)`) those settings show a
+preview of the file. See *Save settings*
 in [the file dialog's documentation](../../UltraCanvas/UltraCanvasFileDialog.md#save-settings).
 
 ### A Drawing Saved as a Bitmap
@@ -105857,6 +106806,12 @@ blocks: make it on a worker thread and hand the answer to the UI thread. An
 entry is what the list says, not what the disk holds - its file may have been
 moved or deleted, or sit on a share that is gone - so check it before showing
 it, on that same worker: a share that is gone answers slowly.
+
+On Windows the first call opens every shortcut, a later one in the same
+program only those written since. A program that shows the list keeps it
+ready by asking at start-up and again when its window comes to the front
+(`onWindowFocus`), rather than when the user opens the view: UltraFiler's
+History does.
 
 <!-- doc-check: void ShowRecent(const std::vector<std::string>& paths); -->
 ```cpp
@@ -115085,6 +116040,30 @@ UltraIMResult r = UltraIM_DeleteMessage("direct", message.conversationId, messag
 | Telegram | any message | the sender (Telegram has the last word and may refuse) |
 | Mastodon | not available | the sender, any time |
 
+**Reacting to a message.** A message's `reactions` are the emoji people chose
+and how many each; `ownReactions` are those of this account among them.
+Where a provider has the `Reactions` capability - Telegram, so far; the
+others only show reactions - `UltraIM_SetReaction` gives one or takes it
+back, and `UltraIM_FetchReactionChoices` lists the emoji that message can be
+given, the most used first:
+
+```cpp
+const bool given = std::find(message.ownReactions.begin(), message.ownReactions.end(), emoji) != message.ownReactions.end();
+UltraIM_SetReaction("telegram", message.conversationId, message.messageId, emoji, !given,
+                    [](const UltraIMResult& result) {
+    if (!result) { /* result.message says why */ }
+});
+UltraIM_FetchReactionChoices("telegram", message.conversationId, message.messageId,
+                             [](const UltraIMResult& result, const std::vector<std::string>& emoji) {
+    if (!result) return;                                // PermissionDenied: this account may not react here
+    // offer them; none at all: the chat takes no reactions
+});
+```
+
+The new counts come as a `MessageUpdate` event, as when somebody else reacts.
+A messenger that allows one reaction per person puts a new one in place of
+the last by itself.
+
 **Searching the history.** `UltraIM_SearchMessages(provider, search, cb)`
 finds messages by their words, or everything of one kind - the
 *Media / Files / Links* tabs of a conversation - for a provider with the
@@ -115265,6 +116244,17 @@ computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
 both.
 
+**Online, and when last.** A contact and a 1:1 conversation carry the other
+person's `presence` and `lastSeenMs`, when they were last online in
+milliseconds since the Unix epoch; a `PresenceChange` event brings both. It
+is 0 while they are online, and when the network does not say or they do not
+share it - a host that had a time drops it. ChatCube Direct (relay 1.7.0 and
+later), Telegram and Matrix fill it. `UltraIM_SetLastSeenShared(provider,
+shared, cb)` says whether the service tells others when the *owner* was last
+online; `UltraIMAccountProfile::lastSeenSupported` whether it has that switch,
+`lastSeenShared` how it stands. `Ok` means the service answered that it does as
+asked; one without the switch answers `CapabilityMissing`.
+
 End-to-end encrypted conversations say so (`UltraIMConversation::isEncrypted`).
 Their keys travel as a passphrase-protected text:
 `UltraIM_ExportEncryptionKeys(provider, passphrase, cb)` hands it back, to
@@ -115323,8 +116313,9 @@ without loading anything. Modules are loaded **on demand**:
   `pluginDirectory`, loaded or not (to offer them);
 - `UltraIM_HasProvider(id)` - whether that provider is registered (compiled
   in or loaded), asking it nothing; `UltraIM_GetProviderInfo` asks the
-  provider everything, its kept sign-in (`hasStoredSession`, read from its
-  vault) too, so a list of networks built at a click uses this and
+  provider everything, its kept sign-in (`hasStoredSession`) too - for which
+  the provider's vault is opened the first time, about 70 ms, and not again
+  until its file changes (`UltraVault::DeviceKeyVault::Holds`) -, so a list of networks built at a click uses this and
   `UltraIM_GetConnectionState` instead;
 - `UltraIM_LoadProvider(id)` - that one module, when its network is asked
   for (a button, a sign-in); `ProviderNotFound` when there is none;
@@ -115445,6 +116436,11 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record
   where the message replied to is - on arrival, on `FetchMessages` and in
   search results.
+- **Last online:** the relay (1.7.0 and later) keeps when each user's last
+  device disconnected and sends it with their presence (`last_seen`) to those
+  who see that, unless they turned it off (`share_last_seen` in
+  `PUT /v1/profile`) - it then keeps none. The provider holds the time in
+  memory only, and drops it with the first record that has none.
 - **Contacts:** adding someone puts us in their list too (relay 1.4.0
   `contact.added`, or a `contact` frame on the local network), so their
   chat appears before our first message.
@@ -115591,7 +116587,8 @@ other over mDNS alone, which skips without a responder unless
   lines. Our own message is sent under the client
   message id as its transaction id, so its echo matches the optimistic row;
   `Sent` when the server took it, `Read` when someone's read receipt covers
-  it. Typing, presence of the other person in a direct chat, unread counts.
+  it. Typing, presence of the other person in a direct chat (with
+  `last_active_ago` as `lastSeenMs`), unread counts.
   `FetchMessages` pages older history back with `/messages`.
 - **Reactions:** the `m.reaction` events (`m.annotation`) on a message,
   counted per key - from the sync, the history paged back and encrypted
@@ -115679,8 +116676,12 @@ own client library, through its JSON interface (`td_create_client_id` /
 `td_send` / `td_receive` / `td_execute`). **TDLib is loaded at run time, not linked** (`TdJson.h`): the
 provider builds on every platform but WebAssembly (which loads no native
 library) and works wherever a libtdjson is found - the
-`tdlib/` folder next to the provider modules, `ULTRAIM_TDJSON_PATH`, or the
-system's `libtdjson.so` / `.dylib` / `tdjson.dll` (TDLib 1.7 or later). The
+`tdlib/` folder next to the provider modules, or the
+system's `libtdjson.so` / `.dylib` / `tdjson.dll` (TDLib 1.7 or later).
+`ULTRAIM_TDJSON_PATH` names one to use instead of those: where it is set, no
+other is tried, and one that does not load fails the sign-in with
+`PluginError` - so a run pointed at a stand-in never reaches Telegram
+through the bundled library. The
 one in `tdlib/` is put there by the build: `cmake/UltraCanvasTdlib.cmake`
 fetches TDLib 1.8.69 prebuilt at configure time (the `tdjson` wheel on PyPI,
 pinned by SHA-256; Linux x86_64 and aarch64, macOS arm64, Windows x64 - on
@@ -115787,15 +116788,26 @@ process.
   attachments, the group's service messages as system lines; edits
   (`MessageUpdate`), deletion for everyone (`MessageDelete`); our own message
   reported `Sent` under its client message id once TDLib has sent it, then
-  `Read` when the other side's read mark passes it; typing, presence, unread
-  counts; `FetchMessages` pages back with `getChatHistory`.
+  `Read` when the other side's read mark passes it; typing, presence (with
+  `was_online` as `lastSeenMs`; none for one who hides it, of whom Telegram
+  says only "recently" and the like), unread counts; `FetchMessages` pages back with `getChatHistory`.
 - **Reactions:** a message's `reactions` are its emoji and how many chose
   each, from its `interaction_info` (a channel post's 🔥 83, ❤️ 24, ...):
   the paid one (Telegram Stars) as ⭐ and first, then the most chosen. A
   Premium custom emoji has no character to name it and is left out.
   `updateMessageInteractionInfo` brings a `MessageUpdate` when they change
-  (not when only the views or replies do). Reacting from here is not
-  possible yet.
+  (not when only the views or replies do); the ones this account gave
+  (`is_chosen`) are in `ownReactions`.
+- **Reacting** (`SetReaction`, the `Reactions` capability):
+  `addMessageReaction` and `removeMessageReaction`. Telegram allows one
+  reaction per message without Premium, so a new one takes the place of the
+  last. TDLib changes the message at once and again if Telegram refuses; a
+  message further back than the 300 a chat keeps in memory is read again
+  (`getMessage`) for its `MessageUpdate`. The paid star is answered with
+  `PermissionDenied` and never sent: it costs Telegram Stars and cannot be
+  taken back. `FetchReactionChoices` lists `getMessageAvailableReactions`:
+  its top, recent and popular emoji, each once, without the custom ones and
+  those that take Premium.
 - **Search:** one chat at a time, by Telegram's own search
   (`searchChatMessages`, with its filters for photos, videos, documents and
   links): the whole history, without downloading it, and matched as
@@ -119607,7 +120619,7 @@ vault.Lock();                                       // wipes the derived key
 | Taking turns | `Use(function)`, `UseWithPassphrase(passphrase, function)` - opens this vault's file, runs the function, closes it again, under the lock every `DeviceKeyVault` in the process shares. The process has **one** open UltraVault store, so two vaults in one program (two messenger providers, say) take turns in it; a vault unlocked directly keeps working too - it re-opens its own file before each read or write when another vault took the store meanwhile (see below) |
 | Unlocking | `TryAutoUnlock()`, `Unlock(passphrase) -> UnlockStatus`, `GetLastUnlockStatus()` (why the last attempt left it closed), `DescribeUnlockStatus(status)` (that, in words), `PersistDeviceKey(passphrase)`, `IsUnlocked()`, `Lock()`, `Exists()`, `VaultPath()` |
 | A Primary Password | `NeedsPassphrase()` (a vault without a device key: it opens only with its passphrase), `ChangePassphrase(current, new, keepAsDeviceKey)`, `NewDeviceKey()`, `ForgetDeviceKey()` - see below |
-| Secrets | `Store(account, secret)`, `Retrieve(account, out)`, `Has(account)`, `Remove(account)`, `KeyFor(account)` |
+| Secrets | `Store(account, secret)`, `Retrieve(account, out)`, `Has(account)`, `Holds(account)` (whether there is one, without opening the file each time - see below), `Remove(account)`, `KeyFor(account)` |
 | OAuth2 token sets | `StoreOAuthTokens`, `RetrieveOAuthTokens`, `HasOAuthTokens`, `RemoveOAuthTokens`, `MethodFor(account) -> SignInMethod` |
 
 `UnlockStatus` tells a wrong master password (`WrongPassphrase` — also what a
@@ -119656,6 +120668,24 @@ key is written beside the old one first (`device.key.next`, which
 opens it is on disk. A device key left by an interrupted change to a Primary
 Password no longer opens the file; the application asks for the passphrase
 and, once it works, calls `ForgetDeviceKey()`.
+
+**Is there a secret?** Opening a vault derives its key, which is slow on
+purpose (Argon2id: about a tenth of a second and 64 MB), so a question asked
+at every event - "is somebody signed in here?" - must not open it. It is put
+to `Holds(account)`, on a vault that may well be closed:
+
+<!-- doc-check: UltraVault::DeviceKeyVault vault; -->
+```cpp
+if (vault.Holds("session")) { /* sign in with what is stored */ }
+```
+
+It opens the file (as `Use()` does) the first time, and again only once the
+file or its device key has changed; between, the answer comes from memory and
+waits for no other vault. Only the yes or no is remembered, for the accounts
+asked for, never a secret, and every `Store` and `Remove` in the process keeps
+it right. A vault with no file yet holds nothing, and asking makes none.
+Behind a Primary Password the file cannot be opened for the question: ask
+`NeedsPassphrase()` first.
 
 UltraVault itself is one store per process, so several `DeviceKeyVault`s
 in one program - ChatCube's three messenger providers, each with its own
@@ -124353,6 +125383,14 @@ encryption does not protect against that; leaving such programs' copies out,
 or pausing the recording, does.
 
 ==============================================================================
+FILE: Docs/UltraClipboard/changelog.d/save-settings-preview.md
+==============================================================================
+
+- **Save image as shows what the file will look like**: a part of the picture,
+  enlarged 1 to 5 times, and about how large the file will be, in the dialog's
+  *Settings*.
+
+==============================================================================
 FILE: Docs/UltraNotifications/README.md
 ==============================================================================
 
@@ -124648,6 +125686,14 @@ change is kept in the settings folder and shows at the next start.
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
+
+==============================================================================
+FILE: Docs/UltraSnip/changelog.d/save-settings-preview.md
+==============================================================================
+
+- **Save as shows what the file will look like**: a part of the picture,
+  enlarged 1 to 5 times, and about how large the file will be, in the dialog's
+  *Settings*.
 
 ==============================================================================
 FILE: Docs/FontFinder/README.md
@@ -125241,6 +126287,45 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/save-settings-preview.md
+==============================================================================
+
+- **Save as shows what the file will look like.** The dialog's *Settings* have a
+  preview: a square part of the picture, enlarged, as the file will show it;
+  left of it a small picture of the whole with a frame that chooses the part,
+  and a *Zoom* list from 1 to 5 times; and about how large the file will be.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/export-preview.md
+==============================================================================
+
+- **Export shows what the file will look like.** The settings of a picture type
+  have a preview: a square part of the drawing, enlarged, as the file will show
+  it; left of it a small picture of the page with a frame that chooses the part,
+  and a *Zoom* list from 1 to 5 times; and about how large the file will be. It
+  follows the settings and the size chosen.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/line-width-list.md
+==============================================================================
+
+- **The line width has a list of widths, and follows what is typed.** The
+  *Line width* field in the option bar was a number with two small step
+  arrows. Its arrow now opens a list - 0, 0.25, 0.5, 0.75, 1, 2, 4, 8, 16, 24
+  and 36 pt - and any other width is typed into the field. The drawing changes
+  with every key, not only on Return; Esc goes back to the width before, and
+  one typed number is one undo step. The arrow keys and the wheel still step
+  the width.
+  - **With the drawing tools the width changes the selected object too**, as
+    the line's style, arrowheads and brush did already: a rectangle just drawn
+    takes a new width without a change to the Selector.
+  - **0 is no line.** The object keeps the line's colour, dashes and
+    arrowheads for when it has a width again. An open line drawn at 0 becomes
+    a hairline, so that it can be seen.
+  - Stepping a selected line's width with the Selector no longer stops after
+    one step: the field was rebuilt under the key that was held.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md

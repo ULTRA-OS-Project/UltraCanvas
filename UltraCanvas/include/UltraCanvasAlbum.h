@@ -2,12 +2,15 @@
 // Photo / video / music album widget: a self-rendered media grid with selectable
 // layout designs, per-item crop / zoom / stretch fitting, action icons and
 // visitor / user-edit / admin modes. A companion to UltraCanvasSlideshow.
+// Version: 1.14.0 - a finger's drag scrolls the album and flings it on (CanScrollByTouch / ScrollByTouch);
+//                  a drag that starts on its scrollbar, or on a tile in an edit mode, keeps its own meaning
+//                  (ClaimsTouchDrag); GetScrollPosition
 // Version: 1.13.0 - FromTheme sets the interface font's family; the SetConfig rule and the constructor tail
 // Version: 1.12.0 - Make/Register descriptor: "album" in the element registry, bundled or as a runtime module
 // Version: 1.11.0 - onItemPressed and ReleaseDrag: an owner carrying a tile's drag itself; onItemDraggedOut (1.9.0) gone
 // Version: 1.10.0 - AlbumConfig::FromTheme, ApplyTheme
 // Version: 1.9.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-16
 // V1.7.0: Automatic video poster frames (AlbumConfig::videoPosterFrames, on by
 //   default) — a Video item with no thumbnailPath now has its cover extracted
 //   from the clip itself on a background thread and cached in memory, so video
@@ -433,6 +436,22 @@ namespace UltraCanvas {
         // The theme's colours over the album's own layout: the panel and raised surfaces, hairlines, ink, the accent
         void ApplyTheme(const UltraCanvasTheme& theme) override { SetConfig(AlbumConfig::FromTheme(theme, GetConfig())); }
 
+        // ===== A FINGER'S DRAG (touch screens) =====
+        // The album keeps its own scroll position, so it answers the
+        // application's finger-drag scrolling itself: a drag along its
+        // scrolling axis (down for the grids, across for the Filmstrip) moves
+        // the content with the finger, and a fast release flings it on. A
+        // drag that starts on the album's scrollbar is the bar's, and in the
+        // edit modes a drag that starts on a tile reorders it, as a mouse's
+        // drag does - neither is taken for scrolling.
+        bool CanScrollByTouch(int dx, int dy) const override;
+        bool ScrollByTouch(int dx, int dy) override;
+        bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override;
+
+        // How far the content is scrolled, in pixels: x for the Filmstrip,
+        // y for the other layouts.
+        Point2Di GetScrollPosition() const { return Point2Di(scrollOffsetX, scrollOffsetY); }
+
     private:
         // ===== STATE =====
         AlbumConfig config;
@@ -621,6 +640,8 @@ namespace UltraCanvas {
             int     maxScroll = 0;
         };
         ScrollbarGeom ScrollbarGeometry() const;
+        // The thin visual track widened into a target a pointer can hit.
+        static Rect2Di ScrollbarHitRect(const ScrollbarGeom& g);
         // Map a thumb leading-edge pixel back to a scroll offset and apply it.
         void   ScrollThumbTo(int thumbLeadPx);
 

@@ -134,7 +134,6 @@
   "Choose the private key file that signs in at the SSH server.": "Vyberte soubor soukromého klíče pro přihlášení k serveru SSH.",
   "Close this tab": "Zavřít tuto kartu",
   "Collation": "Porovnávání",
-  "Column": "Sloupec",
   "Column types": "Typy sloupců",
   "Column {0} of {1}": "Sloupec {0} z {1}",
   "columns only {0} has are left as they are": "sloupce, které má jen {0}, zůstanou beze změny",

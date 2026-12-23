@@ -782,9 +782,9 @@ check_min_macos() {
 # Gatekeeper still refuses an ad-hoc app once a browser has downloaded it -
 # on Apple silicon with "<app> is damaged and can't be opened". Only the
 # Developer ID and notarization change that, and those stay on main. So the
-# image says what it is in its name (UCDemo-MacOS-<version>-<arch>-unsigned.dmg)
+# image says what it is in its name (UltraCanvas-MacOS-<version>-<arch>-unsigned.dmg)
 # and carries a read-me with the command that opens it. Before, a pull
-# request's image had exactly the release's name, UCDemo-MacOS-0.9.147-arm64
+# request's image had exactly the release's name, 0.9.147's arm64 image
 # came both signed and unsigned, and nothing told the two apart until macOS
 # refused one.
 
@@ -2165,7 +2165,7 @@ if $CREATE_DMG; then
         DMG_VOLNAME="UltraCanvas $VERSION (unsigned)"
     fi
     create_dmg "$SUITE_DIR" "$OUTPUT_DIR" \
-        "UCDemo-MacOS-${VERSION}-${PKG_ARCH}${DMG_SUFFIX}.dmg" "$DMG_VOLNAME"
+        "UltraCanvas-MacOS-${VERSION}-${PKG_ARCH}${DMG_SUFFIX}.dmg" "$DMG_VOLNAME"
     # UltraCanvasStart on its own: named like the SDK archives, after the
     # framework version, in its own folder (the suite's artifact upload
     # takes every image in $OUTPUT_DIR).
