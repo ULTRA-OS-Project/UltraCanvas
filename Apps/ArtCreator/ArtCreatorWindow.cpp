@@ -3,6 +3,7 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.24.0 - RefreshDrawing; while a script runs, what shows the drawing waits for its end
 // Version: 1.23.0 - Export's settings show a preview of the file, the drawing drawn at the size chosen
 // Version: 1.22.0 - SetLineWidth: one way to change the line width, for every tool's width field and the
 //                  Line width commands; it reaches the selection as it is typed, and leaves the line's
@@ -87,7 +88,7 @@
 //                 and edit commands (was the black Texter set), and an icon on
 //                 most menu items
 // Version: 1.3.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -1764,6 +1765,10 @@ void ArtCreatorWindow::OnDocumentChanged() {
     if (!history || history->LastChange() != VectorHistory::Change::Cancel) modified = true;
     if (selection && document) selection->Rebind(*document);
     if (activeLayerIndex >= static_cast<int>(document->Layers.size())) activeLayerIndex = std::max(0, static_cast<int>(document->Layers.size()) - 1);
+    if (!scriptRunning) RefreshDrawing();
+}
+
+void ArtCreatorWindow::RefreshDrawing() {
     canvas->Refresh();
     RebuildLayerPanel();
     RefreshCommandStates();
@@ -1776,6 +1781,7 @@ void ArtCreatorWindow::OnDocumentChanged() {
 }
 
 void ArtCreatorWindow::OnSelectionChanged() {
+    if (scriptRunning) return;
     SyncColourPanelFromSelection();
     SyncLinePanelFromSelection();
     RefreshTransformBar();

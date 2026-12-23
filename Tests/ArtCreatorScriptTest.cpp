@@ -1,0 +1,294 @@
+// Tests/ArtCreatorScriptTest.cpp
+// UltraScript in ArtCreator, on its real window: what a script draws and
+// changes, one undo step for all of it, nothing left of one that fails,
+// which commands of the menus it may run, and the Script menu's editor.
+//
+// Built from the application's own sources. The settings folder is the
+// test's own (XDG_CONFIG_HOME in a temporary folder).
+// Runs headless under Xvfb; skips when there is no display.
+// Version: 1.0.0
+// Last Modified: 2026-12-23
+// Author: UltraCanvas Framework
+
+#include "ArtCreatorScript.h"
+#include "ArtCreatorScriptWindow.h"
+#include "ArtCreatorWindow.h"
+#include "DisplayRequired.h"
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasMenu.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <string>
+#include <system_error>
+
+using namespace UltraCanvas;
+
+namespace {
+
+int failures = 0;
+
+void Check(bool ok, const std::string& what) {
+    if (!ok) ++failures;
+    std::cerr << (ok ? "  ok: " : "FAIL: ") << what << std::endl;
+}
+
+int Skip(const char* reason) {
+    if (DisplayTest::DisplayRequired()) {
+        std::cerr << "FAIL: a display was required, and " << reason << std::endl;
+        return 1;
+    }
+    std::cerr << "SKIP: whole suite (" << reason << ")" << std::endl;
+    return 0;
+}
+
+struct Bench {
+    UltraCanvasApplication& app;
+    std::shared_ptr<ArtCreatorWindow> editor;
+    std::shared_ptr<UltraCanvasWindowBase> window;
+    std::string lines;
+
+    UltraScriptResult Run(const std::string& script) {
+        lines.clear();
+        return editor->RunScript(script, [this](const std::string& line) { lines += line + "\n"; });
+    }
+    // The script's value is this text.
+    void Is(const std::string& script, const std::string& expected) {
+        const auto r = Run(script);
+        Check(r.success && r.valueText == expected, script + "  ->  " + expected + (r.success ? (r.valueText == expected ? "" : "   but " + r.valueText) : "   but " + r.ErrorText()));
+    }
+    // It fails, and says this.
+    void Fails(const std::string& script, const std::string& says) {
+        const auto r = Run(script);
+        Check(!r.success && r.errorMessage.find(says) != std::string::npos, script + "  fails: " + says + (r.success ? "   but it ran" : "   (" + r.ErrorText() + ")"));
+    }
+
+    // An entry of the menu bar by its command.
+    MenuItemData* Entry(const std::string& commandId) const {
+        auto* menu = dynamic_cast<UltraCanvasMenu*>(window->FindChildById("ac-menubar"));
+        if (!menu) return nullptr;
+        const std::function<MenuItemData*(std::vector<MenuItemData>&)> find = [&](std::vector<MenuItemData>& items) -> MenuItemData* {
+            for (auto& item : items) {
+                if (item.commandId == commandId) return &item;
+                if (auto* inside = find(item.subItems)) return inside;
+            }
+            return nullptr;
+        };
+        return find(menu->GetItems());
+    }
+    bool Click(const std::string& commandId) const {
+        MenuItemData* e = Entry(commandId);
+        if (!e || !e->enabled || !e->onClick) return false;
+        const auto act = e->onClick;
+        act();
+        return true;
+    }
+    std::string LabelOf(const std::string& commandId) const { auto* e = Entry(commandId); return e ? e->label : std::string("(none)"); }
+    bool Unsaved() const { return window->GetWindowTitle().rfind("*", 0) == 0; }
+};
+
+std::shared_ptr<ArtCreatorScriptWindow> ScriptWindow(UltraCanvasApplication& app) {
+    for (const auto& w : app.GetWindows()) if (auto s = std::dynamic_pointer_cast<ArtCreatorScriptWindow>(w)) return s;
+    return nullptr;
+}
+
+} // namespace
+
+int main() {
+#if defined(_WIN32)
+    std::cerr << "SKIP: whole suite (the settings folder is redirected through XDG_CONFIG_HOME)" << std::endl;
+    return 0;
+#else
+    const char* display = std::getenv("DISPLAY");
+    if (!display || !*display) return Skip("there is no DISPLAY");
+
+    std::error_code ec;
+    const std::filesystem::path root = std::filesystem::temp_directory_path(ec) / "ultracanvas-artcreatorscript-test";
+    std::filesystem::remove_all(root, ec);
+    std::filesystem::create_directories(root, ec);
+    setenv("XDG_CONFIG_HOME", root.c_str(), 1);
+
+    UltraCanvasApplication app;
+    if (!app.Initialize("ArtCreator")) return Skip("the application did not start");
+    auto editor = ArtCreatorWindow::OpenWindow({});
+    if (!editor || app.GetWindows().empty()) return Skip("the window did not open");
+    app.StartTimer(10, true, [](TimerId) {});   // RunOnce waits for the next event: one is always near
+    Bench b{app, editor, app.GetWindows().front(), {}};
+
+    std::cerr << "\n-- the drawing --" << std::endl;
+    b.Is("document.pageCount + \" \" + document.pageNumber + \" \" + document.shapes.length + \" \" + document.layers.length", "1 1 0 1");
+    b.Is("round(document.width) + \" x \" + round(document.height)", "595 x 842");
+    b.Is("round(mm(25.4)) + \" \" + round(cm(2.54)) + \" \" + inch(1) + \" \" + px(96)", "72 72 72 72");
+    b.Is("app.name + \" \" + (app.version.length > 0)", "ArtCreator true");
+    Check(!b.Unsaved(), "a script that only asks leaves the drawing unchanged");
+    Check(!b.Click("edit.undo"), "and there is nothing to undo");
+
+    std::cerr << "\n-- one undo step --" << std::endl;
+    b.Is("for (let i = 0; i < 5; i++) { const r = document.rectangle(i * 20, 10, 15, 15); r.fill = \"red\"; r.name = \"box\" + i; }\n"
+         "document.shape(\"box4\").selected = true;\ndocument.shapes.length", "5");
+    Check(b.Unsaved(), "the drawing has unsaved changes");
+    Check(b.LabelOf("edit.undo") == "Undo Run Script", "Edit > Undo names the script: " + b.LabelOf("edit.undo"));
+    b.Is("document.selection.length + \" \" + document.selection[0].name", "1 box4");
+    Check(b.Click("edit.undo"), "Edit > Undo");
+    b.Is("document.shapes.length", "0");
+    Check(!b.Click("edit.undo"), "one step took all of it back");
+    Check(b.Click("edit.redo"), "Edit > Redo");
+    b.Is("document.shapes.length + \" \" + document.shape(\"box2\").fill", "5 #FF0000");
+
+    std::cerr << "\n-- a script that fails --" << std::endl;
+    b.Is("document.selection = [document.shape(\"box1\"), document.shape(\"box3\")]; document.selection.length", "2");
+    b.Fails("document.shape(\"box0\").x = 300;\ndocument.newLayer(\"New\");\ndocument.circle(50, 50, 10);\ndocument.shape(\"box1\").delete();\ndocument.shape(\"nobody\");",
+            "There is no shape called nobody");
+    b.Is("document.shapes.length + \" \" + document.layers.length + \" \" + document.shape(\"box0\").x + \" \" + document.selection.length", "5 1 0 2");
+    Check(b.LabelOf("edit.undo") == "Undo Run Script" && b.Click("edit.undo"), "the script before it is still what Undo takes back");
+    b.Is("document.shapes.length", "0");
+    Check(b.Click("edit.redo"), "and Redo brings back");
+    b.Fails("app.run(\"page.new\"); app.run(\"page.move-up\"); document.circle(10, 10, 5); document.pageNumber = 2; document.shapes[0].delete(); 1 + ;", "");
+    b.Fails("app.run(\"page.new\"); app.run(\"page.move-up\"); document.circle(10, 10, 5); document.pageNumber = 2; document.shapes[0].delete(); document.pageNumber = 9;", "There is no page 9");
+    b.Is("document.pageCount + \" \" + document.pageNumber + \" \" + document.shapes.length", "1 1 5");
+    b.Fails("while (true) document.circle(1, 1, 1);", "at most");
+    b.Is("document.shapes.length", "5");
+
+    std::cerr << "\n-- shapes --" << std::endl;
+    b.Is("app.run(\"edit.select-all\"); app.run(\"edit.delete\"); document.shapes.length", "0");
+    b.Is("const r = document.rectangle(10, 20, 100, 50, 8); [r.kind, r.x, r.y, r.width, r.height, r.centerX, r.centerY, r.cornerRadius].join(\" \")", "rectangle 10 20 100 50 60 45 8");
+    b.Is("const r = document.shapes[0]; r.x = 30; r.width = 200; r.height = 10; r.centerY = 100; r.bounds.toString()", "rect(30, 95, 200, 10)");
+    b.Is("const r = document.shapes[0]; r.moveTo(0, 0).resize(40, 40).scale(2); [r.x, r.y, r.width, r.height].join(\" \")", "-20 -20 80 80");
+    b.Is("const r = document.shapes[0]; r.rotate(30); r.rotate(15); const a = round(r.rotation); r.rotation = 0; [a, round(r.rotation), round(r.width), round(r.x)].join(\" \")", "45 0 80 -20");
+    b.Is("const r = document.rectangle(0, 0, 10, 10); r.rotate(90, point(0, 0)); [round(r.x), round(r.y)].join(\" \")", "0 -10");
+    b.Is("const r = document.shapes[1]; const c = r.duplicate(5, 5); [c.name == r.name, round(c.x - r.x), document.shapes.length].join(\" \")", "false 5 3");
+    b.Is("const r = document.shapes[0]; r.fill = null; r.line = \"#102030\"; r.lineWidth = 3; r.opacity = 0.5; [r.fill, r.fillKind, r.line, r.lineWidth, r.opacity].join(\" \")", "null none #102030 3 0.5");
+    b.Is("const r = document.shapes[0]; r.lineWidth = 0; r.line == null", "true");
+    b.Is("const r = document.shapes[0]; r.toFront(); const last = document.shapes[document.shapes.length - 1]; const f = last == r; r.toBack(); [f, document.shapes[0] == r].join(\" \")", "true true");
+    b.Is("const s = document.shapes[0]; s.name = \"first\"; document.shape(\"first\") == s", "true");
+    b.Is("const s = document.shape(\"first\"); s.delete(); const n = document.circle(10, 10, 5); n.name = \"first\"; [document.findShape(\"first\") == n, n.kind].join(\" \")", "true ellipse");
+    b.Is("document.findShape(\"nobody\") == null", "true");
+    b.Is("const p = document.path(\"M 10 10 L 50 10 L 30 40 Z\"); [p.kind, p.width, p.height].join(\" \")", "path 40 30");
+    b.Is("[document.polygon([[0, 0], [10, 0], point(5, 8)]).kind, document.polyline([[0, 0], [10, 10]]).fill, document.line(0, 0, 20, 0).width].join(\" \")", "polygon null 20");
+    b.Is("const e = document.rectangle(5, 5, 10, 10).convertToPath(); e.kind", "path");
+    b.Is("const t = document.text(\"Hello\", 20, 60, 18); t.bold = true; t.text += \" there\"; t.fontFamily = \"Sans\"; [t.kind, t.text, t.fontSize, t.bold, t.italic, t.fontFamily].join(\"|\")", "text|Hello there|18|true|false|Sans");
+    b.Is("const a = document.rectangle(0, 0, 10, 10); const c = document.rectangle(20, 0, 10, 10); const g = document.group([a, c]); g.fill = \"blue\";\n"
+         "const same = g.fill == kids(g)[1].fill; const parts = g.ungroup(); [same, parts.length, parts[0].fill, parts[1].fill].join(\" \");\nfunction kids(group) { return group.shapes; }\n"
+         "[same, parts.length, parts[0].fill, parts[1].fill].join(\" \")", "true 2 #0000FF #0000FF");
+    std::cerr << "\n-- what is refused --" << std::endl;
+    b.Fails("const r = document.shapes[0]; r.delete(); r.x", "is no longer in the drawing");
+    b.Fails("document.shapes[0].name = document.shapes[1].name", "already something called");
+    b.Fails("document.shapes[0].name = \"two words\"", "no spaces");
+    b.Fails("document.rectangle(0, 0, 0, 10)", "wider and higher than 0");
+    b.Fails("document.rectangle(0, 0, 1000000000, 10)", "too far off the page");
+    b.Fails("document.rectangle(0, 0, 10, 10).scale(100000000)", "too far off the page");
+    b.Fails("document.line(0, 0, 20, 0).height = 5", "has no height");
+    b.Fails("document.path(\"no path\")", "no path data");
+    b.Fails("document.polygon([[0, 0], [1, 1]])", "At least 3 points");
+    b.Fails("document.polygon([1, 2, 3])", "The points are a list");
+    b.Fails("document.shapes[0].opacity = 2", "0 to 1");
+    b.Fails("document.rectangle(0, 0, 5, 5).text = \"x\"", "not a text");
+    b.Fails("document.rectangle(0, 0, 5, 5).colour = \"red\"", "colour");
+    b.Fails("document.group([])", "nothing to group");
+    b.Fails("const a = document.rectangle(0, 0, 5, 5); const g = document.group([a]); document.group([g, a])", "is in a group of the same list");
+    b.Fails("document.width = 5", "width");
+
+    std::cerr << "\n-- layers --" << std::endl;
+    b.Is("const l = document.newLayer(\"Ink\"); const s = document.rectangle(0, 0, 5, 5); [document.activeLayer.name, s.layer == l, l.shapeCount, l.visible].join(\" \")", "Ink true 1 true");
+    b.Is("const l = document.layer(\"Ink\"); l.visible = false; l.locked = true; l.name = \"Pen\"; const s = l.shapes[0]; s.moveToLayer(document.layers[0]); [l.shapeCount, document.layers[1].name, l.locked].join(\" \")", "0 Pen true");
+    b.Fails("document.layer(\"Ink\")", "There is no layer called Ink");
+
+    std::cerr << "\n-- the menus' commands --" << std::endl;
+    b.Is("app.run(\"edit.select-all\"); app.run(\"edit.delete\"); document.activeLayer = document.layers[0]; document.shapes.length", "0");
+    b.Is("const a = document.rectangle(0, 0, 10, 10); const c = document.rectangle(50, 30, 10, 10); document.selection = [a, c]; app.run(\"align.left\"); a.x == c.x", "true");
+    b.Is("document.selectAll(); app.run(\"arrange.group\"); [document.shapes.length, document.selection[0].kind, document.selection[0].shapes.length].join(\" \")", "1 group 2");
+    b.Is("app.run(\"tool.pen\"); const pen = app.isChecked(\"tool.pen\"); app.run(\"tool.selector\"); [pen, app.isChecked(\"tool.pen\")].join(\" \")", "true false");
+    b.Is("document.clearSelection(); [app.isEnabled(\"arrange.group\"), app.isEnabled(\"file.save\")].join(\" \")", "false false");
+    b.Fails("document.clearSelection(); app.run(\"arrange.group\")", "nothing is selected");
+    b.Fails("app.run(\"arrange.gruop\")", "Did you mean arrange.group?");
+    b.Fails("app.run(\"file.save\")", "no access to files");
+    b.Fails("app.run(\"file.quit\")", "no access to files");
+    b.Fails("app.run(\"edit.undo\")", "one undo step itself");
+    b.Fails("app.run(\"script.editor\")", "opens a window");
+    b.Fails("app.run(\"page.delete\")", "opens a window");
+    {
+        // Every command run() takes, one after the other, on a drawing with
+        // something selected: none opens a window or leaves the script.
+        const size_t windows = app.GetWindows().size();
+        const auto r = b.Run("let ran = 0;\nfor (id in app.commands()) {\n  app.run(\"tool.selector\"); document.pageNumber = 1;\n"
+                             "  document.rectangle(10, 10, 60, 40); document.rectangle(40, 30, 60, 40); document.selectAll();\n"
+                             "  if (app.isEnabled(id)) { app.run(id); ran++; }\n}\nran");
+        Check(r.success && r.value.Integer() > 60, "every command run() takes runs: " + (r.success ? r.valueText : r.ErrorText()));
+        Check(app.GetWindows().size() == windows, "and none of them opened a window");
+    }
+
+    std::cerr << "\n-- pages --" << std::endl;
+    b.Is("document.pageNumber = 1; const before = document.pageCount; app.run(\"page.new\"); document.circle(100, 100, 50); [document.pageCount - before, document.pageNumber, document.shapes.length].join(\" \")", "1 2 1");
+    b.Fails("const s = document.shapes[0]; document.pageNumber = 1; document.selection = [s]", "on another page");
+    b.Is("document.pageNumber", "2");
+
+    std::cerr << "\n-- the script window --" << std::endl;
+    Check(b.Click("script.editor"), "Script > Script Editor");
+    auto script = ScriptWindow(app);
+    Check(script != nullptr, "opens the window");
+    if (script) {
+        Check(script->GetScript().find("document.circle") != std::string::npos, "with a script to try");
+        script->Run();
+        Check(script->GetOutput().find("Drew 12 circles") != std::string::npos, "which runs: " + script->GetOutput());
+        b.Is("[document.selection[0].kind, document.selection[0].shapes.length].join(\" \")", "group 12");
+        script->SetScript("log(\"one\");\nlgo(\"two\");\n");
+        script->Run();
+        Check(script->GetOutput().find("one\n") == 0 && script->GetOutput().find("Did you mean log?") != std::string::npos, "an error stands under what was written: " + script->GetOutput());
+        script->SetScript("6 * 7");
+        script->Run();
+        Check(script->GetOutput() == "= 42\n" || script->GetOutput() == "= 42", "a value is shown: " + script->GetOutput());
+        b.Click("script.editor");
+        Check(ScriptWindow(app) == script, "the menu brings the open one forward");
+        script->SetScript("// kept\n");
+        script->Close();
+        script.reset();
+        for (int i = 0; i < 5; ++i) app.RunOnce();      // which lets go of closed windows
+        Check(ScriptWindow(app) == nullptr, "closed");
+        std::string kept;
+        for (const auto& f : std::filesystem::recursive_directory_iterator(root, ec)) {
+            if (f.path().filename() != "draft.ultrascript") continue;
+            std::ifstream in(f.path(), std::ios::binary);
+            kept.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        }
+        Check(kept.rfind("// kept", 0) == 0, "what was in it is kept: " + kept);
+        Check(b.Click("script.editor"), "opened again");
+        script = ScriptWindow(app);
+        Check(script && script->GetScript().rfind("// kept", 0) == 0, "it is there");
+    }
+
+    std::cerr << "\n-- the examples of Docs/ArtCreator/Scripting.md --" << std::endl;
+    {
+        std::ifstream in(ARTCREATOR_SCRIPTING_DOC, std::ios::binary);
+        const std::string doc((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        int examples = 0;
+        for (size_t at = doc.find("```js\n"); at != std::string::npos; at = doc.find("```js\n", at)) {
+            const size_t end = doc.find("```", at += 6);
+            const std::string example = doc.substr(at, end - at);
+            const auto r = b.Run(example);
+            ++examples;
+            Check(r.success, "runs: " + example.substr(0, example.find('\n')) + (r.success ? "" : "   " + r.ErrorText()));
+            at = end;
+        }
+        Check(examples >= 4, "all of them");
+    }
+
+    std::cerr << "\n-- the reference --" << std::endl;
+    const std::string reference = ArtCreatorScriptHost::ReferenceText();
+    for (const char* word : {"document", "rectangle", "cornerRadius", "newLayer", "app", "isEnabled", "mm", "hsl"})
+        Check(reference.find(word) != std::string::npos, std::string("names ") + word);
+    Check(ArtCreatorScriptHost::DictionaryXml().find("<") == 0, "and there is the dictionary's XML");
+
+    std::cerr << failures << " failure(s)" << std::endl;
+    script.reset();
+    b.window.reset();
+    b.editor.reset();
+    editor.reset();
+    std::filesystem::remove_all(root, ec);
+    std::cerr.flush();
+    return std::min(failures, 100);
+#endif
+}
