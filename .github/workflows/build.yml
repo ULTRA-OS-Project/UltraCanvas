@@ -537,30 +537,18 @@ jobs:
     # (`runner`): the macOS Intel row, which is built on Apple silicon.
     runs-on: ${{ matrix.runner || matrix.os }}
 
-    # Normal jobs finish in ~30 minutes. Without a cap, a hang burns the
-    # default 6-hour job timeout (seen once: MSYS2 ldd deadlocking while
-    # loading an ImageMagick coder DLL during Windows-on-ARM packaging).
-    # The macOS legs get longer: the first run after MacOS/deps changes
-    # builds every bundled library from source before the apps (the vcpkg
-    # binary cache makes later runs restore them in a minute or two).
-    # macOS Intel gets 360, the most a job may run on a hosted runner. That
-    # was for GitHub's Intel runner, about five times slower: on 2026-12-06
-    # a run that built the bundled libraries from source (2 h 10 min) and
-    # the apps (2 h 13 min), every test green, was cut off at 300 minutes
-    # in its packaging step (#1492); it needed about 320. The row is built
-    # on the Apple silicon runner now and should need what the arm64 row
-    # needs plus its tests' time under Rosetta - bring this down to 300
-    # once a few of its runs say so.
-    # Windows on ARM gets 180: its build alone takes an hour and its packaging
-    # half an hour on the hosted ARM runner, and on 2026-11-24 a run whose
-    # every step passed was cut off twice at 120 minutes, seconds before its
-    # last step (main's own run that day took 103).
-    # Linux gets 180 too: it builds, runs every test and the layout audits,
-    # then packages the portable tarball (package-linux.sh), the SDK and the
-    # store packages, and on 2026-11-24 one pull request's run took 118
-    # minutes while another's was cut off at 120 in its last packaging step,
-    # its build and tests green (#1381, #1382).
-    timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 360 || (startsWith(matrix.os, 'macos') && 300 || ((matrix.os == 'windows-11-arm' || startsWith(matrix.os, 'ubuntu')) && 180 || 120)) }}
+    # Six hours for every row, the most a job may run on a hosted runner. The
+    # rows had limits of their own (120, 180 and 300 minutes), raised one by
+    # one after runs that were only slow, their build and tests green, had
+    # been cut off in one of the last steps: Windows on ARM and Linux at 120
+    # minutes on 2026-11-24 (#1381, #1382), macOS Intel at 300 on 2026-12-06,
+    # when it built every bundled library from source (#1492). Windows was the
+    # next: on 2026-12-22 its compile alone took 70 of its 120 minutes without
+    # a ccache, 17 with one (#1615).
+    # A step that hangs can therefore hold its runner for six hours (seen
+    # once: MSYS2 ldd deadlocking while loading an ImageMagick coder DLL
+    # during Windows-on-ARM packaging) - cancel such a run by hand.
+    timeout-minutes: 360
 
     defaults:
       run:
