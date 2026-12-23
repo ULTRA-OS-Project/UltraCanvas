@@ -583,6 +583,7 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | UltraNotifications | Every notification after its pop-up has gone | UltraMessage |
 | UltraToDo | Task list, the most urgent first | UltraMessage, FileLoader |
 | UltraSnip | Screenshots and screen recordings | core (`DesktopShell`), VideoFX |
+| UltraAlbum | Photo and video album for phones | core (`UltraCanvasPhotoLibrary`, `UltraCanvasAlbum`, `UltraCanvasMediaViewer`) |
 | FontFinder | Openly licensed fonts to try and install | UltraNet, UltraCrypt |
 | UltraCharMap | Every character of a font, to insert or copy | core |
 | UltraAccount | The one ULTRA OS account | UltraNet |

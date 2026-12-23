@@ -25,6 +25,7 @@ ultralocalisation-draft) as of that day, with the date beside each.
 | [UltraVideo](#ultravideo) | Video editor with timeline and one-button export | 0.7.0 | VideoFX |
 | [UltraViewer](#ultraviewer) | Universal media viewer | 1.0.7 | MediaViewer |
 | [UltraSnip](#ultrasnip) | Screenshots and screen recordings | 0.1.19 | DesktopShell, VideoFX |
+| [UltraAlbum](#ultraalbum) | Photo and video album for phones, by day, month and year | 0.1.0 | PhotoLibrary, Album, MediaViewer |
 | **Documents and files** | | | |
 | [UltraOffice](#ultraoffice) | Documents, spreadsheets and presentations in one window | 0.1.0 | RichTextEdit, Spreadsheet, SlideEdit, FileLoader |
 | [Texter](#texter) | Text, code and word-processing editor | 1.67 | TextArea, RichTextEdit, FileLoader |
