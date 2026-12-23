@@ -19,6 +19,7 @@ how UltraCanvas compares with Qt, GTK and others, see
 |---|---|---|
 | [UltraCanvas core](#ultracanvas-core) | Cross-platform C++20 UI, rendering, layout and events | ✅ |
 | [Chart and diagram plugins](#chart-diagram-and-code-plugins) | About 70 charts, diagrams, gauges and codes as UI elements | ✅ |
+| [UltraLocalisation](#ultralocalisation) | The text of every application in the person's language: `Tr`, catalogues, plurals, regional formats | ✅ |
 | [FileLoader](#fileloader) | Loads, saves and converts every user file through one facade | ✅ |
 | [File-format plugins](#file-format-plugins) | Vector, document, 3D-model, video and text format readers and writers | ✅ |
 | [HTMLReader](#htmlreader) | HTML + CSS parsed and laid out as native elements | ✅ |
@@ -93,6 +94,32 @@ and about 100 component docs in `Docs/UltraCanvas/`.
   requirements, PERT, mind map, Sankey, Venn, word cloud, fishbone, git
   graph, node editor, parliament, matrices / House of Quality, ticker board,
   gauges (including the framework's progress bar).
+
+### UltraLocalisation
+
+**Purpose:** shows the text of every application in the person's language.
+`Tr("Save")` looks up the translation of the English text written in the
+code, so no application has its own translation system.
+
+**Capabilities:**
+- Four calls: `Tr`, `TrC` (with a context, `"button|Open"`), `TrN` (plurals
+  by the language's CLDR rule) and `TrF` (placeholders `{0}`, `{1}`, ...).
+- Three layers of JSON catalogues, looked up in order: the application's own
+  set, the base sets of its kind (video editing, banking, shopping, ...) and
+  the standard set, then the English text itself. A catalogue in the
+  settings folder's `locale/` overrides the shipped one.
+- Regional tags fall back step by step (`zh-Hant-TW` → `zh-Hant` → `zh`).
+- The language comes from `--lang`, `ULTRACANVAS_LANG`, `Language.conf` or
+  the desktop's languages, and can change while the application runs.
+- Numbers, dates, times and sizes written the way the person's region writes
+  them.
+- Catalogues in about thirty languages, drafted with UltraAI
+  (`ultralocalisation-draft`) and checked in CI; the localisation editor
+  (`UltraCanvasLocalisationEditor`, the UOS-Localisation app) shows every
+  set in one grid to review and merge.
+
+**Docs:** `Docs/Modules/UltraLocalisation/README.md`,
+`Docs/UltraCanvas/UltraCanvasLocalisationEditor.md`.
 
 ---
 
