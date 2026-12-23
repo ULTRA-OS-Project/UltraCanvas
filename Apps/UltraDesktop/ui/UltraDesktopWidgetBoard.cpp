@@ -71,6 +71,7 @@ constexpr float kMaxCardHeight = 2000;
 constexpr float kGripSize = 14;                 // the size grip, in the card's corner
 constexpr float kGripReach = 18;                // how near the corner a press sizes the card
 constexpr float kDataScrollbar = 8;             // the scrollbar of a card given a height
+constexpr float kMemoryShareWidth = 280;        // the memory card's rows leave the share out below it
 constexpr float kDragThreshold = 4;             // a press moves this far before the card follows
 
 float Snap(float value) { return std::round(value / kGrid) * kGrid; }
@@ -1217,6 +1218,8 @@ void UltraDesktopWidgetBoard::BuildMemory(CardView& view) {
         row->AddChild(amount);
         auto share = Line(rowId + ".Share", std::string(), 44, 18, 9.5f, colors.muted);
         share->SetAlignment(TextAlignment::Right);
+        // A card made narrow keeps the names whole; the graph shows the shares.
+        share->SetVisible(view.inner >= kMemoryShareWidth);
         row->AddChild(share);
         view.data->AddChild(row);
         view.lines.push_back(amount);
