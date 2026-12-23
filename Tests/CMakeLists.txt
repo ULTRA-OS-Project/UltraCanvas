@@ -2380,6 +2380,7 @@ if(TARGET UltraCanvas)
     message(STATUS "  Building UltraScriptTest...")
     add_executable(UltraScriptTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptTest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptSyntaxTest.cpp
     )
     target_include_directories(UltraScriptTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(UltraScriptTest PRIVATE cxx_std_20)

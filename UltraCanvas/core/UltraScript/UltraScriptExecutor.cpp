@@ -1,10 +1,12 @@
 // core/UltraScript/UltraScriptExecutor.cpp
 // Runs an UltraScript program: see UltraScriptExecutor.h.
+// Version: 1.1.0 - Natural and Classic: tell, and sentences whose words the objects explain
 // Version: 1.0.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptExecutor.h"
+#include "UltraScriptReading.h"
 
 #include <algorithm>
 #include <chrono>
@@ -93,7 +95,7 @@ private:
     static bool IsQuestion(Kind k) {
         switch (k) {
             case Kind::Literal: case Kind::Name: case Kind::ListOf: case Kind::Unary: case Kind::Binary: case Kind::Logical:
-            case Kind::Choice: case Kind::Member: case Kind::Index: case Kind::Call: case Kind::MemberCall: return true;
+            case Kind::Choice: case Kind::Member: case Kind::Index: case Kind::Call: case Kind::MemberCall: case Kind::IsWhat: return true;
             default: return false;
         }
     }
@@ -176,10 +178,172 @@ private:
     }
 
     Value Read(const Node& n) {
+        if (n.flag) {
+            if (n.text == "it") return told.back();
+            if (const Value* object = ToldWith(n.text, true)) return ReadMember(n, *object);
+            if (const Value* object = ToldWith(n.text, false)) return Command(n, *object, *CommandOf(*object, n.text), {});
+        }
         if (const Variable* v = Find(n.text)) return v->value;
         if (const auto* g = names.FindGlobal(n.text)) return g->value;
         if (functions.count(n.text) || names.FindFunction(n.text)) return Fail(n, n.text + " is a function: write " + n.text + "(...) to call it");
+        Value last;
+        if (LastWord(n, last)) return Speak(n, UltraScriptReading::JoinWords(n.names, 0, n.names.size() - 1), "", &last, {});
+        if (failed) return Value();
         return Fail(n, "There is no variable called " + n.text + DidYouMean(n.text, KnownNames(false)));
+    }
+
+    // ----- Natural and Classic -----
+    // Inside a tell the words of the object told come first; of several tells
+    // around each other, those of the innermost.
+    const Value* ToldWith(const std::string& name, bool property) const {
+        for (size_t i = told.size(); i > toldFrom; --i) {
+            const UltraScriptClass& c = told[i - 1].ObjectValue()->GetScriptClass();
+            if (property ? c.FindProperty(name) != nullptr : c.FindCommand(name) != nullptr) return &told[i - 1];
+        }
+        return nullptr;
+    }
+
+    static const UltraScriptCommand* CommandOf(const Value& v, const std::string& name) {
+        return v.IsObject() && !name.empty() ? v.ObjectValue()->GetScriptClass().FindCommand(name) : nullptr;
+    }
+
+    // Of "duplicate sun", read as one name: the variable sun.
+    bool LastWord(const Node& n, Value& out) {
+        if (n.names.size() < 2) return false;
+        const std::string& word = n.names.back();
+        if (const Value* object = n.kind == Kind::Name && n.flag ? ToldWith(word, true) : nullptr) {
+            Node last;
+            last.line = n.line;
+            last.column = n.column;
+            last.text = word;
+            out = ReadMember(last, *object);
+            return !failed;
+        }
+        if (const Variable* v = Find(word)) out = v->value;
+        else if (const auto* g = names.FindGlobal(word)) out = g->value;
+        else return false;
+        return true;
+    }
+
+    static bool HoldsObjects(const Value& v) {
+        if (!v.IsList() || v.ListValue()->items.empty()) return false;
+        const auto& items = v.ListValue()->items;
+        return std::all_of(items.begin(), items.end(), [](const Value& i) { return i.IsObject(); });
+    }
+
+    // One command to each object of a list. What they answer, unless that is
+    // nothing.
+    Value Each(const Value& list, const std::function<Value(const Value&)>& act) {
+        const std::vector<Value> items = list.ListValue()->items;           // as they are now
+        std::vector<Value> answers;
+        for (const auto& item : items) {
+            answers.push_back(act(item));
+            if (failed) return Value();
+        }
+        const bool silent = std::all_of(answers.begin(), answers.end(), [](const Value& v) { return v.IsNull(); });
+        return silent ? Value() : Value::List(std::move(answers));
+    }
+
+    // A sentence: `verb` what (`object`) to what (`arguments`). The object's
+    // own command, that of what a tell speaks to, or a function.
+    Value Speak(const Node& n, const std::string& verb, const std::string& joint, const Value* object, std::vector<Value> arguments) {
+        // "move sun to 5, 5": moveTo, when there is one.
+        const std::string verbs[] = { joint.empty() ? std::string() : UltraScriptReading::JoinWords({ verb, joint }), verb };
+        if (object) {
+            for (const auto& v : verbs) if (const auto* c = CommandOf(*object, v)) return Command(n, *object, *c, std::move(arguments));
+            if (HoldsObjects(*object)) {
+                for (const auto& v : verbs) {
+                    if (!CommandOf(object->ListValue()->items.front(), v)) continue;
+                    return Each(*object, [&](const Value& item) {
+                        const auto* c = CommandOf(item, v);
+                        return c ? Command(n, item, *c, arguments) : NoMember(n, item, item.ObjectValue()->GetScriptClass().MemberNames(), v);
+                    });
+                }
+            }
+        }
+        const std::vector<Value> own = arguments;                            // without the object
+        if (object) arguments.insert(arguments.begin(), *object);
+        for (const auto& v : verbs) if (const Value* o = v.empty() ? nullptr : ToldWith(v, false)) return Command(n, *o, *CommandOf(*o, v), std::move(arguments));
+        const auto f = functions.find(verb);
+        if (f != functions.end()) return CallOwn(n, *f->second, std::move(arguments));
+        if (const auto* library = names.FindFunction(verb)) {
+            if (object && library->receiver > 0) {                            // its place is not the first
+                arguments = own;
+                arguments.insert(arguments.begin() + std::min<std::ptrdiff_t>(library->receiver, static_cast<std::ptrdiff_t>(arguments.size())), *object);
+            }
+            return CallBuiltIn(n, *library, std::move(arguments));
+        }
+        if (object && object->IsList() && object->ListValue()->items.empty()) return Value();       // nothing there to do it to
+        if (object && object->IsNull()) return Fail(n, "There is nothing here to " + verb + ": it is null", "TypeError");
+        if (object && object->IsObject()) return NoMember(n, *object, object->ObjectValue()->GetScriptClass().MemberNames(), verb);
+        std::vector<std::string> known = KnownNames(true);
+        for (size_t i = told.size(); i > toldFrom; --i)
+            for (const auto& c : told[i - 1].ObjectValue()->GetScriptClass().Commands()) known.push_back(c.name);
+        return Fail(n, "There is no command or function called " + verb + DidYouMean(verb, known));
+    }
+
+    // MemberCall with a flag. "clear selection of document" is clearSelection
+    // of the document, when it has that.
+    Value Sentence(const Node& n) {
+        const Node& what = *n.children[0];
+        const std::string joint = n.names.empty() ? std::string() : n.names.front();
+        std::vector<Value> arguments;
+        Value object;
+        const std::string joined = what.flag && (what.kind == Kind::Member || what.kind == Kind::Name) && what.text != "it"
+            ? UltraScriptReading::JoinWords({ n.text, what.text }) : std::string();
+        if (what.kind == Kind::Member && what.flag) {
+            const Value owner = Evaluate(*what.children[0]);
+            if (failed) return Value();
+            if (const auto* c = CommandOf(owner, joined)) return Arguments(n, 1, arguments) ? Command(n, owner, *c, std::move(arguments)) : Value();
+            if (n.children.size() == 1 && owner.IsObject() && owner.ObjectValue()->GetScriptClass().FindProperty(joined)) {
+                Node whole;
+                whole.line = n.line;
+                whole.column = n.column;
+                whole.text = joined;
+                return ReadMember(whole, owner);
+            }
+            object = ReadMember(what, owner);
+        } else {
+            if (!joined.empty())
+                if (const Value* owner = ToldWith(joined, false)) return Arguments(n, 1, arguments) ? Command(n, *owner, *CommandOf(*owner, joined), std::move(arguments)) : Value();
+            object = Evaluate(what);
+        }
+        if (failed || !Arguments(n, 1, arguments)) return Value();
+        return Speak(n, n.text, joint, &object, std::move(arguments));
+    }
+
+    Flow Tell(const Node& n) {
+        const Value to = Evaluate(*n.children[0]);
+        if (failed) return Flow::Next;
+        const auto speak = [&](const Value& object) {
+            told.push_back(object);
+            const Flow flow = Do(*n.children[1]);
+            told.pop_back();
+            return flow;
+        };
+        if (to.IsObject()) return speak(to);
+        if (to.IsList() && (to.ListValue()->items.empty() || HoldsObjects(to))) {        // to every one of them
+            const std::vector<Value> items = to.ListValue()->items;
+            for (const auto& item : items) {
+                const Flow flow = speak(item);
+                if (failed || flow == Flow::Break || flow == Flow::Return) return flow;
+            }
+            return Flow::Next;
+        }
+        Fail(*n.children[0], to.IsNull() ? "There is nothing here to tell: it is null" : "Only an object can be told something, not " + Described(to), "TypeError");
+        return Flow::Next;
+    }
+
+    // x is visible: that property of it. Without one: whether it is what is
+    // called so.
+    Value IsWhat(const Node& n) {
+        const Value v = Evaluate(*n.children[0]);
+        if (failed) return Value();
+        if (v.IsObject() && v.ObjectValue()->GetScriptClass().FindProperty(n.text)) return Value(ReadMember(n, v).IsTrue());
+        const bool isName = Find(n.text) || names.FindGlobal(n.text) || (n.flag && ToldWith(n.text, true));
+        if (!isName && v.IsObject()) return NoMember(n, v, v.ObjectValue()->GetScriptClass().MemberNames(), n.text);
+        const Value other = Read(n);
+        return failed ? Value() : Value(v.Equals(other));
     }
 
     // ----- statements -----
@@ -221,6 +385,7 @@ private:
                 returned = n.children[0] ? Evaluate(*n.children[0]) : Value();
                 return Flow::Return;
             case Kind::Function: return Flow::Next;          // known from the start
+            case Kind::Tell: return Tell(n);
             default:
                 Evaluate(n);
                 return Flow::Next;
@@ -304,7 +469,8 @@ private:
             }
             case Kind::Index: return ReadIndex(n);
             case Kind::Call: return CallFunction(n);
-            case Kind::MemberCall: return CallMember(n);
+            case Kind::MemberCall: return n.flag ? Sentence(n) : CallMember(n);
+            case Kind::IsWhat: return IsWhat(n);
             case Kind::Assign: return Assign(n);
             case Kind::Step: return StepBy(n);
             default: return Fail(n, "This has no value");
@@ -409,8 +575,8 @@ private:
     }
 
     // ----- behind the dot -----
-    Value NoMember(const Node& n, const Value& object, const std::vector<std::string>& known) {
-        return Fail(n, Named(object) + " has no " + n.text + DidYouMean(n.text, known));
+    Value NoMember(const Node& n, const Value& object, const std::vector<std::string>& known, const std::string& name) {
+        return Fail(n, Named(object) + " has no " + name + DidYouMean(name, known));
     }
 
     static std::string Named(const Value& v) {
@@ -426,15 +592,24 @@ private:
             const UltraScriptClass& c = o->GetScriptClass();
             const UltraScriptProperty* p = c.FindProperty(n.text);
             if (!p) {
+                if (n.flag && n.kind == Kind::Member) {
+                    if (const auto* command = c.FindCommand(n.text)) return Command(n, object, *command, {});       // duplicate of sun
+                    Value last;                                               // "shape n" of document
+                    if (LastWord(n, last))
+                        if (const auto* command = c.FindCommand(UltraScriptReading::JoinWords(n.names, 0, n.names.size() - 1))) return Command(n, object, *command, { last });
+                }
                 if (const auto* command = c.FindCommand(n.text))
                     return Fail(n, n.text + " is a command: write " + UltraScriptSignature(command->name, command->parameters));
-                return NoMember(n, object, c.MemberNames());
+                return NoMember(n, object, c.MemberNames(), n.text);
             }
             UltraScriptCall call;
             call.log = Log();
             Value v = p->get(*o, call);
             return call.Failed() ? Fail(n, call.Message()) : v;
         }
+        // name of every shape of document
+        if (n.flag && n.kind == Kind::Member && HoldsObjects(object) && n.text != "length" && n.text != "count")
+            return Each(object, [&](const Value& item) { return ReadMember(n, item); });
         std::vector<std::string> known;
         const auto part = [&](const char* name, const Value& v, Value& out) {
             known.push_back(name);
@@ -473,7 +648,7 @@ private:
             default: break;
         }
         if (const auto* f = names.FindFunction(n.text); f && f->receiver >= 0) return Fail(n, n.text + " is a function: write ." + n.text + "(...)");
-        return NoMember(n, object, known);
+        return NoMember(n, object, known, n.text);
     }
 
     Value ReadIndex(const Node& n) {
@@ -554,7 +729,27 @@ private:
         return true;
     }
 
+    // One command of one object, its arguments still as they were given.
+    Value Command(const Node& n, const Value& object, const UltraScriptCommand& command, std::vector<Value> arguments) {
+        if (!Prepare(n, command.name, command.parameters, false, arguments)) return Value();
+        ++result.commandsExecuted;
+        UltraScriptCall call(std::move(arguments));
+        call.log = Log();
+        const auto o = object.ObjectValue();
+        Value v = command.run(*o, call);
+        if (call.Failed()) return Fail(n, call.Message());
+        return InTime(n) ? v : Value();
+    }
+
     Value CallFunction(const Node& n) {
+        if (n.flag) {                                        // inside a tell
+            const std::string joint = n.names.empty() ? std::string() : n.names.front();
+            std::vector<Value> arguments;
+            if (!Arguments(n, 0, arguments)) return Value();
+            if (arguments.empty() && !ToldWith(n.text, false))
+                if (const Value* object = ToldWith(n.text, true)) return ReadMember(n, *object);
+            return Speak(n, n.text, joint, nullptr, std::move(arguments));
+        }
         const auto own = functions.find(n.text);
         const UltraScriptFunction* f = own == functions.end() ? names.FindFunction(n.text) : nullptr;
         if (own == functions.end() && !f) {
@@ -575,7 +770,10 @@ private:
         for (size_t i = 0; i < f.names.size(); ++i)
             frame.front().push_back({ f.names[i], i < arguments.size() ? std::move(arguments[i]) : Value(), false });
         frames.push_back(std::move(frame));
+        const size_t outer = toldFrom;
+        toldFrom = told.size();                              // a function speaks to nothing until it says so
         const Flow flow = Do(*f.children[0]);
+        toldFrom = outer;
         frames.pop_back();
         Value v = flow == Flow::Return ? std::move(returned) : Value();
         returned = Value();
@@ -603,7 +801,7 @@ private:
             if (!f || f->receiver < 0) {
                 std::vector<std::string> known;
                 for (const auto& k : names.Functions()) if (k.receiver >= 0) known.push_back(k.name);
-                return NoMember(n, object, known);
+                return NoMember(n, object, known, n.text);
             }
             std::vector<Value> arguments;
             if (!Arguments(n, 1, arguments)) return Value();
@@ -615,16 +813,10 @@ private:
         const UltraScriptCommand* command = c.FindCommand(n.text);
         if (!command) {
             if (c.FindProperty(n.text)) return Fail(n, n.text + " is a property: write it without ( )");
-            return NoMember(n, object, c.MemberNames());
+            return NoMember(n, object, c.MemberNames(), n.text);
         }
         std::vector<Value> arguments;
-        if (!Arguments(n, 1, arguments) || !Prepare(n, command->name, command->parameters, false, arguments)) return Value();
-        ++result.commandsExecuted;
-        UltraScriptCall call(std::move(arguments));
-        call.log = Log();
-        Value v = command->run(*o, call);
-        if (call.Failed()) return Fail(n, call.Message());
-        return InTime(n) ? v : Value();
+        return Arguments(n, 1, arguments) ? Command(n, object, *command, std::move(arguments)) : Value();
     }
 
     // ----- setting -----
@@ -649,15 +841,21 @@ private:
         return ReadItem(target, place.object, Value(place.index));
     }
 
-    void WritePlace(const Node& target, const Place& place, const Value& value) {
+    // `own`: a variable not yet there is the function's, not the script's -
+    // and one of the script stays as it is.
+    void WritePlace(const Node& target, const Place& place, const Value& value, bool own = false) {
         if (place.kind == Kind::Name) {
-            if (Variable* v = Find(target.text)) {
+            if (target.flag)
+                if (const Value* object = ToldWith(target.text, true)) { WriteMember(target, *object, value); return; }
+            Variable* v = Find(target.text);
+            if (own && v && frames.size() > 1 && IsOfTheScript(v)) v = nullptr;
+            if (v) {
                 if (v->constant) Fail(target, target.text + " is a const: it cannot be set again");
                 else v->value = value;
             } else if (names.FindGlobal(target.text)) {
                 Fail(target, target.text + " belongs to the application and cannot be set");
             } else {
-                frames.front().front().push_back({ target.text, value, false });       // of the whole script
+                (own ? frames.back() : frames.front()).front().push_back({ target.text, value, false });       // of the whole script
             }
             return;
         }
@@ -672,7 +870,16 @@ private:
         items[static_cast<size_t>(place.index)] = value;
     }
 
+    bool IsOfTheScript(const Variable* v) const {
+        const Scope& script = frames.front().front();
+        return !script.empty() && v >= script.data() && v < script.data() + script.size();
+    }
+
     void WriteMember(const Node& n, const Value& object, const Value& value) {
+        if (n.flag && n.kind == Kind::Member && object.IsList() && (object.ListValue()->items.empty() || HoldsObjects(object))) {
+            Each(object, [&](const Value& item) { WriteMember(n, item, value); return Value(); });       // set fill of every shape
+            return;
+        }
         if (object.IsNull()) { Fail(n, "There is nothing here to set ." + n.text + " of: it is null", "TypeError"); return; }
         if (!object.IsObject()) {
             Fail(n, "The parts of a " + object.TypeName() + " cannot be set one by one: make a new " + object.TypeName(), "TypeError");
@@ -683,7 +890,7 @@ private:
         const UltraScriptProperty* p = c.FindProperty(n.text);
         if (!p) {
             if (c.FindCommand(n.text)) Fail(n, n.text + " is a command, not a property: it cannot be set");
-            else NoMember(n, object, c.MemberNames());
+            else NoMember(n, object, c.MemberNames(), n.text);
             return;
         }
         if (!p->set) { Fail(n, n.text + " of " + object.ToText() + " can only be read"); return; }
@@ -714,7 +921,7 @@ private:
             value = Combine(n, n.text.substr(0, 1), before, value);
             if (failed) return Value();
         }
-        WritePlace(target, place, value);
+        WritePlace(target, place, value, n.flag);
         return failed ? Value() : value;
     }
 
@@ -738,6 +945,8 @@ private:
     std::chrono::steady_clock::time_point started;
     std::map<std::string, const Node*> functions;
     std::vector<Frame> frames;
+    std::vector<Value> told;                                 // the objects of the open tells, the innermost last
+    size_t toldFrom = 0;                                     // the first of the function running
     Value returned;
     UltraScriptResult result;
     uint64_t steps = 0;

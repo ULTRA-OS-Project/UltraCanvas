@@ -2,6 +2,7 @@
 // The functions every UltraScript has: text, numbers, lists, colours, points
 // and rectangles. Written as functions - length(name) - and most of them also
 // behind a value: name.length(), list.append(4).
+// Version: 1.1.0 - rangeTo
 // Version: 1.0.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
@@ -343,21 +344,28 @@ std::vector<UltraScriptFunction> UltraScriptStandardLibrary() {
         });
 
     // ----- lists -----
+    // A hair less, or more, than the quotient: 0 to 1 by 0.1 is ten numbers
+    // without the 1 and eleven with it.
+    const auto numbers = [](Call& c, const Value& from, const Value& to, const Value& step, bool withTheLast) {
+        const double a = from.Number(), b = to.Number(), s = step.Number();
+        if (s == 0 || !std::isfinite(a) || !std::isfinite(b) || !std::isfinite(s)) return c.Fail("The step of a range cannot be 0");
+        const double count = withTheLast ? std::floor((b - a) / s + 1e-9) + 1 : std::ceil((b - a) / s - 1e-9);
+        if (count > static_cast<double>(kLongestList)) return c.Fail("A range of more than a million numbers is too long");
+        const bool whole = from.Type() == Type::Integer && step.Type() == Type::Integer;
+        std::vector<Value> items;
+        for (int64_t i = 0; i < static_cast<int64_t>(count); ++i)
+            items.push_back(whole ? Value(from.Integer() + i * step.Integer()) : Value(a + static_cast<double>(i) * s));
+        return Value::List(std::move(items));
+    };
     add("range", "The whole numbers from one up to, not with, another: range(3) is [0, 1, 2], range(1, 4) is [1, 2, 3].",
         {{"from", Type::Number, "The first; with one argument, the number to stop at"}, {"to", Type::Number, "The number to stop at", true}, {"step", Type::Number, "From one to the next; 1 when left out", true}},
-        Type::List, -1, [](Call& c) {
-            const Value from = c.Has(1) ? c[0] : Value(0), to = c.Has(1) ? c[1] : c[0], step = c.Has(2) ? c[2] : Value(1);
-            const double a = from.Number(), b = to.Number(), s = step.Number();
-            if (s == 0 || !std::isfinite(a) || !std::isfinite(b) || !std::isfinite(s)) return c.Fail("The step of a range cannot be 0");
-            // A hair less than the quotient: 0 to 1 by 0.1 is ten numbers, not eleven.
-            const double count = std::ceil((b - a) / s - 1e-9);
-            if (count > static_cast<double>(kLongestList)) return c.Fail("A range of more than a million numbers is too long");
-            const bool whole = from.Type() == Type::Integer && step.Type() == Type::Integer;
-            std::vector<Value> items;
-            for (int64_t i = 0; i < static_cast<int64_t>(count); ++i)
-                items.push_back(whole ? Value(from.Integer() + i * step.Integer()) : Value(a + static_cast<double>(i) * s));
-            return Value::List(std::move(items));
+        Type::List, -1, [numbers](Call& c) {
+            const Value from = c.Has(1) ? c[0] : Value(0), to = c.Has(1) ? c[1] : c[0];
+            return numbers(c, from, to, c.Has(2) ? c[2] : Value(1), false);
         });
+    add("rangeTo", "The whole numbers from one up to and with another: rangeTo(1, 3) is [1, 2, 3].",
+        {{"from", Type::Number, "The first"}, {"to", Type::Number, "The last"}, {"step", Type::Number, "From one to the next; 1 when left out", true}},
+        Type::List, -1, [numbers](Call& c) { return numbers(c, c[0], c[1], c.Has(2) ? c[2] : Value(1), true); });
     add("count", "The number of items in a list.", {{"list", Type::List, "The list"}}, Type::Integer, 0,
         [](Call& c) { return Value(static_cast<int64_t>(c[0].ListValue()->items.size())); });
     add("first", "The first item of a list.", {{"list", Type::List, "The list"}}, Type::Any, 0, [](Call& c) {
