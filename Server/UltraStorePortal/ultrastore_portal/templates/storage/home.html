@@ -5,7 +5,9 @@
 <div class="narrow" style="max-width:760px">
   <h1>Cloud storage</h1>
   {% if user.is_authenticated %}
-  <p class="mt-3">Your account <b>{{ user.email }}</b> has <b>{{ limit }}</b>{% if free == limit %}, free{% endif %}.</p>
+  <p class="mt-3">Your account <b>{{ user.email }}</b> has <b>{{ limit }}</b>{% if free == limit %}, free{% endif %}{% if usage.used %}, and uses <b>{{ usage.used|filesizeformat }}</b> of it{% endif %}.</p>
+  {% if usage.used %}<div class="progress" role="progressbar" aria-label="Storage used" aria-valuenow="{{ percent }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar{% if percent >= 95 %} bg-warning{% endif %}" style="width:{{ percent }}%"></div></div>{% endif %}
+  {% if usage.used > usage.limit %}<div class="alert alert-warning mt-3">This is more than the account may keep. Nothing is deleted, and you can fetch every file; new ones are refused until there is room.</div>{% endif %}
   {% else %}
   <p class="mt-3">Every account has <b>{{ free }}</b> free. <a href="{% url 'account:signin' %}?next={% url 'storage:home' %}">Sign in</a> to see yours.</p>
   {% endif %}

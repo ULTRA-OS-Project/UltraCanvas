@@ -1,17 +1,23 @@
-"""The storage offers, and what a person bought of them.
+"""The storage offers, what a person bought of them, and what an account
+keeps: the folders and files as the person sees them (StoredItem), and the
+objects in the storage behind the files (StoredContent).
 
+Version: 0.2.0 - StoredItem, StoredContent
 Version: 0.1.0
 """
 
 from __future__ import annotations
 
+import hashlib
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
 from ..billing.models import Order
+from .objects import PREFIX, new_key
 
 GIGABYTE = 1024 ** 3
 MAX_GIGABYTES = 1_000_000
@@ -79,3 +85,63 @@ class StoragePurchase(models.Model):
     @property
     def renews(self) -> bool:
         return self.order.subscription_status in RENEWED
+
+
+class StoredContent(models.Model):
+    """One object in the storage (objects.py) and what the portal knows of
+    it. Its name there is by chance; whose it is stands here alone.
+
+    `uploading`: a link to store it was handed out, and its size counts from
+    then on. `kept`: it is there, and is the content of a StoredItem.
+    `gone`: nobody's any more; the row stays until the storage has deleted
+    the object and the link that could put it there again has run out
+    (files.sweep)."""
+
+    UPLOADING, KEPT, GONE = "uploading", "kept", "gone"
+
+    key = models.CharField(max_length=40, unique=True, default=new_key, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="stored_contents")
+    size = models.PositiveBigIntegerField()
+    state = models.CharField(max_length=10, default=UPLOADING, choices=[(UPLOADING, "being uploaded"), (KEPT, "kept"), (GONE, "to be deleted")])
+    folder = models.ForeignKey("StoredItem", null=True, on_delete=models.SET_NULL, related_name="+", help_text="Where an upload is to go; empty: the top.")
+    name = models.CharField(max_length=255, blank=True)
+    slot = models.CharField(max_length=64, db_index=True, help_text="StoredItem.slot of the place an upload is to go to.")
+    modified = models.DateTimeField(null=True, help_text="The file's own date, when the application said it.")
+    created = models.DateTimeField(default=timezone.now)
+    link_until = models.DateTimeField(help_text="When the link to store it runs out.")
+
+    class Meta:
+        ordering = ["pk"]
+        indexes = [models.Index(fields=["user", "state"]), models.Index(fields=["state", "link_until"])]
+
+    def __str__(self) -> str:
+        return f"{self.key} ({self.state})"
+
+    @property
+    def object_key(self) -> str:
+        return PREFIX + self.key
+
+
+class StoredItem(models.Model):
+    """A folder or a file of an account, by its name in the folder it is in."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="stored_items")
+    folder = models.ForeignKey("self", null=True, on_delete=models.CASCADE, related_name="items", help_text="Empty: the top.")
+    name = models.CharField(max_length=255)
+    slot = models.CharField(max_length=64, unique=True)
+    is_folder = models.BooleanField(default=False)
+    content = models.OneToOneField(StoredContent, null=True, on_delete=models.PROTECT, related_name="item")
+    modified = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self) -> str:   # no name of a person's file in the admin site or a log
+        return f"{'folder' if self.is_folder else 'file'} {self.pk}"
+
+    @staticmethod
+    def slot_of(user_id: int, folder_id: int | None, name: str) -> str:
+        """A place in an account's tree as one value to hold unique: two
+        names that differ only in case are two files, whatever a database
+        thinks of them, and the top has no row a constraint could name."""
+        return hashlib.sha256(f"{user_id}/{folder_id or 0}/{name}".encode()).hexdigest()

@@ -17,6 +17,7 @@ No secret is kept as it was handed out: a client's secret, a code and a
 token are stored as their SHA-256, which is enough for values that are
 256 random bits and lets a request find its row by one indexed lookup.
 
+Version: 0.6.0 - the scope of an account's files (cloud_storage)
 Version: 0.5.0 - the recovery keys applications leave with the account, and
                  the scope that manages them (recovery_keys)
 Version: 0.4.0
@@ -39,6 +40,7 @@ SCOPES = {
     "email": "Your email address",
     "offline_access": "Stay signed in while you are away",
     "recovery_keys": "Keep and remove the recovery keys of your applications",
+    "cloud_storage": "Read, store and delete your files in the cloud storage",
 }
 LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
@@ -99,7 +101,7 @@ class Client(models.Model):
     secret_hash = models.CharField(max_length=64, blank=True, editable=False)
     redirect_uris = models.TextField(help_text="One address per line, matched exactly. http://127.0.0.1/... stands for any port on the person's machine.")
     post_logout_redirect_uris = models.TextField(blank=True, help_text="Where a person may be sent after signing out, one per line.")
-    scopes = models.CharField(max_length=200, default="openid profile email", help_text="What the service may ask for: openid profile email offline_access recovery_keys.")
+    scopes = models.CharField(max_length=200, default="openid profile email", help_text="What the service may ask for: openid profile email offline_access recovery_keys cloud_storage.")
     trusted = models.BooleanField("ours", default=False, help_text="One of our own services: no consent page, and the same subject as our other services see.")
     require_pkce = models.BooleanField(default=True, help_text="Refuse a request without a code challenge. Always on for a public client.")
     resource_server = models.BooleanField(default=False, help_text="A service that is handed other services' tokens and may ask whether one is good (introspection).")
@@ -125,7 +127,7 @@ class Client(models.Model):
             raise ValidationError({"redirect_uris": error.messages}) from error
         unknown = [scope for scope in self.scopes.split() if scope not in SCOPES]
         if unknown or "openid" not in self.scopes.split():
-            raise ValidationError({"scopes": "The scopes are openid and any of profile, email, offline_access, recovery_keys."})
+            raise ValidationError({"scopes": "The scopes are openid and any of profile, email, offline_access, recovery_keys, cloud_storage."})
         if self.kind == self.PUBLIC:
             self.require_pkce = True
             if self.resource_server:
