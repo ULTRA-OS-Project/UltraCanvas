@@ -689,8 +689,8 @@ private:
             c.Property(name, std::move(type), text, [get](ShapeObject& s, Call& call) { return s.Here(call) ? get(s) : Value(); }, write);
         };
         const auto command = [&c](const char* name, const char* text, std::vector<UltraScriptParameter> parameters, TypeRef result,
-                                  std::function<Value(ShapeObject&, Call&)> run) {
-            c.Command(name, text, std::move(parameters), std::move(result), [run](ShapeObject& s, Call& call) { return s.Here(call) ? run(s, call) : Value(); });
+                                  std::function<Value(ShapeObject&, Call&)> run) -> UltraScriptClassOf<ShapeObject>& {
+            return c.Command(name, text, std::move(parameters), std::move(result), [run](ShapeObject& s, Call& call) { return s.Here(call) ? run(s, call) : Value(); });
         };
 
         property("name", Type::String, "Its name, one of its kind on the page: document.shape(name) finds it. Saved with the drawing.",
@@ -867,11 +867,11 @@ private:
 
         const TypeRef shape = TypeRef::Object("Shape");
         command("move", "Moves it, in points.", {{"dx", Type::Real, "To the right"}, {"dy", Type::Real, "Down"}}, shape,
-                [](ShapeObject& s, Call& call) { s.MoveBy(call, call[0].Number(), call[1].Number()); return s.Itself(); });
+                [](ShapeObject& s, Call& call) { s.MoveBy(call, call[0].Number(), call[1].Number()); return s.Itself(); }).Spoken("by");
         command("moveTo", "Moves its top left corner to a place on the page.", {{"x", Type::Real, "From the left edge of the page"}, {"y", Type::Real, "Down from its top"}}, shape,
                 [](ShapeObject& s, Call& call) { const Rect2Dd b = s.Box(); s.MoveBy(call, call[0].Number() - b.x, call[1].Number() - b.y); return s.Itself(); });
         command("resize", "Makes it that wide and high; its top left corner stays.", {{"width", Type::Real, "In points"}, {"height", Type::Real, "In points"}}, shape,
-                [](ShapeObject& s, Call& call) { s.SetSize(call, call[0].Number(), call[1].Number()); return s.Itself(); });
+                [](ShapeObject& s, Call& call) { s.SetSize(call, call[0].Number(), call[1].Number()); return s.Itself(); }).Spoken("to");
         command("scale", "Scales it: 2 is twice as big. A negative number mirrors.",
                 {{"factor", Type::Real, "Sideways, and up and down when it is alone"}, {"factorY", Type::Real, "Up and down", true},
                  {"about", Type::Point, "The point that stays; its middle when left out", true}}, shape, [](ShapeObject& s, Call& call) {
@@ -879,15 +879,15 @@ private:
                     if (sx == 0 || sy == 0) return call.Fail("Scaled by 0 nothing would be left of it");
                     s.ScaleBy(call, sx, sy, call.Has(2) ? call[2].PointValue() : s.Middle());
                     return s.Itself();
-                });
+                }).Spoken("by");
         command("rotate", "Turns it, in degrees anticlockwise.", {{"degrees", Type::Real, "The angle"}, {"about", Type::Point, "The point that stays; its middle when left out", true}}, shape,
-                [](ShapeObject& s, Call& call) { s.TurnBy(call, call[0].Number(), call.Has(1) ? call[1].PointValue() : s.Middle()); return s.Itself(); });
+                [](ShapeObject& s, Call& call) { s.TurnBy(call, call[0].Number(), call.Has(1) ? call[1].PointValue() : s.Middle()); return s.Itself(); }).Spoken("by");
         command("skew", "Slants it sideways about its middle, in degrees.", {{"degrees", Type::Real, "-89 to 89"}}, shape, [](ShapeObject& s, Call& call) {
             if (std::fabs(call[0].Number()) > 89) return call.Fail("A slant goes from -89 to 89 degrees");
             s.Edit();
             SkewElements({ s.element }, -call[0].Number() / kDegreesPerRadian, 0, s.Middle());
             return s.Itself();
-        });
+        }).Spoken("by");
         const char* colours = "The colours it runs through: a list of them, or of [position, colour] with the position from 0 to 1";
         command("linearGradient", "Fills it with colours that run from one point of the page to another.",
                 {{"from", Type::Point, "Where the first colour is"}, {"to", Type::Point, "Where the last one is"}, {"colors", Type::List, colours}}, shape,
@@ -913,7 +913,7 @@ private:
                     if (call.Has(5)) shadow.Kind = static_cast<ShadowKind>(kind);
                     s.element->Effects.Shadow = shadow;
                     return s.Itself();
-                });
+                }).Spoken("by");
         command("removeShadow", "Takes its shadow away.", {}, shape, [](ShapeObject& s, Call&) { s.Edit(); s.element->Effects.Shadow.reset(); return s.Itself(); });
         command("duplicate", "A copy of it, in front of it.", {{"dx", Type::Real, "How far to the right of it", true}, {"dy", Type::Real, "How far below", true}}, shape,
                 [](ShapeObject& s, Call& call) {
@@ -927,7 +927,7 @@ private:
                     if (copies.empty()) return call.Fail("This shape cannot be copied");
                     s.session->NameNew(*s.page, copies.front());
                     return s.session->Shape(copies.front(), s.page);
-                });
+                }).Spoken("by");
         command("delete", "Takes it out of the drawing.", {}, Type::Void, [](ShapeObject& s, Call&) {
             s.Edit();
             s.session->window->selection->Remove(s.element);
@@ -1046,8 +1046,8 @@ private:
             c.Property(name, std::move(type), text, [get, alive](DocumentObject& d, Call& call) { return alive(d, call) ? get(d) : Value(); }, write);
         };
         const auto command = [&c, alive](const char* name, const char* text, std::vector<UltraScriptParameter> parameters, TypeRef result,
-                                         std::function<Value(DocumentObject&, Call&)> run) {
-            c.Command(name, text, std::move(parameters), std::move(result), [run, alive](DocumentObject& d, Call& call) { return alive(d, call) ? run(d, call) : Value(); });
+                                         std::function<Value(DocumentObject&, Call&)> run) -> UltraScriptClassOf<DocumentObject>& {
+            return c.Command(name, text, std::move(parameters), std::move(result), [run, alive](DocumentObject& d, Call& call) { return alive(d, call) ? run(d, call) : Value(); });
         };
         const TypeRef shape = TypeRef::Object("Shape");
 
@@ -1099,7 +1099,7 @@ private:
                     r->Bounds = Rect2Dd(x, y, w, h);
                     r->RadiusX = r->RadiusY = static_cast<float>(std::clamp(call[4].Number(), 0.0, std::min(w, h) / 2));
                     return d.session->AddDrawn(call, r);
-                });
+                }).Making("at");
         command("circle", "Draws a circle.", {{"centerX", Type::Real, "Its middle"}, {"centerY", Type::Real, "Its middle"}, {"radius", Type::Real, "Its radius"}}, shape,
                 [](DocumentObject& d, Call& call) {
                     const double x = call[0].Number(), y = call[1].Number(), r = call[2].Number();
@@ -1109,7 +1109,7 @@ private:
                     e->Center = Point2Dd(x, y);
                     e->RadiusX = e->RadiusY = static_cast<float>(r);
                     return d.session->AddDrawn(call, e);
-                });
+                }).Making("at");
         command("ellipse", "Draws an ellipse.",
                 {{"centerX", Type::Real, "Its middle"}, {"centerY", Type::Real, "Its middle"}, {"radiusX", Type::Real, "Half its width"}, {"radiusY", Type::Real, "Half its height"}}, shape,
                 [](DocumentObject& d, Call& call) {
@@ -1121,7 +1121,7 @@ private:
                     e->RadiusX = static_cast<float>(rx);
                     e->RadiusY = static_cast<float>(ry);
                     return d.session->AddDrawn(call, e);
-                });
+                }).Making("at");
         command("line", "Draws a straight line.", {{"x1", Type::Real, "Its start"}, {"y1", Type::Real, "Its start"}, {"x2", Type::Real, "Its end"}, {"y2", Type::Real, "Its end"}}, shape,
                 [](DocumentObject& d, Call& call) {
                     if (!WithinReach(call, { call[0].Number(), call[1].Number(), call[2].Number(), call[3].Number() })) return Value();
@@ -1129,18 +1129,18 @@ private:
                     l->Start = Point2Dd(call[0].Number(), call[1].Number());
                     l->End = Point2Dd(call[2].Number(), call[3].Number());
                     return d.session->AddDrawn(call, l);
-                });
+                }).Making("from");
         command("polyline", "Draws straight lines from point to point.", {{"points", Type::List, "[[x, y], [x, y], ...], at least two"}}, shape, [](DocumentObject& d, Call& call) {
             auto p = std::make_shared<VectorPolyline>();
             if (!PointsOf(call, call[0], 2, p->Points)) return Value();
             const Value made = d.session->AddDrawn(call, p);
             if (!call.Failed()) p->Style.Fill.reset();       // open: a line, not an area
             return made;
-        });
+        }).Making("through");
         command("polygon", "Draws a closed shape with straight sides.", {{"points", Type::List, "Its corners: [[x, y], [x, y], ...], at least three"}}, shape, [](DocumentObject& d, Call& call) {
             auto p = std::make_shared<VectorPolygon>();
             return PointsOf(call, call[0], 3, p->Points) ? d.session->AddDrawn(call, p) : Value();
-        });
+        }).Making("through");
         command("path", "Draws a path from SVG path data: M, L, H, V, C, S, Q, T, A and Z.", {{"data", Type::String, "\"M 10 10 L 50 10 L 30 40 Z\""}}, shape, [](DocumentObject& d, Call& call) {
             auto p = std::make_shared<VectorPath>();
             p->Path = ParsePathString(call[0].Text());
@@ -1148,7 +1148,7 @@ private:
             const Rect2Dd b = p->GetBoundingBox();
             if (!WithinReach(call, { b.x, b.y, b.x + b.width, b.y + b.height })) return Value();
             return d.session->AddDrawn(call, p);
-        });
+        }).Making("with");
         command("text", "Writes a text in the font the Text tool has.",
                 {{"text", Type::String, "The words; \\n starts a new line"}, {"x", Type::Real, "Where it begins"}, {"y", Type::Real, "What its first line stands on"},
                  {"size", Type::Real, "In points", true}}, shape, [](DocumentObject& d, Call& call) {
@@ -1166,7 +1166,7 @@ private:
                     t->Style.Fill = d.session->plainStyle ? Color(0, 0, 0, 255) : d.Window().fillColour;
                     ArtScriptWords::SetText(*t, call[0].Text());
                     return d.session->Add(call, t);
-                });
+                }).Making("at");
 
         // ----- finding and arranging -----
         command("shape", "The shape of that name. The script ends with an error when there is none.", {{"name", Type::String, "Its name"}}, shape, [](DocumentObject& d, Call& call) {
@@ -1191,7 +1191,7 @@ private:
                     ids.insert(layer->Id);
                     d.Window().activeLayerIndex = static_cast<int>(page->Layers.size()) - 1;
                     return d.session->Layer(layer, page);
-                });
+                }).Making("");
         command("group", "Makes one group of several shapes.", {{"shapes", TypeRef::ListOf("Shape"), "The shapes"}}, shape, [](DocumentObject& d, Call& call) {
             std::vector<ElementPtr> elements;
             if (!d.session->Elements(call, call[0], elements)) return Value();
@@ -1344,7 +1344,7 @@ UltraScriptResult ArtCreatorScriptHost::Run(ArtCreatorWindow& window, const std:
     refused.errorType = "RuntimeError";
     // Read before anything is touched: a script with a slip in it changes
     // nothing, not even what is being typed on the page.
-    const UltraScriptProgram program = UltraScriptParser::Parse(script);
+    const UltraScriptProgram program = UltraScriptParser::Parse(script, UltraScriptParser::SyntaxOf(script));
     if (!program.success) return UltraScriptExecutor(UltraScriptEnvironment()).Execute(program);
     if (window.scriptRunning) { refused.errorMessage = "Another script is running"; return refused; }
     if (window.recorder) { refused.errorMessage = "A script is being recorded: stop the recording first"; return refused; }
@@ -1368,10 +1368,16 @@ UltraScriptResult ArtCreatorScriptHost::Run(ArtCreatorWindow& window, const std:
     return result;
 }
 
-std::string ArtCreatorScriptHost::ReferenceText() {
+UltraScriptWritten ArtCreatorScriptHost::Translate(const std::string& script, UltraScriptSyntax from, UltraScriptSyntax to) {
     UltraScriptEnvironment names;
     Describe(names, nullptr);
-    return names.DictionaryText();
+    return UltraScriptWriter::Translate(script, from, to, names);
+}
+
+std::string ArtCreatorScriptHost::ReferenceText(UltraScriptSyntax syntax) {
+    UltraScriptEnvironment names;
+    Describe(names, nullptr);
+    return names.DictionaryText(syntax);
 }
 
 std::string ArtCreatorScriptHost::DictionaryXml() {

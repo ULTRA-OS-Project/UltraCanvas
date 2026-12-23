@@ -66,7 +66,8 @@ enum class UltraScriptNodeKind {
     Several,      // `let a = 1, b = 2`: declarations in the scope they stand in
     // Of Natural and Classic only
     Tell,         // tell x ... end tell        children: object, body
-    IsWhat        // x is visible: the property, or what is called so   text: the word    children: object
+    IsWhat,       // x is visible: the property, or what is called so   text: the word    children: object
+    Make          // make circle at 1, 2, 3 in page   text: circle      children: object or null, arguments
 };
 
 // What `flag` and `names` say in a program of Natural or Classic, where only
@@ -77,6 +78,7 @@ enum class UltraScriptNodeKind {
 //   MemberCall  flag: a sentence, `move sun to 5, 5` - `text` the verb,
 //               names: the "to"; a command of the object, else of the object
 //               told with it, else a function
+//   Make        flag: "make new ...", which finds newLayer before layer
 //   Assign      flag: a variable set in a function is the function's own
 // `names` of a Name or Member are the words it was written in, two or more.
 

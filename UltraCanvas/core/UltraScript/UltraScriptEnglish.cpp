@@ -505,12 +505,13 @@ private:
         const Token word = Now();
         Next();
         TakeWord("a") || TakeWord("an");
-        if (IsWord("new") && After().kind == TokenKind::Word && !IsReservedWord(After())) Next();
+        const bool isNew = IsWord("new") && After().kind == TokenKind::Word && !IsReservedWord(After());
+        if (isNew) Next();
         const Token noun = Now();
         const auto words = Words();
         if (words.empty()) return Fail("Expected what to make, not " + Shown(noun), noun);
-        auto n = Make(Kind::Call, word, JoinWords(words));
-        n->flag = told > 0;
+        auto n = Make(Kind::Make, word, JoinWords(words));
+        n->flag = isNew;
         NodePtr object;
         const auto where = [&]() {
             if (object || (!IsWord("in") && !IsWord("of"))) return true;
@@ -518,13 +519,17 @@ private:
             object = Reference(true);
             return !failed;
         };
-        if (!where() || !Values(n) || !where()) return nullptr;
+        Adopt(n, nullptr);
+        // make text "Hello" at 10, 20
+        if (Now().kind == TokenKind::Text || Now().kind == TokenKind::Number || (IsSign("(") && Now().spaced)) Adopt(n, Primary());
+        if (failed || !where() || !Values(n) || !where()) return nullptr;
         n->names.clear();
-        if (!object) return n;
-        auto call = Make(Kind::MemberCall, word, n->text);
-        Adopt(call, std::move(object));
-        for (auto& c : n->children) Adopt(call, std::move(c));
-        return failed ? nullptr : std::move(call);
+        if (object) {
+            n->depth = std::max(n->depth, object->depth + 1);
+            n->children.front() = std::move(object);
+            if (n->depth > kMaxTreeDepth) { TooLong(word); return nullptr; }
+        }
+        return n;
     }
 
     // ----- expressions -----
