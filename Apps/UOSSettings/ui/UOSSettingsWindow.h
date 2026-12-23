@@ -6,15 +6,21 @@
 //
 // Pages:
 //   Desktop
-//       UltraDesktop's settings: the taskbar's edge, the wallpaper, the RAM
-//       disc, the file manager, the number of virtual desktops. Written to
-//       UltraDesktop's own settings file, which the running desktop watches
-//       and follows within a second.
+//       UltraDesktop's settings: each screen's layout and where its taskbar
+//       and toolbar are - with more than one screen, for the one chosen in a
+//       picture of them all - the wallpaper, the RAM disc, the file manager,
+//       the number of virtual desktops. Written to UltraDesktop's own
+//       settings file, which the running desktop watches and follows within
+//       a second.
 //   Desktop > Widgets
 //       The desktop's weather and widget board: the weather beside the clock,
 //       its place (found by name through Open-Meteo), °C or °F, how often the
 //       widgets read their sources, and where share prices come from - Yahoo
 //       Finance (no key) or Finnhub, whose key is kept in an encrypted vault.
+//   Handling > Taskbar
+//       The order of the running applications' icons: the one used last first
+//       (on top or at the bottom of an upright bar, on the right or the left
+//       of a lying one), or the order they are dragged into.
 //   Launcher > Display
 //       The desktop's Apps window, which lists every installed application:
 //       as group boxes, cards or a tree beside a list; when a category is
@@ -42,6 +48,9 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.25.0 - Desktop: the screens' picture and each screen's own layout, taskbar and toolbar
+//                  (screenTiles_, screen_, barEdge_, toolbarEdge_); Handling > Taskbar
+//                  (BuildHandlingPage, appOrder_)
 // Version: 0.24.0 - Launcher > Display: Removed apps - how many, and Show them again
 //                  (removedApps_, showRemovedApps_)
 // Version: 0.23.0 - Launcher > Display: the cards' style and heading size (appsCardStyle_,
@@ -74,14 +83,16 @@
 //                  beside Explorer, or UltraDesktop instead of Explorer
 // Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "UltraCanvasSettingsPageKit.h"   // the window, the tree of pages, the page look
 #include "UltraCanvasWindow.h"   // UltraCanvasWindow is a per-platform typedef
 #include "UltraDesktopPanelWork.h"     // Apps/UltraDesktop: the place search and the key, off the UI thread
+#include "UltraDesktopSettings.h"      // Apps/UltraDesktop: ScreenBars
 #include "UltraDesktopWidgetFeeds.h"   // Apps/UltraDesktop: WeatherPlace
+#include "UltraCanvasDesktopShell.h"   // DesktopScreenInfo, DesktopReplacement
 
 #include <functional>
 #include <map>
@@ -100,7 +111,6 @@ namespace UltraCanvas {
     class UltraCanvasCheckbox;
     class UltraCanvasTextInput;
     class UltraCanvasButton;
-    enum class DesktopReplacement;   // UltraCanvasDesktopShell.h
 }
 
 namespace UOSSettings {
@@ -129,6 +139,19 @@ private:
     // the sticky notes in it are UltraDesktop's).
     void SaveDesktopPage();
     void BrowseWallpaper();
+    // The desktop's screens as they are now: the picture of them, made anew
+    // only when a screen came, went or moved.
+    void RefreshScreens(const UltraDesktop::DesktopSettings& settings);
+    // The bars in the picture, and the chosen screen's in the rows under it.
+    void ShowScreenBars(const UltraDesktop::DesktopSettings& settings);
+    void ChooseScreen(const std::string& screen);
+    // Changes the chosen screen's bars in the desktop's settings file.
+    void ChangeScreenBars(const std::function<void(UltraDesktop::ScreenBars&)>& change);
+    // Handling > Taskbar: the order of the running applications' icons,
+    // written to the desktop's settings file.
+    void BuildHandlingPage();
+    void RefreshHandlingPage();
+    void SaveHandlingPage();
     // Desktop > Info bar: a tick box per icon of the desktop's info panel
     // (DesktopSettings::InfoItems), written to the desktop's settings file.
     void BuildInfoBarPage();
@@ -184,11 +207,30 @@ private:
     std::string version_;
 
     // ----- Desktop -----
-    // The layout tiles (id, button) and the layout they show as chosen.
+    // The screens of the desktop, the main one first. Only with more than one
+    // there is a picture of them, a button for each.
+    struct ScreenTile {
+        std::string key;   // ScreenBars::screen, "" for the main one
+        UltraCanvas::DesktopScreenInfo area;
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> button;
+    };
+    std::vector<ScreenTile> screenTiles_;
+    std::string screen_;   // the chosen one's key: whose bars the tiles and rows below show
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> screensBox_;       // hidden with a single screen
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> screensPicture_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> screenName_;           // the chosen one's
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> allScreens_;           // over the rows that are for every screen
+    // The layout tiles (id, button).
     std::vector<std::pair<std::string, std::shared_ptr<UltraCanvas::UltraCanvasButton>>> layoutTiles_;
-    std::string layout_ = "bars";
-    void ShowChosenLayout();
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> edge_;
+    // Where the taskbar and the toolbar are, or "off": the places the
+    // chosen screen's layout has.
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> barEdge_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> toolbarEdge_;
+    // Handling > Taskbar.
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appOrder_;             // automatic / manual
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appOrderVertical_;     // last on top / on bottom
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appOrderHorizontal_;   // last on the right / the left
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> handlingStatus_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> theme_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> dropFiles_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> battery_;   // the percentage badge or the icon only

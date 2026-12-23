@@ -1,6 +1,9 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.32.0 - Desktop: with more than one screen a picture of them on top, and under it the
+//                  chosen screen's own layout, taskbar and toolbar, each at an edge or not shown;
+//                  Handling > Taskbar: the running applications' order - last used first or manual
 // Version: 0.31.3 - Desktop: the note for a copy that cannot switch desktops (the MSIX one) is
 //                  translated, its "At sign-in" heading with it
 // Version: 0.31.2 - Desktop > At sign-in: "UltraDesktop instead of Explorer" only where Windows
@@ -169,6 +172,8 @@ namespace {
     constexpr const char* kPageDesktop        = "desktop";
     constexpr const char* kPageInfoBar        = "desktop/info-bar";
     constexpr const char* kPageWidgets        = "desktop/widgets";
+    constexpr const char* kSectionHandling    = "handling";
+    constexpr const char* kPageHandlingTaskbar = "handling/taskbar";
     constexpr const char* kSectionLauncher    = "launcher";
     constexpr const char* kPageLauncherDisplay = "launcher/display";
     constexpr const char* kSectionFileDialogs = "file-dialogs";
@@ -218,6 +223,90 @@ namespace {
         }
         widest = std::min(widest, 320.0f * scale);
         for (const auto& caption : captions) caption->size.width = CSSLayout::Dimension::Px(static_cast<int>(std::ceil(widest)));
+    }
+
+    // The desktop's screens: how high their picture may be, and the frame
+    // of the button around each.
+    constexpr int kScreensHeight = 150;
+    constexpr int kScreenFrame = 5;
+    constexpr int kChosenBorder = 2;   // of it, the line in the accent colour
+    // The taskbar and toolbar rows' value beside the edges' names.
+    constexpr const char* kBarNotShown = "off";
+
+    // A picture that is a choice (a screen, a layout): the chosen one in a
+    // frame of the accent colour, which the pressed look alone hardly shows
+    // around a picture. Again after every theme change.
+    void ShowChosen(UltraCanvasUIElement& element) {
+        auto& button = static_cast<UltraCanvasButton&>(element);
+        const auto& roles = UltraCanvasTheme::Current().roles;
+        button.SetBorder(kChosenBorder, button.IsPressed() ? roles.accent : roles.line);
+    }
+
+    // One screen in the picture of the screens: a wallpaper, the bars the
+    // desktop has there, and the screen's number. Schematic, as the layouts'
+    // pictures: the bars are a little thicker than to scale, dark in either
+    // look, as they are on those.
+    std::string ScreenPicture(int width, int height, const UltraDesktop::ScreenBars& bars, int number) {
+        using Edge = UltraDesktop::TaskbarEdge;
+        const int thick = std::clamp(height / 13, 4, 10);
+        std::string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + std::to_string(width) + "\" height=\"" +
+                          std::to_string(height) + "\" viewBox=\"0 0 " + std::to_string(width) + " " +
+                          std::to_string(height) + "\"><defs><linearGradient id=\"w\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
+                          "<stop offset=\"0\" stop-color=\"#16324a\"/><stop offset=\"1\" stop-color=\"#2f8aa3\"/>"
+                          "</linearGradient></defs>";
+        const auto box = [&svg](int x, int y, int w, int h, const char* fill, int round) {
+            svg += "<rect x=\"" + std::to_string(x) + "\" y=\"" + std::to_string(y) + "\" width=\"" + std::to_string(w) +
+                   "\" height=\"" + std::to_string(h) + "\" rx=\"" + std::to_string(round) + "\" fill=\"" + fill + "\"/>";
+        };
+        // A bar with a few of its icons: big and close for the taskbar's
+        // applications, small ones at the far end for the toolbar.
+        const auto bar = [&](int x, int y, int w, int h, bool taskbar, int round) {
+            box(x, y, w, h, taskbar ? "#1b1c1f" : "#4b4d52", round);
+            const bool upright = h > w;
+            const int across = upright ? w : h;
+            const int along = upright ? h : w;
+            // The panel layout's bar is wide, its icons are not.
+            const int size = std::clamp(across - (taskbar ? 4 : 5), 2, thick);
+            const int step = size + 2;
+            for (int i = 0; i < 4 && (i + 1) * step + 4 < along; ++i) {
+                const int at = taskbar ? 3 + i * step : along - 3 - size - i * step;
+                const int side = (across - size) / 2;
+                box(upright ? x + side : x + at, upright ? y + at : y + side, size, size, "#e9ebee", 1);
+            }
+        };
+        box(0, 0, width, height, "url(#w)", 2);
+        int left = 0, top = 0, right = width, bottom = height;   // what the bars leave
+        const auto lay = [&](Edge edge, int size, bool taskbar) {
+            switch (edge) {
+                case Edge::Left:   bar(left, top, size, bottom - top, taskbar, 0); left += size; break;
+                case Edge::Right:  bar(right - size, top, size, bottom - top, taskbar, 0); right -= size; break;
+                case Edge::Top:    bar(left, top, right - left, size, taskbar, 0); top += size; break;
+                case Edge::Bottom: bar(left, bottom - size, right - left, size, taskbar, 0); bottom -= size; break;
+            }
+        };
+        if (bars.layout == "panel") {
+            if (!bars.Empty()) lay(bars.taskbarEdge == Edge::Right ? Edge::Right : Edge::Left, std::max(thick, width / 7), true);
+        } else if (bars.layout == "dock") {
+            if (bars.toolbar) lay(Edge::Top, thick, false);
+            if (bars.taskbar) {
+                const int dock = std::max(5 * thick, width / 3);
+                bar((width - dock) / 2, bottom - thick - 3, dock, thick, true, 2);
+                bottom -= thick + 3;
+            }
+        } else {
+            // The lying ones run the whole width, the upright ones between
+            // them; on the same edge the taskbar is the outer one.
+            for (const bool lying : {true, false}) {
+                if (bars.taskbar && UltraDesktop::IsVerticalEdge(bars.taskbarEdge) != lying) lay(bars.taskbarEdge, thick, true);
+                if (bars.toolbar && UltraDesktop::IsVerticalEdge(bars.toolbarEdge) != lying) lay(bars.toolbarEdge, thick, false);
+            }
+        }
+        const int size = std::max(10, height / 3);
+        svg += "<text x=\"" + std::to_string((left + right) / 2) + "\" y=\"" +
+               std::to_string((top + bottom) / 2 + size * 36 / 100) + "\" font-family=\"sans-serif\" font-weight=\"bold\" "
+               "font-size=\"" + std::to_string(size) + "\" fill=\"#ffffff\" text-anchor=\"middle\">" +
+               std::to_string(number) + "</text></svg>";
+        return svg;
     }
 
     // Segment order of every Global | Individual switch.
@@ -390,6 +479,8 @@ bool UOSSettingsWindow::Create() {
     AddTreeNode("settings", kPageDesktop, Tr("Desktop"));
     AddTreeNode(kPageDesktop, kPageInfoBar, Tr("Info bar"));
     AddTreeNode(kPageDesktop, kPageWidgets, Tr("Widgets"));
+    AddTreeNode("settings", kSectionHandling, Tr("Handling"));
+    AddTreeNode(kSectionHandling, kPageHandlingTaskbar, Tr("Taskbar"));
     AddTreeNode("settings", kSectionLauncher, Tr("Launcher"));
     AddTreeNode(kSectionLauncher, kPageLauncherDisplay, Tr("Display"));
     AddTreeNode("settings", kPageLanguage, Tr("Language"));
@@ -408,6 +499,7 @@ bool UOSSettingsWindow::Create() {
     BuildDesktopPage();
     BuildInfoBarPage();
     BuildWidgetsPage();
+    BuildHandlingPage();
     BuildLauncherPage();
     BuildLastFolderPage();
     BuildLanguagePage();
@@ -424,6 +516,7 @@ bool UOSSettingsWindow::Create() {
         if (pageId == kPageDesktop) RefreshDesktopPage();
         if (pageId == kPageInfoBar) RefreshInfoBarPage();
         if (pageId == kPageWidgets) RefreshWidgetsPage();
+        if (pageId == kPageHandlingTaskbar) RefreshHandlingPage();
         if (pageId == kPageLauncherDisplay) RefreshLauncherPage();
         if (pageId == kPageCertificates) RefreshCertificatesPage();
         if (pageId == kPageLook) RefreshLookPage();
@@ -432,9 +525,10 @@ bool UOSSettingsWindow::Create() {
         if (pageId == kPageRegistrations) RefreshNotificationsPage();
     };
     // Opens on the desktop's page - what the desktop's settings button is
-    // usually pressed for - with the Launcher and File dialogs sections open
-    // below it. Show() shows the window.
+    // usually pressed for - with the Handling, Launcher and File dialogs
+    // sections open below it. Show() shows the window.
     Finish(kPageDesktop, /*show=*/false);
+    if (TreeNode* section = tree->FindNode(kSectionHandling)) tree->ExpandNode(section);
     if (TreeNode* section = tree->FindNode(kSectionLauncher)) tree->ExpandNode(section);
     if (TreeNode* section = tree->FindNode(kSectionFileDialogs)) tree->ExpandNode(section);
     SelectPage(kPageDesktop);
@@ -536,6 +630,129 @@ void UOSSettingsWindow::SaveInfoBarPage() {
         return;
     }
     if (infoBarStatus_) infoBarStatus_->SetText(TrF("Saved to {0}", path));
+}
+
+// ===== HANDLING > TASKBAR =====
+
+void UOSSettingsWindow::BuildHandlingPage() {
+    auto page = std::make_shared<UltraCanvasContainer>("uos-page-handling");
+    page->layout.SetFlexColumn().SetFlexGap(0)
+                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
+    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
+                    .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    {
+        ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
+        cs.autoShowScrollbars = true;
+        cs.autoShowHorizontalScrollbar = false;
+        page->SetContainerStyle(cs);
+    }
+
+    auto title = MakeLabel("uos-hd-title", Tr("Taskbar"), TitleFontSize());
+    title->SetFontWeight(FontWeight::Bold);
+    page->AddChild(title);
+
+    auto body = std::make_shared<UltraCanvasContainer>("uos-hd-body");
+    body->layout.SetFlexColumn().SetFlexGap(8)
+                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    body->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    body->SetMargin(14, 0, 0, 0);
+
+    // caption | field, the captions in one column (FitCaptionColumn).
+    std::vector<std::shared_ptr<UltraCanvasLabel>> captions;
+    const auto addRow = [&](const std::string& id, const std::string& captionText,
+                            std::shared_ptr<UltraCanvasDropdown>& list,
+                            const std::vector<std::pair<std::string, std::string>>& items) {
+        auto row = std::make_shared<UltraCanvasContainer>(id + "-row");
+        row->layout.SetFlexRow().SetFlexGap(8)
+                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->size.height = CSSLayout::Dimension::Px(30);
+        auto label = MakeLabel(id + "-label", captionText);
+        captions.push_back(label);
+        row->AddChild(label);
+        list = std::make_shared<UltraCanvasDropdown>(id, 0, 0, 220, 28);
+        for (const auto& [text, value] : items) list->AddItem(text, value);
+        list->onSelectionChanged = [this](int, const DropdownItem&) {
+            if (!refreshing_) SaveHandlingPage();
+        };
+        list->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        list->size.width = CSSLayout::Dimension::Px(0);
+        row->AddChild(list);
+        body->AddChild(row);
+    };
+    const auto addHeading = [&body](const std::string& id, const std::string& text) {
+        auto heading = MakeLabel(id, text);
+        heading->SetFontWeight(FontWeight::Bold);
+        body->AddChild(heading);
+    };
+
+    addHeading("uos-hd-icons", Tr("App icons"));
+    addRow("uos-hd-order", Tr("App order"), appOrder_,
+           {{Tr("Automatic"), "automatic"}, {Tr("Manual"), "manual"}});
+    addHeading("uos-hd-placing", Tr("Placing rule"));
+    addRow("uos-hd-vertical", Tr("Vertical bar"), appOrderVertical_,
+           {{Tr("Last on top"), "top"}, {Tr("Last on bottom"), "bottom"}});
+    addRow("uos-hd-horizontal", Tr("Horizontal bar"), appOrderHorizontal_,
+           {{Tr("Last on the right"), "right"}, {Tr("Last on the left"), "left"}});
+    FitCaptionColumn(captions);
+    page->AddChild(body);
+
+    handlingStatus_ = MakeLabel("uos-hd-status", "", TextFontSize(), MutedTextColor());
+    handlingStatus_->SetMargin(10, 0, 0, 0);
+    page->AddChild(handlingStatus_);
+
+    auto spacer = std::make_shared<UltraCanvasContainer>("uos-hd-spacer");
+    spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    spacer->size.height = CSSLayout::Dimension::Px(24);
+    page->AddChild(spacer);
+    page->AddChild(MakeNotes("uos-hd-note", {
+            Tr("Automatic: the application you used last moves to the end of the bar chosen "
+               "here. The icons keep their places while the pointer is on them. Manual: an "
+               "icon stays where you drag it, and new applications join at the end.")}));
+
+    pages[kPageHandlingTaskbar] = page;
+    pageArea->AddChild(page);
+}
+
+void UOSSettingsWindow::RefreshHandlingPage() {
+    UltraDesktop::DesktopSettings settings;
+    std::string error;
+    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+    const bool read = settings.Load(path, &error);
+    refreshing_ = true;
+    const bool manual = settings.appOrder == "manual";
+    if (appOrder_) appOrder_->SetSelectedIndex(manual ? 1 : 0, false);
+    if (appOrderVertical_) {
+        appOrderVertical_->SetSelectedIndex(settings.appOrderVertical == "bottom" ? 1 : 0, false);
+        appOrderVertical_->SetDisabled(manual);
+    }
+    if (appOrderHorizontal_) {
+        appOrderHorizontal_->SetSelectedIndex(settings.appOrderHorizontal == "left" ? 1 : 0, false);
+        appOrderHorizontal_->SetDisabled(manual);
+    }
+    refreshing_ = false;
+    if (handlingStatus_) {
+        handlingStatus_->SetText(read ? TrF("Settings file: {0}", path)
+                                      : TrF("The settings file could not be read: {0}", error));
+    }
+}
+
+void UOSSettingsWindow::SaveHandlingPage() {
+    if (refreshing_ || !appOrder_ || !appOrderVertical_ || !appOrderHorizontal_) return;
+    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+    if (path.empty()) return;
+    // Read, change, write: only the order is this page's.
+    UltraDesktop::DesktopSettings settings;
+    std::string error;
+    settings.Load(path, &error);
+    settings.appOrder = appOrder_->GetSelectedIndex() == 1 ? "manual" : "automatic";
+    settings.appOrderVertical = appOrderVertical_->GetSelectedIndex() == 1 ? "bottom" : "top";
+    settings.appOrderHorizontal = appOrderHorizontal_->GetSelectedIndex() == 1 ? "left" : "right";
+    appOrderVertical_->SetDisabled(settings.appOrder == "manual");
+    appOrderHorizontal_->SetDisabled(settings.appOrder == "manual");
+    if (!handlingStatus_) return;
+    handlingStatus_->SetText(settings.Save(path, &error) ? TrF("Saved to {0}", path) : TrF("Not saved: {0}", error));
 }
 
 // ===== LAUNCHER > DISPLAY =====
@@ -1164,6 +1381,30 @@ void UOSSettingsWindow::BuildDesktopPage() {
         input->onFocusLost = [this]() { SaveDesktopPage(); };
     };
 
+    // Several screens: a picture of them, as they stand beside each other,
+    // each with its bars. The layout and the two rows below it are the chosen
+    // screen's own. Filled in RefreshScreens.
+    {
+        screensBox_ = std::make_shared<UltraCanvasContainer>("uos-dt-screens");
+        screensBox_->layout.SetFlexColumn().SetFlexGap(8)
+                           .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        screensBox_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        auto heading = MakeLabel("uos-dt-screens-label", Tr("Screens"));
+        heading->SetFontWeight(FontWeight::Bold);
+        screensBox_->AddChild(heading);
+        screensPicture_ = std::make_shared<UltraCanvasContainer>("uos-dt-screens-picture");
+        screensPicture_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        screensBox_->AddChild(screensPicture_);
+        screensBox_->AddChild(MakeText("uos-dt-screens-hint",
+                Tr("Click a screen: its layout, its taskbar and its toolbar are chosen below."),
+                kTextWidth, TextFontSize(), MutedTextColor()));
+        screenName_ = MakeLabel("uos-dt-screen-name", "");
+        screenName_->SetFontWeight(FontWeight::Bold);
+        screenName_->SetMargin(6, 0, 0, 0);
+        screensBox_->AddChild(screenName_);
+        body->AddChild(screensBox_);
+    }
+
     // The desktop's layouts, each with its picture; the chosen one stays
     // pressed. One click chooses and writes.
     {
@@ -1190,24 +1431,46 @@ void UOSSettingsWindow::BuildDesktopPage() {
             // A tile is a radio button: a click on the chosen one keeps it.
             tile->onToggle = [this, id](bool) {
                 if (refreshing_) return;
-                layout_ = id;
-                ShowChosenLayout();
-                SaveDesktopPage();
+                ChangeScreenBars([&id](UltraDesktop::ScreenBars& bars) { bars.ChooseLayout(id); });
             };
+            SettingsPageKit::FollowKitLook(tile, ShowChosen);
             layoutTiles_.emplace_back(id, tile);
             tiles->AddChild(tile);
         }
         body->AddChild(tiles);
     }
 
-    edge_ = std::make_shared<UltraCanvasDropdown>("uos-dt-edge", 0, 0, 200, 28);
-    edge_->AddItem(Tr("Left"), "left");
-    edge_->AddItem(Tr("Top"), "top");
-    edge_->AddItem(Tr("Bottom"), "bottom");
-    edge_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
+    // The two bars, each at an edge or not shown. The items are the places
+    // the layout has for it (ShowScreenBars).
+    barEdge_ = std::make_shared<UltraCanvasDropdown>("uos-dt-edge", 0, 0, 200, 28);
+    barEdge_->SetTooltip(Tr("The ULTRA OS button, the Applications button, the running and the pinned applications."));
+    barEdge_->onSelectionChanged = [this](int, const DropdownItem& item) {
+        if (refreshing_) return;
+        ChangeScreenBars([where = item.value](UltraDesktop::ScreenBars& bars) {
+            bars.taskbar = where != kBarNotShown;
+            // The panel layout has both bars in one.
+            if (bars.layout == "panel") bars.toolbar = bars.taskbar;
+            // The dock's place is fixed: the edge kept is the other layouts'.
+            if (bars.taskbar && bars.layout != "dock") UltraDesktop::ParseTaskbarEdge(where, bars.taskbarEdge);
+        });
     };
-    addRow("uos-dt-edge-row", Tr("Taskbar"), edge_);
+    addRow("uos-dt-edge-row", Tr("Taskbar"), barEdge_);
+
+    toolbarEdge_ = std::make_shared<UltraCanvasDropdown>("uos-dt-toolbar-edge", 0, 0, 200, 28);
+    toolbarEdge_->SetTooltip(Tr("The clock, the weather, the virtual desktops, the tools and the info icons."));
+    toolbarEdge_->onSelectionChanged = [this](int, const DropdownItem& item) {
+        if (refreshing_) return;
+        ChangeScreenBars([where = item.value](UltraDesktop::ScreenBars& bars) {
+            bars.toolbar = where != kBarNotShown;
+            if (bars.toolbar && bars.layout == "bars") UltraDesktop::ParseTaskbarEdge(where, bars.toolbarEdge);
+        });
+    };
+    addRow("uos-dt-toolbar-edge-row", Tr("Toolbar"), toolbarEdge_);
+
+    allScreens_ = MakeLabel("uos-dt-all-screens", Tr("All screens"));
+    allScreens_->SetFontWeight(FontWeight::Bold);
+    allScreens_->SetMargin(8, 0, 0, 0);
+    body->AddChild(allScreens_);
 
     theme_ = std::make_shared<UltraCanvasDropdown>("uos-dt-theme", 0, 0, 200, 28);
     // The look of every application, the desktop's bars included - the
@@ -1491,15 +1754,165 @@ void UOSSettingsWindow::BuildDesktopPage() {
     pageArea->AddChild(page);
 }
 
-void UOSSettingsWindow::ShowChosenLayout() {
+void UOSSettingsWindow::RefreshScreens(const UltraDesktop::DesktopSettings& settings) {
+    if (!screensPicture_) return;
+    // As the desktop does: its main screen is the primary monitor, and one
+    // that shows the same area (mirrored) has no bars of its own.
+    const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
+    std::vector<ScreenTile> found;
+    if (!screens.empty()) {
+        const auto primary = std::find_if(screens.begin(), screens.end(),
+                                          [](const DesktopScreenInfo& screen) { return screen.primary; });
+        const DesktopScreenInfo main = primary == screens.end() ? screens.front() : *primary;
+        found.push_back({"", main, nullptr});
+        for (const DesktopScreenInfo& area : screens) {
+            const bool inside = area.x >= main.x && area.y >= main.y && area.x + area.width <= main.x + main.width &&
+                                area.y + area.height <= main.y + main.height;
+            if (inside || area.width <= 0 || area.height <= 0) continue;
+            found.push_back({UltraDesktop::DesktopScreenKey(area.name, area.x, area.y, area.width, area.height), area,
+                             nullptr});
+        }
+    }
+    const bool same = std::equal(found.begin(), found.end(), screenTiles_.begin(), screenTiles_.end(),
+                                 [](const ScreenTile& a, const ScreenTile& b) { return a.key == b.key && a.area == b.area; });
+    if (!same || screenTiles_.empty()) {
+        for (const ScreenTile& tile : screenTiles_) {
+            if (tile.button) screensPicture_->RemoveChild(tile.button);
+        }
+        screenTiles_ = std::move(found);
+        if (screenTiles_.size() > 1) {
+            // All of them in one scale, where they stand, with a little air
+            // between two that touch.
+            int left = screenTiles_[0].area.x, top = screenTiles_[0].area.y;
+            int right = left + screenTiles_[0].area.width, bottom = top + screenTiles_[0].area.height;
+            for (const ScreenTile& tile : screenTiles_) {
+                left = std::min(left, tile.area.x);
+                top = std::min(top, tile.area.y);
+                right = std::max(right, tile.area.x + tile.area.width);
+                bottom = std::max(bottom, tile.area.y + tile.area.height);
+            }
+            const float scale = std::min(static_cast<float>(kTextWidth) / static_cast<float>(right - left),
+                                         static_cast<float>(kScreensHeight) / static_cast<float>(bottom - top));
+            screensPicture_->size.height =
+                    CSSLayout::Dimension::Px(std::ceil(static_cast<float>(bottom - top) * scale));
+            for (ScreenTile& tile : screenTiles_) {
+                const int x = static_cast<int>(std::lround(static_cast<float>(tile.area.x - left) * scale)) + 2;
+                const int y = static_cast<int>(std::lround(static_cast<float>(tile.area.y - top) * scale)) + 2;
+                const int width = std::max(24, static_cast<int>(static_cast<float>(tile.area.width) * scale) - 4);
+                const int height = std::max(24, static_cast<int>(static_cast<float>(tile.area.height) * scale) - 4);
+                tile.button = std::make_shared<UltraCanvasButton>(
+                        "uos-dt-screen-" + std::to_string(&tile - screenTiles_.data() + 1), x, y, width, height, "");
+                tile.button->layoutItem.SetPositionType(CSSLayout::PositionType::AbsoluteUI);
+                constexpr int kPadding = kScreenFrame - kChosenBorder;
+                tile.button->SetPadding(kPadding, kPadding, kPadding, kPadding);
+                tile.button->SetIconPosition(ButtonIconPosition::Center);
+                tile.button->SetIconSize(width - 2 * kScreenFrame, height - 2 * kScreenFrame);
+                tile.button->SetCanToggled(true);
+                // A radio button, as the layout tiles.
+                tile.button->onToggle = [this, key = tile.key](bool) {
+                    if (!refreshing_) ChooseScreen(key);
+                };
+                SettingsPageKit::FollowKitLook(tile.button, ShowChosen);
+                screensPicture_->AddChild(tile.button);
+            }
+        }
+        screensPicture_->InvalidateLayout();
+    }
+    if (std::none_of(screenTiles_.begin(), screenTiles_.end(),
+                     [this](const ScreenTile& tile) { return tile.key == screen_; })) {
+        screen_.clear();   // unplugged: back to the main one
+    }
+    const bool several = screenTiles_.size() > 1;
+    if (screensBox_) screensBox_->SetVisible(several);
+    if (allScreens_) allScreens_->SetVisible(several);
+}
+
+void UOSSettingsWindow::ShowScreenBars(const UltraDesktop::DesktopSettings& settings) {
     const bool was = refreshing_;
-    refreshing_ = true;   // SetPressed must not write the file
+    refreshing_ = true;   // showing what is chosen must not write the file
+    for (size_t i = 0; i < screenTiles_.size(); ++i) {
+        const ScreenTile& tile = screenTiles_[i];
+        // "Screen 2 - HDMI-1, 1280 × 1024"
+        std::string name = tile.key.empty() ? TrF("Screen {0} (main screen)", std::to_string(i + 1))
+                                            : TrF("Screen {0}", std::to_string(i + 1));
+        name += " - ";
+        if (!tile.area.name.empty()) name += tile.area.name + ", ";
+        name += std::to_string(tile.area.width) + " × " + std::to_string(tile.area.height);
+        if (tile.key == screen_ && screenName_) screenName_->SetText(name);
+        if (!tile.button) continue;
+        const std::string svg = ScreenPicture(tile.button->GetWidth() - 2 * kScreenFrame,
+                                              tile.button->GetHeight() - 2 * kScreenFrame, settings.BarsOn(tile.key),
+                                              static_cast<int>(i) + 1);
+        tile.button->SetIcon(UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size()));
+        tile.button->SetTooltip(name);
+        tile.button->SetPressed(tile.key == screen_);
+        ShowChosen(*tile.button);
+    }
+
+    const UltraDesktop::ScreenBars bars = settings.BarsOn(screen_);
+    // None is the chosen one on a screen that shows neither bar.
     for (const auto& [id, tile] : layoutTiles_) {
-        if (tile) tile->SetPressed(id == layout_);
+        if (!tile) continue;
+        tile->SetPressed(!bars.Empty() && id == bars.layout);
+        ShowChosen(*tile);
+    }
+    const auto fill = [](UltraCanvasDropdown& list, const std::vector<UltraDesktop::TaskbarEdge>& places, bool shown,
+                         UltraDesktop::TaskbarEdge edge) {
+        list.ClearItems();
+        int index = static_cast<int>(places.size());   // the last item: not shown
+        for (size_t i = 0; i < places.size(); ++i) {
+            const char* value = UltraDesktop::TaskbarEdgeName(places[i]);
+            switch (places[i]) {
+                case UltraDesktop::TaskbarEdge::Left:   list.AddItem(Tr("Left"), value); break;
+                case UltraDesktop::TaskbarEdge::Right:  list.AddItem(Tr("Right"), value); break;
+                case UltraDesktop::TaskbarEdge::Top:    list.AddItem(Tr("Top"), value); break;
+                case UltraDesktop::TaskbarEdge::Bottom: list.AddItem(Tr("Bottom"), value); break;
+            }
+            if (shown && (places[i] == edge || i == 0)) index = static_cast<int>(i);
+        }
+        list.AddItem(Tr("Not shown"), kBarNotShown);
+        list.SetSelectedIndex(index, false);
+    };
+    using Edge = UltraDesktop::TaskbarEdge;
+    if (barEdge_ && toolbarEdge_) {
+        if (bars.layout == "dock") {
+            fill(*barEdge_, {Edge::Bottom}, bars.taskbar, Edge::Bottom);
+            fill(*toolbarEdge_, {Edge::Top}, bars.toolbar, Edge::Top);
+        } else if (bars.layout == "panel") {
+            fill(*barEdge_, {Edge::Left, Edge::Right}, !bars.Empty(), bars.taskbarEdge);
+            fill(*toolbarEdge_, {Edge::Left, Edge::Right}, !bars.Empty(), bars.taskbarEdge);
+        } else {
+            const std::vector<Edge> edges = {Edge::Left, Edge::Right, Edge::Top, Edge::Bottom};
+            fill(*barEdge_, edges, bars.taskbar, bars.taskbarEdge);
+            fill(*toolbarEdge_, edges, bars.toolbar, bars.toolbarEdge);
+        }
+        // One panel holds both: it is where the taskbar row says.
+        toolbarEdge_->SetDisabled(bars.layout == "panel");
     }
     refreshing_ = was;
-    // The taskbar has an edge to choose only in the layout with bars.
-    if (edge_) edge_->SetDisabled(layout_ != "bars");
+}
+
+void UOSSettingsWindow::ChooseScreen(const std::string& screen) {
+    screen_ = screen;
+    UltraDesktop::DesktopSettings settings;
+    std::string error;
+    settings.Load(UltraDesktop::DesktopSettings::DefaultPath(), &error);
+    ShowScreenBars(settings);
+}
+
+void UOSSettingsWindow::ChangeScreenBars(const std::function<void(UltraDesktop::ScreenBars&)>& change) {
+    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
+    if (path.empty()) return;
+    // Read, change, write: only this screen's bars.
+    UltraDesktop::DesktopSettings settings;
+    std::string error;
+    settings.Load(path, &error);
+    UltraDesktop::ScreenBars bars = settings.BarsOn(screen_);
+    change(bars);
+    settings.SetBarsOn(bars);
+    const bool saved = settings.Save(path, &error);
+    ShowScreenBars(settings);
+    if (desktopStatus_) desktopStatus_->SetText(saved ? TrF("Saved to {0}", path) : TrF("Not saved: {0}", error));
 }
 
 void UOSSettingsWindow::RefreshDesktopPage() {
@@ -1509,13 +1922,8 @@ void UOSSettingsWindow::RefreshDesktopPage() {
     const bool read = settings.Load(path, &error);
 
     refreshing_ = true;
-    layout_ = settings.layout;
-    ShowChosenLayout();
-    if (edge_) {
-        edge_->SetSelectedIndex(settings.taskbarEdge == UltraDesktop::TaskbarEdge::Top ? 1
-                                : settings.taskbarEdge == UltraDesktop::TaskbarEdge::Bottom ? 2 : 0,
-                                false);
-    }
+    RefreshScreens(settings);
+    ShowScreenBars(settings);
     if (theme_) {
         const std::string look = AppearanceSettings::Load().look;
         theme_->SetSelectedIndex(look == "dark" ? 0 : look == "light" ? 1 : 2, false);
@@ -1616,13 +2024,7 @@ void UOSSettingsWindow::SaveDesktopPage() {
     UltraDesktop::DesktopSettings settings;
     std::string error;
     settings.Load(path, &error);
-    if (!layoutTiles_.empty() && UltraDesktop::DesktopSettings::IsLayout(layout_)) settings.layout = layout_;
-    if (edge_) {
-        const int index = edge_->GetSelectedIndex();
-        settings.taskbarEdge = index == 1 ? UltraDesktop::TaskbarEdge::Top
-                             : index == 2 ? UltraDesktop::TaskbarEdge::Bottom
-                                          : UltraDesktop::TaskbarEdge::Left;
-    }
+    // The screens' bars are written on their own (ChangeScreenBars).
     std::string appearanceError;   // Appearance.conf refused, said after the desktop's file
     if (theme_) {
         // Appearance.conf, not the desktop's file: every application's look.

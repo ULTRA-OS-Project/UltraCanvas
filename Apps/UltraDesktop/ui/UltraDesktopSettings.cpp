@@ -92,7 +92,7 @@ bool ParseTaskbarEdge(const std::string& text, TaskbarEdge& out) {
 std::string DesktopScreenKey(const std::string& name, int x, int y, int width, int height) {
     if (!name.empty()) return name;
     const auto place = [](int at) { return (at < 0 ? "" : "+") + std::to_string(at); };
-    return std::to_string(width) + "x" + std::to_string(height) + place(x) + place(y);
+    return std::to_string(width) + "x" + std::to_string(height) + place(x) + place(y);   // locale-ok: whole pixels
 }
 
 // The desktop's settings folder (UltraCanvasSettingsFolder.h): %APPDATA%\ultraos

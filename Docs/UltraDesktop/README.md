@@ -53,8 +53,8 @@ groups (`UltraDesktopWindow::BuildBarsLayout`, `BuildDockLayout`,
 
 ### Taskbar
 
-On the left by default; the settings move it to the top or bottom edge, and
-`--edge top` does so for one run. Three groups, joined by the S-curve wave
+On the left by default; the settings move it to any other edge, or take it
+off a screen, and `--edge top` moves it for one run. Three groups, joined by the S-curve wave
 separators. The two waves mirror each other, so the dark band of running
 applications narrows the same way at both ends, and each wave starts 4 px
 from the icon next to it - as the right bar's wave does below the
@@ -132,11 +132,11 @@ The taskbar's edge and the right bar are reserved with the window manager
 (`ReserveScreenEdges` in the module), so maximised and tiled application
 windows stop short of the bars instead of covering them.
 
-With several monitors the desktop window - the bars and the wallpaper -
-covers the **primary** monitor (the one the session marks, else the one at
-the origin), and every other monitor gets a wallpaper window of its own; a
-monitor plugged in later is covered within seconds, and when the primary
-moves (`xrandr --output <name> --primary`, the display settings) the desktop
+With several monitors the desktop window covers the **primary** monitor (the
+one the session marks, else the one at the origin), and every other monitor
+gets a window of its own with the wallpaper and, where the settings say so,
+[bars of its own](#bars-on-every-screen); a monitor plugged in later is
+covered within seconds, and when the primary moves (`xrandr --output <name> --primary`, the display settings) the desktop
 follows within seconds - its window is made anew on the new primary, the
 bars with it, and the old one closes. On X11 an
 edge is reserved only where the primary lies on that edge of the whole
@@ -144,8 +144,59 @@ screen: with the primary on the left of a second monitor the taskbar on its
 left edge is reserved, the right bar between the two is not (a strut is
 measured from the screen's edge, and one across the other monitor would push
 its windows aside), so a maximised window on the primary may cover the right
-bar there - put the taskbar on the top or bottom edge in that layout, or make
-the right-hand monitor the primary.
+bar there - put the toolbar on the left, the top or the bottom edge in that
+arrangement, or make the right-hand monitor the primary. The same goes for a
+bar on another screen's inner edge. On Windows every edge can be reserved.
+
+### Bars on every screen
+
+Each screen (monitor) has its own choice of layout, whether the taskbar and
+the toolbar show there, and on which edge each lies (`ScreenBars` in
+`UltraDesktopSettings.h`). The primary monitor's is in the settings' own
+fields - `layout`, `taskbarEdge`, `taskbarShown`, `toolbarEdge`,
+`toolbarShown` - and every other screen's in `screens`, by the monitor's
+name (`HDMI-1`, `DISPLAY2`), so the choice follows a monitor that is moved or
+plugged in again. A screen `screens` does not name shows the wallpaper alone.
+
+- The **taskbar** is the ULTRA OS settings, the Applications button, the
+  running applications and the pins; the **toolbar** the clock, the weather,
+  the organiser and the info panel (the *right bar* of this page: the right
+  edge is its default). In the `bars` layout each goes on any of the four
+  edges: a lying toolbar is the strip of the `dock` layout; lying bars run
+  the screen's whole width, upright ones between them; on the same edge the
+  taskbar is the outer one. In `dock` the edges are fixed and either bar can
+  be left out - without the dock the strip has the Applications button. The
+  `panel` is on the left, or on the right with `taskbarEdge` `right`.
+- Every screen's bars show the same: all running applications, the same
+  badges, tray icons and device states. A click acts on its own screen - the
+  panels, the window pictures, the menus and the boards open there.
+- The desktop icons and the sticky notes are the primary monitor's; files
+  dropped on another screen's wallpaper join them. Notifications show on the
+  primary monitor, Alt+Tab, the Super key and Super+V open there.
+- **Desktop layout** and **Taskbar position** on the right-click menus of a
+  bar or the wallpaper change the screen they were opened on.
+- Beside Explorer (Windows) a screen without bars keeps Explorer's desktop;
+  one that is given bars is covered by UltraDesktop.
+
+In the code a screen is a `DeskScreen` (its window, bars and the elements on
+them); `at_` is the one being built, refreshed or clicked, `ForEachScreen`
+does one thing on all of them.
+
+### The order of the running applications
+
+`appOrder` - UOS-Settings, *Handling > Taskbar > App order*:
+
+- `automatic` (the default): by last use. The application used last is on
+  top of an upright bar (`appOrderVertical`: `top`, or `bottom`) and on the
+  right of a lying one (`appOrderHorizontal`: `right`, or `left`); the one
+  used before it is next to it, and so on. The dock follows the horizontal
+  rule, the panel the vertical one. The buttons keep their places while the
+  pointer is on them or a window picture is open, and for 0.8 seconds after,
+  so nothing moves away under a click. A bar with more buttons than fit
+  scrolls to the end the last used one is at.
+- `manual`: new applications join at the end and a button is dragged where
+  it should be. The order is one for all screens. Switching to `manual`
+  keeps the order shown at that moment.
 
 ### Right bar
 
@@ -641,7 +692,7 @@ UOS-Settings is followed within a second.
   after asking, for one that does not close. The desktop's own windows (the
   Task Manager itself, its dialogs, the Sticker board) are not listed - the machine — CPU load and temperature, memory, storage, the
   interfaces — on the framework's hardware panel on the second.
-- **Settings**: the desktop's settings - the taskbar's edge, the theme, the wallpaper,
+- **Settings**: the desktop's settings - each screen's bars, the theme, the wallpaper,
   the RAM disc path, the file manager program, the number of virtual
   desktops - are the *Desktop* page of UOS-Settings. They live in the
   desktop's settings file; the desktop checks it once a second and rebuilds
@@ -726,8 +777,8 @@ notification server runs: UltraMessage serves `org.freedesktop.Notifications`
 itself (the desktop usually hosts the UltraMessage broker, being the first
 program of the session), so every application's notification - Telegram,
 the browser, a download, UltraMail's new mail - arrives on the UltraMessage
-bus. The desktop draws each one as a toast in the top-right corner, beside the
-right bar and below the taskbar when that runs along the top: the
+bus. The desktop draws each one as a toast in the primary monitor's top-right
+corner, clear of the bars there: the
 application's icon and name, the summary, the body, the notification's own
 buttons and a close button, newest on top, four at most.
 
@@ -768,11 +819,12 @@ and panels are the ones described above - only where they sit differs.
 
 In `dock` and `panel` the clock is a box with the time over the date: the
 `digital*` styles as they are, the `analog*` ones as their digital
-counterparts (the face needs the right bar's box). **Taskbar position** and
-`taskbarEdge` apply to `bars` only; the setting is kept for the return.
-`ReserveBarEdges` reserves the strip and the dock's band (top 52, bottom 88),
-or the panel's 264 px on the left, so maximised windows stop short of them,
-and `PlaceNotifications` keeps the toasts clear of the same edges.
+counterparts (the face needs an upright bar's box). **Taskbar position** is
+there in `bars` only; `dock` keeps `taskbarEdge` for the return, and `panel`
+reads *right* from it. `RoomOfBars` says how much room each layout's bars
+take - the strip and the dock's band (top 52, bottom 88), the panel's 264 px -
+which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
+`PlaceNotifications` keeps the toasts clear of.
 
 The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
 `layout-dock.svg` and `layout-panel.svg`, named by
@@ -815,7 +867,15 @@ earlier versions kept under `~/.config` is moved on the first start):
 ```json
 {
   "taskbarEdge": "left",
+  "taskbarShown": true,
+  "toolbarEdge": "right",
+  "toolbarShown": true,
   "layout": "bars",
+  "screens": [ { "screen": "HDMI-1", "layout": "bars", "taskbar": true, "taskbarEdge": "bottom",
+                 "toolbar": false, "toolbarEdge": "right" } ],
+  "appOrder": "automatic",
+  "appOrderVertical": "top",
+  "appOrderHorizontal": "right",
   "wallpaper": "",
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
@@ -1101,7 +1161,7 @@ same.
 | Applications window | the Start menu's programs, named as the Start menu names them, and the Microsoft Store apps (Calculator, Photos, Settings …) with their tile icons; instead of Explorer (Windows 11) the Win key opens it |
 | Virtual desktops | the organiser shows at least the settings' count of Windows' desktops and switches between them while Explorer runs; a button for a desktop Task View lacks adds it (Explorer's Ctrl+Win+D), removing one is done in Task View, and *Move to* moves only UltraDesktop's own windows |
 | Super+V | taken by Windows' own clipboard history while Explorer runs, so the clipboard panel opens from its bar button instead; free instead of Explorer |
-| Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper (the bars stay on the main monitor) |
+| Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper; either way UltraDesktop's bars on the monitors that are given some |
 | RAM disc | UltraFiler's RAM disc - an ImDisk drive, or a folder in `%TEMP%` without ImDisk, which UltraFiler's dialog says |
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |

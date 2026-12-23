@@ -55,7 +55,8 @@ button of the taskbar) and choose **Close UltraDesktop**.
 
 Start `UltraDesktop` from a terminal, or add it to your session's autostart.
 On ULTRA OS the session starts it for you. To try the taskbar along another
-edge for one run, start it with `UltraDesktop --edge top` or `--edge bottom`.
+edge for one run, start it with `UltraDesktop --edge top`, `--edge bottom` or
+`--edge right`.
 
 ## 3. The screen at a glance
 
@@ -78,13 +79,15 @@ edge for one run, start it with `UltraDesktop --edge top` or `--edge bottom`.
  taskbar                                                               right bar
 ```
 
-**The taskbar** (left by default; top or bottom in the settings) has three
+**The taskbar** (left by default; any other edge in the settings) has three
 groups:
 
 1. **ULTRA OS settings** (⚙) opens UOS-Settings on its *Desktop* page, and
    **Applications** (⋮⋮) opens the list of installed programs.
 2. **Your open windows** on the current desktop, one button each.
-   UltraFiler's windows are not here: they are on its pinned button.
+   The program you used last is on top - on the right when the taskbar
+   lies along the top or bottom (section 4.2). UltraFiler's windows are not
+   here: they are on its pinned button.
 3. **Pinned**: the **RAM disc** (on Linux, `/dev/shm`; on Windows only if you
    set a folder), **UltraFiler**, and the programs you pin yourself (section
    4.1). The UltraFiler button stands for its open windows: a click starts
@@ -94,7 +97,8 @@ groups:
    are several. Right-click it for **New window**, the open windows,
    **Minimize all** and **Close**.
 
-**The right bar** has the clock at the top with the weather under it, then
+**The right bar** - the **toolbar** in the settings, which also move it to
+another edge - has the clock at the top with the weather under it, then
 the virtual desktops and the tools, and the info panel at the bottom. The
 tools sort themselves: the ones you use most move to the top (section 5,
 *Tool order*).
@@ -112,6 +116,13 @@ with. There are two more, with the same buttons in other places:
   words - each running application as a row with its window's title, and
   Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their
   state, and one row with the download and upload speed.
+
+**With more than one screen**, each has its own layout, and its own choice of
+whether the taskbar and the toolbar show there and on which edge. At first
+only the main screen has bars. Choose them in the settings (section 5), or
+right-click the other screen's wallpaper and pick a **Desktop layout**. Every
+screen's bars show all your open windows; what you click opens on the screen
+you clicked.
 
 Choose one under **Layout** in the settings (section 5), or right-click the
 wallpaper or a bar and open **Desktop layout**. The rest of this manual
@@ -164,6 +175,12 @@ any other desktop's application menu shows.
 The middle group of the taskbar has a button for each open window on the
 current desktop, with the program's icon. The active window's button is
 highlighted.
+
+The buttons sort themselves: the program you used last moves to the top, or
+to the right when the bar lies along the top or bottom. They stay where they
+are while the pointer is on them. UOS-Settings > **Handling** > **Taskbar**
+puts the last one at the other end instead, or sets **App order** to
+**Manual**: then the buttons stay where you drag them.
 
 - **Click** a button to bring its window to the front; click the active
   window's button to minimise it.
@@ -410,8 +427,9 @@ Right-click the **wallpaper** for the desktop's menu:
   pictures - follow it.
 - **Desktop layout**: **Taskbar and right bar**, **Top strip and dock** or
   **One panel with labels** (section 3).
-- **Taskbar position**: on the left, at the top or at the bottom (with the
-  taskbar and right bar layout).
+- **Taskbar position**: on the left, at the top, at the bottom or on the
+  right (with the taskbar and right bar layout). With several screens, this
+  and the layout are the choice of the screen you right-clicked.
 - **Drop files**: where files you drag onto the wallpaper go.
   - **Drop on sticker board** (the default): they join the Sticker board's
     **Unsorted** category, which is added when the board has none, and the
@@ -551,8 +569,11 @@ settings**.
 
 | Setting | What it does |
 |---|---|
+| **Screens** | With more than one screen: a picture of them all, each with its bars. Click one, and **Layout**, **Taskbar** and **Toolbar** below are that screen's own. |
 | **Layout** | Three pictures: **Taskbar and right bar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
-| **Taskbar** | **Left**, **Top** or **Bottom** edge. Greyed out in the two layouts without a taskbar. |
+| **Taskbar** | The **Left**, **Right**, **Top** or **Bottom** edge, or **Not shown**. The dock is always at the bottom, the panel on the left or the right. |
+| **Toolbar** | The same for the bar with the clock, the desktops, the tools and the info icons. The strip above the dock is always at the top; the panel is one with the taskbar. |
+| **Handling > Taskbar** (a page of its own) | **App order**: **Automatic**, the program used last first, or **Manual**, the order you drag the buttons into. **Placing rule**: whether the last one is on top or at the bottom of a vertical bar, and on the right or the left of a horizontal one. |
 | **Theme** | **Dark** or **Light** bars. |
 | **Traffic graph** | **Last 15 minutes**, **30 minutes**, **60 minutes** or **2 hours**: what the graph of the traffic panel shows (section 4.10). The same choice as on the panel. |
 | **Traffic icons** | **Blue and orange while data moves** (the Download icon blue, the Upload icon orange, in the bar's own colour when idle) or **Yellow dot while data moves**. |
@@ -592,7 +613,8 @@ UltraDesktop beside Explorer (section 6.3 says why).
 | Win key alone | Start menu | Start menu | UltraDesktop's Applications |
 | Win+V | Windows' clipboard | Windows' clipboard | UltraDesktop's clipboard |
 | Tray icons | Explorer's taskbar | Explorer's taskbar | UltraDesktop's info panel |
-| Other monitors | Explorer's desktop | Explorer's desktop | UltraDesktop's wallpaper (the bars stay on the main monitor) |
+| Other monitors | Explorer's desktop | Explorer's desktop | UltraDesktop's wallpaper |
+| Bars on other monitors | - | the ones you choose in the settings | the ones you choose in the settings |
 | Sign out, restart, shut down | Start menu | Start menu | UltraDesktop's ⚙ menu |
 
 **If you are not sure, choose beside Explorer.** Everything in Windows keeps
@@ -742,7 +764,7 @@ at sign-in.
 | Pinned program | click / right-click | start it / open, unpin |
 | UltraFiler button | click / right-click | start it, or bring up or minimise its window (several: the list of them) / new window, its windows, minimise all, close |
 | Applications tile | click / right-click | start it / pin or unpin |
-| Taskbar window button | click / right-click / drag / wheel | activate or minimise / window menu / reorder / scroll the row |
+| Taskbar window button | click / right-click / drag / wheel | activate or minimise / window menu / reorder (with **App order** on **Manual**) / scroll the row |
 | ⚙ button | click / right-click | UOS-Settings / desktop menu (switching, sign out …) |
 | Clipboard button | click / right-click | the panel / pause, open UltraClipboard, clear |
 | UltraToDo button | click | opens UltraToDo, the task list |
@@ -816,17 +838,19 @@ on a session. UltraDesktop hosts the icons when no other desktop's tray
 them.
 
 **My other monitor shows Explorer's desktop, or the wallpaper is missing
-there.** Beside Explorer, the other monitors show Explorer's desktop. Instead
+there.** Beside Explorer, the other monitors show Explorer's desktop, unless
+you give them bars (section 5). Instead
 of Explorer, and on Linux, UltraDesktop covers them with its wallpaper; a
 monitor whose wallpaper was closed is covered again within a few seconds.
 
-**The bars are on the wrong monitor.** The bars sit on the primary monitor:
-on Linux `xrandr --output <name> --primary` chooses it (your desktop's
+**The bars are on the wrong monitor.** UOS-Settings > **Desktop** has a
+picture of your screens: click one and choose which bars it shows (section
+5). At first only the primary monitor has bars: on Linux `xrandr --output <name> --primary` chooses it (your desktop's
 display settings do the same), and UltraDesktop moves there within a few
 seconds. With the primary on the left of another monitor,
 maximised windows may cover the right bar, which lies between the two
-monitors: put the taskbar on the top or bottom edge, or make the right-hand
-monitor the primary.
+monitors: put the toolbar on another edge, or make the right-hand monitor
+the primary. The same goes for any bar between two monitors on Linux.
 
 **I can't find the tray icons.** Beside Explorer they are in Explorer's
 taskbar; move the pointer to the bottom edge. Instead of Explorer they are
@@ -849,7 +873,7 @@ from a system one.
 
 ```
 UltraDesktop                       open the desktop
-UltraDesktop --edge left|top|bottom  the taskbar on that edge, for this run only
+UltraDesktop --edge left|top|bottom|right  the taskbar on that edge, for this run only
 UltraDesktop --settings <file>     use another settings file
 UltraDesktop --windows             print the open windows and exit
 UltraDesktop --apps                print the installed applications and exit

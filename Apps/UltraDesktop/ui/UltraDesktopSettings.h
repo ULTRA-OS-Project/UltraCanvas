@@ -91,6 +91,11 @@ struct ScreenBars {
 
     // Nothing but the wallpaper on this screen.
     bool Empty() const { return !taskbar && !toolbar; }
+    // Choosing a layout for a screen without bars is asking for its bars.
+    void ChooseLayout(const std::string& chosen) {
+        if (Empty()) taskbar = toolbar = true;
+        layout = chosen;
+    }
     bool operator==(const ScreenBars& o) const {
         return screen == o.screen && layout == o.layout && taskbar == o.taskbar && taskbarEdge == o.taskbarEdge &&
                toolbar == o.toolbar && toolbarEdge == o.toolbarEdge;

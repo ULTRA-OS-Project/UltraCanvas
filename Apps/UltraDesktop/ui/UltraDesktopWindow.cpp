@@ -2916,11 +2916,7 @@ std::vector<MenuItemData> UltraDesktopWindow::LayoutItems() {
 
 void UltraDesktopWindow::SetLayout(const std::string& screen, const std::string& layout) {
     if (!DesktopSettings::IsLayout(layout)) return;
-    ChangeBars(screen, [&layout](ScreenBars& bars) {
-        // On a screen without bars, choosing a layout is asking for its bars.
-        if (bars.Empty()) bars.taskbar = bars.toolbar = true;
-        bars.layout = layout;
-    });
+    ChangeBars(screen, [&layout](ScreenBars& bars) { bars.ChooseLayout(layout); });
 }
 
 std::vector<MenuItemData> UltraDesktopWindow::ThemeItems() {

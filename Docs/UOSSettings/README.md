@@ -25,8 +25,10 @@ UOS-Settings opens on this page.
 
 | Field | What it does |
 |---|---|
+| **Screens** | With more than one monitor, a picture of them all on top of the page, where they stand beside each other and to scale, each with its bars and its number. A click chooses one; *Layout*, *Taskbar* and *Toolbar* below are that screen's own (the main screen's `layout`, `taskbarEdge`, `taskbarShown`, `toolbarEdge` and `toolbarShown`, any other's entry in `screens`, by the monitor's name). The rows under *All screens* are for all of them. |
 | **Layout** | The desktop's layout, as three pictures above the other fields: *Taskbar and right bar* (the default), *Top strip and dock*, *One panel with labels*. The one in use is pressed; a click chooses another and writes it (`layout`: `bars`, `dock`, `panel`). The ids, names and pictures (`media/images/desktop/layout-*.svg`) come from the `Layouts` table in `UltraDesktopSettings.cpp`; see [the layouts](../UltraDesktop/README.md#the-other-layouts). |
-| **Taskbar** | The screen edge the taskbar sits on: Left, Top or Bottom. Disabled unless the layout is *Taskbar and right bar*. |
+| **Taskbar** | The screen edge the taskbar sits on - Left, Right, Top or Bottom - or *Not shown*. Only the places the layout has are offered: the dock is at the bottom, the panel on the left or the right. |
+| **Toolbar** | The same for the bar with the clock, the weather, the virtual desktops, the tools and the info icons. In *One panel with labels* it is part of the panel and follows the row above. |
 | **Theme** | The look of every application, the desktop's bars included: Dark, Light or As the system. The same setting as *Appearance > Look* (`look` in Appearance.conf). |
 | **Traffic graph** | The time the graph of the desktop's traffic panel covers (a click on the info bar's download or upload icon): the last 15, 30 or 60 minutes or 2 hours (`trafficMinutes`). The same choice as on the panel itself; an open panel follows it at once. |
 | **Traffic icons** | How the desktop's download and upload icons show that data moves: *Blue and orange while data moves* (the default - the icon itself in its direction's colour, the bar's own colour when idle) or *Yellow dot while data moves* (`trafficIconColors`). A running desktop follows the change at once. |
@@ -76,6 +78,20 @@ icon* for the icon under the pointer.
 
 `UOS-Settings --page <page>` opens the window on a page - `desktop/info-bar`
 here - and a running UOS-Settings shows the page when it is started so.
+
+### Handling > Taskbar
+
+**App icons**: the order of the running applications on the desktop's
+taskbar.
+
+- **App order** (`appOrder`): *Automatic* (the default) - the application
+  used last comes first - or *Manual* - the order the icons are dragged into.
+- **Placing rule**, for *Automatic*: where the one used last goes. **Vertical
+  bar** (`appOrderVertical`): *Last on top* (the default) or *Last on
+  bottom*. **Horizontal bar** (`appOrderHorizontal`): *Last on the right*
+  (the default) or *Last on the left*.
+
+`UOS-Settings --page handling/taskbar` opens it.
 
 ### Desktop > Widgets
 
