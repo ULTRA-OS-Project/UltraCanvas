@@ -79,6 +79,7 @@ namespace {
             config_.resizable = true;
             config_.deleteOnClose = true;
             StyleDialog(*this, config_);
+            SetPadding(0);
             auto text = CodeArea("acs-reference");
             text->SetReadOnly(true);
             text->SetWordWrap(true);
@@ -95,8 +96,12 @@ ArtCreatorScriptWindow::ArtCreatorScriptWindow() : UltraCanvasWindow() {
     config_.resizable = true;
     config_.deleteOnClose = true;
     StyleDialog(*this, config_);
+    // The script and its output from edge to edge; only the buttons keep a margin.
+    SetPadding(0);
+    layout.SetFlexGap(0);
 
-    auto bar = std::make_shared<UltraCanvasContainer>("acs-bar", 0, 0, 0, 30);
+    auto bar = std::make_shared<UltraCanvasContainer>("acs-bar", 0, 0, 0, 48);
+    bar->SetPadding(9, 10);
     bar->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     bar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     const auto button = [&bar](const std::string& id, const std::string& text, std::function<void()> act) {
