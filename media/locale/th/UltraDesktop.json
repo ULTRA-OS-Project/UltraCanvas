@@ -11,11 +11,7 @@
   "1 application added": {
     "other": "เพิ่มแอปพลิเคชัน {n} รายการแล้ว"
   },
-  "15 min": "15 นาที",
-  "2 hours": "2 ชั่วโมง",
-  "30 min": "30 นาที",
   "3D printing": "การพิมพ์ 3D",
-  "60 min": "60 นาที",
   "A Microsoft Store application cannot be started as administrator.": "ไม่สามารถเริ่มแอปพลิเคชัน Microsoft Store ในฐานะผู้ดูแลระบบได้",
   "A program is recording from a microphone now.": "ขณะนี้มีโปรแกรมกำลังบันทึกเสียงจากไมโครโฟน",
   "A program is using a camera now.": "ขณะนี้มีโปรแกรมกำลังใช้กล้อง",
@@ -149,9 +145,6 @@
   "Display settings...": "การตั้งค่าจอภาพ...",
   "Display style": "รูปแบบการแสดงผล",
   "Does {0} show this code?": "{0} แสดงรหัสนี้หรือไม่",
-  "Download - the traffic coming in": "ดาวน์โหลด - ข้อมูลขาเข้า",
-  "Download: {0}": "ดาวน์โหลด: {0}",
-  "Download: {0}/s": "ดาวน์โหลด: {0}/วินาที",
   "Drag to change the card's size; a double click gives it its standard size": "ลากเพื่อเปลี่ยนขนาดการ์ด ดับเบิลคลิกเพื่อกลับเป็นขนาดมาตรฐาน",
   "Drag to move": "ลากเพื่อย้าย",
   "Drawing": "วาดภาพเวกเตอร์",
@@ -207,7 +200,6 @@
   "Heavy snow": "หิมะตกหนัก",
   "Hide the Sticker board (the pinboard icon shows it again)": "ซ่อนบอร์ดสติกเกอร์ (ไอคอนกระดานปักหมุดจะแสดงอีกครั้ง)",
   "Hide the widget board (the widgets button shows it again)": "ซ่อนบอร์ดวิดเจ็ต (ปุ่มวิดเจ็ตจะแสดงอีกครั้ง)",
-  "Highest in this time: {0}": "สูงสุดในช่วงนี้: {0}",
   "Home automation": "ระบบบ้านอัตโนมัติ",
   "Humidity {0}": "ความชื้น {0}",
   "Info bar": "แถบข้อมูล",
@@ -279,8 +271,6 @@
   "Mute": "ปิดเสียง",
   "Muted": "ปิดเสียงอยู่",
   "My devices": "อุปกรณ์ของฉัน",
-  "Network monitor...": "ตัวตรวจสอบเครือข่าย...",
-  "Network traffic": "การรับส่งข้อมูลเครือข่าย",
   "Network: ↓ {0}/s   ↑ {1}/s": "เครือข่าย: ↓ {0}/วินาที   ↑ {1}/วินาที",
   "New category": "หมวดหมู่ใหม่",
   "New note": "บันทึกย่อใหม่",
@@ -308,7 +298,6 @@
   "No price for this symbol": "ไม่มีราคาสำหรับสัญลักษณ์นี้",
   "No program is recording.": "ไม่มีโปรแกรมใดกำลังบันทึก",
   "No program is using a camera.": "ไม่มีโปรแกรมใดกำลังใช้กล้อง",
-  "No reading yet": "ยังไม่มีค่าที่วัดได้",
   "No separate keyboard was recognised. A laptop's built-in keyboard, and a wireless receiver that does not name itself a keyboard, are not listed.": "ไม่พบแป้นพิมพ์แยกต่างหาก แป้นพิมพ์ในตัวของแล็ปท็อปและตัวรับสัญญาณไร้สายที่ไม่ได้ระบุว่าตนเป็นแป้นพิมพ์จะไม่แสดงในรายการ",
   "No shares chosen yet: Symbols sets them.": "ยังไม่ได้เลือกหุ้น: “สัญลักษณ์” ใช้กำหนดหุ้น",
   "No sound server": "ไม่มีเซิร์ฟเวอร์เสียง",
@@ -580,9 +569,6 @@
   "Unpin from taskbar": "เลิกปักหมุดจากแถบงาน",
   "UOS-Settings, the ULTRA OS settings application, could not be started. It holds the desktop's settings too: install it beside UltraDesktop or on the PATH.": "ไม่สามารถเริ่ม UOS-Settings ซึ่งเป็นแอปพลิเคชันการตั้งค่าของ ULTRA OS ได้ แอปพลิเคชันนี้เก็บการตั้งค่าของเดสก์ท็อปด้วย: ติดตั้งไว้ข้าง UltraDesktop หรือใน PATH",
   "up to {0} x {1}": "สูงสุด {0} x {1}",
-  "Upload - the traffic going out": "อัปโหลด - ข้อมูลขาออก",
-  "Upload: {0}": "อัปโหลด: {0}",
-  "Upload: {0}/s": "อัปโหลด: {0}/วินาที",
   "US air quality index": "ดัชนีคุณภาพอากาศสหรัฐฯ",
   "USB": "USB",
   "USB - the devices attached": "USB - อุปกรณ์ที่ต่ออยู่",
@@ -649,7 +635,6 @@
   "{0} asks to pair with this computer. Pair?": "{0} ขอจับคู่กับคอมพิวเตอร์เครื่องนี้ จับคู่หรือไม่",
   "{0} can be pulled out now.": "ถอด {0} ออกได้แล้ว",
   "{0} grains/m³": "{0} ละออง/ม³",
-  "{0} in the last {1}": "{0} ใน {1} ที่ผ่านมา",
   "{0} items": "{0} รายการ",
   "{0} of {1} applications": "{0} จาก {1} แอปพลิเคชัน",
   "{0} processor threads": "{0} เธรดโปรเซสเซอร์",
@@ -657,12 +642,10 @@
   "{0} · {1}": "{0} · {1}",
   "{0}% - above the normal range": "{0}% - สูงกว่าช่วงปกติ",
   "{0}% signal": "สัญญาณ {0}%",
-  "{0}/s": "{0}/วินาที",
   "{n} device attached": {
     "other": "ต่ออยู่ {n} อุปกรณ์"
   },
   "{n} drive": {
     "other": "{n} ไดรฟ์"
-  },
-  "↓ {0}/s   ↑ {1}/s": "↓ {0}/วินาที   ↑ {1}/วินาที"
+  }
 }

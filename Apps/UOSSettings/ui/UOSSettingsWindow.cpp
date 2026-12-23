@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.34.0 - Desktop: "Traffic graph" and "Traffic icons" removed, as the desktop's upload and
+//                  download icons are
 // Version: 0.33.0 - Handling > Taskbar: Apps shown - all on every taskbar, or on each its screen's
 //                  (appsShown_); the texts call the bar with the clock the toolbar, as the pages do
 // Version: 0.32.0 - Desktop: with more than one screen a picture of them on top, and under it the
@@ -72,7 +74,6 @@
 
 #include "UltraCanvasCheckbox.h"
 #include "UltraDesktopSettings.h"   // Apps/UltraDesktop: the desktop's settings file
-#include "UltraDesktopTraffic.h"    // the spans of the traffic panel's graph
 #include "UltraDesktopBatteryWatch.h"   // the battery warnings' levels
 #include "UltraDesktopIdleWatch.h"      // the times offered for dimming and suspending
 #include "UltraCanvasSystemPower.h"     // whether something else dims and suspends here
@@ -1549,27 +1550,6 @@ void UOSSettingsWindow::BuildDesktopPage() {
     addIdle(idleSuspendBattery_, "uos-dt-idle-suspend-battery", Tr("Suspend on battery after"));
     addIdle(idleSuspendMains_, "uos-dt-idle-suspend-mains", Tr("Suspend on mains power after"));
 
-    // The time the traffic panel's graph covers (a click on the info bar's
-    // download or upload icon); the panel has the same choice.
-    traffic_ = std::make_shared<UltraCanvasDropdown>("uos-dt-traffic", 0, 0, 220, 28);
-    traffic_->AddItem(Tr("Last 15 minutes"), "15");
-    traffic_->AddItem(Tr("Last 30 minutes"), "30");
-    traffic_->AddItem(Tr("Last 60 minutes"), "60");
-    traffic_->AddItem(Tr("Last 2 hours"), "120");
-    traffic_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-traffic-row", Tr("Traffic graph"), traffic_);
-
-    // The download and upload icons while data moves.
-    trafficIcons_ = std::make_shared<UltraCanvasDropdown>("uos-dt-traffic-icons", 0, 0, 220, 28);
-    trafficIcons_->AddItem(Tr("Blue and orange while data moves"), "colours");
-    trafficIcons_->AddItem(Tr("Yellow dot while data moves"), "dot");
-    trafficIcons_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-traffic-icons-row", Tr("Traffic icons"), trafficIcons_);
-
     wallpaper_ = std::make_shared<UltraCanvasTextInput>("uos-dt-wallpaper", 0, 0, 260, 28);
     wallpaper_->SetPlaceholder(Tr("ULTRA OS A (the default picture)"));
     wireText(wallpaper_);
@@ -1988,14 +1968,6 @@ void UOSSettingsWindow::RefreshDesktopPage() {
         fillMinutes(*idleSuspendMains_, UltraDesktop::kIdleSuspendMinutes,
                     std::size(UltraDesktop::kIdleSuspendMinutes), settings.idleSuspendMainsMinutes);
     }
-    if (trafficIcons_) trafficIcons_->SetSelectedIndex(settings.trafficIconColors ? 0 : 1, false);
-    if (traffic_) {
-        int index = 0;
-        for (size_t i = 0; i < std::size(UltraDesktop::kTrafficSpans); ++i) {
-            if (UltraDesktop::kTrafficSpans[i] == settings.trafficMinutes) index = static_cast<int>(i);
-        }
-        traffic_->SetSelectedIndex(index, false);
-    }
     if (wallpaper_) wallpaper_->SetText(settings.wallpaper);
     if (ramDisc_) ramDisc_->SetText(settings.ramDiscPath);
     if (filer_) filer_->SetText(settings.filerProgram);
@@ -2066,12 +2038,6 @@ void UOSSettingsWindow::SaveDesktopPage() {
     }
     UltraDesktop::SanitizeIdleMinutes(settings.idleDimMinutes, settings.idleSuspendBatteryMinutes,
                                       settings.idleSuspendMainsMinutes);
-    if (trafficIcons_) settings.trafficIconColors = trafficIcons_->GetSelectedIndex() != 1;
-    if (traffic_) {
-        const int index = traffic_->GetSelectedIndex();
-        if (index >= 0 && index < static_cast<int>(std::size(UltraDesktop::kTrafficSpans)))
-            settings.trafficMinutes = UltraDesktop::kTrafficSpans[index];
-    }
     if (wallpaper_) settings.wallpaper = wallpaper_->GetText();
     if (ramDisc_) settings.ramDiscPath = ramDisc_->GetText();   // "" = no RAM disc button
     if (filer_ && !filer_->GetText().empty()) settings.filerProgram = filer_->GetText();

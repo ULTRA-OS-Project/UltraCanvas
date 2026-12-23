@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.35.0 - the info bar has no upload and download icons; trafficMinutes, trafficIconColors gone
 // Version: 0.34.0 - appsShown; the "bars" layout is called "Taskbar and toolbar"
 // Version: 0.33.0 - appOrder and its two places; the bars of each screen (screens, toolbarEdge,
 //                  taskbarShown, toolbarShown), DesktopScreenKey
@@ -49,7 +50,6 @@
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopBatteryWatch.h"
 #include "UltraDesktopIdleWatch.h"
-#include "UltraDesktopTraffic.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasPathUtf8.h"
@@ -187,8 +187,6 @@ std::string DesktopSettings::ToJson() const {
     root.Set("idleDimMinutes", idleDimMinutes);
     root.Set("idleSuspendBatteryMinutes", idleSuspendBatteryMinutes);
     root.Set("idleSuspendMainsMinutes", idleSuspendMainsMinutes);
-    root.Set("trafficMinutes", trafficMinutes);
-    root.Set("trafficIconColors", trafficIconColors);
     root.Set("toolAppsOnTaskbar", toolAppsOnTaskbar);
     root.Set("toolOrder", toolOrder);
     JSONValue uses = JSONValue::MakeArray();
@@ -372,11 +370,6 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     loaded.idleSuspendMainsMinutes =
             static_cast<int>(root.Get("idleSuspendMainsMinutes").GetInteger(loaded.idleSuspendMainsMinutes));
     SanitizeIdleMinutes(loaded.idleDimMinutes, loaded.idleSuspendBatteryMinutes, loaded.idleSuspendMainsMinutes);
-    loaded.trafficIconColors = root.Get("trafficIconColors").GetBoolean(loaded.trafficIconColors);
-    if (const int span = static_cast<int>(root.Get("trafficMinutes").GetInteger(loaded.trafficMinutes));
-        IsTrafficSpan(span)) {
-        loaded.trafficMinutes = span;
-    }
     loaded.toolAppsOnTaskbar = root.Get("toolAppsOnTaskbar").GetBoolean(loaded.toolAppsOnTaskbar);
     const std::string toolOrder = root.Get("toolOrder").GetString(loaded.toolOrder);
     if (IsToolOrder(toolOrder)) loaded.toolOrder = toolOrder;
@@ -782,8 +775,6 @@ std::string InfoItemLabel(const InfoItem& item) {
     if (id == "mail") return Tr("Email - the unread count from UltraMail");
     if (id == "chat") return Tr("Chat - the unread messages from ChatCube");
     if (id == "notifications") return Tr("Notifications - the unread count from UltraNotifications");
-    if (id == "upload") return Tr("Upload - the traffic going out");
-    if (id == "download") return Tr("Download - the traffic coming in");
     if (id == "lan") return Tr("Internet / LAN - the link");
     if (id == "usb") return Tr("USB - the devices attached");
     if (id == "keyboard") return Tr("Keyboard - the layout");
@@ -800,8 +791,6 @@ std::string InfoItemTitle(const std::string& id) {
     if (id == "mail") return Tr("Email");
     if (id == "chat") return Tr("Chat");
     if (id == "notifications") return Tr("Notifications");
-    if (id == "upload") return Tr("Upload");
-    if (id == "download") return Tr("Download");
     if (id == "lan") return Tr("Internet / LAN");
     if (id == "vpn") return Tr("VPN");
     if (id == "bluetooth") return Tr("Bluetooth");
@@ -839,8 +828,6 @@ const std::vector<InfoItem>& DesktopSettings::InfoItems() {
         {"mail", "Email - the unread count from UltraMail"},
         {"chat", "Chat - the unread messages from ChatCube"},
         {"notifications", "Notifications - the unread count from UltraNotifications"},
-        {"upload", "Upload - the traffic going out"},
-        {"download", "Download - the traffic coming in"},
         {"lan", "Internet / LAN - the link"},
         {"vpn", "VPN"},
         {"bluetooth", "Bluetooth"},

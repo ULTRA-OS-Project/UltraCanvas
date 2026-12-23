@@ -4,7 +4,7 @@
 // is - read through UltraCanvasHardwareInfo (CPU time counters, free memory)
 // and std::filesystem::space, so every platform the framework probes is
 // covered the same way. The network's rates come from the desktop's own
-// traffic history (UltraDesktopTraffic.h), not from here.
+// device readings (UltraDesktopTraffic.h), not from here.
 //
 // A SystemSampler keeps the hardware snapshot between readings: the first
 // Read captures it (and has no processor figure yet - one reading of the CPU

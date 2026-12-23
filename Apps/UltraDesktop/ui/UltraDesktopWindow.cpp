@@ -2,6 +2,7 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.22.0 - no upload and download icons, panel-layout traffic row or traffic panel
 // Version: 0.21.0 - each taskbar with its own screen's applications (DesktopSettings::appsShown);
 //                  a window dragged to another screen takes its button along
 // Version: 0.20.0 - bars on every screen: each screen's own layout, its taskbar and toolbar shown or not
@@ -139,7 +140,6 @@
 #include "UltraDesktopStickerboard.h"
 #include "UltraDesktopTasksWindow.h"
 #include "UltraDesktopVolumePanel.h"
-#include "UltraDesktopTrafficPanel.h"
 #include "UltraDesktopTrayPanel.h"
 #include "UltraDesktopWifiPanel.h"
 #include "UltraDesktopBluetoothPanel.h"
@@ -240,7 +240,7 @@ constexpr int   kInfoButtonCompact = 30;
 constexpr int   kInfoIconCompact   = 18;
 // The services that fold first, least used first. Webcam and microphone
 // come late: their red dot says a device is on, and that must stay seen.
-const char* const kInfoFoldOrder[] = {"keyboard", "vpn", "usb", "upload", "tasks", "download", "lan",
+const char* const kInfoFoldOrder[] = {"keyboard", "vpn", "usb", "tasks", "lan",
                                       "mail", "chat", "notifications", "battery", "bluetooth", "webcam", "mic", "speaker", "wifi"};
 constexpr int   kClockHeight    = 68;   // the face (48) over the date line
 constexpr int   kClockFaceBox   = 66;   // the gauge's box: its face lands at the top, 48 px across
@@ -276,7 +276,6 @@ constexpr int   kScreenshotTicks = 12;  // the "saved" marker stays 3 s
 constexpr int   kDevicePollSeconds = 2;
 constexpr unsigned kStartupProgramsDelayMs = 3000;   // "start with the desktop", after the desktop
 constexpr unsigned kAppListPreloadDelayMs = 5000;    // the Apps window's list, read ahead
-constexpr uint64_t kActivityBytesPerPoll = 4096;   // below this a link is idle
 
 const Color kMarkerOn      (220, 30, 30, 255);   // red: a device is on
 const Color kMarkerActive  (240, 200, 0, 255);   // yellow: activity
@@ -534,7 +533,6 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     if (widgetHub_ && widgetListener_) widgetHub_->RemoveListener(widgetListener_);
     widgetHub_.reset();
     volumePanel_.reset();
-    trafficPanel_.reset();
     wifiPanel_.reset();
     if (boardWindow_) {
         boardWindow_->onWindowClosed = nullptr;
@@ -808,7 +806,6 @@ void UltraDesktopWindow::ClosePanels(bool all) {
     if (trayPanel_ && trayPanel_->IsOpen()) trayPanel_->Close();
     if (clockPanel_ && clockPanel_->IsOpen()) clockPanel_->Close();
     if (volumePanel_ && volumePanel_->IsOpen()) volumePanel_->Close();
-    if (trafficPanel_ && trafficPanel_->IsOpen()) trafficPanel_->Close();
     if (wifiPanel_ && wifiPanel_->IsOpen()) wifiPanel_->Close();
     if (weatherPanel_ && weatherPanel_->IsOpen()) weatherPanel_->Close();
     if (!all) return;
@@ -2023,7 +2020,7 @@ void UltraDesktopWindow::ShowWidgetBoard() {
         hooks.close = [this]() { ToggleWidgetBoard(false); };
         hooks.choosePlace = [this]() { OpenWeatherPanel(); };
         hooks.openSettings = [this]() { OpenSystemSettings(kWidgetSettingsPage); };
-        hooks.traffic = [this]() { return traffic_.Latest(); };
+        hooks.traffic = [this]() { return traffic_; };
         widgetBoard_ = std::make_shared<UltraDesktopWidgetBoard>("WidgetBoard", settings_, *widgetHub_, std::move(hooks));
         widgetWindow_->AddChild(widgetBoard_);
         auto fit = [board = widgetBoard_.get(), win = widgetWindow_.get()](int w, int h) {
@@ -2081,63 +2078,6 @@ void UltraDesktopWindow::OpenVolumePanel() {
     auto speaker = InfoWidget("speaker");
     const Rect2Df bounds = speaker ? speaker->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
     OpenBeside(*volumePanel_, bounds, 60);
-}
-
-// ===== THE NETWORK TRAFFIC =====
-
-void UltraDesktopWindow::ApplyTrafficIcons() {
-    ForEachScreen([this]() { ApplyTrafficIconsHere(); });
-}
-
-void UltraDesktopWindow::ApplyTrafficIconsHere() {
-    if (!at_->info) return;
-    const bool colours = settings_.trafficIconColors;
-    const Color down(kTrafficDownRgb[0], kTrafficDownRgb[1], kTrafficDownRgb[2]);
-    const Color up(kTrafficUpRgb[0], kTrafficUpRgb[1], kTrafficUpRgb[2]);
-    // `tint`: the icon's colour (the mask's), the bars' own when idle.
-    const auto show = [this, colours](const char* id, bool active, const Color& tint) {
-        UltraCanvasToolbar* bar = InfoBar(id);
-        if (!bar) return;
-        if (active && !colours) bar->SetItemBadgeDot(id, kMarkerActive);
-        else bar->ClearItemBadge(id);
-        auto button = std::dynamic_pointer_cast<UltraCanvasButton>(bar->GetWidget(id));
-        if (!button) return;
-        const Color ink = active && colours ? tint : Bars().ink;
-        ButtonStyle style = button->GetStyle();
-        if (style.normalTextColor == ink) return;
-        style.normalTextColor = ink;
-        style.hoverTextColor = ink;
-        style.pressedTextColor = ink;
-        button->SetStyle(style);
-        button->RequestRedraw();
-    };
-    show("download", downloading_, down);
-    show("upload", uploading_, up);
-    // The panel layout's one row: blue while anything comes in, else orange
-    // while something goes out.
-    if (at_->infoRows) show("traffic", downloading_ || uploading_, downloading_ ? down : up);
-}
-
-void UltraDesktopWindow::OpenTrafficPanel(const std::string& item) {
-    if (!at_->window || !at_->info) return;
-    if (!trafficPanel_) {
-        trafficPanel_ = std::make_shared<UltraDesktopTrafficPanel>(
-            [this]() -> const TrafficHistory& { return traffic_; }, settings_.trafficMinutes,
-            [this](int minutes) {
-                // Kept for the next opening; nothing on the bars changes.
-                if (settings_.trafficMinutes == minutes) return;
-                settings_.trafficMinutes = minutes;
-                SaveSettings();
-            },
-            []() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
-    }
-    if (trafficPanel_->IsOpen()) {
-        trafficPanel_->Close();
-        return;
-    }
-    auto icon = InfoWidget(item);
-    const Rect2Df bounds = icon ? icon->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
-    OpenBeside(*trafficPanel_, bounds, 150);
 }
 
 // ===== THE PROGRAMS THAT START WITH THE DESKTOP =====
@@ -2710,17 +2650,6 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vert
     }
     add("notifications", Tr("Notifications"), "notifications.svg",
         [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNotifications"); });
-    if (at_->infoRows) {
-        // The panel layout says the two rates on one row ("traffic"), in
-        // place of the two icons; hidden only when both of them are.
-        if (settings_.ShowsInfoItem("upload") || settings_.ShowsInfoItem("download")) {
-            AddBarButton(at_->infoRows, "traffic", Tr("Network traffic"), IconPath("download.svg"),
-                         [this]() { OpenTrafficPanel("traffic"); });
-        }
-    } else {
-        add("upload", Tr("Upload"), "upload.svg", [this]() { OpenTrafficPanel("upload"); });
-        add("download", Tr("Download"), "download.svg", [this]() { OpenTrafficPanel("download"); });
-    }
     add("lan", Tr("Internet / LAN"), "lan.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
     add("vpn", "VPN", "vpn.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
     add("bluetooth", "Bluetooth", "bluetooth.svg", [this]() { OpenBluetoothPanel(); });
@@ -3814,10 +3743,6 @@ void UltraDesktopWindow::CheckSettingsFile() {
     settings_.idleDimMinutes = written.idleDimMinutes;
     settings_.idleSuspendBatteryMinutes = written.idleSuspendBatteryMinutes;
     settings_.idleSuspendMainsMinutes = written.idleSuspendMainsMinutes;
-    if (written.trafficIconColors != settings_.trafficIconColors) {
-        settings_.trafficIconColors = written.trafficIconColors;
-        ApplyTrafficIcons();
-    }
     // The Apps window (UOS-Settings > Launcher > Display): how it shows the
     // groups, when a category is split, how many applications Recent shows
     // and whether the icons stand on a plate. An open window is built again
@@ -3844,11 +3769,6 @@ void UltraDesktopWindow::CheckSettingsFile() {
         settings_.appsCardStyle = written.appsCardStyle;
         settings_.appsCardHeadingSize = written.appsCardHeadingSize;
         if (appStarter_) appStarter_->SetCardLook(settings_.appsCardStyle, settings_.appsCardHeadingSize);
-    }
-    // The traffic graph's span: the panel takes it, open or at its next opening.
-    if (written.trafficMinutes != settings_.trafficMinutes) {
-        settings_.trafficMinutes = written.trafficMinutes;
-        if (trafficPanel_) trafficPanel_->SetSpan(written.trafficMinutes);
     }
     if (!changed) return;
     settings_.SetBarsOn(written.MainBars());
@@ -4845,23 +4765,16 @@ void UltraDesktopWindow::ApplyBatteryHere(const DesktopDeviceActivity& now) {
 
 void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
                                              const DesktopDeviceActivity& before, bool haveBefore) {
-    downloading_ = haveBefore && now.bytesReceived > before.bytesReceived + kActivityBytesPerPoll;
-    uploading_ = haveBefore && now.bytesSent > before.bytesSent + kActivityBytesPerPoll;
-    int64_t down = -1, up = -1;
     if (haveBefore) {
+        // The widget board's system monitor reads it.
         const uint64_t received = now.bytesReceived - std::min(now.bytesReceived, before.bytesReceived);
         const uint64_t sent = now.bytesSent - std::min(now.bytesSent, before.bytesSent);
-        down = static_cast<int64_t>(received / kDevicePollSeconds);
-        up = static_cast<int64_t>(sent / kDevicePollSeconds);
-        // Kept with no info panel to show it on too: the widgets read it.
-        traffic_.Add({std::chrono::steady_clock::now(), static_cast<double>(down), static_cast<double>(up), received,
-                      sent});
-        if (trafficPanel_) trafficPanel_->Refresh();
+        traffic_ = {static_cast<double>(received) / kDevicePollSeconds, static_cast<double>(sent) / kDevicePollSeconds};
     }
-    ForEachScreen([this, &now, down, up]() { ShowDeviceActivity(now, down, up); });
+    ForEachScreen([this, &now]() { ShowDeviceActivity(now); });
 }
 
-void UltraDesktopWindow::ShowDeviceActivity(const DesktopDeviceActivity& now, int64_t down, int64_t up) {
+void UltraDesktopWindow::ShowDeviceActivity(const DesktopDeviceActivity& now) {
     if (!at_->info) return;
     const auto marker = [this](const char* id, bool on, const Color& color) {
         if (on) InfoBar(id)->SetItemBadgeDot(id, color);
@@ -4882,17 +4795,6 @@ void UltraDesktopWindow::ShowDeviceActivity(const DesktopDeviceActivity& now, in
     tooltip("bluetooth", !now.bluetoothPresent ? Tr("Bluetooth: no adapter")
             : now.bluetoothPowered ? TrF("Bluetooth: on, {0} connected", now.bluetoothConnectedDevices)
                                    : Tr("Bluetooth: off"));
-
-    // Yellow: activity. (The speaker's marker and words are ApplySpeaker's,
-    // which adds the volume.)
-    ApplyTrafficIconsHere();
-    if (down >= 0) {
-        tooltip("download", TrF("Download: {0}/s", FormatFileSize(static_cast<size_t>(down))));
-        tooltip("upload", TrF("Upload: {0}/s", FormatFileSize(static_cast<size_t>(up))));
-        // The panel layout's row: both rates, which SyncInfoRows writes on it.
-        tooltip("traffic", TrF("↓ {0}/s   ↑ {1}/s", FormatFileSize(static_cast<size_t>(down)),
-                               FormatFileSize(static_cast<size_t>(up))));
-    }
 
     // Links: a red marker means the link is down, none means fine; Wi-Fi
     // shows green while it is joined, so a glance tells it from "off".
@@ -5343,7 +5245,7 @@ void UltraDesktopWindow::OpenScreen(const std::shared_ptr<DeskScreen>& screen, b
     // What its bars show, at the timer's next round.
     windowsDirty_.store(true);
     if (trayHost_.IsRunning()) trayDirty_.store(true);
-    if (haveLastActivity_) ShowDeviceActivity(lastActivity_, -1, -1);
+    if (haveLastActivity_) ShowDeviceActivity(lastActivity_);
 }
 
 // ===== IN PLACE OF THE SYSTEM'S DESKTOP =====

@@ -41,6 +41,8 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.20.0 - OpenTrafficPanel, ApplyTrafficIcons removed with the upload and download icons;
+//                  traffic_ is the newest rates
 // Version: 0.19.0 - a taskbar shows every running application or its own screen's (appsShown):
 //                  TaskbarScreens, windowScreens_, CheckWindowScreens
 // Version: 0.18.0 - bars on every screen, each screen's own (DeskScreen, ForEachScreen, OpenScreen); the
@@ -143,7 +145,6 @@ class UltraDesktopAppStarter;
 class UltraDesktopClipboardPanel;
 class UltraDesktopClockPanel;
 class UltraDesktopVolumePanel;
-class UltraDesktopTrafficPanel;
 class UltraDesktopTrayPanel;
 class UltraDesktopWifiPanel;
 class UltraDesktopBluetoothPanel;
@@ -386,12 +387,6 @@ private:
     int ToolbarMenuX(int windowX, int width) const;
     std::vector<UltraCanvas::MenuItemData> LayoutItems();
     void SetLayout(const std::string& screen, const std::string& layout);
-    // The traffic panel, beside the download or upload icon that was clicked.
-    void OpenTrafficPanel(const std::string& item);
-    // Shows on the download and upload icons (the panel layout's traffic
-    // row) whether data moves: the icon in its direction's colour, or the
-    // yellow dot (DesktopSettings::trafficIconColors).
-    void ApplyTrafficIcons();
     // The bars' colours in the settings' theme (dark or light).
     const BarPalette& Bars() const;
     // The menu entries that move the taskbar to another edge, and the
@@ -514,7 +509,6 @@ private:
     // The same on the screen in use, for the ones above and below it.
     void RefreshDesktopsHere();
     void ArrangeToolsHere();
-    void ApplyTrafficIconsHere();
     void ApplySpeakerHere();
     void ApplyBatteryHere(const UltraCanvas::DesktopDeviceActivity& now);
     void ApplyNoticesHere(const UltraCanvas::DesktopNotice& mail, const UltraCanvas::DesktopNotice& chat,
@@ -563,12 +557,11 @@ private:
     // Switches one of the info panel's icons on or off, saves, rebuilds the bars.
     void SetInfoItemShown(const std::string& id, bool shown);
     void SetBatteryPercentShown(bool shown);
-    // Takes the traffic of a reading into the graph and puts all of it on
-    // every screen's info panel (ShowDeviceActivity). The rates are bytes a
-    // second, negative before the second reading.
+    // Keeps the network's rates of a reading (traffic_) and puts the devices
+    // on every screen's info panel (ShowDeviceActivity).
     void ApplyDeviceActivity(const UltraCanvas::DesktopDeviceActivity& now,
                              const UltraCanvas::DesktopDeviceActivity& before, bool haveBefore);
-    void ShowDeviceActivity(const UltraCanvas::DesktopDeviceActivity& now, int64_t down, int64_t up);
+    void ShowDeviceActivity(const UltraCanvas::DesktopDeviceActivity& now);
     void ApplyNotices();
     // The toasts: connected at start, kept clear of the bars wherever the
     // taskbar is.
@@ -740,12 +733,7 @@ private:
     UltraCanvas::Rect2Di widgetRect_;   // where PlaceWidgetBoard last put it
     std::weak_ptr<DeskScreen> widgetScreen_;   // the screen it was opened on; the main one until then
     std::shared_ptr<UltraDesktopVolumePanel> volumePanel_;
-    // The download and upload icons' panel, and the rates it graphs: a
-    // sample per device poll, for as long as its longest span.
-    std::shared_ptr<UltraDesktopTrafficPanel> trafficPanel_;
-    TrafficHistory traffic_;
-    bool downloading_ = false;
-    bool uploading_ = false;
+    TrafficSample traffic_;   // the network's rates between the last two device polls
     std::shared_ptr<UltraDesktopWifiPanel> wifiPanel_;
     std::shared_ptr<UltraDesktopBluetoothPanel> bluetoothPanel_;
     // One per device icon, by its item id; made on the first click.

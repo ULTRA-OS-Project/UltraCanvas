@@ -13,11 +13,7 @@
     "one": "{n} applikation tilføjet",
     "other": "{n} applikationer tilføjet"
   },
-  "15 min": "15 min",
-  "2 hours": "2 timer",
-  "30 min": "30 min",
   "3D printing": "3D-print",
-  "60 min": "60 min",
   "A Microsoft Store application cannot be started as administrator.": "En Microsoft Store-applikation kan ikke startes som administrator.",
   "A program is recording from a microphone now.": "Et program optager fra en mikrofon nu.",
   "A program is using a camera now.": "Et program bruger et kamera nu.",
@@ -151,9 +147,6 @@
   "Display settings...": "Skærmindstillinger...",
   "Display style": "Visningsstil",
   "Does {0} show this code?": "Viser {0} denne kode?",
-  "Download - the traffic coming in": "Download – den indgående trafik",
-  "Download: {0}": "Download: {0}",
-  "Download: {0}/s": "Download: {0}/s",
   "Drag to change the card's size; a double click gives it its standard size": "Træk for at ændre kortets størrelse; et dobbeltklik giver det standardstørrelsen",
   "Drag to move": "Træk for at flytte",
   "Drawing": "Tegning",
@@ -210,7 +203,6 @@
   "Heavy snow": "Kraftig sne",
   "Hide the Sticker board (the pinboard icon shows it again)": "Skjul klistermærketavlen (opslagstavle-ikonet viser den igen)",
   "Hide the widget board (the widgets button shows it again)": "Skjul widgettavlen (widgetknappen viser den igen)",
-  "Highest in this time: {0}": "Højeste i perioden: {0}",
   "Home automation": "Hjemmeautomatisering",
   "Humidity {0}": "Luftfugtighed {0}",
   "Info bar": "Infolinje",
@@ -282,8 +274,6 @@
   "Mute": "Lyd fra",
   "Muted": "Lyd fra",
   "My devices": "Mine enheder",
-  "Network monitor...": "Netværksovervågning...",
-  "Network traffic": "Netværkstrafik",
   "Network: ↓ {0}/s   ↑ {1}/s": "Netværk: ↓ {0}/s   ↑ {1}/s",
   "New category": "Ny kategori",
   "New note": "Ny note",
@@ -311,7 +301,6 @@
   "No price for this symbol": "Ingen kurs for dette symbol",
   "No program is recording.": "Intet program optager.",
   "No program is using a camera.": "Intet program bruger et kamera.",
-  "No reading yet": "Ingen måling endnu",
   "No separate keyboard was recognised. A laptop's built-in keyboard, and a wireless receiver that does not name itself a keyboard, are not listed.": "Intet separat tastatur blev genkendt. En bærbars indbyggede tastatur og en trådløs modtager, der ikke kalder sig et tastatur, vises ikke.",
   "No shares chosen yet: Symbols sets them.": "Ingen aktier valgt endnu: »Symboler« angiver dem.",
   "No sound server": "Ingen lydserver",
@@ -584,9 +573,6 @@
   "Unpin from taskbar": "Frigør fra proceslinjen",
   "UOS-Settings, the ULTRA OS settings application, could not be started. It holds the desktop's settings too: install it beside UltraDesktop or on the PATH.": "UOS-Settings, indstillingsprogrammet til ULTRA OS, kunne ikke startes. Det rummer også skrivebordets indstillinger: installer det ved siden af UltraDesktop eller i PATH.",
   "up to {0} x {1}": "op til {0} x {1}",
-  "Upload - the traffic going out": "Upload – den udgående trafik",
-  "Upload: {0}": "Upload: {0}",
-  "Upload: {0}/s": "Upload: {0}/s",
   "US air quality index": "Amerikansk luftkvalitetsindeks",
   "USB": "USB",
   "USB - the devices attached": "USB – de tilsluttede enheder",
@@ -654,7 +640,6 @@
   "{0} asks to pair with this computer. Pair?": "{0} beder om at blive parret med denne computer. Par?",
   "{0} can be pulled out now.": "{0} kan nu tages ud.",
   "{0} grains/m³": "{0} pollen/m³",
-  "{0} in the last {1}": "{0} de seneste {1}",
   "{0} items": "{0} elementer",
   "{0} of {1} applications": "{0} af {1} applikationer",
   "{0} processor threads": "{0} processortråde",
@@ -662,7 +647,6 @@
   "{0} · {1}": "{0} · {1}",
   "{0}% - above the normal range": "{0} % – over det normale område",
   "{0}% signal": "{0} % signal",
-  "{0}/s": "{0}/s",
   "{n} device attached": {
     "one": "{n} enhed tilsluttet",
     "other": "{n} enheder tilsluttet"
@@ -670,6 +654,5 @@
   "{n} drive": {
     "one": "{n} drev",
     "other": "{n} drev"
-  },
-  "↓ {0}/s   ↑ {1}/s": "↓ {0}/s   ↑ {1}/s"
+  }
 }

@@ -19,7 +19,6 @@
     "Devices",
     "Display",
     "Docs",
-    "Download",
     "Email",
     "Files",
     "Home",
@@ -77,7 +76,6 @@
     "Tools",
     "Type",
     "Undo",
-    "Upload",
     "Video",
     "weekday|Fr",
     "weekday|Mo",
@@ -101,11 +99,7 @@
     "one": "1 application added",
     "other": "{n} applications added"
   },
-  "15 min": "15 min",
-  "2 hours": "2 hours",
-  "30 min": "30 min",
   "3D printing": "3D printing",
-  "60 min": "60 min",
   "A Microsoft Store application cannot be started as administrator.": "A Microsoft Store application cannot be started as administrator.",
   "A program is recording from a microphone now.": "A program is recording from a microphone now.",
   "A program is using a camera now.": "A program is using a camera now.",
@@ -239,9 +233,6 @@
   "Display settings...": "Display settings...",
   "Display style": "Display style",
   "Does {0} show this code?": "Does {0} show this code?",
-  "Download - the traffic coming in": "Download - the traffic coming in",
-  "Download: {0}": "Download: {0}",
-  "Download: {0}/s": "Download: {0}/s",
   "Drag to change the card's size; a double click gives it its standard size": "Drag to change the card's size; a double click gives it its standard size",
   "Drag to move": "Drag to move",
   "Drawing": "Drawing",
@@ -298,7 +289,6 @@
   "Heavy snow": "Heavy snow",
   "Hide the Sticker board (the pinboard icon shows it again)": "Hide the Sticker board (the pinboard icon shows it again)",
   "Hide the widget board (the widgets button shows it again)": "Hide the widget board (the widgets button shows it again)",
-  "Highest in this time: {0}": "Highest in this time: {0}",
   "Home automation": "Home automation",
   "Humidity {0}": "Humidity {0}",
   "Info bar": "Info bar",
@@ -370,8 +360,6 @@
   "Mute": "Mute",
   "Muted": "Muted",
   "My devices": "My devices",
-  "Network monitor...": "Network monitor...",
-  "Network traffic": "Network traffic",
   "Network: ↓ {0}/s   ↑ {1}/s": "Network: ↓ {0}/s   ↑ {1}/s",
   "New category": "New category",
   "New note": "New note",
@@ -399,7 +387,6 @@
   "No price for this symbol": "No price for this symbol",
   "No program is recording.": "No program is recording.",
   "No program is using a camera.": "No program is using a camera.",
-  "No reading yet": "No reading yet",
   "No separate keyboard was recognised. A laptop's built-in keyboard, and a wireless receiver that does not name itself a keyboard, are not listed.": "No separate keyboard was recognised. A laptop's built-in keyboard, and a wireless receiver that does not name itself a keyboard, are not listed.",
   "No shares chosen yet: Symbols sets them.": "No shares chosen yet: Symbols sets them.",
   "No sound server": "No sound server",
@@ -672,9 +659,6 @@
   "Unpin from taskbar": "Unpin from taskbar",
   "UOS-Settings, the ULTRA OS settings application, could not be started. It holds the desktop's settings too: install it beside UltraDesktop or on the PATH.": "UOS-Settings, the ULTRA OS settings application, could not be started. It holds the desktop's settings too: install it beside UltraDesktop or on the PATH.",
   "up to {0} x {1}": "up to {0} x {1}",
-  "Upload - the traffic going out": "Upload - the traffic going out",
-  "Upload: {0}": "Upload: {0}",
-  "Upload: {0}/s": "Upload: {0}/s",
   "US air quality index": "US air quality index",
   "USB": "USB",
   "USB - the devices attached": "USB - the devices attached",
@@ -742,7 +726,6 @@
   "{0} asks to pair with this computer. Pair?": "{0} asks to pair with this computer. Pair?",
   "{0} can be pulled out now.": "{0} can be pulled out now.",
   "{0} grains/m³": "{0} grains/m³",
-  "{0} in the last {1}": "{0} in the last {1}",
   "{0} items": "{0} items",
   "{0} of {1} applications": "{0} of {1} applications",
   "{0} processor threads": "{0} processor threads",
@@ -750,7 +733,6 @@
   "{0} · {1}": "{0} · {1}",
   "{0}% - above the normal range": "{0}% - above the normal range",
   "{0}% signal": "{0}% signal",
-  "{0}/s": "{0}/s",
   "{n} device attached": {
     "one": "{n} device attached",
     "other": "{n} devices attached"
@@ -758,6 +740,5 @@
   "{n} drive": {
     "one": "{n} drive",
     "other": "{n} drives"
-  },
-  "↓ {0}/s   ↑ {1}/s": "↓ {0}/s   ↑ {1}/s"
+  }
 }

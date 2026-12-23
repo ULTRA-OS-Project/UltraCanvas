@@ -13,11 +13,7 @@
     "one": "{n} alkalmazás hozzáadva",
     "other": "{n} alkalmazás hozzáadva"
   },
-  "15 min": "15 perc",
-  "2 hours": "2 óra",
-  "30 min": "30 perc",
   "3D printing": "3D nyomtatás",
-  "60 min": "60 perc",
   "A Microsoft Store application cannot be started as administrator.": "Microsoft Store-alkalmazás nem indítható rendszergazdaként.",
   "A program is recording from a microphone now.": "Egy program éppen mikrofonról rögzít.",
   "A program is using a camera now.": "Egy program éppen kamerát használ.",
@@ -151,9 +147,6 @@
   "Display settings...": "Kijelzőbeállítások...",
   "Display style": "Megjelenítési stílus",
   "Does {0} show this code?": "A(z) {0} ezt a kódot mutatja?",
-  "Download - the traffic coming in": "Letöltés – a bejövő forgalom",
-  "Download: {0}": "Letöltés: {0}",
-  "Download: {0}/s": "Letöltés: {0}/s",
   "Drag to change the card's size; a double click gives it its standard size": "Húzza a kártya méretének módosításához; dupla kattintással visszakapja az alapméretét",
   "Drag to move": "Húzza az áthelyezéshez",
   "Drawing": "Rajzolás",
@@ -210,7 +203,6 @@
   "Heavy snow": "Erős havazás",
   "Hide the Sticker board (the pinboard icon shows it again)": "A matricatábla elrejtése (a tűzőtábla ikon újra megjeleníti)",
   "Hide the widget board (the widgets button shows it again)": "A widgettábla elrejtése (a widgetek gomb újra megjeleníti)",
-  "Highest in this time: {0}": "Csúcs ebben az időszakban: {0}",
   "Home automation": "Otthonautomatizálás",
   "Humidity {0}": "Páratartalom: {0}",
   "Info bar": "Infósáv",
@@ -282,8 +274,6 @@
   "Mute": "Némítás",
   "Muted": "Némítva",
   "My devices": "Saját eszközök",
-  "Network monitor...": "Hálózatfigyelő...",
-  "Network traffic": "Hálózati forgalom",
   "Network: ↓ {0}/s   ↑ {1}/s": "Hálózat: ↓ {0}/s   ↑ {1}/s",
   "New category": "Új kategória",
   "New note": "Új jegyzet",
@@ -311,7 +301,6 @@
   "No price for this symbol": "Ehhez a szimbólumhoz nincs árfolyam",
   "No program is recording.": "Egy program sem rögzít.",
   "No program is using a camera.": "Egy program sem használ kamerát.",
-  "No reading yet": "Még nincs mérés",
   "No separate keyboard was recognised. A laptop's built-in keyboard, and a wireless receiver that does not name itself a keyboard, are not listed.": "Nem ismerhető fel különálló billentyűzet. A laptop beépített billentyűzete és az a vezeték nélküli vevő, amely nem billentyűzetként nevezi meg magát, nem szerepel a listán.",
   "No shares chosen yet: Symbols sets them.": "Még nincsenek kiválasztott részvények: a Szimbólumok gombbal adhatók meg.",
   "No sound server": "Nincs hangkiszolgáló",
@@ -584,9 +573,6 @@
   "Unpin from taskbar": "Rögzítés feloldása a tálcán",
   "UOS-Settings, the ULTRA OS settings application, could not be started. It holds the desktop's settings too: install it beside UltraDesktop or on the PATH.": "Az UOS-Settings, az ULTRA OS beállítóalkalmazása nem indítható el. Az asztal beállításait is ez tartalmazza: telepítse az UltraDesktop mellé vagy a PATH egyik helyére.",
   "up to {0} x {1}": "legfeljebb {0} x {1}",
-  "Upload - the traffic going out": "Feltöltés – a kimenő forgalom",
-  "Upload: {0}": "Feltöltés: {0}",
-  "Upload: {0}/s": "Feltöltés: {0}/s",
   "US air quality index": "Amerikai levegőminőségi index",
   "USB": "USB",
   "USB - the devices attached": "USB – a csatlakoztatott eszközök",
@@ -654,7 +640,6 @@
   "{0} asks to pair with this computer. Pair?": "A(z) {0} párosítást kér ezzel a számítógéppel. Párosítja?",
   "{0} can be pulled out now.": "A(z) {0} most már kihúzható.",
   "{0} grains/m³": "{0} pollenszem/m³",
-  "{0} in the last {1}": "{0} az elmúlt {1} alatt",
   "{0} items": "{0} elem",
   "{0} of {1} applications": "{0} / {1} alkalmazás",
   "{0} processor threads": "{0} processzorszál",
@@ -662,7 +647,6 @@
   "{0} · {1}": "{0} · {1}",
   "{0}% - above the normal range": "{0}% – a normál tartomány felett",
   "{0}% signal": "{0}% jelerősség",
-  "{0}/s": "{0}/s",
   "{n} device attached": {
     "one": "{n} csatlakoztatott eszköz",
     "other": "{n} csatlakoztatott eszköz"
@@ -670,6 +654,5 @@
   "{n} drive": {
     "one": "{n} meghajtó",
     "other": "{n} meghajtó"
-  },
-  "↓ {0}/s   ↑ {1}/s": "↓ {0}/s   ↑ {1}/s"
+  }
 }

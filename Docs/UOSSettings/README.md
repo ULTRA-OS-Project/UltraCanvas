@@ -30,8 +30,6 @@ UOS-Settings opens on this page.
 | **Taskbar** | The screen edge the taskbar sits on - Left, Right, Top or Bottom - or *Not shown*. Only the places the layout has are offered: the dock is at the bottom, the panel on the left or the right. |
 | **Toolbar** | The same for the bar with the clock, the weather, the virtual desktops, the tools and the info icons. In *One panel with labels* it is part of the panel and follows the row above. |
 | **Theme** | The look of every application, the desktop's bars included: Dark, Light or As the system. The same setting as *Appearance > Look* (`look` in Appearance.conf). |
-| **Traffic graph** | The time the graph of the desktop's traffic panel covers (a click on the info bar's download or upload icon): the last 15, 30 or 60 minutes or 2 hours (`trafficMinutes`). The same choice as on the panel itself; an open panel follows it at once. |
-| **Traffic icons** | How the desktop's download and upload icons show that data moves: *Blue and orange while data moves* (the default - the icon itself in its direction's colour, the bar's own colour when idle) or *Yellow dot while data moves* (`trafficIconColors`). A running desktop follows the change at once. |
 | **Dropped files** | Where files dropped on the wallpaper go: the Sticker board's Unsorted category (the default) or the Desktop folder, shown as icons. |
 | **Battery** | The battery on the right bar: *Icon and percentage* (the default, the percentage as a badge on the icon) or *Icon only* - the icon's fill shows the level either way, and its tooltip the percentage. Also on the battery's right-click menu in UltraDesktop. |
 | **First battery warning**, **Second battery warning** | When the desktop warns that the battery runs low: the first notification when the battery, not charging, has fallen to this level (*At 25%* by default; 15, 20, 30, 40 or 50 %), the second at the lower one (*At 5%* by default; 3, 8 or 10 %). Both stay until closed or until the battery charges. *Off* switches a warning off. A running desktop follows the change at once (`batteryLowPercent`, `batteryCriticalPercent`); the battery's icon is red from the first level down. |
@@ -66,7 +64,7 @@ too), so the two programs agree on it.
 
 A tick box for each icon of the desktop's info panel, the icons at the foot
 of its right bar: Email, Chat (shown where ChatCube is installed), Notifications,
-Upload, Download, Internet / LAN,
+Internet / LAN,
 VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone, Loudspeaker,
 Battery, Task Manager and the tray icons of other programs (which of those
 have a place of their own on the bar is chosen on the desktop, behind the

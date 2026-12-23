@@ -11,11 +11,7 @@
   "1 application added": {
     "other": "已添加 {n} 个应用程序"
   },
-  "15 min": "15 分钟",
-  "2 hours": "2 小时",
-  "30 min": "30 分钟",
   "3D printing": "3D 打印",
-  "60 min": "60 分钟",
   "A Microsoft Store application cannot be started as administrator.": "Microsoft Store 应用程序无法以管理员身份启动。",
   "A program is recording from a microphone now.": "有程序正在通过麦克风录音。",
   "A program is using a camera now.": "有程序正在使用摄像头。",
@@ -149,9 +145,6 @@
   "Display settings...": "显示设置…",
   "Display style": "显示样式",
   "Does {0} show this code?": "{0} 上是否显示此代码？",
-  "Download - the traffic coming in": "下载 - 传入的流量",
-  "Download: {0}": "下载：{0}",
-  "Download: {0}/s": "下载：{0}/秒",
   "Drag to change the card's size; a double click gives it its standard size": "拖动可更改卡片大小；双击可恢复标准大小",
   "Drag to move": "拖动以移动",
   "Drawing": "绘图",
@@ -207,7 +200,6 @@
   "Heavy snow": "大雪",
   "Hide the Sticker board (the pinboard icon shows it again)": "隐藏贴纸板（点按图钉板图标可再次显示）",
   "Hide the widget board (the widgets button shows it again)": "隐藏小组件面板（单击小组件按钮可再次显示）",
-  "Highest in this time: {0}": "此时段峰值：{0}",
   "Home automation": "智能家居",
   "Humidity {0}": "湿度 {0}",
   "Info bar": "信息栏",
@@ -279,8 +271,6 @@
   "Mute": "静音",
   "Muted": "已静音",
   "My devices": "我的设备",
-  "Network monitor...": "网络监视器…",
-  "Network traffic": "网络流量",
   "Network: ↓ {0}/s   ↑ {1}/s": "网络：↓ {0}/秒   ↑ {1}/秒",
   "New category": "新建类别",
   "New note": "新建便笺",
@@ -308,7 +298,6 @@
   "No price for this symbol": "此股票代码没有价格",
   "No program is recording.": "没有程序正在录音。",
   "No program is using a camera.": "没有程序正在使用摄像头。",
-  "No reading yet": "尚无读数",
   "No separate keyboard was recognised. A laptop's built-in keyboard, and a wireless receiver that does not name itself a keyboard, are not listed.": "未识别到独立键盘。笔记本电脑的内置键盘，以及未将自身标识为键盘的无线接收器，不会列出。",
   "No shares chosen yet: Symbols sets them.": "尚未选择股票：可通过“股票代码”设置。",
   "No sound server": "没有声音服务器",
@@ -580,9 +569,6 @@
   "Unpin from taskbar": "从任务栏取消固定",
   "UOS-Settings, the ULTRA OS settings application, could not be started. It holds the desktop's settings too: install it beside UltraDesktop or on the PATH.": "无法启动 ULTRA OS 的设置应用程序 UOS-Settings。桌面的设置也在其中：请将它安装在 UltraDesktop 旁边或 PATH 中。",
   "up to {0} x {1}": "最高 {0} x {1}",
-  "Upload - the traffic going out": "上传 - 传出的流量",
-  "Upload: {0}": "上传：{0}",
-  "Upload: {0}/s": "上传：{0}/秒",
   "US air quality index": "美国空气质量指数",
   "USB": "USB",
   "USB - the devices attached": "USB - 已连接的设备",
@@ -649,7 +635,6 @@
   "{0} asks to pair with this computer. Pair?": "{0} 请求与此计算机配对。是否配对？",
   "{0} can be pulled out now.": "现在可以拔出 {0} 了。",
   "{0} grains/m³": "{0} 粒/m³",
-  "{0} in the last {1}": "最近 {1}：{0}",
   "{0} items": "{0} 个项目",
   "{0} of {1} applications": "{0} / {1} 个应用程序",
   "{0} processor threads": "{0} 个处理器线程",
@@ -657,12 +642,10 @@
   "{0} · {1}": "{0} · {1}",
   "{0}% - above the normal range": "{0}% - 超出正常范围",
   "{0}% signal": "信号 {0}%",
-  "{0}/s": "{0}/秒",
   "{n} device attached": {
     "other": "已连接 {n} 个设备"
   },
   "{n} drive": {
     "other": "{n} 个驱动器"
-  },
-  "↓ {0}/s   ↑ {1}/s": "↓ {0}/秒   ↑ {1}/秒"
+  }
 }

@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.33.0 - trafficMinutes, trafficIconColors removed with the upload and download icons
 // Version: 0.32.0 - appsShown: every running application on every taskbar, or on each its own screen's
 // Version: 0.31.0 - appOrder, appOrderVertical, appOrderHorizontal: the running applications ordered
 //                  by last use; ScreenBars, screens: each screen's own layout, taskbar and toolbar,
@@ -352,11 +353,6 @@ struct DesktopSettings {
     int idleDimMinutes = 5;
     int idleSuspendBatteryMinutes = 15;
     int idleSuspendMainsMinutes = 0;
-    // The traffic panel's graph: the last 15, 30, 60 or 120 minutes.
-    int trafficMinutes = 15;
-    // The download and upload icons while data moves: in colour (blue,
-    // orange; the bars' own colour when idle), or with the yellow dot.
-    bool trafficIconColors = true;
     // The tool applications that have a button of their own on the right
     // bar's tool group (UltraClipboard, UltraSnip, UltraToDo): false (the
     // default) keeps their windows off the taskbar's running applications,

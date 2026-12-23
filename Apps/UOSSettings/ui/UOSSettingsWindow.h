@@ -49,6 +49,7 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.27.0 - traffic_, trafficIcons_ removed
 // Version: 0.26.0 - Handling > Taskbar: which applications each taskbar shows (appsShown_)
 // Version: 0.25.0 - Desktop: the screens' picture and each screen's own layout, taskbar and toolbar
 //                  (screenTiles_, screen_, barEdge_, toolbarEdge_); Handling > Taskbar
@@ -245,8 +246,6 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleDim_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleSuspendBattery_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleSuspendMains_;
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> trafficIcons_;   // coloured icons or the yellow dot
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> traffic_;   // the span of the traffic panel's graph
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> wallpaper_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> ramDisc_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> filer_;

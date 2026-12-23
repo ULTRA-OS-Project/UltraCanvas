@@ -11,11 +11,7 @@
   "1 application added": {
     "other": "애플리케이션 {n}개를 추가했습니다"
   },
-  "15 min": "15분",
-  "2 hours": "2시간",
-  "30 min": "30분",
   "3D printing": "3D 프린팅",
-  "60 min": "60분",
   "A Microsoft Store application cannot be started as administrator.": "Microsoft Store 애플리케이션은 관리자 권한으로 시작할 수 없습니다.",
   "A program is recording from a microphone now.": "지금 프로그램이 마이크로 녹음하고 있습니다.",
   "A program is using a camera now.": "지금 프로그램이 카메라를 사용하고 있습니다.",
@@ -149,9 +145,6 @@
   "Display settings...": "디스플레이 설정...",
   "Display style": "표시 스타일",
   "Does {0} show this code?": "{0}에 이 코드가 표시됩니까?",
-  "Download - the traffic coming in": "다운로드 - 들어오는 트래픽",
-  "Download: {0}": "다운로드: {0}",
-  "Download: {0}/s": "다운로드: {0}/s",
   "Drag to change the card's size; a double click gives it its standard size": "끌어서 카드 크기를 바꿉니다. 두 번 클릭하면 표준 크기로 돌아갑니다",
   "Drag to move": "끌어서 이동",
   "Drawing": "드로잉",
@@ -207,7 +200,6 @@
   "Heavy snow": "강한 눈",
   "Hide the Sticker board (the pinboard icon shows it again)": "스티커 보드 숨기기(핀보드 아이콘으로 다시 표시)",
   "Hide the widget board (the widgets button shows it again)": "위젯 보드 숨기기(위젯 버튼으로 다시 표시)",
-  "Highest in this time: {0}": "이 기간 최고: {0}",
   "Home automation": "홈 자동화",
   "Humidity {0}": "습도 {0}",
   "Info bar": "정보 표시줄",
@@ -279,8 +271,6 @@
   "Mute": "음소거",
   "Muted": "음소거됨",
   "My devices": "내 장치",
-  "Network monitor...": "네트워크 모니터...",
-  "Network traffic": "네트워크 트래픽",
   "Network: ↓ {0}/s   ↑ {1}/s": "네트워크: ↓ {0}/s   ↑ {1}/s",
   "New category": "새 범주",
   "New note": "새 메모",
@@ -308,7 +298,6 @@
   "No price for this symbol": "이 종목 코드의 가격이 없습니다",
   "No program is recording.": "녹음 중인 프로그램이 없습니다.",
   "No program is using a camera.": "카메라를 사용 중인 프로그램이 없습니다.",
-  "No reading yet": "아직 측정값 없음",
   "No separate keyboard was recognised. A laptop's built-in keyboard, and a wireless receiver that does not name itself a keyboard, are not listed.": "별도의 키보드를 인식하지 못했습니다. 노트북의 내장 키보드와 자신을 키보드로 알리지 않는 무선 수신기는 표시되지 않습니다.",
   "No shares chosen yet: Symbols sets them.": "아직 주식을 선택하지 않았습니다. \"종목 코드\"에서 설정하세요.",
   "No sound server": "사운드 서버 없음",
@@ -580,9 +569,6 @@
   "Unpin from taskbar": "작업 표시줄에서 고정 해제",
   "UOS-Settings, the ULTRA OS settings application, could not be started. It holds the desktop's settings too: install it beside UltraDesktop or on the PATH.": "ULTRA OS 설정 애플리케이션인 UOS-Settings를 시작할 수 없습니다. 바탕 화면 설정도 여기에 들어 있으므로 UltraDesktop 옆이나 PATH에 설치하세요.",
   "up to {0} x {1}": "최대 {0} x {1}",
-  "Upload - the traffic going out": "업로드 - 나가는 트래픽",
-  "Upload: {0}": "업로드: {0}",
-  "Upload: {0}/s": "업로드: {0}/s",
   "US air quality index": "미국 대기질 지수",
   "USB": "USB",
   "USB - the devices attached": "USB - 연결된 장치",
@@ -649,7 +635,6 @@
   "{0} asks to pair with this computer. Pair?": "{0}이(가) 이 컴퓨터와 페어링을 요청합니다. 페어링할까요?",
   "{0} can be pulled out now.": "이제 {0}을(를) 뽑아도 됩니다.",
   "{0} grains/m³": "{0}개/m³",
-  "{0} in the last {1}": "최근 {1} 동안 {0}",
   "{0} items": "항목 {0}개",
   "{0} of {1} applications": "애플리케이션 {1}개 중 {0}개",
   "{0} processor threads": "프로세서 스레드 {0}개",
@@ -657,12 +642,10 @@
   "{0} · {1}": "{0} · {1}",
   "{0}% - above the normal range": "{0}% - 정상 범위 초과",
   "{0}% signal": "신호 {0}%",
-  "{0}/s": "{0}/s",
   "{n} device attached": {
     "other": "장치 {n}개 연결됨"
   },
   "{n} drive": {
     "other": "드라이브 {n}개"
-  },
-  "↓ {0}/s   ↑ {1}/s": "↓ {0}/s   ↑ {1}/s"
+  }
 }

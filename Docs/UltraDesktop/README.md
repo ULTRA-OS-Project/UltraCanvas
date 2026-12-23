@@ -302,7 +302,7 @@ stands for all UltraFiler windows.
   without SQLite) the button shows a menu of this session's last fifteen
   copies, as before.
 - **Info panel**, anchored to the bottom: Email, Chat (where ChatCube is
-  installed: its unread messages; a click opens it), Notifications, Upload, Download,
+  installed: its unread messages; a click opens it), Notifications,
   Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone,
   Loudspeaker, Battery and Task Manager, then the tray icons. Each can be
   switched off: the icon's right-click menu is titled with its name (*USB*,
@@ -313,15 +313,14 @@ stands for all UltraFiler windows.
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
   chevron menu at the bar's foot, least used first - keyboard, VPN, USB,
-  upload, Task Manager, download, LAN, email, chat, notifications - so the webcam's and
+  Task Manager, LAN, email, chat, notifications - so the webcam's and
   microphone's in-use dots stay in sight. The markers:
 
   | Marker | Meaning | On |
   |---|---|---|
   | red dot | a device is on, or a link is down | webcam in use, microphone recording, Bluetooth powered; Internet/LAN with no link, Wi-Fi present but not joined |
   | green dot | a link is up | Wi-Fi joined |
-  | yellow dot | activity | loudspeaker playing, VPN up; download or upload traffic when `trafficIconColors` is off |
-  | the icon in colour | traffic | the Download icon blue, the Upload icon orange while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else orange while something goes out |
+  | yellow dot | activity | loudspeaker playing, VPN up |
   | grey pill | a count or a value | Email unread (from UltraMail), chat messages unread (from ChatCube, while it runs), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
@@ -404,29 +403,14 @@ stands for all UltraFiler windows.
     it is not sent back to sleep at once: the next suspend comes only
     after somebody has used it again.
 
-  The tooltip of every icon says it in words ("Wi-Fi: HomeNet", "Download:
-  1.2 MB/s", "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
+  The tooltip of every icon says it in words ("Wi-Fi: HomeNet",
+  "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
   opens what the icon is about: Email starts UltraMail, the bell
-  UltraNotifications (every notification after its pop-up has gone), Upload and
-  Download the traffic panel (below), the LAN and
+  UltraNotifications (every notification after its pop-up has gone), the LAN and
   VPN icons UltraNetMonitor, Wi-Fi and Bluetooth their panels (below), USB,
   keyboard, webcam, microphone and battery a panel saying what is attached
   or in use with a button on to Device Explorer or the Task Manager, the
   loudspeaker its volume panel, and the last icon the Task Manager.
-- **The traffic panel** (`UltraDesktopTrafficPanel`, a click on Upload or
-  Download): the rate in each direction now and under each, in small type, how much came
-  in or went out in the span shown (`SumTraffic`), a graph of both - download as a
-  filled blue line, upload as an orange one, on a scale from zero to the
-  highest rate shown, which is said under it - and the span on a segmented
-  control: the last **15 min**, **30 min**, **60 min** or **2 hours**, kept
-  as `trafficMinutes` in the settings (also *Desktop > Traffic graph* in
-  UOS-Settings, which an open panel follows). *Network monitor...* opens
-  UltraNetMonitor. The rates are the desktop's own readings, one every two
-  seconds (`TrafficHistory`, kept for two hours and laid out by
-  `LayOutTraffic` as one column for every two pixels, each the highest rate
-  of its samples), so the graph begins where the desktop started and shows a
-  gap for a time it has no reading of; the panel redraws with every reading
-  while it is open.
 - **USB**: the USB panel lists the drives plugged in (USB sticks, external
   disks, memory cards - never the system's own) with their size and where
   they are mounted, each with *Safely remove*: its volumes are unmounted once
@@ -727,7 +711,7 @@ UOS-Settings is followed within a second.
   and the day's change from Yahoo Finance's chart API, delayed), a clock, a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
-  rates from the desktop's traffic history; read every three seconds on a
+  rates between the desktop's last two device readings; read every three seconds on a
   worker thread through `UltraCanvasHardwareInfo` - `utilizationPercent` -
   and `std::filesystem::space`, and updated in place) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
@@ -833,7 +817,7 @@ and panels are the ones described above - only where they sit differs.
 |---|---|
 | `bars` | The taskbar on its edge and the right bar, as above. |
 | `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
-| `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the two traffic rates on one row ("↓ 1.2 MB/s   ↑ 14 KB/s", which opens the traffic panel, in place of the Upload and Download icons); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
+| `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
 
 In `dock` and `panel` the clock is a box with the time over the date: the
 `digital*` styles as they are, the `analog*` ones as their digital
@@ -908,8 +892,6 @@ earlier versions kept under `~/.config` is moved on the first start):
   "idleDimMinutes": 5,
   "idleSuspendBatteryMinutes": 15,
   "idleSuspendMainsMinutes": 0,
-  "trafficMinutes": 15,
-  "trafficIconColors": true,
   "toolOrder": "use",
   "toolUses": [ { "id": "clipboard", "uses": 41 }, { "id": "screenshot", "uses": 17 }, { "id": "categoryboard", "uses": 3 },
                 { "id": "stickerboard", "uses": 0 }, { "id": "widgets", "uses": 0 }, { "id": "todo", "uses": 0 } ],
