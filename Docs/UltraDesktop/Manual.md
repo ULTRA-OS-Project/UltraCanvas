@@ -187,7 +187,8 @@ puts the last one at the other end instead, or sets **App order** to
 programs. Set **Apps shown** on the same settings page to **Only apps on the
 same screen**, and each shows only the programs with a window on its screen;
 move a window to another screen and its button follows. Windows on a screen
-without a taskbar are on the main screen's.
+without a taskbar are on the main screen's. In a Wayland session the choice
+has no effect, as Wayland does not say which screen a window is on.
 
 - **Click** a button to bring its window to the front; click the active
   window's button to minimise it.

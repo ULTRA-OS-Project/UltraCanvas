@@ -211,7 +211,9 @@ more than one screen has a taskbar:
   across two screens is on the one with the most of it
   (`TaskbarOfWindow`, `UltraDesktopAppOrder.h`); one on a screen without a
   taskbar is on the main screen's, or on the first taskbar there is. A window
-  moved to another screen takes its button along within a second.
+  moved to another screen takes its button along within a second. A Wayland
+  compositor tells nobody where another program's window is
+  (`GetWindowBounds`): there every taskbar goes on showing them all.
 
 The pins are the same on every taskbar, and so is UltraFiler's button, which
 stands for all UltraFiler windows.

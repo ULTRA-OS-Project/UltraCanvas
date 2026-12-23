@@ -49,7 +49,8 @@
 // in UltraCanvasWaylandPortals.cpp. A window's bounds and position are
 // the compositor's alone (no protocol tells a taskbar where a window is):
 // GetWindowBounds and MoveWindowTo answer false.
-// Version: 0.4.2 - ListScreens gives each output its name (wl_output v4)
+// Version: 0.4.2 - ListScreens gives each output its name (wl_output v4), with or without an
+//                  application (ShellOutput::name)
 // Version: 0.4.1 - GetPointerPosition answers false: a client is not told where
 //                  the pointer is on the screen
 // Version: 0.4.0 - CaptureWindowImage (ext-image-copy-capture-v1 through
@@ -121,7 +122,8 @@ namespace {
     // logical position and size, the mode over the scale.
     struct ShellOutput {
         wl_output* output = nullptr;
-        uint32_t name = 0;
+        uint32_t registryName = 0;
+        std::string name;        // "DP-1"; "" from a compositor older than wl_output v4
         int x = 0, y = 0, pixelWidth = 0, pixelHeight = 0, scale = 1;
         bool done = false;
         int Width() const { return scale > 0 ? pixelWidth / scale : pixelWidth; }
@@ -555,7 +557,9 @@ namespace {
     void OutputScale(void* data, wl_output* output, int32_t factor) {
         if (auto* o = FindOutput(static_cast<ShellConnection*>(data), output)) o->scale = factor > 0 ? factor : 1;
     }
-    void OutputName(void*, wl_output*, const char*) {}
+    void OutputName(void* data, wl_output* output, const char* name) {
+        if (auto* o = FindOutput(static_cast<ShellConnection*>(data), output)) o->name = name ? name : "";
+    }
     void OutputDescription(void*, wl_output*, const char*) {}
     const wl_output_listener kOutputListener = {
             OutputGeometry,
@@ -573,7 +577,7 @@ namespace {
         if (what == wl_output_interface.name) {
             ShellOutput o;
             o.output = static_cast<wl_output*>(wl_registry_bind(registry, name, &wl_output_interface, std::min<uint32_t>(version, 4)));
-            o.name = name;
+            o.registryName = name;
             shell->outputs.push_back(o);
             wl_output_add_listener(shell->outputs.back().output, &kOutputListener, shell);
         } else if (what == zwlr_foreign_toplevel_manager_v1_interface.name && !shell->manager) {
@@ -617,7 +621,7 @@ namespace {
             NoteChange(shell);
         }
         for (auto it = shell->outputs.begin(); it != shell->outputs.end(); ++it) {
-            if (it->name != name) continue;
+            if (it->registryName != name) continue;
             wl_output_release(it->output);
             shell->outputs.erase(it);
             break;

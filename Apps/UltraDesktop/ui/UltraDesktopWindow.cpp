@@ -4008,19 +4008,29 @@ void UltraDesktopWindow::RefreshWindows() {
     }
     if (!hoveredGroup_.empty() && wanted.count(hoveredGroup_) == 0) hoveredGroup_.clear();
 
+    const std::map<uint64_t, size_t> before = std::move(windowScreens_);
     windowScreens_.clear();
     const std::vector<TaskbarScreen> screens = TaskbarScreens();
     if (screens.empty()) {
         ForEachScreen([this, &wanted]() { ShowRunning(wanted); });
     } else {
         // Each taskbar with the windows on its own screen; an application
-        // with windows on two screens has a button on both.
+        // with windows on two screens has a button on both. A window whose
+        // place nobody tells (every one of them on Wayland) is on all the
+        // taskbars; one that is just closing stays where it was.
         std::vector<WindowsByApplication> onScreen(screens.size());
         for (const auto& [key, members] : wanted) {
             for (const DesktopWindowInfo* w : members) {
                 int x = 0, y = 0, width = 0, height = 0;
-                UltraCanvasDesktopShell::GetWindowBounds(w->id, x, y, width, height);
-                const size_t screen = TaskbarOfWindow(x, y, width, height, screens);
+                size_t screen = 0;
+                if (UltraCanvasDesktopShell::GetWindowBounds(w->id, x, y, width, height)) {
+                    screen = TaskbarOfWindow(x, y, width, height, screens);
+                } else if (const auto was = before.find(w->id); was != before.end() && was->second < screens.size()) {
+                    screen = was->second;
+                } else {
+                    for (WindowsByApplication& shown : onScreen) shown[key].push_back(w);
+                    continue;
+                }
                 windowScreens_[w->id] = screen;
                 onScreen[screen][key].push_back(w);
             }
