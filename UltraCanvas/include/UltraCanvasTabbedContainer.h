@@ -1,5 +1,6 @@
 // include/UltraCanvasTabbedContainer.h
 // Enhanced tabbed container component with overflow dropdown, search, drag-out, drag-in
+// Version: 2.15.0 - SetAccessibleValueText: assistive technology and scripts show a tab by its title
 // Version: 2.14.0 - SetOverflowListOrder: the overflow list and its search popup in tab order,
 //                   most recently used first, or alphabetical (OverflowListOrder)
 // Version: 2.13.0 - SetKeyboardFocusOnRequest / FocusTabStrip: the strip takes the keyboard when asked
@@ -147,6 +148,16 @@ namespace UltraCanvas {
         std::string GetAccessibleName() const override {
             if (!GetAccessibleNameOverride().empty()) return GetAccessibleNameOverride();
             return activeTabIndex >= 0 ? GetTabTitle(activeTabIndex) : std::string();
+        }
+        // Shows the tab of this title, as a click on it would.
+        bool SetAccessibleValueText(const std::string& title) override {
+            if (IsDisabled()) return false;
+            for (int i = 0; i < GetTabCount(); ++i) {
+                if (GetTabTitle(i) != title) continue;
+                SetActiveTab(i);
+                return true;
+            }
+            return false;
         }
 
         // ===== TAB MANAGEMENT =====

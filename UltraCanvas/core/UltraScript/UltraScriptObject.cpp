@@ -43,11 +43,47 @@ bool UltraScriptTypeRef::Accept(const UltraScriptValue& value, UltraScriptValue&
     UltraScriptValue converted;
     if (!UltraScriptConvert(value, type, converted)) return false;
     if (!className.empty()) {
-        if (type == UltraScriptType::Object && converted.TypeName() != className) return false;
+        const auto fits = [this](const UltraScriptValue& v) {
+            return v.IsObject() && v.TypeName() == className && v.ObjectValue()->GetScriptOrigin() == origin;
+        };
+        if (type == UltraScriptType::Object && !fits(converted)) return false;
         if (type == UltraScriptType::List)
-            for (const auto& item : converted.ListValue()->items) if (item.TypeName() != className) return false;
+            for (const auto& item : converted.ListValue()->items) if (!fits(item)) return false;
     }
     out = std::move(converted);
+    return true;
+}
+
+std::string UltraScriptDescribe(const UltraScriptValue& value) {
+    if (value.IsObject() && value.ObjectValue()->GetScriptOrigin()) return value.ToText() + " of another application";
+    if (value.IsNull() || value.IsObject()) return value.ToText();
+    std::string text = value.ToText();
+    if (UltraScriptTextLength(text) > 40) text = UltraScriptTextPart(text, 0, 40) + "...";
+    return value.IsList() ? "the list " + text : value.IsString() ? "the text \"" + text + "\"" : value.TypeName() + " " + text;
+}
+
+bool UltraScriptAcceptArguments(const std::string& name, const std::vector<UltraScriptParameter>& parameters, bool anyNumber,
+                                std::vector<UltraScriptValue>& arguments, std::string& error) {
+    const size_t required = static_cast<size_t>(std::count_if(parameters.begin(), parameters.end(), [](const auto& p) { return !p.optional; }));
+    if (arguments.size() < required || (!anyNumber && arguments.size() > parameters.size())) {
+        std::string need;
+        if (parameters.empty()) need = "takes no values";
+        else if (required == parameters.size() && !anyNumber) need = "takes " + std::to_string(required) + (required == 1 ? " value" : " values");
+        else if (arguments.size() < required) need = "takes at least " + std::to_string(required) + (required == 1 ? " value" : " values");
+        else need = "takes at most " + std::to_string(parameters.size()) + (parameters.size() == 1 ? " value" : " values");
+        error = UltraScriptSignature(name, parameters, anyNumber) + " " + need + ", not " + std::to_string(arguments.size());
+        return false;
+    }
+    for (size_t i = 0; i < arguments.size(); ++i) {
+        const UltraScriptParameter& p = parameters[std::min(i, parameters.size() - 1)];
+        if (p.optional && arguments[i].IsNull()) continue;
+        UltraScriptValue converted;
+        if (!p.type.Accept(arguments[i], converted)) {
+            error = p.name + " of " + UltraScriptSignature(name, parameters, anyNumber) + " must be " + p.type.Describe() + ", not " + UltraScriptDescribe(arguments[i]);
+            return false;
+        }
+        arguments[i] = std::move(converted);
+    }
     return true;
 }
 
