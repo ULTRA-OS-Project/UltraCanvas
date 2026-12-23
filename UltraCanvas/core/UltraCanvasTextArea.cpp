@@ -344,6 +344,14 @@ namespace UltraCanvas {
         return GetAccessibleNameOverride().empty() ? placeholderText : GetAccessibleNameOverride();
     }
 
+    bool UltraCanvasTextArea::SetAccessibleValueText(const std::string& text) {
+        if (isReadOnly || IsDisabled()) return false;
+        SelectAll();
+        if (!text.empty()) InsertText(text);
+        else DeleteSelection();
+        return true;
+    }
+
     // The text as a screen reader moves through it, in characters (code
     // points) where the area keeps a line and a column. Each line is read as
     // it is shown:

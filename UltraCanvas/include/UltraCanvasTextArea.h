@@ -1,5 +1,6 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.29.0 - SetAccessibleValueText: assistive technology and scripts replace the text
 // Version: 3.28.0 - error and warning markers show: a wavy line, a bar beside the line number, the
 //                  message as a tooltip (GetMarkerMessageAt, TextAreaStyle::errorMarkerColor /
 //                  warningMarkerColor)
@@ -600,6 +601,9 @@ namespace UltraCanvas {
         // are not text.
         AccessibleRole GetAccessibleRole() const override { return AccessibleRole::TextArea; }
         std::string GetAccessibleName() const override;
+        // Replaces the whole text as typing over all of it would: one undo
+        // step, and the callbacks fire.
+        bool SetAccessibleValueText(const std::string& text) override;
         IAccessibleText* GetAccessibleTextInterface() override;
 
         // An input method's composition is shown in the caret's line,
