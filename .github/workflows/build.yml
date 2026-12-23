@@ -2849,9 +2849,13 @@ jobs:
         working-directory: build
         run: |
           set -euo pipefail
+          # The image from whichever registry answers (ci-pull-image.sh):
+          # Docker Hub alone has turned a job away.
+          "$GITHUB_WORKSPACE/scripts/ci-pull-image.sh" --as ultradb-ci-mariadb \
+            public.ecr.aws/docker/library/mariadb:lts mariadb:lts
           docker run -d --name ultradb-mariadb -p 127.0.0.1:3307:3306 \
             -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=ultradb_ci \
-            mariadb:lts >/dev/null
+            ultradb-ci-mariadb >/dev/null
           for i in $(seq 60); do
             docker exec ultradb-mariadb healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break
             sleep 2
@@ -2873,7 +2877,9 @@ jobs:
         working-directory: build
         run: |
           set -euo pipefail
-          docker run -d --name ultradb-mongo -p 127.0.0.1:27017:27017 mongo:7 >/dev/null
+          "$GITHUB_WORKSPACE/scripts/ci-pull-image.sh" --as ultradb-ci-mongo \
+            public.ecr.aws/docker/library/mongo:7 mongo:7
+          docker run -d --name ultradb-mongo -p 127.0.0.1:27017:27017 ultradb-ci-mongo >/dev/null
           mssql=0
           if [ "$(uname -m)" = x86_64 ]; then
             mssql=1
@@ -3755,7 +3761,7 @@ jobs:
   # user's machine lacks: on 2026-11-03 a skeleton built against the 0.9.465
   # SDK stopped at "No rule to make target
   # '/usr/lib/x86_64-linux-gnu/libmp3lame.so'", a file only the runner had.
-  # This job is that user. In a clean ubuntu:22.04 container with a desktop's
+  # This job is that user. In a clean Ubuntu 22.04 container with a desktop's
   # libraries and nothing else, the standalone UltraCanvasStart of this build
   # installs what its plan says and must then find nothing missing; the SDK
   # gets, beside its core, the run-time libraries the core still cannot load
@@ -3764,6 +3770,16 @@ jobs:
   # (scripts/sdk-linux-clean-consumer.sh). The SDK it packs again replaces
   # the build leg's artifact of the same name, so the release publishes the
   # one tested here: publish-sdk needs this job.
+  #
+  # The container is started by a step, not as the job's `container:`. That
+  # one pulls from a single registry and gives up after three tries in
+  # fifteen seconds: on 2026-12-16 Docker Hub turned the pull of ubuntu:22.04
+  # away ("toomanyrequests", then "unauthorized" - a hosted runner shares its
+  # address with thousands of others), no step of the job ran, and a build
+  # whose every row was green read red. The image now comes from whichever
+  # registry answers (scripts/ci-pull-image.sh), and only the script that
+  # needs the clean machine runs in it; the checkout and the artifacts are
+  # the runner's business.
   sdk-linux:
     name: Linux SDK on a clean Ubuntu 22.04 (${{ matrix.arch }})
     needs: [gate, build]
@@ -3777,7 +3793,6 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.gate.outputs.sdk_linux) }}
     runs-on: ${{ matrix.runner }}
-    container: ubuntu:22.04
     # The apt installs are most of it (about 10 minutes); the cap is for a
     # mirror that stalls.
     timeout-minutes: 45
@@ -3801,6 +3816,19 @@ jobs:
           path: start-in
           merge-multiple: true
 
+      # Ubuntu 22.04 as Docker's official image has it, nearest registry
+      # first: Microsoft's mirror (the runner is in its cloud; its `jammy`
+      # tag is the one kept current), Amazon's copy, Docker Hub.
+      - name: A clean Ubuntu 22.04 image, from the first registry that answers
+        run: |
+          scripts/ci-pull-image.sh --as sdk-clean-ubuntu:22.04 \
+            mcr.microsoft.com/mirror/docker/library/ubuntu:jammy \
+            public.ecr.aws/docker/library/ubuntu:22.04 \
+            ubuntu:22.04
+
+      # As root in the container, the checkout mounted as its working
+      # folder: the script reads the two archives from it and leaves the SDK
+      # it packed in sdk-out/, which the next step uploads from the runner.
       - name: Set the machine up with UltraCanvasStart, then build against the SDK
         id: clean
         shell: bash
@@ -3808,7 +3836,9 @@ jobs:
           set -eu
           sdk=$(ls sdk-in/UltraCanvas-SDK-Linux-*.tar.xz)
           start=$(ls start-in/UltraCanvasStart-Linux-*.tar.xz)
-          bash scripts/sdk-linux-clean-consumer.sh "$sdk" "$start" sdk-out
+          docker run --rm -e CI=true -e GITHUB_ACTIONS=true \
+            -v "$PWD":/work -w /work sdk-clean-ubuntu:22.04 \
+            bash scripts/sdk-linux-clean-consumer.sh "$sdk" "$start" sdk-out
           echo "name=$(basename "$sdk" .tar.xz)" >> "$GITHUB_OUTPUT"
 
       - name: Replace the SDK artifact with the one tested here

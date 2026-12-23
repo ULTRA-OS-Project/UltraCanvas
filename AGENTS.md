@@ -628,7 +628,12 @@ into `tar`), and a tool with no retry of its own - a `git clone`, a
 submodule update, `emsdk install`, an installer script - through
 `scripts/ci-retry.sh [--clean DIR] -- <command>`, three tries 30 s and 60 s
 apart, `--clean` emptying a clone's folder between them. A bare `wget` of
-`llvm.sh` once failed both Linux legs in under a second.
+`llvm.sh` once failed both Linux legs in under a second. A container image
+comes through `scripts/ci-pull-image.sh --as <local name> <image> [<image>
+...]`: the same image from several registries, the first that answers, then
+`docker run <local name>` - never a job `container:` or a `docker run` of a
+bare Docker Hub name, which hang on one registry (Docker Hub turned the SDK
+job away twice in a minute; Amazon's public registry limits by address too).
 
 **Cloud sessions.** The Claude Code cloud image is a general Ubuntu 24.04
 without most of the libraries CI installs, and CMake leaves a missing optional
