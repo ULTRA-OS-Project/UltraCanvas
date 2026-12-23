@@ -1,6 +1,9 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.3.0 - what sessions with forward secrecy keep (DirectSessions.h; schema 7): prekeys, sessions, the
+//                  keys of messages passed over; what was erased overwritten in the file; the copies the
+//                  relay took kept until their arrival is confirmed (SettleOutbox, SendAgain)
 // Version: 0.2.0 - the database file is encrypted (Store::Open with a key, which the vault keeps); StartFile: the few
 //                  settings needed before the vault is open; a contact's state (known, request, accepted,
 //                  blocked); a file's parts kept by who sent them; an edit older than the last one refused;
@@ -12,7 +15,7 @@
 // Version: 0.1.2 - Search; the messages with a link in them noted by id (the links table)
 // Version: 0.1.1 - a message's attachment kept with it; the parts of a file on its way in
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -70,6 +73,35 @@ struct OutboxEntry {
     std::string body;               // plaintext body JSON, sealed when sent
     int64_t     timestampMs = 0;
     int         attempts = 0;
+};
+
+// ---- what a session with forward secrecy keeps (DirectSessions.h) -----------------
+
+// A prekey bundle of the owner's, and its private halves.
+struct StoredPrekeys {
+    std::string          id;
+    int64_t              createdMs = 0;
+    std::string          bundle;            // JSON, as published
+    std::vector<uint8_t> secret;            // PrekeySecret::Pack
+};
+
+// Someone the owner has a session with, or may begin one with.
+struct StoredPeer {
+    std::string userId;
+    std::string session;                    // the one messages go out in ("": the next begins one)
+    int64_t     startedMs = 0;              // when it became that
+    std::string bundle;                     // their prekeys, JSON ("": not known)
+    bool        secrecy = false;            // they were seen to have sessions: nothing goes to them without
+};
+
+// The key of one message of theirs: kept while the message is missing (or being
+// read), empty once it was read - the nonce then tells a copy of it from
+// another message in its place.
+struct StoredMessageKey {
+    std::string          chain;
+    uint32_t             number = 0;
+    std::vector<uint8_t> key;
+    std::string          nonce;
 };
 
 // The settings needed before the vault - and with it the database - is open:
@@ -209,7 +241,16 @@ public:
     // ---- outbox -------------------------------------------------------------
     void AddOutbox(const OutboxEntry& entry);
     void RemoveOutbox(const std::string& clientId, const std::string& recipient);
+    // What is still to be sent.
     std::vector<OutboxEntry> Outbox(const std::string& recipient = std::string());
+    // The relay has it: no longer sent, but kept until the recipient says it
+    // arrived (RemoveOutbox) - with a new device, or a lost database, they
+    // cannot read what waited for them, and ask for it again (SendAgain:
+    // false when it is not kept, or was sent again too often).
+    void SettleOutbox(const std::string& clientId, const std::string& recipient, int64_t nowMs);
+    bool SendAgain(const std::string& clientId, const std::string& recipient);
+    // Everything for someone alone (not a group's), sent or not.
+    void DropDirectOutbox(const std::string& recipient);
     // Whether a copy whose id starts with `idPrefix` still waits for `recipient`
     // (the bodies are not read: a picture's is tens of kilobytes).
     bool HasOutbox(const std::string& idPrefix, const std::string& recipient);
@@ -232,6 +273,29 @@ public:
     int  CountOrphanParts(const std::string& sender);
     // Those that have waited since before `beforeMs` go.
     void RemoveOrphanParts(int64_t beforeMs);
+
+    // ---- sessions with forward secrecy (DirectSessions.h) ------------------------
+    // The prekeys published now; those of an id, published now or before.
+    bool CurrentPrekeys(StoredPrekeys& out);
+    bool GetPrekeys(const std::string& id, StoredPrekeys& out);
+    void PutPrekeys(const StoredPrekeys& prekeys, int64_t nowMs);
+    StoredPeer GetPeer(const std::string& userId);
+    void PutPeer(const StoredPeer& peer);
+    // False when there is no such session; an empty state: it is over.
+    bool GetSession(const std::string& peer, const std::string& id, std::vector<uint8_t>& state);
+    // The session's new state, the keys of messages that came with it and,
+    // where it changed, the peer - all of it or, answering false, nothing.
+    bool PutSession(const std::string& peer, const std::string& id, const std::vector<uint8_t>& state, int64_t nowMs,
+                    const std::vector<StoredMessageKey>& keys, const StoredPeer* peerNow);
+    bool GetMessageKey(const std::string& peer, const std::string& session, const std::string& chain, uint32_t number,
+                       StoredMessageKey& out);
+    // The message is read: its key goes, its nonce stays.
+    void EraseMessageKey(const std::string& peer, const std::string& session, const std::string& chain,
+                         uint32_t number, const std::string& nonce);
+    // What nothing can need any more goes: replaced prekeys, unused sessions
+    // and keys of messages that never came, older than `beforeMs`; sent
+    // copies nobody confirmed, a group's older than `groupBeforeMs`.
+    void PurgeSessions(int64_t beforeMs, int64_t groupBeforeMs);
 
 private:
     std::string connection_;

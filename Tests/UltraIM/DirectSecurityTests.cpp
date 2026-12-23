@@ -199,7 +199,8 @@ void TestStoreAtRest() {
         plain.Close();
     }
     // As ChatCube 0.1 left it: its columns, and a file half arrived.
-    CHECK(Sql(file, {"DROP TABLE rosters", "DROP TABLE parts",
+    CHECK(Sql(file, {"DROP TABLE rosters", "DROP TABLE parts", "DROP TABLE prekeys", "DROP TABLE peers",
+                     "DROP TABLE sessions", "DROP TABLE message_keys", "ALTER TABLE outbox DROP COLUMN sent_ms",
                      "CREATE TABLE parts(file_id TEXT NOT NULL, seq INTEGER NOT NULL, data TEXT NOT NULL, "
                      "PRIMARY KEY(file_id, seq))",
                      "INSERT INTO parts VALUES('file-1', 0, 'AQID')", "INSERT INTO parts VALUES('nobodys', 0, 'AQID')",

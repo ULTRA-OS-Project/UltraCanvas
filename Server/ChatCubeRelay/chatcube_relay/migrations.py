@@ -225,6 +225,17 @@ CREATE TABLE IF NOT EXISTS group_log (
 )""")
 
 
+def _v8_prekeys(db: sqlite3.Connection) -> None:
+    # The public keys others begin a session with (DirectRatchet.h), signed
+    # by their owner; the JSON as it was sent. One row a user: the newest.
+    _run(db, """
+CREATE TABLE IF NOT EXISTS prekeys (
+    user_id    TEXT PRIMARY KEY REFERENCES users(user_id),
+    prekeys    TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+)""")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
@@ -234,6 +245,7 @@ MIGRATIONS: list[Migration] = [
     Migration(6, "when a user was last online, and whether others are told (relay 1.7)", _v6_last_seen),
     Migration(7, "contact requests, blocks, groups' signed member lists (relay 1.8)",
               _v7_requests_blocks_and_signed_groups),
+    Migration(8, "the keys others begin a session with (relay 1.9)", _v8_prekeys),
 ]
 LATEST = MIGRATIONS[-1].version
 

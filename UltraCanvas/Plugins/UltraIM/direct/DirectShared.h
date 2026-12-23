@@ -1,8 +1,9 @@
 // Plugins/UltraIM/direct/DirectShared.h
 // ChatCube Direct - the small helpers the provider's source files share
-// (DirectProvider.cpp, DirectPeople.cpp, DirectGroups.cpp)
+// (DirectProvider.cpp, DirectPeople.cpp, DirectGroups.cpp, DirectKeys.cpp)
+// Version: 0.1.1 - AttemptKey
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -32,6 +33,11 @@ inline bool IsGroupId(const std::string& id) {
 // The relay's id of a group conversation.
 inline std::string RelayGroupId(const std::string& conversationId) {
     return conversationId.substr(std::string(kGroupPrefix).size());
+}
+
+// A copy on its way: which message (or part of a file), to whom.
+inline std::string AttemptKey(const std::string& clientId, const std::string& recipient) {
+    return clientId + "|" + recipient;
 }
 
 inline UltraIMPresence PresenceFrom(const std::string& text) {

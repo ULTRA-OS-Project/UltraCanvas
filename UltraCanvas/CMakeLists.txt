@@ -5107,8 +5107,11 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
     add_library(UltraIMDirectCore STATIC
         ${_ultraim_direct_dir}/DirectCrypto.cpp
         ${_ultraim_direct_dir}/DirectGroups.cpp
+        ${_ultraim_direct_dir}/DirectKeys.cpp
         ${_ultraim_direct_dir}/DirectPeople.cpp
+        ${_ultraim_direct_dir}/DirectRatchet.cpp
         ${_ultraim_direct_dir}/DirectRoster.cpp
+        ${_ultraim_direct_dir}/DirectSessions.cpp
         ${_ultraim_direct_dir}/DirectStore.cpp
         ${_ultraim_direct_dir}/DirectRelayClient.cpp
         ${_ultraim_direct_dir}/DirectCalls.cpp

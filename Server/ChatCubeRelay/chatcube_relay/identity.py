@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 REGISTER_CONTEXT = b"chatcube-register-v1\n"
 LOGIN_CONTEXT = b"chatcube-login-v1\n"
+PREKEY_CONTEXT = b"chatcube-prekey-v1\n"
 
 
 def decode_b64(value: str) -> bytes | None:
@@ -44,3 +45,18 @@ def register_message(public_key_b64: str, display_name: str) -> bytes:
 
 def login_message(nonce_b64: str) -> bytes:
     return LOGIN_CONTEXT + nonce_b64.encode()
+
+
+def prekey_message(user_id: str, prekeys: dict) -> bytes:
+    """What an owner signs of the keys others begin a session with
+    (Plugins/UltraIM/direct/DirectRatchet.h)."""
+    return PREKEY_CONTEXT + "\n".join(
+        [user_id, prekeys["id"], str(prekeys["created"]), prekeys["x"], prekeys["k"]]).encode()
+
+
+def prekeys_hold(public_key: bytes, prekeys: dict) -> bool:
+    """Whether they are keys - X25519 and ML-KEM-768 - and their owner's."""
+    exchange, kem, signature = (decode_b64(prekeys[name]) for name in ("x", "k", "sig"))
+    return (exchange is not None and len(exchange) == 32 and kem is not None and len(kem) == 1184
+            and signature is not None
+            and verify(public_key, prekey_message(user_id_for(public_key), prekeys), signature))

@@ -13,6 +13,7 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import json
 import logging
 import re
 import secrets
@@ -33,7 +34,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from . import pages, roster
-from .identity import decode_b64, login_message, register_message, user_id_for, verify
+from .identity import decode_b64, login_message, prekeys_hold, register_message, user_id_for, verify
 from .notify import Notifier
 from .store import GROUP_PREFIX, Store, hash_token, normalize_email, normalize_phone
 
@@ -161,6 +162,23 @@ class RecoveryStartBody(BaseModel):
 class RecoveryPollBody(BaseModel):
     recovery_id: str = Field(min_length=8, max_length=128)
     poll_token: str = Field(min_length=16, max_length=128)
+
+
+class Prekeys(BaseModel):
+    """What others begin a session with: signed by its owner, public."""
+    id: str = Field(pattern="^[0-9a-f]{16}$")
+    created: int = Field(ge=0, le=2 ** 53)          # milliseconds
+    x: str = Field(max_length=64)                   # X25519, base64
+    k: str = Field(max_length=2048)                 # ML-KEM-768, base64
+    sig: str = Field(max_length=128)
+
+
+class PrekeysBody(BaseModel):
+    prekeys: Prekeys
+
+
+class PrekeysQueryBody(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=100)
 
 
 def new_code() -> str:
@@ -694,6 +712,29 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if not user:
             raise error(404, "unknown_user", "No such user")
         return user_json(user)
+
+    # ---- prekeys -------------------------------------------------------------
+    # Whoever writes to someone for the first time - or anew - begins a
+    # session with the keys that person left here, so they need not be online
+    # (forward secrecy: the client's DirectRatchet.h). The relay checks the
+    # signature so that nobody is left with keys that do not work; the client
+    # checks it again and need not believe the relay.
+
+    @app.put("/v1/prekeys")
+    async def put_prekeys(body: PrekeysBody, user_id: str = Depends(current_user)):
+        user = store.get_user(user_id)
+        prekeys = body.prekeys.model_dump()
+        if not user or not prekeys_hold(user.public_key, prekeys):
+            raise error(400, "invalid_signature", "These are not keys signed by this user")
+        store.set_prekeys(user_id, json.dumps(prekeys))
+        return {"status": "ok"}
+
+    @app.post("/v1/prekeys/query")
+    async def query_prekeys(body: PrekeysQueryBody, _user_id: str = Depends(current_user)):
+        """Of those named, the ones who have any: someone missing has a
+        ChatCube from before there were sessions."""
+        return {"prekeys": {user_id: json.loads(prekeys)
+                            for user_id, prekeys in store.prekeys(body.ids).items()}}
 
     # ---- contacts ------------------------------------------------------------
     # Being on someone's list is theirs to decide. Whoever adds a person is
