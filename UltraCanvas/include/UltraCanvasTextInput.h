@@ -1,5 +1,6 @@
 // include/UltraCanvasTextInput.h
 // Advanced text input component with validation, formatting, and feedback systems
+// Version: 1.19.0 - GetTextPositionBounds
 // Version: 1.18.0 - SetCompletionHint: text the field proposes after the user's own, in the
 //                  placeholder colour (a formula's missing arguments); SetTextMarks: wavy marks
 //                  under parts of the text (misspelled words); GetTextPositionAt, onRightClick
@@ -17,7 +18,7 @@
 //                  the clear button, as its description always said
 // Version: 1.11.0 - TextInputStyle::FromTheme, ApplyTheme
 // Version: 1.10.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // V1.10.0: An input method's composition (pre-edit text) is drawn in the field,
 //   underlined at the caret, instead of in the input method's own window
 //   (DrawsTextComposition, GetCompositionText). It is never part of the text.
@@ -599,6 +600,11 @@ public:
     // The byte offset in GetText() nearest to a point of the field (element-
     // local coordinates), as a click there would place the caret.
     size_t GetTextPositionAt(const Point2Di& point) { return GetTextPositionFromPoint(point); }
+    // The other way round: the box of the character at a byte offset of
+    // GetText(), as it is drawn, in element-local coordinates - no width behind
+    // the last one. Outside the field when the text is scrolled away. Empty
+    // while the field is on no window.
+    Rect2Df GetTextPositionBounds(size_t bytePosition) const;
 
     // ===== CLEAR BUTTON =====
     // TextInputType::Search turns it on; a call here is the caller's own

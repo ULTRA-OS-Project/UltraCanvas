@@ -1,6 +1,8 @@
 // Apps/UltraOffice/UltraOfficeSettings.cpp
 // See the header.
 //
+// Version: 0.7.0 - spelling in a document ("documentSpellCheck")
+// Version: 0.6.0 - misspelled words corrected as they are entered ("spellAutoCorrect")
 // Version: 0.5.0 - spelling ("sheetSpellCheck", "spellLanguage", "spellDetectLanguage")
 // Version: 0.4.0 - the Start tab's tools note dismissed ("toolPanelsNoteDismissed")
 // Version: 0.3.0 - the tools ("toolLayout", "toolRail") and each kind's panels ("documentPanels",
@@ -8,7 +10,7 @@
 // Version: 0.3.0 - up to 50 recent files kept, 50 by default (the Start tab's "Show more recent files")
 // Version: 0.2.0 - the recent fonts ("recentFonts")
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeSettings.h"
 
@@ -45,8 +47,10 @@ const char* kDocumentFitKey = "documentFit";
 const char* kWidthShareKey = "documentWidthShare";
 const char* kGridlinesKey = "sheetGridlines";
 const char* kSheetSpellKey = "sheetSpellCheck";
+const char* kDocumentSpellKey = "documentSpellCheck";
 const char* kSpellLanguageKey = "spellLanguage";
 const char* kSpellDetectKey = "spellDetectLanguage";
+const char* kSpellCorrectKey = "spellAutoCorrect";
 const char* kSlideSizeKey = "slideSize";
 const char* kSecondScreenKey = "showOnSecondScreen";
 const char* kPresenterKey = "presenterView";
@@ -69,8 +73,8 @@ constexpr float kDefaultShare = 0.6f;
 void OfficeSettings::RestoreDefaults() {
     for (const char* key : {kAuthorKey, kLanguageKey, kThemeKey, kRecentCountKey, kReopenKey, kFormatKey, kAutosaveKey,
                             kRecoveryKey, kAutosaveMinutesKey, kDocumentFontKey, kDocumentFontSizeKey, kPageSizeKey,
-                            kNavigatorKey, kDocumentFitKey, kWidthShareKey, kGridlinesKey, kSheetSpellKey,
-                            kSpellLanguageKey, kSpellDetectKey, kSlideSizeKey,
+                            kNavigatorKey, kDocumentFitKey, kWidthShareKey, kGridlinesKey, kSheetSpellKey, kDocumentSpellKey,
+                            kSpellLanguageKey, kSpellDetectKey, kSpellCorrectKey, kSlideSizeKey,
                             kSecondScreenKey, kPresenterKey, kToolLayoutKey, kToolRailKey})
         store_.Remove(key);
 }
@@ -249,6 +253,8 @@ bool OfficeSettings::GetShowGridlines() const { return store_.GetBool(kGridlines
 void OfficeSettings::SetShowGridlines(bool show) { store_.Set(kGridlinesKey, show); }
 bool OfficeSettings::GetSheetSpellCheck() const { return store_.GetBool(kSheetSpellKey, false); }
 void OfficeSettings::SetSheetSpellCheck(bool on) { store_.Set(kSheetSpellKey, on); }
+bool OfficeSettings::GetDocumentSpellCheck() const { return store_.GetBool(kDocumentSpellKey, false); }
+void OfficeSettings::SetDocumentSpellCheck(bool on) { store_.Set(kDocumentSpellKey, on); }
 
 // ===== SPELLING =====
 
@@ -256,6 +262,8 @@ std::string OfficeSettings::GetSpellLanguage() const { return store_.GetString(k
 void OfficeSettings::SetSpellLanguage(const std::string& code) { store_.Set(kSpellLanguageKey, code); }
 bool OfficeSettings::GetSpellDetectLanguage() const { return store_.GetBool(kSpellDetectKey, true); }
 void OfficeSettings::SetSpellDetectLanguage(bool on) { store_.Set(kSpellDetectKey, on); }
+bool OfficeSettings::GetSpellAutoCorrect() const { return store_.GetBool(kSpellCorrectKey, false); }
+void OfficeSettings::SetSpellAutoCorrect(bool on) { store_.Set(kSpellCorrectKey, on); }
 
 // ===== PRESENTATIONS =====
 

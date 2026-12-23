@@ -2,6 +2,7 @@
 // The app-wide preferences behind the Settings window: the remote-image
 // policy, trusted websites (domain matching) and the reading options survive
 // a save and a load, and an old file keeps the defaults.
+// Version: 0.9.0 - spell_auto_correct
 // Version: 0.8.0 - spell_check, spell_language, spell_auto_language
 // Version: 0.7.0 - attachments (bottom / right)
 // Version: 0.6.0 - switch_on_quiet_sec (Settings > Mail > Connection)
@@ -89,6 +90,7 @@ TEST(preferences_round_trip) {
     out.spellCheck = false;
     out.spellLanguage = "de_DE";
     out.spellAutoLanguage = false;
+    out.spellAutoCorrect = true;
     REQUIRE(out.Save(path));
 
     Preferences in;
@@ -124,6 +126,7 @@ TEST(preferences_round_trip) {
     REQUIRE(!in.spellCheck);
     REQUIRE_EQ(in.spellLanguage, std::string("de_DE"));
     REQUIRE(!in.spellAutoLanguage);
+    REQUIRE(in.spellAutoCorrect);
     std::remove(path.c_str());
 }
 
@@ -154,6 +157,7 @@ TEST(preferences_old_file_keeps_defaults) {
     REQUIRE(in.spellCheck);                                       // on, in the desktop's language
     REQUIRE(in.spellLanguage.empty());
     REQUIRE(in.spellAutoLanguage);
+    REQUIRE(!in.spellAutoCorrect);                                // off until it is switched on
     std::remove(path.c_str());
 }
 

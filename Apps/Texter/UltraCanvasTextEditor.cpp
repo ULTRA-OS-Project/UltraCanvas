@@ -25,6 +25,7 @@
 //                   .otp, .fodp) opens as the outline of its slides, as the Open dialog's
 //                   "Documents" promised, not as a hex dump; saving one back to a deck type
 //                   is refused rather than writing plain text over the deck
+// Version: 2.10.0 - the setting for correcting misspelled words while typing ("spellAutoCorrect")
 // Version: 2.9.0 - closing with unsaved files lists them (name, folder) in the question, as the file
 //                  display lists the files of a delete; saving them shows each file's tab before its
 //                  Save dialog (painted before the dialog opens), and a save that fails shows its tab
@@ -51,7 +52,7 @@
 // Version: 2.3.4 - Dark-theme menus take the dark menu style's separators, outline
 //                  and shortcut colours
 // Version: 2.3.3 - The profile folder and comment author read as UTF-8
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -6552,6 +6553,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         config.spellCheckEnabled = configFile.GetBool("spellCheck", config.spellCheckEnabled);
         config.spellCheckLanguage = configFile.GetString("spellCheckLanguage", config.spellCheckLanguage);
         config.spellCheckAutoLanguage = configFile.GetBool("spellCheckAutoLanguage", config.spellCheckAutoLanguage);
+        config.spellAutoCorrect = configFile.GetBool("spellAutoCorrect", config.spellAutoCorrect);
         config.darkDocumentBackground = configFile.GetString("darkDocumentBackground", config.darkDocumentBackground);
         config.tabListOrder = configFile.GetString("tabListOrder", config.tabListOrder);
     }
@@ -6574,6 +6576,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         configFile.SetBool("spellCheck", config.spellCheckEnabled);
         configFile.SetString("spellCheckLanguage", config.spellCheckLanguage);
         configFile.SetBool("spellCheckAutoLanguage", config.spellCheckAutoLanguage);
+        configFile.SetBool("spellAutoCorrect", config.spellAutoCorrect);
         configFile.SetString("darkDocumentBackground", config.darkDocumentBackground);
         configFile.SetString("tabListOrder", config.tabListOrder);
         configFile.Save();

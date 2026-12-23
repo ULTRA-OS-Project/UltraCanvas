@@ -1,6 +1,6 @@
 # Privacy declaration — UltraMail
 
-**Version 1.3 (draft for legal review) · 22 December 2026**
+**Version 1.4 (draft for legal review) · 23 December 2026**
 
 This declaration explains what personal data the **UltraMail** application
 processes, where that processing happens, which third parties it contacts and
@@ -70,6 +70,7 @@ the first start of a later version moves it, whole, to the new place.
 | Sender icons | Icons of the services and websites that write to you (see 5.4) | `cache/sender-icons/` |
 | Preferences | Your settings, including which senders may load remote pictures and which websites you trust | `preferences.ini` |
 | Personal dictionary | The words you add with *Add to Dictionary* while writing. The spelling is checked on your computer, by the checker of Windows or macOS or with the dictionaries installed on Linux; UltraMail sends no text away for it. The file is shared with the other UltraCanvas applications | `UltraCanvas/UserDictionary.txt`, beside the UltraMail folder |
+| Replacement list | The abbreviations you enter yourself and the text that replaces them as you type ("mfg" → "Mit freundlichen Grüßen"), saved unencrypted. The file is shared with the other UltraCanvas applications | `UltraCanvas/ReplacementList.txt`, beside the UltraMail folder |
 | Cloud storage accounts | The cloud storage accounts you add for "Attach cloud link" (see 5.6) | `cloud.db`, encrypted (see 3.1) |
 | OAuth client registration | If you register your own OAuth client with Google, Microsoft or Yahoo, or name another sign-in service: its client id and secret, the service's address | `oauth.ini` |
 | Timing trace | A log of what UltraMail is doing and how long each step takes, for performance diagnosis. It names accounts and folders and timings, not message contents. It is emptied at every start and never leaves your device. `ULTRAMAIL_TRACE=0` turns it off | `trace.log` |

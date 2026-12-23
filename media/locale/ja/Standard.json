@@ -113,6 +113,7 @@
   "Add Layer": "レイヤーを追加",
   "Add the field picked above to: {0}": "上で選んだフィールドを追加: {0}",
   "Add to Dictionary": "辞書に追加",
+  "Add to Replacement List...": "置換リストに追加...",
   "Address": "アドレス",
   "Address to open": "開くアドレス",
   "Administrator permission was not granted; {n} item left in place.": {
@@ -512,6 +513,7 @@
   "Removable drives are not removed on this platform yet.": "このプラットフォームでは、リムーバブルドライブの取り外しにまだ対応していません。",
   "Sent to the printer: {0}": "プリンターに送信しました: {0}",
   "One value on a dial. Reads the first number; a second column's first number sets the maximum.": "1 つの値を目盛り盤に表示します。最初の数値を読み取ります。2 列目の最初の数値が最大値になります。",
+  "One word without spaces, such as mfg, co2 or (c). It is replaced as you type, while spelling is checked and corrected as you type.": "mfg、co2、(c) など、空白を含まない 1 語です。スペルチェックと入力時の自動修正が有効な間、入力時に置き換えられます。",
   "Parts of a whole as a ring. Reads names and one column of numbers.": "全体の構成をリングで表示します。名前と数値の列を読み取ります。",
   "Parts of a whole as slices. Reads names and one column of numbers.": "全体の構成を扇形で表示します。名前と数値の列を読み取ります。",
   "Picture {0}": "図 {0}",
@@ -811,6 +813,7 @@
   "Copying {n} item to \"{0}\"": {
     "other": "{n} 個の項目を「{0}」にコピー中"
   },
+  "Correct Spelling as You Type": "入力時にスペルを自動修正",
   "Corrupt project: bad canvas size": "破損したプロジェクト: キャンバス サイズが不正です",
   "Corrupt project: missing layer data": "破損したプロジェクト: レイヤー データがありません",
   "Corrupt project: undecodable layer": "破損したプロジェクト: デコードできないレイヤーがあります",
@@ -1547,6 +1550,10 @@
   "replace when different": "異なる場合に置き換え",
   "replace when newer": "新しい場合に置き換え",
   "replace when older": "古い場合に置き換え",
+  "Replaced by": "置換後の文字",
+  "Replaced by:": "置換後の文字：",
+  "Replacement List": "置換リスト",
+  "Replacement List...": "置換リスト...",
   "Reset": "リセット",
   "Reset all": "すべてリセット",
   "Reset channel": "チャンネルをリセット",
@@ -1911,6 +1918,8 @@
   "weekday|We": "水",
   "Western Europe (ISO-8859-1)": "西ヨーロッパ (ISO-8859-1)",
   "Western Europe (Windows-1252)": "西ヨーロッパ (Windows-1252)",
+  "What you type": "入力する文字",
+  "What you type:": "入力する文字：",
   "Where this program is installed could not be found.": "このプログラムのインストール場所が見つかりませんでした。",
   "White": "白",
   "White, blue": "白、青",
