@@ -15,6 +15,8 @@
 // to ITextLayout, so layout hit-testing maps to these offsets with no
 // translation step.
 //
+// Version: 1.14.0 - CorrectWord: a word replaced with the caret, the selection and the typing format kept;
+//                   onAutoCorrectionUndone
 // Version: 1.13.0 - tables: SetCellBorders / RestyleCellBorders / GetCellBorders (the lines round and
 //                   between the selected cells, a row, a column or the table: RichTableScope,
 //                   RichTableLines), GetCellShading / SetCellShading of a scope, ApplyTableDesign
@@ -446,6 +448,13 @@ public:
     bool DeleteSelection();
     void DeleteRange(const RichDocRange& range);
     void ReplaceRange(const RichDocRange& range, const std::string& utf8);
+    // Replaces the word at `range` (inside one block's text) as a spelling
+    // correction does: the replacement takes the word's formatting, and the
+    // caret, the selection and the format chosen for the next letter stay as
+    // they are - a caret inside the word goes behind it. One undo step, also
+    // in the middle of a typing run. `automatic`: the user did not ask for it,
+    // so undoing the step is reported to onAutoCorrectionUndone.
+    bool CorrectWord(const RichDocRange& range, const std::string& replacement, bool automatic = false);
 
     // ===== CHARACTER FORMATTING =====
     // With a selection, applies to it; with a collapsed caret, arms the format
@@ -920,6 +929,9 @@ public:
     std::function<void()> onChanged;
     // Fired after every caret or selection change.
     std::function<void()> onSelectionChanged;
+    // An automatic CorrectWord was undone - or redone, then `undone` is false.
+    // `word` is the one that was replaced.
+    std::function<void(const std::string& word, bool undone)> onAutoCorrectionUndone;
 
     // ===== TEXT OF A RUN LIST =====
     // The concatenation positions index into: each run's text, preceded by a
@@ -955,6 +967,8 @@ private:
         // The frame the step also changed (SetChart); -1 for none.
         int frameChanged = -1;
         RichTextFrame frameBefore, frameAfter;
+        // The word an automatic correction replaced; empty for any other step.
+        std::string correctedWord;
     };
 
     // Records the blocks about to change, and on close records what they

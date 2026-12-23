@@ -203,6 +203,7 @@
   "Spell checked against {0} ({1}) - click to change": "Kiểm tra chính tả theo {0} ({1}) - bấm để đổi",
   "Spell checked against {0} ({1}), detected automatically - click to change": "Kiểm tra chính tả theo {0} ({1}), tự động nhận diện - bấm để đổi",
   "Spell checking is off - click to turn it on or pick a dictionary": "Kiểm tra chính tả đang tắt - bấm để bật hoặc chọn từ điển",
+  "Spelling Suggestions": "Gợi ý chính tả",
   "Spelling: no dictionary": "Chính tả: không có từ điển",
   "Spelling: off": "Chính tả: tắt",
   "Spelling: {0}": "Chính tả: {0}",

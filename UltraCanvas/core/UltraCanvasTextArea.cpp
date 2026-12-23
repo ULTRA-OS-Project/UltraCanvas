@@ -1,6 +1,8 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
 // Version: 3.22.0 - error and warning markers are drawn (they were only kept)
+// Version: 3.21.0 - typing asks for the correction of the word it completed; F7, the context-menu key and
+//                 Shift+F10 open the context menu; undoing a correction keeps the word as typed
 // Version: 3.20.0 - a right press on an editable area nobody has a menu for opens the edit menu
 //                 (ShowEditContextMenu); a finger's press on the selection keeps it, its tremor
 //                 selects nothing
@@ -2662,6 +2664,10 @@ namespace UltraCanvas {
         // Keep the cursor solid while the user is typing or navigating
         UltraCanvasCaret::GetInstance().ResetBlink(this);
 
+        if (spellCheckEnabled && UltraCanvasSpellChecker::Instance().IsSuggestionShortcut(event) &&
+            OpenSpellSuggestions()) return true;
+        if (UltraCanvasMenu::IsContextMenuKey(event) && OpenContextMenuAtCaret()) return true;
+
         switch (event.virtualKey) {
             case UCKeys::Left:
                 if (event.ctrl && !event.alt) {
@@ -2735,6 +2741,9 @@ namespace UltraCanvas {
                 if (!IsMarkdownHybridMode() || !TryContinueMarkdownList()) {
                     InsertNewLine();
                 }
+                // Behind the line break, in front of a list marker it added.
+                size_t lineStart = 0;
+                if (LineColumnToByteOffset({cursorPosition.lineIndex, 0}, lineStart)) RequestAutoCorrection(lineStart);
                 break;
             }
             case UCKeys::Tab:
@@ -2742,6 +2751,7 @@ namespace UltraCanvas {
                     EditStep step(*this, TextEditKind::Typing, "\t", {}, /*join*/true);
                     if (HasSelection()) DeleteSelection();
                     InsertTab();
+                    RequestAutoCorrection(CaretByteOffset());
                 } else {
                     handled = false;
                 }
@@ -2822,6 +2832,7 @@ namespace UltraCanvas {
                     DeleteSelection();
                 }
                 InsertText(event.text);
+                RequestAutoCorrection(CaretByteOffset());
                 handled = true;
             }
         }
@@ -3537,6 +3548,9 @@ namespace UltraCanvas {
             current.kind            = previous.kind;
             current.editText        = previous.editText;
             current.editReplacement = previous.editReplacement;
+            current.autoCorrected   = previous.autoCorrected;
+            // Taken back: the word was meant as it was typed.
+            if (previous.autoCorrected) UltraCanvasSpellChecker::Instance().RejectAutoCorrection(previous.editText);
             redoStack.push_back(std::move(current));
             current = std::move(previous);
         }
@@ -3565,6 +3579,8 @@ namespace UltraCanvas {
             current.kind            = next.kind;
             current.editText        = next.editText;
             current.editReplacement = next.editReplacement;
+            current.autoCorrected   = next.autoCorrected;
+            if (next.autoCorrected) UltraCanvasSpellChecker::Instance().RejectAutoCorrection(next.editText, false);
             undoStack.push_back(std::move(current));
             current = std::move(next);
         }

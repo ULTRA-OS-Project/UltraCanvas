@@ -207,6 +207,7 @@
   "Spell checked against {0} ({1}) - click to change": "Pravopis se kontroluje podle {0} ({1}) – klepnutím změníte",
   "Spell checked against {0} ({1}), detected automatically - click to change": "Pravopis se kontroluje podle {0} ({1}), zjištěno automaticky – klepnutím změníte",
   "Spell checking is off - click to turn it on or pick a dictionary": "Kontrola pravopisu je vypnutá – klepnutím ji zapnete nebo vyberete slovník",
+  "Spelling Suggestions": "Návrhy oprav pravopisu",
   "Spelling: no dictionary": "Pravopis: žádný slovník",
   "Spelling: off": "Pravopis: vypnuto",
   "Spelling: {0}": "Pravopis: {0}",

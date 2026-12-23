@@ -3,6 +3,7 @@
 # the framework's elements: UltraCanvasRichTextEdit, UltraCanvasSpreadsheet
 # and UltraCanvasMediaViewer (Docs/UltraOffice/README.md).
 #
+# Version: 0.6.0 - UltraOfficeSpelling.cpp (spelling in documents and spreadsheets)
 # Version: 0.5.0 - UltraOfficePanels.cpp (the tool panels built from the tool table)
 # Version: 0.4.0 - UltraOfficeTools.cpp (the tool table, the toolbars built from it)
 # Version: 0.3.0 - UltraOfficeSettings.cpp (the settings' model), UltraOfficeSettingsDialog.cpp (the Settings window)
@@ -25,6 +26,7 @@ add_executable(UltraOffice
     UltraOfficeTemplates.cpp
     UltraOfficeSettings.cpp
     UltraOfficeSettingsDialog.cpp
+    UltraOfficeSpelling.cpp
     UltraOfficeDocumentHost.cpp
     UltraOfficeSpreadsheetHost.cpp
     UltraOfficePresentationHost.cpp
