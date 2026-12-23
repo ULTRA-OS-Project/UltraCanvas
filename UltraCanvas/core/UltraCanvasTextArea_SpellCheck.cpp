@@ -428,6 +428,7 @@ void UltraCanvasTextArea::ApplyAutoCorrection(const SpellAutoCorrection& correct
     if (!undoStack.empty() && (undoStack.size() > steps || steps == maxUndoStackSize)) {
         undoStack.back().autoCorrected = true;   // so that undoing it is understood
     }
+    EnsureCursorVisible();   // a longer word may have pushed it over the edge
 }
 
 // ----- The context menu from the keyboard -----

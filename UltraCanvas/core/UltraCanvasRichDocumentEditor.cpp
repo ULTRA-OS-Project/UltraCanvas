@@ -7,6 +7,7 @@
 // paragraph). That byte belongs to the run it precedes, so a run's byte span
 // is [start, start + (lineBreakBefore ? 1 : 0) + text.size()).
 //
+// Version: 1.14.0 - CorrectWord; Undo and Redo report an automatic correction
 // Version: 1.13.0 - table lines and looks: CellsOfScope, GetCellBorders, SetCellBorders, RestyleCellBorders,
 //                   Get / SetCellShading of a scope, RichTableDesigns, ApplyTableDesign, InsertTable with a
 //                   design, SetTableColumnWidths; SetTableProperties shows a header row; rows and columns
@@ -1009,6 +1010,7 @@ bool UCRichDocumentEditor::Undo() {
     anchor = ClampPosition(step.anchorBefore);
     applyingUndo = false;
     NoteChangedBlocks(first, static_cast<int>(step.before.size()));
+    if (!step.correctedWord.empty() && onAutoCorrectionUndone) onAutoCorrectionUndone(step.correctedWord, true);
 
     redoStack.push_back(std::move(step));
     coalescing = false;
@@ -1038,6 +1040,7 @@ bool UCRichDocumentEditor::Redo() {
     anchor = ClampPosition(step.anchorAfter);
     applyingUndo = false;
     NoteChangedBlocks(first, static_cast<int>(step.after.size()));
+    if (!step.correctedWord.empty() && onAutoCorrectionUndone) onAutoCorrectionUndone(step.correctedWord, false);
 
     undoStack.push_back(std::move(step));
     coalescing = false;
@@ -1195,6 +1198,44 @@ void UCRichDocumentEditor::ReplaceRange(const RichDocRange& range, const std::st
     }
     NotifyChanged();
     NotifySelectionChanged();
+}
+
+bool UCRichDocumentEditor::CorrectWord(const RichDocRange& range, const std::string& replacement, bool automatic) {
+    const RichDocPosition start = ClampPosition(range.start);
+    const RichDocPosition end = ClampPosition(range.end);
+    if (replacement.empty() || start.InCell() || !start.SameContainer(end) || !(start < end)) return false;
+
+    const std::string before = BlockText(start.blockIndex);
+    const std::string word = before.substr(static_cast<size_t>(start.byteOffset),
+                                           static_cast<size_t>(end.byteOffset - start.byteOffset));
+    const RichDocPosition oldCaret = caret, oldAnchor = anchor;
+    const bool hadPendingFormat = pendingFormatValid;
+    const RichTextRun oldPendingFormat = pendingFormat;
+    pendingFormatValid = false;
+    {
+        EditScope scope(*this, start.blockIndex, 1);
+        ReplaceRangeInternal(RichDocRange(start, end), replacement);
+
+        // What follows the word has moved by what the block grew: with changes
+        // tracked, the word stays in the text beside its replacement.
+        const int grown = BlockTextLength(start.blockIndex) - static_cast<int>(before.size());
+        const auto moved = [&](RichDocPosition position) {
+            if (!position.SameContainer(start) || position.byteOffset <= start.byteOffset) return position;
+            position.byteOffset = position.byteOffset >= end.byteOffset
+                                      ? position.byteOffset + grown
+                                      : start.byteOffset + static_cast<int>(replacement.size());
+            return position;
+        };
+        caret = ClampPosition(moved(oldCaret));
+        anchor = ClampPosition(moved(oldAnchor));
+    }
+    // The scope has closed the step as the last one of the history.
+    if (automatic && !undoStack.empty()) undoStack.back().correctedWord = word;
+    pendingFormat = oldPendingFormat;
+    pendingFormatValid = hadPendingFormat;
+    NotifyChanged();
+    NotifySelectionChanged();
+    return true;
 }
 
 // Replaces `range` with `utf8`, which keeps the formatting of the text it

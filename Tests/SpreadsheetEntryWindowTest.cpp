@@ -12,6 +12,8 @@
 //  - negative numbers in red;
 //  - misspelled words are underlined, by a checker with a word list of its
 //    own, and corrected from the menu;
+//  - a misspelled word is corrected as it is entered, in the editor and at the
+//    end of the entry; F7 and the context-menu key open the corrections;
 //  - a drag over the column headers selects the columns.
 //
 // Opens a window: skips without a display, fails instead when
@@ -20,8 +22,9 @@
 //
 // Usage: SpreadsheetEntryWindowTest
 // Exit code is the number of failed checks.
+// Version: 1.1.0 - words corrected as they are entered, and from the keyboard
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
@@ -55,7 +58,8 @@ void Check(bool ok, const std::string& what) {
     std::printf("%s: %s\n", ok ? "  ok" : "FAIL", what.c_str());
 }
 
-// A checker that knows these words and suggests "house" for any other.
+// A checker that knows these words; for any other it suggests the one with the
+// same first letter, "house" when there is none.
 class WordListBackend : public ISpellCheckBackend {
 public:
     std::string GetBackendName() const override { return "word list"; }
@@ -73,7 +77,11 @@ public:
         static const std::set<std::string> words = {"the", "house", "is", "green", "a", "roof"};
         return words.count(SpellCheckText::ToLowerAscii(word)) != 0;
     }
-    std::vector<std::string> GetSuggestions(const std::string&, int) override { return {"house"}; }
+    std::vector<std::string> GetSuggestions(const std::string& word, int) override {
+        if (word[0] == 't') return {"the"};
+        if (word[0] == 'g') return {"green", "greener"};
+        return {"house"};
+    }
 };
 
 struct Harness {
@@ -159,11 +167,13 @@ struct Harness {
     }
 
     // A key press as the window gives it: to the element with the focus.
-    void Key(UCKeys key, const std::string& text = std::string()) {
+    void Key(UCKeys key, const std::string& text = std::string(), bool ctrl = false, bool shift = false) {
         UCEvent e;
         e.type = UCEventType::KeyDown;
         e.virtualKey = key;
         e.text = text;
+        e.ctrl = ctrl;
+        e.shift = shift;
         if (text.size() == 1) e.character = text[0];
         e.targetWindow = window;
         e.nativeWindowHandle = window->GetNativeHandle();
@@ -313,6 +323,157 @@ void Run(Harness& h) {
     h.Pump();
 }
 
+// Words corrected as they are entered, and corrections chosen by keyboard: a
+// grid of its own, where most words are spelled correctly.
+void RunCorrections(Harness& h) {
+    std::printf("\n== corrections ==\n");
+    UltraCanvasSpreadsheet& grid = *h.grid;
+    UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+    const auto textOf = [&grid](int row, int col) {
+        const SpreadsheetCell* cell = grid.GetActiveSheet()->GetCellIfExists(row, col);
+        return cell ? cell->GetText() : std::string();
+    };
+    const auto becomes = [&](int row, int col, const std::string& expected) {
+        h.Pump(2000, [&] { return textOf(row, col) == expected; });
+        if (textOf(row, col) != expected) std::printf("      the cell reads: %s\n", textOf(row, col).c_str());
+        return textOf(row, col) == expected;
+    };
+    // Long enough for a correction to have arrived, had there been one.
+    const auto settle = [&] {
+        h.Pump(2000, [&service] { return !service.HasPendingWork(); });
+        h.Pump(80);
+    };
+    const auto topItem = [&h]() -> std::string {
+        PopupElement* popup = h.window->GetActivePopupElement();
+        auto* menu = popup ? dynamic_cast<UltraCanvasMenu*>(popup->element) : nullptr;
+        if (!menu) return {};
+        // The word's header first, then its corrections.
+        return (menu->GetItem(0) ? menu->GetItem(0)->label : std::string()) + ">" +
+               (menu->GetItem(1) ? menu->GetItem(1)->label : std::string());
+    };
+
+    grid.SetCellValue(0, 0, std::string("the house is green"));
+    Check(grid.SetSpellCheckEnabled(true), "spelling can be turned on");
+    settle();
+
+    grid.SelectCell(2, 1);
+    h.Type("teh house");
+    settle();
+    h.Key(UCKeys::Return);
+    settle();
+    Check(textOf(2, 1) == "teh house", "nothing is corrected until it is switched on");
+
+    service.SetAutoCorrectEnabled(true);
+    grid.SelectCell(3, 1);
+    h.Type("teh huose");
+    h.Pump(2000, [&grid] { return grid.GetEditBuffer() == "the huose"; });
+    Check(grid.IsEditing() && grid.GetEditBuffer() == "the huose", "the word before the space is corrected while typing goes on");
+    h.Type(" ");
+    h.Pump(2000, [&grid] { return grid.GetEditBuffer() == "the house "; });
+    h.Type("is");
+    Check(grid.GetEditBuffer() == "the house is", "and typing goes on behind it: " + grid.GetEditBuffer());
+    h.Key(UCKeys::Return);
+    Check(becomes(3, 1, "the house is"), "the entry is the corrected text");
+
+    // The end of the entry completes its last word.
+    grid.SelectCell(4, 1);
+    h.Type("gren");
+    h.Key(UCKeys::Return);
+    Check(textOf(4, 1) == "gren" || textOf(4, 1) == "green", "one word is entered");
+    Check(becomes(4, 1, "green"), "and corrected when Enter ends the entry");
+    Check(grid.GetActiveCell() == CellAddress(5, 1), "the selection went on to the next row");
+    grid.Undo();
+    Check(textOf(4, 1) == "gren", "undo gives the word back as it was entered");
+    Check(service.IsAutoCorrectionRejected("gren"), "and it is not corrected again");
+    grid.Redo();
+    Check(textOf(4, 1) == "green" && !service.IsAutoCorrectionRejected("gren"), "until the correction is redone");
+
+    // Undone in the editor.
+    grid.SelectCell(5, 1);
+    h.Type("teh ");
+    h.Pump(2000, [&grid] { return grid.GetEditBuffer() == "the "; });
+    h.Key(UCKeys::Z, "", true);
+    Check(grid.GetEditBuffer() == "teh ", "undo in the editor takes the correction back: " + grid.GetEditBuffer());
+    h.Type("house teh");
+    h.Key(UCKeys::Return);
+    settle();
+    Check(textOf(5, 1) == "teh house teh", "and the word is left alone: " + textOf(5, 1));
+    service.ClearRejectedAutoCorrections();
+
+    // Not for the dictionary.
+    DataValidation rule;
+    rule.type = ValidationType::List;
+    rule.formula1 = "teh,house";
+    grid.GetActiveSheet()->SetValidation(CellRange(6, 1, 6, 1), rule);
+    grid.SelectCell(6, 1);
+    h.Type("teh");
+    h.Key(UCKeys::Return);
+    settle();
+    Check(textOf(6, 1) == "teh", "an entry of a list is left as it is");
+    grid.SetAutoCorrectEnabled(false);
+    grid.SelectCell(7, 1);
+    h.Type("teh");
+    h.Key(UCKeys::Return);
+    settle();
+    Check(textOf(7, 1) == "teh", "a grid may be left out");
+    grid.SetAutoCorrectEnabled(true);
+    service.SetAutoCorrectEnabled(false);
+
+    // The corrections by keyboard, in the cells.
+    for (int row = 2; row < 8; ++row) grid.SetCellValue(row, 1, std::string("the house"));
+    grid.SetCellValue(2, 1, std::string("teh house is gren"));
+    grid.SetCellValue(4, 2, std::string("huose"));
+    grid.SelectCell(3, 0);
+    h.Pump(2000, [&grid] { return grid.GetCellSpellErrors(2, 1).size() == 2 && grid.GetCellSpellErrors(4, 2).size() == 1; });
+    h.Pump();
+    h.Key(UCKeys::F7);
+    Check(topItem() == "gren>green", "F7 opens the corrections of the last word before the cell: " + topItem());
+    h.Shoot("e-corrections");
+    Check(grid.GetActiveCell() == CellAddress(2, 1), "whose cell it selects");
+    h.Key(UCKeys::Escape);
+    Check(topItem().empty(), "Escape closes them");
+    h.Key(UCKeys::F7);
+    Check(topItem() == "teh>the", "F7 again goes to the word before it: " + topItem());
+    h.Key(UCKeys::Return);
+    Check(textOf(2, 1) == "the house is gren", "Enter takes the first correction: " + textOf(2, 1));
+    h.Pump(2000, [&grid] { return grid.GetCellSpellErrors(2, 1).size() == 1; });
+    h.Pump();
+    h.Key(UCKeys::F7);
+    Check(topItem() == "huose>house", "and F7 goes on, past the first word to the last: " + topItem());
+    h.Key(UCKeys::Escape);
+    grid.SelectCell(2, 1);
+    h.Pump();
+    h.Key(UCKeys::F7);
+    Check(topItem() == "gren>green", "in a cell with a misspelled word it opens that one: " + topItem());
+    h.Key(UCKeys::Down);
+    h.Key(UCKeys::Return);
+    Check(textOf(2, 1) == "the house is greener", "the arrow keys choose another: " + textOf(2, 1));
+
+    grid.SelectCell(4, 2);
+    h.Pump();
+    h.Key(UCKeys::F10, "", false, true);
+    Check(topItem() == "huose>house", "Shift+F10 opens the cell's menu with them: " + topItem());
+    h.Key(UCKeys::Escape);
+
+    // And in the text being typed.
+    grid.SelectCell(9, 1);
+    h.Type("teh house ");
+    h.Pump(2000, [&service] { return !service.HasPendingWork(); });
+    h.Pump(60);
+    h.Key(UCKeys::F7);
+    {
+        PopupElement* popup = h.window->GetActivePopupElement();
+        auto* menu = popup ? dynamic_cast<UltraCanvasMenu*>(popup->element) : nullptr;
+        Check(menu && menu->GetItem(0) && menu->GetItem(0)->label == "the", "F7 while a text is typed opens the word's corrections");
+    }
+    h.Key(UCKeys::Return);
+    Check(grid.IsEditing() && grid.GetEditBuffer() == "the house ", "Enter takes one and the entry goes on: " + grid.GetEditBuffer());
+    h.Type("is");
+    h.Key(UCKeys::Return);
+    Check(textOf(9, 1) == "the house is", "behind the text, where the caret was: " + textOf(9, 1));
+    grid.SetSpellCheckEnabled(false);
+}
+
 } // namespace
 
 int main() {
@@ -345,6 +506,18 @@ int main() {
         grid->SetFocus(true);
         h.Pump();
         Run(h);
+        window->RemoveChild(grid);
+    }
+
+    app.SetThemePolicy(ThemePolicy::Light);
+    {
+        auto grid = std::make_shared<UltraCanvasSpreadsheet>("corrections", 0, 0, 900, 560);
+        window->AddChild(grid);
+        Harness h{app, window, grid, "light"};
+        h.Pump(300);
+        grid->SetFocus(true);
+        h.Pump();
+        RunCorrections(h);
         window->RemoveChild(grid);
     }
 

@@ -1,5 +1,7 @@
 // core/UltraCanvasSpreadsheet.cpp
 // Main spreadsheet UI component implementation
+// Version: 1.18.0 - an entry's words go to the spell checker for correction; F7, the context-menu key and
+//                  Shift+F10 open the cell's menu
 // Version: 1.17.0 - the sort warning is only for formulas that read other rows: the others stay right
 // Version: 1.16.0 - the values of a row over its fills and gridlines, text over the empty cells beside it;
 //                  the edit shown in the cell; cut cells pale; Delete keeps the formats; a letter of any
@@ -26,7 +28,7 @@
 // Version: 1.4.0 - every line of text (cells, headers, formula bar, tabs) is centred
 //                 on its capitals rather than its line box
 // Version: 1.3.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include <stdexcept>
@@ -1816,6 +1818,7 @@ std::string TypedText(const UCEvent& event) {
 } // namespace
 
 void UltraCanvasSpreadsheet::HandleKeyDown(const UCEvent& event) {
+    if (HandleContextMenuKey(event)) return;
     if (IsEditing()) {
         // Caret movement, selection, clipboard and undo belong to the editor
         // child and reach it directly while it holds the focus; Enter and
@@ -2454,8 +2457,9 @@ void UltraCanvasSpreadsheet::BuildCellEditor(const std::string& initialText,
     cellEditor->onApplyItem = [this](int, const AutoCompleteItem& item) { return ApplyFormulaName(item.value); };
     cellEditor->onRightClick = [this](const UCEvent& event) { return ShowEditorSpellMenu(event); };
     cellEditor->onTextChanged = [this](const std::string& s) {
-        editBuffer_ = s;                 // the formula preview reads this
+        const std::string before = std::exchange(editBuffer_, s);   // the formula preview reads this
         CheckEditorSpelling();
+        CorrectEditorTyping(before);
         if (onFormulaBarChange) onFormulaBarChange();
         Invalidate();
     };
@@ -2687,6 +2691,7 @@ void UltraCanvasSpreadsheet::CommitEdit() {
         SetCellFromEntry(row, col, entered);
     }
     CheckEnteredValue(row, col, entered, editMode_, before, serialBefore);
+    CorrectCellEntry(row, col, entered);
 }
 
 bool UltraCanvasSpreadsheet::PersonWritesDecimalComma() {

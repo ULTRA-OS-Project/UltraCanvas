@@ -18,6 +18,11 @@
 // UltraCanvasDropdown, UltraCanvasButton and UltraCanvasColorPicker, and drive
 // them from GetFormatState() plus the formatting methods below.
 //
+// Version: 1.31.0 - a misspelled word is corrected once it has been typed (SetAutoCorrectEnabled, with
+//                   UltraCanvasSpellChecker's SpellAutoCorrectOptions); F7 opens the suggestions at a misspelled
+//                   word (OpenSpellSuggestions), the context-menu key and Shift+F10 the context menu at the caret
+//                   (OpenContextMenuAtCaret); a correction leaves the caret and the view where they were; text
+//                   deleted with changes tracked is not checked
 // Version: 1.30.0 - tables: the columns' lines are dragged with the pointer (their widths, one undo step); the
 //                   view's own grid is one continuous grid; SetCellBorders, RestyleCellBorders, GetCellBorders,
 //                   ApplyTableDesign, shading of a row, a column or the table (RichTableScope), InsertTable with
@@ -685,11 +690,30 @@ public:
     const std::vector<SpellError>& GetSpellErrors() const { return spellErrors; }
     // The error under an element-local point, or null.
     const SpellError* GetSpellErrorAtPosition(int x, int y);
-    // Replaces the flagged word and re-queues a check.
+    // Replaces the flagged word and re-queues a check. The caret keeps its
+    // place in the text, unless it is in the word: it then goes behind it.
     bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement);
     // Opens the built-in suggestion popup for a right-click; false when the
     // click was not on a flagged word, so a host can show its own menu.
     bool ShowSpellSuggestionMenu(const UCEvent& event);
+
+    // Opens the context menu at a misspelled word with its first suggestion
+    // highlighted, so the arrow keys and Enter choose the correction: what the
+    // key set with UltraCanvasSpellChecker::SetSuggestionShortcut (F7) does.
+    // Which word, and the rest, as UltraCanvasTextArea::OpenSpellSuggestions.
+    bool OpenSpellSuggestions();
+    // The context menu at the caret, which the context-menu key and Shift+F10
+    // open: a right-click there, with the first entry highlighted. A
+    // misspelled word at the caret counts as clicked.
+    bool OpenContextMenuAtCaret();
+
+    // Whether a misspelled word typed here is corrected, once
+    // UltraCanvasSpellChecker::SetAutoCorrectOptions has switched that on (on
+    // by default). Code, formulas, fields and table cells are left as typed.
+    // Each correction is an undo step, and a word whose correction was undone
+    // is not corrected again.
+    void SetAutoCorrectEnabled(bool enabled) { autoCorrectEnabled = enabled; }
+    bool IsAutoCorrectEnabled() const { return autoCorrectEnabled; }
 
     // ===== PDF =====
     // The document as a PDF: its pages as page view lays them out (whether or
@@ -1326,7 +1350,23 @@ private:
     // offset of each block in it. This is what the spell checker is given, and
     // what maps its byte offsets back onto {blockIndex, byteOffset}.
     std::string BuildSpellText(std::vector<int>& outBlockStarts) const;
+    // One block of it.
+    std::string SpellBlockText(int blockIndex) const;
     RichDocPosition SpellBytePosition(size_t byteOffset) const;
+    // The same for any table BuildSpellText filled.
+    RichDocPosition SpellBytePosition(const std::vector<int>& blockStarts, size_t byteOffset) const;
+    // The caret as an offset into that text; npos in a table cell, whose text
+    // is not part of it.
+    size_t SpellCaretByte(const std::vector<int>& blockStarts) const;
+    // Hands the word the caret has just completed to the spell checker, and
+    // makes the correction it comes back with.
+    void RequestAutoCorrection();
+    void ApplyAutoCorrection(const SpellAutoCorrection& correction);
+    // What a right-click at `position` opens, from a key.
+    bool OpenContextMenuAt(const Point2Di& position);
+    // Where on the word to click, scrolled into view.
+    bool PointAtSpellError(const SpellError& error, Point2Di& outPosition);
+    void ScrollToPosition(const RichDocPosition& position, bool toTop);
     // Element-local rectangles covering a byte range of one block, one per
     // visual line the range crosses.
     std::vector<Rect2Df> BlockRangeRects(int blockIndex, int startByte, int endByte) const;
@@ -1543,6 +1583,11 @@ private:
     uint64_t spellPendingJobId = 0;   // the job whose result describes the document now
     uint64_t spellContextId = 0;
     SpellCheckOptions spellOptions;
+    bool autoCorrectEnabled = true;
+    // Where OpenSpellSuggestions opened the menu last and where the caret was,
+    // for the next press to go on from; npos once the text changed.
+    size_t lastSuggestionByte = std::string::npos;
+    size_t lastSuggestionCaret = std::string::npos;
     std::shared_ptr<UltraCanvasMenu> spellSuggestionMenu;
     // Cleared by the destructor: the worker-thread notifier can outlive the
     // element, and both of its hops test this before touching it.

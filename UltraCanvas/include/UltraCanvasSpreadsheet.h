@@ -1,5 +1,9 @@
 // include/UltraCanvasSpreadsheet.h
 // Main spreadsheet UI component with multi-sheet support
+// Version: 1.23.0 - a misspelled word is corrected once it has been entered (SetAutoCorrectEnabled, with
+//                  UltraCanvasSpellChecker's SpellAutoCorrectOptions); F7 opens the corrections of a
+//                  misspelled word (OpenSpellSuggestions), the context-menu key and Shift+F10 the cell
+//                  menu (OpenContextMenuAtActiveCell)
 // Version: 1.22.0 - SetRowsHidden; SUBTOTAL is calculated again when rows are hidden, shown or filtered
 // Version: 1.21.0 - text runs over the empty cells beside it (GetCellTextOverflow, CellPaintOptions);
 //                  what is typed in the formula bar shows in the cell; cut cells are pale until pasted;
@@ -44,7 +48,7 @@
 //                  a list rule's dropdown (ShowValidationListAt, Alt+Down); a typed value is an undo step
 // Version: 1.4.0 - LoadFromFile / LoadODS open a password-protected .ods with its password
 // Version: 1.3.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -70,6 +74,7 @@ class UltraCanvasTextInput;
 class UltraCanvasAutoComplete;
 struct AutoCompleteItem;
 struct SpellError;
+struct SpellAutoCorrection;
 struct MenuItemData;
 class UltraCanvasMenu;
 class UltraCanvasChartEngineElement;
@@ -131,6 +136,9 @@ struct SpreadsheetUndoAction {
     std::vector<ConditionalFormat> conditionalFormatData;
     std::vector<std::pair<CellRange, DataValidation>> validationData;
     std::vector<CellRule> cellRuleData;
+    // CellValueChange by the spell checker: the word it corrected, which undo
+    // tells it to leave alone.
+    std::string correctedWord;
 };
 
 // A text measurer backed by a live render context: it selects each cell's own
@@ -287,6 +295,22 @@ private:
     void CheckEditorSpelling();
     void UpdateEditorSpellMarks();
     bool ShowEditorSpellMenu(const UCEvent& event);
+    bool OpenEditorSpellMenu(const SpellError& error, const Point2Di& windowPosition);
+    bool ReplaceEditorWord(const SpellError& error, const std::string& replacement);
+    // Words corrected as they are entered: at the character that ends one in
+    // the editor, whose text was `before`, and at the end of the entry.
+    bool autoCorrectEnabled_ = true;
+    void CorrectEditorTyping(const std::string& before);
+    void CorrectCellEntry(int row, int col, const std::string& entered);
+    void RequestAutoCorrection(int row, int col, const std::string& text, size_t caretByte);
+    void ApplyAutoCorrection(uint64_t sheetId, int row, int col, const SpellAutoCorrection& correction);
+    void NoteCorrectionUndone(const std::string& word, bool undone);
+    // The keyboard's right-click: true when the key was one and opened a menu.
+    bool HandleContextMenuKey(const UCEvent& event);
+    bool OpenEditorSuggestions();
+    // The cell's menu at a point of the grid (element-local), its first entry
+    // highlighted.
+    bool OpenCellMenuAt(int row, int col, const Point2Di& at);
     Rect2Df EditorRect() const;   // cell rect or formula-bar text rect
     
     ClipboardOperation clipboardOp_ = ClipboardOperation::NoOperation;
@@ -748,6 +772,26 @@ public:
     // The corrections for the misspelled word at a point of the grid
     // (element-local) in cell (row, col), or for the cell's first one.
     std::vector<MenuItemData> BuildSpellSuggestionItems(int row, int col, const Point2Di& at);
+    // Opens the menu with the corrections of a misspelled word, the first one
+    // highlighted, so the arrow keys and Enter choose it: what the key set
+    // with UltraCanvasSpellChecker::SetSuggestionShortcut (F7) does. While a
+    // text is typed, the word is the one the caret is in or behind; otherwise
+    // the active cell's, else that of the last entry, else the last one before
+    // the active cell, else the first one after it, of the cells in view - the
+    // cell is selected. Asked again, the one before that. False when no word
+    // is marked.
+    bool OpenSpellSuggestions();
+    // The menu of the active cell - the editor's while a text is typed - with
+    // its first entry highlighted, as the context-menu key and Shift+F10 open it.
+    bool OpenContextMenuAtActiveCell();
+    // Whether a misspelled word entered here is corrected, once
+    // UltraCanvasSpellChecker::SetAutoCorrectOptions has switched that on (on
+    // by default): when the character after it is typed, the last one when the
+    // entry ends. A formula, and a cell with a validation rule, are left as
+    // entered. Each correction is an undo step, and a word whose correction
+    // was undone is not corrected again.
+    void SetAutoCorrectEnabled(bool enabled) { autoCorrectEnabled_ = enabled; }
+    bool IsAutoCorrectEnabled() const { return autoCorrectEnabled_; }
     // Turned on or off from the grid's own menu, or another dictionary asked
     // for there: for an application that remembers both.
     std::function<void(bool)> onSpellCheckChange;

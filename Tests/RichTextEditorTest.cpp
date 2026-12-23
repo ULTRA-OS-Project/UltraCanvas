@@ -2393,6 +2393,77 @@ static void TestListLetters() {
           && ed.GetBlock(2).numberFormat == RichNumberFormat::LowerRoman);
 }
 
+static void TestCorrectWord() {
+    std::cout << "\n--- A word corrected ---\n";
+    UCRichDocumentEditor ed(MakeDocument({"I saw teh cat", "Second"}));
+    ed.SetSelection({0, 6}, {0, 9});
+    ed.ToggleBold();
+    std::vector<std::string> told;
+    ed.onAutoCorrectionUndone = [&told](const std::string& word, bool undone) {
+        told.push_back((undone ? "undone " : "redone ") + word);
+    };
+
+    // The caret behind the word keeps its place in the text, the word its look.
+    ed.SetCaret({0, 13});
+    CHECK(ed.CorrectWord(RichDocRange({0, 6}, {0, 9}), "those", true));
+    CHECK_EQ(Runs(ed, 0), std::string("[I saw {}][those{b}][ cat{}]"));
+    CHECK(ed.GetCaret() == RichDocPosition(0, 15));
+    CHECK(!ed.HasSelection());
+    CHECK(ed.Undo());
+    CHECK_EQ(ed.BlockText(0), std::string("I saw teh cat"));
+    CHECK(ed.GetCaret() == RichDocPosition(0, 13));
+    CHECK(told == std::vector<std::string>{"undone teh"});
+    CHECK(ed.Redo());
+    CHECK_EQ(ed.BlockText(0), std::string("I saw those cat"));
+    CHECK(told.size() == 2 && told.back() == "redone teh");
+
+    // One the user chose is nobody's news.
+    CHECK(ed.CorrectWord(RichDocRange({0, 6}, {0, 11}), "the"));
+    CHECK(ed.Undo());
+    CHECK_EQ(told.size(), size_t{2});
+
+    // A caret before it or in another paragraph stays, one inside goes behind.
+    ed.SetCaret({0, 2});
+    CHECK(ed.CorrectWord(RichDocRange({0, 6}, {0, 11}), "the"));
+    CHECK(ed.GetCaret() == RichDocPosition(0, 2));
+    ed.SetCaret({1, 3});
+    CHECK(ed.CorrectWord(RichDocRange({0, 6}, {0, 9}), "those"));
+    CHECK(ed.GetCaret() == RichDocPosition(1, 3));
+    ed.SetCaret({0, 8});
+    CHECK(ed.CorrectWord(RichDocRange({0, 6}, {0, 11}), "a"));
+    CHECK(ed.GetCaret() == RichDocPosition(0, 7));
+
+    // In the middle of a typing run: the words before and after it are steps of
+    // their own, and the format chosen for the next letter is still chosen.
+    UCRichDocumentEditor typing(MakeDocument({""}));
+    for (const char* key : {"t", "e", "h", " "}) typing.TypeText(key);
+    typing.ToggleItalic();
+    CHECK(typing.HasPendingFormat());
+    CHECK(typing.CorrectWord(RichDocRange({0, 0}, {0, 3}), "the", true));
+    CHECK(typing.HasPendingFormat());
+    for (const char* key : {"c", "a", "t"}) typing.TypeText(key);
+    CHECK_EQ(Runs(typing, 0), std::string("[the {}][cat{i}]"));
+    CHECK(typing.Undo());
+    CHECK_EQ(typing.BlockText(0), std::string("the "));
+    CHECK(typing.Undo());
+    CHECK_EQ(typing.BlockText(0), std::string("teh "));
+    CHECK(typing.Undo());
+    CHECK_EQ(typing.BlockText(0), std::string(""));
+
+    // With changes tracked the word stays, struck out, and the caret behind it.
+    UCRichDocumentEditor tracked(MakeDocument({"teh cat"}));
+    tracked.SetTrackChanges(true);
+    tracked.SetCaret({0, 7});
+    CHECK(tracked.CorrectWord(RichDocRange({0, 0}, {0, 3}), "the"));
+    CHECK_EQ(tracked.BlockText(0).size(), size_t{10});
+    CHECK(tracked.GetCaret() == RichDocPosition(0, 10));
+
+    // Nothing to replace, or not inside one block.
+    CHECK(!ed.CorrectWord(RichDocRange({0, 2}, {0, 2}), "x"));
+    CHECK(!ed.CorrectWord(RichDocRange({0, 2}, {1, 2}), "x"));
+    CHECK(!ed.CorrectWord(RichDocRange({0, 0}, {0, 1}), ""));
+}
+
 int main() {
     TestPositionsAndNavigation();
     TestTypingAndDeleting();
@@ -2430,6 +2501,7 @@ int main() {
     TestLeadingLineBreak();
     TestCharts();
     TestBoldInHeading();
+    TestCorrectWord();
 
     if (failures == 0) {
         std::cout << "ALL TESTS PASSED (" << checks << " checks)\n";
