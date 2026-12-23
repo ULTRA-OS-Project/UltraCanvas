@@ -22,6 +22,7 @@
 // The executor checks and converts every value by the declared types before a
 // setter or a command sees it. What goes wrong is said with call.Fail(...);
 // nothing throws.
+// Version: 1.1.0 - objects of another program (GetScriptOrigin), UltraScriptAcceptArguments
 // Version: 1.0.0 - classes, objects, functions, the environment and the dictionary
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
@@ -74,6 +75,9 @@ struct UltraScriptTypeRef {
     UltraScriptType type = UltraScriptType::Any;
     std::string className;
     bool orNull = false;
+    // Of which program its objects are (IUltraScriptable::GetScriptOrigin): a
+    // Shape of another program is no Shape to a command of this one.
+    const void* origin = nullptr;
 
     UltraScriptTypeRef() = default;
     UltraScriptTypeRef(UltraScriptType t) : type(t) {}
@@ -179,6 +183,9 @@ public:
     // Whether `other` stands for the same thing: an object a script asks for
     // twice is two of these. Decides ==.
     virtual bool IsSameScriptObject(const IUltraScriptable& other) const { return this == &other; }
+    // Null for an object of this program. One that stands for an object of
+    // another program (UltraScriptExchange.h) names the connection it came by.
+    virtual const void* GetScriptOrigin() const { return nullptr; }
 };
 
 // ===== FUNCTIONS =====
@@ -241,6 +248,14 @@ std::vector<UltraScriptFunction> UltraScriptStandardLibrary();
 
 // "name(shape, dx, [dy])".
 std::string UltraScriptSignature(const std::string& name, const std::vector<UltraScriptParameter>& parameters, bool anyNumber = false);
+
+// Checks `arguments` against what is declared and converts them. False with
+// what is wrong with them in `error`; whoever runs a command does this first.
+bool UltraScriptAcceptArguments(const std::string& name, const std::vector<UltraScriptParameter>& parameters, bool anyNumber,
+                                std::vector<UltraScriptValue>& arguments, std::string& error);
+
+// A value in a message: the text "abc", the list [1, 2], Shape "Sun", null.
+std::string UltraScriptDescribe(const UltraScriptValue& value);
 
 // The name in `known` a person probably meant by `wrong`; empty when none is
 // close.
