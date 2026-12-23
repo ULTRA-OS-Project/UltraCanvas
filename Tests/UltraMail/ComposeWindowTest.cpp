@@ -8,10 +8,13 @@
 //     without the question; so does one only switched to Formatted;
 //   * misspelled words are marked in the plain and in the formatted editor,
 //     but not in the text a reply quotes;
-//   * the Spelling menu turns checking off and on for every compose window.
+//   * the Spelling menu turns checking off and on for every compose window;
+//   * with Correct Spelling as You Type a misspelled word is corrected, and the
+//     replacement list applied, in both editors, but not in quoted text.
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.1.0 - Correct Spelling as You Type, Replacement List
 // Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -187,6 +190,40 @@ std::vector<std::string> Words(const std::vector<SpellError>& errors) {
     return words;
 }
 
+// The keyboard, through the application, as the window system sends it.
+struct Keyboard {
+    TestApplication& app;
+    std::shared_ptr<UltraCanvasWindow> window;
+
+    void Press(UCKeys key, const std::string& text = std::string(), bool ctrl = false) const {
+        UCEvent event;
+        event.type = UCEventType::KeyDown;
+        event.targetWindow = window;
+        event.nativeWindowHandle = window->GetNativeHandle();
+        event.virtualKey = key;
+        event.text = text;
+        event.ctrl = ctrl;
+        app.DispatchEvent(event);
+        event.type = UCEventType::KeyUp;
+        event.text.clear();
+        app.DispatchEvent(event);
+    }
+    void Type(const std::string& text) const {
+        for (char c : text) {
+            if (c == '\n') Press(UCKeys::Enter);
+            else Press(c == ' ' ? UCKeys::Space : UCKeys::Unknown, std::string(1, c));
+        }
+    }
+};
+
+// An entry of the Spelling menu, which is the same in every window.
+MenuItemData SpellingEntry(const std::string& label) {
+    static const auto spelling = std::make_shared<ComposeSpelling>();   // its entries act on it later
+    for (MenuItemData& item : spelling->SpellingMenuItems())
+        if (item.label == label) return item;
+    return MenuItemData();
+}
+
 Draft Message(const std::string& body) {
     Draft d;
     d.fromName = "Erika Example";
@@ -210,6 +247,7 @@ int main() {
     if (!app.Initialize("ComposeWindowTest")) SKIP_ALL("application would not initialise");
 
     UltraCanvasSpellChecker::Instance().SetBackend(std::make_unique<OneWordBackend>());
+    UltraCanvasSpellChecker::Instance().SetReplacementListPath("");   // not the list of whoever runs this
     int settingsSaved = 0;
     ComposeSpelling::SetSettings(SpellSettings{ true, "en_US", false },
                                  [&settingsSaved](const SpellSettings&) { ++settingsSaved; });
@@ -357,6 +395,101 @@ int main() {
                  rich->GetSpellErrors().size() == 1 && rich->GetSpellErrors()[0].startByte == 2);
         }
         TEST("a formatted message just opened has no unsaved changes", !c->view->HasUnsavedChanges());
+        c->view->CloseWithoutAsking();
+        PumpUntil(app, [&]() { return c->closed; });
+    }
+
+    // ----- words corrected as they are typed -----
+    {
+        UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+        const std::string greeting = "Mit freundlichen Gr\xC3\xBC\xC3\x9F" "en";
+        service.SetReplacement("mfg", greeting);
+
+        auto c = Open(Message(""));
+        auto* plain = c->Find<UltraCanvasTextArea>("cBody");
+        const Keyboard keys{app, c->window};
+        const auto becomes = [&](const std::string& expected) {
+            const bool reached = PumpUntil(app, [&]() { return plain->GetText() == expected; });
+            if (!reached) std::cerr << "      the text is: " << plain->GetText() << std::endl;
+            return reached;
+        };
+        // Long enough for a correction to have arrived, had there been one.
+        const auto settle = [&]() {
+            PumpUntil(app, [&]() { return !service.HasPendingWork(); });
+            for (int i = 0; i < 10; ++i) {
+                app.ProcessPostedTasks();
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        };
+        const auto stays = [&](const std::string& expected) { settle(); return becomes(expected); };
+
+        plain->SetFocus(true);
+        PumpUntil(app, [&]() { return plain->IsFocused(); });
+        const int savedBefore = settingsSaved;
+        const MenuItemData off = SpellingEntry("Correct Spelling as You Type");
+        TEST("the Spelling menu has Correct Spelling as You Type, off",
+             off.type == MenuItemType::Checkbox && off.onToggle && off.enabled && !off.checked);
+        TEST("and Replacement List...", SpellingEntry("Replacement List...").label == "Replacement List...");
+        keys.Type("sentance mfg ");
+        TEST("off, everything stays as typed", stays("sentance mfg "));
+
+        if (off.onToggle) off.onToggle(true);
+        TEST("switched on, it is remembered", settingsSaved == savedBefore + 1 &&
+             ComposeSpelling::Settings().autoCorrect && SpellingEntry("Correct Spelling as You Type").checked);
+        plain->SetText("");
+        keys.Type("A sentance ");
+        TEST("a misspelled word is corrected at the space after it", becomes("A sentence "));
+        keys.Type("mfg\n");
+        TEST("a word of the replacement list is replaced", becomes("A sentence " + greeting + "\n"));
+        keys.Type("> sentance mfg ");
+        TEST("neither happens in a quoted line", stays("A sentence " + greeting + "\n> sentance mfg "));
+
+        plain->SetText("");
+        keys.Type("sentance ");
+        becomes("sentence ");
+        keys.Press(UCKeys::Z, "", true);
+        TEST("undo brings back what was typed", stays("sentance "));
+        service.ClearRejectedAutoCorrections();
+
+        // A window opened later follows, as one opened after a restart does.
+        service.SetAutoCorrectEnabled(false);
+        auto later = Open(Message("Hello"));
+        TEST("a compose window opened later corrects as well", service.IsAutoCorrectEnabled());
+        later->view->CloseWithoutAsking();
+
+        const MenuItemData check = SpellingEntry("Check Spelling");
+        if (check.onToggle) check.onToggle(false);
+        TEST("without checking there is nothing to correct",
+             !SpellingEntry("Correct Spelling as You Type").enabled);
+        plain->SetText("");
+        keys.Type("sentance ");
+        TEST("and nothing is", stays("sentance "));
+        if (check.onToggle) check.onToggle(true);
+        c->view->CloseWithoutAsking();
+        PumpUntil(app, [&]() { return c->closed && later->closed; });
+    }
+    {
+        Draft d = Message("");
+        auto document = PlainBodyToRichDocument("Hello\nQuoted");
+        if (document && document->blocks.size() == 2) document->blocks[1].quoteLevel = 1;
+        d.richBody = document;
+        auto c = Open(d);
+        auto* rich = c->Find<UltraCanvasRichTextEdit>("cRich");
+        const Keyboard keys{app, c->window};
+        if (rich) {
+            rich->SetFocus(true);
+            PumpUntil(app, [&]() { return rich->IsFocused(); });
+            const auto block = [&](int i) { return rich->GetEditor().BlockText(i); };
+            keys.Press(UCKeys::Home, "", true);
+            keys.Type("sentance ");
+            TEST("the formatted editor corrects a misspelled word",
+                 PumpUntil(app, [&]() { return block(0) == "sentence Hello"; }));
+            keys.Press(UCKeys::End, "", true);
+            keys.Type(" sentance mfg ");
+            PumpUntil(app, []() { return !UltraCanvasSpellChecker::Instance().HasPendingWork(); });
+            PumpUntil(app, [&]() { return block(1) != "Quoted sentance mfg "; });
+            TEST("but not in a quoted paragraph", block(1) == "Quoted sentance mfg ");
+        }
         c->view->CloseWithoutAsking();
         PumpUntil(app, [&]() { return c->closed; });
     }
