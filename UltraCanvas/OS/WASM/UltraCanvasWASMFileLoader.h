@@ -13,7 +13,9 @@
 //             browser's prompt with native dialogs, the framework's without)
 //             and answers /tmp/downloads/<n>/<that name>. When the
 //             application has written the file there, the browser downloads
-//             it under that name - the visitor's "save to disk".
+//             it under that name - the visitor's "save to disk". The loader
+//             asks for a picture's save settings in between (AskSaveSettings);
+//             nothing is written, and so downloaded, when they are cancelled.
 //
 // Every path either dialog hands out stays watched for the page's life: each
 // time the application writes the file again - Save after Save As, or Save
@@ -22,8 +24,9 @@
 // second), so a file written in pieces is downloaded whole.
 //
 // Select Folder has no browser road and still reports Cancel.
+// Version: 1.0.1 - says where a picture's save settings are asked for
 // Version: 1.0.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

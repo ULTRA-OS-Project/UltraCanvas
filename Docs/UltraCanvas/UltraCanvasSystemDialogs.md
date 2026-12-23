@@ -67,6 +67,9 @@ UltraCanvasFileLoader::SelectFolderDialog(FileDialogOptions().SetTitle("Choose a
 dialog as a row of toggle buttons ("Show: Images | Audio | Video") rather than
 a dropdown; a native dialog gets them as a list headed by one that matches
 all of them. `SetShowHidden(true)` lists hidden files from the start.
+When a picture is saved (`SetImageSize` or `SetDrawingSize`), a bitmap type's
+[save settings](UltraCanvasFileDialog.md#after-the-platforms-save-dialog) are
+asked for after the platform's Save dialog, which has no button for them.
 Its modes, the overwrite question in Save and building it directly are in
 [UltraCanvasFileDialog.md](UltraCanvasFileDialog.md).
 

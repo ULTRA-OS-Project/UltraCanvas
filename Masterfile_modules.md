@@ -2203,7 +2203,9 @@ Save as (UltraViewer) offers it and draws a drawing again at the size
 chosen. With the picture's pixels (`FileDialogOptions::SetPicturePixels`,
 `PicturePixels` / `DrawingPixels`) those settings show a preview of the file
 (`UltraCanvasExportPreview`); a setting another one leaves without effect
-(`FileSaveSettingSpec::UnusedWhen`) is greyed out.
+(`FileSaveSettingSpec::UnusedWhen`) is greyed out. The platform's and the
+browser's save windows have no Settings button: `SaveFileDialog` asks for a
+bitmap type's settings after them (`AskSaveSettings`).
 
 A dialog's file types come from the format inventory, never an application's
 own list: `AddLoadTypes(opts, label, {categories})` (one Open filter of every
