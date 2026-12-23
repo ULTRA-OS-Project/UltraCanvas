@@ -666,7 +666,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
-  ArtCreator, UltraVideo, AnchorPoint). See
+  ArtCreator, UltraVideo, AnchorPoint). While it listens, scripts of other
+  applications can control the application once its user has allowed it
+  (`UltraCanvasScriptBridge.h`, §14; `SetScriptable(false)` keeps them out). See
   `Docs/UltraCanvas/UltraCanvasSingleInstance.md`.
 
 - **UltraCanvasArchiveRun** (`UltraCanvasArchiveRun.h`) — "Extract and
@@ -3077,7 +3079,9 @@ publishing new mail as `mail.message` and notifying of it on screen
 centre as one element (`UltraCanvasMessageCenter`, target `UltraMessageCenter`,
 `UltraCanvas/include/Plugins/UltraMessage/`: sections, sources, filters,
 search, detail and actions on the feed; `Docs/UltraCanvas/UltraCanvasMessageCenter.md`,
-a DemoApp page). Tests in `Tests/UltraMessage` (41 cases, in-tree and
+a DemoApp page), and the permissions of one application to control another
+(`UltraMsg_CheckPermission` / `GrantPermission` / `ListPermissions` /
+`RevokePermission`, kept in the journal). Tests in `Tests/UltraMessage` (56 cases, in-tree and
 standalone, the adapter and presenter ones on a private D-Bus session; 11 for
 the message centre and the toasts in-tree). Not yet: the `AddFdWatch` event-loop path (a reader
 thread serves every endpoint), an FTS5 index (text search is a LIKE),
@@ -3111,8 +3115,8 @@ UltraScript elements must comply with the following rules:
 - Crossing a process boundary — `tell application "X"` aimed at another
   application, cross-application recording, message triggers, schedules —
   goes through **UltraMessage** (§13) and nothing else; UltraScript links
-  UltraMessage, never the reverse, and registers its `ui.*` verbs as
-  ordinary commands on an ordinary endpoint (specification §17)
+  UltraMessage, never the reverse, and answers its `script.*` verbs on an
+  ordinary endpoint (specification §17)
 - Acting on another application requires the user's consent, held in
   UltraMessage's consent store; acting inside the script's own process does
   not
@@ -3136,13 +3140,14 @@ UltraScript elements must comply with the following rules:
 - `UltraScriptStandardLibrary` — built-in functions, `RegisterCommand`
 - The Script Editor application (`Apps/ScriptEditor/`)
 
-**Proposed Surface (Phase 3 — cross-application, on UltraMessage):**
-- The `ui.list` / `ui.get` / `ui.set` / `ui.invoke` verbs and object paths
-- Executor routing of `tell` blocks to other processes, with launch
+**Phase 3 — cross-application, on UltraMessage:**
+- Done: `application("X")` / `tell application "X"` with launch and the user's
+  permission, over the `script.*` verbs; every application's windows, elements
+  and menus as objects
 - Cross-application recording via `app.command.echo`
 - `on message <topic>` handlers and scheduled scripts
 
-**Implementation status:** scripting inside one application. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
+**Implementation status:** scripting inside one application, and of others from it. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
 `UltraScriptValue`, `UltraScriptParser` (all three syntaxes, and which one a
 script is in), `UltraScriptWriter` (a script written in another syntax),
 `UltraScriptClassOf<T>` /
@@ -3150,12 +3155,20 @@ script is in), `UltraScriptWriter` (a script written in another syntax),
 reference and dictionary XML), `UltraScriptExecutor` with limits on time,
 depth, text and output, the standard library, and `UltraScriptRecorder` (what
 a person does as a script: the application says what each action came to, not
-the event dispatcher). **ArtCreator** is the first
+the event dispatcher), `UltraScriptApplications` (`application()`, and what an
+application gives scripts of others), `UltraScriptInterface` (the windows,
+elements and menus of any application) and `UltraScriptExchange` (objects over
+JSON). The transport, `UltraCanvasScriptBridge`, comes with
+`ultracanvas_single_instance()` into every application with one copy per user.
+**ArtCreator** is the first
 application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
 class and method names differ from the proposed surface above where
 `Docs/Modules/UltraScript/README.md` says so. Not yet: the
-shared Script Editor application, and all of Phase 3. Tests:
-`Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`, `Tests/ArtCreatorScriptTest.cpp`.
+shared Script Editor application, recording across applications, message
+handlers and schedules. Tests:
+`Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`,
+`Tests/UltraScriptExchangeTest.cpp`, `Tests/UltraScriptApplicationsTest.cpp`,
+`Tests/ArtCreatorScriptTest.cpp`.
 
 ### **15. NetworkMonitor**
 

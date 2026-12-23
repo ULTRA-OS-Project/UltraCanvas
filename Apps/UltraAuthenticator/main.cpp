@@ -239,6 +239,7 @@ int main(int argc, char* argv[]) {
 
         // A later start asks this copy to come forward: the account list, or
         // the unlock / new-vault dialog in front of it.
+        instance.SetScriptable(false);   // secrets are on screen here: no script of another application gets in
         instance.ListenRaise();
 
         app.Run();
