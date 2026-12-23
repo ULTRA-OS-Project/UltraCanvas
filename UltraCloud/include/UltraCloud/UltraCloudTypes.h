@@ -2,11 +2,12 @@
 // Core data types of the UltraCloud module: results, accounts, credentials,
 // remote entries and share links. Provider-independent; every provider and
 // every app-facing call speaks in these.
+// Version: 0.8.0 - StorageUsage::moreUrl
 // Version: 0.7.0 - StorageUsage, ResultCode::StorageFull
 // Version: 0.6.0 - ProviderCapabilities::partialUploadsRemain
 // Version: 0.5.1 - Credentials::privateKeyFile (SFTP with a key)
 // Version: 0.5.0 - ResultCode::Cancelled
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -101,6 +102,9 @@ struct StorageUsage {
     int64_t usedBytes  = kUnknown;   // kUnknown: the service does not say
     int64_t limitBytes = kUnknown;   // kUnknown: it does not say, or there is no limit
     bool    unlimited  = false;      // it says there is no limit
+    // The service's page to get more storage, to open in the browser; empty
+    // when it names none.
+    std::string moreUrl;
 
     bool HasLimit() const { return !unlimited && limitBytes >= 0; }
     // What is left; kUnknown without a limit or a used size. 0 for an account

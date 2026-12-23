@@ -29,6 +29,7 @@ set(ULTRACLOUD_SOURCES
     providers/UltraCloudDropbox.cpp
     providers/UltraCloudOneDrive.cpp
     providers/UltraCloudGoogleDrive.cpp
+    providers/UltraCloudUltraOs.cpp
 )
 
 add_library(UltraCloud STATIC ${ULTRACLOUD_SOURCES})
