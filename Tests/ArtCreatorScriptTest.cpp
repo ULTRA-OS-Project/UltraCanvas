@@ -6,6 +6,7 @@
 // Built from the application's own sources. The settings folder is the
 // test's own (XDG_CONFIG_HOME in a temporary folder).
 // Runs headless under Xvfb; skips when there is no display.
+// Version: 1.1.0 - Record Script (ArtCreatorScriptRecorderTest.cpp)
 // Version: 1.0.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework

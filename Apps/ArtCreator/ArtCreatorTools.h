@@ -9,6 +9,7 @@
 // user-editable state (line width, shape sides, text font, ...) that
 // survives tool switches, and ArtToolContext is what the window lets a
 // tool reach.
+// Version: 1.13.0 - ArtToolContext::runCommand; GradientEnds, SetGradient: shared with scripts
 // Version: 1.12.0 - the line width field has a list of widths and applies what is typed as it is typed;
 //                  LineWidths; ArtToolContext::setLineWidth
 // Version: 1.11.1 - the line gallery's logic is ArtCreatorLineGallery.h; ArtLineGallery::StyleOf

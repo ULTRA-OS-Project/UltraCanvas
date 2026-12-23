@@ -377,7 +377,8 @@ Save As with a `.xar` name, as it cannot be written back.
 
 *Script > Script Editor* opens a window to write, run (F5), open and save an
 UltraScript that works on the drawing; *Script > Run Script...* runs one from
-a file. A script is one undo step, and one that fails changes nothing. What a
+a file; *Script > Record Script* writes one of what you do until *Stop
+Recording*. A script is one undo step, and one that fails changes nothing. What a
 script can use, with examples:
 [`Docs/ArtCreator/Scripting.md`](../../Docs/ArtCreator/Scripting.md).
 
@@ -521,6 +522,7 @@ threaded one with libvips (`ON`, a cross-origin-isolated site,
 | `ArtCreatorPages.{h,cpp}` | A drawing's page (document, selection, undo history), the page's name, and the page manager's thumbnail |
 | `ArtCreatorCommands.cpp` | Every command registered once (menus, toolbar, palette, keys, live state), the default menu, toolbar and palette layouts, the icon sizes, the user's layouts kept, the Customise editor |
 | `ArtCreatorScript.{h,cpp}` | Scripts: the `app`, `document`, layer and shape objects, a run as one undo step, the commands a script may run |
+| `ArtCreatorScriptRecorder.{h,cpp}` | Record Script: each undo step as statements, by comparing the page before and after it, or as the menu command it was |
 | `ArtCreatorScriptWindow.{h,cpp}` | The Script Editor and the reference beside it |
 | `ArtCreatorTools.{h,cpp}` | The `ArtTool` base, the 15 tools, the line gallery's named choices, the option-widget helpers |
 | `ArtCreatorDialogs.{h,cpp}` | New Drawing / Document Setup |

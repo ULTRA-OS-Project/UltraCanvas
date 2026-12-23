@@ -163,7 +163,7 @@ void ArtCreatorScriptWindow::TakeRecorded(const std::string& script) {
         SetWindowTitle(Tr("Script Editor"));
     };
     if (code->GetText().empty() || code->GetText() == savedText) { replace(); return; }
-    UltraCanvasDialogManager::ShowConfirmation(Tr("The script in the editor has unsaved changes. Replace it with the recorded one? No adds the recorded script below it."),
+    UltraCanvasDialogManager::ShowConfirmation(Tr("The script in the editor has unsaved changes. Replace it with the recorded one? No keeps it and adds the recorded one below."),
                                                Tr("Recorded Script"), [this, replace, script](bool yes) {
         if (yes) { replace(); return; }
         code->ClearMarkers();

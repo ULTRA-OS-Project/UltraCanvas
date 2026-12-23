@@ -1217,7 +1217,7 @@ std::string ArtCreatorScriptRecorder::Script() const {
     bool wantsSelection = place("const selected = ") < script.size();
     for (const char* group : { "arrange.", "align.", "distribute.", "combine.", "bitmap.", "edit.duplicate" })
         wantsSelection = wantsSelection || place(("app.run(\"" + std::string(group)).c_str()) < std::min(place("document.selection = "), place("document.selectAll()"));
-    if (wantsSelection) heading.push_back(Tr("Select the shapes it shall work on, then run it."));
+    if (wantsSelection) heading.push_back(Tr("Select the shapes it should work on, then run it."));
     return steps.Script(heading);
 }
 

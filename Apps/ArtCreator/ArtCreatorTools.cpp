@@ -3,6 +3,7 @@
 // line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
+// Version: 1.14.0 - the Selector's arrange, align and distribute buttons are the menus' commands
 // Version: 1.13.0 - the line width field is a list of widths (0 to 36 pt) and a field to type any other in,
 //                  applied as it is typed; with the drawing tools it changes the selected shapes too;
 //                  0 is no line

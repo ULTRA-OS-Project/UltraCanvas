@@ -7,6 +7,7 @@
 //
 // Usage: UltraScriptTest
 // Exit code is the number of failed checks (at most 100).
+// Version: 1.1.0 - the recorder
 // Version: 1.0.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework

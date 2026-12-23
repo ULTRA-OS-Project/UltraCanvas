@@ -7,6 +7,7 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
+// Version: 1.6.0 - Script: Record Script, Stop Recording; a recording is told of every command
 // Version: 1.5.0 - the Script menu: Script Editor, Run Script
 // Version: 1.4.1 - Page Up / Page Down: Previous / Next Page (KeyName names the two keys)
 // Version: 1.4.0 - the Page menu (New, Duplicate, Delete, Rename, Move, Previous / Next Page, About
