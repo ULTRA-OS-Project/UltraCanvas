@@ -71,6 +71,13 @@ rect->Id = GenerateId();                        // or EnsureIds(*doc) after load
 layer->AddChild(rect);
 ```
 
+`GenerateId` counts from 1 in every run of a program, and `EnsureIds` moves
+the count past the Ids a document holds. Call it on every document that is
+opened, also one whose elements all have an Id: without it a new shape or a
+copy gets the Id of one saved earlier, and an undo selects the wrong one.
+`ReserveId(id)` does the same for a single Id the program did not generate,
+as a name the user typed.
+
 Tree helpers: `ParentOf`, `IndexInParent`, `LayerOf`, `TopLevelOf` (the
 layer's child that contains an element — what a click selects unless the
 user goes "inside" a group), `ParentToDocument` (the matrix from an

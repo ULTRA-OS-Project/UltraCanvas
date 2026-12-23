@@ -39,6 +39,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <functional>
+#include <memory>
+#include <set>
 #include <string>
 
 using namespace UltraCanvas;
@@ -813,6 +816,51 @@ int main() {
         auto common = CombineShapes({clayer->Children[0], clayer->Children[1]}, CombineOp::Intersect);
         Check(common.size() == 1 && clayer->Children.size() == 1 && Near(common[0]->GetBoundingBox().width, 50, 1e-3),
               "Intersect keeps the shared strip");
+    }
+
+    // ===== IDS OF A DRAWING OPENED AGAIN =====
+    {
+        // As a drawing saved by an earlier run: it holds the very Ids that
+        // counting comes to next.
+        const std::string last = GenerateId();
+        const unsigned long long n = std::stoull(last.substr(last.rfind('_') + 1));
+        auto id = [n](const char* prefix, int k) { return std::string(prefix) + "_" + std::to_string(n + k); };
+        auto opened = std::make_shared<VectorDocument>();
+        auto page = opened->AddLayer("Layer 1");
+        page->Id = id("layer", 1);
+        auto nameless = MakeRect(0, 0, 10, 10, "");
+        auto one = MakeRect(0, 0, 10, 10, id("el", 2));
+        auto two = MakeRect(0, 0, 10, 10, id("el", 4));
+        auto box = std::make_shared<VectorGroup>();
+        box->Id = id("group", 5);
+        auto inBox = MakeRect(0, 0, 10, 10, id("el", 9));
+        box->AddChild(inBox);
+        for (const ElementPtr& e : std::vector<ElementPtr>{nameless, one, two, box}) page->AddChild(e);
+        opened->Definitions["el_" + std::to_string(n + 12)] = MakeRect(0, 0, 1, 1, id("el", 14));
+        EnsureIds(*opened);
+        Check(page->Id == id("layer", 1) && one->Id == id("el", 2) && two->Id == id("el", 4) && box->Id == id("group", 5)
+              && inBox->Id == id("el", 9), "a drawing keeps the Ids it came with");
+        Check(!nameless->Id.empty(), "an element without one gets one");
+
+        for (int i = 0; i < 6; ++i) DuplicateElements({one, box}, 5, 5);
+        std::vector<ElementPtr> drawn{MakeRect(0, 0, 10, 10, GenerateId()), MakeRect(0, 0, 10, 10, GenerateId())};
+        for (const auto& e : drawn) page->AddChild(e);
+        std::set<std::string> ids{"el_" + std::to_string(n + 12), id("el", 14)};
+        bool unique = true;
+        std::function<void(const ElementPtr&)> walk = [&](const ElementPtr& e) {
+            unique = ids.insert(e->Id).second && unique;
+            if (auto* g = dynamic_cast<VectorGroup*>(e.get())) for (const auto& c : g->Children) walk(c);
+        };
+        walk(page);
+        Check(unique && ids.size() == 2 + 6 + 6 * 3 + 2, "no copy and no new shape has the Id of another");
+
+        // Names that only look like it, or hold no number to count from.
+        const std::string before = GenerateId();
+        for (const char* name : {"", "_", "el_", "logo", "el_12x", "el_99999999999999999999999", "el_-7"}) ReserveId(name);
+        const std::string after = GenerateId();
+        Check(std::stoull(after.substr(3)) == std::stoull(before.substr(3)) + 1, "a name without a number changes nothing");
+        ReserveId("star_" + std::to_string(std::stoull(after.substr(3)) + 1));
+        Check(std::stoull(GenerateId().substr(3)) == std::stoull(after.substr(3)) + 2, "one with the next number is passed over");
     }
 
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);

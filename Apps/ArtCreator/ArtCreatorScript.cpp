@@ -214,10 +214,8 @@ struct ArtCreatorScriptHost::Session : std::enable_shared_from_this<ArtCreatorSc
     }
 
     // ----- names -----
-    // The Ids in use on a page. The framework numbers new shapes from 1 in
-    // every run of the program, so a drawing that was saved and opened again
-    // may hold the next one already; a script that looks shapes up by name
-    // must not find two.
+    // The Ids in use on a page: a script names shapes itself, and one that
+    // looks a shape up by name must not find two.
     std::map<const VectorDocument*, std::set<std::string>> idsInUse;
 
     std::set<std::string>& IdsOf(const VectorDocument& page) {
@@ -469,6 +467,7 @@ struct ArtCreatorScriptHost::ShapeObject : IUltraScriptable {
         auto& ids = session->IdsOf(*page);
         ids.erase(id);
         ids.insert(name);
+        ReserveId(name);        // the tools must not come to it by counting
         element->Id = id = name;
     }
 

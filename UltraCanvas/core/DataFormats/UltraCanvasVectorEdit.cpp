@@ -1,5 +1,6 @@
 // core/DataFormats/UltraCanvasVectorEdit.cpp
 // The editing layer over VectorStorage::VectorDocument: see the header.
+// Version: 1.4.1 - GenerateId keeps clear of the Ids a loaded document holds (EnsureIds, ReserveId)
 // Version: 1.4.0 - VectorHistory groups: many edits as one undo step
 // Version: 1.3.0 - VectorHistory says what each change it reports was (LastChange): an edit, an undo, a
 //                  redo, a cancelled edit or a clear
@@ -23,6 +24,7 @@
 #include <initializer_list>
 #include <map>
 #include <set>
+#include <string_view>
 
 namespace UltraCanvas {
 namespace VectorEdit {
@@ -87,12 +89,44 @@ namespace {
 // TREE HELPERS
 // ===========================================================================
 
+namespace {
+    // The number the next Id gets, one count for every prefix.
+    std::atomic<unsigned long long> nextIdNumber{1};
+}
+
 std::string GenerateId(const std::string& prefix) {
-    static std::atomic<unsigned long long> counter{1};
-    return prefix + "_" + std::to_string(counter++);
+    return prefix + "_" + std::to_string(nextIdNumber++);
+}
+
+void ReserveId(const std::string& id) {
+    // What GenerateId writes: digits behind the last underscore. The count
+    // began at 1 in every run of the program, so a drawing saved and opened
+    // again held the next Ids already. A number no run counts up to cannot
+    // meet one, and following it could turn the count over.
+    const size_t underscore = id.rfind('_');
+    if (underscore == std::string::npos) return;
+    const std::string_view digits = std::string_view(id).substr(underscore + 1);
+    if (digits.empty() || digits.size() > 15) return;
+    unsigned long long number = 0;
+    for (const char c : digits) {
+        if (c < '0' || c > '9') return;
+        number = number * 10 + static_cast<unsigned long long>(c - '0');
+    }
+    unsigned long long next = nextIdNumber.load();
+    while (next <= number && !nextIdNumber.compare_exchange_weak(next, number + 1)) {}
 }
 
 void EnsureIds(VectorDocument& doc) {
+    // All the Ids there are first, so that a new one is none of those further
+    // down either: a reference to an element would find the wrong one.
+    std::function<void(const ElementPtr&)> reserve = [&](const ElementPtr& e) {
+        if (!e) return;
+        ReserveId(e->Id);
+        if (auto* g = dynamic_cast<VectorGroup*>(e.get()))
+            for (const auto& c : g->Children) reserve(c);
+    };
+    for (const auto& layer : doc.Layers) reserve(layer);
+    for (const auto& [name, element] : doc.Definitions) { ReserveId(name); reserve(element); }
     std::set<std::string> seen;
     std::function<void(const ElementPtr&)> visit = [&](const ElementPtr& e) {
         if (!e) return;

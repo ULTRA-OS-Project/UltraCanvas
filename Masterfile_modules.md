@@ -99,7 +99,7 @@ the backing implementation can be replaced without affecting callers.
 - **UltraCanvasVectorEdit** (`DataFormats/UltraCanvasVectorEdit.h`,
   namespace `VectorEdit`) — the editing layer over `VectorDocument`, no UI
   in it; doc `Docs/UltraCanvas/UltraCanvasVectorCanvas.md`. Tree helpers
-  `EnsureIds` / `GenerateId` / `ParentOf` / `IndexInParent` / `LayerOf` /
+  `EnsureIds` / `GenerateId` / `ReserveId` / `ParentOf` / `IndexInParent` / `LayerOf` /
   `TopLevelOf` / `ParentToDocument` / `DocumentBounds` / `AllElements` /
   `Detach`. `VectorSelection` (ordered elements, `Bounds`, listeners,
   `Rebind` by Id after an undo). `VectorHistory` (`BeginEdit` / `EndEdit`

@@ -11,6 +11,7 @@
 // The raster counterpart is UCRasterDocument / UCRasterSelection; the
 // split is the same: the model edits without a window, the element shows
 // it, the application owns the tools.
+// Version: 1.4.1 - ReserveId; GenerateId repeats no Id of a document EnsureIds has seen
 // Version: 1.4.0 - VectorHistory::BeginGroup / EndGroup / CancelGroup: many edits as one undo step
 // Version: 1.3.0 - VectorHistory::LastChange: what the change just reported was - an edit, an undo, a
 //                  redo, a cancelled edit (the document as it was) or a clear
@@ -48,9 +49,16 @@ using ElementPtr = std::shared_ptr<VectorElement>;
 
 // Gives every element in the document a unique, non-empty Id. Selection
 // and history re-bind elements by Id after an undo, so an editor calls
-// this once on a loaded document and on every element it creates.
+// this once on a loaded document and on every element it creates. The Ids
+// the document came with stay as they are, and GenerateId keeps clear of
+// them from then on (ReserveId).
 void EnsureIds(VectorDocument& doc);
+// "el_1", "el_2", ...: a new one every time, and none a document given to
+// EnsureIds holds.
 std::string GenerateId(const std::string& prefix = "el");
+// Keeps GenerateId clear of an Id that came from elsewhere - a name the user
+// or a script gave an element.
+void ReserveId(const std::string& id);
 
 std::shared_ptr<VectorGroup> ParentOf(const ElementPtr& element);
 int IndexInParent(const ElementPtr& element);
