@@ -2,6 +2,7 @@
 // The codec half of UltraMessageInternal.h: identifiers, base64, the JSON
 // forms of every public type, frame encoding and decoding, topic matching and
 // the per-platform default paths.
+// Version: 0.1.4 - ProgramOfProcess, ApplicationOfEndpoint and the JSON of a permission
 // Version: 0.1.3 - EnsureDirectory makes every folder it creates owner-only, not only the last
 // Version: 0.1.2 - the journal folder is UltraMessage on every platform (the Linux
 //                  ultramessage folder is moved into it once), from the framework's
@@ -20,6 +21,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <random>
 #include <vector>
@@ -41,6 +43,9 @@ using UltraCanvas::PathToUtf8;
 #  include <sys/types.h>
 #  include <unistd.h>
 #  include <pwd.h>
+#  if defined(__APPLE__)
+#    include <libproc.h>
+#  endif
 #endif
 
 namespace UltraMessage {
@@ -65,6 +70,42 @@ int CurrentProcessId() {
     return static_cast<int>(::GetCurrentProcessId());
 #else
     return static_cast<int>(::getpid());
+#endif
+}
+
+std::string ProgramOfProcess(int processId) {
+    if (processId <= 0) return std::string();
+#if defined(_WIN32)
+    std::string program;
+    if (HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(processId))) {
+        std::vector<wchar_t> path(32768);
+        DWORD length = static_cast<DWORD>(path.size());
+        if (::QueryFullProcessImageNameW(process, 0, path.data(), &length))
+            program = UltraCanvas::PathToUtf8(std::filesystem::path(std::wstring(path.data(), length)));
+        ::CloseHandle(process);
+    }
+    return program;
+#elif defined(__APPLE__)
+    char path[PROC_PIDPATHINFO_MAXSIZE];
+    const int length = ::proc_pidpath(processId, path, sizeof(path));
+    return length > 0 ? std::string(path, static_cast<size_t>(length)) : std::string();
+#elif defined(__linux__)
+    const std::string proc = "/proc/" + std::to_string(processId);
+    char path[4096];
+    const ssize_t length = ::readlink((proc + "/exe").c_str(), path, sizeof(path));
+    if (length <= 0 || length >= static_cast<ssize_t>(sizeof(path))) return std::string();
+    std::string program(path, static_cast<size_t>(length));
+    static const std::string kDeleted = " (deleted)";      // replaced by an update while it runs
+    if (program.size() > kDeleted.size() && program.compare(program.size() - kDeleted.size(), kDeleted.size(), kDeleted) == 0)
+        program.resize(program.size() - kDeleted.size());
+    if (program.find("/.mount_") == std::string::npos) return program;
+    std::ifstream environment(proc + "/environ", std::ios::binary);
+    for (std::string entry; std::getline(environment, entry, '\0');)
+        if (entry.rfind("APPIMAGE=", 0) == 0 && entry.size() > 9)
+            return entry.substr(9) + "/" + program.substr(program.find_last_of('/') + 1);
+    return program;
+#else
+    return std::string();
 #endif
 }
 
@@ -524,6 +565,38 @@ bool AdapterInfoFromJson(const JSONValue& json, UltraMsgAdapterInfo& out) {
     out.enabled = JsonBool(json, "enabled");
     if (const JSONValue* state = json.Find("state")) AdapterStateFromJson(*state, out.state);
     return !out.name.empty();
+}
+
+// ===========================================================================
+// Permissions
+// ===========================================================================
+
+std::string ApplicationOfEndpoint(const std::string& appId) {
+    static const std::string kInstance = ".instance";     // UltraCanvasSingleInstance's endpoint
+    if (appId.size() > kInstance.size() &&
+        appId.compare(appId.size() - kInstance.size(), kInstance.size(), kInstance) == 0)
+        return appId.substr(0, appId.size() - kInstance.size());
+    return appId;
+}
+
+JSONValue PermissionToJson(const UltraMsgPermission& permission) {
+    JSONValue j = JSONValue::MakeObject();
+    j.Set("caller", permission.caller);
+    j.Set("callerName", permission.callerName);
+    j.Set("callerProgram", permission.callerProgram);
+    j.Set("target", permission.target);
+    j.Set("grantedAt", permission.grantedAtMs);
+    return j;
+}
+
+UltraMsgPermission PermissionFromJson(const JSONValue& json) {
+    UltraMsgPermission p;
+    p.caller = Str(json, "caller");
+    p.callerName = Str(json, "callerName");
+    p.callerProgram = Str(json, "callerProgram");
+    p.target = Str(json, "target");
+    p.grantedAtMs = Int(json, "grantedAt");
+    return p;
 }
 
 // ===========================================================================

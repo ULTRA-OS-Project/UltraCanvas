@@ -614,6 +614,52 @@ JSONValue Broker::RunControl(const SessionPtr& session, const std::string& op, c
         out.Set("state", AdapterStateToJson(state));
         return out;
     }
+    if (op == Op::PermissionsCheck || op == Op::PermissionsGrant) {
+        UltraMsgPermission asked;
+        const std::string instance = Str(args, "instance");
+        int callerPid = 0;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (const auto& other : sessions_) {
+                if (!other->greeted || other->instanceId != instance) continue;
+                asked.caller = ApplicationOfEndpoint(other->appId);
+                asked.callerName = other->displayName;
+                callerPid = other->verified ? other->processId : 0;
+            }
+            asked.target = ApplicationOfEndpoint(session->appId);
+        }
+        if (asked.caller.empty()) {
+            result = UltraMsgResult::Error(UltraMsgResultCode::NoSuchTarget, "no endpoint " + instance);
+            return out;
+        }
+        if (callerPid > 0) asked.callerProgram = ProgramOfProcess(callerPid);
+        out.Set("permission", PermissionToJson(asked));
+        bool allowed = false;
+        if (op == Op::PermissionsGrant) {
+            if (!journalRequired()) return out;
+            result = journal_.AddPermission(asked);
+            allowed = result.ok;
+        } else if (journalOpen_) {               // without one nothing is allowed yet, which is no error
+            result = journal_.FindPermission(asked, allowed);
+        }
+        out.Set("allowed", allowed);
+        return out;
+    }
+    if (op == Op::PermissionsList) {
+        if (!journalRequired()) return out;
+        std::vector<UltraMsgPermission> permissions;
+        result = journal_.ListPermissions(permissions);
+        JSONValue list = JSONValue::MakeArray();
+        for (const auto& p : permissions) list.Append(PermissionToJson(p));
+        out.Set("permissions", std::move(list));
+        return out;
+    }
+    if (op == Op::PermissionsRevoke) {
+        if (!journalRequired()) return out;
+        result = journal_.RemovePermission(ApplicationOfEndpoint(Str(args, "caller")),
+                                           ApplicationOfEndpoint(Str(args, "target")));
+        return out;
+    }
     result = UltraMsgResult::Error(UltraMsgResultCode::InvalidArgument, "unknown control op: " + op);
     return out;
 }
