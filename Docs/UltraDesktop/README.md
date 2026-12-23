@@ -46,7 +46,7 @@ system.
  taskbar                                                               right bar
 ```
 
-The picture is the **Taskbar and right bar** layout, the default. The
+The picture is the **Taskbar and toolbar** layout, the default. The
 setting `layout` chooses between it and two others built from the same
 groups (`UltraDesktopWindow::BuildBarsLayout`, `BuildDockLayout`,
 `BuildPanelLayout`); see [The other layouts](#the-other-layouts).
@@ -167,8 +167,9 @@ plugged in again. A screen `screens` does not name shows the wallpaper alone.
   taskbar is the outer one. In `dock` the edges are fixed and either bar can
   be left out - without the dock the strip has the Applications button. The
   `panel` is on the left, or on the right with `taskbarEdge` `right`.
-- Every screen's bars show the same: all running applications, the same
-  badges, tray icons and device states. A click acts on its own screen - the
+- Every screen's bars show the same badges, tray icons and device states, and
+  all running applications, or with `appsShown` `screen` those of their own
+  screen (below). A click acts on its own screen - the
   panels, the window pictures, the menus and the boards open there.
 - The desktop icons and the sticky notes are the primary monitor's; files
   dropped on another screen's wallpaper join them. Notifications show on the
@@ -197,6 +198,23 @@ does one thing on all of them.
 - `manual`: new applications join at the end and a button is dragged where
   it should be. The order is one for all screens. Switching to `manual`
   keeps the order shown at that moment.
+
+### The applications of each screen
+
+`appsShown` - UOS-Settings, *Handling > Taskbar > Apps shown* - matters where
+more than one screen has a taskbar:
+
+- `all` (the default): every taskbar shows all running applications.
+- `screen`: each taskbar shows the applications with a window on its own
+  screen, and only those windows in their pictures, menus and count. An
+  application with windows on two screens has a button on both. A window
+  across two screens is on the one with the most of it
+  (`TaskbarOfWindow`, `UltraDesktopAppOrder.h`); one on a screen without a
+  taskbar is on the main screen's, or on the first taskbar there is. A window
+  moved to another screen takes its button along within a second.
+
+The pins are the same on every taskbar, and so is UltraFiler's button, which
+stands for all UltraFiler windows.
 
 ### Right bar
 
@@ -873,6 +891,7 @@ earlier versions kept under `~/.config` is moved on the first start):
   "layout": "bars",
   "screens": [ { "screen": "HDMI-1", "layout": "bars", "taskbar": true, "taskbarEdge": "bottom",
                  "toolbar": false, "toolbarEdge": "right" } ],
+  "appsShown": "all",
   "appOrder": "automatic",
   "appOrderVertical": "top",
   "appOrderHorizontal": "right",

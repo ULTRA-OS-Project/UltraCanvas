@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.33.0 - Handling > Taskbar: Apps shown - all on every taskbar, or on each its screen's
+//                  (appsShown_); the texts call the bar with the clock the toolbar, as the pages do
 // Version: 0.32.0 - Desktop: with more than one screen a picture of them on top, and under it the
 //                  chosen screen's own layout, taskbar and toolbar, each at an edge or not shown;
 //                  Handling > Taskbar: the running applications' order - last used first or manual
@@ -564,7 +566,7 @@ void UOSSettingsWindow::BuildInfoBarPage() {
     title->SetFontWeight(FontWeight::Bold);
     page->AddChild(title);
     auto caption = MakeText("uos-ib-caption",
-            Tr("The icons at the foot of the desktop's right bar. Untick one and it "
+            Tr("The info icons on the desktop's toolbar. Untick one and it "
                "leaves the bar; the desktop takes the change over within a second."));
     caption->SetMargin(6, 0, 10, 0);
     page->AddChild(caption);
@@ -688,6 +690,8 @@ void UOSSettingsWindow::BuildHandlingPage() {
     };
 
     addHeading("uos-hd-icons", Tr("App icons"));
+    addRow("uos-hd-shown", Tr("Apps shown"), appsShown_,
+           {{Tr("All apps"), "all"}, {Tr("Only apps on the same screen"), "screen"}});
     addRow("uos-hd-order", Tr("App order"), appOrder_,
            {{Tr("Automatic"), "automatic"}, {Tr("Manual"), "manual"}});
     addHeading("uos-hd-placing", Tr("Placing rule"));
@@ -707,6 +711,9 @@ void UOSSettingsWindow::BuildHandlingPage() {
     spacer->size.height = CSSLayout::Dimension::Px(24);
     page->AddChild(spacer);
     page->AddChild(MakeNotes("uos-hd-note", {
+            Tr("Only apps on the same screen: with more than one taskbar, each shows the "
+               "applications whose windows are on its screen. Those on a screen without a "
+               "taskbar are on the main screen's."),
             Tr("Automatic: the application you used last moves to the end of the bar chosen "
                "here. The icons keep their places while the pointer is on them. Manual: an "
                "icon stays where you drag it, and new applications join at the end.")}));
@@ -722,6 +729,7 @@ void UOSSettingsWindow::RefreshHandlingPage() {
     const bool read = settings.Load(path, &error);
     refreshing_ = true;
     const bool manual = settings.appOrder == "manual";
+    if (appsShown_) appsShown_->SetSelectedIndex(settings.appsShown == "screen" ? 1 : 0, false);
     if (appOrder_) appOrder_->SetSelectedIndex(manual ? 1 : 0, false);
     if (appOrderVertical_) {
         appOrderVertical_->SetSelectedIndex(settings.appOrderVertical == "bottom" ? 1 : 0, false);
@@ -739,13 +747,14 @@ void UOSSettingsWindow::RefreshHandlingPage() {
 }
 
 void UOSSettingsWindow::SaveHandlingPage() {
-    if (refreshing_ || !appOrder_ || !appOrderVertical_ || !appOrderHorizontal_) return;
+    if (refreshing_ || !appsShown_ || !appOrder_ || !appOrderVertical_ || !appOrderHorizontal_) return;
     const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
     if (path.empty()) return;
     // Read, change, write: only the order is this page's.
     UltraDesktop::DesktopSettings settings;
     std::string error;
     settings.Load(path, &error);
+    settings.appsShown = appsShown_->GetSelectedIndex() == 1 ? "screen" : "all";
     settings.appOrder = appOrder_->GetSelectedIndex() == 1 ? "manual" : "automatic";
     settings.appOrderVertical = appOrderVertical_->GetSelectedIndex() == 1 ? "bottom" : "top";
     settings.appOrderHorizontal = appOrderHorizontal_->GetSelectedIndex() == 1 ? "left" : "right";
@@ -1591,7 +1600,7 @@ void UOSSettingsWindow::BuildDesktopPage() {
     toolApps_ = std::make_shared<UltraCanvasDropdown>("uos-dt-toolapps", 0, 0, 220, 28);
     toolApps_->AddItem(Tr("Only on the tool group"), "group");
     toolApps_->AddItem(Tr("On the taskbar too"), "taskbar");
-    toolApps_->SetTooltip(Tr("UltraClipboard, UltraSnip and UltraToDo have buttons on the right bar; their windows show on the taskbar only when chosen here."));
+    toolApps_->SetTooltip(Tr("UltraClipboard, UltraSnip and UltraToDo have buttons on the toolbar; their windows show on the taskbar only when chosen here."));
     toolApps_->onSelectionChanged = [this](int, const DropdownItem&) {
         if (!refreshing_) SaveDesktopPage();
     };
@@ -1601,7 +1610,7 @@ void UOSSettingsWindow::BuildDesktopPage() {
     toolOrder_ = std::make_shared<UltraCanvasDropdown>("uos-dt-toolorder", 0, 0, 220, 28);
     toolOrder_->AddItem(Tr("Most used first"), "use");
     toolOrder_->AddItem(Tr("Fixed"), "fixed");
-    toolOrder_->SetTooltip(Tr("The right bar's tools move up as they are used more often, or keep their usual order."));
+    toolOrder_->SetTooltip(Tr("The tools used more often come first, or all keep their usual order."));
     toolOrder_->onSelectionChanged = [this](int, const DropdownItem&) {
         if (!refreshing_) SaveDesktopPage();
     };

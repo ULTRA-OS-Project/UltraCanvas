@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.32.0 - appsShown: every running application on every taskbar, or on each its own screen's
 // Version: 0.31.0 - appOrder, appOrderVertical, appOrderHorizontal: the running applications ordered
 //                  by last use; ScreenBars, screens: each screen's own layout, taskbar and toolbar,
 //                  shown or not and on which edge (toolbarEdge, TaskbarEdge::Right)
@@ -290,6 +291,11 @@ struct DesktopSettings {
     std::string appOrder = "automatic";
     std::string appOrderVertical = "top";
     std::string appOrderHorizontal = "right";
+    // Which running applications a taskbar shows where several screens have
+    // one: "all" (the default), or "screen" - those with a window on its own
+    // screen. Chosen on the same page.
+    std::string appsShown = "all";
+    static bool IsAppsShown(const std::string& which);
     static bool IsAppOrder(const std::string& order);
     static bool IsAppOrderVertical(const std::string& place);
     static bool IsAppOrderHorizontal(const std::string& place);

@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.21.0 - each taskbar with its own screen's applications (DesktopSettings::appsShown);
+//                  a window dragged to another screen takes its button along
 // Version: 0.20.0 - bars on every screen: each screen's own layout, its taskbar and toolbar shown or not
 //                  and on any edge (DesktopSettings::BarsOn); what the bars show is put on every
 //                  screen's, what a click opens opens on that screen; the running applications
@@ -294,6 +296,9 @@ constexpr unsigned kPreviewCloseMs = 450;
 // The running applications ordered by last use change places once the
 // pointer has been off their buttons this long.
 constexpr int   kRunningSettleMs = 800;
+// Each taskbar with its own screen's applications: how often the windows'
+// places are looked at, as a window being moved tells nobody.
+constexpr int   kWindowCheckMs = 1000;
 
 std::string LowerAscii(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(),
@@ -3931,6 +3936,7 @@ void UltraDesktopWindow::OnTimer() {
             CoverOtherScreens();
         }
     }
+    CheckWindowScreens();
     if (windowsDirty_.exchange(false)) {
         RefreshDesktops();
         RefreshWindows();
@@ -4082,10 +4088,65 @@ void UltraDesktopWindow::RefreshWindows() {
     }
     if (!hoveredGroup_.empty() && wanted.count(hoveredGroup_) == 0) hoveredGroup_.clear();
 
-    ForEachScreen([this, &wanted]() { ShowRunning(wanted); });
-    if (settings_.appOrder == "automatic") ArrangeRunning();
+    windowScreens_.clear();
+    const std::vector<TaskbarScreen> screens = TaskbarScreens();
+    if (screens.empty()) {
+        ForEachScreen([this, &wanted]() { ShowRunning(wanted); });
+    } else {
+        // Each taskbar with the windows on its own screen; an application
+        // with windows on two screens has a button on both.
+        std::vector<WindowsByApplication> onScreen(screens.size());
+        for (const auto& [key, members] : wanted) {
+            for (const DesktopWindowInfo* w : members) {
+                int x = 0, y = 0, width = 0, height = 0;
+                UltraCanvasDesktopShell::GetWindowBounds(w->id, x, y, width, height);
+                const size_t screen = TaskbarOfWindow(x, y, width, height, screens);
+                windowScreens_[w->id] = screen;
+                onScreen[screen][key].push_back(w);
+            }
+        }
+        size_t next = 0;
+        ForEachScreen([this, &onScreen, &next]() {
+            if (next < onScreen.size()) ShowRunning(onScreen[next]);
+            ++next;
+        });
+    }
+    // By last use, or - an application that came to this screen from another
+    // has joined at the end - as it was dragged.
+    ArrangeRunning();
     // A program that came or went changes which button carries its number.
     UpdatePinnedBadges();
+}
+
+std::vector<TaskbarScreen> UltraDesktopWindow::TaskbarScreens() const {
+    std::vector<TaskbarScreen> screens;
+    if (settings_.appsShown != "screen") return screens;
+    // As ForEachScreen goes through them.
+    const auto add = [&screens](const DeskScreen& screen) {
+        if (!screen.window) return;
+        screens.push_back({screen.area.x, screen.area.y, screen.area.width, screen.area.height,
+                           screen.running != nullptr});
+    };
+    add(*main_);
+    for (const auto& screen : others_) add(*screen);
+    const auto bars = std::count_if(screens.begin(), screens.end(), [](const TaskbarScreen& s) { return s.taskbar; });
+    if (bars < 2) screens.clear();
+    return screens;
+}
+
+void UltraDesktopWindow::CheckWindowScreens() {
+    if (windowScreens_.empty()) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (now < nextWindowCheck_) return;
+    nextWindowCheck_ = now + std::chrono::milliseconds(kWindowCheckMs);
+    const std::vector<TaskbarScreen> screens = TaskbarScreens();
+    for (const auto& [id, screen] : windowScreens_) {
+        int x = 0, y = 0, width = 0, height = 0;
+        if (!UltraCanvasDesktopShell::GetWindowBounds(id, x, y, width, height)) continue;
+        if (!screens.empty() && TaskbarOfWindow(x, y, width, height, screens) == screen) continue;
+        windowsDirty_.store(true);
+        return;
+    }
 }
 
 // The windows by application, on the taskbar of the screen in use.
@@ -4094,6 +4155,9 @@ void UltraDesktopWindow::ShowRunning(const WindowsByApplication& wanted) {
     // Applications whose last window went leave the bar.
     for (auto it = at_->runningGroups.begin(); it != at_->runningGroups.end();) {
         if (wanted.count(it->first) == 0) {
+            // Gone, or gone to another screen: the pointer is on it no more.
+            if (previews_ && previews_->IsOpenFor(it->first) && previewScreen_.lock() == at_) HidePreviews();
+            if (hoveredGroup_ == it->first) hoveredGroup_.clear();
             at_->running->RemoveItem(it->second.itemId);
             it = at_->runningGroups.erase(it);
         } else {
@@ -4104,7 +4168,9 @@ void UltraDesktopWindow::ShowRunning(const WindowsByApplication& wanted) {
     // New applications join at the end; the others keep their place and
     // only update. (ArrangeRunning orders them by use.)
     for (const std::string& key : runningOrder_) {
-        const std::vector<const DesktopWindowInfo*>& members = wanted.at(key);
+        const auto found = wanted.find(key);
+        if (found == wanted.end()) continue;   // on another screen's taskbar
+        const std::vector<const DesktopWindowInfo*>& members = found->second;
         const DesktopWindowInfo& first = *members.front();
         auto existing = at_->runningGroups.find(key);
         const bool added = existing == at_->runningGroups.end();
@@ -4270,7 +4336,13 @@ void UltraDesktopWindow::ShowLastUsed() {
 }
 
 void UltraDesktopWindow::NoteRunningDragged() {
-    if (arrangingRunning_ || !at_->running) return;
+    if (arrangingRunning_) return;
+    KeepShownOrder();
+    ArrangeRunning();
+}
+
+void UltraDesktopWindow::KeepShownOrder() {
+    if (!at_->running) return;
     std::map<std::string, std::string> keyOf;
     for (const auto& [key, group] : at_->runningGroups) keyOf[group.itemId] = key;
     std::vector<std::string> shown;
@@ -4278,12 +4350,14 @@ void UltraDesktopWindow::NoteRunningDragged() {
         const auto key = keyOf.find(itemId);
         if (key != keyOf.end()) shown.push_back(key->second);
     }
-    if (shown.empty() || shown == runningOrder_) return;
-    runningOrder_ = std::move(shown);
-    ArrangeRunning();
+    runningOrder_ = MergeShownOrder(std::move(runningOrder_), shown);
 }
 
 void UltraDesktopWindow::TakeAppOrder(const DesktopSettings& written) {
+    if (written.appsShown != settings_.appsShown) {
+        settings_.appsShown = written.appsShown;
+        windowsDirty_.store(true);   // the buttons, at this round of the timer
+    }
     if (written.appOrder == settings_.appOrder && written.appOrderVertical == settings_.appOrderVertical &&
         written.appOrderHorizontal == settings_.appOrderHorizontal) {
         return;
@@ -4291,9 +4365,14 @@ void UltraDesktopWindow::TakeAppOrder(const DesktopSettings& written) {
     const bool manual = written.appOrder == "manual";
     if (manual && settings_.appOrder != "manual") {
         // From here on the person's own: it starts as the bars show it now.
-        settings_.appOrder = written.appOrder;
-        const ScreenScope here(*this, main_);
-        NoteRunningDragged();
+        // Every bar shows the same applications: the main one's order. Each
+        // its own: every bar's.
+        if (windowScreens_.empty()) {
+            const ScreenScope here(*this, main_);
+            KeepShownOrder();
+        } else {
+            ForEachScreen([this]() { KeepShownOrder(); });
+        }
     }
     settings_.appOrder = written.appOrder;
     settings_.appOrderVertical = written.appOrderVertical;

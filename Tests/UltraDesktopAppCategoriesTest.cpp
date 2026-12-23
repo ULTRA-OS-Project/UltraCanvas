@@ -14,6 +14,7 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.9.0 - the applications of each screen (TaskbarOfWindow, MergeShownOrder, appsShown)
 // Version: 1.8.0 - the running applications by last use (UltraDesktopAppOrder); the bars of each
 //                  screen (ScreenBars, DesktopScreenKey)
 // Version: 1.7.0 - the info bar's Chat item; a program's number on its taskbar button
@@ -735,7 +736,36 @@ void TestAppOrder() {
     Check(OrderByLastUse(bar, {99, 5}, true).front() == "music", "a window that is not on the bar changes nothing");
     Check(OrderByLastUse({}, {1, 2}, true).empty(), "an empty bar stays empty");
 
+    using UltraDesktop::MergeShownOrder;
+    Check(MergeShownOrder({"a", "b", "c", "d"}, {"d", "b"}) == Keys({"a", "d", "c", "b"}),
+          "a drag on a bar with some of the applications leaves the others where they are");
+    Check(MergeShownOrder({"a", "b", "c"}, {"c", "a", "b"}) == Keys({"c", "a", "b"}), "one with all of them is the order");
+    Check(MergeShownOrder({"a", "b"}, {"x", "b", "a"}) == Keys({"b", "a"}), "an application that is gone is left out");
+
+    // Two screens beside each other, the main one on the left, and a third
+    // above them that has no taskbar.
+    using UltraDesktop::TaskbarOfWindow;
+    using UltraDesktop::TaskbarScreen;
+    const std::vector<TaskbarScreen> screens = {
+            {0, 0, 1920, 1080, true}, {1920, 0, 1280, 1024, true}, {0, -1080, 1920, 1080, false}};
+    Check(TaskbarOfWindow(100, 100, 800, 600, screens) == 0, "a window is on its own screen's taskbar");
+    Check(TaskbarOfWindow(2000, 100, 800, 600, screens) == 1, "also on the second screen");
+    Check(TaskbarOfWindow(1700, 100, 800, 600, screens) == 1, "one across two screens on the one with the most of it");
+    Check(TaskbarOfWindow(100, -900, 800, 600, screens) == 0, "one on a screen without a taskbar on the main one's");
+    Check(TaskbarOfWindow(9000, 9000, 800, 600, screens) == 0 && TaskbarOfWindow(0, 0, 0, 0, screens) == 0,
+          "one on no screen on the main one's");
+    Check(TaskbarOfWindow(100, 100, 800, 600, {{0, 0, 1920, 1080, false}, {1920, 0, 1280, 1024, true}}) == 1,
+          "with no taskbar on the main screen, on the first there is");
+    Check(TaskbarOfWindow(100, 100, 800, 600, {}) == 0, "no screens, no other taskbar");
+
     DesktopSettings settings;
+    Check(settings.appsShown == "all", "every taskbar shows every application by default");
+    settings.appsShown = "screen";
+    {
+        DesktopSettings kept, wrong;
+        Check(kept.FromJson(settings.ToJson()) && kept.appsShown == "screen", "its own screen's is kept across a save");
+        Check(wrong.FromJson(R"({"appsShown":"some"})") && wrong.appsShown == "all", "an unknown value reads as all");
+    }
     Check(settings.appOrder == "automatic", "the applications are ordered by last use by default");
     Check(settings.LastUsedFirst(true) && !settings.LastUsedFirst(false),
           "the last used one is at the top of an upright bar, on the right of a lying one");

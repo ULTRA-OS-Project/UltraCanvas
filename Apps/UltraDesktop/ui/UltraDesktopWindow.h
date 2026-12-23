@@ -41,6 +41,8 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.19.0 - a taskbar shows every running application or its own screen's (appsShown):
+//                  TaskbarScreens, windowScreens_, CheckWindowScreens
 // Version: 0.18.0 - bars on every screen, each screen's own (DeskScreen, ForEachScreen, OpenScreen); the
 //                  toolbar on any edge (BuildToolbar, BuildStrip); the running applications ordered by
 //                  last use (ArrangeRunning)
@@ -97,6 +99,7 @@
 
 #include "UltraDesktopBatteryWatch.h"
 #include "UltraDesktopIdleWatch.h"
+#include "UltraDesktopAppOrder.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopTraffic.h"
 
@@ -476,6 +479,12 @@ private:
     using WindowsByApplication = std::map<std::string, std::vector<const UltraCanvas::DesktopWindowInfo*>>;
     void RefreshWindows();
     void ShowRunning(const WindowsByApplication& wanted);
+    // DesktopSettings::appsShown "screen": the screens as TaskbarOfWindow
+    // takes them, the main one first; empty while one taskbar shows every
+    // application - by the setting, or because there is only one.
+    std::vector<TaskbarScreen> TaskbarScreens() const;
+    // A window moved to another screen (nothing tells): its button follows.
+    void CheckWindowScreens();
     // The running applications in their order (DesktopSettings::appOrder):
     // by last use, or as they were dragged (runningOrder_). By last use they
     // move only while nobody is on them - the pointer has been off the
@@ -486,7 +495,10 @@ private:
     bool RunningInUse() const;
     // Dragged on one screen: the same order on the others.
     void NoteRunningDragged();
-    // The settings' appOrder and its two places, taken from UOS-Settings.
+    // The order the bar in use shows, into runningOrder_.
+    void KeepShownOrder();
+    // The settings' appOrder, its two places and appsShown, taken from
+    // UOS-Settings.
     void TakeAppOrder(const DesktopSettings& written);
     // The end of a full, scrolling bar where the application used last is.
     void ShowLastUsed();
@@ -846,6 +858,10 @@ private:
     // The running applications' keys in the order the bars have them when
     // nobody orders them by use: as they came, or as they were dragged.
     std::vector<std::string> runningOrder_;
+    // appsShown "screen": the place in TaskbarScreens of the taskbar each
+    // window is on; and when they are looked at again.
+    std::map<uint64_t, size_t> windowScreens_;
+    std::chrono::steady_clock::time_point nextWindowCheck_{};
     bool runningPending_ = false;    // ArrangeRunning waits for the pointer to leave
     bool arrangingRunning_ = false;  // it is moving them: no drag to note
     std::chrono::steady_clock::time_point runningLeft_{};   // the pointer last left a running button

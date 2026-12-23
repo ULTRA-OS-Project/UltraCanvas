@@ -26,7 +26,7 @@ UOS-Settings opens on this page.
 | Field | What it does |
 |---|---|
 | **Screens** | With more than one monitor, a picture of them all on top of the page, where they stand beside each other and to scale, each with its bars and its number. A click chooses one; *Layout*, *Taskbar* and *Toolbar* below are that screen's own (the main screen's `layout`, `taskbarEdge`, `taskbarShown`, `toolbarEdge` and `toolbarShown`, any other's entry in `screens`, by the monitor's name). The rows under *All screens* are for all of them. |
-| **Layout** | The desktop's layout, as three pictures above the other fields: *Taskbar and right bar* (the default), *Top strip and dock*, *One panel with labels*. The one in use is pressed; a click chooses another and writes it (`layout`: `bars`, `dock`, `panel`). The ids, names and pictures (`media/images/desktop/layout-*.svg`) come from the `Layouts` table in `UltraDesktopSettings.cpp`; see [the layouts](../UltraDesktop/README.md#the-other-layouts). |
+| **Layout** | The desktop's layout, as three pictures above the other fields: *Taskbar and toolbar* (the default), *Top strip and dock*, *One panel with labels*. The one in use is pressed; a click chooses another and writes it (`layout`: `bars`, `dock`, `panel`). The ids, names and pictures (`media/images/desktop/layout-*.svg`) come from the `Layouts` table in `UltraDesktopSettings.cpp`; see [the layouts](../UltraDesktop/README.md#the-other-layouts). |
 | **Taskbar** | The screen edge the taskbar sits on - Left, Right, Top or Bottom - or *Not shown*. Only the places the layout has are offered: the dock is at the bottom, the panel on the left or the right. |
 | **Toolbar** | The same for the bar with the clock, the weather, the virtual desktops, the tools and the info icons. In *One panel with labels* it is part of the panel and follows the row above. |
 | **Theme** | The look of every application, the desktop's bars included: Dark, Light or As the system. The same setting as *Appearance > Look* (`look` in Appearance.conf). |
@@ -81,9 +81,12 @@ here - and a running UOS-Settings shows the page when it is started so.
 
 ### Handling > Taskbar
 
-**App icons**: the order of the running applications on the desktop's
-taskbar.
+**App icons**: which running applications the desktop's taskbars show, and in
+which order.
 
+- **Apps shown** (`appsShown`): *All apps* (the default) on every taskbar, or
+  *Only apps on the same screen* - with more than one taskbar, each shows the
+  applications whose windows are on its screen.
 - **App order** (`appOrder`): *Automatic* (the default) - the application
   used last comes first - or *Manual* - the order the icons are dragged into.
 - **Placing rule**, for *Automatic*: where the one used last goes. **Vertical

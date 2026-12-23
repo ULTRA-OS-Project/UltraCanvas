@@ -18,9 +18,10 @@
 //       widgets read their sources, and where share prices come from - Yahoo
 //       Finance (no key) or Finnhub, whose key is kept in an encrypted vault.
 //   Handling > Taskbar
-//       The order of the running applications' icons: the one used last first
-//       (on top or at the bottom of an upright bar, on the right or the left
-//       of a lying one), or the order they are dragged into.
+//       The running applications' icons: all on every taskbar, or on each its
+//       own screen's; and their order - the one used last first (on top or at
+//       the bottom of an upright bar, on the right or the left of a lying
+//       one), or as they are dragged.
 //   Launcher > Display
 //       The desktop's Apps window, which lists every installed application:
 //       as group boxes, cards or a tree beside a list; when a category is
@@ -48,6 +49,7 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.26.0 - Handling > Taskbar: which applications each taskbar shows (appsShown_)
 // Version: 0.25.0 - Desktop: the screens' picture and each screen's own layout, taskbar and toolbar
 //                  (screenTiles_, screen_, barEdge_, toolbarEdge_); Handling > Taskbar
 //                  (BuildHandlingPage, appOrder_)
@@ -227,6 +229,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> barEdge_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> toolbarEdge_;
     // Handling > Taskbar.
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appsShown_;            // all / the taskbar's own screen's
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appOrder_;             // automatic / manual
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appOrderVertical_;     // last on top / on bottom
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> appOrderHorizontal_;   // last on the right / the left

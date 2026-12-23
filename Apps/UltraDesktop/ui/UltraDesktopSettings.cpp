@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.34.0 - appsShown; the "bars" layout is called "Taskbar and toolbar"
 // Version: 0.33.0 - appOrder and its two places; the bars of each screen (screens, toolbarEdge,
 //                  taskbarShown, toolbarShown), DesktopScreenKey
 // Version: 0.32.0 - an info item "chat": ChatCube's unread messages
@@ -170,6 +171,7 @@ std::string DesktopSettings::ToJson() const {
         otherScreens.Append(std::move(one));
     }
     root.Set("screens", std::move(otherScreens));
+    root.Set("appsShown", appsShown);
     root.Set("appOrder", appOrder);
     root.Set("appOrderVertical", appOrderVertical);
     root.Set("appOrderHorizontal", appOrderHorizontal);
@@ -345,6 +347,8 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
         if (ParseTaskbarEdge(one.Get("toolbarEdge").GetString(), edge)) bars.toolbarEdge = edge;
         loaded.SetBarsOn(bars);   // once each
     }
+    const std::string which = root.Get("appsShown").GetString(loaded.appsShown);
+    if (IsAppsShown(which)) loaded.appsShown = which;
     const std::string order = root.Get("appOrder").GetString(loaded.appOrder);
     if (IsAppOrder(order)) loaded.appOrder = order;
     const std::string upright = root.Get("appOrderVertical").GetString(loaded.appOrderVertical);
@@ -575,7 +579,7 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
 const std::vector<DesktopLayoutChoice>& DesktopSettings::Layouts() {
     // The labels stay English here; DesktopLayoutLabel translates them.
     static const std::vector<DesktopLayoutChoice> kLayouts = {
-        {"bars", "Taskbar and right bar", "media/images/desktop/layout-bars.svg"},
+        {"bars", "Taskbar and toolbar", "media/images/desktop/layout-bars.svg"},
         {"dock", "Top strip and dock", "media/images/desktop/layout-dock.svg"},
         {"panel", "One panel with labels", "media/images/desktop/layout-panel.svg"},
     };
@@ -585,7 +589,7 @@ const std::vector<DesktopLayoutChoice>& DesktopSettings::Layouts() {
 // One Tr literal per text, for the extractor.
 std::string DesktopLayoutLabel(const DesktopLayoutChoice& choice) {
     const std::string id = choice.id;
-    if (id == "bars") return Tr("Taskbar and right bar");
+    if (id == "bars") return Tr("Taskbar and toolbar");
     if (id == "dock") return Tr("Top strip and dock");
     if (id == "panel") return Tr("One panel with labels");
     return choice.label;
@@ -636,6 +640,10 @@ void DesktopSettings::SetBarsOn(const ScreenBars& bars) {
         }
     }
     screens.push_back(bars);
+}
+
+bool DesktopSettings::IsAppsShown(const std::string& which) {
+    return which == "all" || which == "screen";
 }
 
 bool DesktopSettings::IsAppOrder(const std::string& order) {

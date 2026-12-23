@@ -105,7 +105,7 @@ tools sort themselves: the ones you use most move to the top (section 5,
 
 Maximised windows stop beside the bars instead of covering them.
 
-This is the **Taskbar and right bar** layout, the one UltraDesktop starts
+This is the **Taskbar and toolbar** layout, the one UltraDesktop starts
 with. There are two more, with the same buttons in other places:
 
 - **Top strip and dock**: the ULTRA OS settings, the desktops, the tools,
@@ -121,8 +121,9 @@ with. There are two more, with the same buttons in other places:
 whether the taskbar and the toolbar show there and on which edge. At first
 only the main screen has bars. Choose them in the settings (section 5), or
 right-click the other screen's wallpaper and pick a **Desktop layout**. Every
-screen's bars show all your open windows; what you click opens on the screen
-you clicked.
+taskbar shows all your open windows, unless you choose that each shows only
+those on its own screen (section 4.2); what you click opens on the screen you
+clicked.
 
 Choose one under **Layout** in the settings (section 5), or right-click the
 wallpaper or a bar and open **Desktop layout**. The rest of this manual
@@ -181,6 +182,12 @@ to the right when the bar lies along the top or bottom. They stay where they
 are while the pointer is on them. UOS-Settings > **Handling** > **Taskbar**
 puts the last one at the other end instead, or sets **App order** to
 **Manual**: then the buttons stay where you drag them.
+
+**With a taskbar on more than one screen**, every one shows all your open
+programs. Set **Apps shown** on the same settings page to **Only apps on the
+same screen**, and each shows only the programs with a window on its screen;
+move a window to another screen and its button follows. Windows on a screen
+without a taskbar are on the main screen's.
 
 - **Click** a button to bring its window to the front; click the active
   window's button to minimise it.
@@ -425,10 +432,10 @@ Right-click the **wallpaper** for the desktop's menu:
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
   pictures - follow it.
-- **Desktop layout**: **Taskbar and right bar**, **Top strip and dock** or
+- **Desktop layout**: **Taskbar and toolbar**, **Top strip and dock** or
   **One panel with labels** (section 3).
 - **Taskbar position**: on the left, at the top, at the bottom or on the
-  right (with the taskbar and right bar layout). With several screens, this
+  right (with the taskbar and toolbar layout). With several screens, this
   and the layout are the choice of the screen you right-clicked.
 - **Drop files**: where files you drag onto the wallpaper go.
   - **Drop on sticker board** (the default): they join the Sticker board's
@@ -570,10 +577,10 @@ settings**.
 | Setting | What it does |
 |---|---|
 | **Screens** | With more than one screen: a picture of them all, each with its bars. Click one, and **Layout**, **Taskbar** and **Toolbar** below are that screen's own. |
-| **Layout** | Three pictures: **Taskbar and right bar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
+| **Layout** | Three pictures: **Taskbar and toolbar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
 | **Taskbar** | The **Left**, **Right**, **Top** or **Bottom** edge, or **Not shown**. The dock is always at the bottom, the panel on the left or the right. |
 | **Toolbar** | The same for the bar with the clock, the desktops, the tools and the info icons. The strip above the dock is always at the top; the panel is one with the taskbar. |
-| **Handling > Taskbar** (a page of its own) | **App order**: **Automatic**, the program used last first, or **Manual**, the order you drag the buttons into. **Placing rule**: whether the last one is on top or at the bottom of a vertical bar, and on the right or the left of a horizontal one. |
+| **Handling > Taskbar** (a page of its own) | **Apps shown**: **All apps** on every taskbar, or on each **Only apps on the same screen**. **App order**: **Automatic**, the program used last first, or **Manual**, the order you drag the buttons into. **Placing rule**: whether the last one is on top or at the bottom of a vertical bar, and on the right or the left of a horizontal one. |
 | **Theme** | **Dark** or **Light** bars. |
 | **Traffic graph** | **Last 15 minutes**, **30 minutes**, **60 minutes** or **2 hours**: what the graph of the traffic panel shows (section 4.10). The same choice as on the panel. |
 | **Traffic icons** | **Blue and orange while data moves** (the Download icon blue, the Upload icon orange, in the bar's own colour when idle) or **Yellow dot while data moves**. |
