@@ -1783,6 +1783,7 @@ void ArtCreatorWindow::OnDocumentChanged() {
     if (!history || history->LastChange() != VectorHistory::Change::Cancel) modified = true;
     if (selection && document) selection->Rebind(*document);
     if (activeLayerIndex >= static_cast<int>(document->Layers.size())) activeLayerIndex = std::max(0, static_cast<int>(document->Layers.size()) - 1);
+    beforePreview.clear();
     if (recorder) recorder->DocumentChanged();
     if (!scriptRunning) RefreshDrawing();
 }
@@ -3239,6 +3240,28 @@ void ArtCreatorWindow::SyncColourPanelFromSelection() {
     syncingColours = false;
 }
 
+void ArtCreatorWindow::KeepLooksBeforePreview() {
+    for (const auto& e : selection->Elements()) {
+        if (!e || beforePreview.count(e->Id)) continue;
+        LooksBefore& looks = beforePreview[e->Id];
+        looks.style = e->Style;
+        if (const auto* t = dynamic_cast<VectorText*>(e.get()))
+            for (const auto& span : t->Spans) looks.words.push_back(span.Style.FillColor);
+    }
+}
+
+void ArtCreatorWindow::RestoreLooksBeforePreview() {
+    const auto kept = std::move(beforePreview);
+    beforePreview.clear();
+    for (const auto& [id, looks] : kept) {
+        const auto e = document->FindElementById(id);
+        if (!e) continue;
+        e->Style = looks.style;
+        if (auto* t = dynamic_cast<VectorText*>(e.get()))
+            for (size_t i = 0; i < t->Spans.size() && i < looks.words.size(); ++i) t->Spans[i].Style.FillColor = looks.words[i];
+    }
+}
+
 void ArtCreatorWindow::ApplyFillColour(const Color& c, bool commit) {
     if (syncingColours) return;
     // While a text is typed, the colour is the text's: it goes into the
@@ -3286,8 +3309,8 @@ void ArtCreatorWindow::ApplyFillColour(const Color& c, bool commit) {
                     for (auto& span : t->Spans) span.Style.FillColor.reset();
         }
     };
-    if (commit) { history->Record(Tr("Fill Colour"), apply, true); Reselect(ids); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Fill Colour"), apply, true); Reselect(ids); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
     if (commit) { syncingColours = true; SyncColourPanelFromSelection(); syncingColours = false; }
 }
 
@@ -3301,8 +3324,8 @@ void ArtCreatorWindow::ApplyLineColour(const Color& c, bool commit) {
             e->Style.Stroke->Fill = c;
         }
     };
-    if (commit) { history->Record(Tr("Line Colour"), apply, true); Reselect(ids); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Line Colour"), apply, true); Reselect(ids); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
 }
 
 void ArtCreatorWindow::ApplyRamp(bool commit) {
@@ -3325,8 +3348,8 @@ void ArtCreatorWindow::ApplyRamp(bool commit) {
         lg.Stops = ramp->GetStops();
         el->Style.Fill = GradientData{lg};
     };
-    if (commit) { history->Record(Tr("Gradient"), apply, true); Reselect({id}); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Gradient"), apply, true); Reselect({id}); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
 }
 
 // ===========================================================================

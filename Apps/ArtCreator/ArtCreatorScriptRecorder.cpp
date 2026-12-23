@@ -1210,8 +1210,14 @@ void ArtCreatorScriptRecorder::Missed(const std::string& label) {
 
 std::string ArtCreatorScriptRecorder::Script() const {
     std::vector<std::string> heading = { Tr("Recorded in ArtCreator.") };
+    // Whether it begins with what was selected: by its name, or as the
+    // selection a command of the menus works on.
     const std::string script = steps.Script();
-    if (script.find("const selected = ") != std::string::npos) heading.push_back(Tr("Select the shapes it shall work on, then run it."));
+    const auto place = [&script](const char* text) { return std::min(script.find(text), script.size()); };
+    bool wantsSelection = place("const selected = ") < script.size();
+    for (const char* group : { "arrange.", "align.", "distribute.", "combine.", "bitmap.", "edit.duplicate" })
+        wantsSelection = wantsSelection || place(("app.run(\"" + std::string(group)).c_str()) < std::min(place("document.selection = "), place("document.selectAll()"));
+    if (wantsSelection) heading.push_back(Tr("Select the shapes it shall work on, then run it."));
     return steps.Script(heading);
 }
 
