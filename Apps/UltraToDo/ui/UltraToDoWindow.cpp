@@ -1,5 +1,7 @@
 // Apps/UltraToDo/ui/UltraToDoWindow.cpp
 // See UltraToDoWindow.h.
+// Version: 0.11.0 - a task's panel names the next of its reminders and alarms; To do / History as wide as
+//                  their texts
 // Version: 0.10.0 - the daily check (CheckTasks), starting with the computer; files pasted with Ctrl+V and
 //                  dropped (TakeFiles); the thumbnails moved to ThumbnailLoader
 // Version: 0.9.0 - two displays, switched in the top bar: Full, or Compact (two lines a task, the
@@ -67,6 +69,9 @@ const char* const kToastHostId = "org.ultraos.notifications";
 // Ticks further apart than this: the computer slept in between.
 constexpr int64_t kSleepGapSeconds = 5 * 60;
 constexpr size_t kWarningLines = 8;          // the tasks the daily check names in its dialog
+constexpr int kMinWidth = 620;                // the top bar with its longest texts, Quit among them
+constexpr float kViewMinWidth = 200.0f;      // "To do" / "History"
+constexpr size_t kPanelSignals = 2;          // the reminders and alarms a task's panel names
 constexpr size_t kNoticeLines = 3;           // and above the list, which shows them anyway
 constexpr int kTicksPerRefresh = 4;      // the "start in ..." texts follow the clock once a minute
 
@@ -103,7 +108,7 @@ bool UltraToDoWindow::Create() {
     config.title = WindowTitle();
     config.width = 760;
     config.height = 820;
-    config.minWidth = 480;
+    config.minWidth = kMinWidth;
     config.minHeight = 420;
     config.backgroundColor = Theme::PageBackground();
     window_ = CreateWindow(config);
@@ -275,10 +280,16 @@ std::shared_ptr<UltraCanvasContainer> UltraToDoWindow::BuildTopBar() {
 
     // The open tasks, or the history of the finished ones; the counts are
     // set by UpdateSummary.
-    view_ = CreateSegmentedControl("todo.view", 0, 0, 240, Theme::kControlHeight);
+    view_ = CreateSegmentedControl("todo.view", 0, 0, kViewMinWidth, Theme::kControlHeight);
     view_->AddSegment(Tr("To do"));
     view_->AddSegment(Tr("History"));
     view_->SetSelectedIndex(0);
+    // As wide as its texts, which are longer in some languages.
+    view_->SetWidthMode(SegmentWidthMode::FitContent);
+    view_->size.width = CSSLayout::Dimension::Auto();
+    CSSLayout::BoxConstraints viewLimits = view_->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+    viewLimits.minWidth = CSSLayout::Dimension::Px(kViewMinWidth);
+    view_->boxConstraints = viewLimits;
     view_->layoutItem.SetFlexShrink(0);
     view_->SetTooltip(Tr("The tasks to do, or the history of the finished ones (Ctrl+H)"));
     view_->onSegmentSelected = [this](int index) {
@@ -323,15 +334,10 @@ std::shared_ptr<UltraCanvasContainer> UltraToDoWindow::BuildPanel(const ToDoTask
     head->AddChild(mark);
     panel->AddChild(head);
 
-    // ----- planned end, estimate, latest start; reminder and alarm -----
+    // ----- planned end, estimate, latest start; reminders and alarms -----
     std::string schedule = ScheduleText(task, now);
-    if (!task.done && task.HasDue()) {
-        std::string signals;
-        if (task.reminderMinutes != kNoReminder)
-            signals = TrF("Reminder {0}", FormatMoment(ReminderTimeOf(task), true, now));
-        if (task.alarm) signals += (signals.empty() ? "" : "   ·   ") + Tr("Alarm at the planned end");
-        if (!signals.empty()) schedule += (schedule.empty() ? "" : "\n") + signals;
-    }
+    const std::string signals = SignalsText(task, now, kPanelSignals);
+    if (!signals.empty()) schedule += (schedule.empty() ? "" : "\n") + signals;
     if (!schedule.empty())
         panel->AddChild(Theme::MakeWrapped(id + ".schedule", schedule, Theme::SizeSmall(), Theme::InkMuted()));
 
@@ -722,8 +728,6 @@ TaskDialogFiles UltraToDoWindow::DialogFiles(const std::vector<std::string>& att
 
 void UltraToDoWindow::NewTask(const std::vector<std::string>& files) {
     ToDoTask fresh;
-    fresh.alarm = false;
-    fresh.reminderMinutes = 15;
     TaskDialog::Show(window_.get(), fresh, DialogFiles(files), [this](TaskDialogResult& result) {
         const std::string id = store_.Put(result.task, NowSeconds());
         std::string error;
@@ -743,6 +747,8 @@ void UltraToDoWindow::EditTask(const std::string& id) {
     files.pathOf = [this, id](const std::string& file) { return store_.AttachmentPath(id, file); };
     TaskDialog::Show(window_.get(), *task, std::move(files), [this](TaskDialogResult& result) {
         const std::string id = result.task.id;
+        // What came due while the dialog was open, by the times the task had.
+        CheckTasks(CheckReason::Clock, NowSeconds());
         // The attachment list is the store's: what the dialog took off goes
         // first, what it added is copied in after.
         if (const ToDoTask* current = store_.Find(id)) result.task.attachments = current->attachments;
@@ -1011,7 +1017,7 @@ void UltraToDoWindow::CheckTasks(CheckReason reason, int64_t now) {
     if (!check && due.empty()) return;
     std::vector<std::pair<ToDoTask, ToDoNotice>> given;
     for (const ToDoNotice& notice : due) {
-        store_.MarkGiven(notice);
+        store_.MarkGiven(notice.taskId, now);
         // The warning names the task: its reminder or alarm says no more.
         if (std::any_of(warned.begin(), warned.end(),
                         [&notice](const ToDoTask& task) { return task.id == notice.taskId; }))
@@ -1035,8 +1041,8 @@ void UltraToDoWindow::Announce(const std::vector<ToDoTask>& warned,
         line = WarningTitle() + ":\n" + WarningText(warned, now, kNoticeLines);
     }
     for (const auto& [task, notice] : notices) {
-        const bool alarm = notice.kind == ToDoNoticeKind::Alarm;
-        const std::string text = NoticeText(task, notice.kind, now);
+        const bool alarm = notice.signal.kind == ToDoNoticeKind::Alarm;
+        const std::string text = NoticeText(task, notice.signal, now);
         seen = PostDesktopNotification(alarm ? TrF("Alarm: {0}", task.title) : TrF("Reminder: {0}", task.title), text,
                                        alarm, task.id) && seen;
         line += (line.empty() ? "" : "\n") + text;

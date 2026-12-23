@@ -13,6 +13,7 @@
 //
 // The task file is written beside itself and renamed into place, so a write
 // that fails leaves the list as it was.
+// Version: 0.3.0 - a task's reminders and alarms as a list; a file with one of each is read as such a list
 // Version: 0.2.0 - LastCheck: when the daily check was last made; the folder pasted pictures wait in
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -52,8 +53,9 @@ public:
     bool SetDone(const std::string& id, bool done, int64_t now);
     // Start / Pause: records `now` as the moment work began, or clears it.
     bool SetStarted(const std::string& id, bool started, int64_t now);
-    // Records a reminder or an alarm as given (MarkNoticeGiven).
-    bool MarkGiven(const ToDoNotice& notice);
+    // Records the task's reminders and alarms up to `now` as given
+    // (MarkSignalsGiven).
+    bool MarkGiven(const std::string& id, int64_t now);
 
     // When the daily check was last made (DailyCheckDue); 0: never. Kept with
     // the tasks, so a second start on one day knows of the first.

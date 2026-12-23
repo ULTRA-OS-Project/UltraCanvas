@@ -688,9 +688,10 @@ description and attached files, the most urgent first.
   picture as well.
 - A daily check that warns of overdue tasks and tasks to start until they
   are done, also when the computer starts, wakes up or is unlocked.
-- A reminder before the latest start and an alarm at the planned end, as
-  desktop notifications and in the window; `--background` keeps them
-  running without the window.
+- Any number of reminders and alarms a task - before or at the latest start,
+  before, at or after the planned end, or on a date - as desktop
+  notifications and in the window; `--background` keeps them running without
+  the window.
 
 **Built on:** UltraMessage (notifications), FileLoader (the file dialogs).
 **Version:** 0.1.0 (2026-11-17).

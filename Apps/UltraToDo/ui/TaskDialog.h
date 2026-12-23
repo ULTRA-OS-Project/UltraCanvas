@@ -1,11 +1,11 @@
 // Apps/UltraToDo/ui/TaskDialog.h
 // The dialog a task is written and changed in: its title, its description,
 // an optional planned end (a day, and a time of day if it has one), the time
-// it is estimated to take, a reminder before it has to be started, an alarm
-// at the planned end - and its attachments, added and taken off as in a mail
-// being written. Pictures and files are pasted into it (Ctrl+V anywhere in
+// it is estimated to take, any number of reminders and alarms (SignalRows) -
+// and its attachments, added and taken off as in a mail being written. Pictures and files are pasted into it (Ctrl+V anywhere in
 // the dialog, or Paste) and dropped on it as well. Nothing is changed until
 // Save; Cancel leaves the task as it was.
+// Version: 0.3.0 - any number of reminders and alarms
 // Version: 0.2.0 - pictures and files pasted and dropped; the attachments with their thumbnails
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -47,10 +47,6 @@ struct TaskDialogFiles {
     // are not needed any more.
     std::function<void()> onClosed;
 };
-
-// The reminder choices, minutes before the latest start (kNoReminder: none).
-const std::vector<int>& ReminderChoices();
-std::string ReminderChoiceText(int minutes);
 
 class TaskDialog {
 public:

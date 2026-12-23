@@ -28,6 +28,7 @@ add_executable(UltraToDo
     main.cpp
     ui/UltraToDoWindow.cpp
     ui/TaskDialog.cpp
+    ui/SignalRows.cpp
     ui/SettingsDialog.cpp
     ui/ToDoFormat.cpp
     ui/ClipboardFiles.cpp

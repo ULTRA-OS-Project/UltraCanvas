@@ -3,9 +3,8 @@
 The task list of ULTRA OS. A round **+** at the top left writes a task; below
 it every task is a panel with round corners and a pastel border, the most urgent first.
 A task can have a planned end, an estimate of the time it takes, a
-description, files attached to it as to a mail (shown as thumbnails), a
-reminder before it has to be started and an alarm at its planned end. Once a
-day, and when the computer starts, it warns of the tasks that are overdue or
+description, files attached to it as to a mail (shown as thumbnails), and any
+number of reminders and alarms, each at a time of its own. Once a day, and when the computer starts, it warns of the tasks that are overdue or
 have to be started, until they are marked done.
 
 ## Contents
@@ -59,11 +58,12 @@ read.
 
 The task dialog has the title, the description, the planned end (a day, and
 a time of day if it has one; a day alone means the end of that day), the
-estimated time (days, hours, minutes), the reminder, the alarm and the
-attachments - with a thumbnail each, added with *Attach files*, *Paste* or by
-dropping them on the dialog. The line under the fields says what they come
-to: the planned end, the time needed, the latest start and when the reminder
-comes.
+estimated time (days, hours, minutes), the
+[reminders and alarms](#reminders-and-alarms) and the attachments - with a
+thumbnail each, added with *Attach files*, *Paste* or by dropping them on the
+dialog. The lines under the reminders say what it all comes to: the planned
+end, the time needed, the latest start and when the next reminders and alarms
+come.
 
 ## How urgent a task is
 
@@ -153,21 +153,40 @@ whether to start with the computer. The answer can be changed in the
 
 ## Reminders and alarms
 
-- A task already started (*Start*) gets no reminder to start; its alarm
-  still comes.
-- **Reminder**: from two days before the latest start to the latest start
-  itself (*No reminder*, *At the latest start*, 5 / 15 / 30 min, 1 / 2 h,
-  1 / 2 days before).
-- **Alarm**: at the planned end, while the task is still open.
+**Add reminder or alarm** in the task dialog adds a row; a task can have as
+many as it needs, and the bin at the end of a row takes it off again. A row
+says:
+
+| Part | Choices |
+|---|---|
+| what comes | a *Reminder*, which is shown and goes again, or an *Alarm*, which also opens a dialog that stays until it is answered |
+| how much time | 1 to 999 minutes, hours, days or weeks |
+| when | *before the latest start*, *at the latest start*, *before the planned end*, *at the planned end*, *after the planned end*, or *on a date* - a day and a time of its own |
+
+So a task can say two weeks ahead that it is coming, the day before that it
+has to be started, ring at its planned end and once more an hour after it. A
+new task is given its first reminder, 15 minutes before the latest start,
+together with its planned end; take it off if it is not wanted.
+
+- A task without a planned end can only be reminded of *on a date*. The rows
+  counted from its start or end stay, and come once it has one.
+- A date that has passed is not taken: the dialog says so and stays open.
+- A task already started (*Start*) gets none of those before or at the latest
+  start; the others still come. A finished task gets none.
+- Once the planned end has passed, a reminder of the time before it is not
+  given any more; an alarm, and what is set after the end or on a date, is.
+
+A task's panel names the next two and how many follow.
 
 Every 15 seconds UltraToDo looks for one that is due. It is put on the
 desktop as a notification (a `system.notification` on UltraMessage - the
 desktop's notification service shows it), and in the window as a line above
 the list; an alarm also opens a dialog that waits to be answered. A click on
 the notification brings the window forward with the task marked. Each one
-is given once: a reminder and an alarm that were both missed while the
-program was not running come as the alarm alone. A task whose planned end,
-estimate or reminder changes is reminded of again.
+is given once. Several of a task's that were missed while the program was not
+running come as one: the latest alarm, or else the latest reminder. When the
+planned end, the estimate or a row is changed, the ones that have a new time
+still to come are given at it.
 
 The reminders run while UltraToDo runs. With *Start UltraToDo with the
 computer* in the settings (or started with `--background`) they come without
@@ -199,10 +218,9 @@ A picture or files get to a task in four ways:
   the task dialog.
 
 A copied picture is kept in the format the other program copied it in (PNG or
-JPEG as a rule); a bitmap is written as PNG. On Linux a clipboard that holds a
-picture only as GIF, WebP or TIFF is not read - browsers, screenshot tools and
-paint programs offer PNG. Files of any kind can be attached. A folder cannot;
-the files in it can. The history's finished tasks take no files.
+JPEG as a rule, else WebP or GIF); a bitmap or a TIFF is written as PNG. Files
+of any kind can be attached. A folder cannot; the files in it can. The
+history's finished tasks take no files.
 
 ## Where the tasks are kept
 
@@ -217,7 +235,9 @@ the files in it can. The history's finished tasks take no files.
 `$XDG_DATA_HOME`) on Linux, `%APPDATA%` on Windows,
 `~/Library/Application Support` on macOS. The task file is written beside
 itself and renamed into place, so a write that fails leaves the list as it
-was. It also holds when the daily check last ran (`"lastCheck"`).
+was. It also holds when the daily check last ran (`"lastCheck"`). A task's
+reminders and alarms are its `"signals"`; a file from before there could be
+several is read as it was, one reminder and one alarm a task.
 
 ## Command line
 

@@ -13,16 +13,19 @@
 // Friday that takes two days is more urgent on Wednesday than a call due on
 // Thursday that takes five minutes.
 //
-//   reminder   `reminderMinutes` before the latest start (0: at the start)
-//   alarm      at the planned end, when the task is still open
+// A task has any number of reminders and alarms (ToDoSignal), each with a
+// time of its own: at, or some time before, the latest start; at, before or
+// after the planned end; or on a date, which a task without a planned end can
+// have as well.
 //
-// Both are given once. The daily check is not: every day, and whenever the
+// Each is given once. The daily check is not: every day, and whenever the
 // computer starts or wakes up, it warns of the tasks that have to be started
 // and of the overdue ones, until they are done (TasksToWarnOf).
 //
 // Times are seconds since the epoch; a planned end without a time of day is
 // the end of that day (23:59:59, local time). Nothing here reads a clock or
 // touches a file: `now` is always handed in, so the tests run on fixed times.
+// Version: 0.4.0 - any number of reminders and alarms (ToDoSignal), in place of one of each
 // Version: 0.3.0 - the daily check: TasksToWarnOf, DailyCheckDue, ReturnCheckDue
 // Version: 0.2.0 - started (Start / Pause), UrgencyLevel for the marker; a started task is not reminded to start
 // Version: 0.1.0
@@ -42,7 +45,25 @@ struct ToDoAttachment {
     std::string file;   // the file name inside the task's attachment folder
 };
 
-constexpr int kNoReminder = -1;
+// A reminder says it and goes; an alarm waits to be answered.
+enum class ToDoNoticeKind { Reminder, Alarm };
+
+// One reminder or alarm of a task, and when it comes.
+struct ToDoSignal {
+    enum class When {
+        BeforeStart,   // `minutes` before the latest start; 0: at it
+        BeforeEnd,     // `minutes` before the planned end; 0: at it
+        AfterEnd,      // `minutes` after the planned end
+        OnDate         // at the moment `at`
+    };
+    ToDoNoticeKind kind = ToDoNoticeKind::Reminder;
+    When when = When::BeforeStart;
+    int minutes = 0;
+    int64_t at = 0;
+    // The moment it was last given for: it comes again once the task's dates
+    // - or it - have changed.
+    int64_t givenFor = 0;
+};
 
 struct ToDoTask {
     std::string id;
@@ -52,8 +73,7 @@ struct ToDoTask {
     int64_t due = 0;              // the planned end; 0: none
     bool dueHasTime = false;      // false: the whole day (due is 23:59:59 of it)
     int estimateMinutes = 0;      // the estimated time to solve it; 0: not estimated
-    int reminderMinutes = kNoReminder;   // minutes before the latest start; kNoReminder: none
-    bool alarm = false;           // an alarm at the planned end
+    std::vector<ToDoSignal> signals;   // its reminders and alarms, in the order they were added
 
     bool done = false;
     // When the user said they started working on it ("Start"); 0: not
@@ -63,11 +83,6 @@ struct ToDoTask {
     int64_t created = 0;
     int64_t completed = 0;
 
-    // The moments the reminder and the alarm were last given for. A task
-    // whose dates change afterwards is reminded of again.
-    int64_t remindedFor = 0;
-    int64_t alarmedFor = 0;
-
     std::vector<ToDoAttachment> attachments;
 
     bool HasDue() const { return due > 0; }
@@ -76,10 +91,12 @@ struct ToDoTask {
 // The latest moment the task can be started and still be finished by its
 // planned end; 0 for a task without one.
 int64_t LatestStartOf(const ToDoTask& task);
-// When the reminder is given; 0 when the task has none.
-int64_t ReminderTimeOf(const ToDoTask& task);
-// When the alarm is given; 0 when the task has none.
-int64_t AlarmTimeOf(const ToDoTask& task);
+// When one of its reminders or alarms comes; 0: never - it is counted from a
+// planned end the task has not.
+int64_t SignalTimeOf(const ToDoTask& task, const ToDoSignal& signal);
+// The ones still to come after `now`, the earliest first: not the reminders
+// to start a task already started.
+std::vector<ToDoSignal> SignalsToCome(const ToDoTask& task, int64_t now);
 
 enum class ToDoUrgency {
     Overdue,       // the planned end has passed
@@ -109,18 +126,20 @@ double UrgencyLevel(const ToDoTask& task, int64_t now);
 bool MoreUrgent(const ToDoTask& a, const ToDoTask& b, int64_t now);
 void SortByUrgency(std::vector<ToDoTask>& tasks, int64_t now);
 
-enum class ToDoNoticeKind { Reminder, Alarm };
+// A reminder or an alarm that is due.
 struct ToDoNotice {
     std::string taskId;
-    ToDoNoticeKind kind = ToDoNoticeKind::Reminder;
+    ToDoSignal signal;
     int64_t when = 0;   // the moment it was due
 };
 // The reminders and alarms due at `now` that have not been given yet, the
-// earliest first. A task whose reminder and alarm are both due gets the
-// alarm alone: the later news replaces the earlier.
+// earliest first - one for a task: of several that came due together, or
+// while the program was not running, the latest alarm, or else the latest
+// reminder. A reminder of something before the planned end says nothing any
+// more once that has passed.
 std::vector<ToDoNotice> DueNotices(const std::vector<ToDoTask>& tasks, int64_t now);
-// Records a notice as given, so it is not due again.
-void MarkNoticeGiven(ToDoTask& task, const ToDoNotice& notice);
+// Records every reminder and alarm of the task whose time has come as given.
+void MarkSignalsGiven(ToDoTask& task, int64_t now);
 
 // ----- the daily check -----
 // The tasks the check warns of at `now`, the most urgent first: the open ones

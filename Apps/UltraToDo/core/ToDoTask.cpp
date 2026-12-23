@@ -1,5 +1,6 @@
 // Apps/UltraToDo/core/ToDoTask.cpp
 // See ToDoTask.h.
+// Version: 0.4.0 - any number of reminders and alarms
 // Version: 0.3.0 - the daily check
 // Version: 0.2.0 - UrgencyLevel; no reminder to start a task already started
 // Version: 0.1.0
@@ -27,6 +28,21 @@ int GroupOf(const ToDoTask& task, int64_t now) {
     }
     return 3;
 }
+
+// Whether a signal of this task is one to give at all, whenever its time is.
+bool StillMeant(const ToDoTask& task, const ToDoSignal& signal) {
+    // A task already started needs nothing to say it has to be started.
+    return !(signal.when == ToDoSignal::When::BeforeStart && task.started != 0);
+}
+
+bool DueNow(const ToDoTask& task, const ToDoSignal& signal, int64_t now) {
+    const int64_t at = SignalTimeOf(task, signal);
+    if (at <= 0 || now < at || signal.givenFor == at || !StillMeant(task, signal)) return false;
+    // Once the planned end has passed, a reminder of the time before it says
+    // nothing the overdue mark does not.
+    const bool beforeEnd = task.HasDue() && at < task.due && signal.when != ToDoSignal::When::OnDate;
+    return signal.kind == ToDoNoticeKind::Alarm || !beforeEnd || now < task.due;
+}
 } // namespace
 
 int64_t LatestStartOf(const ToDoTask& task) {
@@ -35,13 +51,28 @@ int64_t LatestStartOf(const ToDoTask& task) {
     return std::max<int64_t>(1, task.due - work);
 }
 
-int64_t ReminderTimeOf(const ToDoTask& task) {
-    if (!task.HasDue() || task.reminderMinutes < 0) return 0;
-    return std::max<int64_t>(1, LatestStartOf(task) - static_cast<int64_t>(task.reminderMinutes) * 60);
+int64_t SignalTimeOf(const ToDoTask& task, const ToDoSignal& signal) {
+    if (signal.when == ToDoSignal::When::OnDate) return signal.at;
+    if (!task.HasDue()) return 0;
+    const int64_t span = static_cast<int64_t>(std::max(0, signal.minutes)) * 60;
+    switch (signal.when) {
+        case ToDoSignal::When::BeforeStart: return std::max<int64_t>(1, LatestStartOf(task) - span);
+        case ToDoSignal::When::BeforeEnd:   return std::max<int64_t>(1, task.due - span);
+        case ToDoSignal::When::AfterEnd:    return task.due + span;
+        case ToDoSignal::When::OnDate:      break;
+    }
+    return 0;
 }
 
-int64_t AlarmTimeOf(const ToDoTask& task) {
-    return task.HasDue() && task.alarm ? task.due : 0;
+std::vector<ToDoSignal> SignalsToCome(const ToDoTask& task, int64_t now) {
+    std::vector<ToDoSignal> coming;
+    if (task.done) return coming;
+    for (const ToDoSignal& signal : task.signals)
+        if (SignalTimeOf(task, signal) > now && StillMeant(task, signal)) coming.push_back(signal);
+    std::stable_sort(coming.begin(), coming.end(), [&task](const ToDoSignal& a, const ToDoSignal& b) {
+        return SignalTimeOf(task, a) < SignalTimeOf(task, b);
+    });
+    return coming;
 }
 
 ToDoUrgency UrgencyOf(const ToDoTask& task, int64_t now) {
@@ -89,33 +120,26 @@ std::vector<ToDoNotice> DueNotices(const std::vector<ToDoTask>& tasks, int64_t n
     std::vector<ToDoNotice> due;
     for (const ToDoTask& task : tasks) {
         if (task.done) continue;
-        const int64_t alarmAt = AlarmTimeOf(task);
-        if (alarmAt > 0 && now >= alarmAt && task.alarmedFor != alarmAt) {
-            due.push_back({task.id, ToDoNoticeKind::Alarm, alarmAt});
-            continue;
+        const ToDoSignal* chosen = nullptr;
+        for (const ToDoSignal& signal : task.signals) {
+            if (!DueNow(task, signal, now)) continue;
+            const bool alarm = signal.kind == ToDoNoticeKind::Alarm;
+            const bool chosenAlarm = chosen && chosen->kind == ToDoNoticeKind::Alarm;
+            if (!chosen || (alarm && !chosenAlarm) ||
+                (alarm == chosenAlarm && SignalTimeOf(task, signal) >= SignalTimeOf(task, *chosen)))
+                chosen = &signal;
         }
-        const int64_t remindAt = ReminderTimeOf(task);
-        // Once the planned end has passed, a reminder to start says nothing
-        // the alarm - or the overdue mark - does not.
-        // A task already started needs no reminder to start.
-        if (task.started == 0 && remindAt > 0 && now >= remindAt && now < task.due &&
-            task.remindedFor != remindAt) {
-            due.push_back({task.id, ToDoNoticeKind::Reminder, remindAt});
-        }
+        if (chosen) due.push_back({task.id, *chosen, SignalTimeOf(task, *chosen)});
     }
     std::stable_sort(due.begin(), due.end(),
                      [](const ToDoNotice& a, const ToDoNotice& b) { return a.when < b.when; });
     return due;
 }
 
-void MarkNoticeGiven(ToDoTask& task, const ToDoNotice& notice) {
-    if (notice.kind == ToDoNoticeKind::Alarm) {
-        task.alarmedFor = notice.when;
-        // The alarm stands for the reminder it overtook.
-        const int64_t remindAt = ReminderTimeOf(task);
-        if (remindAt > 0) task.remindedFor = remindAt;
-    } else {
-        task.remindedFor = notice.when;
+void MarkSignalsGiven(ToDoTask& task, int64_t now) {
+    for (ToDoSignal& signal : task.signals) {
+        const int64_t at = SignalTimeOf(task, signal);
+        if (at > 0 && at <= now) signal.givenFor = at;
     }
 }
 
