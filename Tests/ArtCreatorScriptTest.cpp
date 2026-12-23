@@ -332,15 +332,16 @@ int main() {
         std::ifstream in(ARTCREATOR_SCRIPTING_DOC, std::ios::binary);
         const std::string doc((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         int examples = 0;
-        for (size_t at = doc.find("```js\n"); at != std::string::npos; at = doc.find("```js\n", at)) {
-            const size_t end = doc.find("```", at += 6);
+        for (const std::string fence : { "```js\n", "```applescript\n" })
+        for (size_t at = doc.find(fence); at != std::string::npos; at = doc.find(fence, at)) {
+            const size_t end = doc.find("```", at += fence.size());
             const std::string example = doc.substr(at, end - at);
             const auto r = b.Run(example);
             ++examples;
             Check(r.success, "runs: " + example.substr(0, example.find('\n')) + (r.success ? "" : "   " + r.ErrorText()));
             at = end;
         }
-        Check(examples >= 4, "all of them");
+        Check(examples >= 6, "all of them");
     }
 
     std::cerr << "\n-- the reference --" << std::endl;

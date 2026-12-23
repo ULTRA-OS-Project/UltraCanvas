@@ -4,12 +4,13 @@ A script draws and changes things in the drawing shown: a ring of dots, a
 page of labels, every red line made thicker. Scripts are written in
 UltraScript, the scripting language of the UltraCanvas applications
 ([`Docs/Modules/UltraScript/README.md`](../Modules/UltraScript/README.md)),
-which reads like JavaScript.
+which reads like JavaScript - or like English sentences: see
+[The three syntaxes](#the-three-syntaxes).
 
 - **Script > Script Editor** opens a window to write and run one. *Run* or
   F5 runs it, what it writes with `log()` stands below it, an error names
   its line, marks it and puts the caret there. *Reference* lists every word a script
-  can use. What is in the editor is kept between starts; *Save* writes it to
+  can use. The list at the right chooses the syntax. What is in the editor is kept between starts; *Save* writes it to
   a file (`.ultrascript`).
 - **Script > Run Script...** runs a script from a file without the editor.
 - **Script > Record Script** writes one for you: see
@@ -104,6 +105,75 @@ sun.fill = "#FFD75E";
 sun.line = null;
 sun.shadow(0, 6, 12, 0.4);
 ```
+
+## The three syntaxes
+
+The list at the right of the Script Editor says how scripts are written.
+Choose another, and the script in the editor is written in it; it does the
+same as before. A recorded script comes in the one you chose, and a script
+from a file runs in whichever it is written in.
+
+| | |
+|---|---|
+| **Modern** | reads like JavaScript: the examples above |
+| **Natural** | English sentences, as in AppleScript, each with the object it speaks of |
+| **Classic** | the same sentences, those about one object together in a `tell` |
+
+The ring of dots in Natural:
+
+```applescript
+-- Twelve dots in a ring, grouped and selected.
+set ring to {}
+repeat with angle from 0 to 330 by 30
+    set a to radians(angle)
+    set dot to make circle at 105 mm + 50 mm * cos(a), 148 mm + 50 mm * sin(a), 10 mm in document
+    set fill of dot to hsl(angle, 80, 55)
+    append dot to ring
+end repeat
+set selection of document to {group(ring) of document}
+```
+
+And a sign in Classic:
+
+```applescript
+tell document
+    set plate to make rectangle at 40, 40, 200, 80, 12
+    tell plate
+        set fill to "#1B2A6B"
+        set line to null
+        set name to "Plate"
+    end tell
+    set words to make text "Open" at 90, 92, 40
+    set fill of words to "white"
+    bring words to front
+    repeat with one in shapes
+        if kind of one is "text" then move one by 0, 5 mm
+    end repeat
+end tell
+```
+
+- **Values**: `set n to 5`, `width of x` or `x's width`, `line width` for
+  `lineWidth`, `{1, 2, 3}` for a list, `"a" & 1` to join texts, `10 mm`.
+- **Objects**: `shape "Plate" of document`, `item 2 of shapes` (the first is
+  1), `first shape`, `last shape`, `every shape of document`. `set` and a
+  command to every one of them go to each.
+- **Commands**: `move x by 10, 5`, `move x to 0, 0`, `rotate x by 45 about
+  point(0, 0)`, `scale x by 2`, `delete x`, `bring x to front`, `make circle
+  at 100, 100, 50`. A command without such words is written as in Modern:
+  `linearGradient(p, q, {"red", "blue"}) of x`.
+- **Deciding and repeating**: `if ... then ... else ... end if`, `is`, `is
+  not`, `is greater than`, `contains`, `starts with`; `repeat 5 times`,
+  `repeat with i from 1 to 5`, `repeat with s in shapes`, `repeat while`,
+  `exit repeat`, `next repeat`, all closed with `end repeat`.
+- **In a `tell`** the words of the object told come first: `width` is its
+  width. `it` is the object itself, `my width` the script's own variable.
+- **Functions**: `on ring(n) ... end ring`. What one sets is its own, unless
+  it says `global total`.
+- **Comments** begin with `--` or `#`. A line is a statement; `¬` at its end
+  goes on in the next.
+- A name that is a word of the language is written `|end|`.
+
+*Reference* shows every word in the syntax chosen.
 
 ## The objects
 
