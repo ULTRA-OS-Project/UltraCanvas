@@ -991,6 +991,9 @@ private:
         if (library && (n.text == "first" || n.text == "last") && v.size() == 1) return n.text + " item of " + (IsTold(*v[0]) ? "it" : Value(*v[0], kReference));
         // mm(10): 10 mm
         if (library && v.size() == 1 && IsNumber(*v[0]) && !IsNegative(*v[0]) && !IsEnglishReserved(n.text) && IsUnit(n.text)) return LiteralText(*v[0]) + " " + n.text;
+        // application("UltraPaint"): application "UltraPaint"
+        if (library && v.size() == 1 && IsText(*v[0]) && !IsEnglishReserved(n.text) && !IsTheirs(n.text))
+            if (const auto* f = known.names.FindFunction(n.text); f && f->result.type == Type::Object) return n.text + " " + LiteralText(*v[0]);
         return Function(n.text) + "(" + Values(n, 0) + ")";
     }
     // A function of the application's own that makes a number of a number.

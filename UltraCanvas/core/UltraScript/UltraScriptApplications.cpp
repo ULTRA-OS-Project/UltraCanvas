@@ -54,8 +54,7 @@ void UltraScriptApplications::AddTo(UltraScriptEnvironment& environment) {
 
 UltraScriptValue UltraScriptApplications::Open(UltraScriptCall& call, const std::string& name) {
     const auto transport = Transport();
-    const std::string key = ToLowerCase(name);
-    if (key == ToLowerCase(own) || (transport && transport->IsThisApplication(name))) {
+    if (ToLowerCase(name) == ToLowerCase(own) || (transport && transport->IsThisApplication(name))) {
         if (ownObject.IsNull()) {
             auto self = std::make_shared<UltraScriptProgramObject>(own);
             self->AddNames(*names);
@@ -63,8 +62,11 @@ UltraScriptValue UltraScriptApplications::Open(UltraScriptCall& call, const std:
         }
         return ownObject;
     }
-    if (const auto known = open.find(key); known != open.end()) return known->second.importer->Program();
     if (!transport) return call.Fail("No other application can be reached from here");
+    std::string& key = found[name];
+    if (key.empty()) key = transport->Find(name);
+    if (key.empty()) return call.Fail(name + " is not running");
+    if (const auto known = open.find(key); known != open.end()) return known->second.importer->Program();
     std::string error;
     Opened opened;
     opened.connection = transport->Connect(name, error);
@@ -91,6 +93,7 @@ void UltraScriptApplications::End(UltraScriptResult& result) {
         result.errorLine = 0;
     }
     open.clear();
+    found.clear();
     ownObject = UltraScriptValue();
 }
 

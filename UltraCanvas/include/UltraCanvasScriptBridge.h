@@ -49,7 +49,6 @@ struct UltraCanvasScriptBridgeOptions {
     uint64_t endpoint = 0;                                   // UltraMsgHandle, connected; the owner closes it
     std::string appId;                                       // "org.ultraos.artcreator"
     std::string name;                                        // "ArtCreator"
-    std::string version;
     std::function<void()> activate;                          // brings the application to the front
     std::function<void(const std::vector<std::string>&)> open;       // opens files; empty: it opens none
 
@@ -71,11 +70,13 @@ public:
     static std::shared_ptr<UltraCanvasScriptBridge> Start(UltraCanvasScriptBridgeOptions options);
     ~UltraCanvasScriptBridge() override;
 
-    // Before the endpoint is disconnected, on the UI thread: a script at work
-    // here is ended, and nothing more is answered.
+    // On the UI thread, before the endpoint is disconnected; the bridge itself
+    // goes after that. A script at work here is ended, and nothing more is
+    // answered.
     void Stop();
 
     bool IsThisApplication(const std::string& name) const override;
+    std::string Find(const std::string& name) const override;
     std::shared_ptr<IUltraScriptConnection> Connect(const std::string& name, std::string& error) override;
     void Prepare(const std::vector<std::string>& names, Progress progress, Done done) override;
 
