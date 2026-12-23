@@ -83,18 +83,31 @@ wait_for() {
     fail "no '$1' line within $2s"
 }
 
+# put FILE NAME: copies FILE into the folder on the device. The shared storage
+# is ready some time after Android calls itself started (sys.boot_completed);
+# until then a new file there is refused ("remote couldn't create file:
+# Operation not permitted", pull request #1622), so a refused one is tried
+# again for a minute.
+put() {
+    local tries
+    for ((tries = 0; tries < 30; tries++)); do
+        if adb shell mkdir -p "$folder" && adb push "$1" "$folder/$2" >/dev/null; then return 0; fi
+        sleep 2
+    done
+    fail "the device's storage does not take ${1##*/}"
+}
+
 start() { adb shell am start -W -n "$package/$activity"; }
 
 say "$(adb shell getprop ro.build.version.release | tr -d '\r')" \
     "(API $(adb shell getprop ro.build.version.sdk | tr -d '\r'), $(adb shell getprop ro.product.cpu.abi | tr -d '\r'))"
-adb shell mkdir -p "$folder"
 pictures=(landscape.jpg artist.jpg dice.jpg "UOS phone.jpg" 3d-boxes.png)
 for picture in "${pictures[@]}"; do
     # Without blanks: adb hands the name to the device's shell.
-    adb push "$root/media/images/$picture" "$folder/${picture// /-}" >/dev/null
+    put "$root/media/images/$picture" "${picture// /-}"
 done
 # A video, for its length and its picture.
-adb push "$root/media/videos/Lola Lexy - No kings.mp4" "$folder/video.mp4" >/dev/null
+put "$root/media/videos/Lola Lexy - No kings.mp4" video.mp4
 count=$((${#pictures[@]} + 1))
 scan
 adb install -r "$apk"
