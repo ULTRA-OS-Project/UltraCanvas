@@ -176,6 +176,13 @@ public:
     void Clear();
     size_t UndoCount() const { return undoStack.size(); }
 
+    // The document before and after the step Undo would take back: what a
+    // listener compares to know what was done (a script recorder does). They
+    // are the history's own snapshots, to read only; null when there is no
+    // step. A coalesced edit keeps the `before` it had.
+    std::shared_ptr<const VectorDocument> BeforeLastStep() const { return undoStack.empty() ? nullptr : undoStack.back().before; }
+    std::shared_ptr<const VectorDocument> AfterLastStep() const { return undoStack.empty() ? nullptr : undoStack.back().after; }
+
     void SetMemoryLimit(size_t bytes) { memoryLimit = bytes; Trim(); }
     size_t GetMemoryLimit() const { return memoryLimit; }
     size_t MemoryUsed() const { return memoryUsed; }

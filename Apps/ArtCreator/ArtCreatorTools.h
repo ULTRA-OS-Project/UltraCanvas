@@ -203,6 +203,8 @@ struct ArtToolContext {
     // A tool wants another tool (the selector hands a double-clicked path
     // to the shape editor).
     std::function<void(ArtToolId)> selectTool;
+    // A command of the menus by its id, as if picked there.
+    std::function<void(const std::string&)> runCommand;
     std::function<void()> refreshOptions;
     // Asks for a picture file and hands the picture back (not called when
     // the dialog is cancelled or the file is no picture).
@@ -277,6 +279,13 @@ namespace ArtToolHelpers {
     void WrapInContainer(const std::shared_ptr<VectorStorage::VectorGroup>& container,
                          const std::shared_ptr<VectorStorage::VectorGroup>& parent, int index,
                          const std::vector<std::shared_ptr<VectorStorage::VectorElement>>& members);
+    // A gradient's start and end in document space (linear: start / end;
+    // radial: centre / a point on the radius); false for any other fill, and
+    // for a gradient measured in the shape's box.
+    bool GradientEnds(const VectorStorage::VectorElement& e, Point2Dd& a, Point2Dd& b);
+    // Fills a shape with a gradient between two document points.
+    void SetGradient(VectorStorage::VectorElement& e, bool radial, const Point2Dd& from, const Point2Dd& to,
+                     const std::vector<GradientStop>& stops);
     // Names for the option dropdowns.
     const std::vector<std::string>& ColourBlendNames();
     const std::vector<std::string>& BevelKindNames();

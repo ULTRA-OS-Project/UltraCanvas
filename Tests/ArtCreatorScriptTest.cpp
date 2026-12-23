@@ -28,14 +28,16 @@
 
 using namespace UltraCanvas;
 
-namespace {
+static int failures = 0;
 
-int failures = 0;
-
+// Also ArtCreatorScriptRecorderTest.cpp's, which is part of this test.
 void Check(bool ok, const std::string& what) {
     if (!ok) ++failures;
     std::cerr << (ok ? "  ok: " : "FAIL: ") << what << std::endl;
 }
+void TestRecorder(UltraCanvasApplication& app);
+
+namespace {
 
 int Skip(const char* reason) {
     if (DisplayTest::DisplayRequired()) {
@@ -293,8 +295,10 @@ int main() {
         Check(reference.find(word) != std::string::npos, std::string("names ") + word);
     Check(ArtCreatorScriptHost::DictionaryXml().find("<") == 0, "and there is the dictionary's XML");
 
-    std::cerr << failures << " failure(s)" << std::endl;
     script.reset();
+    TestRecorder(app);
+
+    std::cerr << failures << " failure(s)" << std::endl;
     b.window.reset();
     b.editor.reset();
     editor.reset();

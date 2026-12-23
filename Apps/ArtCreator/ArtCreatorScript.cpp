@@ -3,12 +3,13 @@
 //
 // The messages here are English like all of UltraScript's: they name the
 // words of the script, which are English too.
-// Version: 1.0.0
+// Version: 1.1.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorScript.h"
 #include "ArtCreatorLineGallery.h"
+#include "ArtCreatorScriptRecorder.h"
 #include "ArtCreatorScriptWindow.h"
 #include "ArtCreatorWindow.h"
 #include "UltraCanvasModalDialog.h"
@@ -23,6 +24,154 @@ namespace UltraCanvas {
 
 using namespace VectorStorage;
 using namespace VectorEdit;
+
+// ===========================================================================
+// WORDS
+// ===========================================================================
+
+namespace ArtScriptWords {
+
+const std::vector<std::string>& Dashes() {
+    static const std::vector<std::string> names = { "solid", "dotted", "dashed", "dash-dot", "long-dashes" };
+    return names;
+}
+const std::vector<std::string>& Profiles() {
+    static const std::vector<std::string> names = { "even", "taper-to-end", "taper-from-start", "taper-both", "bulge" };
+    return names;
+}
+const std::vector<std::string>& Brushes() {
+    static const std::vector<std::string> names = { "none", "dots", "dashes", "hearts" };
+    return names;
+}
+const std::vector<std::string>& Arrowheads() {
+    static const std::vector<std::string> names = { "none", "triangle", "open", "circle", "square", "diamond", "bar", "straight", "angled",
+                                                    "rounded", "spot", "solid-diamond", "feather", "feather-2", "hollow-diamond" };
+    return names;
+}
+const std::vector<std::string>& Shadows() {
+    static const std::vector<std::string> names = { "wall", "floor", "glow" };
+    return names;
+}
+const std::vector<std::string>& Alignments() {
+    static const std::vector<std::string> names = { "left", "center", "right" };
+    return names;
+}
+
+std::string KindOf(const VectorElement& e) {
+    switch (e.Type) {
+        case VectorElementType::Rectangle: case VectorElementType::RoundedRectangle: return "rectangle";
+        case VectorElementType::Circle: return "circle";
+        case VectorElementType::Ellipse: return "ellipse";
+        case VectorElementType::Line: return "line";
+        case VectorElementType::Polyline: return "polyline";
+        case VectorElementType::Polygon: return "polygon";
+        case VectorElementType::Path: return "path";
+        case VectorElementType::Text: case VectorElementType::TextPath: return "text";
+        case VectorElementType::Image: return "picture";
+        case VectorElementType::ClipView: return "clipview";
+        case VectorElementType::Blend: return "blend";
+        case VectorElementType::Mould: return "mould";
+        default: return IsGroupType(e.Type) ? "group" : "other";
+    }
+}
+
+namespace {
+    // From one line of a text to the next, as the page's text editor sets it.
+    double LineAdvance(const VectorText& text) {
+        return std::max(1.0f, text.BaseStyle.FontSize) * (text.BaseStyle.LineHeight > 0.0f ? text.BaseStyle.LineHeight : 1.2f);
+    }
+
+    // The number with the fewest digits that is still this very one.
+    std::string ShortestText(float value) {
+        if (value == 0 || !std::isfinite(value)) return "0";
+        const double exact = value;
+        const int whole = static_cast<int>(std::floor(std::log10(std::fabs(exact)))) + 1;
+        for (int digits = 1; digits < 9; ++digits) {
+            const double unit = std::pow(10.0, digits - whole);
+            const double rounded = std::round(exact * unit) / unit;
+            if (static_cast<float>(rounded) == value) return UltraScriptNumberText(rounded);
+        }
+        return UltraScriptNumberText(exact);
+    }
+}
+
+std::string TextOf(const VectorText& text) {
+    std::string words;
+    double line = text.Position.y;
+    for (size_t i = 0; i < text.Spans.size(); ++i) {
+        const auto& span = text.Spans[i];
+        if (i > 0 && span.Position && std::fabs(span.Position->y - line) > 0.01) words += "\n";
+        if (span.Position) line = span.Position->y;
+        words += span.Text;
+    }
+    return words;
+}
+
+void SetText(VectorText& text, const std::string& words) {
+    text.Spans.clear();
+    const double advance = LineAdvance(text);
+    size_t from = 0;
+    for (int line = 0; ; ++line) {
+        const size_t to = std::min(words.find('\n', from), words.size());
+        TextSpanData span;
+        span.Text = words.substr(from, to - from);
+        span.Style = text.BaseStyle;
+        if (line > 0) span.Position = Point2Dd(text.Position.x, text.Position.y + line * advance);
+        text.Spans.push_back(std::move(span));
+        if (to >= words.size()) break;
+        from = to + 1;
+    }
+}
+
+void Restyle(VectorText& text, const std::function<void(VectorTextStyle&)>& change) {
+    const double before = LineAdvance(text);
+    change(text.BaseStyle);
+    for (auto& span : text.Spans) change(span.Style);
+    // Each line stays the same number of lines down, at the new spacing.
+    const double after = LineAdvance(text);
+    if (std::fabs(after - before) < 1e-9) return;
+    for (auto& span : text.Spans)
+        if (span.Position) span.Position->y = text.Position.y + std::round((span.Position->y - text.Position.y) / before) * after;
+}
+
+std::string DataOf(const PathData& path) {
+    std::string out;
+    for (const auto& c : path.commands) {
+        char letter = 0;
+        switch (c.Type) {
+            case PathCommandType::MoveTo: letter = 'M'; break;
+            case PathCommandType::LineTo: letter = 'L'; break;
+            case PathCommandType::HorizontalLineTo: letter = 'H'; break;
+            case PathCommandType::VerticalLineTo: letter = 'V'; break;
+            case PathCommandType::CurveTo: letter = 'C'; break;
+            case PathCommandType::SmoothCurveTo: letter = 'S'; break;
+            case PathCommandType::QuadraticTo: letter = 'Q'; break;
+            case PathCommandType::SmoothQuadraticTo: letter = 'T'; break;
+            case PathCommandType::ArcTo: letter = 'A'; break;
+            case PathCommandType::ClosePath: letter = 'Z'; break;
+        }
+        if (!letter) continue;
+        if (!out.empty()) out += ' ';
+        out += c.Relative ? static_cast<char>(letter - 'A' + 'a') : letter;
+        for (const float v : c.Parameters) {
+            out += ' ' + ShortestText(v);
+        }
+    }
+    return out;
+}
+
+StrokeData PlainLine() {
+    StrokeData line;
+    line.Fill = Color(0, 0, 0, 255);
+    line.Width = 1.0f;
+    line.LineJoin = StrokeLineJoin::Round;      // as the tools draw
+    line.LineCap = StrokeLineCap::Round;
+    return line;
+}
+
+} // namespace ArtScriptWords
+
+using ArtScriptWords::KindOf;
 
 namespace {
 
@@ -67,25 +216,6 @@ bool PointsOf(Call& call, const Value& list, size_t least, std::vector<Point2Dd>
     return true;
 }
 
-// What the element is, in a script's words.
-std::string KindOf(const VectorElement& e) {
-    switch (e.Type) {
-        case VectorElementType::Rectangle: case VectorElementType::RoundedRectangle: return "rectangle";
-        case VectorElementType::Circle: return "circle";
-        case VectorElementType::Ellipse: return "ellipse";
-        case VectorElementType::Line: return "line";
-        case VectorElementType::Polyline: return "polyline";
-        case VectorElementType::Polygon: return "polygon";
-        case VectorElementType::Path: return "path";
-        case VectorElementType::Text: case VectorElementType::TextPath: return "text";
-        case VectorElementType::Image: return "picture";
-        case VectorElementType::ClipView: return "clipview";
-        case VectorElementType::Blend: return "blend";
-        case VectorElementType::Mould: return "mould";
-        default: return IsGroupType(e.Type) ? "group" : "other";
-    }
-}
-
 std::string FillKindOf(const std::optional<FillData>& fill) {
     if (!fill || std::holds_alternative<std::monostate>(*fill)) return "none";
     if (std::holds_alternative<Color>(*fill)) return "color";
@@ -120,10 +250,21 @@ double AngleOf(const ElementPtr& e) {
     return std::fabs(degrees) < 1e-9 ? 0.0 : degrees;
 }
 
-// Every style of a text: its own and its words'.
-void ForEachTextStyle(VectorText& text, const std::function<void(VectorTextStyle&)>& act) {
-    act(text.BaseStyle);
-    for (auto& span : text.Spans) act(span.Style);
+// Which of the names it is; the script ends with an error for none of them.
+int Choice(Call& call, const std::string& name, const std::vector<std::string>& names) {
+    const auto it = std::find(names.begin(), names.end(), name);
+    if (it != names.end()) return static_cast<int>(it - names.begin());
+    std::string all;
+    for (const auto& n : names) all += (all.empty() ? "" : ", ") + n;
+    const std::string nearest = UltraScriptNearestName(name, names);
+    call.Fail("There is no " + (name.empty() ? std::string("such choice") : name) + " here" + (nearest.empty() ? "" : ". Did you mean " + nearest + "?") + " The choices are " + all);
+    return -1;
+}
+
+std::string OneOf(const std::vector<std::string>& names) {
+    std::string all;
+    for (size_t i = 0; i < names.size(); ++i) all += (i == 0 ? "" : i + 1 == names.size() ? " or " : ", ") + ("\"" + names[i] + "\"");
+    return all;
 }
 
 } // namespace
@@ -273,9 +414,16 @@ struct ArtCreatorScriptHost::Session : std::enable_shared_from_this<ArtCreatorSc
     }
 
     // The same, painted as the tools paint a new shape: in the colours and
-    // with the line of the panels.
+    // with the line of the panels - or plain, for a script that wants the same
+    // drawing whatever they show.
+    bool plainStyle = false;
     Value AddDrawn(Call& call, const ElementPtr& e) {
-        ArtToolHelpers::ApplyNewShapeStyle(*e, window->toolContext);
+        if (plainStyle) {
+            e->Style.Fill.reset();
+            e->Style.Stroke = ArtScriptWords::PlainLine();
+        } else {
+            ArtToolHelpers::ApplyNewShapeStyle(*e, window->toolContext);
+        }
         return Add(call, e);
     }
 };
@@ -415,9 +563,11 @@ struct ArtCreatorScriptHost::ShapeObject : IUltraScriptable {
         });
     }
 
-    // The line of a shape that had none is the one the panels show.
+    // The line of a shape that had none is the one the panels show, or a
+    // plain one (document.plainStyle).
     void GiveLine(VectorElement& e) const {
         if (e.Style.Stroke) return;
+        if (session->plainStyle) { e.Style.Stroke = ArtScriptWords::PlainLine(); return; }
         const ArtCreatorWindow& w = *session->window;
         StrokeData line;
         line.Fill = w.lineColour;
@@ -443,6 +593,57 @@ struct ArtCreatorScriptHost::ShapeObject : IUltraScriptable {
             GiveLine(e);
             ArtLineGallery::SetWidth(*e.Style.Stroke, static_cast<float>(width));
         });
+    }
+
+    // What the line gallery holds: dashes, arrowheads, a line that tapers, a
+    // brush. `name` is one of `names`; `set` puts its number into the style.
+    void SetLineStyle(Call& call, const std::string& name, const std::vector<std::string>& names, const std::function<void(ArtLineGallery::LineStyle&, int)>& set) {
+        const int at = Choice(call, name, names);
+        if (at < 0) return;
+        ChangeLineStyle([&set, at](ArtLineGallery::LineStyle& style) { set(style, at); });
+    }
+    void ChangeLineStyle(const std::function<void(ArtLineGallery::LineStyle&)>& change) {
+        Edit();
+        ForEachLeaf(element, [&](VectorElement& e) {
+            GiveLine(e);
+            ArtLineGallery::LineStyle style;
+            ArtLineGallery::Read(*e.Style.Stroke, style);
+            change(style);
+            ArtLineGallery::Apply(*e.Style.Stroke, style);
+        });
+    }
+    ArtLineGallery::LineStyle LineStyleHere() const {
+        ArtLineGallery::LineStyle style;
+        const auto* e = FirstLeaf(element);
+        if (e && e->Style.Stroke) ArtLineGallery::Read(*e->Style.Stroke, style);
+        return style;
+    }
+    static std::string WordFor(const std::vector<std::string>& names, int index) {
+        return index >= 0 && index < static_cast<int>(names.size()) ? names[static_cast<size_t>(index)] : std::string("own");
+    }
+
+    // Colours running across, from one point of the page to another.
+    void SetGradient(Call& call, bool radial, const Point2Dd& from, const Point2Dd& to, const Value& colours) {
+        if (!WithinReach(call, { from.x, from.y, to.x, to.y })) return;
+        std::vector<GradientStop> stops;
+        const auto& items = colours.ListValue()->items;
+        if (items.size() < 2) { call.Fail("A gradient runs through at least 2 colours"); return; }
+        for (size_t i = 0; i < items.size(); ++i) {
+            Value colour = items[i], position = Value(static_cast<double>(i) / static_cast<double>(items.size() - 1));
+            if (colour.IsList() && colour.ListValue()->items.size() == 2) {
+                position = colour.ListValue()->items[0];
+                colour = colour.ListValue()->items[1];
+            }
+            Value c, p;
+            if (!UltraScriptConvert(colour, Type::Color, c) || !UltraScriptConvert(position, Type::Real, p) || p.Number() < 0 || p.Number() > 1) {
+                call.Fail("The colours of a gradient are a list of colours or of [position, colour], the position from 0 to 1: not " + items[i].ToText());
+                return;
+            }
+            stops.push_back({ p.Number(), c.ColorValue() });
+        }
+        std::stable_sort(stops.begin(), stops.end(), [](const GradientStop& a, const GradientStop& b) { return a.position < b.position; });
+        Edit();
+        ForEachLeaf(element, [&](VectorElement& e) { ArtToolHelpers::SetGradient(e, radial, from, to, stops); });
     }
 
     // ----- text -----
@@ -482,7 +683,7 @@ private:
 
     static UltraScriptClassOf<ShapeObject> Describe() {
         UltraScriptClassOf<ShapeObject> c("Shape", "Something drawn: a rectangle, a path, a text, a picture, a group.");
-        const auto property = [&c](const char* name, TypeRef type, const char* text, Read get, Write set = nullptr) {
+        const auto property = [&c](const char* name, TypeRef type, const std::string& text, Read get, Write set = nullptr) {
             std::function<void(ShapeObject&, const Value&, Call&)> write;
             if (set) write = [set](ShapeObject& s, const Value& v, Call& call) { if (s.Here(call)) set(s, v, call); };
             c.Property(name, std::move(type), text, [get](ShapeObject& s, Call& call) { return s.Here(call) ? get(s) : Value(); }, write);
@@ -535,6 +736,30 @@ private:
         property("lineWidth", Type::Real, "The width of its line in points; 0 takes the line away.",
                  [](ShapeObject& s) { const auto* e = FirstLeaf(s.element); return Value(e && e->Style.Stroke ? static_cast<double>(e->Style.Stroke->Width) : 0.0); },
                  [](ShapeObject& s, const Value& v, Call& call) { s.SetLineWidth(call, v.Number()); });
+        const auto lineStyle = [&property](const char* name, const std::string& text, const std::vector<std::string>& names, int ArtLineGallery::LineStyle::* part) {
+            property(name, Type::String, text + ": " + OneOf(names) + ".",
+                     [&names, part](ShapeObject& s) { return Value(WordFor(names, s.LineStyleHere().*part)); },
+                     [&names, part](ShapeObject& s, const Value& v, Call& call) { s.SetLineStyle(call, v.Text(), names, [part](ArtLineGallery::LineStyle& style, int at) { style.*part = at; }); });
+        };
+        lineStyle("dash", "The dashes of its line", ArtScriptWords::Dashes(), &ArtLineGallery::LineStyle::dash);
+        lineStyle("startArrow", "The arrowhead where its line begins", ArtScriptWords::Arrowheads(), &ArtLineGallery::LineStyle::startArrow);
+        lineStyle("endArrow", "The arrowhead where its line ends", ArtScriptWords::Arrowheads(), &ArtLineGallery::LineStyle::endArrow);
+        property("arrowSize", Type::Real, "How big its arrowheads are: 1 is the usual size for the line's width.",
+                 [](ShapeObject& s) { return Value(static_cast<double>(s.LineStyleHere().arrowScale)); },
+                 [](ShapeObject& s, const Value& v, Call& call) {
+                     if (v.Number() <= 0 || v.Number() > 100) { call.Fail("The size of an arrowhead goes from more than 0 to 100"); return; }
+                     s.ChangeLineStyle([&v](ArtLineGallery::LineStyle& style) { style.arrowScale = static_cast<float>(v.Number()); });
+                 });
+        lineStyle("lineProfile", "How the width of its line runs", ArtScriptWords::Profiles(), &ArtLineGallery::LineStyle::profile);
+        lineStyle("brush", "What is stamped along it in place of a plain line", ArtScriptWords::Brushes(), &ArtLineGallery::LineStyle::brush);
+        property("feather", Type::Real, "How far its edges fade out, in points; 0 leaves them sharp.",
+                 [](ShapeObject& s) { return Value(s.element->Effects.Feather ? static_cast<double>(s.element->Effects.Feather->Radius) : 0.0); },
+                 [](ShapeObject& s, const Value& v, Call& call) {
+                     if (v.Number() < 0 || v.Number() > 1000) { call.Fail("Edges fade out over 0 to 1000 points"); return; }
+                     s.Edit();
+                     if (v.Number() > 0) s.element->Effects.Feather = FeatherEffect{ static_cast<float>(v.Number()) };
+                     else s.element->Effects.Feather.reset();
+                 });
         property("opacity", Type::Real, "How solid it is: 0 (clear) to 1.",
                  [](ShapeObject& s) { return Value(static_cast<double>(s.element->Style.Opacity)); },
                  [](ShapeObject& s, const Value& v, Call& call) {
@@ -565,12 +790,12 @@ private:
                      r->RadiusX = r->RadiusY = static_cast<float>(std::clamp(v.Number(), 0.0, std::max(0.0, most)));
                  });
         property("text", Type::String, "The words of a text; \"\" for other shapes. Set, they all take the text's own style.",
-                 [](ShapeObject& s) { const auto* t = dynamic_cast<VectorText*>(s.element.get()); return Value(t ? t->GetPlainText() : std::string()); },
-                 [](ShapeObject& s, const Value& v, Call& call) { if (auto* t = s.TextHere(call)) { s.Edit(); t->SetText(v.Text()); } });
+                 [](ShapeObject& s) { const auto* t = dynamic_cast<VectorText*>(s.element.get()); return Value(t ? ArtScriptWords::TextOf(*t) : std::string()); },
+                 [](ShapeObject& s, const Value& v, Call& call) { if (auto* t = s.TextHere(call)) { s.Edit(); ArtScriptWords::SetText(*t, v.Text()); } });
         property("fontFamily", Type::String, "The font of a text.",
                  [](ShapeObject& s) { const auto* t = dynamic_cast<VectorText*>(s.element.get()); return Value(t ? t->BaseStyle.FontFamily : std::string()); },
                  [](ShapeObject& s, const Value& v, Call& call) {
-                     if (auto* t = s.TextHere(call)) { s.Edit(); ForEachTextStyle(*t, [&v](VectorTextStyle& st) { st.FontFamily = v.Text(); }); }
+                     if (auto* t = s.TextHere(call)) { s.Edit(); ArtScriptWords::Restyle(*t, [&v](VectorTextStyle& st) { st.FontFamily = v.Text(); }); }
                  });
         property("fontSize", Type::Real, "The size of a text in points.",
                  [](ShapeObject& s) { const auto* t = dynamic_cast<VectorText*>(s.element.get()); return Value(t ? static_cast<double>(t->BaseStyle.FontSize) : 0.0); },
@@ -579,17 +804,62 @@ private:
                      if (!t) return;
                      if (v.Number() < 0.1 || v.Number() > 10000) { call.Fail("A text is 0.1 to 10000 points high"); return; }
                      s.Edit();
-                     ForEachTextStyle(*t, [&v](VectorTextStyle& st) { st.FontSize = static_cast<float>(v.Number()); });
+                     ArtScriptWords::Restyle(*t, [&v](VectorTextStyle& st) { st.FontSize = static_cast<float>(v.Number()); });
                  });
         property("bold", Type::Boolean, "Whether a text is bold.",
                  [](ShapeObject& s) { const auto* t = dynamic_cast<VectorText*>(s.element.get()); return Value(t && t->BaseStyle.Weight == FontWeight::Bold); },
                  [](ShapeObject& s, const Value& v, Call& call) {
-                     if (auto* t = s.TextHere(call)) { s.Edit(); ForEachTextStyle(*t, [&v](VectorTextStyle& st) { st.Weight = v.Boolean() ? FontWeight::Bold : FontWeight::Normal; }); }
+                     if (auto* t = s.TextHere(call)) { s.Edit(); ArtScriptWords::Restyle(*t, [&v](VectorTextStyle& st) { st.Weight = v.Boolean() ? FontWeight::Bold : FontWeight::Normal; }); }
                  });
         property("italic", Type::Boolean, "Whether a text is italic.",
                  [](ShapeObject& s) { const auto* t = dynamic_cast<VectorText*>(s.element.get()); return Value(t && t->BaseStyle.Slant == FontSlant::Italic); },
                  [](ShapeObject& s, const Value& v, Call& call) {
-                     if (auto* t = s.TextHere(call)) { s.Edit(); ForEachTextStyle(*t, [&v](VectorTextStyle& st) { st.Slant = v.Boolean() ? FontSlant::Italic : FontSlant::Normal; }); }
+                     if (auto* t = s.TextHere(call)) { s.Edit(); ArtScriptWords::Restyle(*t, [&v](VectorTextStyle& st) { st.Slant = v.Boolean() ? FontSlant::Italic : FontSlant::Normal; }); }
+                 });
+
+        property("underline", Type::Boolean, "Whether a text is underlined.",
+                 [](ShapeObject& s) { const auto* t = dynamic_cast<VectorText*>(s.element.get()); return Value(t && t->BaseStyle.Underline); },
+                 [](ShapeObject& s, const Value& v, Call& call) {
+                     if (auto* t = s.TextHere(call)) { s.Edit(); ArtScriptWords::Restyle(*t, [&v](VectorTextStyle& st) { st.Underline = v.Boolean(); }); }
+                 });
+        property("align", Type::String, "Which way a text runs from the place it begins at: " + OneOf(ArtScriptWords::Alignments()) + ".",
+                 [](ShapeObject& s) { const auto* t = dynamic_cast<VectorText*>(s.element.get()); return Value(t ? WordFor(ArtScriptWords::Alignments(), static_cast<int>(t->BaseStyle.Anchor)) : std::string()); },
+                 [](ShapeObject& s, const Value& v, Call& call) {
+                     auto* t = s.TextHere(call);
+                     const int at = t ? Choice(call, v.Text(), ArtScriptWords::Alignments()) : -1;
+                     if (at < 0) return;
+                     s.Edit();
+                     ArtScriptWords::Restyle(*t, [at](VectorTextStyle& st) { st.Anchor = static_cast<TextAnchor>(at); });
+                 });
+        property("letterSpacing", Type::Real, "What is added between the letters of a text, in points.",
+                 [](ShapeObject& s) { const auto* t = dynamic_cast<VectorText*>(s.element.get()); return Value(t ? static_cast<double>(t->BaseStyle.LetterSpacing) : 0.0); },
+                 [](ShapeObject& s, const Value& v, Call& call) {
+                     auto* t = s.TextHere(call);
+                     if (!t) return;
+                     if (std::fabs(v.Number()) > 1000) { call.Fail("The letters are at most 1000 points apart"); return; }
+                     s.Edit();
+                     ArtScriptWords::Restyle(*t, [&v](VectorTextStyle& st) { st.LetterSpacing = static_cast<float>(v.Number()); });
+                 });
+        property("lineSpacing", Type::Real, "From one line of a text to the next, in heights of its letters: 1.2 is usual.",
+                 [](ShapeObject& s) { const auto* t = dynamic_cast<VectorText*>(s.element.get()); return Value(t ? static_cast<double>(t->BaseStyle.LineHeight) : 0.0); },
+                 [](ShapeObject& s, const Value& v, Call& call) {
+                     auto* t = s.TextHere(call);
+                     if (!t) return;
+                     if (v.Number() < 0.1 || v.Number() > 100) { call.Fail("The lines are 0.1 to 100 heights apart"); return; }
+                     s.Edit();
+                     ArtScriptWords::Restyle(*t, [&v](VectorTextStyle& st) { st.LineHeight = static_cast<float>(v.Number()); });
+                 });
+        property("data", Type::String, "The data of a path, as document.path() takes it; \"\" for other shapes. In the path's own measures: as it was before it was moved, turned or scaled.",
+                 [](ShapeObject& s) { const auto* p = dynamic_cast<VectorPath*>(s.element.get()); return Value(p ? ArtScriptWords::DataOf(p->Path) : std::string()); },
+                 [](ShapeObject& s, const Value& v, Call& call) {
+                     auto* p = dynamic_cast<VectorPath*>(s.element.get());
+                     if (!p) { call.Fail("Only a path has data, not a " + KindOf(*s.element) + ": convertToPath() makes one of it"); return; }
+                     const PathData read = ParsePathString(v.Text());
+                     if (read.commands.size() < 2) { call.Fail("This is no path data: it reads like \"M 10 10 L 50 10 L 30 40 Z\""); return; }
+                     const Rect2Dd b = read.GetBounds();
+                     if (!WithinReach(call, { b.x, b.y, b.x + b.width, b.y + b.height })) return;
+                     s.Edit();
+                     p->Path = read;
                  });
 
         property("shapes", TypeRef::ListOf("Shape"), "The shapes in a group, the one at the back first; an empty list for other shapes.",
@@ -602,11 +872,12 @@ private:
                 [](ShapeObject& s, Call& call) { const Rect2Dd b = s.Box(); s.MoveBy(call, call[0].Number() - b.x, call[1].Number() - b.y); return s.Itself(); });
         command("resize", "Makes it that wide and high; its top left corner stays.", {{"width", Type::Real, "In points"}, {"height", Type::Real, "In points"}}, shape,
                 [](ShapeObject& s, Call& call) { s.SetSize(call, call[0].Number(), call[1].Number()); return s.Itself(); });
-        command("scale", "Scales it about its middle: 2 is twice as big. A negative number mirrors.",
-                {{"factor", Type::Real, "Sideways, and up and down when it is alone"}, {"factorY", Type::Real, "Up and down", true}}, shape, [](ShapeObject& s, Call& call) {
+        command("scale", "Scales it: 2 is twice as big. A negative number mirrors.",
+                {{"factor", Type::Real, "Sideways, and up and down when it is alone"}, {"factorY", Type::Real, "Up and down", true},
+                 {"about", Type::Point, "The point that stays; its middle when left out", true}}, shape, [](ShapeObject& s, Call& call) {
                     const double sx = call[0].Number(), sy = call.Has(1) ? call[1].Number() : sx;
                     if (sx == 0 || sy == 0) return call.Fail("Scaled by 0 nothing would be left of it");
-                    s.ScaleBy(call, sx, sy, s.Middle());
+                    s.ScaleBy(call, sx, sy, call.Has(2) ? call[2].PointValue() : s.Middle());
                     return s.Itself();
                 });
         command("rotate", "Turns it, in degrees anticlockwise.", {{"degrees", Type::Real, "The angle"}, {"about", Type::Point, "The point that stays; its middle when left out", true}}, shape,
@@ -617,6 +888,33 @@ private:
             SkewElements({ s.element }, -call[0].Number() / kDegreesPerRadian, 0, s.Middle());
             return s.Itself();
         });
+        const char* colours = "The colours it runs through: a list of them, or of [position, colour] with the position from 0 to 1";
+        command("linearGradient", "Fills it with colours that run from one point of the page to another.",
+                {{"from", Type::Point, "Where the first colour is"}, {"to", Type::Point, "Where the last one is"}, {"colors", Type::List, colours}}, shape,
+                [](ShapeObject& s, Call& call) { s.SetGradient(call, false, call[0].PointValue(), call[1].PointValue(), call[2]); return s.Itself(); });
+        command("radialGradient", "Fills it with colours that run in rings from a point outwards.",
+                {{"center", Type::Point, "Where the first colour is"}, {"edge", Type::Point, "A point of the ring that has the last one"}, {"colors", Type::List, colours}}, shape,
+                [](ShapeObject& s, Call& call) { s.SetGradient(call, true, call[0].PointValue(), call[1].PointValue(), call[2]); return s.Itself(); });
+        command("shadow", "Gives it a shadow, or changes the one it has.",
+                {{"dx", Type::Real, "How far to the right the shadow lies"}, {"dy", Type::Real, "How far down"}, {"blur", Type::Real, "How soft its edge is, in points", true},
+                 {"darkness", Type::Real, "0 to 1", true}, {"color", Type::Color, "Its colour", true}, {"kind", Type::String, "How it falls: " + OneOf(ArtScriptWords::Shadows()), true}}, shape,
+                [](ShapeObject& s, Call& call) {
+                    if (!WithinReach(call, { call[0].Number(), call[1].Number() })) return Value();
+                    if (call.Has(2) && (call[2].Number() < 0 || call[2].Number() > 1000)) return call.Fail("The blur of a shadow goes from 0 to 1000 points");
+                    if (call.Has(3) && (call[3].Number() < 0 || call[3].Number() > 1)) return call.Fail("The darkness of a shadow goes from 0 to 1");
+                    const int kind = call.Has(5) ? Choice(call, call[5].Text(), ArtScriptWords::Shadows()) : 0;
+                    if (kind < 0) return Value();
+                    s.Edit();
+                    ShadowEffect shadow = s.element->Effects.Shadow.value_or(ShadowEffect());
+                    shadow.Offset = Point2Dd(call[0].Number(), call[1].Number());
+                    if (call.Has(2)) shadow.Blur = static_cast<float>(call[2].Number());
+                    if (call.Has(3)) shadow.Darkness = static_cast<float>(call[3].Number());
+                    if (call.Has(4)) shadow.Colour = call[4].ColorValue();
+                    if (call.Has(5)) shadow.Kind = static_cast<ShadowKind>(kind);
+                    s.element->Effects.Shadow = shadow;
+                    return s.Itself();
+                });
+        command("removeShadow", "Takes its shadow away.", {}, shape, [](ShapeObject& s, Call&) { s.Edit(); s.element->Effects.Shadow.reset(); return s.Itself(); });
         command("duplicate", "A copy of it, in front of it.", {{"dx", Type::Real, "How far to the right of it", true}, {"dy", Type::Real, "How far below", true}}, shape,
                 [](ShapeObject& s, Call& call) {
                     const double dx = call[0].Number(), dy = call[1].Number();
@@ -765,6 +1063,8 @@ private:
                      if (n < 1 || n > d.Window().PageCount()) { call.Fail("There is no page " + std::to_string(n) + ": the drawing has " + std::to_string(d.Window().PageCount())); return; }
                      d.Window().ShowPage(static_cast<int>(n) - 1);
                  });
+        property("plainStyle", Type::Boolean, "Whether what the script draws from here on is plain - a black line 1 point wide, no fill, black upright text - in place of the colours, line and font the panels show: the drawing is then the same whatever they show. False when a script starts.",
+                 [](DocumentObject& d) { return Value(d.session->plainStyle); }, [](DocumentObject& d, const Value& v, Call&) { d.session->plainStyle = v.Boolean(); });
         property("layers", TypeRef::ListOf("Layer"), "The layers of the page, the one at the back first.", [](DocumentObject& d) {
             std::vector<Value> items;
             const auto page = d.Page();
@@ -852,7 +1152,7 @@ private:
         command("text", "Writes a text in the font the Text tool has.",
                 {{"text", Type::String, "The words; \\n starts a new line"}, {"x", Type::Real, "Where it begins"}, {"y", Type::Real, "What its first line stands on"},
                  {"size", Type::Real, "In points", true}}, shape, [](DocumentObject& d, Call& call) {
-                    const ArtToolOptions& o = d.Window().toolOptions;
+                    const ArtToolOptions o = d.session->plainStyle ? ArtToolOptions() : d.Window().toolOptions;
                     if (call[0].Text().empty()) return call.Fail("A text needs words");
                     if (!WithinReach(call, { call[1].Number(), call[2].Number() })) return Value();
                     const double size = call.Has(3) ? call[3].Number() : std::max(1.0f, o.textSize);
@@ -863,8 +1163,8 @@ private:
                     t->BaseStyle.FontSize = static_cast<float>(size);
                     t->BaseStyle.Weight = o.textBold ? FontWeight::Bold : FontWeight::Normal;
                     t->BaseStyle.Slant = o.textItalic ? FontSlant::Italic : FontSlant::Normal;
-                    t->Style.Fill = d.Window().fillColour;
-                    t->SetText(call[0].Text());
+                    t->Style.Fill = d.session->plainStyle ? Color(0, 0, 0, 255) : d.Window().fillColour;
+                    ArtScriptWords::SetText(*t, call[0].Text());
                     return d.session->Add(call, t);
                 });
 
@@ -1047,6 +1347,7 @@ UltraScriptResult ArtCreatorScriptHost::Run(ArtCreatorWindow& window, const std:
     const UltraScriptProgram program = UltraScriptParser::Parse(script);
     if (!program.success) return UltraScriptExecutor(UltraScriptEnvironment()).Execute(program);
     if (window.scriptRunning) { refused.errorMessage = "Another script is running"; return refused; }
+    if (window.recorder) { refused.errorMessage = "A script is being recorded: stop the recording first"; return refused; }
     if (!window.document || !window.canvas || window.activeDrawing < 0) { refused.errorMessage = "There is no drawing to work on"; return refused; }
     window.CommitTextEdit();
     // What a tool holds - a path the pen is at - goes into the drawing first,
@@ -1097,6 +1398,56 @@ void ArtCreatorWindow::CmdScriptEditor() {
     };
     scriptWindow = dialog;
     ShowDialog(dialog);
+}
+
+// ----- recording -----
+
+void ArtCreatorWindow::StartRecording() {
+    if (recorder || !document || activeDrawing < 0) return;
+    CommitTextEdit();
+    recorder = std::make_shared<ArtCreatorScriptRecorder>(*this);
+    recorder->onChanged = [this]() { UpdateRecordingStatus(); };
+    UpdateRecordingStatus();
+    RefreshCommandStates();
+    if (statusHint) statusHint->SetText(Tr("Everything you do to the drawing is recorded until you press Stop Recording"));
+}
+
+std::string ArtCreatorWindow::StopRecording() {
+    if (!recorder) return std::string();
+    const auto ended = std::move(recorder);
+    recorder.reset();
+    UpdateRecordingStatus();
+    RefreshCommandStates();
+    return ended->StepCount() > 0 ? ended->Script() : std::string();
+}
+
+void ArtCreatorWindow::UpdateRecordingStatus() {
+    if (!statusRecording || !stopRecording) return;
+    const bool on = IsRecording();
+    if (on) statusRecording->SetText(TrN("Recording: 1 step", "Recording: {n} steps", static_cast<long long>(recorder->StepCount())));
+    if (statusRecording->IsVisible() == on) return;
+    statusRecording->SetVisible(on);
+    stopRecording->SetVisible(on);
+    statusBar->InvalidateLayout();
+}
+
+// Script > Stop Recording: the script in the editor, to be looked at, changed,
+// saved and run.
+void ArtCreatorWindow::CmdStopRecording() {
+    const std::string script = StopRecording();
+    if (!script.empty()) ShowRecorded(script);
+    else if (statusHint) statusHint->SetText(Tr("Nothing was recorded"));
+}
+
+void ArtCreatorWindow::ShowRecorded(const std::string& script) {
+    CmdScriptEditor();
+    if (scriptWindow) scriptWindow->TakeRecorded(script);
+}
+
+void ArtCreatorWindow::EndRecordingOf(const DrawingTab* tab) {
+    if (!recorder || !recorder->Records(tab)) return;
+    const std::string script = StopRecording();
+    if (!script.empty()) ShowRecorded(script);
 }
 
 // Script > Run Script: a script from a file, run without the editor. What it

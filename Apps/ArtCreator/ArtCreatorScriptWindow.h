@@ -3,6 +3,7 @@
 // with log() below it, and the reference of everything it can say in a
 // window beside. The window stays open next to the drawing; what is in it is
 // kept between starts.
+// Version: 1.1.0 - TakeRecorded: a script recorded in the drawing
 // Version: 1.0.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
@@ -32,6 +33,9 @@ public:
 
     std::string GetScript() const { return code->GetText(); }
     void SetScript(const std::string& script);
+    // A script just recorded: in place of the one in the editor, after asking
+    // when that has unsaved changes - or below it.
+    void TakeRecorded(const std::string& script);
     std::string GetOutput() const { return output->GetText(); }
 
     // Asks for a script file and hands over its path and text. One that
