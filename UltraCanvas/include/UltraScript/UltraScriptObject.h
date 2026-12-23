@@ -107,6 +107,11 @@ struct UltraScriptCommand {
     std::vector<UltraScriptParameter> parameters;
     UltraScriptTypeRef result = UltraScriptType::Void;
     std::function<UltraScriptValue(IUltraScriptable&, UltraScriptCall&)> run;
+    // How Natural and Classic scripts are written, not what they may say:
+    // the word in front of the values (move sun "by" 10, 20), and whether the
+    // name is what it makes (make circle at 100, 100, 50).
+    std::string word;
+    bool makes = false;
 };
 
 class UltraScriptClass {
@@ -157,6 +162,10 @@ public:
         commands.push_back(std::move(c));
         return *this;
     }
+
+    // Of the command just added: see UltraScriptCommand.
+    UltraScriptClassOf& Spoken(std::string word) { commands.back().word = std::move(word); return *this; }
+    UltraScriptClassOf& Making(std::string word) { commands.back().makes = true; return Spoken(std::move(word)); }
 };
 
 // ===== OBJECTS =====
