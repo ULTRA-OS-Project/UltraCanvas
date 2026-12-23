@@ -21,9 +21,9 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasSpreadsheetExamples](../../UltraCanvas/UltraCanvasSpreadsheetExamples.md)
 - [UltraCanvasSpreadsheetXls](../../UltraCanvas/UltraCanvasSpreadsheetXls.md)
 - [UltraCanvasOfficeEncryption](../../UltraCanvas/UltraCanvasOfficeEncryption.md)
+- [UltraCanvasSpellChecker](../../UltraCanvas/UltraCanvasSpellChecker.md)
 - [UltraCanvasAccessibility](../../UltraCanvas/UltraCanvasAccessibility.md)
 - [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
-- [UltraCanvasOdfEncryption](../../UltraCanvas/UltraCanvasOdfEncryption.md)
 
 ## Creating it
 
@@ -75,7 +75,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onPivotDrillDown` | `std::function<void(int, int)> onPivotDrillDown` | A value or total of a pivot was double-clicked: (row, col). Unset, a new sheet shows the source rows behind it (DrillDownPivotCell); any other cell of a pivot opens its field list (ShowPivotTableDialog). |
 | `onValidationFailed` | `std::function<void(const ValidationFailure&, std::function<void(ValidationAnswer)> answer)> onValidationFailed` | Asked instead of the grid's own dialog when it is set; call `answer` once, now or later. Accept on a Stop rule counts as Cancel. |
 | `onOpenHyperlink` | `std::function<void(const CellHyperlink& link)> onOpenHyperlink` | _Open hyperlink_ |
-| `onSpellCheckChange` | `std::function<void(bool)> onSpellCheckChange` | Turned on or off from the grid's own menu, or another dictionary asked for there: for an application that remembers both. |
+| `onSpellCheckChange` | `std::function<void(bool)> onSpellCheckChange` | Turned on or off from the grid's own menu, or automatic detection or correcting as you type switched there: for an application that remembers them. |
 | `onSpellLanguageSuggested` | `std::function<void(const std::string&)> onSpellLanguageSuggested` | The checker found the text to be in another language (automatic detection, off until the menu or SetLanguageDetectionOptions turns it on). Unset, the grid changes the dictionary to it. |
 
 **Inherited callbacks:**
@@ -148,6 +148,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetSelectedColumnsHidden` | `void SetSelectedColumnsHidden(bool hidden)` | Hides the selected columns (rows), or shows the hidden ones among and directly beside them. |
 | `SetSelectedRowsHidden` | `void SetSelectedRowsHidden(bool hidden)` |  |
 | `SetSpellCheckEnabled` | `bool SetSpellCheckEnabled(bool enabled)` | Misspelled words of the text cells in view - not of formulas or numbers - are underlined, and those of the text being typed, by the shared checker (UltraCanvasSpellChecker.h) in the language chosen there; a right-click on one offers corrections, adding it to the dictionary and ignoring it. Off by default. False when … |
+| `SetAutoCorrectEnabled` | `void SetAutoCorrectEnabled(bool enabled)` | Whether a misspelled word entered here is corrected, once UltraCanvasSpellChecker::SetAutoCorrectOptions has switched that on (on by default): when the character after it is typed, the last one when the entry ends. A formula, and a cell with a validation rule, are left as entered. Each correction is an undo step, and … |
 | `ShowFunctionMenuAt` | `void ShowFunctionMenuAt(int windowX, int windowY)` | The "fx" button at the right end of the formula bar opens a menu of every function the formula engine knows, by category and A to Z; the name and description of each is shown. Picking one inserts it (see InsertFunction). Defined in UltraCanvasSpreadsheetFormatMenu.h/.cpp. |
 | `SetFunctionMenuEnabled` | `void SetFunctionMenuEnabled(bool enabled)` |  |
 | `InsertFunction` | `void InsertFunction(const std::string& name)` |  |
@@ -246,6 +247,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsSheetTabMenuEnabled` | `bool IsSheetTabMenuEnabled() const` |  |
 | `IsSpellCheckEnabled` | `bool IsSpellCheckEnabled() const` |  |
 | `GetCellSpellErrors` | `std::vector<SpellError> GetCellSpellErrors(int row, int col) const` | The misspelled words of a cell, as far as they have been checked. |
+| `IsAutoCorrectEnabled` | `bool IsAutoCorrectEnabled() const` |  |
 | `IsFunctionMenuEnabled` | `bool IsFunctionMenuEnabled() const` |  |
 | `IsFormulaHelpEnabled` | `bool IsFormulaHelpEnabled() const` | Help while a formula is typed: the functions that start with what was typed (Tab picks), the arguments still missing greyed behind the text, the argument at the caret explained. On by default. A bracket left open is closed when the entry ends, with or without it. |
 | `IsCellMerged` | `bool IsCellMerged(int row, int col) const` |  |
@@ -342,6 +344,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `ApplySpellSuggestion` | `bool ApplySpellSuggestion(int row, int col, const SpellError& error, const std::string& replacement)` | Puts `replacement` where `error` is in the cell's text: one undo step. |
 | `BuildSpellingMenuItems` | `std::vector<MenuItemData> BuildSpellingMenuItems()` | Check spelling, the dictionaries, automatic detection and a recheck: the Spelling entry of the cell menu, for an application's own menu too. |
 | `BuildSpellSuggestionItems` | `std::vector<MenuItemData> BuildSpellSuggestionItems(int row, int col, const Point2Di& at)` | The corrections for the misspelled word at a point of the grid (element-local) in cell (row, col), or for the cell's first one. |
+| `OpenSpellSuggestions` | `bool OpenSpellSuggestions()` | Opens the menu with the corrections of a misspelled word, the first one highlighted, so the arrow keys and Enter choose it: what the key set with UltraCanvasSpellChecker::SetSuggestionShortcut (F7) does. While a text is typed, the word is the one the caret is in or behind; otherwise the active cell's, else that of the … |
+| `OpenContextMenuAtActiveCell` | `bool OpenContextMenuAtActiveCell()` | The menu of the active cell - the editor's while a text is typed - with its first entry highlighted, as the context-menu key and Shift+F10 open it. |
 | `RequestRemoveSheet` | `void RequestRemoveSheet(int index)` | Deletes the sheet - after an OK/Cancel question when it holds any cells. Never the last sheet. |
 | `OpenFunctionMenu` | `void OpenFunctionMenu()` | The function menu below the "fx" button (or the active cell, without a formula bar): for a toolbar button of the application. |
 | `ProposeFunctionRange` | `CellRange ProposeFunctionRange(const std::string& functionName, int row, int col) const` | The values beside (row, col) a new `functionName` would take - what InsertFunction("SUM") puts between the brackets: the run of numbers above the cell, or the one at its left when that is nearer. One blank cell is bridged; a heading or an earlier total ends the run. start is invalid when there is none, or the function … |
@@ -440,6 +444,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `conditionalFormatData` | `std::vector<ConditionalFormat> conditionalFormatData` |  |
 | `validationData` | `std::vector<std::pair<CellRange, DataValidation>> validationData` |  |
 | `cellRuleData` | `std::vector<CellRule> cellRuleData` |  |
+| `correctedWord` | `std::string correctedWord` | CellValueChange by the spell checker: the word it corrected, which undo tells it to leave alone. |
 
 ### enum `SpreadsheetEditMode`
 
