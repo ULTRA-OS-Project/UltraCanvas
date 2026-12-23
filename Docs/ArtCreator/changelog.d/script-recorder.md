@@ -13,3 +13,4 @@
 - **Fixed: Undo after dragging in the colour picker or on the gradient ramp**
   went back to a colour passed on the way, not to the one before.
 - *Align > Centre on Page* is one undo step instead of two.
+- The Script Editor's text and output go from edge to edge of its window.

@@ -242,6 +242,12 @@ int main() {
         script->Run();
         Check(script->GetOutput().find("one\n") == 0 && script->GetOutput().find("Did you mean log?") != std::string::npos, "an error stands under what was written: " + script->GetOutput());
         auto* codeArea = dynamic_cast<UltraCanvasTextArea*>(script->FindChildById("acs-code"));
+        script->UpdateAndRender();
+        for (const char* id : { "acs-code", "acs-output" }) {
+            const auto* area = script->FindChildById(id);
+            const Rect2Df at = area ? area->GetBoundsInWindow() : Rect2Df();
+            Check(area && at.x == 0 && at.width == static_cast<float>(script->GetWidth()), std::string(id) + " goes from edge to edge of the editor: " + std::to_string(at.x) + ", " + std::to_string(at.width) + " of " + std::to_string(script->GetWidth()));
+        }
         // The message of any line in view, wherever its marker is drawn.
         const auto marked = [&]() {
             script->UpdateAndRender();
