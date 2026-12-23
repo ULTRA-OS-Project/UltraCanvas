@@ -75,6 +75,9 @@ public:
     using Done = std::function<void(const std::string& refusal)>;
     virtual ~IUltraScriptTransport() = default;
     virtual bool IsThisApplication(const std::string& name) const = 0;
+    // Which running application this name means - the same text for all the
+    // names it goes by; empty when it does not run.
+    virtual std::string Find(const std::string& name) const = 0;
     // Null with the reason. The application must run and have allowed it.
     virtual std::shared_ptr<IUltraScriptConnection> Connect(const std::string& name, std::string& error) = 0;
     // Both callbacks on the UI thread, `done` once.
@@ -125,7 +128,8 @@ private:
     std::string own;
     const UltraScriptEnvironment* names = nullptr;
     UltraScriptValue ownObject;
-    std::map<std::string, Opened> open;                      // by name, in small letters
+    std::map<std::string, Opened> open;                      // by what the transport finds under the name
+    std::map<std::string, std::string> found;                // that, by the names the script uses
 };
 
 } // namespace UltraCanvas

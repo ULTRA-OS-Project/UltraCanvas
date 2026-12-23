@@ -151,7 +151,7 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
     void Take(const UltraMsgMessage& request) {
         const std::string verb = request.body.Get("verb").GetString();
         if (verb.rfind("script.", 0) != 0) { Refuse(request, "UnknownCommand", options.name + " has no command " + verb); return; }
-        if (stopped) { Refuse(request, "Ending", options.name + " is ending"); return; }
+        if (stopped || (!options.post && !UltraCanvasApplicationBase::GetCurrent())) { Refuse(request, "Ending", options.name + " is ending"); return; }
         if (asking && verb == "script.begin") { Refuse(request, "Busy", options.name + " is busy with a script of its own"); return; }
         std::unique_lock<std::mutex> lock(mutex);
         if (waiting.size() >= kMostWaiting) { lock.unlock(); Refuse(request, "Busy", options.name + " is busy"); return; }
@@ -280,12 +280,11 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
         visit->application.names = std::make_shared<UltraScriptEnvironment>();
         if (const auto& visitor = UltraScriptApplications::Visitor()) visitor(visit->application);
         visit->program = std::make_shared<UltraScriptProgramObject>(options.name);
-        UltraScriptInterfaceOptions interface;
-        interface.version = options.version;
-        interface.post = [self = shared_from_this()](std::function<void()> task) { self->Post(std::move(task)); };
-        interface.activate = options.activate;
-        interface.open = options.open;
-        AddUltraScriptInterface(*visit->program, interface);
+        UltraScriptInterfaceOptions windows;
+        windows.post = [self = shared_from_this()](std::function<void()> task) { self->Post(std::move(task)); };
+        windows.activate = options.activate;
+        windows.open = options.open;
+        AddUltraScriptInterface(*visit->program, windows);
         visit->program->AddNames(*visit->application.names);
         visit->exporter = std::make_unique<UltraScriptExporter>(visit->program);
         visit->exporter->onUse = [this](const IUltraScriptable& object, const std::string& member) { return Use(object, member); };
@@ -309,6 +308,8 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
             return refusal;
         }
         static const std::set<std::string> changes = { "click", "choose", "close", "showTab", "open", "activate", "value", "on" };
+        // The question is the person's to answer, not another script's.
+        if (!beingAsked.empty()) return options.name + " is asking whether it may be controlled by another application: answer that first";
         if (Holds() && changes.count(member) && !(isProgram && member == "activate"))
             return "The windows of " + options.name + " cannot be used once the script works with what is open in them: do this first, or in a script of its own";
         return std::string();
@@ -333,17 +334,19 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
                  JSONValue& result, std::string& error, std::string* code = nullptr) {
         UltraMsgMessage reply;
         const UltraMsgResult sent = UltraMsg_Request(endpoint, target, UltraMsgTopics::AppCommandInvoke, Invocation(verb, std::move(arguments)), timeoutMs, reply);
+        // A refusal of the application's: an answer that says why. The bus
+        // says its own with codes of its own.
+        if (const JSONValue* refused = reply.body.Find("error"); refused && (sent || sent.code == UltraMsgResultCode::Unknown)) {
+            if (code) *code = refused->Get("code").GetString();
+            error = refused->Get("message").GetString();
+            return false;
+        }
         if (!sent) {
             if (code) *code = sent.code == UltraMsgResultCode::NotHandled ? "NotHandled" : sent.code == UltraMsgResultCode::Timeout ? "Timeout" : "Gone";
             error = sent.code == UltraMsgResultCode::NotHandled ? name + " cannot be controlled by scripts"
                   : sent.code == UltraMsgResultCode::Timeout ? name + " does not answer"
                   : sent.code == UltraMsgResultCode::TooLarge ? "This is too much to give to " + name + " at once"
                   : name + " is not running any more";
-            return false;
-        }
-        if (const JSONValue* refused = reply.body.Find("error")) {
-            if (code) *code = refused->Get("code").GetString();
-            error = refused->Get("message").GetString();
             return false;
         }
         result = reply.body.Get("result");
@@ -376,9 +379,20 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
         const bool isName = !name.empty() && std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isalnum(c) || c == ' ' || c == '-' || c == '_'; });
         std::string program = name;
         program.erase(std::remove(program.begin(), program.end(), ' '), program.end());
-        if (!isName || UltraCanvasDesktopShell::FindProgram(program).empty()) { answer(false); return; }
-        UltraCanvasAlert::Confirm(TrF("The script works with {0}, which is not running. Start it?", name), options.name,
-            [answer = std::move(answer), program](bool confirmed) { answer(confirmed && UltraCanvasDesktopShell::LaunchProgram(program)); }, FrontWindow());
+        const std::string file = isName ? UltraCanvasDesktopShell::FindProgram(program) : std::string();
+        if (file.empty()) { answer(false); return; }
+        AlertOptions alert;
+        alert.severity = AlertSeverity::Question;
+        alert.title = options.name;
+        alert.heading = TrF("Start {0}?", name);
+        alert.message = TrF("The script works with {0}, which is not running.", name);
+        alert.details = file;                                // the name is the script's word for it
+        alert.buttons = DialogButtons::YesNo;
+        alert.parent = FrontWindow();
+        alert.onResult = [answer = std::move(answer), program](DialogResult result) {
+            answer(result == DialogResult::Yes && UltraCanvasDesktopShell::LaunchProgram(program));
+        };
+        UltraCanvasAlert::Show(alert);
     }
 
     // What is in the way; empty when the application is ready.
@@ -490,6 +504,8 @@ void UltraCanvasScriptBridge::Stop() {
 
 bool UltraCanvasScriptBridge::IsThisApplication(const std::string& name) const { return IsCalled(name, state->options.appId, state->options.name); }
 
+std::string UltraCanvasScriptBridge::Find(const std::string& name) const { return state->Find(name); }
+
 std::shared_ptr<IUltraScriptConnection> UltraCanvasScriptBridge::Connect(const std::string& name, std::string& error) {
     const std::string target = state->Find(name);
     if (target.empty()) { error = name + " is not running"; return nullptr; }
@@ -529,6 +545,7 @@ std::shared_ptr<UltraCanvasScriptBridge> UltraCanvasScriptBridge::Start(UltraCan
 UltraCanvasScriptBridge::~UltraCanvasScriptBridge() = default;
 void UltraCanvasScriptBridge::Stop() {}
 bool UltraCanvasScriptBridge::IsThisApplication(const std::string&) const { return false; }
+std::string UltraCanvasScriptBridge::Find(const std::string&) const { return std::string(); }
 std::shared_ptr<IUltraScriptConnection> UltraCanvasScriptBridge::Connect(const std::string&, std::string&) { return nullptr; }
 void UltraCanvasScriptBridge::Prepare(const std::vector<std::string>&, Progress, Done done) { done(std::string()); }
 

@@ -340,6 +340,16 @@ namespace UltraCanvas {
             options);
         if (subscription == UltraMsgInvalidHandle) return false;
         subscription_ = subscription;
+        if (scriptable_ && !scripts_) {
+            UltraCanvasScriptBridgeOptions scripts;
+            scripts.endpoint = endpoint;
+            scripts.appId = appId_;
+            scripts.name = displayName_;
+            scripts.activate = [] { BringToFront(); };
+            if (open_) scripts.open = [open = open_](const std::vector<std::string>& paths) { (*open)(paths); };
+            scripts_ = UltraCanvasScriptBridge::Start(std::move(scripts));
+            if (scripts_) UltraScriptApplications::SetTransport(scripts_);
+        }
         return true;
     }
 
@@ -392,6 +402,12 @@ namespace UltraCanvas {
         watchWake_.notify_all();
         if (watch_.joinable()) watch_.join();
         std::lock_guard<std::mutex> bus(busMutex_);
+        const auto scripts = std::move(scripts_);            // gone after the endpoint: one of its threads may wait on it
+        scripts_.reset();
+        if (scripts) {
+            UltraScriptApplications::SetTransport(nullptr);
+            scripts->Stop();
+        }
         if (subscription_ != 0) UltraMsg_Unsubscribe(subscription_);
         subscription_ = 0;
         if (yieldSubscription_ != 0) UltraMsg_Unsubscribe(yieldSubscription_);
@@ -478,13 +494,14 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasSingleInstance::ListenOpen(OpenHandler openPaths) {
-        Listen([openPaths = std::move(openPaths)](const JSONValue& request) {
+        open_ = openPaths ? std::make_shared<OpenHandler>(std::move(openPaths)) : nullptr;
+        Listen([open = open_](const JSONValue& request) {
             const std::vector<std::string> paths = RequestPaths(request);
-            if (paths.empty() || !openPaths) {
+            if (paths.empty() || !open) {
                 BringToFront();
                 return;
             }
-            openPaths(paths);
+            (*open)(paths);
         });
     }
 

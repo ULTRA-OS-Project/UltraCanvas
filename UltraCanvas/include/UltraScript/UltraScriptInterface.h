@@ -33,7 +33,6 @@
 namespace UltraCanvas {
 
 struct UltraScriptInterfaceOptions {
-    std::string version;                                     // the application's
     // Runs something once the event that is handled now is done with
     // (UltraCanvasApplicationBase::PostToUIThread): a click must not hold up
     // the script that asked for it, whatever dialog it opens.
@@ -42,8 +41,7 @@ struct UltraScriptInterfaceOptions {
     std::function<void(const std::vector<std::string>&)> open;       // opens files; empty where it opens none
 };
 
-// Gives `program` the names name, version, windows, window(), activate() and
-// open().
+// Gives `program` the names name, windows, window(), activate() and open().
 void AddUltraScriptInterface(UltraScriptProgramObject& program, const UltraScriptInterfaceOptions& options);
 
 // Whether `object` is one of these - the program itself, a window, an element

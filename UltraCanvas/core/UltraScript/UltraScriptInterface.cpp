@@ -10,12 +10,15 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasTextUtils.h"
 #include "UltraCanvasWindow.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <memory>
+#include <system_error>
 #include <utility>
 
 namespace UltraCanvas {
@@ -66,24 +69,19 @@ const char* KindOf(AccessibleRole role) {
     return "element";
 }
 
-// A label as a person repeats it: no "..." behind it, no "&" for the
-// keyboard, whatever the capitals.
-std::string Plain(const std::string& label) {
-    std::string text;
-    for (size_t i = 0; i < label.size(); ++i) {
-        if (label[i] == '&' && i + 1 < label.size() && label[i + 1] != ' ') continue;
-        text += label[i];
-    }
+// A label as a person repeats it: no "..." or ":" behind it.
+std::string Spoken(const std::string& label) {
+    std::string text = label;
     for (const std::string& dots : { std::string("..."), std::string("\xE2\x80\xA6"), std::string(":") })
         if (text.size() > dots.size() && text.compare(text.size() - dots.size(), dots.size(), dots) == 0) text.resize(text.size() - dots.size());
     while (!text.empty() && text.back() == ' ') text.pop_back();
-    return ToLowerCase(text);
+    return text;
 }
 
 // 0: not this one, 2: as written, 1: near enough.
 int Matches(const std::string& wanted, const std::string& name) {
     if (name.empty()) return 0;
-    return name == wanted ? 2 : Plain(name) == Plain(wanted) ? 1 : 0;
+    return name == wanted ? 2 : ToLowerCase(Spoken(name)) == ToLowerCase(Spoken(wanted)) ? 1 : 0;
 }
 
 bool IsShown(const UltraCanvasUIElement& element) {
@@ -168,7 +166,7 @@ struct ElementObject : IUltraScriptable {
             if (roles.empty() ? !IsSpokenOf(*e) : std::find(roles.begin(), roles.end(), role) == roles.end()) continue;
             const int match = std::max(Matches(name, e->GetAccessibleName()), e->GetIdentifier() == name ? 3 : 0);
             if (match > bestMatch) { best = e; bestMatch = match; }
-            if (!e->GetAccessibleName().empty()) known.push_back(e->GetAccessibleName());
+            if (!e->GetAccessibleName().empty()) known.push_back(Spoken(e->GetAccessibleName()));
         }
         if (best) return Of(best, post);
         const std::string nearest = UltraScriptNearestName(name, known);
@@ -367,7 +365,7 @@ MenuItemData* EntryAt(Call& call, std::vector<MenuItemData>& top, const std::vec
             if (!item.visible || item.type == MenuItemType::Separator || item.type == MenuItemType::Header) continue;
             const int match = std::max(Matches(wanted, item.label), !item.commandId.empty() && item.commandId == wanted ? 3 : 0);
             if (match > bestMatch) { best = &item; bestMatch = match; }
-            known.push_back(item.label);
+            known.push_back(Spoken(item.label));
         }
         if (!best) {
             const std::string nearest = UltraScriptNearestName(wanted, known);
@@ -611,7 +609,6 @@ void AddUltraScriptInterface(UltraScriptProgramObject& program, const UltraScrip
         if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(task));
     };
     property("name", Type::String, "What it is called.", [name = program.GetScriptName()](Call&) { return Value(name); });
-    property("version", Type::String, "Its version.", [version = options.version](Call&) { return Value(version); });
     property("windows", TypeRef::ListOf("Window"), "Its open windows and dialogs.", [post](Call&) {
         std::vector<Value> items;
         for (const auto& w : OpenWindows()) items.push_back(WindowObject::Of(w, post));
@@ -623,10 +620,15 @@ void AddUltraScriptInterface(UltraScriptProgramObject& program, const UltraScrip
         if (activate) activate();
         return Value();
     });
-    command("open", "Opens a file in it, as if it had been started with it.", {{"path", Type::String, "The file"}}, Type::Void,
-            [open = options.open, post, name = program.GetScriptName()](Call& call) {
+    command("open", "Opens a file in it, as if it had been started with it.", {{"path", Type::String, "The file, with the folders to it: \"/home/me/logo.png\""}},
+            Type::Void, [open = options.open, post, name = program.GetScriptName()](Call& call) {
                 if (!open) return call.Fail(name + " opens no files");
-                post([open, path = call[0].Text()]() { open({ path }); });
+                const std::string path = call[0].Text();
+                const std::filesystem::path file = PathFromUtf8(path);
+                std::error_code ec;
+                if (!file.is_absolute()) return call.Fail("Say where " + path + " is, with the folders to it");
+                if (!std::filesystem::exists(file, ec)) return call.Fail("There is no file " + path);
+                post([open, path]() { open({ path }); });
                 return Value();
             });
 }
