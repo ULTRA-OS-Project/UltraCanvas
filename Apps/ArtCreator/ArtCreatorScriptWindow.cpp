@@ -1,6 +1,6 @@
 // Apps/ArtCreator/ArtCreatorScriptWindow.cpp
 // Script > Script Editor: see ArtCreatorScriptWindow.h.
-// Version: 1.0.0
+// Version: 1.1.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
@@ -153,6 +153,22 @@ void ArtCreatorScriptWindow::SetScript(const std::string& script) {
     code->ClearMarkers();
     code->SetText(script);
     output->SetText("");
+}
+
+void ArtCreatorScriptWindow::TakeRecorded(const std::string& script) {
+    const auto replace = [this, script]() {
+        SetScript(script);
+        filePath.clear();       // a script of its own: Save asks where
+        savedText.clear();
+        SetWindowTitle(Tr("Script Editor"));
+    };
+    if (code->GetText().empty() || code->GetText() == savedText) { replace(); return; }
+    UltraCanvasDialogManager::ShowConfirmation(Tr("The script in the editor has unsaved changes. Replace it with the recorded one? No adds the recorded script below it."),
+                                               Tr("Recorded Script"), [this, replace, script](bool yes) {
+        if (yes) { replace(); return; }
+        code->ClearMarkers();
+        code->SetText(code->GetText() + "\n\n" + script);
+    }, this);
 }
 
 void ArtCreatorScriptWindow::Run() {

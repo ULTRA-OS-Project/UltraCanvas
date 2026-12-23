@@ -95,6 +95,7 @@
 
 #include "ArtCreatorWindow.h"
 #include "ArtCreatorPictureEffects.h"
+#include "ArtCreatorScriptRecorder.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCheckbox.h"
@@ -358,6 +359,7 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     toolContext.choosePicture = [this](std::function<void(const ArtPicture&)> done) { ChoosePicture(std::move(done)); };
     toolContext.lockAspectRatio = lockAspectRatio;
     toolContext.iconPath = [this](const std::string& file) { return IconPath(file); };
+    toolContext.runCommand = [this](const std::string& id) { RunCommand(id); };
     toolContext.setLineWidth = [this](float width, bool merge) { SetLineWidth(width, merge); };
     toolContext.lengthUnit = [this](double& pointsPerUnit, std::string& symbol) { TransformUnit(pointsPerUnit, symbol); };
     toolContext.setRotationHandleStyle = [this](VectorRotationHandleStyle style) {
@@ -746,6 +748,7 @@ void ArtCreatorWindow::RemoveDrawingTab(int index) {
         UpdateTitle();
         return;
     }
+    EndRecordingOf(drawings[index].get());
     const bool wasActive = index == activeDrawing;
     if (wasActive) {
         CommitTextEdit();
@@ -1469,10 +1472,10 @@ void ArtCreatorWindow::BuildRightPanel() {
 
     // Flat icon buttons, as UltraPaint's and the Selector's Arrange / Align bars.
     ArtOptionWidgets::AddIconBar(*layersPanel, "ac-layer-buttons", {
-        { IconPath("layer-add.svg"), Tr("New layer"), [this]() { CmdLayerAdd(); } },
-        { IconPath("layer-delete.svg"), Tr("Delete layer"), [this]() { CmdLayerDelete(); } },
-        { IconPath("layer-up.svg"), Tr("Move up"), [this]() { CmdLayerMove(1); } },
-        { IconPath("layer-down.svg"), Tr("Move down"), [this]() { CmdLayerMove(-1); } },
+        { IconPath("layer-add.svg"), Tr("New layer"), [this]() { RunCommand("layer.new"); } },
+        { IconPath("layer-delete.svg"), Tr("Delete layer"), [this]() { RunCommand("layer.delete"); } },
+        { IconPath("layer-up.svg"), Tr("Move up"), [this]() { RunCommand("layer.up"); } },
+        { IconPath("layer-down.svg"), Tr("Move down"), [this]() { RunCommand("layer.down"); } },
     });
 
     layerRows = std::make_shared<UltraCanvasContainer>("ac-layer-rows", 0, 0, 0, 0);
@@ -1517,6 +1520,18 @@ void ArtCreatorWindow::BuildStatusBar() {
         statusBar->AddChild(l);
         return l;
     };
+    // Shown while a script is recorded, in front of everything else.
+    statusRecording = mk("ac-st-recording", 130, false);
+    statusRecording->SetTextColor(Color(190, 20, 20, 255));
+    statusRecording->SetVisible(false);
+    stopRecording = std::make_shared<UltraCanvasButton>("ac-st-stop", 0, 0, 110, kStatusHeight - 4, Tr("Stop Recording"));
+    ButtonStyle stopStyle = stopRecording->GetStyle();
+    stopStyle.fontSize = 11.0f;
+    stopRecording->SetStyle(stopStyle);
+    stopRecording->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    stopRecording->onClick = [this]() { RunCommand("script.stop-recording"); };
+    stopRecording->SetVisible(false);
+    statusBar->AddChild(stopRecording);
     statusPos = mk("ac-st-pos", 150, false);
     statusZoom = mk("ac-st-zoom", 70, false);
     statusPage = mk("ac-st-page", 110, false);   // "Page 3 of 12"
@@ -1599,6 +1614,7 @@ void ArtCreatorWindow::SetPages(std::vector<std::shared_ptr<VectorDocument>> doc
     DropTextEdit();
     if (activeDrawing < 0 || docs.empty()) return;
     DrawingTab& d = *drawings[activeDrawing];
+    EndRecordingOf(&d);
     for (auto& page : d.pageList) if (page && page->history) page->history->onChanged = nullptr;
     d.pageList.clear();
     for (auto& doc : docs) {
@@ -1767,6 +1783,7 @@ void ArtCreatorWindow::OnDocumentChanged() {
     if (!history || history->LastChange() != VectorHistory::Change::Cancel) modified = true;
     if (selection && document) selection->Rebind(*document);
     if (activeLayerIndex >= static_cast<int>(document->Layers.size())) activeLayerIndex = std::max(0, static_cast<int>(document->Layers.size()) - 1);
+    if (recorder) recorder->DocumentChanged();
     if (!scriptRunning) RefreshDrawing();
 }
 
@@ -2756,12 +2773,21 @@ void ArtCreatorWindow::CmdMirror(bool horizontal) {
     Reselect(ids);
 }
 
-void ArtCreatorWindow::CmdAlign(AlignMode mode, bool toPage) {
-    if (selection->Empty() || (!toPage && selection->Count() < 2) || !document) return;
+void ArtCreatorWindow::CmdAlign(AlignMode mode) {
+    if (selection->Count() < 2 || !document) return;
     auto ids = selection->Ids();
-    std::optional<Rect2Dd> ref;
-    if (toPage) ref = Rect2Dd(0, 0, document->Size.width, document->Size.height);
-    history->Record(Tr("Align"), [&]() { AlignElements(selection->Elements(), mode, ref); });
+    history->Record(Tr("Align"), [&]() { AlignElements(selection->Elements(), mode); });
+    Reselect(ids);
+}
+
+void ArtCreatorWindow::CmdCentreOnPage() {
+    if (selection->Empty() || !document) return;
+    auto ids = selection->Ids();
+    const Rect2Dd page(0, 0, document->Size.width, document->Size.height);
+    history->Record(Tr("Centre on Page"), [&]() {
+        AlignElements(selection->Elements(), AlignMode::HorizontalCenter, page);
+        AlignElements(selection->Elements(), AlignMode::VerticalCenter, page);
+    });
     Reselect(ids);
 }
 
@@ -4513,6 +4539,7 @@ void ArtCreatorWindow::ShowPage(int index) {
     for (int i = 0; i < static_cast<int>(thumbnails.size()); ++i)
         if (thumbnails[i]) thumbnails[i]->SetActive(i == index);
     ScrollPageIntoView(index);
+    if (recorder) recorder->PageShown();
     RebuildLayerPanel();
     OnSelectionChanged();
     RefreshIconPreview();
@@ -4566,8 +4593,8 @@ void ArtCreatorWindow::BuildPageManager() {
         row->AddChild(b);
         ++inRow;
     };
-    button("ac-page-new", Tr("New page"), Tr("A new empty page after this one, the same size"), [this]() { CmdPageNew(); });
-    button("ac-page-duplicate", Tr("Duplicate"), Tr("A copy of this page after it"), [this]() { CmdPageDuplicate(); });
+    button("ac-page-new", Tr("New page"), Tr("A new empty page after this one, the same size"), [this]() { RunCommand("page.new"); });
+    button("ac-page-duplicate", Tr("Duplicate"), Tr("A copy of this page after it"), [this]() { RunCommand("page.duplicate"); });
     button("ac-page-delete", Tr("Delete"), Tr("Delete this page"), [this]() { CmdPageDelete(); });
     button("ac-page-help", Tr("Help..."), Tr("About pages"), [this]() { CmdPagesHelp(); });
 
@@ -4699,6 +4726,7 @@ void ArtCreatorWindow::CmdPageDelete() {
         pages.erase(it);
         DrawingTab& d = *drawings[activeDrawing];
         if (d.activePage > index) --d.activePage;
+        if (recorder && recorder->Records(tab)) recorder->Missed(Tr("Delete Page"));
         const int next = std::clamp(shown ? index : d.activePage, 0, static_cast<int>(pages.size()) - 1);
         d.activePage = -1;   // so ShowPage binds the page it is given
         document.reset();
@@ -4735,6 +4763,7 @@ void ArtCreatorWindow::CmdPageRename(int index) {
         if (r != DialogResult::OK) return;
         if (name == PageName(*doc)) return;
         SetPageName(*doc, name);
+        if (recorder && activeDrawing >= 0 && recorder->Records(drawings[activeDrawing].get())) recorder->Missed(Tr("Rename Page"));
         modified = true;
         for (const auto& thumb : thumbnails) if (thumb) thumb->Invalidate();
         UpdateTitle();

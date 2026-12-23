@@ -9,21 +9,58 @@
 // were. It reaches the drawing shown and the commands of the menus that ask
 // nothing; not files, not other programs, not the network
 // (Docs/ArtCreator/Scripting.md).
+// Version: 1.1.0 - gradients, shadow, feather, dashes, arrowheads and line shapes, a path's data,
+//                  underline, alignment and spacing of a text; document.plainStyle; what the
+//                  recorder (ArtCreatorScriptRecorder.h) shares: ArtScriptWords
 // Version: 1.0.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
+#include "DataFormats/UltraCanvasVectorStorage.h"
 #include "UltraCanvasCommandRegistry.h"
 #include "UltraScript/UltraScriptExecutor.h"
 
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace UltraCanvas {
 
 class ArtCreatorWindow;
+
+// The words scripts use for what the drawing's data holds as numbers and
+// parts: what a script reads and sets, and the recorder writes.
+namespace ArtScriptWords {
+    // By the index the data has: ArtLineGallery's dash patterns, width
+    // profiles and brushes, VectorStorage::ArrowheadKind, ShadowKind, TextAnchor.
+    const std::vector<std::string>& Dashes();
+    const std::vector<std::string>& Profiles();
+    const std::vector<std::string>& Brushes();
+    const std::vector<std::string>& Arrowheads();
+    const std::vector<std::string>& Shadows();
+    const std::vector<std::string>& Alignments();
+
+    // What an element is: "rectangle", "path", "group" ...
+    std::string KindOf(const VectorStorage::VectorElement& element);
+
+    // The words of a text with a line break where it begins a new line, and
+    // the way back: each line a span of its own, as typed on the page.
+    std::string TextOf(const VectorStorage::VectorText& text);
+    void SetText(VectorStorage::VectorText& text, const std::string& words);
+
+    // Changes the style of a text and of all its words; its lines move to the
+    // spacing the new size needs.
+    void Restyle(VectorStorage::VectorText& text, const std::function<void(VectorStorage::VectorTextStyle&)>& change);
+
+    // Path data as document.path() reads it, every number exact.
+    std::string DataOf(const VectorStorage::PathData& path);
+
+    // How a new shape of a script looks with document.plainStyle: a black
+    // line 1 point wide, no fill.
+    VectorStorage::StrokeData PlainLine();
+}
 
 class ArtCreatorScriptHost {
 public:

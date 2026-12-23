@@ -810,6 +810,42 @@ void ApplyNewShapeStyle(VectorElement& element, const ArtToolContext& ctx) {
     }
 }
 
+bool GradientEnds(const VectorElement& e, Point2Dd& a, Point2Dd& b) {
+    if (!e.Style.Fill.has_value()) return false;
+    auto* g = std::get_if<GradientData>(&*e.Style.Fill);
+    if (!g) return false;
+    if (auto* l = std::get_if<LinearGradientData>(g)) {
+        if (l->Units != GradientUnits::UserSpaceOnUse) return false;
+        a = e.LocalToGlobal(l->Start); b = e.LocalToGlobal(l->End);
+        return true;
+    }
+    if (auto* r = std::get_if<RadialGradientData>(g)) {
+        if (r->Units != GradientUnits::UserSpaceOnUse) return false;
+        a = e.LocalToGlobal(r->Center);
+        b = e.LocalToGlobal(Point2Dd(r->Center.x + r->Radius, r->Center.y));
+        return true;
+    }
+    return false;
+}
+
+void SetGradient(VectorElement& e, bool radial, const Point2Dd& from, const Point2Dd& to, const std::vector<GradientStop>& stops) {
+    const Point2Dd la = e.GlobalToLocal(from), lb = e.GlobalToLocal(to);
+    if (radial) {
+        RadialGradientData r;
+        r.Units = GradientUnits::UserSpaceOnUse;
+        r.Center = r.FocalPoint = la;
+        r.Radius = static_cast<float>(std::max(1.0, std::hypot(lb.x - la.x, lb.y - la.y)));
+        r.Stops = stops;
+        e.Style.Fill = GradientData{r};
+    } else {
+        LinearGradientData l;
+        l.Units = GradientUnits::UserSpaceOnUse;
+        l.Start = la; l.End = lb;
+        l.Stops = stops;
+        e.Style.Fill = GradientData{l};
+    }
+}
+
 void AddNewElement(ArtToolContext& ctx, const std::string& label, const std::shared_ptr<VectorElement>& element) {
     if (!element || !ctx.history || !ctx.activeLayer) return;
     if (element->Id.empty()) element->Id = GenerateId();
@@ -1373,37 +1409,39 @@ public:
                   });
         handleStyle->SetTooltip(Tr("Rotation handle: a dial of degrees round the centre, or a stem to a knob beyond the frame"));
         // The order in the stack above, the spacing below it.
+        // The buttons are the menus' commands.
+        const auto run = [&ctx](const char* id) { return [&ctx, id]() { if (ctx.runCommand) ctx.runCommand(id); }; };
         auto arrange = AddSection(panel, "ac-sel-arrange", Tr("Arrange"));
         arrangeButtons = AddIconBar(*arrange, "ac-sel-z", {
-            { icon("to-front.svg"), Tr("Bring to front"), [&ctx]() { Reorder(ctx, ZOrderMove::ToFront, Tr("Bring to Front")); } },
-            { icon("forward.svg"), Tr("Bring forward"), [&ctx]() { Reorder(ctx, ZOrderMove::Forward, Tr("Bring Forward")); } },
-            { icon("backward.svg"), Tr("Send backward"), [&ctx]() { Reorder(ctx, ZOrderMove::Backward, Tr("Send Backward")); } },
-            { icon("to-back.svg"), Tr("Send to back"), [&ctx]() { Reorder(ctx, ZOrderMove::ToBack, Tr("Send to Back")); } },
+            { icon("to-front.svg"), Tr("Bring to front"), run("arrange.to-front") },
+            { icon("forward.svg"), Tr("Bring forward"), run("arrange.forward") },
+            { icon("backward.svg"), Tr("Send backward"), run("arrange.backward") },
+            { icon("to-back.svg"), Tr("Send to back"), run("arrange.to-back") },
         });
         distributeButtons = AddIconBar(*arrange, "ac-sel-di", {
-            { icon("distribute-h.svg"), Tr("Horizontal centres evenly"), [&ctx]() { Distribute(ctx, DistributeMode::HorizontalCenters); } },
-            { icon("distribute-v.svg"), Tr("Vertical centres evenly"), [&ctx]() { Distribute(ctx, DistributeMode::VerticalCenters); } },
+            { icon("distribute-h.svg"), Tr("Horizontal centres evenly"), run("distribute.hcentres") },
+            { icon("distribute-v.svg"), Tr("Vertical centres evenly"), run("distribute.vcentres") },
             { "", "", nullptr },
-            { icon("space-h.svg"), Tr("Equal horizontal gaps"), [&ctx]() { Distribute(ctx, DistributeMode::HorizontalGaps); } },
-            { icon("space-v.svg"), Tr("Equal vertical gaps"), [&ctx]() { Distribute(ctx, DistributeMode::VerticalGaps); } },
+            { icon("space-h.svg"), Tr("Equal horizontal gaps"), run("distribute.hgaps") },
+            { icon("space-v.svg"), Tr("Equal vertical gaps"), run("distribute.vgaps") },
         });
         // Across in the upper row, down in the lower.
         auto alignBox = AddSection(panel, "ac-sel-align", Tr("Align"));
         auto align = AddIconBar(*alignBox, "ac-sel-al", {
-            { icon("align-left.svg"), Tr("Align left edges"), [&ctx]() { Align(ctx, AlignMode::Left); } },
-            { icon("align-hcentre.svg"), Tr("Align horizontal centres"), [&ctx]() { Align(ctx, AlignMode::HorizontalCenter); } },
-            { icon("align-right.svg"), Tr("Align right edges"), [&ctx]() { Align(ctx, AlignMode::Right); } },
+            { icon("align-left.svg"), Tr("Align left edges"), run("align.left") },
+            { icon("align-hcentre.svg"), Tr("Align horizontal centres"), run("align.hcentre") },
+            { icon("align-right.svg"), Tr("Align right edges"), run("align.right") },
             { "", "", nullptr },
-            { icon("align-page.svg"), Tr("Centre on page"), [&ctx]() { CentreOnPage(ctx); } },
+            { icon("align-page.svg"), Tr("Centre on page"), run("align.page") },
         });
         // The page centres a single object too; the edges need two.
         pageButton = align.back();
         align.pop_back();
         alignButtons = align;
         const auto down = AddIconBar(*alignBox, "ac-sel-alv", {
-            { icon("align-top.svg"), Tr("Align top edges"), [&ctx]() { Align(ctx, AlignMode::Top); } },
-            { icon("align-vcentre.svg"), Tr("Align vertical centres"), [&ctx]() { Align(ctx, AlignMode::VerticalCenter); } },
-            { icon("align-bottom.svg"), Tr("Align bottom edges"), [&ctx]() { Align(ctx, AlignMode::Bottom); } },
+            { icon("align-top.svg"), Tr("Align top edges"), run("align.top") },
+            { icon("align-vcentre.svg"), Tr("Align vertical centres"), run("align.vcentre") },
+            { icon("align-bottom.svg"), Tr("Align bottom edges"), run("align.bottom") },
         });
         alignButtons.insert(alignButtons.end(), down.begin(), down.end());
         UpdateButtons(ctx);
@@ -1433,41 +1471,6 @@ private:
     void SyncModeSwitch(ArtToolContext& ctx) {
         const int index = ctx.canvas->GetHandleMode() == VectorHandleMode::Rotate ? kHandlesRotate : kHandlesScale;
         if (modeSwitch && modeSwitch->GetSelectedIndex() != index) modeSwitch->SetSelectedIndex(index);
-    }
-
-    // As the Arrange menu's: inside one history edit, the selection found
-    // again in the snapshot afterwards.
-    static void Reorder(ArtToolContext& ctx, ZOrderMove move, const std::string& label) {
-        if (ctx.selection->Empty()) return;
-        auto ids = ctx.selection->Ids();
-        ctx.history->Record(label, [&]() { ReorderElements(ctx.selection->Elements(), move); });
-        ReselectByIds(ctx, ids);
-    }
-
-    static void Align(ArtToolContext& ctx, AlignMode mode) {
-        if (ctx.selection->Count() < 2) return;
-        auto ids = ctx.selection->Ids();
-        ctx.history->Record(Tr("Align"), [&]() { AlignElements(ctx.selection->Elements(), mode); });
-        ReselectByIds(ctx, ids);
-    }
-
-    static void CentreOnPage(ArtToolContext& ctx) {
-        auto doc = ctx.getDocument ? ctx.getDocument() : nullptr;
-        if (ctx.selection->Empty() || !doc) return;
-        auto ids = ctx.selection->Ids();
-        const Rect2Dd page(0, 0, doc->Size.width, doc->Size.height);
-        ctx.history->Record(Tr("Centre on Page"), [&]() {
-            AlignElements(ctx.selection->Elements(), AlignMode::HorizontalCenter, page);
-            AlignElements(ctx.selection->Elements(), AlignMode::VerticalCenter, page);
-        });
-        ReselectByIds(ctx, ids);
-    }
-
-    static void Distribute(ArtToolContext& ctx, DistributeMode mode) {
-        if (ctx.selection->Count() < 3) return;
-        auto ids = ctx.selection->Ids();
-        ctx.history->Record(Tr("Distribute"), [&]() { DistributeElements(ctx.selection->Elements(), mode); });
-        ReselectByIds(ctx, ids);
     }
 
     void DragHandle(ArtToolContext& ctx, const VectorPointerEvent& e) {
@@ -3848,26 +3851,6 @@ private:
         SetPatternTileCorners(*p, ltl, ltr, lbl);
     }
 
-    // The gradient's start and end in document space (linear: start / end;
-    // radial: centre / a point on the radius).
-    static bool GradientEnds(const VectorElement& e, Point2Dd& a, Point2Dd& b) {
-        if (!e.Style.Fill.has_value()) return false;
-        auto* g = std::get_if<GradientData>(&*e.Style.Fill);
-        if (!g) return false;
-        if (auto* l = std::get_if<LinearGradientData>(g)) {
-            if (l->Units != GradientUnits::UserSpaceOnUse) return false;
-            a = e.LocalToGlobal(l->Start); b = e.LocalToGlobal(l->End);
-            return true;
-        }
-        if (auto* r = std::get_if<RadialGradientData>(g)) {
-            if (r->Units != GradientUnits::UserSpaceOnUse) return false;
-            a = e.LocalToGlobal(r->Center);
-            b = e.LocalToGlobal(Point2Dd(r->Center.x + r->Radius, r->Center.y));
-            return true;
-        }
-        return false;
-    }
-
     static void SetGradientEnds(VectorElement& e, const Point2Dd& a, const Point2Dd& b) {
         auto* g = std::get_if<GradientData>(&*e.Style.Fill);
         if (!g) return;
@@ -3891,22 +3874,7 @@ private:
     }
 
     void ApplyGradient(ArtToolContext& ctx, VectorElement& e, const Point2Dd& from, const Point2Dd& to) {
-        const auto stops = StopsFor(ctx, e);
-        const Point2Dd la = e.GlobalToLocal(from), lb = e.GlobalToLocal(to);
-        if (ctx.options->fillKind == 2) {
-            RadialGradientData r;
-            r.Units = GradientUnits::UserSpaceOnUse;
-            r.Center = r.FocalPoint = la;
-            r.Radius = static_cast<float>(std::max(1.0, std::hypot(lb.x - la.x, lb.y - la.y)));
-            r.Stops = stops;
-            e.Style.Fill = GradientData{r};
-        } else {
-            LinearGradientData l;
-            l.Units = GradientUnits::UserSpaceOnUse;
-            l.Start = la; l.End = lb;
-            l.Stops = stops;
-            e.Style.Fill = GradientData{l};
-        }
+        SetGradient(e, ctx.options->fillKind == 2, from, to, StopsFor(ctx, e));
     }
 
     ElementPtr target;
