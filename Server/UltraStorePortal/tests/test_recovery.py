@@ -79,7 +79,7 @@ class RecoveryCase(TestCase):
     def test_ultraaccount_is_a_client_of_the_account_from_the_start(self):
         row = Client.objects.get(client_id="ultraaccount")
         self.assertEqual((row.kind, row.trusted, row.active, row.require_pkce), (Client.PUBLIC, True, True, True))
-        self.assertEqual(row.allowed_scopes(), set(SCOPE.split()))
+        self.assertEqual(row.allowed_scopes(), {*SCOPE.split(), "cloud_storage"})
         row.full_clean()   # as the admin site would have made it
         self.assertTrue(row.allows_redirect(LOOPBACK))
         self.assertFalse(row.allows_redirect("http://127.0.0.1:49152/elsewhere"))
