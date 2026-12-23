@@ -13,6 +13,7 @@
 
 #include "ArtCreatorScript.h"
 #include "ArtCreatorScriptWindow.h"
+#include "ArtCreatorSettings.h"
 #include "ArtCreatorWindow.h"
 #include "DisplayRequired.h"
 #include "UltraCanvasApplication.h"
@@ -26,6 +27,9 @@
 #include <iterator>
 #include <string>
 #include <system_error>
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
 
 using namespace UltraCanvas;
 
@@ -54,9 +58,20 @@ struct Bench {
     std::shared_ptr<ArtCreatorWindow> editor;
     std::shared_ptr<UltraCanvasWindowBase> window;
     std::string lines;
+    UltraScriptSyntax syntax = UltraScriptSyntax::Modern;
+    int untranslated = 0;
 
     UltraScriptResult Run(const std::string& script) {
         lines.clear();
+        // Every script of this test in another syntax, one after the other
+        // in ctest: what it does and says has to stay.
+        if (syntax != UltraScriptSyntax::Modern && UltraScriptParser::SyntaxOf(script) == UltraScriptSyntax::Modern) {
+            const auto w = ArtCreatorScriptHost::Translate(script, UltraScriptSyntax::Modern, syntax);
+            if (w.success && std::getenv("ULTRASCRIPT_SHOW")) std::cerr << "=====\n" << w.text;
+            if (w.success) return editor->RunScript(w.text, [this](const std::string& line) { lines += line + "\n"; });
+            ++untranslated;
+            std::cerr << "  not in " << UltraScriptSyntaxName(syntax) << ": " << script << "   " << w.errorMessage << std::endl;
+        }
         return editor->RunScript(script, [this](const std::string& line) { lines += line + "\n"; });
     }
     // The script's value is this text.
@@ -110,7 +125,7 @@ int main() {
     if (!display || !*display) return Skip("there is no DISPLAY");
 
     std::error_code ec;
-    const std::filesystem::path root = std::filesystem::temp_directory_path(ec) / "ultracanvas-artcreatorscript-test";
+    const std::filesystem::path root = std::filesystem::temp_directory_path(ec) / ("ultracanvas-artcreatorscript-test-" + std::to_string(getpid()));
     std::filesystem::remove_all(root, ec);
     std::filesystem::create_directories(root, ec);
     setenv("XDG_CONFIG_HOME", root.c_str(), 1);
@@ -121,6 +136,8 @@ int main() {
     if (!editor || app.GetWindows().empty()) return Skip("the window did not open");
     app.StartTimer(10, true, [](TimerId) {});   // RunOnce waits for the next event: one is always near
     Bench b{app, editor, app.GetWindows().front(), {}};
+    if (const char* wanted = std::getenv("ULTRASCRIPT_TEST_SYNTAX"))
+        for (const auto x : { UltraScriptSyntax::Natural, UltraScriptSyntax::Classic }) if (std::string(wanted) == UltraScriptSyntaxName(x)) b.syntax = x;
 
     std::cerr << "\n-- the drawing --" << std::endl;
     b.Is("document.pageCount + \" \" + document.pageNumber + \" \" + document.shapes.length + \" \" + document.layers.length", "1 1 0 1");
@@ -293,6 +310,36 @@ int main() {
         Check(script->GetOutput() == "= 42\n" || script->GetOutput() == "= 42", "a value is shown: " + script->GetOutput());
         b.Click("script.editor");
         Check(ScriptWindow(app) == script, "the menu brings the open one forward");
+
+        // The list of syntaxes.
+        const std::string modern = "// The sun\nlet sun = document.circle(100, 100, 30);\nsun.fill = \"gold\";\nsun.toFront();\nlog(sun.width);\n";
+        auto* list = dynamic_cast<UltraCanvasDropdown*>(script->FindChildById("acs-syntax"));
+        const auto saved = [&]() { ArtCreatorSettings s; s.Load(); return s.scriptSyntax; };
+        script->SetScript(modern);
+        Check(list && list->GetSelectedIndex() == 0 && script->GetSyntax() == UltraScriptSyntax::Modern, "the list says Modern");
+        if (list) list->SetSelectedIndex(1);
+        Check(script->GetScript() == "-- The sun\nset sun to make circle at 100, 100, 30 in document\nset fill of sun to \"gold\"\nbring sun to front\nlog width of sun\n",
+              "Natural chosen, the script is written in it: " + script->GetScript());
+        script->Run();
+        Check(script->GetOutput().rfind("60", 0) == 0, "and runs: " + script->GetOutput());
+        Check(saved() == UltraScriptSyntax::Natural, "the choice is kept");
+        script->ChooseSyntax(UltraScriptSyntax::Classic);
+        Check(script->GetScript().find("tell sun\n    set fill to \"gold\"\n    bring to front\n") != std::string::npos && list && list->GetSelectedIndex() == 2, "Classic: " + script->GetScript());
+        script->ChooseSyntax(UltraScriptSyntax::Modern);
+        Check(script->GetScript() == modern, "and back as it was: " + script->GetScript());
+        script->SetScript("let a = 1;\nlet b = ;\n");
+        script->ChooseSyntax(UltraScriptSyntax::Natural);
+        Check(script->GetScript() == "let a = 1;\nlet b = ;\n" && script->GetSyntax() == UltraScriptSyntax::Modern && script->GetOutput().find("Line 2") != std::string::npos && !marked().empty(),
+              "one with an error stays, and says why: " + script->GetOutput());
+        script->SetScript("set x to 5\nlog x");
+        Check(script->GetSyntax() == UltraScriptSyntax::Natural, "one opened is known by its lines");
+        script->SetScript("");
+        script->ChooseSyntax(UltraScriptSyntax::Classic);
+        Check(script->GetScript().empty() && saved() == UltraScriptSyntax::Classic, "an empty editor takes any");
+        script->TakeRecorded("const sun = document.shape(\"Sun\");\nsun.x = 5;\nsun.y = 6;\n");
+        Check(script->GetScript().find("tell sun\n    set x to 5\n") != std::string::npos, "a recorded script comes in the syntax chosen: " + script->GetScript());
+        script->ChooseSyntax(UltraScriptSyntax::Modern);
+
         script->SetScript("// kept\n");
         script->Close();
         script.reset();
@@ -332,8 +379,14 @@ int main() {
         Check(reference.find(word) != std::string::npos, std::string("names ") + word);
     Check(ArtCreatorScriptHost::DictionaryXml().find("<") == 0, "and there is the dictionary's XML");
 
+    const std::string sentences = ArtCreatorScriptHost::ReferenceText(UltraScriptSyntax::Natural);
+    for (const char* words : {"line width: real", "move ... by dx, dy", "move ... to x, y", "bring ... to front", "make circle at centerX, centerY, radius", "make text text at x, y, [size]",
+                              "make new layer name", "clear selection of ...", "rotate ... by degrees, [about]", "move ... to layer", "run id of ..."})
+        Check(sentences.find(words) != std::string::npos, std::string("in Natural it says ") + words);
+
+    Check(b.untranslated <= 1, "every script but the one with a slip was written in the other syntax");
     script.reset();
-    TestRecorder(app);
+    if (b.syntax == UltraScriptSyntax::Modern) TestRecorder(app);
 
     std::cerr << failures << " failure(s)" << std::endl;
     b.window.reset();

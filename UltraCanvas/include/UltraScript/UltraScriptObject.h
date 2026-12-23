@@ -27,6 +27,7 @@
 // Author: UltraCanvas Framework
 #pragma once
 
+#include "UltraScript/UltraScriptParser.h"
 #include "UltraScript/UltraScriptValue.h"
 
 #include <functional>
@@ -223,7 +224,9 @@ public:
     // The dictionary as XML, in the specification's form.
     std::string DictionaryXml(const std::string& applicationName) const;
     // The same to read: a heading per class, a line per name.
-    std::string DictionaryText() const;
+    // For Natural and Classic with the words sentences are made of: line
+    // width, move ... by dx, dy, make circle at centerX, centerY, radius.
+    std::string DictionaryText(UltraScriptSyntax syntax = UltraScriptSyntax::Modern) const;
 
 private:
     std::vector<Global> globals;

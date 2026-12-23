@@ -79,6 +79,16 @@ std::vector<std::string> SplitWords(const std::string& name) {
     return JoinWords(words) == name ? words : std::vector<std::string>{ name };
 }
 
+std::vector<std::string> EndingCommands(const Node& n) {
+    const size_t values = n.kind == Kind::MemberCall ? 1 : 0;
+    if (!n.flag || n.names.empty() || n.children.size() != values + 1 || n.children.back()->kind != Kind::Name) return {};
+    const std::string& joint = n.names.front();
+    const std::string& word = n.children.back()->text;
+    std::vector<std::string> found{ JoinWords({ n.text, joint, word }) };
+    if (joint == "to" && (n.text == "bring" || n.text == "send" || n.text == "move" || n.text == "put")) found.push_back(JoinWords({ joint, word }));
+    return found;
+}
+
 std::string PluralOf(const std::string& noun) {
     const auto endsWith = [&noun](const std::string& tail) {
         return noun.size() > tail.size() && noun.compare(noun.size() - tail.size(), tail.size(), tail) == 0;

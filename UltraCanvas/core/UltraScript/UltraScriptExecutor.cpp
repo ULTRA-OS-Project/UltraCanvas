@@ -72,19 +72,19 @@ public:
             if (!s || s->kind != Kind::Function) continue;
             if (!functions.emplace(s->text, s.get()).second) Fail(*s, "There are two functions called " + s->text, "SyntaxError");
         }
-        Value last;
-        for (size_t i = 0; i < body.children.size() && !failed; ++i) {
-            const Node& s = *body.children[i];
-            // The script's answer: its last statement, when that is a value.
-            const bool isAnswer = i + 1 == body.children.size() && IsQuestion(s.kind);
-            if (isAnswer) { ++steps; last = Evaluate(s); }
-            else if (Do(s) == Flow::Return) { last = returned; break; }
-        }
+        // The script's answer: its last statement, when that is a value. When
+        // that is a tell, the last one in there.
+        const Node* answer = body.children.empty() ? nullptr : body.children.back().get();
+        while (answer && answer->kind == Kind::Tell)
+            answer = answer->children[1]->kind != Kind::Block ? answer->children[1].get() : answer->children[1]->children.empty() ? nullptr : answer->children[1]->children.back().get();
+        if (answer && IsQuestion(answer->kind)) asked = answer;
+        for (size_t i = 0; i < body.children.size() && !failed; ++i)
+            if (Do(*body.children[i]) == Flow::Return) { reply = returned; break; }
         UltraScriptResult r = std::move(result);
         r.success = !failed;
         if (!failed) {
-            r.value = last;
-            if (!last.IsNull()) r.valueText = last.ToText();
+            r.value = reply;
+            if (!reply.IsNull()) r.valueText = reply.ToText();
         }
         r.executionTime = Seconds();
         return r;
@@ -95,7 +95,7 @@ private:
     static bool IsQuestion(Kind k) {
         switch (k) {
             case Kind::Literal: case Kind::Name: case Kind::ListOf: case Kind::Unary: case Kind::Binary: case Kind::Logical:
-            case Kind::Choice: case Kind::Member: case Kind::Index: case Kind::Call: case Kind::MemberCall: case Kind::IsWhat: return true;
+            case Kind::Choice: case Kind::Member: case Kind::Index: case Kind::Call: case Kind::MemberCall: case Kind::IsWhat: case Kind::Make: return true;
             default: return false;
         }
     }
@@ -248,7 +248,10 @@ private:
     // own command, that of what a tell speaks to, or a function.
     Value Speak(const Node& n, const std::string& verb, const std::string& joint, const Value* object, std::vector<Value> arguments) {
         // "move sun to 5, 5": moveTo, when there is one.
-        const std::string verbs[] = { joint.empty() ? std::string() : UltraScriptReading::JoinWords({ verb, joint }), verb };
+        // "move sun to layer ...": moveToLayer.
+        const std::string kind = joint.empty() || arguments.size() != 1 || !arguments.front().IsObject() ? std::string() : arguments.front().TypeName();
+        const std::string verbs[] = { kind.empty() ? std::string() : UltraScriptReading::JoinWords({ verb, joint, kind }),
+                                      joint.empty() ? std::string() : UltraScriptReading::JoinWords({ verb, joint }), verb };
         if (object) {
             for (const auto& v : verbs) if (const auto* c = CommandOf(*object, v)) return Command(n, *object, *c, std::move(arguments));
             if (HoldsObjects(*object)) {
@@ -308,8 +311,39 @@ private:
                 if (const Value* owner = ToldWith(joined, false)) return Arguments(n, 1, arguments) ? Command(n, *owner, *CommandOf(*owner, joined), std::move(arguments)) : Value();
             object = Evaluate(what);
         }
-        if (failed || !Arguments(n, 1, arguments)) return Value();
+        if (failed) return Value();
+        for (const auto& ending : UltraScriptReading::EndingCommands(n)) {               // bring sun to front
+            if (const auto* c = CommandOf(object, ending); c && c->parameters.empty()) return Command(n, object, *c, {});
+            if (!HoldsObjects(object) || !CommandOf(object.ListValue()->items.front(), ending)) continue;
+            return Each(object, [&](const Value& item) {
+                const auto* c = CommandOf(item, ending);
+                return c ? Command(n, item, *c, {}) : NoMember(n, item, item.ObjectValue()->GetScriptClass().MemberNames(), ending);
+            });
+        }
+        if (!Arguments(n, 1, arguments)) return Value();
         return Speak(n, n.text, joint, &object, std::move(arguments));
+    }
+
+    // make new layer "Back" in document: newLayer("Back") of it, else layer.
+    Value MakeWhat(const Node& n) {
+        const std::string words[] = { n.flag ? UltraScriptReading::JoinWords({ "new", n.text }) : std::string(), n.text };
+        std::vector<Value> arguments;
+        if (n.children[0]) {
+            const Value object = Evaluate(*n.children[0]);
+            if (failed || !Arguments(n, 1, arguments)) return Value();
+            for (const auto& w : words) if (const auto* c = CommandOf(object, w)) return Command(n, object, *c, std::move(arguments));
+            if (object.IsObject()) return NoMember(n, object, object.ObjectValue()->GetScriptClass().MemberNames(), n.text);
+            return Fail(n, "Only an object can make something, not " + Described(object), "TypeError");
+        }
+        if (!Arguments(n, 1, arguments)) return Value();
+        for (const auto& w : words) {
+            if (w.empty()) continue;
+            if (const Value* o = ToldWith(w, false)) return Command(n, *o, *CommandOf(*o, w), std::move(arguments));
+            const auto f = functions.find(w);
+            if (f != functions.end()) return CallOwn(n, *f->second, std::move(arguments));
+            if (const auto* library = names.FindFunction(w)) return CallBuiltIn(n, *library, std::move(arguments));
+        }
+        return Speak(n, n.text, "", nullptr, std::move(arguments));
     }
 
     Flow Tell(const Node& n) {
@@ -324,6 +358,7 @@ private:
         if (to.IsObject()) return speak(to);
         if (to.IsList() && (to.ListValue()->items.empty() || HoldsObjects(to))) {        // to every one of them
             const std::vector<Value> items = to.ListValue()->items;
+            asked = nullptr;                                 // no one answer
             for (const auto& item : items) {
                 const Flow flow = speak(item);
                 if (failed || flow == Flow::Break || flow == Flow::Return) return flow;
@@ -386,9 +421,11 @@ private:
                 return Flow::Return;
             case Kind::Function: return Flow::Next;          // known from the start
             case Kind::Tell: return Tell(n);
-            default:
-                Evaluate(n);
+            default: {
+                Value v = Evaluate(n);
+                if (&n == asked) reply = std::move(v);
                 return Flow::Next;
+            }
         }
     }
 
@@ -471,6 +508,7 @@ private:
             case Kind::Call: return CallFunction(n);
             case Kind::MemberCall: return n.flag ? Sentence(n) : CallMember(n);
             case Kind::IsWhat: return IsWhat(n);
+            case Kind::Make: return MakeWhat(n);
             case Kind::Assign: return Assign(n);
             case Kind::Step: return StepBy(n);
             default: return Fail(n, "This has no value");
@@ -745,6 +783,8 @@ private:
         if (n.flag) {                                        // inside a tell
             const std::string joint = n.names.empty() ? std::string() : n.names.front();
             std::vector<Value> arguments;
+            for (const auto& ending : UltraScriptReading::EndingCommands(n))
+                if (const Value* o = ToldWith(ending, false); o && CommandOf(*o, ending)->parameters.empty()) return Command(n, *o, *CommandOf(*o, ending), {});
             if (!Arguments(n, 0, arguments)) return Value();
             if (arguments.empty() && !ToldWith(n.text, false))
                 if (const Value* object = ToldWith(n.text, true)) return ReadMember(n, *object);
@@ -948,6 +988,8 @@ private:
     std::vector<Value> told;                                 // the objects of the open tells, the innermost last
     size_t toldFrom = 0;                                     // the first of the function running
     Value returned;
+    const Node* asked = nullptr;                             // the statement whose value is the script's answer
+    Value reply;
     UltraScriptResult result;
     uint64_t steps = 0;
     size_t logged = 0;
