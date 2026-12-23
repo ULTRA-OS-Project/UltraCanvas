@@ -590,6 +590,8 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     file. So a copy of what the relay took stays in the outbox until the other
     side says it arrived, for at most 35 days; seven in a group, where nobody
     says so.
+    Somebody who only asks to be let in is not answered, here neither: what
+    they wrote for a record that is lost is gone.
   - *One device at a time*: a session belongs to one device. With the same
     identity on two, only the one the session is with reads a message at
     once; the other asks for it.
