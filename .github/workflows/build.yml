@@ -3101,7 +3101,7 @@ jobs:
             TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest TextAreaMarkerTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest
-            TextMetricsScreenshotTest UltraAlbumWindowTest
+            TextMetricsScreenshotTest UltraAlbumWindowTest UltraScriptApplicationsTest
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchHoldTest TouchScrollTest
             VideoTimelineElementTest WindowCurrentDesktopTest WindowPositionX11Test

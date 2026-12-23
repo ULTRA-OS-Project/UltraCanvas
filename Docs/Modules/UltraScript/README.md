@@ -141,17 +141,17 @@ with the line when something has no words in the other syntax.
 
 ```js
 const paint = application("UltraPaint");
-paint.window().choose("Image", "Resize...");
-const dialog = paint.window("Resize Image");
+paint.window().choose("Image", "Scale Image...");
+const dialog = paint.window("Scale Image");
 dialog.field("Width").value = 800;
-dialog.button("OK").click();
+dialog.button("Scale").click();
 ```
 
 ```applescript
 tell application "UltraPaint"
-    tell window "Resize Image"
+    tell window "Scale Image"
         set value of field "Width" to 800
-        click button "OK"
+        click button "Scale"
     end tell
 end tell
 ```
@@ -167,8 +167,8 @@ nothing has to be written for it. A script finds in it
 | a window | `title`, `open`, `elements`, `element(name)`, `button(name)`, `checkbox(name)`, `field(name)`, `dropdown(name)`, `slider(name)`, `showTab(title)`, `choose(menu, entry)`, `entries(menu)`, `activate()`, `close()` |
 | an element | `name`, `id`, `kind`, `value`, `on`, `choices`, `enabled`, `visible`, `bounds`, `elements`, `click()` |
 
-- Elements go by the name a screen reader says, which is their text or label,
-  or by their identifier; menu entries by their label or command id. The
+- Elements go by the name a screen reader says, which is their text, by the
+  label in front of a field, or by their identifier; menu entries by their label or command id. The
   second of each is the same in every language of the application. An icon
   button without a text needs `SetAccessibleName()` - for blind people as
   much as for scripts.

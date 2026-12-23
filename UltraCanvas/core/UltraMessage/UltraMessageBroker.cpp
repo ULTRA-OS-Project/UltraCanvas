@@ -627,6 +627,7 @@ JSONValue Broker::RunControl(const SessionPtr& session, const std::string& op, c
                 callerPid = other->verified ? other->processId : 0;
             }
             asked.target = ApplicationOfEndpoint(session->appId);
+            asked.targetName = session->displayName;
         }
         if (asked.caller.empty()) {
             result = UltraMsgResult::Error(UltraMsgResultCode::NoSuchTarget, "no endpoint " + instance);

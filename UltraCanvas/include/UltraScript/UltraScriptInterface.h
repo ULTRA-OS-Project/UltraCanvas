@@ -4,15 +4,16 @@
 // anything about itself or not.
 //
 //     const paint = application("UltraPaint");
-//     paint.window().choose("Image", "Resize...");
-//     const dialog = paint.window("Resize Image");
+//     paint.window().choose("Image", "Scale Image...");
+//     const dialog = paint.window("Scale Image");
 //     dialog.field("Width").value = 800;
-//     dialog.button("OK").click();
+//     dialog.button("Scale").click();
 //
 // It stands on what the elements tell assistive technology
 // (UltraCanvasAccessibility.h): a button is found by the name a screen reader
 // says, and clicked as one would - so an element that can be reached there can
-// be scripted, and SetAccessibleName() is what makes an icon button both. An
+// be scripted, and SetAccessibleName() is what makes an icon button both. A
+// field without a name of its own goes by the label in front of it. An
 // element's identifier finds it too, in every language of the application;
 // the entries of a menu likewise by their command ids.
 //

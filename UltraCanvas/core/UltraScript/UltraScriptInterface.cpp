@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <memory>
+#include <set>
 #include <system_error>
 #include <utility>
 
@@ -122,8 +123,31 @@ bool IsSpokenOf(const UltraCanvasUIElement& e) {
     return e.GetAccessibleRole() != AccessibleRole::Unknown || !e.GetAccessibleName().empty();
 }
 
+// The label in front of a field, a list or a slider: what a person calls it
+// where it has no name of its own ("Width:" [ 800 ]). For the first thing in
+// a row of its own, the label in front of that row.
+std::string CaptionOf(const UltraCanvasUIElement& e) {
+    static const std::set<AccessibleRole> captioned = { AccessibleRole::TextField, AccessibleRole::TextArea, AccessibleRole::Document, AccessibleRole::SpinButton,
+                                                        AccessibleRole::ComboBox, AccessibleRole::Slider, AccessibleRole::List, AccessibleRole::ProgressBar };
+    if (!captioned.count(e.GetAccessibleRole()) || !e.GetAccessibleNameOverride().empty()) return std::string();
+    const UltraCanvasUIElement* element = &e;
+    for (int level = 0; level < 3; ++level) {
+        const UltraCanvasContainer* container = element->GetParentContainer();
+        if (!container) return std::string();
+        const UltraCanvasUIElement* before = nullptr;
+        for (const auto& child : container->GetChildren()) {
+            if (child.get() == element) break;
+            if (child && child->IsVisible()) before = child.get();
+        }
+        if (before) return before->GetAccessibleRole() == AccessibleRole::Label ? Spoken(before->GetAccessibleName()) : std::string();
+        element = container;
+    }
+    return std::string();
+}
+
 std::string NameOf(const UltraCanvasUIElement& e) {
-    const std::string name = e.GetAccessibleName();
+    std::string name = CaptionOf(e);
+    if (name.empty()) name = e.GetAccessibleName();
     return name.empty() ? e.GetIdentifier() : name;
 }
 
@@ -164,9 +188,11 @@ struct ElementObject : IUltraScriptable {
         for (const auto& e : all) {
             const AccessibleRole role = e->GetAccessibleRole();
             if (roles.empty() ? !IsSpokenOf(*e) : std::find(roles.begin(), roles.end(), role) == roles.end()) continue;
-            const int match = std::max(Matches(name, e->GetAccessibleName()), e->GetIdentifier() == name ? 3 : 0);
+            // Its identifier, its name, the label in front of it - in this order.
+            const std::string own = e->GetAccessibleName(), caption = CaptionOf(*e);
+            const int match = std::max({ e->GetIdentifier() == name ? 5 : 0, 2 * Matches(name, own), 2 * Matches(name, caption) - 1 });
             if (match > bestMatch) { best = e; bestMatch = match; }
-            if (!e->GetAccessibleName().empty()) known.push_back(Spoken(e->GetAccessibleName()));
+            for (const auto& text : { own, caption }) if (!text.empty()) known.push_back(Spoken(text));
         }
         if (best) return Of(best, post);
         const std::string nearest = UltraScriptNearestName(name, known);
@@ -275,7 +301,7 @@ struct ElementObject : IUltraScriptable {
     static const UltraScriptClassOf<ElementObject>& Class() {
         static const auto described = [] {
             UltraScriptClassOf<ElementObject> c("Element", "Something in a window: a button, a text field, a list ...");
-            c.Property("name", Type::String, "What it is called: its text or label.", [](ElementObject& o, Call& call) {
+            c.Property("name", Type::String, "What it is called: its text, or the label in front of it.", [](ElementObject& o, Call& call) {
                 const auto e = o.Get(call);
                 return e ? Value(NameOf(*e)) : Value();
             });
