@@ -323,7 +323,11 @@ instead.
    back in the field to change; Enter keeps the change, Escape gives it up, and the
    bubble says *edited* on both sides. **Copy text** copies its words. A
    picture, a video or a file has **Open** and **Save as** (a copy where you say, fetched first when it
-   is not on this computer yet). **Delete for me** removes a message from
+   is not on this computer yet). A picture also has **Copy picture**, which puts
+   the picture itself on the clipboard to paste into another program, and
+   **Edit in UltraPaint**, which opens a copy of it in UltraPaint - the picture
+   in the chat stays as it came, and what you draw is saved from UltraPaint.
+   **Delete for me** removes a message from
    your side only; **Delete for everyone** removes it from the other side
    too and asks first, since it cannot be taken back. The menu offers what
    the chat's messenger allows for that message. In a ChatCube chat you can
@@ -337,6 +341,7 @@ instead.
    standing on its top right corner, over its edge but not its words (under
    it when there is no room above): Reply, Forward, Edit, Copy, Delete and -
    on a picture, a video, a song or a file - Download, which is *Save as*.
+   On a picture, Copy copies the picture; its words are *Copy text* in the menu.
 
    **Forward** (in the menu and among those icons) chooses messages to send
    on to other chats: a box appears beside every message, the one you asked

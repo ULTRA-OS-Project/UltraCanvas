@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.53 - a picture: Copy (the hover bar's, and Copy picture in its menu) puts the picture on the
+//                   clipboard; Edit in UltraPaint opens a copy of it there
 // Version: 0.3.52 - a new message's chime and notification come in the loop's next turn, after the window was
 //                   drawn with the message in it (before, the chime could ring a second before it showed)
 // Version: 0.3.51 - Report (the chat's menu, a message's menu): to the network's moderators, the reason from the
@@ -204,6 +206,8 @@
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <sstream>
 #include <system_error>
 #include <vector>
@@ -378,6 +382,33 @@ OptimizedPicture OptimizePicture(const std::string& path, const std::string& fol
     }
     out.path = ec ? made : PathToUtf8(kept);
     return out;
+}
+
+// A picture as PNG bytes, for the clipboard (every system takes a PNG
+// there): a PNG as it is, any other picture written as one through `temp`
+// and read back. Empty when it cannot be read. Off the UI thread: a large
+// photograph takes a moment to decode.
+std::vector<uint8_t> PictureAsPng(const std::string& path, const std::string& temp) {
+    namespace fs = std::filesystem;
+    auto read = [](const fs::path& file) {
+        std::vector<uint8_t> bytes;
+        std::ifstream in(file, std::ios::binary);
+        if (in) bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        return bytes;
+    };
+    std::vector<uint8_t> bytes = read(PathFromUtf8(path));
+    static const uint8_t kPngSignature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    if (bytes.size() > 8 && std::equal(kPngSignature, kPngSignature + 8, bytes.begin())) return bytes;
+    auto image = UCImage::Load(path, false);
+    if (!image) return {};
+    std::error_code ec;
+    fs::create_directories(PathFromUtf8(temp).parent_path(), ec);
+    UCImageSave::ImageExportOptions options;
+    options.format = UCImageSaveFormat::PNG;
+    if (!image->Save(temp, options).empty()) return {};
+    bytes = read(PathFromUtf8(temp));
+    fs::remove(PathFromUtf8(temp), ec);
+    return bytes;
 }
 
 // Whether what the clipboard calls text is text: UTF-8 without a NUL. A
@@ -6556,6 +6587,60 @@ void ChatCubeWindow::OpenAttachment(const UltraIMMessage& m) {
     });
 }
 
+std::string ChatCubeWindow::PictureFile(const UltraIMMessage& m) const {
+    if (m.type != UltraIMMessageType::Image || !m.attachment.isDownloaded) return std::string();
+    return m.attachment.localPath;
+}
+
+void ChatCubeWindow::CopyPicture(const UltraIMMessage& m) {
+    const std::string path = PictureFile(m);
+    if (path.empty()) return;
+    const std::string temp = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "copied" / "picture.png");
+    const std::string id = m.clientMessageId;
+    previewQueue_->Post([this, path, temp, id]() {
+        std::vector<uint8_t> png = PictureAsPng(path, temp);
+        OnUI([this, png = std::move(png), id]() {
+            UltraCanvasClipboard* clipboard = GetClipboard();
+            if (png.empty() || !clipboard || !clipboard->SetImage(png, "image/png")) {
+                SetStatus(Tr("The picture could not be put on the clipboard."));
+                return;
+            }
+            SetStatus(Tr("The picture is on the clipboard."));
+            const int row = messages_->RowOfMessage(id);
+            if (row >= 0) messageList_->FlashAction(row, MessageAction::Copy);
+        });
+    });
+}
+
+// UltraPaint edits a copy: the chat's picture stays as it came, and what is
+// drawn is saved from UltraPaint, where the person wants it.
+void ChatCubeWindow::EditPicture(const UltraIMMessage& m) {
+    namespace fs = std::filesystem;
+    const std::string path = PictureFile(m);
+    if (path.empty()) return;
+    std::error_code ec;
+    const fs::path source = PathFromUtf8(path);
+    const fs::path folder = UltraCanvasDataFolder("ChatCube") / "edited-pictures";
+    fs::create_directories(folder, ec);
+    const fs::path named = m.attachment.fileName.empty() ? source.filename() : PathFromUtf8(m.attachment.fileName).filename();
+    fs::path target = folder / named;
+    // A name taken already (an earlier picture, or this one edited before): "photo (2).jpg".
+    for (int n = 2; fs::exists(target, ec) && n < 1000; ++n)
+        target = folder / PathFromUtf8(PathToUtf8(named.stem()) + " (" + std::to_string(n) + ")" + PathToUtf8(named.extension()));
+    ec.clear();
+    fs::copy_file(source, target, fs::copy_options::overwrite_existing, ec);
+    if (ec) {
+        SetStatus(TrF("The picture could not be copied for UltraPaint: {0}", ec.message()));
+        return;
+    }
+    std::string error;
+    if (!UltraCanvasDesktopShell::LaunchProgram("UltraPaint", {PathToUtf8(target)}, &error)) {
+        SetStatus(TrF("UltraPaint could not be started: {0}", error));
+        return;
+    }
+    SetStatus(Tr("Opened in UltraPaint - a copy, so the picture in the chat stays as it is."));
+}
+
 // ============================================================================
 // REPLY AND EDIT
 // ============================================================================
@@ -7520,6 +7605,12 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
         }));
         ++entries;
     }
+    const bool picture = !PictureFile(message).empty();
+    if (picture) {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Copy picture"), MenuIconPath("copy-picture"),
+                                                   [this, message]() { CopyPicture(message); }));
+        ++entries;
+    }
     // A finger's drag scrolls the chat: Select text lets it select words
     // instead - on a phone, and on a tablet's wide layout.
     if ((compact_ || byFinger) && !bubbles_->PaintedWords(messages_.get(), row).empty()) {
@@ -7534,6 +7625,11 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
         messageMenu_->AddItem(MenuItemData::Action(Tr("Save as"), MenuIconPath("save-as"),
                                                    [this, message]() { SaveAttachment(message); }));
         entries += 2;
+    }
+    if (picture) {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Edit in UltraPaint"), MenuIconPath("paint"),
+                                                   [this, message]() { EditPicture(message); }));
+        ++entries;
     }
     // Someone else's message, to the network's moderators.
     UltraIMProviderInfo info;
@@ -8004,7 +8100,7 @@ bool ChatCubeWindow::MessageActionAllowed(int row, MessageAction action) const {
         case MessageAction::React:  return CanReact(message);
         case MessageAction::Reply:  return CanReply(message);
         case MessageAction::Edit:   return CanEdit(message);
-        case MessageAction::Copy:   return !message.text.empty();
+        case MessageAction::Copy:   return !message.text.empty() || !PictureFile(message).empty();
         case MessageAction::Forward: return CanForward(message);
         case MessageAction::Download: {
             // Here already, or on the network to fetch it from.
@@ -8057,6 +8153,11 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
             // Part of the words selected: that part.
             if (selectedTextId_ == message.clientMessageId && !SelectedMessageText().empty()) {
                 if (CopyMessageSelection()) messageList_->FlashAction(row, MessageAction::Copy);
+                return;
+            }
+            // A picture: the picture (its words are Copy text, in its menu).
+            if (!PictureFile(message).empty()) {
+                CopyPicture(message);
                 return;
             }
             if (SetClipboardText(message.text)) {

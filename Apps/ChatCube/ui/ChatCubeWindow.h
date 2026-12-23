@@ -129,6 +129,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.52 - PictureFile, CopyPicture, EditPicture: a message's picture copied, or edited in UltraPaint
 // Version: 0.3.51 - AlertNewMessage: called once the message is drawn
 // Version: 0.3.50 - Report: a chat or a message reported to the network's moderators, in the network's steps
 //                   (reportMenu_ for the reason it asks for)
@@ -837,6 +838,11 @@ private:
     // desktop and the taskbar button (Settings > Messages > New messages).
     // OnEvent calls it in the loop's next turn, once the message is drawn.
     void AlertNewMessage(const UltraIMEvent& e);
+    // A message's picture on this computer ("" none: not a picture, or not
+    // here yet); onto the clipboard as a PNG; a copy of it opened in UltraPaint.
+    std::string PictureFile(const UltraIMMessage& m) const;
+    void CopyPicture(const UltraIMMessage& m);
+    void EditPicture(const UltraIMMessage& m);
     // The new messages of every chat counted: on the taskbar button (the
     // Dock's icon) and at the head of the title, "(3) ChatCube 0.1.44".
     void UpdateUnreadSignals();
