@@ -170,6 +170,8 @@ struct Loop : IUltraScriptTransport {
         for (const auto& name : names) prepared += name + ";";
         done(names.front() == "Nobody" ? "Nobody is not running" : "");
     }
+    std::vector<UltraScriptPermission> Permissions() const override { return {}; }
+    bool Revoke(const UltraScriptPermission&) override { return false; }
 };
 
 struct Tester {

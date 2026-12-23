@@ -21,6 +21,7 @@
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
+#include "ArtCreatorScript.h"
 #include "ArtCreatorScriptRecorder.h"
 #include "ArtCreatorSettings.h"
 #include "UltraCanvasCommandConfigWidget.h"
@@ -456,6 +457,8 @@ void ArtCreatorWindow::RegisterCommands() {
     action("script.record", Tr("Script"), Tr("Record Script"), "", "", [this]() { StartRecording(); }, [this]() { return !IsRecording(); });
     action("script.stop-recording", Tr("Script"), Tr("Stop Recording"), "", "", [this]() { CmdStopRecording(); }, [this]() { return IsRecording(); });
 
+    action("script.permissions", Tr("Script"), Tr("Script Permissions..."), "", "", [this]() { CmdScriptPermissions(); }, []() { return UltraScriptApplications::CanReach(); });
+
     // ----- Help -----
     // UltraFeedback's form, with this application and its version filled in.
     action("help.report-problem", Tr("Help"), Tr("Report a problem"), "", "", [this]() {
@@ -534,7 +537,7 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
                        Item("view.icon-size"), Sep(),
                        Item("heading.look"), Item("view.look-desktop"), Item("view.look-light"), Item("view.look-dark"), Sep(),
                        Item("view.toolbars"), Item("view.customise") }),
-        Submenu("Script", { Item("script.editor"), Item("script.run-file"), Sep(), Item("script.record"), Item("script.stop-recording") }),
+        Submenu("Script", { Item("script.editor"), Item("script.run-file"), Sep(), Item("script.record"), Item("script.stop-recording"), Sep(), Item("script.permissions") }),
         Submenu("Help", { Item("help.report-problem"), Sep(), Item("help.about") }),
     };
     return set;

@@ -117,7 +117,7 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
     };
     std::unique_ptr<Visit> visit;
     int sessions = 0;
-    std::set<std::string> allowedNow;                        // instances; also where nothing keeps the answer
+    std::set<std::string> allowedNow;                        // instances, where nothing keeps the answer
     std::set<std::string> beingAsked;
 
     // ----- preparing -----
@@ -239,9 +239,12 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
             self->beingAsked.erase(caller);
             if (self->stopped) return;
             if (allowed) {
-                self->allowedNow.insert(caller);
-                if (const UltraMsgResult kept = UltraMsg_GrantPermission(self->endpoint, caller); !kept)
+                // Kept by the broker, or - where that keeps nothing - here,
+                // until one of the two ends.
+                if (const UltraMsgResult kept = UltraMsg_GrantPermission(self->endpoint, caller); !kept) {
+                    self->allowedNow.insert(caller);
                     debugOutput << self->options.name << ": the permission for " << request.envelope.from.appId << " is not kept (" << kept.message << ")" << std::endl;
+                }
             }
             JSONValue result = JSONValue::MakeObject();
             result.Set("allowed", allowed);
@@ -510,9 +513,12 @@ std::shared_ptr<IUltraScriptConnection> UltraCanvasScriptBridge::Connect(const s
     const std::string target = state->Find(name);
     if (target.empty()) { error = name + " is not running"; return nullptr; }
     JSONValue begun;
+    std::string code;
     const bool before = state->asking.exchange(true);
-    const bool done = state->Request(target, name, "begin", JSONValue::MakeObject(), kBeginTimeoutMs, begun, error);
+    const bool done = state->Request(target, name, "begin", JSONValue::MakeObject(), kBeginTimeoutMs, begun, error, &code);
     state->asking = before;
+    // Prepare() asks for what NamedIn() finds, and a name put together finds none.
+    if (code == "NotAllowed") error += ". It asks for that before the script when the name is written out: application(\"" + name + "\")";
     return done ? std::make_shared<Connection>(state, target, name, std::move(begun)) : nullptr;
 }
 
@@ -533,6 +539,31 @@ void UltraCanvasScriptBridge::Prepare(const std::vector<std::string>& names, Pro
     });
 }
 
+std::vector<UltraScriptPermission> UltraCanvasScriptBridge::Permissions() const {
+    std::vector<UltraMsgPermission> kept;
+    std::vector<UltraMsgEndpointInfo> running;
+    UltraMsg_ListPermissions(state->endpoint, kept);
+    UltraMsg_ListEndpoints(state->endpoint, running);
+    std::vector<UltraScriptPermission> all;
+    for (const auto& k : kept) {
+        UltraScriptPermission p;
+        p.caller = k.caller;
+        p.target = k.target;
+        p.from = k.callerName.empty() ? k.caller : k.callerName;
+        p.fromProgram = k.callerProgram;
+        // The target has no name in the list. A running one tells it; else
+        // its id does: "org.ultraos.ultrapaint".
+        p.to = k.target.substr(k.target.find_last_of('.') + 1);
+        for (const auto& e : running) if (e.appId == k.target + kInstance && !e.displayName.empty()) p.to = e.displayName;
+        all.push_back(std::move(p));
+    }
+    return all;
+}
+
+bool UltraCanvasScriptBridge::Revoke(const UltraScriptPermission& permission) {
+    return static_cast<bool>(UltraMsg_RevokePermission(state->endpoint, permission.caller, permission.target));
+}
+
 } // namespace UltraCanvas
 
 #else
@@ -548,6 +579,8 @@ bool UltraCanvasScriptBridge::IsThisApplication(const std::string&) const { retu
 std::string UltraCanvasScriptBridge::Find(const std::string&) const { return std::string(); }
 std::shared_ptr<IUltraScriptConnection> UltraCanvasScriptBridge::Connect(const std::string&, std::string&) { return nullptr; }
 void UltraCanvasScriptBridge::Prepare(const std::vector<std::string>&, Progress, Done done) { done(std::string()); }
+std::vector<UltraScriptPermission> UltraCanvasScriptBridge::Permissions() const { return {}; }
+bool UltraCanvasScriptBridge::Revoke(const UltraScriptPermission&) { return false; }
 
 } // namespace UltraCanvas
 

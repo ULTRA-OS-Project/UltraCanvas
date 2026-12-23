@@ -154,6 +154,11 @@ public:
     // undo step; one that fails changes nothing. `log` gets each line it
     // writes with log().
     UltraScriptResult RunScript(const std::string& script, const std::function<void(const std::string&)>& log = {});
+    // The same once the other applications the script names are running and
+    // have allowed it. `progress` says what is waited for; `done` is called
+    // with the result - at once for a script that names none.
+    void RunScriptWhenReady(const std::string& script, const std::function<void(const std::string&)>& log,
+                            const std::function<void(const std::string&)>& progress, const std::function<void(const UltraScriptResult&)>& done);
 
     // Records what is done to the drawing shown, from now on, as an
     // UltraScript (ArtCreatorScriptRecorder.h); StopRecording hands it over,
@@ -393,6 +398,7 @@ private:
     // Script > Script Editor and Run Script (ArtCreatorScript.cpp).
     void CmdScriptEditor();
     void CmdRunScriptFile();
+    void CmdScriptPermissions();
     void CmdStopRecording();
     void ShowRecorded(const std::string& script);
     void UpdateRecordingStatus();

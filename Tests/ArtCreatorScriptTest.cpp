@@ -114,6 +114,103 @@ std::shared_ptr<ArtCreatorScriptWindow> ScriptWindow(UltraCanvasApplication& app
     return nullptr;
 }
 
+// What a script of another application does here: the names it finds are those
+// of UltraScriptApplications::Visitor, asked for as the message bus would.
+struct FromOutside : IUltraScriptTransport {
+    struct Connection : IUltraScriptConnection {
+        UltraScriptVisit visit;
+        std::shared_ptr<UltraScriptProgramObject> program = std::make_shared<UltraScriptProgramObject>("ArtCreator");
+        std::unique_ptr<UltraScriptExporter> exporter;
+        JSONValue root;
+        bool begun = false;
+        Connection() {
+            visit.from = "Tester";
+            visit.names = std::make_shared<UltraScriptEnvironment>();
+            UltraScriptApplications::Visitor()(visit);
+            program->AddNames(*visit.names);
+            exporter = std::make_unique<UltraScriptExporter>(program);
+            exporter->onUse = [this](const IUltraScriptable& object, const std::string& member) {
+                if (begun || (&object == program.get() && !program->IsOfTheApplication(member))) return std::string();
+                const std::string refusal = visit.begin();
+                begun = refusal.empty();
+                return refusal;
+            };
+            root = exporter->Root();
+        }
+        const JSONValue& Root() const override { return root; }
+        bool Ask(const std::string& verb, const JSONValue& arguments, JSONValue& reply, std::string& error) override {
+            return exporter->Answer(verb, arguments, reply, error);
+        }
+        bool End(bool keep, std::string&) override { if (begun) visit.end(keep); return true; }
+    };
+    bool IsThisApplication(const std::string&) const override { return false; }
+    std::string Find(const std::string& name) const override { return name == "ArtCreator" ? name : std::string(); }
+    std::shared_ptr<IUltraScriptConnection> Connect(const std::string&, std::string&) override { return std::make_shared<Connection>(); }
+    void Prepare(const std::vector<std::string>&, Progress, Done done) override { done(std::string()); }
+    std::vector<UltraScriptPermission> Permissions() const override { return allowed; }
+    bool Revoke(const UltraScriptPermission& p) override {
+        return std::erase_if(allowed, [&](const auto& a) { return a.caller == p.caller && a.target == p.target; }) > 0;
+    }
+    std::vector<UltraScriptPermission> allowed;
+};
+
+UltraScriptResult RunOutside(const std::string& script, UltraScriptSyntax syntax = UltraScriptSyntax::Modern) {
+    UltraScriptEnvironment names;
+    UltraScriptApplications others("Tester");
+    others.AddTo(names);
+    UltraScriptResult result = UltraScriptExecutor(names).Execute(script, syntax);
+    others.End(result);
+    return result;
+}
+
+void TestFromOutside(Bench& b) {
+    std::cerr << "\n-- from another application --" << std::endl;
+    const auto outside = std::make_shared<FromOutside>();
+    UltraScriptApplications::SetTransport(outside);
+    ArtCreatorScriptHost::ServeOthers();
+    b.Is("app.run(\"page.new\"); document.shapes.length", "0");
+    const auto is = [](const std::string& script, const std::string& wanted, UltraScriptSyntax syntax = UltraScriptSyntax::Modern) {
+        const UltraScriptResult r = RunOutside(script, syntax);
+        Check(r.success && r.valueText == wanted, script + " -> " + wanted + (r.success ? r.valueText == wanted ? "" : " (it gave " + r.valueText + ")" : " (" + r.ErrorText() + ")"));
+    };
+    is("const art = application(\"ArtCreator\"); const d = art.document; const c = d.circle(100, 100, 20); c.fill = \"red\"; c.name = \"sun\"; for (let i = 0; i < 3; i++) d.rectangle(art.mm(i), 0, 5, 5); d.shapes.length + \" \" + d.shape(\"sun\").fill", "4 #FF0000");
+    b.Is("document.shape(\"sun\").width", "40");
+    Check(b.LabelOf("edit.undo") == "Undo Run Script" && b.Click("edit.undo"), "one undo step");
+    b.Is("document.shapes.length", "0");
+    Check(b.Click("edit.redo"), "and Redo");
+    {
+        const UltraScriptResult r = RunOutside("const d = application(\"ArtCreator\").document; d.shape(\"sun\").x = 300; d.circle(1, 1, 1); d.shape(\"moon\")");
+        Check(!r.success && r.errorMessage.find("There is no shape called moon") != std::string::npos, "it can fail: " + r.ErrorText());
+    }
+    b.Is("round(document.shape(\"sun\").x) + \" \" + document.shapes.length", "80 4");
+    is("application(\"ArtCreator\").run(\"edit.select-all\"); application(\"ArtCreator\").document.selection.length", "4");
+    is("tell application \"ArtCreator\"\n  set fill of shape \"sun\" of document to \"blue\"\n  fill of shape \"sun\" of document\nend tell", "#0000FF", UltraScriptSyntax::Natural);
+    is("tell application \"ArtCreator\"\n  tell document\n    make circle at 50, 50, 5\n    number of shapes\n  end tell\nend tell", "5", UltraScriptSyntax::Classic);
+    {
+        const UltraScriptResult r = RunOutside("application(\"ArtCreator\").run(\"file.open\")");
+        Check(!r.success && r.errorMessage.find("no access to files") != std::string::npos, "with the limits of a script of its own: " + r.ErrorText());
+    }
+    // A script here that names itself.
+    b.Is("application(\"ArtCreator\").document.shapes.length", "5");
+    b.Fails("application(\"Attic\")", "Attic is not running");
+
+    // Script > Script Permissions.
+    outside->allowed = { { "ArtCreator", "/opt/ArtCreator", "UltraPaint", "a", "p" }, { "UltraPaint", "", "ArtCreator", "p", "a" } };
+    Check(b.Click("script.permissions"), "Script > Script Permissions");
+    std::shared_ptr<ArtCreatorScriptPermissionsWindow> list;
+    for (const auto& w : b.app.GetWindows()) if (auto p = std::dynamic_pointer_cast<ArtCreatorScriptPermissionsWindow>(w)) list = p;
+    Check(list && list->FindChildById("asp-text-2") && !list->FindChildById("asp-text-3"), "lists them");
+    if (list) {
+        if (auto* remove = dynamic_cast<UltraCanvasButton*>(list->FindChildById("asp-remove-1"))) remove->DoAccessibleAction();
+        for (int i = 0; i < 5; ++i) b.app.RunOnce();
+        Check(outside->allowed.size() == 1 && outside->allowed[0].from == "UltraPaint" && !list->FindChildById("asp-text-2"), "and takes one back");
+        list->Close();
+    }
+    UltraScriptApplications::SetTransport(nullptr);
+    UltraScriptApplications::SetVisitor(nullptr);
+    for (int i = 0; i < 5; ++i) b.app.RunOnce();
+}
+
 } // namespace
 
 int main() {
@@ -245,6 +342,8 @@ int main() {
     b.Is("document.pageNumber = 1; const before = document.pageCount; app.run(\"page.new\"); document.circle(100, 100, 50); [document.pageCount - before, document.pageNumber, document.shapes.length].join(\" \")", "1 2 1");
     b.Fails("const s = document.shapes[0]; document.pageNumber = 1; document.selection = [s]", "on another page");
     b.Is("document.pageNumber", "2");
+
+    TestFromOutside(b);
 
     std::cerr << "\n-- the script window --" << std::endl;
     Check(b.Click("script.editor"), "Script > Script Editor");
