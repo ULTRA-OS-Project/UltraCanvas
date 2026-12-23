@@ -11,6 +11,10 @@
 #include <cmath>
 #include <map>
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 namespace UltraCanvas {
 
 namespace {
@@ -20,12 +24,13 @@ using Kind = UltraScriptNodeKind;
 using Type = UltraScriptType;
 using Value = UltraScriptValue;
 
-// What the script's own calls may take of the program's stack. Windows gives
-// the main thread 1 MB, and the application's commands need the rest.
-#if defined(_WIN32)
-constexpr size_t kStackForScript = 500u * 1024u;
-#else
+// What the script's own calls may take of the program's stack. Only a desktop's
+// main thread has 8 MB of it (Linux, macOS); Windows, Android's application
+// thread and iOS give 1 MB, and a page's engine keeps about as much for itself.
+#if (defined(__linux__) && !defined(__ANDROID__)) || (defined(__APPLE__) && !TARGET_OS_IPHONE)
 constexpr size_t kStackForScript = 2u * 1024u * 1024u;
+#else
+constexpr size_t kStackForScript = 500u * 1024u;
 #endif
 
 uintptr_t StackPosition() {
