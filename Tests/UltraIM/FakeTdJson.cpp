@@ -52,6 +52,8 @@
 // last (as without Premium), is_chosen on its own, and refused as TDLib
 // refuses them - the paid star, and an emoji that is neither on the message
 // nor among those getMessageAvailableReactions lists.
+// Version: 0.1.13 - bans: banChatMember (the creator's; a supergroup keeps the banned), getSupergroupMembers
+//                   with supergroupMembersFilterBanned, setChatMemberStatus left unbanning
 // Version: 0.1.12 - addMessageReaction, removeMessageReaction, getMessageAvailableReactions, getMessage
 // Version: 0.1.11 - reactions: fakeSetReactions, interaction_info and updateMessageInteractionInfo
 // Version: 0.1.10 - a media message's file and details read where TDLib 1.8.65 and later read them, inside
@@ -74,7 +76,7 @@
 // Version: 0.1.2 - the code to the app first, by SMS on resendAuthenticationCode (as Telegram does)
 // Version: 0.1.1 - a phone number whose code never comes
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasJSON.h"
@@ -159,6 +161,7 @@ struct ChatRec {
     bool        super = false;  // a supergroup (its chat id -100..., getSupergroupMembers), not a basic group
     std::string title;
     std::vector<int64_t> members;
+    std::vector<int64_t> banned;            // a supergroup's (banChatMember): kept out until unbanned
     std::vector<Message> messages;          // oldest first
     std::map<int64_t, int64_t> lastRead;    // member -> read up to
 };
@@ -1088,17 +1091,26 @@ void Handle(Client& c, const JSONValue& r) {
         const ChatRec& chat = it->second;
         const int64_t offset = std::max<int64_t>(0, r["offset"].GetInteger(0));
         const int64_t limit = std::min<int64_t>(200, std::max<int64_t>(1, r["limit"].GetInteger(200)));
+        // The banned instead, for an administrator (the creator here).
+        const std::string filter = r["filter"]["@type"].GetString();
+        const bool banned = filter == "supergroupMembersFilterBanned";
+        if (banned && c.user != chat.creator) return fail(400, "CHAT_ADMIN_REQUIRED");
+        if (!banned && filter != "supergroupMembersFilterRecent") return fail(400, "Not supported by the fake");
+        const std::vector<int64_t>& listed = banned ? chat.banned : chat.members;
         JSONValue answer = Obj("chatMembers");
-        answer.Set("total_count", JSONValue(static_cast<int64_t>(chat.members.size())));
+        answer.Set("total_count", JSONValue(static_cast<int64_t>(listed.size())));
         JSONValue page = JSONValue::MakeArray();
-        for (int64_t i = offset; i < static_cast<int64_t>(chat.members.size()) && i < offset + limit; ++i) {
-            const int64_t m = chat.members[static_cast<size_t>(i)];
+        for (int64_t i = offset; i < static_cast<int64_t>(listed.size()) && i < offset + limit; ++i) {
+            const int64_t m = listed[static_cast<size_t>(i)];
             KnowUser(c, m);
             JSONValue member = Obj("chatMember");
             JSONValue sender = Obj("messageSenderUser");
             sender.Set("user_id", JSONValue(m));
             member.Set("member_id", sender);
-            member.Set("status", Obj(m == chat.creator ? "chatMemberStatusCreator" : "chatMemberStatusMember"));
+            JSONValue status = Obj(banned ? "chatMemberStatusBanned"
+                                          : m == chat.creator ? "chatMemberStatusCreator" : "chatMemberStatusMember");
+            if (banned) status.Set("banned_until_date", JSONValue(static_cast<int64_t>(0)));
+            member.Set("status", status);
             page.Append(member);
         }
         answer.Set("members", page);
@@ -1141,12 +1153,39 @@ void Handle(Client& c, const JSONValue& r) {
         GroupInfoChanged(*chat);
         return;
     }
+    if (type == "banChatMember") {
+        // Out, and (in a supergroup) kept out until unbanned; the creator's.
+        ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
+        if (!chat || !chat->groupId) return fail(400, "Chat not found");
+        if (r["member_id"]["@type"].GetString() != "messageSenderUser") return fail(400, "Not supported by the fake");
+        const int64_t member = r["member_id"]["user_id"].GetInteger(0);
+        if (c.user != chat->creator) return fail(400, "CHAT_ADMIN_REQUIRED");
+        if (member == c.user) return fail(400, "USER_ADMIN_INVALID");
+        if (!S().accounts.count(member)) return fail(400, "USER_ID_INVALID");
+        if (chat->super && std::find(chat->banned.begin(), chat->banned.end(), member) == chat->banned.end())
+            chat->banned.push_back(member);
+        auto at = std::find(chat->members.begin(), chat->members.end(), member);
+        const bool wasIn = at != chat->members.end();
+        if (wasIn) chat->members.erase(at);
+        ok();
+        if (wasIn) {
+            OffTheList(*chat, member);
+            GroupInfoChanged(*chat);
+        }
+        return;
+    }
     if (type == "setChatMemberStatus") {
         ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
         if (!chat || !chat->groupId) return fail(400, "Chat not found");
         if (r["status"]["@type"].GetString() != "chatMemberStatusLeft") return fail(400, "Not supported by the fake");
         const int64_t member = r["member_id"]["user_id"].GetInteger(0);
         if (member != c.user && c.user != chat->creator) return fail(400, "CHAT_ADMIN_REQUIRED");
+        // A banned one set to left is unbanned: off the list, free to come back.
+        auto ban = std::find(chat->banned.begin(), chat->banned.end(), member);
+        if (ban != chat->banned.end()) {
+            chat->banned.erase(ban);
+            if (std::find(chat->members.begin(), chat->members.end(), member) == chat->members.end()) return ok();
+        }
         auto at = std::find(chat->members.begin(), chat->members.end(), member);
         if (at == chat->members.end()) return fail(400, "USER_NOT_PARTICIPANT");
         chat->members.erase(at);

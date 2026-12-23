@@ -1,5 +1,6 @@
 // Plugins/UltraIM/telegram/TelegramRequests.cpp
 // Telegram provider - the TDLib requests it sends
+// Version: 0.1.13 - BanChatMember, UnbanChatMember, GetBannedSupergroupMembers
 // Version: 0.1.12 - AddReaction, RemoveReaction, GetAvailableReactions, ReadMessage
 // Version: 0.1.11 - the media messages in the layout of the TDLib in use (MediaContent): TDLib 1.8.65 and
 //                   later read the file inside inputPhoto / inputVideo / inputDocument / inputVoiceNote,
@@ -15,7 +16,7 @@
 // Version: 0.1.2 - RequestQrCode
 // Version: 0.1.1 - ResendCode
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "TelegramRequests.h"
@@ -436,6 +437,33 @@ TdObject GetSupergroupMembers(int64_t supergroupId, int32_t offset, int32_t limi
     TdObject o = Make("getSupergroupMembers");
     o.Set("supergroup_id", TdObject(supergroupId));
     o.Set("filter", Make("supergroupMembersFilterRecent"));
+    o.Set("offset", TdObject(static_cast<int64_t>(offset)));
+    o.Set("limit", TdObject(static_cast<int64_t>(limit)));
+    return o;
+}
+
+TdObject BanChatMember(int64_t chatId, int64_t userId) {
+    TdObject o = Make("banChatMember");
+    o.Set("chat_id", TdObject(chatId));
+    TdObject member = Make("messageSenderUser");
+    member.Set("user_id", TdObject(userId));
+    o.Set("member_id", member);
+    o.Set("banned_until_date", TdObject(static_cast<int64_t>(0)));    // for good
+    o.Set("revoke_messages", TdObject(false));                        // what they wrote stays
+    return o;
+}
+
+TdObject UnbanChatMember(int64_t chatId, int64_t userId) {
+    // Left: off the list of the banned, free to come back (not put back in).
+    return RemoveChatMember(chatId, userId);
+}
+
+TdObject GetBannedSupergroupMembers(int64_t supergroupId, int32_t offset, int32_t limit) {
+    TdObject o = Make("getSupergroupMembers");
+    o.Set("supergroup_id", TdObject(supergroupId));
+    TdObject filter = Make("supergroupMembersFilterBanned");
+    filter.Set("query", TdObject(std::string()));
+    o.Set("filter", filter);
     o.Set("offset", TdObject(static_cast<int64_t>(offset)));
     o.Set("limit", TdObject(static_cast<int64_t>(limit)));
     return o;

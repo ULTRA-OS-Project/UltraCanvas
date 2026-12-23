@@ -1,5 +1,8 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.15 - a group's bans: BlockGroupMember (banChatMember for good, what they wrote kept),
+//                   UnblockGroupMember (the status set to left), FetchBlockedMembers (a supergroup's banned,
+//                   supergroupMembersFilterBanned; none for a basic group, where a ban is a removal)
 // Version: 0.2.14 - when someone was last online: was_online of userStatusOffline (Telegram gives no time for
 //                   one who hides it, only "recently" and the like)
 // Version: 0.2.13 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
@@ -49,7 +52,7 @@
 // Version: 0.1.1 - TDLib's connection state reported while signing in; a step TDLib does not
 //                  answer times out instead of hanging; TDLib's own log in the data folder
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "TelegramProvider.h"
@@ -2637,6 +2640,76 @@ void TelegramProvider::RemoveGroupMember(const std::string& conversationId, cons
             FlushDownloads();
         }
         onResult(r);
+    });
+}
+
+void TelegramProvider::BlockGroupMember(const std::string& conversationId, const std::string& memberId,
+                                        UltraIMResultCallback onResult) {
+    int64_t chatId = 0;
+    const UltraIMResult target = Connected(chatId, conversationId);
+    if (!target) return onResult(target);
+    const int64_t userId = ToId(Trim(memberId));
+    if (userId <= 0) return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Not a Telegram user id"));
+    if (userId == myId_)
+        return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "You cannot ban yourself"));
+    Client()->Send(Request::BanChatMember(chatId, userId), [this, chatId, onResult](const TdObject& answer) {
+        const UltraIMResult r = ResultOf(answer);
+        if (r) {
+            // The members, as they are now.
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                auto it = chats_.find(chatId);
+                if (it != chats_.end() && it->second.kind == ChatKind::Supergroup && it->second.supergroupId)
+                    supergroupQueue_.push_back(it->second.supergroupId);
+            }
+            FlushDownloads();
+        }
+        onResult(r);
+    });
+}
+
+void TelegramProvider::UnblockGroupMember(const std::string& conversationId, const std::string& memberId,
+                                          UltraIMResultCallback onResult) {
+    int64_t chatId = 0;
+    const UltraIMResult target = Connected(chatId, conversationId);
+    if (!target) return onResult(target);
+    const int64_t userId = ToId(Trim(memberId));
+    if (userId <= 0) return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Not a Telegram user id"));
+    Client()->Send(Request::UnbanChatMember(chatId, userId),
+                   [onResult](const TdObject& answer) { onResult(ResultOf(answer)); });
+}
+
+void TelegramProvider::FetchBlockedMembers(const std::string& conversationId, UltraIMContactsCallback onResult) {
+    int64_t chatId = 0;
+    const UltraIMResult target = Connected(chatId, conversationId);
+    if (!target) return onResult(target, {});
+    int64_t supergroupId = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto it = chats_.find(chatId);
+        if (it != chats_.end() && it->second.kind == ChatKind::Supergroup) supergroupId = it->second.supergroupId;
+    }
+    // A basic group keeps no list: a ban there takes the member out, no more.
+    if (!supergroupId) return onResult(UltraIMResult::Ok(), {});
+    Client()->Send(Request::GetBannedSupergroupMembers(supergroupId, 0, kSupergroupMembersPage),
+                   [this, onResult](const TdObject& members) {
+        const UltraIMResult r = ResultOf(members);
+        if (!r) return onResult(r, {});
+        std::vector<UltraIMContact> list;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (const auto& member : members["members"].GetElements()) {
+                const TdObject& sender = member["member_id"];
+                if (TdType(sender) != "messageSenderUser") continue;    // a chat banned from writing: not a person
+                const int64_t user = TdInt(sender["user_id"]);
+                UltraIMContact person;
+                person.contactId = std::to_string(user);
+                person.displayName = NameOf(user);
+                person.avatarPath = AvatarOf(user);
+                list.push_back(person);
+            }
+        }
+        onResult(UltraIMResult::Ok(), list);
     });
 }
 

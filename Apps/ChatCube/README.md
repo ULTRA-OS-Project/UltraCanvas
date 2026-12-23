@@ -461,7 +461,9 @@ instead.
    **Remove** and **Block** - the members in a list that scrolls, with a
    search over it that finds them by name. Someone removed may come back (*Join*, or a
    member adds them); someone blocked is taken out and kept out until the
-   owner unblocks them in the editor's *Blocked* list. In a private group
+   owner unblocks them in the editor's *Blocked* list. *Block* is offered
+   for ChatCube groups and for Telegram groups, where it is Telegram's ban
+   (the *Blocked* list there is a supergroup's banned members). In a private group
    any member changes the name and description; in a public one, the owner. What the chat's network
    cannot do is not offered, and what it refuses the account (in most
    Telegram groups only administrators rename or take people out) says so

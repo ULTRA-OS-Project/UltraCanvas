@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.50 - a group's Block (the member menu, the group editor) on Telegram too, where it is a ban
+//                   (BlocksMembers)
 // Version: 0.3.49 - the account window opens over the main window, centred on it and on its monitor
 //                   (its parent), not at a place worked out by hand
 // Version: 0.3.48 - a click on the picture or the name over the chat shows who it is with
@@ -3195,8 +3197,8 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
                 actions.push_back(MenuItemData::Action(Tr("Remove from group"), MenuIconPath("danger/person-remove"),
                                                        [this, id, member]() { RemoveMember(id, member); }));
             }
-            // Blocking is ChatCube's, and the owner's.
-            if (!self && provider == providerId_ && !c.ownerId.empty() && c.ownerId == me) {
+            // Blocking: the owner's, where the network keeps members out.
+            if (!self && BlocksMembers(provider) && !c.ownerId.empty() && c.ownerId == me) {
                 actions.push_back(MenuItemData::Action(Tr("Block"), MenuIconPath("danger/block"),
                                                        [this, id, member]() { BlockMember(id, member); }));
             }
@@ -3434,7 +3436,8 @@ void ChatCubeWindow::OpenGroupEditor(const std::string& conversationId) {
     if (group.providerId.empty()) group.providerId = providerId_;
     UltraIMProviderInfo info;
     UltraIM_GetProviderInfo(group.providerId, info);
-    groupWindow_->Show(window_.get(), group, info.localUserId, group.providerId == providerId_);
+    groupWindow_->Show(window_.get(), group, info.localUserId, group.providerId == providerId_,
+                       BlocksMembers(group.providerId));
 }
 
 void ChatCubeWindow::OpenConversationInfo() {
@@ -3445,6 +3448,11 @@ void ChatCubeWindow::OpenConversationInfo() {
         return;
     }
     userWindow_->Show(window_.get(), *c, c->providerId.empty() || c->providerId == providerId_);
+}
+
+bool ChatCubeWindow::BlocksMembers(const std::string& provider) const {
+    // ChatCube's own blocks, and Telegram's bans.
+    return provider == providerId_ || provider == telegramProviderId_;
 }
 
 void ChatCubeWindow::BlockMember(const std::string& conversationId, const std::string& memberId) {

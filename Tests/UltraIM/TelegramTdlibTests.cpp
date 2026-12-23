@@ -11,6 +11,8 @@
 // a wrongly shaped addProxy parses and adds nothing: a proxy told before the
 // parameters is the one in use after them, and can be listed, replaced,
 // turned off and removed.
+// Version: 0.1.11 - banChatMember, unbanning (setChatMemberStatus left), getSupergroupMembers with
+//                   supergroupMembersFilterBanned
 // Version: 0.1.10 - addMessageReaction, removeMessageReaction (the reaction where TDLib reads it),
 //                   getMessageAvailableReactions, getMessage
 // Version: 0.1.9 - every file of a media request is where TDLib reads it (a file of a kind TDLib does not
@@ -27,7 +29,7 @@
 // Version: 0.1.2 - requestQrCodeAuthentication
 // Version: 0.1.1 - the fetched libtdjson by default
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -304,6 +306,9 @@ void TestRequests() {
         {"deleteChatHistory", Request::DeleteChatHistory(777000)},
         {"getBasicGroupFullInfo", Request::GetBasicGroupFullInfo(4000)},
         {"getSupergroupMembers", Request::GetSupergroupMembers(4000, 0, 200)},
+        {"banChatMember", Request::BanChatMember(-4000, 777000)},
+        {"setChatMemberStatus left (unban)", Request::UnbanChatMember(-1004000, 777000)},
+        {"getSupergroupMembers banned", Request::GetBannedSupergroupMembers(4000, 0, 200)},
         {"checkAuthenticationCode", Request::CheckCode("12345")},
         {"resendAuthenticationCode", Request::ResendCode()},
         {"checkAuthenticationPassword", Request::CheckPassword("x")},

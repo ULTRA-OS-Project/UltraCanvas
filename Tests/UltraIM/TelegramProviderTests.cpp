@@ -15,6 +15,8 @@
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
 // Which libtdjson is loaded: the one ULTRAIM_TDJSON_PATH names, and no other.
+// Version: 0.1.17 - bans: Carol may not ban; Alice bans a member of the supergroup (out of it, on the
+//                   list of the banned), unbans them (off it); a basic group lists none
 // Version: 0.1.16 - when Bob was last online, on the presence, the chat and the contact
 // Version: 0.1.15 - the library ULTRAIM_TDJSON_PATH names wins over the bundled one, and is not replaced by it
 // Version: 0.1.14 - reacting: an emoji given, seen by both and marked as one's own, another in its place,
@@ -38,7 +40,7 @@
 // Version: 0.1.2 - the code asked for another way
 // Version: 0.1.1 - the step timeout
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -57,6 +59,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -986,6 +989,46 @@ void TestTelegram() {
                    std::find(e.conversation.memberIds.begin(), e.conversation.memberIds.end(), b) ==
                        e.conversation.memberIds.end();
         }));
+
+        // Bans: Carol (no administrator) may not; Alice bans the first of
+        // the crowd - out of the room, and on the list of the banned by
+        // name - and unbans them: off the list, not back in.
+        const std::string banned = std::to_string(crowd[2]);
+        UltraIMResult refused = Await([&](UltraIMResultCallback cb) { carol->BlockGroupMember(sg, banned, cb); });
+        CHECK(!refused && refused.code == UltraIMResultCode::PermissionDenied);
+        std::vector<UltraIMContact> list;
+        UltraIMResult listed;
+        const auto fetchBanned = [&](TelegramProvider* who, const std::string& id) {
+            std::promise<std::pair<UltraIMResult, std::vector<UltraIMContact>>> p;
+            auto f = p.get_future();
+            who->FetchBlockedMembers(id, [&p](const UltraIMResult& r, const std::vector<UltraIMContact>& l) {
+                p.set_value({r, l});
+            });
+            CHECK(f.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+            auto answer = f.get();
+            listed = answer.first;
+            list = answer.second;
+        };
+        fetchBanned(carol.get(), sg);
+        CHECK(!listed && listed.code == UltraIMResultCode::PermissionDenied);
+        CHECK(Await([&](UltraIMResultCallback cb) { alice->BlockGroupMember(sg, banned, cb); }).success);
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::ConversationUpdate && e.conversationId == sg &&
+                   e.conversation.memberCount == 206 &&
+                   std::find(e.conversation.memberIds.begin(), e.conversation.memberIds.end(), banned) ==
+                       e.conversation.memberIds.end();
+        }));
+        fetchBanned(alice.get(), sg);
+        CHECK(listed.success && list.size() == 1);
+        CHECK(!list.empty() && list[0].contactId == banned && list[0].displayName == "Member0");
+        UltraIMResult self = Await([&](UltraIMResultCallback cb) { alice->BlockGroupMember(sg, a, cb); });
+        CHECK(!self && self.code == UltraIMResultCode::InvalidArgument);
+        CHECK(Await([&](UltraIMResultCallback cb) { alice->UnblockGroupMember(sg, banned, cb); }).success);
+        fetchBanned(alice.get(), sg);
+        CHECK(listed.success && list.empty());
+        // A basic group keeps no list of the banned.
+        fetchBanned(alice.get(), group.conversationId);
+        CHECK(listed.success && list.empty());
     }
 
     // Pictures as Telegram takes them. The application's preview maker is

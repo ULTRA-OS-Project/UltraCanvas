@@ -129,6 +129,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.49 - BlocksMembers: a group's Block on Telegram too (its bans), not on ChatCube's network alone
 // Version: 0.3.48 - ShowMessageMenu knows a finger's press from a mouse's (Select text on an iPad)
 // Version: 0.3.47 - a video in the chat in a pane of its own under the messages, two thirds of the height, with a
 //                   bar to drag, and over the whole screen (SetVideoFullScreen)
@@ -257,7 +258,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -976,6 +977,8 @@ private:
     void OpenConversationInfo();
     // The owner's: out of the group, and kept out until unblocked (asks first).
     void BlockMember(const std::string& conversationId, const std::string& memberId);
+    // Whether the network keeps a group's members out: ChatCube's blocks, Telegram's bans.
+    bool BlocksMembers(const std::string& provider) const;
     // The open conversation gone (left, deleted, its network signed out of).
     void CloseConversationView();
 

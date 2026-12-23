@@ -922,6 +922,14 @@ process.
   its creator, with everyone counted in `UltraIMConversation::memberCount`;
   the page is asked for again when someone joins or leaves. A channel lists
   none (its subscribers are not members to manage).
+- **Bans:** `BlockGroupMember` is Telegram's ban (`banChatMember` for good,
+  what they wrote kept): the member is out and cannot come back by an invite
+  link or on their own until unbanned. `UnblockGroupMember` sets their
+  status to left, which takes them off the list without putting them back.
+  `FetchBlockedMembers` lists a supergroup's banned (`getSupergroupMembers`
+  with `supergroupMembersFilterBanned`, the first 200). A basic group keeps no
+  such list, since a ban there is a removal, so its list is empty. All three
+  are an administrator's right: `PermissionDenied` to anyone else.
 - **Voice notes:** `SendVoiceNote` sends Telegram's own voice message
   (`inputMessageVoiceNote`, the length in whole seconds) for an Ogg Opus
   recording - the only kind its apps play as one; any other recording goes
