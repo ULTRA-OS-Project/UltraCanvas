@@ -132,7 +132,6 @@
   "Choose the private key file that signs in at the SSH server.": "Välj den privata nyckelfil som loggar in på SSH-servern.",
   "Close this tab": "Stäng den här fliken",
   "Collation": "Sortering",
-  "Column": "Kolumn",
   "Column types": "Kolumntyper",
   "Column {0} of {1}": "Kolumn {0} av {1}",
   "columns only {0} has are left as they are": "kolumner som bara {0} har lämnas som de är",

@@ -1,5 +1,8 @@
 // core/UltraCanvasSegmentedControl.cpp
 // Implementation of segmented control component
+// Version: 1.9.0 - style.minFontSize: captions too wide for the control are drawn smaller
+//                 before they are shortened; a control laid out before it has a window
+//                 no longer crashes in FitContent mode
 // Version: 1.8.0 - a one-character caption alone in its segment is centred on its ink (DrawTextCentredOnInk)
 // Version: 1.8.0 - SetSegmentBadge: a count chip after the caption; in Equal mode the
 //                 control measures as wide as its widest segment times their number
@@ -13,7 +16,7 @@
 // Version: 1.4.0 - SetSegmentTextColor: a segment's own text colour while unselected
 // Version: 1.3.1 - the key switch says the keys it ignores (default; -Wswitch)
 // Version: 1.3.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSegmentedControl.h"
@@ -41,6 +44,28 @@ namespace UltraCanvas {
 
         // Account for overall border
         //availableWidth -= static_cast<int>(style.borderWidth * 2);
+
+        // The captions at their full size, or - style.minFontSize - at the
+        // largest one at which they fit side by side.
+        ShowFontSize(style.fontSize);
+        if (style.minFontSize > 0.0f && widthMode != SegmentWidthMode::Custom) {
+            const int count = static_cast<int>(segments.size());
+            // A pixel spared per segment: the widths are whole pixels.
+            const int room = availableWidth - style.segmentSpacing * (count - 1) - count;
+            auto needed = [&]() {
+                int sum = 0, widest = 0;
+                for (auto& segment : segments) {
+                    const int content = CalculateSegmentContentWidth(ctx, segment);
+                    sum += content;
+                    widest = std::max(widest, content);
+                }
+                return widthMode == SegmentWidthMode::Equal ? widest * count : sum;
+            };
+            for (float size = style.fontSize; size > style.minFontSize && needed() > room;) {
+                size = std::max(style.minFontSize, size - 0.5f);
+                ShowFontSize(size);
+            }
+        }
 
         // Calculate segment widths
         std::vector<int> segmentWidths;
@@ -171,11 +196,22 @@ namespace UltraCanvas {
         ctx->PopState();
     }
 
+    void UltraCanvasSegmentedControl::ShowFontSize(float size) {
+        if (shownFontSize == size) return;
+        shownFontSize = size;
+        for (auto& segment : segments) segment.textLayout.reset();
+    }
+
     Size2Df UltraCanvasSegmentedControl::MeasureContentSize(IRenderContext* rc) {
         // Returns the preferred BORDER-BOX size: segment content widths (each
         // already includes its horizontal padding) + inter-segment spacing +
         // the control's outer border; height = tallest segment content +
         // vertical padding + outer border.
+        // At the captions' full size: that is what the control asks for.
+        if (shownFontSize != style.fontSize) {
+            ShowFontSize(style.fontSize);
+            layoutDirty = true;
+        }
         const float frame = 2.0f * (float)style.borderWidth;
         if (segments.empty()) {
             return Size2Df(frame, style.fontSize + style.paddingVertical * 2 + frame);
@@ -250,7 +286,10 @@ namespace UltraCanvas {
         // The engine sizes/places us (finalBounds) from the measure pass; we then lay
         // out the per-segment rects in local coordinates against the final size.
         UltraCanvasUIElement::Arrange(finalRect, ctx);
-        CalculateLayout(GetRenderContext());
+        // Without a window there is nothing to measure the captions against
+        // yet: Render lays the segments out then.
+        if (IRenderContext* rc = GetRenderContext()) CalculateLayout(rc);
+        else layoutDirty = true;
     }
 // ===== RENDERING IMPLEMENTATION =====
 
@@ -545,7 +584,7 @@ namespace UltraCanvas {
             if (!segment.textLayout) {
                 FontStyle fstyle = {
                         .fontFamily = style.fontFamily,
-                        .fontSize = style.fontSize,
+                        .fontSize = shownFontSize > 0.0f ? shownFontSize : style.fontSize,
                         .fontWeight = style.fontWeight,
                         .fontSlant = FontSlant::Normal
                 };

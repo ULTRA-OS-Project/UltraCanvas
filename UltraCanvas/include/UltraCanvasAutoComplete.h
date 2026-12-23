@@ -1,11 +1,14 @@
 // include/UltraCanvasAutoComplete.h
 // AutoComplete text input with popup suggestion list (inherits TextInput, uses ListView popup)
+// Version: 4.5.0 - completing part of the text: onApplyItem puts a picked suggestion into the text
+//                  itself, SetTabCompletes (Tab picks, Enter only a highlighted row),
+//                  AutoCompleteStyle::minPopupWidth for a list wider than a narrow field
 // Version: 4.4.0 - ForgetDestroyedWindow reaches its suggestion list, which SetWindow reaches too
 // Version: 4.3.0 - AutoCompleteStyle::FromTheme, ApplyTheme: the list follows the theme with the field; a
 //                  SetAutocompleteStyle by hand stops the following
 // Version: 4.2.0 - onItemContextMenu: a right press on a suggestion, for a menu that acts on it
 // Version: 4.1.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -48,6 +51,7 @@ namespace UltraCanvas {
         float itemHeight = 24.0f;
         int maxVisibleItems = 8;
         int maxPopupWidth = 400;
+        int minPopupWidth = 100;        // however narrow the field is
 
         // Font (for popup items; TextInput has its own font style)
         std::string fontFamily;
@@ -69,6 +73,11 @@ namespace UltraCanvas {
     public:
         // ===== CALLBACKS =====
         std::function<void(int, const AutoCompleteItem&)> onItemSelected;
+        // Set where a suggestion completes a part of the text (the word at the
+        // caret, a function's name in a formula): it changes the text itself
+        // and returns true, and the field leaves the text alone. Unset, or
+        // false, a picked suggestion replaces the whole text.
+        std::function<bool(int, const AutoCompleteItem&)> onApplyItem;
         std::function<void()> onAutocompletePopupOpened;
         std::function<void()> onAutocompletePopupClosed;
 
@@ -104,6 +113,7 @@ namespace UltraCanvas {
         // the text field is the default), and moving the highlight with Up/Down copies the row's text
         // into the input so the field always reflects what will be navigated to.
         bool omniboxMode = false;
+        bool tabCompletes = false;
 
     public:
         // ===== CONSTRUCTORS =====
@@ -157,6 +167,13 @@ namespace UltraCanvas {
         bool GetOmniboxMode() const { return omniboxMode; }
         void SetOmniboxMode(bool value) { omniboxMode = value; }
 
+        // Tab picks the highlighted suggestion, or the first one, while the
+        // list is open; Enter picks only a row the arrow keys highlighted and
+        // otherwise closes the list and ends the entry as without one; no
+        // suggestions close the list. For text that is complete without them.
+        bool GetTabCompletes() const { return tabCompletes; }
+        void SetTabCompletes(bool value) { tabCompletes = value; }
+
         // ===== WINDOW =====
         void SetWindow(UltraCanvasWindowBase* win) override;
         void ForgetDestroyedWindow() override;
@@ -173,6 +190,7 @@ namespace UltraCanvas {
         void ApplyStyleToListView();
         void PopulateListFromFiltered();
         void CalculateAndSetPopupSize();
+        int PopupWidth() const;   // the field's, within the style's limits
         // Room left in the window for the popup, measured below the input and above it
         // (the larger of the two wins). 0 when the element has no window yet.
         int AvailablePopupHeight() const;

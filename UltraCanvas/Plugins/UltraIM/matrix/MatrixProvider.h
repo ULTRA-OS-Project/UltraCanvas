@@ -10,6 +10,7 @@
 // are fetched as the message arrives, the rest when asked for, and a local
 // file is uploaded as a photo, a video or a file - encrypted (AES-256-CTR,
 // the m.file format) in an encrypted room.
+// Version: 0.2.9 - when someone was last online (lastSeen_, from m.presence)
 // Version: 0.2.8 - reactions: Room::reactions (the m.reaction events seen), ApplyReaction, ReactionsOn
 // Version: 0.2.7 - the pictures: a room's (m.room.avatar) and its members' (m.room.member avatar_url),
 //                  fetched as small thumbnails, on the conversations, contacts and messages
@@ -20,7 +21,7 @@
 // Version: 0.2.2 - preview pictures sent along; SetCreateEncrypted (tests)
 // Version: 0.2.1 - attachments: downloaded (plain and encrypted), SendImage / SendVideo / SendFile
 // Version: 0.2.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -317,6 +318,7 @@ private:
     std::map<std::string, Room> rooms_;
     std::map<std::string, std::vector<std::string>> direct_;    // m.direct: user -> rooms
     std::map<std::string, UltraIMPresence> presence_;
+    std::map<std::string, int64_t> lastSeen_;                   // user -> last active, ms (m.presence)
     std::map<std::string, std::string> txnToClient_;            // our transaction id -> client message id
     mutable std::map<std::string, Media> media_;                // event id -> its files (MessageFrom fills it)
     std::map<std::string, std::string> onDisk_;                 // mxc URL -> the local file (fetched, or ours)

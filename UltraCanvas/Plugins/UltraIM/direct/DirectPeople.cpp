@@ -217,15 +217,10 @@ void DirectProvider::RefreshContactList() {
                 continue;
             }
             if (there) accepted.insert(contact.userId);
-            bool news = false;
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                auto known = presence_.find(contact.userId);
-                news = known == presence_.end() || known->second != contact.presence;
-                presence_[contact.userId] = contact.presence;
-            }
+            const bool changed = NotePresence(contact.userId, c["presence"].GetString(), c);
             EnsureDirectConversation(contact.userId);
-            if (news) EmitPresence(contact.userId);
+            // Who came or went while the socket was closed: no frame said so.
+            if (changed) EmitPresence(contact.userId);
         }
         store_.SetSetting("contacts_read", "1");
         // Accepted here - while the relay was away, or before it kept such a
@@ -248,10 +243,7 @@ void DirectProvider::TellRelayAccepted(const std::string& userId) {
     relay->Request("PUT", "/v1/contacts/" + userId, nullptr, [this, userId](const RelayResponse& r) {
         if (!r.Ok()) return;                // told at the next sign-in (RefreshContactList)
         store_.SetTheyAccepted(userId, r.body["accepted_you"].GetBoolean(true));
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            presence_[userId] = PresenceFrom(r.body["presence"].GetString());
-        }
+        NotePresence(userId, r.body["presence"].GetString(), r.body);
         EmitPresence(userId);
         SharePictureWith(userId);
     });
@@ -271,10 +263,7 @@ void DirectProvider::OnContactAdded(const JSONValue& json) {
         MakeRequest(contact.userId);
         return;
     }
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        presence_[contact.userId] = contact.presence;
-    }
+    NotePresence(contact.userId, json["presence"].GetString(), json);
     if (lanOn_) lan_.AddWanted(contact.userId);
     EnsureDirectConversation(contact.userId);
     EmitPresence(contact.userId);

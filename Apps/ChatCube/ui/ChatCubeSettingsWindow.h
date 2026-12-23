@@ -15,6 +15,7 @@
 //   | Messages       |                                                    |
 //   |   Sending      |                                                    |
 //   |   Typing       | | notes: what the choice is about                  |
+//   |   Last online  |                                                    |
 //   | Handling       |                                                    |
 //   |   Transfer images                                                   |
 //   |   Video previews                                                    |
@@ -32,7 +33,8 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
-// Version: 0.1.6 - Messages > Blocked people
+// Version: 0.1.7 - Messages > Blocked people
+// Version: 0.1.6 - Messages > Last online: whether others see when the owner was last online
 // Version: 0.1.5 - Handling > Video previews
 // Version: 0.1.4 - Handling > Transfer images
 // Version: 0.1.3 - Display > Mouse pointer magnification glass
@@ -77,6 +79,11 @@ public:
         std::function<std::string()> myId;                          // the ChatCube ID ("" signed out)
         std::function<void()> copyMyId;
         std::function<void(const std::string& providerId)> signOut;
+        // Whether others see when the owner was last online: kept by the relay,
+        // not in the settings file. Asked (`reached`: the relay answered;
+        // `supported`: it has the switch) and changed ("" done, else why not).
+        std::function<void(std::function<void(bool reached, bool supported, bool shared)> onAnswer)> fetchLastSeen;
+        std::function<void(bool shared, std::function<void(const std::string& error)> onAnswer)> shareLastSeen;
         // The people blocked, handed to `show` (with why they cannot be listed).
         std::function<void(std::function<void(const std::string& error, std::vector<Person> people)> show)> blocked;
         // `done` with "" when they are not blocked any more, else why not.

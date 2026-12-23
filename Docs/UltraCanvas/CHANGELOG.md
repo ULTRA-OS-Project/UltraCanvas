@@ -1,3 +1,278 @@
+#### 2026-12-23 *0.9.740*
+- **The JMAP plug-in makes and deletes folders.** `CreateFolder` and
+  `DeleteFolder` (`Mailbox/set`) reported "not implemented", the default of
+  `IMailboxProtocolPlugin`. A path such as `Work/2026` makes the folder inside
+  its parent; a folder deleted takes its mail with it, as over IMAP, and one
+  with folders below it is refused by the server.
+
+#### 2026-12-23 *0.9.739*
+- **The last setting of a picture format's save settings is no longer cut
+  off.** At Windows' text size the *WebP settings* dialog showed only the upper
+  half of *Keep transparency*: each slider row stood 3 px taller than the
+  dialog was sized for. AVIF, JPEG XL, PNG and JPEG lost a few pixels the same
+  way.
+- **The save settings show what the file will look like.** Beside the controls
+  of a picture type - JPEG, PNG, WebP, AVIF, TIFF, GIF and the others the build
+  writes and reads - there is now a square part of the picture enlarged, left
+  of it a small picture of the whole with a frame that chooses the part and a
+  *Zoom* list from 1 to 5 times, and about how large the file will be. It is
+  the real file, written in the background with the settings on the screen, and
+  follows every change of them. In the media viewer's *Save image as* and *Save
+  drawing as*, and in any program that passes the picture
+  (`FileDialogOptions::SetPicturePixels`). The new element is
+  `UltraCanvasExportPreview`.
+- **Quality is greyed out while Lossless is on**, where it has no effect on the
+  picture (WebP, AVIF, HEIF, JPEG XL, JPEG 2000), and WebP's *Transparency
+  quality* also without *Keep transparency*. A format says so with
+  `FileSaveSettingSpec::UnusedWhen`.
+- **A lossless AVIF or HEIF is lossless now.** It was still written at the
+  Quality that was set and with colour at half the resolution, so colours at
+  sharp edges bled: by up to 9 steps of 255 in a test picture, now 1 at most,
+  which is the rounding of the format's colour model. Such files get larger.
+- The number beside a slider in the save settings follows while the slider is
+  dragged, not only when it is let go.
+- **The spinner can be an editable combo box.** `SpinnerLayout::DropdownRight`
+  is a field to type in with one arrow that opens the list of values,
+  `SetDropdownValues` says which values the list offers (instead of the
+  min / max / step grid), and `SetUpdateWhileTyping` applies a value with every
+  key rather than on Return; Escape goes back to the value before the typing.
+  Alt+Down opens the list, and Up, Down and Return go through it. ArtCreator's
+  line width is the first to use it.
+  - A double click types into a numeric spinner whose click opens the list
+    (`SetDropdownEnabled`), as its documentation said; it did nothing.
+  - While a spinner's list was open, Up and Down stepped the value behind it.
+    They move through the list now, and Return chooses.
+
+#### 2026-12-22 *0.9.738*
+- **Spreadsheet: every calculation checked against LibreOffice**, and against
+  Excel's rules where the two differ. 5,600 formulas over all functions and operators, with the results they must
+  have, are a test now (`SpreadsheetFormulaReferenceTest`,
+  `scripts/make_formula_reference.py`), and what is calculated outside
+  formulas is another (`SpreadsheetCalculationTest`). What was wrong:
+- **Spreadsheet formulas: one set of rules for what counts as a number.** A
+  number, percentage, amount or date in a text is read by every function and
+  operator the same way; texts and TRUE in a range are passed over by sums and
+  averages; numbers, texts and truth values compare in Excel's order; the
+  first error is the result. Criteria of `COUNTIF`, `SUMIF` and their kin,
+  `MATCH` and the lookups follow Excel's.
+- **Spreadsheet formulas: no rounding noise.** Sums, averages and deviations
+  are exact to the last digit, `=0.1+0.2-0.3` is 0, `=ROUND(2.675,2)` is 2.68
+  and `=INT(4.35*100)` is 435.
+- **Spreadsheet formulas: a formula is read as a whole or not at all.**
+  `=A1A2`, `=SUM(A1:A)` or `=1.2.3` gave the result of a part of them; they
+  are `#NAME?`. `A:A`, `1:3` and `Sheet1!A1` are read, `CEILING.MATH` and
+  `FLOOR.MATH` are new.
+- **Spreadsheet: sorting keeps formulas right.** A formula's relative
+  references move with its row, so `=D3/C3` still gives its own row's result;
+  the warning comes only for formulas that read other rows. Errors sort after
+  everything else, also those a formula gives.
+- **Spreadsheet: `SUBTOTAL` follows filters and hidden rows**, and tells a row
+  hidden by hand from one hidden by the filter. Filters compare numbers with
+  numbers only and texts without regard to case; above and below the average
+  and the largest and smallest numbers work. A filter covers the selected
+  block, so a total under the list stays.
+- **Spreadsheet: conditional formats, the fill handle and pivot tables** compare
+  and add as formulas do: duplicates by value, `0.1, 0.2` filled on as exactly
+  `0.3`, dates month by month, `Item 007`; a pivot's deviations are right for
+  large numbers, an error in its source shows, `East` and `east` are one item.
+- **Spreadsheet files: values that came out wrong.** An `.xlsx` that shares one
+  formula between cells kept it in the first cell only; dates of a workbook
+  counting from 1904 were four years early; errors were texts; dates lost their
+  time of day and times over 24 hours their days. An `.ods` keeps the brackets a
+  formula needs, whole columns, and the settings that make LibreOffice
+  calculate the same results.
+- **`FormulaSum`, `FormulaTextNumber`, `CompareFormulaValues`** and the other
+  shared rules are public in `UltraCanvasSpreadsheetFormulaValues.h`;
+  `SpreadsheetCell::HasError` is also true for a formula whose result is an
+  error, `TryGetNumber` gives an amount of money.
+- **Spreadsheet: a sum left out amounts with a currency sign.** `-1481.11 €`
+  typed into a cell was kept as text, and `SUM` skips text. What is typed as
+  money, a percentage or with thousands separators is a number now, with that
+  format, in the computer's own decimal style. *Convert text to numbers* in the
+  cell menu (`ConvertSelectionTextToNumbers`) repairs the amounts older files
+  hold as text.
+- **Spreadsheet: Delete had no effect.** Delete, the number pad's Del and
+  Backspace empty the selected cells in one undo step; their formats stay.
+- **Spreadsheet: a text runs over the empty cells beside it**, on screen and on
+  paper, and is cut at the first one that holds something. Numbers never do.
+- **Spreadsheet: what is typed in the formula bar shows in the cell at once**,
+  as it already did the other way round.
+- **Spreadsheet: cut cells are pale until they are pasted**, in a tone that
+  suits a light and a dark cell; Escape ends the cut.
+- **Spreadsheet: help with a formula.** Function names are suggested while one
+  is typed, the missing arguments stand greyed behind the caret, a box explains
+  the one being typed, open brackets and quotation marks are closed on Enter,
+  and `=SUM(` and the other aggregates propose the numbers above or left of the
+  cell. A range dragged for a formula is tinted while it is dragged.
+- **Spreadsheet: rows and columns from their headers.** A header has a menu of
+  its own (insert, delete, hide, show, size, optimal size, clear, cut, copy,
+  paste), a drag over headers selects several, and the cell menu has *Insert*
+  and *Delete*: `InsertSelectedRows`, `DeleteSelectedColumns` and the others.
+- **Spreadsheet: number formats by code**, `0.0 "kg"` or `#,##0;[Red]-#,##0`,
+  typed in a dialog with a live sample (`ShowNumberFormatDialog`) and kept to
+  the letter in `.xlsx` and `.ods`; *Highlight negative numbers*
+  (`SetSelectionNegativeRed`). A cell of an `.xlsx` or `.xls` that has only a
+  number format keeps it when read, which it did not.
+- **Spreadsheet: spell checking** with UltraTexter's checker and dictionaries
+  (`SetSpellCheckEnabled`): marks in the cells and in the text being typed,
+  corrections on a right-click.
+- **Spreadsheet: new columns are 85 pixels wide** instead of 64, as in
+  LibreOffice; Excel files keep Excel's 64. A formula's number is right-aligned
+  like any other, and the outline of a whole selected column no longer thickens
+  at the edge of the view.
+- **`UltraCanvasTextInput`**: `SetCompletionHint`, `SetTextMarks`,
+  `GetTextPositionAt`, `onRightClick`. **`UltraCanvasAutoComplete`**:
+  `onApplyItem` and `SetTabCompletes` for suggestions that complete a part of
+  the text. **`UltraCanvasSpellChecker::GetDictionaryGeneration`**.
+- **Spreadsheet: `ROW`, `COLUMN`, `OFFSET` and `INDIRECT`**, which showed
+  `#NAME?`. `OFFSET` and `INDIRECT` give cells to every function that reads a
+  range, follow the cells they end up reading, and take arrays
+  (`SUBTOTAL(103,OFFSET(...))` over a filtered list); `INDIRECT` reads other
+  sheets, named ranges and R1C1 notation. `ROW()` works in conditional formats:
+  `=MOD(ROW(),2)=0` colours every second row.
+- **Spreadsheet formulas: the cells between two references, one of them
+  calculated**: `=SUM(B2:OFFSET(B10,-1,0))`, `=SUM(A1:INDEX(A:A,9))`. An `.xls`
+  file's formulas with such a range, or with an argument left out, are read as
+  formulas; only their last results were.
+- **Spreadsheet: `=A:A` below row 1 is `#SPILL!`**, as in Excel. It spilled the
+  part of the column in use, which made that part longer with each calculation.
+
+#### 2026-12-22 *0.9.737*
+- **UltraCanvasRichTextEdit: column widths of a table by dragging.** The
+  lines between the columns, and the table's right edge, can be dragged with
+  the mouse: a left-right arrow over them, the columns following live, one
+  undo step, Escape to take it back; a line inside a merged cell is none, and
+  a read-only view drags nothing. `SetTableColumnWidths`,
+  `GetLaidOutColumnWidths`, `GetColumnLineAt`.
+- **UltraCanvasRichTextEdit: a table's lines, designs and fills.**
+  `GetCellBorders` / `SetCellBorders` / `RestyleCellBorders` and
+  `SetCellShading` for the selected cells, their rows, their columns or the
+  whole table (`RichTableScope`); `ApplyTableDesign` with eight ready-made
+  looks (`RichTableDesigns`), and `InsertTable(rows, columns, design)`. A line
+  between two cells is changed on both; a row or a column added at the edge
+  keeps the table's frame round it.
+- **A table on the view's own grid is drawn as one grid.** Its rows were
+  boxes with a gap between them; they abut now, and each line is drawn once.
+- **New: UltraCanvasTableFormatBox**, those table tools in one box - for a
+  tool panel, or as a popup under a button. See
+  `Docs/UltraCanvas/UltraCanvasTableFormatBox.md`; test: `TableFormatBoxTest`.
+- **Tables saved from the editor keep their width and look in other
+  programs.** In .docx a table as wide as the text shrank to its words when
+  it was opened in Word or LibreOffice, and its header row was always bold;
+  in .odt the line between two cells was drawn twice as thick as set (the
+  tables are now written with `table:border-model="collapsing"`); in HTML the
+  width, the columns' shares and the header's own look are written too.
+- **UltraCanvasSegmentedControl: captions that shrink to fit.**
+  `SegmentedControlStyle::minFontSize`: captions too wide for the control are
+  drawn smaller before they are shortened with an ellipsis.
+- **Numbered lists: the format is the level's.** `SetListMarker` on an item
+  changes the whole list's level, not that one item.
+
+#### 2026-12-22 *0.9.736*
+- **The Linux package has the applications the Windows one has.** EmailCleaner,
+  UltraCleaner, UltraDesktop, UltraOffice, UltraSnip, UltraSocial, UltraStore
+  and UltraVideo were built by every run and left out: `package-linux.sh`
+  packages a list of names, and the list did not have them.
+- **The packages have one name on every platform.** `UCDemo-Windows-<version>-<arch>`
+  and `UCDemo-MacOS-<version>-<arch>` are `UltraCanvas-Windows-<version>-<arch>`
+  and `UltraCanvas-MacOS-<version>-<arch>` now, beside
+  `UltraCanvas-Linux-<version>-<arch>`: the CI artifacts, the Windows ZIP and
+  the folder in it, the macOS disk image.
+- **The Linux artifact is the `.tar.gz` itself.** GitHub wrapped it in a `.zip`;
+  it is uploaded as it is (`actions/upload-artifact@v7`, `archive: false`).
+- **CI no longer builds UltraMail on its own.** The store packages
+  (`UltraMail-store-*`, UltraMail on the runtime), the Windows installer
+  (`UltraMail-Setup-*`, with its signing job, its place in the GitHub release
+  and its upload to `start.ultraos.eu/pub/apps/UltraMail/`) and the macOS disk
+  image (`UltraMail-MacOS-*`) are gone. UltraMail is in the suite's package on
+  every platform, and `scripts/package-store-app.sh UltraMail` still cuts it out
+  of that. The runtime for the store (`UltraCanvas-runtime-store-*`) is built as
+  before.
+- **UltraIM says when someone was last online.** `UltraIMContact`,
+  `UltraIMConversation` and the `PresenceChange` event carry `lastSeenMs`,
+  filled by ChatCube Direct (from ChatCube relay 1.7.0), Telegram
+  (`was_online`) and Matrix (`last_active_ago`). `UltraIM_SetLastSeenShared`
+  says whether others are told the owner's, `UltraIMAccountProfile::
+  lastSeenSupported` and `lastSeenShared` how that stands. The provider modules'
+  ABI is 16: a module built before has to be built again.
+- **ChatCube relay 1.7.0** keeps when a user's last device disconnected and
+  sends it with their presence, unless the user turned it off - then it keeps
+  none (`share_last_seen` in `PUT /v1/profile`; database version 6).
+- **ChatCube Direct tells a presence that changed while the relay's socket was
+  closed.** The contacts were read again when it opened, but nobody was told
+  what had changed.
+
+#### 2026-12-22 *0.9.735*
+- **Filer: a file list read on a worker thread.** `UpdateFileList(entries)`
+  puts entries on display that were read beforehand with the now public,
+  static `StatEntryForPath(path, entry)`, without looking them up on the UI
+  thread again, and keeps the scroll position, the selection and the
+  thumbnails; `ShowFileList()` starts anew. `ActivateSelectedEntry()` opens
+  the selected entry as a double-click does.
+- **Dropdown: a button narrower than its text ends it in "…"** instead of
+  clipping it in the middle of a letter - one in a toolbar that may shrink
+  (`FlexShrink` with a `minWidth`), `SetFitWidthToItems` included.
+- **Windows: asking for the system's recent files again is cheap.**
+  `UltraCanvasFileLoader::ListSystemRecentFiles()` opened every shortcut of
+  the Recent folder on every call; it now keeps what each one points at and
+  reads only those written since.
+
+#### 2026-12-22 *0.9.734*
+- **Cut, Copy, Paste and Select All where a text field is right-clicked, or a
+  finger rests on it.** A single-line text field had no menu at all, and an
+  editable text area only its spelling suggestions, so on a phone - which has
+  no Ctrl key - nothing could be pasted into a field, and a word selected with
+  a double tap could not be copied. Both now open a menu with the four
+  commands; what cannot be done now is dimmed, a read-only field offers no Cut
+  or Paste, a password field no Cut or Copy. A program with a menu of its own
+  (`onContextMenu`) keeps it, and `SetEditContextMenu(false)` turns this one
+  off.
+  - **On iOS it is Apple's own edit menu**, so pasting text copied in another
+    app does not ask *Allow Paste* first. On an iPad's keyboard Cmd+X, Cmd+C,
+    Cmd+V and Cmd+A work in a field; they did nothing before.
+  - On iOS the keyboard no longer goes down when text is selected in a
+    single-line field.
+  - A finger resting on the selected text no longer drops the selection; a tap
+    on it still does. The tremor of a resting finger selects nothing.
+  - A finger that rested on a field at the bottom of the screen got no menu
+    when its press raised the keyboard, which moved the field away from it. A
+    hold now goes to what was pressed, wherever it is by then.
+  - A right-click on a text field no longer moves the caret as a left click
+    does when it lands on the selection.
+  - In a list whose text is being selected with a finger
+    (`claimsTouchDragInCell`), a finger that rests before it drags goes on
+    selecting instead of opening the row's menu.
+  - `UltraCanvasEditMenu.h` gives a text element of your own the same menu.
+
+#### 2026-12-22 *0.9.733*
+- **UltraIM gives reactions.** `UltraIM_SetReaction` gives an emoji reaction
+  or takes it back, `UltraIM_FetchReactionChoices` lists the emoji a message
+  can be given, and `UltraIMMessage::ownReactions` says which of a message's
+  reactions are this account's. A provider that can has the `Reactions`
+  capability: Telegram so far; the others keep showing reactions only.
+  - Telegram's paid star is refused (`PermissionDenied`) and never sent.
+  - The UltraIM plugin interface is ABI 15: provider modules are rebuilt with
+    the application.
+- **`ULTRAIM_TDJSON_PATH` is used instead of the bundled TDLib.** The
+  Telegram provider tried the library it names only after the one in
+  `Plugins/UltraIM/tdlib/`, so with a bundled TDLib the variable did nothing,
+  and ChatCube pointed at the test build's `libfaketdjson` talked to
+  Telegram's servers. The library it names is now the only one tried; if it
+  does not load, the sign-in says so and names the path.
+- **`UltraVault::DeviceKeyVault::Holds(account)`: whether a secret is stored,
+  without opening the vault every time.** Opening it derives the key
+  (Argon2id, about a tenth of a second and 64 MB); `Holds` does that the first
+  time and again only when the file or its device key has changed, and
+  remembers the yes or no - never the secret. Every UltraIM provider's
+  `HasStoredSession`, and with it `UltraIM_GetProviderInfo`, answers this way
+  now: it took about 70 ms a call and waited for whichever vault was open.
+- **A full-screen button for the video player.** With
+  `VideoPlayerStyle::showFullScreenButton` the controls of
+  `UltraCanvasVideoPlayerElement` end in one, and a double click on the
+  picture does the same: `onFullScreenRequested` asks the host for the screen,
+  `SetFullScreen` tells the player that it has it. It then takes the keys
+  (Escape, F11, Space, Left, Right) while it has the focus. Off by default.
+
 #### 2026-12-22 *0.9.732*
 - **A finger's drag scrolls `UltraCanvasAlbum`.** The album keeps its own
   scroll position, so the application's finger-drag scrolling found nothing to

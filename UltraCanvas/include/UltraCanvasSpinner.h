@@ -8,11 +8,15 @@
 //   * Integer  - whole-number stepping
 //   * Decimal  - fixed-precision floating stepping
 //   * List     - cycle through an ordered list of arbitrary string values
-// and three button layouts:
+// and four button layouts:
 //   * UpDownRight    - editable field with stacked up/down buttons on the right
 //   * SidesHorizontal - [dec] field [inc] with buttons flanking the field
 //   * FieldOnly      - the field alone; the arrow keys and the wheel still step
+//   * DropdownRight  - editable field with one arrow on the right that opens the list of values
 //
+// Version: 1.10.0 - SpinnerLayout::DropdownRight: a field to type in with an arrow that opens the list of
+//                  values (an editable combo box; Alt+Down opens it too); SetDropdownValues: the values
+//                  the list offers; SetUpdateWhileTyping: a typed value applies with every key
 // Version: 1.9.1 - SpinnerVisualStyle::glyphSize is the glyph's extent at a 12-size text and follows the text size
 // Version: 1.9.0 - SetFontSize: a size set by hand, kept when the theme changes
 // Version: 1.8.0 - a Decimal value in the person's language: "2,5" in German, shown, typed (the "." and
@@ -25,7 +29,7 @@
 //                  released, the wheel at rest), not on every step
 // Version: 1.3.0 - SetSnapToStep: a Decimal value off the step grid
 // Version: 1.2.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -55,7 +59,8 @@ namespace UltraCanvas {
     enum class SpinnerLayout {
         UpDownRight,      // Editable field on the left, stacked ▲/▼ buttons on the right
         SidesHorizontal,  // Buttons flanking the field:  ◀ / −   value   ▶ / +
-        FieldOnly         // The field alone, no buttons: typed, or stepped by the arrow keys and the wheel
+        FieldOnly,        // The field alone, no buttons: typed, or stepped by the arrow keys and the wheel
+        DropdownRight     // Editable field on the left, one ▼ button on the right that opens the value list
     };
 
     // Glyph drawn inside the step buttons.
@@ -114,7 +119,7 @@ namespace UltraCanvas {
     public:
         // Sub-region of the control, used for hit-testing and hover/press state.
         // (NonePart avoids colliding with X11's `#define None 0L`.)
-        enum class Part { NonePart, Field, IncButton, DecButton };
+        enum class Part { NonePart, Field, IncButton, DecButton, DropButton };
 
     private:
         // ===== VALUE MODEL =====
@@ -149,6 +154,7 @@ namespace UltraCanvas {
         bool dropdownEnabled = false;
         bool dropdownOpen    = false;
         std::shared_ptr<UltraCanvasMenu> valueMenu;   // lazily created popup
+        std::vector<double> dropdownValues;           // SetDropdownValues; empty: the step grid
         // Upper bound on how many grid values a numeric dropdown will list, so
         // a wide range with a tiny step cannot spawn a runaway popup.
         static constexpr int kMaxDropdownItems = 512;
@@ -171,6 +177,10 @@ namespace UltraCanvas {
         // appending. Mirrors the select-all-on-focus behaviour of native
         // spin boxes.
         bool editBufferFresh = false;
+        // SetUpdateWhileTyping: each key applies the value typed so far; Escape
+        // goes back to the value the edit began with.
+        bool   updateWhileTyping = false;
+        double valueBeforeEditing = 0.0;
 
         // A run of steps: from the first step that changes the value until
         // the button or key is let go, the wheel rests or the focus leaves.
@@ -284,8 +294,26 @@ namespace UltraCanvas {
         void SetDropdownEnabled(bool enabled);
         bool IsDropdownEnabled() const { return dropdownEnabled; }
         bool IsDropdownOpen() const { return dropdownOpen; }
+        // The values the list offers in the numeric modes, in this order, in
+        // place of the min..max / step grid: a line width's 0.25, 0.5, 1, 2,
+        // 4, 8. Each is shown as the field would show it; one outside the
+        // range is left out. The field itself still takes any value. Empty
+        // (the default): the grid.
+        void SetDropdownValues(const std::vector<double>& values);
+        const std::vector<double>& GetDropdownValues() const { return dropdownValues; }
         void OpenValueDropdown();
         void CloseValueDropdown();
+
+        // ===== TYPING =====
+        // On, a value applies as it is typed - onValueChanged with every key
+        // that makes a number inside the range - not only on Return or when
+        // the focus leaves; Escape goes back to the value before the typing.
+        // IsEditing() is true in the onValueChanged of such a key, and
+        // onEditingFinished ends the run of them, Escape included: a caller
+        // that keeps undo makes one step of it. Off by default.
+        void SetUpdateWhileTyping(bool enabled) { updateWhileTyping = enabled; }
+        bool GetUpdateWhileTyping() const { return updateWhileTyping; }
+        bool IsEditing() const { return editing; }
 
         // Formatted text currently shown in the field (excludes any live edit buffer).
         std::string GetDisplayText() const;
@@ -293,8 +321,10 @@ namespace UltraCanvas {
         // ===== LAYOUT / STYLE =====
         void SetLayout(SpinnerLayout l) { layout = l; RequestRedraw(); }
         SpinnerLayout GetLayout() const { return layout; }
-        // False for SpinnerLayout::FieldOnly: the control is its field alone.
-        bool HasButtons() const { return layout != SpinnerLayout::FieldOnly; }
+        // Whether the control has step buttons: not for FieldOnly, its field
+        // alone, nor for DropdownRight, whose one button opens the value list.
+        bool HasButtons() const { return layout != SpinnerLayout::FieldOnly && !HasDropButton(); }
+        bool HasDropButton() const { return layout == SpinnerLayout::DropdownRight; }
 
         void SetButtonGlyph(SpinnerButtonGlyph g) { style.glyph = g; RequestRedraw(); }
         void SetButtonThickness(float t) { style.buttonThickness = std::max(8.0f, t); RequestRedraw(); }
@@ -326,7 +356,9 @@ namespace UltraCanvas {
         std::function<void(double)> onValueChanged;   // fired on committed change
         std::function<void(double)> onValueChanging;  // fired on each interactive step
         std::function<void(int, const std::string&)> onSelectionChanged; // List mode
-        std::function<void()> onEditingFinished;      // text edit committed / focus lost
+        // Text edit committed / focus lost; with SetUpdateWhileTyping also
+        // when Escape ended it.
+        std::function<void()> onEditingFinished;
         // Once when a run of steps ends, with the value it ended on: the
         // arrow button released, the arrow / Page / Home / End key released,
         // the wheel at rest for half a second, or the focus or pointer gone.
@@ -346,12 +378,14 @@ namespace UltraCanvas {
         Rect2Di GetFieldRect(const Rect2Di& bounds) const;
         Rect2Di GetIncButtonRect(const Rect2Di& bounds) const;
         Rect2Di GetDecButtonRect(const Rect2Di& bounds) const;
+        Rect2Di GetDropButtonRect(const Rect2Di& bounds) const;
         Part    HitTest(const Point2Di& localPos) const;
 
         // ===== TEXT EDITING =====
         void BeginEditing();
         void CommitEditing();
         void CancelEditing();
+        void ApplyTypedValue();   // SetUpdateWhileTyping: the buffer as it stands
         bool IsEditableNumeric() const {
             return allowTextEditing && valueType != SpinnerValueType::List;
         }
@@ -367,10 +401,12 @@ namespace UltraCanvas {
         // min..max/step count in numeric modes), or -1 when it exceeds
         // kMaxDropdownItems and should be suppressed.
         int DropdownItemCount() const;
+        void ToggleValueDropdown();
 
         // ===== RENDER HELPERS =====
         void RenderField(const Rect2Di& fieldRect, IRenderContext* ctx);
         void RenderButton(const Rect2Di& rect, Part part, bool isIncrement, IRenderContext* ctx);
+        void RenderDropButton(const Rect2Di& rect, IRenderContext* ctx);
         void RenderGlyph(const Rect2Di& rect, bool isIncrement, const Color& color, IRenderContext* ctx);
 
         Color CurrentButtonColor(Part part) const;

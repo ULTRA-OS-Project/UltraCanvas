@@ -129,8 +129,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
-// Version: 0.3.48 - a chat with someone who is no contact yet is a request: Accept, Delete and Block in place of
+// Version: 0.3.49 - a chat with someone who is no contact yet is a request: Accept, Delete and Block in place of
 //                   the field; Block in a chat's menu
+// Version: 0.3.48 - ShowMessageMenu knows a finger's press from a mouse's (Select text on an iPad)
 // Version: 0.3.47 - a video in the chat in a pane of its own under the messages, two thirds of the height, with a
 //                   bar to drag, and over the whole screen (SetVideoFullScreen)
 // Version: 0.3.46 - reacting to a message: CanReact, ToggleReaction, OpenReactionPicker
@@ -269,6 +270,7 @@
 #include "ChatCubeSettings.h"
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeSheet.h"
+#include "ChatCubeUserWindow.h"
 #include "ChatCubeEmoji.h"
 #include "ChatCubeLocationWindow.h"
 #include "ChatCubeViews.h"
@@ -848,8 +850,9 @@ private:
     // A right click on a message: its file opened or saved to a place of
     // the user's choosing, and the message deleted - for oneself, for
     // everyone - as far as its messenger's rules allow now
-    // (UltraIM_GetDeleteChoices).
-    void ShowMessageMenu(int row, int windowX, int windowY);
+    // (UltraIM_GetDeleteChoices). `byFinger`: opened by a press and hold,
+    // which offers Select text in every layout.
+    void ShowMessageMenu(int row, int windowX, int windowY, bool byFinger);
 
     // ---- a message's words: its links, and part of it selected ----------
     // A press on a message's words (the list's onCellPressed): a mouse
@@ -977,6 +980,9 @@ private:
     void AskToBlock(const std::string& conversationId);
     // The group editor (name, description, public, members, blocked).
     void OpenGroupEditor(const std::string& conversationId);
+    // The picture or the name over the open chat clicked: who it is with - the
+    // group editor for a group, ChatCubeUserWindow for a person.
+    void OpenConversationInfo();
     // The owner's: out of the group, and kept out until unblocked (asks first).
     void BlockMember(const std::string& conversationId, const std::string& memberId);
     // The open conversation gone (left, deleted, its network signed out of).
@@ -1382,6 +1388,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasMenu>      messageMenu_;    // a message's right-click menu
     std::unique_ptr<ChatCubeProfileWindow>             profileWindow_;  // Edit profile
     std::unique_ptr<ChatCubeGroupWindow>               groupWindow_;    // a group's editor
+    std::unique_ptr<ChatCubeUserWindow>                userWindow_;     // who a chat is with
     std::unique_ptr<MessageAlerts>                     alerts_;          // the chime and the notifications
     std::set<std::string>                              alerted_;         // messages told of already
     int                                                unreadShown_ = -1; // the count in the title and on the button

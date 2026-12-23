@@ -2,6 +2,7 @@
 // Interactive dropdown/combobox component with icon support and multi-selection
 // Uses ListView popup for rendering dropdown items
 // The history is in the header (include/UltraCanvasDropdown.h).
+// Version: 1.7.0 - the button's text ends in "…" where it does not fit
 // Version: 1.6.0 - ForgetDestroyedWindow reaches its popup list, which SetWindow reaches too
 // Version: 1.5.0 - SetFontSize: a size set by hand, kept through ApplyTheme
 // Version: 1.4.2 - SetSelectedIndex redraws the box: a choice set from outside showed the old one until another redraw
@@ -15,7 +16,7 @@
 // Version: 1.0.4 - type-ahead, the keyboard focus, Return chooses, DropdownItem::tooltip,
 //                  DropdownStyle::buttonShowsText
 // Version: 1.0.3 - DropdownStyle::FromTheme, ApplyTheme
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-22
 #include "UltraCanvasDropdown.h"
 #include <algorithm>
 #include <cctype>
@@ -994,7 +995,8 @@ namespace UltraCanvas {
                 textX += (int)(iconBoxWidth + style.iconPadding);
             }
 
-            if (showText) {
+            const int textRoom = buttonRect.x + buttonRect.width - arrowSpace - textX;
+            if (showText && textRoom > 0) {
                 ctx->SetFontFace(style.fontFamily, FontWeight::Normal, FontSlant::Normal);
                 ctx->SetFontSize(style.fontSize);
                 ctx->SetTextPaint(textColor);
@@ -1003,6 +1005,9 @@ namespace UltraCanvas {
                 key.text = displayText;
                 key.font.fontFamily = style.fontFamily;
                 key.font.fontSize = style.fontSize;
+                // A button narrower than its text says so with "…".
+                key.width = textRoom;
+                key.ellipsize = EllipsizeMode::EllipsizeEnd;
                 if (ITextLayout* layout = displayLayout_.Get(ctx, key)) {
                     int textY = buttonRect.y + (buttonRect.height - static_cast<int>(layout->GetLayoutHeight())) / 2;
                     ctx->DrawTextLayout(*layout, Point2Di(textX, textY));

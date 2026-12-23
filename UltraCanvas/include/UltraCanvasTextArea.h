@@ -1,5 +1,8 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.26.0 - an edit menu (Cut, Copy, Paste, Select All) at a right-click or where a finger rests on
+//                 an editable area nobody else has a menu for (ShowEditContextMenu, SetEditContextMenu);
+//                 a finger on the selection keeps it until it lifts
 // Version: 3.25.0 - 2026-12-07 - one action is one undo step (typing over a selection, Replace, a spelling
 //                  correction were two or three); typing and deleting join into a step per word; each
 //                  step knows its kind and text: GetUndoSteps / GetRedoSteps, Undo(n) / Redo(n);
@@ -49,7 +52,7 @@
 // Version: 3.9.2 - SetCursorPosition(pos, true) extends the selection from its anchor
 //                 (the flag was ignored); GetCursorPosition() is const
 // Version: 3.9.1 - TextAreaStyle: scrollbarWidth, scrollbarCornerRadius, scrollbarThumbInset
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -1041,6 +1044,14 @@ namespace UltraCanvas {
         void SetReadOnlyContextMenu(bool enabled) { readOnlyContextMenu = enabled; }
         bool GetReadOnlyContextMenu() const { return readOnlyContextMenu; }
 
+        // The same for an editable area: Cut, Copy, Paste and Select All (the
+        // platform's own menu where it has one, UltraCanvasEditMenu.h), after
+        // the host (onContextMenu) and the spell checker. Paste is a Ctrl+V,
+        // which onBeforeKeyDown sees. False for a read-only area and in hex mode.
+        bool ShowEditContextMenu(const UCEvent& event);
+        void SetEditContextMenu(bool enabled) { editContextMenu = enabled; }   // on by default
+        bool GetEditContextMenu() const { return editContextMenu; }
+
         // Callbacks
         TextChangedCallback onTextChanged;
         CursorPositionChangedCallback onCursorPositionChanged;
@@ -1453,6 +1464,9 @@ namespace UltraCanvas {
         // The read-only Copy / Select All menu, held the same way.
         std::shared_ptr<UltraCanvasMenu> readOnlyMenu;
         bool readOnlyContextMenu = true;
+        // The editable area's menu, held the same way.
+        std::shared_ptr<UltraCanvasMenu> editMenu;
+        bool editContextMenu = true;
         // The destructor clears this so a queued repaint that outlives the
         // element becomes a no-op instead of a dangling call.
         std::shared_ptr<std::atomic<bool>> spellAlive =
@@ -1461,6 +1475,14 @@ namespace UltraCanvas {
         // Mouse text selection state
         bool isSelectingText = false;
         LineColumnIndex selectionAnchor = {-1, -1};
+        // A finger's press that has not moved past the slop yet: its tremor
+        // selects nothing. Measured in the window, as the area itself can move
+        // under the finger (the keyboard its press raised).
+        bool fingerPress = false;
+        Point2Di fingerPressAt;
+        // ... and landed on the selection, which stays until the finger lifts
+        // there (a tap) or drags: resting opens the menu that copies it.
+        bool fingerOnSelection = false;
 
         // Click counting for double/triple click detection
         int clickCount = 0;

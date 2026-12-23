@@ -12,12 +12,16 @@
 //            and a file used there is work - while a folder the system saw
 //            merely opened was looked into, and stays out as it does when it
 //            is browsed in UltraFiler.
+// MissingHistoryItems() asks the same question of what UltraFiler recorded
+// itself: which of it is still on the disk.
 // Everything here touches the disk - one status per entry - and an entry on
 // a share that is gone can take the system many seconds to give up on, so it
 // runs on a worker thread, never on the UI thread. A root that turned out to
-// be unreachable is asked once, not once per file below it.
+// be unreachable is asked once (FilerDiskProbe), not once per file below it.
+// Version: 1.1.0 - FilerDiskProbe, one per reading: the system's list and UltraFiler's own ask
+//                  an unreachable drive once between them; MissingHistoryItems
 // Version: 1.0.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -45,11 +49,57 @@ struct FilerSystemRecents {
 // directory. Called on the worker thread.
 using FilerApplicationTest = std::function<bool(const std::string& path, bool isDirectory)>;
 
+// ===== IS IT STILL THERE =====
+// Asks the disk for one path after the other and remembers which roots
+// ("C:\", "\\server\share\", "/") answered: a file that is not there is
+// either gone, or its whole drive is - and a drive that is gone costs a
+// timeout per question. One probe serves one reading, on one thread.
+class FilerDiskProbe {
+public:
+    // What is at `path`; false when nothing is, or nothing answers there.
+    bool StatusOf(const std::filesystem::path& path, std::filesystem::file_status& status) {
+        namespace fs = std::filesystem;
+        const fs::path rootPath = path.root_path();
+        const std::string root = PathToUtf8(rootPath);
+        if (unreachableRoots.count(root)) return false;
+        std::error_code ec;
+        status = fs::status(path, ec);
+        if (!ec && fs::exists(status)) {
+            reachableRoots.insert(root);
+            return true;
+        }
+        if (!reachableRoots.count(root)) {
+            std::error_code rootError;
+            if (rootPath.empty() || !fs::exists(rootPath, rootError) || rootError)
+                unreachableRoots.insert(root);
+            else
+                reachableRoots.insert(root);
+        }
+        return false;
+    }
+
+private:
+    std::unordered_set<std::string> reachableRoots;
+    std::unordered_set<std::string> unreachableRoots;
+};
+
+// Which of the entries UltraFiler recorded are not on the disk now
+// (UltraFilerHistory::SetMissing).
+inline std::vector<FilerHistoryItem> MissingHistoryItems(
+        const std::vector<FilerHistoryItem>& items, FilerDiskProbe& disk) {
+    std::vector<FilerHistoryItem> gone;
+    std::filesystem::file_status status;
+    for (const FilerHistoryItem& item : items)
+        if (!disk.StatusOf(PathFromUtf8(item.path), status)) gone.push_back(item);
+    return gone;
+}
+
 // `recent` as ListSystemRecentFiles() gives it, newest first. Each list ends
 // up with at most `limitPerKind` entries.
 inline FilerSystemRecents SortSystemRecents(const std::vector<SystemRecentFile>& recent,
                                             size_t limitPerKind,
-                                            const FilerApplicationTest& isApplication) {
+                                            const FilerApplicationTest& isApplication,
+                                            FilerDiskProbe& disk) {
     namespace fs = std::filesystem;
     FilerSystemRecents sorted;
     std::vector<FilerHistoryItem>& files =
@@ -59,11 +109,6 @@ inline FilerSystemRecents SortSystemRecents(const std::vector<SystemRecentFile>&
     std::vector<FilerHistoryItem>& apps =
             sorted.lists[static_cast<size_t>(FilerHistoryKind::App)];
 
-    // Roots ("C:\", "\\server\share\", "/") by whether anything answered
-    // under them: a file that is not there is either gone, or its whole
-    // drive is - and a drive that is gone costs a timeout per question.
-    std::unordered_set<std::string> reachableRoots;
-    std::unordered_set<std::string> unreachableRoots;
     std::unordered_set<std::string> listedFolders;
 
     for (const SystemRecentFile& entry : recent) {
@@ -71,23 +116,8 @@ inline FilerSystemRecents SortSystemRecents(const std::vector<SystemRecentFile>&
         if (entry.path.empty()) continue;
 
         const fs::path path = PathFromUtf8(entry.path);
-        const fs::path rootPath = path.root_path();
-        const std::string root = PathToUtf8(rootPath);
-        if (unreachableRoots.count(root)) continue;
-
-        std::error_code ec;
-        const fs::file_status status = fs::status(path, ec);
-        if (ec || !fs::exists(status)) {
-            if (!reachableRoots.count(root)) {
-                std::error_code rootError;
-                if (rootPath.empty() || !fs::exists(rootPath, rootError) || rootError)
-                    unreachableRoots.insert(root);
-                else
-                    reachableRoots.insert(root);
-            }
-            continue;
-        }
-        reachableRoots.insert(root);
+        fs::file_status status;
+        if (!disk.StatusOf(path, status)) continue;
 
         const bool isDirectory = fs::is_directory(status);
         const bool application = isApplication && isApplication(entry.path, isDirectory);
@@ -115,6 +145,13 @@ inline FilerSystemRecents SortSystemRecents(const std::vector<SystemRecentFile>&
         folders.push_back(std::move(folderItem));
     }
     return sorted;
+}
+
+inline FilerSystemRecents SortSystemRecents(const std::vector<SystemRecentFile>& recent,
+                                            size_t limitPerKind,
+                                            const FilerApplicationTest& isApplication) {
+    FilerDiskProbe disk;
+    return SortSystemRecents(recent, limitPerKind, isApplication, disk);
 }
 
 } // namespace UltraCanvas

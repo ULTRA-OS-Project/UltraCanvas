@@ -119,6 +119,8 @@ class ProfileBody(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=64)
     email: str | None = Field(default=None, max_length=254)
     phone: str | None = Field(default=None, max_length=32)
+    # Whether others are told when the user was last online (relay 1.7).
+    share_last_seen: bool | None = None
 
     @field_validator("email")
     @classmethod
@@ -226,6 +228,10 @@ def user_json(user, online: bool | None = None) -> dict[str, Any]:
            "display_name": user.display_name}
     if online is not None:
         out["presence"] = "online" if online else "offline"
+        # Since when, for one who shares it (relay 1.7); left out, there is
+        # nothing to say - and a client forgets what it had.
+        if not online and user.last_seen:
+            out["last_seen"] = user.last_seen
     return out
 
 
@@ -304,8 +310,10 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             raise error(401, "unauthorized", "Session expired or unknown")
         return user_id
 
-    async def push_presence(user_id: str, online: bool) -> None:
+    async def push_presence(user_id: str, online: bool, last_seen: int = 0) -> None:
         frame = {"type": "presence", "from": user_id, "status": "online" if online else "offline"}
+        if not online and last_seen:
+            frame["last_seen"] = last_seen
         for watcher in store.watchers(user_id):
             await hub.send(watcher, frame)
 
@@ -450,6 +458,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 "email_verified": c.email_verified, "phone_verified": c.phone_verified,
                 "recovery_available": recovery_offered(), "phone_codes_available": notifier.can_sms,
                 "recovery_enabled": store.get_escrow(user_id) is not None,
+                "share_last_seen": store.shares_last_seen(user_id),
                 "sent": sent or []}
 
     @app.get("/v1/profile")
@@ -460,6 +469,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     async def set_profile(body: ProfileBody, request: Request, user_id: str = Depends(current_user)):
         if body.display_name is not None:
             store.set_display_name(user_id, body.display_name)
+        if body.share_last_seen is not None and store.set_share_last_seen(user_id, body.share_last_seen):
+            if not hub.is_online(user_id):
+                # Whoever holds a time from before forgets it now, not at
+                # their next sign-in. (One who is online shows none.)
+                await push_presence(user_id, False)
+            elif body.share_last_seen:
+                store.note_seen(user_id)
         sent: list[str] = []
         if body.email is not None or body.phone is not None:
             # A changed address gets a confirmation link, a changed number a code.
@@ -693,12 +709,11 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
 
     def contact_json(user, owner: str, accepted: bool, accepted_owner: bool) -> dict[str, Any]:
         """`accepted`: the owner of the list let them in; `accepted_you`: they
-        let the owner in, who sees whether they are online then."""
-        out = user_json(user)
-        out["accepted"] = accepted
-        out["accepted_you"] = accepted_owner
-        out["presence"] = ("online" if hub.is_online(user.user_id) else "offline") if accepted_owner else "unknown"
-        return out
+        let the owner in, who sees then whether they are online, or since when
+        they are not."""
+        out = user_json(user, hub.is_online(user.user_id)) if accepted_owner else \
+            {**user_json(user), "presence": "unknown"}
+        return {**out, "accepted": accepted, "accepted_you": accepted_owner}
 
     @app.get("/v1/contacts")
     async def list_contacts(user_id: str = Depends(current_user)):
@@ -744,7 +759,11 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             raise error(400, "invalid_request", "You cannot block yourself")
         if not store.get_user(other):
             raise error(404, "unknown_user", "No such user")
+        watching = other in store.watchers(user_id)
         store.block(user_id, other)
+        if watching and hub.is_online(user_id):
+            # The last they hear: or they would see the owner online for good.
+            await hub.send(other, {"type": "presence", "from": user_id, "status": "offline"})
         return {"status": "ok"}
 
     @app.delete("/v1/blocks/{other}")
@@ -1126,6 +1145,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             return
         await ws.accept()
         if hub.add(user_id, ws):
+            # Kept now too: should this relay stop without a goodbye, the
+            # time is from this connection, not from the one before.
+            store.note_seen(user_id)
             await push_presence(user_id, True)
         await ws.send_json({"type": "hello", "user_id": user_id})
         try:
@@ -1158,6 +1180,6 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             pass
         finally:
             if hub.remove(user_id, ws):
-                await push_presence(user_id, False)
+                await push_presence(user_id, False, store.note_seen(user_id))
 
     return app

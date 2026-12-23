@@ -52,7 +52,7 @@ ARCH="${MSYSTEM_CARCH:-x86_64}"
 [ "$ARCH" = "aarch64" ] && ARCH="arm64"
 
 if [ -z "$PACKAGE_ZIP" ]; then
-  PACKAGE_ZIP="UCDemo-Windows-$VERSION-$ARCH.zip"
+  PACKAGE_ZIP="UltraCanvas-Windows-$VERSION-$ARCH.zip"
 fi
 
 # Create output directory

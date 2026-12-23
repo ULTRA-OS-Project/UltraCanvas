@@ -1,5 +1,7 @@
 // include/UltraCanvasSegmentedControl.h
 // Segmented control component for mutually exclusive selection between options
+// Version: 1.11.0 - SegmentedControlStyle::minFontSize: captions that do not fit are drawn
+//                  smaller, down to that size, before they are shortened
 // Version: 1.10.0 - SegmentedControlStyle::iconAbove: a segment's icon above its caption
 // Version: 1.9.0 - SetSegmentBadge: a count chip after a segment's caption; Equal segments
 //                  measure as wide as the widest content
@@ -13,7 +15,7 @@
 //                 an icon and a centred caption are centred together
 // Version: 1.3.0 - SetSegmentTextColor: one segment's own text colour
 // Version: 1.2.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -103,6 +105,10 @@ namespace UltraCanvas {
         std::string fontFamily;
         float fontSize = 12.0f;
         FontWeight fontWeight = FontWeight::Normal;
+        // Where the control is narrower than its captions need (a tool panel,
+        // a longer language), they are all drawn smaller to fit, down to this
+        // size, and only then shortened with an ellipsis. 0: never smaller.
+        float minFontSize = 0.0f;
 
         // The theme's roles: the raised surface for a segment at rest, the
         // accent with text on it for the selected one, the hover fill, the
@@ -190,6 +196,9 @@ namespace UltraCanvas {
         // Layout cache
         std::vector<Rect2Di> segmentRects;
         bool layoutDirty = true;
+        // The captions' size as drawn: style.fontSize, or a smaller one down
+        // to style.minFontSize where they would not fit; 0: not worked out.
+        float shownFontSize = 0.0f;
 
         // Animation
         float selectionAnimationProgress = 1.0f;
@@ -328,6 +337,8 @@ namespace UltraCanvas {
         // height from text/icon + vertical padding), excluding border. Used by
         // MeasureOwnContent / ComputeIntrinsicSizes.
         Size2Df MeasureContentSize(IRenderContext* rc);
+        // The captions at that size from here on; their layouts are made anew.
+        void ShowFontSize(float size);
         ITextLayout* GetOrCreateTextLayout(IRenderContext* ctx, SegmentData& segment);
 
         // ===== RENDERING HELPERS =====

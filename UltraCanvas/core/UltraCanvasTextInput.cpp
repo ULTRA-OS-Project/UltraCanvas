@@ -1,5 +1,8 @@
 // UltraCanvasTextInput.cpp
 // Advanced text input component with validation, formatting, and feedback systems
+// Version: 1.15.0 - SetCompletionHint, SetTextMarks, onRightClick
+// Version: 1.14.0 - a right press opens the edit menu (HandleEditMenuPress) and no longer acts as a
+//                  click; a finger's press on the selection keeps it, its tremor selects nothing
 // Version: 1.13.0 - IAccessibleText (AccessibleText): the text, caret, selection and character
 //                  boxes in characters; AnnounceAccessibility from UpdateScrollOffset tells the
 //                  bridges of a text change, then of the caret or selection moving
@@ -9,7 +12,7 @@
 //                  SetInputType(Search) shows the clear button
 // Version: 1.10.0 - TextInputStyle::FromTheme
 // Version: 1.9.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // V1.9.0: An input method's composition is drawn in the line at the caret,
 //   underlined, with the caret inside it; the scroll keeps that caret in view.
 //   Composing over a selection replaces the selection; committed text, an
@@ -57,8 +60,11 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasClipboard.h"
+#include "UltraCanvasEditMenu.h"
+#include "UltraCanvasMenu.h"
 #include "UltraCanvasUtilsUtf8.h"
 #include "UltraCanvasImage.h"
+#include "UltraCanvasSpellChecker.h"
 #include <string>
 #include <vector>
 #include <functional>
@@ -571,6 +577,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasTextInput::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
+        if (finalBounds.width != scrolledForWidth) UpdateScrollOffset();
         // Get colors based on state
         Color backgroundColor = GetBackgroundColor();
         Color textColor = GetTextColor();
@@ -608,6 +615,8 @@ namespace UltraCanvas {
         } else if (!placeholderText.empty() && (showPlaceholderAlways || !IsFocused())) {
             RenderPlaceholder(textArea, ctx);
         }
+        RenderCompletionHint(textArea, ctx);
+        RenderTextMarks(textArea, ctx);
         ctx->PopState();
 
         // The caret is not drawn here: its rect is reported to the shared
@@ -649,7 +658,9 @@ namespace UltraCanvas {
         // Re-clamp horizontal scroll only when our width changed (manual resize or
         // parent stretch); the text area width feeds UpdateScrollOffset()'s clamp.
         // Guarding on width avoids a redraw loop (UpdateScrollOffset calls RequestRedraw).
-        if (finalBounds.width != oldWidth) {
+        // A parent that sizes the field while it paints (the spreadsheet's cell
+        // editor, wider with its text) has set the bounds already.
+        if (finalBounds.width != oldWidth || finalBounds.width != scrolledForWidth) {
             UpdateScrollOffset();
         }
     }
@@ -766,6 +777,7 @@ namespace UltraCanvas {
         auto ctx = GetRenderContext();
         if (!ctx) return;
 
+        scrolledForWidth = finalBounds.width;
         Rect2Di textArea = GetTextArea();
         float caretX = GetCaretXPosition();
 
@@ -977,6 +989,59 @@ namespace UltraCanvas {
         key.width = area.width;
         key.height = area.height;
         if (ITextLayout* layout = placeholderLayout_.Get(ctx, key)) ctx->DrawTextLayout(*layout, area.TopLeft());
+    }
+
+    void UltraCanvasTextInput::SetCompletionHint(const std::string& hint) {
+        std::string valid = utf8_make_valid(hint);
+        if (valid == completionHint) return;
+        completionHint = std::move(valid);
+        RequestRedraw();
+    }
+
+    void UltraCanvasTextInput::SetTextMarks(std::vector<TextInputMark> marks) {
+        if (marks.empty() && textMarks.empty()) return;
+        textMarks = std::move(marks);
+        RequestRedraw();
+    }
+
+    void UltraCanvasTextInput::RenderCompletionHint(const Rect2Dd &area, IRenderContext* ctx) {
+        // Only behind text that ends at its left-aligned end; a composition is
+        // part of the painted text, so the hint moves along with it.
+        if (completionHint.empty() || IsMasked() || style.textAlignment != TextAlignment::Left) return;
+        ctx->SetFontStyle(style.fontStyle);
+        const double x = area.x - scrollOffset + ctx->GetTextLineWidth(GetPaintedText());
+        if (x >= area.x + area.width) return;
+        TextStyle textStyle;
+        textStyle.alignment = TextAlignment::Left;
+        ctx->SetTextStyle(textStyle);
+        ctx->SetFontStyle(style.fontStyle);
+        ctx->SetTextPaint(style.placeholderColor);
+        ctx->DrawText(completionHint, Point2Dd(x, GetTextLineBox(area, ctx).y));
+    }
+
+    void UltraCanvasTextInput::RenderTextMarks(const Rect2Dd &area, IRenderContext* ctx) {
+        // While composing the painted text is not the one the marks are for.
+        if (textMarks.empty() || IsMasked() || !preeditText.empty()) return;
+        const std::string painted = GetRenderText();
+        const Rect2Dd line = GetTextLineBox(area, ctx);   // sets the font it measures with
+        SpellCheckStyle markStyle = UltraCanvasSpellChecker::Instance().GetStyle();
+        for (const TextInputMark& mark : textMarks) {
+            const size_t from = ToRenderOffset(mark.startByte);
+            const size_t to = ToRenderOffset(mark.startByte + mark.byteLength);
+            if (to <= from || to > painted.size()) continue;
+            const double left = area.x - scrollOffset + ctx->GetTextLineWidth(painted.substr(0, from));
+            const double right = area.x - scrollOffset + ctx->GetTextLineWidth(painted.substr(0, to));
+            if (right < area.x || left > area.x + area.width) continue;
+            markStyle.markColor = mark.color;
+            // The mark hangs below the word; a field as low as a cell keeps it
+            // inside, or the clip would cut it off.
+            const double room = markStyle.verticalOffset + markStyle.waveAmplitude + markStyle.strokeWidth;
+            const double bottom = std::min(line.y + line.height, area.y + area.height - room);
+            SpellCheckRendering::DrawSpellErrorMark(
+                ctx, Rect2Df(static_cast<float>(left), static_cast<float>(line.y),
+                             static_cast<float>(right - left), static_cast<float>(bottom - line.y)),
+                markStyle);
+        }
     }
 
     void UltraCanvasTextInput::RenderSelection(const Rect2Dd &area, IRenderContext* ctx) {
@@ -1265,8 +1330,30 @@ namespace UltraCanvas {
         return FromRenderOffset(boundaries[left]);
     }
 
+    // A right-click, or a finger that rested on the field: the edit menu.
+    // On the selected text it acts on the selection; elsewhere the caret goes
+    // there first, so Paste lands where the press was.
+    bool UltraCanvasTextInput::HandleEditMenuPress(const UCEvent &event) {
+        // The in-field buttons have no menu, and a press resting on one has
+        // already done what the button does.
+        if ((IsPasswordToggleVisible() && GetPasswordToggleBounds().Contains(event.pointer)) ||
+            (IsClearButtonVisible() && GetClearButtonBounds().Contains(event.pointer))) {
+            return true;
+        }
+        SetFocus(true);
+        const size_t position = GetTextPositionFromPoint(Point2Di(event.pointer.x, event.pointer.y));
+        const auto [from, to] = GetSelectionRange();
+        if (!hasSelection || position < from || position > to) SetCaretPosition(position);
+        fingerOnSelection = false;   // the release that ends the press is no tap
+        RequestRedraw();
+        return ShowEditMenu(*this, event, editMenu);
+    }
+
     bool UltraCanvasTextInput::HandleMouseDown(const UCEvent &event) {
         if (!Contains(event.pointer)) return false;
+        if (event.button == UCMouseButton::Right && onRightClick && onRightClick(event)) return true;
+
+        if (editContextMenu && event.button == UCMouseButton::Right) return HandleEditMenuPress(event);
 
         // Check the password reveal button first - it overlaps no text area
         if (IsPasswordToggleVisible()) {
@@ -1300,10 +1387,17 @@ namespace UltraCanvas {
         Point2Di clickPoint(event.pointer.x, event.pointer.y);
         size_t clickPosition = GetTextPositionFromPoint(clickPoint);
 
+        const auto [selectedFrom, selectedTo] = GetSelectionRange();
+        fingerPress = event.fromTouch;
+        fingerPressAt = event.pointerWindow;
+        fingerOnSelection = event.fromTouch && event.type == UCEventType::MouseDown && !event.shift &&
+                            hasSelection && clickPosition >= selectedFrom && clickPosition <= selectedTo;
         if (event.shift) {
             // Extend selection: anchor at the existing selection start (or caret).
             dragAnchorPosition = hasSelection ? selectionStart : caretPosition;
             SetSelection(dragAnchorPosition, clickPosition);
+        } else if (fingerOnSelection) {
+            dragAnchorPosition = clickPosition;
         } else {
             // Start a new selection anchored at the click.
             SetCaretPosition(clickPosition);
@@ -1343,6 +1437,13 @@ namespace UltraCanvas {
         if (!isDragging) return false;
 
         Point2Di currentPoint(event.pointer.x, event.pointer.y);
+        if (fingerPress) {
+            const int dx = event.pointerWindow.x - fingerPressAt.x;
+            const int dy = event.pointerWindow.y - fingerPressAt.y;
+            constexpr int slop = UltraCanvasApplicationBase::TouchDragSlop;
+            if (dx * dx + dy * dy < slop * slop) return true;
+            fingerPress = fingerOnSelection = false;
+        }
         size_t currentPosition = GetTextPositionFromPoint(currentPoint);
 
         // Anchor stays fixed as a character index, so the selection is correct even
@@ -1354,6 +1455,9 @@ namespace UltraCanvas {
     bool UltraCanvasTextInput::HandleMouseUp(const UCEvent &event) {
         if (isDragging) {
             isDragging = false;
+            // A tap on the selection puts the caret there, as elsewhere.
+            if (fingerOnSelection && Contains(event.pointer)) SetCaretPosition(dragAnchorPosition);
+            fingerPress = fingerOnSelection = false;
             return true;
         }
         // A release over the field is the field's, whether or not it was

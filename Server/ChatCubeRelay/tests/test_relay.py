@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import time
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -124,7 +125,91 @@ def test_contacts_and_presence(client):
             assert presence == {"type": "presence", "from": bob.user_id, "status": "online"}
             contacts = client.get("/v1/contacts", headers=alice.auth).json()["contacts"]
             assert contacts[0]["presence"] == "online"
+        gone = a.receive_json()
+        assert abs(gone.pop("last_seen") - time.time()) < 5
+        assert gone == {"type": "presence", "from": bob.user_id, "status": "offline"}
+
+
+def contact_of(client, owner: Person, person: Person) -> dict:
+    contacts = client.get("/v1/contacts", headers=owner.auth).json()["contacts"]
+    return next(c for c in contacts if c["user_id"] == person.user_id)
+
+
+def test_last_seen_is_when_the_last_device_went(client):
+    alice = Person(client, "Alice").join()
+    bob = Person(client, "Bob").join()
+    # Never online: nothing to say, rather than a made-up time.
+    added = client.put("/v1/contacts/" + bob.user_id, headers=alice.auth).json()
+    assert added["presence"] == "offline" and "last_seen" not in added
+    with client.websocket_connect("/v1/ws", headers=alice.auth) as a:
+        assert a.receive_json()["type"] == "hello"
+        with client.websocket_connect("/v1/ws", headers=bob.auth) as desk:
+            assert desk.receive_json()["type"] == "hello"
+            # Online: the time would only be the last connection's, so it is left out.
+            assert a.receive_json() == {"type": "presence", "from": bob.user_id, "status": "online"}
+            assert "last_seen" not in contact_of(client, alice, bob)
+            with client.websocket_connect("/v1/ws", headers=bob.auth) as phone:
+                assert phone.receive_json()["type"] == "hello"
+            # One device of two gone: still online, nobody is told anything.
+            a.send_json({"type": "ping"})
+            assert a.receive_json() == {"type": "pong"}
+        gone = a.receive_json()
+        assert gone["status"] == "offline" and gone["last_seen"] == contact_of(client, alice, bob)["last_seen"]
+    # Looked up by id alone, the time is not told.
+    assert "last_seen" not in client.get("/v1/users/" + bob.user_id, headers=alice.auth).json()
+
+
+def test_last_seen_not_shared_is_neither_told_nor_kept(client):
+    alice = Person(client, "Alice").join()
+    bob = Person(client, "Bob").join()
+    client.put("/v1/contacts/" + bob.user_id, headers=alice.auth)
+    assert client.get("/v1/profile", headers=bob.auth).json()["share_last_seen"] is True
+    with client.websocket_connect("/v1/ws", headers=bob.auth) as b:
+        assert b.receive_json()["type"] == "hello"
+    assert contact_of(client, alice, bob)["last_seen"]
+    store = client.app.state.store
+
+    with client.websocket_connect("/v1/ws", headers=alice.auth) as a:
+        assert a.receive_json()["type"] == "hello"
+        r = client.put("/v1/profile", json={"share_last_seen": False}, headers=bob.auth)
+        assert r.status_code == 200 and r.json()["share_last_seen"] is False
+        assert r.json()["display_name"] == "Bob"            # the rest stays
+        # Whoever is online drops the time they had, now.
         assert a.receive_json() == {"type": "presence", "from": bob.user_id, "status": "offline"}
+        assert "last_seen" not in contact_of(client, alice, bob)
+        assert store.get_user(bob.user_id).last_seen == 0
+        # Online and gone again: nothing kept, nothing told - only the presence.
+        with client.websocket_connect("/v1/ws", headers=bob.auth) as b:
+            assert b.receive_json()["type"] == "hello"
+            assert a.receive_json()["status"] == "online"
+        assert a.receive_json() == {"type": "presence", "from": bob.user_id, "status": "offline"}
+        assert store.get_user(bob.user_id).last_seen == 0
+        # Said again, nothing changed: nobody is told.
+        client.put("/v1/profile", json={"share_last_seen": False}, headers=bob.auth)
+        a.send_json({"type": "ping"})
+        assert a.receive_json() == {"type": "pong"}
+    # The switch is about one's own time: Bob still sees Alice's.
+    assert contact_of(client, bob, alice)["last_seen"]
+
+    # On again: from the next time on, not the time from before.
+    assert client.put("/v1/profile", json={"share_last_seen": True},
+                      headers=bob.auth).json()["share_last_seen"] is True
+    assert "last_seen" not in contact_of(client, alice, bob)
+    with client.websocket_connect("/v1/ws", headers=bob.auth) as b:
+        assert b.receive_json()["type"] == "hello"
+    assert contact_of(client, alice, bob)["last_seen"]
+
+
+def test_last_seen_shared_again_while_online(client):
+    alice = Person(client, "Alice").join()
+    bob = Person(client, "Bob").join()
+    client.put("/v1/contacts/" + bob.user_id, headers=alice.auth)
+    client.put("/v1/profile", json={"share_last_seen": False}, headers=bob.auth)
+    with client.websocket_connect("/v1/ws", headers=bob.auth) as b:
+        assert b.receive_json()["type"] == "hello"
+        client.put("/v1/profile", json={"share_last_seen": True}, headers=bob.auth)
+        assert "last_seen" not in contact_of(client, alice, bob)      # online
+    assert contact_of(client, alice, bob)["last_seen"]
 
 
 def test_the_person_added_is_told_and_keeps_the_contact(client):
@@ -864,8 +949,14 @@ def test_presence_is_for_accepted_contacts(client):
             b.receive_json()
         a.send_json({"type": "ping"})
         assert a.receive_json() == {"type": "pong"}     # nothing about Bob
+        # Nor when he was last online, which the relay knows by now.
+        assert client.app.state.store.get_user(bob.user_id).last_seen
+        for record in (contact_of(client, alice, bob), alice.add(bob).json()):
+            assert record["presence"] == "unknown" and "last_seen" not in record
         bob.add(alice)
-        assert a.receive_json()["type"] == "contact.accepted"
+        accepted = a.receive_json()
+        assert accepted["type"] == "contact.accepted" and accepted["contact"]["last_seen"]
+        assert contact_of(client, alice, bob)["last_seen"]
         with client.websocket_connect("/v1/ws", headers=bob.auth):
             assert a.receive_json() == {"type": "presence", "from": bob.user_id, "status": "online"}
 
@@ -920,6 +1011,32 @@ def test_who_is_blocked_reaches_nobody_and_is_not_told(client):
     assert client.delete("/v1/blocks/" + mallory.user_id, headers=alice.auth).status_code == 200
     mallory.write(alice, "again")
     assert len(client.get("/v1/messages", headers=alice.auth).json()["messages"]) == 1
+
+
+def test_who_is_blocked_does_not_see_the_owner_online(client):
+    # Not even in a private group both are in, whose other members do.
+    alice = Person(client, "Alice").join(requests=True)
+    bob = Person(client, "Bob").join(requests=True)
+    mallory = Person(client, "Mallory").join(requests=True)
+    for other in (bob, mallory):
+        alice.add(other), other.add(alice)
+    signed_group(client, alice, bob, mallory)
+    with client.websocket_connect("/v1/ws", headers=mallory.auth) as m, \
+            client.websocket_connect("/v1/ws", headers=bob.auth) as b:
+        m.receive_json(), b.receive_json()
+        assert m.receive_json()["from"] == bob.user_id
+        with client.websocket_connect("/v1/ws", headers=alice.auth) as a:
+            a.receive_json()
+            assert m.receive_json() == b.receive_json() == {
+                "type": "presence", "from": alice.user_id, "status": "online"}
+            client.put("/v1/blocks/" + mallory.user_id, headers=alice.auth)
+            assert m.receive_json() == {"type": "presence", "from": alice.user_id, "status": "offline"}
+        assert b.receive_json()["status"] == "offline"
+        with client.websocket_connect("/v1/ws", headers=alice.auth) as a:
+            a.receive_json()
+            assert b.receive_json()["status"] == "online"
+        m.send_json({"type": "ping"})
+        assert m.receive_json() == {"type": "pong"}
 
 
 def test_a_group_is_no_way_around_a_request(client):

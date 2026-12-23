@@ -1,5 +1,12 @@
 // include/UltraCanvasSpreadsheetCell.h
 // Spreadsheet cell data structure with value, formatting, and formula support
+// Version: 1.8.0 - TryGetNumber gives an amount of money too; CompareValue as formulas compare: numbers, texts,
+//                  TRUE and FALSE, errors, empty cells last in either direction; HasError also for the
+//                  result of a formula
+// Version: 1.7.0 - a typed amount of money ("-1481.11 €", "$1,234.50", "CHF 1'250.-") is a number in a
+//                  currency format, not text (SetValueFromString; SetTypedNumber); custom format codes
+//                  (UltraCanvasSpreadsheetNumberFormat.h, GetFormatColor); GetEditText: a number in full
+//                  for the editor, so editing a rounded cell does not round its value
 // Version: 1.6.0 - array formulas: FormulaArrayMode (Spilling / SingleValue / FixedRange), the
 //                  anchor's extent and #SPILL! state, spilled values (SetSpilledValue,
 //                  IsSpilledValue, GetSpillAnchor); every setter makes a spilled cell ordinary again
@@ -11,11 +18,13 @@
 // Version: 1.1.0 - ValidateValue checks the cell's rule (it accepted everything); CheckDataValidation
 // Version: 1.0.1 - default bodies mark unused parameters (void): no -Wunused-parameter
 // Version: 1.0.0
-// Last Modified: 2026-10-08
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "UltraCanvasSpreadsheetTypes.h"
+#include "UltraCanvasSpreadsheetNumberFormat.h"
+#include "UltraCanvasSpreadsheetFormulaValues.h"
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -118,7 +127,8 @@ public:
     CellValueType GetValueType() const { return valueType_; }
     bool IsEmpty() const { return valueType_ == CellValueType::Empty; }
     bool HasFormula() const { return valueType_ == CellValueType::Formula || !formulaText_.empty(); }
-    bool HasError() const { return valueType_ == CellValueType::Error; }
+    // An error typed in or read, or the result of the cell's formula.
+    bool HasError() const { return std::holds_alternative<CellErrorType>(value_); }
     bool IsNumeric() const {
         return valueType_ == CellValueType::Number ||
                valueType_ == CellValueType::Date ||
@@ -149,6 +159,14 @@ public:
     
     // Get formatted display value
     std::string GetDisplayValue() const;
+
+    // What an editor opens with: the formula, the text, or the number with all
+    // its digits - "2397.3599" where the cell shows "2,397.36 €" - so that
+    // editing a cell and leaving it as it is changes nothing.
+    std::string GetEditText() const;
+    // The colour the cell's format gives this value - red for a negative one
+    // with NumberFormat::negativeRed, a code's [Blue] - or nothing.
+    std::optional<Color> GetFormatColor() const;
     
     // Get formula text (empty if no formula)
     const std::string& GetFormulaText() const { return formulaText_; }
@@ -182,6 +200,10 @@ public:
     void SetDateTime(int year, int month, int day, int hour, int minute, int second);
     void SetDateTime(const DateTimeValue& value);
     
+    // Set a date, time or both (`kind`: Date, Time, DateTime) as the number it
+    // is stored as: 1.5 is 36 hours, and a date keeps the time a format hides.
+    void SetDateSerial(double serial, CellValueType kind);
+    
     // Set currency value
     void SetCurrency(double amount, const std::string& currencyCode = "USD");
     
@@ -195,7 +217,12 @@ public:
     void SetValue(const CellValueVariant& value, CellValueType type);
     
     // Parse and set value from string (auto-detect type)
-    void SetValueFromString(const std::string& input);
+    // `decimalComma`: the person writes the decimal point as a comma ("1,5").
+    void SetValueFromString(const std::string& input, bool decimalComma = LocaleUsesDecimalComma());
+    // A number read by ParseSpreadsheetNumberEntry. An amount of money brings
+    // its currency format, unless the cell has a format that is not one for
+    // plain numbers (a percentage, a date, a custom code).
+    void SetTypedNumber(const SpreadsheetNumberEntry& entry);
     
     // ===== FORMULA =====
     
@@ -564,6 +591,10 @@ inline std::optional<double> SpreadsheetCell::TryGetNumber() const {
     if (auto* num = std::get_if<double>(&value_)) {
         return *num;
     }
+    // An amount of money is a number too: it counts in every sum.
+    if (auto* money = std::get_if<CurrencyValue>(&value_)) {
+        return money->amount;
+    }
     return std::nullopt;
 }
 
@@ -689,6 +720,11 @@ inline void SpreadsheetCell::SetDateTime(const DateTimeValue& value) {
     displayDirty_ = true;
 }
 
+inline void SpreadsheetCell::SetDateSerial(double serial, CellValueType kind) {
+    SetDateTime(DateTimeValue(serial));
+    valueType_ = kind;
+}
+
 inline void SpreadsheetCell::SetCurrency(double amount, const std::string& currencyCode) {
     valueType_ = CellValueType::Currency;
     value_ = CurrencyValue(amount, currencyCode);
@@ -723,7 +759,7 @@ inline void SpreadsheetCell::SetValue(const CellValueVariant& value, CellValueTy
     displayDirty_ = true;
 }
 
-inline void SpreadsheetCell::SetValueFromString(const std::string& input) {
+inline void SpreadsheetCell::SetValueFromString(const std::string& input, bool decimalComma) {
     if (input.empty()) {
         ClearContents();
         return;
@@ -743,42 +779,39 @@ inline void SpreadsheetCell::SetValueFromString(const std::string& input) {
         return;
     }
     
-    // A number, or a percentage: "45%", "12.5 %", "-3%" is the number with
-    // the sign taken off and divided by 100. The number must be all of what
-    // is left - std::stod stops at the '%', which is why "45%" used to be
-    // stored as text.
-    std::string number = input;
-    while (!number.empty() && std::isspace(static_cast<unsigned char>(number.back()))) number.pop_back();
-    const bool percent = !number.empty() && number.back() == '%';
-    if (percent) {
-        number.pop_back();
-        while (!number.empty() && std::isspace(static_cast<unsigned char>(number.back()))) number.pop_back();
-    }
-    // Only what a person writes a number with: digits, a sign, the decimal
-    // point or comma, an exponent ("1.5e3"). std::stod also reads "nan",
-    // "inf", "infinity" and hexadecimal ("0x10", "0x1p3"), which typed into
-    // a cell are words, not numbers - "nan" became a NaN, "0x10" became 16.
-    const size_t first = number.find_first_not_of(" \t");
-    bool plain = first != std::string::npos;
-    for (size_t k = plain ? first : 0; plain && k < number.size(); ++k) {
-        const char ch = number[k];
-        plain = std::isdigit(static_cast<unsigned char>(ch)) || ch == '+' || ch == '-' ||
-                ch == '.' || ch == ',' || ch == 'e' || ch == 'E';
-    }
-    if (plain) {
-        try {
-            size_t pos;
-            double num = std::stod(number, &pos);   // locale-ok: cell entry - what the user typed, in their locale
-            if (pos == number.length() && std::isfinite(num)) {
-                if (percent) SetPercentage(num / 100.0);
-                else SetNumber(num);
-                return;
-            }
-        } catch (...) {}
+    // A number: "45%" is the percentage 0.45, "-1481.11 €" the amount in a
+    // currency format. Until 2026-12 an amount with its currency was kept as
+    // text, and a SUM over it left it out. Words std::stod reads as numbers
+    // ("nan", "0x10") stay text (ParseSpreadsheetNumberEntry).
+    SpreadsheetNumberEntry entry;
+    if (ParseSpreadsheetNumberEntry(input, entry, decimalComma)) {
+        SetTypedNumber(entry);
+        return;
     }
     
     // Default to text
     SetText(input);
+}
+
+inline void SpreadsheetCell::SetTypedNumber(const SpreadsheetNumberEntry& entry) {
+    if (entry.percent) {
+        SetPercentage(entry.value);
+        return;
+    }
+    SetNumber(entry.value);
+    if (!entry.currency) return;
+    const NumberFormat& current = GetStyle().numberFormat;
+    if (current.useFormatCode) return;
+    if (current.category == NumberFormatCategory::General || current.category == NumberFormatCategory::Number ||
+        current.category == NumberFormatCategory::Text || current.category == NumberFormatCategory::Currency) {
+        std::string held = current.currencySymbol;
+        while (!held.empty() && held.back() == ' ') held.pop_back();
+        // A cell already in this currency keeps its decimals and grouping.
+        if (current.category == NumberFormatCategory::Currency && held == entry.currencySymbol) return;
+        NumberFormat format = CurrencyFormatOfEntry(entry);
+        format.negativeRed = current.negativeRed;
+        SetNumberFormat(format);
+    }
 }
 
 inline void SpreadsheetCell::SetFormulaResult(const CellValueVariant& result, CellValueType resultType) {
@@ -990,35 +1023,71 @@ inline void SpreadsheetCell::SetValidation(const DataValidation& validation) {
 // CheckDataValidation, which does the work for it and for
 // SpreadsheetSheet::ValidateCell.
 
+// ===== EDITING =====
+
+inline std::string SpreadsheetCell::GetEditText() const {
+    if (HasFormula()) return GetFormulaText();
+    switch (valueType_) {
+        case CellValueType::Number:
+        case CellValueType::Currency:
+        case CellValueType::Percentage: {
+            const double value = valueType_ == CellValueType::Percentage ? GetNumber() * 100.0 : GetNumber();
+            char buffer[64];
+            // Whole numbers as such, not "1e+15"; else every digit that counts.
+            if (value == std::floor(value) && std::fabs(value) < 1e15) snprintf(buffer, sizeof(buffer), "%.0f", value);
+            else snprintf(buffer, sizeof(buffer), "%.15g", value);   // locale-ok: typed back by a person
+            std::string text = buffer;
+            if (valueType_ == CellValueType::Percentage) text += "%";
+            return text;
+        }
+        default:
+            return GetText();
+    }
+}
+
+inline std::optional<Color> SpreadsheetCell::GetFormatColor() const {
+    const NumberFormat& format = GetStyle().numberFormat;
+    const bool number = IsNumeric() || (HasFormula() && std::holds_alternative<double>(value_));
+    if (format.UsesFormatCode()) {
+        if (number) return FormatValueWithCode(GetNumber(), format.formatCode).color;
+        if (valueType_ == CellValueType::Text) return FormatTextWithCode(GetText(), format.formatCode).color;
+        return std::nullopt;
+    }
+    if (format.negativeRed && number && GetNumber() < 0.0) return Color(255, 0, 0);
+    return std::nullopt;
+}
+
 // ===== COMPARISON =====
 
 inline int SpreadsheetCell::CompareValue(const SpreadsheetCell& other, bool ascending, bool caseSensitive) const {
     int result = 0;
     
-    // Empty cells sort last
+    // Empty cells sort last, in either direction
     if (IsEmpty() && other.IsEmpty()) return 0;
-    if (IsEmpty()) return ascending ? 1 : -1;
-    if (other.IsEmpty()) return ascending ? -1 : 1;
+    if (IsEmpty()) return 1;
+    if (other.IsEmpty()) return -1;
     
     // Errors sort after empty
     if (HasError() && other.HasError()) return 0;
     if (HasError()) return ascending ? 1 : -1;
     if (other.HasError()) return ascending ? -1 : 1;
     
-    // Compare by type, then value
-    if (IsNumeric() && other.IsNumeric()) {
-        double a = GetNumber();
-        double b = other.GetNumber();
+    // Numbers (a formula's too) before texts before TRUE and FALSE, as in a
+    // formula's comparison
+    auto rank = [](const SpreadsheetCell& cell) { return cell.TryGetNumber() ? 0 : cell.TryGetBoolean() ? 2 : 1; };
+    const int rankA = rank(*this), rankB = rank(other);
+    if (rankA != rankB) {
+        result = rankA < rankB ? -1 : 1;
+    } else if (rankA == 0) {
+        const double a = GetNumber(), b = other.GetNumber();
         result = (a < b) ? -1 : (a > b) ? 1 : 0;
+    } else if (rankA == 2) {
+        result = static_cast<int>(GetBoolean()) - static_cast<int>(other.GetBoolean());
     } else {
-        // Text comparison
-        std::string a = GetDisplayValue();
-        std::string b = other.GetDisplayValue();
-        if (!caseSensitive) {
-            for (auto& c : a) c = tolower(c);
-            for (auto& c : b) c = tolower(c);
-        }
-        result = a.compare(b);
+        const std::string a = GetDisplayValue(), b = other.GetDisplayValue();
+        result = CompareFormulaTexts(a, b);
+        if (result == 0 && caseSensitive) result = b.compare(a);   // "a" before "A"
+        result = result < 0 ? -1 : result > 0 ? 1 : 0;
     }
     
     return ascending ? result : -result;
@@ -1061,7 +1130,8 @@ inline void SpreadsheetCell::UpdateDisplayValue() const {
             
         case CellValueType::Text:
             if (auto* str = std::get_if<std::string>(&value_)) {
-                displayValue_ = *str;
+                const NumberFormat& format = GetStyle().numberFormat;
+                displayValue_ = format.UsesFormatCode() ? FormatTextWithCode(*str, format.formatCode).text : *str;
             }
             break;
             
@@ -1110,7 +1180,7 @@ inline void SpreadsheetCell::UpdateDisplayValue() const {
                 // neutral "CODE amount" form ("EUR 2397.36").
                 NumberFormatCategory cat = GetStyle().numberFormat.category;
                 if (cat == NumberFormatCategory::Currency ||
-                    cat == NumberFormatCategory::Accounting) {
+                    cat == NumberFormatCategory::Accounting || GetStyle().numberFormat.UsesFormatCode()) {
                     displayValue_ = FormatNumber(curr->amount);
                 } else {
                     displayValue_ = curr->currencyCode + " " + FormatNumber(curr->amount);
@@ -1139,77 +1209,38 @@ inline void SpreadsheetCell::UpdateDisplayValue() const {
 
 inline std::string SpreadsheetCell::FormatNumber(double value) const {
     const NumberFormat& fmt = GetStyle().numberFormat;
-
-    char buffer[64];
-
-    // Insert thousands separators into the integer part of a (non-negative)
-    // numeric string, preserving any fractional ".xx" tail.
-    auto groupThousands = [](const std::string& number) -> std::string {
-        std::string intPart = number;
-        std::string fracPart;
-        auto dot = number.find('.');
-        if (dot != std::string::npos) {
-            intPart = number.substr(0, dot);
-            fracPart = number.substr(dot);  // includes the '.'
-        }
-        std::string out;
-        int n = static_cast<int>(intPart.size());
-        for (int i = 0; i < n; ++i) {
-            if (i > 0 && (n - i) % 3 == 0) out.push_back(',');
-            out.push_back(intPart[i]);
-        }
-        return out + fracPart;
-    };
+    if (fmt.UsesFormatCode()) return FormatValueWithCode(value, fmt.formatCode).text;
 
     switch (fmt.category) {
         case NumberFormatCategory::Percentage:
-            snprintf(buffer, sizeof(buffer), "%.*f", fmt.decimalPlaces, value * 100.0);
-            return std::string(buffer) + "%";
+            return FormatFixedNumber(value * 100.0, fmt.decimalPlaces, fmt.useThousandsSeparator) + "%";
 
-        case NumberFormatCategory::Scientific:
+        case NumberFormatCategory::Scientific: {
+            char buffer[64];
             snprintf(buffer, sizeof(buffer), "%.*e", fmt.decimalPlaces, value);
             return std::string(buffer);
+        }
 
         case NumberFormatCategory::Currency:
         case NumberFormatCategory::Accounting: {
-            bool negative = value < 0.0;
-            snprintf(buffer, sizeof(buffer), "%.*f", fmt.decimalPlaces, std::fabs(value));
-            std::string num = fmt.useThousandsSeparator ? groupThousands(buffer)
-                                                        : std::string(buffer);
+            const std::string num = FormatFixedNumber(std::fabs(value), fmt.decimalPlaces, fmt.useThousandsSeparator);
             std::string body = fmt.currencySymbolAfter
                 ? num + " " + fmt.currencySymbol
                 : fmt.currencySymbol + num;
-            if (!negative) return body;
+            if (value >= 0.0) return body;
             // Accounting wraps negatives in parentheses; currency uses a sign.
             return (fmt.category == NumberFormatCategory::Accounting)
                 ? "(" + body + ")"
                 : "-" + body;
         }
 
-        case NumberFormatCategory::General: {
-            // "General": show integers without a decimal point and other
-            // numbers with up to ~10 significant digits, trailing zeros
-            // trimmed (matches typical spreadsheet General behaviour).
-            if (value == std::floor(value) && std::abs(value) < 1e15) {
-                snprintf(buffer, sizeof(buffer), "%.0f", value);
-            } else {
-                snprintf(buffer, sizeof(buffer), "%.10g", value);
-            }
-            return std::string(buffer);
-        }
+        case NumberFormatCategory::General:
+            return FormatGeneralNumber(value);
 
         case NumberFormatCategory::Number:
         default: {
-            bool negative = value < 0.0;
-            double mag = std::fabs(value);
-            if (fmt.decimalPlaces == 0 && mag == std::floor(mag)) {
-                snprintf(buffer, sizeof(buffer), "%.0f", mag);
-            } else {
-                snprintf(buffer, sizeof(buffer), "%.*f", fmt.decimalPlaces, mag);
-            }
-            std::string num = fmt.useThousandsSeparator ? groupThousands(buffer)
-                                                        : std::string(buffer);
-            return negative ? "-" + num : num;
+            const std::string num = FormatFixedNumber(std::fabs(value), fmt.decimalPlaces, fmt.useThousandsSeparator);
+            return value < 0.0 ? "-" + num : num;
         }
     }
 }
@@ -1220,6 +1251,7 @@ inline std::string SpreadsheetCell::FormatDate(const DateTimeValue& value) const
     value.ToTime(hour, minute, second);
 
     const NumberFormat& fmt = GetStyle().numberFormat;
+    if (fmt.UsesFormatCode()) return FormatValueWithCode(value.serialNumber, fmt.formatCode).text;
 
     // Honour an explicit format code (e.g. "DD/MM/YY", "MM / YYYY") when the
     // loader has supplied one from the document's number:date-style. Tokens:
@@ -1237,18 +1269,23 @@ inline std::string SpreadsheetCell::FormatDate(const DateTimeValue& value) const
     if (hasCode) {
         std::string out;
         char buf[16];
+        // "HH:MM:SS" - MM behind the hours is the minutes.
+        bool afterHours = false;
         for (size_t i = 0; i < code.size();) {
             auto starts = [&](const char* tok) {
                 return code.compare(i, std::strlen(tok), tok) == 0;
             };
             if (starts("YYYY")) { snprintf(buf, sizeof(buf), "%04d", year); out += buf; i += 4; }
             else if (starts("YY")) { snprintf(buf, sizeof(buf), "%02d", year % 100); out += buf; i += 2; }
-            else if (starts("MM")) { snprintf(buf, sizeof(buf), "%02d", month); out += buf; i += 2; }
+            else if (starts("MM")) {
+                snprintf(buf, sizeof(buf), "%02d", afterHours ? minute : month);
+                out += buf; i += 2; afterHours = false;
+            }
             else if (starts("M"))  { snprintf(buf, sizeof(buf), "%d", month); out += buf; i += 1; }
             else if (starts("DD")) { snprintf(buf, sizeof(buf), "%02d", day); out += buf; i += 2; }
             else if (starts("D"))  { snprintf(buf, sizeof(buf), "%d", day); out += buf; i += 1; }
-            else if (starts("HH")) { snprintf(buf, sizeof(buf), "%02d", hour); out += buf; i += 2; }
-            else if (starts("H"))  { snprintf(buf, sizeof(buf), "%d", hour); out += buf; i += 1; }
+            else if (starts("HH")) { snprintf(buf, sizeof(buf), "%02d", hour); out += buf; i += 2; afterHours = true; }
+            else if (starts("H"))  { snprintf(buf, sizeof(buf), "%d", hour); out += buf; i += 1; afterHours = true; }
             else if (starts("NN")) { snprintf(buf, sizeof(buf), "%02d", minute); out += buf; i += 2; }
             else if (starts("SS")) { snprintf(buf, sizeof(buf), "%02d", second); out += buf; i += 2; }
             else { out += code[i]; i += 1; }

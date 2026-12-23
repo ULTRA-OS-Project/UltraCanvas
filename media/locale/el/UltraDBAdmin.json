@@ -132,7 +132,6 @@
   "Choose the private key file that signs in at the SSH server.": "Επιλέξτε το αρχείο ιδιωτικού κλειδιού για την είσοδο στον διακομιστή SSH.",
   "Close this tab": "Κλείσιμο αυτής της καρτέλας",
   "Collation": "Κανόνας ταξινόμησης",
-  "Column": "Στήλη",
   "Column types": "Τύποι στηλών",
   "Column {0} of {1}": "Στήλη {0} από {1}",
   "columns only {0} has are left as they are": "οι στήλες που έχει μόνο το {0} μένουν ως έχουν",

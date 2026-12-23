@@ -60,8 +60,8 @@ too, in its upgrade request).
 | `POST /v1/login/challenge` | `{user_id}` → `{nonce, expires_in}` |
 | `POST /v1/login` | `{user_id, nonce, signature, requests?}` → `{token, expires_at, user_id, display_name, requests}` — `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups |
 | `POST /v1/logout` | ends this session |
-| `PUT /v1/profile` | `{display_name?, email?, phone?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). ChatCube sends them right after an ID is made, so a new user gets the link at registration |
-| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, recovery_available, phone_codes_available, recovery_enabled, sent}` — the caller's own |
+| `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). ChatCube sends them right after an ID is made, so a new user gets the link at registration |
+| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, recovery_available, phone_codes_available, recovery_enabled, share_last_seen, sent}` — the caller's own |
 | `GET /confirm-email?token=` | the page the confirmation link opens: the address confirmed (`email_verified`), or 410 when the link expired (a day), was used, was replaced by a newer one, or the address changed since |
 | `POST /v1/profile/verify` | `{channel: "phone", code}` → the profile, the number confirmed. 400 `invalid_code`; 400 `use_the_link` for `"email"` |
 | `POST /v1/profile/verify/resend` | `{channel: "email" \| "phone"}` → a new link (the one before stops working) or code. 429 past five an hour |
@@ -72,7 +72,7 @@ too, in its upgrade request).
 | `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
 | `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token) |
 | `GET /v1/users/{id}` | `{user_id, public_key, display_name}` — contact discovery by id |
-| `GET /v1/contacts` | `{contacts: [{user_id, public_key, display_name, accepted, accepted_you, presence}]}` — `accepted: false`: they ask, you have not answered; `accepted_you: false`: you ask, and `presence` is `unknown` until they answer (1.8.0) |
+| `GET /v1/contacts` | `{contacts: [{user_id, public_key, display_name, accepted, accepted_you, presence, last_seen?}]}` — `last_seen` in Unix seconds, of one who accepted you, is offline and shares it (1.7.0; see *When someone was last online*). `accepted: false`: they ask, you have not answered; `accepted_you: false`: you ask, and `presence` is `unknown` until they answer (1.8.0) |
 | `PUT` / `DELETE /v1/contacts/{id}` | add someone, or accept their request / remove; an add puts you in their list too, when you were not, and tells them (`contact.added`, 1.4.0) - as a request, when their client knows requests |
 | `GET /v1/blocks`, `PUT` / `DELETE /v1/blocks/{id}` | the people you blocked: `{blocked: [{user_id, public_key, display_name}]}`, block, unblock (1.8.0). Nothing they send is kept, no frame of theirs is passed on, and they are not told |
 | `POST /v1/groups` | `{title, members}` or, with a signed member list (1.8.0), `{title, group_id, entry}` → `{group_id, conversation: "group:<id>", title, owner, members, public, description, revision, log_seq}` — every answer and push that carries a group has this shape; an answer has the `log` too |
@@ -99,13 +99,37 @@ WebSocket `/v1/ws`, JSON frames:
 | Direction | Frame |
 |---|---|
 | server → | `hello {user_id}` on connect |
-| server → | `presence {from, status: online\|offline}` — for your contacts and fellow group members |
+| server → | `presence {from, status: online\|offline, last_seen?}` — for the contacts who accepted you and fellow members of private groups; `last_seen` with `offline` only, as in `GET /v1/contacts` (1.7.0) |
 | server → | `message.new {message}` — a queued copy for you, as `GET /v1/messages` returns it |
 | server → | `group.update {group}` (`removed: true` when you left or were removed, at the revision the removal made) |
 | server → | `contact.added {contact: {user_id, public_key, display_name, presence}}` — someone added you; their chat appears before their first message (1.4.0). `contact.accepted {contact}` — someone you had added accepted you (1.8.0) |
 | ↔ | `typing {to, conversation, typing}` (arrives with `from`) |
 | ↔ | `signal {to, kind, session, payload}` — `kind` is `offer`, `answer`, `ice`, `hangup`, `call-invite`, `call-accept`, `call-reject` or `call-update` (a call's camera on or off); `payload` is forwarded untouched (arrives with `from`). Not online, or it has not accepted you: `signal.undeliverable {to, session}` comes back |
 | ↔ | `ping` → `pong` |
+
+## When someone was last online
+
+The relay keeps, for each user, when they were last online (1.7.0): the
+moment their last device disconnected, noted at every connection too, so a
+relay that stops without a goodbye loses no more than that one stay. It goes
+where their presence goes - to the contacts they accepted (see *Contact
+requests and blocks*) and to fellow members of private groups, not of public
+ones - as `last_seen` in Unix seconds, and only while they are offline.
+`GET /v1/users/{id}`, which needs no more than an id, does not say it.
+
+Each user decides whether the others are told (`share_last_seen` in
+`PUT /v1/profile`; in ChatCube, *Settings > Messages > Last online*), and the
+relay enforces it: turned off, the time kept is deleted, none is kept from
+then on, and whoever is online is sent the presence again without it.
+Turned on again, it starts with the next time they are online. It is on for
+everyone until they turn it off, existing users included. Being online or
+offline is still shown either way.
+
+A `presence`, a contact or a `contact.added` without `last_seen` means there
+is nothing to tell - not shared, or not known yet - and a client drops the
+time it had. A relay before 1.7.0 never sends one, and has no
+`share_last_seen` in the profile: that is how a client tells that the relay
+has no such switch.
 
 ## Account recovery
 
@@ -204,8 +228,8 @@ An ID is meant to be given away, so knowing one must not be worth much
 (1.8.0). Whoever is new to someone **asks**: they are on that person's list
 as a request until its owner accepts, and until then
 
-- they are not told whether the person is online (unless the two share a
-  private group, whose members see that), and no `typing` or `signal`
+- they are not told whether the person is online, nor when they last were
+  (unless the two share a private group, whose members see that), and no `typing` or `signal`
   frame of theirs is passed on - no call rings, and no link is opened that
   would tell them the person's network address;
 - they may leave `CHATCUBE_RELAY_MESSAGES_BEFORE_ACCEPTED` messages a day
@@ -219,7 +243,7 @@ contact requests has nobody to ask, so there an add still counts at once, as
 it did.
 
 Someone **blocked** is not told: their messages are taken and thrown away,
-and they hear no more of when the person is online.
+and the person is offline for them from then on, in a group both are in too.
 
 ## A group's signed member list
 
@@ -270,7 +294,8 @@ relay, or a newer one.
 | 2 | 1.1 | the owner's e-mail address and phone number |
 | 4 | 1.5 | public groups and descriptions: the `public` mark on a group (every existing group stays private), its `description` (empty), and `group_bans`, whom an owner blocked |
 | 5 | 1.6 | a group's `revision` (every existing group starts at 1) |
-| 6 | 1.8 | whether a contact is `accepted` (every existing one is), whether a client knows requests, the `blocks`, and the signed member lists (`group_log`) |
+| 6 | 1.7 | when a user was last online (`last_seen`, 0 for every existing user until they next connect) and whether others are told (`share_last_seen`, on) |
+| 7 | 1.8 | whether a contact is `accepted` (every existing one is), whether a client knows requests, the `blocks`, and the signed member lists (`group_log`) |
 | 3 | 1.2 | whether each is confirmed (`email_verified`, `phone_verified`, both starting unconfirmed - also what 1.1 kept), the confirmation and recovery links, the phone's codes, the recovery copies, recoveries under way, and the send counts behind the rate limits |
 
 Relays before 1.2 did not record a version: their databases are recognised
@@ -298,7 +323,8 @@ WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 A ChatCube newer than its relay works, but what needs the newer relay says
 so instead of happening: renaming a group needs 1.3.0 (and, with an older
 relay than 1.4.0, the person added sees the chat only once the adder writes; public groups need 1.5.0; before 1.6.0 a group carries no revision, and a
-name just changed can show its old value for a moment; before 1.8.0 the relay
+name just changed can show its old value for a moment; when someone was last
+online, and the switch that hides it, need 1.7.0; before 1.8.0 the relay
 holds back nothing of a stranger's - ChatCube still asks its owner - and a
 group's member list is the relay's word, which ChatCube marks in the chat
 whenever someone appears in it), and an older relay

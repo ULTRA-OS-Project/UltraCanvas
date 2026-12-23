@@ -1,6 +1,8 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.40.0 - Save image as and Save drawing as give the picture to the dialog's Settings for their
+//                  preview; GetProcessedPixels draws a drawing for a size, as SaveProcessed does
 // Version: 1.39.2 - the Curves dialog opens over the viewer's window, on its monitor (it had no
 //                   parent, so the window system placed it, often on another screen)
 // Version: 1.39.1 - a font's information line counts its glyphs and names its face in the person's
@@ -103,7 +105,7 @@
 // Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
 //                  encryption line names the key source the spec defines
 // Version: 1.9.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-22
 // V1.9.0: Save image as offers FileLoader's types - every bitmap type this
 //   build writes - instead of six of its own; and another size in a bitmap
 //   type's Settings - the
@@ -1711,6 +1713,22 @@ static bool IsRedrawableDrawing(const vips::VImage& v) {
 }
 #endif
 
+#ifdef HAS_LIBVIPS
+// A drawing has no pixels of its own: drawn again at the size chosen
+// it stays sharp, where stretching the picture read at its page size
+// would blur it. The size is the one shown, so a quarter turn (`q`) swaps
+// the sides back; drawn at the larger of the two scales, the writer
+// then only ever shrinks the other side to fit. Anything else as it is.
+static vips::VImage DrawnForSize(const vips::VImage& v, const FileSaveImageSize& size, int q) {
+    if (size.IsOriginal() || v.width() <= 0 || v.height() <= 0 || !IsRedrawableDrawing(v)) return v;
+    const int w = (q % 2 == 1) ? size.height : size.width;
+    const int h = (q % 2 == 1) ? size.width : size.height;
+    const double scale = std::max(static_cast<double>(w) / v.width(),
+                                  static_cast<double>(h) / v.height());
+    return vips::VImage::new_from_file(v.filename(), vips::VImage::option()->set("scale", scale));
+}
+#endif
+
 FileSavePicture UltraCanvasMediaSurface::GetSavePicture() const {
     FileSavePicture picture;
     if (!image || !image->IsValid()) return picture;
@@ -1745,18 +1763,7 @@ bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, const FileS
     try {
         vips::VImage v = image->GetVImage();
         int q = ((rotationQuarters % 4) + 4) % 4;
-        // A drawing has no pixels of its own: drawn again at the size chosen
-        // it stays sharp, where stretching the picture read at its page size
-        // would blur it. The size is the one shown, so a quarter turn swaps
-        // the sides back; drawn at the larger of the two scales, the writer
-        // then only ever shrinks the other side to fit.
-        if (!size.IsOriginal() && v.width() > 0 && v.height() > 0 && IsRedrawableDrawing(v)) {
-            const int w = (q % 2 == 1) ? size.height : size.width;
-            const int h = (q % 2 == 1) ? size.width : size.height;
-            const double scale = std::max(static_cast<double>(w) / v.width(),
-                                          static_cast<double>(h) / v.height());
-            v = vips::VImage::new_from_file(v.filename(), vips::VImage::option()->set("scale", scale));
-        }
+        v = DrawnForSize(v, size, q);
         PixelFX::PFXImage p(v);
         p = ApplyColourAdjustments(p, adjust);
         if      (q == 1) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D90);
@@ -1796,15 +1803,16 @@ bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, const FileS
 }
 
 bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height,
-                                                 std::string& error, int maxEdge) const {
+                                                 std::string& error, int maxEdge,
+                                                 const FileSaveImageSize& size) const {
     if (!image || !image->IsValid()) { error = "No image to print"; return false; }
 #ifdef HAS_LIBVIPS
     try {
         // What SaveProcessed writes at the picture's own size: the colour
         // adjustments, then the turn, then the mirror.
-        PixelFX::PFXImage p(image->GetVImage());
-        p = ApplyColourAdjustments(p, adjust);
         const int q = ((rotationQuarters % 4) + 4) % 4;
+        PixelFX::PFXImage p(DrawnForSize(image->GetVImage(), size, q));
+        p = ApplyColourAdjustments(p, adjust);
         if      (q == 1) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D90);
         else if (q == 2) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D180);
         else if (q == 3) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D270);
@@ -1830,7 +1838,7 @@ bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int
         return false;
     }
 #else
-    (void)rgba; (void)width; (void)height; (void)maxEdge;
+    (void)rgba; (void)width; (void)height; (void)maxEdge; (void)size;
     error = "Printing a picture requires libvips support";
     return false;
 #endif
@@ -3469,6 +3477,7 @@ void UltraCanvasMediaViewer::ShowDrawingSaveDialog(std::shared_ptr<VectorStorage
     // Vector types first, then every bitmap type with the drawing's size, so
     // a bitmap type's Settings offer any size - drawn again, sharp.
     UltraCanvasFileLoader::AddVectorDocumentSaveTypes(opts, *drawing);
+    opts.SetPicturePixels(UltraCanvasFileLoader::DrawingPixels(drawing));
     UltraCanvasFileLoader::SaveFileDialog(opts,
             [this, drawing, source](DialogResult r, const std::string& chosen, const FileSaveImageSize& size) {
                 if (r != DialogResult::OK || chosen.empty()) return;
@@ -3716,6 +3725,15 @@ void UltraCanvasMediaViewer::ShowImageSaveDialog() {
     const FileSavePicture picture = surface->GetSavePicture();
     if (picture.drawing) opts.SetDrawingSize(picture.width, picture.height);
     else                 opts.SetImageSize(picture.width, picture.height);
+    // ... and the picture as it is saved, for the preview in those Settings.
+    opts.SetPicturePixels([surface = std::weak_ptr(surface)](int width, int height, FileSavePixels& out) {
+        const auto shown = surface.lock();
+        std::string error;
+        FileSaveImageSize size;
+        size.width = width;
+        size.height = height;
+        return shown && shown->GetProcessedPixels(out.rgba, out.width, out.height, error, 0, size);
+    });
     UltraCanvasFileLoader::SaveFileDialog(opts,
             [this](DialogResult r, const std::string& chosen, const FileSaveImageSize& size) {
                 if (r != DialogResult::OK || chosen.empty() || !surface) return;

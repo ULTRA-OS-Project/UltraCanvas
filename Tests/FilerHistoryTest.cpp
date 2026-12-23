@@ -31,6 +31,7 @@
 // And Settings > Handling > Opening files' rule for what a double-click on a
 // media file starts (UltraFilerOpenRules.h): UltraViewer for what is looked
 // at, the registered program for a drawing program's own document.
+// Version: 1.9.0 - the lists shown from memory: ShownPaths, SetMissing, ForgetMissing, MissingHistoryItems
 // Version: 1.8.0 - what a double-click starts: MediaUseOf, UltraViewerTakes
 // Version: 1.7.0 - the system's recent files: the merged lists, the cleared mark, SortSystemRecents,
 //                  ListSystemRecentFiles (the freedesktop list read back; the answer's shape elsewhere)
@@ -40,7 +41,7 @@
 // Version: 1.3.0 - Favorites: Reclassify moves misfiled pins
 // Version: 1.2.0 - Handling > Protected files: the minutes before passwords are forgotten
 // Version: 1.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 // The config directory is read from the environment, so it is pointed at a
@@ -413,6 +414,81 @@ void TestMissingPathsDropOut() {
     const std::vector<std::string> paths = history.Paths(FilerHistoryKind::File);
     CheckEq(paths.size(), 1u, "the deleted file is forgotten");
     CheckEq(paths.front(), PathToUtf8(kept), "the one still there is kept");
+}
+
+// ===== SHOWN WITHOUT ASKING THE DISK =====
+// Pressing the clock button looked every entry up on the UI thread, and a
+// share that is gone held the window up until the system gave up on it. The
+// view shows ShownPaths() instead, which is what is in memory; what is gone
+// is found by MissingHistoryItems() on a worker and handed over.
+void TestShownWithoutTheDisk() {
+    std::printf("\n-- the lists from memory, what is gone handed over --\n");
+
+    const std::filesystem::path dir =
+            PathFromUtf8(UltraFilerSettings::GetConfigDirectory()) / "shown";
+    std::filesystem::create_directories(dir);
+    const std::string older = PathToUtf8(dir / "older.txt");
+    const std::string unplugged = PathToUtf8(dir / "unplugged.txt");
+    const std::string newest = PathToUtf8(dir / "newest.txt");
+    { std::ofstream(dir / "older.txt") << "x"; }
+    { std::ofstream(dir / "newest.txt") << "x"; }
+
+    const FilerHistoryKind file = FilerHistoryKind::File;
+    UltraFilerHistory history;
+    history.ClearAll();
+    history.Record(file, older);
+    history.Record(file, unplugged);
+    history.Record(file, newest);
+    CheckEq(history.ShownPaths(file).size(), 3u, "all three are shown, the missing one too: the disk is not asked");
+
+    FilerDiskProbe disk;
+    const std::vector<FilerHistoryItem> gone = MissingHistoryItems(history.Items(file), disk);
+    CheckEq(gone.size(), 1u, "one is found missing");
+    if (gone.size() == 1) CheckEq(gone[0].path, unplugged, "the one that is");
+
+    history.SetMissing(file, gone);
+    std::vector<std::string> shown = history.ShownPaths(file);
+    CheckEq(shown.size(), 2u, "handed over, it is left out");
+    if (shown.size() == 2) {
+        CheckEq(shown[0], newest, "the newest is first");
+        CheckEq(shown[1], older, "then the older one");
+    }
+    CheckEq(CountOf(history, file), 3u, "but still recorded: its stick may come back");
+    history.SetMissing(file, {});
+    CheckEq(history.ShownPaths(file).size(), 3u, "found again, it is back in its place");
+
+    // Used again between the look at the disk and its answer.
+    std::vector<FilerHistoryItem> outdated = gone;
+    for (FilerHistoryItem& item : outdated) item.lastUsed -= 60;
+    history.SetMissing(file, outdated);
+    CheckEq(history.ShownPaths(file).size(), 3u, "an entry used since it was looked for is there");
+    history.SetMissing(file, gone);
+    history.Record(file, unplugged);
+    CheckEq(history.ShownPaths(file).front(), unplugged, "recorded again, it is shown at once");
+
+    history.SetMissing(file, MissingHistoryItems(history.Items(file), disk));
+    history.ForgetMissing(file);
+    CheckEq(CountOf(history, file), 2u, "forgotten when the view is looked at");
+    UltraFilerHistory reloaded;
+    reloaded.Load();
+    CheckEq(CountOf(reloaded, file), 2u, "and in the file as well");
+
+    // The limit counts what is shown, not what is missing.
+    history.ClearAll();
+    std::vector<FilerHistoryItem> lost;
+    const size_t limit = history.Limit();
+    for (size_t i = 0; i < limit; ++i) history.Record(file, Numbered("/recorded/", static_cast<int>(i)));
+    lost.push_back(history.Items(file).front());
+    std::vector<FilerHistoryItem> system;
+    system.push_back({"/system/one", history.Items(file).back().lastUsed + 5, 1});
+    system.push_back({"/system/two", history.Items(file).back().lastUsed + 4, 1});
+    history.SetSystemItems(file, system);
+    const size_t before = history.ShownPaths(file).size();
+    history.SetMissing(file, lost);
+    CheckEq(before, limit, "a full list");
+    CheckEq(history.ShownPaths(file).size(), limit, "stays full when one of it is gone");
+    history.ClearAll();
+    history.SetSystemItems(file, {});
 }
 
 // ===== A NAME OUTSIDE THE CODE PAGE =====
@@ -939,6 +1015,19 @@ void TestListSystemRecentFiles() {
     Check(absolute, "every entry is an absolute path");
     Check(UltraCanvasFileLoader::ListSystemRecentFiles(1).size() <= 1,
           "a cap of one is one entry at most");
+    // Asked again it answers the same, from what it remembers of the first
+    // time (Windows: the shortcuts read then) - also after the shorter answer
+    // above. Another program may use a file in between, so it gets a few goes.
+    bool sameAgain = false;
+    for (int attempt = 0; attempt < 5 && !sameAgain; ++attempt) {
+        const std::vector<SystemRecentFile> one = UltraCanvasFileLoader::ListSystemRecentFiles();
+        const std::vector<SystemRecentFile> two = UltraCanvasFileLoader::ListSystemRecentFiles();
+        sameAgain = one.size() == two.size();
+        for (size_t i = 0; sameAgain && i < one.size(); ++i)
+            sameAgain = one[i].path == two[i].path && one[i].lastUsed == two[i].lastUsed &&
+                        one[i].isDirectory == two[i].isDirectory;
+    }
+    Check(sameAgain, "asked twice, the answer is the same");
 
 #if defined(_WIN32) || defined(_WIN64)
     // The whole way round on Windows: a file the shell is told about comes
@@ -1019,6 +1108,7 @@ int main() {
     TestNewTabStartSetting();
     TestProtectedFilesSetting();
     TestMissingPathsDropOut();
+    TestShownWithoutTheDisk();
     TestNonAsciiNameStays();
     TestReclassifyMovesPins();
     TestFileDialogReadsTreePins();

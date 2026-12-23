@@ -1,9 +1,12 @@
 // Apps/ChatCube/ui/ChatCubeGroupWindow.cpp
 // The group editor - see the header.
+// Version: 0.2.0 - the title over the page keeps its height (it alone gave way when the page was too
+//                  tall, and was cut) and wraps when it is long; the members scroll in a box of their
+//                  own and are found by name (FilterMembers); the cards whole beside the page's scrollbar
 // Version: 0.1.1 - opens centred on the main window through its parent (Create), not at a place worked
 //                  out by hand from the main window's position
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeGroupWindow.h"
@@ -19,6 +22,7 @@
 #include "UltraIM/UltraIMCore.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
 
 using namespace UltraCanvas;
 
@@ -26,22 +30,31 @@ namespace ChatCube {
 
 namespace {
 
-constexpr int kWindowWidth = 560;
+constexpr int kWindowWidth = 580;            // the cards, the page's padding and its scrollbar
 constexpr int kWindowHeight = 680;
 constexpr int kFieldWidth = 480;
 constexpr int kDescriptionHeight = 96;
 constexpr size_t kDescriptionMax = 500;     // the relay's limit
+constexpr int kCardPaddingV = 16;
+constexpr int kCardGap = 8;
+constexpr int kMemberGap = 4;
+constexpr int kMembersShown = 4;            // at least this many in sight: the page scrolls sooner than show fewer
+constexpr int kScrollRoom = 16;             // the members' scrollbar, beside the buttons
+
+int MembersHeight(int rows) {
+    return rows <= 0 ? 0 : rows * kControlHeight + (rows - 1) * kMemberGap;
+}
 
 std::shared_ptr<UltraCanvasContainer> Card(const std::string& id) {
     auto c = std::make_shared<UltraCanvasContainer>(id);
-    c->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    c->layout.SetFlexColumn().SetFlexGap(kCardGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
     c->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     c->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth + 40));
     OnLook(c, [](UltraCanvasContainer& box) {
         box.SetBackgroundColor(L().panel);
         box.SetBorders(1.0f, L().line, 14.0f);
     });
-    c->SetPadding(16, 20, 16, 20);
+    c->SetPadding(kCardPaddingV, 20, kCardPaddingV, 20);
     return c;
 }
 
@@ -100,6 +113,7 @@ void ChatCubeGroupWindow::Show(UltraCanvasWindowBase* host, const UltraIMConvers
         if (!window_) return;
     } else {
         window_->RaiseAndFocus();
+        memberSearch_->SetText("");
     }
     SetStatus(std::string());
     Fill();
@@ -174,9 +188,14 @@ void ChatCubeGroupWindow::Build(UltraCanvasWindowBase* host) {
     // ---- the title over everything ------------------------------------------------
     auto top = std::make_shared<UltraCanvasContainer>("cc-group-top");
     top->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    // As tall as its words, like the cards under it: left to shrink, it alone
+    // gave way when the page was taller than the window, and the title was cut.
+    top->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     top->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth + 40));
     heading_ = MakeLabel("cc-group-heading", "", 15.0f);
     heading_->SetFontWeight(FontWeight::Bold);
+    heading_->SetWrap(TextWrap::WrapWord);
+    heading_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth + 40));
     top->AddChild(heading_);
     subtitle_ = MakeLabel("cc-group-subtitle", "", 9.0f, &Look::inkMuted);
     top->AddChild(subtitle_);
@@ -217,6 +236,7 @@ void ChatCubeGroupWindow::Build(UltraCanvasWindowBase* host) {
     editNote_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth));
     about->AddChild(editNote_);
     auto actions = MakeRow("cc-group-about-actions", 10);
+    actions_ = actions;
     actions->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth));
     save_ = MakeButton("cc-group-save", Tr("Save"), 90, true);
     save_->SetOnClick([this]() { Save(); });
@@ -235,6 +255,8 @@ void ChatCubeGroupWindow::Build(UltraCanvasWindowBase* host) {
 
     // ---- members ----------------------------------------------------------------
     auto people = Card("cc-group-members-card");
+    membersCard_ = people;
+    people->boxConstraints = CSSLayout::BoxConstraints{};       // FilterMembers sets them
     auto membersTop = MakeRow("cc-group-members-top", 10);
     membersTop->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth));
     membersHeading_ = Heading("cc-group-members-heading", Tr("Members"));
@@ -246,8 +268,26 @@ void ChatCubeGroupWindow::Build(UltraCanvasWindowBase* host) {
     });
     membersTop->AddChild(addMembers_);
     people->AddChild(membersTop);
+    memberSearch_ = MakeInput("cc-group-member-search", Tr("Search members"), kFieldWidth, true);
+    memberSearch_->onTextChanged = [this](const std::string&) {
+        FilterMembers();
+        members_->ScrollToVertical(0);
+    };
+    people->AddChild(memberSearch_);
+    memberNote_ = MakeLabel("cc-group-member-note", "", 9.0f, &Look::inkMuted);
+    memberNote_->SetWrap(TextWrap::WrapWord);
+    memberNote_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth));
+    people->AddChild(memberNote_);
     members_ = std::make_shared<UltraCanvasContainer>("cc-group-members");
-    members_->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    OnLook(members_, [](UltraCanvasContainer& c) {
+        ContainerStyle st = ContainerStyle::FromTheme(UltraCanvasTheme::Current(), c.GetContainerStyle());
+        st.autoShowScrollbars = true;
+        st.autoShowHorizontalScrollbar = false;
+        c.SetContainerStyle(st);
+    });
+    members_->layout.SetFlexColumn().SetFlexGap(kMemberGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    members_->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+    members_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth));
     people->AddChild(members_);
     page->AddChild(people);
 
@@ -270,6 +310,7 @@ void ChatCubeGroupWindow::Build(UltraCanvasWindowBase* host) {
     // ---- out of it ---------------------------------------------------------------
     auto bottom = MakeRow("cc-group-bottom", 10);
     bottom->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth + 40));
+    bottom->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);      // under the cards
     auto spacer = MakeLabel("cc-group-bottom-spacer", "", kTextFont);
     spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     bottom->AddChild(spacer);
@@ -302,6 +343,7 @@ void ChatCubeGroupWindow::Fill() {
                             : Tr("Only the group's owner changes a public group's name and description."));
     publicButton_->SetVisible(direct_ && IsOwner());
     publicButton_->SetText(group_.isPublic ? Tr("Make private") : Tr("Make public"));
+    ShowActions();
     membersHeading_->SetText(TrF("Members ({0})", MemberCount(group_)));
     FillMembers();
     blockedCard_->SetVisible(direct_ && IsOwner());
@@ -312,11 +354,14 @@ void ChatCubeGroupWindow::Fill() {
 
 void ChatCubeGroupWindow::FillMembers() {
     members_->ClearChildren();
+    memberRows_.clear();
     // The owner takes others out (where the network has an owner; else anyone may).
     const bool owner = IsOwner() || group_.ownerId.empty();
     for (const std::string& member : group_.memberIds) {
         const bool self = member == me_;
-        std::string name = self ? Tr("You") : (nameOf ? nameOf(group_, member) : member);
+        const std::string called = nameOf ? nameOf(group_, member) : member;
+        std::string name = self ? Tr("You") : called;
+        const std::string words = UltraIM_FoldCase(self ? name + "\n" + called : name);
         if (!group_.ownerId.empty() && member == group_.ownerId) name = TrF("{0} (owner)", name);
         auto row = PersonRow("cc-group-member", name);
         if (!self) {
@@ -343,9 +388,50 @@ void ChatCubeGroupWindow::FillMembers() {
                 row->AddChild(block);
             }
         }
+        // Every row as tall as its buttons, "You" (which has none) too.
+        row->size.height = CSSLayout::Dimension::Px(static_cast<float>(kControlHeight));
+        row->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth - kScrollRoom));
         members_->AddChild(row);
+        memberRows_.push_back({words, row});
     }
+    FilterMembers();
     addMembers_->SetVisible(CanEdit());
+}
+
+void ChatCubeGroupWindow::FilterMembers() {
+    const std::string words = UltraIM_FoldCase(Trim(memberSearch_->GetText()));
+    int shown = 0;
+    for (const MemberRow& member : memberRows_) {
+        const bool found = words.empty() || member.words.find(words) != std::string::npos;
+        member.row->SetVisible(found);
+        if (found) ++shown;
+    }
+    // A big Telegram group lists a first page of its members: the search
+    // has only those to look in.
+    const long long everyone = MemberCount(group_);
+    std::string note;
+    if (shown == 0 && !words.empty()) note = Tr("No member has that name.");
+    if (everyone > static_cast<long long>(memberRows_.size())) {
+        if (!note.empty()) note += " ";
+        note += TrF("Only the first {0} of {1} members are listed and searched.", memberRows_.size(), everyone);
+    }
+    memberNote_->SetText(note);
+    memberNote_->SetVisible(!note.empty());
+    // The box as tall as its rows. With more than a few, this is the one card
+    // that gives way when the page is taller than the window: the rows scroll,
+    // down to those few in sight, and only then does the page.
+    members_->SetVisible(shown > 0);
+    members_->size.height = CSSLayout::Dimension::Px(static_cast<float>(MembersHeight(shown)));
+    const bool scrolls = shown > kMembersShown;
+    membersCard_->layoutItem.SetFlexShrink(scrolls ? 1 : 0);
+    membersCard_->boxConstraints->minHeight = CSSLayout::Dimension::Auto();
+    if (scrolls) {
+        const int around = 2 * kCardPaddingV + 2 * (kControlHeight + kCardGap) + (note.empty() ? 0 : 20 + kCardGap);
+        membersCard_->boxConstraints->minHeight =
+            CSSLayout::Dimension::Px(static_cast<float>(around + MembersHeight(kMembersShown)));
+    }
+    membersCard_->InvalidateLayout();
+    if (window_) window_->RequestRedraw();
 }
 
 void ChatCubeGroupWindow::RefreshBlocked() {
@@ -439,7 +525,12 @@ void ChatCubeGroupWindow::Save() {
 
 void ChatCubeGroupWindow::SetStatus(const std::string& text) {
     if (status_) status_->SetText(text);
+    if (actions_) ShowActions();
     if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeGroupWindow::ShowActions() {
+    actions_->SetVisible(CanEdit() || (direct_ && IsOwner()) || !status_->GetText().empty());
 }
 
 } // namespace ChatCube

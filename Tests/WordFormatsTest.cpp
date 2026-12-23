@@ -1324,6 +1324,101 @@ int main(int argc, char** argv) {
         }
     }
 
+    // ===== 5g1. A table made in the editor survives ODT and DOCX =====
+    // As it was inserted, its lines, header and column widths changed; and it
+    // is as wide as the text in the file too, not as its words.
+    {
+        auto made = std::make_shared<UCRichDocument>();
+        made->page.widthPt = 595.0f;
+        made->page.heightPt = 842.0f;
+        made->page.marginLeftPt = made->page.marginRightPt = 72.0f;
+        made->page.marginTopPt = made->page.marginBottomPt = 72.0f;
+        UCRichDocumentEditor editor;
+        editor.SetDocument(made);
+        const int at = editor.InsertTable(3, 2, *FindRichTableDesign("header"));
+        CHECK(at >= 0);
+        const char* words[3][2] = {{"head one", "head two"}, {"body one", "body two"}, {"last one", "last two"}};
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 2; ++c) {
+                editor.SetCaret(RichDocPosition(at, r, c, 0));
+                editor.InsertText(words[r][c]);
+            }
+        }
+        // The last row: no line under it, a thick red one over it.
+        RichTableLines bottom, top;
+        bottom.bottom = top.top = true;
+        CHECK(editor.SetCellBorders(RichTableScope::Row, bottom, RichBorder()));
+        CHECK(editor.SetCellBorders(RichTableScope::Row, top, RichBorder{2.25f, "#C00000", RichBorderStyle::Solid}));
+        CHECK(editor.SetCellShading(RichTableScope::Cells, "#FFF2CC"));
+        CHECK(editor.SetTableColumnWidths(at, {100.0f, 351.0f}));
+        for (const char* ext : {"odt", "docx"}) {
+            const std::string path = TmpPath(std::string("madetable.") + ext);
+            std::string err;
+            CHECK_MSG(UCWordDocumentIO::Save(path, *made, err), err);
+            UCRichDocument back;
+            CHECK_MSG(UCWordDocumentIO::Load(path, back, err), err);
+            const RichDocBlock* table = nullptr;
+            for (const RichDocBlock& block : back.blocks) {
+                if (block.type == RichBlockType::Table) { table = &block; break; }
+            }
+            CHECK_MSG(table && table->tableRows.size() == 3, ext);
+            if (!table || table->tableRows.size() != 3) continue;
+            CHECK_MSG(table->tableWidthPt == 0.0f && (table->tableWidthPercent == 0.0f || table->tableWidthPercent == 100.0f), ext);
+            CHECK_MSG(table->tableColumnWidths.size() == 2 && !table->tableAutoFit
+                      && std::fabs(table->tableColumnWidths[1] / table->tableColumnWidths[0] - 3.51f) < 0.03f, ext);
+            CHECK_MSG(table->tableRows[0].header && !table->tableRows[1].header, ext);
+            const RichTableCell* head = FindCell(back, "head one");
+            const RichTableCell* body = FindCell(back, "body one");
+            const RichTableCell* last = FindCell(back, "last two");
+            CHECK_MSG(head && body && last, ext);
+            if (!head || !body || !last) continue;
+            CHECK_MSG(head->backgroundColor == "#E7E6E6" && head->runs.front().bold && !body->runs.front().bold, ext);
+            CHECK_MSG(std::fabs(head->borderTop.widthPt - 0.5f) < 0.01f && head->borderTop.style == RichBorderStyle::Solid, ext);
+            CHECK_MSG(!last->borderBottom.IsVisible() && std::fabs(last->borderTop.widthPt - 2.25f) < 0.05f
+                      && last->borderTop.color == "#C00000" && last->backgroundColor == "#FFF2CC", ext);
+        }
+        // In a web page: its width and its columns' shares.
+        const std::string html = made->ToHTML();
+        CHECK(html.find("width:100%") != std::string::npos && html.find("<colgroup><col style=\"width:22") != std::string::npos);
+        CHECK(html.find("<th style=\"text-align:left;font-weight:normal;") != std::string::npos);
+
+        // Every numbering survives: a list of each.
+        auto lists = std::make_shared<UCRichDocument>();
+        const RichNumberFormat formats[] = {RichNumberFormat::LowerLetter, RichNumberFormat::UpperLetter,
+                                            RichNumberFormat::LowerRoman, RichNumberFormat::UpperRoman};
+        for (const RichNumberFormat format : formats) {
+            for (int i = 0; i < 2; ++i) {
+                RichDocBlock item;
+                item.type = RichBlockType::ListItem;
+                item.orderedList = true;
+                item.numberFormat = format;
+                RichTextRun run;
+                run.text = "item";
+                item.runs = {run};
+                lists->blocks.push_back(item);
+            }
+            RichDocBlock between;
+            between.type = RichBlockType::Paragraph;
+            RichTextRun run;
+            run.text = "between";
+            between.runs = {run};
+            lists->blocks.push_back(between);
+        }
+        for (const char* ext : {"odt", "docx"}) {
+            const std::string path = TmpPath(std::string("numberings.") + ext);
+            std::string err;
+            CHECK_MSG(UCWordDocumentIO::Save(path, *lists, err), err);
+            UCRichDocument back;
+            CHECK_MSG(UCWordDocumentIO::Load(path, back, err), err);
+            std::vector<RichNumberFormat> found;
+            for (const RichDocBlock& block : back.blocks) {
+                if (block.type == RichBlockType::ListItem) found.push_back(block.numberFormat);
+            }
+            CHECK_MSG(found.size() == 8 && found[0] == formats[0] && found[3] == formats[1] && found[4] == formats[2]
+                      && found[7] == formats[3], ext);
+        }
+    }
+
     // ===== 5g2. Border line styles survive ODT and DOCX =====
     {
         CHECK(RichBorderStyleFromName("double") == RichBorderStyle::Double);

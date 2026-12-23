@@ -138,7 +138,8 @@ instead.
    more. Their chat says *Wants to chat with you*, and where the message
    field would be are their name, their ID and three buttons: **Accept**,
    **Delete** and **Block**. Until you accept they do not see whether you
-   are online, that you read what they wrote, or your picture; they cannot
+   are online or when you last were, that you read what they wrote, or your
+   picture; they cannot
    call you or learn your computer's address on the internet, and of what
    they send, ten short messages are kept (a file only by its name). Being
    put into a group by somebody who is no contact of yours asks in the same
@@ -407,12 +408,16 @@ instead.
    one of yours that cannot be edited - selects the word under it (letters
    and digits of any script, an apostrophe inside a word included; on a
    punctuation mark that mark alone); on one of your own it opens the
-   message to edit, and on a link it opens the link once. On a phone a
-   finger's drag scrolls the chat, so press and hold the message and choose
+   message to edit, and on a link it opens the link once. On a phone or a
+   tablet a finger's drag scrolls the chat, so press and hold the message and choose
    **Select text**: its words are all selected, a drag across them chooses
    fewer, and in the field's place a bar offers **Select all**, **Copy** and
    × (done). A double tap on someone else's words starts *Select text* with
    the word under the finger chosen.
+
+   In the message field, and in every other text field, a right click or a
+   finger resting on it offers **Cut**, **Copy**, **Paste** and **Select
+   All** (on an iPhone or iPad in iOS's own menu); a double tap selects a word.
 
    A file on its way shows a bar with how far it is (*Sending 42 %*,
    *Receiving 42 %*). Sending never holds up the window: the field is free at
@@ -479,7 +484,8 @@ instead.
    ChatCube group, a description (what it is about, up to 500 characters -
    shown when its name is hovered, and under *Public groups*), *Make public*
    / *Make private*, and every member with **Message** and, for the owner,
-   **Remove** and **Block**. Someone removed may come back (*Join*, or a
+   **Remove** and **Block** - the members in a list that scrolls, with a
+   search over it that finds them by name. Someone removed may come back (*Join*, or a
    member adds them); someone blocked is taken out and kept out until the
    owner unblocks them in the editor's *Blocked* list. In a private group
    any member changes the name and description; in a public one, the owner. What the chat's network
@@ -487,6 +493,16 @@ instead.
    Telegram groups only administrators rename or take people out) says so
    on the status line. Pins, unread marks and muted chats are kept in the
    settings file.
+
+   **Who a chat is with**: a click on the picture or the name over the open
+   chat. For a group it opens the same *Group settings*; for a person their
+   info - the picture, the name, the ChatCube ID (or the address on another
+   network) with a button that copies it, whether they are online, and when
+   they last were: *Today at 14:05*. ChatCube's relay (1.7.0 and later) says
+   that for ChatCube contacts, Telegram and Matrix for theirs; it is *not
+   known, or not shared* for someone who hides it, who has not been online
+   since the relay was updated, or whose network does not say. It follows
+   them while it is open.
 
 9. **Settings** - the gear beside the copy button at the top of the sidebar
    - opens a window laid out as UltraFiler's: the sections on the left, the
@@ -514,6 +530,10 @@ instead.
    "(3) ChatCube" - everywhere). Nothing is announced during a call (one
    ringing too) - the count goes up quietly - nor for a muted chat, whose
    messages are not counted on the taskbar or in the title either.
+   *Messages > Last online*: whether others see when you were last online.
+   The relay keeps this choice, not `settings.json`: it is your ChatCube ID's,
+   on every device. Off, the relay deletes the time it kept and keeps none;
+   being online now is shown either way, and you still see when others were.
    *Handling > Transfer images*: whether a picture is sent as an optimized
    copy without asking (the default), after asking with both sizes shown, or
    always as the original file. *Handling > Video previews*: which videos
@@ -655,6 +675,8 @@ card or the sidebar moves them; the pictures then show where they landed.
 |---|---|
 | `main.cpp` | start-up: UltraNet, UltraRTC, UltraIM with the UI-thread dispatcher, provider modules |
 | `ui/ChatCubeWindow.*` | the window: sign-in page (a new ID, or the password and code a protected one asks for), sidebar, conversation pane, UltraIM events |
+| `ui/ChatCubeGroupWindow.*` | Group settings: the name and description, public or private, the members and those blocked |
+| `ui/ChatCubeUserWindow.*` | who a chat is with: the picture, name, ID, online or not, last online |
 | `ui/ChatCubeForwardWindow.*` | Forward: the network, then the chats to send the chosen messages to, and the words to go with them |
 | `ui/ChatCubeProfileWindow.*` | Edit profile: the name, e-mail and phone, and how signing in is protected (the UltraAuthenticator QR code) |
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |

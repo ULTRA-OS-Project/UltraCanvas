@@ -395,7 +395,7 @@ again to retry.
 - **The data folder is private.** UltraMail makes it owner-only at every start
   (on Linux and macOS; Windows' `%APPDATA%` already is).
 - **The stored mail is encrypted.** `mail.db`, `contacts.db`, `outbox.db`,
-  `cloud.db` and every downloaded message under `mail/` are ciphertext on
+  `drafts.db`, `cloud.db` and every downloaded message under `mail/` are ciphertext on
   disk, encrypted with a key kept in the vault: copied elsewhere, or opened
   with another program (the sqlite3 shell, UltraDBAdmin), they show nothing.
   A mailbox from an earlier version is converted at the first start - the
@@ -454,8 +454,8 @@ again to retry.
     GPG Suite, which sets that up itself. UltraMail finds either without
     changing `PATH`.
 - **Data folder.** `mail.db` (accounts, folders, message index), `mail/`
-  (cached message bodies), `contacts.db`, `outbox.db`, `vault/ultramail.vault`
-  (the encrypted vault) and `oauth.ini` live in the data folder named above.
+  (cached message bodies), `contacts.db`, `outbox.db`, `drafts.db`
+  (messages kept instead of sent), `vault/ultramail.vault` (the encrypted vault) and `oauth.ini` live in the data folder named above.
 - **IMAP / JMAP / SMTP plug-ins.** Mail is fetched through UltraNet's
   `ultranet_imap` plug-in - or `ultranet_jmap` for an account whose incoming
   server is set to JMAP - and sent through `ultranet_smtp`. UltraMail looks
@@ -517,7 +517,8 @@ the sign-in methods, the ones JMAP has. Enter the server as its host name
 only - `api.fastmail.com`, or the mail host of a Stalwart or Cyrus server;
 UltraMail asks it for the JMAP session at `/.well-known/jmap`. The sign-in
 check, every later sync, marking read, moving, deleting (to the Trash
-mailbox) and the copies in Drafts and Sent then go through the JMAP plug-in.
+mailbox), adding and deleting folders, and the copies in Drafts and Sent then
+go through the JMAP plug-in.
 The *Outgoing (SMTP)* server is **optional** for a JMAP account: left
 empty, mail is sent through the JMAP server too (JMAP submission, as the
 account's own identity; the server files the sent message in Sent); an

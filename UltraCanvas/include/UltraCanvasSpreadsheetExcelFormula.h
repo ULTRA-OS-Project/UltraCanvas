@@ -12,11 +12,13 @@
 // calls - is written the same way, so only these spots are rewritten; string
 // literals are left as they are.
 //
+// Version: 1.2.0 - whole columns and rows of another sheet; ';' between arguments is ',' to Excel;
+//                  Sheet1!A1 and $Sheet1.A1 are read as Sheet1.A1 is
 // Version: 1.1.0 - the dynamic-array functions' prefixes (_xlfn._xlws.FILTER, _xlfn.SEQUENCE ...),
 //                  A1# <-> _xlfn.ANCHORARRAY(A1), @ <-> _xlfn.SINGLE(), LET / LAMBDA names
 //                  <-> _xlpm.; error literals (#REF!) are no longer read as a sheet name
 // Version: 1.0.0
-// Last Modified: 2026-10-09
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -83,6 +85,22 @@ inline bool CellReferenceAt(const std::string& f, size_t i) {
     if (letters == 0 || letters > 3) return false;
     if (i < f.size() && f[i] == '$') ++i;
     return i < f.size() && std::isdigit(static_cast<unsigned char>(f[i]));
+}
+
+// True when whole columns or rows (A:C, $1:$3) start at `i`.
+inline bool WholeLinesAt(const std::string& f, size_t i) {
+    auto end = [&f](size_t& k) -> int {   // 1 a column, 2 a row, 0 neither
+        if (k < f.size() && f[k] == '$') ++k;
+        const size_t from = k;
+        while (k < f.size() && std::isalpha(static_cast<unsigned char>(f[k]))) ++k;
+        if (k > from) return k - from <= 3 ? 1 : 0;
+        while (k < f.size() && std::isdigit(static_cast<unsigned char>(f[k]))) ++k;
+        return k > from ? 2 : 0;
+    };
+    const int first = end(i);
+    if (first == 0 || i >= f.size() || f[i] != ':') return false;
+    ++i;
+    return end(i) == first && !(i < f.size() && (IsNameChar(f[i]) || f[i] == '$' || f[i] == '('));
 }
 
 inline bool StartsWithNoCase(const std::string& s, const char* prefix) {
@@ -320,6 +338,7 @@ inline std::string NativeFormulaToExcel(const std::string& native) {
     // for a '#' after it.
     size_t refStart = std::string::npos;
     bool afterSheet = false;
+    int braces = 0;   // in {1,2;3,4} the ';' stays
     size_t i = 0;
     while (i < native.size()) {
         const char c = native[i];
@@ -333,7 +352,7 @@ inline std::string NativeFormulaToExcel(const std::string& native) {
         if (c == '\'') {
             std::string name;
             const size_t end = ReadQuoted(native, i, name);
-            if (end != std::string::npos && end < native.size() && native[end] == '.') {
+            if (end != std::string::npos && end < native.size() && (native[end] == '.' || native[end] == '!')) {
                 refStart = out.size();
                 afterSheet = true;
                 out += QuoteSheet(name) + "!";
@@ -378,7 +397,7 @@ inline std::string NativeFormulaToExcel(const std::string& native) {
             while (end < native.size() && std::isalpha(static_cast<unsigned char>(native[end]))) ++end;
             if (end < native.size() && native[end] == '$') ++end;
             while (end < native.size() && std::isdigit(static_cast<unsigned char>(native[end]))) ++end;
-            const bool name = end < native.size() && (IsNameChar(native[end]) || native[end] == '(');
+            const bool name = end < native.size() && (IsNameChar(native[end]) || native[end] == '(' || native[end] == '!');
             if (!name) {
                 if (!sheetBefore && !(i > 0 && native[i - 1] == ':')) refStart = out.size();
                 out.append(native, i, end - i);
@@ -387,8 +406,22 @@ inline std::string NativeFormulaToExcel(const std::string& native) {
             }
         }
         if (c == '$') {
-            out.push_back(c);
+            // $Sheet1.A1, as LibreOffice writes it: to Excel Sheet1!A1.
+            size_t k = i + 1;
+            std::string name;
+            if (k < native.size() && native[k] == '\'') k = ReadQuoted(native, k, name);
+            else while (k < native.size() && (std::isalnum(static_cast<unsigned char>(native[k])) || native[k] == '_')) ++k;
+            const bool sheet = k != std::string::npos && k < native.size() && (native[k] == '.' || native[k] == '!') && k > i + 1;
+            if (!sheet) out.push_back(c);
             ++i;
+            afterSheet = sheet;   // the name starts a word
+            continue;
+        }
+        if (c == '{' || c == '}') braces += c == '{' ? 1 : -1;
+        if (c == ';' && braces == 0) {   // between arguments, as typed in many languages
+            out.push_back(',');
+            ++i;
+            refStart = std::string::npos;
             continue;
         }
         if (wordStart) {
@@ -400,10 +433,14 @@ inline std::string NativeFormulaToExcel(const std::string& native) {
                    (std::isalnum(static_cast<unsigned char>(native[end])) || native[end] == '_'))
                 ++end;
             std::string word = native.substr(i, end - i);
-            if (end < native.size() && native[end] == '.' && CellReferenceAt(native, end + 1)) {
+            if (end < native.size() && (native[end] == '.' || native[end] == '!') &&
+                (CellReferenceAt(native, end + 1) || WholeLinesAt(native, end + 1))) {
                 refStart = out.size();
                 afterSheet = true;
-                out += word + "!";
+                // A sheet Q1 is not the cell Q1 to Excel only in quotes.
+                const std::string letters = Upper(word);
+                const bool quoted = CellReferenceAt(word, 0) || letters == "R" || letters == "C" || letters == "RC";
+                out += (quoted ? QuoteSheet(word) : word) + "!";
                 i = end + 1;
                 continue;
             }

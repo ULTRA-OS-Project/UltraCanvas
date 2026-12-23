@@ -1,5 +1,6 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.12.2 - Save as: its Settings show a preview of the file
 // Version: 0.12.1 - the Print Screen key brings the bar up with Full screen as the shape too (it took
 //                   the screen at once: with several monitors the chooser over the dimmed screen,
 //                   no bar); the bar is raised above the dimmed screen again once it has settled
@@ -1229,7 +1230,8 @@ void UltraSnipWindow::SaveAs() {
     opts.SetTitle(Tr("Save the picture as"))
         .SetDefaultFileName(resultPath_.empty() ? FileName(settings_.NewPicturePath()) : FileName(resultPath_))
         .SetDefaultExtension(defaultType)
-        .SetImageSize(resultImage_.width, resultImage_.height);
+        .SetImageSize(resultImage_.width, resultImage_.height)
+        .SetPicturePixels(UltraCanvasFileLoader::PicturePixels(UCImage::LoadFromMemory(resultPng_)));
     UltraCanvasFileLoader::AddImageSaveTypes(opts);
     UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult result, const std::string& path,
                                                       const FileSaveImageSize& size) {

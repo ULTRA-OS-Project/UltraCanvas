@@ -7,6 +7,10 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.30.0 - tables: the lines between columns dragged with the pointer (MoveColumnLine,
+//                   FinishColumnDrag); the view's own grid drawn as one continuous grid, and every line of a
+//                   table once, over the fills (DrawTableLines): of two cells' lines on one edge the wider;
+//                   SetCellBorders and the other calls of RichTableScope, ApplyTableDesign
 // Version: 1.29.0 - Paste takes pictures: a clipboard image with no text beside it and picture files copied in a
 //                   file manager (GetClipboardPictures); a drop and InsertImageFromFile / InsertInlineImageFromFile
 //                   take every picture type this build reads, stored as PNG where the document formats do not
@@ -106,7 +110,10 @@
 #include "miniz.h"                      // ...and handed to UCImage as a PNG
 
 #include <algorithm>
+#include <array>
 #include <limits>
+#include <map>
+#include <numeric>
 #include <cctype>
 #include <cstdio>
 #include <ctime>
@@ -3309,6 +3316,11 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
                 tableWidth = std::min(Px(block.tableWidthPt), columnSpace + Px(EffectivePageSetup().marginRightPt));
             }
             else if (block.tableWidthPercent > 0.0f) tableWidth = columnSpace * std::min(100.0f, block.tableWidthPercent) / 100.0f;
+            // One of its column lines is being dragged: the widths it has now.
+            const std::vector<float>* dragged = columnDrag && blockIndex >= 0 && columnDrag->blockIndex == blockIndex
+                                                    && columnDrag->Moved() && columnDrag->widths.size() == columnCount
+                                                ? &columnDrag->widths : nullptr;
+            if (dragged) tableWidth = std::accumulate(dragged->begin(), dragged->end(), 0.0f);
             tableWidth = std::max(tableWidth, 24.0f * static_cast<float>(columnCount));
             float tableLeft = 0.0f;
             switch (block.tableAlign) {
@@ -3327,7 +3339,7 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
             // inserted since) falls back to equal shares.
             std::vector<float> columnLeft(columnCount + 1, 0.0f);
             {
-                const std::vector<float>& widths = block.tableColumnWidths;
+                const std::vector<float>& widths = dragged ? *dragged : block.tableColumnWidths;
                 float total = 0.0f;
                 bool usable = widths.size() == columnCount;
                 for (float w : widths) {
@@ -3346,7 +3358,7 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
             // tableAutoFit): one narrower than the longest word or the widest
             // picture in it takes what it needs from the columns with room
             // to spare, then from the room beside the table.
-            if (block.tableAutoFit && columnCount > 0) {
+            if (block.tableAutoFit && !dragged && columnCount > 0) {
                 std::vector<float> need(columnCount, 0.0f);
                 std::vector<int> covered(columnCount, 0);
                 for (const RichTableRow& row : block.tableRows) {
@@ -3417,9 +3429,8 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
             struct PendingSpan { size_t cellIndex; size_t lastRow; };
             std::vector<PendingSpan> pendingSpans;
             std::vector<float> rowTop(block.tableRows.size(), 0.0f);
-            // The view's own grid leaves a gap between rows; a document's
-            // borders are continuous lines, so its rows abut.
-            const float rowGap = block.tableBordersFromDocument ? 0.0f : 4.0f;
+            // Rows abut: the lines between them are shared, a document's and
+            // the view's own grid alike.
             std::vector<float> rowBottom(block.tableRows.size(), 0.0f);
 
             float y = 0.0f;
@@ -3451,13 +3462,13 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
                                           - columnLeft[gridColumn];
 
                     // The room around the text: the document's cell padding,
-                    // else 4 at the sides and 2 above (and below, for a
-                    // document's table, whose rows abut).
+                    // else 4 at the sides and 2 above and below (3 on the
+                    // view's own grid).
                     const float padLeft = modelCell.paddingLeftPt >= 0.0f ? Px(modelCell.paddingLeftPt) : 4.0f;
                     const float padRight = modelCell.paddingRightPt >= 0.0f ? Px(modelCell.paddingRightPt) : 4.0f;
-                    const float padTop = modelCell.paddingTopPt >= 0.0f ? Px(modelCell.paddingTopPt) : 2.0f;
-                    const float padBottom = modelCell.paddingBottomPt >= 0.0f ? Px(modelCell.paddingBottomPt)
-                                          : (block.tableBordersFromDocument ? 2.0f : 0.0f);
+                    const float padAcross = block.tableBordersFromDocument ? 2.0f : 3.0f;
+                    const float padTop = modelCell.paddingTopPt >= 0.0f ? Px(modelCell.paddingTopPt) : padAcross;
+                    const float padBottom = modelCell.paddingBottomPt >= 0.0f ? Px(modelCell.paddingBottomPt) : padAcross;
 
                     RichDocBlock cellBlock;
                     cellBlock.type = RichBlockType::Paragraph;
@@ -3538,8 +3549,8 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
                     }
                     if (!spans) bl.cells[i]->bounds.height = rowHeight;
                 }
-                y += rowHeight + rowGap;
-                rowBottom[r] = y - rowGap;
+                y += rowHeight;
+                rowBottom[r] = y;
             }
 
             // Now that every row has a height, stretch the row-spanning cells
@@ -3575,6 +3586,9 @@ void UltraCanvasRichTextEdit::BuildBlockLayout(IRenderContext* ctx, const std::v
 
             bl.bounds.width = tableLeft + columnLeft[columnCount];
             bl.bounds.height = y;
+            bl.columnEdges.clear();
+            for (float edge : columnLeft) bl.columnEdges.push_back(indent + tableLeft + edge);
+            bl.tableRoom = std::max(columnSpace, columnLeft[columnCount]);
             break;
         }
 
@@ -4086,29 +4100,14 @@ void UltraCanvasRichTextEdit::RenderBlock(IRenderContext* ctx, const std::vector
                 && editor.GetCaret().blockIndex == blockIndex) {
                 selectedCells = editor.SelectedCells();
             }
+            // The lines over all the fills: a cell's fill does not cover half
+            // of the line it shares with the cell before it.
+            DrawTableLines(ctx, block, bl, originX, originY);
             for (size_t i = 0; i < bl.cells.size(); i++) {
                 const BlockLayout* cell = bl.cells[i].get();
                 if (!cell || !cell->layout) continue;
                 Rect2Dd cellRect(originX + cell->bounds.x, originY + cell->bounds.y,
                                  cell->bounds.width, cell->bounds.height);
-                const RichTableCell* modelCell = nullptr;
-                if (i < bl.cellRows.size() && i < bl.cellColumns.size()) {
-                    const size_t r = static_cast<size_t>(bl.cellRows[i]);
-                    const size_t c = static_cast<size_t>(bl.cellColumns[i]);
-                    if (r < block.tableRows.size() && c < block.tableRows[r].cells.size()) {
-                        modelCell = &block.tableRows[r].cells[c];
-                    }
-                }
-                if (block.tableBordersFromDocument && modelCell) {
-                    DrawDocumentCellFrame(ctx, *modelCell, cellRect);
-                } else {
-                    // The view's grid: the cell's own fill (a panel's cell
-                    // shading) under it.
-                    const Color fill = modelCell && !modelCell->backgroundColor.empty()
-                                           ? DocumentColor(modelCell->backgroundColor, Colors::Transparent)
-                                           : Colors::Transparent;
-                    ctx->DrawFilledRectangle(cellRect, fill, 1.0f, style.tableBorderColor);
-                }
                 for (const RichDocPosition& selected : selectedCells) {
                     if (selected.cellRow == bl.cellRows[i] && selected.cellColumn == bl.cellColumns[i]) {
                         ctx->DrawFilledRectangle(cellRect, style.selectionColor, 0.0f, Colors::Transparent);
@@ -4200,32 +4199,65 @@ void UltraCanvasRichTextEdit::RenderBlock(IRenderContext* ctx, const std::vector
     }
 }
 
-// A cell of a table whose borders come from a document: its fill, then each
-// side it has a line on, at the line's width and colour. Where a side has
-// none, an editable view draws a faint guide so the cell can still be seen
-// (Writer's "table boundaries"); a read-only view draws nothing there.
-void UltraCanvasRichTextEdit::DrawDocumentCellFrame(IRenderContext* ctx, const RichTableCell& cell,
-                                                   const Rect2Dd& rect) const {
-    if (!cell.backgroundColor.empty()) {
-        ctx->DrawFilledRectangle(rect, DocumentColor(cell.backgroundColor, Colors::Transparent),
-                                 0.0f, Colors::Transparent);
-    }
-    const double left = rect.x, top = rect.y;
-    const double right = rect.x + rect.width, bottom = rect.y + rect.height;
-    auto side = [&](const RichBorder& border, const Point2Dd& from, const Point2Dd& to) {
-        if (border.IsVisible()) {
-            DrawBorderLine(ctx, border, from, to, DocumentColor(border.color, style.textColor));
-        } else if (ShowsEditingMarks()) {
-            ctx->PushState();
-            ctx->SetStrokeWidth(1.0);
-            ctx->DrawLine(from, to, style.tableGuideColor);
-            ctx->PopState();
-        }
+// A table's fills and lines. The lines are the cells' own where they come from
+// a document, each at its width, style and colour, and otherwise the view's
+// grid. A line two cells share is drawn once, the wider of the two. Where
+// neither has one, an editable view draws a faint guide so the cells can
+// still be seen (Writer's "table boundaries"); a read-only view and a print
+// draw nothing there.
+void UltraCanvasRichTextEdit::DrawTableLines(IRenderContext* ctx, const RichDocBlock& block, const BlockLayout& bl,
+                                             float originX, float originY) const {
+    struct Line {
+        Point2Dd from, to;
+        const RichBorder* border = nullptr;
     };
-    side(cell.borderTop, Point2Dd(left, top), Point2Dd(right, top));
-    side(cell.borderBottom, Point2Dd(left, bottom), Point2Dd(right, bottom));
-    side(cell.borderLeft, Point2Dd(left, top), Point2Dd(left, bottom));
-    side(cell.borderRight, Point2Dd(right, top), Point2Dd(right, bottom));
+    RichBorder grid;
+    grid.widthPt = 1.0f / kPixelsPerPoint;
+    std::map<std::array<int, 4>, Line> lines;       // by where they are, in quarters of a pixel
+    for (size_t i = 0; i < bl.cells.size(); i++) {
+        const BlockLayout* cell = bl.cells[i].get();
+        if (!cell || i >= bl.cellRows.size() || i >= bl.cellColumns.size()) continue;
+        const size_t r = static_cast<size_t>(bl.cellRows[i]), c = static_cast<size_t>(bl.cellColumns[i]);
+        if (r >= block.tableRows.size() || c >= block.tableRows[r].cells.size()) continue;
+        const RichTableCell& model = block.tableRows[r].cells[c];
+        const double left = originX + cell->bounds.x, top = originY + cell->bounds.y;
+        const double right = left + cell->bounds.width, bottom = top + cell->bounds.height;
+        if (!model.backgroundColor.empty()) {
+            ctx->DrawFilledRectangle(Rect2Dd(left, top, right - left, bottom - top),
+                                     DocumentColor(model.backgroundColor, Colors::Transparent), 0.0f, Colors::Transparent);
+        }
+        auto side = [&](const RichBorder& own, const Point2Dd& from, const Point2Dd& to) {
+            const RichBorder& border = block.tableBordersFromDocument ? own : grid;
+            const std::array<int, 4> key{static_cast<int>(std::lround(from.x * 4)), static_cast<int>(std::lround(from.y * 4)),
+                                         static_cast<int>(std::lround(to.x * 4)), static_cast<int>(std::lround(to.y * 4))};
+            Line& line = lines[key];
+            if (!line.border || border.widthPt > line.border->widthPt) line = Line{from, to, &border};
+        };
+        side(model.borderTop, Point2Dd(left, top), Point2Dd(right, top));
+        side(model.borderBottom, Point2Dd(left, bottom), Point2Dd(right, bottom));
+        side(model.borderLeft, Point2Dd(left, top), Point2Dd(left, bottom));
+        side(model.borderRight, Point2Dd(right, top), Point2Dd(right, bottom));
+    }
+    if (ShowsEditingMarks()) {
+        ctx->PushState();
+        ctx->SetStrokeWidth(1.0);
+        for (const auto& [key, line] : lines)
+            if (!line.border->IsVisible()) ctx->DrawLine(line.from, line.to, style.tableGuideColor);
+        ctx->PopState();
+    }
+    for (const auto& [key, line] : lines) {
+        if (!line.border->IsVisible()) continue;
+        Point2Dd from = line.from, to = line.to;
+        // A solid line along a row reaches over the lines it meets, so that
+        // the corners of a wide frame are filled.
+        if (from.y == to.y && line.border->style == RichBorderStyle::Solid) {
+            const double half = std::max(1.0, static_cast<double>(Px(line.border->widthPt))) * 0.5;
+            from.x -= half;
+            to.x += half;
+        }
+        DrawBorderLine(ctx, *line.border, from, to, line.border == &grid ? style.tableBorderColor
+                                                                        : DocumentColor(line.border->color, style.textColor));
+    }
 }
 
 // A paragraph's frame and fill, just outside its text. A run of paragraphs
@@ -5560,6 +5592,7 @@ bool UltraCanvasRichTextEdit::OnEvent(const UCEvent& event) {
             return true;
         case UCEventType::FocusLost:
             UltraCanvasCaret::GetInstance().Hide(this);
+            FinishColumnDrag(false);
             editor.BreakUndoCoalescing();
             RequestRedraw();
             return true;
@@ -5726,6 +5759,23 @@ bool UltraCanvasRichTextEdit::HandleMouseDown(const UCEvent& event) {
         }
     }
 
+    // A line between two columns of a table: pressed, it is dragged.
+    if (!readOnly && !event.shift) {
+        ColumnDrag drag;
+        if (GetColumnLineAt(ToDocument(event.pointer), drag.blockIndex, drag.line)) {
+            const BlockLayout& bl = blockLayouts[static_cast<size_t>(drag.blockIndex)];
+            for (size_t c = 0; c + 1 < bl.columnEdges.size(); ++c)
+                drag.startWidths.push_back(bl.columnEdges[c + 1] - bl.columnEdges[c]);
+            drag.widths = drag.startWidths;
+            drag.startX = ToDocument(event.pointer).x;
+            drag.room = bl.tableRoom;
+            columnDrag = std::move(drag);
+            SetMouseCursor(UCMouseCursor::SizeWE);
+            UltraCanvasApplication::GetInstance()->CaptureMouse(this);
+            return true;
+        }
+    }
+
     if (!readOnly) {
         const int box = CheckboxAtPoint(ToDocument(event.pointer));
         if (box >= 0 && editor.ToggleChecked(box)) {
@@ -5768,6 +5818,11 @@ bool UltraCanvasRichTextEdit::HandleMouseDown(const UCEvent& event) {
 }
 
 bool UltraCanvasRichTextEdit::HandleMouseUp(const UCEvent& event) {
+    if (columnDrag) {
+        MoveColumnLine(ToDocument(event.pointer).x);
+        FinishColumnDrag(true);
+        return true;
+    }
     if (resizeHandle >= 0) {
         const Rect2Df rect = ResizedImageRect(ToDocument(event.pointer));
         const bool moving = resizeHandle == kMoveHandle;
@@ -5853,6 +5908,10 @@ bool UltraCanvasRichTextEdit::HandleMouseMove(const UCEvent& event) {
         RequestRedraw();
         return true;
     }
+    if (columnDrag) {
+        MoveColumnLine(ToDocument(event.pointer).x);
+        return true;
+    }
     // Over the font notice: a hand on its links and its x, an arrow elsewhere.
     if (!selecting && !dragArmed) {
         const bool overNotice = FontNoticeContains(event.pointer);
@@ -5883,6 +5942,15 @@ bool UltraCanvasRichTextEdit::HandleMouseMove(const UCEvent& event) {
             UCMouseCursor::SizeNWSE, UCMouseCursor::SizeNS, UCMouseCursor::SizeNESW, UCMouseCursor::SizeWE,
             UCMouseCursor::SizeNWSE, UCMouseCursor::SizeNS, UCMouseCursor::SizeNESW, UCMouseCursor::SizeWE};
         SetMouseCursor(handle >= 0 ? cursors[handle] : inside ? UCMouseCursor::SizeAll : UCMouseCursor::Text);
+        if (handle >= 0) return true;
+    }
+    // Over a line between two columns: it can be dragged.
+    if (!selecting && !dragArmed && !readOnly) {
+        int block = -1, line = 0;
+        const bool over = Contains(event.pointer) && GetColumnLineAt(ToDocument(event.pointer), block, line);
+        if (over || columnLineHover) SetMouseCursor(over ? UCMouseCursor::SizeWE : UCMouseCursor::Text);
+        columnLineHover = over;
+        if (over) return true;
     }
     if (dragArmed) {
         const float dx = static_cast<float>(event.pointer.x) - dragStartPoint.x;
@@ -5972,9 +6040,115 @@ bool UltraCanvasRichTextEdit::HandleDoubleClick(const UCEvent& event) {
             }
         }
     }
+    {
+        // On a column line: the press before it was a drag that went nowhere.
+        int block = -1, line = 0;
+        if (!readOnly && GetColumnLineAt(ToDocument(event.pointer), block, line)) return true;
+    }
     editor.SelectWordAt(PositionFromPoint(ToDocument(event.pointer)));
     AfterSelectionChange();
     return true;
+}
+
+// ===== COLUMN LINES =====
+
+bool UltraCanvasRichTextEdit::GetColumnLineAt(const Point2Df& localPoint, int& blockIndex, int& line) const {
+    constexpr float kReach = 3.5f;      // either side of the line
+    const float contentY = localPoint.y - visibleArea.y + scrollOffset;
+    const float contentX = localPoint.x - ColumnLeft();
+    for (size_t i = 0; i < blockLayouts.size() && static_cast<int>(i) < editor.GetBlockCount(); i++) {
+        const BlockLayout& bl = blockLayouts[i];
+        if (!bl.valid || bl.columnEdges.size() < 2 || bl.cells.empty()) continue;
+        if (contentY < bl.bounds.y || contentY > BlockVisualBottom(bl)) continue;
+        const float x = contentX - bl.columnX, y = ContentToBlockY(bl, contentY);
+        if (x < bl.columnEdges.front() - kReach || x > bl.columnEdges.back() + kReach) continue;
+        // The side of a cell beside the pointer: a line that stops at a
+        // merged cell is not there on the merged cell's rows.
+        float edge = 0.0f, nearest = kReach;
+        bool found = false;
+        for (const auto& cell : bl.cells) {
+            const Rect2Df& r = cell->bounds;
+            if (y < r.y || y > r.y + r.height) continue;
+            for (float at : {r.x, r.x + r.width}) {
+                if (std::fabs(x - at) > nearest) continue;
+                nearest = std::fabs(x - at);
+                edge = at;
+                found = true;
+            }
+        }
+        if (!found) continue;
+        const int columns = static_cast<int>(bl.columnEdges.size()) - 1;
+        int at = 0;
+        for (int c = 1; c <= columns; ++c)
+            if (std::fabs(bl.columnEdges[static_cast<size_t>(c)] - edge) < std::fabs(bl.columnEdges[static_cast<size_t>(at)] - edge)) at = c;
+        // The table's own edges: the one it is not placed by moves.
+        const RichTextAlign align = editor.GetBlock(static_cast<int>(i)).tableAlign;
+        if (at == 0 && align != RichTextAlign::Right && align != RichTextAlign::Center) return false;
+        if (at == columns && align == RichTextAlign::Right) return false;
+        blockIndex = static_cast<int>(i);
+        line = at;
+        return true;
+    }
+    return false;
+}
+
+std::vector<float> UltraCanvasRichTextEdit::GetLaidOutColumnWidths(int blockIndex) const {
+    std::vector<float> widths;
+    if (blockIndex < 0 || blockIndex >= static_cast<int>(blockLayouts.size())) return widths;
+    const std::vector<float>& edges = blockLayouts[static_cast<size_t>(blockIndex)].columnEdges;
+    for (size_t c = 0; c + 1 < edges.size(); ++c) widths.push_back((edges[c + 1] - edges[c]) / kPixelsPerPoint);
+    return widths;
+}
+
+// The dragged line at `x`: the columns beside it share their width anew, and
+// at the table's edge the column there and the table grow or shrink. The
+// table is laid out with the new widths at once.
+void UltraCanvasRichTextEdit::MoveColumnLine(float x) {
+    if (!columnDrag) return;
+    constexpr float kLeast = 16.0f;
+    ColumnDrag& drag = *columnDrag;
+    const std::vector<float>& start = drag.startWidths;
+    std::vector<float> widths = start;
+    const size_t line = static_cast<size_t>(drag.line);
+    const float dx = x - drag.startX;
+    auto least = [&](size_t column) { return std::min(kLeast, start[column]); };
+    if (!drag.AtEdge()) {
+        const float both = start[line - 1] + start[line];
+        widths[line - 1] = std::clamp(start[line - 1] + dx, least(line - 1), both - least(line));
+        widths[line] = both - widths[line - 1];
+    } else {
+        const size_t column = line == 0 ? 0 : line - 1;
+        const float total = std::accumulate(start.begin(), start.end(), 0.0f);
+        // A centred table grows on both sides: its edge stays under the pointer.
+        const bool centred = editor.GetBlock(drag.blockIndex).tableAlign == RichTextAlign::Center;
+        const float grown = (line == 0 ? -dx : dx) * (centred ? 2.0f : 1.0f);
+        const float most = std::max(start[column], start[column] + drag.room - total);
+        widths[column] = std::clamp(start[column] + grown, least(column), most);
+    }
+    if (widths == drag.widths) return;
+    drag.widths = std::move(widths);
+    InvalidateBlock(drag.blockIndex);
+}
+
+void UltraCanvasRichTextEdit::FinishColumnDrag(bool keep) {
+    if (!columnDrag) return;
+    const ColumnDrag drag = std::move(*columnDrag);
+    columnDrag.reset();
+    columnLineHover = false;
+    SetMouseCursor(UCMouseCursor::Text);
+    UltraCanvasApplication::GetInstance()->ReleaseMouse();
+    if (!drag.Moved()) return;
+    InvalidateBlock(drag.blockIndex);
+    if (!keep || drag.blockIndex >= editor.GetBlockCount()) return;
+    std::vector<float> widths;
+    for (float width : drag.widths) widths.push_back(width / kPixelsPerPoint);
+    std::optional<float> tableWidth;
+    if (drag.AtEdge()) {
+        // As wide as the text again: the whole column, whatever the page is.
+        const float total = std::accumulate(drag.widths.begin(), drag.widths.end(), 0.0f);
+        tableWidth = total >= drag.room - 1.0f ? 0.0f : total / kPixelsPerPoint;
+    }
+    if (editor.SetTableColumnWidths(drag.blockIndex, widths, tableWidth)) AfterEdit();
 }
 
 bool UltraCanvasRichTextEdit::HandleMouseWheel(const UCEvent& event) {
@@ -6001,6 +6175,10 @@ bool UltraCanvasRichTextEdit::HandleKeyDown(const UCEvent& event) {
 
     switch (event.virtualKey) {
         case UCKeys::Escape:
+            if (columnDrag) {
+                FinishColumnDrag(false);
+                return true;
+            }
             if (furnitureEdit) {
                 FinishHeaderFooterEditing();
                 return true;
@@ -6360,6 +6538,39 @@ bool UltraCanvasRichTextEdit::SetCellShading(const std::string& colour) {
     return true;
 }
 
+bool UltraCanvasRichTextEdit::SetCellShading(RichTableScope scope, const std::string& colour) {
+    if (readOnly || !editor.SetCellShading(scope, colour)) return false;
+    AfterEdit();
+    return true;
+}
+
+bool UltraCanvasRichTextEdit::SetCellBorders(RichTableScope scope, const RichTableLines& lines, const RichBorder& line) {
+    if (readOnly || !editor.SetCellBorders(scope, lines, line)) return false;
+    AfterEdit();
+    return true;
+}
+
+bool UltraCanvasRichTextEdit::RestyleCellBorders(RichTableScope scope, const RichBorder& line, bool width, bool lineStyle,
+                                                 bool color) {
+    if (readOnly || !editor.RestyleCellBorders(scope, line, width, lineStyle, color)) return false;
+    AfterEdit();
+    return true;
+}
+
+bool UltraCanvasRichTextEdit::ApplyTableDesign(const RichTableDesign& design) {
+    const RichDocPosition caret = editor.GetCaret();
+    if (readOnly || !caret.InCell() || !editor.ApplyTableDesign(caret.blockIndex, design)) return false;
+    AfterEdit();
+    return true;
+}
+
+bool UltraCanvasRichTextEdit::SetTableColumnWidths(const std::vector<float>& widths, std::optional<float> tableWidthPt) {
+    const RichDocPosition caret = editor.GetCaret();
+    if (readOnly || !caret.InCell() || !editor.SetTableColumnWidths(caret.blockIndex, widths, tableWidthPt)) return false;
+    AfterEdit();
+    return true;
+}
+
 bool UltraCanvasRichTextEdit::SetListMarker(const RichListMarker& marker) {
     if (readOnly || !editor.SetListMarker(marker)) return false;
     AfterEdit();
@@ -6493,6 +6704,12 @@ UC_RTE_TABLE_ACTION(SplitCurrentCell(),
 void UltraCanvasRichTextEdit::InsertTable(int rows, int columns, bool headerRow) {
     if (readOnly) return;
     if (editor.InsertTable(rows, columns, headerRow) < 0) return;
+    AfterEdit();
+}
+
+void UltraCanvasRichTextEdit::InsertTable(int rows, int columns, const RichTableDesign& design) {
+    if (readOnly) return;
+    if (editor.InsertTable(rows, columns, design) < 0) return;
     AfterEdit();
 }
 

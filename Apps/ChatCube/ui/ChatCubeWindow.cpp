@@ -1,7 +1,11 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.47 - chat requests: Accept, Delete and Block in place of the field (BuildRequestBar); Block in a
+// Version: 0.3.49 - chat requests: Accept, Delete and Block in place of the field (BuildRequestBar); Block in a
 //                   chat's menu; the people blocked for Settings > Messages > Blocked people
+// Version: 0.3.48 - a click on the picture or the name over the chat shows who it is with
+//                   (OpenConversationInfo): the group editor, or ChatCubeUserWindow for a person
+// Version: 0.3.47 - Select text in the menu a finger opens in the wide layout too (an iPad, a tablet),
+//                   not only a phone's
 // Version: 0.3.46 - a video played in the chat is large (a split pane, its share dragged and kept) and goes full
 //                   screen; the message played, or the newest one, stays in sight as the room changes
 // Version: 0.3.45 - reactions given: a click on a reaction under a message gives the same one or takes ours
@@ -393,15 +397,9 @@ bool LooksLikeText(const std::string& s) {
     return true;
 }
 
+// A ChatCube contact's: their messages do not wait for them to be there.
 std::string PresenceText(UltraIMPresence presence) {
-    switch (presence) {
-        case UltraIMPresence::Online:       return Tr("online");
-        case UltraIMPresence::Away:         return Tr("away");
-        case UltraIMPresence::DoNotDisturb: return Tr("do not disturb");
-        case UltraIMPresence::Offline:      return Tr("offline - messages wait on the relay");
-        case UltraIMPresence::Unknown:      break;
-    }
-    return std::string();
+    return presence == UltraIMPresence::Offline ? Tr("offline - messages wait on the relay") : PresenceWord(presence);
 }
 
 // The relay as the Connecting page names it: its host, without the scheme
@@ -422,6 +420,7 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
       dataFolder_(PathToUtf8(UltraCanvasDataFolder("ChatCube"))),
       profileWindow_(std::make_unique<ChatCubeProfileWindow>(providerId_)),
       groupWindow_(std::make_unique<ChatCubeGroupWindow>()),
+      userWindow_(std::make_unique<ChatCubeUserWindow>()),
       alerts_(std::make_unique<MessageAlerts>(PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache"))) {
     SetDateTimeStyle(settings_.clock24, settings_.dateStyle);
     keptFolder_ = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "kept");
@@ -1471,6 +1470,8 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     back_->SetOnClick([this]() { ShowConversationList(); });
     back_->SetVisible(false);
     header->AddChild(back_);
+    // The picture, the name and the line under it: who the chat is with.
+    const auto showInfo = [this]() { OpenConversationInfo(); };
     // Its colours are the conversation's (UpdateHeader).
     headerAvatar_ = MakeLabel("cc-header-avatar", "", 12.0f);
     headerAvatar_->SetFontWeight(FontWeight::Bold);
@@ -1480,6 +1481,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     headerAvatar_->size.height = CSSLayout::Dimension::Px(36);
     headerAvatar_->SetBorderRadius(18.0f);
     headerAvatar_->SetVisible(false);
+    headerAvatar_->onClick = showInfo;
     header->AddChild(headerAvatar_);
     // The person's picture in its place, when the provider fetched one.
     headerPhoto_ = std::make_shared<UltraCanvasImageElement>("cc-header-photo", 0, 0, 36, 36);
@@ -1489,6 +1491,8 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     headerPhoto_->size.height = CSSLayout::Dimension::Px(36);
     headerPhoto_->SetBorderRadius(18.0f);
     headerPhoto_->SetVisible(false);
+    headerPhoto_->SetClickable(true);
+    headerPhoto_->onClick = showInfo;
     header->AddChild(headerPhoto_);
     auto titles = std::make_shared<UltraCanvasContainer>("cc-header-titles");
     titles->layout.SetFlexColumn().SetFlexGap(1);
@@ -1499,7 +1503,9 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     headerNetwork_ = MakeIconButton("cc-header-network", "group", "", kHeaderNetwork, false, true);
     headerNetwork_->size.height = CSSLayout::Dimension::Px(kHeaderNetwork);
     headerNetwork_->SetIconSize(kHeaderNetwork - 4, kHeaderNetwork - 4);
-    // A mark, not a button: the same under the pointer.
+    // A mark, not a button: the same under the pointer; a click is the name's.
+    headerNetwork_->SetOnClick(showInfo);
+    headerNetwork_->SetMouseCursor(UCMouseCursor::Hand);
     OnLook(headerNetwork_, [](UltraCanvasButton& b) {
         ButtonStyle st = b.GetStyle();
         st.cornerRadius = 0.0f;
@@ -1512,9 +1518,11 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     title_ = MakeLabel("cc-title", "", 12.5f);
     title_->SetFontWeight(FontWeight::Bold);
     title_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    title_->onClick = showInfo;
     titleLine->AddChild(title_);
     titles->AddChild(titleLine);
     subtitle_ = MakeLabel("cc-subtitle", "", 9.0f, &Look::inkMuted);
+    subtitle_->onClick = showInfo;
     titles->AddChild(subtitle_);
     header->AddChild(titles);
     // Compact: the search over the chat opens from here (side by side it is always there).
@@ -1759,7 +1767,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     };
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
         if (forwarding_) return;
-        ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y);
+        ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y, event.fromTouch);
     };
     // A message's words: a link opens, a drag selects part of them.
     messageList_->onCellPressed = [this](int row, int, const Point2Di& at, const UCEvent& event) {
@@ -3433,6 +3441,16 @@ void ChatCubeWindow::OpenGroupEditor(const std::string& conversationId) {
     UltraIMProviderInfo info;
     UltraIM_GetProviderInfo(group.providerId, info);
     groupWindow_->Show(window_.get(), group, info.localUserId, group.providerId == providerId_);
+}
+
+void ChatCubeWindow::OpenConversationInfo() {
+    const UltraIMConversation* c = conversations_->Find(activeConversation_);
+    if (!c || !window_) return;
+    if (c->isGroup) {
+        OpenGroupEditor(c->conversationId);
+        return;
+    }
+    userWindow_->Show(window_.get(), *c, c->providerId.empty() || c->providerId == providerId_);
 }
 
 void ChatCubeWindow::BlockMember(const std::string& conversationId, const std::string& memberId) {
@@ -5228,7 +5246,7 @@ void ChatCubeWindow::UpdateHeader() {
     } else {
         // Not ChatCube Direct: no relay to wait on.
         // A network with no presence (Signal) leaves only the encryption: no dot before it.
-        const std::string presence = c->presence == UltraIMPresence::Offline ? Tr("offline") : PresenceText(c->presence);
+        const std::string presence = PresenceWord(c->presence);
         std::string line = presence;
         if (c->isEncrypted) line += (line.empty() ? std::string() : std::string(" \xC2\xB7 ")) + Tr("end-to-end encrypted");
         subtitle_->SetText(line);
@@ -7451,7 +7469,7 @@ void ChatCubeWindow::ShowAttachment(const std::string& path) {
 // A message's right-click menu. What it offers is what is true of this
 // message now: a file to open or save when it has one, and the deletes its
 // messenger allows - ChatCube's own, Matrix's and Telegram's differ.
-void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
+void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byFinger) {
     const auto& rows = messages_->Rows();
     if (!window_ || row < 0 || row >= static_cast<int>(rows.size()) ||
         rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
@@ -7512,9 +7530,9 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY) {
         }));
         ++entries;
     }
-    // A phone has no mouse to drag across the words: Select text lets a
-    // finger do it.
-    if (compact_ && !bubbles_->PaintedWords(messages_.get(), row).empty()) {
+    // A finger's drag scrolls the chat: Select text lets it select words
+    // instead - on a phone, and on a tablet's wide layout.
+    if ((compact_ || byFinger) && !bubbles_->PaintedWords(messages_.get(), row).empty()) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Select text"), MenuIconPath("select-text"),
                                                    [this, message]() { StartSelectText(message); }));
         ++entries;
@@ -8334,6 +8352,19 @@ void ChatCubeWindow::OpenSettings() {
         };
         hooks.copyMyId = [this]() { CopyMyId(); };
         hooks.signOut = [this](const std::string& providerId) { SignOutOf(providerId); };
+        hooks.fetchLastSeen = [this](std::function<void(bool, bool, bool)> onAnswer) {
+            UltraIMProviderInfo info;
+            if (!UltraIM_GetProviderInfo(providerId_, info) || info.connectionState != UltraIMConnectionState::Connected)
+                return onAnswer(false, false, true);
+            UltraIM_FetchAccountProfile(providerId_, [onAnswer](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+                onAnswer(r, p.lastSeenSupported, p.lastSeenShared);
+            });
+        };
+        hooks.shareLastSeen = [this](bool shared, std::function<void(const std::string&)> onAnswer) {
+            UltraIM_SetLastSeenShared(providerId_, shared, [onAnswer](const UltraIMResult& r) {
+                onAnswer(r ? std::string() : r.message);
+            });
+        };
         hooks.blocked = [this](std::function<void(const std::string&, std::vector<ChatCubeSettingsWindow::Person>)> show) {
             UltraIM_FetchBlockedContacts(providerId_, [show](const UltraIMResult& r, const std::vector<UltraIMContact>& list) {
                 std::vector<ChatCubeSettingsWindow::Person> people;
@@ -8566,12 +8597,16 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 UltraIMConversation shown = c;
                 if (shown.providerId.empty()) shown.providerId = e.providerId;
                 groupWindow_->Update(shown);
+            } else if (const UltraIMConversation* known = conversations_->Find(c.conversationId)) {
+                // As the list has it: an update without a presence keeps the one known.
+                userWindow_->Update(*known);
             }
             break;
         }
         case UltraIMEventType::ConversationRemove: {
             conversations_->Remove(e.conversationId);
             groupWindow_->Removed(e.conversationId);
+            userWindow_->Removed(e.conversationId);
             if (e.conversationId != activeConversation_) DropDraft(e.conversationId);    // the open one's: CloseConversationView
             // A public group left is one to join again.
             if (e.providerId == providerId_ && e.conversationId.rfind("group:", 0) == 0) RefreshPublicGroups();
@@ -8585,7 +8620,8 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             break;
         }
         case UltraIMEventType::PresenceChange:
-            conversations_->SetPresence(e.contactId, e.presence);
+            conversations_->SetPresence(e.contactId, e.presence, e.lastSeenMs);
+            if (const UltraIMConversation* known = conversations_->Find(e.conversationId)) userWindow_->Update(*known);
             if (e.conversationId == activeConversation_) UpdateHeader();
             break;
         case UltraIMEventType::TypingChange:

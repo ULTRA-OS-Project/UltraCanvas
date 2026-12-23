@@ -28,6 +28,8 @@
 //                  (requests, blocking: DirectPeople.cpp); a group's members are those its signed list names
 //                  (DirectGroups.cpp); a file's parts count only from who sent it; an old edit changes nothing;
 //                  the database encrypted with a key from the vault, opened at the sign-in
+// Version: 0.1.20 - when a contact was last online, as the relay says it (last_seen, relay 1.7):
+//                   NotePresence, EffectiveLastSeen; SetLastSeenShared
 // Version: 0.1.19 - the files that arrived (pictures, videos, documents and their previews) kept with the
 //                  data too (MediaPath: <data>/<provider>/media), moved there from the cache's media
 //                  folder at the first start, the messages' records with them (MoveMediaOutOfCache)
@@ -156,6 +158,7 @@ public:
     void VerifyContact(UltraIMContactChannel channel, const std::string& code, UltraIMResultCallback onResult) override;
     void ResendContactCode(UltraIMContactChannel channel, UltraIMResultCallback onResult) override;
     void SetRecoveryEnabled(bool enabled, UltraIMResultCallback onResult) override;
+    void SetLastSeenShared(bool shared, UltraIMResultCallback onResult) override;
     void StartRecovery(const std::string& server, const std::string& address,
                        UltraIMRecoveryChallengeCallback onResult) override;
     void FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIMResultCallback onResult) override;
@@ -418,6 +421,13 @@ private:
     void FetchQueue();
     // Online if the relay says so or a local connection to them is up.
     UltraIMPresence EffectivePresence(const std::string& userId);
+    // When they were last online, in ms: 0 while they are, or when the relay
+    // did not say (it does not know, or they do not share it).
+    int64_t EffectiveLastSeen(const std::string& userId);
+    // What a relay record says of someone's presence, and since when
+    // ("last_seen", Unix seconds): one without a time takes away the time we
+    // had, for they stopped sharing it. Answers whether anything changed.
+    bool NotePresence(const std::string& userId, const std::string& status, const UltraCanvas::JSONValue& record);
     void EmitPresence(const std::string& userId);
     bool StartLan(std::string& error);
     void OnLanPeerUp(const std::string& peerId, const std::vector<uint8_t>& key, const std::string& name);
@@ -571,6 +581,7 @@ private:
     mutable std::mutex mutex_;
     std::map<std::string, Attempt> attempts_;           // clientId|recipient
     std::map<std::string, UltraIMPresence> presence_;   // user id -> presence
+    std::map<std::string, int64_t> lastSeen_;           // user id -> last online, ms (in memory only)
     std::map<std::string, std::string> groupOwners_;    // group conversation -> its owner's user id
     std::set<std::string> publicGroups_;                // group conversations that are public
     std::map<std::string, std::string> groupDescriptions_;  // group conversation -> its description

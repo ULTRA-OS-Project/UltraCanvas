@@ -15,6 +15,7 @@
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
 // Which libtdjson is loaded: the one ULTRAIM_TDJSON_PATH names, and no other.
+// Version: 0.1.16 - when Bob was last online, on the presence, the chat and the contact
 // Version: 0.1.15 - the library ULTRAIM_TDJSON_PATH names wins over the bundled one, and is not replaced by it
 // Version: 0.1.14 - reacting: an emoji given, seen by both and marked as one's own, another in its place,
 //                   taken back; the choices; the paid star and one that is not offered refused; on a
@@ -1137,12 +1138,26 @@ void TestTelegram() {
         UltraIM_SetPreviewMaker(UltraIMPreviewMaker());
     }
 
-    // Bob goes: Alice sees him offline.
+    // Bob goes: Alice sees him offline, and since when (was_online).
+    const auto lastSeenOfBob = [&]() {
+        std::pair<int64_t, int64_t> chatAndContact{-1, -1};
+        alice->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& list) {
+            for (const auto& c : list) if (c.directContactId == std::to_string(bobId)) chatAndContact.first = c.lastSeenMs;
+        });
+        alice->FetchContacts([&](const UltraIMResult&, const std::vector<UltraIMContact>& list) {
+            for (const auto& c : list) if (c.contactId == std::to_string(bobId)) chatAndContact.second = c.lastSeenMs;
+        });
+        return chatAndContact;
+    };
+    CHECK(lastSeenOfBob() == std::make_pair(int64_t{0}, int64_t{0}));       // online: no time
     bob->Shutdown();
+    UltraIMEvent bobGone;
     CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
         return e.type == UltraIMEventType::PresenceChange && e.contactId == std::to_string(bobId) &&
                e.presence == UltraIMPresence::Offline;
-    }));
+    }, &bobGone));
+    CHECK(bobGone.lastSeenMs > 0 && bobGone.lastSeenMs % 1000 == 0);
+    CHECK(lastSeenOfBob() == std::make_pair(bobGone.lastSeenMs, bobGone.lastSeenMs));
 
     // The stored session: nothing asked, the chats come back.
     alice->Shutdown();
