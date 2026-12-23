@@ -6,13 +6,14 @@
 // per-parameter dropdowns and sliders); the resulting SVG is written to a
 // temp file, rendered through the existing image element (which understands
 // SVG) and can be saved anywhere, as any type FileLoader writes.
+// Version: 0.4.1 - Save's Settings show a preview of the file
 // Version: 0.4.0 - the shared page look (UltraCanvasDemoPageKit): input,
 //                  parameters and output as cards that wrap, every text sized
 //                  to fit, buttons as wide as their text
 // Version: 0.3.0 - Save offers every vector and bitmap type FileLoader writes
 //                  (a bitmap drawn at any size); Open its picture types
 // Version: 0.2.0
-// Last Modified: 2026-10-23
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -661,8 +662,10 @@ UltraCanvasDemoApplication::CreateVectorizerExamples() {
             .SetDefaultFileName(SuggestedSvgName(*currentPath))
             .SetInitialDirectory(ParentDir(*currentPath))
             .SetParentWindow(pageRaw ? pageRaw->GetWindow() : nullptr);
-        if (drawing) UltraCanvasFileLoader::AddVectorDocumentSaveTypes(opts, *drawing);
-        else opts.AddFilter(Tr("SVG image"), "svg");       // no vector writers installed: the SVG as traced
+        if (drawing) {
+            UltraCanvasFileLoader::AddVectorDocumentSaveTypes(opts, *drawing);
+            opts.SetPicturePixels(UltraCanvasFileLoader::DrawingPixels(drawing));   // a preview in its Settings
+        } else opts.AddFilter(Tr("SVG image"), "svg");       // no vector writers installed: the SVG as traced
         opts.AddFilter(Tr("All files"), "*");
 
         UltraCanvasFileLoader::SaveFileDialog(opts,

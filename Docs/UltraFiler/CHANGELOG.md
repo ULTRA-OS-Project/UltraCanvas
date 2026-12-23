@@ -1,3 +1,89 @@
+#### 2026-12-22 *1.107.55*
+- **The History view has the preview pane.** A file selected on its **Files**
+  page is shown beside the list, as in the folder display, and so is the
+  content of a folder selected on **Folders**; the pane was tied to the folder
+  display hidden behind the History and never came up.
+  - It follows the page: another page, another selection, a file deleted.
+    Opening or leaving the History takes it down first, so a video no longer
+    goes on playing behind the other view.
+  - A double-click opens the file its first click chose. That click brings the
+    pane up and the files move together beside it, so the second one landed on
+    another file, between two, or on the pane - in the folder display as well.
+  - The pane comes back at the width it had; after the split view was
+    switched off it took more than half of the window.
+- **The History opens at once, and is up to date when it does.** Pressing the
+  clock button looked up every entry of all three lists on the disk while the
+  window waited - up to 900 files, each several questions, and any of them on
+  a network drive that is gone cost seconds. Only after that did it begin to
+  read the system's own list, which on Windows means opening a few hundred
+  shortcuts one by one: what was used in another program turned up seconds
+  later, and the list jumped back to its top when it did.
+  - Everything the three pages show - the system's list, which of the
+    remembered entries still exist, each one's size, date and type - is now
+    read in the background: when UltraFiler starts, whenever its window comes
+    to the front, and again when the view is opened. The view shows what was
+    read, straight from memory.
+  - A list that changed is brought up to date in place: the scroll position,
+    the selection and the thumbnails stay.
+  - A drive that does not answer is asked once per reading, and an entry on
+    it is only left out while it is away - it is forgotten, as before, when
+    the History is opened without it.
+- **A narrow window no longer cuts the toolbar's captions.** *View*, *Order
+  by* and *Video* ("Ansicht", "Sortieren nach") are whole or not there. As
+  the window narrows the search field gives way first, to a width that still
+  holds the text typed and its button; then the texts in the dropdowns end in
+  "…", which the list they open shows in full.
+  - Then the captions turn into icons, all at once: an eye, two arrows - the
+    context menu's *Sort* - and a play sign in a frame, each with its word as
+    a tooltip.
+  - Only after that does the Video setting go, and narrower still the Preview
+    button keeps only its icon and the icons go before the chosen view and
+    order would be down to a letter. The search field and the Preview button
+    stay down to a window of about 630 pixels.
+
+#### 2026-12-18 *1.107.54*
+- **A double-click on a drawing starts its own program, not UltraViewer.**
+  "Open pictures, audio and video in UltraViewer" took every drawing as well,
+  so a Xara file opened in the viewer although the system had Xara's own
+  program registered for it - and so did CorelDRAW, Illustrator and CAD
+  drawings and layered images. A program's own document is worked on, not
+  looked at: with *Start the registered program* chosen (the default on
+  Windows), `.xar`, `.web`, `.cdr`, `.ai`, `.dwg`, `.dxf`, `.odg` and the
+  other drawing formats, and the layered images `.ucd`, `.ucraster`, `.psd`,
+  `.psb`, `.xcf`, `.kra` and `.ora`, now start the program this system has
+  registered for them, as a double-click in Explorer does.
+  - Pictures, audio and video still open in UltraViewer - SVG, the Windows
+    metafiles and EPS / PostScript among the pictures.
+  - A drawing nothing is registered for is shown in UltraViewer as before,
+    and so is every drawing while *Show it in the preview* is chosen, so no
+    double-click opens less than it did.
+  - *Settings > Handling > Opening files* says so, in every language.
+- **The History lists what was used in other programs.** It showed only
+  what had been opened through UltraFiler itself, so a document saved from a
+  word processor, a download or a picture a messenger wrote never appeared in
+  it - while Explorer's *Home > Recent* listed them all. The History view now
+  reads the system's own list of recent files as well and shows both as one
+  list, newest first, a file both know listed once: the Recent folder on
+  Windows (what Explorer's *Recent* is drawn from), the freedesktop
+  recent-files list on Linux, Spotlight's "last used" (Finder's *Recents*) on
+  macOS.
+  - Files go to **Files**, programs to **Apps**, and the folder each listed
+    file lives in to **Folders** - the History's own rule that a folder is
+    remembered once work was done in it. A folder the system merely saw
+    opened stays out, as it does when it is browsed in UltraFiler.
+  - The list is read in the background at start-up and again each time the
+    view opens or is refreshed, so the window never waits for it; entries
+    whose file is gone are left out, and a drive or share that no longer
+    answers is asked once, not once per file.
+  - **Clear History** hides them too. The system's list is not UltraFiler's
+    to empty, so clearing remembers when it was asked (also across a
+    restart) and the view shows nothing the system saw used before that.
+  - *Limit of entries* bounds the merged lists. Nothing of the system's list
+    is written to `history.txt`.
+  - Microsoft's cloud entries in Explorer's *Recent* - files used on another
+    device or in Office on the web - are not in the Recent folder and are
+    not listed.
+
 #### 2026-12-16 *1.107.53*
 - **The keyboard follows the History, Favorites and Computer views.**
   Showing or leaving the History or Favorites view, picking one of their

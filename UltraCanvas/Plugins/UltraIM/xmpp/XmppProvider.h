@@ -67,11 +67,11 @@
 // someone not yet among the contacts is added and asked back; an invitation
 // to a room is accepted and the room bookmarked.
 //
+// Version: 0.3.1 - reactions (XEP-0444): reactors_, ApplyReactions
 // Version: 0.3.0 - XmppTimings::pingTimeoutMs: TCP pings a silent server (XEP-0199)
-// Last Modified: 2026-11-17
 // Version: 0.2.0 - the TCP binding: STARTTLS, direct TLS, DNS SRV, the endpoint kept; SetTlsOptions
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -292,6 +292,10 @@ private:
     Chat& ChatFor(const std::string& conversationId, bool isGroup, bool& created);
     std::string ContactName(const std::string& jid) const;
     void Remember(const Known& known);
+    // A <reactions> (XEP-0444) by `who`: all of theirs on the message it
+    // names, in place of the ones before (none: taken back). The message's
+    // id, and in `changed` the message when it is here. (mutex_ held.)
+    std::string ApplyReactions(const XmlElement& reactions, const std::string& who, UltraIMMessage* changed);
     void QueueMedia(const UltraIMMessage& message);
     std::string MediaPath(const std::string& url, const std::string& fileName) const;
     bool Download(const std::string& url, const std::string& toPath, const UltraIMMessage& forMessage);
@@ -338,6 +342,9 @@ private:
     std::set<std::string> hidden_;      // chats left (hidden) on this device
     std::map<std::string, Known> byId_;
     std::map<std::string, std::string> aliases_;    // wire id / archive id -> message id
+    // The reactions on messages: message id -> who reacted with what, in the
+    // order they came.
+    std::map<std::string, std::vector<std::pair<std::string, std::string>>> reactors_;
     std::map<std::string, std::vector<XmlElement>> mam_;    // a running archive query -> what it found
     std::map<std::string, std::string> pendingSends_;       // wire id -> conversation (an error fails it)
 

@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeSettings.cpp
 // ChatCube's preferences in <settings folder>/ChatCube/settings.json.
+// Version: 0.10.0 - display.video-share (25 to 90 percent)
+// Version: 0.9.0 - handling.video-previews (never, 10mb, 50mb, always)
 // Version: 0.8.0 - handling.transfer-images (optimize, ask, original)
 // Version: 0.7.0 - ChatMarks under "chats.muted" too
 // Version: 0.6.0 - alerts.sound, alerts.desktop, alerts.taskbar
@@ -9,7 +11,7 @@
 // Version: 0.3.0 - the relay server (networks.relay)
 // Version: 0.2.0 - the look is system, light or dark
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettings.h"
@@ -50,6 +52,23 @@ PictureTransfer PictureTransferFromKey(const std::string& key) {
     return PictureTransfer::Optimize;
 }
 
+const char* VideoPreviewsKey(VideoPreviews choice) {
+    switch (choice) {
+        case VideoPreviews::Off: return "never";
+        case VideoPreviews::UpTo50MB: return "50mb";
+        case VideoPreviews::AnySize: return "always";
+        case VideoPreviews::UpTo10MB: break;
+    }
+    return "10mb";
+}
+
+VideoPreviews VideoPreviewsFromKey(const std::string& key) {
+    if (key == "never") return VideoPreviews::Off;
+    if (key == "50mb") return VideoPreviews::UpTo50MB;
+    if (key == "always") return VideoPreviews::AnySize;
+    return VideoPreviews::UpTo10MB;
+}
+
 DateStyle DateStyleFromKey(const std::string& key) {
     if (key == "ymd") return DateStyle::YearMonthDay;
     if (key == "mdy") return DateStyle::MonthDayYear;
@@ -57,6 +76,16 @@ DateStyle DateStyleFromKey(const std::string& key) {
 }
 
 } // namespace
+
+long long VideoPreviewLimit(VideoPreviews choice) {
+    switch (choice) {
+        case VideoPreviews::Off: return 0;
+        case VideoPreviews::UpTo10MB: return 10LL * 1024 * 1024;
+        case VideoPreviews::UpTo50MB: return 50LL * 1024 * 1024;
+        case VideoPreviews::AnySize: break;
+    }
+    return -1;
+}
 
 void Settings::Load() {
     UltraCanvas::UltraCanvasAppSettings file(kApp);
@@ -75,6 +104,8 @@ void Settings::Load() {
     alertTaskbar = file.GetBool("alerts.taskbar", defaults.alertTaskbar);
     pictureTransfer = PictureTransferFromKey(
         file.GetString("handling.transfer-images", PictureTransferKey(defaults.pictureTransfer)));
+    videoPreviews = VideoPreviewsFromKey(
+        file.GetString("handling.video-previews", VideoPreviewsKey(defaults.videoPreviews)));
     showNearby = file.GetBool("networks.show-nearby", defaults.showNearby);
     relayServer = file.GetString("networks.relay", defaults.relayServer);
     for (Feature f : kAllFeatures) {
@@ -82,6 +113,7 @@ void Settings::Load() {
                                      defaults.features.Get(f)));
     }
     emojiSet = file.GetString("features.emoji-set", defaults.emojiSet);
+    videoShare = std::clamp(file.GetInt("display.video-share", defaults.videoShare), kVideoShareMin, kVideoShareMax);
     magnifierEnabled = file.GetBool("display.magnifier.enabled", defaults.magnifierEnabled);
     magnifierFactor = std::clamp(file.GetInt("display.magnifier.factor", defaults.magnifierFactor),
                                  UltraCanvas::ScreenArea::kMinMagnifierFactor,
@@ -103,10 +135,12 @@ bool Settings::Save() const {
     file.Set("alerts.desktop", alertDesktop);
     file.Set("alerts.taskbar", alertTaskbar);
     file.Set("handling.transfer-images", PictureTransferKey(pictureTransfer));
+    file.Set("handling.video-previews", VideoPreviewsKey(videoPreviews));
     file.Set("networks.show-nearby", showNearby);
     file.Set("networks.relay", relayServer);
     for (Feature f : kAllFeatures) file.Set(std::string("features.") + FeatureKey(f), PlaceKey(features.Get(f)));
     file.Set("features.emoji-set", emojiSet);
+    file.Set("display.video-share", videoShare);
     file.Set("display.magnifier.enabled", magnifierEnabled);
     file.Set("display.magnifier.factor", magnifierFactor);
     file.Set("display.magnifier.size", magnifierSize);

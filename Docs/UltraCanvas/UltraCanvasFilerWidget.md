@@ -108,6 +108,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Finished copies and moves](#finished-copies-and-moves)
 - [File list (search results)](#file-list-search-results)
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
+  - [A file list read in the background](#a-file-list-read-in-the-background)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
 - [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
@@ -755,7 +756,7 @@ if (filer->DetailViewEnabledFor(entry)) { /* open the pane */ }
 | `PDF` | PDF | pdf | the first page, rendered by the PDF plugin (`ULTRACANVAS_PLUGIN_PDF`) and outlined as a sheet of paper |
 | `Text` | Text | txt, log, ini, conf, json, xml, yaml, and every source-text extension the syntax highlighter knows (`SyntaxTokenizer::GetLanguageExtensions()`: Swift, Rust, SQL, Go, Kotlin, Java, PHP, Lua, Ruby, C#, CSS, Pascal, R, Scala, MATLAB (.m), VBA (.vba, .cls, .frm), the assemblers, ...; .bas is BASIC; the shared extensions .cls (VBA / LaTeX), .m (MATLAB / Objective-C) and .pl (Perl / Prolog) are named after what their first lines say, else after the first-named default, and their switch names both languages; binary members of a language's list - .mat, .mlx, .svgz - excluded; the widget's table and registered plugins claim an extension first) | a miniature page holding the first lines of the file; each extension has its own switch under Text, and a source file's type is named after its language ("Swift Text") |
 | `Docs` | Docs | odt, doc, docx, pptx (and pptm, ppsx, ppsm, potx, potm), odp (and otp, fodp), rtf, md, html, tex, and the e-book containers | a **word-processing document shows its first page** - odt, doc and docx laid out with their fonts, pictures, colours, header and footer, as they print (see [Document pages](#document-pages)); the others the same page of text, with tex read through the rich-document reader (a `.tex` shows its title and sections, not its markup), a PowerPoint or OpenDocument deck as its slides' text - each slide's number and title, then its bullets, tables and notes ([UltraCanvasPresentationPptx](UltraCanvasPresentationPptx.md), [UltraCanvasPresentationOdp](UltraCanvasPresentationOdp.md)) - and HTML stripped of its tags. A password-protected `.docx` or `.pptx` cannot be read without its password and keeps its type glyph. An **e-book shows its cover** (epub, and the Mobipocket / Kindle mobi, prc, azw, azw3), the way Finder shows a folder of books — see [E-book covers](#e-book-covers) |
-| `Spreadsheets` | Spreadsheets | ods, xlsx, xls, csv, tsv | the first cells of the first sheet as a small grid. An `.xls` is read by the [legacy workbook reader](UltraCanvasSpreadsheetXls.md) (Excel 97-2003 and 5.0/95), and so is what else is saved under the name — an HTML table, an Excel 2003 XML file; an `.xlsx` renamed `.xls` previews as one, and delimited text as CSV. An encrypted workbook, or a binary one above 32 MB (it is read whole), keeps its glyph. The grid's column widths follow the content: a column is as wide as its widest shown cell, floored at about six characters so text stays recognizable — unless its own content is narrower (a column of one-digit values takes only what it needs). Columns that then no longer fit are clipped at the right edge instead of squeezing every column down to a letter |
+| `Spreadsheets` | Spreadsheets | ods, xlsx, xls, csv, tsv | the first cells of the first sheet as a small grid. An `.xls` is read by the [legacy workbook reader](UltraCanvasSpreadsheetXls.md) (Excel 97-2003 and 5.0/95), and so is what else is saved under the name — an HTML table, an Excel 2003 XML file; an `.xlsx` renamed `.xls` previews as one, and delimited text as CSV. A `.csv`'s separator is detected: tab, `;`, `,` or `|`, whichever every one of the first rows holds outside quotes (`;` before `,`, so `18.02.2026;-34,90;EUR` is three cells), or the one an Excel `sep=;` first line names; a quoted value keeps its separators and line breaks in its cell. Each cell of an `.ods` / `.xlsx` keeps its column — empty, repeated (`table:number-columns-repeated`) and covered cells included. An encrypted workbook, or a binary one above 32 MB (it is read whole), keeps its glyph. The grid's column widths follow the content: a column is as wide as its widest shown cell (at most about 10 characters, a date), the columns together as wide as the page; squeezed, a column keeps about six characters so text stays recognizable — unless its own content is narrower (a column of one-digit values takes only what it needs). Columns that do not fit with that are left out instead of squeezing every column down to a letter, so a small tile shows fewer columns. A value runs on over the empty cells to its right, as in a sheet; the lines sit on whole pixels and each value is centred in its row and clipped to its cell |
 | `Videos` | Videos | mp4, mkv, avi, mov, webm, wmv | the poster frame, when a video backend is available |
 | `Audio` | Audio | mp3, flac, wav, ogg, m4a, m4b, aac, opus | **nothing** — no thumbnail producer here reads cover art yet, so the Thumbnails switches report audio as unsupported. The Detail view switches are the point of this kind: a host's viewer does play the file |
 | `Fonts` | Fonts | ttf, ttc, otf, otc, woff, woff2, pfa, pfb, bdf, pcf, fon, fnt | a card with a line of the font's own glyphs, rasterized by FreeType — see [`UltraCanvasFontFile.md`](UltraCanvasFontFile.md). The font does not have to be installed, so a folder of downloaded fonts previews like a folder of photos; a symbol or icon face shows its own first glyphs instead. Its Detail view opens the glyph browser ([`UltraCanvasFontViewer`](UltraCanvasFontViewer.md)) — every glyph in the file, scrolling, with a picker for the ranges it covers. woff / woff2 report as unsupported for thumbnails unless the installed FreeType was built with zlib / Brotli |
@@ -2192,6 +2193,12 @@ fires); it returns `false` when that path is not among the displayed entries.
 Use it to point the view at a file right after opening its folder — the
 UltraFiler does that when a tile of its History view is activated.
 
+`ActivateSelectedEntry()` opens the one selected entry as a double-click on it
+or Enter does, and returns `false` when not exactly one is selected. It is for
+a host whose layout changes on the first click of a double-click: a preview
+pane that comes up beside the display moves the files, and the second click
+lands somewhere else than the first.
+
 ## Hover icon menu
 
 When enabled (`SetHoverIconMenuEnabled`, default on, also toggled by
@@ -3463,6 +3470,37 @@ back to the top each time. Called before any `ShowFileList()`,
 `AppendToFileList()` behaves like one. The list is sorted like a folder
 listing after every batch unless `SetFileListOrderPreserved(true)` keeps the
 given order.
+
+### A file list read in the background
+
+`ShowFileList()` looks every path up on the calling thread. For a list from
+all over the filesystem that is the wrong one: a few hundred lookups are
+noticeable, and one path on a network drive that is gone can hold the window
+up for many seconds. `UpdateFileList(entries)` takes entries that were
+already read - on a worker thread, with the static
+`StatEntryForPath(path, entry)`, which uses no widget and returns `false`
+when nothing is at the path - and does not look them up again:
+
+```cpp
+std::thread([display = filer, paths = recentlyUsedPaths]() {
+    std::vector<FilerEntry> read;
+    for (const std::string& path : paths) {
+        FilerEntry entry;
+        if (UltraCanvasFilerWidget::StatEntryForPath(path, entry)) read.push_back(std::move(entry));
+    }
+    UltraCanvasApplication::GetInstance()->PostToUIThread([display, read]() {
+        display->UpdateFileList(read);
+    });
+}).detach();
+```
+
+It brings the list on display up to date rather than starting it anew: the
+scroll position, the selection on the entries still listed and the
+thumbnails of the files that did not change stay. `UpdateFileList(entries,
+true)` shows it from the top with nothing selected - for a view that is being
+opened - and still keeps the thumbnails. While a name is being typed the
+update waits for the rename to end. `Refresh()` reads the list from the disk
+again, as it does after `ShowFileList()`.
 
 ## Name filter (filter-as-you-type)
 

@@ -276,6 +276,31 @@ inset and fit, and the picture stays put. `showSafeArea` draws a dashed
 title-safe guide over the picture, `safeAreaInset` (5 % by default) of its
 width and height in from each edge, in `safeAreaColor`.
 
+**Full screen.** With `VideoPlayerStyle::showFullScreenButton` the bar ends
+in a full-screen button, and a double click on the picture does the same.
+The player does not take the screen itself: it calls `onFullScreenRequested`,
+and the host gives it the room - lays it over its window and makes that full
+screen - and says so with `SetFullScreen`. From then on the button leads
+back, and the player, given the focus, takes the keys: Escape and F11 ask to
+leave, Space plays and pauses, Left and Right go 5 seconds back and on. The
+callback comes from within the player's own event, so a host that moves the
+player to another container does it once that is over:
+
+```cpp
+auto video = CreateVideoPlayer("video", 10, 10, 640, 400);
+VideoPlayerStyle withButton = video->GetStyle();
+withButton.showFullScreenButton = true;
+video->SetStyle(withButton);
+video->onFullScreenRequested = [video](bool on) {
+    UltraCanvasApplicationBase::GetCurrent()->PostToUIThread([video, on]() {
+        if (auto* window = video->GetWindow()) window->SetFullscreen(on);
+        // ... and the player over everything else in it, or back in its place
+        video->SetFullScreen(on);
+        video->SetFocus(on);
+    });
+};
+```
+
 `UltraCanvasVideoRecorderElement` — live camera preview with a REC/stop button,
 elapsed-time readout, blinking record indicator, and a camera picker popup.
 `OpenCamera()`, `StartRecording()/StopRecording()`, `ShowSaveDialog()`.

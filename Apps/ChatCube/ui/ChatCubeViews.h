@@ -4,6 +4,23 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.29 - PresenceWord, PresenceColor, LastOnlineText; SetPresence takes when they were last online
+// Version: 0.2.28 - MessageListView::onHeightChanged: more or less room for the messages
+// Version: 0.2.27 - reactions given from here: the pill under a point (ReactionAt), our own ones in the
+//                   accent; MessageAction::React; ColourEmoji
+// Version: 0.2.26 - a reply's quote: the picture of the message replied to as a small tile (QuotePictureRect),
+//                   the quote itself (QuoteRect); MessageListModel::QuotedMessage, RowOfId, Prepend,
+//                   KeepQuoted;
+//                   MessageListView::ShowRow, FlashMessage: a message gone to, centred and lit for a moment;
+//                   MessageGist, OneLine, MessagePicture
+// Version: 0.2.25 - IsVideoClipFile: whether a file is a video clip by its first bytes
+// Version: 0.2.24 - the class comment names the reactions under a message
+// Version: 0.2.23 - MessageBubbleDelegate::SetChoosing: a box beside each message while messages are
+//                   chosen to be forwarded; MessageAction::Forward
+// Version: 0.2.22 - MessageBubbleDelegate::TextRangeRect: where part of a row's words was painted;
+//                   the hover bar stands on the bubble's edge, off its words (kActionOverlap)
+// Version: 0.2.21 - MessageBubbleDelegate::CharIndexAt (the character a double-click's word is around),
+//                   LinkRect (where a row's first link was painted)
 // Version: 0.2.20 - MessageBubbleDelegate: a message's links drawn as links, part of its words selected
 //                   (TextIndexAt, LinkAt, SetTextSelection)
 // Version: 0.2.19 - ConversationListModel::onRowsChanged: the rows came, went or were filtered (the Chats
@@ -38,7 +55,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -61,11 +78,26 @@
 
 namespace ChatCube {
 
+struct Look;            // ChatCubeTheme.h
+
 // "14:05" / "21.10.2026" in local time - or "2:05 PM" / "2026-10-21" /
 // "10/21/2026", as SetDateTimeStyle last said (Settings: Time & date).
 std::string FormatTime(int64_t timestampMs);
 std::string FormatDate(int64_t timestampMs);
+// "online", "away", "do not disturb", "offline"; "" where the network does not say.
+std::string PresenceWord(UltraIMPresence presence);
+// The colour of its dot.
+UltraCanvas::Color PresenceColor(UltraIMPresence presence, const Look& look);
+// When someone was last online, in words: "Today at 14:05", "Yesterday at
+// 14:05", "17.12.2026 at 12:31"; that they are online now; or that it is not
+// known - not said by their network, or kept to themselves.
+std::string LastOnlineText(UltraIMPresence presence, int64_t lastSeenMs);
 void SetDateTimeStyle(bool clock24, DateStyle dateStyle);
+// Whether a file is a video clip - MP4 / QuickTime or WebM / Matroska - by
+// its first bytes, whatever its name: a preview picture a network gives
+// that is one (a Telegram sender's MPEG-4 preview) cannot be drawn, a frame
+// of it can. False for a file that cannot be read.
+bool IsVideoClipFile(const std::string& path);
 // "0:12" / "1:05:09" for a video's or a voice message's length.
 std::string FormatDuration(double seconds);
 // "840 bytes" / "12 KB" / "1.2 MB" for a file's size.
@@ -81,6 +113,19 @@ bool IsAudioFileName(const std::string& name);
 // A message ChatCube plays as audio in its bubble: a voice message, or a
 // sound file sent as a file.
 bool IsAudioMessage(const UltraIMMessage& message);
+// The picture file a message is shown by - the photo or the sticker itself, a
+// video's or a file's preview picture - "" when it has none (yet).
+const std::string& MessagePicture(const UltraIMMessage& message);
+// What stands for a message in a line - a reply's quote, the bar over the
+// field: its words, else what it is ("Photo", a file's name, a place's).
+std::string MessageGist(const UltraIMMessage& message);
+// A text on one line, at most `max` bytes (never cut inside a letter).
+std::string OneLine(std::string text, size_t max);
+// An emoji written so that it is drawn in colour: a heart, a dove or a
+// writing hand sent without its variation selector (as Telegram names its
+// reactions) is a black sign otherwise. To show only: what is sent back is
+// the emoji as it came.
+std::string ColourEmoji(const std::string& emoji);
 // How many are in a group: memberCount where the network lists only a first
 // page of them (a big Telegram supergroup), else everyone in memberIds.
 long long MemberCount(const UltraIMConversation& conversation);
@@ -120,6 +165,23 @@ public:
     int RowOfMessage(const std::string& clientId) const { return FindRow(clientId); }
     // A message shown, by its id or its client id; nullptr when it is not.
     const UltraIMMessage* FindMessage(const std::string& id) const;
+    // The row of the message with that id (or client id); -1 when it is not shown.
+    int RowOfId(const std::string& id) const;
+    // The message a reply answers: the one shown, else the one kept for its
+    // quote (KeepQuoted); nullptr when it is neither (older than what is
+    // loaded, or deleted), or `reply` is no reply.
+    const UltraIMMessage* QuotedMessage(const UltraIMMessage& reply) const;
+    // A message older than those shown, for the quotes of the replies to it.
+    // Kept until Clear.
+    void KeepQuoted(const UltraIMMessage& original);
+    // A message kept so, by its id; nullptr when there is none.
+    const UltraIMMessage* QuotedById(const std::string& id) const {
+        auto kept = quoted_.find(id);
+        return kept == quoted_.end() ? nullptr : &kept->second;
+    }
+    // Older messages, oldest first, put before those shown; one shown
+    // already is left out.
+    void Prepend(const std::vector<UltraIMMessage>& older);
 
     // A file on its way, out (ours) or in: how far, by the message's client
     // id. Its bubble shows a bar until ClearTransfer.
@@ -157,14 +219,18 @@ private:
 
     std::vector<MessageRow> rows_;
     std::map<std::string, Transfer> transfers_;
+    std::map<std::string, UltraIMMessage> quoted_;   // KeepQuoted, by messageId
     bool isGroup_ = false;
 };
 
 // Paints a message row as a bubble: own messages right, others left with the
 // sender's name and avatar in groups; a photo as its picture, a video as its
 // preview picture under a play mark with its length, a file as its name and
-// size (a picture still on its way is a box that says so); the caption under
-// the picture; the time and, for own messages, the ticks
+// size (a picture still on its way is a box that says so); over a reply's
+// words the quote of the message it answers, with that message's picture as a
+// small tile when it has one (QuoteRect, QuotePictureRect); the caption under
+// the picture; the reactions under the words as pills (emoji and count,
+// wrapping onto more rows; the ones we gave in the accent, ReactionAt); the time and, for own messages, the ticks
 //   ...  sending   ✓ sent   ✓✓ delivered   ✓✓ (green) read   ! failed
 // GetRowHeight has no render context, so a bubble's height is measured when
 // it is painted and cached per message and width; when a measurement differs
@@ -190,6 +256,20 @@ public:
     // Where a row's bubble was last painted, relative to the row's top left.
     // False for a row not painted yet, or one that is no message.
     bool BubbleRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
+    // Where a reply's quote was last painted, relative to the row's top left
+    // (a click on it goes to the message replied to), and the picture in it
+    // (a click opens that picture, video or file). False for a row without.
+    bool QuoteRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
+    bool QuotePictureRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
+    // The reaction whose pill is under a point of the row (posInCell's
+    // space), as the message names it; "" for none.
+    std::string ReactionAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell) const;
+    // A message gone to: its row lit in the accent, `strength` 1 full to 0
+    // not at all ("" none). The list is not repainted by this.
+    void SetHighlight(const std::string& clientId, double strength) {
+        highlightId_ = strength > 0.0 ? clientId : std::string();
+        highlight_ = strength;
+    }
     // A sticker played (a Lottie animation) in the rows painted since the
     // last call: the list paints again when its next frame is due.
     bool TakeAnimating() { const bool was = animating_; animating_ = false; return was; }
@@ -204,6 +284,18 @@ public:
     int TextIndexAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell,
                     bool clamp) const;
     std::string LinkAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell) const;
+    // CharIndexAt: the byte of the character under the point - the one a
+    // double-click's word is around; -1 off the characters (beside a short
+    // line's end too).
+    int CharIndexAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell) const;
+    // Where bytes [begin, end) of a row's words were painted, relative to
+    // the row's top left: their part on the line they start on. False for a
+    // row not painted with words, or an empty range.
+    bool TextRangeRect(const UltraCanvas::IListModel* model, int row, size_t begin, size_t end,
+                       UltraCanvas::Rect2Di& outRect) const;
+    // Where a row's first link was painted (TextRangeRect). False for a row
+    // with no link painted.
+    bool LinkRect(const UltraCanvas::IListModel* model, int row, UltraCanvas::Rect2Di& outRect) const;
     // The words as painted - what TextIndexAt's bytes count in; "" for a row
     // not painted with words.
     std::string PaintedWords(const UltraCanvas::IListModel* model, int row) const;
@@ -211,6 +303,16 @@ public:
     // the text of the message whose client id is `clientId`. "" or an empty
     // range selects nothing. The list is not repainted by this.
     void SetTextSelection(const std::string& clientId, int begin, int end);
+
+    // Messages being chosen, to forward them: every message row has a box in
+    // a gutter at its left (the bubbles laid out in the rest), ticked and the
+    // row tinted for those in `chosen` (client ids). Off: no gutter. The
+    // list is not repainted by this.
+    void SetChoosing(bool choosing, std::set<std::string> chosen = {}) {
+        choosing_ = choosing;
+        chosen_ = choosing ? std::move(chosen) : std::set<std::string>();
+    }
+    bool IsChoosing() const { return choosing_; }
 
 private:
     // A message's words as last painted (TextIndexAt, LinkAt).
@@ -222,6 +324,13 @@ private:
         unsigned long serial = 0;      // when it was painted last (the oldest are let go)
     };
     const PaintedText* PaintedTextOf(const UltraCanvas::IListModel* model, int row) const;
+    // What `places` (media_, bubble_, quote_, ...) says of a message row.
+    static bool PlaceOf(const std::map<std::string, UltraCanvas::Rect2Di>& places, const UltraCanvas::IListModel* model,
+                        int row, UltraCanvas::Rect2Di& outRect);
+    // The picture tile of a reply's quote in `box`: the original's picture (a
+    // play mark on a video's), else a mark of what it is on a shade.
+    static void PaintQuoteTile(UltraCanvas::IRenderContext* ctx, const UltraIMMessage& original,
+                               const UltraCanvas::Rect2Dd& box, const UltraCanvas::Color& ink);
     int BubbleMaxWidth() const;
     int EstimateHeight(const MessageRow& row, bool showSender) const;
     // The size a message's picture is shown at: the attachment's dimensions
@@ -233,17 +342,27 @@ private:
     std::map<std::string, int> measured_;               // client id -> height at viewWidth_
     std::map<std::string, UltraCanvas::Rect2Di> media_; // client id -> what MediaRect answers
     std::map<std::string, UltraCanvas::Rect2Di> bubble_; // client id -> what BubbleRect answers
+    std::map<std::string, UltraCanvas::Rect2Di> quote_;        // client id -> what QuoteRect answers
+    std::map<std::string, UltraCanvas::Rect2Di> quotePicture_; // client id -> what QuotePictureRect answers
+    std::map<std::string, std::vector<std::pair<std::string, UltraCanvas::Rect2Di>>> pills_; // client id -> its reactions
+    std::string highlightId_;                            // SetHighlight
+    double highlight_ = 0.0;
     std::map<std::string, PaintedText> texts_;           // client id -> its words as last painted
     unsigned long paintSerial_ = 0;
     std::string selectedId_;                             // SetTextSelection
     int selectedBegin_ = 0;
     int selectedEnd_ = 0;
     bool animating_ = false;
+    bool choosing_ = false;                              // SetChoosing
+    std::set<std::string> chosen_;
 };
 
 // What the hover action bar over a message offers.
 // Download is shown on a message that carries a file only (actionShown).
-enum class MessageAction { Reply, Edit, Copy, Delete, Download };
+// Forward starts choosing the messages to forward, this one chosen.
+// React lists the emoji the message can be given; shown where the network
+// takes reactions (actionShown), and there a reaction's pill is a button too.
+enum class MessageAction { Reply, Edit, Copy, Delete, Download, Forward, React };
 
 // The list the messages are shown in: an UltraCanvasListView that says when
 // its rows were scrolled - by the reader (the wheel, the scrollbar, a finger,
@@ -263,16 +382,28 @@ public:
     // the handler may show and hide elements), once per new place.
     std::function<void(bool atEnd)> onScrolled;
 
+    // The view was laid out higher or lower than before - the window's size,
+    // a video opened under the messages. Called within the layout, before the
+    // paint: what the handler scrolls to is what is seen first.
+    std::function<void()> onHeightChanged;
+
     // The last row's foot is in sight (within kEndSlack), or there is
     // nothing to scroll.
     bool IsAtEnd() const;
     // Scrolls to the foot of the last row, however tall it is; before the
     // view has its size, once it has it.
     void ScrollToEnd();
+    // Scrolls a row to the middle of the view (a row taller than the view to
+    // its top); one wholly in sight stays where it is.
+    void ShowRow(int row);
+    // Lights a message's row for a moment - the message a reply's quote led
+    // to - and lets it fade. FlashedMessage: whose is lit now ("" none).
+    void FlashMessage(const std::string& clientId);
+    const std::string& FlashedMessage() const { return litMessage_; }
 
     // ---- the hover action bar --------------------------------------------
     // Over the top right corner of the bubble under the pointer, as a
-    // tooltip sits: Reply, Edit, Copy, Download (a message with a file) and
+    // tooltip sits: React, Reply, Forward, Edit, Copy, Download (a message with a file) and
     // Delete as small icons, like UltraFiler's icon menu over a file. A button the message does not allow
     // (actionEnabled false) is greyed and does nothing; a press on one calls
     // onMessageAction with the row and where the button is in the window
@@ -281,7 +412,7 @@ public:
     // flashes with a check mark (FlashAction).
     std::function<bool(int row, MessageAction action)> actionEnabled;
     // Whether the bar has the button at all for this row (unset: every one
-    // but Download); Download stands before Delete when it is shown.
+    // but Download and React); Download stands before Delete when it is shown.
     std::function<bool(int row, MessageAction action)> actionShown;
     std::function<void(int row, MessageAction action, const UltraCanvas::Point2Di& buttonBottomLeftInWindow)>
         onMessageAction;
@@ -295,6 +426,7 @@ public:
     void FlashAction(int row, MessageAction action);
     ~MessageListView() override;
 
+    void Arrange(const UltraCanvas::Rect2Df& finalRect, const UltraCanvas::CSSLayout::LayoutContext& ctx) override;
     void Render(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Df& dirtyRect) override;
     bool OnEvent(const UltraCanvas::UCEvent& event) override;
 
@@ -331,6 +463,12 @@ private:
     int flashAction_ = -1;
     std::chrono::steady_clock::time_point flashStart_{};
     UltraCanvas::TimerId flashTimer_ = UltraCanvas::InvalidTimerId;
+    // FlashMessage: whose row is lit, since when.
+    void StopMessageFlash();
+    std::string litMessage_;
+    std::chrono::steady_clock::time_point litStart_{};
+    UltraCanvas::TimerId litTimer_ = UltraCanvas::InvalidTimerId;
+    int                  laidOutHeight_ = 0;    // the rows' room at the last layout (onHeightChanged)
     UltraCanvas::TimerId repaintTimer_ = UltraCanvas::InvalidTimerId;   // a sticker's next frame
 };
 
@@ -365,7 +503,7 @@ public:
     // the filter keeps it out of the rows).
     int Upsert(const UltraIMConversation& conversation);
     bool Remove(const std::string& conversationId);
-    void SetPresence(const std::string& contactId, UltraIMPresence presence);
+    void SetPresence(const std::string& contactId, UltraIMPresence presence, int64_t lastSeenMs);
     // Who is typing in a conversation, in words ("typing…", "Anna is
     // typing…"), shown in its row in place of the last message; "" clears it.
     void SetTyping(const std::string& conversationId, const std::string& text);

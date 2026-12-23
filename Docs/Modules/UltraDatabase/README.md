@@ -572,6 +572,16 @@ scripts, cursors, cancelling, introspection and server administration all
 go through it unchanged, so an application written against UltraDatabase
 works through a relay as it is.
 
+A MongoDB connection works through it too: the relay says it opened a
+document store, and the client's connection then answers the document calls
+of `UltraDatabaseDocument.h` - inserts, finds, counts, updates, deletes,
+aggregations, commands, indexes and document cursors - each sent across with
+its JSON already bound (so the relay's audit log shows the values, where a
+SQL statement shows its `?`). A relay offers a database, not a server: on a
+document store `UltraDb_ListSchemas` names the connection's own database
+alone, and the introspection calls refuse another. A *read* grant opens the
+MongoDB driver read-only, so every write is refused before it is sent.
+
 ```cpp
 UltraDb_UseUltraNetRelay();                            // once: UltraDatabaseRelayUltraNet.h
 

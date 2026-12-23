@@ -21,6 +21,9 @@
 //     and its type is changed (one step);
 //   - a document's chart: Insert's Chart selects a sample chart, the Chart
 //     panel applies, and its type, legend and Delete chart reach the document;
+//   - a document's spelling: off at first, switched on from Review with its
+//     dictionary, remembered, on in the next document too; the menu at a
+//     right-click with a misspelled word's corrections;
 //   - a toggle's state shows on its bar (Sync);
 //   - Insert table (a document's, a deck's) is a TableSize tool: a button on
 //     its bar opening the size grid, and the size it is given is the table
@@ -36,19 +39,24 @@
 
 #include "DisplayTestSupport.h"
 #include "UltraOfficeHost.h"
+#include "UltraOfficeSettings.h"
 #include "UltraOfficeTools.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasClipboardDib.h"
+#include "UltraCanvasAppSettings.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasSeparator.h"
 #include "UltraCanvasSlideEdit.h"
+#include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasTableFormatBox.h"
 #include "UltraCanvasToolGroupButton.h"
 #include "UltraCanvasToolbar.h"
 #include "UltraCanvasWindow.h"
@@ -73,6 +81,35 @@ namespace fs = std::filesystem;
 namespace {
 
 int failures = 0;
+
+// A checker of two languages that knows every word but "mistaek".
+class OneMistakeBackend : public ISpellCheckBackend {
+public:
+    std::string GetBackendName() const override { return "one mistake"; }
+    bool Initialize() override { return true; }
+    void Shutdown() override {}
+    std::vector<SpellLanguageInfo> EnumerateLanguages() override {
+        std::vector<SpellLanguageInfo> languages;
+        for (const char* code : {"en_US", "de_DE"}) {
+            SpellLanguageInfo info = ResolveSpellLanguageNames(code);
+            info.code = code;
+            info.isAvailable = true;
+            languages.push_back(info);
+        }
+        return languages;
+    }
+    bool SetLanguage(const std::string& code) override {
+        if (code != "en_US" && code != "de_DE") return false;
+        language_ = code;
+        return true;
+    }
+    std::string GetLanguage() const override { return language_; }
+    bool IsWordCorrect(const std::string& word) override { return word != "mistaek"; }
+    std::vector<std::string> GetSuggestions(const std::string&, int) override { return {"mistakes", "mistake"}; }
+
+private:
+    std::string language_ = "en_US";
+};
 
 void Check(bool ok, const std::string& what) {
     if (!ok) ++failures;
@@ -118,22 +155,24 @@ ExpectedBars DocumentBars() {
     return {{{"Home", "doc-cut doc-copy doc-paste | doc-style doc-font doc-size | doc-bold doc-italic doc-underline doc-strike | "
                       "doc-lists doc-align | doc-paragraph doc-styles"},
              {"Insert", "doc-table doc-picture doc-chart doc-link | doc-pagebreak | doc-footnote doc-toc doc-caption doc-crossref"},
-             {"Layout", "doc-pagesetup | doc-tableprops doc-pictureprops | doc-chart-type doc-chart-title doc-chart-legend "
+             {"Layout", "doc-pagesetup | doc-tableprops doc-table-format doc-pictureprops | doc-chart-type doc-chart-title doc-chart-legend "
                         "doc-chart-delete"},
-             {"Review", "doc-comment doc-prevcomment doc-nextcomment doc-comments doc-showcomments | doc-track doc-prevchange "
+             {"Review", "doc-spelling | doc-comment doc-prevcomment doc-nextcomment doc-comments doc-showcomments | doc-track doc-prevchange "
                         "doc-nextchange doc-accept doc-reject doc-acceptall doc-rejectall"}},
             "| doc-navigator doc-pageview | doc-fitwidth doc-fitpage doc-fitshare doc-share | doc-zoomout doc-zoom doc-zoomin",
-            {{"doc-lists", "doc-bullets doc-numbers doc-outdent doc-indent"},
+            {{"doc-lists", "doc-bullets doc-numbers doc-letters doc-letters-upper doc-roman doc-roman-upper doc-outdent doc-indent"},
              {"doc-align", "doc-left doc-centre doc-right doc-justify"}}};
 }
 
 ExpectedBars SpreadsheetBars() {
     return {{{"Home", "sheet-cut sheet-copy sheet-paste | sheet-bold sheet-italic | sheet-left sheet-centre sheet-right sheet-wrap | "
-                      "sheet-format sheet-currency sheet-percent sheet-moredec sheet-lessdec"},
-             {"Insert", "sheet-chart sheet-chart-type sheet-chart-properties sheet-chart-delete | sheet-pivot"},
-             {"Data", "sheet-sortup sheet-sortdown sheet-filter | sheet-filldown sheet-fillright | sheet-sum | sheet-conditional "
+                      "sheet-format sheet-currency sheet-percent sheet-moredec sheet-lessdec sheet-negative-red"},
+             {"Insert", "sheet-insert-row sheet-insert-column sheet-delete-row sheet-delete-column | sheet-chart sheet-chart-type "
+                        "sheet-chart-properties sheet-chart-delete | sheet-pivot"},
+             {"Data", "sheet-sortup sheet-sortdown sheet-filter | sheet-filldown sheet-fillright | sheet-sum sheet-functions | sheet-conditional "
                       "sheet-validation | sheet-pivot-refresh sheet-pivot-source sheet-pivot-fields sheet-pivot-delete"},
-             {"Review", "sheet-comment sheet-comment-delete | sheet-link sheet-link-open sheet-link-remove"},
+             {"Review", "sheet-comment sheet-comment-delete | sheet-link sheet-link-open sheet-link-remove | sheet-spelling "
+                        "sheet-dictionary"},
              {"Page", "sheet-print-area sheet-print-area-clear | sheet-landscape sheet-fit-width sheet-print-gridlines "
                       "sheet-print-headings"}},
             "| sheet-freeze sheet-unfreeze sheet-gridlines | sheet-zoomout sheet-zoom sheet-zoomin",
@@ -388,44 +427,25 @@ int main() {
                                                                    std::to_string(rows) + " x " + std::to_string(columns) + ")");
         }
         Check(tools.Applies(ToolContext::InTable), "...and applies with the caret in the table Insert made");
-        // The border style: solid on the view's grid; a style chosen there
-        // gives the table lines of the grid's width in it, one undo step.
-        if (const ToolEntry* lineStyle = Entry(*document, "doc-table-borderstyle")) {
-            const bool wired = lineStyle->list.choose && lineStyle->list.selected && lineStyle->list.items;
-            Check(wired && lineStyle->list.items().size() == 4 && lineStyle->list.selected() == 0,
-                  "doc-table-borderstyle: four styles, solid on the view's grid");
-            RichTableProperties own;
-            if (wired) lineStyle->list.choose(3);   // Double
-            Check(wired && lineStyle->list.selected() == 3 && edit->GetTableProperties(own) &&
-                      own.borderStyle == RichBorderStyle::Double && std::fabs(own.borderWidthPt - 0.75f) < 1e-3,
-                  "doc-table-borderstyle: Double chosen reads back, on lines of the grid's width");
-            Check(edit->Undo() && edit->GetTableProperties(own) && own.borderWidthPt < 0.0f,
-                  "doc-table-borderstyle: one undo step");
-        }
-        RoundTrip(*document, "doc-table-border", 1.5);
-        if (const ToolEntry* lineStyle = Entry(*document, "doc-table-borderstyle")) {
-            bool all = lineStyle->list.choose && lineStyle->list.selected;
-            for (int choice : {1, 2, 3, 0}) {
-                if (!all) break;
-                lineStyle->list.choose(choice);
-                all = lineStyle->list.selected() == choice;
-            }
-            RichTableProperties own;
-            Check(all && edit->GetTableProperties(own) && own.borderWidthPt == 1.5f,
-                  "doc-table-borderstyle: dashed, dotted, double and solid chosen read back, the width kept");
-            // Lines of two styles: "-".
-            const int at = edit->GetEditor().GetCaret().blockIndex;
-            auto& blocks = edit->GetEditor().GetDocument()->blocks;
-            if (at >= 0 && at < static_cast<int>(blocks.size()) && !blocks[static_cast<size_t>(at)].tableRows.empty()) {
-                blocks[static_cast<size_t>(at)].tableRows.back().cells.back().borderBottom.style = RichBorderStyle::Dotted;
-                Check(lineStyle->list.selected && lineStyle->list.selected() == -1,
-                      "doc-table-borderstyle: lines of two styles show none");
-                blocks[static_cast<size_t>(at)].tableRows.back().cells.back().borderBottom.style = RichBorderStyle::Solid;
+        // The table made is a grid of thin lines of its own; the table box
+        // is under a button on the Layout bar.
+        RichCellBorderState lines;
+        Check(edit->GetCellBorders(RichTableScope::Table, lines) && lines.drawn == RichTableLines::All() && !lines.widthMixed &&
+                  lines.line == UCRichDocumentEditor::DefaultTableLine(),
+              "doc-table: the table made is a grid of thin lines");
+        if (const ToolEntry* borders = Entry(*document, "doc-table-format")) {
+            auto* button = BarButton(*document, "doc-table-format");
+            Check(button && button->onClick && !button->IsDisabled() && borders->isEnabled && borders->isEnabled(),
+                  "doc-table-format: a button on the Layout bar, on in a table");
+            auto element = borders->panelElement ? borders->panelElement(true) : nullptr;
+            auto* box = dynamic_cast<UltraCanvasTableFormatBox*>(element.get());
+            Check(box && box->GetEditor().get() == edit, "doc-table-format: the panel's element is the table box of this document");
+            if (box) {
+                Check(box->SetHeaderRow(true) && edit->GetEditor().GetBlock(edit->GetEditor().GetCaret().blockIndex).tableRows[0].header,
+                      "doc-table-format: a header row set in it");
+                Check(edit->Undo(), "doc-table-format: one undo step");
             }
         }
-        const bool header = IsOn(*document, "doc-table-header");
-        if (const ToolEntry* toggle = Entry(*document, "doc-table-header")) toggle->execute();
-        Check(IsOn(*document, "doc-table-header") != header, "doc-table-header: its toggle changes the header row");
         Check(!tools.Applies(ToolContext::PictureSelected), "the Picture panel does not apply with no picture selected");
         // A picture the file gives no size of (0: its own pixel size): the
         // Picture panel shows its own size, 64 x 32 px at 96 to the inch,
@@ -507,6 +527,86 @@ int main() {
         if (const ToolEntry* remove = Entry(*document, "doc-chart-delete")) remove->execute();
         Check(edit->GetSelectedChartFrame() < 0 && !edit->SelectChart(chartFrame) && !tools.Applies(ToolContext::ChartSelected),
               "doc-chart-delete removes the chart; the Chart panel goes");
+
+        // Spelling: off, no dictionary looked for; switched on, remembered.
+        UltraCanvasSpellChecker& speller = UltraCanvasSpellChecker::Instance();
+        const ToolEntry* spelling = Entry(*document, "doc-spelling");
+        const ToolEntry* dictionary = Entry(*document, "doc-dictionary");
+        Check(spelling && !IsOn(*document, "doc-spelling") && dictionary && dictionary->isEnabled && !dictionary->isEnabled() &&
+                  dictionary->list.items().empty() && !speller.IsInitialized(),
+              "doc-spelling: off at first, no dictionary looked for");
+        speller.SetReplacementListPath("");
+        UltraCanvasAppSettings store = UltraCanvasAppSettings::AtFile(PathToUtf8(settingsFolder / "spelling.json"));
+        OfficeSettings(store).SetSpellLanguage("de_DE");
+        document->AttachSettings(&store);
+        Check(!speller.IsInitialized(), "...nor with the settings, while they have it off");
+        speller.SetBackend(std::make_unique<OneMistakeBackend>());
+        edit->SetMarkdown("A mistaek here\n");
+        if (spelling && spelling->execute) spelling->execute();
+        Check(edit->IsSpellCheckEnabled() && IsOn(*document, "doc-spelling") && OfficeSettings(store).GetDocumentSpellCheck() &&
+                  !OfficeSettings(store).GetSheetSpellCheck(),
+              "doc-spelling: on, and remembered, for the documents only");
+        Check(speller.GetLanguage() == "de_DE" && speller.GetLanguageDetectionOptions().enabled &&
+                  OfficeSettings(store).GetSpellLanguage() == "de_DE" && OfficeSettings(store).GetSpellDetectLanguage(),
+              "...in the dictionary remembered, the detection still on");
+        auto wait = [&](const std::function<bool()>& done) {
+            for (int i = 0; i < 60 && !done(); ++i) Pump(app, *window, 50);
+            return done();
+        };
+        Check(wait([&]() { return edit->GetSpellErrors().size() == 1; }), "...the misspelled word is marked");
+        Check(dictionary && dictionary->isEnabled() && dictionary->list.items().size() == 2, "doc-dictionary: the two dictionaries");
+        if (dictionary && dictionary->list.items().size() == 2) {
+            const int other = 1 - dictionary->list.selected();
+            const std::string before = speller.GetLanguage();
+            dictionary->list.choose(other);
+            Check(speller.GetLanguage() != before && dictionary->list.selected() == other, "doc-dictionary: the other one chosen reads back");
+        }
+
+        // The menu at a right-click: on the word its corrections, closest
+        // first, then the clipboard and Spelling; beside it without them.
+        Check(wait([&]() { return edit->GetSpellErrors().size() == 1; }), "...and the word is marked again");
+        auto menuAt = [&](int byteOffset) {
+            std::string labels;
+            edit->GetEditor().SetCaret({0, byteOffset});
+            Pump(app, *window, 60);
+            const Rect2Df caret = edit->GetCaretRectForTest();
+            UCEvent click;
+            click.type = UCEventType::MouseDown;
+            click.button = UCMouseButton::Right;
+            click.pointer = Point2Di(static_cast<int>(caret.x), static_cast<int>(caret.y + caret.height / 2));
+            click.pointerWindow = Point2Di(static_cast<int>(edit->GetPositionInWindow().x) + click.pointer.x,
+                                           static_cast<int>(edit->GetPositionInWindow().y) + click.pointer.y);
+            if (!edit->onContextMenu || !edit->onContextMenu(click)) return std::string("(no menu)");
+            PopupElement* popup = window->GetActivePopupElement();
+            auto* menu = popup ? dynamic_cast<UltraCanvasMenu*>(popup->element) : nullptr;
+            if (!menu) return std::string("(no popup)");
+            for (int i = 0; menu->GetItem(i); ++i)
+                labels += (labels.empty() ? "" : ", ") + (menu->GetItem(i)->type == MenuItemType::Separator ? std::string("|") : menu->GetItem(i)->label);
+            if (labels.rfind("mistake,", 0) == 0 && menu->GetItem(0)->onClick) menu->GetItem(0)->onClick();
+            menu->CloseMenu();
+            Pump(app, *window, 60);
+            return labels;
+        };
+        const std::string beside = menuAt(1);
+        Check(beside == "Cut, Copy, Paste, |, Spelling", "a right-click beside it: " + beside);
+        const std::string onWord = menuAt(5);
+        Check(onWord == "mistake, mistakes, |, Add to Dictionary, Ignore, Add to Replacement List..., |, Cut, Copy, Paste, |, Spelling",
+              "a right-click on the word: " + onWord);
+        Check(edit->GetEditor().BlockText(0) == "A mistake here", "...and its first entry corrects it");
+
+        // The next document starts as this one was left, another that is open
+        // follows when it comes to the front.
+        OfficeSettings(store).SetSpellAutoCorrect(true);
+        auto next = CreateDocumentHost(window.get());
+        next->AttachSettings(&store);
+        next->NewBlank();
+        Check(IsOn(*next, "doc-spelling") && speller.IsAutoCorrectEnabled(), "a new document checks its spelling, and corrects it, too");
+        if (spelling) spelling->execute();
+        Check(!edit->IsSpellCheckEnabled() && !OfficeSettings(store).GetDocumentSpellCheck(), "doc-spelling: off again");
+        next->Focus();
+        Check(!IsOn(*next, "doc-spelling"), "...in the other document too, once it is in front");
+        document->AttachSettings(nullptr);
+        speller.SetAutoCorrectEnabled(false);
     } else {
         Check(false, "the document's editor");
     }
@@ -566,6 +666,44 @@ int main() {
             Check(category() == NumberFormatCategory::General && !IsOn(*spreadsheet, "sheet-currency"),
                   "sheet-currency clicked on again: B2 back to General");
         }
+        // Negative numbers in red, a number format of its own kind.
+        if (const ToolEntry* red = Entry(*spreadsheet, "sheet-negative-red")) {
+            red->execute();
+            Check(sheet->GetActiveCellNegativeRed() && IsOn(*spreadsheet, "sheet-negative-red"), "sheet-negative-red: on, and pressed");
+            red->execute();
+            Check(!sheet->GetActiveCellNegativeRed(), "...and off again");
+        }
+        if (const ToolEntry* format = Entry(*spreadsheet, "sheet-format")) {
+            NumberFormat code;
+            code.category = NumberFormatCategory::Custom;
+            code.formatCode = "0.0 \"kg\"";
+            code.useFormatCode = true;
+            sheet->SetSelectionNumberFormat(code);
+            Check(format->list.items && format->list.items().size() == 7 && format->list.selected() == 6,
+                  "sheet-format: a format code reads as the custom entry, the last");
+            sheet->SetSelectionNumberFormat(NumberFormat::General());
+        }
+
+        // Rows and columns, SUM and spelling.
+        sheet->SelectCell(1, 1);
+        if (const ToolEntry* insert = Entry(*spreadsheet, "sheet-insert-row")) insert->execute();
+        Check(sheet->GetCellNumber(2, 1) == 42.0, "sheet-insert-row: 42 moves from B2 to B3");
+        if (const ToolEntry* remove = Entry(*spreadsheet, "sheet-delete-row")) remove->execute();
+        Check(sheet->GetCellNumber(1, 1) == 42.0, "sheet-delete-row: and back");
+        sheet->SelectCell(1, 1);
+        if (const ToolEntry* insert = Entry(*spreadsheet, "sheet-insert-column")) insert->execute();
+        Check(sheet->GetCellNumber(1, 2) == 42.0, "sheet-insert-column: 42 moves to C2");
+        if (const ToolEntry* remove = Entry(*spreadsheet, "sheet-delete-column")) remove->execute();
+        Check(sheet->GetCellNumber(1, 1) == 42.0, "sheet-delete-column: and back");
+        sheet->SelectCell(2, 1);
+        if (const ToolEntry* sum = Entry(*spreadsheet, "sheet-sum")) sum->execute();
+        Check(sheet->IsEditing() && sheet->GetEditBuffer() == "=SUM(B2)", "sheet-sum: the cell above is taken, " + sheet->GetEditBuffer());
+        sheet->CancelEditing();
+        const ToolEntry* dictionary = Entry(*spreadsheet, "sheet-dictionary");
+        Check(!IsOn(*spreadsheet, "sheet-spelling") && dictionary && dictionary->isEnabled && !dictionary->isEnabled() &&
+                  dictionary->list.items().empty(),
+              "sheet-spelling: off at first, no dictionary looked for");
+        sheet->SelectCell(1, 1);
         Check(!spreadsheet->GetTools().Applies(ToolContext::ChartSelected), "the Chart panel does not apply with no chart selected");
         Check(!spreadsheet->GetTools().Applies(ToolContext::PivotCell), "the Pivot panel does not apply outside a pivot table");
     } else {

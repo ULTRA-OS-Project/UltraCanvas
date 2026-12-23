@@ -1,0 +1,33 @@
+{
+  "@language": "zh-Hans",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "other": "{n} 张照片"
+  },
+  "1 selected": {
+    "other": "已选择 {n} 项"
+  },
+  "1 video": {
+    "other": "{n} 个视频"
+  },
+  "Allow access": "允许访问",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "请在 UltraAlbum 设置的“权限”中允许照片和视频。",
+  "Ask again": "再次询问",
+  "Choose more": "选择更多",
+  "Choose photos": "选择照片",
+  "Days": "日",
+  "No access to your photos": "无法访问您的照片",
+  "No photos here": "这里没有照片",
+  "No photos yet": "还没有照片",
+  "Only the photos you chose are shown.": "仅显示您选择的照片。",
+  "Open settings": "打开设置",
+  "Reading your photos": "正在读取您的照片",
+  "See your photos here": "在这里查看您的照片",
+  "Select": "选择",
+  "The photos and videos you take appear here.": "您拍摄的照片和视频会显示在这里。",
+  "This photo cannot be opened. Its file may be gone.": "无法打开此照片。它的文件可能已不存在。",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum 尚无法读取此设备上的照片。",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum 未获准读取此设备上的照片和视频，因此没有可显示的内容。",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum 显示此设备上的照片和视频。它们始终留在设备上，不会上传任何内容。",
+  "You have not chosen any photos for UltraAlbum.": "您尚未为 UltraAlbum 选择任何照片。"
+}

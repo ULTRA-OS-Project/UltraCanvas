@@ -28,7 +28,14 @@
 #include "UltraCanvasAccessibilityBridge.h"
 #include "UltraCanvasZipPackage.h"
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
-#include "DisplayRequired.h"
+#include "UltraCanvasMenu.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasListView.h"
+#include "UltraCanvasModalDialog.h"
+#include "UltraCanvasSpellCheckDialogs.h"
+#include "UltraCanvasTextInput.h"
+#include "UltraCanvasSpellChecker.h"
+#include "DisplayTestSupport.h"
 #include "../libspecific/Cairo/RenderContextCairo.h"
 #ifdef RTE_TEST_HAS_VECTOR_PLUGIN
 #include "Vector/UltraCanvasVectorFormatsPlugin.h"
@@ -37,14 +44,18 @@
 #include <cairo/cairo.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <vector>
 #include <cstdlib>
+#include <functional>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <string>
+#include <thread>
 
 using namespace UltraCanvas;
 
@@ -107,6 +118,41 @@ UCEvent TextEvent(const std::string& text) {
     return event;
 }
 
+// The event loop's part in handing the spell checker's corrections over.
+class TestApplication : public UltraCanvasApplication {
+public:
+    using UltraCanvasApplication::ProcessPostedTasks;
+};
+
+// A dictionary of mistakes: every word not in it is spelled correctly.
+class MistakesBackend : public ISpellCheckBackend {
+public:
+    explicit MistakesBackend(std::map<std::string, std::vector<std::string>> suggestionsPerWord)
+        : mistakes(std::move(suggestionsPerWord)) {}
+    std::string GetBackendName() const override { return "mistakes"; }
+    bool Initialize() override { return true; }
+    void Shutdown() override {}
+    std::vector<SpellLanguageInfo> EnumerateLanguages() override {
+        SpellLanguageInfo info = ResolveSpellLanguageNames("en-US");
+        info.code = "en-US";
+        info.isAvailable = true;
+        return { info };
+    }
+    bool SetLanguage(const std::string& languageCode) override { return languageCode == "en-US"; }
+    std::string GetLanguage() const override { return "en-US"; }
+    bool IsWordCorrect(const std::string& word) override { return mistakes.count(word) == 0; }
+    std::vector<std::string> GetSuggestions(const std::string& word, int maxCount) override {
+        auto it = mistakes.find(word);
+        if (it == mistakes.end()) return {};
+        std::vector<std::string> found = it->second;
+        if (static_cast<int>(found.size()) > maxCount) found.resize(static_cast<size_t>(maxCount));
+        return found;
+    }
+
+private:
+    std::map<std::string, std::vector<std::string>> mistakes;
+};
+
 } // namespace
 
 int main() {
@@ -116,7 +162,7 @@ int main() {
 
     if (!std::getenv("DISPLAY")) SKIP_ALL("no DISPLAY");
 
-    UltraCanvasApplication app;
+    TestApplication app;
     if (!app.Initialize("RichTextEditElementTest")) SKIP_ALL("application would not initialise");
 
     WindowConfig cfg;
@@ -3799,6 +3845,460 @@ int main() {
         TEST("A regular word in a heading is drawn regular: " + std::to_string(regular) + " px against "
              + std::to_string(bold) + " px bold", regular < bold - 2.0f);
         window->RemoveChild(heading);
+    }
+
+    // ===== THE LINES OF A TABLE =====
+    std::cerr << "\n--- Column lines dragged ---" << std::endl;
+    {
+        auto tables = std::make_shared<UltraCanvasRichTextEdit>("TableLines", 0, 0, 600, 300);
+        window->AddChild(tables);
+        auto frame = [&]() { window->UpdateAndRender(); window->UpdateAndRender(); };
+        auto fresh = [&]() {
+            auto doc = std::make_shared<UCRichDocument>();
+            doc->blocks.resize(1);
+            tables->SetDocument(doc);
+            tables->InsertTable(3, 3, *FindRichTableDesign("grid"));
+            tables->GetEditor().ClearUndoHistory();
+            frame();
+        };
+        fresh();
+        int table = -1, line = -1;
+        // Where a column line is, seen from the element, at the first row's height.
+        const float rowY = tables->GetCaretRectForTest().y + 6.0f;
+        auto xOf = [&](int wanted) {
+            for (int x = 0; x < 600; ++x) {
+                int block = -1, at = -1;
+                if (tables->GetColumnLineAt(Point2Df(static_cast<float>(x), rowY), block, at) && at == wanted) return x + 3;
+            }
+            return -1;
+        };
+        auto widths = [&]() { return tables->GetLaidOutColumnWidths(0); };
+        auto total = [&]() { float sum = 0.0f; for (float w : widths()) sum += w; return sum; };
+        const std::vector<float> before = widths();
+        TEST("Three columns laid out alike", before.size() == 3 && std::abs(before[0] - before[1]) < 1.0f);
+        const int first = xOf(1), second = xOf(2), edge = xOf(3);
+        TEST("The lines between the columns and the right edge can be dragged, the left edge cannot",
+             first > 0 && second > first && edge > second && xOf(0) == -1);
+        TEST("Beside a line there is none", !tables->GetColumnLineAt(Point2Df(first + 20.0f, rowY), table, line));
+
+        // The pointer over a line says so, and over the text again not.
+        tables->OnEvent(MouseEvent(UCEventType::MouseMove, static_cast<float>(first), rowY));
+        TEST("Over a line the pointer is a left-right arrow", tables->GetMouseCursor() == UCMouseCursor::SizeWE);
+        tables->OnEvent(MouseEvent(UCEventType::MouseMove, first + 40.0f, rowY));
+        TEST("Off it, a text pointer", tables->GetMouseCursor() == UCMouseCursor::Text);
+
+        const RichDocPosition caret = tables->GetEditor().GetCaret();
+        auto press = [&](int x) { tables->OnEvent(MouseEvent(UCEventType::MouseDown, static_cast<float>(x), rowY)); };
+        auto move = [&](int x) { tables->OnEvent(MouseEvent(UCEventType::MouseMove, static_cast<float>(x), rowY)); frame(); };
+        auto release = [&](int x) { tables->OnEvent(MouseEvent(UCEventType::MouseUp, static_cast<float>(x), rowY)); frame(); };
+        press(first);
+        move(first + 40);
+        TEST("While it is dragged the columns follow, the document waits",
+             std::abs(widths()[0] - before[0] - 30.0f) < 1.0f && !tables->CanUndo());
+        release(first + 40);
+        TEST("Dragged 40 px: the first column is 30 pt wider, the second as much narrower, the third as it was",
+             std::abs(widths()[0] - before[0] - 30.0f) < 1.0f && std::abs(widths()[1] - before[1] + 30.0f) < 1.0f
+                 && std::abs(widths()[2] - before[2]) < 1.0f);
+        TEST("The caret stayed where it was", tables->GetEditor().GetCaret() == caret && !tables->HasSelection());
+        TEST("The table is as wide as the text still", tables->GetEditor().GetBlock(0).tableWidthPt == 0.0f);
+        TEST("One undo step", tables->Undo() && !tables->CanUndo());
+        frame();
+        TEST("... and the columns are alike again", std::abs(widths()[0] - before[0]) < 1.0f);
+
+        // Escape takes a drag back; a press without a move changes nothing.
+        press(first);
+        move(first + 60);
+        tables->OnEvent(KeyEvent(UCKeys::Escape));
+        frame();
+        TEST("Escape: the widths are what they were", std::abs(widths()[0] - before[0]) < 1.0f && !tables->CanUndo());
+        release(first + 60);
+        press(first);
+        release(first);
+        TEST("Pressed and let go: nothing changed", !tables->CanUndo());
+
+        // No column is dragged away.
+        press(first);
+        move(first - 500);
+        release(first - 500);
+        TEST("A column keeps a least width", widths()[0] > 8.0f && widths()[0] < 20.0f && std::abs(total() - 3.0f * before[0]) < 2.0f);
+        tables->Undo();
+        frame();
+
+        // The right edge: the last column and the table.
+        press(edge);
+        move(edge - 100);
+        release(edge - 100);
+        TEST("The right edge dragged 100 px in: the last column and the table are 75 pt narrower",
+             std::abs(widths()[2] - before[2] + 75.0f) < 1.0f && std::abs(widths()[0] - before[0]) < 1.0f
+                 && std::abs(tables->GetEditor().GetBlock(0).tableWidthPt - (3.0f * before[0] - 75.0f)) < 1.5f);
+        const int narrowEdge = xOf(3);
+        press(narrowEdge);
+        move(narrowEdge + 300);
+        release(narrowEdge + 300);
+        TEST("Dragged far out it ends at the text's edge, as wide as the text again",
+             std::abs(total() - 3.0f * before[0]) < 1.5f && tables->GetEditor().GetBlock(0).tableWidthPt == 0.0f);
+
+        // A merged cell has no line inside it.
+        fresh();
+        TEST("Two cells of the first row merged", tables->GetEditor().SelectCellRange(0, 0, 0, 0, 1) && tables->MergeSelectedCells());
+        frame();
+        TEST("Over the merged cell's middle there is no line", xOf(1) == -1 && xOf(2) == second);
+
+        // A read-only view drags nothing.
+        tables->SetReadOnly(true);
+        TEST("Read-only: no line to drag", [&]() {
+            press(second);
+            move(second + 40);
+            release(second + 40);
+            return std::abs(widths()[2] - before[2]) < 1.0f;
+        }());
+        tables->SetReadOnly(false);
+
+        // The rows abut: a row's height is all there is between two carets.
+        auto plain = std::make_shared<UCRichDocument>();
+        plain->blocks.resize(1);
+        tables->SetDocument(plain);
+        tables->InsertTable(3, 1);
+        frame();
+        const float gridHeight = tables->GetContentHeight();
+        tables->GetEditor().SetCaret(RichDocPosition(0, 0, 0, 0));
+        frame();
+        const float row0 = tables->GetCaretRectForTest().y;
+        tables->GetEditor().SetCaret(RichDocPosition(0, 1, 0, 0));
+        frame();
+        const float row1 = tables->GetCaretRectForTest().y;
+        tables->GetEditor().SetCaret(RichDocPosition(0, 2, 0, 0));
+        frame();
+        const float row2 = tables->GetCaretRectForTest().y;
+        TEST("The view's own grid: its rows are alike", std::abs((row1 - row0) - (row2 - row1)) < 0.5f && gridHeight > 0.0f);
+        window->RemoveChild(tables);
+    }
+
+    // ===== WORDS CORRECTED, AND CHOSEN FROM THE KEYBOARD =====
+    std::cerr << "\n--- Spelling corrected while typing ---" << std::endl;
+    {
+        UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+        service.SetReplacementListPath("");   // not the list of whoever runs this
+        service.Initialize();
+        service.SetBackend(std::make_unique<MistakesBackend>(std::map<std::string, std::vector<std::string>>{
+            {"teh", {"the", "tech"}}, {"dont", {"don't"}}, {"sentance", {"sentence", "sentience"}},
+            {"thiss", {"this", "hiss"}}, {"mistaek", {"mistake"}}}));
+        service.SetLanguage("en-US");
+
+        auto writer = std::make_shared<UltraCanvasRichTextEdit>("SpellWriter", 0, 0, 780, 560);
+        window->AddChild(writer);
+        writer->SetSpellCheckEnabled(true);
+        UCRichDocumentEditor& words = writer->GetEditor();
+        const bool focused = DisplayTest::FocusElement(app, window, writer);
+        TEST("The editor has the keyboard", focused);
+
+        // The keyboard goes through the application: an open menu is first.
+        const auto press = [&](UCKeys key, const std::string& text = std::string(), bool shift = false, bool ctrl = false) {
+            UCEvent event = KeyEvent(key, ctrl, shift);
+            event.text = text;
+            event.targetWindow = window;
+            event.nativeWindowHandle = window->GetNativeHandle();
+            app.DispatchEvent(event);
+        };
+        const auto type = [&](const std::string& text) {
+            for (char c : text) {
+                if (c == '\n') press(UCKeys::Enter);
+                else press(c == ' ' ? UCKeys::Space : UCKeys::Unknown, std::string(1, c));
+            }
+        };
+        const auto settle = [&](const std::function<bool()>& done, int frames = 200) {
+            for (int i = 0; i < frames && !done(); ++i) {
+                app.ProcessPostedTasks();
+                DisplayTest::Frame(window, {writer});
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            return done();
+        };
+        const auto becomes = [&](int block, const std::string& expected) {
+            const bool reached = settle([&]() { return words.BlockText(block) == expected; });
+            if (!reached) std::cerr << "      the text is: " << words.BlockText(block) << std::endl;
+            return reached;
+        };
+        // Long enough for a correction to have arrived, had there been one.
+        const auto stays = [&](int block, const std::string& expected) {
+            settle([&]() { return !service.HasPendingWork(); });
+            settle([]() { return false; }, 10);
+            if (words.BlockText(block) != expected) std::cerr << "      the text is: " << words.BlockText(block) << std::endl;
+            return words.BlockText(block) == expected;
+        };
+        const auto start = [&](const std::string& markdown) {
+            writer->SetMarkdown(markdown);
+            words.SetCaret({0, 0});
+            writer->SetFocus(true);
+            DisplayTest::Frame(window, {writer});
+        };
+        const auto openMenu = [&]() -> UltraCanvasMenu* {
+            PopupElement* popup = window->GetActivePopupElement();
+            return popup ? dynamic_cast<UltraCanvasMenu*>(popup->element) : nullptr;
+        };
+        const auto firstItem = [&]() {
+            UltraCanvasMenu* menu = openMenu();
+            return menu && menu->GetItem(0) ? menu->GetItem(0)->label : std::string();
+        };
+
+        start("");
+        type("teh cat ");
+        TEST("Nothing is corrected until it is switched on", stays(0, "teh cat "));
+
+        service.SetAutoCorrectEnabled(true);
+        start("");
+        words.ToggleBold();
+        type("teh");
+        words.ToggleBold();
+        type(" cat ");
+        TEST("The word is corrected once it is typed", becomes(0, "the cat "));
+        TEST("In the formatting it had", words.GetBlock(0).runs.front().text == "the" && words.GetBlock(0).runs.front().bold);
+        TEST("The caret stays at the end of the text", words.GetCaret() == RichDocPosition(0, 8));
+        press(UCKeys::Z, "", false, true);
+        settle([]() { return false; }, 5);
+        press(UCKeys::Z, "", false, true);
+        settle([]() { return false; }, 5);
+        service.ClearRejectedAutoCorrections();
+
+        start("");
+        type("so teh ");
+        TEST("A correction to take back", becomes(0, "so the "));
+        press(UCKeys::Z, "", false, true);
+        TEST("Undo gives the word back as it was typed", words.BlockText(0) == "so teh ");
+        TEST("With the caret where it was", words.GetCaret() == RichDocPosition(0, 7));
+        type("and teh ");
+        TEST("It is not corrected a second time", stays(0, "so teh and teh "));
+        service.ClearRejectedAutoCorrections();
+
+        start("");
+        type("I dont\nknow teh\n");
+        TEST("Enter completes a word, and it gets the typed apostrophe", becomes(0, "I don\xE2\x80\x99t"));
+        TEST("In the paragraph above the caret", becomes(1, "know the") && words.GetCaret() == RichDocPosition(2, 0));
+
+        start("Ends in teh\n\nNext\n");
+        words.SetCaret({1, 0});
+        type("- ");
+        TEST("Starting a list completes no word of the paragraph before it",
+             words.GetBlock(1).type == RichBlockType::ListItem && stays(0, "Ends in teh"));
+
+        start("Say `code` x\n");
+        words.SetCaret({0, 8});
+        type(" teh ");
+        TEST("Code is left as it is typed", stays(0, "Say code teh  x"));
+
+        start("");
+        writer->SetAutoCorrectEnabled(false);
+        type("teh ");
+        TEST("An editor may be left out", stays(0, "teh "));
+        writer->SetAutoCorrectEnabled(true);
+
+        // With changes tracked, the word goes and its replacement comes - text
+        // typed before the tracking began stays in the block, struck out.
+        start("");
+        type("a teh");
+        words.SetTrackChanges(true);
+        type(" b");
+        TEST("Tracked: the word is struck out beside its replacement",
+             settle([&]() { return words.BlockText(0).size() == 10; }) && words.GetCaret() == RichDocPosition(0, 10));
+        TEST("And the two are not checked as one word",
+             settle([&]() { return !service.HasPendingWork(); }) && writer->GetSpellErrors().empty());
+        words.SetTrackChanges(false);
+        // ----- The user's own replacements -----
+        const std::string greeting = "Mit freundlichen Gr\u00FC\u00DFen";
+        service.SetReplacement("mfg", greeting);
+        start("");
+        type("Danke ");
+        words.ToggleBold();
+        type("mfg");
+        words.ToggleBold();
+        type(" ");
+        TEST("A word of the replacement list is replaced", becomes(0, "Danke " + greeting + " "));
+        TEST("In the formatting it had", words.GetBlock(0).runs.size() > 1 && words.GetBlock(0).runs[1].bold &&
+                                         words.GetBlock(0).runs[1].text == greeting);
+        press(UCKeys::Z, "", false, true);
+        TEST("Undo gives back what was typed", words.BlockText(0) == "Danke mfg ");
+        type("und mfg\n");
+        TEST("And it is left alone from then on", stays(0, "Danke mfg und mfg"));
+        service.ClearRejectedAutoCorrections();
+        service.SetAutoCorrectEnabled(false);
+
+        // ----- A host's own Spelling menu -----
+        {
+            std::vector<bool> told;
+            writer->onSpellCheckChange = [&told](bool on) { told.push_back(on); };
+            std::vector<MenuItemData> items = writer->BuildSpellingMenuItems();
+            TEST("The Spelling menu begins with its switch, which is on",
+                 !items.empty() && items[0].label == "Check spelling" && items[0].checked);
+            if (!items.empty() && items[0].onToggle) items[0].onToggle(false);
+            TEST("The switch reaches the element, and the host", !writer->IsSpellCheckEnabled() &&
+                                                                 told == std::vector<bool>{false});
+            TEST("No suggestions while nothing is checked", writer->BuildSpellSuggestionItems(Point2Di(5, 5)).empty());
+            writer->RequestSpellCheck(true);
+            TEST("And on again", writer->IsSpellCheckEnabled() && told.size() == 2 && told.back());
+            items = writer->BuildSpellingMenuItems();
+            if (items.size() > 1 && items[1].onToggle) items[1].onToggle(true);
+            TEST("Correcting as you type, switched there, is told too",
+                 service.IsAutoCorrectEnabled() && told.size() == 3);
+            service.SetAutoCorrectEnabled(false);
+            writer->onSpellCheckChange = nullptr;
+
+            // A word added elsewhere is not marked here any more.
+            start("A mistaek here\n");
+            TEST("A word is flagged", settle([&]() { return writer->GetSpellErrors().size() == 1; }));
+            service.IgnoreWord("mistaek");
+            TEST("Ignored anywhere, the mark goes", settle([&]() { return writer->GetSpellErrors().empty(); }));
+            service.ClearIgnoredWords();
+            service.RequestRecheck();
+            TEST("And comes back", settle([&]() { return writer->GetSpellErrors().size() == 1; }));
+        }
+
+        // ----- The replacement list's window -----
+        {
+            const auto frames = [&](int count) {
+                for (int i = 0; i < count; ++i) {
+                    app.ProcessPostedTasks();
+                    DisplayTest::Frame(window, {writer});
+                }
+            };
+            service.SetReplacement("btw", "by the way");
+            std::shared_ptr<UltraCanvasModalDialog> dialog = ShowSpellReplacementsDialog(window.get(), "teh", "the");
+            TEST("The window opens", dialog != nullptr);
+            if (dialog) {
+                frames(5);
+                auto* typedField = dynamic_cast<UltraCanvasTextInput*>(dialog->FindChildById("SpellReplacementTyped"));
+                auto* textField = dynamic_cast<UltraCanvasTextInput*>(dialog->FindChildById("SpellReplacementText"));
+                auto* add = dynamic_cast<UltraCanvasButton*>(dialog->FindChildById("SpellReplacementAdd"));
+                auto* remove = dynamic_cast<UltraCanvasButton*>(dialog->FindChildById("SpellReplacementRemove"));
+                auto* list = dynamic_cast<UltraCanvasListView*>(dialog->FindChildById("SpellReplacementList"));
+                TEST("With its fields and its list", typedField && textField && add && remove && list);
+                if (typedField && textField && add && remove && list) {
+                    TEST("The word it was opened for is filled in", typedField->GetText() == "teh" && textField->GetText() == "the");
+                    TEST("Ready to be added, nothing to remove", !add->IsDisabled() && remove->IsDisabled() && add->GetText() == "Add");
+                    TEST("The list shows the pairs", list->GetModel() && list->GetModel()->GetRowCount() == 2);
+                    if (add->onClick) add->onClick();
+                    TEST("Add adds it", service.GetReplacement("teh") == "the" && list->GetModel()->GetRowCount() == 3);
+                    TEST("And clears the fields for the next one", typedField->GetText().empty() && textField->GetText().empty() &&
+                                                                   add->IsDisabled() && remove->IsDisabled());
+
+                    typedField->SetText("mfg");
+                    if (typedField->onTextChanged) typedField->onTextChanged("mfg");
+                    TEST("A word of the list can be removed", !remove->IsDisabled());
+                    textField->SetText("Mit bestem Dank");
+                    if (textField->onTextChanged) textField->onTextChanged("Mit bestem Dank");
+                    TEST("Or changed", !add->IsDisabled() && add->GetText() == "Change");
+                    if (textField->onEnterPressed) textField->onEnterPressed("Mit bestem Dank");
+                    TEST("Enter changes it", service.GetReplacement("mfg") == "Mit bestem Dank" && list->GetModel()->GetRowCount() == 3);
+
+                    typedField->SetText("two words");
+                    textField->SetText("x");
+                    if (textField->onTextChanged) textField->onTextChanged("x");
+                    TEST("Two words cannot be added", add->IsDisabled());
+
+                    if (list->onSelectionChanged) list->onSelectionChanged({0});
+                    TEST("A row fills the fields", typedField->GetText() == "btw" && textField->GetText() == "by the way");
+                    if (remove->onClick) remove->onClick();
+                    TEST("Remove removes it", service.GetReplacement("btw").empty() && list->GetModel()->GetRowCount() == 2);
+                }
+                dialog->CloseDialog(DialogResult::Cancel);
+                frames(5);
+                TEST("Closed", UltraCanvasDialogManager::GetCurrentModalDialog() == nullptr);
+            }
+            service.SetReplacementListPath("");
+            DisplayTest::FocusElement(app, window, writer);
+        }
+
+        // ----- The suggestions from the keyboard -----
+        const std::string sample = "Here a sentance and thiss word.\n\nA later mistaek.\n";
+        const auto ready = [&]() {
+            start(sample);
+            return settle([&]() { return writer->GetSpellErrors().size() == 3; });
+        };
+        TEST("Three words are flagged", ready());
+        words.SetCaret({0, 27});
+        press(UCKeys::F7);
+        TEST("F7 opens the suggestions for the word before the caret", firstItem() == "this");
+        TEST("The caret stays where it is", words.GetCaret() == RichDocPosition(0, 27));
+        press(UCKeys::Return);
+        TEST("Enter takes the first one", words.BlockText(0) == "Here a sentance and this word.");
+        TEST("And closes the menu", openMenu() == nullptr && writer->IsFocused());
+        TEST("The caret moves with the text behind the word", words.GetCaret() == RichDocPosition(0, 26));
+        press(UCKeys::Z, "", false, true);
+        TEST("One undo takes it back", words.BlockText(0) == "Here a sentance and thiss word.");
+
+        ready();
+        words.SetCaret({0, 27});
+        press(UCKeys::F7);
+        press(UCKeys::Escape);
+        press(UCKeys::F7);
+        TEST("F7 again goes on to the word before it", firstItem() == "sentence");
+        press(UCKeys::Down);
+        press(UCKeys::Return);
+        TEST("The arrow keys choose another", words.BlockText(0) == "Here a sentience and thiss word.");
+
+        ready();
+        words.SetCaret({1, 15});
+        press(UCKeys::Menu);
+        TEST("The context-menu key opens the suggestions at the caret", firstItem() == "mistake");
+        press(UCKeys::Escape);
+        int asked = 0;
+        std::string clicked;
+        writer->onContextMenu = [&](const UCEvent& event) {
+            ++asked;
+            const SpellError* error = writer->GetSpellErrorAtPosition(event.pointer.x, event.pointer.y);
+            clicked = error ? error->word : std::string();
+            return true;
+        };
+        writer->SetZoom(1.5f);
+        DisplayTest::Frame(window, {writer});
+        press(UCKeys::F7);
+        TEST("The host is asked first, with a click on the word, zoomed too", asked == 1 && clicked == "mistaek");
+        words.SetCaret({0, 2});
+        press(UCKeys::F10, "", true);
+        TEST("Shift+F10 is a right-click at the caret", asked == 2 && clicked.empty());
+        writer->SetReadOnly(true);
+        press(UCKeys::Menu);
+        TEST("In a read-only document too", asked == 3);
+        writer->SetReadOnly(false);
+        writer->SetZoom(1.0f);
+        writer->onContextMenu = nullptr;
+
+        // A word far out of view, in blocks that were never laid out.
+        std::string pages = "First a mistaek here\n\n";
+        for (int i = 0; i < 300; ++i) pages += "A paragraph of text, long enough to be broken over two lines in a view as "
+                                               "wide as this one, so that its height is not what was estimated for it.\n\n";
+        pages += "Last a sentance here\n";
+        start(pages);
+        TEST("Two words are flagged", settle([&]() { return writer->GetSpellErrors().size() == 2; }));
+        const float top = writer->GetScrollOffset();
+        press(UCKeys::F7);
+        press(UCKeys::Escape);
+        press(UCKeys::F7);
+        TEST("F7 scrolls to a word far below", firstItem() == "sentence" && writer->GetScrollOffset() > top + 1000.0f);
+        const float there = writer->GetScrollOffset();
+        press(UCKeys::Return);
+        TEST("And corrects it", words.BlockText(words.GetBlockCount() - 1) == "Last a sentence here");
+        DisplayTest::Frame(window, {writer});
+        TEST("The view stays with the word", std::abs(writer->GetScrollOffset() - there) < 2.0f);
+        TEST("And the caret where it was", words.GetCaret() == RichDocPosition(0, 0));
+
+        // With the caret on the last line in view there is no room for the
+        // menu below the word.
+        start(pages);
+        settle([&]() { return writer->GetSpellErrors().size() == 2; });
+        words.SetCaret({words.GetBlockCount() - 1, 15});
+        press(UCKeys::Left);
+        DisplayTest::Frame(window, {writer});
+        press(UCKeys::F7);
+        DisplayTest::Frame(window, {writer});
+        const Rect2Df line = writer->GetCaretRectForTest();
+        const Rect2Df menu = openMenu() ? openMenu()->GetBoundsInWindow() : Rect2Df();
+        TEST("The menu opens above the word then, not over it",
+             firstItem() == "sentence" && menu.height > 0 &&
+             menu.y + menu.height <= writer->GetPositionInWindow().y + line.y + 1.0f);
+        press(UCKeys::Escape);
+
+        service.Shutdown();
+        window->RemoveChild(writer);
     }
 
     std::cerr << "\n========================================" << std::endl;

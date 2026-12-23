@@ -1,5 +1,8 @@
 // include/UltraCanvasWindowBase.h
 // Enhanced abstract base window interface inheriting from UltraCanvasContainer
+// Version: 2.21.0 - a Standard or Dialog window made with a parentWindow and no position is centred
+//                   on its parent (it opened at the platform's default, often on another monitor);
+//                   CenterOnActiveWindow / FindActiveWindow for a window opened from another
 // Version: 2.20.0 - RequestAttention (the taskbar button flashes, the panel marks the window, the
 //                   Dock icon bounces) and SetBadgeCount (a number on the taskbar button or the Dock
 //                   icon): a window that wants the person without taking the focus
@@ -491,9 +494,12 @@ namespace UltraCanvas {
         // nothing where the platform has no such mark.
         virtual void RequestAttention(bool on) { (void)on; }
         // A number on the window's taskbar button (Windows: an overlay badge)
-        // or on the application's Dock icon (macOS) - unread messages, say;
-        // 0 takes it away. X11 has no common badge: show the number in the
-        // title there (the title is what a panel shows). Nothing elsewhere.
+        // or on the application's Dock icon (macOS) or panel / dock icon
+        // (Linux: the Unity launcher API, which KDE Plasma, the GNOME Dash
+        // to Dock / Ubuntu Dock, Plank and Latte show) - unread messages,
+        // say; 0 takes it away. A Linux panel without that API shows
+        // nothing: put the number in the title too (the title is what every
+        // panel shows). Nothing elsewhere.
         virtual void SetBadgeCount(int count) { (void)count; }
         virtual void SetWindowTitle(const std::string& title) = 0;
         virtual void SetWindowIcon(const std::string& iconPath) = 0;
@@ -771,8 +777,25 @@ namespace UltraCanvas {
         bool IsNeedsResize() const { return _needsResize; }
 
         // ===== UTILITY METHODS =====
+        // Placing a window. A window that is not the application's first
+        // window opens where it was asked for - over the window it came from,
+        // on that window's monitor - never where the platform puts an
+        // unplaced window (the primary monitor on Windows and macOS). Call
+        // these after Create() and before Show(). Create() itself centres a
+        // Standard or Dialog window that has a config.parentWindow and no
+        // config.x / config.y on that parent; see "Windows open over the
+        // window they come from" in AGENTS.md.
         void CenterOnScreen();
         void CenterOnParent(UltraCanvasWindowBase* parent);
+        // The window the person is working in: the application's focused
+        // window, else its first visible window that is not a dialog, tooltip
+        // or popup - never `exclude`. Null when there is none.
+        static UltraCanvasWindowBase* FindActiveWindow(const UltraCanvasWindowBase* exclude = nullptr);
+        // Centred over FindActiveWindow() (CenterOnParent), for a window
+        // opened from another whose origin the code does not hold. Sets no
+        // transient parent; leaves the position alone when there is no such
+        // window (the application's first window).
+        void CenterOnActiveWindow();
         // Center this window on the screen/monitor that the given reference window
         // currently resides on (not centered on the reference window itself).
         // Falls back to CenterOnScreen() when referenceWindow is null.

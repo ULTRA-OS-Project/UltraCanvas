@@ -6,6 +6,9 @@
 // with Save(). No window or display is needed, so the model is tested on its
 // own (Tests/UltraOfficeSettingsTest.cpp).
 //
+// Version: 0.8.0 - spelling in a document: on or off, apart from the spreadsheets'
+// Version: 0.7.0 - misspelled words corrected as they are entered
+// Version: 0.6.0 - spelling in a spreadsheet: on or off, the dictionary, automatic detection
 // Version: 0.5.0 - up to 50 recent files kept, 50 by default; kRecentInMenu: File > Open recent lists 12
 // Version: 0.4.0 - the Start tab's note on where the tools went, once dismissed ("toolPanelsNoteDismissed")
 // Version: 0.3.0 - the tools: panels at the left (the default) or the toolbar at the top, the icon rail;
@@ -16,7 +19,7 @@
 //                  Saving (format, autosave, recovery copies, interval), Documents (font, size, page,
 //                  navigator, fit and width share), Spreadsheets (gridlines), Presentations (slide size,
 //                  which monitor the show goes to, presenter view)
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -155,6 +158,24 @@ public:
     // ===== SPREADSHEETS =====
     bool GetShowGridlines() const;
     void SetShowGridlines(bool show);
+    // Misspelled words underlined, in a spreadsheet and in a document: off by
+    // default, as in UltraTexter.
+    bool GetSheetSpellCheck() const;
+    void SetSheetSpellCheck(bool on);
+    bool GetDocumentSpellCheck() const;
+    void SetDocumentSpellCheck(bool on);
+
+    // ===== SPELLING =====
+    // The dictionary picked last, as the checker names it ("de_DE"; empty:
+    // the desktop's language), and whether the checker may change it when a
+    // text is in another language (on by default); whether a misspelled word is
+    // corrected once it has been entered (off by default).
+    std::string GetSpellLanguage() const;
+    void SetSpellLanguage(const std::string& code);
+    bool GetSpellDetectLanguage() const;
+    void SetSpellDetectLanguage(bool on);
+    bool GetSpellAutoCorrect() const;
+    void SetSpellAutoCorrect(bool on);
 
     // ===== PRESENTATIONS =====
     SlideSizeChoice GetSlideSize() const;

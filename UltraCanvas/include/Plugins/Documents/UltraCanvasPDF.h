@@ -1,13 +1,14 @@
 // include/Plugins/Documents/UltraCanvasPDF.h
 // PDF document interface — read, write, page operations, content editing.
 // Backed by MuPDF when ULTRACANVAS_PLUGIN_PDF is enabled.
+// Version: 1.5.0 - ImportPDFAsVectorPages: every page as a drawing of its own
 // Version: 1.4.0 - ImportPDFAsVectorDocument: a page as an editable drawing,
 //                  on the PDF's own page format
 // Version: 1.3.0 - PDFOpenError / GetLastOpenError: why an open failed - a
 //                  password-protected document opened without its password,
 //                  or with one that is not right, told apart from a damaged file
 // Version: 1.2.0
-// Last Modified: 2026-10-17
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVAS_PDF_H
@@ -270,6 +271,15 @@ std::unique_ptr<IPDFDocument> OpenPDF(const std::string& path,
 std::shared_ptr<VectorStorage::VectorDocument> ImportPDFAsVectorDocument(
         const std::vector<uint8_t>& data, const std::function<void(const std::string&)>& note,
         int pageNumber = 1, const std::string& password = std::string());
+
+// Every page of the PDF in `data`, in order, each as ImportPDFAsVectorDocument
+// makes one - on its own page format - for a drawing program that keeps
+// pages (ArtCreator's page manager). The PDF is opened once. A note the
+// pages share ("soft masks are not kept") is said once. Empty, with the
+// reason in `note`, when the PDF cannot be read. MuPDF builds only, as above.
+std::vector<std::shared_ptr<VectorStorage::VectorDocument>> ImportPDFAsVectorPages(
+        const std::vector<uint8_t>& data, const std::function<void(const std::string&)>& note,
+        const std::string& password = std::string());
 
 } // namespace UltraCanvas
 

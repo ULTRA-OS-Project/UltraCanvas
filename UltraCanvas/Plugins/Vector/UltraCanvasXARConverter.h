@@ -1,7 +1,8 @@
 // UltraCanvas/include/Plugins/Vector/UltraCanvasXARConverter.h
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
+// Version: 2.1.0 - ImportPages / ExportPages: one page per spread
 // Version: 2.0.0
-// Last Modified: 2025-01-20
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -465,6 +466,17 @@ namespace UltraCanvas {
             bool ExportToStream(
                     const VectorStorage::VectorDocument& document,
                     std::ostream& stream,
+                    const ConversionOptions& options = ConversionOptions()) override;
+
+            // Pages: each spread is a page of its own, read on its own page
+            // format, and each page written as a spread.
+            std::vector<std::shared_ptr<VectorStorage::VectorDocument>> ImportPages(
+                    const std::string& filename,
+                    const ConversionOptions& options = ConversionOptions()) override;
+
+            bool ExportPages(
+                    const std::vector<const VectorStorage::VectorDocument*>& pages,
+                    const std::string& filename,
                     const ConversionOptions& options = ConversionOptions()) override;
 
             // Validation

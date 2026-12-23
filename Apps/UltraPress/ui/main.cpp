@@ -29,6 +29,7 @@
 // UltraFIBU, started with nothing it opens a window rather than printing
 // its usage: a double-click on Windows gave that usage a console that
 // closed before it could be read, which looked like a crash.
+// Version: 0.11.1 - the editors open where the start window is, on its monitor
 // Version: 0.11.0 - the application initialised by its name, not argv[0], so that its catalogue
 //                   (media/locale/<language>/UltraPress.json) is found; the window's texts through Tr
 // Version: 0.10.0 - the look is the application's own (SetAppLook, Appearance.UltraPress.conf): System,
@@ -154,6 +155,10 @@ std::string OpenEditor(const std::string& siteDir, UltraPress::Site site) {
     cfg.backgroundColor = UltraCanvasTheme::Current().roles.ground;
     auto window = CreateWindow(cfg);
     if (!window) return Tr("The editor window could not be created.");
+    // Chosen in the start window: opens where that window is, on its
+    // monitor. Opened from the command line there is none, and the
+    // platform places it.
+    window->CenterOnActiveWindow();
     // The size is read off the window as it closes, and the settings are
     // written once then: the size and the look the editor ended in. The
     // window is captured raw: it owns the callback, so a shared_ptr here
@@ -211,6 +216,10 @@ std::string OpenWebsite(const std::string& path) {
     cfg.backgroundColor = UltraCanvasTheme::Current().roles.ground;
     auto window = CreateWindow(cfg);
     if (!window) return Tr("The editor window could not be created.");
+    // Chosen in the start window: opens where that window is, on its
+    // monitor. Opened from the command line there is none, and the
+    // platform places it.
+    window->CenterOnActiveWindow();
     // As the block editor's window: the size is read off as it closes and
     // the settings written once; the window captured raw (it owns the
     // callback).

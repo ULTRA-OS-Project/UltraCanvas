@@ -63,7 +63,8 @@ too), so the two programs agree on it.
 ### Desktop > Info bar
 
 A tick box for each icon of the desktop's info panel, the icons at the foot
-of its right bar: Email, Notifications, Upload, Download, Internet / LAN,
+of its right bar: Email, Chat (shown where ChatCube is installed), Notifications,
+Upload, Download, Internet / LAN,
 VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone, Loudspeaker,
 Battery, Task Manager and the tray icons of other programs (which of those
 have a place of their own on the bar is chosen on the desktop, behind the

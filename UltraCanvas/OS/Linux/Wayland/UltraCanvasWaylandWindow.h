@@ -37,6 +37,8 @@
 // on its output: the application holds the one lock for all of them (the
 // first asks, the last releases); the compositor shows nothing else while
 // it is held. Without the protocol it is a fullscreen toplevel.
+// Version: 0.5.0 - SetBadgeCount: the number on the application's icon in the panel or dock
+//                  (the Unity launcher API, ../UltraCanvasLinuxLauncherEntry.h)
 // Version: 0.4.0 - panels of a layer-shell desktop as layer surfaces, popups of
 //                  a toplevel as xdg_popup; the session lock surface; file drags
 // Version: 0.3.0 - RaiseAndFocus through xdg-activation
@@ -86,6 +88,7 @@ namespace UltraCanvas {
         void Show() override;
         void Hide() override;
         void RaiseAndFocus() override;
+        void SetBadgeCount(int count) override;
         void SetWindowTitle(const std::string& title) override;
         void SetWindowIcon(const std::string& iconPath) override;
         void SetWindowSize(int width, int height) override;

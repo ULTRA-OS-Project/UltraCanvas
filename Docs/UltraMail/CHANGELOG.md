@@ -1,3 +1,41 @@
+#### 2026-12-23 *0.10.111*
+- **The search field no longer filters the next account.** What was typed there
+  stayed when another account was chosen, and that account's list showed only
+  the messages matching it. The search belongs to its account now, as the
+  filter does already: the next account starts with an empty field and all of
+  its mail, and coming back fills the search in again and asks *Keep filter* or
+  *Reset filter*.
+- **Spell checking in the compose window**, with the features UltraTexter has.
+  Misspelled words are marked while the message is written, plain or
+  formatted; a right-click offers the suggestions, *Add to Dictionary* and
+  *Ignore*, and now also Undo, Redo, Cut, Copy, Paste and Select All. The
+  *Spelling: English* button opens the menu with *Check Spelling*,
+  *Dictionary*, *Detect Language Automatically* and *Recheck Document*. It is
+  on until switched off, for every compose window, and the text a reply quotes
+  is left alone.
+- **An unsent message can be kept as a draft.** Closing the compose window with
+  something written asks "Save this email into the Draft folder?" Yes keeps the
+  message with its attachments on this computer (`drafts.db`, encrypted like
+  the rest of the mail), No discards it, Escape goes back to writing. Until now
+  the text was gone without a word. The drafts are listed in the account's
+  Drafts folder - one is shown for an account whose server has none - and a
+  double-click or *Edit* opens one to go on writing; once sent, it leaves the
+  folder. For a message corrected from the outbox, Yes takes it out of the
+  outbox.
+- **Folders can be added to a JMAP account, and deleted from it.** Both failed
+  with "not implemented": the JMAP plug-in had never learned to. *Add folder*
+  is also a button under the folder tree now; it was only in the right-click
+  menu, where nothing pointed to it.
+
+#### 2026-12-17 *0.10.110*
+- **The compose, message source, Contacts and Outbox windows open over the
+  window they were opened from**, on its monitor. They opened where the
+  system puts a new window - on Windows and macOS the primary monitor,
+  whichever monitor the mail window was on.
+
+#### 2026-12-17 *0.10.109*
+- **The "fund placement" letter is called a scam.** "A top VIP in one of the African Countries is in dire need of an entrepreneur or fund manager that can confidently receive and manage the sum of US$700M ... to any account you may deem safe" was let through: it names no dead relative, no fee and none of the usual 419 words, and it came through a hijacked mailbox whose DKIM, SPF and DMARC all pass. The advance-fee check now counts three more of its signs beside a sum in the millions: money to be received, managed or invested by the reader ("fund manager", "receive and manage", "deem safe", "modalities", "top VIP"), replies that go to another domain than the sender's (Reply-To `info@teamtrack.co.tz` on mail from `innink.co.uk` - also when the sender passed every check), and thanks for an answer never sent ("Thanks for your quick response" on a mail that answers nothing). Two of them make it a scam. The two header signs count only beside one of the letter's own, so a thank-you or a help-desk Reply-To alone is never one. Messages already stored are checked again.
+
 #### 2026-12-16 *0.10.108*
 - **The privacy declaration says what UltraMail does today** (version 1.2,
   `Docs/Legal/Privacy/UltraMail.md` and `UltraMail.de.md`). Version 1.1 was

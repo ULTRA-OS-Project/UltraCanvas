@@ -21,12 +21,14 @@
 // as Flate-compressed RGB with its transparency as a soft mask (SMask). A
 // ClipView (a crop) clips its contents to the union of its keyholes (W n),
 // as the renderer shows it.
+// Version: 1.5.0 - pages: ExportPages writes each document as a page of its own (shared resources),
+//                  ImportPages reads every page (ImportPDFAsVectorPages)
 // Version: 1.4.0 - pictures (image XObjects, a JPEG passed through, transparency as an SMask) and
 //                  ClipViews (the keyholes as a clipping path)
 // Version: 1.3.0 - Import: through the PDF plugin (MuPDF), the page format kept
 // Version: 1.2.0 - an even-odd shape is filled with f* / B*
 // Version: 1.1.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorConverter.h"
@@ -72,34 +74,48 @@ std::string Num(double v) { return FormatFixedClassic(v, 3); }
 
 class PdfEmitter {
 public:
-    PdfEmitter(const VectorDocument& document,
+    // Each document a page of its own, in order, on its own page format; the
+    // fonts, graphic states and pictures are one set of resources all the
+    // pages share.
+    PdfEmitter(std::vector<const VectorDocument*> documents,
                std::function<void(const std::string&)> warnFn)
-            : doc(document), warn(std::move(warnFn)) {
+            : pages(std::move(documents)), warn(std::move(warnFn)) {
         content.imbue(std::locale::classic());   // the content stream itself
     }
 
     std::string Build() {
-        pageW = doc.Size.width;
-        pageH = doc.Size.height;
-        if (pageW <= 0 || pageH <= 0) {
-            Rect2Dd bbox = doc.GetBoundingBox();
-            pageW = bbox.x + bbox.width;
-            pageH = bbox.y + bbox.height;
-            if (pageW <= 0) pageW = 595;   // A4 fallback
-            if (pageH <= 0) pageH = 842;
-        }
-
-        for (const auto& layer : doc.Layers) {
-            if (!layer || !layer->Visible) continue;
-            for (const auto& child : layer->Children) {
-                if (child) EmitElement(*child, layer->Style, Matrix3x3::Identity());
+        struct PageOut { double w = 0, h = 0; std::string content; };
+        std::vector<PageOut> written;
+        for (const VectorDocument* page : pages) {
+            if (!page) continue;
+            const VectorDocument& doc = *page;
+            pageW = doc.Size.width;
+            pageH = doc.Size.height;
+            if (pageW <= 0 || pageH <= 0) {
+                Rect2Dd bbox = doc.GetBoundingBox();
+                pageW = bbox.x + bbox.width;
+                pageH = bbox.y + bbox.height;
+                if (pageW <= 0) pageW = 595;   // A4 fallback
+                if (pageH <= 0) pageH = 842;
             }
+            content.str(std::string());
+            content.clear();
+            for (const auto& layer : doc.Layers) {
+                if (!layer || !layer->Visible) continue;
+                for (const auto& child : layer->Children) {
+                    if (child) EmitElement(*child, layer->Style, Matrix3x3::Identity());
+                }
+            }
+            written.push_back(PageOut{pageW, pageH, content.str()});
         }
+        if (written.empty()) return std::string();
+        const int pageCount = static_cast<int>(written.size());
 
-        // Objects: 1 catalog, 2 pages, 3 page, 4 contents, then fonts, then
-        // graphic states. Object numbers are assigned here, in emission
-        // order (registration order interleaves fonts and states).
-        int next = 5;
+        // Objects: 1 catalog, 2 pages, then a page and its contents for each
+        // page (3 and 4, 5 and 6 ...), then fonts, then graphic states.
+        // Object numbers are assigned here, in emission order (registration
+        // order interleaves fonts and states).
+        int next = 3 + 2 * pageCount;
         for (auto& [name, info] : fonts) info.object = next++;
         for (auto& [alpha, info] : gstates) info.object = next++;
         for (auto& im : images) {
@@ -109,7 +125,14 @@ public:
 
         std::vector<std::string> objects;
         objects.push_back("<< /Type /Catalog /Pages 2 0 R >>");
-        objects.push_back("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+        {
+            std::ostringstream kids;
+            kids.imbue(std::locale::classic());
+            kids << "<< /Type /Pages /Kids [";
+            for (int i = 0; i < pageCount; ++i) kids << (i ? " " : "") << (3 + 2 * i) << " 0 R";
+            kids << "] /Count " << pageCount << " >>";
+            objects.push_back(kids.str());
+        }
 
         // Object numbers, byte offsets and stream lengths all go out through
         // these, and a PDF of any size has more than a thousand of them: under
@@ -140,18 +163,20 @@ public:
         }
         res << " >>";
 
-        std::ostringstream page;
-        page.imbue(std::locale::classic());
-        page << "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " << Num(pageW)
-             << " " << Num(pageH) << "] /Contents 4 0 R /Resources "
-             << res.str() << " >>";
-        objects.push_back(page.str());
+        for (int i = 0; i < pageCount; ++i) {
+            const PageOut& p = written[static_cast<size_t>(i)];
+            std::ostringstream page;
+            page.imbue(std::locale::classic());
+            page << "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " << Num(p.w)
+                 << " " << Num(p.h) << "] /Contents " << (4 + 2 * i) << " 0 R /Resources "
+                 << res.str() << " >>";
+            objects.push_back(page.str());
 
-        std::string cs = content.str();
-        std::ostringstream stream;
-        stream.imbue(std::locale::classic());
-        stream << "<< /Length " << cs.size() << " >>\nstream\n" << cs << "endstream";
-        objects.push_back(stream.str());
+            std::ostringstream stream;
+            stream.imbue(std::locale::classic());
+            stream << "<< /Length " << p.content.size() << " >>\nstream\n" << p.content << "endstream";
+            objects.push_back(stream.str());
+        }
 
         for (const auto& [name, info] : fonts) {
             objects.push_back("<< /Type /Font /Subtype /Type1 /BaseFont /" + name +
@@ -195,7 +220,7 @@ public:
             std::snprintf(line, sizeof(line), "%010zu 00000 n \n", off);
             out << line;
         }
-        std::string title = doc.Title;
+        std::string title = pages.empty() || !pages.front() ? std::string() : pages.front()->Title;
         out << "trailer\n<< /Size " << (objects.size() + 1) << " /Root 1 0 R";
         if (!title.empty()) out << " /Info << /Title (" << EscapeString(title) << ") >>";
         out << " >>\nstartxref\n" << xrefPos << "\n%%EOF\n";
@@ -203,7 +228,7 @@ public:
     }
 
 private:
-    const VectorDocument& doc;
+    std::vector<const VectorDocument*> pages;
     std::function<void(const std::string&)> warn;
     std::ostringstream content;
     double pageW = 0, pageH = 0;
@@ -777,6 +802,7 @@ FormatCapabilities PDFVectorConverter::GetCapabilities() const {
     caps.SupportsDashing = true;
     caps.SupportsGroups = true;            // flattened
     caps.SupportsLayers = true;            // flattened
+    caps.SupportsPages = true;             // a document a page (ExportPages)
     return caps;
 }
 
@@ -810,6 +836,25 @@ std::shared_ptr<VectorStorage::VectorDocument> PDFVectorConverter::Import(
 #endif
 }
 
+std::vector<std::shared_ptr<VectorStorage::VectorDocument>> PDFVectorConverter::ImportPages(
+        const std::string& filename, const ConversionOptions& options) {
+#ifdef ULTRACANVAS_PDF_MUPDF
+    std::ifstream file(UltraCanvas::PathFromUtf8(filename), std::ios::binary);
+    if (!file) {
+        if (options.WarningCallback) options.WarningCallback("The file could not be opened.");
+        return {};
+    }
+    const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    auto pages = ImportPDFAsVectorPages(bytes, options.WarningCallback);
+    if (!pages.empty() && options.ProgressCallback) options.ProgressCallback(1.0f);
+    return pages;
+#else
+    std::vector<std::shared_ptr<VectorStorage::VectorDocument>> none;
+    if (auto doc = Import(filename, options)) none.push_back(doc);
+    return none;
+#endif
+}
+
 std::shared_ptr<VectorStorage::VectorDocument> PDFVectorConverter::ImportFromString(
         const std::string& data, const ConversionOptions& options) {
 #ifdef ULTRACANVAS_PDF_MUPDF
@@ -835,7 +880,14 @@ bool PDFVectorConverter::Export(
         const VectorStorage::VectorDocument& document,
         const std::string& filename,
         const ConversionOptions& options) {
-    std::string data = ExportToString(document, options);
+    return ExportPages({&document}, filename, options);
+}
+
+bool PDFVectorConverter::ExportPages(
+        const std::vector<const VectorStorage::VectorDocument*>& pages,
+        const std::string& filename,
+        const ConversionOptions& options) {
+    std::string data = ExportPagesToString(pages, options);
     if (data.empty()) return false;
     // Staged: the drawing goes to a temporary file beside the target and
     // replaces it only once complete, so a write that fails partway (a
@@ -862,7 +914,13 @@ bool PDFVectorConverter::Export(
 std::string PDFVectorConverter::ExportToString(
         const VectorStorage::VectorDocument& document,
         const ConversionOptions& options) {
-    PdfEmitter emitter(document, [&options](const std::string& msg) {
+    return ExportPagesToString({&document}, options);
+}
+
+std::string PDFVectorConverter::ExportPagesToString(
+        const std::vector<const VectorStorage::VectorDocument*>& pages,
+        const ConversionOptions& options) {
+    PdfEmitter emitter(pages, [&options](const std::string& msg) {
         if (options.WarningCallback) options.WarningCallback(msg);
     });
     std::string data = emitter.Build();

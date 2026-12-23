@@ -4,8 +4,9 @@
 // paragraph, list item and table row, the head, scripts and hidden text left
 // out, every entity decoded - and a plain text file line for line. Writes its
 // files into a temporary folder.
+// Version: 1.1.0 - a .csv's separator is detected (';' too), a quoted cell keeps its line break
 // Version: 1.0.0
-// Last Modified: 2026-10-08
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"
@@ -92,6 +93,26 @@ int main() {
     const std::string csv = Write(folder, "table.csv", "a,b\n1,2\n");
     Check(UltraCanvasFilerWidget::TextPreviewLines(csv, lines, tabular) && tabular,
           "a .csv file is rows of cells");
+    Check(lines.size() == 2 && lines[0] == "a\tb" && lines[1] == "1\t2",
+          "a comma .csv has its cells a tab apart (" + Joined(lines) + ")");
+
+    // A bank's export: semicolons between the cells, a comma as the decimal
+    // mark, a booking text in quotes over two lines.
+    const std::string semicolon = Write(folder, "bank.csv",
+            "Buchungstag;Betrag;Text\n"
+            "18.02.2026;-34,90;\"GID DE43D\n34 EUR\"\n"
+            "17.02.2026;1.234,56;\"say \"\"hi\"\"\"\r\n");
+    Check(UltraCanvasFilerWidget::TextPreviewLines(semicolon, lines, tabular) && tabular &&
+                  lines.size() == 3 && lines[0] == "Buchungstag\tBetrag\tText" &&
+                  lines[1] == "18.02.2026\t-34,90\tGID DE43D 34 EUR" &&
+                  lines[2] == "17.02.2026\t1.234,56\tsay \"hi\"",
+          "a ';' .csv splits at its semicolons and keeps a quoted line break in its cell (" +
+                  Joined(lines) + ")");
+
+    const std::string named = Write(folder, "named.csv", "sep=|\nx|y,z\n");
+    Check(UltraCanvasFilerWidget::TextPreviewLines(named, lines, tabular) &&
+                  lines.size() == 1 && lines[0] == "x\ty,z",
+          "an Excel \"sep=\" line names the separator and is no row (" + Joined(lines) + ")");
 
     std::error_code ignored;
     std::filesystem::remove_all(folder, ignored);

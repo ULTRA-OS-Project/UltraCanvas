@@ -130,7 +130,6 @@
   "Choose the private key file that signs in at the SSH server.": "Pilih file kunci privat untuk masuk ke server SSH.",
   "Close this tab": "Tutup tab ini",
   "Collation": "Kolasi",
-  "Column": "Kolom",
   "Column types": "Jenis kolom",
   "Column {0} of {1}": "Kolom {0} dari {1}",
   "columns only {0} has are left as they are": "kolom yang hanya dimiliki {0} dibiarkan apa adanya",

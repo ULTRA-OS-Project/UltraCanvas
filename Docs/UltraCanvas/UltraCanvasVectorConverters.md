@@ -11,6 +11,7 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 - [The matrix](#the-matrix)
 - [The document model](#the-document-model)
 - [Usage](#usage)
+- [Pages](#pages)
 - [The DWG family](#the-dwg-family)
 - [Previews: what the media viewer and the Filer show](#previews-what-the-media-viewer-and-the-filer-show)
 - [Registration: automatic, once, for every application](#registration-automatic-once-for-every-application)
@@ -127,6 +128,35 @@ auto fromEmf = EMFConverter().Import("clip.emf");
 // that file is the PDF plugin's to render.
 auto fromAi  = AIConverter().Import("artwork.ai");
 ```
+
+## Pages
+
+A drawing of several pages is a list of `VectorDocument`s, one a page, each
+with its own size and layers. `IVectorFormatConverter::ImportPages` reads
+every page of a file and `ExportPages` writes them: XAR writes one spread a
+page (each spread with its own page size) and reads one page a spread, PDF
+writes one page a page (fonts and pictures shared between them) and reads
+every page through MuPDF. Every other converter keeps the default - it reads
+its one page, and writes the first of several with a warning - and says so
+in `GetCapabilities().SupportsPages`.
+
+```cpp
+using namespace UltraCanvas::VectorConverter;
+
+auto pages = XARConverter().ImportPages("deck.xar");            // a page per spread
+std::vector<const VectorStorage::VectorDocument*> out;
+for (const auto& page : pages) out.push_back(page.get());
+PDFVectorConverter().ExportPages(out, "deck.pdf");              // a page per page
+```
+
+An application goes through `UltraCanvasFileLoader` instead:
+`LoadVectorPages` (which also lays out a DOCX, ODT or DOC as it prints and
+reads each printed page back as a drawing, in MuPDF builds) and
+`SaveVectorPages`, which refuses more than one page for a format without
+pages; `CanLoadVectorPages` / `CanSaveVectorPages` say what this build
+offers. ArtCreator's page manager is built on these. `VectorPagesTest`
+saves three pages of three sizes and reads them back as XAR and PDF; files
+named on its command line are opened and their pages listed.
 
 ## The DWG family
 
@@ -306,7 +336,8 @@ and picture where LibreOffice draws them, and hand-written enhanced geometry;
 formats by extension), and `VectorFormatsPluginTest` (the whole matrix through the
 plugin registry: save all ten formats via `SaveGraphicsFile`, load the
 readable ones back via `LoadGraphicsFile` with geometry/style round-trip
-checks, plus the supported-format inventory). `VectorModelTest` covers the shared model itself: `Matrix3x3` arithmetic and double precision, group/document bounds through nested transforms, hit testing through layer and group transforms, the unit helpers, and a DXF round trip of units and layer properties. `DWGReaderTest` covers the CAD import path: the DXF reader's block machinery on a synthetic drawing (nested, arrayed and mirrored inserts, dimension blocks, inheritance, visibility, geometry-derived extents) and the native DWG decoder on `Tests/DataFormats/cad-test-document.r2000.dwg`, the framework's own test document converted with dxf2dwg; extra `.dwg` files on its command line are decoded and reported (`DWG_TEST_SVG_DIR` exports them as SVG). It also covers the family dispatch above: the fixture's own bytes must load under each of `.dwg`, `.dwt`, `.dws`, `.sv$` and `.bak`, and a `.bak` holding anything else must not be claimed.
+checks, plus the supported-format inventory), and `VectorPagesTest` (a drawing of
+several pages through XAR and PDF, see *Pages*). `VectorModelTest` covers the shared model itself: `Matrix3x3` arithmetic and double precision, group/document bounds through nested transforms, hit testing through layer and group transforms, the unit helpers, and a DXF round trip of units and layer properties. `DWGReaderTest` covers the CAD import path: the DXF reader's block machinery on a synthetic drawing (nested, arrayed and mirrored inserts, dimension blocks, inheritance, visibility, geometry-derived extents) and the native DWG decoder on `Tests/DataFormats/cad-test-document.r2000.dwg`, the framework's own test document converted with dxf2dwg; extra `.dwg` files on its command line are decoded and reported (`DWG_TEST_SVG_DIR` exports them as SVG). It also covers the family dispatch above: the fixture's own bytes must load under each of `.dwg`, `.dwt`, `.dws`, `.sv$` and `.bak`, and a `.bak` holding anything else must not be claimed.
 
 ## See Also
 

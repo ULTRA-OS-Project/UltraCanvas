@@ -1,7 +1,10 @@
 // TextAreaSpellCheckTest.cpp
 // Runtime test for UltraCanvasTextArea spell check and character-range geometry
+// Version: 1.2.0 - the replacement list while typing
+// Version: 1.1.0 - words corrected as they are typed, and their undo; the suggestions
+//                  opened and chosen from the keyboard (F7, the context-menu key)
 // Version: 1.0.0
-// Last Modified: 2026-08-24
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 //
 // Unlike SpellCheckerTest (which is framework-independent), this one needs a
@@ -16,6 +19,7 @@
 #include "UltraCanvasWindow.h"
 #include "DisplayTestSupport.h"
 #include "UltraCanvasTextArea.h"
+#include "UltraCanvasMenu.h"
 #include "UltraCanvasSpellChecker.h"
 
 #include <chrono>
@@ -87,6 +91,44 @@ const SpellError* FindError(const std::vector<SpellError>& errors,
     return nullptr;
 }
 
+// The event loop's part in handing the worker's corrections to the element.
+class TestApplication : public UltraCanvasApplication {
+public:
+    using UltraCanvasApplication::ProcessPostedTasks;
+};
+
+// The keyboard, through the application: an open menu gets the keys first.
+struct Keyboard {
+    TestApplication& app;
+    std::shared_ptr<UltraCanvasWindow> window;
+
+    void Press(UCKeys key, const std::string& text = std::string(), bool shift = false, bool ctrl = false) const {
+        UCEvent event;
+        event.type = UCEventType::KeyDown;
+        event.targetWindow = window;
+        event.nativeWindowHandle = window->GetNativeHandle();
+        event.virtualKey = key;
+        event.text = text;
+        event.shift = shift;
+        event.ctrl = ctrl;
+        app.DispatchEvent(event);
+        event.type = UCEventType::KeyUp;
+        event.text.clear();
+        app.DispatchEvent(event);
+    }
+    void Type(const std::string& text) const {
+        for (char c : text) {
+            if (c == '\n') Press(UCKeys::Enter);
+            else Press(c == ' ' ? UCKeys::Space : UCKeys::Unknown, std::string(1, c));
+        }
+    }
+};
+
+UltraCanvasMenu* OpenMenuOf(const std::shared_ptr<UltraCanvasWindow>& window) {
+    PopupElement* popup = window->GetActivePopupElement();
+    return popup ? dynamic_cast<UltraCanvasMenu*>(popup->element) : nullptr;
+}
+
 } // namespace
 
 int main() {
@@ -96,7 +138,7 @@ int main() {
 
     if (!std::getenv("DISPLAY")) SKIP_ALL("no DISPLAY");
 
-    UltraCanvasApplication app;
+    TestApplication app;
     if (!app.Initialize("TextAreaSpellCheckTest")) SKIP_ALL("application would not initialise");
 
     UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
@@ -114,6 +156,7 @@ int main() {
     }
     if (!haveDictionary) SKIP_ALL("no English dictionary installed");
     service.SetMode(SpellCheckMode::AsYouType);
+    service.SetReplacementListPath("");   // not the list of whoever runs this
 
     WindowConfig cfg;
     cfg.title = "TextAreaSpellCheckTest";
@@ -306,6 +349,326 @@ int main() {
         TEST("A range across a line break is replaceable",
              area->ReplaceTextRange(5, 1, " "));
         TEST("The lines were joined", area->GetText() == "first second");
+    }
+
+    // ===== CORRECTING WHAT IS TYPED =====
+    // Keys go in through the application and the corrections come back through
+    // its queue, as they do in a program.
+    std::cerr << "\n--- Words corrected as they are typed ---" << std::endl;
+    const Keyboard keys{ app, window };
+    const bool focused = DisplayTest::FocusElement(app, window, area);
+    TEST("The area has the keyboard", focused);
+
+    // Runs the queue until `done`, or for as long as a correction could take.
+    const auto settle = [&app, &window, &area](const std::function<bool()>& done, int frames) {
+        for (int i = 0; i < frames && !done(); ++i) {
+            app.ProcessPostedTasks();
+            DisplayTest::Frame(window, {area});
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return done();
+    };
+    const auto becomes = [&area, &settle](const std::string& expected) {
+        const bool reached = settle([&area, &expected]() { return area->GetText() == expected; }, 300);
+        if (!reached) std::cerr << "      the text is: " << area->GetText() << std::endl;
+        return reached;
+    };
+    // Long enough for a correction to have arrived, had there been one.
+    const auto stays = [&area, &settle, &service](const std::string& expected) {
+        settle([&service]() { return !service.HasPendingWork(); }, 300);
+        settle([]() { return false; }, 15);
+        if (area->GetText() != expected) std::cerr << "      the text is: " << area->GetText() << std::endl;
+        return area->GetText() == expected;
+    };
+    const auto start = [&area](const std::string& text) {
+        area->SetText(text);
+        area->SetCursorPosition({0, 0});
+        area->SetFocus(true);
+    };
+
+    if (focused) {
+        area->SetSpellCheckEnabled(true);
+        start("");
+        keys.Type("teh cat ");
+        TEST("Nothing is corrected until it is switched on", stays("teh cat "));
+
+        service.SetAutoCorrectEnabled(true);
+        start("");
+        const size_t stepsBefore = area->GetUndoSteps().size();
+        keys.Type("I saw teh");
+        TEST("A word being typed is left alone", stays("I saw teh"));
+        keys.Type(" ");
+        TEST("The space after it corrects it", becomes("I saw the "));
+        TEST("The caret stays behind the space",
+             area->GetCursorPosition().lineIndex == 0 && area->GetCursorPosition().columnIndex == 10);
+
+        keys.Type("cat");
+        TEST("Typing goes on where it was", area->GetText() == "I saw the cat");
+        // "I ", "saw ", "teh ", the correction, "cat"
+        TEST("The correction is an undo step of its own", area->GetUndoSteps().size() == stepsBefore + 5);
+
+        // A longer correction moves the caret with the text it stands behind.
+        start("");
+        keys.Type("it occured to me,");
+        TEST("Typed on before the answer came, the word is found again", becomes("it occurred to me,"));
+        TEST("And the caret is still at the end", area->GetCursorPosition().columnIndex == 18);
+
+        start("");
+        keys.Type("dont\nknow teh\n");
+        TEST("Enter completes a word too", becomes("don't\nknow the\n"));
+        TEST("The caret is on the new line",
+             area->GetCursorPosition().lineIndex == 2 && area->GetCursorPosition().columnIndex == 0);
+
+        // Taken back, the word is left alone from then on.
+        start("");
+        keys.Type("so teh ");
+        TEST("A correction to take back", becomes("so the "));
+        keys.Press(UCKeys::Z, "", false, true);
+        TEST("Undo gives the word back as it was typed", area->GetText() == "so teh ");
+        TEST("With the caret where it was", area->GetCursorPosition().columnIndex == 7);
+        keys.Type("and teh ");
+        TEST("It is not corrected a second time", stays("so teh and teh "));
+        service.ClearRejectedAutoCorrections();
+
+        // Undone and redone, the correction holds.
+        start("");
+        keys.Type("so teh ");
+        becomes("so the ");
+        keys.Press(UCKeys::Z, "", false, true);
+        keys.Press(UCKeys::Y, "", false, true);
+        TEST("Redo makes the correction again", area->GetText() == "so the ");
+        TEST("And the word counts as one to correct again", !service.IsAutoCorrectionRejected("teh"));
+
+        // Only what is typed is corrected.
+        start("");
+        area->InsertText("teh cat ");
+        TEST("Text inserted by the program is not corrected", stays("teh cat "));
+
+        // The user went back into the word before the answer came.
+        start("");
+        keys.Type("teh ");
+        area->SetCursorPosition({0, 2});
+        TEST("A word the caret is in is left to the user", stays("teh "));
+
+        start("");
+        area->SetAutoCorrectEnabled(false);
+        keys.Type("teh ");
+        TEST("An area may be left out", stays("teh "));
+        area->SetAutoCorrectEnabled(true);
+
+        // What the host keeps from being checked is not corrected either.
+        start("");
+        area->onPrepareSpellCheck = [](SpellCheckOptions& options, const std::string& checked) {
+            const size_t code = checked.find("code: ");
+            options.shouldSkipRange = [code](size_t startByte, size_t) { return startByte > code; };
+        };
+        keys.Type("teh code: teh ");
+        TEST("Code is left as it is typed", becomes("the code: teh ") && stays("the code: teh "));
+        area->onPrepareSpellCheck = nullptr;
+
+        // The view stays when the word that is corrected is far above.
+        std::string page;
+        for (int i = 0; i < 120; ++i) page += "a line of text\n";
+        start(page + "sentance here");
+        area->SetCursorPosition({120, 13});
+        area->EnsureCursorVisible();
+        const bool flagged = PumpUntil(window, area, [&area]() {
+            return FindError(area->GetSpellErrors(), "sentance") != nullptr;
+        });
+        const SpellError* below = FindError(area->GetSpellErrors(), "sentance");
+        TEST("The word at the end of a long text is flagged", flagged && below);
+        if (below) {
+            const SpellError error = *below;
+            area->SetCursorPosition({0, 0});
+            area->EnsureCursorVisible();
+            DisplayTest::Frame(window, {area});
+            const std::vector<Rect2Df> top = area->GetCharacterRangeBounds(0, 6);
+            area->ApplySpellSuggestion(error, "sentence");
+            DisplayTest::Frame(window, {area});
+            const std::vector<Rect2Df> after = area->GetCharacterRangeBounds(0, 6);
+            TEST("Correcting a word out of view does not move the view",
+                 !top.empty() && !after.empty() && top.front().y == after.front().y);
+            TEST("Nor the caret", area->GetCursorPosition().lineIndex == 0);
+        }
+
+        // The user's own replacements.
+        const std::string greeting = "Mit freundlichen Gr\xC3\xBC\xC3\x9F" "en";
+        service.SetReplacement("mfg", greeting);
+        service.SetReplacement("(c)", "\xC2\xA9");
+        start("");
+        keys.Type("Danke, mfg ");
+        TEST("A word of the replacement list is replaced", becomes("Danke, " + greeting + " "));
+        TEST("The caret goes with it", area->GetCursorPosition().columnIndex == 31);
+        keys.Type("Ada");
+        TEST("And typing goes on behind it", area->GetText() == "Danke, " + greeting + " Ada");
+        TEST("Its words are not corrected", stays("Danke, " + greeting + " Ada"));
+        start("");
+        keys.Type("Mfg,");
+        TEST("With a capital, and ended by a comma", becomes(greeting + ","));
+        start("");
+        keys.Type("(c) ");
+        TEST("A sign too, once", becomes("\xC2\xA9 ") && stays("\xC2\xA9 "));
+        start("");
+        keys.Type("mfg ");
+        becomes(greeting + " ");
+        keys.Press(UCKeys::Z, "", false, true);
+        TEST("Undo gives back what was typed", area->GetText() == "mfg ");
+        keys.Type("und mfg ");
+        TEST("And it is left alone from then on", stays("mfg und mfg "));
+        service.ClearRejectedAutoCorrections();
+        service.SetReplacementListPath("");
+
+        service.SetAutoCorrectEnabled(false);
+    }
+
+    // ===== THE SUGGESTIONS FROM THE KEYBOARD =====
+    std::cerr << "\n--- Choosing a suggestion by keyboard ---" << std::endl;
+    if (focused) {
+        const std::string sample = "Here a sentance and thiss word.\nA later mistaek.";
+        const auto ready = [&start, &window, &area, &sample]() {
+            start(sample);
+            return PumpUntil(window, area, [&area]() { return area->GetSpellErrors().size() == 3; });
+        };
+
+        TEST("Three words are flagged", ready());
+        area->SetCursorPosition({0, 27});   // behind "thiss "
+        keys.Press(UCKeys::F7);
+        UltraCanvasMenu* menu = OpenMenuOf(window);
+        TEST("F7 opens a menu", menu != nullptr);
+        const std::vector<std::string> expected = service.GetSuggestions("thiss", 8);
+        TEST("With the suggestions for the word before the caret",
+             menu && !expected.empty() && menu->GetItem(0) && menu->GetItem(0)->label == expected.front());
+        TEST("The caret stays where it is", area->GetCursorPosition().columnIndex == 27);
+        DisplayTest::Frame(window, {area});
+
+        keys.Press(UCKeys::Return);
+        TEST("Enter takes the first one",
+             !expected.empty() && area->GetText() == "Here a sentance and " + expected.front() + " word.\nA later mistaek.");
+        TEST("And closes the menu", OpenMenuOf(window) == nullptr);
+        TEST("The area still has the keyboard", area->IsFocused());
+
+        ready();
+        area->SetCursorPosition({0, 27});
+        keys.Press(UCKeys::F7);
+        keys.Press(UCKeys::Down);
+        keys.Press(UCKeys::Return);
+        TEST("The arrow keys choose another",
+             expected.size() > 1 && area->GetText() == "Here a sentance and " + expected[1] + " word.\nA later mistaek.");
+        keys.Press(UCKeys::Z, "", false, true);
+        TEST("One undo takes it back", area->GetText() == sample);
+
+        ready();
+        area->SetCursorPosition({0, 27});
+        keys.Press(UCKeys::F7);
+        keys.Press(UCKeys::Escape);
+        TEST("Escape closes the menu and changes nothing",
+             OpenMenuOf(window) == nullptr && area->GetText() == sample);
+        keys.Press(UCKeys::F7);
+        menu = OpenMenuOf(window);
+        const std::vector<std::string> forSentance = service.GetSuggestions("sentance", 8);
+        TEST("F7 again goes on to the word before it",
+             menu && !forSentance.empty() && menu->GetItem(0)->label == forSentance.front());
+        keys.Press(UCKeys::Escape);
+        keys.Press(UCKeys::F7);
+        menu = OpenMenuOf(window);
+        const std::vector<std::string> forMistaek = service.GetSuggestions("mistaek", 8);
+        TEST("And past the first one to the last",
+             menu && !forMistaek.empty() && menu->GetItem(0)->label == forMistaek.front());
+        keys.Press(UCKeys::Return);
+        const std::string lastLine = area->GetText().substr(area->GetText().find('\n') + 1);
+        TEST("Which it corrects", !forMistaek.empty() && lastLine == "A later " + forMistaek.front() + ".");
+        TEST("With the caret still in the first line",
+             area->GetCursorPosition().lineIndex == 0 && area->GetCursorPosition().columnIndex == 27);
+
+        // The context-menu key, at the caret.
+        ready();
+        area->SetCursorPosition({0, 15});   // right behind "sentance"
+        keys.Press(UCKeys::Menu);
+        menu = OpenMenuOf(window);
+        TEST("The context-menu key opens the suggestions at the caret",
+             menu && !forSentance.empty() && menu->GetItem(0)->label == forSentance.front());
+        keys.Press(UCKeys::Escape);
+        area->SetCursorPosition({0, 2});
+        keys.Press(UCKeys::F10, "", true);
+        menu = OpenMenuOf(window);
+        TEST("Shift+F10 at another word opens the edit menu",
+             menu && menu->GetItem(0) && menu->GetItem(0)->label != forSentance.front());
+        keys.Press(UCKeys::Escape);
+
+        // The host's own menu, as a right-click would open it.
+        int asked = 0;
+        std::string wordClicked;
+        area->onContextMenu = [&asked, &wordClicked, &area](const UCEvent& event) {
+            ++asked;
+            const SpellError* error = area->GetSpellErrorAtPosition(event.pointer.x, event.pointer.y);
+            wordClicked = error ? error->word : std::string();
+            return true;
+        };
+        area->SetCursorPosition({0, 27});
+        keys.Press(UCKeys::F7);
+        TEST("The host is asked first, with a click on the word", asked == 1 && wordClicked == "thiss");
+        area->onContextMenu = nullptr;
+
+        // A word out of view is scrolled to.
+        std::string page = "first mistaek here\n";
+        for (int i = 0; i < 120; ++i) page += "a line of text\n";
+        start(page);
+        PumpUntil(window, area, [&area]() { return area->GetSpellErrors().size() == 1; });
+        area->SetCursorPosition({120, 0});
+        area->EnsureCursorVisible();
+        DisplayTest::Frame(window, {area});
+        TEST("The word is out of view", area->GetCharacterRangeBounds(6, 7).empty());
+        keys.Press(UCKeys::F7);
+        const std::vector<Rect2Df> seen = area->GetCharacterRangeBounds(6, 7);
+        TEST("F7 scrolls to it",
+             OpenMenuOf(window) != nullptr && !seen.empty() && seen.front().y >= 0.0f);
+        keys.Press(UCKeys::Escape);
+
+        // On the last line in view the menu has no room below: it opens above
+        // the word, not over it - an application's own menu as well.
+        start(page.substr(page.find('\n') + 1) + "sentance here");
+        PumpUntil(window, area, [&area]() { return area->GetSpellErrors().size() == 1; });
+        area->SetCursorPosition({120, 13});
+        area->EnsureCursorVisible();
+        DisplayTest::Frame(window, {area});
+        std::shared_ptr<UltraCanvasMenu> hostMenu;
+        for (const bool host : { false, true }) {
+            if (host) {
+                area->onContextMenu = [&hostMenu, &window](const UCEvent& event) {
+                    hostMenu = std::make_shared<UltraCanvasMenu>("HostMenu", 0, 0, 150, 0);
+                    hostMenu->SetMenuType(MenuType::PopupMenu);
+                    for (int i = 0; i < 5; ++i) hostMenu->AddItem(MenuItemData::Action("Entry", []() {}));
+                    hostMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
+                    return true;
+                };
+            }
+            keys.Press(UCKeys::F7);
+            DisplayTest::Frame(window, {area});
+            UltraCanvasMenu* low = OpenMenuOf(window);
+            const std::vector<Rect2Df> word = area->GetCharacterRangeBounds(120 * 15, 8);
+            TEST((host ? "A host's menu on the last line does not cover the word" : "The menu on the last line does not cover the word"),
+                 low && !word.empty() && low->GetBoundsInWindow().height > 0 &&
+                 low->GetBoundsInWindow().y + low->GetBoundsInWindow().height <= area->GetPositionInWindow().y + word.front().y + 1.0f);
+            keys.Press(UCKeys::Escape);
+        }
+        area->onContextMenu = nullptr;
+
+        // Nothing marked: the key is not the area's.
+        start("All is well.");
+        PumpUntil(window, area, [&area]() { return area->GetSpellErrors().empty(); });
+        TEST("With nothing misspelled F7 opens nothing", !area->OpenSpellSuggestions() && OpenMenuOf(window) == nullptr);
+
+        SpellSuggestionShortcut own;
+        own.key = UCKeys::Period;
+        own.ctrl = true;
+        service.SetSuggestionShortcut(own);
+        ready();
+        keys.Press(UCKeys::F7);
+        TEST("With another shortcut F7 does nothing", OpenMenuOf(window) == nullptr);
+        keys.Press(UCKeys::Period, "", false, true);
+        TEST("And that one opens the menu", OpenMenuOf(window) != nullptr);
+        keys.Press(UCKeys::Escape);
+        service.SetSuggestionShortcut(SpellSuggestionShortcut());
     }
 
     service.Shutdown();

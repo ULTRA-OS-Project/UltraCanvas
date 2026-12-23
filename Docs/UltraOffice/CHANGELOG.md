@@ -1,3 +1,48 @@
+#### 2026-12-22 *0.14.0*
+- **Spreadsheets: every calculation checked.** All functions and operators
+  were compared with LibreOffice, 5,600 formulas in all, and wrong results
+  corrected: numbers in texts, rounding noise in sums, search criteria, dates,
+  errors. Where Excel's rules differ from LibreOffice, Excel's hold. Sorting keeps the formulas of a list right, and
+  Excel files that share a formula between cells or count dates from 1904 open
+  with the right values. See the framework's changelog.
+- **The sum and average in the status line** add as `SUM` does, without
+  rounding noise and with amounts of money.
+- **Spreadsheets: rows and columns, functions, formats and spelling on the
+  tools.** *Insert* has rows above, columns left and deleting them; *Data* has
+  *Functions* beside SUM, which takes the numbers above or left of the cell by
+  itself; *Home* has *Highlight negative numbers*, and the format list ends with
+  *Custom format...*; *Review* has *Check spelling* and its dictionary, both
+  remembered.
+- **Spreadsheets: what the grid learned with it**: amounts with a currency sign
+  count in a sum, Delete empties cells, long texts run over empty cells, cut
+  cells are pale until pasted, function names and missing arguments are
+  suggested while a formula is typed, and columns are wider. See the
+  framework's changelog.
+- **Settings: the *General* page is called so in every language**; Danish,
+  French, German and others showed the word for the number format of that name.
+- **Spreadsheet: the functions `ROW`, `COLUMN`, `OFFSET` and `INDIRECT`**, and
+  ranges with a calculated end, `=SUM(B2:OFFSET(B10,-1,0))`.
+
+#### 2026-12-22 *0.13.0*
+- **A new table is a proper grid.** *Insert table* gave a table whose rows
+  were drawn as separate boxes with gaps, and a header row nobody asked for.
+  It is now one continuous grid of thin black lines, as wide as the text,
+  like a new table in Word or LibreOffice Writer; the lines are the table's
+  own, so they print and are saved.
+- **Column widths by dragging.** The lines between the columns of a table can
+  be dragged, and its right edge: the pointer turns into a left-right arrow
+  over them, the columns follow, Escape takes the drag back, and it is one
+  undo step.
+- **A box for a table's borders, header row and cell background**, in the
+  *Table* panel and under *Borders* on the Layout tab: eight designs to pick
+  from (among them invisible lines, a frame only and a grid with a header
+  row), each line of the selected cells, their rows, their columns or the
+  whole table on or off, the lines' style, width and colour, and the cells'
+  background. It replaces the panel's *Header row*, *Border width*, *Border
+  style*, *Cell shading* and *No shading*.
+- **Lists with letters and roman numerals** have buttons of their own beside
+  *Bullets* and *Numbering*: a, b, c; A, B, C; i, ii, iii; I, II, III.
+
 #### 2026-12-12 *0.12.0*
 - **Pictures can be dropped on and pasted into documents and slides.**
   Picture files dragged from a file manager land where they are let go - in

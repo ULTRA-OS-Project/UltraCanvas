@@ -11,9 +11,12 @@
 //     host, no "www." one without a dot after it, and never another scheme
 //     (javascript:, file:);
 //   - the offsets are bytes into the UTF-8 text, past letters of any script.
+// And the word a double-click selects (WordAt): letters and digits of any
+// script, '_' and an apostrophe inside a word; a mark alone; a space nothing.
 // Opens no window.
+// Version: 1.1.0 - WordAt
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "ChatCubeLinks.h"
@@ -78,6 +81,44 @@ int main() {
     TEST("offsets are bytes into the UTF-8 text",
          links.size() == 1 && umlaut.substr(links[0].begin, links[0].end - links[0].begin) == "https://ä.de/ö" &&
              links[0].end == umlaut.size());
+
+    // WordAt: the word under a byte of the text, as text.
+    auto word = [](const std::string& text, size_t at) {
+        const WordSpan r = WordAt(text, at);
+        return r.end > r.begin ? text.substr(r.begin, r.end - r.begin) : std::string();
+    };
+    auto expectWord = [&](const std::string& name, const std::string& text, size_t at, const std::string& expected) {
+        const std::string got = word(text, at);
+        if (got != expected) std::cerr << "      got \"" << got << "\", expected \"" << expected << "\"" << std::endl;
+        TEST(name, got == expected);
+    };
+    const std::string hello = "Hello, world_2 again";
+    expectWord("a word's first letter", hello, 0, "Hello");
+    expectWord("a word's last letter", hello, 4, "Hello");
+    expectWord("digits and '_' are the word's", hello, 9, "world_2");
+    expectWord("the last word, to the end", hello, hello.size() - 1, "again");
+    expectWord("a comma alone", hello, 5, ",");
+    expectWord("a space selects nothing", hello, 6, "");
+    expectWord("past the end nothing", hello, hello.size(), "");
+    expectWord("an apostrophe inside a word", "I don't know", 4, "don't");
+    expectWord("on the apostrophe itself", "I don't know", 5, "don't");
+    expectWord("a closing quote is no apostrophe", "say 'yes' now", 6, "yes");
+    expectWord("a typographic apostrophe", "l\xE2\x80\x99\xC3\xA9t\xC3\xA9 ici", 0,
+               "l\xE2\x80\x99\xC3\xA9t\xC3\xA9");
+    const std::string german = "Gr\xC3\xBC\xC3\x9F" "e an alle";
+    expectWord("umlauts are letters", german, 0, "Gr\xC3\xBC\xC3\x9F" "e");
+    expectWord("a byte inside a letter counts as the letter", german, 3, "Gr\xC3\xBC\xC3\x9F" "e");
+    expectWord("Cyrillic", "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82 \xD0\xBC\xD0\xB8\xD1\x80", 0,
+               "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82");
+    // 你好，世界。 - Chinese up to its punctuation; the full-width comma alone.
+    const std::string chinese = "\xE4\xBD\xA0\xE5\xA5\xBD\xEF\xBC\x8C\xE4\xB8\x96\xE7\x95\x8C\xE3\x80\x82";
+    expectWord("Chinese to its comma", chinese, 3, "\xE4\xBD\xA0\xE5\xA5\xBD");
+    expectWord("a full-width comma alone", chinese, 6, "\xEF\xBC\x8C");
+    expectWord("Chinese to its full stop", chinese, 9, "\xE4\xB8\x96\xE7\x95\x8C");
+    expectWord("an ellipsis alone", "wait\xE2\x80\xA6 ok", 4, "\xE2\x80\xA6");
+    expectWord("an emoji alone", "hi \xF0\x9F\x98\x80 there", 3, "\xF0\x9F\x98\x80");
+    expectWord("a no-break space selects nothing", "a\xC2\xA0" "b", 1, "");
+    expectWord("an address's parts", "see https://example.org/path now", 6, "https");
 
     std::cerr << "   " << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
     return failCount ? 1 : 0;

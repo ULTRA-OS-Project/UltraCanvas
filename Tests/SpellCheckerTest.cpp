@@ -1,9 +1,15 @@
 // SpellCheckerTest.cpp
 // Test suite for the UltraCanvasSpellChecker service, tokenizer and backends
+// Version: 1.5.0 - hyphenated words, with a dictionary that answers for one half
+// Version: 1.4.0 - the order of the suggestions; the replacement list: what it answers,
+//                  its file, the words it ends, the menus
+// Version: 1.3.0 - automatic correction: the distance, the completed word, what is
+//                  and is not corrected, the queue; the suggestion shortcut;
+//                  words in curly quotes and next to dashes
 // Version: 1.2.0 - error rebasing across edits, language detection; the newest-job
 //                  check runs against a gated backend, so it no longer depends on timing
 // Version: 1.1.0
-// Last Modified: 2026-10-24
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 //
 // Framework-independent: builds straight from the spell sources, with the WASM
@@ -14,10 +20,15 @@
 // installed, so the suite still passes on a machine without hunspell data.
 
 #include "UltraCanvasSpellChecker.h"
+#include "UltraCanvasSpellCheckDialogs.h"
+#include "UltraCanvasPathUtf8.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <set>
@@ -26,7 +37,19 @@
 #include <iostream>
 #include <thread>
 #include <string>
+#include <utility>
 #include <vector>
+
+// The menus open the replacement list's window, which needs the framework; here
+// it is only written down what they open it with.
+static std::string openedReplacementList;
+namespace UltraCanvas {
+std::shared_ptr<UltraCanvasModalDialog> ShowSpellReplacementsDialog(UltraCanvasWindowBase*, const std::string& typed,
+                                                                    const std::string& replacement) {
+    openedReplacementList = "[" + typed + "|" + replacement + "]";
+    return nullptr;
+}
+}
 
 using namespace UltraCanvas;
 
@@ -167,6 +190,46 @@ private:
     bool open = false;
 };
 
+// A checker that takes a hyphen for the end of a word, as those of macOS and
+// Windows do: "cross-platfrom" is wrong because of "platfrom", and "platform"
+// is all it suggests for the two of them.
+class HalvesSpellBackend : public ISpellCheckBackend {
+public:
+    std::string GetBackendName() const override { return "halves"; }
+    bool Initialize() override { return true; }
+    void Shutdown() override {}
+    std::vector<SpellLanguageInfo> EnumerateLanguages() override {
+        SpellLanguageInfo info = ResolveSpellLanguageNames("en-US");
+        info.code = "en-US";
+        info.isAvailable = true;
+        return { info };
+    }
+    bool SetLanguage(const std::string& languageCode) override { return languageCode == "en-US"; }
+    std::string GetLanguage() const override { return "en-US"; }
+
+    bool IsWordCorrect(const std::string& word) override { return WrongHalf(word).empty(); }
+    std::vector<std::string> GetSuggestions(const std::string& word, int) override {
+        static const std::map<std::string, std::vector<std::string>> suggestions = {
+            {"platfrom", {"platform", "plat from", "playroom"}}, {"corss", {"cross", "corps"}},
+            {"Corss", {"Corps"}}, {"freindly", {"friendly"}}, {"lwa", {"law", "Lea"}}, {"mial", {"mail", "meal"}},
+            {"xyzzy", {}}};
+        const auto found = suggestions.find(WrongHalf(word));
+        return found == suggestions.end() ? std::vector<std::string>() : found->second;
+    }
+
+private:
+    static std::string WrongHalf(const std::string& word) {
+        static const std::set<std::string> known = {"cross", "platform", "user", "friendly", "mother", "in", "law",
+                                                    "e", "mail", "meal", "corps", "lea", "playroom"};
+        std::string half;
+        for (size_t start = 0; start <= word.size(); start += half.size() + 1) {
+            half = word.substr(start, word.find('-', start) - start);
+            if (known.count(SpellCheckText::ToLowerAscii(half)) == 0) return half;
+        }
+        return std::string();
+    }
+};
+
 // A backend with a small word list per language, so language detection can be
 // tested without any dictionary installed. It records every language it was
 // switched to, which is how the tests see which candidates were tried.
@@ -211,6 +274,50 @@ private:
     std::map<std::string, std::set<std::string>> words;
     std::string current;
 };
+
+// A backend whose dictionary and suggestions the test writes down, in the order
+// Hunspell gives them for the same word. Everything else is unknown to it.
+class SuggestingSpellBackend : public ISpellCheckBackend {
+public:
+    SuggestingSpellBackend(std::set<std::string> correct,
+                           std::map<std::string, std::vector<std::string>> suggestionsPerWord)
+        : known(std::move(correct)), suggestions(std::move(suggestionsPerWord)) {}
+
+    std::string GetBackendName() const override { return "suggesting"; }
+    bool Initialize() override { return true; }
+    void Shutdown() override {}
+    std::vector<SpellLanguageInfo> EnumerateLanguages() override {
+        SpellLanguageInfo info = ResolveSpellLanguageNames("en-US");
+        info.code = "en-US";
+        info.isAvailable = true;
+        return { info };
+    }
+    bool SetLanguage(const std::string& languageCode) override { return languageCode == "en-US"; }
+    std::string GetLanguage() const override { return "en-US"; }
+    bool IsWordCorrect(const std::string& word) override { return known.count(word) != 0; }
+    std::vector<std::string> GetSuggestions(const std::string& word, int maxCount) override {
+        ++lookups;
+        auto it = suggestions.find(word);
+        if (it == suggestions.end()) return {};
+        std::vector<std::string> found = it->second;
+        if (static_cast<int>(found.size()) > maxCount) found.resize(static_cast<size_t>(maxCount));
+        return found;
+    }
+
+    std::atomic<int> lookups{0};
+
+private:
+    std::set<std::string> known;
+    std::map<std::string, std::vector<std::string>> suggestions;
+};
+
+// The word FindCompletedWord finds in `text` with the caret at its end.
+std::string CompletedWord(const std::string& text) {
+    SpellCheckText::WordSpan word;
+    return SpellCheckText::FindCompletedWord(text, text.size(), word) ? word.text : std::string();
+}
+
+bool Near(double a, double b) { return a > b - 0.001 && a < b + 0.001; }
 
 // A SpellError for the `occurrence`-th appearance of `word` in `text`, with
 // every position field filled the way CheckText fills it.
@@ -381,6 +488,7 @@ int main() {
     const bool initialized = service.Initialize();
     TEST("Initialize succeeds", initialized);
     TEST("IsInitialized reports true after Initialize", service.IsInitialized());
+    service.SetReplacementListPath("");   // not the list of whoever runs this
     std::cerr << "   backend: " << service.GetBackendName() << std::endl;
 
     const std::vector<SpellLanguageInfo> languages = service.GetAvailableLanguages();
@@ -928,6 +1036,631 @@ int main() {
         TEST("With detection off a German check completes", checkOnWorker(8804, german, result));
         TEST("With detection off nothing is suggested", result.suggestedLanguage.empty());
         service.CancelContext(8804);
+    }
+
+    // ===== PUNCTUATION OUTSIDE ASCII =====
+    // Regression: every non-ASCII byte counted as part of a word, so a word in
+    // curly quotes was looked up quotes and all - and flagged.
+    std::cerr << "\n--- Punctuation outside ASCII ---" << std::endl;
+    {
+        const std::string text =
+            "\xE2\x80\x9Chello\xE2\x80\x9D word\xE2\x80\x94word wait\xE2\x80\xA6 "
+            "\xC2\xABsalut\xC2\xBB don\xE2\x80\x99t \xE2\x82\xAC" "20 \xC3\x9C" "bung na\xC3\xAF" "ve";
+        const std::vector<SpellCheckText::WordSpan> spans = SpellCheckText::TokenizeWords(text);
+        TEST("Curly quotes are not part of the word", FindSpan(spans, "hello") != nullptr);
+        TEST("A dash separates two words",
+             std::count_if(spans.begin(), spans.end(),
+                           [](const SpellCheckText::WordSpan& s) { return s.text == "word"; }) == 2);
+        TEST("An ellipsis ends the word", FindSpan(spans, "wait") != nullptr);
+        TEST("Guillemets are not part of the word", FindSpan(spans, "salut") != nullptr);
+        TEST("A curly apostrophe keeps the word whole", FindSpan(spans, "don\xE2\x80\x99t") != nullptr);
+        TEST("Accented words stay whole",
+             FindSpan(spans, "\xC3\x9C" "bung") != nullptr && FindSpan(spans, "na\xC3\xAF" "ve") != nullptr);
+        const SpellCheckText::WordSpan* hello = FindSpan(spans, "hello");
+        TEST("The span starts behind the quote",
+             hello && hello->startByte == 3 && hello->startChar == 1 && hello->columnIndex == 1);
+
+        // The two curly quotes share their first two bytes: an edit from one
+        // to the other is one whole character.
+        const std::string before = "\xE2\x80\x9Cteh word";
+        const std::string after = "\xE2\x80\x9Dteh word";
+        std::vector<SpellError> errors{ MakeError(before, "teh") };
+        SpellCheckText::RebaseErrors(errors, before, after);
+        TEST("Changing the quote in front of an error keeps it",
+             errors.size() == 1 && ErrorsIndex(errors, after));
+        const std::string quoted = "\xE2\x80\x9Cteh\xE2\x80\x9D word";
+        errors = { MakeError(before, "teh") };
+        SpellCheckText::RebaseErrors(errors, before, quoted);
+        TEST("A curly quote typed behind an error keeps it",
+             errors.size() == 1 && ErrorsIndex(errors, quoted));
+    }
+
+    // ===== WHICH ERROR THE KEYBOARD MEANS =====
+    std::cerr << "\n--- The error at the caret ---" << std::endl;
+    {
+        const std::string text = "teh cat adn a dgo";
+        const std::vector<SpellError> errors{ MakeError(text, "teh"), MakeError(text, "adn"),
+                                              MakeError(text, "dgo") };
+        auto wordAt = [&errors](size_t caret) {
+            const SpellError* error = SpellCheckText::FindErrorNearCaret(errors, caret);
+            return error ? error->word : std::string();
+        };
+        TEST("The caret inside a word means that word", wordAt(9) == "adn");
+        TEST("The caret right behind it does too", wordAt(11) == "adn");
+        TEST("The caret right in front of it does too", wordAt(8) == "adn");
+        TEST("Past a word it means the last one before", wordAt(6) == "teh" && wordAt(13) == "adn");
+        const std::vector<SpellError> later{ errors[1], errors[2] };
+        const SpellError* ahead = SpellCheckText::FindErrorNearCaret(later, 2);
+        TEST("With none before, the first one after", ahead && ahead->word == "adn");
+        TEST("With none at all, nothing",
+             SpellCheckText::FindErrorNearCaret(std::vector<SpellError>(), 3) == nullptr);
+
+        const SpellError* previous = SpellCheckText::FindPreviousError(errors, errors[1].startByte);
+        TEST("The one before the second is the first", previous && previous->word == "teh");
+        previous = SpellCheckText::FindPreviousError(errors, errors[0].startByte);
+        TEST("Before the first comes the last", previous && previous->word == "dgo");
+
+        SpellError moved = errors[1];
+        TEST("A moved word is found again",
+             SpellCheckText::RelocateError(moved, text, "Oh, " + text) && moved.startByte == 12);
+        moved = errors[1];
+        TEST("An unchanged text leaves it where it is",
+             SpellCheckText::RelocateError(moved, text, text) && moved.startByte == 8);
+        TEST("A word that was edited is not found",
+             !SpellCheckText::RelocateError(moved, text, "teh cat and a dgo"));
+    }
+
+    // ===== THE WORD JUST COMPLETED =====
+    std::cerr << "\n--- The completed word ---" << std::endl;
+    {
+        TEST("A space completes the word", CompletedWord("I saw teh ") == "teh");
+        TEST("So does a line break", CompletedWord("I saw teh\n") == "teh");
+        TEST("And the indentation after it", CompletedWord("I saw teh\n    ") == "teh");
+        TEST("A letter completes nothing", CompletedWord("I saw teh").empty());
+        TEST("Closing punctuation completes it",
+             CompletedWord("teh,") == "teh" && CompletedWord("teh!") == "teh" &&
+             CompletedWord("(teh)") == "teh" && CompletedWord("\"teh\"") == "teh");
+        TEST("A closing curly quote completes it",
+             CompletedWord("\xE2\x80\x9Cteh\xE2\x80\x9D") == "teh");
+        TEST("An opening one completes nothing", CompletedWord("say \xE2\x80\x9C").empty());
+        TEST("A full stop alone does not", CompletedWord("teh.").empty());
+        TEST("The space after it does", CompletedWord("teh. ") == "teh" && CompletedWord("teh.\" ") == "teh");
+        TEST("An apostrophe does not", CompletedWord("dont'").empty());
+        TEST("Of two joined by a dash, the last", CompletedWord("one\xE2\x80\x94teh ") == "teh");
+        TEST("A path is not a word", CompletedWord("C:/teh ").empty() && CompletedWord("/usr/teh ").empty());
+        TEST("Nor is an address", CompletedWord("me@teh ").empty() && CompletedWord("http://teh ").empty());
+        TEST("Nor an identifier or markup",
+             CompletedWord("my_teh ").empty() && CompletedWord("**teh** ").empty() &&
+             CompletedWord("`teh` ").empty() && CompletedWord("std::teh ").empty());
+        TEST("Nor an option", CompletedWord("ls --teh ").empty() && CompletedWord("ls -teh ").empty());
+        TEST("Nor a word with digits", CompletedWord("teh2 ").empty());
+        TEST("An empty text has none", CompletedWord("").empty() && CompletedWord("   ").empty());
+
+        SpellCheckText::WordSpan word;
+        const std::string text = "\xC3\x9C" "ber\nund teh rest";
+        TEST("Only the text before the caret counts",
+             SpellCheckText::FindCompletedWord(text, text.find("rest"), word) && word.text == "teh");
+        TEST("The word carries its positions",
+             word.startByte == text.find("teh") && word.startChar == 9 && word.lineIndex == 1 &&
+             word.columnIndex == 4 && word.byteLength == 3 && word.charLength == 3);
+    }
+
+    // ===== HOW FAR A CORRECTION IS =====
+    std::cerr << "\n--- Correction distance ---" << std::endl;
+    {
+        using SpellCheckText::CorrectionDistance;
+        TEST("The same word is at no distance", Near(CorrectionDistance("word", "word"), 0.0));
+        TEST("Two swapped letters", Near(CorrectionDistance("teh", "the"), 0.5));
+        TEST("A missing apostrophe", Near(CorrectionDistance("dont", "don't"), 0.25));
+        TEST("A missing accent", Near(CorrectionDistance("fur", "f\xC3\xBCr"), 0.25));
+        TEST("An umlaut spelled out", Near(CorrectionDistance("fuer", "f\xC3\xBCr"), 0.25));
+        TEST("Sharp s spelled out", Near(CorrectionDistance("heissen", "hei\xC3\x9F" "en"), 0.25));
+        TEST("Only the capital", Near(CorrectionDistance("monday", "Monday"), 0.25));
+        TEST("Capitals outside ASCII", Near(CorrectionDistance("\xC3\xBC" "bung", "\xC3\x9C" "bung"), 0.25));
+        TEST("A doubled letter typed once", Near(CorrectionDistance("untill", "until"), 0.5));
+        TEST("And the reverse", Near(CorrectionDistance("occured", "occurred"), 0.5));
+        TEST("A wrong letter", Near(CorrectionDistance("sentance", "sentence"), 1.0));
+        TEST("A missing letter", Near(CorrectionDistance("goverment", "government"), 1.0));
+        TEST("Another first letter", Near(CorrectionDistance("async", "sync"), 1.5));
+        TEST("Several slips add up", Near(CorrectionDistance("tommorow", "tomorrow"), 1.0));
+        TEST("Cyrillic letters swapped",
+             Near(CorrectionDistance("\xD0\xBF\xD1\x80\xD0\xB2\xD0\xB8", "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2"), 0.5));
+    }
+
+    // ===== THE ORDER OF THE SUGGESTIONS =====
+    std::cerr << "\n--- The order of the suggestions ---" << std::endl;
+    {
+        const auto sorted = [](const std::string& typed, std::vector<std::string> words) {
+            SpellCheckText::SortByCloseness(typed, words);
+            return words;
+        };
+        using Words = std::vector<std::string>;
+        TEST("The closest comes first",
+             sorted("teh", { "tech", "eh", "the" }).front() == "the");
+        TEST("A silent h left out, before every other letter",
+             sorted("wich", { "wite", "winch", "witch", "which", "wish", "rich", "with", "wick", "Rich" }).front() == "which");
+        TEST("A letter left out comes before a wrong one",
+             (sorted("goverment", { "governments", "goverdent", "government" }) ==
+              Words{ "government", "goverdent", "governments" }));
+        TEST("One vowel for another before another letter",
+             (sorted("seperate", { "seperape", "separate" }) == Words{ "separate", "seperape" }));
+        TEST("Another first letter comes last",
+             sorted("adress", { "dress", "address", "cadres" }).front() == "address");
+        TEST("Two words for one come behind", sorted("alot", { "a lot", "allot" }).front() == "allot");
+        TEST("But not when two were typed", sorted("a lto", { "alto", "a lot" }).front() == "a lot");
+        TEST("What is as close keeps the dictionary's order",
+             (sorted("cst", { "cut", "cat", "cot" }) == Words{ "cut", "cat", "cot" }));
+        TEST("Nothing to sort", sorted("teh", {}).empty());
+        TEST("The distance itself stays what it was",
+             Near(SpellCheckText::CorrectionDistance("wich", "which"), 1.0) &&
+             Near(SpellCheckText::CorrectionDistance("wich", "wish"), 1.0));
+    }
+
+    // ===== WHAT IS CORRECTED =====
+    // The suggestions are the ones Hunspell gives with its en_US dictionary.
+    std::cerr << "\n--- What is corrected ---" << std::endl;
+    const std::map<std::string, std::vector<std::string>> hunspellAnswers{
+        { "teh", { "the", "eh", "tech", "t eh" } },
+        { "Teh", { "Te", "Th", "Eh", "Tech", "T eh" } },
+        { "adn", { "and", "ad n", "ad" } },
+        { "dont", { "wont", "font", "don", "dent", "don't" } },
+        { "don\xE2\x80\x99tt", { "don't" } },
+        { "occured", { "occurred", "occur ed" } },
+        { "Occured", { "Oc cured", "Oc-cured", "Occurred", "Occur" } },
+        { "sentance", { "sentence", "sentience", "stance" } },
+        { "Sentance", { "Sentence", "Sentience" } },
+        { "adress", { "dress", "address", "a dress", "cadres" } },
+        { "finaly", { "final", "finally", "finale", "final y" } },
+        { "wierd", { "weird", "wired", "wider" } },
+        { "alot", { "a lot", "alto", "allot", "slot" } },
+        { "wich", { "winch", "witch", "which", "wish" } },
+        { "async", { "sync", "a sync" } },
+        { "frontend", { "fronted", "front end", "front-end" } },
+        { "monday", { "Monday", "mondays" } },
+        { "github", { "git hub", "GitHub" } },
+        { "Lenz", { "Lens", "Len", "Lent" } },
+        { "lenz", { "lens", "Len" } },
+        { "Zimmermann", { "Zimmerman", "Zimmerman n" } },
+        { "zimmermann", { "impermanent" } },
+        { "UltraText", { "Ultratext" } },
+        { "TEH", { "THE" } },
+        { "abc123d", { "abcd" } },
+        { "blorfquaz", { "blockade" } },
+    };
+    {
+        // A dictionary that answers for one half of a hyphenated word.
+        service.SetBackend(std::make_unique<HalvesSpellBackend>());
+        service.SetMode(SpellCheckMode::AsYouType);
+        const auto first = [&service](const std::string& word) {
+            const std::vector<std::string> suggestions = service.GetSuggestions(word);
+            return suggestions.empty() ? std::string() : suggestions.front();
+        };
+        const std::vector<std::string> forPlatform = service.GetSuggestions("cross-platfrom");
+        TEST("A hyphenated word keeps its other half",
+             !forPlatform.empty() && forPlatform.front() == "cross-platform");
+        TEST("One half is no suggestion for the whole",
+             std::count(forPlatform.begin(), forPlatform.end(), "platform") == 0 &&
+             std::count(forPlatform.begin(), forPlatform.end(), "playroom") == 0);
+        TEST("The first half misspelled", first("corss-platform") == "cross-platform");
+        TEST("Both halves misspelled", first("corss-platfrom") == "cross-platform");
+        TEST("The capital stays", first("Cross-platfrom") == "Cross-platform" && first("Corss-platform") == "Cross-platform");
+        TEST("The last of three", first("mother-in-lwa") == "mother-in-law");
+        TEST("A hyphen that does not break the line stays one",
+             first("cross\xE2\x80\x91platfrom") == "cross\xE2\x80\x91platform");
+        TEST("Short halves", service.GetSuggestions("e-mial") == std::vector<std::string>({ "e-mail", "e-meal" }));
+        TEST("A half that is a name stays as typed", first("xyzzy-platfrom") == "xyzzy-platform");
+        TEST("Nothing to suggest for the wrong half", service.GetSuggestions("cross-xyzzy").empty());
+        const std::vector<SpellError> found = service.CheckText("cross-platfrom user", SpellCheckOptions());
+        TEST("The whole word is the one marked", found.size() == 1 && found[0].word == "cross-platfrom");
+        TEST("Corrected as it is typed, it is the whole word again",
+             service.GetAutoCorrection("cross-platfrom") == "cross-platform" &&
+             service.GetAutoCorrection("user-freindly") == "user-friendly");
+    }
+    {
+        service.SetPreferredLanguage("de_DE");
+        service.SetBackend(std::make_unique<FakeSpellBackend>(std::vector<std::string>{ "en-US", "de-DE" }, ""));
+        TEST("The checker starts in the language a program remembered", service.GetLanguage() == "de-DE");
+        service.SetPreferredLanguage("");
+        service.SetBackend(std::make_unique<SuggestingSpellBackend>(
+            std::set<std::string>{ "the", "and", "correct" }, hunspellAnswers));
+        service.SetMode(SpellCheckMode::AsYouType);
+        const auto correction = [&service](const std::string& word) { return service.GetAutoCorrection(word); };
+
+        const std::vector<std::string> forWich = service.GetSuggestions("wich");
+        TEST("The suggestions come closest first", !forWich.empty() && forWich.front() == "which");
+        TEST("The closest ones are left when fewer are asked for",
+             service.GetSuggestions("dont", 1) == std::vector<std::string>{ "don't" });
+        const std::vector<std::string> forTeh = service.GetSuggestions("Teh");
+        TEST("A capitalised word gets the ordinary word's, with its capital",
+             !forTeh.empty() && forTeh.front() == "The" &&
+             std::count(forTeh.begin(), forTeh.end(), "Eh") == 1);
+        SpellCheckOptions withSuggestions;
+        withSuggestions.fetchSuggestions = true;
+        withSuggestions.maxSuggestions = 2;
+        const std::vector<SpellError> checked = service.CheckText("the wich", withSuggestions);
+        TEST("A check hands them out in that order",
+             checked.size() == 1 && checked[0].suggestions.size() == 2 && checked[0].suggestions[0] == "which");
+
+        TEST("Correcting is off until it is switched on", !service.GetAutoCorrectOptions().enabled);
+        TEST("Swapped letters", correction("teh") == "the" && correction("adn") == "and");
+        TEST("A capitalised word keeps its capital", correction("Teh") == "The");
+        TEST("An apostrophe, wherever the dictionary lists it", correction("dont") == "don't");
+        TEST("A curly apostrophe stays curly",
+             correction("don\xE2\x80\x99tt") == "don\xE2\x80\x99t");
+        TEST("A doubled letter", correction("occured") == "occurred" && correction("Occured") == "Occurred");
+        TEST("One wrong letter in a longer word", correction("sentance") == "sentence");
+        TEST("But not when it is capitalised", correction("Sentance").empty());
+        TEST("The dictionary's order gives way to the letters",
+             correction("adress") == "address" && correction("finaly") == "finally");
+        TEST("A missing capital", correction("monday") == "Monday");
+
+        TEST("Two equally good ones: neither", correction("wierd").empty());
+        TEST("Two words are not joined into another", correction("alot").empty());
+        TEST("Short words with many neighbours are left", correction("wich").empty());
+        TEST("Technical words are left", correction("async").empty() && correction("frontend").empty());
+        TEST("A brand's capitals are left to the writer", correction("github").empty());
+        TEST("Names are left", correction("Lenz").empty() && correction("Zimmermann").empty());
+        TEST("Mixed capitals, capitals and digits are left",
+             correction("UltraText").empty() && correction("TEH").empty() && correction("abc123d").empty());
+        TEST("A far-off suggestion is not taken", correction("blorfquaz").empty());
+        TEST("A correct word has no correction", correction("correct").empty() && correction("").empty());
+
+        SpellAutoCorrectOptions options;
+        options.minimumWordLength = 4;
+        service.SetAutoCorrectOptions(options);
+        TEST("Words below the minimum length are left", correction("teh").empty());
+        options.minimumWordLength = 3;
+        options.maximumDistance = 0.5;
+        service.SetAutoCorrectOptions(options);
+        TEST("A smaller distance is stricter",
+             correction("sentance").empty() && correction("teh") == "the");
+        service.SetAutoCorrectOptions(SpellAutoCorrectOptions());
+
+        service.RejectAutoCorrection("teh");
+        TEST("A correction taken back is not made again", correction("teh").empty() && correction("Teh").empty());
+        TEST("The word is still misspelled", !service.IsCorrect("teh") && service.IsAutoCorrectionRejected("Teh"));
+        service.ClearRejectedAutoCorrections();
+        TEST("Until the list is cleared", correction("teh") == "the");
+
+        service.IgnoreWord("teh");
+        TEST("An ignored word is not corrected", correction("teh").empty());
+        service.ClearIgnoredWords();
+    }
+
+    // ===== CORRECTING WHILE TYPING =====
+    std::cerr << "\n--- Correcting while typing ---" << std::endl;
+    {
+        std::mutex answersMutex;
+        std::vector<SpellAutoCorrection> answers;
+        const auto take = [&answersMutex, &answers](const SpellAutoCorrection& correction) {
+            std::lock_guard<std::mutex> lock(answersMutex);
+            answers.push_back(correction);
+        };
+        // The answers once the worker has nothing left to do.
+        const auto settled = [&answersMutex, &answers, &service]() {
+            for (int attempt = 0; attempt < 300 && service.HasPendingWork(); ++attempt)
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));   // the word in hand
+            std::lock_guard<std::mutex> lock(answersMutex);
+            return std::exchange(answers, {});
+        };
+        const auto type = [&service, &take](const std::string& text,
+                                            const SpellCheckOptions& options = SpellCheckOptions()) {
+            return service.QueueAutoCorrection(9001, text, text.size(), options, take);
+        };
+
+        TEST("Nothing is queued while it is off", !type("I saw teh "));
+
+        std::vector<bool> switched;
+        service.onSpellAutoCorrectChange = [&switched](bool on) { switched.push_back(on); };
+        service.SetAutoCorrectEnabled(true);
+        service.SetAutoCorrectEnabled(true);
+        TEST("Switching it on is announced once", switched == std::vector<bool>{ true });
+        TEST("It is on", service.IsAutoCorrectEnabled());
+
+        TEST("A completed word is queued", type("I saw teh "));
+        std::vector<SpellAutoCorrection> found = settled();
+        TEST("And corrected", found.size() == 1 && found[0].correction == "the");
+        TEST("With where it stands",
+             found.size() == 1 && found[0].error.word == "teh" && found[0].error.startByte == 6 &&
+             found[0].error.byteLength == 3 && found[0].text == "I saw teh " && found[0].contextId == 9001);
+
+        TEST("A word being typed is not queued", !type("I saw teh"));
+        type("this is correct ");
+        type("I saw blorfquaz ");
+        TEST("No answer for a word that stays as it is", settled().empty());
+
+        type("teh ");
+        type("teh adn ");
+        found = settled();
+        TEST("Words typed in quick succession are all corrected",
+             found.size() == 2 && found[0].correction == "the" && found[1].correction == "and");
+
+        SpellCheckOptions veto;
+        veto.shouldSkipRange = [](size_t startByte, size_t) { return startByte >= 6; };
+        type("I saw teh ", veto);
+        TEST("What a check skips is not corrected", settled().empty());
+
+        service.RejectAutoCorrection("teh");
+        TEST("A rejected word is not queued", !type("I saw teh "));
+        service.ClearRejectedAutoCorrections();
+
+        // Text the dictionary knows hardly a word of is in another language.
+        service.QueueCheckText(9001, "dies sind lauter andere Worte teh", SpellCheckOptions());
+        settled();
+        type("dies sind lauter andere Worte teh ");
+        TEST("Text in another language is left alone", settled().empty());
+        service.QueueCheckText(9001, "the and the and correct teh", SpellCheckOptions());
+        settled();
+        type("the and the and correct teh ");
+        TEST("Text in this one is corrected", settled().size() == 1);
+        service.CancelContext(9001);
+
+        std::vector<MenuItemData> items = UltraCanvasSpellChecker::BuildSpellCheckMenuItems();
+        const auto toggle = std::find_if(items.begin(), items.end(), [](const MenuItemData& item) {
+            return item.label == "Correct Spelling as You Type";
+        });
+        TEST("The menu has the switch, and it shows it is on", toggle != items.end() && toggle->checked);
+        if (toggle != items.end() && toggle->onToggle) toggle->onToggle(false);
+        TEST("The menu's switch turns it off", !service.IsAutoCorrectEnabled());
+        SpellMenuOptions menu;
+        menu.showAutoCorrectToggle = false;
+        items = UltraCanvasSpellChecker::BuildSpellCheckMenuItems(menu);
+        TEST("A host may leave it out",
+             std::none_of(items.begin(), items.end(), [](const MenuItemData& item) {
+                 return item.label == "Correct Spelling as You Type";
+             }));
+        TEST("Switching it off is announced", switched == (std::vector<bool>{ true, false }));
+        service.onSpellAutoCorrectChange = nullptr;
+
+        service.SetAutoCorrectEnabled(true);
+        service.SetMode(SpellCheckMode::Disabled);
+        TEST("With the checker off nothing is corrected", !service.IsAutoCorrectEnabled() && !type("I saw teh "));
+        service.SetMode(SpellCheckMode::AsYouType);
+    }
+
+    // ===== THE REPLACEMENT LIST =====
+    std::cerr << "\n--- The replacement list ---" << std::endl;
+    {
+        const std::string greeting = "Mit freundlichen Gr\xC3\xBC\xC3\x9F" "en";
+        const std::filesystem::path folder =
+            std::filesystem::temp_directory_path() / PathFromUtf8("uc-spell-list-\xC3\xBC");
+        std::error_code ignored;
+        std::filesystem::remove_all(folder, ignored);
+        const std::string file = PathToUtf8(folder / "ReplacementList.txt");
+
+        int announced = 0;
+        service.onSpellReplacementsChange = [&announced]() { ++announced; };
+        service.SetReplacementListPath(file);
+        announced = 0;
+        TEST("Without a file the list is empty", service.GetReplacements().empty());
+        TEST("A pair is added", service.SetReplacement("mfg", greeting) && announced == 1);
+        TEST("The same again changes nothing", service.SetReplacement("mfg", greeting) && announced == 1);
+        TEST("And answered", service.GetReplacement("mfg") == greeting);
+        TEST("At the start of a sentence too", service.GetReplacement("Mfg") == greeting);
+        TEST("Capitals are something else", service.GetReplacement("MFG").empty());
+        TEST("As is another word", service.GetReplacement("mf").empty() && service.GetReplacement("").empty());
+
+        service.SetReplacement("btw", "by the way");
+        TEST("The replacement gets the capital", service.GetReplacement("Btw") == "By the way");
+        service.SetReplacement("ip", "iPhone");
+        TEST("But for a word with capitals of its own", service.GetReplacement("Ip") == "iPhone");
+        service.SetReplacement("USt", "Umsatzsteuer");
+        TEST("A pair with capitals is matched as written",
+             service.GetReplacement("USt") == "Umsatzsteuer" && service.GetReplacement("ust").empty());
+        service.SetReplacement("it's", "it is");
+        TEST("A curly apostrophe is the straight one", service.GetReplacement("it\xE2\x80\x99s") == "it is");
+
+        TEST("Two words cannot be replaced", !service.SetReplacement("m f g", greeting) &&
+                                             !UltraCanvasSpellChecker::CanBeReplaced("a\tb") &&
+                                             !UltraCanvasSpellChecker::CanBeReplaced("a\xC2\xA0" "b"));
+        TEST("Nor nothing, nor by nothing, by itself or by two lines",
+             !service.SetReplacement("", "x") && !service.SetReplacement("x", "") &&
+             !service.SetReplacement("x", "x") && !service.SetReplacement("x", "one\ntwo"));
+
+        std::vector<SpellReplacement> list = service.GetReplacements();
+        TEST("The list is in alphabetical order",
+             list.size() == 5 && list[0].typed == "btw" && list[1].typed == "ip" && list[2].typed == "it's" &&
+             list[3].typed == "mfg" && list[4].typed == "USt");
+
+        // Another application adds a pair and a comment to the same file.
+        {
+            std::ofstream other(PathFromUtf8(file), std::ios::app);
+            other << "# a comment\nco2\tCO\xE2\x82\x82\r\nnotab\nempty\t\n";
+        }
+        TEST("What another program added is kept", service.SetReplacement("(c)", "\xC2\xA9") &&
+                                                   service.GetReplacement("co2") == "CO\xE2\x82\x82" &&
+                                                   service.GetReplacements().size() == 7);
+        service.SetReplacementListPath("");
+        TEST("Another path is another list", service.GetReplacements().empty());
+        service.SetReplacementListPath(file);
+        TEST("The file brings it back", service.GetReplacements().size() == 7 && service.GetReplacement("mfg") == greeting);
+        TEST("A pair is removed", service.RemoveReplacement("ip") && !service.RemoveReplacement("ip") &&
+                                  service.GetReplacement("ip").empty() && service.GetReplacements().size() == 6);
+
+        // Which word the character in front of the caret has ended.
+        const auto ended = [&service](const std::string& text) {
+            SpellCheckText::WordSpan word;
+            return service.FindWordToCorrect(text, text.size(), word) ? word.text : std::string();
+        };
+        TEST("A space ends a word of the list", ended("Danke, mfg ") == "mfg" && ended("mfg\n") == "mfg");
+        TEST("So does punctuation", ended("mfg,") == "mfg" && ended("(mfg)") == "mfg" && ended("mfg. ") == "mfg");
+        TEST("One with digits, or signs", ended("viel co2 ") == "co2" && ended("(c)") == "(c)" && ended("(c) ") == "(c)");
+        TEST("Not in the middle of something else",
+             ended("a@mfg ").empty() && ended("/tmp/mfg ").empty() && ended("mfg2 ").empty() && ended("mfg").empty());
+        TEST("Other words are found as before", ended("I saw teh ") == "teh");
+        SpellCheckText::WordSpan word;
+        const std::string located = "\xC3\x9C" "ber\nund (mfg) rest";
+        TEST("The word carries its positions",
+             service.FindWordToCorrect(located, located.find(" rest"), word) && word.text == "mfg" &&
+             word.startByte == located.find("mfg") && word.startChar == 10 && word.lineIndex == 1 &&
+             word.columnIndex == 5 && word.byteLength == 3 && word.charLength == 3);
+
+        // Typed.
+        std::mutex answersMutex;
+        std::vector<SpellAutoCorrection> answers;
+        const auto type = [&](const std::string& text, const SpellCheckOptions& options = SpellCheckOptions()) {
+            const bool queued = service.QueueAutoCorrection(9201, text, text.size(), options,
+                [&answersMutex, &answers](const SpellAutoCorrection& correction) {
+                    std::lock_guard<std::mutex> lock(answersMutex);
+                    answers.push_back(correction);
+                });
+            for (int attempt = 0; attempt < 300 && service.HasPendingWork(); ++attempt)
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            std::lock_guard<std::mutex> lock(answersMutex);
+            const std::vector<SpellAutoCorrection> found = std::exchange(answers, {});
+            return !queued ? std::string("(not queued)") : found.size() == 1 ? found[0].correction : std::string();
+        };
+        service.SetBackend(std::make_unique<SuggestingSpellBackend>(
+            std::set<std::string>{ "the", "and", "correct", "btw" }, hunspellAnswers));
+        service.SetAutoCorrectEnabled(false);
+        TEST("Nothing is replaced while correcting is off", type("mfg ") == "(not queued)");
+        service.SetAutoCorrectEnabled(true);
+        TEST("Typed, it is replaced", type("Danke, mfg ") == greeting);
+        TEST("Also when the dictionary knows the word", type("btw ") == "by the way");
+        TEST("Also a short one, and one with a digit", type("viel co2 ") == "CO\xE2\x82\x82");
+        TEST("The dictionary still corrects the others", type("teh ") == "the");
+        TEST("GetAutoCorrection says the same", service.GetAutoCorrection("mfg") == greeting);
+
+        service.SetReplacement("gmbh", "Muster gmbh");
+        TEST("A replacement that ends in its own word is made once",
+             type("die gmbh ") == "Muster gmbh" && type("die Muster gmbh,").empty());
+        service.SetReplacement("sig", "Teh Occured");
+        TEST("The words of a replacement are the user's own", service.GetAutoCorrection("occured").empty());
+        service.RemoveReplacement("sig");
+        TEST("Until the pair goes", service.GetAutoCorrection("occured") == "occurred");
+
+        service.QueueCheckText(9201, "dies sind lauter andere Worte teh", SpellCheckOptions());
+        TEST("In a text of another language too", type("dies sind lauter andere Worte teh mfg ") == greeting);
+        service.QueueCheckText(9201, "the " + greeting + ", " + greeting + " teh", SpellCheckOptions());
+        for (int attempt = 0; attempt < 300 && service.HasPendingWork(); ++attempt)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));   // the check in hand
+        TEST("Which the words of a replacement do not make it", type("the " + greeting + ", " + greeting + " teh ") == "the");
+        SpellCheckOptions code;
+        code.shouldSkipRange = [](size_t, size_t) { return true; };
+        TEST("Not in code", type("mfg ", code).empty());
+        service.CancelContext(9201);
+
+        service.RejectAutoCorrection("mfg");
+        TEST("Taken back, it is left alone", type("mfg ") == "(not queued)" || type("mfg ").empty());
+        service.SetReplacement("mfg", "Mit freundlichem Gru\xC3\x9F");
+        TEST("Until the pair is changed", type("mfg ") == "Mit freundlichem Gru\xC3\x9F");
+
+        // In the menus.
+        SpellError misspelled = MakeError("mfg", "mfg");
+        misspelled.suggestions = { "mg", "Mit freundlichem Gru\xC3\x9F", "meg" };
+        std::string applied;
+        std::vector<MenuItemData> items = UltraCanvasSpellChecker::BuildSuggestionMenuItems(
+            misspelled, [&applied](const std::string& text) { applied = text; });
+        if (!items.empty() && items[0].onClick) items[0].onClick();
+        TEST("The suggestion menu offers it first, once",
+             applied == "Mit freundlichem Gru\xC3\x9F" && items.size() > 2 && items[1].label == "mg" && items[2].label == "meg");
+        TEST("And ends with a way into the list", !items.empty() && items.back().label == "Add to Replacement List...");
+        misspelled = MakeError("wich", "wich");
+        items = UltraCanvasSpellChecker::BuildSuggestionMenuItems(misspelled, nullptr);
+        if (!items.empty() && items.back().onClick) items.back().onClick();
+        TEST("With the word and the closest suggestion filled in", openedReplacementList == "[wich|which]");
+        const auto listEntry = [](const std::vector<MenuItemData>& menu) {
+            return std::find_if(menu.begin(), menu.end(), [](const MenuItemData& item) {
+                return item.label == "Replacement List...";
+            });
+        };
+        items = UltraCanvasSpellChecker::BuildSpellCheckMenuItems();
+        const auto entry = listEntry(items);
+        if (entry != items.end() && entry->onClick) entry->onClick();
+        TEST("The spell check menu opens the list", openedReplacementList == "[|]");
+
+        // The menu of an element that checks its own text.
+        std::vector<bool> switched;
+        int settingsChanged = 0;
+        SpellingMenuTarget target;
+        target.check = [&switched](bool on) { switched.push_back(on); };
+        target.onSettingsChange = [&settingsChanged]() { ++settingsChanged; };
+        items = UltraCanvasSpellChecker::BuildSpellingMenuItems(target);
+        TEST("An element's spelling menu starts with its switch",
+             !items.empty() && items[0].label == "Check spelling" && !items[0].checked && listEntry(items) != items.end());
+        if (!items.empty() && items[0].onToggle) items[0].onToggle(true);
+        TEST("Which reaches the element", switched == std::vector<bool>{ true });
+        TEST("Correcting waits for the checking", items.size() > 1 && !items[1].enabled && items[1].checked);
+        target.isChecking = true;
+        items = UltraCanvasSpellChecker::BuildSpellingMenuItems(target);
+        if (items.size() > 1 && items[1].enabled && items[1].onToggle) items[1].onToggle(false);
+        TEST("Switched there, the element hears of it",
+             settingsChanged == 1 && !service.GetAutoCorrectOptions().enabled);
+
+        service.onSpellReplacementsChange = nullptr;
+        service.SetReplacementListPath("");
+        service.SetAutoCorrectEnabled(true);
+        std::filesystem::remove_all(folder, ignored);
+    }
+
+    // The word just typed does not wait for a long check: it is looked up
+    // between two of the check's words.
+    {
+        class CorrectingGate : public GatedSpellBackend {
+        public:
+            std::vector<std::string> GetSuggestions(const std::string&, int) override { return { "sentence" }; }
+        };
+        auto gatedBackend = std::make_unique<CorrectingGate>();
+        CorrectingGate* gate = gatedBackend.get();
+        service.SetBackend(std::move(gatedBackend));
+
+        std::string document;
+        for (int i = 0; i < 2000; ++i) document += "word another ";
+        std::atomic<bool> corrected{ false };
+        std::atomic<bool> checkWasRunning{ false };
+        service.QueueCheckText(9101, document, SpellCheckOptions());
+        TEST("The worker starts on the document", gate->WaitUntilEntered());
+        service.QueueAutoCorrection(9102, "a sentance ", 11, SpellCheckOptions(),
+                                    [&corrected, &checkWasRunning, &service](const SpellAutoCorrection&) {
+                                        SpellCheckResult result;
+                                        checkWasRunning = !service.TryTakeResult(9101, result);
+                                        corrected = true;
+                                    });
+        gate->Open();
+        for (int attempt = 0; attempt < 300 && !corrected; ++attempt)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        TEST("A correction does not wait for a long check", corrected && checkWasRunning);
+
+        // Cancelled before the worker came to it.
+        service.CancelContext(9101);
+        service.CancelContext(9102);
+        service.SetAutoCorrectEnabled(false);
+    }
+
+    // ===== THE SHORTCUT =====
+    std::cerr << "\n--- The suggestion shortcut ---" << std::endl;
+    {
+        UCEvent press;
+        press.type = UCEventType::KeyDown;
+        press.virtualKey = UCKeys::F7;
+        TEST("F7 is the shortcut", service.IsSuggestionShortcut(press));
+        TEST("And is called so", service.GetSuggestionShortcut().ToText() == "F7");
+        press.shift = true;
+        TEST("With another modifier it is another key", !service.IsSuggestionShortcut(press));
+        press.shift = false;
+        press.type = UCEventType::KeyUp;
+        TEST("Letting it go is not a press", !service.IsSuggestionShortcut(press));
+
+        SpellSuggestionShortcut own;
+        own.key = UCKeys::Period;
+        own.ctrl = true;
+        service.SetSuggestionShortcut(own);
+        press.type = UCEventType::KeyDown;
+        TEST("An application's own replaces it", !service.IsSuggestionShortcut(press));
+        press.virtualKey = UCKeys::Period;
+        press.ctrl = true;
+        TEST("And works", service.IsSuggestionShortcut(press) && own.ToText() == "Ctrl+.");
+
+        own = SpellSuggestionShortcut();
+        own.key = UCKeys::Unknown;
+        service.SetSuggestionShortcut(own);
+        press = UCEvent();
+        press.type = UCEventType::KeyDown;
+        TEST("None at all matches no key, not even an unknown one", !service.IsSuggestionShortcut(press));
+        service.SetSuggestionShortcut(SpellSuggestionShortcut());
     }
 
     // ===== SHUTDOWN =====

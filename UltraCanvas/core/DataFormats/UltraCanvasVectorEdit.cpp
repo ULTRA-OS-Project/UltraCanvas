@@ -1,11 +1,13 @@
 // core/DataFormats/UltraCanvasVectorEdit.cpp
 // The editing layer over VectorStorage::VectorDocument: see the header.
+// Version: 1.3.0 - VectorHistory says what each change it reports was (LastChange): an edit, an undo, a
+//                  redo, a cancelled edit or a clear
 // Version: 1.2.2 - ConvertToPath keeps the element's effects (shadow, feather, contour, bevel)
 // Version: 1.2.1 - ElementsIn measures the elements' lines (PaintBounds)
 // Version: 1.2.0 - PaintBounds / OwnPaintBounds
 // Version: 1.1.0 - SnapToPixels / SnapToPixel
 // Version: 1.0.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorEdit.h"
@@ -488,7 +490,7 @@ void VectorHistory::EndEdit(bool coalesce) {
         undoStack.push_back(std::move(entry));
     }
     Trim();
-    Fire();
+    Fire(Change::Edit);
 }
 
 void VectorHistory::CancelEdit() {
@@ -496,7 +498,7 @@ void VectorHistory::CancelEdit() {
     editing = false;
     if (pending) Apply(*pending);
     pending.reset();
-    Fire();
+    Fire(Change::Cancel);
 }
 
 void VectorHistory::Record(const std::string& label, const std::function<void()>& edit, bool coalesce) {
@@ -517,7 +519,7 @@ void VectorHistory::Undo() {
     undoStack.pop_back();
     Apply(*entry.before);
     redoStack.push_back(std::move(entry));
-    Fire();
+    Fire(Change::Undo);
 }
 
 void VectorHistory::Redo() {
@@ -526,14 +528,14 @@ void VectorHistory::Redo() {
     redoStack.pop_back();
     Apply(*entry.after);
     undoStack.push_back(std::move(entry));
-    Fire();
+    Fire(Change::Redo);
 }
 
 void VectorHistory::Clear() {
     undoStack.clear();
     redoStack.clear();
     memoryUsed = 0;
-    Fire();
+    Fire(Change::Clear);
 }
 
 void VectorHistory::Trim() {

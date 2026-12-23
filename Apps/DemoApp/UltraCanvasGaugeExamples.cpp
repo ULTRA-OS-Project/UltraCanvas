@@ -1,5 +1,6 @@
 // Apps/DemoApp/UltraCanvasGaugeExamples.cpp
 // Comprehensive examples of gauge element modes using UltraCanvas layout managers
+// Version: 2.8.1 - the generated-code window opens over the demo's window, on its monitor
 // Version: 2.8.0 - the shared page look (UltraCanvasDemoPageKit): title and
 //                  description above the tabs, which sit in a card as wide as the
 //                  page; every label wraps and is as tall as its text
@@ -711,6 +712,7 @@ namespace {
         wc.type = WindowType::Standard;
         codeWindow = CreateWindow(wc);
         if (!codeWindow || !codeWindow->IsCreated()) return;
+        codeWindow->CenterOnActiveWindow();   // over the demo's window, on its monitor
 
         auto editor = std::make_shared<UltraCanvasTextArea>("GaugeCodeEditor");
         editor->layout.display = CSSLayout::DisplayType::Block;

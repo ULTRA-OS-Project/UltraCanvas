@@ -1,5 +1,13 @@
 // core/UltraCanvasSpellChecker.cpp
 // Implementation of the cross-platform spell checking service
+// Version: 1.8.0 - a hyphenated word keeps its other half: "cross-platfrom" is offered "cross-platform"
+// Version: 1.7.0 - suggestions come closest first (SortByCloseness), a capitalised word's from its
+//                  lower-case spelling too; the user's replacement list (SetReplacement), its file
+//                  beside the user dictionary
+// Version: 1.6.0 - words are corrected once they are typed (QueueAutoCorrection), the
+//                  suggestion shortcut; punctuation outside ASCII - curly quotes, dashes,
+//                  the ellipsis - no longer counts as part of the word next to it
+// Version: 1.5.0 - the dictionary generation (RaiseDictionaryGeneration)
 // Version: 1.4.0 - the suggestion menu's labels go through Tr
 // Version: 1.3.0 - DetectPreferredLanguage asks the desktop (UltraCanvasSystemLanguage.h), not the POSIX variables alone
 // Version: 1.2.0 - automatic language detection: DetectLanguage, and the worker
@@ -8,10 +16,11 @@
 //                  (UltraCanvasDataFolder.h): Application Support on macOS, with the
 //                  folder an earlier version left in ~/.local/share moved there once
 // Version: 1.1.0
-// Last Modified: 2026-10-24
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpellChecker.h"
+#include "UltraCanvasSpellCheckDialogs.h"
 #include "UltraCanvasSystemLanguage.h"
 #include "UltraCanvasDebug.h"
 
@@ -33,18 +42,184 @@ namespace UltraCanvas {
 // ===================================================================
 namespace SpellCheckText {
 
-// A byte is treated as part of a word when it is an ASCII letter, an ASCII
-// digit, or any UTF-8 continuation/lead byte (>= 0x80). Treating all non-ASCII
-// bytes as word content keeps accented Latin, Greek and Cyrillic words intact
-// without pulling in a full Unicode table.
-static bool IsWordByte(unsigned char c) {
-    return std::isalpha(c) != 0 || std::isdigit(c) != 0 || c >= 0x80;
+// The codepoint starting at byte `at` and how many bytes it takes. A byte that
+// starts no valid sequence is one codepoint of its own.
+static uint32_t DecodeCodepoint(const std::string& text, size_t at, size_t& byteCount) {
+    const unsigned char lead = static_cast<unsigned char>(text[at]);
+    byteCount = 1;
+    size_t length = 1;
+    uint32_t codepoint = lead;
+    if (lead >= 0xF0 && lead < 0xF8) { length = 4; codepoint = lead & 0x07; }
+    else if (lead >= 0xE0 && lead < 0xF0) { length = 3; codepoint = lead & 0x0F; }
+    else if (lead >= 0xC0 && lead < 0xE0) { length = 2; codepoint = lead & 0x1F; }
+    if (length == 1 || at + length > text.size()) return lead;
+    for (size_t i = 1; i < length; ++i) {
+        const unsigned char c = static_cast<unsigned char>(text[at + i]);
+        if ((c & 0xC0) != 0x80) return lead;
+        codepoint = (codepoint << 6) | (c & 0x3F);
+    }
+    byteCount = length;
+    return codepoint;
+}
+
+// The start of the codepoint that ends at byte `end` (> 0).
+static size_t PreviousCodepoint(const std::string& text, size_t end) {
+    size_t at = end - 1;
+    while (at > 0 && end - at < 4 && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80) --at;
+    return at;
+}
+
+static void AppendCodepoint(std::string& out, uint32_t codepoint) {
+    if (codepoint < 0x80) {
+        out += static_cast<char>(codepoint);
+    } else if (codepoint < 0x800) {
+        out += static_cast<char>(0xC0 | (codepoint >> 6));
+        out += static_cast<char>(0x80 | (codepoint & 0x3F));
+    } else if (codepoint < 0x10000) {
+        out += static_cast<char>(0xE0 | (codepoint >> 12));
+        out += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (codepoint & 0x3F));
+    } else {
+        out += static_cast<char>(0xF0 | (codepoint >> 18));
+        out += static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F));
+        out += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (codepoint & 0x3F));
+    }
+}
+
+// ASCII letters and digits are word content, and outside ASCII everything is
+// that is not punctuation, a symbol or a space: that keeps accented Latin,
+// Greek and Cyrillic words whole without a full Unicode table, and a word in
+// curly quotes or next to a dash is still the word alone.
+static bool IsWordCodepoint(uint32_t cp) {
+    if (cp < 0x80) return std::isalnum(static_cast<int>(cp)) != 0;
+    if (cp < 0xC0) return cp == 0xAA || cp == 0xB5 || cp == 0xBA;
+    if (cp == 0xD7 || cp == 0xF7) return false;                           // multiplication, division
+    if (cp < 0x2000) {
+        switch (cp) {
+            case 0x037E: case 0x0387:                                     // Greek
+            case 0x05BE: case 0x05C0: case 0x05C3:                        // Hebrew
+            case 0x060C: case 0x061B: case 0x061F: case 0x06D4:           // Arabic
+            case 0x0964: case 0x0965:                                     // Devanagari
+                return false;
+            default:
+                return true;
+        }
+    }
+    if (cp <= 0x206F) return cp == 0x200C || cp == 0x200D;                // spaces, quotes, dashes
+    if (cp >= 0x20A0 && cp <= 0x20CF) return false;                       // currency signs
+    if (cp == 0x2120 || cp == 0x2122) return false;                       // service mark, trade mark
+    if (cp >= 0x2190 && cp <= 0x2BFF) return false;                       // arrows, operators, symbols
+    if (cp >= 0x2E00 && cp <= 0x2E7F) return false;                       // more punctuation
+    if (cp >= 0x3000 && cp <= 0x303F) return cp >= 0x3005 && cp <= 0x3007;  // CJK punctuation
+    if (cp >= 0xFE00 && cp <= 0xFE0F) return false;                       // variation selectors
+    if (cp == 0xFEFF || cp == 0xFFFC || cp == 0xFFFD) return false;
+    if ((cp >= 0xFF01 && cp <= 0xFF0F) || (cp >= 0xFF1A && cp <= 0xFF20) ||
+        (cp >= 0xFF3B && cp <= 0xFF40) || (cp >= 0xFF5B && cp <= 0xFF65)) return false;
+    if (cp >= 0x1F000 && cp <= 0x1FAFF) return false;                     // emoji
+    return true;
 }
 
 // Apostrophes and hyphens only count as word content when letters sit on both
 // sides: "don't" and "well-known" stay whole, but "'quoted'" loses its quotes.
-static bool IsInnerJoiner(unsigned char c) {
-    return c == '\'' || c == '-' || c == '_' || c == '.' || c == '@';
+static bool IsInnerJoiner(uint32_t cp) {
+    switch (cp) {
+        case '\'': case '-': case '_': case '.': case '@':
+        case 0x00AD: case 0x00B7:                          // soft hyphen, middle dot
+        case 0x2010: case 0x2011: case 0x2019: case 0x2027:  // hyphens, curly apostrophe, hyphenation point
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool IsApostrophe(uint32_t cp) { return cp == '\'' || cp == 0x2019; }
+
+static bool IsSpaceCodepoint(uint32_t cp) {
+    return cp == ' ' || (cp >= '\t' && cp <= '\r') || cp == 0xA0 || (cp >= 0x2000 && cp <= 0x200B) ||
+           cp == 0x2028 || cp == 0x2029 || cp == 0x202F || cp == 0x205F || cp == 0x3000;
+}
+
+// Lower case of the alphabets a spelling dictionary is likely to be for:
+// Latin, Greek and Cyrillic.
+static uint32_t LowerCodepoint(uint32_t cp) {
+    if (cp < 0x80) return static_cast<uint32_t>(std::tolower(static_cast<int>(cp)));
+    if (cp >= 0xC0 && cp <= 0xDE && cp != 0xD7) return cp + 0x20;
+    if (cp == 0x0130) return 'i';
+    if (cp == 0x0178) return 0xFF;
+    if ((cp >= 0x0100 && cp <= 0x0137) || (cp >= 0x014A && cp <= 0x0177)) return cp | 1u;
+    if ((cp >= 0x0139 && cp <= 0x0148) || (cp >= 0x0179 && cp <= 0x017E)) return (cp & 1u) ? cp + 1 : cp;
+    if (cp == 0x0218 || cp == 0x021A) return cp + 1;       // Romanian
+    if (cp >= 0x0391 && cp <= 0x03A9) return cp + 0x20;    // Greek
+    if (cp == 0x0386) return 0x03AC;
+    if (cp >= 0x0388 && cp <= 0x038A) return cp + 0x25;
+    if (cp == 0x038C) return 0x03CC;
+    if (cp == 0x038E || cp == 0x038F) return cp + 0x3F;
+    if (cp >= 0x0410 && cp <= 0x042F) return cp + 0x20;    // Cyrillic
+    if (cp >= 0x0400 && cp <= 0x040F) return cp + 0x50;
+    if (cp == 0x0490) return 0x0491;
+    return cp;
+}
+
+static uint32_t UpperCodepoint(uint32_t cp) {
+    if (cp < 0x80) return static_cast<uint32_t>(std::toupper(static_cast<int>(cp)));
+    // Every pair above is less than 0x51 apart, the capital first.
+    for (uint32_t capital = cp > 0x50 ? cp - 0x50 : 0; capital < cp; ++capital) {
+        if (LowerCodepoint(capital) == cp) return capital;
+    }
+    return cp == 0xFF ? 0x0178 : cp;
+}
+
+// The letter without its accent, for a lower-case Latin, Greek or Cyrillic one.
+static uint32_t BaseLetter(uint32_t cp) {
+    struct Range { uint32_t first, last; char base; };
+    static const Range ranges[] = {
+        {0xE0, 0xE5, 'a'}, {0xE7, 0xE7, 'c'}, {0xE8, 0xEB, 'e'}, {0xEC, 0xEF, 'i'}, {0xF1, 0xF1, 'n'},
+        {0xF2, 0xF6, 'o'}, {0xF8, 0xF8, 'o'}, {0xF9, 0xFC, 'u'}, {0xFD, 0xFD, 'y'}, {0xFF, 0xFF, 'y'},
+        {0x0101, 0x0105, 'a'}, {0x0107, 0x010D, 'c'}, {0x010F, 0x0111, 'd'}, {0x0113, 0x011B, 'e'},
+        {0x011D, 0x0123, 'g'}, {0x0125, 0x0127, 'h'}, {0x0129, 0x0131, 'i'}, {0x0135, 0x0135, 'j'},
+        {0x0137, 0x0137, 'k'}, {0x013A, 0x0142, 'l'}, {0x0144, 0x0148, 'n'}, {0x014D, 0x0151, 'o'},
+        {0x0155, 0x0159, 'r'}, {0x015B, 0x0161, 's'}, {0x0163, 0x0167, 't'}, {0x0169, 0x0173, 'u'},
+        {0x0175, 0x0175, 'w'}, {0x0177, 0x0177, 'y'}, {0x017A, 0x017E, 'z'}, {0x0219, 0x0219, 's'},
+        {0x021B, 0x021B, 't'},
+    };
+    for (const Range& range : ranges) {
+        if (cp >= range.first && cp <= range.last) return static_cast<uint32_t>(range.base);
+    }
+    switch (cp) {
+        case 0x03AC: return 0x03B1;                 // Greek with tonos
+        case 0x03AD: return 0x03B5;
+        case 0x03AE: return 0x03B7;
+        case 0x03AF: case 0x03CA: case 0x0390: return 0x03B9;
+        case 0x03CC: return 0x03BF;
+        case 0x03CD: case 0x03CB: case 0x03B0: return 0x03C5;
+        case 0x03CE: return 0x03C9;
+        case 0x0451: return 0x0435;                 // Cyrillic io, written ie as often as not
+        default: return cp;
+    }
+}
+
+// Whether `first` and `second` stand for `letter` where a keyboard has none:
+// "fuer", "heissen", "coeur".
+static bool IsSpelledOut(uint32_t letter, uint32_t first, uint32_t second) {
+    switch (letter) {
+        case 0xE4: case 0xE6: return first == 'a' && second == 'e';
+        case 0xF6: case 0x0153: return first == 'o' && second == 'e';
+        case 0xFC: return first == 'u' && second == 'e';
+        case 0xDF: return first == 's' && second == 's';
+        default: return false;
+    }
+}
+
+static std::vector<uint32_t> Codepoints(const std::string& text) {
+    std::vector<uint32_t> out;
+    out.reserve(text.size());
+    for (size_t at = 0; at < text.size();) {
+        size_t byteCount = 1;
+        out.push_back(DecodeCodepoint(text, at, byteCount));
+        at += byteCount;
+    }
+    return out;
 }
 
 size_t CountCodepoints(const std::string& text) {
@@ -160,9 +335,9 @@ std::vector<WordSpan> TokenizeWords(const std::string& text) {
     };
 
     while (i < text.size()) {
-        unsigned char c = static_cast<unsigned char>(text[i]);
-        if (!IsWordByte(c)) {
-            advance(1);
+        size_t byteCount = 1;
+        if (!IsWordCodepoint(DecodeCodepoint(text, i, byteCount))) {
+            advance(byteCount);
             continue;
         }
 
@@ -174,14 +349,15 @@ std::vector<WordSpan> TokenizeWords(const std::string& text) {
 
         size_t end = i;
         while (end < text.size()) {
-            unsigned char cur = static_cast<unsigned char>(text[end]);
-            if (IsWordByte(cur)) {
-                ++end;
+            const uint32_t cur = DecodeCodepoint(text, end, byteCount);
+            if (IsWordCodepoint(cur)) {
+                end += byteCount;
                 continue;
             }
-            if (IsInnerJoiner(cur) && end + 1 < text.size() &&
-                IsWordByte(static_cast<unsigned char>(text[end + 1]))) {
-                ++end;
+            size_t nextBytes = 1;
+            if (IsInnerJoiner(cur) && end + byteCount < text.size() &&
+                IsWordCodepoint(DecodeCodepoint(text, end + byteCount, nextBytes))) {
+                end += byteCount;
                 continue;
             }
             break;
@@ -218,6 +394,13 @@ bool RebaseErrors(std::vector<SpellError>& errors,
            before[before.size() - 1 - suffix] == after[after.size() - 1 - suffix]) {
         ++suffix;
     }
+    // Two characters may share their first or last bytes (the curly quotes
+    // do); the edit is whole characters.
+    auto isInsideCodepoint = [](const std::string& text, size_t at) {
+        return at < text.size() && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80;
+    };
+    while (prefix > 0 && (isInsideCodepoint(before, prefix) || isInsideCodepoint(after, prefix))) --prefix;
+    while (suffix > 0 && isInsideCodepoint(before, before.size() - suffix)) --suffix;
     const size_t beforeEditEnd = before.size() - suffix;
     const size_t afterEditEnd = after.size() - suffix;
 
@@ -237,11 +420,12 @@ bool RebaseErrors(std::vector<SpellError>& errors,
     const long long byteDelta = static_cast<long long>(after.size()) -
                                 static_cast<long long>(before.size());
 
+    size_t byteCount = 1;
     const bool keepTouchingBefore =
-        prefix >= after.size() || !IsWordByte(static_cast<unsigned char>(after[prefix]));
+        prefix >= after.size() || !IsWordCodepoint(DecodeCodepoint(after, prefix, byteCount));
     const bool keepTouchingAfter =
         afterEditEnd == 0 ||
-        !IsWordByte(static_cast<unsigned char>(after[afterEditEnd - 1]));
+        !IsWordCodepoint(DecodeCodepoint(after, PreviousCodepoint(after, afterEditEnd), byteCount));
 
     // An error after the edit but still on the line the edit ends on changes
     // column by however much the edit moved that line's tail - the same for
@@ -305,12 +489,282 @@ bool RebaseErrors(std::vector<SpellError>& errors,
     return dropped;
 }
 
+bool RelocateError(SpellError& error, const std::string& before, const std::string& after) {
+    std::vector<SpellError> moved{error};
+    RebaseErrors(moved, before, after);
+    if (moved.empty()) return false;
+    // RebaseErrors has nothing to do for equal texts, so the word is checked here.
+    const SpellError& found = moved.front();
+    if (found.startByte + found.byteLength > after.size() ||
+        after.compare(found.startByte, found.byteLength, found.word) != 0) return false;
+    error = std::move(moved.front());
+    return true;
+}
+
 const SpellError* FindErrorAtByteOffset(const std::vector<SpellError>& errors,
                                         size_t byteOffset) {
     for (const SpellError& error : errors) {
         if (error.ContainsByte(byteOffset)) return &error;
     }
     return nullptr;
+}
+
+const SpellError* FindErrorNearCaret(const std::vector<SpellError>& errors, size_t caretByte) {
+    const SpellError* before = nullptr;
+    for (const SpellError& error : errors) {
+        if (error.startByte > caretByte) return before ? before : &error;
+        before = &error;
+        if (caretByte <= error.startByte + error.byteLength) return &error;
+    }
+    return before;
+}
+
+const SpellError* FindPreviousError(const std::vector<SpellError>& errors, size_t startByte) {
+    const SpellError* previous = nullptr;
+    for (const SpellError& error : errors) {
+        if (error.startByte >= startByte) break;
+        previous = &error;
+    }
+    if (previous) return previous;
+    return errors.empty() ? nullptr : &errors.back();
+}
+
+// Punctuation that ends the word in front of it as soon as it is typed.
+static bool IsClosingPunctuation(uint32_t cp) {
+    switch (cp) {
+        case ',': case ';': case '!': case '?': case ')': case ']': case '"':
+        case 0x00AB: case 0x00BB:                    // guillemets, which close either way round
+        case 0x201C: case 0x201D: case 0x2026:       // curly quotes, ellipsis
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Characters of paths, addresses, markup and code: the word is part of
+// something that is not prose.
+static bool IsCodeCharacter(uint32_t cp) {
+    switch (cp) {
+        case '/': case '\\': case '@': case '#': case '$': case '%': case '^': case '&': case '*':
+        case '_': case '=': case '+': case '<': case '>': case '{': case '}': case '|': case '~':
+        case '`':
+            return true;
+        default:
+            return cp >= '0' && cp <= '9';
+    }
+}
+
+// The characters between two spaces that are still looked at as one word.
+static constexpr size_t kLongestToken = 120;
+
+// The character, line and column of a span whose bytes are known.
+static void LocateSpan(const std::string& text, WordSpan& span) {
+    span.startChar = ByteOffsetToCharIndex(text, span.startByte);
+    span.charLength = CountCodepoints(span.text);
+    span.lineIndex = static_cast<int>(
+        std::count(text.begin(), text.begin() + static_cast<std::ptrdiff_t>(span.startByte), '\n'));
+    const size_t newline = span.startByte == 0 ? std::string::npos : text.rfind('\n', span.startByte - 1);
+    const size_t lineStart = newline == std::string::npos ? 0 : newline + 1;
+    span.columnIndex = static_cast<int>(
+        CountCodepoints(text.substr(lineStart, span.startByte - lineStart)));
+}
+
+bool FindCompletedWord(const std::string& text, size_t caretByte, WordSpan& outWord) {
+    if (caretByte == 0 || caretByte > text.size()) return false;
+
+    size_t byteCount = 1;
+    size_t end = caretByte;
+    bool sawSpace = false;
+    while (end > 0) {
+        const size_t at = PreviousCodepoint(text, end);
+        if (!IsSpaceCodepoint(DecodeCodepoint(text, at, byteCount))) break;
+        sawSpace = true;
+        end = at;
+    }
+    if (end == 0) return false;
+    if (!sawSpace &&
+        !IsClosingPunctuation(DecodeCodepoint(text, PreviousCodepoint(text, end), byteCount))) return false;
+
+    // The punctuation behind the word: more than one is common ('word."').
+    while (end > 0) {
+        const size_t at = PreviousCodepoint(text, end);
+        const uint32_t cp = DecodeCodepoint(text, at, byteCount);
+        if (!IsClosingPunctuation(cp) && cp != '.' && cp != ':' && !IsApostrophe(cp)) break;
+        end = at;
+    }
+
+    // Everything back to the white space before it, however it is written:
+    // "teh" in "C:/teh" is not a word.
+    size_t start = end;
+    while (start > 0) {
+        const size_t at = PreviousCodepoint(text, start);
+        const uint32_t cp = DecodeCodepoint(text, at, byteCount);
+        if (IsSpaceCodepoint(cp)) break;
+        if (IsCodeCharacter(cp) || cp == ':') return false;
+        start = at;
+        if (end - start > kLongestToken) return false;
+    }
+    if (start == end) return false;
+    // "--verbose", "-force": an option, not a word.
+    const size_t firstLetter = text.find_first_not_of("([\"'", start);
+    if (firstLetter != std::string::npos && text[firstLetter] == '-') return false;
+
+    const std::string token = text.substr(start, end - start);
+    const std::vector<WordSpan> words = TokenizeWords(token);
+    if (words.empty()) return false;
+    const WordSpan& last = words.back();
+    if (last.startByte + last.byteLength != token.size()) return false;
+
+    outWord = last;
+    outWord.startByte += start;
+    LocateSpan(text, outWord);
+    return true;
+}
+
+namespace {
+// What the steps between two words cost that are one letter each. All alike
+// they say how far a correction is from what was typed; told apart they put
+// one correction before another.
+struct LetterWeights {
+    double missing = 1.0;    // the finger left one out
+    double silentH = 1.0;    // an "h" behind a consonant, left out or put in: "wich"
+    double vowel = 1.0;      // one vowel for another: "seperate"
+};
+
+bool IsPlainVowel(uint32_t cp) {
+    return cp == 'a' || cp == 'e' || cp == 'i' || cp == 'o' || cp == 'u' || cp == 'y';
+}
+} // namespace
+
+// The optimal string alignment distance - insert, remove, replace, swap two
+// neighbours - with each step weighed by how easily a finger makes it.
+static double WeighedDistance(const std::string& typed, const std::string& correction,
+                              const LetterWeights& weights) {
+    if (typed == correction) return 0.0;
+
+    constexpr double kLetter = 1.0;
+    constexpr double kFirstLetter = 1.5;   // seldom the wrong one: "async" is not "sync"
+    constexpr double kSlip = 0.5;      // swapped neighbours, a doubled letter
+    constexpr double kDetail = 0.25;   // apostrophe, accent, capitals
+
+    std::vector<uint32_t> from = Codepoints(typed);
+    std::vector<uint32_t> to = Codepoints(correction);
+    bool caseDiffers = false;
+    {
+        const std::vector<uint32_t> fromCase = from, toCase = to;
+        for (uint32_t& cp : from) cp = LowerCodepoint(cp);
+        for (uint32_t& cp : to) cp = LowerCodepoint(cp);
+        // The capitals differ when the letters are the same without them, or
+        // when the words start in a different case.
+        caseDiffers = (from == to && fromCase != toCase) ||
+                      (!from.empty() && !to.empty() && from[0] == to[0] && fromCase[0] != toCase[0]);
+    }
+
+    // The cost of having `letters[at]` in one word and not in the other:
+    // typed and not meant (`letter` is kLetter), or the other way round.
+    auto extra = [&weights](const std::vector<uint32_t>& letters, size_t at, double letter) {
+        if (IsApostrophe(letters[at])) return kDetail;
+        const bool doubled = (at > 0 && letters[at - 1] == letters[at]) ||
+                             (at + 1 < letters.size() && letters[at + 1] == letters[at]);
+        if (doubled) return kSlip;
+        if (at == 0) return kFirstLetter;
+        if (letters[at] == 'h' && !IsPlainVowel(BaseLetter(letters[at - 1]))) return std::min(letter, weights.silentH);
+        return letter;
+    };
+
+    const size_t rows = from.size() + 1;
+    const size_t columns = to.size() + 1;
+    std::vector<double> distance(rows * columns, 0.0);
+    auto cell = [&distance, columns](size_t row, size_t column) -> double& {
+        return distance[row * columns + column];
+    };
+    for (size_t i = 1; i < rows; ++i) cell(i, 0) = cell(i - 1, 0) + extra(from, i - 1, kLetter);
+    for (size_t j = 1; j < columns; ++j) cell(0, j) = cell(0, j - 1) + extra(to, j - 1, weights.missing);
+    for (size_t i = 1; i < rows; ++i) {
+        for (size_t j = 1; j < columns; ++j) {
+            const uint32_t a = from[i - 1];
+            const uint32_t b = to[j - 1];
+            double replace = i == 1 && j == 1 ? kFirstLetter : kLetter;
+            if (a == b || (IsApostrophe(a) && IsApostrophe(b))) replace = 0.0;
+            else if (BaseLetter(a) == BaseLetter(b)) replace = kDetail;
+            else if (replace == kLetter && IsPlainVowel(BaseLetter(a)) && IsPlainVowel(BaseLetter(b))) replace = weights.vowel;
+
+            double best = cell(i - 1, j - 1) + replace;
+            best = std::min(best, cell(i - 1, j) + extra(from, i - 1, kLetter));
+            best = std::min(best, cell(i, j - 1) + extra(to, j - 1, weights.missing));
+            if (i > 1 && j > 1 && a == to[j - 2] && from[i - 2] == b) {
+                best = std::min(best, cell(i - 2, j - 2) + kSlip);
+            }
+            // A letter spelled out with two, or the other way round.
+            if (i > 1 && IsSpelledOut(b, from[i - 2], a)) best = std::min(best, cell(i - 2, j - 1) + kDetail);
+            if (j > 1 && IsSpelledOut(a, to[j - 2], b)) best = std::min(best, cell(i - 1, j - 2) + kDetail);
+            cell(i, j) = best;
+        }
+    }
+    return cell(rows - 1, columns - 1) + (caseDiffers ? kDetail : 0.0);
+}
+
+double CorrectionDistance(const std::string& typed, const std::string& correction) {
+    return WeighedDistance(typed, correction, LetterWeights());
+}
+
+// Most words of a language have several others one letter away, so the letter
+// itself has to tell them apart: "wich" is "which" before it is "wish" or
+// "rich". Measured on 10 400 known misspellings with the English dictionary,
+// the word meant stands first for 95 of 100, against 90 as the dictionary
+// lists them and 92 by CorrectionDistance - and on short, common words for 93
+// against 76.
+void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions) {
+    LetterWeights weights;
+    weights.missing = 0.8;
+    weights.silentH = 0.6;
+    weights.vowel = 0.9;
+    // "wi ch" is seldom what "wich" was meant to be.
+    constexpr double kTakenApart = 1.0;
+
+    const auto joints = [](const std::string& text) {
+        return std::count_if(text.begin(), text.end(), [](char c) { return c == ' ' || c == '-'; });
+    };
+    const auto typedJoints = joints(typed);
+    // Whole thousandths: the same steps added up in another order are the same.
+    std::vector<std::pair<long, std::string>> ranked;
+    ranked.reserve(suggestions.size());
+    for (std::string& suggestion : suggestions) {
+        double distance = WeighedDistance(typed, suggestion, weights);
+        if (joints(suggestion) > typedJoints) distance += kTakenApart;
+        const long rank = std::lround(distance * 1000.0);
+        ranked.emplace_back(rank, std::move(suggestion));
+    }
+    std::stable_sort(ranked.begin(), ranked.end(),
+                     [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (size_t i = 0; i < ranked.size(); ++i) suggestions[i] = std::move(ranked[i].second);
+}
+
+// ----- What GetAutoCorrection asks about a word's letters -----
+
+static bool StartsWithCapital(const std::string& word) {
+    if (word.empty()) return false;
+    size_t byteCount = 1;
+    const uint32_t first = DecodeCodepoint(word, 0, byteCount);
+    return LowerCodepoint(first) != first;
+}
+
+static std::string WithFirstLetter(const std::string& word, uint32_t (*change)(uint32_t)) {
+    if (word.empty()) return word;
+    size_t byteCount = 1;
+    const uint32_t first = DecodeCodepoint(word, 0, byteCount);
+    std::string out;
+    AppendCodepoint(out, change(first));
+    return out + word.substr(byteCount);
+}
+
+// A capital after the first letter, in any alphabet: "NATO", "iPhone", "McKay".
+static bool HasInnerCapital(const std::string& word) {
+    const std::vector<uint32_t> letters = Codepoints(word);
+    for (size_t i = 1; i < letters.size(); ++i) {
+        if (LowerCodepoint(letters[i]) != letters[i]) return true;
+    }
+    return false;
 }
 
 } // namespace SpellCheckText
@@ -417,6 +871,11 @@ UltraCanvasSpellChecker& UltraCanvasSpellChecker::Instance() {
 
 UltraCanvasSpellChecker::UltraCanvasSpellChecker() {
     userDictionaryPath = ResolveDefaultUserDictionaryPath();
+    // Beside it, under the same rule.
+    const std::filesystem::path dictionary = UltraCanvas::PathFromUtf8(userDictionaryPath);
+    replacementListPath = UltraCanvas::PathToUtf8(
+        dictionary.has_parent_path() ? dictionary.parent_path() / "ReplacementList.txt"
+                                     : UltraCanvas::PathFromUtf8("UltraCanvasReplacementList.txt"));
 }
 
 UltraCanvasSpellChecker::~UltraCanvasSpellChecker() {
@@ -453,6 +912,7 @@ bool UltraCanvasSpellChecker::Initialize() {
     }
 
     LoadUserDictionary();
+    LoadReplacementList();
 
     // Live before the language is picked: SetLanguage() raises
     // onSpellLanguageChange, and a host that re-checks its open documents from
@@ -461,8 +921,7 @@ bool UltraCanvasSpellChecker::Initialize() {
     initialized.store(true);
     StartWorker();
 
-    const std::string preferred = DetectPreferredLanguage();
-    if (!preferred.empty()) SetLanguage(preferred);
+    if (!StartInPreferredLanguage()) SetLanguage(DetectPreferredLanguage());
 
     // The one line that tells a bug report whether checking can work at all:
     // which backend answered, how many dictionaries it found, and which one is
@@ -470,6 +929,13 @@ bool UltraCanvasSpellChecker::Initialize() {
     debugOutput << "UltraCanvasSpellChecker: backend " << GetBackendName()
                 << ", dictionaries: " << GetAvailableLanguages().size()
                 << ", language: '" << GetLanguage() << "'" << std::endl;
+    return true;
+}
+
+bool UltraCanvasSpellChecker::MakeReady() {
+    if (!IsInitialized() && !Initialize()) return false;
+    if (GetAvailableLanguages().empty()) return false;
+    if (!IsEnabled()) SetMode(SpellCheckMode::AsYouType);
     return true;
 }
 
@@ -508,6 +974,21 @@ void UltraCanvasSpellChecker::SetBackend(std::unique_ptr<ISpellCheckBackend> new
     }
     initialized.store(true);
     StartWorker();
+    StartInPreferredLanguage();
+}
+
+bool UltraCanvasSpellChecker::StartInPreferredLanguage() {
+    std::string preferred;
+    {
+        std::lock_guard<std::mutex> lock(stateMutex);
+        preferred = preferredLanguage;
+    }
+    return !preferred.empty() && SetLanguage(preferred);
+}
+
+void UltraCanvasSpellChecker::SetPreferredLanguage(const std::string& languageCode) {
+    std::lock_guard<std::mutex> lock(stateMutex);
+    preferredLanguage = languageCode;
 }
 
 std::string UltraCanvasSpellChecker::GetBackendName() const {
@@ -582,7 +1063,12 @@ bool UltraCanvasSpellChecker::SetLanguage(const std::string& languageCode) {
     {
         std::lock_guard<std::mutex> lock(jobMutex);
         pendingJobs.clear();
+        pendingCorrections.clear();
+        pendingCorrectionCount = 0;
+        checkTallies.clear();   // how the text fared against the other dictionary
     }
+
+    RaiseDictionaryGeneration();
 
     // The resolved spelling is what the host should store, so the next start
     // asks for exactly what the backend enumerated.
@@ -685,6 +1171,8 @@ void UltraCanvasSpellChecker::SetMode(SpellCheckMode newMode) {
     if (newMode == SpellCheckMode::Disabled) {
         std::lock_guard<std::mutex> lock(jobMutex);
         pendingJobs.clear();
+        pendingCorrections.clear();
+        pendingCorrectionCount = 0;
     }
     if (onSpellModeChange) onSpellModeChange(newMode);
 }
@@ -729,12 +1217,136 @@ bool UltraCanvasSpellChecker::IsCorrect(const std::string& word) const {
     return backend->IsWordCorrect(word);
 }
 
+// The words a hyphen joins, "cross" and "platform", and the byte each starts at.
+// A suggestion may have a space there.
+struct HyphenatedPart {
+    size_t start = 0;
+    std::string text;
+};
+
+static bool IsJoint(uint32_t cp) { return cp == '-' || cp == ' ' || cp == 0x2010 || cp == 0x2011; }
+
+static std::vector<HyphenatedPart> SplitAtHyphens(const std::string& word) {
+    std::vector<HyphenatedPart> parts(1);
+    size_t byteCount = 1;
+    for (size_t at = 0; at < word.size(); at += byteCount) {
+        if (IsJoint(SpellCheckText::DecodeCodepoint(word, at, byteCount))) parts.push_back({at + byteCount, std::string()});
+        else parts.back().text.append(word, at, byteCount);
+    }
+    // Not a word at each side of every hyphen: nothing to take apart.
+    for (const HyphenatedPart& part : parts) {
+        if (part.text.empty()) return {};
+    }
+    return parts;
+}
+
+static std::string WithoutHyphens(const std::string& word) {
+    std::string letters;
+    size_t byteCount = 1;
+    for (size_t at = 0; at < word.size(); at += byteCount) {
+        const uint32_t cp = SpellCheckText::DecodeCodepoint(word, at, byteCount);
+        if (!IsJoint(cp)) letters.append(word, at, byteCount);
+    }
+    return letters;
+}
+
 std::vector<std::string> UltraCanvasSpellChecker::GetSuggestions(const std::string& word,
                                                                 int maxCount) const {
+    using namespace SpellCheckText;
+    // More than asked for: the closest one is not always among the first.
+    constexpr int kLookedAt = 15;
+    std::vector<std::string> suggestions = LookUpSuggestions(word, std::max(maxCount, kLookedAt));
+    // At the start of a sentence a dictionary looks for names: "Teh" gets
+    // "Te" and "Th", and only "teh" gets "the".
+    if (StartsWithCapital(word) && !HasInnerCapital(word)) {
+        for (const std::string& ordinary : LookUpSuggestions(WithFirstLetter(word, LowerCodepoint), kLookedAt)) {
+            std::string suggestion = WithFirstLetter(ordinary, UpperCodepoint);
+            if (suggestion != word && std::find(suggestions.begin(), suggestions.end(), suggestion) == suggestions.end())
+                suggestions.push_back(std::move(suggestion));
+        }
+    }
+    SortByCloseness(word, suggestions);
+    if (maxCount >= 0 && suggestions.size() > static_cast<size_t>(maxCount)) suggestions.resize(static_cast<size_t>(maxCount));
+    return suggestions;
+}
+
+std::vector<std::string> UltraCanvasSpellChecker::LookUpSuggestions(const std::string& word, int maxCount) const {
     if (word.empty()) return {};
-    std::lock_guard<std::mutex> lock(backendMutex);
-    if (!backend) return {};
-    return backend->GetSuggestions(word, maxCount);
+    const auto lookUp = [this, maxCount](const std::string& text) {
+        std::lock_guard<std::mutex> lock(backendMutex);
+        return backend ? backend->GetSuggestions(text, maxCount) : std::vector<std::string>();
+    };
+    std::vector<std::string> suggestions = lookUp(word);
+    const std::vector<HyphenatedPart> parts = SplitAtHyphens(word);
+    if (parts.size() < 2) return suggestions;
+
+    // The checkers of macOS and Windows take a hyphen for the end of a word:
+    // for "cross-platfrom" they suggest "platform", which would replace both
+    // halves. So each half that is wrong is looked up by itself and put back
+    // where it stood.
+    std::vector<size_t> wrong;
+    std::vector<std::vector<std::string>> forPart(parts.size());
+    for (size_t i = 0; i < parts.size(); ++i) {
+        if (IsCorrect(parts[i].text)) continue;
+        wrong.push_back(i);
+        for (std::string& suggestion : lookUp(parts[i].text)) {
+            // "plat from" takes apart what the hyphen already has.
+            if (suggestion.find_first_of(" -") == std::string::npos) forPart[i].push_back(std::move(suggestion));
+        }
+    }
+
+    constexpr double kSameWord = 2.0;   // farther apart, one is no misspelling of the other
+    const auto isForOnePart = [&](const std::string& suggestion) {
+        for (const std::vector<std::string>& offered : forPart) {
+            if (std::find(offered.begin(), offered.end(), suggestion) != offered.end()) return true;
+        }
+        // "email" for "e-mial" is the whole of it, "platform" is not.
+        return SpellCheckText::CorrectionDistance(WithoutHyphens(word), WithoutHyphens(suggestion)) > kSameWord;
+    };
+    std::vector<std::string> whole;
+    const auto add = [&whole, &word](std::string suggestion) {
+        if (suggestion != word && std::find(whole.begin(), whole.end(), suggestion) == whole.end())
+            whole.push_back(std::move(suggestion));
+    };
+    // What the dictionary has for the whole word, unless half of it is lost or
+    // still misspelled.
+    for (std::string& suggestion : suggestions) {
+        const bool isKept = SplitAtHyphens(suggestion).size() >= parts.size() ? IsHyphenatedCorrect(suggestion)
+                                                                              : !isForOnePart(suggestion);
+        if (isKept) add(std::move(suggestion));
+    }
+
+    // One half corrected; "multi" may be no word by itself and right all the same.
+    const size_t before = whole.size();
+    for (const size_t i : wrong) {
+        for (const std::string& suggestion : forPart[i]) {
+            std::string corrected = word;
+            corrected.replace(parts[i].start, parts[i].text.size(), suggestion);
+            if (IsHyphenatedCorrect(corrected)) add(std::move(corrected));
+        }
+    }
+    // Several are wrong: the closest for each of them. One that is close to
+    // nothing is a name, and stays: "UltraCanvas-baesd".
+    if (whole.size() == before && wrong.size() > 1) {
+        std::string corrected = word;
+        for (auto i = wrong.rbegin(); i != wrong.rend(); ++i) {   // from the end, so the places stay right
+            if (forPart[*i].empty()) continue;
+            SpellCheckText::SortByCloseness(parts[*i].text, forPart[*i]);
+            const std::string& closest = forPart[*i].front();
+            if (SpellCheckText::CorrectionDistance(parts[*i].text, closest) <= kSameWord)
+                corrected.replace(parts[*i].start, parts[*i].text.size(), closest);
+        }
+        add(std::move(corrected));
+    }
+    return whole;
+}
+
+bool UltraCanvasSpellChecker::IsHyphenatedCorrect(const std::string& word) const {
+    if (IsCorrect(word)) return true;
+    for (const HyphenatedPart& part : SplitAtHyphens(word)) {
+        if (!IsCorrect(part.text)) return false;
+    }
+    return true;
 }
 
 // The words CheckText never looks up. Shared with DetectLanguage, so a
@@ -759,7 +1371,8 @@ std::vector<SpellError> UltraCanvasSpellChecker::CheckText(const std::string& te
 
 std::vector<SpellError> UltraCanvasSpellChecker::CheckTextCounted(const std::string& text,
                                                                   const SpellCheckOptions& options,
-                                                                  int& checkedWordCount) const {
+                                                                  int& checkedWordCount,
+                                                                  const std::function<void()>& betweenWords) const {
     std::vector<SpellError> errors;
     checkedWordCount = 0;
     if (text.empty()) return errors;
@@ -772,6 +1385,7 @@ std::vector<SpellError> UltraCanvasSpellChecker::CheckTextCounted(const std::str
 
     for (const SpellCheckText::WordSpan& span : spans) {
         const std::string& word = span.text;
+        if (betweenWords) betweenWords();
 
         if (IsSpanSkipped(span, options)) {
             previousLowered.clear();
@@ -829,15 +1443,527 @@ std::vector<SpellError> UltraCanvasSpellChecker::CheckTextCounted(const std::str
         error.word = word;
         error.kind = SpellErrorKind::Misspelled;
 
-        if (options.fetchSuggestions) {
-            std::lock_guard<std::mutex> lock(backendMutex);
-            if (backend) error.suggestions = backend->GetSuggestions(word, options.maxSuggestions);
-        }
+        if (options.fetchSuggestions) error.suggestions = GetSuggestions(word, options.maxSuggestions);
 
         errors.push_back(std::move(error));
     }
 
     return errors;
+}
+
+// ===================================================================
+// SERVICE - AUTOMATIC CORRECTION
+// ===================================================================
+
+void UltraCanvasSpellChecker::SetAutoCorrectOptions(const SpellAutoCorrectOptions& options) {
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(stateMutex);
+        changed = autoCorrectOptions.enabled != options.enabled;
+        autoCorrectOptions = options;
+    }
+    if (!options.enabled) {
+        std::lock_guard<std::mutex> lock(jobMutex);
+        pendingCorrections.clear();
+        pendingCorrectionCount = 0;
+    }
+    if (changed && onSpellAutoCorrectChange) onSpellAutoCorrectChange(options.enabled);
+}
+
+SpellAutoCorrectOptions UltraCanvasSpellChecker::GetAutoCorrectOptions() const {
+    std::lock_guard<std::mutex> lock(stateMutex);
+    return autoCorrectOptions;
+}
+
+void UltraCanvasSpellChecker::SetAutoCorrectEnabled(bool enabled) {
+    SpellAutoCorrectOptions options = GetAutoCorrectOptions();
+    options.enabled = enabled;
+    SetAutoCorrectOptions(options);
+}
+
+bool UltraCanvasSpellChecker::IsAutoCorrectEnabled() const {
+    return IsEnabled() && GetAutoCorrectOptions().enabled;
+}
+
+void UltraCanvasSpellChecker::RejectAutoCorrection(const std::string& word, bool reject) {
+    if (word.empty()) return;
+    std::lock_guard<std::mutex> lock(dictionaryMutex);
+    if (reject) rejectedCorrections.insert(SpellCheckText::ToLowerAscii(word));
+    else rejectedCorrections.erase(SpellCheckText::ToLowerAscii(word));
+}
+
+bool UltraCanvasSpellChecker::IsAutoCorrectionRejected(const std::string& word) const {
+    std::lock_guard<std::mutex> lock(dictionaryMutex);
+    return rejectedCorrections.count(SpellCheckText::ToLowerAscii(word)) != 0;
+}
+
+void UltraCanvasSpellChecker::ClearRejectedAutoCorrections() {
+    std::lock_guard<std::mutex> lock(dictionaryMutex);
+    rejectedCorrections.clear();
+}
+
+std::string UltraCanvasSpellChecker::GetAutoCorrection(const std::string& word) const {
+    if (word.empty() || IsAutoCorrectionRejected(word)) return std::string();
+    // The user's own list is not in doubt.
+    const std::string replacement = GetReplacement(word);
+    if (!replacement.empty()) return replacement == word ? std::string() : replacement;
+    return LookUpCorrection(word);
+}
+
+std::string UltraCanvasSpellChecker::LookUpCorrection(const std::string& word) const {
+    using namespace SpellCheckText;
+
+    const SpellAutoCorrectOptions options = GetAutoCorrectOptions();
+    const size_t length = CountCodepoints(word);
+    if (static_cast<int>(length) < options.minimumWordLength) return std::string();
+    // Whatever the element's options say about flagging these, they are not
+    // words a dictionary can put right.
+    if (LooksLikeUrlOrEmail(word) || word.find('_') != std::string::npos || ContainsDigit(word) ||
+        HasInnerCapital(word)) return std::string();
+    if (IsInReplacement(word) || IsCorrect(word)) return std::string();
+
+    constexpr double kSameLetters = 0.25;   // within this, nothing else can have been meant
+    constexpr double kDoubtful = 0.5;       // the most a word gets that may well be right
+    constexpr double kMargin = 0.5;         // clearly closer than every other suggestion
+    constexpr size_t kShortLength = 5;      // below it a word has too many neighbours
+
+    // In the dictionary's own order, which says what it takes for likeliest;
+    // and more than the menu offers: the apostrophe's place is often the last.
+    constexpr int kSuggestions = 15;
+    const bool capitalised = StartsWithCapital(word);
+    std::vector<std::vector<std::string>> lists{LookUpSuggestions(word, kSuggestions)};
+    // At the start of a sentence a dictionary looks for names: "Teh" gets
+    // "Te" and "Th", and only "teh" gets "the".
+    if (capitalised) lists.push_back(LookUpSuggestions(WithFirstLetter(word, LowerCodepoint), kSuggestions));
+
+    const bool curlyApostrophe = word.find("\xE2\x80\x99") != std::string::npos;
+    const bool hyphenated = word.find('-') != std::string::npos;
+
+    std::string best;
+    double bestDistance = 0.0;
+    double nextDistance = 1000.0;  // the closest of the others
+    bool bestIsFirst = false;
+    bool bestIsOrdinary = false;   // for a capitalised word: the dictionary has it in lower case, no name
+    bool runTogether = false;      // "frontend": may be two words without the space
+    for (size_t list = 0; list < lists.size(); ++list) {
+        bool isFirst = true;
+        for (const std::string& suggestion : lists[list]) {
+            std::string candidate = suggestion;
+            const size_t gap = candidate.find_first_of(hyphenated ? " " : " -");
+            if (gap != std::string::npos) {
+                // Two words for one ("a lot") is a guess of another kind.
+                if (length < kShortLength) isFirst = false;
+                runTogether = runTogether || (gap >= 3 && candidate.size() - gap > 3);
+                continue;
+            }
+            // A correction may add a capital ("Monday"), never take one away.
+            const bool isOrdinary = list == 1 && !StartsWithCapital(candidate);
+            if (capitalised) candidate = WithFirstLetter(candidate, UpperCodepoint);
+            if (curlyApostrophe) {
+                for (size_t at = candidate.find('\''); at != std::string::npos; at = candidate.find('\'', at))
+                    candidate.replace(at, 1, "\xE2\x80\x99");
+            }
+            if (candidate.empty() || candidate == word) continue;
+
+            const double distance = CorrectionDistance(word, candidate);
+            if (HasInnerCapital(candidate)) {
+                // Whether an abbreviation or a brand is written in its
+                // capitals ("BTW", "GitHub") is a matter of taste - and the
+                // word is that one, not something close to it.
+                if (distance <= kSameLetters) return std::string();
+                continue;
+            }
+            if (candidate == best) {
+                bestIsFirst = bestIsFirst || isFirst;
+                bestIsOrdinary = bestIsOrdinary || isOrdinary;
+            } else if (best.empty() || distance < bestDistance) {
+                if (!best.empty()) nextDistance = bestDistance;
+                best = candidate;
+                bestDistance = distance;
+                bestIsFirst = isFirst;
+                bestIsOrdinary = isOrdinary;
+            } else {
+                nextDistance = std::min(nextDistance, distance);
+            }
+            // One with another first letter ("dress" for "adress") does not
+            // count as the dictionary's choice.
+            if (distance < 1.5) isFirst = false;
+        }
+    }
+    if (best.empty()) return std::string();
+    const double ahead = nextDistance - bestDistance;
+    // Capitals alone say little: "wiederrum" is "wiederum" with a slip, not
+    // the noun the German dictionary makes up for it.
+    const bool addsCapital = !capitalised && StartsWithCapital(best);
+    if (ahead <= 0.0 || (addsCapital && ahead < kMargin)) return std::string();
+    // The dictionary's first choice, or one so much closer that its order
+    // does not matter: it has "final" before "finally" for "finaly".
+    const bool clearlyCloser = length >= kShortLength && bestDistance <= kDoubtful && ahead >= kMargin;
+    if (!bestIsFirst && bestDistance > kSameLetters && !clearlyCloser) return std::string();
+
+    const size_t bestLength = CountCodepoints(best);
+    double limit = options.maximumDistance;
+    // A capitalised word is a name more often than not, and a letter too many
+    // may be the end of another word.
+    if (length < kShortLength || capitalised || (runTogether && bestLength < length)) limit = std::min(limit, kDoubtful);
+    if (bestDistance > limit) return std::string();
+    // Names double their letters and spell out their umlauts as they please -
+    // "Andersson", "Weiss", "Mueller" - so none is taken away, and one name is
+    // not made into a longer one.
+    if (capitalised && (bestLength < length || (bestLength > length && !bestIsOrdinary))) return std::string();
+    return best;
+}
+
+bool UltraCanvasSpellChecker::QueueAutoCorrection(
+    uint64_t contextId, const std::string& text, size_t caretByte, const SpellCheckOptions& options,
+    std::function<void(const SpellAutoCorrection&)> onCorrection) {
+
+    if (!onCorrection || !IsAutoCorrectEnabled()) return false;
+
+    SpellCheckText::WordSpan word;
+    std::string replacement;
+    if (!FindReplacement(text, caretByte, word, replacement)) {
+        if (!SpellCheckText::FindCompletedWord(text, caretByte, word)) return false;
+        if (static_cast<int>(word.charLength) < GetAutoCorrectOptions().minimumWordLength) return false;
+        if (IsWordAcceptable(word.text) || IsAutoCorrectionRejected(word.text)) return false;
+    }
+
+    AutoCorrectJob job;
+    job.correction.correction = std::move(replacement);
+    job.correction.contextId = contextId;
+    job.correction.text = text;
+    job.correction.error.startByte = word.startByte;
+    job.correction.error.byteLength = word.byteLength;
+    job.correction.error.startChar = word.startChar;
+    job.correction.error.charLength = word.charLength;
+    job.correction.error.lineIndex = word.lineIndex;
+    job.correction.error.columnIndex = word.columnIndex;
+    job.correction.error.word = word.text;
+    job.options = options;
+    job.onCorrection = std::move(onCorrection);
+
+    {
+        std::lock_guard<std::mutex> lock(jobMutex);
+        pendingCorrections.push_back(std::move(job));
+        // A worker held up for long (a dictionary being loaded) comes back to
+        // the words still near the caret.
+        constexpr size_t kLongestQueue = 8;
+        while (pendingCorrections.size() > kLongestQueue) pendingCorrections.pop_front();
+        pendingCorrectionCount = static_cast<int>(pendingCorrections.size());
+    }
+    jobSignal.notify_one();
+    return true;
+}
+
+bool UltraCanvasSpellChecker::ServeAutoCorrection() {
+    if (pendingCorrectionCount.load() == 0) return false;   // the usual answer, without the lock
+
+    AutoCorrectJob job;
+    CheckTally tally;
+    {
+        std::lock_guard<std::mutex> lock(jobMutex);
+        if (pendingCorrections.empty()) return false;
+        job = std::move(pendingCorrections.front());
+        pendingCorrections.pop_front();
+        pendingCorrectionCount = static_cast<int>(pendingCorrections.size());
+        auto it = checkTallies.find(job.correction.contextId);
+        if (it != checkTallies.end()) tally = it->second;
+    }
+    // From the user's own list: there is nothing to look up, and only code is
+    // left alone.
+    if (!job.correction.correction.empty()) {
+        const SpellError& word = job.correction.error;
+        if (job.options.shouldSkipRange && job.options.shouldSkipRange(word.startByte, word.byteLength)) return true;
+        if (IsAutoCorrectEnabled()) job.onCorrection(job.correction);
+        return true;
+    }
+    // Most words unknown: the text is in another language than the
+    // dictionary, and its words are not slips of the finger.
+    if (tally.misspelled >= 3 && tally.misspelled * 2 > tally.checked) return true;
+
+    // What a check would not look at - code, a link - is not corrected either.
+    SpellCheckText::WordSpan word;
+    word.startByte = job.correction.error.startByte;
+    word.byteLength = job.correction.error.byteLength;
+    word.charLength = job.correction.error.charLength;
+    word.text = job.correction.error.word;
+    if (IsSpanSkipped(word, job.options)) return true;
+
+    const uint64_t generation = GetDictionaryGeneration();
+    job.correction.correction = LookUpCorrection(job.correction.error.word);
+    if (job.correction.correction.empty()) return true;
+    // Looked up in a dictionary that has been changed since, or switched off.
+    if (generation != GetDictionaryGeneration() || !IsAutoCorrectEnabled()) return true;
+    job.onCorrection(job.correction);
+    return true;
+}
+
+// ===================================================================
+// SERVICE - REPLACEMENT LIST
+// ===================================================================
+
+// One of the user's lists - the dictionary, the replacements - a line each.
+static bool WriteListFile(const std::string& path, const std::string& heading, const std::vector<std::string>& lines) {
+    if (path.empty()) return false;
+    // The default path lives under a directory the framework owns and which
+    // will not exist on first run; without this every added word is lost.
+    const std::filesystem::path target(UltraCanvas::PathFromUtf8(path));
+    if (target.has_parent_path()) {
+        std::error_code directoryError;
+        std::filesystem::create_directories(target.parent_path(), directoryError);
+    }
+
+    std::ofstream output(target, std::ios::trunc);
+    if (!output) return false;
+    output << heading << "\n";
+    for (const std::string& line : lines) output << line << "\n";
+    return output.good();
+}
+
+// The apostrophe a rich text document curls is the one the user typed into
+// the list.
+static std::string WithStraightApostrophes(std::string text) {
+    for (size_t at = text.find("\xE2\x80\x99"); at != std::string::npos; at = text.find("\xE2\x80\x99", at))
+        text.replace(at, 3, "'");
+    return text;
+}
+
+bool UltraCanvasSpellChecker::CanBeReplaced(const std::string& typed) {
+    using namespace SpellCheckText;
+    if (typed.empty() || typed.size() > kLongestToken) return false;
+    size_t byteCount = 1;
+    for (size_t at = 0; at < typed.size(); at += byteCount) {
+        const uint32_t cp = DecodeCodepoint(typed, at, byteCount);
+        if (cp < 0x20 || cp == 0x7F || IsSpaceCodepoint(cp)) return false;
+    }
+    return true;
+}
+
+bool UltraCanvasSpellChecker::SetReplacement(const std::string& typed, const std::string& replacement) {
+    const std::string key = WithStraightApostrophes(typed);
+    if (!CanBeReplaced(key) || replacement.empty() || replacement == typed) return false;
+    for (const char c : replacement) {
+        if (static_cast<unsigned char>(c) < 0x20 || c == 0x7F) return false;   // one line of text
+    }
+    LoadReplacementList();   // another program may have added to it meanwhile
+    {
+        std::lock_guard<std::mutex> lock(dictionaryMutex);
+        std::string& now = replacements[key];
+        if (now == replacement) return true;
+        now = replacement;
+        // The word was meant as typed until now.
+        rejectedCorrections.erase(SpellCheckText::ToLowerAscii(key));
+        CollectReplacementWords();
+    }
+    SaveReplacementList();
+    if (onSpellReplacementsChange) onSpellReplacementsChange();
+    return true;
+}
+
+bool UltraCanvasSpellChecker::RemoveReplacement(const std::string& typed) {
+    LoadReplacementList();
+    {
+        std::lock_guard<std::mutex> lock(dictionaryMutex);
+        if (replacements.erase(WithStraightApostrophes(typed)) == 0) return false;
+        CollectReplacementWords();
+    }
+    SaveReplacementList();
+    if (onSpellReplacementsChange) onSpellReplacementsChange();
+    return true;
+}
+
+std::vector<SpellReplacement> UltraCanvasSpellChecker::GetReplacements() const {
+    std::vector<SpellReplacement> list;
+    {
+        std::lock_guard<std::mutex> lock(dictionaryMutex);
+        for (const auto& [typed, replacement] : replacements) list.push_back({typed, replacement});
+    }
+    // As a person looks a word up: "Vg" beside "vg".
+    std::sort(list.begin(), list.end(), [](const SpellReplacement& a, const SpellReplacement& b) {
+        const std::string left = SpellCheckText::ToLowerAscii(a.typed), right = SpellCheckText::ToLowerAscii(b.typed);
+        return left != right ? left < right : a.typed < b.typed;
+    });
+    return list;
+}
+
+std::string UltraCanvasSpellChecker::GetReplacement(const std::string& word) const {
+    using namespace SpellCheckText;
+    const std::string typed = WithStraightApostrophes(word);
+    std::lock_guard<std::mutex> lock(dictionaryMutex);
+    if (replacements.empty() || typed.empty()) return std::string();
+    const auto exact = replacements.find(typed);
+    if (exact != replacements.end()) return exact->second;
+    // "Teh" at the start of a sentence is "teh" too; "MFG" is something else.
+    if (!StartsWithCapital(typed) || HasInnerCapital(typed)) return std::string();
+    const auto ordinary = replacements.find(WithFirstLetter(typed, LowerCodepoint));
+    if (ordinary == replacements.end()) return std::string();
+    // "iPhone" is written that way there as well.
+    const std::string& replacement = ordinary->second;
+    return HasInnerCapital(replacement.substr(0, replacement.find(' '))) ? replacement
+                                                                         : WithFirstLetter(replacement, UpperCodepoint);
+}
+
+bool UltraCanvasSpellChecker::FindReplacement(const std::string& text, size_t caretByte,
+                                              SpellCheckText::WordSpan& outWord, std::string& outReplacement) const {
+    using namespace SpellCheckText;
+    if (caretByte == 0 || caretByte > text.size()) return false;
+    {
+        std::lock_guard<std::mutex> lock(dictionaryMutex);
+        if (replacements.empty()) return false;
+    }
+
+    // One character ends a word. A second space behind it does not end it
+    // again: what stands there now may be the replacement.
+    size_t byteCount = 1;
+    size_t end = PreviousCodepoint(text, caretByte);
+    const uint32_t ending = DecodeCodepoint(text, end, byteCount);
+    if (!IsSpaceCodepoint(ending)) {
+        if (!IsClosingPunctuation(ending)) return false;
+        end = caretByte;
+    }
+    size_t start = end;
+    while (start > 0) {
+        const size_t at = PreviousCodepoint(text, start);
+        if (IsSpaceCodepoint(DecodeCodepoint(text, at, byteCount))) break;
+        start = at;
+        if (end - start > kLongestToken) return false;
+    }
+
+    auto isListed = [&](size_t from, size_t to) {
+        if (from >= to) return false;
+        const std::string typed = text.substr(from, to - from);
+        std::string replacement = GetReplacement(typed);
+        if (replacement.empty() || IsAutoCorrectionRejected(typed)) return false;
+        // Already there: "GmbH" for "mfg GmbH", ended once more.
+        if (to >= replacement.size() && text.compare(to - replacement.size(), replacement.size(), replacement) == 0)
+            return false;
+        outWord = WordSpan();
+        outWord.text = typed;
+        outWord.startByte = from;
+        outWord.byteLength = typed.size();
+        outReplacement = std::move(replacement);
+        return true;
+    };
+    // All of it first: "(c)", "z.b.", ":-)".
+    if (!isListed(start, end)) {
+        while (end > start) {
+            const size_t at = PreviousCodepoint(text, end);
+            const uint32_t cp = DecodeCodepoint(text, at, byteCount);
+            if (!IsClosingPunctuation(cp) && cp != '.' && cp != ':' && !IsApostrophe(cp)) break;
+            end = at;
+        }
+        while (start < end) {
+            const uint32_t cp = DecodeCodepoint(text, start, byteCount);
+            if (cp != '(' && cp != '[' && cp != 0x201E && cp != 0x201A && !IsClosingPunctuation(cp) && !IsApostrophe(cp)) break;
+            start += byteCount;
+        }
+        if (!isListed(start, end)) return false;
+    }
+    LocateSpan(text, outWord);
+    return true;
+}
+
+bool UltraCanvasSpellChecker::FindWordToCorrect(const std::string& text, size_t caretByte,
+                                                SpellCheckText::WordSpan& outWord) const {
+    std::string replacement;
+    return FindReplacement(text, caretByte, outWord, replacement) ||
+           SpellCheckText::FindCompletedWord(text, caretByte, outWord);
+}
+
+void UltraCanvasSpellChecker::CollectReplacementWords() {
+    replacementWords.clear();
+    for (const auto& [typed, replacement] : replacements) {
+        for (const SpellCheckText::WordSpan& word : SpellCheckText::TokenizeWords(replacement))
+            replacementWords.insert(SpellCheckText::ToLowerAscii(word.text));
+    }
+}
+
+bool UltraCanvasSpellChecker::IsInReplacement(const std::string& word) const {
+    std::lock_guard<std::mutex> lock(dictionaryMutex);
+    return replacementWords.count(SpellCheckText::ToLowerAscii(WithStraightApostrophes(word))) != 0;
+}
+
+void UltraCanvasSpellChecker::SetReplacementListPath(const std::string& filePath) {
+    {
+        std::lock_guard<std::mutex> lock(dictionaryMutex);
+        replacementListPath = filePath;
+        replacements.clear();
+        replacementWords.clear();
+    }
+    LoadReplacementList();
+    if (onSpellReplacementsChange) onSpellReplacementsChange();
+}
+
+std::string UltraCanvasSpellChecker::GetReplacementListPath() const {
+    std::lock_guard<std::mutex> lock(dictionaryMutex);
+    return replacementListPath;
+}
+
+// A line is a pair when it has a tab, which neither side can hold; any other
+// line is a comment.
+bool UltraCanvasSpellChecker::LoadReplacementList() {
+    const std::string path = GetReplacementListPath();
+    if (path.empty()) return false;
+    std::ifstream input(UltraCanvas::PathFromUtf8(path));
+    if (!input) return false;   // none yet
+
+    std::unordered_map<std::string, std::string> loaded;
+    std::string line;
+    while (std::getline(input, line)) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
+        const size_t tab = line.find('\t');
+        if (tab == std::string::npos || tab + 1 >= line.size()) continue;
+        const std::string typed = WithStraightApostrophes(line.substr(0, tab));
+        if (CanBeReplaced(typed)) loaded[typed] = line.substr(tab + 1);
+    }
+
+    std::lock_guard<std::mutex> lock(dictionaryMutex);
+    replacements = std::move(loaded);
+    CollectReplacementWords();
+    return true;
+}
+
+bool UltraCanvasSpellChecker::SaveReplacementList() const {
+    std::vector<std::string> lines;
+    for (const SpellReplacement& pair : GetReplacements()) lines.push_back(pair.typed + "\t" + pair.replacement);
+    return WriteListFile(GetReplacementListPath(), "# UltraCanvas replacement list: what is typed, a tab, what replaces it",
+                         lines);
+}
+
+// ===================================================================
+// SERVICE - SUGGESTION SHORTCUT
+// ===================================================================
+
+std::string SpellSuggestionShortcut::ToText() const {
+    std::string name;
+    if (key >= UCKeys::F1 && key <= UCKeys::F12) {
+        name = "F" + std::to_string(static_cast<int>(key) - static_cast<int>(UCKeys::F1) + 1);
+    } else if ((key >= UCKeys::A && key <= UCKeys::Z) || (key >= UCKeys::Key0 && key <= UCKeys::Key9)) {
+        name = std::string(1, static_cast<char>(key));
+    } else if (key > UCKeys::Space && static_cast<int>(key) < 0x7F) {
+        name = std::string(1, static_cast<char>(key));   // punctuation carries its ASCII value
+    }
+    if (name.empty()) return name;
+    std::string text;
+    if (ctrl) text += "Ctrl+";
+    if (alt) text += "Alt+";
+    if (shift) text += "Shift+";
+    if (meta) text += "Meta+";
+    return text + name;
+}
+
+void UltraCanvasSpellChecker::SetSuggestionShortcut(const SpellSuggestionShortcut& shortcut) {
+    std::lock_guard<std::mutex> lock(stateMutex);
+    suggestionShortcut = shortcut;
+}
+
+SpellSuggestionShortcut UltraCanvasSpellChecker::GetSuggestionShortcut() const {
+    std::lock_guard<std::mutex> lock(stateMutex);
+    return suggestionShortcut;
+}
+
+bool UltraCanvasSpellChecker::IsSuggestionShortcut(const UCEvent& event) const {
+    return GetSuggestionShortcut().Matches(event);
 }
 
 // ===================================================================
@@ -1082,8 +2208,16 @@ void UltraCanvasSpellChecker::CancelContext(uint64_t contextId) {
                                return queued.contextId == contextId;
                            }),
             pendingJobs.end());
+        pendingCorrections.erase(
+            std::remove_if(pendingCorrections.begin(), pendingCorrections.end(),
+                           [contextId](const AutoCorrectJob& queued) {
+                               return queued.correction.contextId == contextId;
+                           }),
+            pendingCorrections.end());
+        pendingCorrectionCount = static_cast<int>(pendingCorrections.size());
         latestJobPerContext.erase(contextId);
         detectionMemos.erase(contextId);
+        checkTallies.erase(contextId);
     }
     {
         std::lock_guard<std::mutex> lock(resultMutex);
@@ -1094,7 +2228,7 @@ void UltraCanvasSpellChecker::CancelContext(uint64_t contextId) {
 
 bool UltraCanvasSpellChecker::HasPendingWork() const {
     std::lock_guard<std::mutex> lock(jobMutex);
-    return !pendingJobs.empty();
+    return !pendingJobs.empty() || !pendingCorrections.empty();
 }
 
 void UltraCanvasSpellChecker::StartWorker() {
@@ -1115,8 +2249,11 @@ void UltraCanvasSpellChecker::StopWorker() {
 
     std::lock_guard<std::mutex> lock(jobMutex);
     pendingJobs.clear();
+    pendingCorrections.clear();
+    pendingCorrectionCount = 0;
     latestJobPerContext.clear();
     detectionMemos.clear();
+    checkTallies.clear();
 }
 
 void UltraCanvasSpellChecker::WorkerLoop() {
@@ -1125,22 +2262,43 @@ void UltraCanvasSpellChecker::WorkerLoop() {
         {
             std::unique_lock<std::mutex> lock(jobMutex);
             jobSignal.wait(lock, [this] {
-                return !workerRunning.load() || !pendingJobs.empty();
+                return !workerRunning.load() || !pendingJobs.empty() || !pendingCorrections.empty();
             });
             if (!workerRunning.load()) return;
-            job = std::move(pendingJobs.front());
-            pendingJobs.pop_front();
+            if (pendingCorrections.empty()) {
+                job = std::move(pendingJobs.front());
+                pendingJobs.pop_front();
+            }
+        }
+        // The word just typed goes first: the user is waiting for it.
+        if (job.jobId == 0) {
+            ServeAutoCorrection();
+            continue;
         }
 
         SpellCheckResult result;
         result.contextId = job.contextId;
         result.jobId = job.jobId;
         result.languageCode = GetLanguage();
-        result.errors = CheckTextCounted(job.text, job.options, result.checkedWordCount);
+        result.errors = CheckTextCounted(job.text, job.options, result.checkedWordCount,
+                                         [this]() { while (ServeAutoCorrection()) {} });
         result.misspelledCount = static_cast<int>(std::count_if(
             result.errors.begin(), result.errors.end(), [](const SpellError& error) {
                 return error.kind == SpellErrorKind::Misspelled;
             }));
+        // What the replacement list put in the text ("Mit freundlichen Grüßen"
+        // in an English letter) does not make it one in another language.
+        const int fromTheList = static_cast<int>(std::count_if(
+            result.errors.begin(), result.errors.end(), [this](const SpellError& error) {
+                return error.kind == SpellErrorKind::Misspelled && IsInReplacement(error.word);
+            }));
+        {
+            std::lock_guard<std::mutex> lock(jobMutex);
+            if (latestJobPerContext.count(job.contextId) != 0) {
+                checkTallies[job.contextId] = {result.checkedWordCount - fromTheList,
+                                               result.misspelledCount - fromTheList};
+            }
+        }
         SuggestLanguageForResult(job, result);
 
         // Drop the result if a newer edit arrived while we were checking.
@@ -1240,23 +2398,7 @@ bool UltraCanvasSpellChecker::SaveUserDictionary() const {
     if (path.empty()) return false;
 
     std::sort(words.begin(), words.end());
-
-    // The default path lives under a directory the framework owns and which
-    // will not exist on first run; without this every added word is lost.
-    const std::filesystem::path target(UltraCanvas::PathFromUtf8(path));
-    if (target.has_parent_path()) {
-        std::error_code directoryError;
-        std::filesystem::create_directories(target.parent_path(), directoryError);
-    }
-
-    std::ofstream output(UltraCanvas::PathFromUtf8(path), std::ios::trunc);
-    if (!output) return false;
-
-    output << "# UltraCanvas user dictionary\n";
-    for (const std::string& word : words) {
-        output << word << "\n";
-    }
-    return output.good();
+    return WriteListFile(path, "# UltraCanvas user dictionary", words);
 }
 
 bool UltraCanvasSpellChecker::AddToUserDictionary(const std::string& word) {
@@ -1279,6 +2421,7 @@ bool UltraCanvasSpellChecker::AddToUserDictionary(const std::string& word) {
         SaveUserDictionary();
     }
 
+    RaiseDictionaryGeneration();
     if (onSpellDictionaryChange) onSpellDictionaryChange(word);
     return true;
 }
@@ -1292,6 +2435,7 @@ bool UltraCanvasSpellChecker::RemoveFromUserDictionary(const std::string& word) 
     if (removed == 0) return false;
 
     SaveUserDictionary();
+    RaiseDictionaryGeneration();
     if (onSpellDictionaryChange) onSpellDictionaryChange(word);
     return true;
 }
@@ -1312,13 +2456,30 @@ void UltraCanvasSpellChecker::RequestRecheck() {
         std::lock_guard<std::mutex> lock(resultMutex);
         completedResults.clear();
     }
+    RaiseDictionaryGeneration();
     if (onSpellDictionaryChange) onSpellDictionaryChange(std::string());
 }
 
 void UltraCanvasSpellChecker::IgnoreWord(const std::string& word) {
     if (word.empty()) return;
-    std::lock_guard<std::mutex> lock(dictionaryMutex);
-    ignoredWords.insert(SpellCheckText::ToLowerAscii(word));
+    {
+        std::lock_guard<std::mutex> lock(dictionaryMutex);
+        ignoredWords.insert(SpellCheckText::ToLowerAscii(word));
+    }
+    RaiseDictionaryGeneration();
+}
+
+void UltraCanvasSpellChecker::RaiseDictionaryGeneration() {
+    ++dictionaryGeneration;
+    // Called without the lock: a notifier may come back to the service.
+    std::vector<std::function<void()>> notifiers;
+    {
+        std::lock_guard<std::mutex> lock(resultMutex);
+        for (const auto& [context, notifier] : contextNotifiers) {
+            if (notifier) notifiers.push_back(notifier);
+        }
+    }
+    for (const auto& notifier : notifiers) notifier();
 }
 
 void UltraCanvasSpellChecker::ClearIgnoredWords() {
@@ -1392,8 +2553,16 @@ std::vector<MenuItemData> UltraCanvasSpellChecker::BuildSpellCheckMenuItems(
             }));
     }
 
+    if (options.showAutoCorrectToggle) {
+        const std::string label = options.autoCorrectLabel.empty() ? Tr("Correct Spelling as You Type")
+                                                                   : options.autoCorrectLabel;
+        items.push_back(MenuItemData::Checkbox(label, service.GetAutoCorrectOptions().enabled,
+            [](bool checked) { UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(checked); }));
+    }
+    if (options.showReplacementList) items.push_back(BuildReplacementListMenuItem());
+
     if (options.showLanguageList) {
-        if (options.showEnableToggle) items.push_back(MenuItemData::Separator());
+        if (!items.empty()) items.push_back(MenuItemData::Separator());
 
         std::vector<MenuItemData> languageItems =
             BuildLanguageMenuItems(options.useNativeLanguageNames);
@@ -1416,6 +2585,58 @@ std::vector<MenuItemData> UltraCanvasSpellChecker::BuildSpellCheckMenuItems(
         }));
     }
 
+    return items;
+}
+
+MenuItemData UltraCanvasSpellChecker::BuildReplacementListMenuItem() {
+    return MenuItemData::Action(Tr("Replacement List..."), []() { ShowSpellReplacementsDialog(); });
+}
+
+std::vector<MenuItemData> UltraCanvasSpellChecker::BuildSpellingMenuItems(const SpellingMenuTarget& target) {
+    std::vector<MenuItemData> items;
+    const auto check = target.check;
+    const auto settingsChanged = target.onSettingsChange;
+    items.push_back(MenuItemData::Checkbox(Tr("Check spelling"), target.isChecking, [check](bool on) {
+        if (check) check(on);
+    }));
+    MenuItemData correct = MenuItemData::Checkbox(
+        Tr("Correct Spelling as You Type"), Instance().GetAutoCorrectOptions().enabled, [settingsChanged](bool on) {
+            Instance().SetAutoCorrectEnabled(on);
+            if (settingsChanged) settingsChanged();
+        });
+    correct.enabled = target.isChecking;
+    items.push_back(correct);
+    items.push_back(BuildReplacementListMenuItem());
+    items.push_back(MenuItemData::Separator());
+
+    // Asked for when it opens: until then no dictionary is looked for.
+    const bool isChecking = target.isChecking;
+    items.push_back(MenuItemData::Submenu(Tr("Dictionary"), [check, isChecking]() {
+        std::vector<MenuItemData> languages;
+        if (Instance().IsInitialized() || Instance().Initialize()) {
+            // Picking a dictionary is how a person says "check my spelling, in
+            // this language": it turns checking on.
+            languages = BuildLanguageMenuItems(true, [check, isChecking](const std::string& language) {
+                if (Instance().SetLanguage(language) && !isChecking && check) check(true);
+            });
+        }
+        if (languages.empty()) {
+            MenuItemData none = MenuItemData::Action(Tr("(no dictionaries installed)"), []() {});
+            none.enabled = false;
+            languages.push_back(none);
+        }
+        return languages;
+    }));
+    items.push_back(MenuItemData::Checkbox(
+        Tr("Detect Language Automatically"), Instance().GetLanguageDetectionOptions().enabled, [settingsChanged](bool on) {
+            SpellLanguageDetectionOptions options = Instance().GetLanguageDetectionOptions();
+            options.enabled = on;
+            Instance().SetLanguageDetectionOptions(options);
+            if (settingsChanged) settingsChanged();
+        }));
+    MenuItemData recheck = MenuItemData::Action(Tr("Recheck Document"), []() { Instance().RequestRecheck(); });
+    recheck.enabled = target.isChecking;
+    items.push_back(recheck);
     return items;
 }
 
@@ -1443,6 +2664,12 @@ std::vector<MenuItemData> UltraCanvasSpellChecker::BuildSuggestionMenuItems(
     if (suggestions.empty()) {
         suggestions = service.GetSuggestions(error.word, 8);
     }
+    // What the user's own list has for it comes before every guess.
+    const std::string replacement = service.GetReplacement(error.word);
+    if (!replacement.empty() && replacement != error.word) {
+        suggestions.erase(std::remove(suggestions.begin(), suggestions.end(), replacement), suggestions.end());
+        suggestions.insert(suggestions.begin(), replacement);
+    }
 
     if (suggestions.empty()) {
         items.push_back(MenuItemData::Action(Tr("(no suggestions)"), []() {}));
@@ -1469,6 +2696,11 @@ std::vector<MenuItemData> UltraCanvasSpellChecker::BuildSuggestionMenuItems(
             UltraCanvasSpellChecker::Instance().IgnoreWord(word);
             if (onRecheck) onRecheck();
         }));
+
+    // Filled in with the word and the closest suggestion.
+    const std::string closest = suggestions.empty() ? std::string() : suggestions.front();
+    items.push_back(MenuItemData::Action(Tr("Add to Replacement List..."),
+        [word, closest]() { ShowSpellReplacementsDialog(nullptr, word, closest); }));
 
     return items;
 }

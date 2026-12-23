@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminConnections.cpp
+// Version: 0.10.0 - a MongoDB connection through a relay keeps to its own sessions: the relay offers one database
 // Version: 0.9.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.8.0 - SearchName / RegisterSearch; RegisterDatabaseReads
 // Version: 0.7.0 - BrowseName, registered and closed with the others
@@ -411,7 +412,7 @@ UltraDbResult ConnectionStore::Register(const ConnectionSpec& spec) const {
 
 UltraDbResult ConnectionStore::RegisterDatabase(const ConnectionSpec& spec, const std::string& database,
                                                 std::string& name) const {
-    if (database.empty() || database == spec.database || !spec.IsMongo()) {
+    if (database.empty() || database == spec.database || !spec.IsMongo() || spec.IsRelay()) {
         name = RegisteredName(spec);
         return UltraDbResult::Ok();
     }
@@ -422,7 +423,7 @@ UltraDbResult ConnectionStore::RegisterDatabase(const ConnectionSpec& spec, cons
 
 UltraDbResult ConnectionStore::RegisterDatabaseReads(const ConnectionSpec& spec, const std::string& database,
                                                      std::string& name) const {
-    if (database.empty() || database == spec.database || !spec.IsMongo()) {
+    if (database.empty() || database == spec.database || !spec.IsMongo() || spec.IsRelay()) {
         name = BrowseName(spec);
         return UltraDbResult::Ok();
     }

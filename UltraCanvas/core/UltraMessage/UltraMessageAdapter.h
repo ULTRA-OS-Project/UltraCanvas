@@ -9,6 +9,7 @@
 // the other way round: it puts the `system.notification`s applications post
 // on screen through the platform's own notification service (Present):
 // freedesktop-presenter, windows-presenter, macos-presenter.
+// Version: 0.4.1 - PresentedContent::appIconFile: the application's own icon apart from the picture
 // Version: 0.4.0 - the presenters' shared half: content, responses, what is on screen
 // Version: 0.3.0 - Present: applications' notifications shown on screen
 // Version: 0.2.1 (Phase 2)
@@ -138,6 +139,7 @@ struct PresentedContent {
     std::string subtitle;
     std::string body;
     std::string iconFile;         // the absolute path the icon names (a path or file:// URI), else ""
+    std::string appIconFile;      // the same of the application's own icon (appIcon), else ""
     std::string urgency;          // "low" | "normal" | "critical"
     std::string launch;           // the application's own note for a click outside the bus, else ""
     // The posting process when the broker saw it on the connection itself

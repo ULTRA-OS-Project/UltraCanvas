@@ -4,7 +4,7 @@
 // compiled-in ones, the window's size - in the framework's one place for an
 // application's settings (UltraCanvasAppSettings: <settings folder>/UltraStore/
 // settings.json, UltraCanvasSettingsFolder.h names the folder per platform).
-// The window and the command line read the same file, so `ultrastore fetch`
+// The window and the command line read the same file, so `UltraStore fetch`
 // without arguments and the window's Refresh ask the same servers.
 //
 // The compiled-in servers and keys come from the build: every

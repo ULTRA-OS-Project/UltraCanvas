@@ -1,5 +1,11 @@
 // include/UltraCanvasTextInput.h
 // Advanced text input component with validation, formatting, and feedback systems
+// Version: 1.19.0 - GetTextPositionBounds
+// Version: 1.18.0 - SetCompletionHint: text the field proposes after the user's own, in the
+//                  placeholder colour (a formula's missing arguments); SetTextMarks: wavy marks
+//                  under parts of the text (misspelled words); GetTextPositionAt, onRightClick
+// Version: 1.17.0 - an edit menu (Cut, Copy, Paste, Select All) at a right-click or where a finger
+//                  rests (SetEditContextMenu); a finger on the selection keeps it until it lifts
 // Version: 1.16.0 - SetLeadingIcon: an icon inside the field before the text (a search
 //                  field's magnifier), in the placeholder colour
 // Version: 1.15.0 - IAccessibleText: a screen reader gets the text, caret, selection and
@@ -12,7 +18,7 @@
 //                  the clear button, as its description always said
 // Version: 1.11.0 - TextInputStyle::FromTheme, ApplyTheme
 // Version: 1.10.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-23
 // V1.10.0: An input method's composition (pre-edit text) is drawn in the field,
 //   underlined at the caret, instead of in the input method's own window
 //   (DrawsTextComposition, GetCompositionText). It is never part of the text.
@@ -65,6 +71,8 @@
 #include <algorithm>
 
 namespace UltraCanvas {
+
+class UltraCanvasMenu;
 
 // ===== TEXT INPUT TYPE DEFINITIONS =====
 enum class TextInputType {
@@ -336,6 +344,14 @@ struct TextInputState {
         : text(inputText), caretPosition(caret), selectionStart(selStart), selectionEnd(selEnd), timestamp(std::chrono::steady_clock::now()) {}
 };
 
+// A wavy mark under part of the field's text: a misspelled word. Byte offsets
+// into GetText().
+struct TextInputMark {
+    size_t startByte = 0;
+    size_t byteLength = 0;
+    Color color = Color(220, 38, 38, 255);
+};
+
 // ===== MAIN TEXT INPUT COMPONENT =====
 class UltraCanvasTextInput : public UltraCanvasUIElement {
 private:
@@ -404,9 +420,26 @@ private:
     bool isDragging;
     Point2Di dragStartPosition;   // kept for compatibility / debugging
     size_t dragAnchorPosition = 0; // character index the drag-selection is anchored to
+    // A finger's press that has not moved past the slop yet: its tremor
+    // selects nothing. Measured in the window, as the field itself can move
+    // under the finger (the keyboard its press raised).
+    bool fingerPress = false;
+    Point2Di fingerPressAt;
+    // ... and landed on the selection, which stays until the finger lifts
+    // there (a tap) or drags: resting opens the menu that copies it.
+    bool fingerOnSelection = false;
+
+    // ===== EDIT MENU =====
+    bool editContextMenu = true;
+    std::shared_ptr<UltraCanvasMenu> editMenu;   // outlives the press that opened it
     
     // ===== PLACEHOLDER =====
     bool showPlaceholderAlways = false;  // Show placeholder even when focused (if text is empty)
+
+    // ===== COMPLETION HINT AND MARKS =====
+    float scrolledForWidth = -1.0f;      // the width scrollOffset was worked out for
+    std::string completionHint;          // SetCompletionHint
+    std::vector<TextInputMark> textMarks; // SetTextMarks
 
     // ===== CLEAR BUTTON =====
     bool showClearButton = false;
@@ -547,6 +580,32 @@ public:
     void SetShowPlaceholderAlways(bool show) { showPlaceholderAlways = show; RequestRedraw(); }
     bool IsShowPlaceholderAlways() const { return showPlaceholderAlways; }
 
+    // ===== COMPLETION HINT =====
+    // What the field proposes after the user's own text - the arguments and the
+    // closing bracket a formula still lacks - painted right behind the text in
+    // the placeholder colour. Never part of GetText(), and the caret never
+    // enters it: typing goes on in front of it. Nothing in password mode.
+    // Set it again as the text changes; "" removes it.
+    void SetCompletionHint(const std::string& hint);
+    const std::string& GetCompletionHint() const { return completionHint; }
+
+    // ===== TEXT MARKS =====
+    // Wavy marks under parts of the text, for whoever checks it: the spelling
+    // of a cell being edited. The offsets are those of the text at the moment
+    // of the call; the caller sets them again when the text changes. Not
+    // painted in password mode.
+    void SetTextMarks(std::vector<TextInputMark> marks);
+    const std::vector<TextInputMark>& GetTextMarks() const { return textMarks; }
+
+    // The byte offset in GetText() nearest to a point of the field (element-
+    // local coordinates), as a click there would place the caret.
+    size_t GetTextPositionAt(const Point2Di& point) { return GetTextPositionFromPoint(point); }
+    // The other way round: the box of the character at a byte offset of
+    // GetText(), as it is drawn, in element-local coordinates - no width behind
+    // the last one. Outside the field when the text is scrolled away. Empty
+    // while the field is on no window.
+    Rect2Df GetTextPositionBounds(size_t bytePosition) const;
+
     // ===== CLEAR BUTTON =====
     // TextInputType::Search turns it on; a call here is the caller's own
     // choice, which a later change of type leaves alone.
@@ -613,6 +672,12 @@ public:
     // inputs flatten line breaks to spaces.
     void Paste();
 
+    // Whether a right-click, or a finger resting on the field, opens the menu
+    // with Cut, Copy, Paste and Select All (on by default; the platform's own
+    // where it has one, UltraCanvasEditMenu.h). Off, a right-click is a click.
+    void SetEditContextMenu(bool enabled) { editContextMenu = enabled; }
+    bool GetEditContextMenu() const { return editContextMenu; }
+
     void SetCaretPosition(size_t position);
     
     size_t GetCaretPosition() const { return caretPosition; }
@@ -652,6 +717,10 @@ public:
     std::function<void()> onFocusGained;
     std::function<void()> onFocusLost;
     std::function<void()> onCleared;
+    // A right press in the field, before the field acts on it: true when the
+    // caller took it (opened a menu at event.pointerWindow), and then neither
+    // the caret nor the selection moves. Unset, it is a press like any other.
+    std::function<bool(const UCEvent&)> onRightClick;
     // Fired whenever the password mask is toggled (by the eye button or code).
     std::function<void(bool)> onPasswordVisibilityChanged;
 
@@ -702,6 +771,8 @@ private:
     void RenderText(const Rect2Dd& area, const Color& color, IRenderContext* ctx);
     
     void RenderPlaceholder(const Rect2Dd& area, IRenderContext* ctx);
+    void RenderCompletionHint(const Rect2Dd& area, IRenderContext* ctx);
+    void RenderTextMarks(const Rect2Dd& area, IRenderContext* ctx);
     
     void RenderSelection(const Rect2Dd& area, IRenderContext* ctx);
     
@@ -741,6 +812,7 @@ private:
     size_t FromRenderOffset(size_t renderOffset) const;
     
     bool HandleMouseDown(const UCEvent& event);
+    bool HandleEditMenuPress(const UCEvent& event);
     bool HandleMouseMove(const UCEvent& event);
     bool HandleMouseUp(const UCEvent& event);
     bool HandleKeyDown(const UCEvent& event);

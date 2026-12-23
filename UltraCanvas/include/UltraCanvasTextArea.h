@@ -1,5 +1,13 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.27.0 - a misspelled word is corrected once it has been typed (SetAutoCorrectEnabled, with
+//                 UltraCanvasSpellChecker's SpellAutoCorrectOptions); F7 opens the suggestions at a
+//                 misspelled word (OpenSpellSuggestions), the context-menu key and Shift+F10 the
+//                 context menu at the caret (OpenContextMenuAtCaret); a correction leaves the caret
+//                 and the view where they were
+// Version: 3.26.0 - an edit menu (Cut, Copy, Paste, Select All) at a right-click or where a finger rests on
+//                 an editable area nobody else has a menu for (ShowEditContextMenu, SetEditContextMenu);
+//                 a finger on the selection keeps it until it lifts
 // Version: 3.25.0 - 2026-12-07 - one action is one undo step (typing over a selection, Replace, a spelling
 //                  correction were two or three); typing and deleting join into a step per word; each
 //                  step knows its kind and text: GetUndoSteps / GetRedoSteps, Undo(n) / Redo(n);
@@ -49,7 +57,7 @@
 // Version: 3.9.2 - SetCursorPosition(pos, true) extends the selection from its anchor
 //                 (the flag was ignored); GetCursorPosition() is const
 // Version: 3.9.1 - TextAreaStyle: scrollbarWidth, scrollbarCornerRadius, scrollbarThumbInset
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -1019,12 +1027,38 @@ namespace UltraCanvas {
         const SpellError* GetSpellErrorAtPosition(int x, int y);
 
         // Replaces the flagged word with `replacement` and re-queues a check.
+        // The caret keeps its place in the text, unless it is in the word: it
+        // then goes behind it.
         bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement);
 
         // Opens the suggestion menu if the event lands on a flagged word.
         // Returns false when it does not, so the caller can fall through to its
         // normal handling. Called from HandleMouseDown for right-clicks.
         bool ShowSpellSuggestionMenu(const UCEvent& event);
+
+        // Opens the context menu at a misspelled word with its first
+        // suggestion highlighted, so the arrow keys and Enter choose the
+        // correction: what the key set with
+        // UltraCanvasSpellChecker::SetSuggestionShortcut (F7) does. The word
+        // is the one the caret is in or behind, else the last one before the
+        // caret, else the first one after it; asked again with nothing changed
+        // in between, the one before that. It is scrolled into view, and the
+        // caret stays where it is. The menu is the one a right-click on the
+        // word opens, onContextMenu's included. False when no word is marked.
+        bool OpenSpellSuggestions();
+
+        // The context menu at the caret, which the context-menu key and
+        // Shift+F10 open: a right-click there, with the first entry
+        // highlighted. A misspelled word at the caret counts as clicked.
+        bool OpenContextMenuAtCaret();
+
+        // Whether a misspelled word typed here is corrected, once
+        // UltraCanvasSpellChecker::SetAutoCorrectOptions has switched that on
+        // (on by default). Off for an area that holds something other than
+        // prose. Each correction is an undo step, and a word whose correction
+        // was undone is not corrected again.
+        void SetAutoCorrectEnabled(bool enabled) { autoCorrectEnabled = enabled; }
+        bool IsAutoCorrectEnabled() const { return autoCorrectEnabled; }
 
         // Opens the read-only context menu - Copy (Ctrl+C, dimmed without a
         // selection) and Select All (Ctrl+A) - at the click. Called from
@@ -1040,6 +1074,14 @@ namespace UltraCanvas {
         // host's own handling, as before the menu existed.
         void SetReadOnlyContextMenu(bool enabled) { readOnlyContextMenu = enabled; }
         bool GetReadOnlyContextMenu() const { return readOnlyContextMenu; }
+
+        // The same for an editable area: Cut, Copy, Paste and Select All (the
+        // platform's own menu where it has one, UltraCanvasEditMenu.h), after
+        // the host (onContextMenu) and the spell checker. Paste is a Ctrl+V,
+        // which onBeforeKeyDown sees. False for a read-only area and in hex mode.
+        bool ShowEditContextMenu(const UCEvent& event);
+        void SetEditContextMenu(bool enabled) { editContextMenu = enabled; }   // on by default
+        bool GetEditContextMenu() const { return editContextMenu; }
 
         // Callbacks
         TextChangedCallback onTextChanged;
@@ -1314,6 +1356,21 @@ namespace UltraCanvas {
         // Asks the service to request a repaint when a result lands, so a check
         // finishing after the edit's frame still gets drawn.
         void RegisterSpellResultNotifier();
+        // Hands the word that typing up to `caretByte` has completed to the
+        // service, and makes the correction it comes back with.
+        void RequestAutoCorrection(size_t caretByte);
+        void ApplyAutoCorrection(const SpellAutoCorrection& correction);
+        // ReplaceTextRange with the caret and the view left where they are; a
+        // caret inside the range goes behind the replacement.
+        bool ReplaceKeepingCaret(size_t startByte, size_t byteLength, const std::string& replacement);
+        // The byte offset of the caret, npos when it is nowhere.
+        size_t CaretByteOffset() const;
+        // What a right-click at the lower left corner of `subject` - a word,
+        // the caret - opens, from a key. The menu does not cover it.
+        bool OpenContextMenuFor(const Rect2Di& subject);
+        // The word's box, scrolled into view. False when it has no place on
+        // screen.
+        bool ShowSpellError(const SpellError& error, Rect2Di& outWord);
         // Emits one rectangle per visual line covered by [sourceStartCp, sourceEndCp)
         // within a single line layout, splitting on soft-wrap boundaries.
         void AppendLineRangeBounds(LineLayoutBase* line, int sourceStartCp, int sourceEndCp,
@@ -1448,11 +1505,19 @@ namespace UltraCanvas {
         uint64_t spellPendingJobId = 0;
         uint64_t spellContextId = 0;
         SpellCheckOptions spellOptions;
+        bool autoCorrectEnabled = true;
+        // Where OpenSpellSuggestions opened the menu last and where the caret
+        // was, for the next press to go on from; npos once the text changed.
+        size_t lastSuggestionByte = std::string::npos;
+        size_t lastSuggestionCaret = std::string::npos;
         // Held so the popup outlives the click that opened it.
         std::shared_ptr<UltraCanvasMenu> spellSuggestionMenu;
         // The read-only Copy / Select All menu, held the same way.
         std::shared_ptr<UltraCanvasMenu> readOnlyMenu;
         bool readOnlyContextMenu = true;
+        // The editable area's menu, held the same way.
+        std::shared_ptr<UltraCanvasMenu> editMenu;
+        bool editContextMenu = true;
         // The destructor clears this so a queued repaint that outlives the
         // element becomes a no-op instead of a dangling call.
         std::shared_ptr<std::atomic<bool>> spellAlive =
@@ -1461,6 +1526,14 @@ namespace UltraCanvas {
         // Mouse text selection state
         bool isSelectingText = false;
         LineColumnIndex selectionAnchor = {-1, -1};
+        // A finger's press that has not moved past the slop yet: its tremor
+        // selects nothing. Measured in the window, as the area itself can move
+        // under the finger (the keyboard its press raised).
+        bool fingerPress = false;
+        Point2Di fingerPressAt;
+        // ... and landed on the selection, which stays until the finger lifts
+        // there (a tap) or drags: resting opens the menu that copies it.
+        bool fingerOnSelection = false;
 
         // Click counting for double/triple click detection
         int clickCount = 0;
@@ -1578,6 +1651,7 @@ namespace UltraCanvas {
             TextEditKind kind = TextEditKind::Edit;
             std::string editText;
             std::string editReplacement;
+            bool autoCorrected = false;   // the edit was the spell checker's, not the user's
         };
         std::vector<TextState> undoStack;
         std::vector<TextState> redoStack;

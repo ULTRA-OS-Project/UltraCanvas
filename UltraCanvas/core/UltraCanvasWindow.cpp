@@ -1,5 +1,9 @@
 // UltraCanvasWindowBase.cpp
 // Fixed implementation of cross-platform window management system
+// Version: 1.16.0 - Create() centres a Standard or Dialog window that has a parentWindow and no
+//                  position on that parent: unplaced, it opened at the platform's default (the
+//                  primary monitor on Windows, the main screen on macOS), not on the parent's
+//                  monitor; FindActiveWindow and CenterOnActiveWindow
 // Version: 1.15.1 - a popup's own window at a negative place on the screen (its window on a monitor
 //                  left of or above the primary one) is put there when made: Windows and macOS read a
 //                  negative configured position as none given, and the menu opened elsewhere
@@ -1807,6 +1811,15 @@ namespace UltraCanvas {
                 _created = true;
                 // Seed full-window dirty rect so the first frame paints.
                 AddDirtyRectangle(Rect2Di(0, 0, config_.width, config_.height));
+                // A window that belongs to another and was given no place
+                // opens over it, on its monitor. Unplaced, Windows and macOS
+                // put it at their default on the primary monitor, wherever
+                // the parent is; X11 window managers vary.
+                if (config_.parentWindow && config_.parentWindow != this &&
+                    config_.x < 0 && config_.y < 0 &&
+                    (config_.type == WindowType::Standard || config_.type == WindowType::Dialog)) {
+                    CenterOnParent(config_.parentWindow);
+                }
             } else {
                 debugOutput << "UltraCanvasWindowBase::Create CreateRenderContext failed" << std::endl;
             }
@@ -2051,6 +2064,26 @@ namespace UltraCanvas {
             y = std::max(sy, std::min(y, sy + sh - wh));
         }
         SetWindowPosition(x, y);
+    }
+
+    UltraCanvasWindowBase* UltraCanvasWindowBase::FindActiveWindow(const UltraCanvasWindowBase* exclude) {
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!app) return nullptr;
+        UltraCanvasWindowBase* focused = app->GetFocusedWindow();
+        if (focused && focused != exclude) return focused;
+        for (auto& win : app->GetWindows()) {
+            if (win && win.get() != exclude && win->IsWindowVisible() &&
+                win->GetConfig().type != WindowType::Dialog &&
+                win->GetConfig().type != WindowType::Tooltip &&
+                win->GetConfig().type != WindowType::Popup) {
+                return win.get();
+            }
+        }
+        return nullptr;
+    }
+
+    void UltraCanvasWindowBase::CenterOnActiveWindow() {
+        if (UltraCanvasWindowBase* active = FindActiveWindow(this)) CenterOnParent(active);
     }
 
     void UltraCanvasWindowBase::CenterOnScreenOfWindow(UltraCanvasWindowBase* referenceWindow) {

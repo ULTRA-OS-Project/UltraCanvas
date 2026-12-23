@@ -390,7 +390,9 @@ it on. The press it began ends with a release far outside, so the button under
 the finger does not click. A slider along its axis, a scrollbar and the
 drawing and panning canvases keep the drag as their own (`ClaimsTouchDrag`).
 The `MouseUp` sent when a second finger lands carries `touchPointCount`, so a
-pinch that starts mid-scroll ends it without a fling. Desktop mode's touchpad
+pinch that starts mid-scroll ends it without a fling, and one that starts on a
+button does not click it: the core ends that press far outside too. What a
+finger drags (`ClaimsTouchDrag`) is let go where the first finger was. Desktop mode's touchpad
 is a mouse, not a finger, and never scrolls this way.
 
 ## Text input (soft keyboard and IME)
@@ -406,6 +408,16 @@ lands on it and may hand it to another field when the finger lifts (a form's
 **Next**). Hidden in between and asked for again a moment later, the keyboard
 went and stayed gone; now the tap's release decides, so the keyboard stays up
 for the field the button focused, and goes when it focused none.
+
+A tap on the field that already has the caret asks for the keyboard again
+while it is down (`ShowKeyboardForTapOnCaret`), as an Android text box does.
+Put away with the back button, the keyboard otherwise stayed away for as long
+as that field kept the caret: the caret's owner did not change, so
+`onTextEditingChanged` never fired. The check runs at the next loop turn, once
+the framework has handled the tap; a tap counts when the finger lifts within
+the double-tap distance of where it landed, on the caret's owner or on a part
+of it (`UltraCanvasCaret::GetOwner()`). A tap anywhere else leaves the
+keyboard down.
 
 **With `UltraCanvasActivity`** the keyboard is raised against an invisible,
 focusable input view that supplies a real `InputConnection`. That binding is

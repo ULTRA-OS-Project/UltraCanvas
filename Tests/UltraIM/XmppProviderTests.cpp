@@ -25,11 +25,12 @@
 // machine reached through it (a CONNECT tunnel, STARTTLS inside it).
 // Skips without python3, unless ULTRAIM_TEST_XMPP_REQUIRED is set; the TLS
 // part needs openssl as well.
+// Version: 0.3.2 - reactions (XEP-0444) from another client of Bob's: counted on both sides, taken back
 // Version: 0.3.1 - XMPP over TCP through the system's web proxy
 // Version: 0.3.0 - the XMPP ping over TCP: answered, and unanswered (a silent server)
 // Version: 0.2.0 - the TCP binding: splitter, endpoints, SRV order, STARTTLS / direct TLS end to end
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "XmppProvider.h"
@@ -726,6 +727,31 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
         return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == "c-1" && e.message.isEdited &&
                e.message.text == "hello bob!";
     }));
+    // Reactions (XEP-0444), sent by Bob's phone: all of his on the message,
+    // to Alice and as a carbon to Bob here; an empty set takes them back.
+    {
+        const std::string thumbs = "\xF0\x9F\x91\x8D", tada = "\xF0\x9F\x8E\x89";
+        Post(url, "/_test/react", "{\"user\": \"bob\", \"to\": \"" + aliceJid + "\", \"id\": \"c-1\", "
+                                  "\"reactions\": [\"" + thumbs + "\", \"" + tada + "\", \"" + thumbs + "\"]}");
+        const std::vector<std::pair<std::string, int>> both = {{thumbs, 1}, {tada, 1}};
+        for (auto* side : {alice.get(), bob.get()}) {
+            CHECK(side->events.WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == "c-1" &&
+                       e.message.reactions == both && e.message.text == "hello bob!";
+            }));
+        }
+        Post(url, "/_test/react", "{\"user\": \"bob\", \"to\": \"" + aliceJid + "\", \"id\": \"c-1\", "
+                                  "\"reactions\": [\"" + tada + "\"]}");
+        const std::vector<std::pair<std::string, int>> one = {{tada, 1}};
+        CHECK(alice->events.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == "c-1" && e.message.reactions == one;
+        }));
+        Post(url, "/_test/react", "{\"user\": \"bob\", \"to\": \"" + aliceJid + "\", \"id\": \"c-1\", "
+                                  "\"reactions\": []}");
+        CHECK(alice->events.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == "c-1" && e.message.reactions.empty();
+        }));
+    }
     CHECK(b.EditMessage(aliceJid, "c-1", "not mine").code == UltraIMResultCode::PermissionDenied);
     CHECK(b.EditMessage(aliceJid, "no-such-id", "x").code == UltraIMResultCode::NotFound);
     CHECK(b.SendText(aliceJid, "a reply", Client("b-2", "c-1")));

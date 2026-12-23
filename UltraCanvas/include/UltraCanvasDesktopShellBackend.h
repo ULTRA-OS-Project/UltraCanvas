@@ -3,6 +3,7 @@
 // backend. Applications include UltraCanvasDesktopShell.h instead; this
 // header exists so OS/<Platform>/UltraCanvas*DesktopShell.cpp and the shared
 // core agree on one set of entry points.
+// Version: 1.15.0 - ULTRACANVAS_LAUNCHER_COUNTS_NATIVE (UltraCanvasLauncherCounts on Linux/BSD)
 // Version: 1.14.0 - macOS: GetScreenSize, ListScreens and GetPointerPosition native
 //                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
 // Version: 1.14.0 - SystemDesktopSwitchUnavailableReason(how)
@@ -36,6 +37,13 @@
 #if (defined(__linux__) && !defined(__ANDROID__)) || defined(__FreeBSD__) || \
     defined(__OpenBSD__) || defined(__NetBSD__) || defined(_WIN32)
     #define ULTRACANVAS_DESKTOPSHELL_NATIVE 1
+#endif
+// The numbers programs put on their icons (UltraCanvasLauncherCounts):
+// heard on the session bus in OS/Linux/UltraCanvasLinuxLauncherEntry.cpp,
+// the fallback in core/UltraCanvasDesktopShell.cpp elsewhere.
+#if (defined(__linux__) && !defined(__ANDROID__)) || defined(__FreeBSD__) || \
+    defined(__OpenBSD__) || defined(__NetBSD__)
+    #define ULTRACANVAS_LAUNCHER_COUNTS_NATIVE 1
 #endif
 // macOS has no window-list backend, but its applications are listed and
 // started natively (OS/MacOS/UltraCanvasMacOSApplications.mm):

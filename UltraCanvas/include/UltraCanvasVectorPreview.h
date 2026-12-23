@@ -23,12 +23,14 @@
 // detail pane, and the caller picks the size. RenderVectorPreviewPixmap()
 // below is the drawing half, shared by every caller that wants an image.
 //
+// Version: 1.4.0 - pages: ImportPages, PagedSaveExtensions and SavePages, and
+//                 ImportVectorPages / ExportVectorPages for a drawing with pages
 // Version: 1.3.0 - ImportExtensions: formats opened for editing but never
 //                 previewed as drawings (PDF, which has viewers of its own)
 // Version: 1.2.0 - LoadFromMemory: a drawing from bytes, for an SVG that arrived
 //                 without a file (UCImage::LoadFromMemory)
 // Version: 1.1.0
-// Last Modified: 2026-10-14
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -97,6 +99,17 @@ struct VectorPreviewProvider {
     std::function<bool(const VectorStorage::VectorDocument& document,
                        const std::string& path, const NoteFn& note)> Save;
 
+    // ----- Optional: pages, for a drawing program that keeps them -----
+    // Every page of `path`, in order, each a document on its own page format
+    // (XAR's spreads, PDF's pages). Absent: Import() as the only page.
+    std::function<std::vector<std::shared_ptr<VectorStorage::VectorDocument>>(
+            const std::string& path, const NoteFn& note)> ImportPages;
+    // The extensions SavePages() writes every page to, lowercase, undotted.
+    std::function<std::vector<std::string>()> PagedSaveExtensions;
+    // Writes `pages` in order, each a page, in the format the path names.
+    std::function<bool(const std::vector<const VectorStorage::VectorDocument*>& pages,
+                       const std::string& path, const NoteFn& note)> SavePages;
+
     bool Valid() const { return Extensions && Load; }
 };
 
@@ -152,6 +165,22 @@ std::vector<std::string> SavableVectorExtensions();
 bool ExportVectorDocument(const VectorStorage::VectorDocument& document,
                           const std::string& path,
                           const VectorPreviewProvider::NoteFn& note);
+
+// Every page of `path` (ImportPages, else Import as the one page); empty when
+// nothing reads it.
+std::vector<std::shared_ptr<VectorStorage::VectorDocument>> ImportVectorPages(
+        const std::string& path, const VectorPreviewProvider::NoteFn& note);
+
+// Every extension ExportVectorPages() keeps pages in, sorted, lowercase,
+// undotted: a subset of SavableVectorExtensions().
+std::vector<std::string> PagedVectorSaveExtensions();
+
+// Writes every page in a format with pages (PagedVectorSaveExtensions); a
+// single page in any format ExportVectorDocument() writes. False for more
+// than one page in a format without pages, or when the write fails.
+bool ExportVectorPages(const std::vector<const VectorStorage::VectorDocument*>& pages,
+                       const std::string& path,
+                       const VectorPreviewProvider::NoteFn& note);
 
 // Draws a document into a pixmap of `w` x `h` logical pixels (`scale` is the
 // display scale, so the pixmap comes back `w * scale` wide). The drawing is

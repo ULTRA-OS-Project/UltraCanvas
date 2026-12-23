@@ -30,6 +30,10 @@ Quick pointers:
   the base, rerun `extract_ui_strings.py` (it rebuilds the conflicted file),
   `git add` it (`scripts/merge_main.py` does all of that, and the translated
   catalogues with it)
+- A window that is not an application's first opens over the window it
+  comes from, on that window's monitor: a parent (`config.parentWindow` /
+  `SetTransientParent`) and `CenterOnParent`, or `CenterOnActiveWindow()` -
+  never the platform's default place - see *Core conventions* in `AGENTS.md`
 - File paths are UTF-8 in every application: convert with `PathToUtf8` /
   `PathFromUtf8` (`UltraCanvasPathUtf8.h`), never `p.string()` or
   `fs::path(str)` — see *Core conventions* in `AGENTS.md`
@@ -69,12 +73,14 @@ Quick pointers:
 - A pull request whose change is platform-specific (a platform layer,
   packaging, a bundled library, or code that behaves differently on Windows /
   macOS / ARM - file names, paths, `#ifdef _WIN32`) gets the `ci:distro`
-  label (and `ci:intel` when it touches macOS), or Linux arm64, Windows ARM
+  label (and `ci:macos-intel` when it touches macOS; one row alone is its own
+  label, `ci:linux-arm64`, `ci:windows-arm64`, ...), or Linux arm64, Windows ARM
   (and macOS Intel) are not built; a left-out row still
   reads green in seconds, so count only the rows that built - see rule 8 of
   *Branch and pull-request rules* in `AGENTS.md`; an Android change also gets
   `ci:emulator` (x86_64 and the emulator jobs, which a pull request
-  otherwise skips)
+  otherwise skips), and an iOS change `ci:ios` (the iOS build, which a
+  pull request otherwise skips)
 - Apps listed in `.github/ci-apps.json` (UltraFIBU, UltraClaude, and the
   `admin` group) are outside the standard build: a pull request that changes
   one gets the label `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`,

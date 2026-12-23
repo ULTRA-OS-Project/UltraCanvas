@@ -21,6 +21,7 @@
   "5 s clip": "5 秒片段",
   "A download is still running — quit anyway?": "一个下载仍在进行。仍要退出吗？",
   "A download is still waiting — quit anyway?": "一个下载仍在等待。仍要退出吗？",
+  "A drawing program's own document - a Xara, CorelDRAW, Illustrator or CAD drawing, a layered image - is worked on rather than looked at: with \"Start the registered program\" chosen it opens in the program registered for it, and in UltraViewer only when there is none.": "绘图程序自己的文档（Xara、CorelDRAW、Illustrator 或 CAD 图纸、分层图像）是用来编辑的，而不只是查看：选择“启动已注册的程序”时，它会在为其注册的程序中打开，只有在没有注册程序时才在 UltraViewer 中打开。",
   "a file": "文件",
   "A file cannot replace a folder. ": "文件不能替换文件夹。 ",
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "仅在别处打开的文件（在此类系统上不会阻止任何操作）改为标记 O，不显示挂锁。",

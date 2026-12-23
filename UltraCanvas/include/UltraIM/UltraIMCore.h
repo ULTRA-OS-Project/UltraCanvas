@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.17 - UltraIM_SetLastSeenShared: whether others see when the owner was last online
+// Version: 0.1.16 - UltraIM_SetReaction, UltraIM_FetchReactionChoices: reacting to a message
 // Version: 0.1.15 - UltraIM_HasProvider: whether a provider is registered, asking it nothing
 // Version: 0.1.14 - providers on demand: UltraIM_ListProviderModules, _LoadProvider, _GetUsedProviders,
 //                   _LoadUsedProviders
@@ -19,7 +21,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -232,6 +234,17 @@ UltraIMDeleteChoices UltraIM_GetDeleteChoices(const std::string& providerId, con
                                               const std::string& messageId);
 UltraIMResult UltraIM_EditMessage(const std::string& providerId, const std::string& conversationId,
                                   const std::string& messageId, const std::string& newText);
+// Reacting to a message (the Reactions capability): this account's emoji
+// given, or taken back (chosen false). The network's rules hold - where one
+// person has one reaction, a new one takes the place of the last - and a
+// MessageUpdate event brings the message's reactions as they are then.
+// UltraIM_FetchReactionChoices: what can be given to this message; an
+// answer without any means the chat allows none.
+void          UltraIM_SetReaction(const std::string& providerId, const std::string& conversationId,
+                                  const std::string& messageId, const std::string& emoji, bool chosen,
+                                  UltraIMResultCallback onResult = nullptr);
+void          UltraIM_FetchReactionChoices(const std::string& providerId, const std::string& conversationId,
+                                           const std::string& messageId, UltraIMReactionsCallback onResult);
 UltraIMResult UltraIM_MarkRead(const std::string& providerId, const std::string& conversationId,
                                const std::string& upToMessageId = std::string());
 UltraIMResult UltraIM_SetTyping(const std::string& providerId, const std::string& conversationId,
@@ -317,6 +330,14 @@ void UltraIM_StartRecovery(const std::string& providerId, const std::string& ser
                            UltraIMRecoveryChallengeCallback onResult);
 void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecoveryAnswer& answer,
                             UltraIMResultCallback onResult);
+
+// ---- When the owner was last online ----------------------------------------------
+// Whether the account's service tells others when the owner was last online
+// (their UltraIMContact::lastSeenMs of the owner). Ok only once the service
+// has said that it does as asked: turned off, it forgets the time it kept
+// and keeps none. CapabilityMissing where the service has no such switch
+// (UltraIMAccountProfile::lastSeenSupported). Being online is not hidden.
+void UltraIM_SetLastSeenShared(const std::string& providerId, bool shared, UltraIMResultCallback onResult);
 
 // ---- Preview pictures -----------------------------------------------------------
 // The application's way of making a preview picture (UltraIMPreviewMaker):

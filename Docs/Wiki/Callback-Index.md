@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 880 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 896 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -49,6 +49,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `displayNameProvider` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<std::string(const FilerEntry&)> displayNameProvider` |
 | `eventCallback` | [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md) | `std::function<bool(const UCEvent&)> eventCallback` |
 | `extrasMenuProvider` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<std::vector<MenuItemData>()> extrasMenuProvider` |
+| `fastScrollLabel` | [`UltraCanvasAlbum`](Elements/UltraCanvasAlbum.md) | `std::function<std::string(size_t)> fastScrollLabel` |
 | `folderIconIsLineArt` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<bool(const std::string& iconPath)> folderIconIsLineArt` |
 | `folderIconProvider` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<std::string(const FilerEntry&)> folderIconProvider` |
 | `formatListMenuProvider` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<std::vector<MenuItemData>(FilerPreviewTarget)> formatListMenuProvider` |
@@ -133,6 +134,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `onCellPressed` | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | `std::function<bool(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellPressed` |
 | `onCellReleased` | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | `std::function<void(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellReleased` |
 | `onChange` | [`UltraCanvasSlideEdit`](Elements/UltraCanvasSlideEdit.md) | `std::function<void()> onChange` |
+| `onChanged` | [`UltraCanvasTableFormatBox`](Elements/UltraCanvasTableFormatBox.md) | `std::function<void()> onChanged` |
 | `onChangeRequested` | [`UltraCanvasVideoTimeline`](Elements/UltraCanvasVideoTimeline.md) | `std::function<bool(const TimelineChange&)> onChangeRequested` |
 | `onChapterChanged` | [`UltraCanvasEBookViewer`](Elements/UltraCanvasEBookViewer.md) | `std::function<void(int chapterIndex, const std::string& title)> onChapterChanged` |
 | `onChartDoubleClick` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int)> onChartDoubleClick` |
@@ -161,6 +163,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `onClose` | [`UltraCanvasLocalisationEditor`](Elements/UltraCanvasLocalisationEditor.md) | `std::function<void()> onClose` |
 | `onClose` | [`UltraCanvasNotificationToast`](Elements/UltraCanvasNotificationToast.md) | `std::function<void()> onClose` |
 | `onCloseClicked` | [`UltraCanvasGroupBox`](Elements/UltraCanvasGroupBox.md) | `std::function<void()> onCloseClicked` |
+| `onClosed` | [`UltraCanvasTableFormatBox`](Elements/UltraCanvasTableFormatBox.md) | `std::function<void()> onClosed` |
 | `onClosing` | [`UltraCanvasModalDialog`](Elements/UltraCanvasModalDialog.md) | `std::function<bool(DialogResult)> onClosing` |
 | `onCollapseChanged` | [`UltraCanvasMindMap`](Elements/UltraCanvasMindMap.md) | `std::function<void(const std::string&, bool)> onCollapseChanged` |
 | `onCollapsedChanged` | [`UltraCanvasGroupBox`](Elements/UltraCanvasGroupBox.md) | `std::function<void(bool)> onCollapsedChanged` |
@@ -296,6 +299,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `onFrameChanged` | [`UltraCanvasProfilePictureCropper`](Elements/UltraCanvasProfilePictureCropper.md) | `std::function<void(const ProfilePictureFrame&)> onFrameChanged` |
 | `onFrameRendered` | [`UltraCanvasWindowBase`](Elements/UltraCanvasWindowBase.md) | `std::function<void(const WindowFrameTiming&)> onFrameRendered` |
 | `onFullScreenChanged` | [`UltraCanvasMediaViewer`](Elements/UltraCanvasMediaViewer.md) | `std::function<void(bool on)> onFullScreenChanged` |
+| `onFullScreenRequested` | [`UltraCanvasVideoPlayerElement`](Elements/UltraCanvasVideoPlayerElement.md) | `std::function<void(bool on)> onFullScreenRequested` |
 | `onGaugeValueChange` | [`UltraCanvasGaugeDiagramElement`](Elements/UltraCanvasGaugeDiagramElement.md) | `std::function<void(double)> onGaugeValueChange` |
 | `onGlyphActivated` | [`UltraCanvasFontViewer`](Elements/UltraCanvasFontViewer.md) | `std::function<void(size_t entry)> onGlyphActivated` |
 | `onGlyphSelected` | [`UltraCanvasFontViewer`](Elements/UltraCanvasFontViewer.md) | `std::function<void(size_t entry)> onGlyphSelected` |
@@ -356,6 +360,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `onItemSelect` | [`UltraCanvasSWOTDiagram`](Elements/UltraCanvasSWOTDiagram.md) | `std::function<void(SWOTQuadrant, size_t, const SWOTItem&)> onItemSelect` |
 | `onItemSelect` | [`UltraCanvasTimelineDiagram`](Elements/UltraCanvasTimelineDiagram.md) | `std::function<void(size_t, const TimelineItem&)> onItemSelect` |
 | `onItemSelected` | [`UltraCanvasMenu`](Elements/UltraCanvasMenu.md) | `std::function<void(int)> onItemSelected` |
+| `onItemsPerRowPinched` | [`UltraCanvasAlbum`](Elements/UltraCanvasAlbum.md) | `std::function<void(int)> onItemsPerRowPinched` |
 | `onItemsReordered` | [`UltraCanvasAlbum`](Elements/UltraCanvasAlbum.md) | `std::function<void(size_t, size_t)> onItemsReordered` |
 | `onKeyDown` | [`UltraCanvasDropdown`](Elements/UltraCanvasDropdown.md) | `std::function<bool(const UCEvent&)> onKeyDown` |
 | `onKeyDown` | [`UltraCanvasListView`](Elements/UltraCanvasListView.md) | `std::function<bool(const UCEvent&)> onKeyDown` |
@@ -546,6 +551,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `onRelease` | [`UltraCanvasSlider`](Elements/UltraCanvasSlider.md) | `std::function<void(const UCEvent&)> onRelease` |
 | `onReset` | [`UltraCanvasCommandConfigWidget`](Elements/UltraCanvasCommandConfigWidget.md) | `std::function<void()> onReset` |
 | `onResult` | [`UltraCanvasModalDialog`](Elements/UltraCanvasModalDialog.md) | `std::function<void(DialogResult)> onResult` |
+| `onRightClick` | [`UltraCanvasTextInput`](Elements/UltraCanvasTextInput.md) | `std::function<bool(const UCEvent&)> onRightClick` |
 | `onRingClick` | [`UltraCanvasCircularProgressChart`](Elements/UltraCanvasCircularProgressChart.md) | `std::function<void(size_t)> onRingClick` |
 | `onRingHover` | [`UltraCanvasCircularProgressChart`](Elements/UltraCanvasCircularProgressChart.md) | `std::function<void(size_t)> onRingHover` |
 | `onRoomClick` | [`UltraCanvasAdjacencyDiagram`](Elements/UltraCanvasAdjacencyDiagram.md) | `std::function<void(int, const AdjacencyRoom&)> onRoomClick` |
@@ -583,6 +589,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `onSelectedChanged` | [`UltraCanvasChip`](Elements/UltraCanvasChip.md) | `std::function<void(bool)> onSelectedChanged` |
 | `onSelectedIndicesChanged` | [`UltraCanvasChipGroup`](Elements/UltraCanvasChipGroup.md) | `std::function<void(const std::vector<int>&)> onSelectedIndicesChanged` |
 | `onSelectedItemsChanged` | [`UltraCanvasDropdown`](Elements/UltraCanvasDropdown.md) | `std::function<void(const std::vector<DropdownItem>&)> onSelectedItemsChanged` |
+| `onSelectingChanged` | [`UltraCanvasAlbum`](Elements/UltraCanvasAlbum.md) | `std::function<void(bool)> onSelectingChanged` |
 | `onSelectionChange` | [`UltraCanvasCompositorDiagram`](Elements/UltraCanvasCompositorDiagram.md) | `std::function<void(const std::vector<std::string>&, const std::vector<std::string>&)> onSelectionChange` |
 | `onSelectionChange` | [`UltraCanvasERDiagram`](Elements/UltraCanvasERDiagram.md) | `std::function<void(const std::vector<std::string>&, const std::vector<std::string>&)> onSelectionChange` |
 | `onSelectionChange` | [`UltraCanvasFishboneDiagram`](Elements/UltraCanvasFishboneDiagram.md) | `std::function<void()> onSelectionChange` |
@@ -644,7 +651,10 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `onSlidersExpandedChanged` | [`UltraCanvasColorPicker`](Elements/UltraCanvasColorPicker.md) | `std::function<void(bool expanded)> onSlidersExpandedChanged` |
 | `onSocketRightClick` | [`UltraCanvasCompositorDiagram`](Elements/UltraCanvasCompositorDiagram.md) | `std::function<void(const std::string& nodeId, const std::string& socketId, bool isOutput, double worldX, double worldY)> onSocketRightClick` |
 | `onSortChanged` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(FilerSortField, bool)> onSortChanged` |
+| `onSpellCheckChange` | [`UltraCanvasRichTextEdit`](Elements/UltraCanvasRichTextEdit.md) | `std::function<void(bool)> onSpellCheckChange` |
+| `onSpellCheckChange` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(bool)> onSpellCheckChange` |
 | `onSpellLanguageSuggested` | [`UltraCanvasRichTextEdit`](Elements/UltraCanvasRichTextEdit.md) | `std::function<void(const std::string& )> onSpellLanguageSuggested` |
+| `onSpellLanguageSuggested` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(const std::string&)> onSpellLanguageSuggested` |
 | `onSpellLanguageSuggested` | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | `std::function<void(const std::string& )> onSpellLanguageSuggested` |
 | `onSplitterDragEnd` | [`UltraCanvasSplitPane`](Elements/UltraCanvasSplitPane.md) | `std::function<void(size_t splitterIndex)> onSplitterDragEnd` |
 | `onSplitterDragStart` | [`UltraCanvasSplitPane`](Elements/UltraCanvasSplitPane.md) | `std::function<void(size_t splitterIndex)> onSplitterDragStart` |
@@ -652,6 +662,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `onStageClick` | [`UltraCanvasFunnelChart`](Elements/UltraCanvasFunnelChart.md) | `std::function<void(size_t stageIndex)> onStageClick` |
 | `onStageHover` | [`UltraCanvasFunnelChart`](Elements/UltraCanvasFunnelChart.md) | `std::function<void(size_t stageIndex)> onStageHover` |
 | `onStartChanged` | [`UltraCanvasDateRangePicker`](Elements/UltraCanvasDateRangePicker.md) | `std::function<void(const UCDate&)> onStartChanged` |
+| `onStateChanged` | [`UltraCanvasExportPreview`](Elements/UltraCanvasExportPreview.md) | `std::function<void()> onStateChanged` |
 | `onStateChanged` | [`UltraCanvasLabeledToggleBase`](Elements/UltraCanvasLabeledToggleBase.md) | `std::function<void(CheckedState oldState, CheckedState newState)> onStateChanged` |
 | `onStatus` | [`UltraCanvasLocalisationEditor`](Elements/UltraCanvasLocalisationEditor.md) | `std::function<void(const std::string& status)> onStatus` |
 | `onStatusChange` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(const std::string&)> onStatusChange` |
@@ -678,6 +689,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `onTagAdded` | [`UltraCanvasTagInput`](Elements/UltraCanvasTagInput.md) | `std::function<void(const std::string&)> onTagAdded` |
 | `onTagRemoved` | [`UltraCanvasTagInput`](Elements/UltraCanvasTagInput.md) | `std::function<void(const std::string&)> onTagRemoved` |
 | `onTagsChanged` | [`UltraCanvasTagInput`](Elements/UltraCanvasTagInput.md) | `std::function<void(const std::vector<std::string>&)> onTagsChanged` |
+| `onTap` | [`UltraCanvasMediaSurface`](Elements/UltraCanvasMediaSurface.md) | `std::function<void()> onTap` |
 | `onTaskClick` | [`UltraCanvasGanttChartElement`](Elements/UltraCanvasGanttChartElement.md) | `std::function<void(int taskId)> onTaskClick` |
 | `onTaskDoubleClick` | [`UltraCanvasGanttChartElement`](Elements/UltraCanvasGanttChartElement.md) | `std::function<void(int taskId)> onTaskDoubleClick` |
 | `onTaskToggled` | [`UltraCanvasGanttChartElement`](Elements/UltraCanvasGanttChartElement.md) | `std::function<void(int taskId, bool expanded)> onTaskToggled` |
@@ -685,6 +697,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `onTextChanged` | [`UltraCanvasTextArea`](Elements/UltraCanvasTextArea.md) | `TextChangedCallback onTextChanged` |
 | `onTextChanged` | [`UltraCanvasTextInput`](Elements/UltraCanvasTextInput.md) | `std::function<void(const std::string&)> onTextChanged` |
 | `onTextExported` | [`UltraCanvasPDFView`](Elements/UltraCanvasPDFView.md) | `std::function<void(const std::string& path, bool ok)> onTextExported` |
+| `onThumbnailNeeded` | [`UltraCanvasAlbum`](Elements/UltraCanvasAlbum.md) | `std::function<void(size_t)> onThumbnailNeeded` |
 | `onTimeChanged` | [`UltraCanvasTimeClockView`](Elements/UltraCanvasTimeClockView.md) | `std::function<void(const UCTime&)> onTimeChanged` |
 | `onTimeChanged` | [`UltraCanvasTimePicker`](Elements/UltraCanvasTimePicker.md) | `std::function<void(const UCTime&)> onTimeChanged` |
 | `onTitleChanged` | [`UltraCanvasWebView`](Elements/UltraCanvasWebView.md) | `std::function<void(const std::string& title)> onTitleChanged` |
@@ -739,6 +752,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `onViewportChange` | [`UltraCanvasRequirementDiagram`](Elements/UltraCanvasRequirementDiagram.md) | `std::function<void(double zoom, double panX, double panY)> onViewportChange` |
 | `onViewportChanged` | [`UltraCanvasMindMap`](Elements/UltraCanvasMindMap.md) | `std::function<void(double, double, double)> onViewportChanged` |
 | `onViewTypeChanged` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(FilerViewType)> onViewTypeChanged` |
+| `onVisibleAreaChanged` | [`UltraCanvasExportPreview`](Elements/UltraCanvasExportPreview.md) | `std::function<void(const Rect2Dd&)> onVisibleAreaChanged` |
 | `onVisibleMonthChanged` | [`UltraCanvasCalendarView`](Elements/UltraCanvasCalendarView.md) | `std::function<void(int, int)> onVisibleMonthChanged` |
 | `onWeightsChanged` | [`UltraCanvasSplitPane`](Elements/UltraCanvasSplitPane.md) | `std::function<void(const std::vector<double>&)> onWeightsChanged` |
 | `onWheelStyleChanged` | [`UltraCanvasColorPicker`](Elements/UltraCanvasColorPicker.md) | `std::function<void(ColorPickerWheelStyle)> onWheelStyleChanged` |
@@ -783,6 +797,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `SelectFolderDialog` | [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | `static void SelectFolderDialog(const FileDialogOptions& opts, std::function<void(DialogResult, const std::string&)> onResult)` |
 | `SetAngleLabelFormatter` | [`UltraCanvasEnginePolarChart`](Elements/UltraCanvasEnginePolarChart.md) | `void SetAngleLabelFormatter(std::function<std::string(double)> formatter)` |
 | `SetAngleLabelFormatter` | [`UltraCanvasPolarChart`](Elements/UltraCanvasPolarChart.md) | `void SetAngleLabelFormatter(std::function<std::string(double)> formatter)` |
+| `SetBackAction` | [`UltraCanvasMediaViewer`](Elements/UltraCanvasMediaViewer.md) | `void SetBackAction(std::function<void()> action)` |
 | `SetCatalogueFilter` | [`UltraCanvasCommandConfigWidget`](Elements/UltraCanvasCommandConfigWidget.md) | `void SetCatalogueFilter(const std::string& toolbarName, std::function<bool(const MenuCommand&)> accepts)` |
 | `SetChildAddedCallback` | [`UltraCanvasContainer`](Elements/UltraCanvasContainer.md) | `void SetChildAddedCallback(std::function<void(UltraCanvasUIElement *)> callback)` |
 | `SetChildRemovedCallback` | [`UltraCanvasContainer`](Elements/UltraCanvasContainer.md) | `void SetChildRemovedCallback(std::function<void(UltraCanvasUIElement *)> callback)` |
@@ -804,6 +819,7 @@ Every callback of every element - 880 in all - A-Z by name. A callback is a publ
 | `SetFunction` | [`UltraCanvasContourSurface3DElement`](Elements/UltraCanvasContourSurface3DElement.md) | `void SetFunction(const std::function<double(double, double)>& fn, int cols, int rows, double xMin, double xMax, double yMin, double yMax)` |
 | `SetFunction` | [`UltraCanvasContourSurfaceGLElement`](Elements/UltraCanvasContourSurfaceGLElement.md) | `void SetFunction(const std::function<double(double, double)>& fn, int cols, int rows, double xMin, double xMax, double yMin, double yMax)` |
 | `SetInfoFormatter` | [`UltraCanvasPagination`](Elements/UltraCanvasPagination.md) | `void SetInfoFormatter(std::function<std::string(int, int, int, int)> fn)` |
+| `SetItemSections` | [`UltraCanvasAlbum`](Elements/UltraCanvasAlbum.md) | `void SetItemSections(const std::function<AlbumSection(const AlbumItem&)>& sectionOf)` |
 | `SetLinkClickCallback` | [`UltraCanvasMarkdownDisplay`](Elements/UltraCanvasMarkdownDisplay.md) | `void SetLinkClickCallback(std::function<void(const std::string&)> callback)` |
 | `SetOnActivate` | [`SmartHomeSceneCard`](Elements/SmartHomeSceneCard.md) | `void SetOnActivate(std::function<void()> callback)` |
 | `SetOnCancel` | [`SmartHomeAutomationEditor`](Elements/SmartHomeAutomationEditor.md) | `void SetOnCancel(std::function<void()> callback)` |

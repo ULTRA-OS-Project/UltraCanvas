@@ -1,5 +1,7 @@
 // Apps/UltraNotifications/ui/UltraNotificationsWindow.cpp
 // UltraNotifications' main window. See the header.
+// Version: 0.1.5 - its desktop notice is a total of other programs' counts (DesktopNoticeKind::TotalOfOthers):
+//                  the bell shows it, no taskbar button
 // Version: 0.1.4 - a Theme button in the footer: System, Light or Dark for UltraNotifications alone
 // Version: 0.1.3 - Open falls back to the centre's OpenDefault (the application in front); the
 //                  centre names its Delete button itself
@@ -37,6 +39,9 @@ namespace UltraNotifications {
 namespace {
 // The desktop notice the bell reads (UltraCanvasDesktopShell::PublishNotice).
 const char* const kNoticeName = "UltraNotifications";
+// Its count totals the other programs' notifications, which they show on
+// their own taskbar buttons: the bell shows it, no button does.
+constexpr DesktopNoticeKind kNoticeKind = DesktopNoticeKind::TotalOfOthers;
 const char* const kAppId = "org.ultraos.ultranotifications";
 } // namespace
 
@@ -172,9 +177,10 @@ void UltraNotificationsWindow::UnreadChanged(int unread) {
     if (unread > 0) {
         UltraCanvasDesktopShell::PublishNotice(kNoticeName, unread,
                                                unread == 1 ? Tr("1 unread notification")
-                                                           : TrF("{0} unread notifications", unread));
+                                                           : TrF("{0} unread notifications", unread),
+                                               kNoticeKind);
     } else {
-        UltraCanvasDesktopShell::PublishNotice(kNoticeName, 0, Tr("No unread notifications"));
+        UltraCanvasDesktopShell::PublishNotice(kNoticeName, 0, Tr("No unread notifications"), kNoticeKind);
     }
 }
 

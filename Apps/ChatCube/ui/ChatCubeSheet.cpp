@@ -1,8 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeSheet.cpp
 // A menu as a phone shows one: the sheet over the window's bottom edge
 // (ChatCubeSheet.h).
+// Version: 0.1.1 - an icon with a colour of its own (what deletes: red) keeps it
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ChatCubeSheet.h"
 #include "ChatCubeControls.h"
@@ -51,7 +52,7 @@ std::shared_ptr<UltraCanvasButton> SheetRow(const std::string& id, const std::st
     if (!icon.empty()) {
         b->SetIcon(icon);
         b->SetIconSize(20, 20);
-        b->SetUseIconAsMask(true);
+        b->SetUseIconAsMask(!IconKeepsColour(icon));
         b->SetIconSpacing(14);
     }
     b->SetPadding(0, 14, 0, 14);
@@ -68,7 +69,7 @@ std::shared_ptr<UltraCanvasButton> SheetTile(const std::string& id, const std::s
     if (!icon.empty()) {
         b->SetIcon(icon);
         b->SetIconSize(26, 26);
-        b->SetUseIconAsMask(true);
+        b->SetUseIconAsMask(!IconKeepsColour(icon));
         b->SetIconSpacing(6);
         b->SetIconPosition(ButtonIconPosition::Top);
     }

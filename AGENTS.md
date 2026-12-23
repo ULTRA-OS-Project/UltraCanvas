@@ -316,6 +316,40 @@ before adding cross-module code.
   the name stay. `PublicHeadersUnusedParamTest` (Tests/CMakeLists.txt)
   includes the framework's public headers with `-Werror=unused-parameter`,
   so a new one fails the build there.
+- **Windows open over the window they come from.** Every window except an
+  application's first opens on the monitor of the window it was opened
+  from - never where the platform puts a window with no position, which is
+  the primary monitor on Windows (`CW_USEDEFAULT`) and the main screen on
+  macOS, wherever the person is working. A parent alone does not place a
+  window on those platforms; a position does. After `Create()` (or
+  `CreateWindow(config)`) and before `Show()`:
+  - a dialog, tool window or panel that belongs to a window: give it that
+    window as its parent - `config.parentWindow` before `Create()`, or
+    `SetTransientParent(owner)` after it - and call
+    `CenterOnParent(owner)`. `Create()` centres a `Standard` or `Dialog`
+    window made with a `parentWindow` and no `config.x` / `config.y` on its
+    parent by itself; a parent set later with `SetTransientParent` places
+    nothing, so `CenterOnParent` follows it;
+  - an independent window opened from another (a second document window,
+    a compose window, a viewer, a log, the main window a start window hands
+    over to): `CenterOnParent(origin)` with no parent, or
+    `CenterOnActiveWindow()` where the code does not hold the origin - it
+    centres over the focused window, else the first visible one, and leaves
+    the application's first window alone;
+  - a window with a place of its own (a popup at its anchor, a panel at a
+    screen edge, a chooser on the pointer's monitor): `config.x` /
+    `config.y` or `SetWindowPosition`, worked out from that monitor
+    (`GetScreenBounds` of the window it belongs to,
+    `UltraCanvasDesktopShell::ListScreens`), never from the primary's.
+
+  `CenterOnScreen()` centres on the screen the window is on - for a new
+  window, wherever the platform put it - so it is no substitute;
+  `CenterOnScreenOfWindow(origin)` is. Messages and modal dialogs through
+  `UltraCanvasDialogManager` / `UltraCanvasModalDialog::ShowModal` take the
+  parent they are given, else `FindActiveWindow()`, and place themselves:
+  pass the parent where it is at hand. A real case: the MediaViewer's
+  Curves window was made with neither, and opened on the primary monitor
+  while the viewer was on the second.
 - **Third-party code** is vendored under `UltraCanvas/third_party/` and
   `3rdparty/` — do not modify it, and record licenses in
   `THIRD_PARTY_LICENSES.md`.
@@ -471,9 +505,28 @@ not a plain push to main), with
 the `ci:distro` label, and on a dispatch with the `windows_arm` input; outside
 a release build it builds and tests but skips its half-hour installer, the
 MSIX and UltraCanvasStart. The sixth, macOS Intel, is not built on main
-either, only when asked for: a pull request labelled `ci:intel`, or a Build dispatch
-with its `intel` input (a release dispatch with it set is the only release
-that carries x86_64 macOS archives). It is built on the Apple silicon
+either, only when asked for: a pull request labelled `ci:macos-intel`, or a Build dispatch
+with its `intel` input (a release dispatch with it set builds every row
+with the x86_64 macOS archives). One platform alone is a Build
+dispatch with its one-row input: `macos-arm64`, `macos-intel`,
+`linux-x86_64`, `linux-arm64`, `windows-x86_64`, `windows-arm64` - the rows
+ticked and nothing else (the other inputs' rows do not apply), e.g. an
+x86_64 macOS disk image of a branch or of main, uploaded as the run's
+`UltraCanvas-MacOS-<version>-x86_64-unsigned` artifact. Such a run is named
+"Build - <rows>", has a concurrency group of its own and is left out of a
+commit's "Build result" like the scheduled warm-up; Windows arm64 builds
+and tests there but does not package outside a release. With `release`
+set as well (on main, `sha` the version's commit once main has moved on)
+it is a release of those rows alone - "Build - macos-intel (release)":
+signed and notarized, and their SDK and UltraCanvasStart archives are
+added to that version's GitHub release and website folder beside the
+others (the full release build's notes win over the ones it writes when
+it makes the release first; the website's `SHA256SUMS` keeps every
+platform's line, and its `LATEST` is left to the full build). That is
+how a release made without the Intel row gets its x86_64 macOS archives
+afterwards. Android and iOS are their own workflows
+(android-build.yml, ios-build.yml): Run workflow on either builds that
+platform alone. It is built on the Apple silicon
 runner, not on GitHub's Intel one (which ends in 2027, has no Homebrew
 bottles any more, and took up to three hours a run): the row is told its
 architecture (`UC_MACOS_ARCH`, CMake's `CMAKE_APPLE_SILICON_PROCESSOR`),
@@ -481,7 +534,7 @@ Rosetta runs its tests, and a step reads the architecture back from what
 was built. It is still a second whole macOS build on the scarce macOS
 runners, so it stays opt-in. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
 that row alone to keep its ccache and vcpkg libraries warm - a pull request
-restores only main's caches, and without it every `ci:intel` run started
+restores only main's caches, and without it every `ci:macos-intel` run started
 cold, about three and a half hours; build-result.yml leaves those runs out
 of a commit's "Build result". The `ci:distro` label asks for Linux arm64 and Windows ARM on a pull
 request (the distribution build); adding either label starts a run with its
@@ -489,12 +542,18 @@ rows. Ask
 for `ci:distro` when a change touches what only those rows would catch - a
 platform layer, the packaging, a bundled library, or code that behaves
 differently by platform (rule 8 of *Branch and pull-request rules*) - with
-`ci:intel` as well where it touches macOS, and add `ci:distro` when the
-user asks for a "distro build" with a pull request. A left-out row reports
+`ci:macos-intel` as well where it touches macOS, and add `ci:distro` when the
+user asks for a "distro build" with a pull request. One row alone is its
+own label, named as the dispatch's one-row inputs: `ci:macos-arm64`,
+`ci:macos-intel`, `ci:linux-x86_64`, `ci:linux-arm64`, `ci:windows-x86_64`,
+`ci:windows-arm64` - each ADDS its row to the pull request's build (Linux
+arm64 without Windows ARM, say, or macOS arm64 on a catalogue-only pull
+request) and never takes a standard row away; the x86_64 Linux and Windows
+ones name rows a pull request always builds. A left-out row reports
 under its own name, so a required check never waits on it - and it reports
 **success** after a few seconds, with a notice that it was not built: a
 green row is not a build unless it ran for minutes.
-A label the Build does not read - `ci:wasm`, `ci:emulator`, or one that
+A label the Build does not read - `ci:wasm`, `ci:emulator`, `ci:ios`, or one that
 does not start with `ci:` - starts a Build run too (GitHub cannot filter by
 label), but that run skips every job, cancels nothing (a concurrency group
 of its own) and never sets "Build result"; the pull request's build goes on.
@@ -537,10 +596,11 @@ that cannot have caused it is that, not the change.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; the x86_64 build, ChatCube's two and the three emulator jobs run
 on main (a push, the weekly run, a dispatch).
-The iOS build (`ios-build.yml`) runs on main only, not on pull requests: a
-pull request that changes the iOS backend, its sysroot or the demo's
-branches for it starts it by hand against its branch (Actions tab -> *Run
-workflow*) and says in the pull request that it did.
+The iOS build (`ios-build.yml`) runs on main and on a pull request labelled
+`ci:ios` - on each push; adding the label starts a run. It takes two macOS
+runners, the scarcest, so it is not on every pull request: label one that
+changes the iOS backend, its sysroot or the demo's branches for it. (By
+hand: Actions tab -> *Run workflow*, against any branch.)
 The WebAssembly build (`wasm-build.yml`) runs on main and on a pull request
 labelled `ci:wasm` - every variant, on each push; adding the label starts a
 run. Label a pull request `ci:wasm` when it changes the browser build: the
@@ -824,8 +884,8 @@ entry.
 The **first line of a changelog is the single source of truth** for a version,
 and **every application keeps its own changelog and versions itself**. The
 framework changelog covers the framework — `UltraCanvas/`, the modules, the
-build system, CI — plus DemoApp, which is the framework's showcase and is named
-`UCDemo-<ULTRACANVAS_VERSION>` by the packaging scripts.
+build system, CI — plus DemoApp, which is the framework's showcase and ships in
+the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 
 | Changelog | Drives |
 |---|---|
@@ -855,6 +915,7 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 | `Docs/FontFinder/CHANGELOG.md` | FontFinder — openly licensed fonts, tried and installed from the ULTRA OS font mirror |
 | `Docs/UltraCharMap/CHANGELOG.md` | UltraCharMap — the character map: every character of any font, inserted into a text or copied |
 | `Docs/UltraToDo/CHANGELOG.md` | UltraToDo — the task list, with reminders and alarms |
+| `Docs/UltraAlbum/CHANGELOG.md` | UltraAlbum — the phone's photos and videos, by day, month and year |
 | `Docs/UOSSettings/CHANGELOG.md` | UOS-Settings — the ULTRA OS settings |
 | `Docs/UOSLocalisation/CHANGELOG.md` | UOS-Localisation — the ULTRA OS translation editor |
 | `Docs/UltraOffice/CHANGELOG.md` | UltraOffice — documents, spreadsheets and presentations |
@@ -1494,10 +1555,11 @@ For assistants:
    on Apple silicon (not macOS when it changes only locale catalogues and
    changelog fragments); Linux arm64 is built only on `main` or with the
    `ci:distro` label, Windows ARM only on a release dispatch or with
-   `ci:distro`, and macOS Intel only with the `ci:intel`
+   `ci:distro`, and macOS Intel only with the `ci:macos-intel`
    label (or a dispatch with `intel` set) - not on `main` either (*Building
-   and testing*). Add `ci:distro` when you open the PR (or right after -
-   adding it starts a run with those rows), and `ci:intel` as well when the
+   and testing*). Each row also has a label of its own that adds it alone
+   (`ci:linux-arm64`, `ci:windows-arm64`, `ci:macos-arm64`, ...). Add `ci:distro` when you open the PR (or right after -
+   adding it starts a run with those rows), and `ci:macos-intel` as well when the
    change touches macOS, whenever the change:
 
    - touches a platform layer (`UltraCanvas/OS/<Platform>/`), the

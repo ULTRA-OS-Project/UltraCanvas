@@ -1,3 +1,59 @@
+#### 2026-12-23 *0.8.38*
+- **Export shows what the file will look like.** The settings of a picture type
+  have a preview: a square part of the drawing, enlarged, as the file will show
+  it; left of it a small picture of the page with a frame that chooses the part,
+  and a *Zoom* list from 1 to 5 times; and about how large the file will be. It
+  follows the settings and the size chosen.
+- **The line width has a list of widths, and follows what is typed.** The
+  *Line width* field in the option bar was a number with two small step
+  arrows. Its arrow now opens a list - 0, 0.25, 0.5, 0.75, 1, 2, 4, 8, 16, 24
+  and 36 pt - and any other width is typed into the field. The drawing changes
+  with every key, not only on Return; Esc goes back to the width before, and
+  one typed number is one undo step. The arrow keys and the wheel still step
+  the width.
+  - **With the drawing tools the width changes the selected object too**, as
+    the line's style, arrowheads and brush did already: a rectangle just drawn
+    takes a new width without a change to the Selector.
+  - **0 is no line.** The object keeps the line's colour, dashes and
+    arrowheads for when it has a width again. An open line drawn at 0 becomes
+    a hairline, so that it can be seen.
+  - Stepping a selected line's width with the Selector no longer stops after
+    one step: the field was rebuilt under the key that was held.
+
+#### 2026-12-17 *0.8.37*
+- **The browser build fills the browser window.** ArtCreator's page opened
+  a 1280 x 840 window in the corner of the page. Its window is now
+  maximized to the browser window, and it follows when that is resized or
+  zoomed.
+
+#### 2026-12-17 *0.8.36*
+- **A click that selects no longer marks the drawing changed.** The Selector
+  begins an edit on every press and gives it up when nothing moved; the
+  window took that for a change, so clicking an object put the unsaved dot on
+  the tab and Close asked to save an untouched drawing. A cancelled edit now
+  leaves the drawing as it was; a drag, a nudge and every real edit still
+  mark it.
+- **Pages, with a page manager.** A drawing can have several pages, each with
+  its own size, layers and undo history. The page manager, the *Pages*
+  card at the foot of the right-hand panel, shows every page small, two to a
+  row, with its number and name, the one being
+  edited marked: a click shows a page, a double click names it, and *New
+  page*, *Duplicate*, *Delete* and *Help...* sit above the list. The new
+  *Page* menu moves pages up and down and steps between them (Page Up /
+  Page Down go to the previous / next page); *View > Page Manager* hides or
+  shows the card (kept as `view.pages`). The status bar shows *Page 3 of
+  12* after the zoom.
+- **A multi-page XAR, PDF, DOCX, ODT or DOC opens with all its pages**, and
+  Save keeps every page in XAR and PDF. Saving a drawing of several pages to a
+  format with one page saves the page shown as a copy, and the status bar
+  says so; Save of a drawing opened from a word-processing document offers
+  XAR.
+- **Text cut into lines keeps its line breaks and line spacing in XAR.**
+- **The right-hand cards fold.** A click on the title of Colour, Gradient,
+  Layers, Pages or Icon folds the card to its title bar or opens it, and the
+  cards under it move up; which are folded is kept between starts
+  (`panels.folded`).
+
 #### 2026-12-16 *0.8.35*
 - **The Wave tool's forms "Triangle" and "Square" have their own
   translations.** They shared the catalogue entries of the arrowhead shapes

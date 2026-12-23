@@ -21,6 +21,7 @@
   "5 s clip": "คลิป 5 วินาที",
   "A download is still running — quit anyway?": "การดาวน์โหลดหนึ่งรายการยังทำงานอยู่ — ออกต่อไปหรือไม่",
   "A download is still waiting — quit anyway?": "การดาวน์โหลดหนึ่งรายการยังรออยู่ — ออกต่อไปหรือไม่",
+  "A drawing program's own document - a Xara, CorelDRAW, Illustrator or CAD drawing, a layered image - is worked on rather than looked at: with \"Start the registered program\" chosen it opens in the program registered for it, and in UltraViewer only when there is none.": "เอกสารของโปรแกรมวาดภาพเอง - ภาพวาด Xara, CorelDRAW, Illustrator หรือ CAD, รูปภาพแบบหลายเลเยอร์ - มีไว้สำหรับทำงาน ไม่ใช่แค่ดู: เมื่อเลือก “เริ่มโปรแกรมที่ลงทะเบียนไว้” ไฟล์จะเปิดในโปรแกรมที่ลงทะเบียนไว้สำหรับไฟล์นั้น และจะเปิดใน UltraViewer เฉพาะเมื่อไม่มีโปรแกรมดังกล่าว",
   "a file": "ไฟล์หนึ่ง",
   "A file cannot replace a folder. ": "ไฟล์ไม่สามารถแทนที่โฟลเดอร์ได้ ",
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "ไฟล์ที่เพียงแค่เปิดอยู่ที่อื่น - ซึ่งบนระบบประเภทนี้ไม่ได้ปิดกั้นสิ่งใด - จะถูกทำเครื่องหมาย O แทน และไม่มีรูปกุญแจ",

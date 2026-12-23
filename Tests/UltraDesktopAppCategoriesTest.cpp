@@ -14,6 +14,8 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.7.0 - the info bar's Chat item; a program's number on its taskbar button
+//                  (UltraDesktopProgramNumbers: names, notices by their kind, both sources)
 // Version: 1.6.0 - the organiser's tools ordered by use: toolOrder, toolUses, NoteToolUsed, OrderTools
 // Version: 1.5.1 - the Apps window's default display is the cards
 // Version: 1.5.0 - dimming and suspending on idle: the three times and IdleWatch
@@ -28,6 +30,7 @@
 #include "UltraDesktopAppCategories.h"
 #include "UltraDesktopBatteryWatch.h"
 #include "UltraDesktopIdleWatch.h"
+#include "UltraDesktopProgramNumbers.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopTraffic.h"
 
@@ -834,6 +837,22 @@ void TestBatteryAndRamDisc() {
               doubled.hiddenInfoItems == std::vector<std::string>({"mail", "future-thing"}),
           "a repeated id is read once; an id this desktop does not know is kept");
 
+    // ChatCube's unread messages: an item of its own, after Email.
+    const std::vector<InfoItem>& items = DesktopSettings::InfoItems();
+    const auto chat = std::find_if(items.begin(), items.end(),
+                                   [](const InfoItem& item) { return std::string(item.id) == "chat"; });
+    Check(chat != items.end() && chat != items.begin() && std::string(std::prev(chat)->id) == "mail",
+          "the Chat item is listed, right after Email");
+    Check(chat != items.end() && InfoItemTitle("chat") == "Chat" &&
+              InfoItemLabel(*chat) == "Chat - the unread messages from ChatCube",
+          "the Chat item has its title and its label for UOS-Settings");
+    DesktopSettings noChat;
+    noChat.SetShowsInfoItem("chat", false);
+    DesktopSettings noChatAgain;
+    Check(noChatAgain.FromJson(noChat.ToJson(), &error) && !noChatAgain.ShowsInfoItem("chat") &&
+              noChatAgain.ShowsInfoItem("mail"),
+          "the Chat item switched off survives a save");
+
     std::cout << "\nThe tray icons with a place on the info bar\n";
     DesktopSettings tray;
     Check(tray.trayOnBar.empty() && !tray.TrayIconOnBar("ChatCube"),
@@ -995,6 +1014,62 @@ void TestIdleWatch() {
     }
 }
 
+void TestProgramNumbers() {
+    std::cout << "\nA program's number on its taskbar button\n";
+    Check(BareProgramName("/usr/share/applications/ChatCube.desktop", true) == "chatcube" &&
+              BareProgramName("ChatCube.exe", false) == "chatcube" && BareProgramName("ChatCube", false) == "chatcube" &&
+              BareProgramName("", true).empty(),
+          "a name is compared bare: no folder, .desktop or .exe, lower case");
+
+    DesktopWindowInfo window;
+    window.appClass = "ChatCube";
+    window.appName = "chatcube";
+    UCDesktopEntry entry;
+    entry.entryFile = "/usr/share/applications/org.ultraos.ChatCube.desktop";
+    entry.startupWMClass = "ChatCube";
+    entry.program = "/usr/bin/chatcube";
+    Check(ProgramNames(&window, nullptr) == std::vector<std::string>({"chatcube"}),
+          "a window's class and instance, once each");
+    Check(ProgramNames(nullptr, &entry) == std::vector<std::string>({"chatcube", "org.ultraos.chatcube"}),
+          "an entry's StartupWMClass=, file and program, once each");
+    Check(ProgramNames(nullptr, nullptr).empty(), "nothing to go by, no names");
+
+    // The desktop notices: the programs' own counts, not the bell's.
+    DesktopNotice chatNotice{"ChatCube", 4, "", 1700000000};
+    DesktopNotice mailNotice{"UltraMail", 12, "12 unread", 1700000000};
+    DesktopNotice bell{"UltraNotifications", 9, "9 unread notifications", 1700000000,
+                       DesktopNoticeKind::TotalOfOthers};
+    DesktopNotice otherTotal{"SomeHub", 5, "", 1700000000, DesktopNoticeKind::TotalOfOthers};
+    DesktopNotice zero{"UltraClipboard", 0, "", 1700000000};
+    DesktopNotice never{"Other", 3, "", 0};
+    const std::map<std::string, int> notices =
+            ProgramNotices({chatNotice, mailNotice, bell, otherTotal, zero, never});
+    Check(notices == std::map<std::string, int>({{"chatcube", 4}, {"ultramail", 12}}),
+          "ChatCube's and UltraMail's notices are their numbers; a total of others', a 0 and an unpublished one are not");
+    Check(!NoticeIsProgramNumber(bell) && !NoticeIsProgramNumber(otherTotal) && NoticeIsProgramNumber(chatNotice),
+          "a notice that totals other programs' counts says so itself - any publisher, no list of names");
+
+    const std::vector<std::string> chatNames = ProgramNames(&window, &entry);
+    Check(ProgramNumber(chatNames, {}, 0, notices) == 4, "a running ChatCube's number from its notice");
+    Check(ProgramNumber(chatNames, {{"ChatCube.desktop", 6}}, 0, notices) == 6,
+          "the larger of the two sources: its icon's 6 over the notice's 4");
+    Check(ProgramNumber(chatNames, {}, 7, notices) == 7, "the window's own number (CountFor) counts");
+    Check(ProgramNumber(ProgramNames(nullptr, &entry), {{"org.ultraos.ChatCube.desktop", 2}}, 0, {}) == 2,
+          "a pin's number by its entry's file name");
+    DesktopWindowInfo windowsWindow;
+    windowsWindow.appClass = "UltraMail.exe";
+    Check(ProgramNumber(ProgramNames(&windowsWindow, nullptr), {}, 0, notices) == 12,
+          "on Windows a window's program, with .exe, finds UltraMail's notice");
+    DesktopWindowInfo bellWindow;
+    bellWindow.appClass = "UltraNotifications";
+    Check(ProgramNumber(ProgramNames(&bellWindow, nullptr), {}, 0, notices) == 0,
+          "UltraNotifications' own button shows no number");
+    DesktopWindowInfo other;
+    other.appClass = "Firefox";
+    Check(ProgramNumber(ProgramNames(&other, nullptr), {{"ChatCube.desktop", 6}}, 0, notices) == 0,
+          "another program's numbers are not this one's");
+}
+
 int main() {
     std::cout << "UltraDesktopAppCategoriesTest\n";
     TestFreedesktopCategories();
@@ -1015,6 +1090,7 @@ int main() {
     TestBatteryAndRamDisc();
     TestBatteryWarnings();
     TestIdleWatch();
+    TestProgramNumbers();
     std::cout << (g_failures == 0 ? "All passed\n" : std::to_string(g_failures) + " failed\n");
     return g_failures == 0 ? 0 : 1;
 }

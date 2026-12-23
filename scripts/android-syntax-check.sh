@@ -126,6 +126,12 @@ check "$repo/UltraCanvas/libspecific/Audio/AudioBackendMiniaudio.cpp" -DULTRACAN
 check "$repo/UltraCanvas/libspecific/Video/VideoBackendAndroid.cpp" -DULTRACANVAS_ENABLE_VIDEO=1
 check "$repo/UltraCanvas/libspecific/Video/VideoBackendAndroidCapture.cpp" -DULTRACANVAS_ENABLE_VIDEO=1
 
+# UltraAlbum, a phone's application: its Android arms are the ones that ship.
+check "$repo/UltraCanvas/core/UltraCanvasPhotoLibrary.cpp"
+for f in "$repo"/Apps/UltraAlbum/*.cpp "$repo"/Apps/UltraAlbum/*/*.cpp; do
+    check "$f" -I "$repo/Apps/UltraAlbum" '-DULTRAALBUM_VERSION="0.0.0"'
+done
+
 # The Android UltraNet build reuses these Linux sources verbatim (their
 # #ifdef __linux__ guards are satisfied by bionic) - keep them compiling
 # under __ANDROID__ too.

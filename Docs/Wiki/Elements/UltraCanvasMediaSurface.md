@@ -36,6 +36,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 |---|---|---|
 | `onNavigate` | `std::function<void(int)> onNavigate` | Called when the user navigates by click / arrow (delta -1 == previous, +1 == next) and when the view geometry changes (to refresh the info bar). |
 | `onViewChanged` | `std::function<void()> onViewChanged` | _View changed_ |
+| `onTap` | `std::function<void()> onTap` | A finger's tap on the picture; a double tap (which fits it again) reports a second one. |
 | `onFilesDropped` | `std::function<void(const std::vector<std::string>&)> onFilesDropped` | Called when files are dropped onto the surface (so the host viewer can load them). Lets the drop work whether the event lands on the surface or bubbles up to the viewer. |
 | `onDecodeFailed` | `std::function<void()> onDecodeFailed` | Called once per shown image when drawing finds its pixels do not decode (the header read, so it was shown; the reason is in the image's errorMessage). Runs after the frame, not inside Render, so the handler may relabel and re-lay out freely. |
 
@@ -55,6 +56,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetZoomPercent` | `void SetZoomPercent(double percent)` | 100 == native pixels |
 | `SetRotationQuarters` | `void SetRotationQuarters(int q)` |  |
 | `SetCanvasColor` | `void SetCanvasColor(const Color& c)` |  |
+| `SetSlide` | `void SetSlide(double offset, std::shared_ptr<UCImage> neighbour = nullptr, std::shared_ptr<UCPixmap> neighbourPixmap = nullptr)` | The picture drawn `offset` points aside, and in the space it leaves its neighbour, fitted to the surface: the next one for a negative offset, the previous one for a positive. Null while the neighbour is not ready. 0 puts the picture back; showing another one does too. |
 | `SetFitEnlarges` | `void SetFitEnlarges(bool enlarges)` | Whether fit-to-window enlarges a picture smaller than the surface (the default: the picture fills the pane) or shows it at its own size, centred, and only shrinks what does not fit. A hover preview turns it off, so an icon stays an icon instead of a blur the size of the pane; the wheel still zooms in from there. |
 | `SetTransparentBackground` | `void SetTransparentBackground(TransparentImageBackground mode)` | Drawn under the image (matching its displayed rectangle) so transparent pixels read against a defined background instead of the canvas colour. |
 | `SetTransparentColor` | `void SetTransparentColor(const Color& c)` | The preset colour used by TransparentImageBackground::SolidColor. |
@@ -72,7 +74,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetRotationQuarters` | `int GetRotationQuarters() const` |  |
 | `HasGeometryEdits` | `bool HasGeometryEdits() const` | Turned or mirrored: what is shown is no longer the file as it is. |
 | `GetSavePicture` | `FileSavePicture GetSavePicture() const` | What Save writes, as the Save dialog is told it (FileDialogOptions:: SetImageSize / SetDrawingSize): the picture turned as shown - a quarter turn swaps its sides - and whether it is a drawing, an SVG, which has no pixels of its own and is drawn sharp at any size. No size without an image. |
-| `GetProcessedPixels` | `bool GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height, std::string& error, int maxEdge = 0) const` | The same picture in memory - what Print puts on paper: 8-bit RGBA, not premultiplied, top-down, width * 4 bytes per row; shrunk to `maxEdge` pixels on its long side when that is given and it is larger. False, with `error`, without an image (or without libvips). |
+| `GetProcessedPixels` | `bool GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height, std::string& error, int maxEdge = 0, const FileSaveImageSize& size = FileSaveImageSize()) const` | The same picture in memory - what Print puts on paper: 8-bit RGBA, not premultiplied, top-down, width * 4 bytes per row; shrunk to `maxEdge` pixels on its long side when that is given and it is larger. False, with `error`, without an image (or without libvips). `size`: a drawing is drawn again for that size, as … |
+| `GetSlideOffset` | `double GetSlideOffset() const` |  |
 | `GetFitEnlarges` | `bool GetFitEnlarges() const` |  |
 | `GetTransparentBackground` | `TransparentImageBackground GetTransparentBackground() const` |  |
 | `GetTransparentColor` | `const Color& GetTransparentColor() const` |  |
@@ -92,9 +95,18 @@ Everything that configures the element: appearance, behaviour and content.
 | `ResetTransforms` | `void ResetTransforms()` | rotation + mirror only |
 | `SaveProcessed` | `bool SaveProcessed(const std::string& path, const FileSaveImageSize& size, std::string& error)` | Bake the current adjustments + geometry into a file (PixelFX), with the format's save settings once the user has stored any, at `size` (IsOriginal: as GetSavePicture says). A drawing is drawn again at that size rather than its picture stretched. Returns false and fills `error` on failure. |
 | `SaveProcessed` | `bool SaveProcessed(const std::string& path, std::string& error)` |  |
+| `FittedPixels` | `static Point2Di FittedPixels(int imageWidth, int imageHeight, const Size2Df& bounds, bool enlarges)` | The size a picture is drawn at when fitted, as DrawImage asks for it. Any thread: `bounds` is the surface's size. |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
+
+## Public fields
+
+Fields set directly (often the element's style or state struct).
+
+| Member | Signature | Notes |
+|---|---|---|
+| `kSlideGap` | `static constexpr double kSlideGap = 16.0` | between the two pictures |
 
 ## Option types in this header
 

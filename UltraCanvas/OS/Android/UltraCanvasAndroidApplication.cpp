@@ -1,5 +1,7 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
+// Version: 1.7.1 - a tap on the field that has the caret asks for the soft keyboard again: one put
+//                 away with the back button stayed away (ShowKeyboardForTapOnCaret)
 // Version: 1.7.0 - OpenURLAndroid: an address opened by UltraCanvasActivity.openUrl (ACTION_VIEW)
 // Version: 1.6.1 - a pending keyboard hide waits while a finger is down: a tap on Next that focused the
 //                 next field closed the keyboard all the same
@@ -13,7 +15,7 @@
 // Version: 1.1.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
 // Version: 1.0.1 - InitializeNative marks the application initialized, so Run() runs
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -395,6 +397,7 @@ namespace UltraCanvas {
     void UltraCanvasAndroidApplication::OnTextEditingChanged(bool active) {
         if (active) {
             pendingImeHide = false;
+            keyboardAskedSinceTap = true;
             ShowSoftKeyboard();
         } else {
             // Deferred to the next CollectAndProcessNativeEvents turn: focus
@@ -405,10 +408,38 @@ namespace UltraCanvas {
         }
     }
 
+    void UltraCanvasAndroidApplication::ShowKeyboardForTapOnCaret() {
+        // Editing that started with this tap has asked already; a keyboard
+        // that is up (its height reported) needs nothing.
+        if (keyboardAskedSinceTap || keyboardHeightPx > 0) return;
+        UltraCanvasCaret& caret = UltraCanvasCaret::GetInstance();
+        UltraCanvasUIElement* owner = caret.GetOwner();
+        // The caret forgets a window that closes, so a window it is on is
+        // still open.
+        if (!owner || !tapWindow || !caret.IsOnWindow(tapWindow)) return;
+        // On the field itself (or on a part of it): a tap anywhere else - a
+        // message, a button that keeps the focus where it was - leaves the
+        // keyboard down.
+        UltraCanvasUIElement* hit = tapWindow->FindElementAtPoint(tapPoint, true);
+        for (UltraCanvasUIElement* e = hit; e; e = e->GetParentContainer()) {
+            if (e == owner) {
+                ShowSoftKeyboard();
+                return;
+            }
+        }
+    }
+
     // ===== EVENT PUMP =====
 
     void UltraCanvasAndroidApplication::CollectAndProcessNativeEvents() {
         if (!androidApp) return;
+
+        // A tap released last turn, now handled: on the field that has the
+        // caret, with the keyboard down, it asks for the keyboard again.
+        if (tapToCheck) {
+            tapToCheck = false;
+            ShowKeyboardForTapOnCaret();
+        }
 
         // Text editing stopped last turn and nothing re-claimed the caret
         // since: retire the soft keyboard now - unless a finger is still
@@ -798,6 +829,10 @@ namespace UltraCanvas {
 
         switch (maskedAction) {
             case AMOTION_EVENT_ACTION_DOWN: {
+                tapStartX = physX;
+                tapStartY = physY;
+                tapToCheck = false;
+                keyboardAskedSinceTap = false;
                 // Double-tap synthesis, same rules as the Linux backend.
                 const int64_t timeNs = AMotionEvent_getEventTime(motionEvent);
                 const int64_t deltaMs = (timeNs - lastTapTimeNs) / 1'000'000;
@@ -830,6 +865,17 @@ namespace UltraCanvas {
                 break;
             }
             case AMOTION_EVENT_ACTION_UP:
+                // A tap (a finger that lifted where it landed) is checked
+                // for the keyboard at the next turn.
+                if (std::abs(physX - tapStartX) <= doubleClickDistance &&
+                    std::abs(physY - tapStartY) <= doubleClickDistance) {
+                    tapToCheck = true;
+                    tapWindow = win;
+                    tapPoint = Point2Df(static_cast<float>(event.pointerWindow.x),
+                                        static_cast<float>(event.pointerWindow.y));
+                }
+                event.type = UCEventType::MouseUp;
+                break;
             case AMOTION_EVENT_ACTION_CANCEL:
                 event.type = UCEventType::MouseUp;
                 break;

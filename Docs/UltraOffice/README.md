@@ -170,8 +170,9 @@ the group, so the tab is gone.
 The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in the panels):
 
 - **Documents** - *Home*: cut, copy, paste, paragraph style, font, size,
-  bold, italic, underline, strikethrough, bullets, numbering, indent,
-  alignment, *Paragraph* (indents, space before and after, line spacing,
+  bold, italic, underline, strikethrough, bullets, numbering, lists with
+  letters (a, b, c or A, B, C) and roman numerals (i, ii, iii or I, II, III),
+  indent, alignment, *Paragraph* (indents, space before and after, line spacing,
   alignment, tab stops) and *Styles* (apply a named style, change one, or
   make a new paragraph style from the selection). *Insert*: table, picture,
   chart (a column chart of sample data, selected), link, page break, *Footnote* (a footnote or an endnote, with its text or
@@ -181,13 +182,36 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   *Layout*: *Page setup* (paper, orientation, size, margins, header and
   footer distance), *Table* (width, alignment, indent, header row, fitting
   the contents, borders with their width, colour and line style, cell
-  padding, the cells' vertical alignment), *Picture* (alt text, wrapping,
+  padding, the cells' vertical alignment), *Borders* (the table box, below),
+  *Picture* (alt text, wrapping,
   position, size) and the selected chart's type, title, legend and *Delete
-  chart*. *Review*:
+  chart*. *Review*: *Check spelling*;
   a new comment, the previous and next comment, *All comments* (go to, edit,
   resolve or reopen, delete), show or hide comments (and their pane); track
   changes, the previous and next change, accept, reject, accept all, reject
   all.
+
+  **Spelling.** *Check spelling* (off until you switch it on, then remembered)
+  underlines the misspelled words. A right-click on one, or F7 at or after it,
+  has the corrections, the closest first - arrow keys and Enter choose one - and
+  *Add to Dictionary*, *Ignore* and *Add to Replacement List...*. *Spelling* in
+  the same menu has the dictionary (also a list in the *Review* panel), *Detect
+  Language Automatically*, *Correct Spelling as You Type*, which replaces a word
+  once it is typed when there is no doubt what was meant, and *Replacement
+  List...* for pairs of your own: `mfg` becomes *Mit freundlichen Grüßen*. The
+  dictionary, the correcting and the list are shared with the spreadsheets, the
+  switch is not. The words of a table's cells are not checked
+  ([Spell checking](../UltraCanvas/UltraCanvasRichTextEdit.md#spell-checking)).
+
+  **A table** is inserted as a grid of thin lines, as wide as the text. The
+  lines between its columns are dragged with the mouse to change the widths,
+  the right edge to make the whole table narrower. Its look is in the *Table*
+  panel, and under *Borders* on the Layout tab
+  ([`UltraCanvasTableFormatBox`](../UltraCanvas/UltraCanvasTableFormatBox.md)):
+  eight designs (a grid, invisible lines, a frame, a header row on grey,
+  three lines, shaded rows ...), the header row, and for the selected cells,
+  their rows, their columns or the whole table each line on or off, its
+  style, width and colour, and the background colour.
 
   **The font list** is the framework's
   [`UltraCanvasFontPicker`](../UltraCanvas/UltraCanvasFontPicker.md): 130 px
@@ -243,8 +267,15 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   pauses.
 - **Spreadsheets** - *Home*: cut, copy, paste, bold, italic, alignment,
   wrap, number format, *Currency* and *Percent style* (pressed while the
-  active cell is one; clicked again, the selection is General), decimals.
-  *Insert*: *Chart* opens the chart gallery
+  active cell is one; clicked again, the selection is General), decimals,
+  *Highlight negative numbers* (in red); *Custom format...* at the end of the
+  format list takes a format's code, such as `0.0 "kg"`
+  ([Number formats](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#number-formats)).
+  *Insert*: rows above and columns left of the selection, as many as are
+  selected, and deleting the selected ones - a right-click on a header has the
+  same and more
+  ([Row and column headers](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#row-and-column-headers));
+  *Chart* opens the chart gallery
   over the selected cells - every chart of the framework, 52 types in nine
   categories (column and bar, line and area, pie and circular, scatter and
   bubble, statistical, financial, flow and hierarchy, matrix and maps,
@@ -253,14 +284,23 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   same gallery; the selected chart's properties (type, title, legend,
   series in rows) and deleting it; *Pivot table* summarises the selected
   cells in a pivot table. *Data*: sort, filter, fill
-  down and right, SUM, conditional formatting (value and formula rules,
+  down and right, SUM (over the numbers above or left of the cell, or the
+  selected ones), *Functions* (every function by category; what a typed formula
+  helps with is under
+  [Typing a formula](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#typing-a-formula)),
+  conditional formatting (value and formula rules,
   text, blanks, errors, top values, averages, duplicates, colour scales,
   data bars) and data validation (numbers, dates, times, text length, a list
   typed or taken from cells, a custom formula; how a wrong entry is
   answered); for the pivot table under the active cell *Refresh* (every
   pivot table when none is), *Change source*, *Field list* and *Delete
   pivot*. *Review*: the active cell's comment (add, change, delete) and
-  link (a web or mail address, or a cell of the workbook; open, remove).
+  link (a web or mail address, or a cell of the workbook; open, remove);
+  *Check spelling* underlines the misspelled words of the cells, corrections on
+  a right-click or with F7 (arrow keys and Enter choose one), and the list
+  beside it has the dictionary; *Spelling* in a cell's menu has *Correct
+  Spelling as You Type* and the *Replacement List...*
+  ([Spell checking](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#spell-checking)).
   *Page*: set and clear the print area, landscape, fit to width, gridlines,
   headings.
 
@@ -534,6 +574,7 @@ folder (`UltraCanvasAppSettings`), read and written through the model in
 | `documentNavigator`, `documentNavigatorWidth` | shown or not; its width in pixels |
 | `documentFit`, `documentWidthShare` | `pageWidth`, `wholePage`, `widthShare` or `actual`; 0.1 to 1 |
 | `sheetGridlines` | shown or not |
+| `sheetSpellCheck`, `documentSpellCheck`, `spellLanguage`, `spellDetectLanguage`, `spellAutoCorrect` | whether the cells' spelling is checked (off); the documents' (off); the dictionary, as `de_DE` (empty: the desktop's language); whether the language is detected from the text (on); whether a misspelled word is corrected once it has been entered (off). Set by *Review*'s tools and the *Spelling* menu, not in the settings window |
 | `slideSize`, `showOnSecondScreen`, `presenterView` | `16:9` or `4:3`; on or off; on or off |
 | `toolLayout`, `toolRail` | `panels` (the default) or `toolbar`; the icon rail chosen or not |
 | `documentPanels`, `spreadsheetPanels`, `presentationPanels` | a kind's panels: their order, the open ones and the rail, as `UltraCanvasToolPanelStack::SaveState` writes them (`order=style,font,paragraph,clipboard,...;open=font,paragraph;rail=0`); empty: the defaults; not reset by *Restore defaults* |

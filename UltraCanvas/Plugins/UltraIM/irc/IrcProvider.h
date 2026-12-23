@@ -45,7 +45,9 @@
 //     formatting taken out; not UTF-8: read as Latin-1; a CTCP ACTION
 //     ("/me waves") is "* nick waves" (sent so too from text that starts with
 //     "/me "). A reply carries the +draft/reply tag (message-tags); typing is
-//     +typing=active / done on a TAGMSG. A text too long for one line is sent
+//     +typing=active / done on a TAGMSG, and so are reactions: +draft/react
+//     (and +draft/unreact) with the +draft/reply of the message they are on,
+//     counted on it, each person's each emoji once. A text too long for one line is sent
 //     as several (on word boundaries, never inside a UTF-8 character); the
 //     others get each as a message of its own. With echo-message, our message
 //     comes back from the server (matched by its label with labeled-response,
@@ -59,8 +61,9 @@
 //     those pages (UltraIM_SearchByFetching);
 //   - no edits, deletes, files, read receipts or calls (CapabilityMissing).
 //
+// Version: 0.1.1 - reactions: +draft/react and +draft/unreact on a TAGMSG (reactors_)
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -414,6 +417,9 @@ private:
     std::set<std::string> quit_;                // folded nicks seen quitting
     std::set<std::string> monitored_;           // folded
     std::set<std::string> serverIds_;           // message ids the server gave (msgid)
+    // The reactions on messages: message id -> who (their folded nick)
+    // reacted with what, in the order they did.
+    std::map<std::string, std::vector<std::pair<std::string, std::string>>> reactors_;
     std::vector<PendingJoin> joins_;
     std::vector<PendingWhois> whois_;
     std::deque<PendingHistory> history_;

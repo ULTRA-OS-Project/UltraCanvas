@@ -21,6 +21,7 @@
   "5 s clip": "Clip de 5 s",
   "A download is still running — quit anyway?": "Una baixada encara està en curs — voleu sortir igualment?",
   "A download is still waiting — quit anyway?": "Una baixada encara està en espera — voleu sortir igualment?",
+  "A drawing program's own document - a Xara, CorelDRAW, Illustrator or CAD drawing, a layered image - is worked on rather than looked at: with \"Start the registered program\" chosen it opens in the program registered for it, and in UltraViewer only when there is none.": "El document propi d'un programa de dibuix - un dibuix de Xara, CorelDRAW, Illustrator o CAD, una imatge amb capes - és per treballar-hi, no per mirar-lo: amb «Inicia el programa associat» triat, s'obre amb el programa associat, i a UltraViewer només quan no n'hi ha cap.",
   "a file": "un fitxer",
   "A file cannot replace a folder. ": "Un fitxer no pot substituir una carpeta. ",
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "Un fitxer simplement obert en un altre lloc - cosa que en aquest tipus de sistema no bloqueja res - es marca amb una O i no porta cadenat.",

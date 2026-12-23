@@ -1,10 +1,11 @@
 // OS/WASM/UltraCanvasWASMApplication.h
 // WebAssembly (Emscripten) platform application implementation
+// Version: 2.3.0 - OnViewportResize: the browser window's resize, for maximized windows
 // Version: 2.2.0 - DetectHostAppearanceNative: the browser's media queries
 // Version: 2.1.0 - input method composition through a hidden <textarea>
 //   while the focused element draws compositions (TextComposition events)
 // Version: 2.0.0
-// Last Modified: 2026-10-14
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -42,6 +43,7 @@ namespace UltraCanvas {
         // window by DispatchEvent()'s KeyDown/KeyUp fallback.
         static EM_BOOL OnKeyCallback(int eventType, const EmscriptenKeyboardEvent* keyEvent, void* userData);
         static EM_BOOL OnVisibilityChange(int eventType, const EmscriptenVisibilityChangeEvent* event, void* userData);
+        static EM_BOOL OnViewportResize(int eventType, const EmscriptenUiEvent* event, void* userData);
         static const char* OnBeforeUnload(int eventType, const void* reserved, void* userData);
 
         // One RunOnce() per animation frame; detects loop termination

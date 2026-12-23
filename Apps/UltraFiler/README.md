@@ -14,7 +14,7 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
 | Path bar | `UltraCanvasBreadcrumb` via the shared `BuildFolderBreadcrumb` helper |
 | Split view (two displays side by side) | a second `UltraCanvasFilerWidget` in a pane of the same `UltraCanvasSplitPane`, each display under a header row of a folder-tree `UltraCanvasButton` and its own `UltraCanvasBreadcrumb`; the one folder tree docks into whichever pane's button was pressed |
 | Search field | a container holding an `UltraCanvasTextInput` — driving `UltraCanvasFilerWidget::SetNameFilter()` as-you-type — and the in-field **Scan sub folder** `UltraCanvasButton`, which starts the background sub-folder scan whose matches arrive through `ShowFileList()` / `AppendToFileList()` |
-| History view | `UltraCanvasTabbedContainer` (Files / Folders / Apps) hosting one small-thumbnail `UltraCanvasFilerWidget` per tab, fed with `ShowFileList()` from `UltraFilerHistory` |
+| History view | `UltraCanvasTabbedContainer` (Files / Folders / Apps) hosting one small-thumbnail `UltraCanvasFilerWidget` per tab, fed with `ShowFileList()` from `UltraFilerHistory` - what UltraFiler recorded, merged with the system's own recent files (`UltraCanvasFileLoader::ListSystemRecentFiles`, sorted by `UltraFilerSystemRecents.h` on a worker thread) |
 | Favorites view | the same tabbed layout, fed with `ShowFileList()` from `UltraFilerFavorites` (the pinned paths) |
 | Panes | `UltraCanvasSplitPane` with draggable splitters |
 
@@ -132,7 +132,21 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   done in it** — a file opened there, or something created, pasted, dropped in
   or out, renamed, duplicated, deleted, packed or extracted; browsing through
   a folder does not put it in the list. An entry whose file has meanwhile been
-  deleted drops out of the list. Activating a tile leaves the History view
+  deleted drops out of the list.
+  **What other programs used is listed too.** A document saved from a word
+  processor, a download, a picture a messenger wrote were never opened
+  through UltraFiler, so its own record cannot hold them - the system's list
+  of recent files does: the Recent folder that Explorer's *Home > Recent*
+  shows on Windows, the freedesktop recent-files list (`recently-used.xbel`)
+  on Linux, Spotlight's "last used" (Finder's *Recents*) on macOS. The History
+  view reads that list in the background at start-up and again each time it
+  opens or is refreshed, and shows both as one: newest first, a file both
+  know listed once. Files go to **Files**, programs to **Apps**, and the
+  folder each of those files lives in to **Folders** - a file used there is
+  work done there - while a folder the system merely saw opened stays out,
+  as it does when browsed in UltraFiler. Entries whose file is gone are left
+  out, and a drive or share that does not answer is asked once, off the UI
+  thread. Nothing of the system's list is copied into `history.txt`. Activating a tile leaves the History view
   and shows the entry in the folder display — a folder is opened, a file is
   selected inside the folder it lives in (so the preview picks it up when it is
   media); the context menu's **Open path (in new tab)** opens its folder in a
@@ -143,7 +157,11 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   so nothing is lost if UltraFiler is killed rather than closed. Each list keeps
   the number of entries *Settings > Extras > History & Favorites > Limit of
   entries* is set to (10–1000, 300 by default), counted per section, with the
-  oldest dropping off the end; *Settings ▸ Clear History* empties them.
+  oldest dropping off the end; *Settings ▸ Clear History* empties them. The
+  system's list is not UltraFiler's to empty - other programs read it - so
+  clearing notes the moment instead (a `cleared` line in `history.txt`) and
+  the view shows nothing the system saw used before it; what is used
+  afterwards is listed again.
 - **Edit in UltraPaint / Edit in ArtCreator:** the file context menu has
   **Edit in UltraPaint** right after *Open with* when every selected entry is
   a picture, and **Edit in ArtCreator** when every one is a drawing a vector
@@ -587,6 +605,16 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   it is not there - or the file is inside an archive or on a remote drive -
   the file opens the way any other file does, and the status bar says why.
   *Settings > Handling > Opening files* switches it off.
+  **A drawing program's own document is not a picture.** A Xara, CorelDRAW,
+  Illustrator or CAD drawing (`.xar`, `.cdr`, `.ai`, `.dwg`, `.dxf`, `.odg`,
+  ...) and a layered image (`.ucd`, `.psd`, `.xcf`, ...) are worked on, in
+  the program they belong to: with *Start the registered program* chosen (the
+  default on Windows) a double-click starts the program this system has
+  registered for the file, as Explorer does, and UltraViewer shows it only
+  when nothing is registered. The vector formats that are pictures - SVG,
+  the Windows metafiles, EPS / PostScript - stay with UltraViewer. With
+  *Show it in the preview* chosen, UltraViewer takes drawings as before
+  (`UltraFilerOpenRules.h`).
 - **Open files:** double-click / Enter either starts the program this system
   has registered for the file, exactly as a double-click in Explorer or the
   Finder does, or shows the file in the preview pane —
@@ -749,10 +777,10 @@ the first time the new version runs.
 | Display > File icons | Whose icons the file display draws for a file that shows no picture of its own: **Host OS icons**, what this desktop draws for the type (the shell's icons on Windows, Finder's on macOS, the installed icon theme's on Linux and BSD), so a folder listing looks like the rest of the desktop — the default since 1.67.0 — or **UltraFiler simple**, the drawn folder shape and the coloured sheet with the extension on it, the same on every platform and what releases before 1.67.0 drew. A system with no desktop to ask (WebAssembly, Android) draws the simple icons either way. Either way a file that shows a thumbnail of its own content keeps showing it, and a program or shortcut keeps the icon it carries inside itself. A type this system has no icon for keeps the simple one, and so does every icon until its lookup lands — the display never waits for the host. With host icons on, a folder is drawn with the system's folder icon, so the pictures inside it no longer peek out of it |
 | Display > PDF Inventory | **PDF-Inventory thumbnails width** — how wide the page thumbnails beside a PDF shown in the preview are: a fixed width in pixels (a slider from 32 to 120 px, 56 px by default) or a share of the preview's own width (5–40 %, 25 % by default), so the inventory grows with the window. Moving either slider selects its mode |
 | Handling > Drag & Drop | **Drop on folder** — whether dragging files onto a folder of the file display moves them (the default) or copies them. Ctrl at the drop always copies, Shift always moves. **Confirmation** — whether the drop asks before it is carried out: **Always**, **Only when files are moved** (the default) or **None**. The question names how many entries are about to be moved or copied and into which folder; files dragged in from another program are copies, so only *Always* asks about those |
-| Handling > Opening files | **Double-click (or Enter) on a file** — **Start the registered program**, the way Explorer and the Finder do (the default on Windows), or **Show it in the preview**, keeping the file inside UltraFiler (the default on Linux and macOS). A file type this system has no program for is previewed either way, so the setting never turns a double-click into nothing happening; a file that cannot be previewed always goes to the system, and the context menu's *Open with* starts a program whichever is set |
+| Handling > Opening files | **Double-click (or Enter) on a file** — **Start the registered program**, the way Explorer and the Finder do (the default on Windows), or **Show it in the preview**, keeping the file inside UltraFiler (the default on Linux and macOS). A file type this system has no program for is previewed either way, so the setting never turns a double-click into nothing happening; a file that cannot be previewed always goes to the system, and the context menu's *Open with* starts a program whichever is set. Above the two, **Open pictures, audio and video in UltraViewer** (on by default) sends those to UltraViewer first; a drawing program's own document - a `.xar`, a `.cdr`, a CAD drawing, a layered image - is not among them when *Start the registered program* is chosen and a program is registered for it: that program starts |
 | Handling > Protected files | **Forget passwords after** — how long UltraFiler may go without a key press, click or mouse movement before the preview forgets the passwords its **Unlock** was given and shows a file it unlocked locked again: a slider from *Never* to 120 minutes, 10 by default. Locking the screen forgets them at once whatever is set; *Never* leaves only that |
 | Extras > Open prompt | The command line application started by **Extras > Open prompt** |
-| Extras > History & Favorites | **Limit of entries** — how many entries each of the History view's three lists keeps: a slider from 10 to 1000, 300 by default. The limit counts *per section*, so Files, Folders and Apps each keep that many and a day of opening documents cannot push the remembered applications out. Lowering it takes effect at once — the oldest entries past the new limit are dropped and `history.txt` rewritten, not left on disk until some later restart. Also clears the recently-used lists, the pinned entries, and the per-folder view settings |
+| Extras > History & Favorites | **Limit of entries** — how many entries each of the History view's three lists keeps: a slider from 10 to 1000, 300 by default. The limit counts *per section*, so Files, Folders and Apps each keep that many and a day of opening documents cannot push the remembered applications out. Lowering it takes effect at once — the oldest entries past the new limit are dropped and `history.txt` rewritten, not left on disk until some later restart. The limit is the view's, so it also bounds what is shown of the system's own recent files. Also clears the recently-used lists (and hides what the system's list held until then - that list itself is left alone), the pinned entries, and the per-folder view settings |
 
 On the *Open prompt* page the folder button next to the path field opens the
 file dialog filtered to applications (`*.exe`, `*.com`, `*.bat`, `*.cmd` on

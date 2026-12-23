@@ -1,14 +1,16 @@
 // UltraCanvasVectorConverter.h  
 // Vector Graphics Format Converter Interface for UltraCanvas
+// Version: 1.3.0 - ImportPages / ExportPages: a format with pages reads and writes every one
 // Version: 1.2.0 - ConversionOptions::MaxBlockReferenceElements
 // Version: 1.1.0 - VectorFormat::ODG
 // Version: 1.0.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include <string>
+#include <vector>
 #include <memory>
 #include <map>
 #include <functional>
@@ -248,6 +250,33 @@ public:
         const ConversionOptions& options = ConversionOptions()
     ) = 0;
     
+    // ----- pages -----
+    // A format that holds pages (GetCapabilities().SupportsPages: XAR's
+    // spreads, PDF's pages) reads every one, each a document of its own on
+    // its own page format, and writes them in order. The defaults are one
+    // page: Import as the only page, and the first page written by Export
+    // (with a note naming what was left out when there were more).
+    virtual std::vector<std::shared_ptr<VectorStorage::VectorDocument>> ImportPages(
+        const std::string& filename,
+        const ConversionOptions& options = ConversionOptions()
+    ) {
+        std::vector<std::shared_ptr<VectorStorage::VectorDocument>> pages;
+        if (auto doc = Import(filename, options)) pages.push_back(std::move(doc));
+        return pages;
+    }
+
+    virtual bool ExportPages(
+        const std::vector<const VectorStorage::VectorDocument*>& pages,
+        const std::string& filename,
+        const ConversionOptions& options = ConversionOptions()
+    ) {
+        if (pages.empty() || !pages.front()) return false;
+        if (pages.size() > 1 && options.WarningCallback)
+            options.WarningCallback("This format keeps one page: the first of " +
+                                    std::to_string(pages.size()) + " was written");
+        return Export(*pages.front(), filename, options);
+    }
+
     // Validation
     virtual bool ValidateFile(const std::string& filename) const = 0;
     virtual bool ValidateData(const std::string& data) const = 0;
@@ -386,6 +415,22 @@ public:
         const ConversionOptions& options = ConversionOptions()
     ) override;
     
+    // Every page: read through ImportPDFAsVectorPages (MuPDF builds), and
+    // written one PDF page each on its own page format.
+    std::vector<std::shared_ptr<VectorStorage::VectorDocument>> ImportPages(
+        const std::string& filename,
+        const ConversionOptions& options = ConversionOptions()
+    ) override;
+
+    bool ExportPages(
+        const std::vector<const VectorStorage::VectorDocument*>& pages,
+        const std::string& filename,
+        const ConversionOptions& options = ConversionOptions()
+    ) override;
+    std::string ExportPagesToString(
+        const std::vector<const VectorStorage::VectorDocument*>& pages,
+        const ConversionOptions& options = ConversionOptions());
+
     bool ValidateFile(const std::string& filename) const override;
     bool ValidateData(const std::string& data) const override;
 };

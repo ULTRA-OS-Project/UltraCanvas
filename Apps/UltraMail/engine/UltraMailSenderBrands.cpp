@@ -1,4 +1,6 @@
 // Apps/UltraMail/engine/UltraMailSenderBrands.cpp
+// Version: 0.5.1 - two-level suffixes of East and West Africa (co.tz, co.ke, com.gh ...),
+//                  so "teamtrack.co.tz" is a domain of its own, not "co.tz"
 // Version: 0.5.0 - DomainToUnicode (punycode, RFC 3492); names written in
 //                  look-alike letters of another script (Homograph); a real
 //                  name is padded with phishing words only, a misspelt one
@@ -46,6 +48,9 @@ const std::set<std::string>& TwoLevelSuffixes() {
         "com.ph", "com.vn", "com.pe", "com.ec", "com.uy", "com.pk", "com.eg",
         "com.sa", "com.ng", "com.gr", "com.pt", "com.es", "com.ru",
         "com.be",
+        // Africa: the hijacked and throwaway mailboxes of advance-fee letters.
+        "co.tz", "or.tz", "co.ke", "or.ke", "co.ug", "or.ug", "co.zw", "co.bw",
+        "co.mz", "co.zm", "com.gh", "org.gh", "org.ng", "gov.ng", "co.ls", "co.na",
         // Government suffixes the registry's tax offices live under.
         "gov.in", "gouv.fr", "gc.ca",
     };

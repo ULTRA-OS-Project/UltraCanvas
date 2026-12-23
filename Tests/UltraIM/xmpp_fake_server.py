@@ -34,6 +34,10 @@ changes a password (a new salt); POST /_test/starttls {"offer": false}
 stops offering STARTTLS on the plain TCP port.
 POST /_test/silence {"user": "alice"} makes alice's TCP connections say
 nothing more (pings unanswered too) while they stay open.
+POST /_test/react {"user": "bob", "to": "alice@example.org", "id": ...,
+"reactions": ["..."]} sends bob's reactions (XEP-0444: all of his on that
+message, none to take them back) from another client of his - his phone -
+to alice, and his connections here get the carbon.
 """
 
 import argparse
@@ -93,6 +97,7 @@ NS_PING = "urn:xmpp:ping"
 NS_RECEIPTS = "urn:xmpp:receipts"
 NS_MARKERS = "urn:xmpp:chat-markers:0"
 NS_XML = "http://www.w3.org/XML/1998/namespace"
+NS_REACTIONS = "urn:xmpp:reactions:0"
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 LOCK = threading.RLock()
@@ -1035,6 +1040,19 @@ def handle_message(conn, el):
                 c.send(carbon("sent", conn.bare, c, mine))
 
 
+class PhoneConn:
+    """Another client of a user's, not connected here (/_test/react): what
+    it sends is routed as theirs, and what comes back to it is dropped."""
+
+    def __init__(self, jid):
+        self.bare = jid
+        self.full = jid + "/phone"
+        self.carbons = False
+
+    def send(self, el):
+        pass
+
+
 def carbon(kind, owner, to_conn, message):
     return E(NS_CLIENT, "message", {"from": owner, "to": to_conn.full, "type": "chat", "id": new_id()}, children=[
         E(NS_CARBONS, kind, children=[E(NS_FORWARD, "forwarded", children=[copy.deepcopy(message)])])])
@@ -1304,6 +1322,14 @@ class Handler(BaseHTTPRequestHandler):
                 for c in list(SESSIONS.get(jid, {}).values()):
                     if isinstance(c, TcpConn):
                         c.silent = True
+            elif path == "/_test/react":
+                jid = body["user"] + "@" + DOMAIN
+                phone = PhoneConn(jid)
+                el = E(NS_CLIENT, "message", {"to": body["to"], "type": "chat", "id": new_id()}, children=[
+                    E(NS_REACTIONS, "reactions", {"id": body["id"]},
+                      children=[E(NS_REACTIONS, "reaction", text=r) for r in body.get("reactions", [])]),
+                    E(NS_HINTS, "store")])
+                handle_message(phone, el)
             elif path == "/_test/starttls":
                 TLS["starttls"] = bool(body.get("offer", True))
             else:

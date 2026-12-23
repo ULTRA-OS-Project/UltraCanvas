@@ -12,6 +12,7 @@
 // on every platform (what a notification says, which update shows where,
 // what a click publishes, the osascript fallback's arguments), and on macOS
 // the macos-presenter listed and switched.
+// Version: 0.4.1 - a notification's appIcon: carried, validated and read as appIconFile
 // Version: 0.4.0 - the presenters' shared half; macos-presenter
 // Version: 0.3.1 - `displayed`
 // Version: 0.3.0
@@ -187,6 +188,7 @@ TEST(presenter_content_is_read_from_the_notification) {
     REQUIRE_EQ(c.subtitle, std::string("UltraMail"));   // another process posted it
     REQUIRE_EQ(c.body, n.body);
     REQUIRE_EQ(c.iconFile, std::string("/tmp/mail icons/new.png"));
+    REQUIRE_EQ(c.appIconFile, std::string(""));   // none named apart
     REQUIRE_EQ(c.urgency, std::string("normal"));
     REQUIRE(c.hasDefaultAction);
     REQUIRE_EQ(c.buttons.size(), size_t(3));
@@ -434,6 +436,38 @@ TEST(notification_activator_class_id_is_stable) {
     REQUIRE(UltraCanvas::IsNotificationActivationArgument("-ToastActivated"));
     REQUIRE(UltraCanvas::IsNotificationActivationArgument("-Embedding"));
     REQUIRE(!UltraCanvas::IsNotificationActivationArgument("mail.eml"));
+}
+
+// The application's own icon apart from the picture (a sender's portrait):
+// carried, valid on the bus, and read as a file path for the presenters.
+TEST(system_notification_carries_app_icon) {
+    UltraMessage::SystemNotification n;
+    n.appId = "org.ultraos.chatcube";
+    n.appName = "ChatCube";
+    n.summary = "serge";
+    n.icon = "/home/me/.cache/chatcube/avatars/serge.jpg";
+    n.appIcon = "file:///opt/ChatCube/media/appicon/Chat%20Cube.png";
+    const UltraCanvas::JSONValue body = UltraMessage::MakeSystemNotification(n);
+    REQUIRE(UltraMsg_Validate(UltraMsgTopics::SystemNotification, body));
+    UltraMessage::SystemNotification back;
+    REQUIRE(UltraMessage::ParseSystemNotification(body, back));
+    REQUIRE_EQ(back.icon, n.icon);
+    REQUIRE_EQ(back.appIcon, n.appIcon);
+
+    UltraMsgMessage message;
+    message.envelope.id = "01JAPPICON";
+    message.body = body;
+    UltraMessage::Internal::PresentedContent content;
+    REQUIRE(UltraMessage::Internal::ReadPresentedContent(message, 0, content));
+    REQUIRE_EQ(content.iconFile, n.icon);
+    REQUIRE_EQ(content.appIconFile, std::string("/opt/ChatCube/media/appicon/Chat Cube.png"));
+
+    // None given: none written, none read.
+    n.appIcon.clear();
+    const UltraCanvas::JSONValue plain = UltraMessage::MakeSystemNotification(n);
+    REQUIRE(plain.Find("appIcon") == nullptr);
+    REQUIRE(UltraMessage::ParseSystemNotification(plain, back));
+    REQUIRE_EQ(back.appIcon, std::string(""));
 }
 
 // `launch` travels with the notification and into what a presenter shows.

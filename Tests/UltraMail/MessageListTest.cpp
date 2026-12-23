@@ -29,6 +29,7 @@
 // Builds the mail view on an in-memory store in a real window, so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
 // Version: 1.3.0 - a deletion shows while it runs (MarkDeleting, MessageDeleted)
+// Version: 1.3.0 - so does what the search field holds
 // Version: 1.2.0 - a filter belongs to its account (Keep filter / Reset filter)
 // Version: 1.1.0 - the search field looks in the messages' text
 // Version: 1.0.0
@@ -529,6 +530,57 @@ int main() {
         TEST("the search hides the message", view.ShownMessages().size() < 81);
         TEST("a message the search hides is shown", view.OpenMessage("erika", "INBOX", 80));
         TEST("with the search emptied", search->GetText().empty() && view.ShownMessages().size() == 81);
+    }
+
+    view.ShowAccount("max");
+    view.ShowAccount("erika");
+    settle();
+    TEST("the search is asked about on the next visit", question() != nullptr);
+    TEST("Reset filter empties the search field",
+         answer("Reset filter") && search && search->GetText().empty() && view.ShownMessages().size() == 81);
+
+    // ----- the search belongs to its account too -----
+    if (search) {
+        auto type = [&](const std::string& text) {
+            search->SetText(text);
+            if (search->onTextChanged) search->onTextChanged(text);
+        };
+        type("Message 7");
+        const std::size_t found = view.ShownMessages().size();
+        TEST("a search narrows the list", found > 0 && found < 81);
+        view.ShowAccount("max");
+        settle();
+        TEST("another account starts with an empty search field", search->GetText().empty());
+        TEST("and lists all of its mail, asking nothing",
+             view.ShownMessages().size() == 3 && question() == nullptr &&
+             box->GetTitle().find("Message 7") == std::string::npos);
+
+        type("Message 2");
+        TEST("it has a search of its own", view.ShownMessages().size() == 1);
+        view.ShowInbox("erika", MessageFilter{});   // its card in the account bar
+        settle();
+        TEST("coming back fills in the account's own search",
+             search->GetText() == "Message 7" && view.ShownMessages().size() == found);
+        asked = question();
+        TEST("and asks about it, naming what was searched",
+             asked && asked->GetHeading().find("Message 7") != std::string::npos);
+        TEST("Keep filter keeps the search",
+             answer("Keep filter") && search->GetText() == "Message 7" && view.ShownMessages().size() == found);
+
+        view.ShowFolder("max", "INBOX");            // its folder in the tree
+        settle();
+        TEST("each account gets its own back", search->GetText() == "Message 2" &&
+                                               view.ShownMessages().size() == 1 && question() != nullptr);
+        TEST("Reset filter shows all of its mail",
+             answer("Reset filter") && search->GetText().empty() && view.ShownMessages().size() == 3);
+        view.ShowAccount("erika");
+        settle();
+        TEST("and leaves the other account's search alone",
+             search->GetText() == "Message 7" && answer("Reset filter") && view.ShownMessages().size() == 81);
+        view.ShowAccount("max");
+        view.ShowAccount("erika");
+        settle();
+        TEST("no search, no question", question() == nullptr && search->GetText().empty());
     }
 
     // A filter that lets the message through stays on.

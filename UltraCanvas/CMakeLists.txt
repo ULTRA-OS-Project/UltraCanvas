@@ -679,6 +679,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasCaret.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasWindow.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMenu.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasEditMenu.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasCommandRegistry.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMenuLayout.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasCommandConfigWidget.cpp
@@ -703,6 +704,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # it lands in the build twice.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea_SpellCheck.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpellChecker.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpellCheckDialogs.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSystemLanguage.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckLanguageNames.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckBackendHunspell.cpp
@@ -903,12 +905,16 @@ set(ULTRACANVAS_CORE_SOURCES
         # dialog's draggable file icon.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileSaveSettings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileSaveSettingsDialog.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasExportPreview.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileDragIcon.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProgressDialog.cpp
         # Go to Line (a text editor's line / line:column question).
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasGoToLineDialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFolderWatcher.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPortableDevices.cpp
+        # The phone's gallery (Android: OS/Android/, picked up by the platform
+        # glob), or a desktop's Pictures and Videos folders.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPhotoLibrary.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasNetworkPlaces.cpp
         # "Is this file in use by another program" - the question behind
         # every failed overwrite. Platform backend under OS/<Platform>/.
@@ -1284,6 +1290,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetSheet.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetFormula.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetFormulaFunctions.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetFormulaValues.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetFileIO.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetXlsxIO.cpp
         # Legacy Excel 5.0-2003 workbooks (.xls, BIFF5/BIFF8): the reader and
@@ -1292,6 +1299,10 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetXlsIO.cpp
         # Cell-formatting menu (alignment, number formats, colours, sizing)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetFormatMenu.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetNumberFormat.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetNumberFormatDialog.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetFormulaEntry.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetSpellCheck.cpp
         # CSV/TSV "Text Import" options dialog (depends on the spreadsheet element)
         ${CMAKE_CURRENT_SOURCE_DIR}/dialogs/UltraCanvasCSVImportDialog.cpp
         # CSV/TSV "Text Export" options dialog (depends on the spreadsheet element)
@@ -1381,6 +1392,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # Its document dialogs: page setup, paragraph, styles, table, picture,
         # contents, caption, cross-reference, footnote, comments.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRichTextEditDialogs.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTableFormatBox.cpp
         # Its navigator: the document's outline (UI-free) and the side panel
         # that lists it - headings, tables, pictures, comments, notes, changes.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRichDocumentOutline.cpp

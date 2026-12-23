@@ -2,6 +2,7 @@
 // Internal shared declarations for the UltraDatabase core: the connection
 // manager (registry + handle tables) and the built-in SQLite driver
 // accessor. Not a public header.
+// Version: 0.7.0 - IsDocumentStore (the relay's server)
 // Version: 0.6.0 - NextHandle (UltraDatabaseAsync.cpp)
 // Version: 0.5.0 - the SQL Server driver's internals; the MongoDB driver
 // Version: 0.4.0 - the encrypting SQLite VFS's internals (UltraDatabaseSqliteCipher.cpp)
@@ -62,6 +63,11 @@ IUltraDbDriverPlugin* BuiltinMongoDriver();
 // The "relay" driver (UltraDatabaseRelay.h), always built: it needs no
 // library, only the transport an application installs.
 IUltraDbDriverPlugin* BuiltinRelayDriver();
+
+// Whether the registered `connection` is a document store (its connection
+// has Documents()): the relay's server tells its clients so. Opens the
+// connection when it is not open; false when it cannot.
+bool IsDocumentStore(const std::string& connection);
 
 // What MySQL treats as text or a comment, starting at `i` - a '...' or "..."
 // string (a backslash escapes in it), a `name`, a # or "-- " comment, a

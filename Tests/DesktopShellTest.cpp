@@ -72,6 +72,8 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.15.0 - a notice says whether its count is the publisher's own or a total of
+//                  other programs' counts (DesktopNoticeKind), and it comes back as published
 // Version: 1.14.3 - Windows: a desktop instead of Explorer only where Windows has
 //                  ShellAppRuntime.exe; elsewhere refused with the reason, nothing written, and
 //                  an account that already runs instead still goes beside and back
@@ -1664,6 +1666,12 @@ int main(int argc, char** argv) {
         Check(mail.count == 14, "the count comes back");
         Check(mail.text == "14 unread, 3 today", "the text comes back");
         Check(mail.updatedUnixSeconds > 0, "the notice is stamped");
+        Check(mail.kind == DesktopNoticeKind::OwnCount, "a count is the publisher's own unless it says otherwise");
+        Check(UltraCanvasDesktopShell::PublishNotice("UltraNotifications", 9, "", DesktopNoticeKind::TotalOfOthers) &&
+                      UltraCanvasDesktopShell::ReadNotice("UltraNotifications").kind ==
+                              DesktopNoticeKind::TotalOfOthers,
+              "a total of other programs' counts comes back as one");
+        Check(UltraCanvasDesktopShell::RemoveNotice("UltraNotifications"), "and is withdrawn");
         Check(UltraCanvasDesktopShell::ReadNotice("Nobody").updatedUnixSeconds == 0, "an unpublished notice is unstamped");
 
         Check(UltraCanvasDesktopShell::PublishNotice("UltraMail", 0), "publish zero replaces the notice");

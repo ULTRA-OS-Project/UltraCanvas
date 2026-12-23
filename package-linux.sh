@@ -55,6 +55,7 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # UltraNotifications keeps the notifications after their toast has gone and
 # counts the unread for UltraDesktop's bell.
 # UltraToDo is the task list, with reminders and alarms.
+# UltraAlbum shows the photos and videos of a phone; here, of folders.
 # FontFinder offers openly licensed fonts from the ULTRA OS font mirror and
 # installs them for the user; built only with UltraCrypt (libsodium) and UltraNet.
 # UltraCharMap is the character map: every character of any font, inserted
@@ -69,7 +70,7 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # to bin/.
 APPS=(UltraCanvasDemo Texter UltraFiler UltraMail UltraAIApp UltraViewer UltraPaint ArtCreator
       UltraNetMonitor DeviceExplorer ultramsg UOS-Settings UOS-Localisation
-      UltraAuthenticator UltraAccount UltraPassword UltraClipboard UltraNotifications UltraToDo UltraWeb UltraCanvasStart UltraPress
+      UltraAuthenticator UltraAccount UltraPassword UltraClipboard UltraNotifications UltraToDo UltraAlbum UltraWeb UltraCanvasStart UltraPress
       SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap)
 
 # AnchorPoint is peer-to-peer file sharing: the window, and `anchorpoint-cli`,
@@ -86,14 +87,16 @@ APPS+=(ChatCube)
 # to bin/.
 APPS+=(UltraFeedback)
 
+# Built by every CI run and in the Windows package, which takes every .exe of
+# the build, but in no Linux one up to 0.9.733: this list did not name them.
+# UltraDesktop starts UltraSnip (its screenshot button).
+APPS+=(EmailCleaner UltraCleaner UltraDesktop UltraOffice UltraSnip UltraSocial
+       UltraStore UltraVideo)
+
 # Programs an app starts by name that this package leaves out on purpose,
 # each with its reason; the check after the executables are copied refuses
-# every other one that was built and is not in the package.
-#   UltraDesktop  the desktop is not part of the portable package; the name
-#                 is looked up by UltraDesktop itself and by UOS-Settings,
-#                 where it becomes the system's desktop
-#   UltraSnip     started by UltraDesktop's screenshot button only
-STARTED_BUT_NOT_PACKAGED=(UltraDesktop UltraSnip)
+# every other one that was built and is not in the package. None today.
+STARTED_BUT_NOT_PACKAGED=()
 
 # Shared libraries that must come from the host, NOT be bundled: the glibc/loader
 # core, and the GPU/GL/driver + display stack that has to match the running system.

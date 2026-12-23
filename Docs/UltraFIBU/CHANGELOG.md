@@ -1,3 +1,9 @@
+#### 2026-12-17 *0.24.11*
+- **The main window opens where the start window is.** A bookkeeping file
+  chosen in the start window opened the main window on the primary monitor
+  (Windows, macOS) even when the start window had been moved to another; it
+  now opens on the start window's monitor.
+
 #### 2026-12-12 *0.24.10*
 - **The start window follows the text size.** Every text in it is the
   theme's size, and the window takes the page's height again when that

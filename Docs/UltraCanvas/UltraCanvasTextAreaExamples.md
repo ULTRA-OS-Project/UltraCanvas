@@ -38,6 +38,8 @@
 - [Integration with Other Components](#integration-with-other-components)
 - [Spell Checking](#spell-checking)
   - [Options](#options)
+  - [Correcting as you type](#correcting-as-you-type)
+  - [Suggestions by keyboard](#suggestions-by-keyboard)
   - [Supplying your own context menu](#supplying-your-own-context-menu)
   - [Reading and applying results](#reading-and-applying-results)
   - [API](#api)
@@ -56,8 +58,8 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.24.0 - every syntax colour set by both presets (dark punctuation showed black)  
-**Last Modified:** 2026-12-05  
+**Version:** 3.27.0 - misspelled words corrected as they are typed; the suggestions by keyboard  
+**Last Modified:** 2026-12-23  
 **Author:** UltraCanvas Framework  
 
 <!-- doc-check: void SendChatText(); void SaveNote(const std::string& text); std::vector<std::pair<size_t, size_t>> FindNoSpellRanges(const std::string& text); bool RangesOverlap(const std::vector<std::pair<size_t, size_t>>& ranges, size_t startByte, size_t byteLength); std::vector<std::string> lines; std::vector<size_t> matchOffsets; std::string term; -->
@@ -380,6 +382,20 @@ Cuts selected text to clipboard.
 void PasteClipboard();
 ```
 Pastes clipboard content at cursor position.
+
+#### The edit menu
+```cpp
+bool ShowEditContextMenu(const UCEvent& event);
+void SetEditContextMenu(bool enabled);
+bool GetEditContextMenu() const;
+```
+A right-click on an editable area, or a finger resting on it, opens a menu with
+**Cut**, **Copy**, **Paste** and **Select All** - on iOS Apple's own. It opens
+only when neither `onContextMenu` nor the spell checker took the click, so a
+host with a menu of its own keeps it. Each entry reaches the area as the key it
+stands for, so `onBeforeKeyDown` sees the menu's Paste as it sees Ctrl+V.
+`SetEditContextMenu(false)` turns it off. A read-only area has the Copy / Select
+All menu instead (`SetReadOnlyContextMenu`).
 
 ### Undo and Redo
 
@@ -798,12 +814,16 @@ The text area handles the following events:
 - **Ctrl+Y**: Redo
 - **Backspace/Delete**: Character deletion
 - **Tab**: Tab insertion or indentation
+- **F7**: the suggestions of the misspelled word at or before the caret (see [Spell Checking](#spell-checking))
+- **Context-menu key, Shift+F10**: the context menu at the caret, its first entry highlighted
 
 ### Mouse Events
 - **Click**: Position cursor
 - **Double-click**: Select word
 - **Triple-click**: Select line
 - **Drag**: Text selection
+- **Right-click, or a finger resting on the text**: the edit menu
+- **Tap on the selection**: Drops it and puts the caret there, when the finger lifts
 - **Wheel**: Vertical scrolling (3 lines per notch)
 
 ### Input Method Composition
@@ -1085,7 +1105,9 @@ textArea->SetSpellCheckEnabled(true);
 
 That is the whole integration. Misspellings get a red squiggle, and
 right-clicking one opens a menu of suggestions plus **Add to Dictionary** and
-**Ignore**.
+**Ignore**. **F7** opens the same menu without the mouse, and with
+`SetAutoCorrectEnabled(true)` on the service a word is corrected once it has
+been typed (both below).
 
 ### Options
 
@@ -1127,12 +1149,41 @@ textArea->onPrepareSpellCheck = [](SpellCheckOptions& options, const std::string
 };
 ```
 
+### Correcting as you type
+
+Switched on for the whole application, off by default:
+
+```cpp
+UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(true);
+textArea->SetAutoCorrectEnabled(false);      // except here: this area holds code, not prose
+```
+
+`teh ` becomes `the ` while the typing goes on; the caret and the view stay
+where they are. Only a word where there is no doubt what was meant is replaced -
+[which ones](UltraCanvasSpellChecker.md#correcting-words-as-they-are-typed) -
+and only one typed here, never pasted or loaded text. Ctrl+Z right after it
+brings back the word as typed, which is then left alone.
+
+### Suggestions by keyboard
+
+**F7** opens the context menu at the misspelled word the caret is in or behind,
+else at the last one before the caret, else at the first one after it. The first
+suggestion is highlighted: arrow keys, Enter, Escape. F7 again goes to the one
+before that. The word is scrolled into view, the caret does not move, and your
+own menu (`onContextMenu`, below) opens in the same way. The key is
+`UltraCanvasSpellChecker::SetSuggestionShortcut`; `OpenSpellSuggestions()` does
+the same from a menu entry or a button and returns false when no word is marked.
+
+The **context-menu key** and **Shift+F10** open the context menu at the caret
+(`OpenContextMenuAtCaret()`), spell check or not.
+
 ### Supplying your own context menu
 
 An application with its own editor context menu sets `onContextMenu` and
 splices the suggestions into it, instead of getting two menus. It is called on
-right-click before the built-in popup; return `true` when handled, `false` to
-fall through to it:
+right-click - and for the keys above, with an event that stands for one at the
+word - before the built-in popup; return `true` when handled, `false` to fall
+through to it:
 
 ```cpp
 UltraCanvasTextArea* area = textArea.get();   // the area owns the hook: no shared_ptr cycle
@@ -1179,6 +1230,10 @@ const std::vector<SpellError>& GetSpellErrors() const;
 const SpellError* GetSpellErrorAtPosition(int x, int y);
 bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement);
 bool ShowSpellSuggestionMenu(const UCEvent& event);
+bool OpenSpellSuggestions();            // what F7 does
+bool OpenContextMenuAtCaret();          // what the context-menu key and Shift+F10 do
+void SetAutoCorrectEnabled(bool enabled);   // on by default; needs the service's switch
+bool IsAutoCorrectEnabled() const;
 
 // Hooks for a host application
 std::function<bool(const UCEvent&)> onContextMenu;
@@ -1359,6 +1414,7 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.27.0** (2026-12-23): A misspelled word is corrected once it has been typed (`SetAutoCorrectEnabled()`, with the spell checker's `SetAutoCorrectEnabled()`); F7 opens the suggestions of a misspelled word (`OpenSpellSuggestions()`), the context-menu key and Shift+F10 the context menu at the caret (`OpenContextMenuAtCaret()`); applying a suggestion leaves the caret and the view where they were
 - **3.25.0** (2026-12-07): One action is one undo step (typing over a selection, Replace and a spelling correction were two or three); typing joins into a step per word, a run of Backspace / Delete into one; `TextEditStep` / `TextEditKind`, `GetUndoSteps()`, `GetRedoSteps()`, `Undo(n)`, `Redo(n)`
 - **3.24.0** (2026-12-05): `ApplyDarkTheme` sets the punctuation, assembly and register colours (they stayed black, unreadable on the dark ground); `ApplyTheme` draws punctuation in the ink; `ApplyLightTheme` puts them and the default colour back after the dark preset
 - **3.23.0** (2026-12-02): Accessibility in Markdown mode - the text as shown, mapped back to the source; headings and list items as attributes; words the spell checker flagged as `misspelled` runs; the text change told at the end of the frame

@@ -1,5 +1,9 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.22.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click;
+//                  IsTouchHeld: a finger's hold that an element took is still down
+// Version: 1.22.0 - ShowEditMenuNative: the platform's own Cut / Copy / Paste menu for a text element
+//                  (iOS); TouchDragSlop: how far a finger moves before its press is a drag
 // Version: 1.21.0 - press and hold: a finger resting on one spot gets what a right click gets there
 //                  (a context menu), and the press it ended clicks nothing (TouchHoldFired)
 // Version: 1.20.0 - finger-drag scrolling: a press a finger made that drags over a scroll view
@@ -28,7 +32,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -333,6 +337,7 @@ namespace UltraCanvas {
             bool swallow = false;     // the press stopped a fling, which is all it does
             UltraCanvasWindowBase* window = nullptr;
             UltraCanvasUIElement* pressed = nullptr;    // what the press landed on
+            Point2Df pressedAt;                         // ... and where it was in the window then
             UltraCanvasUIElement* scroller = nullptr;
             Point2Di start;
             Point2Di last;
@@ -357,7 +362,9 @@ namespace UltraCanvas {
         // own press is ended where nothing can be clicked, and the rest of the
         // gesture (its moves, its release) goes nowhere, so lifting the finger
         // neither clicks what was held nor picks from the menu that opened.
-        // When nothing takes it, the press goes on and its release clicks.
+        // When nothing takes it, the press goes on and its release clicks. The
+        // hold is the pressed element's wherever it is by then: a field at the
+        // bottom of a phone's screen moves up as its press raises the keyboard.
         TimerId touchHoldTimer = InvalidTimerId;
         bool touchHeld = false;              // a hold was taken: the gesture is spent
         bool touchHoldDispatching = false;   // the hold's own right press is going out
@@ -373,6 +380,12 @@ namespace UltraCanvas {
         // clicked: a release far outside, to the element holding the mouse
         // or the one pressed; the hover is left.
         void EndTouchPress(UltraCanvasWindowBase* window);
+        // The same, released at `at` with `fingers` down (UCEvent::touchPointCount).
+        void EndTouchPress(UltraCanvasWindowBase* window, const Point2Di& at, int fingers);
+        // A second finger landed: the first one's press ends where nothing
+        // can be clicked - but what a finger drags (ClaimsTouchDrag, or an
+        // element holding the mouse in a drag) is let go where that finger is.
+        void EndTouchPressForGesture(UltraCanvasWindowBase* window, int fingers);
         // The innermost element under `start` that scrolls with a drag of
         // (dx, dy), or none - also when an element on the way claims it.
         UltraCanvasUIElement* FindTouchScroller(UltraCanvasWindowBase* window, const Point2Di& start,
@@ -585,6 +598,10 @@ namespace UltraCanvas {
 
         // ===== MOUSE CAPTURE =====
         void CaptureMouse(UltraCanvasUIElement* element);
+        // Whether a finger that rested on an element, which took the hold, is
+        // still down. Its mouse moves go nowhere; an element that goes on
+        // with it (the album's hold-and-drag selection) follows the touches.
+        bool IsTouchHeld() const { return touchHeld; }
         void ReleaseMouse();
 
         // ===== THE HOST'S LOOK =====
@@ -737,6 +754,19 @@ namespace UltraCanvas {
         //        bool HandleFocusedWindowChange(UltraCanvasWindow* window);
         virtual bool SelectMouseCursorNative(UltraCanvasWindowBase *win, UCMouseCursor ptr) = 0;
         virtual bool SelectMouseCursorNative(UltraCanvasWindowBase *win, UCMouseCursor ptr, const char* filename, int hotspotX, int hotspotY) = 0;
+
+        // Opens the platform's own edit menu (Cut, Copy, Paste, Select All)
+        // for a text element, at a point in its window. False where the
+        // platform has none for it: the framework's menu opens then
+        // (ShowEditMenu, UltraCanvasEditMenu.h).
+        virtual bool ShowEditMenuNative(UltraCanvasUIElement& element, const Point2Di& positionInWindow) {
+            (void)element; (void)positionInWindow;
+            return false;
+        }
+
+        // How far a finger moves before its press is taken for a drag, in
+        // logical pixels: Android's touch slop is 8 dp, iOS's about 10 points.
+        static constexpr int TouchDragSlop = 10;
         
         std::function<bool()> onApplicationExitRequest;
         std::function<void()> onApplicationExit;

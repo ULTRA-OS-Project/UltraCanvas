@@ -21,6 +21,7 @@
   "5 s clip": "5 mp-es klip",
   "A download is still running — quit anyway?": "Egy letöltés még folyamatban van — mégis kilép?",
   "A download is still waiting — quit anyway?": "Egy letöltés még várakozik — mégis kilép?",
+  "A drawing program's own document - a Xara, CorelDRAW, Illustrator or CAD drawing, a layered image - is worked on rather than looked at: with \"Start the registered program\" chosen it opens in the program registered for it, and in UltraViewer only when there is none.": "Egy rajzolóprogram saját dokumentuma - Xara-, CorelDRAW-, Illustrator- vagy CAD-rajz, rétegeket tartalmazó kép - szerkesztésre való, nem csak megtekintésre: ha az „A regisztrált program indítása” van kiválasztva, a hozzá regisztrált programban nyílik meg, az UltraViewerben pedig csak akkor, ha nincs ilyen.",
   "a file": "egy fájl",
   "A file cannot replace a folder. ": "Fájl nem helyettesíthet mappát. ",
   "A file merely open elsewhere - which on this kind of system blocks nothing - is marked O instead, and wears no padlock.": "A máshol csupán megnyitott fájl – ami ezen a fajta rendszeren semmit sem zárol – ehelyett O jelölést kap, és nincs rajta lakat.",

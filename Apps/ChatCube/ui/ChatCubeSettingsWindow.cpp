@@ -13,13 +13,20 @@
 // sends), Messages > Typing (whether the other side is told I am typing, and
 // whether I see when they are), Handling > Transfer images (a picture sent as
 // an optimized copy without asking, after asking with both sizes shown, or
-// always as the original file), Networks > Accounts (each network's state,
+// always as the original file), Handling > Video previews (a video without
+// a preview picture fetched in the background for one: never, up to 10 MB,
+// up to 50 MB or always), Networks > Accounts (each network's state,
 // my ChatCube ID to copy, signing out of Matrix and Telegram), Networks >
 // Local network (whether the people found on this network are listed in the
 // sidebar), Networks > Relay (the relay server ChatCube Direct signs in
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.10.0 - Messages > Last online: whether others see when the owner was last online - the relay's to
+//                  keep, so asked of it when the page is shown and changed there (FillLastSeen, ShareLastSeen)
+// Version: 0.9.0 - Handling > Video previews: a video that came without a preview picture fetched in
+//                  the background for one - never, up to 10 MB, up to 50 MB or always
+// Version: 0.8.1 - Messages > New messages: on Linux the number is on ChatCube's icon in the panel or dock
 // Version: 0.8.0 - a narrow window (a phone): the pages' list fills it, a page opens in its place
 //                   under a way back, the texts and controls as wide as the window has room for;
 //                   General > Startup and the magnification glass not offered on a phone
@@ -47,7 +54,7 @@
 // Version: 0.2.0 - Networks > Proxy: the proxy Matrix and the relay are
 //                  reached through, shared by every ULTRA OS application
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
@@ -126,9 +133,11 @@ constexpr const char* kPageMagnifier   = "display/magnifier";
 constexpr const char* kPageMessages    = "messages";
 constexpr const char* kPageSending     = "messages/sending";
 constexpr const char* kPageTyping      = "messages/typing";
+constexpr const char* kPageLastSeen    = "messages/last-online";
 constexpr const char* kPageAlerts      = "messages/alerts";
 constexpr const char* kPageHandling    = "handling";
 constexpr const char* kPageTransfer    = "handling/transfer-images";
+constexpr const char* kPageVideoPreviews = "handling/video-previews";
 constexpr const char* kPageNetworks    = "networks";
 constexpr const char* kPageAccounts    = "networks/accounts";
 constexpr const char* kPageLocal       = "networks/local";
@@ -142,7 +151,7 @@ constexpr const char* kPageAbout       = "extras/about";
 
 // The open window and its controls. The controls' callbacks hold a raw
 // pointer to it: it owns the window, so it is there for as long as they can run.
-struct ChatCubeSettingsWindow::State {
+struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSettingsWindow::State> {
     Settings*   settings = nullptr;
     Hooks*      hooks = nullptr;
     std::string version;
@@ -193,8 +202,14 @@ struct ChatCubeSettingsWindow::State {
     UltraCanvasRadioGroup             sendKeyGroup;
     std::shared_ptr<UltraCanvasRadio> transferOptimize, transferAsk, transferOriginal;
     UltraCanvasRadioGroup             transferGroup;
+    std::shared_ptr<UltraCanvasRadio> videoNever, video10, video50, videoAlways;
+    UltraCanvasRadioGroup             videoGroup;
     // Messages > Typing
     std::shared_ptr<UltraCanvasSwitch> sendTypingSwitch, showTypingSwitch;
+    // Messages > Last online: the relay's to say (FillLastSeen)
+    std::shared_ptr<UltraCanvasSwitch> lastSeenSwitch;
+    std::shared_ptr<UltraCanvasLabel>  lastSeenStatus;
+    int                                lastSeenAsked = 0;   // the newest question: an older one's answer is dropped
     std::shared_ptr<UltraCanvasSwitch> alertSoundSwitch, alertDesktopSwitch, alertTaskbarSwitch;
     // Networks > Accounts: filled again by RefreshAccounts
     std::shared_ptr<UltraCanvasContainer> accountsBox;
@@ -798,6 +813,49 @@ std::shared_ptr<UltraCanvasContainer> BuildTransferPage(State* d) {
     return parts.page;
 }
 
+// ===== HANDLING > VIDEO PREVIEWS =====
+
+std::shared_ptr<UltraCanvasContainer> BuildVideoPreviewsPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-video-previews", Tr("Video previews"),
+                               Tr("Which videos that come without a preview picture ChatCube fetches in the "
+                                  "background, to show a picture from them:"));
+    const VideoPreviews now = d->settings->videoPreviews;
+    d->videoNever = MakeChoice("cc-set-video-never", Tr("Never - the video comes only when you play it"),
+                               now == VideoPreviews::Off);
+    d->video10 = MakeChoice("cc-set-video-10", Tr("Videos up to 10 MB"), now == VideoPreviews::UpTo10MB);
+    d->video50 = MakeChoice("cc-set-video-50", Tr("Videos up to 50 MB"), now == VideoPreviews::UpTo50MB);
+    d->videoAlways = MakeChoice("cc-set-video-always", Tr("Every video, whatever its size"),
+                                now == VideoPreviews::AnySize);
+    for (const auto& choice : {d->videoNever, d->video10, d->video50, d->videoAlways}) {
+        d->videoGroup.AddRadioButton(choice);
+        parts.body->AddChild(choice);
+    }
+    d->videoGroup.onSelectionChanged = [d](std::shared_ptr<UltraCanvasRadio> selected) {
+        if (!selected) return;
+        d->settings->videoPreviews = selected.get() == d->videoNever.get()  ? VideoPreviews::Off
+                                     : selected.get() == d->video50.get()   ? VideoPreviews::UpTo50MB
+                                     : selected.get() == d->videoAlways.get() ? VideoPreviews::AnySize
+                                                                              : VideoPreviews::UpTo10MB;
+        ApplyAndSave(d);
+    };
+    d->resets[kPageVideoPreviews] = [d]() {
+        d->settings->videoPreviews = VideoPreviews::UpTo10MB;
+        d->videoGroup.SelectButton(d->video10);
+    };
+
+    AddNote(parts, "cc-set-video-note1",
+            Tr("Most networks send a preview picture with a video: Telegram, Matrix and Mastodon make one "
+               "on the server or the sender's device, and ChatCube Direct sends the one the sender's ChatCube "
+               "made. This is for the videos that come without one."));
+    AddNote(parts, "cc-set-video-note2",
+            Tr("A video fetched for its picture is kept: playing it later starts at once. A video already on "
+               "this computer - one you sent, or played - gets its picture either way, at no cost."));
+    AddNote(parts, "cc-set-video-note3",
+            Tr("A video whose size the network does not say counts as a large one: it is fetched only with "
+               "\"Every video\"."));
+    return parts.page;
+}
+
 // ===== MESSAGES > TYPING =====
 
 std::shared_ptr<UltraCanvasContainer> BuildTypingPage(State* d) {
@@ -831,6 +889,68 @@ std::shared_ptr<UltraCanvasContainer> BuildTypingPage(State* d) {
 }
 
 // ===== MESSAGES > NEW MESSAGES =====
+
+// ===== MESSAGES > LAST ONLINE =====
+// Not a key in settings.json: the relay keeps it, for the account, so it is
+// the same on every device and the relay can hold to it.
+
+void ShowLastSeen(State* d, bool usable, bool shared, const std::string& status) {
+    d->syncing = true;
+    d->lastSeenSwitch->SetChecked(shared);
+    d->syncing = false;
+    d->lastSeenSwitch->SetDisabled(!usable);
+    d->lastSeenStatus->SetText(status);
+    d->lastSeenStatus->SetVisible(!status.empty());
+    if (d->window) d->window->RequestRedraw();
+}
+
+void FillLastSeen(State* d) {
+    if (!d->lastSeenSwitch || !d->hooks->fetchLastSeen) return;
+    const int asked = ++d->lastSeenAsked;
+    d->lastSeenSwitch->SetDisabled(true);
+    d->hooks->fetchLastSeen([weak = d->weak_from_this(), asked](bool reached, bool supported, bool shared) {
+        auto open = weak.lock();
+        if (!open || open->closed || asked != open->lastSeenAsked) return;
+        // Not reached: as it was last known, not as if it had been turned on.
+        ShowLastSeen(open.get(), reached && supported, reached ? shared : open->lastSeenSwitch->IsChecked(),
+                     !reached     ? Tr("ChatCube is not connected to its relay, which keeps this choice.")
+                     : !supported ? Tr("Your relay does not keep when anyone was last online, so there is nothing to "
+                                       "show or hide.")
+                                  : std::string());
+    });
+}
+
+void ShareLastSeen(State* d, bool shared) {
+    if (d->syncing || !d->hooks->shareLastSeen) return;
+    const int asked = ++d->lastSeenAsked;
+    d->lastSeenSwitch->SetDisabled(true);
+    d->hooks->shareLastSeen(shared, [weak = d->weak_from_this(), asked, shared](const std::string& error) {
+        auto open = weak.lock();
+        if (!open || open->closed || asked != open->lastSeenAsked) return;
+        // Not done: the switch goes back to what still holds.
+        ShowLastSeen(open.get(), true, error.empty() ? shared : !shared,
+                     error.empty() ? std::string() : TrF("Not changed: {0}", error));
+    });
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildLastSeenPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-last-online", Tr("Last online"),
+                               Tr("What others see in your user info while you are offline:"));
+    d->lastSeenSwitch = MakeSwitch("cc-set-last-online", Tr("Show when I was last online"), true,
+                                   [d](bool on) { ShareLastSeen(d, on); });
+    d->lastSeenSwitch->SetDisabled(true);
+    parts.body->AddChild(d->lastSeenSwitch);
+    d->lastSeenStatus = MakeText("cc-set-last-online-status", "", kTextWidth, kTextFontSize, &Look::inkMuted);
+    d->lastSeenStatus->SetVisible(false);
+    parts.body->AddChild(d->lastSeenStatus);
+    AddNote(parts, "cc-set-last-online-note-1",
+            Tr("On, everyone who has you as a contact and everyone in a group with you, public groups included, can "
+               "see it. Off, the relay deletes the time it kept and keeps none."));
+    AddNote(parts, "cc-set-last-online-note-2",
+            Tr("Whether you are online at the moment is shown either way. The choice goes with your ChatCube ID, on "
+               "every device; Telegram and the other networks have a setting of their own."));
+    return parts.page;
+}
 
 std::shared_ptr<UltraCanvasContainer> BuildAlertsPage(State* d) {
     PageParts parts = MakePage("cc-set-page-alerts", Tr("New messages"),
@@ -868,8 +988,9 @@ std::shared_ptr<UltraCanvasContainer> BuildAlertsPage(State* d) {
             "notification and the taskbar button only while ChatCube is not in front; a click on the "
             "notification opens the chat."));
     AddNote(parts, "cc-set-alert-note2",
-            Tr("The taskbar shows the number on the button on Windows and on the Dock icon on macOS; on Linux "
-            "the title says it, \"(3) ChatCube\", and the panel marks the window."));
+            Tr("The number shows on the taskbar button on Windows, on the Dock icon on macOS, and on Linux on "
+            "ChatCube's icon in a panel or dock that shows numbers (KDE Plasma, Dash to Dock); the title says it "
+            "too, \"(3) ChatCube\"."));
     AddNote(parts, "cc-set-alert-note3",
             Tr("Nothing is announced during a call, nor for a chat muted with Mute in its menu (a right-click "
             "in the list); a muted chat's messages are not counted on the taskbar either."));
@@ -1116,7 +1237,8 @@ std::shared_ptr<UltraCanvasContainer> BuildStartPage() {
     AddNote(parts, "cc-set-start-note2",
             Tr("Messages - the key that sends, and whether typing is shown, to the other side and to you."));
     AddNote(parts, "cc-set-start-note-handling",
-            Tr("Handling - whether a picture is sent as a smaller, optimized copy or as the original file."));
+            Tr("Handling - whether a picture is sent as a smaller, optimized copy or as the original file, "
+               "and which videos are fetched to show their preview picture."));
     AddNote(parts, "cc-set-start-note3",
             Tr("Networks - your ChatCube ID, the Matrix, Telegram and Mastodon accounts and signing out of them, the "
             "people on this network, the proxy and the relay server."));
@@ -1171,6 +1293,7 @@ void ShowPage(State* d, const std::string& nodeId) {
     for (auto& [id, page] : d->pages) page->SetVisible(id == nodeId);
     if (nodeId == kPageAccounts) FillAccounts(d);     // where each network stands now
     if (nodeId == kPageStartup) FillStartup(d);       // what the startup list says now
+    if (nodeId == kPageLastSeen) FillLastSeen(d);     // what the relay says now
     UpdateRestoreButton(d);
     ApplyNarrow(d);
     if (d->window) d->window->RequestRedraw();
@@ -1282,9 +1405,11 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, "settings", kPageMessages, Tr("Messages"));
     AddTreeNode(d, kPageMessages, kPageSending, Tr("Sending"));
     AddTreeNode(d, kPageMessages, kPageTyping, Tr("Typing"));
+    AddTreeNode(d, kPageMessages, kPageLastSeen, Tr("Last online"));
     AddTreeNode(d, kPageMessages, kPageAlerts, Tr("New messages"));
     AddTreeNode(d, "settings", kPageHandling, Tr("Handling"));
     AddTreeNode(d, kPageHandling, kPageTransfer, Tr("Transfer images"));
+    AddTreeNode(d, kPageHandling, kPageVideoPreviews, Tr("Video previews"));
     AddTreeNode(d, "settings", kPageNetworks, Tr("Networks"));
     AddTreeNode(d, kPageNetworks, kPageAccounts, Tr("Accounts"));
     AddTreeNode(d, kPageNetworks, kPageLocal, Tr("Local network"));
@@ -1310,8 +1435,10 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageMagnifier, BuildMagnifierPage(d));
     AddPage(d, kPageSending, BuildSendingPage(d));
     AddPage(d, kPageTyping, BuildTypingPage(d));
+    AddPage(d, kPageLastSeen, BuildLastSeenPage(d));
     AddPage(d, kPageAlerts, BuildAlertsPage(d));
     AddPage(d, kPageTransfer, BuildTransferPage(d));
+    AddPage(d, kPageVideoPreviews, BuildVideoPreviewsPage(d));
     AddPage(d, kPageAccounts, BuildAccountsPage(d));
     AddPage(d, kPageLocal, BuildLocalNetworkPage(d));
     AddPage(d, kPageProxy, MakeProxySettingsPage("cc-set-proxy", d->window.get()));
@@ -1418,7 +1545,10 @@ void ChatCubeSettingsWindow::Close() {
 }
 
 void ChatCubeSettingsWindow::RefreshAccounts() {
-    if (state_ && state_->window && !state_->closed) FillAccounts(state_.get());
+    if (!state_ || !state_->window || state_->closed) return;
+    FillAccounts(state_.get());
+    // The relay reached, or lost, while its page is shown.
+    if (state_->shownPage == kPageLastSeen) FillLastSeen(state_.get());
 }
 
 } // namespace ChatCube

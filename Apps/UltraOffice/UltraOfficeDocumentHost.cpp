@@ -13,6 +13,12 @@
 // chosen and the share. A new document starts with the Settings window's
 // font, size and page.
 //
+// Version: 0.14.0 - Review: Check spelling and its dictionary, both remembered; a menu at a right-click with the
+//                   corrections of a misspelled word, the clipboard and Spelling
+// Version: 0.13.0 - the Table panel's and the Layout tab's Borders: the framework's table box
+//                  (UltraCanvasTableFormatBox) - designs, header row, the lines of the cells, rows, columns or
+//                  the table, their style, width and colour, the cells' background; an inserted table is a grid
+//                  of thin lines of its own; lists with letters and roman numerals beside bullets and numbers
 // Version: 0.12.0 - Insert's Table opens a grid under its button (UltraCanvasTableSizePicker): the pointer
 //                   lights the rows and columns, a click inserts a table of that size with a header row
 // Version: 0.11.0 - the Chart panel, while a chart is selected: its type (the sheet's Insert chart kinds), its
@@ -46,10 +52,11 @@
 //                  cross-reference and footnote (Insert), page setup, table and picture
 //                  (Layout, a new tab), comments and tracked changes (Review, a new tab)
 // Version: 0.1.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
+#include "UltraOfficeSpelling.h"
 #include "UltraOfficeToolbar.h"
 #include "UltraOfficeTools.h"
 
@@ -59,12 +66,15 @@
 #include "UltraCanvasDocumentNavigator.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasRichDocument.h"
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasRichTextEditDialogs.h"
 #include "UltraCanvasRichTextPrint.h"
+#include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasSplitPane.h"
+#include "UltraCanvasTableFormatBox.h"
 #include "UltraCanvasSpreadsheetChart.h"   // SpreadsheetChartChoices: the chart kinds the sheet offers
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -143,6 +153,20 @@ public:
         edit->onCommentActivated = [this, edit](int index) {
             ShowCommentDialog(*edit, index, [this](bool) { Sync(); });
         };
+        edit->onSpellCheckChange = [this](bool on) {
+            if (settings_) {
+                OfficeSettings settings(*settings_);
+                settings.SetDocumentSpellCheck(on);
+                RememberSpelling(settings);
+                settings.Save();
+            }
+            Sync();
+        };
+        // Only a document in view is asked: a check reports when it is drawn.
+        edit->onSpellLanguageSuggested = [](const std::string& language) {
+            UltraCanvasSpellChecker::Instance().SetLanguage(language);
+        };
+        edit->onContextMenu = [this](const UCEvent& event) { return ShowContextMenu(event); };
         // The document fills a split whose right pane, when shown, is the
         // navigator over the same element.
         split_ = std::make_shared<UltraCanvasSplitPane>("office-document-split", SplitOrientation::Horizontal);
@@ -178,7 +202,8 @@ public:
         // already shows: a zoom of its own stays).
         if (prefs.GetDocumentFit() != appliedFit_ || std::abs(prefs.GetWidthShare() - share_) > 0.001f)
             ApplyFit(prefs.GetDocumentFit(), prefs.GetWidthShare());
-        SyncView();
+        ApplySpelling();
+        Sync();
     }
 
     std::shared_ptr<UltraCanvasToolbar> GetViewToolbar() override { return bars_.ViewBar(); }
@@ -288,6 +313,11 @@ public:
         // one follows the choice when it comes forward.
         if (settings_ && OfficeSettings(*settings_).GetShowNavigator() != navigatorShown_)
             ShowNavigator(!navigatorShown_, false);
+        // ...and the spelling, switched in another document.
+        if (settings_ && OfficeSettings(*settings_).GetDocumentSpellCheck() != editor_->IsSpellCheckEnabled()) {
+            ApplySpelling();
+            Sync();
+        }
         editor_->SetFocus(true);
     }
 
@@ -302,10 +332,13 @@ public:
 private:
     UltraCanvasWindowBase* window_;
     std::shared_ptr<UltraCanvasRichTextEdit> editor_;
+    std::shared_ptr<UltraCanvasTableFormatBox> barTableBox_;   // under the Layout tab's Borders button
     std::shared_ptr<UltraCanvasSplitPane> split_;
     std::shared_ptr<UltraCanvasDocumentNavigator> navigator_;
     std::shared_ptr<UltraCanvasContainer> navigatorPane_;     // the split's right pane while it is shown
     UltraCanvasAppSettings* settings_ = nullptr;              // the window's
+    std::shared_ptr<UltraCanvasMenu> contextMenu_;
+    bool applyingSpelling_ = false;
     bool navigatorShown_ = false;
     bool keepPictureProportions_ = true;   // the Picture panel's width and height scale each other
     static constexpr double kPointsPerCm = 72.0 / 2.54;
@@ -326,6 +359,67 @@ private:
         editor_->SetFollowTheme(true);
     }
     std::vector<float> sizes_ = kSizes;   // the size list's: kSizes and the sizes the document uses
+
+    // A list numbered this way; clicked in one that is, the list ends.
+    std::function<void()> Numbering(RichNumberFormat format) {
+        return Act([format](UltraCanvasRichTextEdit& e) {
+            RichListMarker marker, now;
+            marker.ordered = true;
+            marker.numberFormat = format;
+            bool mixed = false;
+            if (e.GetListMarker(now, mixed) && !mixed && now == marker) e.EndList();
+            else e.SetListMarker(marker);
+        });
+    }
+    // The table box for this document's editor.
+    std::shared_ptr<UltraCanvasTableFormatBox> MakeTableBox(const std::string& id) {
+        auto box = CreateTableFormatBox(id, editor_);
+        box->onChanged = [this]() { Sync(); };
+        return box;
+    }
+
+    // Spelling as it was left; no dictionary is looked for while it is off.
+    void ApplySpelling() {
+        const OfficeSettings settings(*settings_);
+        PrepareSpelling(settings);
+        if (!settings.GetDocumentSpellCheck()) {
+            editor_->SetSpellCheckEnabled(false);
+            return;
+        }
+        if (editor_->IsSpellCheckEnabled() || applyingSpelling_) return;
+        applyingSpelling_ = true;   // starting the checker tells its language, and the window comes back here
+        if (UltraCanvasSpellChecker::Instance().MakeReady()) editor_->SetSpellCheckEnabled(true);
+        applyingSpelling_ = false;
+    }
+
+    // A right-click, or its key: what a misspelled word there is corrected to,
+    // the clipboard, and the Spelling menu.
+    bool ShowContextMenu(const UCEvent& event) {
+        if (!window_) return false;
+        std::vector<MenuItemData> items = editor_->BuildSpellSuggestionItems(Point2Di(event.pointer.x, event.pointer.y));
+        if (!items.empty()) items.push_back(MenuItemData::Separator());
+        auto add = [&items](const std::string& label, const std::string& shortcut, bool enabled, std::function<void()> act) {
+            MenuItemData item = MenuItemData::ActionWithShortcut(label, shortcut, std::move(act));
+            item.enabled = enabled;
+            items.push_back(std::move(item));
+        };
+        const bool selected = editor_->HasSelection() || editor_->HasSelectedImage();
+        add(Tr("Cut"), "Ctrl+X", selected, Act([](auto& e) { e.Cut(); }));
+        add(Tr("Copy"), "Ctrl+C", selected, Act([](auto& e) { e.Copy(); }));
+        add(Tr("Paste"), "Ctrl+V", true, Act([](auto& e) { e.Paste(); }));
+        items.push_back(MenuItemData::Separator());
+        UltraCanvasRichTextEdit* edit = editor_.get();
+        items.push_back(MenuItemData::Submenu(Tr("Spelling"), [edit]() { return edit->BuildSpellingMenuItems(); }));
+
+        contextMenu_ = std::make_shared<UltraCanvasMenu>("office-document-menu", 0, 0, 240, 0);
+        contextMenu_->SetMenuType(MenuType::PopupMenu);
+        for (MenuItemData& item : items) contextMenu_->AddItem(std::move(item));
+        PopupElementSettings popup;
+        popup.closeByEscapeKey = true;
+        popup.closeByClickOutside = true;
+        contextMenu_->OpenMenu(event.pointerWindow, *window_, popup);
+        return true;
+    }
 
     // Every tool acts on the document and then brings the toolbar into step:
     // a format armed at a collapsed caret raises no change of its own.
@@ -444,6 +538,14 @@ private:
         w.ActionGroup("doc-lists", Tr("Lists"), P::Lists, {
             {"doc-bullets", "ultramail/list-bullets.svg", Tr("Bulleted list"), Tr("Bulleted list"), Act([](auto& e) { e.ToggleBulletList(); })},
             {"doc-numbers", "ultramail/list-numbers.svg", Tr("Numbered list"), Tr("Numbered list"), Act([](auto& e) { e.ToggleNumberedList(); })},
+            {"doc-letters", "textformat/list-letters.svg", Tr("List with letters (a, b, c)"), Tr("List with letters (a, b, c)"),
+             Numbering(RichNumberFormat::LowerLetter)},
+            {"doc-letters-upper", "textformat/list-letters-upper.svg", Tr("List with capital letters (A, B, C)"),
+             Tr("List with capital letters (A, B, C)"), Numbering(RichNumberFormat::UpperLetter)},
+            {"doc-roman", "textformat/list-roman.svg", Tr("List with roman numerals (i, ii, iii)"),
+             Tr("List with roman numerals (i, ii, iii)"), Numbering(RichNumberFormat::LowerRoman)},
+            {"doc-roman-upper", "textformat/list-roman-upper.svg", Tr("List with capital roman numerals (I, II, III)"),
+             Tr("List with capital roman numerals (I, II, III)"), Numbering(RichNumberFormat::UpperRoman)},
             {"doc-outdent", "office/outdent.svg", Tr("Decrease indent"), Tr("Decrease indent (Shift+Tab)"), Act([](auto& e) { e.OutdentList(); })},
             {"doc-indent", "office/indent.svg", Tr("Increase indent"), Tr("Increase indent (Tab)"), Act([](auto& e) { e.IndentList(); })}});
         w.ActionGroup("doc-align", Tr("Alignment"), P::Paragraph, {
@@ -463,7 +565,8 @@ private:
         w.Tab("insert", Tr("Insert"), "office-document-insert");
         w.TableSize("doc-table", "table.svg", Tr("Table"), Tr("Table: insert a table, its size picked on a grid"), P::Insert,
                     [this, edit](int rows, int columns) {
-                        edit->InsertTable(rows, columns, true);
+                        // A grid of thin lines: what the box in the Table panel starts from.
+                        if (const RichTableDesign* grid = FindRichTableDesign("grid")) edit->InsertTable(rows, columns, *grid);
                         Sync();
                         edit->SetFocus(true);
                     });
@@ -496,6 +599,30 @@ private:
                                         Dialog([](auto& e, RichDialogClosed done) { ShowTablePropertiesDialog(e, std::move(done)); }));
             table.labelOnBar = true;
             table.context = ToolContext::InTable;
+        }
+        {
+            // The table box: in the Table panel itself, and under a button
+            // on the Layout tab.
+            ToolEntry& borders = w.Custom("doc-table-format", Tr("Borders"),
+                                          Tr("Borders: a design for the table, its header row, the lines and the background of its cells"),
+                                          P::Table, [this, edit](bool inPanel) -> std::shared_ptr<UltraCanvasUIElement> {
+                                              return inPanel ? MakeTableBox("doc-table-format") : nullptr;
+                                          });
+            borders.context = ToolContext::InTable;
+            borders.isEnabled = [edit]() { return edit->IsCaretInTable() && !edit->IsReadOnly(); };
+            borders.addToBar = [this](UltraCanvasToolbar& bar) -> std::shared_ptr<UltraCanvasUIElement> {
+                barTableBox_ = MakeTableBox("doc-table-format-popup");
+                // An icon: with a caption the tab's tools do not fit at 1280 px.
+                auto button = AddTool(bar, "doc-table-format", std::string(), "table/borders-all.svg",
+                                      Tr("Borders: a design for the table, its header row, the lines and the background of its cells"), nullptr);
+                // The button raw: the click that runs this is the button's own.
+                button->onClick = [box = barTableBox_, anchor = button.get()]() { box->Toggle(*anchor); };
+                return button;
+            };
+            borders.syncWidget = [this](UltraCanvasUIElement& widget) {
+                if (auto* box = dynamic_cast<UltraCanvasTableFormatBox*>(&widget)) box->Sync();
+                else if (barTableBox_ && barTableBox_->IsOpen()) barTableBox_->Sync();
+            };
         }
         {
             ToolEntry& picture = w.Button("doc-pictureprops", "image.svg", Tr("Picture"),
@@ -555,8 +682,11 @@ private:
                              Act([](auto& e) { e.RemoveSelectedChart(); }))).labelOnBar = true;
         }
 
-        // Review: comments | tracked changes.
+        // Review: spelling | comments | tracked changes.
         w.Tab("review", Tr("Review"), "office-document-review");
+        AddSpellingSwitch(w, "doc", P::Review, [edit]() { return edit->IsSpellCheckEnabled(); },
+                          [this, edit](bool on) { edit->RequestSpellCheck(on); Sync(); edit->SetFocus(true); });
+        w.NextGroup();
         w.Button("doc-comment", "clipboard/edit.svg", Tr("Comment"), Tr("Comment: comment on the selection"), P::Review,
                  Dialog([](auto& e, RichDialogClosed done) { ShowCommentDialog(e, -1, std::move(done)); }));
         w.Button("doc-prevcomment", "texter/angle-left.svg", Tr("Previous comment"), Tr("Previous comment"), P::Review,
@@ -636,6 +766,10 @@ private:
 
         // The panels' own: what the bars leave to the dialogs, a value each.
         w.PanelsOnly();
+        // Beside the full Review bar there is no room for it; the menu at a
+        // right-click has it too.
+        AddDictionaryList(w, "doc", P::Review, [edit]() { return edit->IsSpellCheckEnabled(); },
+                          [edit]() { edit->SetFocus(true); });
         w.Toggle("doc-superscript", "superscript.svg", Tr("Superscript"), Tr("Superscript"), P::Font,
                  Act([](auto& e) { e.ToggleSuperscript(); }), [state]() { return RichCharFormatState::IsOn(state().superscript); });
         w.Toggle("doc-subscript", "subscript.svg", Tr("Subscript"), Tr("Subscript"), P::Font,
@@ -730,79 +864,6 @@ private:
             split.isEnabled = [edit]() { return edit->CanSplitCurrentCell(); };
             inTable(split);
         }
-        inTable(w.Toggle("doc-table-header", "", Tr("Header row"), Tr("The first row is a header row"), P::Table,
-                         Act([](auto& e) {
-                             RichTableProperties table;
-                             if (!e.GetTableProperties(table)) return;
-                             table.headerRow = !table.headerRow;
-                             e.SetTableProperties(table);
-                         }),
-                         [edit]() {
-                             RichTableProperties table;
-                             return edit->GetTableProperties(table) && table.headerRow;
-                         }));
-        inTable(w.Number("doc-table-border", Tr("Borders"), Tr("pt"), 0.0, 12.0, 0.25, 2, P::Table,
-                         [edit]() -> std::optional<double> {
-                             // As drawn: the document's lines, else the view's grid line.
-                             RichTableProperties table;
-                             if (!edit->GetEffectiveTableProperties(table)) return std::nullopt;
-                             return table.borderWidthPt;
-                         },
-                         [this, edit](double to) {
-                             RichTableProperties table;
-                             if (!edit->GetTableProperties(table)) return;
-                             table.borderWidthPt = static_cast<float>(to);
-                             edit->SetTableProperties(table);
-                             Sync();
-                         }));
-        // How the table's lines are drawn; "-" while they differ. A table on
-        // the view's grid takes lines of the grid's width in the style, one
-        // with no lines the Table properties dialog's half point.
-        {
-            ToolEntry& lineStyle = w.List("doc-table-borderstyle", Tr("Border style"),
-                                          Tr("How the table's lines are drawn: solid, dashed, dotted or double"), P::Table);
-            lineStyle.list.items = []() {
-                std::vector<std::string> names;
-                for (const TableLineStyle& choice : TableLineStyles()) names.push_back(choice.name);
-                return names;
-            };
-            lineStyle.list.placeholder = "-";
-            lineStyle.list.choose = [this, edit](int index) {
-                const std::vector<TableLineStyle> choices = TableLineStyles();
-                RichTableProperties table, drawn;
-                if (index < 0 || index >= static_cast<int>(choices.size()) || !edit->GetTableProperties(table)
-                    || !edit->GetEffectiveTableProperties(drawn)) return;
-                if (table.borderWidthPt < 0.0f) table.borderWidthPt = drawn.borderWidthPt;
-                else if (table.borderWidthPt == 0.0f) table.borderWidthPt = 0.5f;
-                table.borderStyle = choices[static_cast<size_t>(index)].style;
-                table.borderStyleMixed = false;
-                edit->SetTableProperties(table);
-                Sync();
-                edit->SetFocus(true);
-            };
-            lineStyle.list.selected = [edit]() {
-                RichTableProperties table;
-                if (!edit->GetEffectiveTableProperties(table) || table.borderStyleMixed) return -1;
-                const std::vector<TableLineStyle> choices = TableLineStyles();
-                for (size_t i = 0; i < choices.size(); ++i)
-                    if (choices[i].style == table.borderStyle) return static_cast<int>(i);
-                return -1;
-            };
-            inTable(lineStyle);
-        }
-        // The fill of this cell, or of the selected cells; "No shading" takes it away.
-        inTable(w.Colour("doc-cell-shading", Tr("Cell shading"), P::Table,
-                         [edit]() -> std::optional<Color> {
-                             std::string hex;
-                             if (!edit->GetCellShading(hex) || hex.empty()) return std::nullopt;
-                             return ParseColor(hex);
-                         },
-                         [this, edit](const Color& colour) {
-                             edit->SetCellShading(colour.ToHexString());
-                             Sync();
-                         }));
-        inTable(w.Button("doc-cell-noshading", "", Tr("No shading"), Tr("Take the fill away from this cell or the selected cells"),
-                         P::Table, Act([](auto& e) { e.SetCellShading(std::string()); })));
         // The selected picture's size in cm, as it is laid out (its own pixel
         // size where the file gives it none); set, the other side follows in
         // proportion while "Keep proportions" is on. One undo step each.
@@ -955,17 +1016,7 @@ private:
                  });
     }
 
-    // ===== TABLE LINES, LISTS AND PAGES, AS THE PANELS OFFER THEM =====
-    struct TableLineStyle {
-        std::string name;
-        RichBorderStyle style;
-    };
-    static std::vector<TableLineStyle> TableLineStyles() {
-        return {{Tr("Solid"), RichBorderStyle::Solid},
-                {Tr("Dashed"), RichBorderStyle::Dashed},
-                {Tr("Dotted"), RichBorderStyle::Dotted},
-                {Tr("Double"), RichBorderStyle::Double}};
-    }
+    // ===== LISTS AND PAGES, AS THE PANELS OFFER THEM =====
     struct ListStyleChoice {
         std::string name;
         RichListMarker marker;

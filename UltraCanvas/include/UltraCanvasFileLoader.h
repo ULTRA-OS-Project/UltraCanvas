@@ -1,9 +1,20 @@
 // include/UltraCanvasFileLoader.h
 // Facade for native file selection dialogs and typed file loaders (e.g. images).
 // Owns FileDialogOptions/FileLoadResult and delegates raw dialog calls to
-// UltraCanvasNativeDialogs. NotifyRecentFile is implemented per-platform.
+// UltraCanvasNativeDialogs. NotifyRecentFile and ListSystemRecentFiles are
+// implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.28.0 - FileDialogOptions::SetPicturePixels, DrawingPixels, PicturePixels: the picture itself,
+//                  so the save settings show what the file will look like; GetImageExportOptions from
+//                  settings that are not stored
+// Version: 1.27.0 - ListSystemRecentFiles: the files the platform itself lists as used lately,
+//                  in whatever program (Windows' Recent folder, the freedesktop recent-files
+//                  list, macOS' Spotlight "last used") - NotifyRecentFile's other direction
+// Version: 1.26.0 - a drawing with pages: LoadVectorPages / SaveVectorPages (XAR spreads, PDF
+//                  pages, a word-processing document laid out as it prints),
+//                  GetVectorPagesLoadExtensions, CanLoadVectorPages, GetVectorPagesSaveExtensions,
+//                  CanSaveVectorPages
 // Version: 1.25.0 - pictures read upright: SetReadImagesUpright / GetReadImagesUpright (on by
 //                  default), OrientDecodedImage - what every reader of a picture file applies
 // Version: 1.24.0 - SetMaxDecompressedSize / GetMaxDecompressedSize: the in-memory limit for
@@ -44,7 +55,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -52,6 +63,7 @@
 #include "UltraCanvasSupportedFormats.h"
 #include "UltraCanvasFileSaveSettings.h"
 #include <cstdint>
+#include <ctime>
 #include <string>
 #include <vector>
 #include <memory>
@@ -113,6 +125,9 @@ namespace UltraCanvas {
         // size of its own, so imageWidth x imageHeight is only the size it is
         // drawn at unless another is chosen, and any size is drawn sharp.
         bool imageIsDrawing = false;
+        // ... and the picture itself (SetPicturePixels): with it, those
+        // settings show what the file will look like and how big it will be.
+        FileSavePixelSource picturePixels;
         UltraCanvasWindowBase* parentWindow = nullptr;
 
         FileDialogOptions() = default;
@@ -144,6 +159,13 @@ namespace UltraCanvas {
         FileDialogOptions& SetDrawingSize(int w, int h) {
             imageWidth = w; imageHeight = h; imageIsDrawing = true; return *this;
         }
+        // The picture being saved, for the settings' preview: DrawingPixels or
+        // PicturePixels, or a function of the caller's (FileSavePixelSource).
+        // Used with SetImageSize / SetDrawingSize; asked for the pixels only
+        // when the settings are opened.
+        FileDialogOptions& SetPicturePixels(FileSavePixelSource source) {
+            picturePixels = std::move(source); return *this;
+        }
         FileDialogOptions& SetParentWindow(UltraCanvasWindowBase* p) { parentWindow = p; return *this; }
     };
 
@@ -169,6 +191,15 @@ namespace UltraCanvas {
         // from ("GZIP"/"Deflate"/"Zstandard"/"LZ4"), empty if the file was
         // not compressed or autoDecompress was disabled.
         std::string          decompressedFrom;
+    };
+
+    // One entry of the platform's own list of recently used files
+    // (ListSystemRecentFiles): where the file is, and when the list last
+    // heard of it being used.
+    struct SystemRecentFile {
+        std::string path;            // absolute, UTF-8, in the platform's own form
+        std::time_t lastUsed = 0;    // seconds since the epoch
+        bool        isDirectory = false;   // a folder (Windows lists those opened in Explorer)
     };
 
     class UltraCanvasFileLoader {
@@ -249,6 +280,39 @@ namespace UltraCanvas {
         // (Windows SHAddToRecentDocs, macOS NSDocumentController, Linux GtkRecentManager).
         // Implemented per platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
         static void NotifyRecentFile(const std::string& filePath);
+
+        // The other direction: what that list holds - the files this person
+        // used lately in ANY program, newest first. It is what a file
+        // manager's "Recent" shows, and what an application's own history
+        // cannot know: a document saved from a word processor, a download, a
+        // picture a messenger wrote.
+        //   Windows  the shortcuts of the Recent folder (FOLDERID_Recent),
+        //            which Explorer's Home > Recent is drawn from. The shell
+        //            adds a file there whenever a program opens or saves it
+        //            through the system's file dialog, or says so itself
+        //            (SHAddToRecentDocs) - and the folders opened in
+        //            Explorer, which come back with isDirectory set.
+        //   Linux    the freedesktop list, recently-used.xbel under
+        //            $XDG_DATA_HOME, which GTK, Qt / KDE and the desktop's
+        //            file manager all write.
+        //   macOS    Spotlight's "last used" date of the last 90 days - the
+        //            query behind Finder's Recents. Applications are files
+        //            there, and are listed as they were started.
+        //   Android, iOS, the browser: nothing; the list is empty.
+        // `maxItems` caps the answer (0 = all the platform has).
+        //
+        // An entry is what the list says, not what the disk holds: its file
+        // may have been moved, deleted or sit on a share that is gone - the
+        // caller checks before it shows one, and does that off the UI
+        // thread as well, since a share that is gone answers slowly.
+        //
+        // Blocking: a folder of a few hundred shortcuts is read, or a file
+        // parsed, or Spotlight asked. Call it off the UI thread; it uses
+        // nothing of the window system and is safe on a worker. On Windows
+        // the first call reads every shortcut and a later one only those
+        // written since, so a program that shows the list keeps it current
+        // by asking again in the background.
+        static std::vector<SystemRecentFile> ListSystemRecentFiles(size_t maxItems = 0);
 
         // ===== TYPED OBJECT LOADERS =====
         static void OpenImage(const FileDialogOptions& opts,
@@ -511,6 +575,35 @@ namespace UltraCanvas {
         // also lets a content-decided format such as a DWG .bak claim it).
         static bool CanLoadVectorDocument(const std::string& extensionOrPath);
 
+        // ----- a drawing with pages -----
+        // For a drawing program that keeps pages (ArtCreator's page
+        // manager): every page of a file, each its own document on its own
+        // page format, in order. XAR reads a page per spread and PDF a page
+        // per page; a word-processing document (.odt, .docx, .doc and their
+        // templates) is laid out as it prints and each printed page read
+        // back as a drawing - its text as text objects where the page put
+        // them, its pictures and lines as objects (a PDF reader is needed:
+        // MuPDF builds). Every other drawing is its one page. Empty, with
+        // outError, when nothing could be read.
+        static std::vector<std::shared_ptr<VectorStorage::VectorDocument>> LoadVectorPages(
+                const std::string& filePath, std::string& outError,
+                std::vector<std::string>* notes = nullptr);
+        // Writes every page in a format that keeps pages (XAR, PDF:
+        // CanSaveVectorPages); a single page also in any other vector
+        // format, or a bitmap at its pixel size. More than one page in a
+        // format without pages is refused, with outError saying so: the
+        // caller saves the page it means with SaveVectorDocument.
+        static bool SaveVectorPages(const std::vector<const VectorStorage::VectorDocument*>& pages,
+                                    const std::string& filePath, std::string& outError,
+                                    std::vector<std::string>* notes = nullptr);
+        // GetVectorLoadExtensions() and the word-processing documents
+        // LoadVectorPages lays out, when this build reads them; sorted.
+        static std::vector<std::string> GetVectorPagesLoadExtensions();
+        static bool CanLoadVectorPages(const std::string& extensionOrPath);
+        // The vector formats SaveVectorPages keeps every page in, sorted.
+        static std::vector<std::string> GetVectorPagesSaveExtensions();
+        static bool CanSaveVectorPages(const std::string& extensionOrPath);
+
         // ----- a drawing saved as a bitmap -----
         // SaveVectorDocument writes a bitmap type too (CanSaveImage: PNG,
         // JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI, ICO ... - whatever this
@@ -528,6 +621,12 @@ namespace UltraCanvas {
         // The pixel size a drawing's page starts at as a bitmap: the page
         // (its view box, else its Size) at 96 DPI - the model is in points.
         static Size2Di GetVectorDocumentPixelSize(const VectorStorage::VectorDocument& document);
+        // `document` as the save settings' preview wants it (FileDialogOptions::
+        // SetPicturePixels, FileSavePicture::pixels): its page drawn at the
+        // size asked for, exactly as SaveVectorDocument draws it.
+        static FileSavePixelSource DrawingPixels(std::shared_ptr<const VectorStorage::VectorDocument> document);
+        // The same for a picture: its pixels at its own size.
+        static FileSavePixelSource PicturePixels(std::shared_ptr<UCImage> picture);
         // A bitmap format this build writes (GetSupportedFormats: canSave).
         static bool CanSaveImage(const std::string& extensionOrPath);
         // A Save dialog's file types for a picture: every bitmap type this
@@ -738,6 +837,10 @@ namespace UltraCanvas {
         // ... written at `size` (targetWidth / targetHeight) unless it is the
         // picture's own.
         static bool GetImageExportOptions(const std::string& path, const FileSaveImageSize& size,
+                                          UCImageSave::ImageExportOptions& out);
+        // ... from `settings` rather than the stored ones: what a dialog that
+        // is still open would write.
+        static bool GetImageExportOptions(const std::string& path, const FileSaveSettings& settings,
                                           UCImageSave::ImageExportOptions& out);
         // The other way: stores the options of `options.format` (its quality,
         // compression, colour depth ... and transparency) as that format's

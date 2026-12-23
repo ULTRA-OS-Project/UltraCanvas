@@ -1,0 +1,36 @@
+{
+  "@language": "hu",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} fénykép",
+    "other": "{n} fénykép"
+  },
+  "1 selected": {
+    "one": "{n} kijelölve",
+    "other": "{n} kijelölve"
+  },
+  "1 video": {
+    "one": "{n} videó",
+    "other": "{n} videó"
+  },
+  "Allow access": "Hozzáférés engedélyezése",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Engedélyezze a fényképeket és videókat az UltraAlbum beállításainak Engedélyek részében.",
+  "Ask again": "Kérdezze meg újra",
+  "Choose more": "Továbbiak választása",
+  "Choose photos": "Fényképek választása",
+  "Days": "Napok",
+  "No access to your photos": "Nincs hozzáférés a fényképeihez",
+  "No photos here": "Itt nincsenek fényképek",
+  "No photos yet": "Még nincsenek fényképek",
+  "Only the photos you chose are shown.": "Csak az Ön által kiválasztott fényképek láthatók.",
+  "Open settings": "Beállítások megnyitása",
+  "Reading your photos": "Fényképek beolvasása",
+  "See your photos here": "Itt láthatja a fényképeit",
+  "Select": "Kijelölés",
+  "The photos and videos you take appear here.": "Az Ön által készített fényképek és videók itt jelennek meg.",
+  "This photo cannot be opened. Its file may be gone.": "Ez a fénykép nem nyitható meg. Lehet, hogy a fájlja már nincs meg.",
+  "UltraAlbum cannot read the photos of this device yet.": "Az UltraAlbum még nem tudja olvasni ennek az eszköznek a fényképeit.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "Az UltraAlbum nem olvashatja az eszközön lévő fényképeket és videókat, ezért nincs mit megjeleníteni.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "Az UltraAlbum az eszközön lévő fényképeket és videókat mutatja. Ezek az eszközön maradnak: semmi sem kerül feltöltésre.",
+  "You have not chosen any photos for UltraAlbum.": "Még nem választott ki fényképeket az UltraAlbum számára."
+}

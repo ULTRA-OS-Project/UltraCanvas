@@ -1,5 +1,11 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
+// Version: 2.17.0 - View > Tab List Order: the tab bar's drop-down list with the tab used last
+//                   first (the default), in the bar's order or alphabetical; kept in config.ini.
+//                   It and Dark Mode: Document Background reach every open window at once
+//                   (onSharedSettingsChanged, ApplySharedSettings)
+// Version: 2.16.1 - a window after the first (New Window) opens over the editor it came from, on
+//                   its monitor
 // Version: 2.16.0 - LineCountOf (a host asks whether a file it handed over was read)
 // Version: 2.15.1 - a tab dragged out and let go over its own window stays in that window instead
 //                  of opening a new one; ScreenPointFromEvent, ContentContainsScreenPoint
@@ -19,6 +25,7 @@
 //                   .otp, .fodp) opens as the outline of its slides, as the Open dialog's
 //                   "Documents" promised, not as a hex dump; saving one back to a deck type
 //                   is refused rather than writing plain text over the deck
+// Version: 2.10.0 - the setting for correcting misspelled words while typing ("spellAutoCorrect")
 // Version: 2.9.0 - closing with unsaved files lists them (name, folder) in the question, as the file
 //                  display lists the files of a delete; saving them shows each file's tab before its
 //                  Save dialog (painted before the dialog opens), and a save that fails shows its tab
@@ -45,7 +52,7 @@
 // Version: 2.3.4 - Dark-theme menus take the dark menu style's separators, outline
 //                  and shortcut colours
 // Version: 2.3.3 - The profile folder and comment author read as UTF-8
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -789,6 +796,10 @@ namespace {
                         MenuItemData::Submenu(Tr("Dark Mode: Document Background"), [this]() {
                             return BuildDarkDocumentBackgroundMenuItems();
                         }),
+                        // The order of the tab bar's drop-down list.
+                        MenuItemData::Submenu(Tr("Tab List Order"), [this]() {
+                            return BuildTabListOrderMenuItems();
+                        }),
                         MenuItemData::Separator(),
                         MenuItemData::Checkbox(Tr("Line Numbers"), config.showLineNumbers, [this](bool checked) {
                             OnViewToggleLineNumbers(checked);
@@ -1075,6 +1086,7 @@ namespace {
         tabContainer->SetOverflowDropdownPosition(OverflowDropdownPosition::Left);
         tabContainer->SetDropdownSearchEnabled(true);
         tabContainer->SetDropdownSearchThreshold(5);
+        ApplyTabListOrder();
         tabContainer->SetCloseMode(TabCloseMode::Closable);
         tabContainer->SetShowNewTabButton(true);
         tabContainer->SetNewTabButtonPosition(NewTabButtonPosition::AfterTabs);
@@ -4879,6 +4891,50 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         };
     }
 
+    std::vector<MenuItemData> UltraCanvasTextEditor::BuildTabListOrderMenuItems() {
+        const int group = 7302;   // this submenu's radio group
+        const std::string& current = config.tabListOrder;
+        return {
+            MenuItemData::Radio(Tr("Most Recently Used First"), group, current == "recent",
+                                [this]() { SetTabListOrder("recent"); }),
+            MenuItemData::Radio(Tr("As in the Tab Bar"), group, current == "tabs",
+                                [this]() { SetTabListOrder("tabs"); }),
+            MenuItemData::Radio(Tr("Alphabetical"), group, current == "alphabetical",
+                                [this]() { SetTabListOrder("alphabetical"); }),
+        };
+    }
+
+    void UltraCanvasTextEditor::SetTabListOrder(const std::string& order) {
+        if (order != "recent" && order != "tabs" && order != "alphabetical") return;
+        if (config.tabListOrder == order) return;
+        config.tabListOrder = order;
+        SaveConfig();
+        ApplyTabListOrder();
+        if (onSharedSettingsChanged) onSharedSettingsChanged();
+    }
+
+    void UltraCanvasTextEditor::ApplySharedSettings(const TextEditorConfig& from) {
+        if (config.tabListOrder != from.tabListOrder) {
+            config.tabListOrder = from.tabListOrder;
+            ApplyTabListOrder();
+        }
+        if (config.darkDocumentBackground != from.darkDocumentBackground) {
+            config.darkDocumentBackground = from.darkDocumentBackground;
+            for (size_t i = 0; i < documents.size(); i++) {
+                ApplyThemeToDocument(static_cast<int>(i));
+            }
+            RequestRedraw();
+        }
+    }
+
+    void UltraCanvasTextEditor::ApplyTabListOrder() {
+        if (!tabContainer) return;
+        OverflowListOrder order = OverflowListOrder::RecentFirst;
+        if (config.tabListOrder == "tabs") order = OverflowListOrder::TabOrder;
+        else if (config.tabListOrder == "alphabetical") order = OverflowListOrder::Alphabetical;
+        tabContainer->SetOverflowListOrder(order);
+    }
+
     void UltraCanvasTextEditor::SetDarkDocumentBackground(const std::string& background) {
         if (background != "dark" && background != "lightgray" && background != "white") return;
         if (config.darkDocumentBackground == background) return;
@@ -4889,6 +4945,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             ApplyThemeToDocument(static_cast<int>(i));
         }
         RequestRedraw();
+        if (onSharedSettingsChanged) onSharedSettingsChanged();
     }
 
     void UltraCanvasTextEditor::ApplyThemeToDocument(int docIndex) {
@@ -6173,6 +6230,10 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         }
         editor->SetBackgroundColor(UltraCanvasTheme::Current().dark ? Color(30, 30, 30, 255) : Color(240, 240, 240, 255));
         editor->FollowTheme();
+        // A window after the first (New Window, a tab dragged out) opens over
+        // the editor it came from, on that editor's monitor - not where the
+        // platform puts a new window. The first has none and is left alone.
+        editor->CenterOnActiveWindow();
         editor->Show();
         return true;
     }
@@ -6492,7 +6553,9 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         config.spellCheckEnabled = configFile.GetBool("spellCheck", config.spellCheckEnabled);
         config.spellCheckLanguage = configFile.GetString("spellCheckLanguage", config.spellCheckLanguage);
         config.spellCheckAutoLanguage = configFile.GetBool("spellCheckAutoLanguage", config.spellCheckAutoLanguage);
+        config.spellAutoCorrect = configFile.GetBool("spellAutoCorrect", config.spellAutoCorrect);
         config.darkDocumentBackground = configFile.GetString("darkDocumentBackground", config.darkDocumentBackground);
+        config.tabListOrder = configFile.GetString("tabListOrder", config.tabListOrder);
     }
 
     void UltraCanvasTextEditor::SaveConfig() {
@@ -6513,7 +6576,9 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         configFile.SetBool("spellCheck", config.spellCheckEnabled);
         configFile.SetString("spellCheckLanguage", config.spellCheckLanguage);
         configFile.SetBool("spellCheckAutoLanguage", config.spellCheckAutoLanguage);
+        configFile.SetBool("spellAutoCorrect", config.spellAutoCorrect);
         configFile.SetString("darkDocumentBackground", config.darkDocumentBackground);
+        configFile.SetString("tabListOrder", config.tabListOrder);
         configFile.Save();
     }
 

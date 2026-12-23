@@ -6,13 +6,14 @@
 // One ArtCreator per user: a second start hands its drawings to the running
 // copy, which opens each in a tab of the window used last (UltraCanvasSingleInstance.h);
 // --help and --version print and quit without asking it.
+// Version: 1.4.0 - the browser build: the window fills the browser window, and follows it
 // Version: 1.3.0 - the browser build: a main() for the page, one window, no single-instance lock
 // Version: 1.2.0 - a second start's drawings open as tabs of the window used last, and the
 //                  command line's drawings as tabs of one window (OpenInRunningWindow)
 // Version: 1.1.0 - one ArtCreator per user: a second start's drawings open in
 //                  the running copy, a start without drawings brings it forward
 // Version: 1.0.0
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -72,6 +73,12 @@ int main(int, char*[]) {
     if (!ArtCreatorWindow::OpenWindow({})) {
         debugOutput << "Failed to create the ArtCreator window" << std::endl;
         return EXIT_FAILURE;
+    }
+    // The page is the application's whole screen: its window fills the
+    // browser window and keeps filling it when that is resized or zoomed
+    // (UltraCanvasWASMWindow::FollowViewport).
+    for (const auto& window : app.GetWindows()) {
+        if (window && window->GetConfig().type == WindowType::Standard) window->Maximize();
     }
     app.Run();
     return EXIT_SUCCESS;

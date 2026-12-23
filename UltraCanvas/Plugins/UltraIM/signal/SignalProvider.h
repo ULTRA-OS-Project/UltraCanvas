@@ -76,11 +76,12 @@
 //     LeaveConversation leaves a group (quitGroup), or hides a 1:1 one on
 //     this device until its next message. No calls, stickers or reactions.
 //
+// Version: 0.2.2 - reactions: reactors_ (one per person on a message), from them a message's reactions
 // Version: 0.2.1 - a daemon that cannot be started again says why (Error, once) and is tried less often
 // Version: 0.2.0 - the provider's own daemon follows the shared proxy setting
 // Version: 0.1.1 - a receipt that comes before the send is recorded is kept and applied, not lost
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -328,6 +329,9 @@ private:
     // applied when it is. Our message id -> what the receipt said.
     std::map<std::string, UltraIMDeliveryStatus> earlyReceipts_;
     std::set<std::string> receipted_;                       // received message ids whose read receipt went
+    // The reactions on messages: message id -> who reacted with what, in the
+    // order they did (one each - a new one takes the place of the last).
+    std::map<std::string, std::vector<std::pair<std::string, std::string>>> reactors_;
 
     // The worker: every call but receive and finishLink, in order.
     std::mutex workMutex_;

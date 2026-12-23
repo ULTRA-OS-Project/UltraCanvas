@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
+// Version: 0.10.3 - Open(over): measured and centred on the desktop's monitor, not on whichever
+//                   the platform first put the new window on
 // Version: 0.10.2 - the boxed cards' sub-category names smaller (8.5 px, was
 //                   11) and centred over their boxes
 // Version: 0.10.1 - a drop of applications and other files at once says
@@ -309,7 +311,7 @@ void UltraDesktopAppStarter::Preload() {
     }).detach();
 }
 
-void UltraDesktopAppStarter::Open() {
+void UltraDesktopAppStarter::Open(UltraCanvasWindowBase* over) {
     WindowConfig config;
     config.title = Tr("Applications");
     config.width = kWindowWidth;
@@ -318,6 +320,10 @@ void UltraDesktopAppStarter::Open() {
     config.minHeight = kMinWindowHeight;
     window_ = CreateWindow(config);
     if (!window_) return;
+    // Onto the desktop's monitor first: the size and the centring below go
+    // by the monitor the window is on, which for a new window is wherever
+    // the platform put it.
+    if (over) window_->CenterOnScreenOfWindow(over);
     open_ = true;
     fitted_ = false;
     {

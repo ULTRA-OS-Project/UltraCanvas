@@ -182,12 +182,24 @@ def _v5_group_revisions(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE groups ADD COLUMN revision INTEGER NOT NULL DEFAULT 1")
 
 
+def _v6_last_seen(db: sqlite3.Connection) -> None:
+    # When each user was last online (relay 1.7; 0 = not known yet: every
+    # existing user, until their next connection), and whether the others
+    # are told - which the user may turn off, and then none is kept.
+    present = _columns(db, "users")
+    if "last_seen" not in present:
+        db.execute("ALTER TABLE users ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0")
+    if "share_last_seen" not in present:
+        db.execute("ALTER TABLE users ADD COLUMN share_last_seen INTEGER NOT NULL DEFAULT 1")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
     Migration(3, "confirming them, account recovery by e-mail link (relay 1.2)", _v3_confirmation_and_recovery),
     Migration(4, "public groups, a group's description, the owner's blocks (relay 1.5)", _v4_public_groups),
     Migration(5, "a revision on every group, one more with each change (relay 1.6)", _v5_group_revisions),
+    Migration(6, "when a user was last online, and whether others are told (relay 1.7)", _v6_last_seen),
 ]
 LATEST = MIGRATIONS[-1].version
 

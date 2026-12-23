@@ -131,6 +131,7 @@ if("ColorPaletteManager" IN_LIST _mpc_widgets AND "VectorCanvas" IN_LIST _mpc_wi
     target_sources(MobilePC PRIVATE
         ${_mpc_root}/ArtCreator/ArtCreatorWindow.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorCommands.cpp
+        ${_mpc_root}/ArtCreator/ArtCreatorPages.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorTools.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorDialogs.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorIcon.cpp

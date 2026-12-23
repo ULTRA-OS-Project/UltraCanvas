@@ -662,7 +662,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`cmake/UltraCanvasSingleInstance.cmake`) compiles
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
-  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
+  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, UltraAlbum, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
@@ -946,6 +946,13 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasSpreadsheetPivotIO.cpp`,
   `core/UltraCanvasSpreadsheetPivotDialog.cpp`.
   See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#pivot-tables`.
+- **UltraCanvasSpreadsheetFormulaValues** (`UltraCanvasSpreadsheetFormulaValues.h`)
+  — what every spreadsheet calculation shares, in formulas and outside them:
+  `FormulaSum` (sums without rounding noise), `FormulaRoundNumber`,
+  `FormulaNumbersEqual`, `FormulaTextNumber` / `FormulaTextDate` (the number or
+  date a text names), `FormulaNumberText`, `CompareFormulaTexts` /
+  `CompareFormulaValues`. `core/UltraCanvasSpreadsheetFormulaValues.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#what-counts-as-what`.
 
 - **UltraCanvasPresentationOdp** (`UltraCanvasPresentationOdp.h`) — OpenDocument
   presentations (`.odp`, `.otp` templates, flat `.fodp`) read into
@@ -1574,6 +1581,14 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   group's after it. `SetColors`, `SetFlipped`, `SetVerticalBar`, `SetLength`,
   `CreateWaveSeparator`. See `Docs/UltraCanvas/UltraCanvasWaveSeparator.md`.
 
+- **UltraCanvasExportPreview** (`UltraCanvasExportPreview.h`) — what a picture
+  will look like in the file it is saved as: written with the image writer on a
+  thread and read back, a square part of it enlarged 1 to 5 times beside a map
+  of the whole on which the part is chosen, and the file's size. The save settings dialog has one.
+  `SetPicture`, `ShowExport`, `GetFileSize`, `SetVisibleAreaCenter`,
+  `CanPreview`, `CreateExportPreview`. See
+  `Docs/UltraCanvas/UltraCanvasExportPreview.md`.
+
 - **UltraCanvasStrokePreview** (`UltraCanvasStrokePreview.h`) — a sample of a
   line at a width in screen pixels, for a line width field: the width at the
   view's zoom, in the line's colour. `SetStrokeWidth`, `SetStrokeColor`,
@@ -1602,6 +1617,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `SetSlotShowsLastPicked` (adaptive: the tool last picked; static: always
   the first). `UltraCanvasToolbar::AddToolGroup` adds one with the toolbar's
   button look. See `Docs/UltraCanvas/UltraCanvasToolGroupButton.md`.
+
+- **UltraCanvasTableFormatBox** (`UltraCanvasTableFormatBox.h`) — the table
+  tools of a word processor in one box, for the table an
+  `UltraCanvasRichTextEdit`'s caret is in: ready-made designs shown as small
+  pictures (`RichTableDesigns`), the header row, the lines of the selected
+  cells, their rows, columns or the whole table (all, outside, inside, none,
+  each side, between rows or columns; style, width, colour) and the cells'
+  background. In a panel or as a popup (`OpenBelow`, `Toggle`, `Close`);
+  `SetEditor`, `Sync`, `onChanged`; each change is one undo step. Core in
+  `core/UltraCanvasTableFormatBox.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasTableFormatBox.md`.
 
 - **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
   size of a new table picked on a grid: the pointer lights rows × columns
@@ -1674,6 +1700,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `CMakeLists.txt`. UltraFiler carries devices as remote drives
   (`UltraFilerDeviceProvider.h`). See
   `Docs/UltraCanvas/UltraCanvasPortableDevices.md`.
+
+- **UltraCanvasPhotoLibrary** (`UltraCanvasPhotoLibrary.h`) — the photos and
+  videos of the device, read only, behind the platform's permission: `Open`,
+  `GetAccess` / `RequestAccess` / `OpenAccessSettings` (`PhotoLibraryAccess`:
+  NotAsked, Denied, Blocked, Limited - Android 14's chosen photos - , Full),
+  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `onChanged`;
+  every call and answer on the UI thread. Backends: Android's MediaStore
+  (`OS/Android/UltraCanvasAndroidPhotoLibrary.cpp` with `PhotoLibrary.java`);
+  the Pictures and Videos folders on desktops
+  (`core/UltraCanvasPhotoLibrary.cpp`); none yet on iOS and in the browser.
+  Used by UltraAlbum. See `Docs/UltraCanvas/UltraCanvasPhotoLibrary.md`.
 
 - **UltraCanvasSessionLock** (`UltraCanvasSessionLock.h`) — a call when the
   desktop session locks and when it unlocks, so a program forgets what should
@@ -1836,23 +1873,41 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - Language: `GetAvailableLanguages` / `SetLanguage` / `GetLanguage` /
     `GetLanguageInfo` / `DetectPreferredLanguage` (the desktop's languages
     from `UltraCanvasSystemLanguage.h`, then the backend's own
-    `GetPreferredLanguageHint` as a tie-breaker) / `ResolveAvailableLanguageCode`.
+    `GetPreferredLanguageHint` as a tie-breaker) / `SetPreferredLanguage` (the
+    one an application remembered, said before anything starts) /
+    `ResolveAvailableLanguageCode`.
     Codes are matched separator- and case-insensitively, so `en_US` from a
     settings file selects the `en-US` a Windows or macOS backend enumerates.
-  - Checking: `IsCorrect`, `GetSuggestions`, `CheckText` (synchronous), and the
+  - Checking: `IsCorrect`, `GetSuggestions` (closest first,
+    `SpellCheckText::SortByCloseness`; a hyphenated word whole), `CheckText` (synchronous), and the
     asynchronous `QueueCheckText` / `TryTakeResult` / `CancelContext` /
     `SetContextNotifier` pair-with-drain used by text elements.
   - Dictionary: `AddToUserDictionary` / `RemoveFromUserDictionary` /
     `IgnoreWord` / `ClearIgnoredWords` / `RequestRecheck`, with
     `SetUserDictionaryPath` / `Load` / `Save`.
+  - Correcting as you type (off by default): `SetAutoCorrectEnabled` /
+    `SetAutoCorrectOptions` (`SpellAutoCorrectOptions`), `GetAutoCorrection`,
+    `QueueAutoCorrection` for the elements, `RejectAutoCorrection` when one is
+    undone. The key that opens the suggestions of a misspelled word, F7:
+    `SetSuggestionShortcut` (`SpellSuggestionShortcut`), `IsSuggestionShortcut`.
+  - The user's own replacement list ("mfg" → "Mit freundlichen Grüßen"), applied
+    by the same mechanism in every application: `SetReplacement` /
+    `RemoveReplacement` / `GetReplacements` (`SpellReplacement`), kept in
+    `ReplacementList.txt` beside the user dictionary. Its window is
+    `ShowSpellReplacementsDialog` (`UltraCanvasSpellCheckDialogs.h`, with
+    `ShowSpellCheckUnavailable` for a system without a dictionary).
   - Menus: `BuildSpellCheckMenu` (a lambda-provided submenu that shows live
     state), `BuildSpellCheckMenuItems`, `BuildLanguageMenuItems` (radio group,
     with an optional handler so the application decides what picking a
-    dictionary does), `BuildSuggestionMenuItems` (right-click list).
+    dictionary does), `BuildSuggestionMenuItems` (right-click list),
+    `BuildSpellingMenuItems` (`SpellingMenuTarget`: the Spelling menu of one
+    element, which the spreadsheet and the rich text edit return as theirs).
   - `namespace SpellCheckText` — UTF-8 tokenizer and byte/codepoint mapping;
     `namespace SpellCheckRendering` — squiggle drawing over `IRenderContext`,
     usable by any component that can produce a word rectangle.
-  Wired into `UltraCanvasTextArea` via `SetSpellCheckEnabled`; the byte-range →
+  Wired into `UltraCanvasTextArea`, `UltraCanvasRichTextEdit` and
+  `UltraCanvasSpreadsheet` via `SetSpellCheckEnabled` (each with
+  `OpenSpellSuggestions` and an opt-out `SetAutoCorrectEnabled`); the byte-range →
   screen-rectangle mapping it needs is the element's own
   `GetCharacterRangeBounds`, which is equally usable for search highlighting,
   diff marks and comment anchors. Two element hooks exist for host
@@ -1868,6 +1923,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   scanner covering fenced and indented code, inline code spans, link and image
   targets, autolinks, inline HTML, math and YAML front matter, with the
   application half in `Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp`).
+  UltraOffice checks its documents and spreadsheets the same way
+  (`Apps/UltraOffice/UltraOfficeSpelling.h`).
   See `Docs/UltraCanvas/UltraCanvasSpellChecker.md`.
 
 **Raster editing section** — the editable-bitmap layer under UltraPaint
@@ -2003,6 +2060,13 @@ engine; these classes hold the pixels being edited and hand them to it.
   `SetAntialias`, and text outlines `AppendTextPath` /
   `AppendTextLayoutPath`. Base-class defaults keep other backends valid;
   the Cairo backend implements all of it. Tested by `RenderContextTest`.
+- **UltraCanvasEditMenu** (`UltraCanvasEditMenu.h`) — Cut, Copy, Paste and
+  Select All where a text element is right-clicked or a finger rests on it:
+  `ShowEditMenu` (the platform's own menu through
+  `UltraCanvasApplicationBase::ShowEditMenuNative` - Apple's on iOS - else an
+  `UltraCanvasMenu`), `GetEditCommands` (what the element can do now, read from
+  its `IAccessibleText`) and `SendEditCommand` (does it, as its key). Used by
+  `UltraCanvasTextInput` and `UltraCanvasTextArea`.
 - **UltraCanvasAccessibility** (`UltraCanvasAccessibility.h`) — the
   platform-neutral accessibility layer: `AccessibleRole`,
   `IAccessibleText` (text, caret, selection, character bounds, attributes,
@@ -2156,7 +2220,10 @@ passes `FileDialogOptions::SetImageSize`, or `SetDrawingSize` for a drawing,
 which has no pixel size and is drawn sharp at any) comes back through the
 `SaveFileDialog` overload that reports it, never stored. The media viewer's
 Save as (UltraViewer) offers it and draws a drawing again at the size
-chosen.
+chosen. With the picture's pixels (`FileDialogOptions::SetPicturePixels`,
+`PicturePixels` / `DrawingPixels`) those settings show a preview of the file
+(`UltraCanvasExportPreview`); a setting another one leaves without effect
+(`FileSaveSettingSpec::UnusedWhen`) is greyed out.
 
 A dialog's file types come from the format inventory, never an application's
 own list: `AddLoadTypes(opts, label, {categories})` (one Open filter of every
@@ -2201,6 +2268,16 @@ installs Tesseract) and `SetSpeechTranscriber` (an application's engine, e.g.
 UltraAI's `ISpeechToText`: `RegisterUltraAISpeechTranscription()` in
 `UltraAI_UI`, a video's sound taken out with VideoFX; `GetSpeechTranscriber`
 for the one before). UltraClipboard's *Extract text* uses it.
+
+The system's own list of recently used files, both ways:
+`UltraCanvasFileLoader::NotifyRecentFile(path)` adds to it (the file dialogs
+do, for what they return), and `ListSystemRecentFiles(maxItems)` reads it -
+`SystemRecentFile` entries (path, last used, folder or file), newest first,
+of what was used in any program: the Recent folder's shortcuts on Windows,
+`recently-used.xbel` on Linux, Spotlight's "last used" on macOS, empty on
+Android, iOS and in the browser. Blocking, so called on a worker thread; the
+entries are not checked against the disk. UltraFiler's History view merges it
+with its own record.
 
 ### **4. Plug-ins for File Types**
 

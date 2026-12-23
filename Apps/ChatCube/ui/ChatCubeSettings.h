@@ -7,6 +7,10 @@
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
+// Version: 0.10.0 - videoShare: how much of a chat a video played in it takes, as the bar over it was dragged
+// Version: 0.9.0 - videoPreviews: a video the network sends no preview picture of fetched in the
+//                  background for one - never, up to 10 MB, up to 50 MB or always (Handling > Video
+//                  previews)
 // Version: 0.8.0 - pictureTransfer: a picture sent as an optimized copy, after asking, or as the original
 //                  file (Handling > Transfer images)
 // Version: 0.7.0 - ChatMarks::muted: the chats that announce nothing (the list's menu, Mute)
@@ -21,7 +25,7 @@
 // Version: 0.3.0 - the relay server is a setting (Networks > Relay), ULTRA OS's own relay by default
 // Version: 0.2.0 - the look is system, light or dark; system follows the desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -43,6 +47,17 @@ enum class DateStyle { DayMonthYear, YearMonthDay, MonthDayYear };
 //   Original  always the file as it is.
 enum class PictureTransfer { Optimize, Ask, Original };
 
+// A video that came without a preview picture (the network has none for
+// it, or one ChatCube cannot draw): whether ChatCube fetches the video in
+// the background to make one from its frame - never, only up to 10 MB or
+// 50 MB (the size the network gives; one of unknown size counts as large),
+// or always. A video here already gets its picture either way, at no cost.
+enum class VideoPreviews { Off, UpTo10MB, UpTo50MB, AnySize };
+
+// The largest video fetched for its preview picture under `choice`, in
+// bytes: 0 for none, -1 for any size.
+long long VideoPreviewLimit(VideoPreviews choice);
+
 struct Settings {
     // Appearance
     // The look, applied at once: "system" (the desktop's, light or
@@ -56,6 +71,10 @@ struct Settings {
     // The set of smileys or stickers the smiley button opens on (its key,
     // ChatCubeEmoji.h); the one chosen last with the arrow beside it
     std::string emojiSet = "smileys";
+    // How much of the chat's height a video played in it takes, in percent:
+    // the bar between the messages and the video, where it was dragged last
+    int       videoShare = kVideoShareDefault;
+    static constexpr int kVideoShareDefault = 65, kVideoShareMin = 25, kVideoShareMax = 90;
     // The glass that shows the pixels around the pointer enlarged while an
     // area of the screen is chosen for a screenshot (the framework's
     // UltraCanvasScreenAreaPicker draws it and gives the limits)
@@ -72,6 +91,7 @@ struct Settings {
     bool      alertTaskbar = true;                  // the button flashes; the count on it and in the title
     // Handling
     PictureTransfer pictureTransfer = PictureTransfer::Optimize;   // a picture on its way out
+    VideoPreviews   videoPreviews = VideoPreviews::UpTo10MB;       // a video in, without a preview picture
     // Networks
     bool      showNearby = true;                    // "On this network" in the sidebar
     // The relay ChatCube Direct signs in through, finds people and keeps

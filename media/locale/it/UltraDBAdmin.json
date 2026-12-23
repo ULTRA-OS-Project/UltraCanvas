@@ -132,7 +132,6 @@
   "Choose the private key file that signs in at the SSH server.": "Scegli il file di chiave privata con cui accedere al server SSH.",
   "Close this tab": "Chiudi questa scheda",
   "Collation": "Collation",
-  "Column": "Colonna",
   "Column types": "Tipi di colonna",
   "Column {0} of {1}": "Colonna {0} di {1}",
   "columns only {0} has are left as they are": "le colonne presenti solo in {0} restano come sono",

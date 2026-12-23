@@ -1,5 +1,11 @@
 // Apps/Texter/UltraCanvasTextEditor.h
 // Complete text editor application with multi-file tabs, autosave, and enhanced features
+// Version: 2.12.0 - TextEditorConfig::spellAutoCorrect: misspelled words corrected while typing;
+//                   Spelling Suggestions (F7)
+// Version: 2.11.0 - TextEditorConfig::tabListOrder, SetTabListOrder, BuildTabListOrderMenuItems
+//                   (View > Tab List Order: the order of the tab bar's drop-down list);
+//                   onSharedSettingsChanged and ApplySharedSettings, so the tab list order and
+//                   the dark document background reach every open window at once
 // Version: 2.10.0 - LineCountOf: how many lines the tab holding a file has (a host that handed
 //                   Texter a file asks it - MobilePC's emulator test)
 // Version: 2.9.3 - ScreenPointFromEvent and ContentContainsScreenPoint: where a dragged-out tab
@@ -18,7 +24,7 @@
 //                  opened twice across windows
 // Version: 2.3.0 - DialogFileFilters: the Word Processing filter is FileLoader's text document types
 // Version: 2.2.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -110,6 +116,10 @@ namespace UltraCanvas {
         // Document Background): "dark", "white" or "lightgray". Light text on
         // black is not for everyone, and the window around it can still be dark.
         std::string darkDocumentBackground = "dark";
+        // The order of the tabs in the drop-down list left of the tab bar
+        // (View > Tab List Order): "recent" (the tab used last first),
+        // "tabs" (as they stand in the bar) or "alphabetical".
+        std::string tabListOrder = "recent";
         std::string defaultEncoding = "UTF-8";
 
         // Spell checking. Off until the user asks for it, so a launch without
@@ -120,6 +130,11 @@ namespace UltraCanvas {
         // are flagged and another installed language fits it (fewer than 15%
         // flagged) - the text is evidently in that language.
         bool spellCheckAutoLanguage = true;
+        // Replace a misspelled word once it has been typed when there is no
+        // doubt what was meant (SpellAutoCorrectOptions). In prose only -
+        // plain text, Markdown, word-processing documents - and while checking
+        // is on.
+        bool spellAutoCorrect = false;
 
         const std::vector<int> fontZoomPercents = {50,65,80,90,100,110,125,150,175,200};
         int fontZoomPercent = 100;
@@ -541,6 +556,10 @@ namespace UltraCanvas {
         // View > Dark Mode: Document Background - "dark", "white" or "lightgray".
         void SetDarkDocumentBackground(const std::string& background);
         std::vector<MenuItemData> BuildDarkDocumentBackgroundMenuItems();
+        // View > Tab List Order - "recent", "tabs" or "alphabetical".
+        void SetTabListOrder(const std::string& order);
+        std::vector<MenuItemData> BuildTabListOrderMenuItems();
+        void ApplyTabListOrder();
         // The look a text area takes: the theme's, or under a dark theme the
         // document background the user picked.
         void ApplyDocumentLook(UltraCanvasTextArea& textArea);
@@ -573,11 +592,18 @@ namespace UltraCanvas {
         // The same, and then puts the service into as-you-type mode.
         bool EnsureSpellServiceReady();
         bool DocumentWantsSpellCheck(const DocumentTab* doc) const;
+        // Its text is prose, so correcting while typing suits it; source code
+        // and data are left as typed.
+        bool DocumentWantsAutoCorrect(const DocumentTab* doc) const;
         void ApplySpellCheckToDocument(int docIndex);
         void ApplySpellCheckToAllDocuments();
         void RecheckAllDocuments();
         void OnEditToggleSpellCheck(bool checked);
         void OnSpellLanguageChanged(const std::string& languageCode);
+        void OnSpellAutoCorrectChanged(bool enabled);
+        // The corrections of the misspelled word at the caret, as F7 opens
+        // them in the document itself.
+        void OnEditSpellingSuggestions();
         // Menu handler: switches dictionary, and switches checking on with it.
         void OnSpellDictionarySelected(const std::string& languageCode);
         // Automatic language detection: the service setting follows the config,
@@ -957,6 +983,17 @@ namespace UltraCanvas {
         /// @param screenX Screen X where the drag ended
         /// @param screenY Screen Y where the drag ended
         std::function<void(std::shared_ptr<DocumentTab> doc, int screenX, int screenY)> onTabDraggedOut;
+
+        /// Called after View > Tab List Order or View > Dark Mode: Document
+        /// Background changed in this window (and was saved), so that the
+        /// program's other windows follow at once (TexterWindowManager).
+        std::function<void()> onSharedSettingsChanged;
+
+        /// Takes those two settings from another window's configuration and
+        /// shows them, without saving: the window that changed them saved them,
+        /// and this one's later saves now write the same values, not stale ones.
+        void ApplySharedSettings(const TextEditorConfig& from);
+        const TextEditorConfig& GetConfig() const { return config; }
 
         /// A point of the screen as an event gives it (UCEvent::pointerGlobal,
         /// the screenX / screenY of onTabDraggedOut: this window's logical

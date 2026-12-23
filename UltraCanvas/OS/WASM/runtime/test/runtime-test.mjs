@@ -16,9 +16,11 @@
 //      UltraPaint.html and ArtCreator.html load their side module and file
 //      package on the runtime from the site, and present a frame with a
 //      clean console. What each sent of its own is listed, apart from the
-//      runtime a visitor with the extension already has. UltraPaint saves
-//      a new picture: a PNG on the threaded runtime, which libvips writes
-//      on its worker threads, its own .ucd on the single-threaded one.
+//      runtime a visitor with the extension already has. Each window
+//      fills the browser window, and fills it again once that is resized.
+//      UltraPaint saves a new picture: a PNG on the threaded runtime, which
+//      libvips writes on its worker threads, its own .ucd on the
+//      single-threaded one.
 //
 // A threaded build (the pages' data-runtime-threads="1", the runtime with
 // libvips) is served with the cross-origin isolation headers it needs, and
@@ -36,6 +38,8 @@
 //   UCR_PLAYWRIGHT  the playwright package when not resolvable from here
 //   UCR_TIMEOUT     ms to wait for the app to start (default 120000)
 //
+// Version: 0.4.0 - 4: the applications' windows fill the browser window and follow it; UltraPaint's
+//                  new picture by Ctrl+N and its dialog's place from the window's centre
 // Version: 0.3.0 - the threaded runtime: served isolated, and UltraPaint saves a PNG through libvips
 // Version: 0.2.0 - 4: UltraPaint and ArtCreator on the runtime
 // Version: 0.1.0
@@ -231,9 +235,15 @@ if (threaded) {
 // type proposed: PNG where libvips writes it (the threaded runtime), the
 // picture's own .ucd where nothing else is written.
 async function savePicture(page, name) {
-    await page.mouse.click(513, 404);   // the start page: New image
+    // The window fills the page, so where its start page puts a button
+    // depends on the page's size; New by its shortcut does not, and the
+    // size dialog is centred on the window, its Create at a fixed place
+    // from the middle.
+    const view = page.viewportSize();
+    await page.mouse.click(view.width / 2, view.height - 10);   // the status bar: the window has the keys
+    await page.keyboard.press('Control+n');
     await page.waitForTimeout(1500);
-    await page.mouse.click(762, 460);   // the new image's size: OK
+    await page.mouse.click(view.width / 2 + 122, view.height / 2 + 40);   // the new image's size: Create
     await page.waitForTimeout(1500);
     await page.mouse.move(400, 300);
     await page.mouse.down();
@@ -254,6 +264,18 @@ async function savePicture(page, name) {
     await page.screenshot({ path: path.join(out, name + '-saved.png') });
 }
 
+// Whether the app's window fills the browser window: its canvas at the
+// page's corner, as large as the viewport.
+async function fillsPage(page) {
+    return page.evaluate(() => {
+        const c = document.querySelector('canvas');
+        if (!c) return 'no canvas';
+        const r = c.getBoundingClientRect();
+        const box = `${r.left},${r.top} ${r.width}x${r.height} in ${innerWidth}x${innerHeight}`;
+        return r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight ? '' : box;
+    });
+}
+
 // ===== 4. The applications on the runtime =====
 for (const app of ['UltraPaint', 'ArtCreator']) {
     if (!fs.existsSync(path.join(site, app + '.html'))) {
@@ -271,7 +293,14 @@ for (const app of ['UltraPaint', 'ArtCreator']) {
     check(await log.waitFor('first frame presented', startTimeout), `${app}: the window presented a frame`);
     await page.waitForTimeout(3000);   // the panels' icons, the status bar
     await page.screenshot({ path: path.join(out, name + '.png') });
+    let off = await fillsPage(page);
+    check(!off, `${app}: the window fills the browser window` + (off ? ` (${off})` : ''));
     if (app === 'UltraPaint') await savePicture(page, name);
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await page.waitForTimeout(2000);
+    off = await fillsPage(page);
+    check(!off, `${app}: and fills it again once it is resized` + (off ? ` (${off})` : ''));
+    await page.screenshot({ path: path.join(out, name + '-resized.png') });
     log.done();
     await browser.close();
     const own = served.filter((r) => !r.path.startsWith('runtime'));

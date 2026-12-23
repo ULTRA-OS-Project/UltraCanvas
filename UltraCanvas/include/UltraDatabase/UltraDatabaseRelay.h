@@ -11,8 +11,12 @@
 // is the relay's address, `database` the name of a connection the relay
 // offers, options["relay_token"] the user's token. Everything the module
 // does - queries, scripts, cursors, cancel, introspection, server
-// administration - goes through it unchanged, so an application written
-// against UltraDatabase works through a relay as it is. The transport is the
+// administration, and on a document store (MongoDB) the document calls of
+// UltraDatabaseDocument.h with their cursors - goes through it unchanged, so
+// an application written against UltraDatabase works through a relay as it
+// is. A document store's JSON crosses bound, its values in place, so the
+// audit log shows them; the relay offers its one database, never the
+// server's others (ListSchemas names that one). The transport is the
 // application's (UltraDb_SetRelayConnector): a WebSocket in the browser, or
 // one over UltraNet on a desktop; UltraDatabase opens no socket.
 //
@@ -48,6 +52,7 @@
 //   std::string answer = relay.Handle(session, "{\"id\":1,\"op\":\"hello\",\"token\":\"a long random token\"}");
 //   relay.CloseSession(session);
 //
+// Version: 0.3.0 - a document store (MongoDB) behind the relay: the document calls and cursors
 // Version: 0.2.0 - a statement time-out; a sign-in of the program's own (SetSignIn, UltraDb_RelaySignInOffer)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -93,7 +98,7 @@ void UltraDb_SetRelayConnector(UltraDbRelayConnector connector);
 // A connection a relay offers this user.
 struct UltraDbRelayConnection {
     std::string name;       // what the client's `database` names
-    std::string engine;     // "sqlite", "postgresql", "mysql"
+    std::string engine;     // "sqlite", "postgresql", "mysql", "mongodb"
     bool readOnly = false;  // this user may only read
 };
 

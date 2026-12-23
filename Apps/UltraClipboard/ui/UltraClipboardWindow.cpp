@@ -1,5 +1,6 @@
 // Apps/UltraClipboard/ui/UltraClipboardWindow.cpp
 // UltraClipboard's main window. See UltraClipboardWindow.h.
+// Version: 0.2.10 - Save image as: its Settings show a preview of the file
 // Version: 0.2.9 - after a Copy from the list the window stays, minimizes or closes
 //                  (Settings, "After copying an entry"; CopyFromList)
 // Version: 0.2.8 - a copied PowerPoint deck previews its slides, drawn on a worker
@@ -1105,7 +1106,8 @@ void UltraClipboardWindow::SaveImageAs(const ClipboardHistoryEntry& entry, const
                                      : Tr("Clipboard image")) +
                             "." + extension)
         .SetDefaultExtension(extension)
-        .SetImageSize(entry.width, entry.height);
+        .SetImageSize(entry.width, entry.height)
+        .SetPicturePixels(UltraCanvasFileLoader::PicturePixels(UCImage::LoadFromMemory(bytes)));
     UltraCanvasFileLoader::AddImageSaveTypes(opts);
     const int64_t id = entry.id;
     UltraCanvasFileLoader::SaveFileDialog(opts, [this, id, extension, bytes = std::move(bytes)](

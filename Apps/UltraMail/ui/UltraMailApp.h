@@ -3,6 +3,8 @@
 // the main window, and wires the start page, the account bar, the mail view
 // (inbox table + message details) and the account-setup wizard together.
 // Texter-style app-composition class.
+// Version: 0.17.0 - messages kept instead of sent (drafts.db): KeepDraft, EditLocalDraft,
+//                  DeleteLocalDrafts; the compose window's spelling settings
 // Version: 0.16.0 - RunMailboxAction's onStart / onFailure and RunMessagesAction's eachDone: a
 //                  deletion shows in the list from its start and row by row as it is done
 // Version: 0.15.0 - RunMessagesAction and the Handle...Messages of a selection of several
@@ -55,7 +57,7 @@
 //                   (RunOutboxJob)
 // Version: 0.9.0 - server settings per account (provider table, autoconfig
 //                  lookup, manual page with a login check); stored on the account.
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -82,6 +84,7 @@
 #include "UltraMailSenderIconCache.h"
 #include "UltraMailSenderTrust.h"
 #include "UltraMailOutbox.h"
+#include "UltraMailDraftStore.h"
 #include "UltraMailSyncScheduler.h"
 #include "UltraMailFeedPublisher.h"
 #include "UltraMailNewMail.h"
@@ -374,7 +377,23 @@ private:
     // `replacesOutboxId`: the window corrects that waiting message (the
     // outbox window's Edit), held meanwhile; once the new version is queued
     // the old one is deleted, and closing the window unsent lets it go again.
-    ComposeView* OpenComposer(const Draft& draft, int64_t replacesOutboxId = 0);
+    // `localDraftId`: the window writes on that kept draft - keeping it again
+    // replaces it, sending it takes it out of the Drafts folder.
+    ComposeView* OpenComposer(const Draft& draft, int64_t replacesOutboxId = 0,
+                              int64_t localDraftId = 0);
+    // The message in a compose window kept in the Drafts folder instead of
+    // sent ("Save this email into the Draft folder?" - Yes). False, after
+    // saying why, when it could not be: the window then stays open. One that
+    // was taken from the outbox leaves it: it is a draft now, not sent.
+    bool KeepDraft(const Draft& draft, UltraCanvas::UltraCanvasWindow* window);
+    // A kept draft in a compose window, to write on: the one that has it open
+    // already, or a new one.
+    void EditLocalDraft(const MessageEnvelope& env);
+    // Deletes kept drafts, after asking.
+    void DeleteLocalDrafts(const std::vector<MessageEnvelope>& mail);
+    // The account that sends from `address`; for one no account has, the id an
+    // account with it would get.
+    std::string AccountIdForSender(const std::string& address) const;
     // Forgets a compose window once it has closed (on the next UI turn, never
     // inside the window's own close callback).
     void RetireComposer(UltraCanvas::UltraCanvasWindow* window);
@@ -722,6 +741,8 @@ private:
     // it paints; the class is internally locked for exactly that.
     SenderIconCache senderIcons_;
     OutboxStore outbox_;
+    // The messages kept instead of sent, on this computer only (drafts.db).
+    DraftStore  drafts_;
     // Cloud storage (UltraCloud): accounts + secrets behind the composer's
     // "Attach cloud link". The secrets live in the mail vault (vault_) under
     // "cloud.<accountId>.*"; MigrateCloudSecrets() carries the obfuscated
@@ -740,6 +761,7 @@ private:
     // entry point alerts instead of returning silently.
     std::string contactsError_;
     std::string outboxError_;
+    std::string draftsError_;
     // Accounts whose failing sync has been alerted, so a broken server does not
     // raise an alert on every timer tick - per account: one shared flag used to
     // silence every other account's failures (and this account's, after
@@ -902,6 +924,7 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasWindow> window;
         std::shared_ptr<ComposeView>                    view;
         int64_t editsOutboxId = 0;   // held while this window corrects it
+        int64_t localDraftId = 0;    // the kept draft it writes on; 0 = none yet
     };
     std::vector<ComposeSession> composers_;
     SyncScheduler   scheduler_;

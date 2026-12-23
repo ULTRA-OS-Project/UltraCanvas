@@ -53,7 +53,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onValueChanged` | `std::function<void(double)> onValueChanged` | fired on committed change |
 | `onValueChanging` | `std::function<void(double)> onValueChanging` | fired on each interactive step |
 | `onSelectionChanged` | `std::function<void(int, const std::string&)> onSelectionChanged` | List mode |
-| `onEditingFinished` | `std::function<void()> onEditingFinished` | text edit committed / focus lost |
+| `onEditingFinished` | `std::function<void()> onEditingFinished` | Text edit committed / focus lost; with SetUpdateWhileTyping also when Escape ended it. |
 | `onStepsFinished` | `std::function<void(double)> onStepsFinished` | Once when a run of steps ends, with the value it ended on: the arrow button released, the arrow / Page / Home / End key released, the wheel at rest for half a second, or the focus or pointer gone. onValueChanging and onValueChanged still fire on every step; this is how a caller makes a held button one change - one … |
 
 **Inherited callbacks:**
@@ -86,6 +86,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetTextAlignment` | `void SetTextAlignment(TextAlignment a)` |  |
 | `SetEditable` | `void SetEditable(bool enabled)` |  |
 | `SetDropdownEnabled` | `void SetDropdownEnabled(bool enabled)` | Enable a combobox-style popup that lists the available values and opens on a single click of the field. Off by default; a plain spinner keeps its click-to-edit behaviour. |
+| `SetDropdownValues` | `void SetDropdownValues(const std::vector<double>& values)` | The values the list offers in the numeric modes, in this order, in place of the min..max / step grid: a line width's 0.25, 0.5, 1, 2, 4, 8. Each is shown as the field would show it; one outside the range is left out. The field itself still takes any value. Empty (the default): the grid. |
+| `SetUpdateWhileTyping` | `void SetUpdateWhileTyping(bool enabled)` | On, a value applies as it is typed - onValueChanged with every key that makes a number inside the range - not only on Return or when the focus leaves; Escape goes back to the value before the typing. IsEditing() is true in the onValueChanged of such a key, and onEditingFinished ends the run of them, Escape included: a … |
 | `SetLayout` | `void SetLayout(SpinnerLayout l)` |  |
 | `SetButtonGlyph` | `void SetButtonGlyph(SpinnerButtonGlyph g)` |  |
 | `SetButtonThickness` | `void SetButtonThickness(float t)` |  |
@@ -119,9 +121,13 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsEditable` | `bool IsEditable() const` |  |
 | `IsDropdownEnabled` | `bool IsDropdownEnabled() const` |  |
 | `IsDropdownOpen` | `bool IsDropdownOpen() const` |  |
+| `GetDropdownValues` | `const std::vector<double>& GetDropdownValues() const` |  |
+| `GetUpdateWhileTyping` | `bool GetUpdateWhileTyping() const` |  |
+| `IsEditing` | `bool IsEditing() const` |  |
 | `GetDisplayText` | `std::string GetDisplayText() const` | Formatted text currently shown in the field (excludes any live edit buffer). |
 | `GetLayout` | `SpinnerLayout GetLayout() const` |  |
-| `HasButtons` | `bool HasButtons() const` | False for SpinnerLayout::FieldOnly: the control is its field alone. |
+| `HasButtons` | `bool HasButtons() const` | Whether the control has step buttons: not for FieldOnly, its field alone, nor for DropdownRight, whose one button opens the value list. |
+| `HasDropButton` | `bool HasDropButton() const` |  |
 | `GetStyle` | `SpinnerVisualStyle& GetStyle()` |  |
 | `GetStyle` | `const SpinnerVisualStyle& GetStyle() const` |  |
 | `IsStepping` | `bool IsStepping() const` |  |
@@ -157,6 +163,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `UpDownRight` | Editable field on the left, stacked ▲/▼ buttons on the right |
 | `SidesHorizontal` | Buttons flanking the field: ◀ / − value ▶ / + |
 | `FieldOnly` | The field alone, no buttons: typed, or stepped by the arrow keys and the wheel |
+| `DropdownRight` | Editable field on the left, one ▼ button on the right that opens the value list |
 
 ### enum `SpinnerButtonGlyph`
 
@@ -206,6 +213,7 @@ Sub-region of the control, used for hit-testing and hover/press state. (NonePart
 | `Field` |  |
 | `IncButton` |  |
 | `DecButton` |  |
+| `DropButton` |  |
 
 ---
 

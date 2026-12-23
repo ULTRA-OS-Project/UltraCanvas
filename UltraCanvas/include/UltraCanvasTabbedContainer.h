@@ -1,5 +1,7 @@
 // include/UltraCanvasTabbedContainer.h
 // Enhanced tabbed container component with overflow dropdown, search, drag-out, drag-in
+// Version: 2.14.0 - SetOverflowListOrder: the overflow list and its search popup in tab order,
+//                   most recently used first, or alphabetical (OverflowListOrder)
 // Version: 2.13.0 - SetKeyboardFocusOnRequest / FocusTabStrip: the strip takes the keyboard when asked
 //                   (an application's F6), never from a click, and draws a focus ring round the open tab
 //                   while it has it (focusRingColor, the theme's focus role)
@@ -11,7 +13,7 @@
 // Version: 2.7.0 - a truncated title fills its width, one X weight, the open tab's own X colour
 // Version: 2.6.0 - TabStyle::Pill, capsule tabs floating in the bar
 // Version: 2.5.0 - a tab list to screen readers, named after the open tab
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -31,6 +33,7 @@
 #include <memory>
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 
 namespace UltraCanvas {
 
@@ -64,6 +67,15 @@ namespace UltraCanvas {
         Off,        // No dropdown shown
         Left,       // Dropdown at left side of tabs
         Right       // Dropdown at right side of tabs
+    };
+
+// ===== OVERFLOW LIST ORDER =====
+    // The order of the tabs in the overflow button's list and in its search
+    // popup. The strip itself always keeps its own order.
+    enum class OverflowListOrder {
+        TabOrder,       // As the tabs stand in the strip (the default)
+        RecentFirst,    // The tab used last first, then back in time; a new tab counts as used
+        Alphabetical    // By title, letter case ignored
     };
 
 // ===== NEW TAB BUTTON POSITION =====
@@ -108,6 +120,9 @@ namespace UltraCanvas {
         Color badgeBackgroundColor = Color(220, 50, 50);
         std::shared_ptr<UltraCanvasUIElement> content = nullptr;
         void* userData = nullptr;
+        // When the tab was last opened or added, on the container's own
+        // counter (OverflowListOrder::RecentFirst sorts by it).
+        uint64_t lastUsedSerial = 0;
 
         TabData(const std::string& tabTitle) : title(tabTitle) {}
     };
@@ -230,6 +245,8 @@ namespace UltraCanvas {
         bool showOverflowDropdown = false;
         bool overflowDropdownVisible = false;
         int overflowDropdownWidth = 24;
+        OverflowListOrder overflowListOrder = OverflowListOrder::TabOrder;
+        uint64_t tabUseCounter = 0;        // hands out TabData::lastUsedSerial
         std::shared_ptr<UltraCanvasButton> overflowButton = nullptr;
         std::shared_ptr<UltraCanvasAutoComplete> searchAutoComplete = nullptr;
         // The plain list the overflow button opens when the search popup is
@@ -434,6 +451,11 @@ namespace UltraCanvas {
         void SetOverflowDropdownPosition(OverflowDropdownPosition position);
         OverflowDropdownPosition GetOverflowDropdownPosition() const { return overflowDropdownPosition; }
         void SetOverflowDropdownWidth(int width);
+        // The order of the tabs in the overflow list and its search popup.
+        void SetOverflowListOrder(OverflowListOrder order);
+        OverflowListOrder GetOverflowListOrder() const { return overflowListOrder; }
+        // The visible tabs' indices in the order the overflow list shows them.
+        std::vector<int> GetOverflowListIndices() const;
         // ===== DROPDOWN SEARCH CONFIGURATION =====
         void SetDropdownSearchEnabled(bool enabled);
         bool IsDropdownSearchEnabled() const { return enableDropdownSearch; }

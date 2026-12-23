@@ -123,7 +123,19 @@ history.Undo();  history.Redo();  history.UndoLabel();
 history.SetMemoryLimit(256 * 1024 * 1024);
 ```
 
-`CancelEdit()` restores the state at `BeginEdit` (Escape during a drag).
+`CancelEdit()` restores the state at `BeginEdit` (Escape during a drag, or a
+press that moved nothing). `onChanged` fires for it too, as the document's
+content was replaced; `LastChange()` says what the change was - `Edit`,
+`Undo`, `Redo`, `Cancel` or `Clear` - so a host that keeps an "unsaved
+changes" flag leaves it alone after a `Cancel`:
+
+```cpp
+history.onChanged = [&] {
+    if (history.LastChange() != VectorHistory::Change::Cancel) modified = true;
+    selection.Rebind(*doc);
+    canvas->Refresh();
+};
+```
 
 ## Hit testing
 

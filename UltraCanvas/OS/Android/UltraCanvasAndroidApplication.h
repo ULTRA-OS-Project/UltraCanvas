@@ -3,6 +3,7 @@
 // Runs inside android_native_app_glue's android_main thread: the framework's
 // blocking Run() loop is hosted there and CollectAndProcessNativeEvents pumps
 // the glue's ALooper (activity commands + input queue).
+// Version: 1.2.2 - a tap on the field that has the caret asks for the soft keyboard again (tapToCheck)
 // Version: 1.2.1 - fingerDown: a pending keyboard hide waits until the finger lifts
 // Version: 1.2.0 - the soft keyboard's height (SetKeyboardHeightFromJava): the phone's windows are
 //                 laid out above it
@@ -10,7 +11,7 @@
 //                 screen, the finger and the keys
 // Version: 1.0.1 - firstTapLogged
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -239,6 +240,20 @@ namespace UltraCanvas {
         void OnTextEditingChanged(bool active);
         bool pendingImeHide = false;
         bool fingerDown = false;
+
+        // A tap on the field that already has the caret asks for the keyboard
+        // again, as an EditText does: put away with the back button, it came
+        // back only when editing stopped and started anew. Checked at the
+        // next turn, once the framework has handled the tap (it may have
+        // moved the caret, or closed the window). tapWindow is only compared
+        // with the caret's window, never followed unless it is that one.
+        void ShowKeyboardForTapOnCaret();
+        bool tapToCheck = false;
+        bool keyboardAskedSinceTap = false;
+        UltraCanvasAndroidWindow* tapWindow = nullptr;
+        Point2Df tapPoint;
+        int tapStartX = 0;
+        int tapStartY = 0;
 
         // ===== IME QUEUE (filled on the Java UI thread) =====
         struct ImeOp {

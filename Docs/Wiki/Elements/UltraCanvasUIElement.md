@@ -199,6 +199,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `OnEvent` | `virtual bool OnEvent(const UCEvent& event)` |  |
 | `OnEventFilter` | `virtual bool OnEventFilter(const UCEvent& event)` |  |
 | `ScrollByTouch` | `virtual bool ScrollByTouch(int dx, int dy)` |  |
+| `EndScrollByTouch` | `virtual bool EndScrollByTouch(float vx, float vy)` | The finger that scrolled this element let go, moving at (vx, vy) points per second - 0, 0 when it had come to rest, or when a second finger ended the drag. True: the element settles by itself (a page that turns or springs back) and is not flung on. |
 | `ClaimsTouchDrag` | `virtual bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const` | An element that uses a finger's drag itself - a slider's thumb, a drawing surface, a scrollbar - keeps a drag that started on it at `pressInWindow` (window coordinates) and set off in the direction (dx, dy): it is never taken for scrolling. Asked of the element under the finger and of each one around it, up to the … |
 | `InvalidateRect` | `virtual void InvalidateRect(const Rect2Df& localRect)` | Adds localRect (in this element's local coords) to the appropriate dirty-rect manager: the containing popup's, or the window's. |
 | `RequestRedraw` | `void RequestRedraw()` |  |

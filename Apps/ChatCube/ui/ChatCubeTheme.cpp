@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeTheme.cpp
 // See ChatCubeTheme.h.
+// Version: 0.2.6 - MenuIconPath, IconKeepsColour
 // Version: 0.2.5 - PaintNetworkMark
 // Version: 0.2.4 - PaintMuted: the mark of a muted conversation
 // Version: 0.2.3 - PaintNote
@@ -12,7 +13,7 @@
 // Version: 0.1.2 - PaintTicks: the ticks as strokes, for the fonts that have no check mark
 // Version: 0.1.1 - an avatar from the person's picture; a picture in a rounded box; a play mark
 // Version: 0.1.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ChatCubeTheme.h"
 
@@ -274,6 +275,15 @@ void SetInk(const std::shared_ptr<UltraCanvasLabel>& label, LookRole role) {
 
 std::string IconPath(const std::string& name) {
     return NormalizePath(GetResourcesDir() + "media/icons/chatcube/" + name + ".svg");
+}
+
+std::string MenuIconPath(const std::string& name) {
+    return IconPath("menu/" + name);
+}
+
+bool IconKeepsColour(const std::string& path) {
+    static const std::string danger = NormalizePath(GetResourcesDir() + "media/icons/chatcube/menu/danger/");
+    return path.compare(0, danger.size(), danger) == 0;
 }
 
 std::string Initials(const std::string& title) {

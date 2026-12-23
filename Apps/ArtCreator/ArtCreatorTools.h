@@ -9,6 +9,8 @@
 // user-editable state (line width, shape sides, text font, ...) that
 // survives tool switches, and ArtToolContext is what the window lets a
 // tool reach.
+// Version: 1.12.0 - the line width field has a list of widths and applies what is typed as it is typed;
+//                  LineWidths; ArtToolContext::setLineWidth
 // Version: 1.11.1 - the line gallery's logic is ArtCreatorLineGallery.h; ArtLineGallery::StyleOf
 // Version: 1.11.0 - options shown as what they do: ArtOptionPreviews (a line with its arrowhead, profile,
 //                  brush or dashes, a bevel, a colour run - rendered, not named), AddPictureDropdown,
@@ -29,7 +31,7 @@
 // Version: 1.3.0 - ArtToolContext::lockAspectRatio
 // Version: 1.2.0 - ArtToolContext::iconPixel
 // Version: 1.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -219,6 +221,9 @@ struct ArtToolContext {
     // (or icon pixels in icon mode) - document points per unit and the
     // unit's symbol.
     std::function<void(double& pointsPerUnit, std::string& symbol)> lengthUnit;
+    // The line width field's: the width for new lines and for what is
+    // selected; `merge` when it goes on with the last change's undo step.
+    std::function<void(float widthPt, bool merge)> setLineWidth;
 };
 
 class ArtTool {
@@ -420,19 +425,23 @@ namespace ArtOptionWidgets {
     // its own between two hairlines, without the caption.
     std::shared_ptr<UltraCanvasContainer> AddSection(UltraCanvasContainer& panel, const std::string& id,
                                                      const std::string& title);
-    // The line width: a field in points from 0.25 (hairline) whose arrows
-    // step finer for thin lines and coarser for thick ones, and a preview of
-    // the line at the view's zoom (`zoom`) in the line colour. `onChange`
-    // gets the width and whether it continues a held arrow's run (one undo
-    // step). Every row shows the same width: RefreshLineWidthRows updates
-    // them all.
+    // The line width: a field in points to type in, its arrow opening the
+    // list of widths (LineWidths), and a preview of the line at the view's
+    // zoom (`zoom`) in the line colour. 0 is no line. The arrow keys and the
+    // wheel step it, finer for thin lines and coarser for thick ones.
+    // `onChange` gets the width - as it is typed, with every key - and
+    // whether it continues a run (a held key's steps, one number's typing:
+    // one undo step). Every row shows the same width: RefreshLineWidthRows
+    // updates them all, without calling `onChange`.
     void AddLineWidthRow(UltraCanvasContainer& panel, const std::string& id, const std::string& label,
                          float widthPt, double zoom, const Color& colour,
                          const std::function<void(float, bool)>& onChange);
     // The rows' fields and previews after the width, the zoom or the line
     // colour changed.
     void RefreshLineWidthRows(float widthPt, double zoom, const Color& colour);
-    // The step of the width field's arrows at a width: 0.25 pt below 1 pt,
+    // The widths the field's list offers, in points.
+    const std::vector<double>& LineWidths();
+    // The step of the width field's arrow keys at a width: 0.25 pt below 1 pt,
     // then 0.5, 1, 2 and 5 pt.
     double LineWidthStep(double widthPt);
     // A length in the page's unit (`perUnit` document units each, shown

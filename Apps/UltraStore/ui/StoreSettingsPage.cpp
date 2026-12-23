@@ -196,7 +196,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::BuildSettingsPage() {
     auto about = Theme::Surface("usS.about", Theme::kInnerGap);
     about->AddChild(Theme::Text("usS.about.title", TrF("UltraStore {0}", ULTRASTORE_VERSION), 14.0f, FontWeight::Bold));
     about->AddChild(Theme::Caption("usS.about.text",
-        Tr("The ULTRA OS app store: a signed catalog, per-user installs with the shared runtimes the apps need, updates and removal. The same program answers `ultrastore --help` on the command line. Design and decisions: Docs/UltraStore/README.md.")));
+        Tr("The ULTRA OS app store: a signed catalog, per-user installs with the shared runtimes the apps need, updates and removal. The same program answers `UltraStore --help` on the command line. Design and decisions: Docs/UltraStore/README.md.")));
     scroll->AddChild(about);
 
     page->AddChild(scroll);
@@ -254,7 +254,7 @@ void StoreWindow::SaveSettingsFromPage() {
     s.extraKeys = Lines(keysArea_->GetText());
     for (const std::string& key : s.extraKeys) {
         if (!IsPublicKeyHex(key)) {
-            Alert(TrF("A trusted key is 64 hex digits (`ultrastore pubkey <seed>` prints one), not \"{0}\".", key));
+            Alert(TrF("A trusted key is 64 hex digits (`UltraStore pubkey <seed>` prints one), not \"{0}\".", key));
             return;
         }
     }

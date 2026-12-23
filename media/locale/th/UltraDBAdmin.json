@@ -130,7 +130,6 @@
   "Choose the private key file that signs in at the SSH server.": "เลือกไฟล์คีย์ส่วนตัวที่ใช้ลงชื่อเข้าใช้เซิร์ฟเวอร์ SSH",
   "Close this tab": "ปิดแท็บนี้",
   "Collation": "การเรียงลำดับ",
-  "Column": "คอลัมน์",
   "Column types": "ชนิดคอลัมน์",
   "Column {0} of {1}": "คอลัมน์ {0} ของ {1}",
   "columns only {0} has are left as they are": "คอลัมน์ที่มีเฉพาะใน {0} จะคงไว้ตามเดิม",

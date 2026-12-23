@@ -69,19 +69,30 @@ name: iOS build
 # the same simulator, plays a video through AVFoundation and an MP3 through
 # miniaudio, and prints its verdict last; the job fails unless it passed.
 #
-# Runs on a push to main - not on pull requests, see `on:` - that touches
-# what the iOS sysroot is made of (the paths below), and by hand from the
-# Actions tab against any branch. A cold build takes the better part of an hour per
+# Runs on a push to main that touches what the iOS sysroot is made of (the
+# paths below), on a pull request labelled ci:ios (see `on:`), and by hand
+# from the Actions tab against any branch. A cold build takes the better part of an hour per
 # triplet; vcpkg's binary cache keeps every library built, so a warm run
 # builds only what changed.
 
 on:
-  # Main only, not on pull requests (2026-11-25): its two jobs take two of
-  # the few macOS runners an account gets at once, and on 2026-11-24 a pull
-  # request's iOS run waited 98 minutes for one while the build rows'
-  # macOS legs queued behind it. A pull request that changes the iOS
-  # backend or its sysroot runs this by hand: Actions tab -> iOS build ->
-  # Run workflow, against its branch.
+  # Not on every pull request (2026-11-25): its two jobs take two of the
+  # few macOS runners an account gets at once, and on 2026-11-24 a pull
+  # request's iOS run waited 98 minutes for one while the build rows' macOS
+  # legs queued behind it. A pull request labelled ci:ios builds it on each
+  # push, and adding the label starts a run (as ci:wasm does for
+  # wasm-build.yml): label a pull request that changes the iOS backend, its
+  # sysroot or the paths below. Any other pull request event starts a run
+  # too - GitHub cannot filter by label here - in which the job is skipped
+  # (its `if`) and nothing in progress is cancelled (the concurrency group
+  # below). By hand: Actions tab -> iOS build -> Run workflow.
+  pull_request:
+    # The branches build.yml's pull requests target: main, and a branch a
+    # stacked pull request is based on.
+    branches:
+      - main
+      - 'claude/**'
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
     paths:
@@ -126,14 +137,21 @@ on:
         default: false
 
 # A newer push cancels a pull request's run in progress; on main nothing is
-# cancelled (as android-build.yml).
+# cancelled (as android-build.yml). A pull request run that builds nothing -
+# no ci:ios label, or another label added - has a group of its own, so it
+# does not cancel the labelled pull request's build in progress (as
+# wasm-build.yml); so does a run started by hand, which a push to the
+# branch's pull request would otherwise cancel.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ github.event_name == 'pull_request' && (!contains(github.event.pull_request.labels.*.name, 'ci:ios') || (github.event.action == 'labeled' && github.event.label.name != 'ci:ios')) && '-skipped' || '' }}${{ github.event_name == 'workflow_dispatch' && '-dispatch' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   sysroot:
     name: ios (${{ matrix.kind }})
+    # On a pull request only with the ci:ios label, and not for another
+    # label added to it (see `on:`).
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ci:ios') && (github.event.action != 'labeled' || github.event.label.name == 'ci:ios'))
     # Apple silicon: the simulator triplet is arm64, and the host tools vcpkg
     # builds (pkgconf, glib's generators) run natively.
     runs-on: macos-15
@@ -721,12 +739,12 @@ jobs:
           xcrun simctl install "$ipad" "$CHATCUBE_APP"
           xcrun simctl launch --terminate-running-process \
             --stdout="$PWD/ios-run/chatcube-stdout.txt" --stderr="$PWD/ios-run/chatcube-stderr.txt" \
-            "$ipad" org.ultraos.ChatCube
+            "$ipad" org.ultraos.chatcube
           sleep 40
           xcrun simctl io "$ipad" screenshot ios-run/chatcube-ipad-screenshot.png || true
           services="$(xcrun simctl spawn "$ipad" launchctl list 2>/dev/null || true)"
           running=0
-          if grep -q 'org.ultraos.ChatCube' <<<"$services"; then running=1; fi
+          if grep -q 'org.ultraos.chatcube' <<<"$services"; then running=1; fi
           xcrun simctl spawn "$ipad" log show --last 2m --style compact \
             --predicate 'process == "ChatCube"' > ios-run/chatcube-system-log.txt 2>&1 || true
           echo "--- stderr"; tail -n 40 ios-run/chatcube-stderr.txt || true
@@ -756,17 +774,17 @@ jobs:
           xcrun simctl install "$UDID" "$CHATCUBE_APP"
           xcrun simctl launch --terminate-running-process \
             --stdout="$PWD/ios-run/chatcube-iphone-stdout.txt" --stderr="$PWD/ios-run/chatcube-iphone-stderr.txt" \
-            "$UDID" org.ultraos.ChatCube
+            "$UDID" org.ultraos.chatcube
           sleep 40
           xcrun simctl io "$UDID" screenshot ios-run/chatcube-iphone-screenshot.png || true
           services="$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null || true)"
           running=0
-          if grep -q 'org.ultraos.ChatCube' <<<"$services"; then running=1; fi
+          if grep -q 'org.ultraos.chatcube' <<<"$services"; then running=1; fi
           xcrun simctl spawn "$UDID" log show --last 2m --style compact \
             --predicate 'process == "ChatCube"' > ios-run/chatcube-iphone-system-log.txt 2>&1 || true
           echo "--- stderr"; tail -n 40 ios-run/chatcube-iphone-stderr.txt || true
           echo "--- system log (last 80 lines)"; tail -n 80 ios-run/chatcube-iphone-system-log.txt || true
-          xcrun simctl terminate "$UDID" org.ultraos.ChatCube || true
+          xcrun simctl terminate "$UDID" org.ultraos.chatcube || true
           if [ "$running" != 1 ]; then
             echo "::error::ChatCube is not running on the iPhone simulator 40 s after launch (see the artifact's logs)"
             cp ~/Library/Logs/DiagnosticReports/ChatCube* ios-run/ 2>/dev/null || true
