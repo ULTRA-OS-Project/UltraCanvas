@@ -833,6 +833,7 @@
     "few": "Копіювання {n} елементів до папки «{0}»",
     "many": "Копіювання {n} елементів до папки «{0}»"
   },
+  "Correct Spelling as You Type": "Виправляти правопис під час введення",
   "Corrupt project: bad canvas size": "Пошкоджений проєкт: неправильний розмір полотна",
   "Corrupt project: missing layer data": "Пошкоджений проєкт: відсутні дані шару",
   "Corrupt project: undecodable layer": "Пошкоджений проєкт: шар не вдається декодувати",

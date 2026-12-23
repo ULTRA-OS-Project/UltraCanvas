@@ -508,6 +508,7 @@
     "one": "Copying {n} item to \"{0}\"",
     "other": "Copying {n} items to \"{0}\""
   },
+  "Correct Spelling as You Type": "Correct Spelling as You Type",
   "Corrupt project: bad canvas size": "Corrupt project: bad canvas size",
   "Corrupt project: missing layer data": "Corrupt project: missing layer data",
   "Corrupt project: undecodable layer": "Corrupt project: undecodable layer",

@@ -822,6 +822,7 @@
     "one": "Kopierar {n} objekt till ”{0}”",
     "other": "Kopierar {n} objekt till ”{0}”"
   },
+  "Correct Spelling as You Type": "Rätta stavning när du skriver",
   "Corrupt project: bad canvas size": "Skadat projekt: ogiltig arbetsytestorlek",
   "Corrupt project: missing layer data": "Skadat projekt: lagerdata saknas",
   "Corrupt project: undecodable layer": "Skadat projekt: ett lager kan inte avkodas",

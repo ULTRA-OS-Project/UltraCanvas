@@ -822,6 +822,7 @@
     "one": "{n} Element wird nach „{0}“ kopiert",
     "other": "{n} Elemente werden nach „{0}“ kopiert"
   },
+  "Correct Spelling as You Type": "Rechtschreibung bei der Eingabe korrigieren",
   "Corrupt project: bad canvas size": "Beschädigtes Projekt: ungültige Leinwandgröße",
   "Corrupt project: missing layer data": "Beschädigtes Projekt: Ebenendaten fehlen",
   "Corrupt project: undecodable layer": "Beschädigtes Projekt: Ebene nicht dekodierbar",

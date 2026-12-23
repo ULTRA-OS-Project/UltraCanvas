@@ -811,6 +811,7 @@
   "Copying {n} item to \"{0}\"": {
     "other": "正在将 {n} 个项目复制到“{0}”"
   },
+  "Correct Spelling as You Type": "键入时更正拼写",
   "Corrupt project: bad canvas size": "项目已损坏：画布大小无效",
   "Corrupt project: missing layer data": "项目已损坏：缺少图层数据",
   "Corrupt project: undecodable layer": "项目已损坏：图层无法解码",

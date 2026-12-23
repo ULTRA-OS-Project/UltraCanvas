@@ -822,6 +822,7 @@
     "one": "Copie de {n} élément vers « {0} »",
     "other": "Copie de {n} éléments vers « {0} »"
   },
+  "Correct Spelling as You Type": "Corriger l'orthographe lors de la frappe",
   "Corrupt project: bad canvas size": "Projet corrompu : taille de canevas incorrecte",
   "Corrupt project: missing layer data": "Projet corrompu : données de calque manquantes",
   "Corrupt project: undecodable layer": "Projet corrompu : calque indécodable",

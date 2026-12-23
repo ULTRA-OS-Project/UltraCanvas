@@ -822,6 +822,7 @@
     "one": "Kopierer {n} element til »{0}«",
     "other": "Kopierer {n} elementer til »{0}«"
   },
+  "Correct Spelling as You Type": "Ret stavning, mens du skriver",
   "Corrupt project: bad canvas size": "Beskadiget projekt: ugyldig lærredsstørrelse",
   "Corrupt project: missing layer data": "Beskadiget projekt: lagdata mangler",
   "Corrupt project: undecodable layer": "Beskadiget projekt: et lag kan ikke afkodes",

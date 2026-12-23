@@ -62,6 +62,7 @@ int main() {
         Check(!s.GetShowNavigator(), "no navigator");
         Check(s.GetDocumentFit() == DocumentFit::PageWidth && Near(s.GetWidthShare(), 0.6f), "page width; a share of 60 %");
         Check(s.GetShowGridlines(), "gridlines shown");
+        Check(!s.GetSpellAutoCorrect(), "misspelled words left as they are entered");
         Check(!s.GetSheetSpellCheck() && s.GetSpellLanguage().empty() && s.GetSpellDetectLanguage(),
               "no spelling checked; the desktop's language, detected from the text");
         Check(s.GetSlideSize() == SlideSizeChoice::Widescreen && s.GetShowOnSecondScreen() && s.GetPresenterView(),
@@ -95,6 +96,7 @@ int main() {
         s.SetSheetSpellCheck(true);
         s.SetSpellLanguage("de_DE");
         s.SetSpellDetectLanguage(false);
+        s.SetSpellAutoCorrect(true);
         s.SetSlideSize(SlideSizeChoice::Standard);
         s.SetShowOnSecondScreen(false);
         s.SetPresenterView(false);
@@ -126,7 +128,8 @@ int main() {
         Check(s.GetShowNavigator(), "the navigator");
         Check(s.GetDocumentFit() == DocumentFit::WidthShare && Near(s.GetWidthShare(), 0.7f), "the fit and the share");
         Check(!s.GetShowGridlines(), "the gridlines");
-        Check(s.GetSheetSpellCheck() && s.GetSpellLanguage() == "de_DE" && !s.GetSpellDetectLanguage(), "the spelling and its dictionary");
+        Check(s.GetSheetSpellCheck() && s.GetSpellLanguage() == "de_DE" && !s.GetSpellDetectLanguage() && s.GetSpellAutoCorrect(),
+              "the spelling and its dictionary");
         Check(s.GetSlideSize() == SlideSizeChoice::Standard && !s.GetShowOnSecondScreen() && !s.GetPresenterView(),
               "the slides and the monitors");
         Check(s.GetRecentCount() == 4 && s.GetRecentFiles().size() == 4, "the recent files' count");
@@ -191,7 +194,7 @@ int main() {
         s.RestoreDefaults();
         Check(s.GetAuthorName().empty() && s.GetTheme() == ThemeChoice::System && s.GetSaveFormat() == SaveFormat::OfficeOpenXml &&
                   s.GetDocumentFit() == DocumentFit::PageWidth && s.GetShowGridlines() && !s.GetAutosave() &&
-                  !s.GetSheetSpellCheck() && s.GetSpellLanguage().empty(),
+                  !s.GetSheetSpellCheck() && s.GetSpellLanguage().empty() && !s.GetSpellAutoCorrect(),
               "every setting back to its default");
         Check(s.GetOpenFiles() == std::vector<std::string>{"/tmp/still.odt"}, "...the files to reopen are no setting");
         Check(s.GetToolLayout() == ToolLayout::Panels && !s.GetToolRail(), "...the tools back in panels");

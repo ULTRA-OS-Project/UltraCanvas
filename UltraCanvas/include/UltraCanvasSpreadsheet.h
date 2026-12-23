@@ -792,8 +792,9 @@ public:
     // was undone is not corrected again.
     void SetAutoCorrectEnabled(bool enabled) { autoCorrectEnabled_ = enabled; }
     bool IsAutoCorrectEnabled() const { return autoCorrectEnabled_; }
-    // Turned on or off from the grid's own menu, or another dictionary asked
-    // for there: for an application that remembers both.
+    // Turned on or off from the grid's own menu, or automatic detection or
+    // correcting as you type switched there: for an application that
+    // remembers them.
     std::function<void(bool)> onSpellCheckChange;
     // The checker found the text to be in another language (automatic
     // detection, off until the menu or SetLanguageDetectionOptions turns it

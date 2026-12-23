@@ -822,6 +822,7 @@
     "one": "Copia di {n} elemento in «{0}»",
     "other": "Copia di {n} elementi in «{0}»"
   },
+  "Correct Spelling as You Type": "Correggi ortografia durante la digitazione",
   "Corrupt project: bad canvas size": "Progetto danneggiato: dimensione della tela non valida",
   "Corrupt project: missing layer data": "Progetto danneggiato: dati del livello mancanti",
   "Corrupt project: undecodable layer": "Progetto danneggiato: livello non decodificabile",

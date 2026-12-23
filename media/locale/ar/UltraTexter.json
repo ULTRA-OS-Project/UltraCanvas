@@ -213,6 +213,7 @@
   "Spell checked against {0} ({1}) - click to change": "يُدقَّق الإملاء وفق {0} ({1}) - انقر للتغيير",
   "Spell checked against {0} ({1}), detected automatically - click to change": "يُدقَّق الإملاء وفق {0} ({1})، المكتشف تلقائيًا - انقر للتغيير",
   "Spell checking is off - click to turn it on or pick a dictionary": "التدقيق الإملائي متوقف - انقر لتشغيله أو لاختيار قاموس",
+  "Spelling Suggestions": "اقتراحات الإملاء",
   "Spelling: no dictionary": "الإملاء: لا يوجد قاموس",
   "Spelling: off": "الإملاء: متوقف",
   "Spelling: {0}": "الإملاء: {0}",

@@ -822,6 +822,7 @@
     "one": "{n} आइटम “{0}” में कॉपी किया जा रहा है",
     "other": "{n} आइटम “{0}” में कॉपी किए जा रहे हैं"
   },
+  "Correct Spelling as You Type": "लिखते समय वर्तनी सुधारें",
   "Corrupt project: bad canvas size": "क्षतिग्रस्त प्रोजेक्ट: अमान्य कैनवास आकार",
   "Corrupt project: missing layer data": "क्षतिग्रस्त प्रोजेक्ट: लेयर डेटा अनुपलब्ध",
   "Corrupt project: undecodable layer": "क्षतिग्रस्त प्रोजेक्ट: लेयर डिकोड नहीं की जा सकती",

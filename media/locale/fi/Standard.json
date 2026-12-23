@@ -822,6 +822,7 @@
     "one": "Kopioidaan {n} kohde kansioon ”{0}”",
     "other": "Kopioidaan {n} kohdetta kansioon ”{0}”"
   },
+  "Correct Spelling as You Type": "Korjaa oikeinkirjoitus kirjoitettaessa",
   "Corrupt project: bad canvas size": "Vioittunut projekti: virheellinen piirtoalueen koko",
   "Corrupt project: missing layer data": "Vioittunut projekti: tason tiedot puuttuvat",
   "Corrupt project: undecodable layer": "Vioittunut projekti: tasoa ei voi purkaa",

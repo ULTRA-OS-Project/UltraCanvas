@@ -822,6 +822,7 @@
     "one": "{n} öğe “{0}” içine kopyalanıyor",
     "other": "{n} öğe “{0}” içine kopyalanıyor"
   },
+  "Correct Spelling as You Type": "Yazarken Yazımı Düzelt",
   "Corrupt project: bad canvas size": "Bozuk proje: hatalı tuval boyutu",
   "Corrupt project: missing layer data": "Bozuk proje: katman verisi eksik",
   "Corrupt project: undecodable layer": "Bozuk proje: çözülemeyen katman",

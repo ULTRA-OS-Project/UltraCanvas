@@ -833,6 +833,7 @@
     "few": "Kopírování {n} položek do složky „{0}“",
     "other": "Kopírování {n} položek do složky „{0}“"
   },
+  "Correct Spelling as You Type": "Opravovat pravopis při psaní",
   "Corrupt project: bad canvas size": "Poškozený projekt: chybná velikost plátna",
   "Corrupt project: missing layer data": "Poškozený projekt: chybí data vrstvy",
   "Corrupt project: undecodable layer": "Poškozený projekt: vrstvu nelze dekódovat",

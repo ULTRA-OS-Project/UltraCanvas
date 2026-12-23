@@ -822,6 +822,7 @@
     "one": "S'està copiant {n} element a «{0}»",
     "other": "S'estan copiant {n} elements a «{0}»"
   },
+  "Correct Spelling as You Type": "Corregeix l'ortografia mentre s'escriu",
   "Corrupt project: bad canvas size": "Projecte malmès: mida del llenç no vàlida",
   "Corrupt project: missing layer data": "Projecte malmès: falten dades de capa",
   "Corrupt project: undecodable layer": "Projecte malmès: capa no descodificable",

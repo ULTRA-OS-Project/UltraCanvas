@@ -10,6 +10,7 @@
 // with the tool panels, beside the grid with the toolbar; each change in it is applied to the
 // pivot at once.
 //
+// Version: 0.13.0 - correcting misspelled words as they are entered is remembered
 // Version: 0.12.0 - Insert: rows and columns inserted and deleted; Data: the function list, SUM over the values
 //                   beside the cell; Home: a custom number format, negative numbers in red; Review: spelling,
 //                   its dictionary, both remembered
@@ -32,7 +33,7 @@
 //                  its properties and Delete chart
 // Version: 0.2.0 - Export as PDF and Print, through the sheet's print pages
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -134,7 +135,9 @@ public:
             if (settings_) {
                 OfficeSettings settings(*settings_);
                 settings.SetSheetSpellCheck(on);
-                settings.SetSpellDetectLanguage(UltraCanvasSpellChecker::Instance().GetLanguageDetectionOptions().enabled);
+                const UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+                settings.SetSpellDetectLanguage(service.GetLanguageDetectionOptions().enabled);
+                settings.SetSpellAutoCorrect(service.GetAutoCorrectOptions().enabled);
                 settings.Save();
             }
             Sync();
@@ -268,7 +271,8 @@ private:
     ToolBars bars_;
     bool applyingSpelling_ = false;
 
-    // Spelling as it was left: on or off, automatic detection, the dictionary.
+    // Spelling as it was left: on or off, automatic detection, the dictionary,
+    // words corrected as they are entered.
     // No dictionary is looked for while it is off.
     void ApplySpelling() {
         const OfficeSettings settings(*settings_);
@@ -285,6 +289,7 @@ private:
         SpellLanguageDetectionOptions detection = service.GetLanguageDetectionOptions();
         detection.enabled = settings.GetSpellDetectLanguage();
         service.SetLanguageDetectionOptions(detection);
+        service.SetAutoCorrectEnabled(settings.GetSpellAutoCorrect());
         if (sheet_->SetSpellCheckEnabled(true) && !language.empty()) service.SetLanguage(language);
         applyingSpelling_ = false;
     }

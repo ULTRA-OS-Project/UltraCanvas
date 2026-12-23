@@ -833,6 +833,7 @@
     "few": "Копирование {n} элементов в папку «{0}»",
     "many": "Копирование {n} элементов в папку «{0}»"
   },
+  "Correct Spelling as You Type": "Исправлять орфографию при вводе",
   "Corrupt project: bad canvas size": "Повреждённый проект: неверный размер холста",
   "Corrupt project: missing layer data": "Повреждённый проект: отсутствуют данные слоя",
   "Corrupt project: undecodable layer": "Повреждённый проект: слой не удаётся декодировать",

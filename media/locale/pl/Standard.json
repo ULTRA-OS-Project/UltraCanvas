@@ -833,6 +833,7 @@
     "few": "Kopiowanie {n} elementów do folderu „{0}”",
     "many": "Kopiowanie {n} elementów do folderu „{0}”"
   },
+  "Correct Spelling as You Type": "Poprawiaj pisownię podczas pisania",
   "Corrupt project: bad canvas size": "Uszkodzony projekt: nieprawidłowy rozmiar płótna",
   "Corrupt project: missing layer data": "Uszkodzony projekt: brak danych warstwy",
   "Corrupt project: undecodable layer": "Uszkodzony projekt: nie można zdekodować warstwy",

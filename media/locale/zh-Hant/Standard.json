@@ -811,6 +811,7 @@
   "Copying {n} item to \"{0}\"": {
     "other": "正在將 {n} 個項目複製到「{0}」"
   },
+  "Correct Spelling as You Type": "輸入時更正拼字",
   "Corrupt project: bad canvas size": "專案已損毀：畫布尺寸無效",
   "Corrupt project: missing layer data": "專案已損毀：缺少圖層資料",
   "Corrupt project: undecodable layer": "專案已損毀：圖層無法解碼",

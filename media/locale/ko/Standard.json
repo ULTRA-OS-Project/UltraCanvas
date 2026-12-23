@@ -811,6 +811,7 @@
   "Copying {n} item to \"{0}\"": {
     "other": "항목 {n}개를 \"{0}\"(으)로 복사 중"
   },
+  "Correct Spelling as You Type": "입력할 때 맞춤법 교정",
   "Corrupt project: bad canvas size": "손상된 프로젝트: 잘못된 캔버스 크기",
   "Corrupt project: missing layer data": "손상된 프로젝트: 레이어 데이터 누락",
   "Corrupt project: undecodable layer": "손상된 프로젝트: 디코딩할 수 없는 레이어",

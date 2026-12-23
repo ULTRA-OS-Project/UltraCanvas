@@ -811,6 +811,7 @@
   "Copying {n} item to \"{0}\"": {
     "other": "Menyalin {n} item ke \"{0}\""
   },
+  "Correct Spelling as You Type": "Perbaiki Ejaan Saat Mengetik",
   "Corrupt project: bad canvas size": "Proyek rusak: ukuran kanvas tidak valid",
   "Corrupt project: missing layer data": "Proyek rusak: data lapisan hilang",
   "Corrupt project: undecodable layer": "Proyek rusak: lapisan tidak dapat didekode",

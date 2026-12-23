@@ -822,6 +822,7 @@
     "one": "{n} item kopiëren naar '{0}'",
     "other": "{n} items kopiëren naar '{0}'"
   },
+  "Correct Spelling as You Type": "Spelling corrigeren tijdens typen",
   "Corrupt project: bad canvas size": "Beschadigd project: ongeldige canvasgrootte",
   "Corrupt project: missing layer data": "Beschadigd project: laaggegevens ontbreken",
   "Corrupt project: undecodable layer": "Beschadigd project: laag kan niet worden gedecodeerd",

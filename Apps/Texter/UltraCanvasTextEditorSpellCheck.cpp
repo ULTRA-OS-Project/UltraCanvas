@@ -1,5 +1,6 @@
 // Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp
 // Spell checking and the editor context menu for UltraTexter
+// Version: 1.7.0 - Correct Spelling as You Type and Spelling Suggestions (F7) in the Spelling menu
 // Version: 1.6.0 - comments, a picture's alt text, captions, paragraphs, styles and a table's
 //                  properties in the framework's document dialogs (UltraCanvasRichTextEditDialogs.h),
 //                  the ones UltraOffice has; Previous Change
@@ -12,7 +13,7 @@
 //                  Automatically): a document mostly flagged in the current
 //                  dictionary switches to the installed language that fits it
 // Version: 1.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 //
 // The checking itself lives in the framework (UltraCanvasSpellChecker plus the
@@ -21,6 +22,7 @@
 // on and picks a dictionary, and the right-click menu the suggestions appear in.
 
 #include "UltraCanvasTextEditor.h"
+#include "UltraCanvasApplication.h"
 #include "UltraCanvasMarkdownSpellRanges.h"
 #include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasModalDialog.h"
@@ -96,6 +98,14 @@ void UltraCanvasTextEditor::InstallSpellServiceCallbacks() {
             editor->RecheckAllDocuments();
         }
     };
+
+    // One switch for every window, as the dictionary is.
+    service.onSpellAutoCorrectChange = [](bool enabled) {
+        std::vector<UltraCanvasTextEditor*> editors = LiveEditors();
+        for (UltraCanvasTextEditor* editor : editors) {
+            editor->OnSpellAutoCorrectChanged(enabled);
+        }
+    };
 }
 
 // ===================================================================
@@ -105,6 +115,9 @@ void UltraCanvasTextEditor::InstallSpellServiceCallbacks() {
 void UltraCanvasTextEditor::SetupSpellChecker() {
     LiveEditors().push_back(this);
     InstallSpellServiceCallbacks();
+
+    // Only a setting: it needs no backend, and does nothing without one.
+    UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(config.spellAutoCorrect);
 
     // The backend is only loaded once the user has actually asked for spell
     // checking, so a launch with the feature off costs nothing.
@@ -207,6 +220,12 @@ bool UltraCanvasTextEditor::DocumentWantsSpellCheck(const DocumentTab* doc) cons
     return doc->textArea->GetEditingMode() != TextAreaEditingMode::Hex;
 }
 
+bool UltraCanvasTextEditor::DocumentWantsAutoCorrect(const DocumentTab* doc) const {
+    if (!DocumentWantsSpellCheck(doc)) return false;
+    return doc->IsRichDocument() || doc->language.empty() ||
+           doc->language == "Plain Text" || doc->language == "Markdown";
+}
+
 void UltraCanvasTextEditor::ApplySpellCheckToDocument(int docIndex) {
     if (docIndex < 0 || docIndex >= static_cast<int>(documents.size())) return;
 
@@ -258,6 +277,7 @@ void UltraCanvasTextEditor::ApplySpellCheckToDocument(int docIndex) {
         OnSpellLanguageSuggested(tab, languageCode);
     };
 
+    doc->textArea->SetAutoCorrectEnabled(DocumentWantsAutoCorrect(doc.get()));
     doc->textArea->SetSpellCheckEnabled(enabled);
 
     // Turning it on queues a check by itself; a document that was already being
@@ -320,6 +340,33 @@ void UltraCanvasTextEditor::OnSpellLanguageChanged(const std::string& languageCo
     // Also reached when automatic detection switches the dictionary, which is
     // the case the indicator exists for: nothing else says it happened.
     UpdateSpellLanguageIndicator();
+}
+
+void UltraCanvasTextEditor::OnSpellAutoCorrectChanged(bool enabled) {
+    if (config.spellAutoCorrect == enabled) return;
+    config.spellAutoCorrect = enabled;
+    SaveConfig();
+}
+
+void UltraCanvasTextEditor::OnEditSpellingSuggestions() {
+    // After the menu this was chosen from has closed: closing it would take
+    // the one opened here with it.
+    auto* app = UltraCanvasApplication::GetInstance();
+    if (!app) return;
+    app->PostToUIThread([this]() {
+        const std::vector<UltraCanvasTextEditor*>& editors = LiveEditors();
+        if (std::find(editors.begin(), editors.end(), this) == editors.end()) return;   // closed meanwhile
+        DocumentTab* doc = GetActiveDocument();
+        if (!doc) return;
+        if (doc->IsRichDocument()) {
+            if (!doc->richEdit) return;
+            doc->richEdit->SetFocus(true);
+            doc->richEdit->OpenSpellSuggestions();
+        } else if (doc->textArea) {
+            doc->textArea->SetFocus(true);
+            doc->textArea->OpenSpellSuggestions();
+        }
+    });
 }
 
 // ===================================================================
@@ -456,6 +503,25 @@ std::vector<MenuItemData> UltraCanvasTextEditor::BuildSpellingMenuItems() {
         [this](bool checked) {
             OnEditToggleSpellCheck(checked);
         }));
+
+    // Raises onSpellAutoCorrectChange, which stores it for every window.
+    MenuItemData correct = MenuItemData::Checkbox(Tr("Correct Spelling as You Type"), config.spellAutoCorrect,
+        [](bool checked) {
+            UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(checked);
+        });
+    correct.enabled = config.spellCheckEnabled;
+    items.push_back(std::move(correct));
+
+    // The key itself is the editing element's; here it is found.
+    const DocumentTab* active = GetActiveDocument();
+    const bool misspelled = active && (active->IsRichDocument()
+        ? active->richEdit && !active->richEdit->IsReadOnly() && !active->richEdit->GetSpellErrors().empty()
+        : active->textArea && !active->textArea->IsReadOnly() && !active->textArea->GetSpellErrors().empty());
+    MenuItemData suggestions = MenuItemData::ActionWithShortcut(Tr("Spelling Suggestions"),
+        UltraCanvasSpellChecker::Instance().GetSuggestionShortcut().ToText(),
+        [this]() { OnEditSpellingSuggestions(); });
+    suggestions.enabled = config.spellCheckEnabled && misspelled;
+    items.push_back(std::move(suggestions));
 
     items.push_back(MenuItemData::Separator());
 

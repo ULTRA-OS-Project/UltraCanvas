@@ -822,6 +822,7 @@
     "one": "{n} elem másolása ide: „{0}”",
     "other": "{n} elem másolása ide: „{0}”"
   },
+  "Correct Spelling as You Type": "Helyesírás javítása írás közben",
   "Corrupt project: bad canvas size": "Sérült projekt: hibás vászonméret",
   "Corrupt project: missing layer data": "Sérült projekt: hiányzó rétegadatok",
   "Corrupt project: undecodable layer": "Sérült projekt: nem dekódolható réteg",

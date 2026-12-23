@@ -822,6 +822,7 @@
     "one": "A copiar {n} item para \"{0}\"",
     "other": "A copiar {n} itens para \"{0}\""
   },
+  "Correct Spelling as You Type": "Corrigir ortografia ao escrever",
   "Corrupt project: bad canvas size": "Projeto danificado: tamanho de tela inválido",
   "Corrupt project: missing layer data": "Projeto danificado: faltam dados da camada",
   "Corrupt project: undecodable layer": "Projeto danificado: camada indescodificável",

@@ -866,6 +866,7 @@
     "many": "جارٍ نسخ {n} عنصرًا إلى «{0}»",
     "other": "جارٍ نسخ {n} عنصر إلى «{0}»"
   },
+  "Correct Spelling as You Type": "تصحيح الإملاء أثناء الكتابة",
   "Corrupt project: bad canvas size": "مشروع تالف: حجم لوحة غير صالح",
   "Corrupt project: missing layer data": "مشروع تالف: بيانات طبقة مفقودة",
   "Corrupt project: undecodable layer": "مشروع تالف: طبقة يتعذّر فك ترميزها",

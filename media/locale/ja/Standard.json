@@ -811,6 +811,7 @@
   "Copying {n} item to \"{0}\"": {
     "other": "{n} 個の項目を「{0}」にコピー中"
   },
+  "Correct Spelling as You Type": "入力時にスペルを自動修正",
   "Corrupt project: bad canvas size": "破損したプロジェクト: キャンバス サイズが不正です",
   "Corrupt project: missing layer data": "破損したプロジェクト: レイヤー データがありません",
   "Corrupt project: undecodable layer": "破損したプロジェクト: デコードできないレイヤーがあります",

@@ -811,6 +811,7 @@
   "Copying {n} item to \"{0}\"": {
     "other": "กำลังคัดลอก {n} รายการไปยัง “{0}”"
   },
+  "Correct Spelling as You Type": "แก้ไขการสะกดขณะพิมพ์",
   "Corrupt project: bad canvas size": "โปรเจกต์เสียหาย: ขนาดผืนผ้าใบไม่ถูกต้อง",
   "Corrupt project: missing layer data": "โปรเจกต์เสียหาย: ไม่มีข้อมูลเลเยอร์",
   "Corrupt project: undecodable layer": "โปรเจกต์เสียหาย: ถอดรหัสเลเยอร์ไม่ได้",

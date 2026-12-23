@@ -833,6 +833,7 @@
     "few": "Se copiază {n} elemente în „{0}”",
     "other": "Se copiază {n} de elemente în „{0}”"
   },
+  "Correct Spelling as You Type": "Corectare ortografie în timpul tastării",
   "Corrupt project: bad canvas size": "Proiect corupt: dimensiune greșită a pânzei",
   "Corrupt project: missing layer data": "Proiect corupt: lipsesc datele stratului",
   "Corrupt project: undecodable layer": "Proiect corupt: strat care nu poate fi decodat",

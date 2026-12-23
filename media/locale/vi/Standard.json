@@ -811,6 +811,7 @@
   "Copying {n} item to \"{0}\"": {
     "other": "Đang sao chép {n} mục vào “{0}”"
   },
+  "Correct Spelling as You Type": "Sửa chính tả khi gõ",
   "Corrupt project: bad canvas size": "Dự án bị hỏng: kích thước khung vẽ không hợp lệ",
   "Corrupt project: missing layer data": "Dự án bị hỏng: thiếu dữ liệu lớp",
   "Corrupt project: undecodable layer": "Dự án bị hỏng: không giải mã được lớp",

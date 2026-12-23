@@ -844,6 +844,7 @@
     "many": "מעתיק {n} פריטים אל \"{0}\"",
     "other": "מעתיק {n} פריטים אל \"{0}\""
   },
+  "Correct Spelling as You Type": "תיקון איות תוך כדי הקלדה",
   "Corrupt project: bad canvas size": "פרויקט פגום: גודל בד שגוי",
   "Corrupt project: missing layer data": "פרויקט פגום: נתוני שכבה חסרים",
   "Corrupt project: undecodable layer": "פרויקט פגום: שכבה שלא ניתן לפענח",
