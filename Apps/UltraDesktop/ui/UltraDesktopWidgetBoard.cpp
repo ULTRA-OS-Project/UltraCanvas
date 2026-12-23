@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.6.0 - the memory card: what the memory is used for, a line each for applications,
+//                  the system and the file cache, and the figures under them
 // Version: 0.5.0 - the ULTRA OS News card: a pinned post's cover beside its title
 // Version: 0.4.0 - the ULTRA OS News card: the project's posts from the store's server, each with
 //                  its category and day, pinned ones first; "All news" opens the news page
@@ -39,6 +41,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <optional>
 #include <sstream>
 
 using namespace UltraCanvas;
@@ -83,6 +87,7 @@ std::string KindTitle(const std::string& kind) {
     if (kind == "news") return Tr("News");
     if (kind == "stocks") return Tr("Share prices");
     if (kind == "system") return Tr("System monitor");
+    if (kind == "memory") return Tr("Memory");
     if (kind == "air") return Tr("Air quality");
     if (kind == "ultranews") return Tr("ULTRA OS News");
     return Tr("Clock");
@@ -128,6 +133,15 @@ Color NewsCategoryColor(const std::string& category) {
     if (category == "update") return Color(64, 156, 255);
     if (category == "event") return Color(170, 100, 220);
     return PanelColors().muted;
+}
+
+// The memory card's lines, in the order it lists them: applications blue, the
+// system orange, the cache teal. Told apart by people who see no red or no
+// green too, on both themes' graph ground, and each named beside its colour.
+Color MemoryPartColor(size_t part) {
+    static const Color light[] = {Color(37, 125, 224), Color(244, 114, 48), Color(0, 184, 148)};
+    static const Color dark[] = {Color(51, 140, 237), Color(231, 102, 36), Color(0, 168, 136)};
+    return (PanelColors().light ? light : dark)[std::min<size_t>(part, 2)];
 }
 
 // An air quality band's colour, 0 (good) to 5: green, yellow-green, yellow,
@@ -204,7 +218,7 @@ void UltraDesktopWidgetBoard::BuildBar() {
     bar_->AddChild(title_);
 
     addButton_ = CreateButton(id + ".Add", 0, 0, 120, 30, Tr("Add widget"));
-    addButton_->SetTooltip(Tr("Put a weather, news, share price, clock, system monitor or air quality card on the board"));
+    addButton_->SetTooltip(Tr("Put another card on the board"));
     addButton_->layoutItem.SetFlexShrink(0.0f);
     addButton_->onClick = [this]() { Later([this]() { ShowAddMenu(); }); };
     bar_->AddChild(addButton_);
@@ -248,7 +262,7 @@ void UltraDesktopWidgetBoard::ShowAddMenu() {
     menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.AddMenu", 0, 0, 220, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
     menu_->AddItem(MenuItemData::Header(Tr("Add widget")));
-    for (const char* kind : {"ultranews", "weather", "air", "news", "stocks", "clock", "system"}) {
+    for (const char* kind : {"ultranews", "weather", "air", "news", "stocks", "clock", "system", "memory"}) {
         const std::string k = kind;
         menu_->AddItem(MenuItemData::Action(KindTitle(k), [this, k]() { Later([this, k]() { AddWidget(k); }); }));
     }
@@ -717,12 +731,18 @@ void UltraDesktopWidgetBoard::ApplyEdit(const std::string& id) {
 }
 
 bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& view, bool force) {
-    // The system monitor changes every few seconds: its parts are built once
-    // and given the new values.
+    // The system monitor and the memory change every few seconds: their parts
+    // are built once and given the new values.
     if (widget.kind == "system") {
         const bool build = view.gauges.empty() || view.systemWidth != view.inner;
         if (build) BuildSystem(view);
         FillSystem(view);
+        return build;
+    }
+    if (widget.kind == "memory") {
+        const bool build = view.lines.empty() || view.systemWidth != view.inner;
+        if (build) BuildMemory(view);
+        FillMemory(view);
         return build;
     }
     // What the card would show, in a line: refilled only when it changed,
@@ -1087,7 +1107,7 @@ void UltraDesktopWidgetBoard::BuildSystem(CardView& view) {
     auto caption = Line(id + ".GraphCaption", Tr("Processor load, last two minutes"), view.inner, 14, 8.0f,
                         colors.muted);
     view.data->AddChild(caption);
-    view.graph = std::make_shared<UsageGraph>(id + ".Graph", view.inner, 56, UltraDesktopWidgetHub::kCpuHistory);
+    view.graph = std::make_shared<UsageGraph>(id + ".Graph", view.inner, 56, UltraDesktopWidgetHub::kSystemHistory);
     view.data->AddChild(view.graph);
 
     // The figures in words: memory, disk, network.
@@ -1144,6 +1164,99 @@ void UltraDesktopWidgetBoard::FillSystem(CardView& view) {
     view.lines[2]->SetText(TrF("Network: ↓ {0}/s   ↑ {1}/s",
                                UltraLocalisation::FormatFileSize(static_cast<unsigned long long>(traffic.down)),
                                UltraLocalisation::FormatFileSize(static_cast<unsigned long long>(traffic.up))));
+}
+
+// ===== THE MEMORY =====
+
+void UltraDesktopWidgetBoard::BuildMemory(CardView& view) {
+    const PanelPalette& colors = PanelColors();
+    const std::string id = view.data->GetIdentifier();
+    view.data->ClearChildren();
+    view.graph.reset();
+    view.lines.clear();
+    view.systemWidth = view.inner;
+    view.data->AddChild(Line(id + ".GraphCaption", Tr("Share of the memory, last two minutes"), view.inner, 14, 8.0f,
+                             colors.muted));
+    view.graph = std::make_shared<UsageGraph>(id + ".Graph", view.inner, 84, UltraDesktopWidgetHub::kSystemHistory);
+    view.data->AddChild(view.graph);
+
+    // A row for each part, which is the graph's legend too: its line's colour,
+    // what it is, how much and what share. What is unused has no line - it is
+    // what the others leave - and an empty key.
+    struct Part {
+        const char* name;
+        std::string title;
+        std::string tip;
+    };
+    const Part parts[] = {
+        {"Applications", Tr("Applications"), Tr("Held by programs, those running in the background too")},
+        {"System", Tr("System"), Tr("Held by the operating system itself")},
+        {"Cache", Tr("Cache"),
+         Tr("Files kept in memory so that they open faster; given back when a program needs the room")},
+        {"Unused", Tr("Unused"), Tr("Not used for anything at the moment")},
+    };
+    for (size_t i = 0; i < std::size(parts); ++i) {
+        const std::string rowId = id + "." + parts[i].name;
+        const bool drawn = i < 3;
+        auto row = Row(rowId, 24);
+        row->SetBackgroundColor(colors.row);
+        row->SetBorders(0, Colors::Transparent, 6);
+        row->SetPadding(2, 8);
+        row->SetTooltip(parts[i].tip);
+        auto key = CreateContainer(rowId + ".Key", 0, 0, 10, 10);
+        key->SetElementSize(Size2Df(10, 10));
+        key->SetBackgroundColor(drawn ? MemoryPartColor(i) : Colors::Transparent);
+        key->SetBorders(drawn ? 0 : 1, drawn ? Colors::Transparent : colors.muted, 3);
+        key->layoutItem.SetFlexShrink(0.0f);
+        row->AddChild(key);
+        auto name = Line(rowId + ".Name", parts[i].title, 100, 18, 9.5f, colors.text);
+        name->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
+        row->AddChild(name);
+        auto amount = Line(rowId + ".Amount", std::string(), 76, 18, 9.5f, colors.text);
+        amount->SetAlignment(TextAlignment::Right);
+        row->AddChild(amount);
+        auto share = Line(rowId + ".Share", std::string(), 44, 18, 9.5f, colors.muted);
+        share->SetAlignment(TextAlignment::Right);
+        row->AddChild(share);
+        view.data->AddChild(row);
+        view.lines.push_back(amount);
+        view.lines.push_back(share);
+    }
+}
+
+void UltraDesktopWidgetBoard::FillMemory(CardView& view) {
+    const SystemReading* reading = hub_.System();
+    if (!view.graph || view.lines.size() < 8) return;
+    const std::optional<MemoryShares> shares = reading ? SharesOfMemory(*reading) : std::nullopt;
+    if (!reading) {
+        view.card->SetSubtitle(Tr("Reading..."));
+    } else if (reading->memoryTotal == 0) {
+        view.card->SetSubtitle(Tr("Memory: not known"));
+    } else {
+        view.card->SetSubtitle(TrF("{0} of {1} in use", UltraLocalisation::FormatFileSize(reading->memoryUsed),
+                                   UltraLocalisation::FormatFileSize(reading->memoryTotal)));
+    }
+    // A figure not known (yet) shows a dash rather than 0.
+    auto setPart = [&](size_t part, uint64_t bytes, double percent) {
+        view.lines[part * 2]->SetText(shares ? UltraLocalisation::FormatFileSize(bytes) : "\xE2\x80\x93");   // –
+        view.lines[part * 2 + 1]->SetText(shares ? UltraLocalisation::FormatPercent(percent / 100.0, 0)
+                                                 : std::string());
+    };
+    const MemoryUsage usage = shares ? *reading->memoryUsage : MemoryUsage{};
+    const MemoryShares now = shares.value_or(MemoryShares{});
+    setPart(0, usage.applicationBytes, now.applications);
+    setPart(1, usage.systemBytes, now.system);
+    setPart(2, usage.cacheBytes, now.cache);
+    setPart(3, usage.freeBytes, now.unused);
+
+    std::vector<UsageGraph::Load> loads(3);
+    for (size_t part = 0; part < loads.size(); ++part) loads[part].color = MemoryPartColor(part);
+    for (const MemoryShares& then : hub_.MemoryHistory()) {
+        loads[0].values.push_back(then.applications);
+        loads[1].values.push_back(then.system);
+        loads[2].values.push_back(then.cache);
+    }
+    view.graph->Show(std::move(loads));
 }
 
 // ===== AIR QUALITY =====

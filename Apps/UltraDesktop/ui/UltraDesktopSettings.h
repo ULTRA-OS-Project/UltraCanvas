@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.31.0 - widget kind "memory": what the memory is used for
 // Version: 0.30.0 - widget kind "ultranews": ULTRA OS News, on the first board
 // Version: 0.29.0 - toolOrder, toolUses: the organiser's tools ordered by how often they are used
 // Version: 0.28.0 - DesktopWidget::x, y, width, height: a widget card moved and sized by hand
@@ -78,8 +79,8 @@ struct Sticker {
 };
 
 // One card on the widget board. `kind` is "weather", "news", "stocks",
-// "clock", "system" (the system monitor), "air" (air quality at the
-// weather's place) or "ultranews" (ULTRA OS News, the project's own posts
+// "clock", "system" (the system monitor), "memory" (what the memory is used
+// for), "air" (air quality at the weather's place) or "ultranews" (ULTRA OS News, the project's own posts
 // from the store's server); a news card reads `feed`, a stocks card shows
 // `symbols`, an ULTRA OS News card reads `feed` when it names one and
 // kUltraNewsUrl when it does not.

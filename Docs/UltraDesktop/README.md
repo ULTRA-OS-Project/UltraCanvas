@@ -660,7 +660,10 @@ UOS-Settings is followed within a second.
   rings, the processor's load over two minutes as a graph, the network's
   rates from the desktop's traffic history; read every three seconds on a
   worker thread through `UltraCanvasHardwareInfo` - `utilizationPercent` -
-  and `std::filesystem::space`, and updated in place) and air quality at the
+  and `std::filesystem::space`, and updated in place), the memory (what it is
+  used for - applications, the system, the file cache - as a line each over
+  two minutes, with each one's amount and share and what is unused, from
+  `MemoryInfo::usage` of the same reading) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
   **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; **Edit** and
@@ -884,12 +887,12 @@ search gave it and its coordinates; none until one is chosen), `units`
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
-Yahoo Finance writes them), `clock`, `system` (the system monitor) and `air`
-(air quality at the weather's place). A card dragged to a place of its own
-has `x` and `y` (pixels from the board's top left; without them it follows
-the others in rows), and one sized at its corner `width` and `height`
-(without them the standard 336 px wide, as tall as what it shows). Without `board` the board starts
-with a clock, the weather, the BBC's world news and five stocks.
+Yahoo Finance writes them), `clock`, `system` (the system monitor), `memory`
+(what the memory is used for) and `air` (air quality at the weather's
+place). A card dragged to a place of its own has `x` and `y` (pixels from
+the board's top left; without them it follows the others in rows), and one
+sized at its corner `width` and `height` (without them the standard 336 px
+wide, as tall as what it shows). Without `board` the board starts with a clock, the weather, the BBC's world news and five stocks.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with
 a key. The key is not in this file: it is kept in an encrypted

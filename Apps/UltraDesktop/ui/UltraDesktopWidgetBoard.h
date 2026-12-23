@@ -3,8 +3,8 @@
 // window of its own as the Sticker board is - shown and hidden from the
 // organiser's widgets button, from the weather panel and from the desktop's
 // menu. A bar across the top adds a card (ULTRA OS News, weather, news, share
-// prices, a clock, the system monitor, air quality), reads everything again and closes
-// the page; the cards follow each other in rows, as many to a row as the
+// prices, a clock, the system monitor, the memory, air quality), reads everything
+// again and closes the page; the cards follow each other in rows, as many to a row as the
 // screen is wide.
 //
 // Each card is an UltraCanvasCard: the weather at the desktop's place, the
@@ -12,8 +12,10 @@
 // prices of a list of shares with the day's change, the clock, the system
 // monitor (the processor, memory and disk as rings, the processor's load over
 // the last two minutes, the network's rates - updated in place every few
-// seconds) or the air quality at the weather's place (the index, fine dust,
-// ozone, nitrogen dioxide, the UV index and pollen), or ULTRA OS News - the
+// seconds), what the memory is used for (applications, the system and the file
+// cache as a line each over the last two minutes, and in figures) or the air
+// quality at the weather's place (the index, fine dust, ozone, nitrogen
+// dioxide, the UV index and pollen), or ULTRA OS News - the
 // project's own posts from the store's server, each with its category and
 // day, pinned ones first (a click opens the post). A news and
 // a stocks card change what they show in place - an address, a list of
@@ -32,6 +34,7 @@
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
 // unless Shift is held then.
+// Version: 0.5.0 - the memory card (BuildMemory, FillMemory)
 // Version: 0.4.0 - the ULTRA OS News card (FillUltraNews)
 // Version: 0.3.1 - a card moved or sized settles on a 16 px grid on release (Shift: where let go)
 // Version: 0.3.0 - the cards dragged to a place of their own and sized at their corner; Arrange
@@ -98,11 +101,12 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasImageElement> grip;   // the size grip, bottom right
         std::string kind;
         float inner = 0;          // the width the contents are built for
-        float systemWidth = 0;    // the width the system monitor's parts were built for
+        float systemWidth = 0;    // the width the system monitor's or the memory's parts were built for
         std::string signature;   // what `data` shows, to rebuild only on a change
         // The system monitor's parts, built once and given new values in
         // place: the processor, memory and disk rings, the load graph and
-        // the lines under them.
+        // the lines under them. The memory card has a graph and, in `lines`,
+        // each part's amount and share.
         std::vector<std::shared_ptr<UltraCanvas::UltraCanvasGaugeDiagramElement>> gauges;
         std::shared_ptr<UsageGraph> graph;
         std::vector<std::shared_ptr<UltraCanvas::UltraCanvasLabel>> lines;
@@ -120,6 +124,8 @@ private:
     void FillClock(const DesktopWidget& widget, CardView& view);
     void FillSystem(CardView& view);
     void BuildSystem(CardView& view);
+    void FillMemory(CardView& view);
+    void BuildMemory(CardView& view);
     void FillAir(CardView& view);
     void ToggleEdit(const std::string& id);
     void ApplyEdit(const std::string& id);
