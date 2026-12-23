@@ -297,6 +297,8 @@ UltraCanvasSpellChecker::Instance().RemoveReplacement("mfg");
 One list serves every application of the user's: `ReplacementList.txt` beside
 the user dictionary, a pair a line with a tab between, saved at each change and
 read again before it, so two open applications do not undo each other's changes.
+An application that is already running reads another's change when it opens the
+list's window or changes the list itself, else at its next start.
 `SetReplacementListPath()` gives an application a list of its own.
 
 ### In an element of your own

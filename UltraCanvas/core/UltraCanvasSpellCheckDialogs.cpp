@@ -25,7 +25,7 @@ namespace UltraCanvas {
     namespace {
 
         constexpr int   kRowHeight  = 28;
-        constexpr int   kNoteHeight = 40;    // two lines
+        constexpr int   kNoteHeight = 58;    // three lines: what the longest translations take
         constexpr int   kListHeight = 220;
         constexpr float kRowGap     = 8.0f;
 

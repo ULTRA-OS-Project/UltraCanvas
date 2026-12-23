@@ -871,7 +871,7 @@ UltraCanvasSpellChecker::UltraCanvasSpellChecker() {
     const std::filesystem::path dictionary = UltraCanvas::PathFromUtf8(userDictionaryPath);
     replacementListPath = UltraCanvas::PathToUtf8(
         dictionary.has_parent_path() ? dictionary.parent_path() / "ReplacementList.txt"
-                                     : std::filesystem::path("UltraCanvasReplacementList.txt"));
+                                     : UltraCanvas::PathFromUtf8("UltraCanvasReplacementList.txt"));
 }
 
 UltraCanvasSpellChecker::~UltraCanvasSpellChecker() {
