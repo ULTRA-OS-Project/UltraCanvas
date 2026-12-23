@@ -413,7 +413,11 @@ void ArtCreatorScriptPermissionsWindow::Fill() {
         row->AddChild(remove);
         list->AddChild(row);
     }
-    if (permissions.empty()) list->AddChild(label("asp-none", Tr("No application may be controlled by another.")));
+    if (permissions.empty()) {
+        auto none = label("asp-none", Tr("No application may be controlled by another."));
+        none->layoutItem.SetFlexGrow(0).SetFlexShrink(0);    // at the top, where the rows are
+        list->AddChild(none);
+    }
 }
 
 } // namespace UltraCanvas

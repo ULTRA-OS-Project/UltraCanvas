@@ -116,6 +116,7 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
         Clock::time_point heard = Clock::now();
     };
     std::unique_ptr<Visit> visit;
+    std::vector<UltraMsgMessage> later;                      // questions for after it
     int sessions = 0;
     std::set<std::string> allowedNow;                        // instances, where nothing keeps the answer
     std::set<std::string> beingAsked;
@@ -201,6 +202,10 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
         const auto ended = std::move(visit);
         visit.reset();
         if (ended->begun && ended->application.end) ended->application.end(keep);
+        // Who asked for permission meanwhile is asked about now.
+        std::lock_guard<std::mutex> lock(mutex);
+        waiting.insert(waiting.end(), later.begin(), later.end());
+        later.clear();
     }
 
     // ----- requests -----
@@ -208,7 +213,12 @@ struct UltraCanvasScriptBridge::State : std::enable_shared_from_this<State> {
         const std::string verb = request.body.Get("verb").GetString().substr(7);
         const JSONValue& arguments = request.body.Get("args");
         const std::string& caller = request.envelope.from.instanceId;
-        if (verb == "ask") { Permit(request); return; }
+        if (verb == "ask") {
+            // A question nobody can answer before the script has ended.
+            if (Holds()) later.push_back(request);
+            else Permit(request);
+            return;
+        }
         if (verb == "begin") { Begin(request); return; }
         if (!visit || visit->caller != caller || visit->session != arguments.Get("session").GetString()) {
             Refuse(request, "NoSession", "The script's work with " + options.name + " has ended");
@@ -541,9 +551,7 @@ void UltraCanvasScriptBridge::Prepare(const std::vector<std::string>& names, Pro
 
 std::vector<UltraScriptPermission> UltraCanvasScriptBridge::Permissions() const {
     std::vector<UltraMsgPermission> kept;
-    std::vector<UltraMsgEndpointInfo> running;
     UltraMsg_ListPermissions(state->endpoint, kept);
-    UltraMsg_ListEndpoints(state->endpoint, running);
     std::vector<UltraScriptPermission> all;
     for (const auto& k : kept) {
         UltraScriptPermission p;
@@ -551,10 +559,7 @@ std::vector<UltraScriptPermission> UltraCanvasScriptBridge::Permissions() const 
         p.target = k.target;
         p.from = k.callerName.empty() ? k.caller : k.callerName;
         p.fromProgram = k.callerProgram;
-        // The target has no name in the list. A running one tells it; else
-        // its id does: "org.ultraos.ultrapaint".
-        p.to = k.target.substr(k.target.find_last_of('.') + 1);
-        for (const auto& e : running) if (e.appId == k.target + kInstance && !e.displayName.empty()) p.to = e.displayName;
+        p.to = k.targetName.empty() ? k.target : k.targetName;
         all.push_back(std::move(p));
     }
     return all;

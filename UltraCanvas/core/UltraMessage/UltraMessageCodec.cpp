@@ -585,6 +585,7 @@ JSONValue PermissionToJson(const UltraMsgPermission& permission) {
     j.Set("callerName", permission.callerName);
     j.Set("callerProgram", permission.callerProgram);
     j.Set("target", permission.target);
+    j.Set("targetName", permission.targetName);
     j.Set("grantedAt", permission.grantedAtMs);
     return j;
 }
@@ -595,6 +596,7 @@ UltraMsgPermission PermissionFromJson(const JSONValue& json) {
     p.callerName = Str(json, "callerName");
     p.callerProgram = Str(json, "callerProgram");
     p.target = Str(json, "target");
+    p.targetName = Str(json, "targetName");
     p.grantedAtMs = Int(json, "grantedAt");
     return p;
 }

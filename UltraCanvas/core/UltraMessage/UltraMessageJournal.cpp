@@ -87,6 +87,7 @@ const std::vector<UltraDbMigration>& Migrations() {
          "  program TEXT NOT NULL,"
          "  target TEXT NOT NULL,"
          "  caller_name TEXT DEFAULT '',"
+         "  target_name TEXT DEFAULT '',"
          "  granted_ms INTEGER DEFAULT 0,"
          "  PRIMARY KEY (caller, program, target)"
          ");"},
@@ -614,11 +615,12 @@ UltraMsgResult Journal::AddPermission(const UltraMsgPermission& permission) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (connection_.empty()) return UltraMsgResult::Error(UltraMsgResultCode::JournalError, "journal closed");
     UltraDbResult r = UltraDb_Exec(connection_,
-                                   "INSERT INTO permissions(caller, program, target, caller_name, granted_ms)"
-                                   " VALUES (?,?,?,?,?) ON CONFLICT(caller, program, target) DO UPDATE SET"
-                                   " caller_name = excluded.caller_name, granted_ms = excluded.granted_ms",
+                                   "INSERT INTO permissions(caller, program, target, caller_name, target_name, granted_ms)"
+                                   " VALUES (?,?,?,?,?,?) ON CONFLICT(caller, program, target) DO UPDATE SET"
+                                   " caller_name = excluded.caller_name, target_name = excluded.target_name,"
+                                   " granted_ms = excluded.granted_ms",
                                    {permission.caller, permission.callerProgram, permission.target,
-                                    permission.callerName, NowMs()});
+                                    permission.callerName, permission.targetName, NowMs()});
     if (!r) return DbError(r, "write permission");
     return UltraMsgResult::Ok();
 }
@@ -629,7 +631,7 @@ UltraMsgResult Journal::ListPermissions(std::vector<UltraMsgPermission>& out) {
     if (connection_.empty()) return UltraMsgResult::Error(UltraMsgResultCode::JournalError, "journal closed");
     UltraDbResultSet rows;
     UltraDbResult r = UltraDb_Query(connection_,
-                                    "SELECT caller, program, target, caller_name, granted_ms FROM permissions"
+                                    "SELECT caller, program, target, caller_name, target_name, granted_ms FROM permissions"
                                     " ORDER BY caller, target, program", {}, rows);
     if (!r) return DbError(r, "list permissions");
     for (const UltraDbRow& row : rows) {
@@ -638,6 +640,7 @@ UltraMsgResult Journal::ListPermissions(std::vector<UltraMsgPermission>& out) {
         p.callerProgram = row["program"].AsString();
         p.target = row["target"].AsString();
         p.callerName = row["caller_name"].AsString();
+        p.targetName = row["target_name"].AsString();
         p.grantedAtMs = row["granted_ms"].AsInt64();
         out.push_back(std::move(p));
     }

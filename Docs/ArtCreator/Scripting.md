@@ -185,10 +185,10 @@ open a file, choose from a menu, fill in a dialog and press its buttons.
 // The picture made smaller in UltraPaint.
 const paint = application("UltraPaint");
 paint.open("/home/me/photo.png");
-paint.window().choose("Image", "Resize...");
-const dialog = paint.window("Resize Image");
+paint.window().choose("Image", "Scale Image...");
+const dialog = paint.window("Scale Image");
 dialog.field("Width").value = 800;
-dialog.button("OK").click();
+dialog.button("Scale").click();
 ```
 
 - **You are asked first.** The other application asks, once, whether
@@ -196,7 +196,7 @@ dialog.button("OK").click();
   allowed and takes it back. One that is not running is started, after asking
   you.
 - Buttons, fields and menu entries go by the text you see. `window()` is the
-  window or dialog in front, `window("Resize Image")` the one of that title.
+  window or dialog in front, `window("Scale Image")` the one of that title.
   *Reference* lists what an application, a window and an element can do. In
   another language of the application they have other names; their ids -
   `element.id` - are the same in all.
