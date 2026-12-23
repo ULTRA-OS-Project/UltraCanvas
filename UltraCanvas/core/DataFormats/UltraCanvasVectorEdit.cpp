@@ -1,5 +1,6 @@
 // core/DataFormats/UltraCanvasVectorEdit.cpp
 // The editing layer over VectorStorage::VectorDocument: see the header.
+// Version: 1.4.0 - EndEdit reports whether the edit was joined to the step before (LastEditJoined)
 // Version: 1.3.0 - VectorHistory says what each change it reports was (LastChange): an edit, an undo, a
 //                  redo, a cancelled edit or a clear
 // Version: 1.2.2 - ConvertToPath keeps the element's effects (shadow, feather, contour, bevel)
@@ -7,7 +8,7 @@
 // Version: 1.2.0 - PaintBounds / OwnPaintBounds
 // Version: 1.1.0 - SnapToPixels / SnapToPixel
 // Version: 1.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorEdit.h"
@@ -478,7 +479,8 @@ void VectorHistory::EndEdit(bool coalesce) {
     entry.after = doc->Clone();
     pending.reset();
     redoStack.clear();
-    if (coalesce && !undoStack.empty() && undoStack.back().label == entry.label) {
+    const bool joined = coalesce && !undoStack.empty() && undoStack.back().label == entry.label;
+    if (joined) {
         Entry& last = undoStack.back();
         memoryUsed -= last.bytes;
         last.after = entry.after;
@@ -490,7 +492,7 @@ void VectorHistory::EndEdit(bool coalesce) {
         undoStack.push_back(std::move(entry));
     }
     Trim();
-    Fire(Change::Edit);
+    Fire(Change::Edit, joined);
 }
 
 void VectorHistory::CancelEdit() {

@@ -43,7 +43,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "สำเนาของหน้านี้ต่อจากหน้านี้",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "ภาพวาดหนึ่งภาพมีได้หลายหน้า แต่ละหน้ามีขนาด เลเยอร์ และประวัติการเลิกทำของตนเอง\n\nหน้าใหม่ จะเพิ่มหน้าว่างขนาดเดียวกันต่อจากหน้าที่แสดงอยู่ ทำสำเนา จะเพิ่มสำเนาของหน้านั้น ลบ จะนำหน้านั้นออก (ภาพวาดต้องมีอย่างน้อยหนึ่งหน้า) คลิกที่หน้าเพื่อแก้ไข ดับเบิลคลิกเพื่อตั้งชื่อ เมนูหน้ายังใช้ย้ายหน้าขึ้นและลงได้ด้วย\n\nXAR และ PDF เก็บไว้ทุกหน้า การเปิด XAR หรือ PDF ที่มีหลายหน้า หรือเอกสารประมวลผลคำ (DOCX, ODT, DOC) จะได้หนึ่งหน้าต่อแต่ละหน้าของเอกสาร รูปแบบอื่นเก็บได้เพียงหน้าเดียว: การบันทึกเป็นรูปแบบเหล่านั้นจะบันทึกหน้าที่แสดงอยู่เป็นสำเนา การส่งออกเป็นรูปภาพจะวาดหน้าที่แสดงอยู่",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "ภาพวาดหนึ่งภาพมีได้หลายหน้า แต่ละหน้ามีขนาด เลเยอร์ และประวัติการเลิกทำของตนเอง\n\nหน้าใหม่ จะเพิ่มหน้าว่างขนาดเดียวกันต่อจากหน้าที่แสดงอยู่ ทำสำเนา จะเพิ่มสำเนาของหน้านั้น ลบ จะนำหน้านั้นออก (ภาพวาดต้องมีอย่างน้อยหนึ่งหน้า) คลิกที่หน้าเพื่อแก้ไข ดับเบิลคลิกเพื่อตั้งชื่อ ลากเพื่อย้ายไปไว้ที่อื่น เมนูหน้ายังใช้ย้ายหน้าขึ้นและลงได้ด้วย การเลิกทำจะย้อนการเพิ่ม ลบ ย้าย หรือเปลี่ยนชื่อหน้าได้ เช่นเดียวกับการแก้ไข\n\nXAR และ PDF เก็บไว้ทุกหน้า การเปิด XAR หรือ PDF ที่มีหลายหน้า หรือเอกสารประมวลผลคำ (DOCX, ODT, DOC) จะได้หนึ่งหน้าต่อแต่ละหน้าของเอกสาร รูปแบบอื่นเก็บได้เพียงหน้าเดียว: การบันทึกเป็นรูปแบบเหล่านั้นจะบันทึกหน้าที่แสดงอยู่เป็นสำเนา การส่งออกเป็นรูปภาพจะวาดหน้าที่แสดงอยู่",
   "A drawing has unsaved changes. Quit anyway?": {
     "other": "มี {n} ภาพวาดที่ยังไม่ได้บันทึกการเปลี่ยนแปลง ออกเลยหรือไม่"
   },
@@ -166,7 +166,7 @@
   "Dashes": "เส้นประ",
   "Delete Node": "ลบโหนด",
   "Delete node": "ลบโหนด",
-  "Delete page {0} and everything on it? This cannot be undone.": "ลบหน้า {0} และทุกอย่างในหน้านั้นหรือไม่ การดำเนินการนี้เลิกทำไม่ได้",
+  "Delete Page": "ลบหน้า",
   "Delete Page...": "ลบหน้า...",
   "Delete Text": "ลบข้อความ",
   "Delete this page": "ลบหน้านี้",
@@ -312,6 +312,7 @@
   "Move Layer Down": "ย้ายเลเยอร์ลง",
   "Move Layer Up": "ย้ายเลเยอร์ขึ้น",
   "Move Node": "ย้ายโหนด",
+  "Move Page": "ย้ายหน้า",
   "Move Page Down": "ย้ายหน้าลง",
   "Move Page Up": "ย้ายหน้าขึ้น",
   "Name of page {0}:": "ชื่อของหน้า {0}:",

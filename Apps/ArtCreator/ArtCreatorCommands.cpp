@@ -7,6 +7,7 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
+// Version: 1.4.2 - Undo / Redo walk the drawing's undo list: page changes are undone with the edits
 // Version: 1.4.1 - Page Up / Page Down: Previous / Next Page (KeyName names the two keys)
 // Version: 1.4.0 - the Page menu (New, Duplicate, Delete, Rename, Move, Previous / Next Page, About
 //                  Pages) and View > Page Manager
@@ -15,7 +16,7 @@
 // Version: 1.1.0 - the menus are saved with ArtCreator's and merged with a newer version's
 //                  (a command it adds appears); the toolbar's commands have their own 24 px icons
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -215,15 +216,21 @@ void ArtCreatorWindow::RegisterCommands() {
         undo.iconName = "undo.svg";
         undo.shortcut = "Ctrl+Z";
         undo.onClick = [this]() { CmdUndo(); };
-        undo.isEnabled = [this]() { return history->CanUndo(); };
-        undo.dynamicLabel = [this]() { return history->CanUndo() ? TrF("Undo {0}", history->UndoLabel()) : Tr("Undo"); };
+        undo.isEnabled = [this]() { return CanUndoStep(); };
+        undo.dynamicLabel = [this]() {
+            ArtPageStep* step = NextUndoStep();
+            return step ? TrF("Undo {0}", StepLabel(*step, true)) : Tr("Undo");
+        };
         commands.Register(undo);
         MenuCommand redo("edit.redo", Tr("Edit"), Tr("Redo"));
         redo.iconName = "redo.svg";
         redo.shortcut = "Ctrl+Y";
         redo.onClick = [this]() { CmdRedo(); };
-        redo.isEnabled = [this]() { return history->CanRedo(); };
-        redo.dynamicLabel = [this]() { return history->CanRedo() ? TrF("Redo {0}", history->RedoLabel()) : Tr("Redo"); };
+        redo.isEnabled = [this]() { return CanRedoStep(); };
+        redo.dynamicLabel = [this]() {
+            ArtPageStep* step = NextRedoStep();
+            return step ? TrF("Redo {0}", StepLabel(*step, false)) : Tr("Redo");
+        };
         commands.Register(redo);
     }
     action("edit.cut", Tr("Edit"), Tr("Cut"), "cut.svg", "Ctrl+X", [this]() { CmdCut(); }, hasSelection);

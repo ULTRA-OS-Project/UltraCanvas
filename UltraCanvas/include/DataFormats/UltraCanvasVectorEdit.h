@@ -11,6 +11,8 @@
 // The raster counterpart is UCRasterDocument / UCRasterSelection; the
 // split is the same: the model edits without a window, the element shows
 // it, the application owns the tools.
+// Version: 1.4.0 - VectorHistory::LastEditJoined: whether the edit reported was joined to the step
+//                  before it (coalesced) rather than a step of its own
 // Version: 1.3.0 - VectorHistory::LastChange: what the change just reported was - an edit, an undo, a
 //                  redo, a cancelled edit (the document as it was) or a clear
 // Version: 1.2.1 - ConvertToPath keeps the element's effects
@@ -19,7 +21,7 @@
 // Version: 1.1.0 - SnapToPixels / SnapToPixel: shapes onto the pixel grid of
 //                  the size an icon is shown at
 // Version: 1.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -168,6 +170,11 @@ public:
     // holds parts of it still refreshes.
     enum class Change { Nothing, Edit, Undo, Redo, Cancel, Clear };
     Change LastChange() const { return lastChange; }
+    // Whether the edit just reported (Change::Edit) was joined to the step
+    // before it (EndEdit's coalesce, the same label) rather than made a step
+    // of its own - so whoever keeps its own list of the steps (a drawing of
+    // several pages, each with its history) counts one step, not two.
+    bool LastEditJoined() const { return lastJoined; }
 
     // A rough size of a document's content, what the budget counts.
     static size_t EstimateBytes(const VectorDocument& doc);
@@ -181,7 +188,11 @@ private:
     };
     void Apply(const VectorDocument& snapshot);
     void Trim();
-    void Fire(Change change) { lastChange = change; if (onChanged) onChanged(); }
+    void Fire(Change change, bool joined = false) {
+        lastChange = change;
+        lastJoined = joined;
+        if (onChanged) onChanged();
+    }
 
     std::shared_ptr<VectorDocument> doc;
     std::deque<Entry> undoStack;
@@ -190,6 +201,7 @@ private:
     std::string pendingLabel;
     bool editing = false;
     Change lastChange = Change::Nothing;
+    bool lastJoined = false;
     size_t memoryLimit = 256u * 1024u * 1024u;
     size_t memoryUsed = 0;
 };

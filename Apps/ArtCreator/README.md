@@ -274,13 +274,22 @@ card at the foot of the right-hand panel, lists them:
 - a click shows that page on the canvas (zoomed to fit, as pages may differ
   in size), a double click asks for its name - kept in the page's document,
   so a duplicated or moved page keeps it;
+- a page dragged to another place in the list goes there: a blue bar marks
+  where it would go while it is dragged, and the panel scrolls on near its
+  top and bottom edges;
 - **New page** adds an empty page of the same size after the one shown,
-  **Duplicate** a copy of it, **Delete** removes it after asking (a drawing
-  keeps at least one page), **Help...** explains the above.
+  **Duplicate** a copy of it, **Delete** removes it at once (a drawing
+  keeps at least one page; Undo brings it back), **Help...** explains the
+  above.
 
 The *Page* menu has the same and Move Page Up / Down, Previous / Next Page
 (Page Up / Page Down). The status bar shows *Page 3 of 12* after the zoom.
-Page changes are not undo steps; they mark the drawing as changed. *View >
+A drawing has one undo list for all its pages, in the order things were
+done: an edit on a page (undone by that page's own history, the page shown
+first) or a page added, duplicated, deleted, moved or renamed - so *Undo
+Delete Page* brings a page back with what was on it and its own history,
+and Undo after editing page 2 and moving page 5 takes back the move, then
+the edit on page 2. *View >
 Page Manager* hides or shows the card (`view.pages` in the settings file); a
 click on its title folds it, as every card there. The panel scrolls to the
 page shown when it changes.

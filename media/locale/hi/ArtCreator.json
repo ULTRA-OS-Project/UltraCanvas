@@ -48,7 +48,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "इस पेज के बाद उसकी एक कॉपी",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "एक ड्रॉइंग में कई पेज हो सकते हैं, हर एक का अपना आकार, लेयर और पूर्ववत इतिहास होता है।\n\nनया पेज दिखाए गए पेज के बाद उसी आकार का एक खाली पेज जोड़ता है। डुप्लिकेट बनाएँ उसकी एक कॉपी जोड़ता है। हटाएँ उसे हटा देता है (ड्रॉइंग में कम से कम एक पेज रहता है)। किसी पेज को संपादित करने के लिए उस पर क्लिक करें, उसे नाम देने के लिए डबल-क्लिक करें; पेज मेनू पेजों को ऊपर और नीचे भी ले जाता है।\n\nXAR और PDF हर पेज रखते हैं। कई पेजों वाली XAR या PDF फ़ाइल, या वर्ड-प्रोसेसिंग दस्तावेज़ (DOCX, ODT, DOC) खोलने पर उसके हर पेज के लिए एक पेज बनता है। अन्य फ़ॉर्मेट एक ही पेज रखते हैं: उनमें सहेजने पर दिखाया गया पेज कॉपी के रूप में सहेजा जाता है। चित्र के रूप में निर्यात दिखाए गए पेज को बनाता है।",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "एक ड्रॉइंग में कई पेज हो सकते हैं, हर एक का अपना आकार, लेयर और पूर्ववत इतिहास होता है।\n\nनया पेज दिखाए गए पेज के बाद उसी आकार का एक खाली पेज जोड़ता है। डुप्लिकेट बनाएँ उसकी एक कॉपी जोड़ता है। हटाएँ उसे हटा देता है (ड्रॉइंग में कम से कम एक पेज रहता है)। किसी पेज को संपादित करने के लिए उस पर क्लिक करें, उसे नाम देने के लिए डबल-क्लिक करें, उसे किसी दूसरी जगह रखने के लिए खींचें; पेज मेनू पेजों को ऊपर और नीचे भी ले जाता है। पूर्ववत करें किसी पेज को जोड़ने, हटाने, ले जाने या उसका नाम बदलने को उसी तरह वापस लेता है जैसे किसी संपादन को।\n\nXAR और PDF हर पेज रखते हैं। कई पेजों वाली XAR या PDF फ़ाइल, या वर्ड-प्रोसेसिंग दस्तावेज़ (DOCX, ODT, DOC) खोलने पर उसके हर पेज के लिए एक पेज बनता है। अन्य फ़ॉर्मेट एक ही पेज रखते हैं: उनमें सहेजने पर दिखाया गया पेज कॉपी के रूप में सहेजा जाता है। चित्र के रूप में निर्यात दिखाए गए पेज को बनाता है।",
   "A drawing has unsaved changes. Quit anyway?": {
     "one": "{n} ड्रॉइंग में बिना सहेजे बदलाव हैं। फिर भी बाहर निकलें?",
     "other": "{n} ड्रॉइंग में बिना सहेजे बदलाव हैं। फिर भी बाहर निकलें?"
@@ -173,7 +173,7 @@
   "Dashes": "डैश",
   "Delete Node": "नोड हटाएँ",
   "Delete node": "नोड हटाएँ",
-  "Delete page {0} and everything on it? This cannot be undone.": "पेज {0} और उस पर मौजूद सब कुछ हटाएँ? इसे पूर्ववत नहीं किया जा सकता।",
+  "Delete Page": "पेज हटाएँ",
   "Delete Page...": "पेज हटाएँ...",
   "Delete Text": "टेक्स्ट हटाना",
   "Delete this page": "यह पेज हटाएँ",
@@ -319,6 +319,7 @@
   "Move Layer Down": "लेयर नीचे ले जाएँ",
   "Move Layer Up": "लेयर ऊपर ले जाएँ",
   "Move Node": "नोड ले जाएँ",
+  "Move Page": "पेज ले जाएँ",
   "Move Page Down": "पेज नीचे ले जाएँ",
   "Move Page Up": "पेज ऊपर ले जाएँ",
   "Name of page {0}:": "पेज {0} का नाम:",

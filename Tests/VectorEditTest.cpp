@@ -11,6 +11,7 @@
 //
 // Usage: VectorEditTest
 // Exit code is the number of failed checks.
+// Version: 1.4.2 - VectorHistory::LastEditJoined
 // Version: 1.4.1 - VectorHistory::LastChange: edit, undo, redo, and a click's cancelled edit
 // Version: 1.4.0 - the canvas's scrollbars: shown while the page is not all in view, scrolled by
 //                  position, by the thumb and by the wheel, off the tool's hands
@@ -18,7 +19,7 @@
 // Version: 1.3.0 - PaintBounds: a line's width in the box, caps, joins, transforms
 // Version: 1.2.0 - the canvas's turned frame, rotation handle and kept rotation centre
 // Version: 1.1.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBezierPath.h"
@@ -250,8 +251,11 @@ int main() {
         Check(NearRect(DocumentBounds(r1Again), 40, 10, 100, 50), "Redo re-applies");
         Check(history.LastChange() == VectorHistory::Change::Redo, "a redo as a redo");
         history.Record("Nudge", [&]() { TranslateElements({doc->FindElementById("r1")}, 1, 0); });
+        Check(!history.LastEditJoined(), "an edit of its own is not joined to the one before");
         history.Record("Nudge", [&]() { TranslateElements({doc->FindElementById("r1")}, 1, 0); }, true);
         Check(history.UndoCount() == 2, "coalesced nudges are one entry");
+        Check(history.LastChange() == VectorHistory::Change::Edit && history.LastEditJoined(),
+              "a coalesced edit is reported as joined to the step before (one step on a drawing's list)");
         history.Undo();
         Check(NearRect(DocumentBounds(doc->FindElementById("r1")), 40, 10, 100, 50), "undoing the coalesced entry removes both nudges");
         history.BeginEdit("Cancelled");

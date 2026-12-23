@@ -48,7 +48,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "Una còpia d'aquesta pàgina, just després",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Un dibuix pot tenir diverses pàgines, cadascuna amb la seva mida, les seves capes i el seu historial de desfer.\n\nPàgina nova afegeix una pàgina buida de la mateixa mida després de la que es mostra. Duplica n'afegeix una còpia. Suprimeix l'elimina (un dibuix conserva almenys una pàgina). Feu clic en una pàgina per editar-la i doble clic per posar-li un nom; el menú Pàgina també mou les pàgines amunt i avall.\n\nXAR i PDF conserven totes les pàgines. En obrir un XAR o PDF de diverses pàgines, o un document de processador de textos (DOCX, ODT, DOC), s'obté una pàgina per cadascuna de les seves pàgines. Els altres formats conserven una pàgina: en desar-hi es desa la pàgina que es mostra, com a còpia. Exporta com a imatge dibuixa la pàgina que es mostra.",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Un dibuix pot tenir diverses pàgines, cadascuna amb la seva mida, les seves capes i el seu historial de desfer.\n\nPàgina nova afegeix una pàgina buida de la mateixa mida després de la que es mostra. Duplica n'afegeix una còpia. Suprimeix l'elimina (un dibuix conserva almenys una pàgina). Feu clic en una pàgina per editar-la, doble clic per posar-li un nom i arrossegueu-la per posar-la en un altre lloc; el menú Pàgina també mou les pàgines amunt i avall. Desfés desfà una pàgina afegida, suprimida, moguda o reanomenada, com fa amb una edició.\n\nXAR i PDF conserven totes les pàgines. En obrir un XAR o PDF de diverses pàgines, o un document de processador de textos (DOCX, ODT, DOC), s'obté una pàgina per cadascuna de les seves pàgines. Els altres formats conserven una pàgina: en desar-hi es desa la pàgina que es mostra, com a còpia. Exporta com a imatge dibuixa la pàgina que es mostra.",
   "A drawing has unsaved changes. Quit anyway?": {
     "one": "{n} dibuix té canvis sense desar. Voleu sortir igualment?",
     "other": "{n} dibuixos tenen canvis sense desar. Voleu sortir igualment?"
@@ -173,7 +173,7 @@
   "Dashes": "Guions",
   "Delete Node": "Suprimeix el node",
   "Delete node": "Suprimeix el node",
-  "Delete page {0} and everything on it? This cannot be undone.": "Voleu suprimir la pàgina {0} i tot el que conté? No es pot desfer.",
+  "Delete Page": "Suprimeix la pàgina",
   "Delete Page...": "Suprimeix la pàgina...",
   "Delete Text": "Supressió del text",
   "Delete this page": "Suprimeix aquesta pàgina",
@@ -319,6 +319,7 @@
   "Move Layer Down": "Mou la capa avall",
   "Move Layer Up": "Mou la capa amunt",
   "Move Node": "Desplaçament del node",
+  "Move Page": "Mou la pàgina",
   "Move Page Down": "Mou la pàgina avall",
   "Move Page Up": "Mou la pàgina amunt",
   "Name of page {0}:": "Nom de la pàgina {0}:",
