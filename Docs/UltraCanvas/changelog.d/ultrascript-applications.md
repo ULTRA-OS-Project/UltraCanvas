@@ -9,7 +9,8 @@
     `UltraScriptApplications::SetVisitor`; such a script is one piece of work
     there as well, kept or taken back as a whole.
   - `UltraScriptInterface.h` stands on what elements tell assistive
-    technology, so an icon button with `SetAccessibleName()` can be scripted.
+    technology, so an icon button with `SetAccessibleName()` can be scripted;
+    a field without a name goes by the label in front of it.
     `UltraCanvasSingleInstance::SetScriptable(false)` keeps scripts out.
 - **UltraMessage keeps which application may control which**:
   `UltraMsg_CheckPermission`, `UltraMsg_GrantPermission`,

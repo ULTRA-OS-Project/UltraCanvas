@@ -277,6 +277,7 @@ struct UltraMsgPermission {
     std::string callerName;          // what it calls itself: "ArtCreator"
     std::string callerProgram;       // its program file as the broker found it; empty where the OS does not say
     std::string target;              // "org.ultraos.ultrapaint"
+    std::string targetName;          // "UltraPaint"
     int64_t     grantedAtMs = 0;
 };
 

@@ -24,10 +24,12 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasDropdown.h"
+#include "UltraCanvasFormLayout.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasScriptBridge.h"
 #include "UltraCanvasSlider.h"
+#include "UltraCanvasSpinner.h"
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
@@ -83,7 +85,8 @@ using Call = UltraScriptCall;
 struct Lamps {
     std::shared_ptr<UltraCanvasWindow> window, dialog;
     std::shared_ptr<UltraCanvasButton> go, off, hidden;
-    std::shared_ptr<UltraCanvasTextInput> name, secret;
+    std::shared_ptr<UltraCanvasTextInput> name, secret, maker;
+    std::shared_ptr<UltraCanvasSpinner> height;
     std::shared_ptr<UltraCanvasCheckbox> lit;
     std::shared_ptr<UltraCanvasDropdown> colour;
     std::shared_ptr<UltraCanvasSlider> watts;
@@ -140,6 +143,18 @@ struct Lamps {
         watts->SetAccessibleName("Watts");
         notes = std::make_shared<UltraCanvasTextArea>("notes", 10, 170, 300, 100);
         notes->SetAccessibleName("Notes");
+        // A form as the dialogs have it: only the captions say what is what.
+        auto form = CreateFormGrid("form");
+        form->SetBounds(Rect2Di(420, 170, 210, 100));
+        height = CreateIntSpinner("height", 0, 0, 90, 24, 1, 500, 40, 1);
+        AddFormRow(form, "height", "Height:", height);
+        maker = CreateTextInput("maker", 0, 0, 90, 24);
+        maker->SetPlaceholder("who made it");
+        auto row = std::make_shared<UltraCanvasContainer>("maker-row", 0, 0, 90, 26);
+        row->AddChild(maker);
+        row->AddChild(CreateButton("maker-find", 0, 0, 30, 24, "Find"));
+        AddFormRow(form, "maker", "Made by:", row);
+        window->AddChild(form);
         tabs = CreateTabbedContainer("tabs", 10, 280, 400, 150);
         tabs->AddTab("Bulb", CreateButton("bulb", 5, 5, 100, 30, "Change Bulb"));
         tabs->AddTab("Shade", CreateButton("shade", 5, 5, 100, 30, "Change Shade"));
@@ -319,7 +334,7 @@ int Run(UltraCanvasApplication& app, const std::filesystem::path& root) {
     s.Is("application(\"Lamps\").windows.length", "1");
     s.Is("application(\"Lamps\").window(\"desk.lamp\") == application(\"Lamps\").windows[0]", "true");
     s.Fails("application(\"Lamps\").window(\"floor.lamp\")", "There is no window called floor.lamp");
-    s.Is(w + "let all = \"\"; for (const e of w.elements) if (e.kind == \"button\") all += e.name + \",\"; all", "Switch On,Switch Off,Change Bulb,");
+    s.Is(w + "let all = \"\"; for (const e of w.elements) if (e.kind == \"button\") all += e.name + \",\"; all", "Find,Switch On,Switch Off,Change Bulb,");
 
     std::cerr << "\n-- elements --" << std::endl;
     s.Is(w + "w.button(\"Switch On\").click(); w.button(\"go\").kind", "button");
@@ -343,6 +358,12 @@ int Run(UltraCanvasApplication& app, const std::filesystem::path& root) {
     s.Fails(w + "w.slider(\"Watts\").value = 160", "takes a number from 0 to 100, not 160");
     s.Is(w + "w.field(\"Notes\").value = \"one\\ntwo\"; w.field(\"Notes\").value", "one\ntwo");
     s.Is(w + "w.field(\"Notes\").value = \"\"; w.field(\"Notes\").value.length", "0");
+    s.Is(w + "const h = w.field(\"Height\"); h.value = 55; h.name + \" \" + h.id + \" \" + h.value", "Height height 55");
+    Check(lamps.height->GetValue() == 55, "a field without a name of its own has that of the label in front of it");
+    s.Is(w + "const m = w.field(\"made by\"); m.value = \"Ann\"; m.name + \" \" + (m == w.field(\"who made it\"))", "Made by true");
+    Check(lamps.maker->GetText() == "Ann", "also when it is the first in a row of its own");
+    s.Fails(w + "w.field(\"Hight\")", "Did you mean Height?");
+    s.Is(w + "w.button(\"Find\").name", "Find");
     s.Is(w + "w.showTab(\"Shade\"); w.element(\"tabs\").value + \" \" + w.element(\"tabs\").choices.length + \" \" + w.button(\"Change Shade\").visible", "Shade 2 true");
     s.Fails(w + "w.button(\"Change Bulb\").click()", "Change Bulb");
     s.Fails(w + "w.showTab(\"Shadw\")", "Did you mean Shade?");
@@ -414,6 +435,48 @@ int Run(UltraCanvasApplication& app, const std::filesystem::path& root) {
             return result;
         }();
         Check(r.success && before > 0 && before == after, "nothing else of the application runs until the script has ended: " + std::to_string(before) + ", " + std::to_string(after));
+    }
+    {
+        // Another application asks whether it may, while a script holds this
+        // one: a question put up now could not be answered.
+        const UltraMsgHandle third = Connect(root, "org.ultraos.painter.instance", "Painter");
+        std::atomic<bool> answered{false}, early{false};
+        std::string said;
+        std::thread asks;
+        UltraScriptResult r;
+        s.Beside([&] {
+            UltraScriptEnvironment names;
+            UltraScriptFunction ask;
+            ask.name = "ask";
+            ask.description = "Painter asks";
+            ask.run = [&](Call&) {
+                asks = std::thread([&] {
+                    JSONValue body = JSONValue::MakeObject();
+                    body.Set("verb", "script.ask");
+                    UltraMsgMessage reply;
+                    UltraMsg_Request(third, "org.ultraos.lamps.instance", UltraMsgTopics::AppCommandInvoke, body, 20000, reply);
+                    said = JSON::Serialize(reply.body);
+                    answered = true;
+                });
+                std::this_thread::sleep_for(std::chrono::milliseconds(300));
+                early = app.GetCurrentModalWindow() != nullptr || answered;
+                return Value();
+            };
+            names.AddFunction(std::move(ask));
+            UltraScriptApplications others("Scripter");
+            others.AddTo(names);
+            r = UltraScriptExecutor(names).Execute("const d = application(\"Lamps\").document; d.watts = 7; ask(); d.watts");
+            others.End(r);
+        });
+        Check(r.success && r.valueText == "7" && !early, "a question of a third application does not come between " + r.ErrorText());
+        const auto no = press("No");
+        const auto start = std::chrono::steady_clock::now();
+        while (!answered && std::chrono::steady_clock::now() - start < std::chrono::seconds(15)) { no(); app.RunOnce(); }
+        if (asks.joinable()) asks.join();
+        Check(said.find("\"allowed\"") != std::string::npos && said.find("false") != std::string::npos, "it comes when the script has ended: " + said);
+        UltraMsg_Disconnect(third);
+        for (int i = 0; i < 5; ++i) app.RunOnce();
+        lamps.Happened();
     }
     s.Is("tell application \"Lamps\"\n  set watts of document to 33\n  watts of document\nend tell", "33", UltraScriptSyntax::Natural);
     s.Is("tell application \"Lamps\"\n  tell window \"desk.lamp\"\n    click button \"Switch On\"\n    choose \"View\" with \"Small\"\n    set value of field \"Name\" to \"Ann\"\n    value of field \"Name\"\n  end tell\nend tell", "Ann", UltraScriptSyntax::Natural);

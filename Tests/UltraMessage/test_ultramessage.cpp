@@ -878,6 +878,8 @@ TEST(permissions_are_granted_by_the_target_and_taken_back) {
     REQUIRE(UltraMsg_ListPermissions(caller.handle, all));
     REQUIRE(all.size() == size_t{1});
     REQUIRE(all[0].target == std::string("org.example.painter"));
+    REQUIRE(all[0].callerName == std::string("Editor"));
+    REQUIRE(all[0].targetName == std::string("Painter"));              // also when it does not run any more
     REQUIRE(all[0].grantedAtMs > 0);
     REQUIRE(UltraMsg_RevokePermission(caller.handle, "org.example.editor", "org.example.painter"));
     REQUIRE(UltraMsg_CheckPermission(target.handle, callerInfo.instanceId, allowed, asked));
