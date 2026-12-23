@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.21 - reporting a chat or its messages to the network's moderators: UltraIMReportOption,
+//                   UltraIMReportStep, UltraIMReportState, UltraIMReportCallback; UltraIMProviderInfo::reporting
 // Version: 0.1.20 - lastSeenMs on UltraIMContact, UltraIMConversation and UltraIMEvent: when someone was last
 //                   online; UltraIMAccountProfile::lastSeenSupported, lastSeenShared: whether others see the owner's
 // Version: 0.1.19 - UltraIMMessage::ownReactions, UltraIMReactionsCallback; the Reactions capability is
@@ -30,7 +32,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -469,6 +471,33 @@ struct UltraIMProviderInfo {
     // ("Send it by SMS instead"); "" when the service offers none. Asked for
     // with UltraIM_ResendAuthCode.
     std::string             authResendHint;
+    // A chat, or messages in it, can be reported to the network's
+    // moderators (UltraIM_Report).
+    bool                    reporting = false;
+};
+
+// Reporting a chat, or some of its messages, to the network's moderators
+// (UltraIM_Report). The network leads, a step at a time: each answer says
+// what it needs next, and the next call brings it - the reason chosen, a
+// few words - until it says Done.
+//   Done            the report is made.
+//   ChooseOption    one of `options` to be chosen (`title` asks which); the
+//                   next call carries its id. An option may lead to more.
+//   AddText         a few words about it, with `optionId` (`textOptional`:
+//                   none may be given).
+//   ChooseMessages  the chat cannot be reported as a whole for this: the
+//                   messages are to be named (a report from a message).
+struct UltraIMReportOption {
+    std::string id;         // the network's own (opaque), handed back as it is
+    std::string text;       // in the account's language, as the network words it
+};
+enum class UltraIMReportStep { Done, ChooseOption, AddText, ChooseMessages };
+struct UltraIMReportState {
+    UltraIMReportStep step = UltraIMReportStep::Done;
+    std::string title;
+    std::vector<UltraIMReportOption> options;
+    std::string optionId;
+    bool textOptional = false;
 };
 
 // How a picture handed to SendImage may be treated on its way.
@@ -645,6 +674,8 @@ using UltraIMFetchPage            = std::function<void(const std::string& conver
 // (the ones it puts first are the ones used most).
 using UltraIMReactionsCallback    = std::function<void(const UltraIMResult& result,
                                                        const std::vector<std::string>& emoji)>;
+using UltraIMReportCallback       = std::function<void(const UltraIMResult& result,
+                                                       const UltraIMReportState& state)>;
 using UltraIMStickerPacksCallback = std::function<void(const UltraIMResult& result,
                                                        const std::vector<UltraIMStickerPack>& packs)>;
 using UltraIMKeyExportCallback    = std::function<void(const UltraIMResult& result, const std::string& data)>;

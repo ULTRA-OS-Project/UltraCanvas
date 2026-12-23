@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.18 - UltraIM_Report: a chat or its messages reported to the network's moderators, in steps
 // Version: 0.1.17 - UltraIM_SetLastSeenShared: whether others see when the owner was last online
 // Version: 0.1.16 - UltraIM_SetReaction, UltraIM_FetchReactionChoices: reacting to a message
 // Version: 0.1.15 - UltraIM_HasProvider: whether a provider is registered, asking it nothing
@@ -21,7 +22,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -245,6 +246,12 @@ void          UltraIM_SetReaction(const std::string& providerId, const std::stri
                                   UltraIMResultCallback onResult = nullptr);
 void          UltraIM_FetchReactionChoices(const std::string& providerId, const std::string& conversationId,
                                            const std::string& messageId, UltraIMReactionsCallback onResult);
+// Reporting a chat, or the messages named in it, to the network's moderators
+// (UltraIMProviderInfo::reporting): first with no option, then again with
+// what each answer asks for (UltraIMReportState) until it says Done.
+void          UltraIM_Report(const std::string& providerId, const std::string& conversationId,
+                             const std::vector<std::string>& messageIds, const std::string& optionId,
+                             const std::string& text, UltraIMReportCallback onResult);
 UltraIMResult UltraIM_MarkRead(const std::string& providerId, const std::string& conversationId,
                                const std::string& upToMessageId = std::string());
 UltraIMResult UltraIM_SetTyping(const std::string& providerId, const std::string& conversationId,

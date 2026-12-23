@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.51 - Report (the chat's menu, a message's menu): to the network's moderators, the reason from the
+//                   network's own list, the words it asks for
 // Version: 0.3.50 - a group's Block (the member menu, the group editor) on Telegram too, where it is a ban
 //                   (BlocksMembers)
 // Version: 0.3.49 - the account window opens over the main window, centred on it and on its monitor
@@ -3233,6 +3235,10 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
     }
 
     // ---- out of it
+    if (connected && info.reporting) {
+        sections[2].push_back(MenuItemData::Action(Tr("Report\xE2\x80\xA6"), MenuIconPath("danger/report"),
+                                                   [this, provider, id]() { Report(provider, id, {}); }));
+    }
     if (leave) {
         sections[2].push_back(MenuItemData::Action(c.isGroup ? Tr("Leave group") : Tr("Delete chat"),
                                                    MenuIconPath(c.isGroup ? "danger/leave" : "danger/delete"),
@@ -3448,6 +3454,68 @@ void ChatCubeWindow::OpenConversationInfo() {
         return;
     }
     userWindow_->Show(window_.get(), *c, c->providerId.empty() || c->providerId == providerId_);
+}
+
+void ChatCubeWindow::Report(const std::string& provider, const std::string& conversationId,
+                            const std::vector<std::string>& messageIds, const std::string& optionId,
+                            const std::string& text) {
+    UltraIM_Report(provider, conversationId, messageIds, optionId, text,
+                   [this, provider, conversationId, messageIds](const UltraIMResult& r, const UltraIMReportState& state) {
+        if (!r) {
+            SetStatus(TrF("Could not report it: {0}", r.message));
+            return;
+        }
+        const std::string network = NetworkName(provider);
+        switch (state.step) {
+        case UltraIMReportStep::Done:
+            SetStatus(TrF("Reported to the moderators of {0}.", network));
+            return;
+        case UltraIMReportStep::ChooseMessages:
+            // The chat as a whole will not do for this reason.
+            SetStatus(TrF("{0} needs the messages it is about: open the menu of one of them and choose Report.",
+                          network));
+            return;
+        case UltraIMReportStep::AddText: {
+            const bool optional = state.textOptional;
+            const std::string next = state.optionId;
+            UltraCanvasDialogManager::ShowInputDialog(
+                optional ? Tr("Anything to add for the moderators? (You may leave it empty.)")
+                         : Tr("Tell the moderators what is wrong:"),
+                Tr("Report"), "", InputType::Text,
+                [this, provider, conversationId, messageIds, optional, next](DialogResult result, const std::string& typed) {
+                    const std::string words = Trim(typed);
+                    if (result != DialogResult::OK) {
+                        SetStatus(Tr("Nothing was reported."));
+                        return;
+                    }
+                    if (words.empty() && !optional) {
+                        SetStatus(Tr("The report needs a few words - nothing was reported."));
+                        return;
+                    }
+                    Report(provider, conversationId, messageIds, next, words);
+                }, window_.get());
+            return;
+        }
+        case UltraIMReportStep::ChooseOption:
+            break;
+        }
+        if (!window_) return;
+        // The network's own reasons, in its words; one may lead to more.
+        reportMenu_ = std::make_shared<UltraCanvasMenu>("cc-report-menu", 0, 0, 280, 0);
+        reportMenu_->SetMenuType(MenuType::PopupMenu);
+        reportMenu_->AddItem(MenuItemData::Header(state.title.empty() ? Tr("Why do you report it?") : state.title));
+        for (const UltraIMReportOption& option : state.options) {
+            const std::string chosen = option.id;
+            reportMenu_->AddItem(MenuItemData::Action(option.text, "", [this, provider, conversationId, messageIds,
+                                                                        chosen]() {
+                Report(provider, conversationId, messageIds, chosen);
+            }));
+        }
+        if (OpenAsSheet(*reportMenu_)) return;
+        PopupElementSettings settings;
+        const int x = std::max(16, (static_cast<int>(window_->GetWidth()) - 280) / 2);
+        reportMenu_->OpenMenu(Point2Di(x, 88), *window_, settings);
+    });
 }
 
 bool ChatCubeWindow::BlocksMembers(const std::string& provider) const {
@@ -7465,7 +7533,20 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
                                                    [this, message]() { SaveAttachment(message); }));
         entries += 2;
     }
-    if (entries && (choices.forMe || choices.forEveryone)) messageMenu_->AddItem(MenuItemData::Separator());
+    // Someone else's message, to the network's moderators.
+    UltraIMProviderInfo info;
+    const bool report = !message.isOwn && sent && message.type != UltraIMMessageType::SystemEvent &&
+                        UltraIM_GetProviderInfo(activeProvider_, info) && info.reporting &&
+                        info.connectionState == UltraIMConnectionState::Connected;
+    if (entries && (report || choices.forMe || choices.forEveryone)) messageMenu_->AddItem(MenuItemData::Separator());
+    if (report) {
+        const std::string provider = activeProvider_;
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Report\xE2\x80\xA6"), MenuIconPath("danger/report"),
+                                                   [this, provider, message]() {
+                                                       Report(provider, message.conversationId, {message.messageId});
+                                                   }));
+        ++entries;
+    }
     if (choices.forMe) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Delete for me"), MenuIconPath("danger/delete"),
                                                    [this, message]() {

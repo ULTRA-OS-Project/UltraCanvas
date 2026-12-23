@@ -1,5 +1,6 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.15 - UltraIM_Report; UltraIMProviderInfo::reporting (CanReport)
 // Version: 0.1.14 - UltraIM_SetLastSeenShared
 // Version: 0.1.13 - UltraIM_SetReaction, UltraIM_FetchReactionChoices
 // Version: 0.1.12 - UltraIM_HasProvider
@@ -20,7 +21,7 @@
 // Version: 0.1.2 - the account's profile and its sign-in protection
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"
@@ -182,6 +183,7 @@ UltraIMProviderInfo DescribeProvider(const IUltraIMProviderPlugin& provider) {
     info.authStep = provider.GetAuthStep();
     info.authHint = provider.GetAuthHint();
     info.authResendHint = provider.GetAuthResendHint();
+    info.reporting = provider.CanReport();
     info.hasStoredSession = provider.HasStoredSession();
     return info;
 }
@@ -1191,6 +1193,19 @@ void UltraIM_FetchReactionChoices(const std::string& providerId, const std::stri
     }
     provider->FetchReactionChoices(conversationId, messageId,
                                    callback ? callback : [](const UltraIMResult&, const std::vector<std::string>&) {});
+}
+
+void UltraIM_Report(const std::string& providerId, const std::string& conversationId,
+                    const std::vector<std::string>& messageIds, const std::string& optionId,
+                    const std::string& text, UltraIMReportCallback onResult) {
+    auto callback = Redispatch<UltraIMResult, UltraIMReportState>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId), {});
+        return;
+    }
+    provider->Report(conversationId, messageIds, optionId, text,
+                     callback ? callback : [](const UltraIMResult&, const UltraIMReportState&) {});
 }
 
 UltraIMResult UltraIM_MarkRead(const std::string& providerId, const std::string& conversationId,

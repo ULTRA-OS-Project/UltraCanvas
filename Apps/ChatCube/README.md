@@ -372,6 +372,14 @@ instead.
    Telegram's paid reaction, bought with Telegram Stars: a click on it spends
    nothing and says so - give it in the Telegram app.
 
+   **Report…** in a chat's menu, or in the menu of someone else's message,
+   sends it to the network's moderators (Telegram, so far). The network asks
+   the questions: first the reason, from its own list in your language, then
+   sometimes a few words. Some reasons are about messages rather than the
+   whole chat. Choosing one of those from the chat's menu says so, and
+   **Report…** on the message itself does it. The status line says when the
+   report has gone, and when you cancel, that nothing was reported.
+
    A web address in a message (`https://…`, `http://…`, or one that starts
    with `www.`) is shown as a link - in the accent colour, underlined - and a
    click on it, or a tap, opens it in your browser. The punctuation that

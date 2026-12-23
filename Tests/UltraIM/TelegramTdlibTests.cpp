@@ -11,6 +11,8 @@
 // a wrongly shaped addProxy parses and adds nothing: a proxy told before the
 // parameters is the one in use after them, and can be listed, replaced,
 // turned off and removed.
+// Version: 0.1.13 - setMessageSenderBlockList (the main list, and none), getBlockedMessageSenders
+// Version: 0.1.12 - reportChat
 // Version: 0.1.11 - banChatMember, unbanning (setChatMemberStatus left), getSupergroupMembers with
 //                   supergroupMembersFilterBanned
 // Version: 0.1.10 - addMessageReaction, removeMessageReaction (the reaction where TDLib reads it),
@@ -309,6 +311,11 @@ void TestRequests() {
         {"banChatMember", Request::BanChatMember(-4000, 777000)},
         {"setChatMemberStatus left (unban)", Request::UnbanChatMember(-1004000, 777000)},
         {"getSupergroupMembers banned", Request::GetBannedSupergroupMembers(4000, 0, 200)},
+        {"setMessageSenderBlockList (blocked)", Request::SetUserBlocked(777000, true)},
+        {"setMessageSenderBlockList (unblocked)", Request::SetUserBlocked(777000, false)},
+        {"getBlockedMessageSenders", Request::GetBlockedUsers(0, 100)},
+        {"reportChat", Request::ReportChat(777000, "", {}, "")},
+        {"reportChat (messages, words)", Request::ReportChat(777000, "c3BhbQ==", {1048576}, "spam")},
         {"checkAuthenticationCode", Request::CheckCode("12345")},
         {"resendAuthenticationCode", Request::ResendCode()},
         {"checkAuthenticationPassword", Request::CheckPassword("x")},

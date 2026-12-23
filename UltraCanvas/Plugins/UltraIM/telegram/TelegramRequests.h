@@ -2,6 +2,8 @@
 // Telegram provider - the TDLib requests it sends, built in one place (td_api
 // names and fields), so the tests can hand every one of them to a real TDLib
 // and have it say whether it parses.
+// Version: 0.1.15 - people blocked: SetUserBlocked (setMessageSenderBlockList), GetBlockedUsers
+// Version: 0.1.14 - ReportChat (a chat, or messages in it, to Telegram's moderators)
 // Version: 0.1.13 - a group's bans: BanChatMember, GetBannedSupergroupMembers (UnbanChatMember: the
 //                   member's status set to left, which takes them off the list)
 // Version: 0.1.12 - reactions: AddReaction, RemoveReaction, GetAvailableReactions; ReadMessage
@@ -168,6 +170,15 @@ TdObject GetSupergroupMembers(int64_t supergroupId, int32_t offset, int32_t limi
 TdObject BanChatMember(int64_t chatId, int64_t userId);
 TdObject UnbanChatMember(int64_t chatId, int64_t userId);
 TdObject GetBannedSupergroupMembers(int64_t supergroupId, int32_t offset, int32_t limit);
+// A chat, or the messages named in it, reported to Telegram's moderators: the
+// option chosen ("" at first; Telegram's own id, base64, as it gave it) and
+// the words it asked for. Answered by what it needs next (ReportChatResult).
+// Someone blocked (the main block list: no messages, no calls from them) or
+// unblocked; the people blocked, a page of them (messageSenders).
+TdObject SetUserBlocked(int64_t userId, bool blocked);
+TdObject GetBlockedUsers(int32_t offset, int32_t limit);
+TdObject ReportChat(int64_t chatId, const std::string& optionId, const std::vector<int64_t>& messageIds,
+                    const std::string& text);
 TdObject Close();
 
 } // namespace Request

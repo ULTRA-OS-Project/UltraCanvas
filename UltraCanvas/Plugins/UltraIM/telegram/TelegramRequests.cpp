@@ -1,5 +1,7 @@
 // Plugins/UltraIM/telegram/TelegramRequests.cpp
 // Telegram provider - the TDLib requests it sends
+// Version: 0.1.15 - SetUserBlocked, GetBlockedUsers
+// Version: 0.1.14 - ReportChat
 // Version: 0.1.13 - BanChatMember, UnbanChatMember, GetBannedSupergroupMembers
 // Version: 0.1.12 - AddReaction, RemoveReaction, GetAvailableReactions, ReadMessage
 // Version: 0.1.11 - the media messages in the layout of the TDLib in use (MediaContent): TDLib 1.8.65 and
@@ -466,6 +468,34 @@ TdObject GetBannedSupergroupMembers(int64_t supergroupId, int32_t offset, int32_
     o.Set("filter", filter);
     o.Set("offset", TdObject(static_cast<int64_t>(offset)));
     o.Set("limit", TdObject(static_cast<int64_t>(limit)));
+    return o;
+}
+
+TdObject SetUserBlocked(int64_t userId, bool blocked) {
+    TdObject o = Make("setMessageSenderBlockList");
+    TdObject sender = Make("messageSenderUser");
+    sender.Set("user_id", TdObject(userId));
+    o.Set("sender_id", sender);
+    // The main list (no messages, no calls), or none: unblocked.
+    o.Set("block_list", blocked ? Make("blockListMain") : TdObject());
+    return o;
+}
+
+TdObject GetBlockedUsers(int32_t offset, int32_t limit) {
+    TdObject o = Make("getBlockedMessageSenders");
+    o.Set("block_list", Make("blockListMain"));
+    o.Set("offset", TdObject(static_cast<int64_t>(offset)));
+    o.Set("limit", TdObject(static_cast<int64_t>(limit)));
+    return o;
+}
+
+TdObject ReportChat(int64_t chatId, const std::string& optionId, const std::vector<int64_t>& messageIds,
+                    const std::string& text) {
+    TdObject o = Make("reportChat");
+    o.Set("chat_id", TdObject(chatId));
+    o.Set("option_id", TdObject(optionId));
+    o.Set("message_ids", Ids(messageIds));
+    o.Set("text", TdObject(text));
     return o;
 }
 

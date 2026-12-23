@@ -43,6 +43,10 @@
 // "answer" fails sendMessage itself, as TDLib's own check of the file does
 // ("... is too big for a photo"); "update" fails it afterwards, as the
 // server does.
+// Reports: reportChat as Telegram leads one - no option yet: the reasons
+// (Spam, Other); Spam needs the messages, and with them is made; Other asks
+// for words (required). fakeLastReport (td_execute) gives the last one made:
+// its chat (in the reporter's view), option, message ids and text.
 // Reactions: fakeSetReactions (td_execute: message_id, reactions - each
 // {emoji, count}, an emoji of "paid" for Telegram's paid star, of "custom"
 // for a custom emoji) puts them on a message, kept in its interaction_info,
@@ -52,6 +56,8 @@
 // last (as without Premium), is_chosen on its own, and refused as TDLib
 // refuses them - the paid star, and an emoji that is neither on the message
 // nor among those getMessageAvailableReactions lists.
+// Version: 0.1.15 - the main block list: setMessageSenderBlockList, getBlockedMessageSenders
+// Version: 0.1.14 - reportChat in Telegram's steps (a reason, a text, the messages); fakeLastReport
 // Version: 0.1.13 - bans: banChatMember (the creator's; a supergroup keeps the banned), getSupergroupMembers
 //                   with supergroupMembersFilterBanned, setChatMemberStatus left unbanning
 // Version: 0.1.12 - addMessageReaction, removeMessageReaction, getMessageAvailableReactions, getMessage
@@ -124,6 +130,7 @@ struct Account {
     std::string username;
     std::string password;       // "" = no two-step verification
     int32_t     photoFile = 0;  // the profile photo's file; 0 = none
+    std::vector<int64_t> blocked;   // the main block list (setMessageSenderBlockList), oldest first
 };
 
 // A file Telegram holds: its path on the sender's disk, which is where a
@@ -216,6 +223,7 @@ struct Server {
     std::map<int32_t, FileRec> files;
     int32_t nextFile = 1;
     int failDownloads = 0;      // downloadFile requests still to be refused (fakeFailDownloads)
+    JSONValue lastReport;       // the last report made (fakeLastReport)
     std::string refusePhotos;   // "answer" / "update": how photos are refused (fakeRefusePhotos), "" not at all
     int refusePhotosLeft = 0;   // how many more (-1: every one)
     int nextClient = 1;
@@ -1153,6 +1161,88 @@ void Handle(Client& c, const JSONValue& r) {
         GroupInfoChanged(*chat);
         return;
     }
+    if (type == "setMessageSenderBlockList") {
+        // The main list, or none (null): unblocked. A user, not a chat.
+        if (r["sender_id"]["@type"].GetString() != "messageSenderUser") return fail(400, "Not supported by the fake");
+        const int64_t who = r["sender_id"]["user_id"].GetInteger(0);
+        if (!S().accounts.count(who)) return fail(400, "USER_ID_INVALID");
+        if (who == c.user) return fail(400, "Can't block self");
+        const std::string list = r["block_list"].IsNull() ? std::string() : r["block_list"]["@type"].GetString();
+        if (!list.empty() && list != "blockListMain") return fail(400, "Not supported by the fake");
+        std::vector<int64_t>& blocked = S().accounts[c.user].blocked;
+        auto at = std::find(blocked.begin(), blocked.end(), who);
+        if (list.empty() && at != blocked.end()) blocked.erase(at);
+        if (!list.empty() && at == blocked.end()) blocked.push_back(who);
+        return ok();
+    }
+    if (type == "getBlockedMessageSenders") {
+        if (r["block_list"]["@type"].GetString() != "blockListMain") return fail(400, "Not supported by the fake");
+        // The newest first, as Telegram lists them.
+        const std::vector<int64_t> blocked = S().accounts[c.user].blocked;
+        const int64_t offset = std::max<int64_t>(0, r["offset"].GetInteger(0));
+        const int64_t limit = std::min<int64_t>(100, std::max<int64_t>(1, r["limit"].GetInteger(100)));
+        JSONValue answer = Obj("messageSenders");
+        answer.Set("total_count", JSONValue(static_cast<int64_t>(blocked.size())));
+        JSONValue senders = JSONValue::MakeArray();
+        for (int64_t i = offset; i < static_cast<int64_t>(blocked.size()) && i < offset + limit; ++i) {
+            const int64_t who = blocked[blocked.size() - 1 - static_cast<size_t>(i)];
+            KnowUser(c, who);
+            JSONValue sender = Obj("messageSenderUser");
+            sender.Set("user_id", JSONValue(who));
+            senders.Append(sender);
+        }
+        answer.Set("senders", senders);
+        return Answer(c, extra, answer);
+    }
+    if (type == "reportChat") {
+        const int64_t chatId = r["chat_id"].GetInteger(0);
+        if (!ChatOf(c.user, chatId)) return fail(400, "Chat not found");
+        const std::string option = r["option_id"].GetString();
+        const std::string text = r["text"].GetString();
+        const auto& ids = r["message_ids"].GetElements();
+        const auto made = [&]() {
+            JSONValue report = Obj("fakeReport");
+            report.Set("chat_id", JSONValue(chatId));
+            report.Set("option_id", JSONValue(option));
+            report.Set("text", JSONValue(text));
+            JSONValue list = JSONValue::MakeArray();
+            for (const auto& id : ids) list.Append(JSONValue(id.GetInteger(0)));
+            report.Set("message_ids", list);
+            S().lastReport = report;
+            Answer(c, extra, Obj("reportChatResultOk"));
+        };
+        // The ids are Telegram's own, base64: "spam" and "other", and the
+        // step after "other".
+        if (option.empty()) {
+            JSONValue answer = Obj("reportChatResultOptionRequired");
+            answer.Set("title", JSONValue("Report"));
+            JSONValue options = JSONValue::MakeArray();
+            for (const auto& [id, words] : {std::pair<const char*, const char*>{"c3BhbQ==", "Spam"},
+                                            std::pair<const char*, const char*>{"b3RoZXI=", "Other"}}) {
+                JSONValue o = Obj("reportOption");
+                o.Set("id", JSONValue(std::string(id)));
+                o.Set("text", JSONValue(std::string(words)));
+                options.Append(o);
+            }
+            answer.Set("options", options);
+            return Answer(c, extra, answer);
+        }
+        if (option == "c3BhbQ==") {
+            if (ids.empty()) return Answer(c, extra, Obj("reportChatResultMessagesRequired"));
+            return made();
+        }
+        if (option == "b3RoZXI=") {
+            JSONValue answer = Obj("reportChatResultTextRequired");
+            answer.Set("option_id", JSONValue(std::string("b3RoZXItdGV4dA==")));
+            answer.Set("is_optional", JSONValue(false));
+            return Answer(c, extra, answer);
+        }
+        if (option == "b3RoZXItdGV4dA==") {
+            if (text.empty()) return fail(400, "Text must be non-empty");
+            return made();
+        }
+        return fail(400, "Option not found");
+    }
     if (type == "banChatMember") {
         // Out, and (in a supergroup) kept out until unbanned; the creator's.
         ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
@@ -1689,6 +1779,8 @@ FAKE_TD_EXPORT const char* td_execute(const char* request) {
                 answer = Obj("ok");
             }
         }
+    } else if (type == "fakeLastReport") {
+        answer = S().lastReport.IsObject() ? S().lastReport : Obj("fakeNoReport");
     } else if (type == "fakeFailDownloads") {
         S().failDownloads = static_cast<int>(r["count"].GetInteger(0));
     } else if (type == "fakeProxyState") {

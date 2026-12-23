@@ -129,6 +129,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.50 - Report: a chat or a message reported to the network's moderators, in the network's steps
+//                   (reportMenu_ for the reason it asks for)
 // Version: 0.3.49 - BlocksMembers: a group's Block on Telegram too (its bans), not on ChatCube's network alone
 // Version: 0.3.48 - ShowMessageMenu knows a finger's press from a mouse's (Select text on an iPad)
 // Version: 0.3.47 - a video in the chat in a pane of its own under the messages, two thirds of the height, with a
@@ -979,6 +981,12 @@ private:
     void BlockMember(const std::string& conversationId, const std::string& memberId);
     // Whether the network keeps a group's members out: ChatCube's blocks, Telegram's bans.
     bool BlocksMembers(const std::string& provider) const;
+    // To the network's moderators (UltraIM_Report): the chat as a whole
+    // (messageIds {}) or those messages. The network leads: a reason chosen
+    // from its own list (reportMenu_), a few words, until it is made.
+    void Report(const std::string& provider, const std::string& conversationId,
+                const std::vector<std::string>& messageIds, const std::string& optionId = std::string(),
+                const std::string& text = std::string());
     // The open conversation gone (left, deleted, its network signed out of).
     void CloseConversationView();
 
@@ -1185,6 +1193,7 @@ private:
     uint64_t networkBlinkTimer_ = 0;        // the pills' blink (0: none)
     bool     networkBlinkOn_ = false;       // its lit half
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> networkMenu_;   // "Add on which network?"
+    std::shared_ptr<UltraCanvas::UltraCanvasMenu> reportMenu_;    // the reasons a network offers for a report
     std::string activeProvider_;    // the open conversation's provider
     std::shared_ptr<UltraCanvas::UltraCanvasListView>  conversationList_;
     std::shared_ptr<ConversationListModel>             conversations_;

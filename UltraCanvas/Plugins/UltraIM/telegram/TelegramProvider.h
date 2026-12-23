@@ -11,6 +11,8 @@
 // username or phone number, new groups. TDLib's networking is its own, so
 // the proxy every UltraCanvas application connects through
 // (UltraCanvasProxySettings.h) is handed to it, and again when it changes.
+// Version: 0.2.7 - people blocked: BlockContact, UnblockContact, FetchBlockedContacts (Telegram's main block list)
+// Version: 0.2.6 - reporting a chat or its messages to Telegram's moderators: CanReport, Report (reportChat)
 // Version: 0.2.5 - a group's bans: BlockGroupMember (banChatMember), UnblockGroupMember, FetchBlockedMembers
 //                  (a supergroup's banned members); an administrator's right, as Telegram allows it
 // Version: 0.2.4 - when someone was last online (User::lastSeenMs)
@@ -132,6 +134,19 @@ public:
     void UnblockGroupMember(const std::string& conversationId, const std::string& memberId,
                             UltraIMResultCallback onResult) override;
     void FetchBlockedMembers(const std::string& conversationId, UltraIMContactsCallback onResult) override;
+    // People blocked: Telegram's main block list (setMessageSenderBlockList,
+    // getBlockedMessageSenders). Someone blocked sends no messages and makes
+    // no calls to this account, and is not told; their chat stays, and they
+    // stay in the groups both are in. The names those of the interface's
+    // blocking of people (BlockContact, UnblockContact, FetchBlockedContacts).
+    void BlockContact(const std::string& contactId, UltraIMResultCallback onResult);
+    void UnblockContact(const std::string& contactId, UltraIMResultCallback onResult);
+    void FetchBlockedContacts(UltraIMContactsCallback onResult);
+    // To Telegram's moderators (reportChat): the reasons and the words
+    // Telegram asks for, step by step, in the account's language.
+    bool CanReport() const override { return true; }
+    void Report(const std::string& conversationId, const std::vector<std::string>& messageIds,
+                const std::string& optionId, const std::string& text, UltraIMReportCallback onResult) override;
 
     UltraIMResult SendText(const std::string& conversationId, const std::string& text,
                            const UltraIMSendOptions& options) override;

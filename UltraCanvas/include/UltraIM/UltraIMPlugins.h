@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.21 - ABI 17: reporting to the network's moderators (CanReport, Report,
+//                   UltraIMProviderInfo::reporting)
 // Version: 0.1.20 - ABI 16: lastSeenMs (when someone was last online), SetLastSeenShared
 // Version: 0.1.19 - ABI 15: reacting to a message (SetReaction, FetchReactionChoices)
 // Version: 0.1.18 - ABI 14: UltraIMSendOptions::picture (UltraIMPictureHandling)
@@ -25,7 +27,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -214,6 +216,16 @@ public:
                                       UltraIMReactionsCallback onResult) {
         (void)conversationId; (void)messageId;
         if (onResult) onResult(Unsupported("reacting to messages"), {});
+    }
+    // Reporting to the network's moderators: true where Report works. A
+    // report is made in steps (UltraIMReportState): first with no option,
+    // then with the option chosen and the words asked for, until Done.
+    // messageIds: the messages reported ({} = the chat as a whole).
+    virtual bool CanReport() const { return false; }
+    virtual void Report(const std::string& conversationId, const std::vector<std::string>& messageIds,
+                        const std::string& optionId, const std::string& text, UltraIMReportCallback onResult) {
+        (void)conversationId; (void)messageIds; (void)optionId; (void)text;
+        if (onResult) onResult(Unsupported("reporting"), {});
     }
     // upToMessageId "" = everything in the conversation.
     virtual UltraIMResult MarkRead(const std::string& conversationId,
@@ -522,9 +534,11 @@ protected:
 // UltraIMContact, UltraIMConversation and UltraIMEvent) and whether others
 // are told the owner's (SetLastSeenShared, UltraIMAccountProfile::
 // lastSeenSupported, lastSeenShared).
+// Version 17 (2026-12): reporting to the network's moderators (CanReport,
+// Report, UltraIMReportState, UltraIMProviderInfo::reporting).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 16;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 17;
 
 struct UltraIMPluginHost {
     int abiVersion;
