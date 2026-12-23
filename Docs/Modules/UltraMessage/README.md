@@ -8,9 +8,9 @@ applications' notifications on screen (`freedesktop-presenter`,
 (`UltraCanvasNotificationToastHost`, in the ULTRA OS desktop), UltraMail
 publishing to the feed and notifying of new mail, and the
 `UltraCanvasMessageCenter` element. The rest of Phases 2–4 is in the proposal.
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-10-05
+**Last Modified:** 2026-12-23
 
 UltraMessage is the message channel of the ULTRA OS stack: one API through
 which applications send structured messages to each other, receive what other
@@ -56,9 +56,10 @@ language** (UltraScript is a separate module, §14, and a client of this one).
 | UltraMail → `mail.message`, and its new-mail notification | `Apps/UltraMail/engine/UltraMailFeedPublisher.{h,cpp}`, `Apps/UltraMail/engine/UltraMailNewMail.{h,cpp}` |
 | `ultramsg` command line | `Apps/UltraMessageCli/main.cpp` |
 | One copy per application: the single-instance hand-off (`<appId>.show`, request / reply, endpoint `<appId>.instance`) that UltraMail, UltraClipboard and the other single-window apps use | `UltraCanvas/include/UltraCanvasSingleInstance.h`, `UltraCanvas/core/AppEntry/UltraCanvasSingleInstance.cpp` (compiled into each app by `ultracanvas_single_instance()`) |
+| Scripts of one application controlling another (`app.command.invoke` with the `script.*` verbs, [UltraScript](../UltraScript/README.md#other-applications)), on the same endpoint | `UltraCanvas/include/UltraCanvasScriptBridge.h`, `UltraCanvas/core/AppEntry/UltraCanvasScriptBridge.cpp` |
 | `UltraCanvasMessageCenter` element (target `UltraMessageCenter`) | `UltraCanvas/include/Plugins/UltraMessage/UltraCanvasMessageCenter.h`, `UltraCanvas/Plugins/UltraMessage/UltraCanvasMessageCenter.cpp` |
 | `UltraCanvasNotificationToast` element and `UltraCanvasNotificationToastHost` (target `UltraMessageCenter`): notifications on screen where nothing else draws them | `UltraCanvas/include/Plugins/UltraMessage/UltraCanvasNotificationToast.h`, `UltraCanvas/Plugins/UltraMessage/UltraCanvasNotificationToast.cpp` |
-| Tests (41 cases; the adapter and presenter ones on a private D-Bus session, the presenters' shared half on every platform; 11 more for the message centre and the toasts in-tree) | `Tests/UltraMessage/` |
+| Tests (56 cases; the adapter and presenter ones on a private D-Bus session, the presenters' shared half on every platform; 11 more for the message centre and the toasts in-tree) | `Tests/UltraMessage/` |
 
 Library target `UltraMessage` (`libultramessage.a`), built whenever
 UltraDatabase is (`ULTRACANVAS_ENABLE_ULTRAMESSAGE`, on by default). It links
@@ -268,7 +269,7 @@ own under a vendor prefix (`com.example.myapp.*`). Their names are in
 | `system.notification.action` / `.dismissed`, `feed.read` / `feed.dismissed` | no | feed ↔ adapter signalling |
 | `app.lifecycle.started` / `.stopping` | no | published by the broker for every endpoint |
 | `app.open.request` | no | `paths[]` / `urls[]`, `activate` — single-instance hand-off |
-| `app.command.list` / `.invoke` / `.echo` | no | the Phase 3 command surface; the topics exist, the consent and manifests do not yet |
+| `app.command.list` / `.invoke` / `.echo` | no | the Phase 3 command surface. `.invoke` carries the `script.*` verbs of UltraScript, for a caller with a [permission](#310-permissions); command manifests and the echo do not exist yet |
 | `file.changed`, `clipboard.changed` | no | |
 
 ### 3.6 Adapters
@@ -540,6 +541,41 @@ application under `Apps/` that posts a notification without registering an
 activator; sample traffic posted `Silent` says so with
 `// notification-activator-exempt: <why>`.
 
+### 3.10 Permissions
+
+Whether one application may control another is the user's to say, once, and
+kept in the journal. The application that is to be controlled asks its user
+and says what the answer was; the broker says who is asking - the caller's
+application and the program file the operating system reports for it - so
+neither can speak for itself.
+
+```cpp
+#include "UltraMessage/UltraMessage.h"
+
+// In the application that is asked to do something, about the sender.
+bool MayControl(UltraMsgHandle endpoint, const UltraMsgMessage& request, bool userSaysYes) {
+    const std::string& caller = request.envelope.from.instanceId;
+    bool allowed = false;
+    UltraMsgPermission who;                                     // whom to ask about: name, program file
+    UltraMsg_CheckPermission(endpoint, caller, allowed, who);
+    if (allowed) return true;
+    return userSaysYes && UltraMsg_GrantPermission(endpoint, caller);
+}
+```
+
+- A permission is for the target that granted it, one caller and that
+  caller's program file: another program that calls itself the same is asked
+  about anew. An application is known by its id without the `.instance` of
+  the single-instance endpoint.
+- `UltraMsg_ListPermissions` and `UltraMsg_RevokePermission(endpoint, caller,
+  target)` show and take back; `ultramsg permissions` does both.
+- Without a journal nothing is kept: `CheckPermission` says no, and
+  `GrantPermission` fails.
+- The broker does not stop anything: the target checks before it acts, as
+  `UltraCanvasScriptBridge` does. All of it is between programs of one user,
+  who could do each other harm in other ways; it keeps a person informed
+  and mistakes out, not malware.
+
 ## 4. The C++ layer
 
 `UltraMessage::Endpoint` (`Connect`, `Subscribe`, `Post`, `PostRecorded`,
@@ -564,6 +600,7 @@ ultramsg tail [pattern] [--json]        follow the bus
 ultramsg query [--topic <pattern>] [--unread] [--text <s>] [--service <s>] [--limit <n>] [--json]
 ultramsg conversations | endpoints | info
 ultramsg adapters [enable <name> | disable <name>]     the broker's adapters, their state, the switch
+ultramsg permissions [revoke <caller> <target>]        which application may control which
 ultramsg mark-read <id>... | dismiss <id>... | delete <id>...
 ultramsg export <path> [--topic <pattern>]
 ```
@@ -638,4 +675,4 @@ in-tree build uses.
 - **Icon-theme names** in a notification's icon: the toast host draws an icon
   only when the notification names a file.
 - **Commands** (Phase 3: `RegisterCommand` / `ListCommands` / `Invoke`,
-  manifests, consent) — the `app.command.*` topics are reserved for them.
+  manifests) — the `app.command.*` topics are reserved for them; permissions and the `script.*` verbs of UltraScript are there.

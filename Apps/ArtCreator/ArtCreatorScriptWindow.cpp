@@ -372,7 +372,7 @@ ArtCreatorScriptPermissionsWindow::ArtCreatorScriptPermissionsWindow() : UltraCa
     config_.resizable = true;
     config_.deleteOnClose = true;
     StyleDialog(*this, config_);
-    auto intro = CreateLabel("asp-intro", 0, 0, 0, 0, Tr("Scripts of an application on the left may control the one on the right. An application asks before it lets another one in; once removed here, it asks again."));
+    auto intro = CreateLabel("asp-intro", 0, 0, 0, 0, Tr("These applications may be controlled by the scripts of others. An application asks before it lets another one in; after Remove it asks again."));
     intro->SetWrap(TextWrap::WrapWord);
     intro->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     AddChild(intro);
@@ -398,7 +398,7 @@ void ArtCreatorScriptPermissionsWindow::Fill() {
         auto row = std::make_shared<UltraCanvasContainer>("asp-row-" + id, 0, 0, 0, 30);
         row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
         row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        auto text = label("asp-text-" + id, p.from + " \xE2\x86\x92 " + p.to);
+        auto text = label("asp-text-" + id, TrF("{0} may control {1}", p.from, p.to));
         text->SetTooltip(p.fromProgram);
         row->AddChild(text);
         auto remove = std::make_shared<UltraCanvasButton>("asp-remove-" + id, 0, 0, 84, 28, Tr("Remove"));
@@ -413,7 +413,7 @@ void ArtCreatorScriptPermissionsWindow::Fill() {
         row->AddChild(remove);
         list->AddChild(row);
     }
-    if (permissions.empty()) list->AddChild(label("asp-none", Tr("No application may control another.")));
+    if (permissions.empty()) list->AddChild(label("asp-none", Tr("No application may be controlled by another.")));
 }
 
 } // namespace UltraCanvas
