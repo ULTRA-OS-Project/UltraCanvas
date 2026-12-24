@@ -24,8 +24,11 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
-// Version: 0.2.2 - SetCallVideoCapable: a test's side without video
-// Version: 0.2.1 - sharing the screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame)
+// Version: 0.3.2 - SetCallVideoCapable: a test's side without video
+// Version: 0.3.1 - sharing the screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame)
+// Version: 0.3.0 - every message sealed with a key of its own, from a session with forward secrecy, also against a
+//                  quantum computer (DirectSessions.h); the prekeys published and asked for, what could not be
+//                  read asked for again (DirectKeys.cpp); ProcessEnvelope says whether it was read
 // Version: 0.2.0 - whoever is no contact asks first: a few words, and nothing goes back until the owner accepts
 //                  (requests, blocking: DirectPeople.cpp); a group's members are those its signed list names
 //                  (DirectGroups.cpp); a file's parts count only from who sent it; an old edit changes nothing;
@@ -77,6 +80,7 @@
 #include "DirectLan.h"
 #include "DirectLinks.h"
 #include "DirectRelayClient.h"
+#include "DirectSessions.h"
 #include "DirectStore.h"
 
 #include "UltraIM/UltraIMPlugins.h"
@@ -452,11 +456,33 @@ private:
     void OnFrame(const UltraCanvas::JSONValue& frame);
     void OnLinkMessage(const std::string& peerId, const std::string& text);
     // envelopeJson from a channel (relayId 0) or the relay queue.
-    // `groupRead`: its group was read again for it already.
-    void ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink, bool groupRead = false);
+    // `groupRead`: its group was read again for it already. False when no key
+    // here opens it: it is not acknowledged, so it comes again.
+    bool ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink, bool groupRead = false);
     void HandleBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
 
+    // ---- sessions with forward secrecy (DirectKeys.cpp) ----------------------------
+    void PublishPrekeys();
+    void TendSessions(int64_t nowMs);
+    void SendPrekeysNearby(const std::string& peerId);
+    void AskForPrekeys(const std::set<std::string>& people);
+    // Whether a copy for someone can be sealed: now; once the relay said what
+    // it has of theirs (`ask`: whom to ask it for); or not until they are
+    // heard from.
+    enum class Sealing { Now, Asking, Held };
+    Sealing SealingFor(const std::string& to, int64_t nowMs, std::set<std::string>& ask);
+    bool SealCopy(const OutboxEntry& copy, Envelope& envelope);
+    static bool IsKeptUntilArrived(const OutboxEntry& copy);
+    bool IsHeard(const std::string& userId);
+    void NoteUnreadable(const Envelope& envelope, int64_t relayId);
+    void AskAgain(int64_t nowMs);
+    void HandleResend(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    void QueuePartAgain(const std::string& outboxId, const std::string& to);
+
     // ---- files ---------------------------------------------------------------------
+    // The "chunk" body of one part, read from the file ("": it is not there,
+    // or not as it was sent).
+    static std::string PartBody(const std::string& localPath, int64_t fileSize, const std::string& fileId, int seq);
     UltraIMResult SendMedia(const std::string& conversationId, const std::string& localPath, const std::string& caption,
                             UltraIMMessageType type, const UltraIMSendOptions& options);
     // Where a file that arrived (or its preview picture) is kept: with the
@@ -556,6 +582,7 @@ private:
     // good, once this relay has had them.
     std::atomic<bool> relayKnowsRequests_{false};
     std::atomic<bool> relaySignsGroups_{false};
+    std::atomic<bool> relayKnowsPrekeys_{true};     // relay 1.9; until it says it does not
     std::mutex      namesMutex_;
     bool            namesRead_ = false;
     std::map<std::string, std::set<std::string>> contactNames_;    // how a name looks -> the contacts with it
@@ -577,7 +604,8 @@ private:
     std::string     authHint_;
     std::atomic<UltraIMAuthStep> authStep_{UltraIMAuthStep::Idle};
     std::vector<std::function<void()>> jobs_;   // under mutex_
-    KeyRing         keyRing_;
+    KeyRing         keyRing_;                   // those without sessions
+    Sessions        sessions_{store_};
     LinkManager     links_;
     CallManager     calls_;
     LanTransport    lan_;
@@ -631,6 +659,26 @@ private:
     std::set<std::string>          pictureRefused_;
     std::set<std::string>          pictureAsked_;
     std::map<std::string, int64_t> pictureRequestedMs_;
+    // Sessions (mutex_): our prekeys as published - for whoever is nearby -
+    // and the id of those the relay has; when it was asked for someone's;
+    // whose messages could not be read; the parts of files cut once more.
+    struct PrekeyAsk {
+        int64_t askedMs = 0;        // 0: not waiting for an answer
+        int64_t answeredMs = 0;
+        int64_t failedMs = 0;
+    };
+    struct Unreadable {
+        std::vector<std::string> ids;
+        std::vector<int64_t>     relayIds;
+        int64_t                  lastMs = 0;
+    };
+    UltraCanvas::JSONValue         ownPrekeys_;
+    std::string                    publishedPrekeys_;
+    std::map<std::string, PrekeyAsk>  prekeyAsks_;
+    std::map<std::string, Unreadable> unreadable_;
+    std::map<std::string, int>     partsAgain_;
+    int64_t                        tendedMs_ = 0;
+    int64_t                        purgedMs_ = 0;
 
     std::thread     worker_;
     std::condition_variable wake_;

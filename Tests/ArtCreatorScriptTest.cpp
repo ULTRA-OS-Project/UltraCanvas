@@ -6,6 +6,7 @@
 // Built from the application's own sources. The settings folder is the
 // test's own (XDG_CONFIG_HOME in a temporary folder).
 // Runs headless under Xvfb; skips when there is no display.
+// Version: 1.1.0 - Record Script (ArtCreatorScriptRecorderTest.cpp)
 // Version: 1.0.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
@@ -28,14 +29,16 @@
 
 using namespace UltraCanvas;
 
-namespace {
+static int failures = 0;
 
-int failures = 0;
-
+// Also ArtCreatorScriptRecorderTest.cpp's, which is part of this test.
 void Check(bool ok, const std::string& what) {
     if (!ok) ++failures;
     std::cerr << (ok ? "  ok: " : "FAIL: ") << what << std::endl;
 }
+void TestRecorder(UltraCanvasApplication& app);
+
+namespace {
 
 int Skip(const char* reason) {
     if (DisplayTest::DisplayRequired()) {
@@ -153,6 +156,36 @@ int main() {
     b.Fails("while (true) document.circle(1, 1, 1);", "at most");
     b.Is("document.shapes.length", "5");
 
+    std::cerr << "\n-- the drawing's undo list --" << std::endl;
+    b.Fails("app.run(\"page.delete\")", "cannot delete a page");
+    Check(b.Click("page.new"), "a page added with the menu");
+    b.Is("document.circle(10, 10, 5); document.pageNumber = 1; document.pageCount + \" \" + document.shapes.length", "2 5");
+    b.Fails("app.run(\"page.new\"); document.circle(20, 20, 5); app.run(\"page.move-up\"); document.pageNumber = 9;", "There is no page 9");
+    Check(b.LabelOf("edit.undo") == "Undo Run Script" && b.Click("edit.undo"), "a script that failed left nothing to undo: " + b.LabelOf("edit.undo"));
+    b.Is("document.pageCount + \" \" + document.pageNumber + \" \" + document.shapes.length", "2 2 0");
+    b.Fails("app.run(\"page.new\"); document.circle(20, 20, 5); document.pageNumber = 9;", "There is no page 9");
+    Check(b.LabelOf("edit.undo") == "Undo New Page", "what was undone before it still is: " + b.LabelOf("edit.undo"));
+    Check(b.Click("edit.redo"), "and can be redone");
+    b.Is("document.pageCount + \" \" + document.shapes.length", "2 1");
+    b.Is("document.pageNumber = 1; document.circle(30, 30, 5); app.run(\"page.duplicate\"); document.circle(40, 40, 5); app.run(\"page.move-down\"); document.circle(50, 50, 5); "
+         "document.pageCount + \" \" + document.pageNumber + \" \" + document.shapes.length", "3 3 8");
+    Check(b.LabelOf("edit.undo") == "Undo Run Script" && b.Click("edit.undo"), "a script that changed pages and shapes is one step: " + b.LabelOf("edit.undo"));
+    b.Is("document.pageNumber = 1; const first = document.shapes.length; document.pageNumber = 2; document.pageCount + \" \" + first + \" \" + document.shapes.length", "2 5 1");
+    Check(b.LabelOf("edit.redo") == "Redo Run Script" && b.Click("edit.redo"), "Redo as well: " + b.LabelOf("edit.redo"));
+    b.Is("document.pageNumber = 1; const first = document.shapes.length; document.pageNumber = 3; document.pageCount + \" \" + first + \" \" + document.shapes.length", "3 6 8");
+    Check(b.Click("edit.undo") && b.Click("edit.undo") && b.LabelOf("edit.undo") == "Undo New Page" && b.Click("edit.undo"), "and what was done before it can still be undone: " + b.LabelOf("edit.undo"));
+    b.Is("document.pageCount + \" \" + document.shapes.length", "1 5");
+    // What was done on a page goes with it and comes back with it.
+    Check(b.Click("page.new"), "another page");
+    b.Is("document.circle(10, 10, 5); document.shapes.length", "1");
+    Check(b.Click("edit.undo") && b.Click("edit.undo") && b.Click("edit.redo") && b.LabelOf("edit.redo") == "Redo Run Script" && b.Click("edit.redo"), "a new page and what is on it, undone and redone: " + b.LabelOf("edit.redo"));
+    b.Is("document.pageCount + \" \" + document.shapes.length", "2 1");
+    Check(b.Click("page.delete") && b.LabelOf("edit.undo") == "Undo Delete Page" && b.Click("edit.undo") && b.LabelOf("edit.undo") == "Undo Run Script" && b.Click("edit.undo"), "a page deleted and brought back: what was done on it can still be undone: " + b.LabelOf("edit.undo"));
+    b.Is("document.pageCount + \" \" + document.shapes.length", "2 0");
+    Check(b.Click("edit.redo") && b.Click("edit.redo") && b.LabelOf("edit.undo") == "Undo Delete Page" && b.Click("edit.undo") && b.Click("edit.undo"), "and with Redo as well: " + b.LabelOf("edit.undo"));
+    Check(b.LabelOf("edit.undo") == "Undo New Page" && b.Click("edit.undo"), "down to the page itself: " + b.LabelOf("edit.undo"));
+    b.Is("document.pageCount + \" \" + document.shapes.length", "1 5");
+
     std::cerr << "\n-- shapes --" << std::endl;
     b.Is("app.run(\"edit.select-all\"); app.run(\"edit.delete\"); document.shapes.length", "0");
     b.Is("const r = document.rectangle(10, 20, 100, 50, 8); [r.kind, r.x, r.y, r.width, r.height, r.centerX, r.centerY, r.cornerRadius].join(\" \")", "rectangle 10 20 100 50 60 45 8");
@@ -209,7 +242,7 @@ int main() {
     b.Fails("app.run(\"file.quit\")", "no access to files");
     b.Fails("app.run(\"edit.undo\")", "one undo step itself");
     b.Fails("app.run(\"script.editor\")", "opens a window");
-    b.Fails("app.run(\"page.delete\")", "opens a window");
+    b.Fails("app.run(\"page.rename\")", "opens a window");
     {
         // Every command run() takes, one after the other, on a drawing with
         // something selected: none opens a window or leaves the script.
@@ -239,6 +272,12 @@ int main() {
         script->Run();
         Check(script->GetOutput().find("one\n") == 0 && script->GetOutput().find("Did you mean log?") != std::string::npos, "an error stands under what was written: " + script->GetOutput());
         auto* codeArea = dynamic_cast<UltraCanvasTextArea*>(script->FindChildById("acs-code"));
+        script->UpdateAndRender();
+        for (const char* id : { "acs-code", "acs-output" }) {
+            const auto* area = script->FindChildById(id);
+            const Rect2Df at = area ? area->GetBoundsInWindow() : Rect2Df();
+            Check(area && at.x == 0 && at.width == static_cast<float>(script->GetWidth()), std::string(id) + " goes from edge to edge of the editor: " + std::to_string(at.x) + ", " + std::to_string(at.width) + " of " + std::to_string(script->GetWidth()));
+        }
         // The message of any line in view, wherever its marker is drawn.
         const auto marked = [&]() {
             script->UpdateAndRender();
@@ -293,8 +332,10 @@ int main() {
         Check(reference.find(word) != std::string::npos, std::string("names ") + word);
     Check(ArtCreatorScriptHost::DictionaryXml().find("<") == 0, "and there is the dictionary's XML");
 
-    std::cerr << failures << " failure(s)" << std::endl;
     script.reset();
+    TestRecorder(app);
+
+    std::cerr << failures << " failure(s)" << std::endl;
     b.window.reset();
     b.editor.reset();
     editor.reset();

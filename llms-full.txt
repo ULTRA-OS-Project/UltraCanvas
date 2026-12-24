@@ -2868,6 +2868,11 @@ backing library is never visible in a public header.
   `UltraCrypt_SignaturePublicKeyToKeyExchange`,
   `UltraCrypt_SignatureSecretKeyToKeyExchange`,
   `UltraCrypt_GetKeyExchangeKeySize` / `…SecretSize` (X25519, RFC 7748)
+- `UltraCrypt_KemEncapsulate`, `UltraCrypt_KemDecapsulate`,
+  `UltraCrypt_GenerateKemKeyPair`, `UltraCrypt_KemKeyPairFromSeed` and the
+  `UltraCrypt_GetKem*Size` family (ML-KEM-768, FIPS 203: what a quantum
+  computer does not break, used together with X25519; the vendored
+  mlkem-native)
 - `UltraCrypt_RandomBytes`, `UltraCrypt_RandomSecureBuffer`,
   `UltraCrypt_RandomUInt32`, `UltraCrypt_GenerateUuidV4`
 - `UltraCrypt_SecureZero`, `UltraCrypt_ConstantTimeEquals`
@@ -3350,19 +3355,18 @@ UltraScript elements must comply with the following rules:
 - Cross-application recording via `app.command.echo`
 - `on message <topic>` handlers and scheduled scripts
 
-**Implementation status:** scripting inside one application, without the
-recorder. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
+**Implementation status:** scripting inside one application. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
 `UltraScriptValue`, `UltraScriptParser` (the Modern syntax; Natural and
 Classic are refused with a message), `UltraScriptClassOf<T>` /
 `UltraScriptEnvironment` (the objects and names an application offers, their
 reference and dictionary XML), `UltraScriptExecutor` with limits on time,
-depth, text and output, and the standard library. **ArtCreator** is the first
+depth, text and output, the standard library, and `UltraScriptRecorder` (what
+a person does as a script: the application says what each action came to, not
+the event dispatcher). **ArtCreator** is the first
 application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
 class and method names differ from the proposed surface above where
-`Docs/Modules/UltraScript/README.md` says so. Not yet: the recorder - the
-specification names event-dispatch hooks that do not exist under those names
-in the codebase (its §17.8 lists the corrections) -, the other two syntaxes,
-the shared Script Editor application, and all of Phase 3. Tests:
+`Docs/Modules/UltraScript/README.md` says so. Not yet: the other two
+syntaxes, the shared Script Editor application, and all of Phase 3. Tests:
 `Tests/UltraScriptTest.cpp`, `Tests/ArtCreatorScriptTest.cpp`.
 
 ### **15. NetworkMonitor**
@@ -99344,6 +99348,10 @@ history.onChanged = [&] {
 };
 ```
 
+`BeforeLastStep()` and `AfterLastStep()` are the document before and after
+the step Undo would take back - the history's own snapshots, to read only,
+null when there is none. Compared, they say what was done.
+
 An edit made with `coalesce` (the same label as the step before) grows that
 step instead of adding one; `LastEditJoined()` says so for the `Edit` just
 reported. A host that keeps its own list of the steps - a drawing of several
@@ -114467,7 +114475,7 @@ FILE: Docs/Modules/UltraCrypt/README.md
 progress (§8).
 **Version:** 0.4.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-11-19
+**Last Modified:** 2026-12-23
 
 UltraCrypt is the cryptographic module of the ULTRA OS / UltraCanvas
 framework: the single place where hashing, message authentication,
@@ -114494,7 +114502,8 @@ Argon2id key derivation (one lane through libsodium; more - what files
 written elsewhere record, LibreOffice's ODF 1.4 encryption 4 - through the
 module's own RFC 9106 implementation on libsodium's BLAKE2b,
 `UltraCryptArgon2.cpp`, checked against libargon2), HKDF-SHA-256/512, Ed25519 signatures (§5.8),
-X25519 key agreement (§5.8.1),
+X25519 key agreement (§5.8.1), ML-KEM-768 key encapsulation (§5.8.2, on the
+vendored mlkem-native),
 AES-128/192/256-CBC and -CTR, AES-GCM decryption on the same portable AES
 (`UltraCrypt_AesGcmDecrypt`, every CPU, the GCM specification's vectors) and
 PBKDF2-HMAC-SHA-256/512 (and -SHA-1, legacy-gated) for foreign
@@ -115421,6 +115430,53 @@ with `InvalidKeySize`. Covered by the RFC 7748 §6.1 vector, the low-order
 refusal, and converted Ed25519 identities and an ephemeral pair agreeing.
 
 *Serves:* ChatCube Direct's end-to-end message encryption
+(`Docs/Research/ChatCubeDirectPlan.md` §4).
+
+#### 5.8.2 Key encapsulation (ML-KEM-768)
+
+What X25519 rests on, a large quantum computer would undo - and a message
+recorded today could be opened then. ML-KEM (FIPS 203, the standardised
+Kyber) does not rest on it. One side makes a secret for the other's public
+key and sends the ciphertext that carries it:
+
+```cpp
+enum class UltraCryptKemAlgorithm : uint8_t { MLKEM768 };
+size_t UltraCrypt_GetKemPublicKeySize(UltraCryptKemAlgorithm);      // 1184
+size_t UltraCrypt_GetKemSecretKeySize(UltraCryptKemAlgorithm);      // 2400
+size_t UltraCrypt_GetKemCiphertextSize(UltraCryptKemAlgorithm);     // 1088
+size_t UltraCrypt_GetKemSharedSecretSize(UltraCryptKemAlgorithm);   // 32
+size_t UltraCrypt_GetKemSeedSize(UltraCryptKemAlgorithm);           // 64
+UltraCryptResult UltraCrypt_GenerateKemKeyPair(UltraCryptKemAlgorithm,
+                                               std::vector<uint8_t>& outPublicKey,
+                                               UltraCryptSecureBuffer& outSecretKey);
+UltraCryptResult UltraCrypt_KemKeyPairFromSeed(UltraCryptKemAlgorithm,
+                                               const UltraCryptSecureBuffer& seed,
+                                               std::vector<uint8_t>& outPublicKey,
+                                               UltraCryptSecureBuffer& outSecretKey);
+UltraCryptResult UltraCrypt_KemEncapsulate(UltraCryptKemAlgorithm,
+                                           const std::vector<uint8_t>& theirPublicKey,
+                                           std::vector<uint8_t>& outCiphertext,
+                                           UltraCryptSecureBuffer& outSharedSecret);
+UltraCryptResult UltraCrypt_KemDecapsulate(UltraCryptKemAlgorithm,
+                                           const UltraCryptSecureBuffer& mySecretKey,
+                                           const std::vector<uint8_t>& ciphertext,
+                                           UltraCryptSecureBuffer& outSharedSecret);
+```
+
+Rules: use it **with** X25519, never instead of it - both secrets, one after
+the other, into `UltraCrypt_DeriveKeyHkdf` - so what comes out holds as long
+as one of the two does. It authenticates nobody. A ciphertext that was altered
+or is for another key is no error; it gives a secret nobody else has, and the
+message sealed with the right one does not open.
+
+libsodium had no ML-KEM for long, and the supported systems ship such older
+releases, so the algorithm comes from the vendored
+`UltraCanvas/third_party/mlkem-native` (its portable C, in every build); the
+random numbers are the backend's. Covered by vectors of a second, independent
+implementation (key pair, decapsulation, implicit rejection), both ways round,
+and refusals of bytes that are no key.
+
+*Serves:* ChatCube Direct's forward secrecy
 (`Docs/Research/ChatCubeDirectPlan.md` §4).
 
 ---
@@ -117396,6 +117452,27 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   lists them. `RemoveGroupMember` alone only takes someone out. A newcomer sees what
   is written after they join. On an older relay the three answer
   `CapabilityMissing` ("needs ChatCube relay 1.5 or later").
+- **Encryption** (`DirectRatchet.h`, `DirectSessions.h`, `DirectKeys.cpp`;
+  the protocol: `Docs/Research/ChatCubeDirectPlan.md` §4): every message is
+  sealed with a key of its own that both sides throw away once it is used, so
+  a stolen device or identity key does not open what was recorded before. The
+  keys come from X25519 and ML-KEM-768 together, so a later quantum computer
+  does not open it either. The private keys are in the record (schema 7:
+  `prekeys`, `peers`, `sessions`, `message_keys`), which is encrypted and
+  overwrites what it deletes. The public keys to begin a session with are at
+  the relay (1.9.0), sent over the local network's connection, and inside a
+  message to somebody whose ChatCube or relay is older.
+  - *What cannot be read* - this device's record was lost, or an old copy of
+    it brought back - is asked for again by itself (a `resend` body), and the
+    sender's ChatCube sends it once more, a file's parts read anew from the
+    file. So a copy of what the relay took stays in the outbox until the other
+    side says it arrived, for at most 35 days; seven in a group, where nobody
+    says so.
+    Somebody who only asks to be let in is not answered, here neither: what
+    they wrote for a record that is lost is gone.
+  - *One device at a time*: a session belongs to one device. With the same
+    identity on two, only the one the session is with reads a message at
+    once; the other asks for it.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -117561,6 +117638,10 @@ and skips without one, unless `ULTRAIM_TEST_RELAY_REQUIRED` is set (CI).
 with a client of its own, a member who sends parts of another's file, a relay
 whose database is changed behind its back (a member nobody added, an edit
 replayed), and the files on the disk.
+`Tests/UltraIM/DirectSessionTests.cpp`: the sessions - messages out of order,
+both sides beginning at once, a record lost or brought back; a thief with
+both devices and everything that ever passed the relay, who opens none of it;
+a relay without prekeys.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local
@@ -120912,9 +120993,10 @@ FILE: Docs/Modules/UltraScript/README.md
 the Modern syntax, its executor, the standard library, the objects an
 application shows a script and the dictionary of them. ArtCreator is the
 first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
-Not yet: the recorder, the Natural and Classic syntax, scripts that reach
-another application, and a script editor all applications share.
-**Version:** 1.0.0
+A recorder writes scripts of what a person does. Not yet: the Natural and
+Classic syntax, scripts that reach another application, and a script editor
+all applications share.
+**Version:** 1.1.0
 **Last Modified:** 2026-12-23
 
 An application describes its objects - their properties and commands, typed -
@@ -120932,6 +121014,7 @@ programs or native code.
 | `UltraScriptParser.h` | text to `UltraScriptProgram` |
 | `UltraScriptObject.h` | `IUltraScriptable`, `UltraScriptClassOf<T>`, `UltraScriptEnvironment`, the dictionary |
 | `UltraScriptExecutor.h` | `UltraScriptExecutor`, `UltraScriptLimits` |
+| `UltraScriptRecorder.h` | `UltraScriptRecorder`: what a person does, as a script |
 
 ## Giving an application scripts
 
@@ -120986,6 +121069,52 @@ if (!result.success) ShowLine(result.ErrorText());      // "Line 1: ..."
   `VectorHistory::BeginGroup` / `EndGroup` / `CancelGroup` do that for a
   drawing.
 
+## Recording what a person does
+
+`UltraScriptRecorder` makes a script of steps. The application says what each
+action came to, in statements about its objects; the recorder names them,
+says one thing for several objects in a loop, sets a page or a selection only
+when it is another one, and takes steps out and back in with Undo and Redo.
+
+```cpp
+#include "UltraScript/UltraScriptRecorder.h"
+
+using namespace UltraCanvas;
+
+std::string RecordedExample() {
+    UltraScriptRecorder recorder;
+    // How a script finds an object it did not make.
+    recorder.onReach = [](const std::string& key) {
+        return UltraScriptRecorder::Reach{ "document.shape(" + UltraScriptRecorder::Text(key) + ")", "shape" };
+    };
+
+    UltraScriptRecorder::Step draw("Rectangle");                // the label Undo shows
+    draw.Make("el_7", "rectangle", "document.rectangle(10, 10, 50, 30)");
+    recorder.Add(draw);
+
+    UltraScriptRecorder::Step paint("Fill Colour");
+    paint.Edit({ "el_7", "el_2" }, { ".fill = " + UltraScriptRecorder::Colour(Color(255, 0, 0)) });
+    recorder.Add(paint);
+
+    recorder.TakeBack();        // Undo
+    recorder.BringBack();       // Redo
+    return recorder.Script();
+    // const rectangle1 = document.rectangle(10, 10, 50, 30);
+    // for (shape in [rectangle1, document.shape("el_2")]) shape.fill = "#FF0000";
+}
+```
+
+- An object goes by a key of the application's; inside a statement write
+  `Object(key)` or `Objects(keys)`, never a name.
+- `Step::Need` says what must be set for the statements after it - the page,
+  the selection -, `Step::Leave` what the ones before left it at.
+- What cannot be said: `Step::Note` for a comment, or an `onReach` that
+  returns nothing. The person sees it in the script instead of missing it.
+- For a drawing, `VectorHistory::BeforeLastStep` and `AfterLastStep` are what
+  to compare; ArtCreator does (`Apps/ArtCreator/ArtCreatorScriptRecorder.cpp`).
+- Tell the person that they are being recorded for as long as they are, and
+  show them the script before it is used.
+
 ## Limits
 
 `UltraScriptExecutor::limits`: 30 seconds, 200 functions deep, 8 MB for one
@@ -121030,6 +121159,9 @@ log("sum " + total + ", sorted " + list.sort());
   thread.
 - The dictionary's XML has no `code` attributes (Apple's four-letter codes)
   and lists the names a script starts out with as `<global>`.
+- The recorder writes what an action came to, told by the application after
+  it, instead of events caught on their way to the elements: a script of
+  clicks would only fit the window it was recorded in.
 - Colours are written `#RRGGBB`, or `#RRGGBBAA` when they are not solid.
 
 ==============================================================================
@@ -127529,13 +127661,13 @@ which reads like JavaScript.
   can use. What is in the editor is kept between starts; *Save* writes it to
   a file (`.ultrascript`).
 - **Script > Run Script...** runs a script from a file without the editor.
+- **Script > Record Script** writes one for you: see
+  [Recording a script](#recording-a-script).
 
 ## What a script does to the drawing
 
-- **It is one undo step.** *Edit > Undo Run Script* takes all of it back. A
-  script that changes several pages is one step on each of them, as every
-  page has its own undo history. A page it adds or moves stays, as when the
-  Page menu does it.
+- **It is one undo step.** *Edit > Undo Run Script* takes all of it back, on
+  every page it changed, and the pages it added or moved with it.
 - **One that fails leaves nothing behind.** The drawing, its pages, the
   selection and the unsaved-changes mark are as they were before it.
 - **It ends.** A script is stopped after 30 seconds, and after 200,000 new
@@ -127543,6 +127675,35 @@ which reads like JavaScript.
 - **It reaches the drawing and nothing else**: no files, no other programs,
   no network. A script from a stranger can spoil the drawing shown, which
   Undo repairs.
+
+## Recording a script
+
+*Script > Record Script*, do something to the drawing with the mouse, the
+panels and the menus, then *Script > Stop Recording* - or the button at the
+left of the status bar, where the steps are counted while you record. The
+script opens in the Script Editor, to be looked at, changed, saved and run.
+
+- **What changed is recorded, not the mouse.** A rectangle drawn, moved and
+  filled is a rectangle made, a `move` and a colour. Moved twice, it says one
+  move; undone, it says nothing. That goes for pages as well: a new page
+  undone is not in the script.
+- **What was selected when you started is `selected`.** Select three shapes,
+  record how you align and colour them, and the script does the same to
+  whatever is selected when you run it. A shape you click on later is spoken
+  of by its name, `document.shape("el_4")`; give it a better one with
+  `shape.name = "sign"` first.
+- **It draws the same whatever the panels show**: it begins with
+  `document.plainStyle = true` and says each colour and line itself. Take
+  that line and the colours out, and it draws with the panels' settings.
+- **What scripts have no word for is noted**: `// Not recorded: Contour`.
+  These are contours and bevels, blends and moulds drawn by hand, pictures
+  put on the page, fills with a pattern or a picture, transparency that runs
+  across a shape, words in a style of their own, the page's size, a page
+  deleted or renamed, and what was done before the recording and undone while
+  it ran.
+- It records the drawing shown when you started, on all its pages. Another
+  tab is left out; closing the drawing ends the recording, closing the window
+  drops it. No script runs while one is recorded.
 
 ## Examples
 
@@ -127581,6 +127742,18 @@ for (shape in document.selection) {
 }
 ```
 
+```js
+// A sunset: a gradient behind a circle with a soft shadow.
+const sky = document.rectangle(0, 0, document.width, document.height);
+sky.line = null;
+sky.linearGradient(point(0, 0), point(0, document.height), ["#1B2A6B", [0.7, "#F08A4B"], [1, "#FFE3A1"]]);
+sky.toBack();
+const sun = document.circle(document.width / 2, document.height * 0.7, mm(25));
+sun.fill = "#FFD75E";
+sun.line = null;
+sun.shadow(0, 6, 12, 0.4);
+```
+
 ## The objects
 
 Lengths are in points, 72 to the inch; `mm(10)`, `cm(1)`, `inch(1)` and
@@ -127597,6 +127770,7 @@ of the page, `y` down from its top. A property marked *r* can only be read.
 | `layers` *r*, `activeLayer` | the layer at the back first; new shapes go on the active one |
 | `shapes` *r* | the shapes of the page on all its layers, the one at the back first; a group is one shape |
 | `selection` | a list of shapes |
+| `plainStyle` | `true`: what the script draws from there on has a black line 1 point wide, no fill and black upright letters, whatever the panels show |
 
 | Command | |
 |---|---|
@@ -127610,7 +127784,7 @@ of the page, `y` down from its top. A property marked *r* can only be read.
 | `group(shapes)`, `selectAll()`, `clearSelection()` | |
 
 A new shape goes on the active layer, in the colours and with the line the
-panels show, and is what the command returns:
+panels show (or plain, with `plainStyle`), and is what the command returns:
 `document.circle(50, 50, 20).fill = "red"`.
 
 **A shape**
@@ -127623,14 +127797,22 @@ panels show, and is what the command returns:
 | `rotation` | in degrees, anticlockwise |
 | `fill`, `line` | a colour, or `null` for none; `fillKind` *r* tells a gradient or a pattern |
 | `lineWidth`, `opacity`, `visible`, `selected` | the opacity goes from 0 to 1 |
+| `dash` | `"solid"`, `"dotted"`, `"dashed"`, `"dash-dot"`, `"long-dashes"` |
+| `startArrow`, `endArrow`, `arrowSize` | `"none"`, `"triangle"`, `"open"`, `"circle"`, `"square"`, `"diamond"`, `"bar"` ... as in the option bar; the size is 1 as a rule |
+| `lineProfile`, `brush` | `"even"`, `"taper-to-end"`, `"taper-from-start"`, `"taper-both"`, `"bulge"`; `"none"`, `"dots"`, `"dashes"`, `"hearts"` |
+| `feather` | how far its edges fade out, in points; 0 for sharp ones |
 | `cornerRadius` | of a rectangle |
-| `text`, `fontFamily`, `fontSize`, `bold`, `italic` | of a text |
+| `data` | of a path: its SVG path data, as before it was moved, turned or scaled |
+| `text`, `fontFamily`, `fontSize`, `bold`, `italic`, `underline` | of a text; `"\n"` in it begins a new line |
+| `align`, `letterSpacing`, `lineSpacing` | of a text: `"left"`, `"center"`, `"right"`; points between letters; heights of a letter from line to line |
 | `shapes` *r* | of a group |
 
 | Command | |
 |---|---|
 | `move(dx, dy)`, `moveTo(x, y)`, `resize(width, height)` | |
-| `scale(factor, factorY)`, `rotate(degrees, about)`, `skew(degrees)` | about its middle; `rotate` takes another point |
+| `scale(factor, factorY, about)`, `rotate(degrees, about)`, `skew(degrees)` | about its middle; `scale` and `rotate` take another point |
+| `linearGradient(from, to, colors)`, `radialGradient(center, edge, colors)` | a fill of two or more colours between two points of the page; `colors` is a list of colours, or of `[position, color]` with the position from 0 to 1 |
+| `shadow(dx, dy, blur, darkness, color, kind)`, `removeShadow()` | all but the first two may be left out; the kind is `"wall"`, `"floor"` or `"glow"` |
 | `duplicate(dx, dy)`, `delete()` | |
 | `toFront()`, `toBack()`, `forward()`, `backward()`, `moveToLayer(layer)` | |
 | `ungroup()`, `convertToPath()` | |
@@ -127650,30 +127832,13 @@ app.run("combine.add");
 ```
 
 `app.commands()` lists the ids, `app.isEnabled(id)` and `app.isChecked(id)`
-ask about one. The commands that open a window, reach a file or undo are
-refused, with the reason.
+ask about one. The commands that open a window, reach a file, delete a page
+or undo are refused, with the reason.
 
 ## Colours
 
 `"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
 alpha of 0 to 255, `hsl(32, 100, 50)`.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/page-undo-drag.md
-==============================================================================
-
-- **Page changes are undone with the edits.** A drawing keeps one undo list
-  for all its pages, in the order things were done: adding, duplicating,
-  deleting, moving and renaming a page are steps on it beside the edits on
-  each page, and Undo / Redo walk it, showing the page a step is about
-  (*Undo Delete Page* brings the page back with its content and its own
-  undo history). Delete no longer asks first.
-- **Pages are dragged to their place in the Pages card.** A blue bar marks
-  where the page would go; the panel scrolls on near its edges; the move is
-  an undo step.
-- **A PDF's text opens as lines to edit as sentences.** Its words, which
-  many PDFs set one by one, are joined into one text per line (see the
-  framework's entry).
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md

@@ -9,6 +9,7 @@
 // document's metadata), so a duplicated page keeps it and a page moved to
 // another place keeps it too.
 //
+// Version: 1.2.0 - ArtPageStep: id, and script: the steps of one script are undone as one
 // Version: 1.1.0 - ArtPageStep: a step of a drawing's undo list (a page's edit, or a page added,
 //                  deleted, moved, renamed); a thumbnail is dragged to move its page (onDrag,
 //                  onDrop, SetDropMark)
@@ -54,6 +55,8 @@ struct ArtPageStep {
     int to = 0;              // Move: where it went
     std::string before, after;   // Rename: the names
     std::string label;       // what Undo and Redo call it (not for Edit: the page's history says)
+    int id = 0;              // no other step of the window has it; a later one has a greater one
+    int script = 0;          // of one script: the same for all its steps, undone and redone as one
 };
 
 // The name a page was given ("" when none), kept in its document.

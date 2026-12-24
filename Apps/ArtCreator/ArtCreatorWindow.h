@@ -11,6 +11,8 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.26.0 - StartRecording / StopRecording (ArtCreatorScriptRecorder); RunCommand: the panels'
+//                  buttons run the menus' commands; the looks before a colour preview are kept for Undo
 // Version: 1.25.0 - the drawing's undo list (DrawingTab::undoSteps / redoSteps, ArtPageStep): page
 //                  add, delete, move and rename are undone with the edits, in order; pages
 //                  dragged in the Pages card (OnPageDrag / OnPageDrop)
@@ -115,6 +117,7 @@
 
 namespace UltraCanvas {
 
+class ArtCreatorScriptRecorder;
 class ArtCreatorScriptWindow;
 
 class ArtCreatorWindow {
@@ -155,8 +158,16 @@ public:
     // writes with log().
     UltraScriptResult RunScript(const std::string& script, const std::function<void(const std::string&)>& log = {});
 
+    // Records what is done to the drawing shown, from now on, as an
+    // UltraScript (ArtCreatorScriptRecorder.h); StopRecording hands it over,
+    // empty when nothing was done. It stops by itself when the drawing goes.
+    void StartRecording();
+    std::string StopRecording();
+    bool IsRecording() const { return static_cast<bool>(recorder); }
+
 private:
     friend class ArtCreatorScriptHost;      // what a script reaches of the window
+    friend class ArtCreatorScriptRecorder;  // ... and what a recording follows
 
     // ----- window registry -----
     static std::vector<std::shared_ptr<ArtCreatorWindow>>& OpenWindows();
@@ -255,6 +266,8 @@ private:
     void UndoStep();
     void RedoStep();
     int IndexOfPage(const ArtDrawingPage* page) const;
+    // The recorder, while it is the active drawing it records.
+    ArtCreatorScriptRecorder* ActiveRecorder() const;
     // The page list changed: `show` is shown (the canvas rebound when it is
     // not the page edited), the page manager rebuilt.
     void AfterPagesChanged(ArtDrawingPage* show);
@@ -415,8 +428,18 @@ private:
     // Script > Script Editor and Run Script (ArtCreatorScript.cpp).
     void CmdScriptEditor();
     void CmdRunScriptFile();
+    void CmdStopRecording();
+    void ShowRecorded(const std::string& script);
+    void UpdateRecordingStatus();
+    // The recording ends when `tab`, the drawing it follows, closes or gets
+    // another document.
+    void EndRecordingOf(const DrawingTab* tab);
+    std::shared_ptr<ArtCreatorScriptRecorder> recorder;     // while recording
+    // A command as its menu item runs it: what the panels' buttons press.
+    void RunCommand(const std::string& id);
     std::shared_ptr<ArtCreatorScriptWindow> scriptWindow;
     bool scriptRunning = false;     // what shows the drawing waits for its end
+    int lastStepId = 0;             // of the undo lists (ArtPageStep::id)
     bool CanTraceBitmap() const;
     // Picture sizes in pixels for the status bar, by image object.
     std::map<const VectorStorage::VectorImage*, std::pair<size_t, Size2Di>> pictureSizes;
@@ -430,7 +453,8 @@ private:
     void CmdGroup();
     void CmdUngroup();
     void CmdMirror(bool horizontal);
-    void CmdAlign(VectorEdit::AlignMode mode, bool toPage);
+    void CmdAlign(VectorEdit::AlignMode mode);
+    void CmdCentreOnPage();
     void CmdDistribute(VectorEdit::DistributeMode mode);
     void CmdConvertToPath();
     void CmdCombine(VectorEdit::CombineOp op);
@@ -537,6 +561,13 @@ private:
     // selection's strokes.
     void ApplyLineGallery(const std::string& label);
     void ApplyFillColour(const Color& c, bool commit);
+    // While the mouse is down in the colour picker or on the gradient ramp the
+    // drawing shows the colour under it, outside the undo history: what the
+    // shapes looked like before is kept, and the undo step begins there.
+    struct LooksBefore { VectorStorage::VectorStyle style; std::vector<std::optional<Color>> words; };
+    std::map<std::string, LooksBefore> beforePreview;       // by the shape's Id
+    void KeepLooksBeforePreview();
+    void RestoreLooksBeforePreview();
     void ApplyLineColour(const Color& c, bool commit);
     void ApplyRamp(bool commit);
 
@@ -647,6 +678,8 @@ private:
     std::shared_ptr<UltraCanvasContainer>       layerRows;
     std::shared_ptr<UltraCanvasContainer>       statusBar;
     std::shared_ptr<UltraCanvasLabel>           statusPos, statusZoom, statusPage, statusSelection, statusHint;
+    std::shared_ptr<UltraCanvasLabel>           statusRecording;    // "Recording: 3 steps", and its Stop button
+    std::shared_ptr<UltraCanvasButton>          stopRecording;
     std::shared_ptr<UltraCanvasSlider>          qualitySlider;
     std::shared_ptr<UltraCanvasLabel>           qualityLabel;
     std::shared_ptr<UltraCanvasContainer>       transformBar;     // the option bar

@@ -77,6 +77,8 @@ too, in its upgrade request).
 | `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
 | `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token) |
 | `GET /v1/users/{id}` | `{user_id, public_key, display_name}` — contact discovery by id |
+| `PUT /v1/prekeys` | `{prekeys: {id, created, x, k, sig}}` — the keys others begin a session with (1.9.0; see *Keys for new sessions*): an X25519 and an ML-KEM-768 public key, base64, signed by the caller's identity over `"chatcube-prekey-v1\n" user_id "\n" id "\n" created "\n" x "\n" k`. 400 `invalid_signature` when they are not |
+| `POST /v1/prekeys/query` | `{ids}` (1 to 100) → `{prekeys: {<user id>: {id, created, x, k, sig}}}` — of those who have any (1.9.0) |
 | `GET /v1/contacts` | `{contacts: [{user_id, public_key, display_name, accepted, accepted_you, presence, last_seen?}]}` — `last_seen` in Unix seconds, of one who accepted you, is offline and shares it (1.7.0; see *When someone was last online*). `accepted: false`: they ask, you have not answered; `accepted_you: false`: you ask, and `presence` is `unknown` until they answer (1.8.0) |
 | `PUT` / `DELETE /v1/contacts/{id}` | add someone, or accept their request / remove; an add puts you in their list too, when you were not, and tells them (`contact.added`, 1.4.0) - as a request, when their client knows requests |
 | `GET /v1/blocks`, `PUT` / `DELETE /v1/blocks/{id}` | the people you blocked: `{blocked: [{user_id, public_key, display_name}]}`, block, unblock (1.8.0). Nothing they send is kept, no frame of theirs is passed on, and they are not told |
@@ -97,7 +99,7 @@ too, in its upgrade request).
 | `POST /v1/messages/ack` | `{ids}` — deletes them |
 | `GET /v1/turn-credentials` | `{ice_servers: [{url, username?, credential?}], ttl}` — coturn `use-auth-secret` |
 | `GET /v1/telegram-credentials` | `{api_id, api_hash}` — this ChatCube's Telegram application, from `CHATCUBE_RELAY_TELEGRAM_API_ID` / `_HASH`; 404 `not_configured` when the relay has none |
-| `GET /healthz` | `{status, version, calls: {stun, turn}}` — whether calls get a STUN and a TURN server (1.8.1) |
+| `GET /healthz` | `{status, version, calls: {stun, turn}}` — whether calls get a STUN and a TURN server (1.9.1) |
 
 WebSocket `/v1/ws`, JSON frames:
 
@@ -250,6 +252,25 @@ it did.
 Someone **blocked** is not told: their messages are taken and thrown away,
 and the person is offline for them from then on, in a group both are in too.
 
+## Keys for new sessions
+
+Two ChatCubes write to each other in a *session* in which every message has
+a key of its own, erased once it is used
+(`UltraCanvas/Plugins/UltraIM/direct/DirectRatchet.h`): whoever kept a copy of
+what passed the relay, and gets hold of somebody's identity key or a quantum
+computer later, still cannot read it. To begin a session with someone who is
+not online, the writer needs keys that person left behind - so the relay
+keeps them (1.9.0): public ones, one set for each user, renewed every week by
+their ChatCube. They are signed with the identity key, and the writer checks
+that: the relay can withhold them, but not put its own in their place. Where
+there are none - a person, or a relay, from before - messages are sealed with
+the two people's one fixed key, as before, and bring the writer's keys along,
+so the answer is the first message of a session: an old relay only delays it.
+
+The private halves are on the owner's device alone. Somebody who recovered
+their ID on a new device cannot read what still waited in the queue for the
+old one: their ChatCube asks the senders for it again.
+
 ## A group's signed member list
 
 The relay keeps who is in a group, but its word alone would let whoever runs
@@ -301,6 +322,7 @@ relay, or a newer one.
 | 5 | 1.6 | a group's `revision` (every existing group starts at 1) |
 | 6 | 1.7 | when a user was last online (`last_seen`, 0 for every existing user until they next connect) and whether others are told (`share_last_seen`, on) |
 | 7 | 1.8 | whether a contact is `accepted` (every existing one is), whether a client knows requests, the `blocks`, and the signed member lists (`group_log`) |
+| 8 | 1.9 | the keys others begin a session with (`prekeys`) |
 | 3 | 1.2 | whether each is confirmed (`email_verified`, `phone_verified`, both starting unconfirmed - also what 1.1 kept), the confirmation and recovery links, the phone's codes, the recovery copies, recoveries under way, and the send counts behind the rate limits |
 
 Relays before 1.2 did not record a version: their databases are recognised
@@ -332,7 +354,8 @@ name just changed can show its old value for a moment; when someone was last
 online, and the switch that hides it, need 1.7.0; before 1.8.0 the relay
 holds back nothing of a stranger's - ChatCube still asks its owner - and a
 group's member list is the relay's word, which ChatCube marks in the chat
-whenever someone appears in it), and an older relay
+whenever someone appears in it; before 1.9.0 a first message, and the first
+after one side lost its record, has no forward secrecy), and an older relay
 answers ChatCube with `405 Method Not Allowed`, which ChatCube shows as "This
 relay cannot rename groups yet - it needs ChatCube relay 1.3.0 or later". On
 the server, with the layout of `deploy/chatcube-relay.service`:
@@ -346,7 +369,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.8.1","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.9.1","calls":{"stun":true,"turn":true}}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

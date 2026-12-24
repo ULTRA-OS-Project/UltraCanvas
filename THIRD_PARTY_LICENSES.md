@@ -54,6 +54,21 @@ its own license; the full license texts ship alongside the respective files.
 
 ---
 
+## mlkem-native (UltraCrypt's ML-KEM)
+
+- **Used by:** UltraCrypt's key encapsulation
+  (`UltraCanvas/core/UltraCrypt/UltraCryptKem.cpp`), which wraps it
+  completely, and through it ChatCube Direct's messages.
+- **Upstream:** https://github.com/pq-code-package/mlkem-native (version
+  2.1.0), a fork of the public domain Kyber reference implementation.
+- **Vendored at:** `UltraCanvas/third_party/mlkem-native`: the portable C of
+  its `mlkem/` folder, unmodified, without the assembler backends.
+- **License:** Apache-2.0 OR ISC OR MIT, used under the MIT License -
+  Copyright (c) The mlkem-native project authors.
+- **Full text:** `UltraCanvas/third_party/mlkem-native/LICENSE`
+
+---
+
 ## ANGLE (OpenGL ES and EGL on Metal, iOS)
 
 - **Used by:** GL surfaces on iOS (`UltraCanvasGLSurface`, the GL charts and

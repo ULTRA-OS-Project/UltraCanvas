@@ -427,6 +427,24 @@ class Store:
                 (user_id, user_id, user_id, user_id)).fetchall()
         return [r["uid"] for r in rows]
 
+    # ---- prekeys ---------------------------------------------------------------
+
+    def set_prekeys(self, user_id: str, prekeys: str) -> None:
+        with self._lock:
+            self._db.execute("INSERT INTO prekeys(user_id, prekeys, updated_at) VALUES (?,?,?) "
+                             "ON CONFLICT(user_id) DO UPDATE SET prekeys=excluded.prekeys, "
+                             "updated_at=excluded.updated_at", (user_id, prekeys, int(time.time())))
+
+    def prekeys(self, user_ids: list[str]) -> dict[str, str]:
+        """Of those who have any: user id -> the JSON they sent."""
+        out: dict[str, str] = {}
+        with self._lock:
+            for user_id in user_ids:
+                row = self._db.execute("SELECT prekeys FROM prekeys WHERE user_id=?", (user_id,)).fetchone()
+                if row:
+                    out[user_id] = row["prekeys"]
+        return out
+
     # ---- blocks ----------------------------------------------------------------
 
     def block(self, owner: str, blocked: str) -> None:

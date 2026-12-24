@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.3.0 - schema 7: prekeys, sessions, message keys, sent copies; PRAGMA secure_delete
 // Version: 0.2.0 - the file encrypted; StartFile; schema 6: contacts' states, requests, the parts by sender,
 //                  when a message was edited, a file's hash, the groups' verified member lists
 // Version: 0.1.4 - RewriteAttachmentPaths
@@ -7,10 +8,12 @@
 // Version: 0.1.2 - RemoveMessage, IsReadReported, NoteDeleted / IsDeleted; schema 4: the deleted table
 // Version: 0.1.1 - Search; schema 3: the links table (message ids only) and messages by type
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DirectStore.h"
+
+#include "DirectShared.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasPathUtf8.h"
@@ -98,6 +101,26 @@ const std::vector<UltraDbMigration>& Migrations() {
          "CREATE TABLE rosters("
          "  conv TEXT PRIMARY KEY, seq INTEGER NOT NULL, head TEXT NOT NULL, owner TEXT NOT NULL,"
          "  public INTEGER NOT NULL, members TEXT NOT NULL, unconfirmed TEXT NOT NULL DEFAULT '');"},
+        // Sessions in which every message has its own key (DirectSessions.h).
+        // An outbox row with sent_ms was taken by the relay and waits to be
+        // confirmed; a session with an empty state, a key with an empty key,
+        // only say that it was there.
+        {7, "sessions with forward secrecy, sent copies kept until they arrived",
+         "CREATE TABLE prekeys("
+         "  id TEXT PRIMARY KEY, created INTEGER NOT NULL, replaced INTEGER NOT NULL DEFAULT 0,"
+         "  bundle TEXT NOT NULL, secret BLOB NOT NULL);"
+         "CREATE TABLE peers("
+         "  user_id TEXT PRIMARY KEY, session TEXT NOT NULL DEFAULT '', started INTEGER NOT NULL DEFAULT 0,"
+         "  bundle TEXT NOT NULL DEFAULT '', secrecy INTEGER NOT NULL DEFAULT 0);"
+         "CREATE TABLE sessions("
+         "  peer TEXT NOT NULL, id TEXT NOT NULL, state BLOB NOT NULL, used INTEGER NOT NULL,"
+         "  PRIMARY KEY(peer, id));"
+         "CREATE TABLE message_keys("
+         "  peer TEXT NOT NULL, session TEXT NOT NULL, chain TEXT NOT NULL, number INTEGER NOT NULL,"
+         "  key BLOB NOT NULL, nonce TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL,"
+         "  PRIMARY KEY(peer, session, chain, number));"
+         "CREATE INDEX message_keys_by_time ON message_keys(ts);"
+         "ALTER TABLE outbox ADD COLUMN sent_ms INTEGER NOT NULL DEFAULT 0;"},
     };
     return steps;
 }
@@ -409,6 +432,9 @@ bool Store::Open(const std::string& path, const std::string& providerId, std::st
         UltraDb_Exec(connection_, "PRAGMA journal_mode=WAL");
         UltraDb_Exec(connection_, "PRAGMA synchronous=NORMAL");
     }
+    // A deleted row's bytes are overwritten, not left in the file: the keys of
+    // messages read are gone when they are deleted, and so are the messages.
+    UltraDb_Exec(connection_, "PRAGMA secure_delete=ON");
     UltraDbResult migrated = UltraDb_Migrate(connection_, Migrations());
     if (!migrated) {
         error = migrated.message;
@@ -581,7 +607,8 @@ bool Store::RemoveConversation(const std::string& id) {
                               "WHERE conv=? AND own=0 AND file_id<>''", {id});
     UltraDb_Exec(connection_, "DELETE FROM links WHERE msg_seq IN (SELECT seq FROM messages WHERE conv=?)", {id});
     UltraDb_Exec(connection_, "DELETE FROM messages WHERE conv=?", {id});
-    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE conv=?", {id});
+    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE conv=? OR (recipient=? AND conv=? AND sent_ms<>0)",
+                 {id, id, kDirectConversation});
     return r && r.affectedRows > 0;
 }
 
@@ -992,11 +1019,35 @@ void Store::RemoveOutbox(const std::string& clientId, const std::string& recipie
     UltraDb_Exec(connection_, "DELETE FROM outbox WHERE client_id=? AND recipient=?", {clientId, recipient});
 }
 
+void Store::SettleOutbox(const std::string& clientId, const std::string& recipient, int64_t nowMs) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "UPDATE outbox SET sent_ms=? WHERE client_id=? AND recipient=?",
+                 {nowMs, clientId, recipient});
+}
+
+bool Store::SendAgain(const std::string& clientId, const std::string& recipient) {
+    constexpr int kMostTimes = 5;
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT 1 FROM outbox WHERE client_id=? AND recipient=? AND sent_ms<>0 AND attempts<?",
+                       {clientId, recipient, kMostTimes}, rows) ||
+        rows.Empty())
+        return false;
+    return static_cast<bool>(UltraDb_Exec(
+        connection_, "UPDATE outbox SET sent_ms=0, attempts=attempts+1 WHERE client_id=? AND recipient=?",
+        {clientId, recipient}));
+}
+
+void Store::DropDirectOutbox(const std::string& recipient) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE recipient=? AND conv=?", {recipient, kDirectConversation});
+}
+
 bool Store::HasOutbox(const std::string& idPrefix, const std::string& recipient) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
     return UltraDb_Query(connection_,
-                         "SELECT 1 FROM outbox WHERE recipient=? AND substr(client_id, 1, ?)=? LIMIT 1",
+                         "SELECT 1 FROM outbox WHERE sent_ms=0 AND recipient=? AND substr(client_id, 1, ?)=? LIMIT 1",
                          {recipient, static_cast<int64_t>(idPrefix.size()), idPrefix}, rows) &&
            !rows.Empty();
 }
@@ -1006,9 +1057,10 @@ std::vector<OutboxEntry> Store::Outbox(const std::string& recipient) {
     std::vector<OutboxEntry> out;
     UltraDbResultSet rows;
     bool ok = recipient.empty()
-                  ? static_cast<bool>(UltraDb_Query(connection_, "SELECT * FROM outbox ORDER BY ts", rows))
-                  : static_cast<bool>(UltraDb_Query(connection_, "SELECT * FROM outbox WHERE recipient=? ORDER BY ts",
-                                                    {recipient}, rows));
+                  ? static_cast<bool>(UltraDb_Query(connection_, "SELECT * FROM outbox WHERE sent_ms=0 ORDER BY ts", rows))
+                  : static_cast<bool>(UltraDb_Query(
+                        connection_, "SELECT * FROM outbox WHERE sent_ms=0 AND recipient=? ORDER BY ts", {recipient},
+                        rows));
     if (!ok) return out;
     for (const auto& r : rows) {
         OutboxEntry e;
@@ -1021,6 +1073,150 @@ std::vector<OutboxEntry> Store::Outbox(const std::string& recipient) {
         out.push_back(std::move(e));
     }
     return out;
+}
+
+// ---- sessions with forward secrecy ----------------------------------------------
+
+namespace {
+
+StoredPrekeys PrekeysFromRow(const UltraDbRow& r) {
+    StoredPrekeys p;
+    p.id = r["id"].AsString();
+    p.createdMs = r["created"].AsInt64();
+    p.bundle = r["bundle"].AsString();
+    p.secret = r["secret"].AsBlob();
+    return p;
+}
+
+const char* const kPutPeer =
+    "INSERT INTO peers(user_id, session, started, bundle, secrecy) VALUES(?,?,?,?,?) "
+    "ON CONFLICT(user_id) DO UPDATE SET session=excluded.session, started=excluded.started, "
+    "bundle=excluded.bundle, secrecy=excluded.secrecy";
+
+std::vector<UltraDbValue> PeerValues(const StoredPeer& p) {
+    return {p.userId, p.session, p.startedMs, p.bundle, p.secrecy ? 1 : 0};
+}
+
+} // namespace
+
+bool Store::CurrentPrekeys(StoredPrekeys& out) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT * FROM prekeys WHERE replaced=0 ORDER BY created DESC LIMIT 1", rows) ||
+        rows.Empty())
+        return false;
+    out = PrekeysFromRow(rows.Row(0));
+    return true;
+}
+
+bool Store::GetPrekeys(const std::string& id, StoredPrekeys& out) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT * FROM prekeys WHERE id=?", {id}, rows) || rows.Empty()) return false;
+    out = PrekeysFromRow(rows.Row(0));
+    return true;
+}
+
+void Store::PutPrekeys(const StoredPrekeys& p, int64_t nowMs) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (UltraDb_Exec(connection_, "INSERT INTO prekeys(id, created, bundle, secret) VALUES(?,?,?,?)",
+                     {p.id, p.createdMs, p.bundle, UltraDbValue(p.secret)}))
+        UltraDb_Exec(connection_, "UPDATE prekeys SET replaced=? WHERE id<>? AND replaced=0", {nowMs, p.id});
+}
+
+StoredPeer Store::GetPeer(const std::string& userId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    StoredPeer p;
+    p.userId = userId;
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT * FROM peers WHERE user_id=?", {userId}, rows) || rows.Empty()) return p;
+    const UltraDbRow& r = rows.Row(0);
+    p.session = r["session"].AsString();
+    p.startedMs = r["started"].AsInt64();
+    p.bundle = r["bundle"].AsString();
+    p.secrecy = r["secrecy"].AsInt() != 0;
+    return p;
+}
+
+void Store::PutPeer(const StoredPeer& peer) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, kPutPeer, PeerValues(peer));
+}
+
+bool Store::GetSession(const std::string& peer, const std::string& id, std::vector<uint8_t>& state) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT state FROM sessions WHERE peer=? AND id=?", {peer, id}, rows) ||
+        rows.Empty())
+        return false;
+    state = rows.Row(0)["state"].AsBlob();
+    return true;
+}
+
+bool Store::PutSession(const std::string& peer, const std::string& id, const std::vector<uint8_t>& state,
+                       int64_t nowMs, const std::vector<StoredMessageKey>& keys, const StoredPeer* peerNow) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const UltraDbHandle tx = UltraDb_Begin(connection_);
+    if (tx == UltraDbInvalidHandle) return false;
+    bool ok = static_cast<bool>(UltraDb_ExecInTx(
+        tx, "INSERT INTO sessions(peer, id, state, used) VALUES(?,?,?,?) "
+            "ON CONFLICT(peer, id) DO UPDATE SET state=excluded.state, used=excluded.used",
+        {peer, id, UltraDbValue(state), nowMs}));
+    for (const StoredMessageKey& key : keys) {
+        if (!ok) break;
+        ok = static_cast<bool>(UltraDb_ExecInTx(
+            tx, "INSERT OR REPLACE INTO message_keys(peer, session, chain, number, key, nonce, ts) VALUES(?,?,?,?,?,?,?)",
+            {peer, id, key.chain, static_cast<int64_t>(key.number), UltraDbValue(key.key), key.nonce, nowMs}));
+    }
+    if (ok && peerNow) ok = static_cast<bool>(UltraDb_ExecInTx(tx, kPutPeer, PeerValues(*peerNow)));
+    if (!ok) {
+        UltraDb_Rollback(tx);
+        return false;
+    }
+    return static_cast<bool>(UltraDb_Commit(tx));
+}
+
+bool Store::GetMessageKey(const std::string& peer, const std::string& session, const std::string& chain,
+                          uint32_t number, StoredMessageKey& out) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_,
+                       "SELECT key, nonce FROM message_keys WHERE peer=? AND session=? AND chain=? AND number=?",
+                       {peer, session, chain, static_cast<int64_t>(number)}, rows) ||
+        rows.Empty())
+        return false;
+    out.chain = chain;
+    out.number = number;
+    out.key = rows.Row(0)["key"].AsBlob();
+    out.nonce = rows.Row(0)["nonce"].AsString();
+    return true;
+}
+
+void Store::EraseMessageKey(const std::string& peer, const std::string& session, const std::string& chain,
+                            uint32_t number, const std::string& nonce) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_,
+                 "UPDATE message_keys SET key=?, nonce=? WHERE peer=? AND session=? AND chain=? AND number=?",
+                 {UltraDbValue(std::vector<uint8_t>()), nonce, peer, session, chain, static_cast<int64_t>(number)});
+}
+
+void Store::PurgeSessions(int64_t beforeMs, int64_t groupBeforeMs) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "DELETE FROM prekeys WHERE replaced<>0 AND replaced<?", {beforeMs});
+    UltraDb_Exec(connection_, "DELETE FROM message_keys WHERE ts<?", {beforeMs});
+    // A session nobody writes in: over, and later forgotten - when no first
+    // message of it could begin it again, for its prekeys are gone.
+    UltraDb_Exec(connection_, "DELETE FROM sessions WHERE length(state)=0 AND used<?", {beforeMs});
+    UltraDb_Exec(connection_, "UPDATE sessions SET state=?, used=? WHERE length(state)<>0 AND used<? AND "
+                              "id NOT IN (SELECT session FROM peers)",
+                 {UltraDbValue(std::vector<uint8_t>()), groupBeforeMs, beforeMs});
+    // Nobody says that an edit or a deletion arrived, nor a group's message.
+    UltraDb_Exec(connection_,
+                 "DELETE FROM outbox WHERE sent_ms<>0 AND (sent_ms<? OR (sent_ms<? AND "
+                 "(conv<>? OR NOT EXISTS(SELECT 1 FROM messages WHERE messages.client_id=outbox.client_id))))",
+                 {beforeMs, groupBeforeMs, kDirectConversation});
+    // The write-ahead log still holds what was erased until it is begun anew.
+    UltraDb_Exec(connection_, "PRAGMA wal_checkpoint(TRUNCATE)");
 }
 
 } // namespace UltraIMDirect

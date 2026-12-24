@@ -1,6 +1,8 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
-// Version: 0.2.1 - sharing the screen in a call: CanShareScreen, SetCallScreenShare, SendCallScreenFrame
+// Version: 0.3.1 - sharing the screen in a call: CanShareScreen, SetCallScreenShare, SendCallScreenFrame
+// Version: 0.3.0 - messages sealed in sessions with forward secrecy (DirectSessions.h, DirectKeys.cpp); what the
+//                  relay took kept until its arrival is confirmed; PartBody
 // Version: 0.2.0 - whoever is no contact asks first: a few words, and nothing goes back until the owner accepts
 //                  (requests, blocking: DirectPeople.cpp); a group's members are those its signed list names
 //                  (DirectGroups.cpp); a file's parts count only from who sent it; an old edit changes nothing;
@@ -58,10 +60,6 @@ namespace UltraIMDirect {
 using UltraCanvas::JSONValue;
 
 namespace {
-
-std::string AttemptKey(const std::string& clientId, const std::string& recipient) {
-    return clientId + "|" + recipient;
-}
 
 // ---- the account's sign-in -------------------------------------------------------
 constexpr size_t kMinPasswordLength = 8;
@@ -600,6 +598,8 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     links_.SetLocalUserId(identity_.userId);
     calls_.SetLocalUserId(identity_.userId);
 
+    relayKnowsPrekeys_ = true;
+    TendSessions(NowMs());      // the local network's first hello has our prekeys
     if (lanOn_ && !StartLan(error)) {
         // Without a relay that is the end of it; with one, the relay still works.
         if (relayUrl.empty()) {
@@ -685,6 +685,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
 void DirectProvider::AfterLogin() {
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay) return;
+    PublishPrekeys();
     RefreshContacts();
     RefreshGroups();
     relay->Request("GET", "/v1/turn-credentials", nullptr, [this](const RelayResponse& r) {
@@ -1259,9 +1260,16 @@ void DirectProvider::SignOut() {
         pictureRefused_.clear();
         pictureAsked_.clear();
         pictureRequestedMs_.clear();
+        ownPrekeys_ = JSONValue();
+        publishedPrekeys_.clear();
+        prekeyAsks_.clear();
+        unreadable_.clear();
+        partsAgain_.clear();
+        tendedMs_ = 0;
         unanswered.swap(pendingAdds_);
     }
     keyRing_.Clear();
+    sessions_.Forget();
     // The state first, then the answers, outside the lock: a caller told
     // "Signed out" reads Disconnected, and may call back into the provider.
     SetState(UltraIMConnectionState::Disconnected);
@@ -1345,6 +1353,7 @@ void DirectProvider::OnLanPeerUp(const std::string& peerId, const std::vector<ui
         contact.displayName = name;
         store_.UpsertContact(contact);
     }
+    SendPrekeysNearby(peerId);
     EmitPresence(peerId);
     UltraIMEvent event;
     event.type = UltraIMEventType::NearbyChange;
@@ -1362,6 +1371,16 @@ void DirectProvider::OnLanFrame(const std::string& peerId, const JSONValue& fram
         if (state != ContactState::Accepted) StoreLanContact(peerId, false);
         store_.SetTheyAccepted(peerId, true);
         if (state == ContactState::Accepted) SharePictureWith(peerId);
+        return;
+    }
+    if (frame["t"].GetString() == "prekeys") {
+        std::vector<uint8_t> key;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const auto it = lanKeys_.find(peerId);
+            if (it != lanKeys_.end()) key = it->second.first;
+        }
+        sessions_.TakePrekeys(peerId, key, frame["b"]);
         return;
     }
     // A call, or a direct link, which tells our address: contacts only.
@@ -1736,7 +1755,9 @@ void DirectProvider::OnLinkMessage(const std::string& peerId, const std::string&
     if (t == "env") {
         const JSONValue& env = frame["env"];
         if (env["from"].GetString() != peerId) return;      // a channel speaks only for its peer
-        ProcessEnvelope(UltraCanvas::JSON::Serialize(env), 0, true);
+        // Not read: not acknowledged - it is sent again, in the session we
+        // ask for it in.
+        if (!ProcessEnvelope(UltraCanvas::JSON::Serialize(env), 0, true)) return;
         JSONValue ack = JSONValue::MakeObject();
         ack.Set("t", JSONValue("ack"));
         ack.Set("id", JSONValue(env["id"].GetString()));
@@ -1762,7 +1783,7 @@ void DirectProvider::OnLinkMessage(const std::string& peerId, const std::string&
     }
 }
 
-void DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink,
+bool DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink,
                                      bool groupRead) {
     auto acknowledge = [this, relayId]() {
         std::shared_ptr<RelayClient> relay = Relay();
@@ -1777,13 +1798,13 @@ void DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t re
     Envelope envelope;
     if (!Envelope::FromJson(envelopeJson, envelope) || envelope.to != identity_.userId) {
         acknowledge();          // not for us or not an envelope: drop it from the queue
-        return;
+        return true;
     }
     if (envelope.from == identity_.userId || store_.GetContactState(envelope.from) == ContactState::Blocked) {
         // Someone blocked - in a group they share with us they are still heard.
         if (!IsGroupId(envelope.conversation) || envelope.from == identity_.userId) {
             acknowledge();
-            return;
+            return true;
         }
     }
     const std::vector<uint8_t> key = KeyOf(envelope.from);
@@ -1792,7 +1813,7 @@ void DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t re
             if (known) ProcessEnvelope(envelopeJson, relayId, overLink, groupRead);
             else acknowledge();
         });
-        return;
+        return true;
     }
     // A group not here yet, or a member who is not on our list of it: the
     // message was faster than the news of it. The group is read again, once;
@@ -1800,28 +1821,48 @@ void DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t re
     if (IsGroupId(envelope.conversation) && !IsMemberOf(envelope.conversation, envelope.from)) {
         if (groupRead) {
             acknowledge();
-            return;
+            return true;
         }
         RefreshGroup(envelope.conversation, [this, envelopeJson, relayId, overLink](bool answered) {
             // Out of reach: the relay keeps the message for the next time.
             if (answered) ProcessEnvelope(envelopeJson, relayId, overLink, true);
         });
-        return;
+        return true;
     }
     std::string bodyText, error;
-    if (!keyRing_.Open(identity_, key, envelope, bodyText, error)) {
+    if (envelope.version == 2) {
+        const Sessions::Opened opened = sessions_.Open(identity_, key, envelope, NowMs(), bodyText);
+        if (opened == Sessions::Opened::No && IsHeard(envelope.from)) {
+            NoteUnreadable(envelope, relayId);
+            return false;
+        }
+        if (opened != Sessions::Opened::Yes) {
+            acknowledge();
+            return true;
+        }
+    } else if (!keyRing_.Open(identity_, key, envelope, bodyText, error)) {
         acknowledge();
-        return;
+        return true;
     }
     UltraCanvas::JSONParseResult parsed;
     JSONValue body = UltraCanvas::JSON::Parse(bodyText, &parsed);
     if (parsed.success && body.IsObject()) HandleBody(envelope, body);
+    if (envelope.version == 2) sessions_.Done(envelope);
     acknowledge();
+    return true;
 }
 
 void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body) {
     const std::string type = body["type"].GetString();
     const bool inGroup = IsGroupId(envelope.conversation);
+    // Between the two ChatCubes; a group's members need not be contacts.
+    if (type == "resend") {
+        HandleResend(envelope, body);
+        return;
+    }
+    if (envelope.version == 1 && body["pk"].IsObject() &&
+        store_.GetContactState(envelope.from) != ContactState::Blocked)
+        sessions_.TakePrekeys(envelope.from, KeyOf(envelope.from), body["pk"]);
     // Someone the owner has not let in, or a group they were put into by one.
     if (IsRequest(envelope)) {
         HandleRequestBody(envelope, body);
@@ -1835,7 +1876,10 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
         const UltraIMDeliveryStatus status = body["status"].GetString() == "read"
                                                  ? UltraIMDeliveryStatus::Read
                                                  : UltraIMDeliveryStatus::Delivered;
-        for (const auto& id : body["ids"].GetElements()) MarkDelivered(envelope.from, id.GetString(), status);
+        for (const auto& id : body["ids"].GetElements()) {
+            store_.RemoveOutbox(id.GetString(), envelope.from);     // kept until now, should it be needed again
+            MarkDelivered(envelope.from, id.GetString(), status);
+        }
         return;
     }
     if (type == "chunk") {
@@ -1944,6 +1988,17 @@ std::string Sha256Of(const std::vector<uint8_t>& bytes) {
     std::vector<uint8_t> digest;
     if (!UltraCrypt_Hash(UltraCryptHashAlgorithm::SHA256, bytes.data(), bytes.size(), digest)) return std::string();
     return UltraCrypt_ToHex(digest);
+}
+
+// One part's body.
+std::string ChunkBody(const std::string& fileId, int seq, int parts, const std::vector<uint8_t>& bytes) {
+    JSONValue chunk = JSONValue::MakeObject();
+    chunk.Set("type", JSONValue("chunk"));
+    chunk.Set("file", JSONValue(fileId));
+    chunk.Set("seq", JSONValue(static_cast<int64_t>(seq)));
+    chunk.Set("parts", JSONValue(static_cast<int64_t>(parts)));
+    chunk.Set("data", JSONValue(Base64(bytes)));
+    return UltraCanvas::JSON::Serialize(chunk);
 }
 
 int ChunkCount(int64_t size) {
@@ -2301,6 +2356,23 @@ UltraIMResult DirectProvider::SendVoiceNote(const std::string& conversationId, c
     return SendMedia(conversationId, localPath, std::string(), UltraIMMessageType::Audio, options);
 }
 
+std::string DirectProvider::PartBody(const std::string& localPath, int64_t fileSize, const std::string& fileId,
+                                     int seq) {
+    const int parts = ChunkCount(fileSize);
+    std::error_code ec;
+    if (seq < 0 || seq >= parts ||
+        static_cast<int64_t>(std::filesystem::file_size(UltraCanvas::PathFromUtf8(localPath), ec)) != fileSize || ec)
+        return std::string();
+    const int64_t at = static_cast<int64_t>(seq) * static_cast<int64_t>(kChunkBytes);
+    std::vector<uint8_t> bytes(static_cast<size_t>(std::min<int64_t>(static_cast<int64_t>(kChunkBytes), fileSize - at)));
+    std::FILE* f = UltraCanvas::OpenFileUtf8(localPath, "rb");
+    if (!f) return std::string();
+    const bool ok = std::fseek(f, static_cast<long>(at), SEEK_SET) == 0 &&
+                    std::fread(bytes.data(), 1, bytes.size(), f) == bytes.size();
+    std::fclose(f);
+    return ok ? ChunkBody(fileId, seq, parts, bytes) : std::string();
+}
+
 UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const std::string& localPath,
                                         const std::string& caption, UltraIMMessageType type,
                                         const UltraIMSendOptions& options) {
@@ -2417,14 +2489,11 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     for (int seq = 0; seq < parts; ++seq) {
         const size_t at = static_cast<size_t>(seq) * kChunkBytes;
         const size_t n = std::min(kChunkBytes, bytes.size() - at);
-        JSONValue chunk = JSONValue::MakeObject();
-        chunk.Set("type", JSONValue("chunk"));
-        chunk.Set("file", JSONValue(fileId));
-        chunk.Set("seq", JSONValue(static_cast<int64_t>(seq)));
-        chunk.Set("parts", JSONValue(static_cast<int64_t>(parts)));
-        chunk.Set("data", JSONValue(Base64(std::vector<uint8_t>(bytes.begin() + static_cast<std::ptrdiff_t>(at),
-                                                                bytes.begin() + static_cast<std::ptrdiff_t>(at + n)))));
-        QueueBody(wire, recipients, "c-" + fileId + "-" + std::to_string(seq), UltraCanvas::JSON::Serialize(chunk), now);
+        QueueBody(wire, recipients, "c-" + fileId + "-" + std::to_string(seq),
+                  ChunkBody(fileId, seq, parts,
+                            std::vector<uint8_t>(bytes.begin() + static_cast<std::ptrdiff_t>(at),
+                                                 bytes.begin() + static_cast<std::ptrdiff_t>(at + n))),
+                  now);
     }
 
     UltraIMEvent updated;
@@ -3206,12 +3275,10 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
     if (!relay || copies.empty()) return;
     JSONValue list = JSONValue::MakeArray();
     std::vector<OutboxEntry> sealed;
+    std::vector<bool> kept;         // until its arrival is confirmed
     for (const auto& copy : copies) {
         Envelope envelope;
-        std::string error;
-        if (!keyRing_.Seal(identity_, KeyOf(copy.recipient), copy.recipient, copy.conversation, copy.clientId,
-                           copy.timestampMs, copy.body, envelope, error))
-            continue;
+        if (!SealCopy(copy, envelope)) continue;
         JSONValue m = JSONValue::MakeObject();
         m.Set("to", JSONValue(copy.recipient));
         m.Set("message_id", JSONValue(copy.clientId));
@@ -3219,6 +3286,7 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
         m.Set("envelope", JSONValue(envelope.ToJson()));
         list.Append(m);
         sealed.push_back(copy);
+        kept.push_back(envelope.version == 2 && IsKeptUntilArrived(copy));
     }
     if (sealed.empty()) return;
     {
@@ -3227,7 +3295,7 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
     }
     JSONValue body = JSONValue::MakeObject();
     body.Set("messages", list);
-    relay->Request("POST", "/v1/messages", &body, [this, sealed](const RelayResponse& r) {
+    relay->Request("POST", "/v1/messages", &body, [this, sealed, kept](const RelayResponse& r) {
         const bool retry = r.status == 0 || r.status >= 500 || r.status == 401 || r.status == 429;
         // The relay refuses a request as a whole - for one recipient it does
         // not know (someone met on the local network, an ID of another
@@ -3262,7 +3330,10 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
             return;
         }
         if (!r.Ok() && retry) return;      // stays in the outbox for the next pass
-        for (const auto& copy : sealed) store_.RemoveOutbox(copy.clientId, copy.recipient);
+        for (size_t i = 0; i < sealed.size(); ++i) {
+            if (r.Ok() && kept[i]) store_.SettleOutbox(sealed[i].clientId, sealed[i].recipient, NowMs());
+            else store_.RemoveOutbox(sealed[i].clientId, sealed[i].recipient);
+        }
         if (r.Ok()) sentOverRelay_ += static_cast<int>(sealed.size());
         for (const auto& copy : sealed) {
             if (r.Ok()) {
@@ -3296,7 +3367,17 @@ void DirectProvider::Pump() {
     links_.ExpireStale(now, timings_.linkTimeoutMs);
     calls_.ExpireStale(now);
     CompletePendingAdds(now);
+    TendSessions(now);
+    AskAgain(now);
 
+    // Whom a copy can be sealed for now, and whose prekeys the relay is to be
+    // asked for first; a group's copies wait for all of theirs.
+    std::map<std::string, Sealing> sealing;
+    std::set<std::string> ask, waitingGroups;
+    const auto sealingFor = [&](const std::string& to) {
+        const auto it = sealing.find(to);
+        return it != sealing.end() ? it->second : sealing[to] = SealingFor(to, now, ask);
+    };
     std::map<std::string, std::vector<OutboxEntry>> groupCopies;   // client id -> copies
     std::vector<OutboxEntry> relayCopies;                          // 1:1 copies for the relay, one request
     // Copies of a request the relay refused (PostToRelay): by recipient,
@@ -3315,16 +3396,17 @@ void DirectProvider::Pump() {
         if (attempt.relayInFlight) continue;
 
         if (IsGroupId(entry.conversation)) {
-            groupCopies[entry.clientId].push_back(entry);
+            const Sealing how = relay ? sealingFor(entry.recipient) : Sealing::Held;
+            if (how == Sealing::Now) groupCopies[entry.clientId].push_back(entry);
+            else if (how == Sealing::Asking) waitingGroups.insert(entry.clientId);
             continue;
         }
 
         if (links_.IsOpen(entry.recipient)) {
-            if (attempt.linkSentMs == 0 || now - attempt.linkSentMs > timings_.linkAckTimeoutMs) {
+            if ((attempt.linkSentMs == 0 || now - attempt.linkSentMs > timings_.linkAckTimeoutMs) &&
+                sealingFor(entry.recipient) == Sealing::Now) {
                 Envelope envelope;
-                std::string error;
-                if (keyRing_.Seal(identity_, KeyOf(entry.recipient), entry.recipient, entry.conversation,
-                                  entry.clientId, entry.timestampMs, entry.body, envelope, error)) {
+                if (SealCopy(entry, envelope)) {
                     UltraCanvas::JSONParseResult parsed;
                     JSONValue frame = JSONValue::MakeObject();
                     frame.Set("t", JSONValue("env"));
@@ -3342,7 +3424,8 @@ void DirectProvider::Pump() {
         const bool online = EffectivePresence(entry.recipient) == UltraIMPresence::Online && IsAccepted(entry.recipient);
         if (online) links_.Ensure(entry.recipient);
         // Without a relay a message waits in the outbox until the link is up.
-        if (relay && (!online || now - entry.timestampMs > timings_.relayFallbackMs)) {
+        if (relay && (!online || now - entry.timestampMs > timings_.relayFallbackMs) &&
+            sealingFor(entry.recipient) == Sealing::Now) {
             if (attempt.relaySplit == 0) relayCopies.push_back(entry);
             else if (attempt.relaySplit == 1) splitCopies[entry.recipient].push_back(entry);
             else splitCopies[AttemptKey(entry.clientId, entry.recipient)].push_back(entry);
@@ -3359,7 +3442,10 @@ void DirectProvider::Pump() {
         };
         post(relayCopies);
         for (const auto& part : splitCopies) post(part.second);
-        for (const auto& group : groupCopies) PostToRelay(group.second);
+        for (const auto& group : groupCopies) {
+            if (waitingGroups.count(group.first) == 0) PostToRelay(group.second);
+        }
+        AskForPrekeys(ask);
     }
 }
 

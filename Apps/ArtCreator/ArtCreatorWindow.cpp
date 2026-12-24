@@ -3,6 +3,10 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.27.0 - a recording follows the drawing and shows in the status bar; Undo of a colour
+//                  dragged in the picker or on the ramp gives back the looks from before the drag; all
+//                  a script did is undone in one, and a page step is on its list before the pages
+//                  change (the steps made on the page were lost while it was out)
 // Version: 1.26.0 - one undo list per drawing: adding, deleting (no longer asked first), moving and
 //                  renaming a page are undone and redone with the edits, in the order made, the
 //                  page concerned shown; a page is dragged to its place in the Pages card
@@ -98,6 +102,7 @@
 
 #include "ArtCreatorWindow.h"
 #include "ArtCreatorPictureEffects.h"
+#include "ArtCreatorScriptRecorder.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCheckbox.h"
@@ -361,6 +366,7 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     toolContext.choosePicture = [this](std::function<void(const ArtPicture&)> done) { ChoosePicture(std::move(done)); };
     toolContext.lockAspectRatio = lockAspectRatio;
     toolContext.iconPath = [this](const std::string& file) { return IconPath(file); };
+    toolContext.runCommand = [this](const std::string& id) { RunCommand(id); };
     toolContext.setLineWidth = [this](float width, bool merge) { SetLineWidth(width, merge); };
     toolContext.lengthUnit = [this](double& pointsPerUnit, std::string& symbol) { TransformUnit(pointsPerUnit, symbol); };
     toolContext.setRotationHandleStyle = [this](VectorRotationHandleStyle style) {
@@ -750,6 +756,7 @@ void ArtCreatorWindow::RemoveDrawingTab(int index) {
         UpdateTitle();
         return;
     }
+    EndRecordingOf(drawings[index].get());
     const bool wasActive = index == activeDrawing;
     if (wasActive) {
         CommitTextEdit();
@@ -1475,10 +1482,10 @@ void ArtCreatorWindow::BuildRightPanel() {
 
     // Flat icon buttons, as UltraPaint's and the Selector's Arrange / Align bars.
     ArtOptionWidgets::AddIconBar(*layersPanel, "ac-layer-buttons", {
-        { IconPath("layer-add.svg"), Tr("New layer"), [this]() { CmdLayerAdd(); } },
-        { IconPath("layer-delete.svg"), Tr("Delete layer"), [this]() { CmdLayerDelete(); } },
-        { IconPath("layer-up.svg"), Tr("Move up"), [this]() { CmdLayerMove(1); } },
-        { IconPath("layer-down.svg"), Tr("Move down"), [this]() { CmdLayerMove(-1); } },
+        { IconPath("layer-add.svg"), Tr("New layer"), [this]() { RunCommand("layer.new"); } },
+        { IconPath("layer-delete.svg"), Tr("Delete layer"), [this]() { RunCommand("layer.delete"); } },
+        { IconPath("layer-up.svg"), Tr("Move up"), [this]() { RunCommand("layer.up"); } },
+        { IconPath("layer-down.svg"), Tr("Move down"), [this]() { RunCommand("layer.down"); } },
     });
 
     layerRows = std::make_shared<UltraCanvasContainer>("ac-layer-rows", 0, 0, 0, 0);
@@ -1523,6 +1530,18 @@ void ArtCreatorWindow::BuildStatusBar() {
         statusBar->AddChild(l);
         return l;
     };
+    // Shown while a script is recorded, in front of everything else.
+    statusRecording = mk("ac-st-recording", 160, false);
+    statusRecording->SetTextColor(Color(190, 20, 20, 255));
+    statusRecording->SetVisible(false);
+    stopRecording = std::make_shared<UltraCanvasButton>("ac-st-stop", 0, 0, 140, kStatusHeight - 4, Tr("Stop Recording"));
+    ButtonStyle stopStyle = stopRecording->GetStyle();
+    stopStyle.fontSize = 11.0f;
+    stopRecording->SetStyle(stopStyle);
+    stopRecording->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    stopRecording->onClick = [this]() { RunCommand("script.stop-recording"); };
+    stopRecording->SetVisible(false);
+    statusBar->AddChild(stopRecording);
     statusPos = mk("ac-st-pos", 150, false);
     statusZoom = mk("ac-st-zoom", 70, false);
     statusPage = mk("ac-st-page", 110, false);   // "Page 3 of 12"
@@ -1605,6 +1624,7 @@ void ArtCreatorWindow::SetPages(std::vector<std::shared_ptr<VectorDocument>> doc
     DropTextEdit();
     if (activeDrawing < 0 || docs.empty()) return;
     DrawingTab& d = *drawings[activeDrawing];
+    EndRecordingOf(&d);
     for (auto& page : d.pageList) if (page && page->history) page->history->onChanged = nullptr;
     d.undoSteps.clear();
     d.redoSteps.clear();
@@ -1775,6 +1795,8 @@ void ArtCreatorWindow::OnDocumentChanged() {
     if (!history || history->LastChange() != VectorHistory::Change::Cancel) modified = true;
     if (selection && document) selection->Rebind(*document);
     if (activeLayerIndex >= static_cast<int>(document->Layers.size())) activeLayerIndex = std::max(0, static_cast<int>(document->Layers.size()) - 1);
+    beforePreview.clear();
+    if (recorder) recorder->DocumentChanged();
     if (!scriptRunning) RefreshDrawing();
 }
 
@@ -2764,12 +2786,21 @@ void ArtCreatorWindow::CmdMirror(bool horizontal) {
     Reselect(ids);
 }
 
-void ArtCreatorWindow::CmdAlign(AlignMode mode, bool toPage) {
-    if (selection->Empty() || (!toPage && selection->Count() < 2) || !document) return;
+void ArtCreatorWindow::CmdAlign(AlignMode mode) {
+    if (selection->Count() < 2 || !document) return;
     auto ids = selection->Ids();
-    std::optional<Rect2Dd> ref;
-    if (toPage) ref = Rect2Dd(0, 0, document->Size.width, document->Size.height);
-    history->Record(Tr("Align"), [&]() { AlignElements(selection->Elements(), mode, ref); });
+    history->Record(Tr("Align"), [&]() { AlignElements(selection->Elements(), mode); });
+    Reselect(ids);
+}
+
+void ArtCreatorWindow::CmdCentreOnPage() {
+    if (selection->Empty() || !document) return;
+    auto ids = selection->Ids();
+    const Rect2Dd page(0, 0, document->Size.width, document->Size.height);
+    history->Record(Tr("Centre on Page"), [&]() {
+        AlignElements(selection->Elements(), AlignMode::HorizontalCenter, page);
+        AlignElements(selection->Elements(), AlignMode::VerticalCenter, page);
+    });
     Reselect(ids);
 }
 
@@ -3221,6 +3252,28 @@ void ArtCreatorWindow::SyncColourPanelFromSelection() {
     syncingColours = false;
 }
 
+void ArtCreatorWindow::KeepLooksBeforePreview() {
+    for (const auto& e : selection->Elements()) {
+        if (!e || beforePreview.count(e->Id)) continue;
+        LooksBefore& looks = beforePreview[e->Id];
+        looks.style = e->Style;
+        if (const auto* t = dynamic_cast<VectorText*>(e.get()))
+            for (const auto& span : t->Spans) looks.words.push_back(span.Style.FillColor);
+    }
+}
+
+void ArtCreatorWindow::RestoreLooksBeforePreview() {
+    const auto kept = std::move(beforePreview);
+    beforePreview.clear();
+    for (const auto& [id, looks] : kept) {
+        const auto e = document->FindElementById(id);
+        if (!e) continue;
+        e->Style = looks.style;
+        if (auto* t = dynamic_cast<VectorText*>(e.get()))
+            for (size_t i = 0; i < t->Spans.size() && i < looks.words.size(); ++i) t->Spans[i].Style.FillColor = looks.words[i];
+    }
+}
+
 void ArtCreatorWindow::ApplyFillColour(const Color& c, bool commit) {
     if (syncingColours) return;
     // While a text is typed, the colour is the text's: it goes into the
@@ -3268,8 +3321,8 @@ void ArtCreatorWindow::ApplyFillColour(const Color& c, bool commit) {
                     for (auto& span : t->Spans) span.Style.FillColor.reset();
         }
     };
-    if (commit) { history->Record(Tr("Fill Colour"), apply, true); Reselect(ids); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Fill Colour"), apply, true); Reselect(ids); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
     if (commit) { syncingColours = true; SyncColourPanelFromSelection(); syncingColours = false; }
 }
 
@@ -3283,8 +3336,8 @@ void ArtCreatorWindow::ApplyLineColour(const Color& c, bool commit) {
             e->Style.Stroke->Fill = c;
         }
     };
-    if (commit) { history->Record(Tr("Line Colour"), apply, true); Reselect(ids); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Line Colour"), apply, true); Reselect(ids); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
 }
 
 void ArtCreatorWindow::ApplyRamp(bool commit) {
@@ -3307,8 +3360,8 @@ void ArtCreatorWindow::ApplyRamp(bool commit) {
         lg.Stops = ramp->GetStops();
         el->Style.Fill = GradientData{lg};
     };
-    if (commit) { history->Record(Tr("Gradient"), apply, true); Reselect({id}); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Gradient"), apply, true); Reselect({id}); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
 }
 
 // ===========================================================================
@@ -4527,6 +4580,7 @@ void ArtCreatorWindow::ShowPage(int index) {
     for (int i = 0; i < static_cast<int>(thumbnails.size()); ++i)
         if (thumbnails[i]) thumbnails[i]->SetActive(i == index);
     ScrollPageIntoView(index);
+    if (recorder) recorder->PageShown();
     RebuildLayerPanel();
     OnSelectionChanged();
     RefreshIconPreview();
@@ -4580,8 +4634,8 @@ void ArtCreatorWindow::BuildPageManager() {
         row->AddChild(b);
         ++inRow;
     };
-    button("ac-page-new", Tr("New page"), Tr("A new empty page after this one, the same size"), [this]() { CmdPageNew(); });
-    button("ac-page-duplicate", Tr("Duplicate"), Tr("A copy of this page after it"), [this]() { CmdPageDuplicate(); });
+    button("ac-page-new", Tr("New page"), Tr("A new empty page after this one, the same size"), [this]() { RunCommand("page.new"); });
+    button("ac-page-duplicate", Tr("Duplicate"), Tr("A copy of this page after it"), [this]() { RunCommand("page.duplicate"); });
     button("ac-page-delete", Tr("Delete"), Tr("Delete this page"), [this]() { CmdPageDelete(); });
     button("ac-page-help", Tr("Help..."), Tr("About pages"), [this]() { CmdPagesHelp(); });
 
@@ -4664,6 +4718,10 @@ void ArtCreatorWindow::RefreshActiveThumbnail() {
 
 // ----- the drawing's undo list -----
 
+ArtCreatorScriptRecorder* ArtCreatorWindow::ActiveRecorder() const {
+    return recorder && activeDrawing >= 0 && recorder->Records(drawings[activeDrawing].get()) ? recorder.get() : nullptr;
+}
+
 int ArtCreatorWindow::IndexOfPage(const ArtDrawingPage* page) const {
     if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size()) || !page) return -1;
     const auto& pages = drawings[activeDrawing]->pageList;
@@ -4690,6 +4748,7 @@ void ArtCreatorWindow::NoteEdit(ArtDrawingPage* page, bool joined) {
     ArtPageStep step;
     step.kind = ArtPageStep::Kind::Edit;
     step.page = page;
+    step.id = ++lastStepId;
     d.undoSteps.push_back(std::move(step));
 }
 
@@ -4700,6 +4759,7 @@ ArtPageStep* ArtCreatorWindow::NextUndoStep() {
         ArtPageStep& s = steps.back();
         if (s.kind != ArtPageStep::Kind::Edit) return &s;
         if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->CanUndo()) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->IsGrouping()) return nullptr;   // not now: a script is at it
         steps.pop_back();   // the page's history let it go
     }
     return nullptr;
@@ -4712,12 +4772,14 @@ ArtPageStep* ArtCreatorWindow::NextRedoStep() {
         ArtPageStep& s = steps.back();
         if (s.kind != ArtPageStep::Kind::Edit) return &s;
         if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->CanRedo()) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->IsGrouping()) return nullptr;
         steps.pop_back();
     }
     return nullptr;
 }
 
 std::string ArtCreatorWindow::StepLabel(const ArtPageStep& step, bool undo) const {
+    if (step.script != 0) return Tr("Run Script");
     if (step.kind != ArtPageStep::Kind::Edit) return step.label;
     if (!step.page || !step.page->history) return std::string();
     return undo ? step.page->history->UndoLabel() : step.page->history->RedoLabel();
@@ -4728,16 +4790,26 @@ void ArtCreatorWindow::UndoStep() {
     ArtPageStep* next = NextUndoStep();
     if (!next) return;
     DrawingTab& d = *drawings[activeDrawing];
-    ArtPageStep step = std::move(d.undoSteps.back());
-    d.undoSteps.pop_back();
-    if (step.kind == ArtPageStep::Kind::Edit) {
-        // On the page it was made on, shown first.
-        ShowPage(IndexOfPage(step.page));
-        step.page->history->Undo();
-    } else {
-        ApplyPageStep(step, false);
-    }
-    d.redoSteps.push_back(std::move(step));
+    const int script = next->script;
+    std::string label = StepLabel(*next, true);
+    do {        // all that one script did
+        ArtPageStep step = std::move(d.undoSteps.back());
+        d.undoSteps.pop_back();
+        if (step.kind == ArtPageStep::Kind::Edit) {
+            // On the page it was made on, shown first.
+            ShowPage(IndexOfPage(step.page));
+            step.page->history->Undo();
+            d.redoSteps.push_back(std::move(step));
+        } else {
+            // On the list first: the menus ask for the next step while the
+            // pages change, and must find this one before those of its page.
+            d.redoSteps.push_back(std::move(step));
+            ApplyPageStep(d.redoSteps.back(), false);
+        }
+        if (auto* r = ActiveRecorder()) r->StepUndone(d.redoSteps.back(), label);
+        label.clear();
+        next = NextUndoStep();
+    } while (script != 0 && next && next->script == script);
     RefreshCommandStates();
 }
 
@@ -4746,24 +4818,33 @@ void ArtCreatorWindow::RedoStep() {
     ArtPageStep* next = NextRedoStep();
     if (!next) return;
     DrawingTab& d = *drawings[activeDrawing];
-    ArtPageStep step = std::move(d.redoSteps.back());
-    d.redoSteps.pop_back();
-    if (step.kind == ArtPageStep::Kind::Edit) {
-        ShowPage(IndexOfPage(step.page));
-        step.page->history->Redo();
-    } else {
-        ApplyPageStep(step, true);
-    }
-    d.undoSteps.push_back(std::move(step));
+    const int script = next->script;
+    do {
+        ArtPageStep step = std::move(d.redoSteps.back());
+        d.redoSteps.pop_back();
+        if (step.kind == ArtPageStep::Kind::Edit) {
+            ShowPage(IndexOfPage(step.page));
+            step.page->history->Redo();
+            d.undoSteps.push_back(std::move(step));
+        } else {
+            d.undoSteps.push_back(std::move(step));
+            ApplyPageStep(d.undoSteps.back(), true);
+        }
+        if (auto* r = ActiveRecorder()) r->StepRedone(d.undoSteps.back());
+        next = NextRedoStep();
+    } while (script != 0 && next && next->script == script);
     RefreshCommandStates();
 }
 
 void ArtCreatorWindow::DoPageStep(ArtPageStep step) {
+    CommitTextEdit();       // a step of its own, before this one
     if (activeDrawing < 0 || (history && history->IsEditing())) return;
-    ApplyPageStep(step, true);
     DrawingTab& d = *drawings[activeDrawing];
     d.redoSteps.clear();
+    step.id = ++lastStepId;
     d.undoSteps.push_back(std::move(step));
+    ApplyPageStep(d.undoSteps.back(), true);
+    if (auto* r = ActiveRecorder()) r->PageStepDone(d.undoSteps.back());
     RefreshCommandStates();
 }
 

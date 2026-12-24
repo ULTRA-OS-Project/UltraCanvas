@@ -10,7 +10,7 @@
 - **One account on several ChatCubes:** when one of them answers or declines a
   call, the others stop ringing ("answered on another device") instead of
   ringing on and then showing a missed call.
-- **ChatCube relay 1.8.1:** `/healthz` says whether calls get a STUN and a
+- **ChatCube relay 1.9.1:** `/healthz` says whether calls get a STUN and a
   TURN server (`"calls":{"stun":true,"turn":true}`), and the relay warns at
   start when it has no TURN server - without one, calls between two
   different networks ring, are answered and never connect.

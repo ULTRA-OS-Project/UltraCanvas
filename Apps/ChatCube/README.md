@@ -675,6 +675,14 @@ you from what: without a password, someone who can read all of the folder
 can also open the vault - set one (*Edit profile*) on a computer others can
 get at.
 
+Every message between two ChatCubes has a key of its own, thrown away once the
+message was read - made with X25519 and ML-KEM-768, which a quantum computer is
+not known to break. So whoever recorded your encrypted messages and gets hold of
+your key or your computer later does not open them; what they do find there is
+the history you keep (above). With somebody whose ChatCube is older the messages
+are encrypted as before, and the protection starts by itself once both have it.
+How it works and where it ends: `Docs/Research/ChatCubeDirectPlan.md`, section 4.
+
 `ChatCube --minimized` starts with the window minimized, so messages
 arrive in the background - what *Settings > General > Startup* puts in the
 computer's startup list, and what UltraDesktop's *Start with the desktop*

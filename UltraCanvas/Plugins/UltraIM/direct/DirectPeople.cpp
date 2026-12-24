@@ -9,8 +9,9 @@
 // is told, so that it stops the same things sooner (relay 1.8), but its word
 // lets nobody in - except the first time, on a device that knows nobody yet.
 //
+// Version: 0.1.1 - blocked: the copies the relay took go too
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -397,9 +398,7 @@ void DirectProvider::BlockContact(const std::string& contactId, UltraIMResultCal
         for (const auto& c : store_.ListContacts(ContactState::Accepted)) wanted.insert(c.userId);
         lan_.SetWanted(wanted);
         // What still waits to go to them alone is not sent any more.
-        for (const OutboxEntry& entry : store_.Outbox(contactId)) {
-            if (!IsGroupId(entry.conversation)) store_.RemoveOutbox(entry.clientId, contactId);
-        }
+        store_.DropDirectOutbox(contactId);
         if (store_.RemoveConversation(contactId)) EmitRemoved(contactId);
         // Told to the relay now, or at the next sign-in (RefreshContacts).
         std::shared_ptr<RelayClient> relay = Relay();
