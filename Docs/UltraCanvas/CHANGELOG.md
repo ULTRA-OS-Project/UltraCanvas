@@ -1,3 +1,28 @@
+#### 2026-12-24 *0.9.745*
+- **`UltraCanvasTextArea` shows its error and warning markers.**
+  `AddErrorMarker` and `AddWarningMarker` kept a line and a message, and
+  nothing ever drew them. The line's text now has a wavy line under it, its
+  number a bar beside it, and the message is a tooltip on both;
+  `GetMarkerMessageAt(x, y)` returns it, and
+  `TextAreaStyle::errorMarkerColor` / `warningMarkerColor` are the colours.
+- **UltraScript, the scripting language, runs inside an application**
+  (`UltraCanvas/include/UltraScript/`, `Docs/Modules/UltraScript/README.md`):
+  the specification's Modern syntax, its executor with limits on time, depth,
+  text and output, a standard library, and the classes an application
+  describes its objects with, which are also the reference and the
+  dictionary. A script can do what the application offers and nothing else.
+  ArtCreator is the first application with it. The recorder, the other two
+  syntaxes and scripts across applications are still to come.
+- **`VectorHistory` makes one undo step of many edits**: `BeginGroup(label)`,
+  `EndGroup()`, `CancelGroup()` to take them all back, and
+  `MarkGroupEdited()` for changes made without `BeginEdit`.
+- **A new or copied vector shape no longer gets the Id of one already in the
+  drawing.** `VectorEdit::GenerateId` counts from 1 in every run of a
+  program, so a drawing saved and opened again held the next Ids already, and
+  selection and undo could go to the wrong shape. `EnsureIds` now moves the
+  count past the Ids of the document it is given, and `ReserveId` does so for
+  a single one.
+
 #### 2026-12-24 *0.9.744*
 - **`UltraCanvasHardwareInfo` says what the memory is used for.**
   `MemoryInfo::usage` divides the installed memory into applications, the
