@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.37.0 - a widget kind "indexes" (stock indexes) and how it shows them (display)
 // Version: 0.36.0 - the info bar has no upload and download icons; trafficMinutes, trafficIconColors gone
 // Version: 0.35.0 - appsShown; the "bars" layout is called "Taskbar and toolbar"
 // Version: 0.34.0 - appOrder and its two places; the bars of each screen (screens, toolbarEdge,
@@ -265,6 +266,7 @@ std::string DesktopSettings::ToJson() const {
             for (const std::string& symbol : w.symbols) symbols.Append(JSONValue(symbol));
             card.Set("symbols", std::move(symbols));
         }
+        if (w.kind == "indexes") card.Set("display", w.display);
         if (w.IsPlaced()) {
             card.Set("x", static_cast<double>(w.x));
             card.Set("y", static_cast<double>(w.y));
@@ -481,6 +483,8 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                     const std::string text = symbol.GetString();
                     if (!text.empty()) w.symbols.push_back(text);
                 }
+                const std::string display = card.Get("display").GetString();
+                if (WidgetSettings::IsWidgetDisplay(display)) w.display = display;
                 // A place or size out of reason (a hand-edited file) is dropped.
                 const float x = static_cast<float>(card.Get("x").GetNumber(-1));
                 const float y = static_cast<float>(card.Get("y").GetNumber(-1));
@@ -912,7 +916,11 @@ std::string DesktopSettings::NewStickerId() const {
 
 bool WidgetSettings::IsWidgetKind(const std::string& kind) {
     return kind == "weather" || kind == "news" || kind == "stocks" || kind == "clock" || kind == "system" ||
-           kind == "memory" || kind == "air" || kind == "ultranews";
+           kind == "memory" || kind == "air" || kind == "ultranews" || kind == "indexes";
+}
+
+bool WidgetSettings::IsWidgetDisplay(const std::string& display) {
+    return display == "values" || display == "graphs";
 }
 
 bool WidgetSettings::IsStocksSource(const std::string& source) {

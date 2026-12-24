@@ -710,7 +710,11 @@ UOS-Settings is followed within a second.
   written by the team on the store portal's operator pages or in ULTRA OS
   News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
   news feed (RSS or Atom; the headlines open in the browser), stocks (price
-  and the day's change from Yahoo Finance's chart API, delayed), a clock, a
+  and the day's change from Yahoo Finance's chart API, delayed), stock
+  indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
+  *Values*, or with the last month's closes under each as *Graphs*, on the
+  chart engine's line chart; **Indexes** ticks them on a menu by region or
+  takes any symbol; side by side on a card wide enough), a clock, a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -738,7 +742,9 @@ UOS-Settings is followed within a second.
   same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
   Finance's chart API (no key, undocumented, so it may change or refuse) or
   Finnhub's quote API (documented, with a free key kept in a vault), each
-  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); the card's
+  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); a stock
+  index is asked of Yahoo Finance first whatever the setting says, as
+  Finnhub's free quotes have neither indexes nor past closes; the card's
   foot names the source. *Widget settings...* under **Add widget** opens
   UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
@@ -912,7 +918,8 @@ earlier versions kept under `~/.config` is moved on the first start):
                "stocksSource": "yahoo", "stocksKeyStamp": 0,
                "board": [ { "id": "w1", "kind": "clock" }, { "id": "w2", "kind": "weather" },
                           { "id": "w3", "kind": "news", "feed": "https://feeds.bbci.co.uk/news/world/rss.xml" },
-                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] } ] },
+                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
+                          { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -950,7 +957,8 @@ search gave it and its coordinates; none until one is chosen), `units`
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
-Yahoo Finance writes them), `clock`, `system` (the system monitor), `memory`
+Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
+`display` `values`, the default, or `graphs`), `clock`, `system` (the system monitor), `memory`
 (what the memory is used for) and `air` (air quality at the weather's
 place). A card dragged to a place of its own has `x` and `y` (pixels from
 the board's top left; without them it follows the others in rows), and one

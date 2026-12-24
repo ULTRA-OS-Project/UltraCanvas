@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 // The weather's shared pieces. See the header.
+// Version: 0.4.0 - a stock index's month (BuildIndexGraph)
 // Version: 0.3.0 - UsageGraph draws several loads, a line each
 // Version: 0.2.0 - UsageGraph
 // Version: 0.1.0
@@ -8,6 +9,7 @@
 #include "UltraDesktopWidgetViews.h"
 #include "UltraDesktopPanelTheme.h"
 
+#include "Plugins/Charts/Engine/Charts/UltraCanvasEngineLineChart.h"
 #include "UltraCanvasConfig.h"   // GetResourcesDir
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasImageElement.h"
@@ -19,8 +21,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
 #include <cstdlib>
+#include <ctime>
+#include <utility>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -71,6 +74,75 @@ std::shared_ptr<UltraCanvasImageElement> Picture(const std::string& id, const st
     picture->layoutItem.SetFlexShrink(0.0f);
     return picture;
 }
+
+// A month of closes on the framework's line chart, at a card's size: small
+// labels, three days named under the line instead of all of them, and a day
+// that is pointed at anywhere over the plot, not only on the line.
+class IndexGraph : public UltraCanvasEngineLineChart {
+public:
+    IndexGraph(const std::string& id, float width, float height)
+        : UltraCanvasEngineLineChart(id, 0, 0, static_cast<int>(width), static_cast<int>(height)) {
+        axisFontSize = 8.0f;
+        targetTickCount = 4;
+        tickLength = 3.0;
+        tickLabelGap = 3.0;
+        layoutItem.SetFlexShrink(0.0f);
+    }
+
+    // After the theme, which brings its own.
+    void SetAxisInk(const Color& labels, const Color& rules) {
+        axisLabelColor = labels;
+        axisLineColor = rules;
+        axisTickColor = rules;
+    }
+
+    void DescribeAxes(ChartAxisSet& axes) override {
+        UltraCanvasEngineLineChart::DescribeAxes(axes);
+        if (axes.Count() < 2 || GetSeries().empty()) return;
+        const std::vector<double>& closes = GetSeries().front().values;
+        const auto [lowest, highest] = std::minmax_element(closes.begin(), closes.end());
+        if (lowest == closes.end()) return;
+        // The labels in the person's number format. A whole level needs no
+        // decimals beside the line unless the levels lie close together.
+        const bool close = *highest - *lowest < 10;
+        axes.At(0).formatter = [close](double value) {
+            const bool whole = std::fabs(value - std::round(value)) < 1e-6;
+            return UltraLocalisation::FormatNumber(value, whole && !close ? 0 : 2);
+        };
+        const size_t last = closes.size() - 1;
+        std::vector<double> days = {0.0};
+        if (last >= 8) days.push_back(static_cast<double>(last / 2));
+        if (last > 0) days.push_back(static_cast<double>(last));
+        axes.At(1).tickValues = std::move(days);
+    }
+
+    void RenderChartContent(IRenderContext* ctx, const ChartEngineFrame& frame) override {
+        UltraCanvasEngineLineChart::RenderChartContent(ctx, frame);
+        if (!frame.axes || !frame.projection || frame.axes->Count() < 2 || GetSeries().empty()) return;
+        // Each day's column answers with what its point on the line says.
+        const std::vector<double>& closes = GetSeries().front().values;
+        if (closes.size() < 2) return;
+        struct Column {
+            int64_t id;
+            double x;
+            std::string tooltip;
+        };
+        std::vector<Column> columns;
+        for (size_t i = 0; i < closes.size(); ++i) {
+            const Point2Dd at = frame.projection->ToScreen(ChartNormalizedPoint(
+                    frame.axes->At(1).Normalize(static_cast<double>(i)), frame.axes->At(0).Normalize(closes[i])));
+            Column column;
+            column.id = HitRegionAt(at, &column.tooltip);
+            column.x = at.x;
+            if (column.id >= 0) columns.push_back(std::move(column));
+        }
+        const double half = frame.plotArea.width / static_cast<double>(closes.size() - 1) / 2.0;
+        for (const Column& column : columns) {
+            AddHitRegion(Rect2Dd(column.x - half, frame.plotArea.y, half * 2.0, frame.plotArea.height), column.id,
+                         column.tooltip);
+        }
+    }
+};
 
 } // namespace
 
@@ -249,6 +321,53 @@ std::string FormatPriceChange(double change, double percent) {
     const std::string percentSign = percent > 0 ? "+" : "";
     return sign + UltraLocalisation::FormatNumber(change, 2) + " (" + percentSign +
            UltraLocalisation::FormatPercent(percent / 100.0, 2) + ")";
+}
+
+std::string FormatPercentChange(double percent) {
+    return (percent > 0 ? "+" : "") + UltraLocalisation::FormatPercent(percent / 100.0, 2);
+}
+
+std::string FormatIndexLevel(double value) { return UltraLocalisation::FormatNumber(value, 2); }
+
+std::string FormatDay(const std::string& isoDate) {
+    if (WeekdayOf(isoDate) < 0) return isoDate;
+    std::tm day{};
+    day.tm_year = std::atoi(isoDate.substr(0, 4).c_str()) - 1900;
+    day.tm_mon = std::atoi(isoDate.substr(5, 2).c_str()) - 1;
+    day.tm_mday = std::atoi(isoDate.substr(8, 2).c_str());
+    day.tm_wday = WeekdayOf(isoDate);
+    return UltraLocalisation::FormatDate(day, UltraLocalisation::DateStyle::Short);
+}
+
+std::shared_ptr<UltraCanvasUIElement> BuildIndexGraph(const std::string& id, const StockQuote& quote,
+                                                      const std::string& name, float width, float height,
+                                                      const Color& ground) {
+    const PanelPalette& colors = PanelColors();
+    auto graph = std::make_shared<IndexGraph>(id, width, height);
+    graph->SetTheme(colors.light ? "Light" : "Dark");
+    graph->SetBackgroundColor(ground);
+    graph->SetPlotAreaColor(ground);
+    graph->SetGridColor(colors.edge);
+    graph->SetAxisInk(colors.muted, colors.edge);
+    graph->SetShowMarkers(false);
+    graph->SetMarkerRadius(3.0f);
+    graph->SetLineWidth(2.0f);
+    graph->SetShowValueLabels(false);
+    graph->SetCategoryPadding(0.0);
+    graph->SetAnimateOnDataChange(false);
+    graph->SetEnableTooltips(true);
+    std::vector<std::string> days;
+    for (size_t i = 0; i < quote.closes.size(); ++i) {
+        days.push_back(i < quote.closeDays.size() ? FormatDay(quote.closeDays[i]) : std::to_string(i + 1));
+    }
+    EngineLineSeries line;
+    line.name = name;
+    line.values = quote.closes;
+    // One colour for every index: the day's change beside the name says up or down.
+    line.color = colors.light ? Color(37, 125, 224) : Color(51, 140, 237);
+    graph->SetCategories(days);
+    graph->SetSeries({line});
+    return graph;
 }
 
 } // namespace UltraDesktop

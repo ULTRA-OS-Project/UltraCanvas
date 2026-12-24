@@ -1,9 +1,9 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.h
 // The widgets' data, kept once for the whole desktop: the weather the bar's
 // item, the weather panel and the widget board's weather cards all show, the
-// headlines of each news feed on the board, ULTRA OS News, the price of each share, the
-// air quality at the weather's place and the readings of the system monitor
-// and the memory card.
+// headlines of each news feed on the board, ULTRA OS News, the price of each
+// share and stock index, the air quality at the weather's place and the
+// readings of the system monitor and the memory card.
 //
 // What is wanted follows the settings (the place, the units, the board's
 // cards); `Tick`, called by the desktop's UI timer, fetches whatever is
@@ -14,6 +14,7 @@
 // few seconds while a system or a memory card is on the board - and keeps a
 // short history of the processor's load and of what the memory is used for,
 // for the cards' graphs.
+// Version: 0.6.0 - stock indexes: quotes asked for with their past closes, from Yahoo Finance first
 // Version: 0.5.0 - what the memory is used for, over the last readings (MemoryHistory)
 // Version: 0.4.0 - ULTRA OS News (UltraNews), read from the store's server
 // Version: 0.3.0 - air quality (AirQuality) and the system monitor (System, CpuHistory)
@@ -61,7 +62,7 @@ public:
     bool NewsLoading(const std::string& url) const;
     // ULTRA OS News from `url` ("" : kUltraNewsUrl); nullptr before the first answer.
     const NewsFeed* UltraNews(const std::string& url) const;
-    // A share's price; nullptr before the first answer.
+    // A share's price or an index's level; nullptr before the first answer.
     const StockQuote* Quote(const std::string& symbol) const;
     bool QuoteLoading(const std::string& symbol) const;
     // The air quality at the settings' place; nullptr before the first answer.
@@ -86,6 +87,7 @@ private:
         bool have = false;          // an answer came, ok or not
         bool inFlight = false;
         int generation = 0;         // quotes: the source and key it was asked with
+        bool history = false;       // quotes: asked of the source that has past closes first
         std::chrono::steady_clock::time_point fetched{};   // when the answer came
     };
     // The Finnhub key, read from its vault on a worker thread - slow, so once

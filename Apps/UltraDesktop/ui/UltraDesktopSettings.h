@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.35.0 - widget kind "indexes": stock indexes as values or as graphs (DesktopWidget::display)
 // Version: 0.34.0 - trafficMinutes, trafficIconColors removed with the upload and download icons
 // Version: 0.33.0 - appsShown: every running application on every taskbar, or on each its own screen's
 // Version: 0.32.0 - appOrder, appOrderVertical, appOrderHorizontal: the running applications ordered
@@ -123,16 +124,17 @@ struct Sticker {
 };
 
 // One card on the widget board. `kind` is "weather", "news", "stocks",
-// "clock", "system" (the system monitor), "memory" (what the memory is used
-// for), "air" (air quality at the weather's place) or "ultranews" (ULTRA OS News, the project's own posts
-// from the store's server); a news card reads `feed`, a stocks card shows
+// "indexes" (stock indexes), "clock", "system" (the system monitor), "memory"
+// (what the memory is used for), "air" (air quality at the weather's place)
+// or "ultranews" (ULTRA OS News, the project's own posts from the store's
+// server); a news card reads `feed`, a stocks and an indexes card show
 // `symbols`, an ULTRA OS News card reads `feed` when it names one and
 // kUltraNewsUrl when it does not.
 struct DesktopWidget {
     std::string id;                    // stable across sessions; the card's element id derives from it
     std::string kind;
     std::string feed;                  // news: the RSS or Atom address; ultranews: another server's, or ""
-    std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"
+    std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"; indexes: "^GSPC", "^GDAXI"
     // Where the card was dragged to on the board, from the board's top-left;
     // negative = not placed by hand: the card follows the others in rows.
     float x = -1;
@@ -141,6 +143,9 @@ struct DesktopWidget {
     // width, and as tall as what it shows.
     float width = 0;
     float height = 0;
+    // indexes: "values" (the level and the day's change) or "graphs" (the
+    // last month as a line under each).
+    std::string display = "values";
 
     bool IsPlaced() const { return x >= 0 && y >= 0; }
 };
@@ -170,6 +175,7 @@ struct WidgetSettings {
 
     static bool IsWidgetKind(const std::string& kind);
     static bool IsStocksSource(const std::string& source);
+    static bool IsWidgetDisplay(const std::string& display);
     static std::vector<DesktopWidget> DefaultBoard();
     bool HasPlace() const { return !placeName.empty(); }
     DesktopWidget* FindWidget(const std::string& id);

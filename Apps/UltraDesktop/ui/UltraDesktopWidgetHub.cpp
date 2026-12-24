@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.6.0 - stock indexes
 // Version: 0.5.0 - the memory card: read with the system monitor
 // Version: 0.4.0 - ULTRA OS News
 // Version: 0.3.0 - air quality; the system monitor every few seconds
@@ -130,14 +131,16 @@ void UltraDesktopWidgetHub::Tick() {
     bool systemShown = false;
     std::set<std::string> feeds;
     std::set<std::string> ultraFeeds;
-    std::set<std::string> symbols;
+    std::map<std::string, bool> symbols;   // true: wanted with its past closes (a stock index)
     for (const DesktopWidget& card : w.board) {
         if (card.kind == "weather") weatherShown = true;
         else if (card.kind == "air") airShown = true;
         else if (card.kind == "system" || card.kind == "memory") systemShown = true;
         else if (card.kind == "news" && !card.feed.empty()) feeds.insert(card.feed);
         else if (card.kind == "ultranews") ultraFeeds.insert(card.feed);
-        else if (card.kind == "stocks") symbols.insert(card.symbols.begin(), card.symbols.end());
+        else if (card.kind == "stocks" || card.kind == "indexes") {
+            for (const std::string& symbol : card.symbols) symbols[symbol] |= card.kind == "indexes";
+        }
     }
 
     const std::string key = WeatherKey();
@@ -213,25 +216,29 @@ void UltraDesktopWidgetHub::Tick() {
         quoteKeyStamp_ = w.stocksKeyStamp;
         ++quoteGeneration_;
     }
-    for (const std::string& symbol : symbols) {
+    for (const auto& [symbol, withHistory] : symbols) {
+        // An index is asked of Yahoo Finance first whatever the settings
+        // prefer: Finnhub's free quotes have no indexes and no past closes.
+        const bool history = withHistory || quoteSource_ == "yahoo";
         Slot<StockQuote>& slot = quotes_[symbol];
-        const bool stale = slot.have && slot.generation != quoteGeneration_;
+        const bool stale = slot.have && (slot.generation != quoteGeneration_ || (history && !slot.history));
         if (!stale && !Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) continue;
         if (slot.inFlight) continue;
         slot.inFlight = true;
-        const std::string source = quoteSource_;
+        const std::string source = history ? std::string("yahoo") : quoteSource_;
         const int stamp = quoteKeyStamp_;
         const int generation = quoteGeneration_;
         std::shared_ptr<StocksKey> keys = stocksKey_;
-        work_.Run<StockQuote>([symbol, source, stamp, keys]() {
+        work_.Run<StockQuote>([symbol = symbol, source, stamp, keys]() {
             StockSourceOptions options;
             options.preferred = source;
             options.finnhubKey = keys->Get(stamp);
             return FetchStockQuote(symbol, options);
-        }, [this, symbol, generation](StockQuote quote) {
+        }, [this, symbol = symbol, generation, history](StockQuote quote) {
             Slot<StockQuote>& done = quotes_[symbol];
             done.inFlight = false;
             done.generation = generation;
+            done.history = history;
             if (quote.ok || !done.data.ok) done.data = std::move(quote);
             else done.data.error = quote.error;
             done.have = true;

@@ -524,6 +524,23 @@ button, **Close** or Escape close it. The cards:
   paste it on the **Widgets** page of the settings and choose **Finnhub**
   (it covers US shares; Yahoo still stands in for the others). The card's
   foot says which source its prices came from.
+- **Stock indexes** - how the markets are doing: S&P 500, Nasdaq Composite,
+  DAX, FTSE 100 and Nikkei 225 at first. Two buttons at the top of the card
+  choose how they are shown:
+  - **Values** - each index's level, the day it is of, and the day's change,
+    green when it rose and red when it fell;
+  - **Graphs** - the same, with the last month as a line under each and how
+    much the index changed over that month. Point anywhere on a graph to read
+    a day's close. The scale starts near the month's lowest close, not at
+    zero, so that a change of a few percent can be seen.
+
+  **Indexes** opens a list by region - Americas, Europe, Asia and Pacific:
+  tick the ones to show, untick the ones to leave out. **Other symbols...**
+  in it takes any other index as Yahoo Finance writes it (`^HSCE, ^OSEAX`),
+  and is also where you put them in another order. Make the card wider to see
+  the indexes side by side. The levels are delayed and come from Yahoo
+  Finance, whichever source you chose for share prices: Finnhub's free
+  service has no indexes.
 - **Clock** - an analog clock with today's date written out.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that
@@ -560,7 +577,7 @@ memory need no refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or
-stocks cards, each with its own feed or symbols. The board and its cards are
+stocks cards, each with its own feed or symbols, and several index cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** The cards start in rows, as many to a row as

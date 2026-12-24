@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.6.0 - stock indexes: the list the board offers, the closes' days, the month's change
 // Version: 0.5.0 - ULTRA OS News: the pinned posts' covers fetched with the feed
 // Version: 0.4.0 - ULTRA OS News: the store server's JSON (ParseUltraNews, FetchUltraNews)
 // Version: 0.3.0 - air quality from Open-Meteo's air quality API
@@ -22,7 +23,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <utility>
 
 using namespace UltraCanvas;
@@ -518,6 +521,25 @@ std::string NewsDay(const std::string& published) {
 
 // ===== SHARE PRICES =====
 
+namespace {
+
+// "2026-12-04" for a moment in seconds since 1970, UTC.
+std::string IsoDay(long long seconds) {
+    using namespace std::chrono;
+    const year_month_day day{floor<days>(sys_seconds{std::chrono::seconds{seconds}})};
+    char text[32];
+    std::snprintf(text, sizeof(text), "%04d-%02u-%02u", static_cast<int>(day.year()),
+                  static_cast<unsigned>(day.month()), static_cast<unsigned>(day.day()));
+    return text;
+}
+
+} // namespace
+
+double StockQuote::MonthPercent() const {
+    if (closes.size() < 2 || closes.front() <= 0) return 0;
+    return (price - closes.front()) / closes.front() * 100.0;
+}
+
 std::string StockChartUrl(const std::string& symbol) {
     return "https://query1.finance.yahoo.com/v8/finance/chart/" + EncodeQueryValue(symbol) +
            "?range=1mo&interval=1d";
@@ -543,8 +565,23 @@ StockQuote ParseStockChart(const std::string& json, const std::string& symbol) {
     quote.name = meta.Get("longName").GetString(meta.Get("shortName").GetString());
     quote.currency = meta.Get("currency").GetString();
     const JSONValue& closes = result.Get("indicators").Get("quote").At(0).Get("close");
-    for (const JSONValue& c : closes.GetElements()) {
-        if (c.IsNumber()) quote.closes.push_back(c.GetNumber());   // null on a day without trading
+    // Each close's moment (the exchange's opening), in the exchange's own time.
+    const JSONValue& moments = result.Get("timestamp");
+    const bool dated = moments.IsArray() && moments.GetSize() == closes.GetSize();
+    const long long zone = static_cast<long long>(meta.Get("gmtoffset").GetNumber(0));
+    for (size_t i = 0; i < closes.GetSize(); ++i) {
+        const JSONValue& c = closes.At(i);
+        if (!c.IsNumber()) continue;   // null on a day without trading
+        const std::string day = dated ? IsoDay(static_cast<long long>(NumberAt(moments, i)) + zone) : std::string();
+        // While an exchange is open its day may come twice, once as the day's
+        // row and once as the live price: the later one is the day's, or the
+        // day would be compared with itself.
+        if (dated && !quote.closeDays.empty() && quote.closeDays.back() == day) {
+            quote.closes.back() = c.GetNumber();
+            continue;
+        }
+        quote.closes.push_back(c.GetNumber());
+        if (dated) quote.closeDays.push_back(day);
     }
     quote.price = meta.Get("regularMarketPrice").GetNumber(quote.closes.empty() ? 0.0 : quote.closes.back());
     // The previous close: the close before the last one in the chart, which
@@ -625,6 +662,47 @@ std::vector<std::string> ParseStockSymbols(const std::string& text, size_t max) 
     }
     flush();
     return symbols;
+}
+
+const std::vector<StockIndex>& StockIndexes() {
+    using Region = StockIndex::Region;
+    static const std::vector<StockIndex> indexes = {
+            {"^GSPC", "S&P 500", Region::Americas},
+            {"^DJI", "Dow Jones", Region::Americas},
+            {"^IXIC", "Nasdaq Composite", Region::Americas},
+            {"^NDX", "Nasdaq 100", Region::Americas},
+            {"^RUT", "Russell 2000", Region::Americas},
+            {"^GSPTSE", "S&P/TSX Composite", Region::Americas},
+            {"^BVSP", "Bovespa", Region::Americas},
+            {"^MXX", "S&P/BMV IPC", Region::Americas},
+            {"^STOXX50E", "Euro Stoxx 50", Region::Europe},
+            {"^GDAXI", "DAX", Region::Europe},
+            {"^FTSE", "FTSE 100", Region::Europe},
+            {"^FCHI", "CAC 40", Region::Europe},
+            {"^SSMI", "SMI", Region::Europe},
+            {"^AEX", "AEX", Region::Europe},
+            {"^IBEX", "IBEX 35", Region::Europe},
+            {"FTSEMIB.MI", "FTSE MIB", Region::Europe},
+            {"^ATX", "ATX", Region::Europe},
+            {"^OMX", "OMX Stockholm 30", Region::Europe},
+            {"^N225", "Nikkei 225", Region::AsiaPacific},
+            {"^HSI", "Hang Seng", Region::AsiaPacific},
+            {"000001.SS", "SSE Composite", Region::AsiaPacific},
+            {"^KS11", "KOSPI", Region::AsiaPacific},
+            {"^TWII", "TAIEX", Region::AsiaPacific},
+            {"^BSESN", "BSE Sensex", Region::AsiaPacific},
+            {"^NSEI", "Nifty 50", Region::AsiaPacific},
+            {"^STI", "Straits Times", Region::AsiaPacific},
+            {"^AXJO", "S&P/ASX 200", Region::AsiaPacific},
+    };
+    return indexes;
+}
+
+const StockIndex* FindStockIndex(const std::string& symbol) {
+    for (const StockIndex& index : StockIndexes()) {
+        if (index.symbol == symbol) return &index;
+    }
+    return nullptr;
 }
 
 // ===== FETCHING =====

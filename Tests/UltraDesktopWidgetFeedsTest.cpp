@@ -9,12 +9,14 @@
 // air quality answer (both indexes, the pollutants, UV and pollen, a place
 // with no pollen forecast) and the bands they fall in; the system monitor's
 // readings from this machine and what the memory is used for (the memory
-// widget's shares); ULTRA OS News as the store's server sends it.
+// widget's shares); ULTRA OS News as the store's server sends it; the stock
+// indexes' closes with their days, and the list of indexes the board offers.
+// Version: 1.4.0 - stock indexes: the closes' days, a day listed twice, the "indexes" card
 // Version: 1.3.0 - the memory widget: SharesOfMemory, the "memory" card across a save
 // Version: 1.2.0 - ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
 // Version: 1.1.0 - air quality, the system monitor
 // Version: 1.0.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopSettings.h"
@@ -28,6 +30,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <set>
 #include <string>
 
 using namespace UltraDesktop;
@@ -318,7 +321,8 @@ void TestStocks() {
     std::cout << "Share prices\n";
     const std::string chart = R"({"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL",
         "regularMarketPrice":190.0,"chartPreviousClose":180.0,"longName":"Apple Inc.","shortName":"Apple"},
-        "timestamp":[1,2,3,4],"indicators":{"quote":[{"close":[181.0,null,188.0,190.0]}]}}],"error":null}})";
+        "timestamp":[1764599400,1764685800,1764772200,1764858600],
+        "indicators":{"quote":[{"close":[181.0,null,188.0,190.0]}]}}],"error":null}})";
     const StockQuote quote = ParseStockChart(chart, "AAPL");
     Check(quote.ok && quote.name == "Apple Inc." && quote.currency == "USD", "the quote is read");
     Check(quote.closes.size() == 3, "a day without a close is left out");
@@ -361,6 +365,50 @@ void TestStocks() {
     Check(StockSourceOrder(options) == std::vector<std::string>({"yahoo", "finnhub"}), "Yahoo first, Finnhub after");
 }
 
+void TestIndexes() {
+    std::cout << "Stock indexes\n";
+    // Tokyo opens at 9:00, which is midnight UTC: the day is the exchange's.
+    // The last day comes twice, as its row and as the live price.
+    const StockQuote nikkei = ParseStockChart(R"({"chart":{"result":[{"meta":{"currency":"JPY","symbol":"^N225",
+        "gmtoffset":32400,"regularMarketPrice":50500.25,"shortName":"Nikkei 225"},
+        "timestamp":[1764547200,1764633600,1764720000,1764806400,1764823500],
+        "indicators":{"quote":[{"close":[49000.0,null,50000.0,50400.0,50500.25]}]}}],"error":null}})", "^N225");
+    Check(nikkei.ok && nikkei.closeDays == std::vector<std::string>({"2025-12-01", "2025-12-03", "2025-12-04"}),
+          "each close's day, in the exchange's time; none for a day without trading");
+    Check(nikkei.closes == std::vector<double>({49000.0, 50000.0, 50500.25}), "a day listed twice counts once, with its last price");
+    Check(Near(nikkei.previousClose, 50000.0) && Near(nikkei.change, 500.25),
+          "the day's change is against the day before, not against the same day");
+    Check(Near(nikkei.MonthPercent(), 1500.25 / 49000.0 * 100.0), "the month's change");
+
+    // New York: 14:30 UTC, five hours behind.
+    const StockQuote spx = ParseStockChart(R"({"chart":{"result":[{"meta":{"symbol":"^GSPC","gmtoffset":-18000,
+        "regularMarketPrice":6900.0},"timestamp":[1764599400,1764685800],
+        "indicators":{"quote":[{"close":[6800.0,6900.0]}]}}],"error":null}})", "^GSPC");
+    Check(spx.closeDays == std::vector<std::string>({"2025-12-01", "2025-12-02"}), "a day west of Greenwich");
+
+    const StockQuote undated = ParseStockChart(R"({"chart":{"result":[{"meta":{"regularMarketPrice":12.0},
+        "indicators":{"quote":[{"close":[10.0,10.0,12.0]}]}}],"error":null}})", "X");
+    Check(undated.ok && undated.closes.size() == 3 && undated.closeDays.empty(), "no moments given: the closes without days");
+    Check(StockQuote().MonthPercent() == 0, "no closes: no month's change");
+    Check(StockChartUrl("^GDAXI").find("/chart/%5EGDAXI?") != std::string::npos, "an index's symbol in the address");
+
+    // The list the board offers.
+    std::set<std::string> symbols, names;
+    bool typeable = true;
+    for (const StockIndex& index : StockIndexes()) {
+        symbols.insert(index.symbol);
+        names.insert(index.name);
+        // What the symbols field reads back is the same symbol.
+        typeable = typeable && ParseStockSymbols(index.symbol) == std::vector<std::string>({index.symbol});
+    }
+    Check(symbols.size() == StockIndexes().size() && names.size() == symbols.size(), "each index once");
+    Check(typeable, "the list's symbols can be typed");
+    Check(FindStockIndex("^GDAXI") && FindStockIndex("^GDAXI")->name == "DAX" &&
+                  FindStockIndex("^GDAXI")->region == StockIndex::Region::Europe,
+          "an index by its symbol");
+    Check(!FindStockIndex("AAPL"), "a share is no index");
+}
+
 void TestSettings() {
     std::cout << "Widget settings\n";
     DesktopSettings fresh;
@@ -390,6 +438,9 @@ void TestSettings() {
     settings.widgets.AddWidget("system");
     settings.widgets.AddWidget("ultranews");
     settings.widgets.AddWidget("memory");
+    DesktopWidget& indexes = settings.widgets.AddWidget("indexes");
+    indexes.symbols = {"^GSPC", "^GDAXI"};
+    indexes.display = "graphs";
     const std::string removed = settings.widgets.AddWidget("clock").id;
     settings.widgets.RemoveWidget(removed);
 
@@ -401,20 +452,24 @@ void TestSettings() {
     Check(w.units == "imperial" && w.refreshMinutes == 45 && w.boardVisible && !w.weatherOnBar, "units, refresh, flags");
     Check(w.stocksSource == "finnhub" && w.stocksKeyStamp == 3, "the stocks source and the key's stamp");
     Check(loaded.ToJson().find("finnhubKey") == std::string::npos, "no key in the file");
-    Check(w.board.size() == 7 && w.board[0].kind == "news" && w.board[0].feed == "https://feeds.example.org/rss" &&
+    Check(w.board.size() == 8 && w.board[0].kind == "news" && w.board[0].feed == "https://feeds.example.org/rss" &&
                   w.board[1].symbols == std::vector<std::string>({"AAPL", "SAP.DE"}) && w.board[2].kind == "weather" &&
                   w.board[3].kind == "air" && w.board[4].kind == "system",
           "the cards, in order, air quality and the system monitor among them");
-    Check(w.board.size() == 7 && w.board[5].kind == "ultranews" && w.board[5].feed.empty(),
+    Check(w.board.size() == 8 && w.board[5].kind == "ultranews" && w.board[5].feed.empty(),
           "ULTRA OS News from the store's server");
-    Check(w.board.size() == 7 && w.board[6].kind == "memory", "and the memory card");
-    Check(w.board.size() == 7 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id &&
+    Check(w.board.size() == 8 && w.board[6].kind == "memory", "and the memory card");
+    Check(w.board.size() == 8 && w.board[7].kind == "indexes" && w.board[7].display == "graphs" &&
+                  w.board[7].symbols == std::vector<std::string>({"^GSPC", "^GDAXI"}),
+          "stock indexes, shown as graphs");
+    Check(w.board.size() == 8 && w.board[1].display == "values", "values where nothing else was chosen");
+    Check(w.board.size() == 8 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id &&
                   w.board[3].id != w.board[4].id,
           "the ids differ");
-    Check(w.board.size() == 7 && w.board[2].IsPlaced() && Near(w.board[2].x, 412.5) && Near(w.board[2].y, 96) &&
+    Check(w.board.size() == 8 && w.board[2].IsPlaced() && Near(w.board[2].x, 412.5) && Near(w.board[2].y, 96) &&
                   Near(w.board[2].width, 480) && Near(w.board[2].height, 360),
           "a card's place and size");
-    Check(w.board.size() == 7 && !w.board[0].IsPlaced() && w.board[0].width == 0 && w.board[0].height == 0,
+    Check(w.board.size() == 8 && !w.board[0].IsPlaced() && w.board[0].width == 0 && w.board[0].height == 0,
           "a card in the rows at its standard size");
 
     DesktopSettings odd;
@@ -426,6 +481,10 @@ void TestSettings() {
     Check(oddSource.FromJson(R"({"widgets":{"stocksSource":"bloomberg"}})") &&
                   oddSource.widgets.stocksSource == "yahoo",
           "an unknown stocks source: Yahoo");
+    DesktopSettings oddDisplay;
+    Check(oddDisplay.FromJson(R"({"widgets":{"board":[{"kind":"indexes","display":"candles"}]}})") &&
+                  oddDisplay.widgets.board.size() == 1 && oddDisplay.widgets.board[0].display == "values",
+          "an unknown way to show the indexes: values");
     Check(!odd.widgets.HasPlace(), "a latitude out of range drops the place");
     Check(odd.widgets.board.size() == 1 && odd.widgets.board[0].id == "c1", "an unknown kind is left out");
     Check(odd.widgets.board.size() == 1 && !odd.widgets.board[0].IsPlaced() && odd.widgets.board[0].width == 0,
@@ -478,6 +537,7 @@ int main() {
     TestNews();
     TestUltraNews();
     TestStocks();
+    TestIndexes();
     TestAirQuality();
     TestSystemReading();
     TestSettings();

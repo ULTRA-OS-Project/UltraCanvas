@@ -4,7 +4,10 @@
 // (UltraDesktopPanelTheme): the reading now - the picture, the temperature
 // large, the words and the details - and the days ahead, a row each. Also
 // where the weather pictures are and what a day of the forecast is called,
-// and the graph of a load the system monitor and the memory card draw.
+// the graph of a load the system monitor and the memory card draw, and the
+// month of a stock index the board's indexes card draws.
+// Version: 0.4.0 - BuildIndexGraph: a month of closes on the chart engine's line chart;
+//                  FormatIndexLevel, FormatPercentChange, FormatDay
 // Version: 0.3.0 - UsageGraph: several loads, a line each (the memory card)
 // Version: 0.2.0 - UsageGraph: a load of 0..100 over the last readings
 // Version: 0.1.0
@@ -74,5 +77,20 @@ void StyleWidgetInput(UltraCanvas::UltraCanvasTextInput& input);
 std::string FormatPrice(double value);
 // "+1.25 (+0.66 %)", "-3.10 (-1.20 %)".
 std::string FormatPriceChange(double change, double percent);
+// "+0.66 %", "-1.20 %".
+std::string FormatPercentChange(double percent);
+// An index's level, always with two places: "6,932.05".
+std::string FormatIndexLevel(double value);
+// "2026-12-04" as a date in the person's own format; any other text as it is.
+std::string FormatDay(const std::string& isoDate);
+
+// The closes of `quote` as a line over their days, on `ground` (what lies
+// behind the graph), with the levels at the left and the first, middle and
+// last day below. The levels start near the lowest close, not at zero: an
+// index moves by a few percent in a month. Pointing anywhere over a day
+// names it and its close. Needs two closes.
+std::shared_ptr<UltraCanvas::UltraCanvasUIElement> BuildIndexGraph(const std::string& id, const StockQuote& quote,
+                                                                   const std::string& name, float width, float height,
+                                                                   const UltraCanvas::Color& ground);
 
 } // namespace UltraDesktop

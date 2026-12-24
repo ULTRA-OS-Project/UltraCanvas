@@ -20,11 +20,16 @@
 //   not an official API: Yahoo may change it or refuse a request, so a
 //   person can add a free key for Finnhub's documented quote API
 //   (finnhub.io), and each source is tried after the other fails
-//   (FetchStockQuote with StockSourceOptions).
+//   (FetchStockQuote with StockSourceOptions);
+// - stock indexes: the same answers for the indexes' symbols ("^GSPC"), with
+//   the day of each close. StockIndexes lists the ones the board offers by
+//   name.
 //
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.6.0 - stock indexes: StockIndexes, FindStockIndex; StockQuote::closeDays, MonthPercent;
+//                  a day Yahoo lists twice (its close so far, then the live price) counts once
 // Version: 0.5.0 - ULTRA OS News: a post's cover (NewsItem::image), fetched for the pinned ones
 // Version: 0.4.0 - ULTRA OS News (kUltraNewsUrl, ParseUltraNews, FetchUltraNews);
 //                  NewsItem::category, categoryName, pinned
@@ -199,7 +204,12 @@ struct StockQuote {
     double change = 0;         // price - previousClose
     double changePercent = 0;  // change / previousClose * 100
     std::vector<double> closes;   // the daily closes, oldest first (Yahoo only)
+    std::vector<std::string> closeDays;   // each close's day at the exchange, "2026-12-04"; empty: not given
     std::string source;        // where the price came from: "yahoo" | "finnhub"
+
+    // The price against the first of the closes, in percent: the last month's
+    // change. 0 without two closes.
+    double MonthPercent() const;
 };
 
 // Which source to ask first, and the Finnhub key ("" : Finnhub is not asked).
@@ -221,6 +231,21 @@ StockQuote ParseFinnhubQuote(const std::string& json, const std::string& symbol)
 std::vector<std::string> StockSourceOrder(const StockSourceOptions& options);
 // "aapl, MSFT ,sap.de" -> {"AAPL", "MSFT", "SAP.DE"}; at most `max`, once each.
 std::vector<std::string> ParseStockSymbols(const std::string& text, size_t max = 12);
+
+// ===== STOCK INDEXES =====
+
+// One of the indexes the board offers by name. The names are the indexes'
+// own, the same in every language.
+struct StockIndex {
+    enum class Region { Americas, Europe, AsiaPacific };
+    std::string symbol;        // "^GDAXI", as Yahoo Finance writes it
+    std::string name;          // "DAX"
+    Region region = Region::Americas;
+};
+// The best-known index or two of each large market, by region.
+const std::vector<StockIndex>& StockIndexes();
+// The one with this symbol; nullptr for any other symbol.
+const StockIndex* FindStockIndex(const std::string& symbol);
 
 // ===== FETCHING (blocking: on a worker thread) =====
 

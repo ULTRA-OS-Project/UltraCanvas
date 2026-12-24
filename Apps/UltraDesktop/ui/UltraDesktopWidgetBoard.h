@@ -3,13 +3,15 @@
 // window of its own as the Sticker board is - shown and hidden from the
 // organiser's widgets button, from the weather panel and from the desktop's
 // menu. A bar across the top adds a card (ULTRA OS News, weather, news, share
-// prices, a clock, the system monitor, the memory, air quality), reads everything
-// again and closes the page; the cards follow each other in rows, as many to a row as the
-// screen is wide.
+// prices, stock indexes, a clock, the system monitor, the memory, air
+// quality), reads everything again and closes the page; the cards follow each
+// other in rows, as many to a row as the screen is wide.
 //
 // Each card is an UltraCanvasCard: the weather at the desktop's place, the
 // headlines of one feed (a click opens the article in the browser), the
-// prices of a list of shares with the day's change, the clock, the system
+// prices of a list of shares with the day's change, a list of stock indexes
+// as values (the level and the day's change) or as graphs (the last month's
+// closes as well), switched on the card, the clock, the system
 // monitor (the processor, memory and disk as rings, the processor's load over
 // the last two minutes, the network's rates - updated in place every few
 // seconds), what the memory is used for (applications, the system and the file
@@ -19,7 +21,8 @@
 // project's own posts from the store's server, each with its category and
 // day, pinned ones first (a click opens the post). A news and
 // a stocks card change what they show in place - an address, a list of
-// symbols - and every card can be removed. What the cards show comes from
+// symbols -, an indexes card on a menu of the best-known indexes by region
+// (or by symbol), and every card can be removed. What the cards show comes from
 // the desktop's UltraDesktopWidgetHub; what is on the board is kept in the
 // settings (WidgetSettings::board).
 //
@@ -34,6 +37,7 @@
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
 // unless Shift is held then.
+// Version: 0.6.0 - the stock indexes card (FillIndexes): values or graphs, chosen on a menu
 // Version: 0.5.0 - the memory card (BuildMemory, FillMemoryCard)
 // Version: 0.4.0 - the ULTRA OS News card (FillUltraNews)
 // Version: 0.3.1 - a card moved or sized settles on a 16 px grid on release (Shift: where let go)
@@ -60,6 +64,7 @@ namespace UltraCanvas {
     class UltraCanvasImageElement;
     class UltraCanvasLabel;
     class UltraCanvasMenu;
+    class UltraCanvasSegmentedControl;
     class UltraCanvasTextInput;
 }
 
@@ -67,6 +72,7 @@ namespace UltraDesktop {
 
 struct DesktopSettings;
 struct DesktopWidget;
+struct StockQuote;
 class UltraDesktopWidgetHub;
 class UsageGraph;
 
@@ -99,6 +105,8 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> edit;    // the address / symbols row, hidden
         std::shared_ptr<UltraCanvas::UltraCanvasTextInput> input;
         std::shared_ptr<UltraCanvas::UltraCanvasImageElement> grip;   // the size grip, bottom right
+        std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> display;   // indexes: Values | Graphs
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> change;   // indexes: opens the menu of indexes
         std::string kind;
         float inner = 0;          // the width the contents are built for
         float systemWidth = 0;    // the width the system monitor's or the memory's parts were built for
@@ -121,6 +129,12 @@ private:
     void FillNews(const DesktopWidget& widget, CardView& view);
     void FillUltraNews(const DesktopWidget& widget, CardView& view);
     void FillStocks(const DesktopWidget& widget, CardView& view);
+    void FillIndexes(const DesktopWidget& widget, CardView& view);
+    // One index: its name, level and day's change, with the last month under them when `graph`.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> IndexTile(const std::string& id, const std::string& symbol,
+                                                                 float width, bool graph) const;
+    // Where the prices shown came from, as the card's last line.
+    void AddPriceSource(CardView& view, const std::vector<std::string>& symbols, const std::string& preferred);
     void FillClock(const DesktopWidget& widget, CardView& view);
     void FillSystem(CardView& view);
     void BuildSystem(CardView& view);
@@ -132,6 +146,10 @@ private:
     void AddWidget(const std::string& kind);
     void RemoveWidget(const std::string& id);
     void ShowAddMenu();
+    // The indexes card's menu: the best-known indexes by region, ticked where the card shows them.
+    void ShowIndexMenu(const std::string& id);
+    void ShowIndex(const std::string& id, const std::string& symbol, bool show);
+    void SetIndexDisplay(const std::string& id, const std::string& display);
     void Later(std::function<void()> task);
 
     // The card's place (in the rows, or its own) and size from its settings.
