@@ -1777,8 +1777,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     costs differ by orders of magnitude, and `HardwareSnapshot::Has` reports
     which categories were actually filled.
   - `RefreshSensors(snapshot)` — re-reads temperatures, clocks, utilisation,
-    free memory and link state in place, never adding or removing a device, so
-    a monitor loop keeps its indices.
+    the memory in use and link state in place, never adding or removing a
+    device, so a monitor loop keeps its indices.
+  - `MemoryInfo::usage` (`MemoryUsage`) — what the memory is used for:
+    applications, the system, the file cache, nothing; `DivideMemory` is its
+    arithmetic.
   - Single-category helpers `GetCPU` / `GetMemory` / `GetSystem` / `ListGPUs` /
     `ListNPUs` / `ListStorageDevices` / `ListNetworkInterfaces` /
     `ListUSBDevices` / `ListUSBControllers` / `ListBluetoothAdapters`.

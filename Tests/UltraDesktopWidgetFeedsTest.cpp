@@ -8,11 +8,13 @@
 // weather codes' pictures, and the widget settings across a save; Open-Meteo's
 // air quality answer (both indexes, the pollutants, UV and pollen, a place
 // with no pollen forecast) and the bands they fall in; the system monitor's
-// readings from this machine; ULTRA OS News as the store's server sends it.
+// readings from this machine and what the memory is used for (the memory
+// widget's shares); ULTRA OS News as the store's server sends it.
+// Version: 1.3.0 - the memory widget: SharesOfMemory, the "memory" card across a save
 // Version: 1.2.0 - ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
 // Version: 1.1.0 - air quality, the system monitor
 // Version: 1.0.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopSettings.h"
@@ -175,11 +177,23 @@ void TestSystemReading() {
     half.diskFree = 250;
     Check(Near(*MemoryPercent(half), 25.0) && Near(*DiskUsedPercent(half), 75.0), "the shares in use");
 
+    Check(!SharesOfMemory(none) && !SharesOfMemory(half), "no memory shares where the platform does not divide it");
+    half.memoryUsage = UltraCanvas::MemoryUsage{1600, 400, 4000, 2000};
+    const auto shares = SharesOfMemory(half);
+    Check(shares && Near(shares->applications, 20) && Near(shares->system, 5) && Near(shares->cache, 50) &&
+                  Near(shares->unused, 25),
+          "applications, system, cache and unused as shares of the memory");
+
     SystemSampler sampler;
     const SystemReading first = sampler.Read();
 #if defined(__linux__) && !defined(__ANDROID__)
     Check(first.ok && first.memoryTotal > 0 && first.memoryUsed > 0 && first.memoryUsed <= first.memoryTotal,
           "this machine's memory is read");
+    const auto live = SharesOfMemory(first);
+    Check(live && std::fabs(live->applications + live->system + live->cache + live->unused - 100.0) < 0.01,
+          "what it is used for adds up to all of it");
+    Check(live && first.memoryUsed == first.memoryUsage->applicationBytes + first.memoryUsage->systemBytes,
+          "the memory in use is the applications' and the system's");
     Check(first.diskTotal > 0 && first.diskFree <= first.diskTotal, "and the home folder's disk");
     Check(!first.cpuPercent, "the first reading has no processor figure");
     // Some work between two readings, so the counters move.
@@ -375,6 +389,7 @@ void TestSettings() {
     settings.widgets.AddWidget("air");
     settings.widgets.AddWidget("system");
     settings.widgets.AddWidget("ultranews");
+    settings.widgets.AddWidget("memory");
     const std::string removed = settings.widgets.AddWidget("clock").id;
     settings.widgets.RemoveWidget(removed);
 
@@ -386,19 +401,20 @@ void TestSettings() {
     Check(w.units == "imperial" && w.refreshMinutes == 45 && w.boardVisible && !w.weatherOnBar, "units, refresh, flags");
     Check(w.stocksSource == "finnhub" && w.stocksKeyStamp == 3, "the stocks source and the key's stamp");
     Check(loaded.ToJson().find("finnhubKey") == std::string::npos, "no key in the file");
-    Check(w.board.size() == 6 && w.board[0].kind == "news" && w.board[0].feed == "https://feeds.example.org/rss" &&
+    Check(w.board.size() == 7 && w.board[0].kind == "news" && w.board[0].feed == "https://feeds.example.org/rss" &&
                   w.board[1].symbols == std::vector<std::string>({"AAPL", "SAP.DE"}) && w.board[2].kind == "weather" &&
                   w.board[3].kind == "air" && w.board[4].kind == "system",
           "the cards, in order, air quality and the system monitor among them");
-    Check(w.board.size() == 6 && w.board[5].kind == "ultranews" && w.board[5].feed.empty(),
+    Check(w.board.size() == 7 && w.board[5].kind == "ultranews" && w.board[5].feed.empty(),
           "ULTRA OS News from the store's server");
-    Check(w.board.size() == 6 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id &&
+    Check(w.board.size() == 7 && w.board[6].kind == "memory", "and the memory card");
+    Check(w.board.size() == 7 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id &&
                   w.board[3].id != w.board[4].id,
           "the ids differ");
-    Check(w.board.size() == 6 && w.board[2].IsPlaced() && Near(w.board[2].x, 412.5) && Near(w.board[2].y, 96) &&
+    Check(w.board.size() == 7 && w.board[2].IsPlaced() && Near(w.board[2].x, 412.5) && Near(w.board[2].y, 96) &&
                   Near(w.board[2].width, 480) && Near(w.board[2].height, 360),
           "a card's place and size");
-    Check(w.board.size() == 6 && !w.board[0].IsPlaced() && w.board[0].width == 0 && w.board[0].height == 0,
+    Check(w.board.size() == 7 && !w.board[0].IsPlaced() && w.board[0].width == 0 && w.board[0].height == 0,
           "a card in the rows at its standard size");
 
     DesktopSettings odd;

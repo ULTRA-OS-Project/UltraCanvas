@@ -1531,7 +1531,7 @@ endif()
 # place search, RSS 2.0 / RSS 1.0 / Atom feeds through the HTMLReader parser,
 # Yahoo Finance's chart answer and the symbols a person types; the request
 # addresses in a comma-decimal locale; the widget settings across a save;
-# Open-Meteo's air quality answer and the system monitor's readings.
+# Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for.
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopWidgetFeedsTest...")
     add_executable(UltraDesktopWidgetFeedsTest

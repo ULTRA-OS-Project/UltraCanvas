@@ -25,6 +25,11 @@ VOID
 IN
 OUT
 OPTIONAL
+# minwinbase.h: memory helpers, each an alias of a function-like Rtl... macro
+CopyMemory
+FillMemory
+MoveMemory
+ZeroMemory
 # combaseapi.h / objbase.h: COM declarations
 interface
 PURE
