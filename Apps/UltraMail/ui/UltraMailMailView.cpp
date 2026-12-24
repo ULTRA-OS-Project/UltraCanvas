@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailMailView.cpp
+// Version: 0.28.2 - the filter panel's date fields show a whole date in a narrow list too:
+//                   its Clear button goes under them there
 // Version: 0.28.1 - the search field is emptied on a switch to another account, and filled
 //                   again on the way back (it narrowed the next account's list)
 // Version: 0.28.0 - the drafts kept on this computer in the account's Drafts folder: their
@@ -128,6 +130,9 @@ constexpr int kFolderMinWidth  = 100;
 constexpr int kFolderMaxWidth  = 600;
 constexpr int kFolderFitSlack  = 10;   // fitted: this much room after the longest row
 constexpr int kListMinWidth    = 300;
+// A date field of the filter panel: a whole date (or the hint), its margin and
+// its calendar button. Two of them fit beside each other in the narrowest list.
+constexpr float kDateFieldWidth = 130.0f;
 constexpr int kPreviewMinWidth = 466;
 
 const char* kFolderNodePrefix  = "f::";
@@ -729,13 +734,17 @@ std::shared_ptr<UltraCanvasContainer> MailView::BuildFilterPanel() {
                            criteria_.address);
     filterSubject_ = field("messageFilterSubject", Tr("Subject contains"), criteria_.subject);
 
-    // The span of days, and the button that takes every condition off.
-    auto dates = CreateContainer("messageFilterDates", 0, 0, 0, rowHeight);
+    // The span of days, and the button that takes every condition off - under
+    // the dates, at the right, where the list is too narrow for one row.
+    auto dates = CreateContainer("messageFilterDates", 0, 0, 0, 0);
+    dates->size.height = CSSLayout::Dimension::Auto();
     dates->layout.SetFlexRow()
+                 .SetFlexWrap(CSSLayout::FlexWrap::Wrap)
                  .SetFlexGap(Theme::kInnerGap)
+                 .SetFlexJustifyContent(CSSLayout::JustifyContent::FlexEnd)
                  .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     auto day = [&](const std::string& id, const std::string& placeholder, const UCDate& date) {
-        auto picker = CreateDatePicker(id, 0, 0, 110, rowHeight);
+        auto picker = CreateDatePicker(id, 0, 0, kDateFieldWidth, rowHeight);
         picker->SetPlaceholder(placeholder);
         if (!date.IsEmpty()) picker->SetSelectedDate(date);
         picker->onDateChanged = [this](const UCDate&) { CriteriaFromPanel(); };
