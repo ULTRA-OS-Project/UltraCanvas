@@ -4,6 +4,8 @@
 // table (GetSystemFirmwareTable), the processor topology API, storage IOCTLs,
 // IP Helper, WLAN, SetupAPI and the Bluetooth API. Anything a header may be too
 // old to declare is guarded with __has_include and degrades to a warning.
+// Version: 0.3.1 - Network: the bytes each adapter received and sent (they were always 0), read
+//                  again by RefreshSensors with its link
 // Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, from GetPerformanceInfo
 // Version: 0.2.0 - ReadCPUTimes: GetSystemTimes (the kernel time includes the idle time)
 // Version: 0.1.2 - USB: a device property is read only as far as SetupAPI filled
@@ -13,7 +15,7 @@
 //                  case aside (none was found, every adapter read as not joined); joined
 //                  from the enumeration's state when the details are refused
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 // The storage temperature IOCTL and the processor-group topology API are gated
@@ -1075,6 +1077,13 @@ std::map<std::string, WiFiInfo> ReadWiFiConnections(std::vector<std::string>& wa
 }
 #endif // ULTRACANVAS_HAS_WLANAPI
 
+// The adapter's running totals. GetAdaptersAddresses does not tell them;
+// MIB_IF_ROW2 counts in 64 bits (the older MIB_IFROW starts over every 4 GB).
+void TakeTrafficCounters(NetworkInterfaceInfo& info, const MIB_IF_ROW2& row) {
+    info.bytesReceived = row.InOctets;
+    info.bytesSent = row.OutOctets;
+}
+
 } // namespace
 
 void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::string>& warnings) {
@@ -1117,6 +1126,10 @@ void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::strin
             const std::string friendlyName = WideToUtf8(adapter->FriendlyName);
             if (!friendlyName.empty()) info.name = friendlyName;
         }
+
+        MIB_IF_ROW2 row{};
+        row.InterfaceLuid = adapter->Luid;
+        if (::GetIfEntry2(&row) == NO_ERROR) TakeTrafficCounters(info, row);
 
         switch (adapter->IfType) {
             case IF_TYPE_ETHERNET_CSMACD: info.type = NetworkLinkType::Ethernet; break;
@@ -1379,6 +1392,23 @@ void RefreshSensors(HardwareSnapshot& snapshot) {
         double celsius = 0.0;
         if (ReadDriveTemperature(drive, celsius)) device.temperatureC = celsius;
         ::CloseHandle(drive);
+    }
+
+    MIB_IF_TABLE2* rows = nullptr;
+    if (!snapshot.network.empty() && ::GetIfTable2(&rows) == NO_ERROR && rows) {
+        for (ULONG index = 0; index < rows->NumEntries; ++index) {
+            // The alias is the friendly name QueryNetwork calls the adapter by.
+            const MIB_IF_ROW2& row = rows->Table[index];
+            const std::string alias = WideToUtf8(row.Alias);
+            if (alias.empty()) continue;
+            for (auto& adapter : snapshot.network) {
+                if (adapter.name != alias) continue;
+                adapter.up = row.OperStatus == IfOperStatusUp;
+                adapter.connected = adapter.up;
+                TakeTrafficCounters(adapter, row);
+            }
+        }
+        ::FreeMibTable(rows);
     }
 
 #ifdef ULTRACANVAS_HAS_WLANAPI

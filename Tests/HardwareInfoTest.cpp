@@ -7,10 +7,11 @@
 // Headless — the module has no UI dependency; the panel that renders it is
 // tested through the demo app.
 //
+// Version: 1.2.1 - the bytes the network adapters received and sent, read again by a refresh
 // Version: 1.2.0 - what the memory is used for: the division, the report, the JSON, a live reading
 // Version: 1.1.0 - the CPU utilisation between two readings of the time counters
 // Version: 1.0.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfo.h"
@@ -377,6 +378,35 @@ static void TestMemoryUsage() {
 #endif
 }
 
+static void TestNetworkTraffic() {
+    std::printf("Network traffic\n");
+#if defined(ULTRACANVAS_HARDWAREINFO_NATIVE)
+    HardwareSnapshot live = UltraCanvasHardwareInfo::Capture(HardwareQuery::Network, /*forceRefresh*/ true);
+    bool online = false;
+    uint64_t received = 0, sent = 0;
+    for (const auto& adapter : live.network) {
+        if (adapter.type == NetworkLinkType::Loopback) continue;
+        online = online || (adapter.up && adapter.connected && !adapter.ipv4Addresses.empty());
+        received += adapter.bytesReceived;
+        sent += adapter.bytesSent;
+    }
+    if (!online) {
+        std::printf("  (no connected network adapter here: the counters are not checked)\n");
+        return;
+    }
+    CHECK(received > 0 && sent > 0, "a connected adapter has received and sent something");
+    for (auto& adapter : live.network) adapter.bytesReceived = adapter.bytesSent = 0;
+    UltraCanvasHardwareInfo::RefreshSensors(live);
+    uint64_t receivedNow = 0, sentNow = 0;
+    for (const auto& adapter : live.network) {
+        if (adapter.type == NetworkLinkType::Loopback) continue;
+        receivedNow += adapter.bytesReceived;
+        sentNow += adapter.bytesSent;
+    }
+    CHECK(receivedNow >= received && sentNow >= sent, "a refresh reads the totals again");
+#endif
+}
+
 int main() {
     std::printf("=== UltraCanvasHardwareInfo tests ===\n");
     TestFormatters();
@@ -389,6 +419,7 @@ int main() {
     TestMaskingAppliesToCapture();
     TestCPUUtilization();
     TestMemoryUsage();
+    TestNetworkTraffic();
     std::printf("=== %s ===\n", g_failures == 0 ? "all tests passed" : "FAILURES");
     return g_failures == 0 ? 0 : 1;
 }

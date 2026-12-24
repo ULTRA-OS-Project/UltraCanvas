@@ -72,6 +72,7 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.15.1 - Windows: the bytes the network received and sent are read
 // Version: 1.15.0 - a notice says whether its count is the publisher's own or a total of
 //                  other programs' counts (DesktopNoticeKind), and it comes back as published
 // Version: 1.14.3 - Windows: a desktop instead of Explorer only where Windows has
@@ -106,7 +107,7 @@
 // Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
 // Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
 // Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
@@ -2659,6 +2660,13 @@ int main(int argc, char** argv) {
         std::printf("  (devices: microphone %s, speaker %s, webcam %s, keyboard \"%s\")\n",
                     devices.microphoneInUse ? "in use" : "idle", devices.speakerPlaying ? "playing" : "idle",
                     devices.webcamInUse ? "in use" : "idle", devices.keyboardLayout.c_str());
+        if (devices.internetInterfaceUp) {
+            Check(devices.bytesReceived > 0 && devices.bytesSent > 0,
+                  "the network's totals are read (" + std::to_string(devices.bytesReceived) + " bytes received, " +
+                      std::to_string(devices.bytesSent) + " sent)");
+        } else {
+            std::printf("  (no network here: its totals are not checked)\n");
+        }
     }
 #endif
 
