@@ -129,6 +129,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.58 - callNoMicrophone_, callNoSpeaker_: a device that would not open, said in the call bar
 // Version: 0.3.57 - SetCallFullWindow: the other side's picture across the whole window; BeginScreenShare
 //                   with the window picked, which the share follows
 // Version: 0.3.56 - sharing the screen in a call: Share screen (a monitor, a window or an area), the
@@ -1477,6 +1478,8 @@ private:
     bool             remoteScreen_ = false;     // the other side's comes in
     bool             remotePictures_ = false;   // the other side sends pictures (camera or screen)
     bool             callFullWindow_ = false;   // its picture across the window (SetCallFullWindow)
+    bool             callNoMicrophone_ = false; // the call's devices that would not open
+    bool             callNoSpeaker_ = false;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoPanel_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> chatBody_;     // under the call's pictures
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> remoteVideo_;

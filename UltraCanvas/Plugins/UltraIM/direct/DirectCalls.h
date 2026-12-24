@@ -2,6 +2,10 @@
 // ChatCube Direct - 1:1 voice and video calls: the invite / accept /
 // reject / hang-up exchange over the provider's signalling, and one UltraRTC
 // peer per call with an Opus track (and a VP8 track for video)
+// Version: 0.2.1 - a video call answered by a ChatCube that cannot show video goes on as a voice call
+//                  ("video" in the accept) instead of failing; network candidates that come before the
+//                  offer or the answer kept until it is there; a call that cannot connect says when the
+//                  relay gave no TURN server; SetVideoCapable for tests
 // Version: 0.2.0 - sharing the screen: CanShareScreen, SetScreenShare, SendScreenFrame, ScreenVideoConfig;
 //                  "share" in the invite and the accept, a video track in a voice call both can show it in
 // Version: 0.1.0
@@ -30,6 +34,9 @@ struct CallTimings {
 // Signalling (all signed by the provider, session = the call id):
 //   call-invite  {"video":true}    caller -> callee
 //   call-accept  {"camera":true}   callee -> caller; the caller then offers
+//                {"video":false}   ... a video call taken as a voice call: the
+//                                  callee's ChatCube cannot show video (an older
+//                                  one says nothing: it can)
 //   call-reject  {"reason":"..."}  callee -> caller ("declined", "busy")
 //   call-update  {"camera":false}  either side: its camera went off / on
 //   offer / answer / ice           the media peer, as for a chat link
@@ -49,6 +56,9 @@ public:
     // and read the track themselves).
     void SetUseDevices(bool useDevices);
     void SetVideoConfig(const UltraRtcVideoConfig& config);
+    // Whether this side can send and show video (a VP8 codec): by default
+    // what UltraRTC says; tests set it, both sides being one process.
+    void SetVideoCapable(bool capable);
 
     static bool IsCallSession(const std::string& session);
 
@@ -114,6 +124,11 @@ private:
         bool             sharing = false;       // our screen goes out
         UltraRtcVideoConfig shareConfig;
         int64_t          lostAtMs = 0;      // the media connection dropped (0: it did not)
+        // The other side's network candidates that came before its offer or
+        // answer (they can overtake it: the local network and the relay are
+        // two ways), handed to the peer once the description is set
+        bool             remoteSet = false;
+        std::vector<std::pair<std::string, std::string>> earlyCandidates;   // candidate, mid
         std::shared_ptr<VideoSinks> sinks = std::make_shared<VideoSinks>();
     };
 
@@ -138,6 +153,10 @@ private:
     CallTimings timings_;
     bool useDevices_ = true;
     UltraRtcVideoConfig videoConfig_;
+    int videoCapable_ = -1;                 // -1: UltraRTC decides; 0 / 1: SetVideoCapable
+    bool CanVideo();                        // under mutex_
+    bool HasTurnServer();                   // under mutex_: a TURN server among the ICE servers
+    void SetRemote(const std::string& callId, UltraRtcHandle peer, UltraRtcSdpType type, const std::string& sdp);
     std::map<std::string, Call> calls_;     // call id -> call
 };
 

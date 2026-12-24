@@ -502,7 +502,14 @@ instead.
    *Camera off* (video) and *Hang up* during it, with its duration. A video
    call shows the other person large and you, mirrored, small; when one of
    you turns the camera off the other sees "camera off" instead of a frozen
-   picture.
+   picture. A microphone or speaker that cannot be opened is said in the bar
+   (*No microphone: you are not heard*), the call going on. A video call to a
+   ChatCube that cannot show video (its FFmpeg has no VP8) goes on as a voice
+   call, both sides told so. A call that never connects (after 20 seconds:
+   *The call could not connect*) between two different networks usually
+   needs a TURN server, which the relay hands out when its deployment sets
+   one (`CHATCUBE_RELAY_TURN_URLS`, `Server/ChatCubeRelay/README.md`); the
+   message says so when the relay gave none.
    **Share screen** in the bar - once the call is answered - shows the other
    person your screen: a menu asks what, **The whole screen** (with several
    monitors, each by its number and size) or **A window or an area…**, which

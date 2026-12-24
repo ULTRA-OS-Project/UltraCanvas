@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.58 - a video call that goes on as a voice call (the other ChatCube, or this one, cannot show
+//                   video) shown as one; a microphone or speaker that would not open said in the call bar;
+//                   "No camera" found in the provider's English words in every language
 // Version: 0.3.57 - a double-click on the other side's picture shows it across the whole window (Escape, or
 //                   a double-click, brings the chat back); a window shared is followed when it moves
 // Version: 0.3.56 - sharing the screen in a call: Share screen in the call bar - a whole monitor, or a
@@ -8618,6 +8621,11 @@ void ChatCubeWindow::UpdateCallBar() {
                               static_cast<int>(seconds % 60));
                 text = TrF("In call with {0}   {1}", name, clock);
                 if (callMuted_) text += "   " + Tr("(muted)");
+                // A device that would not open: said where the call is, not
+                // only in the status line - the other side hears nothing, or we do.
+                if (callNoMicrophone_ && callNoSpeaker_) text += "   " + Tr("No microphone or speaker");
+                else if (callNoMicrophone_) text += "   " + Tr("No microphone: you are not heard");
+                else if (callNoSpeaker_) text += "   " + Tr("No speaker: you hear nothing");
                 if (sharingScreen_) text += "   " + Tr("Sharing your screen");
                 else if (remoteScreen_) text += "   " + TrF("{0} is sharing the screen", name);
                 break;
@@ -8835,12 +8843,35 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         return;
     }
     const bool becameActive = e.callState == UltraIMCallState::Active && callState_ != UltraIMCallState::Active;
+    // A video call answered by a ChatCube that cannot show video goes on as
+    // a voice call: no camera here, no picture there.
+    if (callVideo_ && !e.isVideo && (e.callState == UltraIMCallState::Connecting ||
+                                     e.callState == UltraIMCallState::Active)) {
+        callVideo_ = false;
+        cameraOn_ = false;
+        remotePictures_ = false;
+        remoteVideo_->ClearFrame();
+        remoteVideo_->SetCaption("");
+        if (!sharingScreen_) {
+            selfVideo_->ClearFrame();
+            selfVideo_->SetCaption("");
+        }
+        SetStatus(callIncoming_ ? Tr("This ChatCube cannot show video: the call goes on as a voice call.")
+                                : TrF("{0}'s ChatCube cannot show video: the call goes on as a voice call.",
+                                      ContactName(callContact_)));
+        ShowCallPictures();
+    }
     callState_ = e.callState;
     if (e.callState == UltraIMCallState::Active) {
         // Active comes again with a notice (no camera) - the clock runs on.
         if (becameActive) callActiveSinceMs_ = NowMs();
         if (!e.errorText.empty()) SetStatus(e.errorText);           // e.g. no microphone
-        if (e.errorText.rfind(Tr("No camera"), 0) == 0 && !sharingScreen_) selfVideo_->SetCaption(Tr("No camera"));
+        // The provider's words are English: matched as such.
+        if (becameActive) {
+            callNoMicrophone_ = e.errorText.find("No microphone") != std::string::npos;
+            callNoSpeaker_ = e.errorText.find("No speaker") != std::string::npos;
+        }
+        if (e.errorText.rfind("No camera", 0) == 0 && !sharingScreen_) selfVideo_->SetCaption(Tr("No camera"));
         if (app && !callTimer_) callTimer_ = app->StartTimer(1000, true, [this](TimerId) { UpdateCallBar(); });
     }
     if (e.callState == UltraIMCallState::Ended && e.errorText == "crossed") {

@@ -10,6 +10,7 @@
 //   chatcube-peer --data /tmp/bob --call <ChatCube ID> --video --echo 60 --devices
 //   chatcube-peer --data /tmp/ben --name Ben --create --echo 600     (no relay: the local network)
 //
+// Version: 0.1.5 - --call-back: calls whoever writes first (calls in the other direction, from a script)
 // Version: 0.1.4 - --share: a test screen shared once a call is active; the pictures received and
 //                  the other side's screen sharing printed
 // Version: 0.1.3 - whoever asks is accepted; --no-accept leaves them asking
@@ -67,6 +68,7 @@ void Usage() {
                 "  --no-accept          leave whoever asks to chat unanswered (default: accepted)\n"
                 "  --answer-calls       answer incoming voice calls\n"
                 "  --call <id>          call a contact (--video: a video call)\n"
+                "  --call-back          call whoever writes first (--video: a video call)\n"
                 "  --devices            calls use the microphone, speaker and camera\n"
                 "                       (default: a tone and a moving test picture)\n"
                 "  --share              share a test screen once a call is active (a voice\n"
@@ -97,6 +99,7 @@ int main(int argc, char** argv) {
     bool acceptRequests = true;
     bool useDevices = false;
     std::string callTo;
+    bool callBack = false;
     std::vector<std::pair<std::string, int>> connects;
     bool callVideo = false;
     bool shareScreen = false;
@@ -130,6 +133,7 @@ int main(int argc, char** argv) {
         else if (arg == "--no-accept") acceptRequests = false;
         else if (arg == "--answer-calls") answerCalls = true;
         else if (arg == "--call") callTo = next();
+        else if (arg == "--call-back") callBack = true;
         else if (arg == "--devices") useDevices = true;
         else if (arg == "--video") callVideo = true;
         else if (arg == "--share") shareScreen = true;
@@ -359,6 +363,14 @@ int main(int argc, char** argv) {
                 UltraIMSendOptions options;
                 options.clientMessageId = UltraIM_NewClientMessageId();
                 provider.SendText(e.conversationId, "You said: " + e.message.text, options);
+            }
+            if (callBack) {
+                callBack = false;
+                std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+                std::string callId;
+                UltraIMResult r = provider.StartCall(e.conversationId, callVideo, callId);
+                std::printf("calling back: %s\n", r ? "ringing" : r.message.c_str());
+                std::fflush(stdout);
             }
         } else if (e.type == UltraIMEventType::CallReceive) {
             std::printf("call from %s\n", e.contactId.substr(0, 8).c_str());

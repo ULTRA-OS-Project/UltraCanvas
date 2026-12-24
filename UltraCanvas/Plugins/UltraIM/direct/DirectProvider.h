@@ -24,6 +24,7 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.2.2 - SetCallVideoCapable: a test's side without video
 // Version: 0.2.1 - sharing the screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame)
 // Version: 0.2.0 - whoever is no contact asks first: a few words, and nothing goes back until the owner accepts
 //                  (requests, blocking: DirectPeople.cpp); a group's members are those its signed list names
@@ -277,6 +278,8 @@ public:
     UltraRtcHandle GetCallAudioTrack(const std::string& callId) { return calls_.GetAudioTrack(callId); }
     UltraRtcHandle GetCallVideoTrack(const std::string& callId) { return calls_.GetVideoTrack(callId); }
     void SetCallVideoConfig(const UltraRtcVideoConfig& config) { calls_.SetVideoConfig(config); }
+    // As if this build had no VP8 codec (false): its calls take no video.
+    void SetCallVideoCapable(bool capable) { calls_.SetVideoCapable(capable); }
     // The local network: the port we listen on (0: not running), and an
     // address to reach without mDNS (a person typed it in; tests).
     int  GetLanPort() const { return lan_.GetPort(); }
