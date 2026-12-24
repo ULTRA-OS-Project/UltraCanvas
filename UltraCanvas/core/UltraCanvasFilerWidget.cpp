@@ -51,6 +51,7 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.75.2 - RenderFileThumbnail: a text page is the page alone, without the box's empty sides
 // Version: 1.75.1 - a spreadsheet preview leaves out a row with nothing in the columns it has
 //                  room for (a lone value in column F of a three-column tile drew an empty row);
 //                  the next line takes its place
@@ -252,7 +253,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -2174,17 +2175,21 @@ namespace UltraCanvas {
             bool tabular = false;
             if (!ExtractTextPreview(path, previewLines, tabular) || previewLines.empty()) return nullptr;
             const float s = std::max(1.0f, scale);
-            const int pw = std::max(16, static_cast<int>(std::lround(width * s)));
             const int ph = std::max(16, static_cast<int>(std::lround(height * s)));
+            // A page three quarters as wide as it is tall. The picture is the
+            // page and nothing beside it, as a PDF's page is: with the box's
+            // empty sides in it, a caller that fits it into a box of another
+            // shape drew the page smaller than the others.
+            const double pageH = ph - 2.0;
+            const double pageW = std::min(std::max(16.0, std::round(static_cast<double>(width) * s)) - 2.0,
+                                          std::round(pageH * 0.75));
+            const int pw = static_cast<int>(pageW) + 2;
             auto pixmap = std::make_shared<UCPixmap>();
             if (!pixmap->Init(pw, ph)) return nullptr;
             std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(pw, ph), nullptr);
             if (!ctx) return nullptr;
             ctx->Clear(Colors::Transparent);
-            // A page three quarters as wide as it is tall, centred.
-            const double pageH = ph - 2.0;
-            const double pageW = std::min(static_cast<double>(pw) - 2.0, pageH * 0.75);
-            const Rect2Dd page((pw - pageW) / 2.0, 1.0, pageW, pageH);
+            const Rect2Dd page(1.0, 1.0, pageW, pageH);
             ctx->DrawFilledRectangle(page, Colors::White, 1.0f, Color(170, 170, 170, 255));
             const double margin = std::max(2.0, pageW * 0.08);
             // A grid takes the smaller type of a sheet, so a few columns fit

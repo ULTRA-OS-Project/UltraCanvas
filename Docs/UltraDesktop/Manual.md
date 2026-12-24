@@ -309,9 +309,18 @@ into categories, on a board over the wallpaper. It starts with **Docs**,
 
 - **Add a file:** drag it from the file manager and drop it on a category. A
   file that is already on the board moves to the category you drop it on.
+- **Paste something:** copy files, a picture or a text, then press Ctrl+V on
+  the board. Small previews show what you are about to paste; click the
+  category it belongs to. **Paste here** on a category's right-click menu
+  puts it there at once.
 - **Open a file:** double-click its card. It opens with its usual program.
 - **Move a card:** drag it to another category.
-- **Write a note:** **+ Add card**.
+- **Add a card yourself:** **+ Add card**. Type a title and a text, and drag
+  files into the marked area, pick them with **Add file**, or paste them.
+  Each file becomes a card of its own. A priority, a due date, a person and
+  tags are optional.
+- **Change a card:** double-click a note, or right-click a card and choose
+  **Edit**.
 - **Add a category:** **+ Add category**, then type its name. To rename a
   category later, double-click its title.
 - **Change the look:** the picker in the board's bar offers **Sticky notes**,
@@ -787,6 +796,7 @@ at sign-in.
 | Screenshot button | click / right-click | UltraSnip snips an area / a window, the whole screen, a recording, the plain screenshot, open UltraSnip |
 | Clipboard panel | Up, Down, Enter, Delete, F2, Escape | choose, copy, delete, edit, close |
 | Sticker board | drop files / double-click a card / double-click a category title | add / open / rename |
+| Sticker board | Ctrl+V | add what is on the clipboard to the category you choose |
 | Sticker board | right-click a card / rest the pointer on it for two seconds / Delete | Open, Copy, Delete, Move to, Display / a larger preview / the selected card's file to the trash, or the note deleted (asked first) |
 | A notification | click / × | its default action / dismiss |
 
@@ -917,6 +927,7 @@ anywhere.
 | What | Linux | Windows |
 |---|---|---|
 | Settings, notes, Sticker board, widgets | `~/.config/ultraos/desktop.json` | `%APPDATA%\ultraos\desktop.json` |
+| Pictures pasted onto the Sticker board | `~/.local/share/UltraDesktop/stickerboard/` | `%APPDATA%\UltraDesktop\stickerboard\` |
 | The Finnhub key (encrypted) | `~/.config/ultraos/Widgets/` | `%APPDATA%\ultraos\Widgets\` |
 | Clipboard history (encrypted) | `~/.local/share/ultraos/clipboard/` | `%LOCALAPPDATA%\ultraos\clipboard\` |
 | Screenshots | `~/Pictures/Screenshots/` | `Pictures\Screenshots\` in your user folder |

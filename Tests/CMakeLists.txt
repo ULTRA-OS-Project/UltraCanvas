@@ -1334,6 +1334,31 @@ else()
     message(STATUS "  KanbanFileDropTest skipped (UltraCanvas or charts not present)")
 endif()
 
+# ===== ULTRADESKTOP CARD CONTENT TEST =====
+# What a paste brings to the Sticker board: the clipboard read into files, a
+# text or a picture, a text split into a note, the files the board keeps for
+# itself. Headless, over a clipboard of its own.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraDesktopCardContentTest...")
+    add_executable(UltraDesktopCardContentTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopCardContentTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCardContent.cpp
+    )
+    target_include_directories(UltraDesktopCardContentTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopCardContentTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopCardContentTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopCardContentTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopCardContentTest COMMAND UltraDesktopCardContentTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopCardContentTest")
+else()
+    message(STATUS "  UltraDesktopCardContentTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== EMBEDDED WINDOW MANAGER TEST =====
 # The in-program window manager (Android's desktop mode, MobilePC):
 # placement, stacking bands, focus, title bars kept with their windows,
