@@ -2380,6 +2380,7 @@ if(TARGET UltraCanvas)
     message(STATUS "  Building UltraScriptTest...")
     add_executable(UltraScriptTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptTest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptSyntaxTest.cpp
     )
     target_include_directories(UltraScriptTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(UltraScriptTest PRIVATE cxx_std_20)
@@ -2432,6 +2433,13 @@ if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
     )
     add_test(NAME ArtCreatorScriptTest COMMAND ArtCreatorScriptTest
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    # Every script of the test once more, written in the other syntaxes.
+    foreach(syntax Natural Classic)
+        add_test(NAME ArtCreatorScriptTest${syntax} COMMAND ArtCreatorScriptTest
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        set_tests_properties(ArtCreatorScriptTest${syntax} PROPERTIES
+            ENVIRONMENT "ULTRASCRIPT_TEST_SYNTAX=${syntax}")
+    endforeach()
     message(STATUS "    Test registered: ArtCreatorScriptTest")
 else()
     message(STATUS "  ArtCreatorScriptTest skipped (UltraCanvas target not present)")
