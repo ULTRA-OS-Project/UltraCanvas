@@ -1,6 +1,6 @@
 // core/DataFormats/UltraCanvasVectorEdit.cpp
 // The editing layer over VectorStorage::VectorDocument: see the header.
-// Version: 1.5.0 - EndEdit reports whether the edit was joined to the step before (LastEditJoined)
+// Version: 1.5.0 - EndEdit reports whether the edit was joined to the step before (LastEditJoined) - coalesced, or made in a group
 // Version: 1.4.1 - GenerateId keeps clear of the Ids a loaded document holds (EnsureIds, ReserveId)
 // Version: 1.4.0 - VectorHistory groups: many edits as one undo step
 // Version: 1.3.0 - VectorHistory says what each change it reports was (LastChange): an edit, an undo, a
@@ -513,7 +513,7 @@ void VectorHistory::EndEdit(bool coalesce) {
     if (grouping) {
         pending.reset();
         groupEdited = true;
-        Fire(Change::Edit);
+        Fire(Change::Edit, true);   // no step of its own: EndGroup makes the group's one
         return;
     }
     Entry entry;

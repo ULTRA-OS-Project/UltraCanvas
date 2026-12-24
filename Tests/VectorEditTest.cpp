@@ -11,7 +11,7 @@
 //
 // Usage: VectorEditTest
 // Exit code is the number of failed checks.
-// Version: 1.5.1 - VectorHistory::LastEditJoined
+// Version: 1.5.1 - VectorHistory::LastEditJoined, for a coalesced edit and an edit in a group
 // Version: 1.5.0 - VectorHistory groups: many edits as one undo step, given up as one
 // Version: 1.4.1 - VectorHistory::LastChange: edit, undo, redo, and a click's cancelled edit
 // Version: 1.4.0 - the canvas's scrollbars: shown while the page is not all in view, scrolled by
@@ -282,6 +282,7 @@ int main() {
         history.Record("Move", [&]() { TranslateElements({doc->FindElementById("r1")}, 5, 0); });
         history.Record("Move", [&]() { TranslateElements({doc->FindElementById("r1")}, 5, 0); });
         Check(history.UndoCount() == entries && history.LastChange() == VectorHistory::Change::Edit, "an edit in a group is reported and leaves no entry");
+        Check(history.LastEditJoined(), "and is reported as joined: no step of its own on a list of steps");
         history.Undo();
         Check(NearRect(boundsOfR1(), 50, 10, 100, 50), "Undo does nothing in an open group");
         history.BeginEdit("Drag");
@@ -290,6 +291,8 @@ int main() {
         Check(NearRect(boundsOfR1(), 50, 10, 100, 50), "an edit given up in a group goes back to where that edit began");
         history.EndGroup();
         Check(!history.IsGrouping() && history.UndoCount() == entries + 1 && history.UndoLabel() == "Script", "the group is one entry under its own name");
+        Check(history.LastChange() == VectorHistory::Change::Edit && !history.LastEditJoined(),
+              "the group's end is reported as the one step");
         history.Undo();
         Check(NearRect(boundsOfR1(), 40, 10, 100, 50), "undoing it takes back every edit of the group");
         history.Redo();

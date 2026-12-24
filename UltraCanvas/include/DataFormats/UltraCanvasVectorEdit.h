@@ -12,7 +12,7 @@
 // split is the same: the model edits without a window, the element shows
 // it, the application owns the tools.
 // Version: 1.5.0 - VectorHistory::LastEditJoined: whether the edit reported was joined to the step
-//                  before it (coalesced) rather than a step of its own
+//                  before it (coalesced, or made in a group) rather than a step of its own
 // Version: 1.4.1 - ReserveId; GenerateId repeats no Id of a document EnsureIds has seen
 // Version: 1.4.0 - VectorHistory::BeginGroup / EndGroup / CancelGroup: many edits as one undo step
 // Version: 1.3.0 - VectorHistory::LastChange: what the change just reported was - an edit, an undo, a
@@ -194,9 +194,10 @@ public:
     enum class Change { Nothing, Edit, Undo, Redo, Cancel, Clear };
     Change LastChange() const { return lastChange; }
     // Whether the edit just reported (Change::Edit) was joined to the step
-    // before it (EndEdit's coalesce, the same label) rather than made a step
-    // of its own - so whoever keeps its own list of the steps (a drawing of
-    // several pages, each with its history) counts one step, not two.
+    // before it (EndEdit's coalesce, the same label) or made inside a group
+    // (EndGroup reports the group's one step) rather than made a step of its
+    // own - so whoever keeps its own list of the steps (a drawing of several
+    // pages, each with its history) counts each step once.
     bool LastEditJoined() const { return lastJoined; }
 
     // A rough size of a document's content, what the budget counts.

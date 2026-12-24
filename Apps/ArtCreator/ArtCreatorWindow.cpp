@@ -4462,10 +4462,10 @@ std::unique_ptr<ArtDrawingPage> ArtCreatorWindow::MakePage(std::shared_ptr<Vecto
     // Its edits go on the drawing's undo list too, in the order made.
     VectorHistory* h = page->history.get();
     ArtDrawingPage* self = page.get();
+    // A page not shown can change too (a script edits any page).
     h->onChanged = [this, h, self]() {
-        if (h != history) return;
         if (h->LastChange() == VectorHistory::Change::Edit) NoteEdit(self, h->LastEditJoined());
-        OnDocumentChanged();
+        if (h == history) OnDocumentChanged();
     };
     VectorSelection* sel = page->selection.get();
     sel->AddListener([this, sel]() { if (sel == selection.get()) OnSelectionChanged(); });
@@ -4673,8 +4673,16 @@ int ArtCreatorWindow::IndexOfPage(const ArtDrawingPage* page) const {
 }
 
 void ArtCreatorWindow::NoteEdit(ArtDrawingPage* page, bool joined) {
-    if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size())) return;
-    DrawingTab& d = *drawings[activeDrawing];
+    // On the list of the drawing the page is in, shown or not.
+    DrawingTab* owner = nullptr;
+    for (const auto& tab : drawings) {
+        if (!tab) continue;
+        for (const auto& p : tab->pageList)
+            if (p.get() == page) { owner = tab.get(); break; }
+        if (owner) break;
+    }
+    if (!owner) return;
+    DrawingTab& d = *owner;
     // Something new was done: what was undone is gone (pages an undone
     // New page held with it).
     d.redoSteps.clear();
