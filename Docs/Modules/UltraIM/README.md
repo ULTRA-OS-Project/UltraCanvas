@@ -156,6 +156,19 @@ says whether our camera goes on; `UltraIM_SetCallCamera` turns it off and on
 during the call, and the other side gets `CallMediaChange` (`isVideo` = the
 camera is on), so it can show a caption instead of a frozen picture.
 
+Sharing the screen: `UltraIM_CanShareScreen(provider, callId)` says whether
+the call can carry it - a video call, or a voice call whose other side can
+show a screen (ChatCube Direct: both said so in the invite and the accept,
+and the voice call got a video track for it). `UltraIM_SetCallScreenShare(
+provider, callId, true, width, height)` starts it - the size of the area
+shared, which the provider sends as sharp as its network allows (ChatCube
+Direct: fitted into 1920 x 1080, ten pictures a second, the bit rate after
+the size) - and stops the camera meanwhile; the application then hands
+every picture to `UltraIM_SendCallScreenFrame` from its capture thread
+(RGBA, any size), and `false` ends it, the camera coming back if it was on.
+The other side gets `CallMediaChange` with `isScreenShare` (and `isVideo`):
+show the picture whole, not mirrored, and large enough to read.
+
 A sign-in that takes more than one round (Telegram: the phone number, the
 code Telegram sends, the two-step password, a name for a new account)
 answers `NeedsInput` until the last step. `UltraIMProviderInfo::authStep`
@@ -245,6 +258,33 @@ UltraIM_FetchReactionChoices("telegram", message.conversationId, message.message
 The new counts come as a `MessageUpdate` event, as when somebody else reacts.
 A messenger that allows one reaction per person puts a new one in place of
 the last by itself.
+
+**Reporting to the moderators.** A provider whose `UltraIMProviderInfo::reporting`
+is true (Telegram, so far) takes a report of a chat, or of messages in it,
+with `UltraIM_Report`. The network leads, a step at a time. The first call
+names no reason, and each answer (`UltraIMReportState`) says what the next
+call must bring, until it says `Done`:
+
+- `ChooseOption`: one of `options`, in the network's own words (`title`
+  asks which).
+- `AddText`: a few words with `optionId`, or none when `textOptional`.
+- `ChooseMessages`: this reason is about messages, so report one of them
+  instead of the chat.
+
+```cpp
+void ReportStep(const std::string& chat, const std::vector<std::string>& messages,
+                const std::string& option = "", const std::string& text = "") {
+    UltraIM_Report("telegram", chat, messages, option, text,
+                   [chat, messages](const UltraIMResult& result, const UltraIMReportState& state) {
+        if (!result) return;                            // result.message says why
+        if (state.step == UltraIMReportStep::ChooseOption && !state.options.empty())
+            ReportStep(chat, messages, state.options.front().id);  // offer them all; one chosen
+        else if (state.step == UltraIMReportStep::AddText)
+            ReportStep(chat, messages, state.optionId, "Pretends to be my bank");
+        // Done: made; ChooseMessages: report a message instead
+    });
+}
+```
 
 **Searching the history.** `UltraIM_SearchMessages(provider, search, cb)`
 finds messages by their words, or everything of one kind - the
@@ -1018,6 +1058,14 @@ process.
   its creator, with everyone counted in `UltraIMConversation::memberCount`;
   the page is asked for again when someone joins or leaves. A channel lists
   none (its subscribers are not members to manage).
+- **Bans:** `BlockGroupMember` is Telegram's ban (`banChatMember` for good,
+  what they wrote kept): the member is out and cannot come back by an invite
+  link or on their own until unbanned. `UnblockGroupMember` sets their
+  status to left, which takes them off the list without putting them back.
+  `FetchBlockedMembers` lists a supergroup's banned (`getSupergroupMembers`
+  with `supergroupMembersFilterBanned`, the first 200). A basic group keeps no
+  such list, since a ban there is a removal, so its list is empty. All three
+  are an administrator's right: `PermissionDenied` to anyone else.
 - **Voice notes:** `SendVoiceNote` sends Telegram's own voice message
   (`inputMessageVoiceNote`, the length in whole seconds) for an Ogg Opus
   recording - the only kind its apps play as one; any other recording goes
@@ -1047,6 +1095,14 @@ process.
   taken back. `FetchReactionChoices` lists `getMessageAvailableReactions`:
   its top, recent and popular emoji, each once, without the custom ones and
   those that take Premium.
+- **Reports:** `Report` is `reportChat`, with the chat's id, the reported
+  messages (none for the chat as a whole), the option chosen and the text.
+  Telegram answers with what it needs next:
+  - `reportChatResultOptionRequired`: the reasons, in the account's language.
+    The ids are Telegram's own (base64) and are handed back as they came.
+  - `reportChatResultTextRequired`: some words, which may be optional.
+  - `reportChatResultMessagesRequired`: the messages are needed.
+  - `reportChatResultOk`: the report is made.
 - **Search:** one chat at a time, by Telegram's own search
   (`searchChatMessages`, with its filters for photos, videos, documents and
   links): the whole history, without downloading it, and matched as

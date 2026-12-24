@@ -348,7 +348,14 @@ instead.
    back in the field to change; Enter keeps the change, Escape gives it up, and the
    bubble says *edited* on both sides. **Copy text** copies its words. A
    picture, a video or a file has **Open** and **Save as** (a copy where you say, fetched first when it
-   is not on this computer yet). **Delete for me** removes a message from
+   is not on this computer yet). A picture also has **Copy picture**, which puts
+   the picture itself on the clipboard to paste into another program, and
+   **Edit in UltraPaint**, which opens a copy of it in UltraPaint - the picture
+   in the chat stays as it came. Saved in UltraPaint (Save, not Save as), the
+   copy is offered back: it waits over the message field of its chat - the
+   one open, or the chat when you next open it - and **Send** shares it, its
+   x leaves it out; saved again, the newer picture takes its place.
+   **Delete for me** removes a message from
    your side only; **Delete for everyone** removes it from the other side
    too and asks first, since it cannot be taken back. The menu offers what
    the chat's messenger allows for that message. In a ChatCube chat you can
@@ -362,6 +369,28 @@ instead.
    standing on its top right corner, over its edge but not its words (under
    it when there is no room above): Reply, Forward, Edit, Copy, Delete and -
    on a picture, a video, a song or a file - Download, which is *Save as*.
+   On a picture, Copy copies the picture; its words are *Copy text* in the menu.
+
+   A message written in **Markdown** - pasted from a document, a note or an
+   assistant's answer - shows formatted: headings, **bold**, *italic* and
+   ~~struck~~ words, lists (with ☐ / ☑ for a task list), quotes with a bar
+   at their left, `code` and fenced code blocks in the fixed-width font on a
+   shade, pipe tables with their columns lined up, and `[label](url)` links
+   (which open http and https addresses only). What counts as Markdown: a
+   heading, a fenced block, a table, a quote, `**bold**`, `` `code` ``,
+   `~~struck~~`, a link or a list of two items or more - a lone `*word*` or
+   `_word_`, snake_case names and `2*3` stay as they were written. A
+   message taller than the chat should give one - formatted or plain - is
+   cut, and ends with **Show the whole message**, which opens it in a window
+   of its own: all of it, scrolled there, with **Copy** (and **Save as
+   Markdown…** for a formatted one). Such a message's menu has **Show the whole message** and
+   **Save as Markdown…** (a `.md` file of its words as they were written,
+   named after its first heading); **Copy text** copies it as it was
+   written, marks and all, so it pastes as Markdown elsewhere. *Messages >
+   Formatting* in the Settings turns it off: every message then shows as it
+   was written. It is how ChatCube shows the words - what the network
+   carries is the text with its marks, so another messenger shows them as
+   they came.
 
    **Forward** (in the menu and among those icons) chooses messages to send
    on to other chats: a box appears beside every message, the one you asked
@@ -396,6 +425,14 @@ instead.
    (more with Premium), so a new one takes the place of your last. ⭐ is
    Telegram's paid reaction, bought with Telegram Stars: a click on it spends
    nothing and says so - give it in the Telegram app.
+
+   **Report…** in a chat's menu, or in the menu of someone else's message,
+   sends it to the network's moderators (Telegram, so far). The network asks
+   the questions: first the reason, from its own list in your language, then
+   sometimes a few words. Some reasons are about messages rather than the
+   whole chat. Choosing one of those from the chat's menu says so, and
+   **Report…** on the message itself does it. The status line says when the
+   report has gone, and when you cancel, that nothing was reported.
 
    A web address in a message (`https://…`, `http://…`, or one that starts
    with `www.`) is shown as a link - in the accent colour, underlined - and a
@@ -465,7 +502,35 @@ instead.
    *Camera off* (video) and *Hang up* during it, with its duration. A video
    call shows the other person large and you, mirrored, small; when one of
    you turns the camera off the other sees "camera off" instead of a frozen
-   picture.
+   picture. A microphone or speaker that cannot be opened is said in the bar
+   (*No microphone: you are not heard*), the call going on. A video call to a
+   ChatCube that cannot show video (its FFmpeg has no VP8) goes on as a voice
+   call, both sides told so. A call that never connects (after 20 seconds:
+   *The call could not connect*) between two different networks usually
+   needs a TURN server, which the relay hands out when its deployment sets
+   one (`CHATCUBE_RELAY_TURN_URLS`, `Server/ChatCubeRelay/README.md`); the
+   message says so when the relay gave none, and the relay's `/healthz`
+   says whether it has one. Signed in on several ChatCubes, all of them
+   ring; the one that answers or declines stops the others.
+   **Share screen** in the bar - once the call is answered - shows the other
+   person your screen: a menu asks what, **The whole screen** (with several
+   monitors, each by its number and size) or **A window or an area…**, which
+   hides ChatCube and opens the screenshot's picker (click a window, drag an
+   area, Enter for the whole screen, Escape to give up). About ten pictures
+   a second go out, at up to 1920 × 1080 and sharper than a camera's, so
+   text can be read; your camera, if it was on, waits meanwhile. Your own
+   small picture shows what goes out, the bar says *Sharing your screen*, and
+   **Stop sharing** ends it (so does hanging up). A window picked is
+   followed: moved or resized, what goes out moves with it (looked up every
+   second; closed, the share ends), and on X11 what lies over it is shared
+   too. The other person's screen takes most of the window, under the bar's
+   *... is sharing the screen*; a double-click on it shows it across the
+   whole window, the chat out of the way, until another double-click or
+   Escape - for small text, and for a camera's picture too. It works in a
+   voice call too, with someone whose ChatCube can show a screen; with an
+   older ChatCube, in a video call only (it shows your screen where your
+   camera was). Where the screen cannot be captured (Android, the browser)
+   there is no button.
 
 8. **A right-click on a chat** in the list opens its menu, and leaves the
    open chat as it is. Every chat: *Open*, *Mark as read* / *Mark as
@@ -487,7 +552,9 @@ instead.
    **Remove** and **Block** - the members in a list that scrolls, with a
    search over it that finds them by name. Someone removed may come back (*Join*, or a
    member adds them); someone blocked is taken out and kept out until the
-   owner unblocks them in the editor's *Blocked* list. In a private group
+   owner unblocks them in the editor's *Blocked* list. *Block* is offered
+   for ChatCube groups and for Telegram groups, where it is Telegram's ban
+   (the *Blocked* list there is a supergroup's banned members). In a private group
    any member changes the name and description; in a public one, the owner. What the chat's network
    cannot do is not offered, and what it refuses the account (in most
    Telegram groups only administrators rename or take people out) says so
@@ -540,6 +607,8 @@ instead.
    "(3) ChatCube" - everywhere). Nothing is announced during a call (one
    ringing too) - the count goes up quietly - nor for a muted chat, whose
    messages are not counted on the taskbar or in the title either.
+   *Messages > Formatting*: whether messages written in Markdown show
+   formatted (on) or as they were written.
    *Messages > Last online*: whether others see when you were last online.
    The relay keeps this choice, not `settings.json`: it is your ChatCube ID's,
    on every device. Off, the relay deletes the time it kept and keeps none;
@@ -695,6 +764,9 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeWindow.*` | the window: sign-in page (a new ID, or the password and code a protected one asks for), sidebar, conversation pane, UltraIM events |
 | `ui/ChatCubeGroupWindow.*` | Group settings: the name and description, public or private, the members and those blocked |
 | `ui/ChatCubeUserWindow.*` | who a chat is with: the picture, name, ID, online or not, last online, the security code to compare |
+| `ui/ChatCubeMessageWindow.*` | a message whole, in a window of its own: formatted when it is Markdown, Copy, Save as Markdown |
+| `ui/ChatCubeScreenShare.*` | the screen shared in a call: an area captured about ten times a second on its own thread and sent |
+| `ui/ChatCubeMarkdown.*` | a message written in Markdown read into its words and their styles (the bubbles draw them) |
 | `ui/ChatCubeForwardWindow.*` | Forward: the network, then the chats to send the chosen messages to, and the words to go with them |
 | `ui/ChatCubeProfileWindow.*` | Edit profile: the name, e-mail and phone, and how signing in is protected (the UltraAuthenticator QR code) |
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |

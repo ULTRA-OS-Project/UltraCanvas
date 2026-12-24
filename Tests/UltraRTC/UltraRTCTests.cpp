@@ -1,8 +1,9 @@
 // Tests/UltraRTC/UltraRTCTests.cpp
 // UltraRTC: peers, signalling pass-through, data channels, audio and video
 // tracks, closing
+// Version: 0.2.0 - UltraRtc_SetVideoConfig: the pictures change size mid-call
 // Version: 0.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraRTC/UltraRTCCore.h"
@@ -374,6 +375,33 @@ void TestVideo() {
         CHECK(Near(atB.centre[0], 30) && Near(atB.centre[1], 90) && Near(atB.centre[2], 220));
     }
 
+    // Another size mid-call (a shared screen): the receiver's pictures follow,
+    // the colour stays right, and sizes the track refuses are refused.
+    UltraRtcVideoConfig wide;
+    wide.width = 640;
+    wide.height = 360;
+    wide.fps = 10;
+    wide.bitrateKbps = 900;
+    CHECK(UltraRtc_SetVideoConfig(trackA, wide));
+    CHECK(UltraRtc_SetVideoConfig(trackA, tiny).code == UltraRtcResultCode::InvalidArgument);
+    SendPictures(trackA, 12, 200, 40, 160);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    {
+        std::lock_guard<std::mutex> lock(atB.mutex);
+        std::printf("video A->B after SetVideoConfig: %dx%d, centre %d,%d,%d\n", atB.width, atB.height,
+                    atB.centre[0], atB.centre[1], atB.centre[2]);
+        CHECK(atB.width == 640 && atB.height == 360);
+        CHECK(Near(atB.centre[0], 200) && Near(atB.centre[1], 40) && Near(atB.centre[2], 160));
+    }
+    // And back.
+    CHECK(UltraRtc_SetVideoConfig(trackA, video));
+    SendPictures(trackA, 8, 30, 90, 220);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    {
+        std::lock_guard<std::mutex> lock(atB.mutex);
+        CHECK(atB.width == 320 && atB.height == 240);
+    }
+
     // B to A as well.
     SendPictures(trackB, 15, 20, 200, 60);
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
@@ -386,6 +414,7 @@ void TestVideo() {
 
     CHECK(UltraRtc_ClosePeer(a.peer));
     CHECK(UltraRtc_SendVideoFrame(trackA, half).code == UltraRtcResultCode::InvalidHandle);
+    CHECK(UltraRtc_SetVideoConfig(trackA, video).code == UltraRtcResultCode::InvalidHandle);
     CHECK(UltraRtc_ClosePeer(b.peer));
 }
 

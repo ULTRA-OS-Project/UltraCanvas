@@ -2,8 +2,16 @@
 // ChatCube Direct - 1:1 voice and video calls: the invite / accept /
 // reject / hang-up exchange over the provider's signalling, and one UltraRTC
 // peer per call with an Opus track (and a VP8 track for video)
+// Version: 0.2.2 - the callee's other ChatCubes (same account, each rung) stop ringing when one answers or
+//                  declines - a hangup naming that one - instead of ringing on and showing a missed call
+// Version: 0.2.1 - a video call answered by a ChatCube that cannot show video goes on as a voice call
+//                  ("video" in the accept) instead of failing; network candidates that come before the
+//                  offer or the answer kept until it is there; a call that cannot connect says when the
+//                  relay gave no TURN server; SetVideoCapable for tests
+// Version: 0.2.0 - sharing the screen: CanShareScreen, SetScreenShare, SendScreenFrame, ScreenVideoConfig;
+//                  "share" in the invite and the accept, a video track in a voice call both can show it in
 // Version: 0.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -28,7 +36,16 @@ struct CallTimings {
 // Signalling (all signed by the provider, session = the call id):
 //   call-invite  {"video":true}    caller -> callee
 //   call-accept  {"camera":true}   callee -> caller; the caller then offers
+//                {"video":false}   ... a video call taken as a voice call: the
+//                                  callee's ChatCube cannot show video (an older
+//                                  one says nothing: it can)
 //   call-reject  {"reason":"..."}  callee -> caller ("declined", "busy")
+//                accept and reject carry {"device":"..."}: which of the callee's
+//                ChatCubes (one account can have several, each rung) it was
+//   hangup       {"by":"...","answered":true}  caller -> callee: one of its
+//                ChatCubes answered (or declined); the others stop ringing, the
+//                one named goes on (a hangup: every relay forwards it, and an
+//                older ChatCube stops too)
 //   call-update  {"camera":false}  either side: its camera went off / on
 //   offer / answer / ice           the media peer, as for a chat link
 //   hangup                         either side, in any state
@@ -47,6 +64,9 @@ public:
     // and read the track themselves).
     void SetUseDevices(bool useDevices);
     void SetVideoConfig(const UltraRtcVideoConfig& config);
+    // Whether this side can send and show video (a VP8 codec): by default
+    // what UltraRTC says; tests set it, both sides being one process.
+    void SetVideoCapable(bool capable);
 
     static bool IsCallSession(const std::string& session);
 
@@ -59,6 +79,18 @@ public:
     UltraIMResult SetCamera(const std::string& callId, bool on);
     UltraIMResult SetVideoSinks(const std::string& callId, UltraIMVideoFrameCallback remote,
                                 UltraIMVideoFrameCallback local);
+    // Sharing the screen: a video call, or a voice call both sides said they
+    // can show a screen in ("share" in the invite and the accept - an older
+    // ChatCube says nothing, and its voice calls stay as they were). On, the
+    // video track sends the pictures of SendScreenFrame at a size fitted to
+    // width x height instead of the camera's; off, the camera's again.
+    bool CanShareScreen(const std::string& callId);
+    UltraIMResult SetScreenShare(const std::string& callId, bool on, int width, int height);
+    UltraIMResult SendScreenFrame(const std::string& callId, const uint8_t* rgba, int width, int height);
+    // What a shared area of width x height is sent as: at most 1920 x 1080,
+    // its proportions kept, never enlarged; 10 pictures a second, the bit
+    // rate after the size.
+    static UltraRtcVideoConfig ScreenVideoConfig(int width, int height);
     bool InCall();
 
     void HandleSignal(const std::string& from, const std::string& kind,
@@ -95,7 +127,17 @@ private:
         UltraRtcHandle   videoTrack = UltraRtcInvalidHandle;
         bool             muted = false;
         bool             cameraOn = false;
+        bool             peerShows = false;     // its invite or accept said "share"
+        bool             shareTrack = false;    // a voice call with a video track for a screen
+        bool             sharing = false;       // our screen goes out
+        UltraRtcVideoConfig shareConfig;
         int64_t          lostAtMs = 0;      // the media connection dropped (0: it did not)
+        // The other side's network candidates that came before its offer or
+        // answer (they can overtake it: the local network and the relay are
+        // two ways), handed to the peer once the description is set
+        bool             remoteSet = false;
+        std::string      device;            // the callee's: this ChatCube's mark in its accept or reject
+        std::vector<std::pair<std::string, std::string>> earlyCandidates;   // candidate, mid
         std::shared_ptr<VideoSinks> sinks = std::make_shared<VideoSinks>();
     };
 
@@ -107,7 +149,7 @@ private:
     void Finish(const std::string& callId, UltraIMCallState state, const std::string& reason,
                 const char* signalKind = nullptr, const std::string& signalData = std::string());
     void EmitState(const Call& call, const std::string& reason);
-    void EmitMedia(const Call& call, bool remoteCamera);
+    void EmitMedia(const Call& call, bool remotePictures, bool remoteScreen = false);
     // Starts our camera on the call's video track (devices in use, camera on).
     void StartCamera(const std::string& callId);
     bool Signal(const std::string& to, const char* kind, const std::string& session,
@@ -120,6 +162,10 @@ private:
     CallTimings timings_;
     bool useDevices_ = true;
     UltraRtcVideoConfig videoConfig_;
+    int videoCapable_ = -1;                 // -1: UltraRTC decides; 0 / 1: SetVideoCapable
+    bool CanVideo();                        // under mutex_
+    bool HasTurnServer();                   // under mutex_: a TURN server among the ICE servers
+    void SetRemote(const std::string& callId, UltraRtcHandle peer, UltraRtcSdpType type, const std::string& sdp);
     std::map<std::string, Call> calls_;     // call id -> call
 };
 

@@ -2,6 +2,9 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.2.3 - TestCallOtherDevices: one account on two ChatCubes - the other stops ringing
+// Version: 0.2.2 - TestVideoCallWithoutVideo: a video call to a ChatCube without video goes on as a voice call
+// Version: 0.2.1 - TestScreenShare: a voice call carries a shared screen, sharper than a camera, and stops
 // Version: 0.2.0 - people accept each other first (contact requests); what the suites share is
 //                  DirectTestSupport.h; what someone who means harm can do is DirectSecurityTests.cpp
 // Version: 0.1.17 - TestLastSeen: when a contact was last online, hidden and shown again by its owner, and what
@@ -39,10 +42,11 @@
 // Version: 0.1.3 - the relay's port probed free, three tries
 // Version: 0.1.2 - the plaintext check on the sealed bytes
 // Version: 0.1.1 - TestRelayRedirect: the relay behind a redirector
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
+#include <set>
 
 namespace {
 
@@ -841,6 +845,285 @@ void TestVideoCall(DirectProvider& alice, Events& aliceEvents, DirectProvider& b
     // hang-up for Bob too, not a lost call.
     std::this_thread::sleep_for(std::chrono::milliseconds(2000));
     CHECK(!bobEvents.Any([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Failed); }));
+}
+
+// A video call to a ChatCube that cannot show video (no VP8 codec there):
+// answered as a voice call - both told so, no video track on either side -
+// and the voice gets through, rather than the call failing.
+void TestVideoCallWithoutVideo(DirectProvider& alice, Events& aliceEvents, DirectProvider& bob, Events& bobEvents,
+                               const std::string& bobId) {
+    bob.SetCallVideoCapable(false);
+    std::string callId;
+    CHECK(alice.StartCall(bobId, true, callId));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallReceive && e.callId == callId && e.isVideo;
+    }));
+    CHECK(bob.AcceptCall(callId, true));
+    CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Active); }));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Active); }));
+    // Both now hold a voice call: the states say so, and there is no video track.
+    CHECK(aliceEvents.Any([&](const UltraIMEvent& e) {
+        return IsCallState(e, callId, UltraIMCallState::Connecting) && !e.isVideo;
+    }));
+    CHECK(bobEvents.Any([&](const UltraIMEvent& e) {
+        return IsCallState(e, callId, UltraIMCallState::Connecting) && !e.isVideo;
+    }));
+    CHECK(alice.GetCallVideoTrack(callId) == UltraRtcInvalidHandle);
+    CHECK(bob.GetCallVideoTrack(callId) == UltraRtcInvalidHandle);
+    CHECK(alice.GetCallAudioTrack(callId) != UltraRtcInvalidHandle && UltraRtc_IsTrackOpen(alice.GetCallAudioTrack(callId)));
+    CHECK(!bob.CanShareScreen(callId));
+    CHECK(alice.EndCall(callId));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Ended); }));
+    bob.SetCallVideoCapable(true);
+    std::printf("  video call to a ChatCube without video: went on as a voice call\n");
+}
+
+// Two call managers wired to each other, the offer and the answer held back
+// so the network candidates overtake them (as when the local network and the
+// relay carry a call's signals at once): the candidates are kept until the
+// description is there, and the call connects.
+void TestCallCandidatesFirst() {
+    using UltraIMDirect::CallManager;
+    struct Side {
+        CallManager calls;
+        std::mutex mutex;
+        std::condition_variable changed;
+        std::vector<UltraIMEvent> events;
+        bool Wait(const std::function<bool(const UltraIMEvent&)>& match, int ms = 15000) {
+            std::unique_lock<std::mutex> lock(mutex);
+            return changed.wait_for(lock, std::chrono::milliseconds(ms), [&]() {
+                for (const UltraIMEvent& e : events)
+                    if (match(e)) return true;
+                return false;
+            });
+        }
+    };
+    auto a = std::make_shared<Side>();
+    auto b = std::make_shared<Side>();
+    std::atomic<int> inFlight{0};
+    std::atomic<int> early{0};
+    auto wire = [&inFlight, &early](const std::string& fromId, std::weak_ptr<Side> to) {
+        return [fromId, to, &inFlight, &early](const std::string&, const std::string& kind, const std::string& session,
+                                               const std::string& data) {
+            const bool description = kind == "offer" || kind == "answer";
+            if (kind == "ice") ++early;
+            ++inFlight;
+            std::thread([=, &inFlight]() {
+                std::this_thread::sleep_for(std::chrono::milliseconds(description ? 600 : 5));
+                if (auto side = to.lock()) side->calls.HandleSignal(fromId, kind, session, data);
+                --inFlight;
+            }).detach();
+            return true;
+        };
+    };
+    for (auto* side : {a.get(), b.get()}) {
+        side->calls.SetUseDevices(false);
+        side->calls.emit = [side](const UltraIMEvent& e) {
+            std::lock_guard<std::mutex> lock(side->mutex);
+            side->events.push_back(e);
+            side->changed.notify_all();
+        };
+    }
+    a->calls.SetLocalUserId("caller");
+    b->calls.SetLocalUserId("callee");
+    a->calls.sendSignal = wire("caller", b);
+    b->calls.sendSignal = wire("callee", a);
+
+    std::string callId;
+    CHECK(a->calls.Start("callee", false, callId));
+    CHECK(b->Wait([&](const UltraIMEvent& e) { return e.type == UltraIMEventType::CallReceive && e.callId == callId; }));
+    CHECK(b->calls.Accept(callId, false));
+    const bool aActive = a->Wait([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Active); });
+    const bool bActive = b->Wait([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Active); });
+    std::printf("  candidates before the offer and answer: %d candidates sent, caller %s, callee %s\n", early.load(),
+                aActive ? "connected" : "not connected", bActive ? "connected" : "not connected");
+    CHECK(early.load() > 0 && aActive && bActive);
+    CHECK(a->calls.End(callId));
+    CHECK(b->Wait([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Ended); }));
+    for (int i = 0; i < 200 && inFlight.load() > 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+}
+
+// One account on two ChatCubes, both rung: one answers, the other stops
+// ringing ("answered elsewhere", not missed); then one declines, the other
+// stops too ("declined elsewhere"). The calls connect between the caller and
+// the one that answered.
+void TestCallOtherDevices() {
+    using UltraIMDirect::CallManager;
+    struct Side {
+        CallManager calls;
+        std::mutex mutex;
+        std::condition_variable changed;
+        std::vector<UltraIMEvent> events;
+        bool Wait(const std::function<bool(const UltraIMEvent&)>& match, int ms = 15000) {
+            std::unique_lock<std::mutex> lock(mutex);
+            return changed.wait_for(lock, std::chrono::milliseconds(ms), [&]() {
+                for (const UltraIMEvent& e : events)
+                    if (match(e)) return true;
+                return false;
+            });
+        }
+    };
+    auto caller = std::make_shared<Side>();
+    auto phone = std::make_shared<Side>();
+    auto laptop = std::make_shared<Side>();
+    std::atomic<int> inFlight{0};
+    // Like the relay: to the callee, every one of its ChatCubes; to the caller,
+    // the one; and only the kinds a relay forwards (SIGNAL_KINDS in
+    // Server/ChatCubeRelay/chatcube_relay/app.py) - a new kind is dropped there.
+    static const std::set<std::string> relayKinds = {"offer", "answer", "ice", "hangup", "call-invite",
+                                                     "call-accept", "call-reject", "call-update"};
+    auto deliver = [&inFlight](const std::string& fromId, std::vector<std::weak_ptr<Side>> to) {
+        return [fromId, to, &inFlight](const std::string&, const std::string& kind, const std::string& session,
+                                       const std::string& data) {
+            if (!relayKinds.count(kind)) return false;
+            for (const auto& target : to) {
+                ++inFlight;
+                std::thread([=, &inFlight]() {
+                    if (auto side = target.lock()) side->calls.HandleSignal(fromId, kind, session, data);
+                    --inFlight;
+                }).detach();
+            }
+            return true;
+        };
+    };
+    for (auto* side : {caller.get(), phone.get(), laptop.get()}) {
+        side->calls.SetUseDevices(false);
+        side->calls.emit = [side](const UltraIMEvent& e) {
+            std::lock_guard<std::mutex> lock(side->mutex);
+            side->events.push_back(e);
+            side->changed.notify_all();
+        };
+    }
+    caller->calls.SetLocalUserId("caller");
+    phone->calls.SetLocalUserId("callee");
+    laptop->calls.SetLocalUserId("callee");
+    caller->calls.sendSignal = deliver("caller", {phone, laptop});
+    phone->calls.sendSignal = deliver("callee", {caller});
+    laptop->calls.sendSignal = deliver("callee", {caller});
+    auto rung = [](Side& side, const std::string& id) {
+        return side.Wait([&](const UltraIMEvent& e) { return e.type == UltraIMEventType::CallReceive && e.callId == id; });
+    };
+    auto ended = [](Side& side, const std::string& id, const std::string& why) {
+        return side.Wait([&](const UltraIMEvent& e) {
+            return IsCallState(e, id, UltraIMCallState::Ended) && e.errorText == why;
+        });
+    };
+
+    std::string first;
+    CHECK(caller->calls.Start("callee", false, first));
+    CHECK(rung(*phone, first) && rung(*laptop, first));
+    CHECK(phone->calls.Accept(first, false));
+    CHECK(ended(*laptop, first, "answered elsewhere"));
+    CHECK(caller->Wait([&](const UltraIMEvent& e) { return IsCallState(e, first, UltraIMCallState::Active); }));
+    CHECK(phone->Wait([&](const UltraIMEvent& e) { return IsCallState(e, first, UltraIMCallState::Active); }));
+    CHECK(!laptop->Wait([&](const UltraIMEvent& e) { return IsCallState(e, first, UltraIMCallState::Ended) && e.errorText == "missed"; }, 200));
+    CHECK(caller->calls.End(first));
+    CHECK(phone->Wait([&](const UltraIMEvent& e) { return IsCallState(e, first, UltraIMCallState::Ended); }));
+
+    std::string second;
+    CHECK(caller->calls.Start("callee", false, second));
+    CHECK(rung(*phone, second) && rung(*laptop, second));
+    CHECK(laptop->calls.End(second));       // declined
+    CHECK(ended(*phone, second, "declined elsewhere"));
+    CHECK(ended(*caller, second, "declined"));
+    std::printf("  one account on two ChatCubes: the other stops ringing when one answers or declines\n");
+    for (int i = 0; i < 200 && inFlight.load() > 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+}
+
+// What a shared area is sent as: never larger than 1080p, its proportions
+// kept, a small one as it is.
+void TestScreenVideoConfig() {
+    const UltraRtcVideoConfig uhd = UltraIMDirect::CallManager::ScreenVideoConfig(3840, 2160);
+    CHECK(uhd.width == 1920 && uhd.height == 1080 && uhd.fps == 10 && uhd.bitrateKbps == 2500);
+    const UltraRtcVideoConfig tall = UltraIMDirect::CallManager::ScreenVideoConfig(1000, 3000);
+    CHECK(tall.height == 1080 && tall.width == 360);
+    const UltraRtcVideoConfig small = UltraIMDirect::CallManager::ScreenVideoConfig(801, 600);
+    CHECK(small.width == 800 && small.height == 600 && small.bitrateKbps >= 400 && small.bitrateKbps < 2500);
+    const UltraRtcVideoConfig tiny = UltraIMDirect::CallManager::ScreenVideoConfig(3, 3);
+    CHECK(tiny.width == 16 && tiny.height == 16);
+}
+
+// A voice call, both ChatCubes able to show a screen: Alice shares an area
+// of 1280 x 720, Bob is told it is a screen and gets its pictures at that
+// size (not the camera's), then Alice stops and Bob is told that too.
+void TestScreenShare(DirectProvider& alice, Events& aliceEvents, DirectProvider& bob, Events& bobEvents,
+                     const std::string& bobId) {
+    alice.SetCallUseDevices(false);
+    bob.SetCallUseDevices(false);
+    std::string callId;
+    CHECK(alice.StartCall(bobId, false, callId));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallReceive && e.callId == callId && !e.isVideo;
+    }));
+    std::mutex mutex;
+    int bobSaw = 0, bobWidth = 0, bobHeight = 0;
+    uint8_t bobCentre[3] = {0, 0, 0};
+    CHECK(bob.SetCallVideoSinks(callId, [&](const uint8_t* rgba, int width, int height) {
+        std::lock_guard<std::mutex> lock(mutex);
+        ++bobSaw;
+        bobWidth = width;
+        bobHeight = height;
+        const size_t at = (static_cast<size_t>(height / 2) * static_cast<size_t>(width) + static_cast<size_t>(width / 2)) * 4;
+        bobCentre[0] = rgba[at];
+        bobCentre[1] = rgba[at + 1];
+        bobCentre[2] = rgba[at + 2];
+    }, nullptr));
+    CHECK(!alice.SendCallScreenFrame(callId, nullptr, 0, 0));
+    CHECK(bob.AcceptCall(callId, false));
+    CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Active); }));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Active); }));
+    CHECK(alice.CanShareScreen(callId));
+    CHECK(bob.CanShareScreen(callId));
+    CHECK(!alice.CanShareScreen("call:nonsense"));
+    // A voice call has its video track for the screen, with nothing on it yet.
+    const UltraRtcHandle aliceVideo = alice.GetCallVideoTrack(callId);
+    CHECK(aliceVideo != UltraRtcInvalidHandle);
+    CHECK(alice.SendCallScreenFrame(callId, nullptr, 2, 2).code == UltraIMResultCode::InvalidArgument);
+
+    UltraRtcVideoFrame screen;
+    screen.width = 1280;
+    screen.height = 720;
+    screen.rgba.resize(1280 * 720 * 4);
+    for (size_t i = 0; i < screen.rgba.size(); i += 4) {
+        screen.rgba[i] = 230;
+        screen.rgba[i + 1] = 120;
+        screen.rgba[i + 2] = 30;
+        screen.rgba[i + 3] = 255;
+    }
+    CHECK(alice.SendCallScreenFrame(callId, screen.rgba.data(), 1280, 720).code == UltraIMResultCode::InvalidState);
+    CHECK(alice.SetCallScreenShare(callId, true, 1, 1).code == UltraIMResultCode::InvalidArgument);
+    CHECK(alice.SetCallScreenShare(callId, true, 1280, 720));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallMediaChange && e.callId == callId && e.isVideo && e.isScreenShare;
+    }));
+    for (int i = 0; i < 50 && !UltraRtc_IsTrackOpen(aliceVideo); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    for (int i = 0; i < 20; ++i) {
+        CHECK(alice.SendCallScreenFrame(callId, screen.rgba.data(), 1280, 720));
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        std::printf("  screen share: Bob saw %d pictures, %dx%d, centre %d,%d,%d\n", bobSaw, bobWidth, bobHeight,
+                    bobCentre[0], bobCentre[1], bobCentre[2]);
+        CHECK(bobSaw >= 8);
+        CHECK(bobWidth == 1280 && bobHeight == 720);
+        CHECK(bobCentre[0] > 200 && bobCentre[1] > 90 && bobCentre[1] < 150 && bobCentre[2] < 70);
+    }
+
+    // Stopped: Bob is told there is no picture any more, and none follow.
+    CHECK(alice.SetCallScreenShare(callId, false, 0, 0));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallMediaChange && e.callId == callId && !e.isVideo && !e.isScreenShare;
+    }));
+    CHECK(alice.SendCallScreenFrame(callId, screen.rgba.data(), 1280, 720).code == UltraIMResultCode::InvalidState);
+    CHECK(alice.SetCallScreenShare(callId, false, 0, 0));        // already off: nothing to do
+
+    CHECK(bob.SetCallVideoSinks(callId, nullptr, nullptr));
+    CHECK(alice.EndCall(callId));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Ended); }));
+    CHECK(!alice.CanShareScreen(callId));
 }
 #endif
 
@@ -1917,6 +2200,9 @@ void TestEndToEnd() {
 
     if (UltraRtc_GetCapabilities().audio && UltraRtc_GetCapabilities().video) {
         TestVideoCall(*alice, aliceEvents, *bob, bobEvents, bobId);
+        TestVideoCallWithoutVideo(*alice, aliceEvents, *bob, bobEvents, bobId);
+        TestScreenVideoConfig();
+        TestScreenShare(*alice, aliceEvents, *bob, bobEvents, bobId);
     } else {
         std::printf("  video call skipped: this build has no Opus or no VP8\n");
     }
@@ -2288,7 +2574,7 @@ void TestSignInProtection() {
 }
 #endif
 
-// With names, only those parts run ("units", "relay", "lan", "vault"): side by
+// With names, only those parts run ("units", "relay", "lan", "vault", "calls"): side by
 // side, for they share nothing.
 int main(int argc, char** argv) {
     const auto wanted = [&](const std::string& part) {
@@ -2312,6 +2598,10 @@ int main(int argc, char** argv) {
         TestLocalNetworkDiscovery();
     }
     if (wanted("vault")) TestSignInProtection();
+    if (wanted("calls") && UltraRtc_GetCapabilities().audio) {
+        TestCallCandidatesFirst();
+        TestCallOtherDevices();
+    }
     UltraRtc_Shutdown();
 #endif
     std::printf("DirectProviderTests: %d checks, %d failures\n", g_checks, g_failures);

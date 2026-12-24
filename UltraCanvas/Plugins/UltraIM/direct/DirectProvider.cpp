@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.3.1 - sharing the screen in a call: CanShareScreen, SetCallScreenShare, SendCallScreenFrame
 // Version: 0.3.0 - messages sealed in sessions with forward secrecy (DirectSessions.h, DirectKeys.cpp); what the
 //                  relay took kept until its arrival is confirmed; PartBody
 // Version: 0.2.0 - whoever is no contact asks first: a few words, and nothing goes back until the owner accepts
@@ -30,7 +31,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -3198,6 +3199,19 @@ UltraIMResult DirectProvider::SetCallCamera(const std::string& callId, bool on) 
 UltraIMResult DirectProvider::SetCallVideoSinks(const std::string& callId, UltraIMVideoFrameCallback remote,
                                                 UltraIMVideoFrameCallback local) {
     return calls_.SetVideoSinks(callId, std::move(remote), std::move(local));
+}
+
+bool DirectProvider::CanShareScreen(const std::string& callId) {
+    return calls_.CanShareScreen(callId);
+}
+
+UltraIMResult DirectProvider::SetCallScreenShare(const std::string& callId, bool on, int width, int height) {
+    return calls_.SetScreenShare(callId, on, width, height);
+}
+
+UltraIMResult DirectProvider::SendCallScreenFrame(const std::string& callId, const uint8_t* rgba, int width,
+                                                  int height) {
+    return calls_.SendScreenFrame(callId, rgba, width, height);
 }
 
 UltraIMResult DirectProvider::EndCall(const std::string& callId) {

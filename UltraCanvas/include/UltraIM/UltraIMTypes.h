@@ -1,6 +1,9 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
-// Version: 0.1.22 - UltraIMSecurityCode; UltraIMConversation::isVerified
+// Version: 0.1.24 - UltraIMSecurityCode; UltraIMConversation::isVerified
+// Version: 0.1.23 - UltraIMEvent::isScreenShare: a call's pictures are the other side's screen
+// Version: 0.1.22 - reporting a chat or its messages to the network's moderators: UltraIMReportOption,
+//                   UltraIMReportStep, UltraIMReportState, UltraIMReportCallback; UltraIMProviderInfo::reporting
 // Version: 0.1.21 - contact requests: UltraIMConversation::isRequest, UltraIMProviderInfo::contactRequests;
 //                   UltraIMNotice, UltraIMMessage::notice, noticeNames: what a SystemEvent says
 // Version: 0.1.20 - lastSeenMs on UltraIMContact, UltraIMConversation and UltraIMEvent: when someone was last
@@ -33,7 +36,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -513,6 +516,33 @@ struct UltraIMProviderInfo {
     // Whoever is not a contact asks first (UltraIMConversation::isRequest),
     // and people can be blocked (UltraIM_BlockContact).
     bool                    contactRequests = false;
+    // A chat, or messages in it, can be reported to the network's
+    // moderators (UltraIM_Report).
+    bool                    reporting = false;
+};
+
+// Reporting a chat, or some of its messages, to the network's moderators
+// (UltraIM_Report). The network leads, a step at a time: each answer says
+// what it needs next, and the next call brings it - the reason chosen, a
+// few words - until it says Done.
+//   Done            the report is made.
+//   ChooseOption    one of `options` to be chosen (`title` asks which); the
+//                   next call carries its id. An option may lead to more.
+//   AddText         a few words about it, with `optionId` (`textOptional`:
+//                   none may be given).
+//   ChooseMessages  the chat cannot be reported as a whole for this: the
+//                   messages are to be named (a report from a message).
+struct UltraIMReportOption {
+    std::string id;         // the network's own (opaque), handed back as it is
+    std::string text;       // in the account's language, as the network words it
+};
+enum class UltraIMReportStep { Done, ChooseOption, AddText, ChooseMessages };
+struct UltraIMReportState {
+    UltraIMReportStep step = UltraIMReportStep::Done;
+    std::string title;
+    std::vector<UltraIMReportOption> options;
+    std::string optionId;
+    bool textOptional = false;
 };
 
 // How a picture handed to SendImage may be treated on its way.
@@ -577,7 +607,8 @@ enum class UltraIMEventType {
     AuthStepChange,         // authStep, errorText (the hint): SignIn wants that next
     CallReceive,            // callId, contactId, isVideo
     CallStateChange,        // callId, callState, errorText
-    CallMediaChange,        // callId, isVideo: the other side turned its camera on or off
+    CallMediaChange,        // callId, isVideo: the other side turned its camera on or off;
+                            // isScreenShare: what it sends is its screen (on) or not (off)
     NearbyChange,           // the people on the local network changed: fetch them again
     TransferProgress        // message (its clientMessageId, conversationId): a file on its way -
                             // transferredBytes of totalBytes, isUpload (ours going out) or not
@@ -599,6 +630,9 @@ struct UltraIMEvent {
     bool                    isTyping = false;
     std::string             callId;
     bool                    isVideo = false;
+    // CallMediaChange: the pictures are the other side's screen, not its
+    // camera (UltraIM_SetCallScreenShare) - shown whole, not mirrored.
+    bool                    isScreenShare = false;
     UltraIMCallState        callState = UltraIMCallState::Ringing;
     UltraIMAuthStep         authStep = UltraIMAuthStep::Idle;
     std::string             errorText;
@@ -691,6 +725,8 @@ using UltraIMFetchPage            = std::function<void(const std::string& conver
 // (the ones it puts first are the ones used most).
 using UltraIMReactionsCallback    = std::function<void(const UltraIMResult& result,
                                                        const std::vector<std::string>& emoji)>;
+using UltraIMReportCallback       = std::function<void(const UltraIMResult& result,
+                                                       const UltraIMReportState& state)>;
 using UltraIMStickerPacksCallback = std::function<void(const UltraIMResult& result,
                                                        const std::vector<UltraIMStickerPack>& packs)>;
 using UltraIMKeyExportCallback    = std::function<void(const UltraIMResult& result, const std::string& data)>;

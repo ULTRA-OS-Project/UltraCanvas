@@ -25,6 +25,8 @@
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
 // Version: 0.4.0 - FetchSecurityCode, SetContactVerified
+// Version: 0.3.2 - SetCallVideoCapable: a test's side without video
+// Version: 0.3.1 - sharing the screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame)
 // Version: 0.3.0 - every message sealed with a key of its own, from a session with forward secrecy, also against a
 //                  quantum computer (DirectSessions.h); the prekeys published and asked for, what could not be
 //                  read asked for again (DirectKeys.cpp); ProcessEnvelope says whether it was read
@@ -70,7 +72,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -268,6 +270,10 @@ public:
     UltraIMResult SetCallCamera(const std::string& callId, bool on) override;
     UltraIMResult SetCallVideoSinks(const std::string& callId, UltraIMVideoFrameCallback remote,
                                     UltraIMVideoFrameCallback local) override;
+    bool CanShareScreen(const std::string& callId) override;
+    UltraIMResult SetCallScreenShare(const std::string& callId, bool on, int width, int height) override;
+    UltraIMResult SendCallScreenFrame(const std::string& callId, const uint8_t* rgba, int width,
+                                      int height) override;
 
     // ---- for tests ----------------------------------------------------------
     void SetTimings(const ProviderTimings& timings) { timings_ = timings; }
@@ -281,6 +287,8 @@ public:
     UltraRtcHandle GetCallAudioTrack(const std::string& callId) { return calls_.GetAudioTrack(callId); }
     UltraRtcHandle GetCallVideoTrack(const std::string& callId) { return calls_.GetVideoTrack(callId); }
     void SetCallVideoConfig(const UltraRtcVideoConfig& config) { calls_.SetVideoConfig(config); }
+    // As if this build had no VP8 codec (false): its calls take no video.
+    void SetCallVideoCapable(bool capable) { calls_.SetVideoCapable(capable); }
     // The local network: the port we listen on (0: not running), and an
     // address to reach without mDNS (a person typed it in; tests).
     int  GetLanPort() const { return lan_.GetPort(); }
