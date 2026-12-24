@@ -46,15 +46,15 @@ system.
  taskbar                                                               right bar
 ```
 
-The picture is the **Taskbar and right bar** layout, the default. The
+The picture is the **Taskbar and toolbar** layout, the default. The
 setting `layout` chooses between it and two others built from the same
 groups (`UltraDesktopWindow::BuildBarsLayout`, `BuildDockLayout`,
 `BuildPanelLayout`); see [The other layouts](#the-other-layouts).
 
 ### Taskbar
 
-On the left by default; the settings move it to the top or bottom edge, and
-`--edge top` does so for one run. Three groups, joined by the S-curve wave
+On the left by default; the settings move it to any other edge, or take it
+off a screen, and `--edge top` moves it for one run. Three groups, joined by the S-curve wave
 separators. The two waves mirror each other, so the dark band of running
 applications narrows the same way at both ends, and each wave starts 4 px
 from the icon next to it - as the right bar's wave does below the
@@ -132,11 +132,11 @@ The taskbar's edge and the right bar are reserved with the window manager
 (`ReserveScreenEdges` in the module), so maximised and tiled application
 windows stop short of the bars instead of covering them.
 
-With several monitors the desktop window - the bars and the wallpaper -
-covers the **primary** monitor (the one the session marks, else the one at
-the origin), and every other monitor gets a wallpaper window of its own; a
-monitor plugged in later is covered within seconds, and when the primary
-moves (`xrandr --output <name> --primary`, the display settings) the desktop
+With several monitors the desktop window covers the **primary** monitor (the
+one the session marks, else the one at the origin), and every other monitor
+gets a window of its own with the wallpaper and, where the settings say so,
+[bars of its own](#bars-on-every-screen); a monitor plugged in later is
+covered within seconds, and when the primary moves (`xrandr --output <name> --primary`, the display settings) the desktop
 follows within seconds - its window is made anew on the new primary, the
 bars with it, and the old one closes. On X11 an
 edge is reserved only where the primary lies on that edge of the whole
@@ -144,8 +144,79 @@ screen: with the primary on the left of a second monitor the taskbar on its
 left edge is reserved, the right bar between the two is not (a strut is
 measured from the screen's edge, and one across the other monitor would push
 its windows aside), so a maximised window on the primary may cover the right
-bar there - put the taskbar on the top or bottom edge in that layout, or make
-the right-hand monitor the primary.
+bar there - put the toolbar on the left, the top or the bottom edge in that
+arrangement, or make the right-hand monitor the primary. The same goes for a
+bar on another screen's inner edge. On Windows every edge can be reserved.
+
+### Bars on every screen
+
+Each screen (monitor) has its own choice of layout, whether the taskbar and
+the toolbar show there, and on which edge each lies (`ScreenBars` in
+`UltraDesktopSettings.h`). The primary monitor's is in the settings' own
+fields - `layout`, `taskbarEdge`, `taskbarShown`, `toolbarEdge`,
+`toolbarShown` - and every other screen's in `screens`, by the monitor's
+name (`HDMI-1`, `DISPLAY2`), so the choice follows a monitor that is moved or
+plugged in again. A screen `screens` does not name shows the wallpaper alone.
+
+- The **taskbar** is the ULTRA OS settings, the Applications button, the
+  running applications and the pins; the **toolbar** the clock, the weather,
+  the organiser and the info panel (the *right bar* of this page: the right
+  edge is its default). In the `bars` layout each goes on any of the four
+  edges: a lying toolbar is the strip of the `dock` layout; lying bars run
+  the screen's whole width, upright ones between them; on the same edge the
+  taskbar is the outer one. In `dock` the edges are fixed and either bar can
+  be left out - without the dock the strip has the Applications button. The
+  `panel` is on the left, or on the right with `taskbarEdge` `right`.
+- Every screen's bars show the same badges, tray icons and device states, and
+  all running applications, or with `appsShown` `screen` those of their own
+  screen (below). A click acts on its own screen - the
+  panels, the window pictures, the menus and the boards open there.
+- The desktop icons and the sticky notes are the primary monitor's; files
+  dropped on another screen's wallpaper join them. Notifications show on the
+  primary monitor, Alt+Tab, the Super key and Super+V open there.
+- **Desktop layout** and **Taskbar position** on the right-click menus of a
+  bar or the wallpaper change the screen they were opened on.
+- Beside Explorer (Windows) a screen without bars keeps Explorer's desktop;
+  one that is given bars is covered by UltraDesktop.
+
+In the code a screen is a `DeskScreen` (its window, bars and the elements on
+them); `at_` is the one being built, refreshed or clicked, `ForEachScreen`
+does one thing on all of them.
+
+### The order of the running applications
+
+`appOrder` - UOS-Settings, *Handling > Taskbar > App order*:
+
+- `automatic` (the default): by last use. The application used last is on
+  top of an upright bar (`appOrderVertical`: `top`, or `bottom`) and on the
+  right of a lying one (`appOrderHorizontal`: `right`, or `left`); the one
+  used before it is next to it, and so on. The dock follows the horizontal
+  rule, the panel the vertical one. The buttons keep their places while the
+  pointer is on them or a window picture is open, and for 0.8 seconds after,
+  so nothing moves away under a click. A bar with more buttons than fit
+  scrolls to the end the last used one is at.
+- `manual`: new applications join at the end and a button is dragged where
+  it should be. The order is one for all screens. Switching to `manual`
+  keeps the order shown at that moment.
+
+### The applications of each screen
+
+`appsShown` - UOS-Settings, *Handling > Taskbar > Apps shown* - matters where
+more than one screen has a taskbar:
+
+- `all` (the default): every taskbar shows all running applications.
+- `screen`: each taskbar shows the applications with a window on its own
+  screen, and only those windows in their pictures, menus and count. An
+  application with windows on two screens has a button on both. A window
+  across two screens is on the one with the most of it
+  (`TaskbarOfWindow`, `UltraDesktopAppOrder.h`); one on a screen without a
+  taskbar is on the main screen's, or on the first taskbar there is. A window
+  moved to another screen takes its button along within a second. A Wayland
+  compositor tells nobody where another program's window is
+  (`GetWindowBounds`): there every taskbar goes on showing them all.
+
+The pins are the same on every taskbar, and so is UltraFiler's button, which
+stands for all UltraFiler windows.
 
 ### Right bar
 
@@ -233,7 +304,7 @@ the right-hand monitor the primary.
   without SQLite) the button shows a menu of this session's last fifteen
   copies, as before.
 - **Info panel**, anchored to the bottom: Email, Chat (where ChatCube is
-  installed: its unread messages; a click opens it), Notifications, Upload, Download,
+  installed: its unread messages; a click opens it), Notifications,
   Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone,
   Loudspeaker, Battery and Task Manager, then the tray icons. Each can be
   switched off: the icon's right-click menu is titled with its name (*USB*,
@@ -244,15 +315,14 @@ the right-hand monitor the primary.
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
   chevron menu at the bar's foot, least used first - keyboard, VPN, USB,
-  upload, Task Manager, download, LAN, email, chat, notifications - so the webcam's and
+  Task Manager, LAN, email, chat, notifications - so the webcam's and
   microphone's in-use dots stay in sight. The markers:
 
   | Marker | Meaning | On |
   |---|---|---|
   | red dot | a device is on, or a link is down | webcam in use, microphone recording, Bluetooth powered; Internet/LAN with no link, Wi-Fi present but not joined |
   | green dot | a link is up | Wi-Fi joined |
-  | yellow dot | activity | loudspeaker playing, VPN up; download or upload traffic when `trafficIconColors` is off |
-  | the icon in colour | traffic | the Download icon blue, the Upload icon orange while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else orange while something goes out |
+  | yellow dot | activity | loudspeaker playing, VPN up |
   | grey pill | a count or a value | Email unread (from UltraMail), chat messages unread (from ChatCube, while it runs), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
@@ -335,29 +405,14 @@ the right-hand monitor the primary.
     it is not sent back to sleep at once: the next suspend comes only
     after somebody has used it again.
 
-  The tooltip of every icon says it in words ("Wi-Fi: HomeNet", "Download:
-  1.2 MB/s", "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
+  The tooltip of every icon says it in words ("Wi-Fi: HomeNet",
+  "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
   opens what the icon is about: Email starts UltraMail, the bell
-  UltraNotifications (every notification after its pop-up has gone), Upload and
-  Download the traffic panel (below), the LAN and
+  UltraNotifications (every notification after its pop-up has gone), the LAN and
   VPN icons UltraNetMonitor, Wi-Fi and Bluetooth their panels (below), USB,
   keyboard, webcam, microphone and battery a panel saying what is attached
   or in use with a button on to Device Explorer or the Task Manager, the
   loudspeaker its volume panel, and the last icon the Task Manager.
-- **The traffic panel** (`UltraDesktopTrafficPanel`, a click on Upload or
-  Download): the rate in each direction now and under each, in small type, how much came
-  in or went out in the span shown (`SumTraffic`), a graph of both - download as a
-  filled blue line, upload as an orange one, on a scale from zero to the
-  highest rate shown, which is said under it - and the span on a segmented
-  control: the last **15 min**, **30 min**, **60 min** or **2 hours**, kept
-  as `trafficMinutes` in the settings (also *Desktop > Traffic graph* in
-  UOS-Settings, which an open panel follows). *Network monitor...* opens
-  UltraNetMonitor. The rates are the desktop's own readings, one every two
-  seconds (`TrafficHistory`, kept for two hours and laid out by
-  `LayOutTraffic` as one column for every two pixels, each the highest rate
-  of its samples), so the graph begins where the desktop started and shows a
-  gap for a time it has no reading of; the panel redraws with every reading
-  while it is open.
 - **USB**: the USB panel lists the drives plugged in (USB sticks, external
   disks, memory cards - never the system's own) with their size and where
   they are mounted, each with *Safely remove*: its volumes are unmounted once
@@ -641,7 +696,7 @@ UOS-Settings is followed within a second.
   after asking, for one that does not close. The desktop's own windows (the
   Task Manager itself, its dialogs, the Sticker board) are not listed - the machine — CPU load and temperature, memory, storage, the
   interfaces — on the framework's hardware panel on the second.
-- **Settings**: the desktop's settings - the taskbar's edge, the theme, the wallpaper,
+- **Settings**: the desktop's settings - each screen's bars, the theme, the wallpaper,
   the RAM disc path, the file manager program, the number of virtual
   desktops - are the *Desktop* page of UOS-Settings. They live in the
   desktop's settings file; the desktop checks it once a second and rebuilds
@@ -658,7 +713,7 @@ UOS-Settings is followed within a second.
   and the day's change from Yahoo Finance's chart API, delayed), a clock, a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
-  rates from the desktop's traffic history; read every three seconds on a
+  rates between the desktop's last two device readings; read every three seconds on a
   worker thread through `UltraCanvasHardwareInfo` - `utilizationPercent` -
   and `std::filesystem::space`, and updated in place), the memory (what it is
   used for - applications, the system, the file cache - as a line each over
@@ -729,8 +784,8 @@ notification server runs: UltraMessage serves `org.freedesktop.Notifications`
 itself (the desktop usually hosts the UltraMessage broker, being the first
 program of the session), so every application's notification - Telegram,
 the browser, a download, UltraMail's new mail - arrives on the UltraMessage
-bus. The desktop draws each one as a toast in the top-right corner, beside the
-right bar and below the taskbar when that runs along the top: the
+bus. The desktop draws each one as a toast in the primary monitor's top-right
+corner, clear of the bars there: the
 application's icon and name, the summary, the body, the notification's own
 buttons and a close button, newest on top, four at most.
 
@@ -767,15 +822,16 @@ and panels are the ones described above - only where they sit differs.
 |---|---|
 | `bars` | The taskbar on its edge and the right bar, as above. |
 | `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
-| `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the two traffic rates on one row ("↓ 1.2 MB/s   ↑ 14 KB/s", which opens the traffic panel, in place of the Upload and Download icons); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
+| `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
 
 In `dock` and `panel` the clock is a box with the time over the date: the
 `digital*` styles as they are, the `analog*` ones as their digital
-counterparts (the face needs the right bar's box). **Taskbar position** and
-`taskbarEdge` apply to `bars` only; the setting is kept for the return.
-`ReserveBarEdges` reserves the strip and the dock's band (top 52, bottom 88),
-or the panel's 264 px on the left, so maximised windows stop short of them,
-and `PlaceNotifications` keeps the toasts clear of the same edges.
+counterparts (the face needs an upright bar's box). **Taskbar position** is
+there in `bars` only; `dock` keeps `taskbarEdge` for the return, and `panel`
+reads *right* from it. `RoomOfBars` says how much room each layout's bars
+take - the strip and the dock's band (top 52, bottom 88), the panel's 264 px -
+which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
+`PlaceNotifications` keeps the toasts clear of.
 
 The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
 `layout-dock.svg` and `layout-panel.svg`, named by
@@ -818,7 +874,16 @@ earlier versions kept under `~/.config` is moved on the first start):
 ```json
 {
   "taskbarEdge": "left",
+  "taskbarShown": true,
+  "toolbarEdge": "right",
+  "toolbarShown": true,
   "layout": "bars",
+  "screens": [ { "screen": "HDMI-1", "layout": "bars", "taskbar": true, "taskbarEdge": "bottom",
+                 "toolbar": false, "toolbarEdge": "right" } ],
+  "appsShown": "all",
+  "appOrder": "automatic",
+  "appOrderVertical": "top",
+  "appOrderHorizontal": "right",
   "wallpaper": "",
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
@@ -832,8 +897,6 @@ earlier versions kept under `~/.config` is moved on the first start):
   "idleDimMinutes": 5,
   "idleSuspendBatteryMinutes": 15,
   "idleSuspendMainsMinutes": 0,
-  "trafficMinutes": 15,
-  "trafficIconColors": true,
   "toolOrder": "use",
   "toolUses": [ { "id": "clipboard", "uses": 41 }, { "id": "screenshot", "uses": 17 }, { "id": "categoryboard", "uses": 3 },
                 { "id": "stickerboard", "uses": 0 }, { "id": "widgets", "uses": 0 }, { "id": "todo", "uses": 0 } ],
@@ -1104,7 +1167,7 @@ same.
 | Applications window | the Start menu's programs, named as the Start menu names them, and the Microsoft Store apps (Calculator, Photos, Settings …) with their tile icons; instead of Explorer (Windows 11) the Win key opens it |
 | Virtual desktops | the organiser shows at least the settings' count of Windows' desktops and switches between them while Explorer runs; a button for a desktop Task View lacks adds it (Explorer's Ctrl+Win+D), removing one is done in Task View, and *Move to* moves only UltraDesktop's own windows |
 | Super+V | taken by Windows' own clipboard history while Explorer runs, so the clipboard panel opens from its bar button instead; free instead of Explorer |
-| Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper (the bars stay on the main monitor) |
+| Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper; either way UltraDesktop's bars on the monitors that are given some |
 | RAM disc | UltraFiler's RAM disc - an ImDisk drive, or a folder in `%TEMP%` without ImDisk, which UltraFiler's dialog says |
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |

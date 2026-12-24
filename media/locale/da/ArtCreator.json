@@ -48,7 +48,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "En kopi af denne side lige efter den",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "En tegning kan have flere sider, hver med sin egen størrelse, sine egne lag og sin egen fortrydelseshistorik.\n\nNy side tilføjer en tom side i samme størrelse efter den viste side. Duplikér tilføjer en kopi af den. Slet fjerner den (en tegning beholder mindst én side). Klik på en side for at redigere den, dobbeltklik på den for at give den et navn; menuen Side kan også flytte sider op og ned.\n\nXAR og PDF bevarer alle sider. Når en XAR- eller PDF-fil med flere sider eller et tekstbehandlingsdokument (DOCX, ODT, DOC) åbnes, oprettes en side for hver af dens sider. Andre formater bevarer én side: når der gemmes i dem, gemmes den viste side som en kopi. Eksport som billede tegner den viste side.",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "En tegning kan have flere sider, hver med sin egen størrelse, sine egne lag og sin egen fortrydelseshistorik.\n\nNy side tilføjer en tom side i samme størrelse efter den viste side. Duplikér tilføjer en kopi af den. Slet fjerner den (en tegning beholder mindst én side). Klik på en side for at redigere den, dobbeltklik på den for at give den et navn, og træk den for at placere den et andet sted; menuen Side kan også flytte sider op og ned. Fortryd tager en tilføjet, slettet, flyttet eller omdøbt side tilbage, ligesom en redigering.\n\nXAR og PDF bevarer alle sider. Når en XAR- eller PDF-fil med flere sider eller et tekstbehandlingsdokument (DOCX, ODT, DOC) åbnes, oprettes en side for hver af dens sider. Andre formater bevarer én side: når der gemmes i dem, gemmes den viste side som en kopi. Eksport som billede tegner den viste side.",
   "A drawing has unsaved changes. Quit anyway?": {
     "one": "{n} tegning har ugemte ændringer. Afslut alligevel?",
     "other": "{n} tegninger har ugemte ændringer. Afslut alligevel?"
@@ -174,7 +174,6 @@
   "Delete Node": "Slet knudepunkt",
   "Delete node": "Slet knudepunkt",
   "Delete Page": "Slet side",
-  "Delete page {0} and everything on it? This cannot be undone.": "Slet side {0} og alt på den? Dette kan ikke fortrydes.",
   "Delete Page...": "Slet side...",
   "Delete Text": "Slet tekst",
   "Delete this page": "Slet denne side",
@@ -321,6 +320,7 @@
   "Move Layer Down": "Flyt lag ned",
   "Move Layer Up": "Flyt lag op",
   "Move Node": "Flyt knudepunkt",
+  "Move Page": "Flyt side",
   "Move Page Down": "Flyt side ned",
   "Move Page Up": "Flyt side op",
   "Name of page {0}:": "Navn på side {0}:",

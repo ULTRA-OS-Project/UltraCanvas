@@ -13,11 +13,7 @@
     "one": "{n} sovellus lisätty",
     "other": "{n} sovellusta lisätty"
   },
-  "15 min": "15 min",
-  "2 hours": "2 tuntia",
-  "30 min": "30 min",
   "3D printing": "3D-tulostus",
-  "60 min": "60 min",
   "A Microsoft Store application cannot be started as administrator.": "Microsoft Store -sovellusta ei voi käynnistää järjestelmänvalvojana.",
   "A program is recording from a microphone now.": "Jokin ohjelma nauhoittaa parhaillaan mikrofonista.",
   "A program is using a camera now.": "Jokin ohjelma käyttää parhaillaan kameraa.",
@@ -152,9 +148,6 @@
   "Display settings...": "Näytön asetukset...",
   "Display style": "Esitystyyli",
   "Does {0} show this code?": "Näyttääkö {0} tämän koodin?",
-  "Download - the traffic coming in": "Lataus – saapuva liikenne",
-  "Download: {0}": "Lataus: {0}",
-  "Download: {0}/s": "Lataus: {0}/s",
   "Drag to change the card's size; a double click gives it its standard size": "Muuta kortin kokoa vetämällä; kaksoisnapsautus palauttaa sen vakiokoon",
   "Drag to move": "Siirrä vetämällä",
   "Drawing": "Piirtäminen",
@@ -214,7 +207,6 @@
   "Held by the operating system itself": "Käyttöjärjestelmän itsensä varaama",
   "Hide the Sticker board (the pinboard icon shows it again)": "Piilota tarrataulu (ilmoitustaulun kuvake näyttää sen uudelleen)",
   "Hide the widget board (the widgets button shows it again)": "Piilota widget-taulu (widget-painike näyttää sen uudelleen)",
-  "Highest in this time: {0}": "Suurin tällä jaksolla: {0}",
   "Home automation": "Kotiautomaatio",
   "Humidity {0}": "Kosteus {0}",
   "Info bar": "Tietopalkki",
@@ -286,8 +278,6 @@
   "Mute": "Mykistä",
   "Muted": "Mykistetty",
   "My devices": "Omat laitteet",
-  "Network monitor...": "Verkon valvonta...",
-  "Network traffic": "Verkkoliikenne",
   "Network: ↓ {0}/s   ↑ {1}/s": "Verkko: ↓ {0}/s   ↑ {1}/s",
   "New category": "Uusi luokka",
   "New note": "Uusi muistiinpano",
@@ -315,7 +305,6 @@
   "No price for this symbol": "Tälle symbolille ei ole kurssia",
   "No program is recording.": "Mikään ohjelma ei nauhoita.",
   "No program is using a camera.": "Mikään ohjelma ei käytä kameraa.",
-  "No reading yet": "Ei vielä mittaustietoja",
   "No separate keyboard was recognised. A laptop's built-in keyboard, and a wireless receiver that does not name itself a keyboard, are not listed.": "Erillistä näppäimistöä ei tunnistettu. Kannettavan sisäistä näppäimistöä ja langatonta vastaanotinta, joka ei ilmoita olevansa näppäimistö, ei luetella.",
   "No shares chosen yet: Symbols sets them.": "Osakkeita ei ole vielä valittu: Symbolit asettaa ne.",
   "No sound server": "Ei äänipalvelinta",
@@ -486,10 +475,11 @@
   "System settings": "Järjestelmän asetukset",
   "Task Manager": "Tehtävienhallinta",
   "Taskbar": "Tehtäväpalkki",
-  "Taskbar and right bar": "Tehtäväpalkki ja oikea palkki",
+  "Taskbar and toolbar": "Tehtäväpalkki ja työkalurivi",
   "Taskbar at the bottom": "Tehtäväpalkki alhaalla",
   "Taskbar at the top": "Tehtäväpalkki ylhäällä",
   "Taskbar on the left": "Tehtäväpalkki vasemmalla",
+  "Taskbar on the right": "Tehtäväpalkki oikealla",
   "Taskbar position": "Tehtäväpalkin sijainti",
   "Tasks": "Tehtävät",
   "Terminals": "Päätteet",
@@ -590,9 +580,6 @@
   "Unused": "Käyttämätön",
   "UOS-Settings, the ULTRA OS settings application, could not be started. It holds the desktop's settings too: install it beside UltraDesktop or on the PATH.": "UOS-Settingsiä, ULTRA OS -asetussovellusta, ei voitu käynnistää. Se sisältää myös työpöydän asetukset: asenna se UltraDesktopin viereen tai PATH-polulle.",
   "up to {0} x {1}": "enintään {0} x {1}",
-  "Upload - the traffic going out": "Lähetys – lähtevä liikenne",
-  "Upload: {0}": "Lähetys: {0}",
-  "Upload: {0}/s": "Lähetys: {0}/s",
   "US air quality index": "Yhdysvaltain ilmanlaatuindeksi",
   "USB": "USB",
   "USB - the devices attached": "USB – liitetyt laitteet",
@@ -660,7 +647,6 @@
   "{0} asks to pair with this computer. Pair?": "{0} pyytää laiteparin muodostamista tämän tietokoneen kanssa. Muodostetaanko pari?",
   "{0} can be pulled out now.": "Laitteen {0} voi nyt irrottaa.",
   "{0} grains/m³": "{0} hiukkasta/m³",
-  "{0} in the last {1}": "Viimeiset {1}: {0}",
   "{0} items": "{0} kohdetta",
   "{0} of {1} applications": "{0}/{1} sovellusta",
   "{0} of {1} in use": "Käytössä {0}/{1}",
@@ -669,7 +655,6 @@
   "{0} · {1}": "{0} · {1}",
   "{0}% - above the normal range": "{0} % – normaalin alueen yläpuolella",
   "{0}% signal": "signaali {0} %",
-  "{0}/s": "{0}/s",
   "{n} device attached": {
     "one": "{n} laite liitetty",
     "other": "{n} laitetta liitetty"
@@ -677,6 +662,5 @@
   "{n} drive": {
     "one": "{n} asema",
     "other": "{n} asemaa"
-  },
-  "↓ {0}/s   ↑ {1}/s": "↓ {0}/s   ↑ {1}/s"
+  }
 }

@@ -45,6 +45,7 @@ struct FakeFtpServer {
     bool downAfterUpload = false;     // ... from the moment an upload is in
     bool callsRenamesOff = false;     // the caller's abort check stops a rename
     long breakUploadAfter = -1;       // bytes in, then the connection resets
+    bool allocationUsedUp = false;    // an upload ends in 552
     std::vector<std::string> commands;
     int lists = 0;                    // listings asked for, answered or not
 };
@@ -128,6 +129,11 @@ FtpOps FakeOps(FakeFtpServer& srv) {
         if (srv.breakUploadAfter >= 0 && static_cast<size_t>(srv.breakUploadAfter) < data.size()) {
             srv.files[path] = data.substr(0, static_cast<size_t>(srv.breakUploadAfter));
             return Fail(UltraNetResultCode::ConnectionReset, "connection reset");
+        }
+        if (srv.allocationUsedUp) {
+            srv.files[path] = data.substr(0, data.size() / 2);
+            Say(opt, UltraNetFtpLogKind::Response, "552 Exceeded storage allocation.", 552);
+            return Fail(UltraNetResultCode::Unknown, "Uploaded file exceeded storage allocation");
         }
         srv.files[path] = data;
         if (!sftp) Say(opt, UltraNetFtpLogKind::Response, "226 Transfer complete.", 226);
@@ -607,6 +613,21 @@ TEST(uploads_a_part_the_server_never_created_is_not_noted) {
     LocalFile local(kNew);
     REQUIRE(!s.service->Upload(s.account.accountId, local.Utf8(), "/up/big.bin"));
     REQUIRE(s.Pending().empty());
+}
+
+TEST(uploads_past_the_ftp_accounts_allocation_say_the_storage_is_full) {
+    FakeFtpServer srv;
+    srv.allocationUsedUp = true;
+    Setting s(srv, "uctest-uploads-full");
+    LocalFile local("0123456789");
+    const Result r = s.service->Upload(s.account.accountId, local.Utf8(), "/up/big.bin");
+    REQUIRE(r.code == ResultCode::StorageFull);
+
+    // Half of it stayed on the server; the next call takes it away again.
+    REQUIRE_EQ(srv.files.size(), (size_t)1);
+    std::vector<Entry> entries;
+    REQUIRE(s.service->List(s.account.accountId, "/up", entries).IsOk());
+    REQUIRE(srv.files.empty());
 }
 
 TEST(uploads_a_part_name_the_server_refuses_falls_back_to_the_name) {

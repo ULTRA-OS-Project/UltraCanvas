@@ -13,11 +13,7 @@
     "one": "{n} aplicación añadida",
     "other": "{n} aplicaciones añadidas"
   },
-  "15 min": "15 min",
-  "2 hours": "2 horas",
-  "30 min": "30 min",
   "3D printing": "Impresión 3D",
-  "60 min": "60 min",
   "A Microsoft Store application cannot be started as administrator.": "Una aplicación de Microsoft Store no se puede iniciar como administrador.",
   "A program is recording from a microphone now.": "Un programa está grabando desde un micrófono en este momento.",
   "A program is using a camera now.": "Un programa está usando una cámara en este momento.",
@@ -152,9 +148,6 @@
   "Display settings...": "Ajustes de pantalla…",
   "Display style": "Estilo de presentación",
   "Does {0} show this code?": "¿Muestra {0} este código?",
-  "Download - the traffic coming in": "Descarga - el tráfico entrante",
-  "Download: {0}": "Descarga: {0}",
-  "Download: {0}/s": "Descarga: {0}/s",
   "Drag to change the card's size; a double click gives it its standard size": "Arrastre para cambiar el tamaño de la tarjeta; un doble clic le devuelve su tamaño estándar",
   "Drag to move": "Arrastre para mover",
   "Drawing": "Dibujo",
@@ -214,7 +207,6 @@
   "Held by the operating system itself": "Ocupada por el propio sistema operativo",
   "Hide the Sticker board (the pinboard icon shows it again)": "Ocultar el tablero de notas adhesivas (el icono del tablón lo muestra de nuevo)",
   "Hide the widget board (the widgets button shows it again)": "Ocultar el panel de widgets (el botón de widgets lo muestra de nuevo)",
-  "Highest in this time: {0}": "Máximo en este periodo: {0}",
   "Home automation": "Domótica",
   "Humidity {0}": "Humedad {0}",
   "Info bar": "Barra de información",
@@ -286,8 +278,6 @@
   "Mute": "Silenciar",
   "Muted": "Silenciado",
   "My devices": "Mis dispositivos",
-  "Network monitor...": "Monitor de red…",
-  "Network traffic": "Tráfico de red",
   "Network: ↓ {0}/s   ↑ {1}/s": "Red: ↓ {0}/s   ↑ {1}/s",
   "New category": "Nueva categoría",
   "New note": "Nueva nota",
@@ -315,7 +305,6 @@
   "No price for this symbol": "No hay cotización para este símbolo",
   "No program is recording.": "Ningún programa está grabando.",
   "No program is using a camera.": "Ningún programa está usando una cámara.",
-  "No reading yet": "Aún no hay datos",
   "No separate keyboard was recognised. A laptop's built-in keyboard, and a wireless receiver that does not name itself a keyboard, are not listed.": "No se reconoció ningún teclado independiente. El teclado integrado de un portátil y un receptor inalámbrico que no se identifica como teclado no aparecen en la lista.",
   "No shares chosen yet: Symbols sets them.": "Aún no se ha elegido ninguna acción: Símbolos las define.",
   "No sound server": "Sin servidor de sonido",
@@ -486,10 +475,11 @@
   "System settings": "Ajustes del sistema",
   "Task Manager": "Administrador de tareas",
   "Taskbar": "Barra de tareas",
-  "Taskbar and right bar": "Barra de tareas y barra derecha",
+  "Taskbar and toolbar": "Barra de tareas y barra de herramientas",
   "Taskbar at the bottom": "Barra de tareas abajo",
   "Taskbar at the top": "Barra de tareas arriba",
   "Taskbar on the left": "Barra de tareas a la izquierda",
+  "Taskbar on the right": "Barra de tareas a la derecha",
   "Taskbar position": "Posición de la barra de tareas",
   "Tasks": "Tareas",
   "Terminals": "Terminales",
@@ -590,9 +580,6 @@
   "Unused": "Sin usar",
   "UOS-Settings, the ULTRA OS settings application, could not be started. It holds the desktop's settings too: install it beside UltraDesktop or on the PATH.": "No se pudo iniciar UOS-Settings, la aplicación de ajustes de ULTRA OS. También contiene los ajustes del escritorio: instálela junto a UltraDesktop o en el PATH.",
   "up to {0} x {1}": "hasta {0} x {1}",
-  "Upload - the traffic going out": "Subida - el tráfico saliente",
-  "Upload: {0}": "Subida: {0}",
-  "Upload: {0}/s": "Subida: {0}/s",
   "US air quality index": "Índice de calidad del aire de EE. UU.",
   "USB": "USB",
   "USB - the devices attached": "USB - los dispositivos conectados",
@@ -660,7 +647,6 @@
   "{0} asks to pair with this computer. Pair?": "{0} solicita emparejarse con este equipo. ¿Emparejar?",
   "{0} can be pulled out now.": "Ya se puede extraer {0}.",
   "{0} grains/m³": "{0} granos/m³",
-  "{0} in the last {1}": "{0} desde hace {1}",
   "{0} items": "{0} elementos",
   "{0} of {1} applications": "{0} de {1} aplicaciones",
   "{0} of {1} in use": "{0} de {1} en uso",
@@ -669,7 +655,6 @@
   "{0} · {1}": "{0} · {1}",
   "{0}% - above the normal range": "{0} % - por encima del intervalo normal",
   "{0}% signal": "señal {0} %",
-  "{0}/s": "{0}/s",
   "{n} device attached": {
     "one": "{n} dispositivo conectado",
     "other": "{n} dispositivos conectados"
@@ -677,6 +662,5 @@
   "{n} drive": {
     "one": "{n} unidad",
     "other": "{n} unidades"
-  },
-  "↓ {0}/s   ↑ {1}/s": "↓ {0}/s   ↑ {1}/s"
+  }
 }

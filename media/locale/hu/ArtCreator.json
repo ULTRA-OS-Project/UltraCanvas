@@ -48,7 +48,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "Az oldal másolata közvetlenül utána",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Egy rajznak több oldala is lehet, mindegyiknek saját mérettel, saját rétegekkel és saját visszavonási előzményekkel.\n\nAz Új oldal a megjelenített oldal után egy ugyanakkora üres oldalt ad hozzá. A Kettőzés annak másolatát adja hozzá. A Törlés eltávolítja (egy rajz legalább egy oldalt mindig megtart). Kattintson egy oldalra a szerkesztéséhez, kattintson rá duplán az elnevezéséhez; az Oldal menüvel az oldalak fel és le is mozgathatók.\n\nA XAR és a PDF minden oldalt megtart. Többoldalas XAR- vagy PDF-fájl, illetve szövegszerkesztő-dokumentum (DOCX, ODT, DOC) megnyitásakor minden oldalából egy oldal lesz. A többi formátum egy oldalt tart meg: ezekbe mentéskor a megjelenített oldal másolatként mentődik. A képként exportálás a megjelenített oldalt rajzolja meg.",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Egy rajznak több oldala is lehet, mindegyiknek saját mérettel, saját rétegekkel és saját visszavonási előzményekkel.\n\nAz Új oldal a megjelenített oldal után egy ugyanakkora üres oldalt ad hozzá. A Kettőzés annak másolatát adja hozzá. A Törlés eltávolítja (egy rajz legalább egy oldalt mindig megtart). Kattintson egy oldalra a szerkesztéséhez, kattintson rá duplán az elnevezéséhez, húzza el, hogy máshová helyezze; az Oldal menüvel az oldalak fel és le is mozgathatók. A Visszavonás egy oldal hozzáadását, törlését, áthelyezését vagy átnevezését is visszavonja, ahogy egy szerkesztést.\n\nA XAR és a PDF minden oldalt megtart. Többoldalas XAR- vagy PDF-fájl, illetve szövegszerkesztő-dokumentum (DOCX, ODT, DOC) megnyitásakor minden oldalából egy oldal lesz. A többi formátum egy oldalt tart meg: ezekbe mentéskor a megjelenített oldal másolatként mentődik. A képként exportálás a megjelenített oldalt rajzolja meg.",
   "A drawing has unsaved changes. Quit anyway?": {
     "one": "{n} rajzon nem mentett módosítások vannak. Kilép mégis?",
     "other": "{n} rajzon nem mentett módosítások vannak. Kilép mégis?"
@@ -174,7 +174,6 @@
   "Delete Node": "Csomópont törlése",
   "Delete node": "Csomópont törlése",
   "Delete Page": "Oldal törlése",
-  "Delete page {0} and everything on it? This cannot be undone.": "Törli a(z) {0}. oldalt és mindent, ami rajta van? Ez nem vonható vissza.",
   "Delete Page...": "Oldal törlése...",
   "Delete Text": "Szöveg törlése",
   "Delete this page": "Az oldal törlése",
@@ -321,6 +320,7 @@
   "Move Layer Down": "Réteg mozgatása le",
   "Move Layer Up": "Réteg mozgatása fel",
   "Move Node": "Csomópont áthelyezése",
+  "Move Page": "Oldal mozgatása",
   "Move Page Down": "Oldal mozgatása le",
   "Move Page Up": "Oldal mozgatása fel",
   "Name of page {0}:": "A(z) {0}. oldal neve:",

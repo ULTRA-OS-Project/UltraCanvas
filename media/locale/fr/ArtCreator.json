@@ -48,7 +48,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "Une copie de cette page, placée après elle",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Un dessin peut avoir plusieurs pages, chacune avec sa propre taille, ses calques et son historique d'annulation.\n\nNouvelle page ajoute une page vide de même taille après celle affichée. Dupliquer en ajoute une copie. Supprimer la retire (un dessin garde au moins une page). Cliquez sur une page pour la modifier, double-cliquez dessus pour lui donner un nom ; le menu Page permet aussi de monter et descendre les pages.\n\nXAR et PDF conservent toutes les pages. Ouvrir un XAR ou un PDF de plusieurs pages, ou un document de traitement de texte (DOCX, ODT, DOC), donne une page pour chacune de ses pages. Les autres formats ne gardent qu'une page : y enregistrer enregistre la page affichée, sous forme de copie. L'exportation en image dessine la page affichée.",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Un dessin peut avoir plusieurs pages, chacune avec sa propre taille, ses calques et son historique d'annulation.\n\nNouvelle page ajoute une page vide de même taille après celle affichée. Dupliquer en ajoute une copie. Supprimer la retire (un dessin garde au moins une page). Cliquez sur une page pour la modifier, double-cliquez dessus pour lui donner un nom, faites-la glisser pour la placer ailleurs ; le menu Page permet aussi de monter et descendre les pages. Annuler revient sur l'ajout, la suppression, le déplacement ou le changement de nom d'une page, comme sur une modification.\n\nXAR et PDF conservent toutes les pages. Ouvrir un XAR ou un PDF de plusieurs pages, ou un document de traitement de texte (DOCX, ODT, DOC), donne une page pour chacune de ses pages. Les autres formats ne gardent qu'une page : y enregistrer enregistre la page affichée, sous forme de copie. L'exportation en image dessine la page affichée.",
   "A drawing has unsaved changes. Quit anyway?": {
     "one": "{n} dessin contient des modifications non enregistrées. Quitter quand même ?",
     "other": "{n} dessins contiennent des modifications non enregistrées. Quitter quand même ?"
@@ -174,7 +174,6 @@
   "Delete Node": "Supprimer le nœud",
   "Delete node": "Supprimer le nœud",
   "Delete Page": "Supprimer la page",
-  "Delete page {0} and everything on it? This cannot be undone.": "Supprimer la page {0} et tout son contenu ? Cette action est irréversible.",
   "Delete Page...": "Supprimer la page...",
   "Delete Text": "Suppression du texte",
   "Delete this page": "Supprimer cette page",
@@ -321,6 +320,7 @@
   "Move Layer Down": "Descendre le calque",
   "Move Layer Up": "Monter le calque",
   "Move Node": "Déplacer le nœud",
+  "Move Page": "Déplacer la page",
   "Move Page Down": "Descendre la page",
   "Move Page Up": "Monter la page",
   "Name of page {0}:": "Nom de la page {0} :",

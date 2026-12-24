@@ -2,6 +2,10 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.36.0 - the info bar has no upload and download icons; trafficMinutes, trafficIconColors gone
+// Version: 0.35.0 - appsShown; the "bars" layout is called "Taskbar and toolbar"
+// Version: 0.34.0 - appOrder and its two places; the bars of each screen (screens, toolbarEdge,
+//                  taskbarShown, toolbarShown), DesktopScreenKey
 // Version: 0.33.0 - a widget kind "memory" (what the memory is used for)
 // Version: 0.32.0 - an info item "chat": ChatCube's unread messages
 // Version: 0.31.0 - a widget kind "ultranews" (ULTRA OS News), on the first board
@@ -47,7 +51,6 @@
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopBatteryWatch.h"
 #include "UltraDesktopIdleWatch.h"
-#include "UltraDesktopTraffic.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasPathUtf8.h"
@@ -71,6 +74,7 @@ const char* TaskbarEdgeName(TaskbarEdge edge) {
     switch (edge) {
         case TaskbarEdge::Top:    return "top";
         case TaskbarEdge::Bottom: return "bottom";
+        case TaskbarEdge::Right:  return "right";
         case TaskbarEdge::Left:
         default:                  return "left";
     }
@@ -83,7 +87,14 @@ bool ParseTaskbarEdge(const std::string& text, TaskbarEdge& out) {
     if (lower == "left")   { out = TaskbarEdge::Left;   return true; }
     if (lower == "top")    { out = TaskbarEdge::Top;    return true; }
     if (lower == "bottom") { out = TaskbarEdge::Bottom; return true; }
+    if (lower == "right")  { out = TaskbarEdge::Right;  return true; }
     return false;
+}
+
+std::string DesktopScreenKey(const std::string& name, int x, int y, int width, int height) {
+    if (!name.empty()) return name;
+    const auto place = [](int at) { return (at < 0 ? "" : "+") + std::to_string(at); };
+    return std::to_string(width) + "x" + std::to_string(height) + place(x) + place(y);   // locale-ok: whole pixels
 }
 
 // The desktop's settings folder (UltraCanvasSettingsFolder.h): %APPDATA%\ultraos
@@ -146,6 +157,25 @@ std::string DesktopSettings::ToJson() const {
     JSONValue root = JSONValue::MakeObject();
     root.Set("layout", layout);
     root.Set("taskbarEdge", TaskbarEdgeName(taskbarEdge));
+    root.Set("taskbarShown", taskbarShown);
+    root.Set("toolbarEdge", TaskbarEdgeName(toolbarEdge));
+    root.Set("toolbarShown", toolbarShown);
+    JSONValue otherScreens = JSONValue::MakeArray();
+    for (const ScreenBars& bars : screens) {
+        JSONValue one = JSONValue::MakeObject();
+        one.Set("screen", bars.screen);
+        one.Set("layout", bars.layout);
+        one.Set("taskbar", bars.taskbar);
+        one.Set("taskbarEdge", TaskbarEdgeName(bars.taskbarEdge));
+        one.Set("toolbar", bars.toolbar);
+        one.Set("toolbarEdge", TaskbarEdgeName(bars.toolbarEdge));
+        otherScreens.Append(std::move(one));
+    }
+    root.Set("screens", std::move(otherScreens));
+    root.Set("appsShown", appsShown);
+    root.Set("appOrder", appOrder);
+    root.Set("appOrderVertical", appOrderVertical);
+    root.Set("appOrderHorizontal", appOrderHorizontal);
     root.Set("wallpaper", wallpaper);
     root.Set("ramDiscPath", ramDiscPath);
     root.Set("filerProgram", filerProgram);
@@ -158,8 +188,6 @@ std::string DesktopSettings::ToJson() const {
     root.Set("idleDimMinutes", idleDimMinutes);
     root.Set("idleSuspendBatteryMinutes", idleSuspendBatteryMinutes);
     root.Set("idleSuspendMainsMinutes", idleSuspendMainsMinutes);
-    root.Set("trafficMinutes", trafficMinutes);
-    root.Set("trafficIconColors", trafficIconColors);
     root.Set("toolAppsOnTaskbar", toolAppsOnTaskbar);
     root.Set("toolOrder", toolOrder);
     JSONValue uses = JSONValue::MakeArray();
@@ -300,6 +328,32 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     // A layout this desktop does not know (a newer one's) falls back to the bars.
     const std::string layoutName = root.Get("layout").GetString(loaded.layout);
     if (IsLayout(layoutName)) loaded.layout = layoutName;
+    if (ParseTaskbarEdge(root.Get("toolbarEdge").GetString(), edge)) loaded.toolbarEdge = edge;
+    loaded.taskbarShown = root.Get("taskbarShown").GetBoolean(true);
+    loaded.toolbarShown = root.Get("toolbarShown").GetBoolean(true);
+    const JSONValue& screenList = root.Get("screens");
+    for (size_t i = 0; i < screenList.GetSize(); ++i) {
+        const JSONValue& one = screenList.At(i);
+        if (!one.IsObject()) continue;
+        ScreenBars bars;
+        bars.screen = one.Get("screen").GetString();
+        if (bars.screen.empty()) continue;   // "" is the main screen, which is not listed here
+        const std::string theirs = one.Get("layout").GetString(bars.layout);
+        if (IsLayout(theirs)) bars.layout = theirs;
+        bars.taskbar = one.Get("taskbar").GetBoolean(false);
+        bars.toolbar = one.Get("toolbar").GetBoolean(false);
+        if (ParseTaskbarEdge(one.Get("taskbarEdge").GetString(), edge)) bars.taskbarEdge = edge;
+        if (ParseTaskbarEdge(one.Get("toolbarEdge").GetString(), edge)) bars.toolbarEdge = edge;
+        loaded.SetBarsOn(bars);   // once each
+    }
+    const std::string which = root.Get("appsShown").GetString(loaded.appsShown);
+    if (IsAppsShown(which)) loaded.appsShown = which;
+    const std::string order = root.Get("appOrder").GetString(loaded.appOrder);
+    if (IsAppOrder(order)) loaded.appOrder = order;
+    const std::string upright = root.Get("appOrderVertical").GetString(loaded.appOrderVertical);
+    if (IsAppOrderVertical(upright)) loaded.appOrderVertical = upright;
+    const std::string lying = root.Get("appOrderHorizontal").GetString(loaded.appOrderHorizontal);
+    if (IsAppOrderHorizontal(lying)) loaded.appOrderHorizontal = lying;
     loaded.wallpaper = root.Get("wallpaper").GetString();
     loaded.ramDiscPath = root.Get("ramDiscPath").GetString(loaded.ramDiscPath);
     // The earlier default opened the tmpfs itself, where UltraFiler's discs
@@ -317,11 +371,6 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     loaded.idleSuspendMainsMinutes =
             static_cast<int>(root.Get("idleSuspendMainsMinutes").GetInteger(loaded.idleSuspendMainsMinutes));
     SanitizeIdleMinutes(loaded.idleDimMinutes, loaded.idleSuspendBatteryMinutes, loaded.idleSuspendMainsMinutes);
-    loaded.trafficIconColors = root.Get("trafficIconColors").GetBoolean(loaded.trafficIconColors);
-    if (const int span = static_cast<int>(root.Get("trafficMinutes").GetInteger(loaded.trafficMinutes));
-        IsTrafficSpan(span)) {
-        loaded.trafficMinutes = span;
-    }
     loaded.toolAppsOnTaskbar = root.Get("toolAppsOnTaskbar").GetBoolean(loaded.toolAppsOnTaskbar);
     const std::string toolOrder = root.Get("toolOrder").GetString(loaded.toolOrder);
     if (IsToolOrder(toolOrder)) loaded.toolOrder = toolOrder;
@@ -524,7 +573,7 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
 const std::vector<DesktopLayoutChoice>& DesktopSettings::Layouts() {
     // The labels stay English here; DesktopLayoutLabel translates them.
     static const std::vector<DesktopLayoutChoice> kLayouts = {
-        {"bars", "Taskbar and right bar", "media/images/desktop/layout-bars.svg"},
+        {"bars", "Taskbar and toolbar", "media/images/desktop/layout-bars.svg"},
         {"dock", "Top strip and dock", "media/images/desktop/layout-dock.svg"},
         {"panel", "One panel with labels", "media/images/desktop/layout-panel.svg"},
     };
@@ -534,7 +583,7 @@ const std::vector<DesktopLayoutChoice>& DesktopSettings::Layouts() {
 // One Tr literal per text, for the extractor.
 std::string DesktopLayoutLabel(const DesktopLayoutChoice& choice) {
     const std::string id = choice.id;
-    if (id == "bars") return Tr("Taskbar and right bar");
+    if (id == "bars") return Tr("Taskbar and toolbar");
     if (id == "dock") return Tr("Top strip and dock");
     if (id == "panel") return Tr("One panel with labels");
     return choice.label;
@@ -545,6 +594,66 @@ bool DesktopSettings::IsLayout(const std::string& layout) {
         if (layout == choice.id) return true;
     }
     return false;
+}
+
+ScreenBars DesktopSettings::MainBars() const {
+    ScreenBars bars;
+    bars.layout = layout;
+    bars.taskbar = taskbarShown;
+    bars.taskbarEdge = taskbarEdge;
+    bars.toolbar = toolbarShown;
+    bars.toolbarEdge = toolbarEdge;
+    return bars;
+}
+
+ScreenBars DesktopSettings::BarsOn(const std::string& screen) const {
+    if (screen.empty()) return MainBars();
+    for (const ScreenBars& bars : screens) {
+        if (bars.screen == screen) return bars;
+    }
+    ScreenBars none;   // a screen nobody gave bars shows the wallpaper alone
+    none.screen = screen;
+    none.taskbar = false;
+    none.toolbar = false;
+    return none;
+}
+
+void DesktopSettings::SetBarsOn(const ScreenBars& bars) {
+    if (bars.screen.empty()) {
+        layout = bars.layout;
+        taskbarShown = bars.taskbar;
+        taskbarEdge = bars.taskbarEdge;
+        toolbarShown = bars.toolbar;
+        toolbarEdge = bars.toolbarEdge;
+        return;
+    }
+    for (ScreenBars& known : screens) {
+        if (known.screen == bars.screen) {
+            known = bars;
+            return;
+        }
+    }
+    screens.push_back(bars);
+}
+
+bool DesktopSettings::IsAppsShown(const std::string& which) {
+    return which == "all" || which == "screen";
+}
+
+bool DesktopSettings::IsAppOrder(const std::string& order) {
+    return order == "automatic" || order == "manual";
+}
+
+bool DesktopSettings::IsAppOrderVertical(const std::string& place) {
+    return place == "top" || place == "bottom";
+}
+
+bool DesktopSettings::IsAppOrderHorizontal(const std::string& place) {
+    return place == "right" || place == "left";
+}
+
+bool DesktopSettings::LastUsedFirst(bool vertical) const {
+    return vertical ? appOrderVertical == "top" : appOrderHorizontal == "left";
 }
 
 bool DesktopSettings::IsClockStyle(const std::string& style) {
@@ -667,8 +776,6 @@ std::string InfoItemLabel(const InfoItem& item) {
     if (id == "mail") return Tr("Email - the unread count from UltraMail");
     if (id == "chat") return Tr("Chat - the unread messages from ChatCube");
     if (id == "notifications") return Tr("Notifications - the unread count from UltraNotifications");
-    if (id == "upload") return Tr("Upload - the traffic going out");
-    if (id == "download") return Tr("Download - the traffic coming in");
     if (id == "lan") return Tr("Internet / LAN - the link");
     if (id == "usb") return Tr("USB - the devices attached");
     if (id == "keyboard") return Tr("Keyboard - the layout");
@@ -685,8 +792,6 @@ std::string InfoItemTitle(const std::string& id) {
     if (id == "mail") return Tr("Email");
     if (id == "chat") return Tr("Chat");
     if (id == "notifications") return Tr("Notifications");
-    if (id == "upload") return Tr("Upload");
-    if (id == "download") return Tr("Download");
     if (id == "lan") return Tr("Internet / LAN");
     if (id == "vpn") return Tr("VPN");
     if (id == "bluetooth") return Tr("Bluetooth");
@@ -724,8 +829,6 @@ const std::vector<InfoItem>& DesktopSettings::InfoItems() {
         {"mail", "Email - the unread count from UltraMail"},
         {"chat", "Chat - the unread messages from ChatCube"},
         {"notifications", "Notifications - the unread count from UltraNotifications"},
-        {"upload", "Upload - the traffic going out"},
-        {"download", "Download - the traffic coming in"},
         {"lan", "Internet / LAN - the link"},
         {"vpn", "VPN"},
         {"bluetooth", "Bluetooth"},

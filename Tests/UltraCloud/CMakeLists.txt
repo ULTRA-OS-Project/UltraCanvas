@@ -19,7 +19,8 @@ add_executable(UltraCloudTests
     test_log.cpp
     test_uploads.cpp
     test_downloads.cpp
-    test_file_dates.cpp)
+    test_file_dates.cpp
+    test_usage.cpp)
 
 target_compile_features(UltraCloudTests PRIVATE cxx_std_20)
 target_link_libraries(UltraCloudTests PRIVATE UltraCloud)

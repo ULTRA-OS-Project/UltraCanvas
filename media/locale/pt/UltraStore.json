@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Catálogo em cache, sequência {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Catálogo em cache, sequência {0}, obtido em {1} a partir de {2}",
   "Cancelled before it started": "Cancelado antes de começar",
-  "Cancelled; nothing was charged unless Skrill says so": "Cancelado; nada foi cobrado, salvo indicação contrária do Skrill",
+  "Cancelled; nothing was charged unless the payment service says so": "Cancelado; nada foi cobrado, salvo indicação contrária do serviço de pagamento",
   "Cancelling…": "A cancelar…",
   "cannot place {0}": "não é possível colocar {0}",
   "Cannot read {0}": "Não é possível ler {0}",

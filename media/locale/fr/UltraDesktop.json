@@ -13,11 +13,7 @@
     "one": "{n} application ajoutée",
     "other": "{n} applications ajoutées"
   },
-  "15 min": "15 min",
-  "2 hours": "2 h",
-  "30 min": "30 min",
   "3D printing": "Impression 3D",
-  "60 min": "60 min",
   "A Microsoft Store application cannot be started as administrator.": "Une application du Microsoft Store ne peut pas être démarrée en tant qu'administrateur.",
   "A program is recording from a microphone now.": "Un programme enregistre depuis un microphone en ce moment.",
   "A program is using a camera now.": "Un programme utilise une caméra en ce moment.",
@@ -152,9 +148,6 @@
   "Display settings...": "Paramètres d'affichage…",
   "Display style": "Style d'affichage",
   "Does {0} show this code?": "{0} affiche-t-il ce code ?",
-  "Download - the traffic coming in": "Réception - le trafic entrant",
-  "Download: {0}": "Réception : {0}",
-  "Download: {0}/s": "Réception : {0}/s",
   "Drag to change the card's size; a double click gives it its standard size": "Faites glisser pour modifier la taille de la carte ; un double-clic lui rend sa taille standard",
   "Drag to move": "Faites glisser pour déplacer",
   "Drawing": "Dessin",
@@ -214,7 +207,6 @@
   "Held by the operating system itself": "Occupée par le système d'exploitation lui-même",
   "Hide the Sticker board (the pinboard icon shows it again)": "Masquer le tableau de notes adhésives (l'icône du panneau d'affichage le réaffiche)",
   "Hide the widget board (the widgets button shows it again)": "Masquer le tableau de widgets (le bouton des widgets le réaffiche)",
-  "Highest in this time: {0}": "Maximum sur la période : {0}",
   "Home automation": "Domotique",
   "Humidity {0}": "Humidité {0}",
   "Info bar": "Barre d'informations",
@@ -286,8 +278,6 @@
   "Mute": "Muet",
   "Muted": "Muet",
   "My devices": "Mes appareils",
-  "Network monitor...": "Moniteur réseau…",
-  "Network traffic": "Trafic réseau",
   "Network: ↓ {0}/s   ↑ {1}/s": "Réseau : ↓ {0}/s   ↑ {1}/s",
   "New category": "Nouvelle catégorie",
   "New note": "Nouvelle note",
@@ -315,7 +305,6 @@
   "No price for this symbol": "Aucun cours pour ce symbole",
   "No program is recording.": "Aucun programme n'enregistre.",
   "No program is using a camera.": "Aucun programme n'utilise de caméra.",
-  "No reading yet": "Aucune mesure pour l'instant",
   "No separate keyboard was recognised. A laptop's built-in keyboard, and a wireless receiver that does not name itself a keyboard, are not listed.": "Aucun clavier séparé n'a été reconnu. Le clavier intégré d'un portable et un récepteur sans fil qui ne se déclare pas comme clavier ne sont pas répertoriés.",
   "No shares chosen yet: Symbols sets them.": "Aucune action choisie pour l'instant : Symboles permet de les définir.",
   "No sound server": "Aucun serveur de son",
@@ -486,10 +475,11 @@
   "System settings": "Paramètres système",
   "Task Manager": "Gestionnaire des tâches",
   "Taskbar": "Barre des tâches",
-  "Taskbar and right bar": "Barre des tâches et barre de droite",
+  "Taskbar and toolbar": "Barre des tâches et barre d'outils",
   "Taskbar at the bottom": "Barre des tâches en bas",
   "Taskbar at the top": "Barre des tâches en haut",
   "Taskbar on the left": "Barre des tâches à gauche",
+  "Taskbar on the right": "Barre des tâches à droite",
   "Taskbar position": "Position de la barre des tâches",
   "Tasks": "Tâches",
   "Terminals": "Terminaux",
@@ -590,9 +580,6 @@
   "Unused": "Inutilisée",
   "UOS-Settings, the ULTRA OS settings application, could not be started. It holds the desktop's settings too: install it beside UltraDesktop or on the PATH.": "Impossible de démarrer UOS-Settings, l'application de paramètres d'ULTRA OS. Elle contient aussi les paramètres du bureau : installez-la à côté d'UltraDesktop ou dans le PATH.",
   "up to {0} x {1}": "jusqu'à {0} x {1}",
-  "Upload - the traffic going out": "Envoi - le trafic sortant",
-  "Upload: {0}": "Envoi : {0}",
-  "Upload: {0}/s": "Envoi : {0}/s",
   "US air quality index": "Indice américain de qualité de l'air",
   "USB": "USB",
   "USB - the devices attached": "USB - les périphériques branchés",
@@ -660,7 +647,6 @@
   "{0} asks to pair with this computer. Pair?": "{0} demande à s'associer à cet ordinateur. Associer ?",
   "{0} can be pulled out now.": "{0} peut maintenant être retiré.",
   "{0} grains/m³": "{0} grains/m³",
-  "{0} in the last {1}": "{0} en {1}",
   "{0} items": "{0} éléments",
   "{0} of {1} applications": "{0} applications sur {1}",
   "{0} of {1} in use": "{0} utilisés sur {1}",
@@ -669,7 +655,6 @@
   "{0} · {1}": "{0} · {1}",
   "{0}% - above the normal range": "{0} % - au-dessus de la plage normale",
   "{0}% signal": "signal {0} %",
-  "{0}/s": "{0}/s",
   "{n} device attached": {
     "one": "{n} périphérique branché",
     "other": "{n} périphériques branchés"
@@ -677,6 +662,5 @@
   "{n} drive": {
     "one": "{n} lecteur",
     "other": "{n} lecteurs"
-  },
-  "↓ {0}/s   ↑ {1}/s": "↓ {0}/s   ↑ {1}/s"
+  }
 }

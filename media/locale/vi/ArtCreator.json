@@ -43,7 +43,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "Một bản sao của trang này, đặt sau nó",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Một bản vẽ có thể có nhiều trang, mỗi trang có kích thước, các lớp và lịch sử hoàn tác riêng.\n\nTrang mới thêm một trang trống cùng kích thước sau trang đang hiển thị. Nhân bản thêm một bản sao của trang đó. Xóa sẽ gỡ bỏ trang đó (bản vẽ luôn giữ ít nhất một trang). Nhấp vào một trang để chỉnh sửa, nhấp đúp để đặt tên cho trang; menu Trang cũng di chuyển trang lên và xuống.\n\nXAR và PDF giữ mọi trang. Mở một tệp XAR hoặc PDF nhiều trang, hoặc một tài liệu xử lý văn bản (DOCX, ODT, DOC), sẽ tạo một trang cho mỗi trang của tệp đó. Các định dạng khác chỉ giữ một trang: lưu sang các định dạng đó sẽ lưu trang đang hiển thị dưới dạng bản sao. Xuất thành hình ảnh sẽ vẽ trang đang hiển thị.",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Một bản vẽ có thể có nhiều trang, mỗi trang có kích thước, các lớp và lịch sử hoàn tác riêng.\n\nTrang mới thêm một trang trống cùng kích thước sau trang đang hiển thị. Nhân bản thêm một bản sao của trang đó. Xóa sẽ gỡ bỏ trang đó (bản vẽ luôn giữ ít nhất một trang). Nhấp vào một trang để chỉnh sửa, nhấp đúp để đặt tên cho trang, kéo trang để đặt vào vị trí khác; menu Trang cũng di chuyển trang lên và xuống. Hoàn tác sẽ thu hồi việc thêm, xóa, di chuyển hoặc đổi tên trang, giống như với một thao tác chỉnh sửa.\n\nXAR và PDF giữ mọi trang. Mở một tệp XAR hoặc PDF nhiều trang, hoặc một tài liệu xử lý văn bản (DOCX, ODT, DOC), sẽ tạo một trang cho mỗi trang của tệp đó. Các định dạng khác chỉ giữ một trang: lưu sang các định dạng đó sẽ lưu trang đang hiển thị dưới dạng bản sao. Xuất thành hình ảnh sẽ vẽ trang đang hiển thị.",
   "A drawing has unsaved changes. Quit anyway?": {
     "other": "{n} bản vẽ có thay đổi chưa lưu. Vẫn thoát?"
   },
@@ -167,7 +167,6 @@
   "Delete Node": "Xóa nút",
   "Delete node": "Xóa nút",
   "Delete Page": "Xóa trang",
-  "Delete page {0} and everything on it? This cannot be undone.": "Xóa trang {0} và mọi thứ trên đó? Không thể hoàn tác thao tác này.",
   "Delete Page...": "Xóa trang...",
   "Delete Text": "Xóa văn bản",
   "Delete this page": "Xóa trang này",
@@ -314,6 +313,7 @@
   "Move Layer Down": "Di chuyển lớp xuống",
   "Move Layer Up": "Di chuyển lớp lên",
   "Move Node": "Di chuyển nút",
+  "Move Page": "Di chuyển trang",
   "Move Page Down": "Di chuyển trang xuống",
   "Move Page Up": "Di chuyển trang lên",
   "Name of page {0}:": "Tên của trang {0}:",

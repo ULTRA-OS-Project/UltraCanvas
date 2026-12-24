@@ -25,6 +25,8 @@ network in a test.
 Carried over from the earlier payment service (Server/UltraStorePay,
 skrill.py 0.2.0; removed 2026-12-04); like there, it is written to Skrill's guides and first meets Skrill itself in a sandbox run.
 
+Version: 0.3.0 - one of several providers (SkrillProvider, `read`); a Skrill
+                 that does not answer is an error the caller can show
 Version: 0.2.0 - send money (the affiliates' payouts through Skrill)
 Version: 0.1.0
 """
@@ -33,10 +35,16 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from decimal import Decimal, InvalidOperation
 from typing import Callable
+
+from django.conf import settings
+
+from .base import BadSignature, HandOff, NotConfigured, Provider, ProviderError, Purchase, Report
 
 STATUS_PROCESSED = "2"
 STATUS_PENDING = "0"
@@ -44,43 +52,46 @@ STATUS_CANCELLED = "-1"
 STATUS_FAILED = "-2"
 STATUS_CHARGEBACK = "-3"
 
-STATUS_NAMES = {STATUS_PROCESSED: "paid", STATUS_PENDING: "pending", STATUS_CANCELLED: "cancelled",
-                STATUS_FAILED: "failed", STATUS_CHARGEBACK: "chargeback"}
+# What a status says of a first payment, and of a subscription's later one.
+_FIRST = {STATUS_PROCESSED: Report.PAID, STATUS_CANCELLED: Report.CANCELLED, STATUS_FAILED: Report.FAILED, STATUS_CHARGEBACK: Report.CHARGEBACK}
+_LATER = {STATUS_PROCESSED: Report.RENEWED, STATUS_CANCELLED: Report.ENDED, STATUS_FAILED: Report.RENEWAL_FAILED, STATUS_CHARGEBACK: Report.CHARGEBACK}
 
 
-def checkout_fields(*, pay_to_email: str, base_url: str, order_id: str, amount: str, currency: str,
-                    app_name: str, app_id: str, language: str = "EN", recipient: str = "UltraStore",
-                    cycle: str = "", rec_amount: str = "", rec_grace_days: int = 7) -> dict[str, str]:
-    """The Quick Checkout form fields for one order; with `cycle` ("month"
-    or "year") the recurring billing of a subscription, `rec_amount` per
-    period after the first payment."""
+def checkout_fields(purchase: Purchase, *, pay_to_email: str, base_url: str, rec_grace_days: int = 7) -> dict[str, str]:
+    """The Quick Checkout form fields for one purchase; with a cycle the
+    recurring billing of a subscription, `renewal` per period after the
+    first payment."""
+    amount, currency = f"{purchase.amount:.2f}", purchase.currency
     fields = {
         "pay_to_email": pay_to_email,
-        "recipient_description": recipient,
-        "transaction_id": order_id,
-        "return_url": f"{base_url}/pay/{order_id}/return/",
+        "recipient_description": "UltraStore",
+        "transaction_id": purchase.reference,
+        "return_url": purchase.return_url,
         "return_url_text": "Back to UltraStore",
-        "cancel_url": f"{base_url}/pay/{order_id}/cancel/",
+        "cancel_url": purchase.cancel_url,
         "status_url": f"{base_url}/v1/skrill/status",
-        "language": (language or "EN")[:2].upper(),
+        "language": (purchase.language or "EN")[:2].upper(),
         "amount": amount,
         "currency": currency,
-        "detail1_description": "App:",
-        "detail1_text": app_name,
+        "detail1_description": "For:",
+        "detail1_text": purchase.name[:240],
         "detail2_description": "Id:",
-        "detail2_text": app_id,
+        "detail2_text": purchase.detail[:240],
         "merchant_fields": "order_id",
-        "order_id": order_id,
+        "order_id": purchase.reference,
     }
-    if cycle:
+    if purchase.email:
+        fields["pay_from_email"] = purchase.email
+    if purchase.cycle:
+        later = f"{purchase.renewal if purchase.renewal is not None else purchase.amount:.2f}"
         fields.update({
-            "rec_amount": rec_amount or amount,
+            "rec_amount": later,
             "rec_period": "1",
-            "rec_cycle": cycle,
+            "rec_cycle": purchase.cycle,
             "rec_grace_period": str(rec_grace_days),
             "rec_status_url": f"{base_url}/v1/skrill/recurring",
             "detail3_description": "Billing:",
-            "detail3_text": f"{rec_amount or amount} {currency} every {cycle}",
+            "detail3_text": f"{later} {currency} every {purchase.cycle}",
         })
     return fields
 
@@ -94,7 +105,33 @@ def verify_status(fields: dict[str, str], merchant_id: str, secret_word: str) ->
     """Whether a status report's md5sig is Skrill's, for our secret word."""
     expected = status_signature(merchant_id, fields.get("transaction_id", ""), secret_word, fields.get("mb_amount", ""),
                                 fields.get("mb_currency", ""), fields.get("status", ""))
-    return hmac.compare_digest(expected, fields.get("md5sig", "").upper())
+    return hmac.compare_digest(expected.encode(), fields.get("md5sig", "").upper().encode())
+
+
+def _reported_amount(fields: dict[str, str]) -> tuple[Decimal | None, str]:
+    """What the buyer was charged, in the order's terms: the amount and the
+    currency the form posted, which Skrill reports back beside what reached
+    the merchant's account (mb_amount, mb_currency - the same pair unless
+    the account is kept in another currency)."""
+    name = "" if fields.get("amount") and fields.get("currency") else "mb_"
+    try:
+        value = Decimal(fields.get(name + "amount", "").strip())
+    except InvalidOperation:
+        value = None
+    return value if value is not None and value.is_finite() else None, fields.get(name + "currency", "").upper()
+
+
+def read(fields: dict[str, str], *, later: bool = False) -> Report:
+    """What a status report says, once its signature is Skrill's; `later`:
+    it came to rec_status_url, about a subscription's later payment."""
+    merchant_id, secret_word = settings.SKRILL_MERCHANT_ID, settings.SKRILL_SECRET_WORD
+    if not merchant_id or not secret_word or not verify_status(fields, merchant_id, secret_word):
+        raise BadSignature("the report is not Skrill's")
+    amount, currency = _reported_amount(fields)
+    return Report((_LATER if later else _FIRST).get(fields.get("status", ""), Report.PENDING), SkrillProvider.key,
+                  reference=fields.get("transaction_id", ""), payment=fields.get("mb_transaction_id", ""), amount=amount, currency=currency,
+                  recurring=fields.get("rec_payment_id", ""), payer_email=fields.get("pay_from_email", ""),
+                  reason=fields.get("failed_reason_code", ""))
 
 
 # ----- the Automated Payments Interface -----
@@ -108,7 +145,11 @@ def http_api_call(url: str, fields: dict[str, str]) -> str:
         return r.read().decode("utf-8", "replace")
 
 
-class SkrillApiError(Exception):
+# The transport of the store's own requests to Skrill; the tests put a fake here.
+api_call: ApiCall = http_api_call
+
+
+class SkrillApiError(ProviderError):
     pass
 
 
@@ -129,12 +170,18 @@ def parse_response(text: str) -> dict[str, str]:
 class SkrillApi:
     """The store's requests to Skrill, signed with the API password."""
 
-    def __init__(self, base_url: str, email: str, api_password: str, call: ApiCall = http_api_call) -> None:
+    def __init__(self, base_url: str, email: str, api_password: str, call: ApiCall | None = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.email = email
         self.configured = bool(email and api_password)
         self.password_md5 = hashlib.md5(api_password.encode()).hexdigest()   # noqa: S324 - Skrill's scheme
-        self.call = call
+        self.transport = call or api_call
+
+    def call(self, url: str, fields: dict[str, str]) -> str:
+        try:
+            return self.transport(url, fields)
+        except (OSError, http.client.HTTPException) as error:
+            raise SkrillApiError(f"Skrill did not answer: {error}") from error
 
     def refund(self, skrill_transaction: str, *, amount: str = "", note: str = "") -> dict[str, str]:
         """Refund a processed payment, whole or `amount` of it: prepared,
@@ -189,3 +236,37 @@ class SkrillApi:
         """End a recurring payment: Skrill charges the buyer no more."""
         fields = {"action": "cancel_rec_payment", "email": self.email, "password": self.password_md5, "rec_payment_id": rec_payment_id}
         return parse_response(self.call(f"{self.base_url}/query.pl", fields))
+
+
+def api() -> SkrillApi:
+    """The store's Skrill account."""
+    return SkrillApi(settings.SKRILL_API_URL, settings.SKRILL_PAY_TO_EMAIL, settings.SKRILL_API_PASSWORD)
+
+
+# ----- the provider -----
+
+class SkrillProvider(Provider):
+    key = "skrill"
+    name = "Skrill"
+    takes = "Skrill takes cards and the local payment methods of your country."
+    needs = ("SKRILL_PAY_TO_EMAIL", "SKRILL_SECRET_WORD", "SKRILL_MERCHANT_ID")
+
+    def _api(self, what: str) -> SkrillApi:
+        found = api()
+        if not found.configured:
+            raise NotConfigured(f"The Skrill API password is not configured: {what}")
+        return found
+
+    def hand_off(self, purchase: Purchase) -> HandOff:
+        return HandOff(settings.SKRILL_PAY_URL, checkout_fields(purchase, pay_to_email=settings.SKRILL_PAY_TO_EMAIL, base_url=settings.BASE_URL,
+                                                                rec_grace_days=settings.GRACE_DAYS))
+
+    def refund(self, payment: str, *, amount: Decimal, currency: str, whole: bool, reference: str, note: str = "", once: str = "") -> str:
+        done = self._api("refunds cannot be made here").refund(payment, amount="" if whole else f"{amount:.2f}", note=note)
+        return done.get("mb_transaction_id", "")
+
+    def end_recurring(self, recurring: str) -> None:
+        self._api("the subscription cannot be cancelled here").cancel_recurring(recurring)
+
+    def problems(self) -> list[str]:
+        return [] if api().configured else ["no API password (ULTRASTORE_PORTAL_SKRILL_API_PASSWORD): no refund and no end of a subscription from here"]

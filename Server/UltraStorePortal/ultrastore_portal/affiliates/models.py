@@ -55,7 +55,7 @@ class AffiliateProfile(models.Model):
     channels = models.TextField(blank=True, max_length=1000, help_text="Where and how you will advertise: a blog, a channel, a newsletter ...")
     legal_name = models.CharField(max_length=200, blank=True, help_text="The name your payouts go to: yours, or your company's.")
     vat_id = models.CharField("VAT id", max_length=32, blank=True, help_text="If you have one.")
-    payout_details = models.TextField(blank=True, max_length=500, help_text="Where your commission is paid: the account holder and IBAN, or a Skrill address.")
+    payout_details = models.TextField(blank=True, max_length=500, help_text="Where your commission is paid: the account holder and IBAN (with the BIC outside the SEPA area).")
     skrill_email = models.EmailField("Skrill address", blank=True, help_text="The address of your Skrill account, if you want to be paid through Skrill rather than by transfer.")
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
     # The phone number, proven by a texted code (texts.py) or confirmed by

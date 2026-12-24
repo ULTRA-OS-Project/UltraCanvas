@@ -302,7 +302,7 @@ the backing implementation can be replaced without affecting callers.
 - **UltraCanvasVectorEdit** (`DataFormats/UltraCanvasVectorEdit.h`,
   namespace `VectorEdit`) — the editing layer over `VectorDocument`, no UI
   in it; doc `Docs/UltraCanvas/UltraCanvasVectorCanvas.md`. Tree helpers
-  `EnsureIds` / `GenerateId` / `ParentOf` / `IndexInParent` / `LayerOf` /
+  `EnsureIds` / `GenerateId` / `ReserveId` / `ParentOf` / `IndexInParent` / `LayerOf` /
   `TopLevelOf` / `ParentToDocument` / `DocumentBounds` / `AllElements` /
   `Detach`. `VectorSelection` (ordered elements, `Bounds`, listeners,
   `Rebind` by Id after an undo). `VectorHistory` (`BeginEdit` / `EndEdit`
@@ -3350,10 +3350,20 @@ UltraScript elements must comply with the following rules:
 - Cross-application recording via `app.command.echo`
 - `on message <topic>` handlers and scheduled scripts
 
-**Implementation status:** none — specified only. The specification names
-event-dispatch hooks that do not exist under those names in the codebase
-(its §17.8 lists the corrections); resolving that is the first task of
-Phase 1.
+**Implementation status:** scripting inside one application, without the
+recorder. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
+`UltraScriptValue`, `UltraScriptParser` (the Modern syntax; Natural and
+Classic are refused with a message), `UltraScriptClassOf<T>` /
+`UltraScriptEnvironment` (the objects and names an application offers, their
+reference and dictionary XML), `UltraScriptExecutor` with limits on time,
+depth, text and output, and the standard library. **ArtCreator** is the first
+application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
+class and method names differ from the proposed surface above where
+`Docs/Modules/UltraScript/README.md` says so. Not yet: the recorder - the
+specification names event-dispatch hooks that do not exist under those names
+in the codebase (its §17.8 lists the corrections) -, the other two syntaxes,
+the shared Script Editor application, and all of Phase 3. Tests:
+`Tests/UltraScriptTest.cpp`, `Tests/ArtCreatorScriptTest.cpp`.
 
 ### **15. NetworkMonitor**
 
@@ -6866,6 +6876,8 @@ reuse.
   blend, mould.
 - Rulers, guides, grid and snapping. Arrange, group, align and layers.
 - Icon mode: pixel grid, snapping to pixels, a preview, export at icon sizes.
+- Scripts in UltraScript: an editor, one undo step per script
+  (`Docs/ArtCreator/Scripting.md`).
 - Opens SVG, XAR, EMF, WMF, DXF and DWG. Saves XAR (native), SVG, DXF, EMF
   and WMF. Exports PDF, AI, EPS, CDR and bitmaps at any size.
 
@@ -7338,7 +7350,7 @@ the commands when given one.
   `Docs/UltraStoreAdmin/README.md`.
 - The payment service it reported sales from (`Server/UltraStorePay`) was
   removed 2026-12-04: the UltraStore portal (`Server/UltraStorePortal`)
-  sells - Skrill Quick Checkout, the status report verified, the licence
+  sells - Stripe or Skrill Quick Checkout, the signed report verified, the licence
   and the receipt, the signed download URLs - and keeps its own sales.
 
 ### UltraDesktop
@@ -7703,7 +7715,7 @@ how UltraCanvas compares with Qt, GTK and others, see
 | [WasmHost](#wasmhost) | Sandboxed WebAssembly runtime for applications | 🟡 |
 | [UltraWin](#ultrawin) | Windows applications on Linux as native windows | 🟡 |
 | [UltraAndroid](#ultraandroid) | Android applications on Linux as native windows | 📝 |
-| [UltraScript](#ultrascript) | Scripting and automation language (an AppleScript equivalent) | 📝 |
+| [UltraScript](#ultrascript) | Scripting and automation language (an AppleScript equivalent) | 🟡 |
 | [SmartHome](#smarthome) | Smart-home devices: Matter, Thread, Zigbee, Z-Wave, KNX | 🟡 |
 | [OAuth sign-in service](#oauth-sign-in-service) | Server that brokers OAuth2 sign-ins for mail and cloud | ✅ |
 
@@ -8099,7 +8111,11 @@ recorder that turns user actions into script code, an SDEF-compatible
 dictionary generated from element metadata, and a Script Editor
 application.
 
-**Status:** specified only (`Docs/Research/UltraScriptSpecification.md`).
+**Status:** in part. Scripts in the Modern syntax run inside an application,
+ArtCreator being the first (`Docs/Modules/UltraScript/README.md`). The
+recorder, the other two syntaxes, the shared Script Editor and scripts that
+reach other applications are specified only
+(`Docs/Research/UltraScriptSpecification.md`).
 
 ---
 
@@ -28871,9 +28887,9 @@ never to "every desktop".
 | Call | Meaning |
 |---|---|
 | `GetScreenSize(w, h)` | The default screen's size in pixels; on Windows the primary monitor's, the one at 0,0 that a desktop window covers; on macOS the main display's - the one with the menu bar - in points (see `ListScreens`). |
-| `ListScreens()` | Every monitor as a `DesktopScreenInfo` — `x`, `y`, `width`, `height` in physical pixels, `primary`, `number` - the system's own number for the monitor where it gives one (Windows: n of `\\.\DISPLAYn`, as its display settings number them; 0 on X11) - and `scale`, the capture's pixels per unit of the rectangle (1 where it is in pixels already; a display's backing scale on macOS, 2 on a Retina display: the rectangle times `scale` is the monitor as `CaptureScreenImage` and `CaptureScreenArea` count it) — the primary first, the rest left to right. On Windows `EnumDisplayMonitors`, the primary at 0,0 and a monitor left of or above it at negative coordinates; on X11 RandR's monitors in root-window coordinates, and while nobody chose a primary the one at the origin. On macOS the active displays (Quartz Display Services; of displays that mirror one another one is listed), in **points** - what a window is placed and sized in there, so a rectangle from here goes to `SetWindowPosition` as it is on every platform: the main display (the one with the menu bar) is the primary at 0,0, y runs down, a display left of or above it lies at negative coordinates, and `number` is 0. A capture there counts a display's own pixels, `scale` times as many. Where the platform tells no monitors apart, the one screen `GetScreenSize` reports; a monitor that spans others (a server's automatic whole-screen monitor listed beside ones set with `xrandr --setmonitor`) is left out. A desktop puts its own window on the primary monitor through `WindowConfig::desktopArea` and covers the others with windows of `WindowType::Desktop` placed the same way — UltraDesktop puts its wallpaper there, so a monitor is not left black. |
+| `ListScreens()` | Every monitor as a `DesktopScreenInfo` — `x`, `y`, `width`, `height` in physical pixels, `primary`, `number` - the system's own number for the monitor where it gives one (Windows: n of `\\.\DISPLAYn`, as its display settings number them; 0 on X11), `name` - what the system calls it (X11: the RandR monitor, `HDMI-1`; Windows: `DISPLAY2`; Wayland: the output's; empty where it gives none), to keep a setting per monitor by; two infos that differ only in it compare equal - and `scale`, the capture's pixels per unit of the rectangle (1 where it is in pixels already; a display's backing scale on macOS, 2 on a Retina display: the rectangle times `scale` is the monitor as `CaptureScreenImage` and `CaptureScreenArea` count it) — the primary first, the rest left to right. On Windows `EnumDisplayMonitors`, the primary at 0,0 and a monitor left of or above it at negative coordinates; on X11 RandR's monitors in root-window coordinates, and while nobody chose a primary the one at the origin. On macOS the active displays (Quartz Display Services; of displays that mirror one another one is listed), in **points** - what a window is placed and sized in there, so a rectangle from here goes to `SetWindowPosition` as it is on every platform: the main display (the one with the menu bar) is the primary at 0,0, y runs down, a display left of or above it lies at negative coordinates, and `number` is 0. A capture there counts a display's own pixels, `scale` times as many. Where the platform tells no monitors apart, the one screen `GetScreenSize` reports; a monitor that spans others (a server's automatic whole-screen monitor listed beside ones set with `xrandr --setmonitor`) is left out. A desktop puts its own window on the primary monitor through `WindowConfig::desktopArea` and covers the others with windows of `WindowType::Desktop` placed the same way — UltraDesktop puts its wallpaper there, so a monitor is not left black. |
 | `GetPointerPosition(x, y)` | Where the mouse pointer is, in the units of `ListScreens` - to open a window on the monitor the person is working on (UltraSnip's bar). X11: `XQueryPointer` on the root window; Windows: `GetCursorPos`; macOS: the location of an event made for the purpose (`CGEventCreate`), in points, without a permission. False with 0,0 on Wayland, which tells a client the pointer only over its own surfaces, and where the window system cannot answer (Windows' secure desktop). |
-| `ReserveScreenEdges(windowId, left, right, top, bottom)` | Reserve strips along the screen's edges for a window — a desktop's bars, a dock — so maximised and tiled windows stop short of them (`_NET_WM_STRUT_PARTIAL` and `_NET_WM_STRUT` on X11; the work area shrinks accordingly). Physical pixels, 0 for an edge that reserves nothing, each strip the full length of its edge; call again to change, four zeros to release. `windowId` is the window's native handle. On X11 a strut is measured from the root window's edge whatever monitor the window is on, so a window that covers one monitor of several reserves an edge only where its monitor lies on that edge of the root (a strip from the root's edge across another monitor would push that monitor's windows aside) and its strips run the window's own extent, not the root's: a desktop on the right monitor reserves its right bar along its own height and nothing on the left. On Windows each edge is an appbar of its own while Explorer's taskbar runs (placed beside Explorer's bars, and released when the window closes), and the work area itself (`SPI_SETWORKAREA`) when nothing else keeps it — UltraDesktop as the shell; call it from the window's own thread. Asking again for the same strips changes nothing. |
+| `ReserveScreenEdges(windowId, left, right, top, bottom)` | Reserve strips along the screen's edges for a window — a desktop's bars, a dock — so maximised and tiled windows stop short of them (`_NET_WM_STRUT_PARTIAL` and `_NET_WM_STRUT` on X11; the work area shrinks accordingly). Physical pixels, 0 for an edge that reserves nothing, each strip the full length of its edge; call again to change, four zeros to release. `windowId` is the window's native handle. On X11 a strut is measured from the root window's edge whatever monitor the window is on, so a window that covers one monitor of several reserves an edge only where its monitor lies on that edge of the root (a strip from the root's edge across another monitor would push that monitor's windows aside) and its strips run the window's own extent, not the root's: a desktop on the right monitor reserves its right bar along its own height and nothing on the left. On Windows the edges are those of the monitor the window is on, so a bar on every monitor can reserve its own; each edge is an appbar of its own while Explorer's taskbar runs (placed beside Explorer's bars, and released when the window closes), and the work area itself (`SPI_SETWORKAREA`) when nothing else keeps it — UltraDesktop as the shell; call it from the window's own thread. Asking again for the same strips changes nothing. |
 | `KeepMinimizedWindowsHidden()` | For a desktop that is the session's shell: on Windows without Explorer's taskbar, minimized windows kept out of sight as Explorer keeps them, instead of parked as small title bars along the bottom of the screen (Windows' behaviour when no shell says otherwise). Switches `ARW_HIDE` on for the session whenever something turned it off - an Explorer started and ended during the session puts it back as it ends - and moves a minimized window parked meanwhile off the screen, still minimized. Cheap enough every few seconds; UltraDesktop calls it every two. False beside Explorer's taskbar and on other systems. |
 | `CanCaptureScreen()` | Whether this build can capture the screen at all: Linux (X11, and Wayland through the desktop portal), the BSDs, Windows and macOS; false on Android and WebAssembly, where a screenshot button is better not shown (ChatCube hides its). True does not promise a capture - it can still fail, with its reason (macOS before the person allows it). To let the person choose an area of the capture, see [UltraCanvasScreenAreaPicker](UltraCanvasScreenAreaPicker.md). |
 | `CaptureScreen(pngPath, &error)` | The whole screen as PNG. The directory is created; false with the reason. On macOS, here and in `CaptureScreenImage`, the screen is the display the mouse pointer is on (the main one where that cannot be told): each display has pixels of its own there, and a window cannot span two. |
@@ -88805,6 +88821,7 @@ FILE: Docs/UltraCanvas/UltraCanvasTextAreaExamples.md
   - [Single Selection](#single-selection)
   - [Performance Optimization](#performance-optimization)
 - [Integration with Other Components](#integration-with-other-components)
+- [Error and Warning Markers](#error-and-warning-markers)
 - [Spell Checking](#spell-checking)
   - [Options](#options)
   - [Correcting as you type](#correcting-as-you-type)
@@ -89858,6 +89875,32 @@ editorPane->layout.SetFlexColumn();
 editorPane->AddChild(textArea);
 textArea->layoutItem.SetFlexGrow(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 previewPane->AddChild(previewPanel);
+```
+
+## Error and Warning Markers
+
+What a compiler, a linter or a script says about a line (drawn since 3.28.0;
+before, a marker was only kept):
+
+```cpp
+textArea->ClearMarkers();                                  // those of the last run
+textArea->AddErrorMarker(11, "lgo is not defined. Did you mean log?");
+textArea->AddWarningMarker(3, "total is never used");      // the first line is 0
+```
+
+The line's text gets a wavy line under it, and with line numbers on a bar
+beside its number, in `TextAreaStyle::errorMarkerColor` or
+`warningMarkerColor`. The message shows as a tooltip while the pointer is on
+the line or its number; `GetMarkerMessageAt(x, y)` returns it for a point of the
+element. Of several markers on one line an error is the one drawn, and all
+their messages are told. An empty line gets a short mark where its text would
+begin.
+
+A marker stays at its line number whatever is typed, so clear them once the
+text they speak of changes:
+
+```cpp
+textArea->SetOnTextChanged([textArea](const std::string&) { textArea->ClearMarkers(); });
 ```
 
 ## Spell Checking
@@ -99221,6 +99264,13 @@ rect->Id = GenerateId();                        // or EnsureIds(*doc) after load
 layer->AddChild(rect);
 ```
 
+`GenerateId` counts from 1 in every run of a program, and `EnsureIds` moves
+the count past the Ids a document holds. Call it on every document that is
+opened, also one whose elements all have an Id: without it a new shape or a
+copy gets the Id of one saved earlier, and an undo selects the wrong one.
+`ReserveId(id)` does the same for a single Id the program did not generate,
+as a name the user typed.
+
 Tree helpers: `ParentOf`, `IndexInParent`, `LayerOf`, `TopLevelOf` (the
 layer's child that contains an element — what a click selects unless the
 user goes "inside" a group), `ParentToDocument` (the matrix from an
@@ -99268,6 +99318,13 @@ history.EndEdit();
 
 // Repeated nudges collapse into one step.
 history.Record("Nudge", [&] { TranslateElements(selection.Elements(), 1, 0); }, /*coalesce*/ true);
+
+// Several edits, one undo step (a script, a macro): BeginEdit / EndEdit and
+// Record inside work as always and leave no entries of their own.
+history.BeginGroup("Run Script");
+history.Record("Move", [&] { TranslateElements(selection.Elements(), 10, 0); });
+history.MarkGroupEdited();      // for a change made without BeginEdit
+history.EndGroup();             // or CancelGroup(): as it was at BeginGroup
 
 history.Undo();  history.Redo();  history.UndoLabel();
 history.SetMemoryLimit(256 * 1024 * 1024);
@@ -113875,6 +113932,33 @@ What already existed and stays where it is:
 | iCloud Drive | — | Finder / share sheet only | — | not possible from an app |
 | Demo (in memory) | in process | in process | — | `https://demo.ultra-os.local/s/<n>` |
 
+## How full an account is
+
+`CloudService::GetUsage(accountId, usage)` asks the service how much the
+account holds and how much it may, as a `StorageUsage`: `usedBytes`,
+`limitBytes`, `unlimited`, and `FreeBytes()` for what is left. A number the
+service does not give is `StorageUsage::kUnknown`, never 0.
+
+| Provider | Asked with |
+|---|---|
+| Nextcloud / ownCloud, WebDAV | `PROPFIND` of the root for `quota-used-bytes` / `quota-available-bytes` (RFC 4331); `Unsupported` when the server has neither |
+| Dropbox | `users/get_space_usage`; in a team, the member's own limit or the space the team shares |
+| OneDrive | the drive's `quota` |
+| Google Drive | `about.storageQuota` (Drive, Gmail and Photos together) |
+| Demo (in memory) | the sum of its files, against `MemoryProvider::SetLimit` |
+| FTP / FTPS / SFTP | `Unsupported`: there is no such request |
+
+A provider offers it by implementing `IStorageUsageProvider` beside
+`ICloudProvider` - an interface of its own, so provider plug-ins built before
+it keep working.
+
+An upload the account has no room for ends as `ResultCode::StorageFull` on
+every provider (HTTP 507, Dropbox's `insufficient_space`, Google's
+`storageQuotaExceeded`, FTP's 552), apart from every other refusal: it is the
+moment an app says what to do about it - delete files, or get more storage.
+The limit itself is the service's; UltraCloud reports it and does not enforce
+one of its own.
+
 ## Architecture
 
 ```
@@ -114303,8 +114387,8 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 
 | Header | Contents |
 |---|---|
-| `UltraCloudTypes.h` | `Result` / `ResultCode` (`RateLimited` for a throttled request, `Cancelled` for a sign-in called off; a failure carries `diagnostics` - the HTTP providers' status, reason, request ID and timing, and the transport's connection chain, which the FTP provider fills from `UltraNetResult::diagnostics`), `Account`, `Credentials` (password or token + refresh token + expiry, and the SFTP private key's path), `Entry`, `ShareLinkOptions`, `ShareLink`, `ProviderCapabilities` |
-| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
+| `UltraCloudTypes.h` | `Result` / `ResultCode` (`RateLimited` for a throttled request, `StorageFull` for an upload the account has no room for, `Cancelled` for a sign-in called off; a failure carries `diagnostics` - the HTTP providers' status, reason, request ID and timing, and the transport's connection chain, which the FTP provider fills from `UltraNetResult::diagnostics`), `Account`, `Credentials` (password or token + refresh token + expiry, and the SFTP private key's path), `Entry`, `StorageUsage` (used, limit, unlimited, `FreeBytes`), `ShareLinkOptions`, `ShareLink`, `ProviderCapabilities` |
+| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `IStorageUsageProvider` (`GetUsage`); `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
 | `UltraCloudHttp.h` | `HttpFn`, `HttpProviderBase` (auth from credentials, every request logged, a throttled request sent again, HTTP → Result with the service's reason; `DownloadToFile` writes a download to disk as it arrives, never holding the file in memory, with no whole-transfer time limit and a half-written file removed; uploads send their bytes from the file as they go - `UltraNetHttpRequest::bodyFilePath`, a range of it per upload-session chunk - except Google Drive's multipart body, at most 5 MB), `RateLimitPolicy`, `SetThreadRateLimitPolicy` |
 | `UltraCloudLog.h` | The session log: `LogKind`, `LogLine`, `LogCallback`, `SetThreadLog`, `ThreadLogActive`, `LogToThread`; `LoggableUrl`, `ServerErrorReason`, `RetryAfterSeconds` |
 | `UltraCloudOAuth.h` | `OAuthApp` (= `UltraNetOAuth2App`), `SetOAuthApp` / `GetOAuthApp` / `HasOAuthApp` / `UsesSignInService` / `CanSignIn` / `DefaultRedirectUri` / `EnsureOAuthAppsRegistered` (the profile of UltraNet's shared app registry and its sign-in service), `OAuthHooks`, `OAuthProviderBase` (`OAuthConfig`, `SignInServiceProviderId`, `OAuthServiceConfig`) |
@@ -114315,10 +114399,10 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | `UltraCloudAccounts.h` | `AccountStore` (Open, Upsert, Remove, Get, List, SetDefault, GetDefault; the uploads' records: `AddPendingUpload`, `RemovePendingUpload`, `ListPendingUploads`, `SetUploadsDirect`, `UploadsDirect`), `MakeAccountId` |
 | `UltraCloudUploads.h` | Uploads to a server that writes them as they arrive: `UploadPartName`, `UploadNameOfPart`, `UploadSetAsideName`, `IsAnonymousFtpLogin`, `InPlaceOps` / `InPlace` / `PutUploadInPlace`, `PendingUpload`, `IsLeftByPendingUpload`, `kPendingUploadMaxAgeSeconds`, `kPendingCleanupTriesPerRun`; a complete upload whose rename was cut off: `IsCompletePart`, `CompletePartReplaces`, `kCompleteUploadReplacesSeconds`, `UploadKeptName`, `AtName` / `CompletePart` / `PlaceCompletePart` |
 | `UltraCloudSecrets.h` | `ISecretStore`, `VaultSecretStore`, `MemorySecretStore`, `MigrateLegacyFileSecrets` (carries the obfuscated per-account files of earlier builds into a store once) |
-| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
-| `UltraCloudWebDav.h` | `WebDavProvider` (with `Delete` and `Rename`: DELETE and MOVE) and the helpers `EncodePath`, `JoinUrl`, `NormalizePath`, `ParseMultistatus`, `PublicFolderLink`, `WebDavErrorMessage` |
+| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, `GetUsage`, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
+| `UltraCloudWebDav.h` | `WebDavProvider` (with `Delete` and `Rename`: DELETE and MOVE) and the helpers `EncodePath`, `JoinUrl`, `NormalizePath`, `ParseMultistatus`, `ParseQuota`, `PublicFolderLink`, `WebDavErrorMessage` |
 | `UltraCloudNextcloud.h` | `NextcloudProvider`, `NextcloudDavUrl`, `BuildOcsShareForm`, `ParseOcsShareResponse` |
-| `UltraCloudMemory.h` | `MemoryProvider` (+ `Seed` / `Clear`) |
+| `UltraCloudMemory.h` | `MemoryProvider` (+ `Seed` / `SetLimit` / `Clear`) |
 | `ui/UltraCloudAccountDialog.h`, `ui/UltraCloudPickerDialog.h` | `ShowAddAccountDialog` (over a shared or a caller-kept service, with an optional provider filter, title and `AddAccountWatch`), `ShowEditAccountDialog` (a stored account in the same form, its password kept unless a new one is typed; an OAuth account saved as it is or signed in again), `ShowCloudLinkPicker` (over a shared or a caller-kept service) (the `UltraCloudUI` library) |
 | `ui/UltraCloudUiStyle.h` | The dialogs' shared palette and control styles (`UiStyle::PrimaryButton`, `SecondaryButton`, `StyleInput`, `MakeCaption`, `ListHeader`) — the same look as the ULTRA OS apps that host them |
 
@@ -116820,6 +116904,29 @@ UltraIM_AddGroupMembers("direct", groupId, {"3f2a9c01..."},
 UltraIM_LeaveConversation("direct", groupId, [](const UltraIMResult&) {});
 ```
 
+Contact requests: on a network where whoever is new asks first
+(`UltraIMProviderInfo::contactRequests` - ChatCube Direct), a conversation
+with someone the user has not let in has `isRequest` set. Show it as one -
+who asks, *Accept*, *Delete*, *Block* - and offer no field to write in: the
+provider refuses a message, a reaction or a call there (`PermissionDenied`),
+and sends the other side nothing, not even that the message was read.
+
+```cpp
+UltraIM_AcceptRequest("direct", conversationId, onResult);      // a chat, or the invitation to a group
+UltraIM_BlockContact("direct", contactId, onResult);            // the chat goes, nothing of theirs arrives
+UltraIM_FetchBlockedContacts("direct", [](const UltraIMResult&, const std::vector<UltraIMContact>& people) {});
+UltraIM_UnblockContact("direct", contactId, onResult);          // they may ask again
+```
+
+Deleting a request is `UltraIM_LeaveConversation`; adding the person by
+their id (`UltraIM_AddContact`) accepts it. `ConversationUpdate` follows an
+acceptance, `ConversationRemove` a block.
+
+Lines about a group's members arrive as `SystemEvent` messages. Their `text`
+is English; `notice` and `noticeNames` say the same thing for an application
+that shows it in the reader's language (`UltraIMNotice`: added, joined, left,
+removed, and the two that warn of a member list the members did not sign).
+
 Calls: ask `UltraIM_CanCall(provider, conversation, video)` before offering
 the buttons — ChatCube Direct offers 1:1 voice and video calls while its
 relay socket or a local connection to the contact is up, not group calls yet. `UltraIM_StartCall` gives the call id;
@@ -117278,7 +117385,14 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   `CapabilityMissing` ("needs ChatCube relay 1.5 or later").
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
-  `FetchMessages` answers from it; nothing waits for the network.
+  `FetchMessages` answers from it; nothing waits for the network. The file is
+  encrypted (`UltraDatabaseEncryption.h`) with a random key kept in the
+  identity's vault, so it opens at the sign-in - with a password set, not
+  without it; one from before is encrypted at the first sign-in. What is
+  needed earlier (the relay's address, whether the local network is on) is in
+  `direct.json` beside it. The folder and its files are the user's alone
+  (0700, 0600). Not encrypted: the pictures and files that arrived, in
+  `media` and `pictures`.
 - **Deleting** (`DeleteMessage`, `GetDeleteChoices`): anyone deletes any
   message for themselves. For everyone, its sender deletes a text until
   the other person has read it, a picture, video or file at any time, and
@@ -117298,7 +117412,9 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   video's or file's caption, at any time (a text never to nothing - that
   is a delete). The record keeps the new words and marks the message
   edited (`isEdited`; schema 5); the others are told with an `edit` body on
-  the message's path, and take it only from the message's own sender.
+  the message's path, and take it only from the message's own sender - and
+  only when it is newer than the last one, so an old edit sent again changes
+  nothing.
   `MessageUpdate` follows on both sides.
 - **Replies:** `replyToMessageId` rides in the body as `reply_to`; the
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record
@@ -117309,9 +117425,26 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   who see that, unless they turned it off (`share_last_seen` in
   `PUT /v1/profile`) - it then keeps none. The provider holds the time in
   memory only, and drops it with the first record that has none.
-- **Contacts:** adding someone puts us in their list too (relay 1.4.0
-  `contact.added`, or a `contact` frame on the local network), so their
-  chat appears before our first message.
+- **Contacts and requests** (`DirectPeople.cpp`): adding someone puts us in
+  their list too (relay 1.4.0 `contact.added`, or a `contact` frame on the
+  local network), so their chat appears before our first message - as a
+  request there: only what a device's owner does makes a contact, never what
+  the relay or the other side says. Until it is accepted a request keeps at
+  most ten messages (a file only by its name), opens no link and rings no
+  call, and no receipt, picture or typing goes back. At most a hundred
+  requests wait at a time. The first contact list a device reads from its
+  relay - after an update, on a computer an ID was recovered to - is taken as
+  the user's own. A name another contact has is shown with the beginning of
+  the ID.
+- **A group's members** (`DirectGroups.cpp`, `DirectRoster.h`) are those its
+  signed log names (relay 1.8.0): each change signed by whoever made it and
+  chained to the one before, checked from the first entry. A message is
+  sealed for these alone. Somebody the relay lists without an entry is sent
+  nothing, their messages are not shown, and the chat says so once
+  (`UltraIMNotice::MemberUnconfirmed`; `MemberListConflict` when the relay's
+  list and the log do not fit at all). A group from before is given its log
+  by the first member whose ChatCube can write one; until then, whoever
+  appears in it is announced (`MemberAppeared`).
 - **Progress:** a file's parts are counted as they leave (the relay took
   them, or the link acknowledged them) and as they arrive, and reported as
   `TransferProgress` at each percent.
@@ -117391,7 +117524,9 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   over the link when it is up, else through the relay's queue, so a file
   reaches someone offline, and a group (a copy per member), with nothing
   added to the relay. The other side keeps the parts in its store until all
-  are here, puts the file together under the cache directory, and says so
+  are here, each by who sent it - only the file's own sender's count, in the
+  size and number the file was announced with - puts the file together, and
+  says so
   with `MessageUpdate`; `DownloadAttachment` answers from disk, or once the
   last part is here. Files up to 64 MiB; our own row points at the file
   sent. A voice note (`SendVoiceNote`) is such a file of kind `audio`; its
@@ -117409,6 +117544,10 @@ identity, a group with a picture to it, a video call - pictures across, the came
 hung up - and voice calls: declined, answered with audio both ways, muted,
 hung up, and a call to a contact who is offline). It needs a `python3` with the relay's packages on `PATH`
 and skips without one, unless `ULTRAIM_TEST_RELAY_REQUIRED` is set (CI).
+`Tests/UltraIM/DirectSecurityTests.cpp` is the other side of it: a stranger
+with a client of its own, a member who sends parts of another's file, a relay
+whose database is changed behind its back (a member nobody added, an edit
+replayed), and the files on the disk.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local
@@ -120747,6 +120886,138 @@ recovery after loss; pictures shown with `UltraCanvasVideoTile`. Not yet:
 bandwidth estimation (the bit rate is fixed), NACK retransmission requests
 from the receiving side, simulcast. Known limit: the miniaudio backend
 opens the default devices whatever `deviceId` says.
+
+==============================================================================
+FILE: Docs/Modules/UltraScript/README.md
+==============================================================================
+
+# UltraScript - scripting inside an application
+
+<!-- doc-check: std::function<void(const std::string&)> ShowLine; -->
+
+**Status:** the first part of [the specification](../../Research/UltraScriptSpecification.md):
+the Modern syntax, its executor, the standard library, the objects an
+application shows a script and the dictionary of them. ArtCreator is the
+first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
+Not yet: the recorder, the Natural and Classic syntax, scripts that reach
+another application, and a script editor all applications share.
+**Version:** 1.0.0
+**Last Modified:** 2026-12-23
+
+An application describes its objects - their properties and commands, typed -
+and runs scripts on them. A script can do what the application offers and
+nothing else: there is no way from the language to files, the network, other
+programs or native code.
+
+- Headers: `UltraCanvas/include/UltraScript/`
+- Implementation: `UltraCanvas/core/UltraScript/`, part of the shared core
+- Test: `Tests/UltraScriptTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
+
+| Header | |
+|---|---|
+| `UltraScriptValue.h` | `UltraScriptValue`, the types, `UltraScriptResult` |
+| `UltraScriptParser.h` | text to `UltraScriptProgram` |
+| `UltraScriptObject.h` | `IUltraScriptable`, `UltraScriptClassOf<T>`, `UltraScriptEnvironment`, the dictionary |
+| `UltraScriptExecutor.h` | `UltraScriptExecutor`, `UltraScriptLimits` |
+
+## Giving an application scripts
+
+A class of objects is described once:
+
+```cpp
+#include "UltraScript/UltraScriptExecutor.h"
+using namespace UltraCanvas;
+
+struct LampObject : IUltraScriptable {
+    bool lit = false;
+    std::string GetScriptName() const override { return "Desk lamp"; }
+    const UltraScriptClass& GetScriptClass() const override { return Class(); }
+
+    static const UltraScriptClassOf<LampObject>& Class() {
+        static const auto lamp = [] {
+            UltraScriptClassOf<LampObject> c("Lamp", "A lamp of the room.");
+            c.Property("on", UltraScriptType::Boolean, "Whether it is lit.",
+                       [](LampObject& l, UltraScriptCall&) { return UltraScriptValue(l.lit); },
+                       [](LampObject& l, const UltraScriptValue& v, UltraScriptCall&) { l.lit = v.Boolean(); });
+            c.Command("toggle", "Lights it, or puts it out.", {}, UltraScriptType::Void,
+                      [](LampObject& l, UltraScriptCall&) { l.lit = !l.lit; return UltraScriptValue(); });
+            return c;
+        }();
+        return lamp;
+    }
+};
+```
+
+Then an environment names what a script starts out with, and an executor
+runs scripts in it:
+
+```cpp
+UltraScriptEnvironment names;
+names.SetGlobal("lamp", UltraScriptValue(std::shared_ptr<IUltraScriptable>(std::make_shared<LampObject>())), "The desk lamp.");
+names.AddClass(LampObject::Class());
+
+UltraScriptExecutor executor(names);
+executor.onLog = [](const std::string& line) { ShowLine(line); };
+const UltraScriptResult result = executor.Execute("lamp.toggle(); lamp.on");
+if (!result.success) ShowLine(result.ErrorText());      // "Line 1: ..."
+```
+
+- Values are checked and converted by the declared types before a setter or a
+  command sees them, and a misspelt name is answered with the nearest one.
+- An object says what is wrong with `call.Fail("...")`. Nothing throws.
+- `names.DictionaryText()` is the reference to show, `DictionaryXml("App")`
+  the specification's dictionary. Both come from the descriptions above.
+- An object a script holds may outlive what it stands for. Let it find its
+  thing again or say that it is gone; ArtCreator's objects do both.
+- Make a script one undo step, and take it back when it fails:
+  `VectorHistory::BeginGroup` / `EndGroup` / `CancelGroup` do that for a
+  drawing.
+
+## Limits
+
+`UltraScriptExecutor::limits`: 30 seconds, 200 functions deep, 8 MB for one
+text, 10,000 lines of `log()`. The script runs on the calling thread;
+`onKeepRunning` is asked now and then and stops it with `false`.
+
+## The language
+
+```js
+let total = 0;                          // let, const, var
+for (i in range(1, 11)) total += i;     // also: for (;;), while, break, continue
+function twice(x) { return x * 2; }
+const list = [3, 1, 2];
+list.append(twice(total));              // the same as append(list, twice(total))
+log("sum " + total + ", sorted " + list.sort());
+```
+
+- A semicolon ends a statement, and so does a new line. A line that begins
+  with `(` or `[` is a statement of its own; one that begins with `.` goes on
+  from the line above.
+- Lists and texts count from 0.
+- `let` and `const` belong to their block, `var` to its function. A variable
+  set without any of them belongs to the whole script.
+- `==` compares values: `1 == 1.0`, `"1" != 1`, `[1, 2] == [1, 2]`.
+- The result of a script is what it returns, or its last statement when that
+  is a value.
+
+| | |
+|---|---|
+| Text | `length`, `uppercase`, `lowercase`, `trim`, `substring`, `replace`, `startsWith`, `endsWith`, `split`, `contains`, `indexOf` |
+| Numbers | `abs`, `round`, `floor`, `ceil`, `min`, `max`, `sqrt`, `pow`, `sin`, `cos`, `tan`, `atan2`, `radians`, `degrees`, `random`, `pi` |
+| Lists | `range`, `count`, `first`, `last`, `item`, `append`, `insert`, `removeItem`, `reverse`, `sort`, `slice`, `join`, `contains`, `indexOf` |
+| Colours and places | `rgb`, `hsl`, `color`, `point`, `rect` |
+| Other | `log`, `typeOf`, `toString`, `toInt`, `toReal`, `toBool` |
+
+## Where it differs from the specification
+
+- The environment and the executor are objects, one per run if need be, not
+  static classes; a class is described once (`UltraScriptClassOf`) instead of
+  each object registering its properties.
+- `delay` and `beep` are left out: a script runs on the user interface's
+  thread.
+- The dictionary's XML has no `code` attributes (Apple's four-letter codes)
+  and lists the names a script starts out with as `<global>`.
+- Colours are written `#RRGGBB`, or `#RRGGBBAA` when they are not solid.
 
 ==============================================================================
 FILE: Docs/Modules/UltraSite/README.md
@@ -125470,8 +125741,10 @@ UltraAuthenticator (the printed recovery code keeps working meanwhile).
 
 ## What comes next
 
-- A subscription in the portal, and cloud storage and the AI services
-  reading it to decide what a person may use.
+- The account's cloud storage, shown here: how much it may keep and what is
+  paid for it. The portal sells it and tells an application so
+  (`GET /v1/storage`, `Server/UltraStorePortal/README.md`, *Cloud storage*).
+- A subscription for the AI services, read the same way.
 - A code by text message, once the portal has verified phone numbers.
 - The devices signed in and the notices, which the account page in the
   browser has, here too.
@@ -127226,6 +127499,153 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
+FILE: Docs/ArtCreator/Scripting.md
+==============================================================================
+
+# Scripts in ArtCreator
+
+A script draws and changes things in the drawing shown: a ring of dots, a
+page of labels, every red line made thicker. Scripts are written in
+UltraScript, the scripting language of the UltraCanvas applications
+([`Docs/Modules/UltraScript/README.md`](../Modules/UltraScript/README.md)),
+which reads like JavaScript.
+
+- **Script > Script Editor** opens a window to write and run one. *Run* or
+  F5 runs it, what it writes with `log()` stands below it, an error names
+  its line, marks it and puts the caret there. *Reference* lists every word a script
+  can use. What is in the editor is kept between starts; *Save* writes it to
+  a file (`.ultrascript`).
+- **Script > Run Script...** runs a script from a file without the editor.
+
+## What a script does to the drawing
+
+- **It is one undo step.** *Edit > Undo Run Script* takes all of it back. A
+  script that changes several pages is one step on each of them, as every
+  page has its own undo history. A page it adds or moves stays, as when the
+  Page menu does it.
+- **One that fails leaves nothing behind.** The drawing, its pages, the
+  selection and the unsaved-changes mark are as they were before it.
+- **It ends.** A script is stopped after 30 seconds, and after 200,000 new
+  shapes; ArtCreator does not respond to the mouse while one runs.
+- **It reaches the drawing and nothing else**: no files, no other programs,
+  no network. A script from a stranger can spoil the drawing shown, which
+  Undo repairs.
+
+## Examples
+
+```js
+// Twelve dots in a ring, grouped and selected.
+const ring = [];
+for (let angle = 0; angle < 360; angle += 30) {
+    const a = radians(angle);
+    const dot = document.circle(mm(105) + mm(50) * cos(a), mm(148) + mm(50) * sin(a), mm(10));
+    dot.fill = hsl(angle, 80, 55);
+    ring.append(dot);
+}
+document.selection = [document.group(ring)];
+```
+
+```js
+// Every shape without a fill gets a pale one.
+let changed = 0;
+for (shape in document.shapes) {
+    if (shape.fillKind == "none") {
+        shape.fill = "#EEF3FF";
+        changed++;
+    }
+}
+log("Filled " + changed + " shapes");
+```
+
+```js
+// The selected shapes side by side, 5 mm apart, their tops in line.
+let x = null;
+let top = 0;
+for (shape in document.selection) {
+    if (x == null) { x = shape.x; top = shape.y; }
+    shape.moveTo(x, top);
+    x += shape.width + mm(5);
+}
+```
+
+## The objects
+
+Lengths are in points, 72 to the inch; `mm(10)`, `cm(1)`, `inch(1)` and
+`px(16)` are lengths in other units. `x` goes to the right from the left edge
+of the page, `y` down from its top. A property marked *r* can only be read.
+
+**`document`** - the drawing shown
+
+| Property | |
+|---|---|
+| `name` *r*, `modified` *r* | the name on its tab; whether it has unsaved changes |
+| `width` *r*, `height` *r* | of the page shown |
+| `pageCount` *r*, `pageNumber` | the first page is 1; set, it shows another |
+| `layers` *r*, `activeLayer` | the layer at the back first; new shapes go on the active one |
+| `shapes` *r* | the shapes of the page on all its layers, the one at the back first; a group is one shape |
+| `selection` | a list of shapes |
+
+| Command | |
+|---|---|
+| `rectangle(x, y, width, height, cornerRadius)` | the radius may be left out |
+| `circle(centerX, centerY, radius)`, `ellipse(centerX, centerY, radiusX, radiusY)` | |
+| `line(x1, y1, x2, y2)`, `polyline(points)`, `polygon(points)` | points are `[[x, y], [x, y], ...]` |
+| `path(data)` | SVG path data: `"M 10 10 L 50 10 L 30 40 Z"` |
+| `text(text, x, y, size)` | `y` is what its first line stands on; the size may be left out |
+| `shape(name)`, `findShape(name)` | the shape of that name; without one, `shape` ends the script and `findShape` is `null` |
+| `layer(name)`, `newLayer(name)` | |
+| `group(shapes)`, `selectAll()`, `clearSelection()` | |
+
+A new shape goes on the active layer, in the colours and with the line the
+panels show, and is what the command returns:
+`document.circle(50, 50, 20).fill = "red"`.
+
+**A shape**
+
+| Property | |
+|---|---|
+| `name` | its name, one of its kind on the page and saved with the drawing |
+| `kind` *r*, `layer` *r* | `"rectangle"`, `"ellipse"`, `"path"`, `"text"`, `"picture"`, `"group"` ...; the layer it is on |
+| `x`, `y`, `width`, `height`, `centerX`, `centerY`, `bounds` *r* | without the thickness of its line; `paintBounds` *r* has the line in it, as the option bar's fields |
+| `rotation` | in degrees, anticlockwise |
+| `fill`, `line` | a colour, or `null` for none; `fillKind` *r* tells a gradient or a pattern |
+| `lineWidth`, `opacity`, `visible`, `selected` | the opacity goes from 0 to 1 |
+| `cornerRadius` | of a rectangle |
+| `text`, `fontFamily`, `fontSize`, `bold`, `italic` | of a text |
+| `shapes` *r* | of a group |
+
+| Command | |
+|---|---|
+| `move(dx, dy)`, `moveTo(x, y)`, `resize(width, height)` | |
+| `scale(factor, factorY)`, `rotate(degrees, about)`, `skew(degrees)` | about its middle; `rotate` takes another point |
+| `duplicate(dx, dy)`, `delete()` | |
+| `toFront()`, `toBack()`, `forward()`, `backward()`, `moveToLayer(layer)` | |
+| `ungroup()`, `convertToPath()` | |
+
+Of a group, `fill`, `line` and `lineWidth` are set for every shape in it and
+read from its first.
+
+**A layer** has `name`, `visible`, `locked`, `shapes` *r* and `shapeCount`
+*r*. Locked keeps the mouse away, not a script.
+
+**`app`** runs the commands of the menus on the selection, by their ids:
+
+```js
+document.selectAll();
+app.run("align.left");
+app.run("combine.add");
+```
+
+`app.commands()` lists the ids, `app.isEnabled(id)` and `app.isChecked(id)`
+ask about one. The commands that open a window, reach a file or undo are
+refused, with the reason.
+
+## Colours
+
+`"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
+alpha of 0 to 255, `hsl(32, 100, 50)`.
+
+==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -127527,7 +127947,8 @@ button of the taskbar) and choose **Close UltraDesktop**.
 
 Start `UltraDesktop` from a terminal, or add it to your session's autostart.
 On ULTRA OS the session starts it for you. To try the taskbar along another
-edge for one run, start it with `UltraDesktop --edge top` or `--edge bottom`.
+edge for one run, start it with `UltraDesktop --edge top`, `--edge bottom` or
+`--edge right`.
 
 ## 3. The screen at a glance
 
@@ -127544,19 +127965,21 @@ edge for one run, start it with `UltraDesktop --edge top` or `--edge bottom`.
 │  ╲ │                                                              │ 📷 │  screenshot
 │   ╲│                                                              │╱   │
 │ ▤  │                                                              │ ✉14│  info panel
-│ 📁 │                                                              │ ⇧⇩ │
+│ 📁 │                                                              │ 📶 │
 │ 🎨 │                                                              │ 🔊 │
 └────┴──────────────────────────────────────────────────────────────┴────┘
  taskbar                                                               right bar
 ```
 
-**The taskbar** (left by default; top or bottom in the settings) has three
+**The taskbar** (left by default; any other edge in the settings) has three
 groups:
 
 1. **ULTRA OS settings** (⚙) opens UOS-Settings on its *Desktop* page, and
    **Applications** (⋮⋮) opens the list of installed programs.
 2. **Your open windows** on the current desktop, one button each.
-   UltraFiler's windows are not here: they are on its pinned button.
+   The program you used last is on top - on the right when the taskbar
+   lies along the top or bottom (section 4.2). UltraFiler's windows are not
+   here: they are on its pinned button.
 3. **Pinned**: the **RAM disc** (on Linux, `/dev/shm`; on Windows only if you
    set a folder), **UltraFiler**, and the programs you pin yourself (section
    4.1). The UltraFiler button stands for its open windows: a click starts
@@ -127566,14 +127989,15 @@ groups:
    are several. Right-click it for **New window**, the open windows,
    **Minimize all** and **Close**.
 
-**The right bar** has the clock at the top with the weather under it, then
+**The right bar** - the **toolbar** in the settings, which also move it to
+another edge - has the clock at the top with the weather under it, then
 the virtual desktops and the tools, and the info panel at the bottom. The
 tools sort themselves: the ones you use most move to the top (section 5,
 *Tool order*).
 
 Maximised windows stop beside the bars instead of covering them.
 
-This is the **Taskbar and right bar** layout, the one UltraDesktop starts
+This is the **Taskbar and toolbar** layout, the one UltraDesktop starts
 with. There are two more, with the same buttons in other places:
 
 - **Top strip and dock**: the ULTRA OS settings, the desktops, the tools,
@@ -127583,7 +128007,15 @@ with. There are two more, with the same buttons in other places:
 - **One panel with labels**: everything in one panel on the left, with
   words - each running application as a row with its window's title, and
   Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their
-  state, and one row with the download and upload speed.
+  state.
+
+**With more than one screen**, each has its own layout, and its own choice of
+whether the taskbar and the toolbar show there and on which edge. At first
+only the main screen has bars. Choose them in the settings (section 5), or
+right-click the other screen's wallpaper and pick a **Desktop layout**. Every
+taskbar shows all your open windows, unless you choose that each shows only
+those on its own screen (section 4.2); what you click opens on the screen you
+clicked.
 
 Choose one under **Layout** in the settings (section 5), or right-click the
 wallpaper or a bar and open **Desktop layout**. The rest of this manual
@@ -127636,6 +128068,19 @@ any other desktop's application menu shows.
 The middle group of the taskbar has a button for each open window on the
 current desktop, with the program's icon. The active window's button is
 highlighted.
+
+The buttons sort themselves: the program you used last moves to the top, or
+to the right when the bar lies along the top or bottom. They stay where they
+are while the pointer is on them. UOS-Settings > **Handling** > **Taskbar**
+puts the last one at the other end instead, or sets **App order** to
+**Manual**: then the buttons stay where you drag them.
+
+**With a taskbar on more than one screen**, every one shows all your open
+programs. Set **Apps shown** on the same settings page to **Only apps on the
+same screen**, and each shows only the programs with a window on its screen;
+move a window to another screen and its button follows. Windows on a screen
+without a taskbar are on the main screen's. In a Wayland session the choice
+has no effect, as Wayland does not say which screen a window is on.
 
 - **Click** a button to bring its window to the front; click the active
   window's button to minimise it.
@@ -127805,25 +128250,23 @@ greyed out.
 ### 4.10 The info panel
 
 The icons at the foot of the right bar show your devices and connections:
-Email, Upload, Download, Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard,
+Email, Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard,
 Webcam, Microphone, Loudspeaker, Battery and Task Manager.
 
 | Marker | Means | For example |
 |---|---|---|
 | red dot | a device is on, or a link is down | the webcam is in use, the microphone is recording, Bluetooth is on; no network link; Wi-Fi present but not joined |
 | yellow dot | activity | the loudspeaker is playing, the VPN is up |
-| the icon turns blue or orange | traffic | Download is blue while something is downloading, Upload orange while something is uploading; white (black in the light theme) when nothing moves. With **Traffic icons** set to the yellow dot (section 5) they stay white and get the dot instead. |
 | grey pill | a count or a value | unread mail, attached USB devices, the battery level (green while charging, red at 15 % and below), the keyboard layout |
 
-The tooltips say it in words, such as "Wi-Fi: HomeNet", "Download: 1.2 MB/s"
-or "Battery: 84%, charging".
+The tooltips say it in words, such as "Wi-Fi: HomeNet" or
+"Battery: 84%, charging".
 
 A click opens the program for that icon:
 
 | Icon | Opens |
 |---|---|
 | Email | UltraMail |
-| Upload, Download | the traffic panel: how fast data is coming in and going out now, under each speed how much was downloaded or uploaded in the time shown, and a graph of both over the last **15 min**, **30 min**, **60 min** or **2 hours** - click the span you want; it is remembered. The graph starts when the desktop did. **Network monitor...** opens UltraNetMonitor. |
 | Internet/LAN, VPN, Wi-Fi | UltraNetMonitor |
 | USB, Keyboard, Webcam | DeviceExplorer |
 | Loudspeaker | the volume panel (section 4.9) |
@@ -127880,10 +128323,11 @@ Right-click the **wallpaper** for the desktop's menu:
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
   pictures - follow it.
-- **Desktop layout**: **Taskbar and right bar**, **Top strip and dock** or
+- **Desktop layout**: **Taskbar and toolbar**, **Top strip and dock** or
   **One panel with labels** (section 3).
-- **Taskbar position**: on the left, at the top or at the bottom (with the
-  taskbar and right bar layout).
+- **Taskbar position**: on the left, at the top, at the bottom or on the
+  right (with the taskbar and toolbar layout). With several screens, this
+  and the layout are the choice of the screen you right-clicked.
 - **Drop files**: where files you drag onto the wallpaper go.
   - **Drop on sticker board** (the default): they join the Sticker board's
     **Unsorted** category, which is added when the board has none, and the
@@ -128035,11 +128479,12 @@ settings**.
 
 | Setting | What it does |
 |---|---|
-| **Layout** | Three pictures: **Taskbar and right bar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
-| **Taskbar** | **Left**, **Top** or **Bottom** edge. Greyed out in the two layouts without a taskbar. |
+| **Screens** | With more than one screen: a picture of them all, each with its bars. Click one, and **Layout**, **Taskbar** and **Toolbar** below are that screen's own. |
+| **Layout** | Three pictures: **Taskbar and toolbar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
+| **Taskbar** | The **Left**, **Right**, **Top** or **Bottom** edge, or **Not shown**. The dock is always at the bottom, the panel on the left or the right. |
+| **Toolbar** | The same for the bar with the clock, the desktops, the tools and the info icons. The strip above the dock is always at the top; the panel is one with the taskbar. |
+| **Handling > Taskbar** (a page of its own) | **Apps shown**: **All apps** on every taskbar, or on each **Only apps on the same screen**. **App order**: **Automatic**, the program used last first, or **Manual**, the order you drag the buttons into. **Placing rule**: whether the last one is on top or at the bottom of a vertical bar, and on the right or the left of a horizontal one. |
 | **Theme** | **Dark** or **Light** bars. |
-| **Traffic graph** | **Last 15 minutes**, **30 minutes**, **60 minutes** or **2 hours**: what the graph of the traffic panel shows (section 4.10). The same choice as on the panel. |
-| **Traffic icons** | **Blue and orange while data moves** (the Download icon blue, the Upload icon orange, in the bar's own colour when idle) or **Yellow dot while data moves**. |
 | **Dropped files** | **Sticker board (Unsorted)** or **Desktop (as icons)**: where files dragged onto the wallpaper go (section 4.13). |
 | **Wallpaper** | A picture file (**Browse...**). Empty: the framework's landscape picture. |
 | **RAM disc** | The folder the RAM disc button opens. Empty: no button. On Linux it is `/dev/shm` unless you change it; on Windows it is empty unless you set one. |
@@ -128076,7 +128521,8 @@ UltraDesktop beside Explorer (section 6.3 says why).
 | Win key alone | Start menu | Start menu | UltraDesktop's Applications |
 | Win+V | Windows' clipboard | Windows' clipboard | UltraDesktop's clipboard |
 | Tray icons | Explorer's taskbar | Explorer's taskbar | UltraDesktop's info panel |
-| Other monitors | Explorer's desktop | Explorer's desktop | UltraDesktop's wallpaper (the bars stay on the main monitor) |
+| Other monitors | Explorer's desktop | Explorer's desktop | UltraDesktop's wallpaper |
+| Bars on other monitors | - | the ones you choose in the settings | the ones you choose in the settings |
 | Sign out, restart, shut down | Start menu | Start menu | UltraDesktop's ⚙ menu |
 
 **If you are not sure, choose beside Explorer.** Everything in Windows keeps
@@ -128226,7 +128672,7 @@ at sign-in.
 | Pinned program | click / right-click | start it / open, unpin |
 | UltraFiler button | click / right-click | start it, or bring up or minimise its window (several: the list of them) / new window, its windows, minimise all, close |
 | Applications tile | click / right-click | start it / pin or unpin |
-| Taskbar window button | click / right-click / drag / wheel | activate or minimise / window menu / reorder / scroll the row |
+| Taskbar window button | click / right-click / drag / wheel | activate or minimise / window menu / reorder (with **App order** on **Manual**) / scroll the row |
 | ⚙ button | click / right-click | UOS-Settings / desktop menu (switching, sign out …) |
 | Clipboard button | click / right-click | the panel / pause, open UltraClipboard, clear |
 | UltraToDo button | click | opens UltraToDo, the task list |
@@ -128300,17 +128746,19 @@ on a session. UltraDesktop hosts the icons when no other desktop's tray
 them.
 
 **My other monitor shows Explorer's desktop, or the wallpaper is missing
-there.** Beside Explorer, the other monitors show Explorer's desktop. Instead
+there.** Beside Explorer, the other monitors show Explorer's desktop, unless
+you give them bars (section 5). Instead
 of Explorer, and on Linux, UltraDesktop covers them with its wallpaper; a
 monitor whose wallpaper was closed is covered again within a few seconds.
 
-**The bars are on the wrong monitor.** The bars sit on the primary monitor:
-on Linux `xrandr --output <name> --primary` chooses it (your desktop's
+**The bars are on the wrong monitor.** UOS-Settings > **Desktop** has a
+picture of your screens: click one and choose which bars it shows (section
+5). At first only the primary monitor has bars: on Linux `xrandr --output <name> --primary` chooses it (your desktop's
 display settings do the same), and UltraDesktop moves there within a few
 seconds. With the primary on the left of another monitor,
 maximised windows may cover the right bar, which lies between the two
-monitors: put the taskbar on the top or bottom edge, or make the right-hand
-monitor the primary.
+monitors: put the toolbar on another edge, or make the right-hand monitor
+the primary. The same goes for any bar between two monitors on Linux.
 
 **I can't find the tray icons.** Beside Explorer they are in Explorer's
 taskbar; move the pointer to the bottom edge. Instead of Explorer they are
@@ -128333,7 +128781,7 @@ from a system one.
 
 ```
 UltraDesktop                       open the desktop
-UltraDesktop --edge left|top|bottom  the taskbar on that edge, for this run only
+UltraDesktop --edge left|top|bottom|right  the taskbar on that edge, for this run only
 UltraDesktop --settings <file>     use another settings file
 UltraDesktop --windows             print the open windows and exit
 UltraDesktop --apps                print the installed applications and exit
@@ -128422,15 +128870,15 @@ system.
  taskbar                                                               right bar
 ```
 
-The picture is the **Taskbar and right bar** layout, the default. The
+The picture is the **Taskbar and toolbar** layout, the default. The
 setting `layout` chooses between it and two others built from the same
 groups (`UltraDesktopWindow::BuildBarsLayout`, `BuildDockLayout`,
 `BuildPanelLayout`); see [The other layouts](#the-other-layouts).
 
 ### Taskbar
 
-On the left by default; the settings move it to the top or bottom edge, and
-`--edge top` does so for one run. Three groups, joined by the S-curve wave
+On the left by default; the settings move it to any other edge, or take it
+off a screen, and `--edge top` moves it for one run. Three groups, joined by the S-curve wave
 separators. The two waves mirror each other, so the dark band of running
 applications narrows the same way at both ends, and each wave starts 4 px
 from the icon next to it - as the right bar's wave does below the
@@ -128508,11 +128956,11 @@ The taskbar's edge and the right bar are reserved with the window manager
 (`ReserveScreenEdges` in the module), so maximised and tiled application
 windows stop short of the bars instead of covering them.
 
-With several monitors the desktop window - the bars and the wallpaper -
-covers the **primary** monitor (the one the session marks, else the one at
-the origin), and every other monitor gets a wallpaper window of its own; a
-monitor plugged in later is covered within seconds, and when the primary
-moves (`xrandr --output <name> --primary`, the display settings) the desktop
+With several monitors the desktop window covers the **primary** monitor (the
+one the session marks, else the one at the origin), and every other monitor
+gets a window of its own with the wallpaper and, where the settings say so,
+[bars of its own](#bars-on-every-screen); a monitor plugged in later is
+covered within seconds, and when the primary moves (`xrandr --output <name> --primary`, the display settings) the desktop
 follows within seconds - its window is made anew on the new primary, the
 bars with it, and the old one closes. On X11 an
 edge is reserved only where the primary lies on that edge of the whole
@@ -128520,8 +128968,79 @@ screen: with the primary on the left of a second monitor the taskbar on its
 left edge is reserved, the right bar between the two is not (a strut is
 measured from the screen's edge, and one across the other monitor would push
 its windows aside), so a maximised window on the primary may cover the right
-bar there - put the taskbar on the top or bottom edge in that layout, or make
-the right-hand monitor the primary.
+bar there - put the toolbar on the left, the top or the bottom edge in that
+arrangement, or make the right-hand monitor the primary. The same goes for a
+bar on another screen's inner edge. On Windows every edge can be reserved.
+
+### Bars on every screen
+
+Each screen (monitor) has its own choice of layout, whether the taskbar and
+the toolbar show there, and on which edge each lies (`ScreenBars` in
+`UltraDesktopSettings.h`). The primary monitor's is in the settings' own
+fields - `layout`, `taskbarEdge`, `taskbarShown`, `toolbarEdge`,
+`toolbarShown` - and every other screen's in `screens`, by the monitor's
+name (`HDMI-1`, `DISPLAY2`), so the choice follows a monitor that is moved or
+plugged in again. A screen `screens` does not name shows the wallpaper alone.
+
+- The **taskbar** is the ULTRA OS settings, the Applications button, the
+  running applications and the pins; the **toolbar** the clock, the weather,
+  the organiser and the info panel (the *right bar* of this page: the right
+  edge is its default). In the `bars` layout each goes on any of the four
+  edges: a lying toolbar is the strip of the `dock` layout; lying bars run
+  the screen's whole width, upright ones between them; on the same edge the
+  taskbar is the outer one. In `dock` the edges are fixed and either bar can
+  be left out - without the dock the strip has the Applications button. The
+  `panel` is on the left, or on the right with `taskbarEdge` `right`.
+- Every screen's bars show the same badges, tray icons and device states, and
+  all running applications, or with `appsShown` `screen` those of their own
+  screen (below). A click acts on its own screen - the
+  panels, the window pictures, the menus and the boards open there.
+- The desktop icons and the sticky notes are the primary monitor's; files
+  dropped on another screen's wallpaper join them. Notifications show on the
+  primary monitor, Alt+Tab, the Super key and Super+V open there.
+- **Desktop layout** and **Taskbar position** on the right-click menus of a
+  bar or the wallpaper change the screen they were opened on.
+- Beside Explorer (Windows) a screen without bars keeps Explorer's desktop;
+  one that is given bars is covered by UltraDesktop.
+
+In the code a screen is a `DeskScreen` (its window, bars and the elements on
+them); `at_` is the one being built, refreshed or clicked, `ForEachScreen`
+does one thing on all of them.
+
+### The order of the running applications
+
+`appOrder` - UOS-Settings, *Handling > Taskbar > App order*:
+
+- `automatic` (the default): by last use. The application used last is on
+  top of an upright bar (`appOrderVertical`: `top`, or `bottom`) and on the
+  right of a lying one (`appOrderHorizontal`: `right`, or `left`); the one
+  used before it is next to it, and so on. The dock follows the horizontal
+  rule, the panel the vertical one. The buttons keep their places while the
+  pointer is on them or a window picture is open, and for 0.8 seconds after,
+  so nothing moves away under a click. A bar with more buttons than fit
+  scrolls to the end the last used one is at.
+- `manual`: new applications join at the end and a button is dragged where
+  it should be. The order is one for all screens. Switching to `manual`
+  keeps the order shown at that moment.
+
+### The applications of each screen
+
+`appsShown` - UOS-Settings, *Handling > Taskbar > Apps shown* - matters where
+more than one screen has a taskbar:
+
+- `all` (the default): every taskbar shows all running applications.
+- `screen`: each taskbar shows the applications with a window on its own
+  screen, and only those windows in their pictures, menus and count. An
+  application with windows on two screens has a button on both. A window
+  across two screens is on the one with the most of it
+  (`TaskbarOfWindow`, `UltraDesktopAppOrder.h`); one on a screen without a
+  taskbar is on the main screen's, or on the first taskbar there is. A window
+  moved to another screen takes its button along within a second. A Wayland
+  compositor tells nobody where another program's window is
+  (`GetWindowBounds`): there every taskbar goes on showing them all.
+
+The pins are the same on every taskbar, and so is UltraFiler's button, which
+stands for all UltraFiler windows.
 
 ### Right bar
 
@@ -128609,7 +129128,7 @@ the right-hand monitor the primary.
   without SQLite) the button shows a menu of this session's last fifteen
   copies, as before.
 - **Info panel**, anchored to the bottom: Email, Chat (where ChatCube is
-  installed: its unread messages; a click opens it), Notifications, Upload, Download,
+  installed: its unread messages; a click opens it), Notifications,
   Internet/LAN, VPN, Bluetooth, Wi-Fi, USB, Keyboard, Webcam, Microphone,
   Loudspeaker, Battery and Task Manager, then the tray icons. Each can be
   switched off: the icon's right-click menu is titled with its name (*USB*,
@@ -128620,15 +129139,14 @@ the right-hand monitor the primary.
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
   chevron menu at the bar's foot, least used first - keyboard, VPN, USB,
-  upload, Task Manager, download, LAN, email, chat, notifications - so the webcam's and
+  Task Manager, LAN, email, chat, notifications - so the webcam's and
   microphone's in-use dots stay in sight. The markers:
 
   | Marker | Meaning | On |
   |---|---|---|
   | red dot | a device is on, or a link is down | webcam in use, microphone recording, Bluetooth powered; Internet/LAN with no link, Wi-Fi present but not joined |
   | green dot | a link is up | Wi-Fi joined |
-  | yellow dot | activity | loudspeaker playing, VPN up; download or upload traffic when `trafficIconColors` is off |
-  | the icon in colour | traffic | the Download icon blue, the Upload icon orange while more than 4 KB moved in that direction in two seconds, the bars' own colour (white, or black in the light theme) when idle - `trafficIconColors`, on by default; the panel layout's traffic row blue while anything comes in, else orange while something goes out |
+  | yellow dot | activity | loudspeaker playing, VPN up |
   | grey pill | a count or a value | Email unread (from UltraMail), chat messages unread (from ChatCube, while it runs), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
@@ -128711,29 +129229,14 @@ the right-hand monitor the primary.
     it is not sent back to sleep at once: the next suspend comes only
     after somebody has used it again.
 
-  The tooltip of every icon says it in words ("Wi-Fi: HomeNet", "Download:
-  1.2 MB/s", "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
+  The tooltip of every icon says it in words ("Wi-Fi: HomeNet",
+  "Battery: 84%, charging", "Loudspeaker: 63%, playing"). Clicking
   opens what the icon is about: Email starts UltraMail, the bell
-  UltraNotifications (every notification after its pop-up has gone), Upload and
-  Download the traffic panel (below), the LAN and
+  UltraNotifications (every notification after its pop-up has gone), the LAN and
   VPN icons UltraNetMonitor, Wi-Fi and Bluetooth their panels (below), USB,
   keyboard, webcam, microphone and battery a panel saying what is attached
   or in use with a button on to Device Explorer or the Task Manager, the
   loudspeaker its volume panel, and the last icon the Task Manager.
-- **The traffic panel** (`UltraDesktopTrafficPanel`, a click on Upload or
-  Download): the rate in each direction now and under each, in small type, how much came
-  in or went out in the span shown (`SumTraffic`), a graph of both - download as a
-  filled blue line, upload as an orange one, on a scale from zero to the
-  highest rate shown, which is said under it - and the span on a segmented
-  control: the last **15 min**, **30 min**, **60 min** or **2 hours**, kept
-  as `trafficMinutes` in the settings (also *Desktop > Traffic graph* in
-  UOS-Settings, which an open panel follows). *Network monitor...* opens
-  UltraNetMonitor. The rates are the desktop's own readings, one every two
-  seconds (`TrafficHistory`, kept for two hours and laid out by
-  `LayOutTraffic` as one column for every two pixels, each the highest rate
-  of its samples), so the graph begins where the desktop started and shows a
-  gap for a time it has no reading of; the panel redraws with every reading
-  while it is open.
 - **USB**: the USB panel lists the drives plugged in (USB sticks, external
   disks, memory cards - never the system's own) with their size and where
   they are mounted, each with *Safely remove*: its volumes are unmounted once
@@ -129017,7 +129520,7 @@ UOS-Settings is followed within a second.
   after asking, for one that does not close. The desktop's own windows (the
   Task Manager itself, its dialogs, the Sticker board) are not listed - the machine — CPU load and temperature, memory, storage, the
   interfaces — on the framework's hardware panel on the second.
-- **Settings**: the desktop's settings - the taskbar's edge, the theme, the wallpaper,
+- **Settings**: the desktop's settings - each screen's bars, the theme, the wallpaper,
   the RAM disc path, the file manager program, the number of virtual
   desktops - are the *Desktop* page of UOS-Settings. They live in the
   desktop's settings file; the desktop checks it once a second and rebuilds
@@ -129034,7 +129537,7 @@ UOS-Settings is followed within a second.
   and the day's change from Yahoo Finance's chart API, delayed), a clock, a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
-  rates from the desktop's traffic history; read every three seconds on a
+  rates between the desktop's last two device readings; read every three seconds on a
   worker thread through `UltraCanvasHardwareInfo` - `utilizationPercent` -
   and `std::filesystem::space`, and updated in place), the memory (what it is
   used for - applications, the system, the file cache - as a line each over
@@ -129105,8 +129608,8 @@ notification server runs: UltraMessage serves `org.freedesktop.Notifications`
 itself (the desktop usually hosts the UltraMessage broker, being the first
 program of the session), so every application's notification - Telegram,
 the browser, a download, UltraMail's new mail - arrives on the UltraMessage
-bus. The desktop draws each one as a toast in the top-right corner, beside the
-right bar and below the taskbar when that runs along the top: the
+bus. The desktop draws each one as a toast in the primary monitor's top-right
+corner, clear of the bars there: the
 application's icon and name, the summary, the body, the notification's own
 buttons and a close button, newest on top, four at most.
 
@@ -129143,15 +129646,16 @@ and panels are the ones described above - only where they sit differs.
 |---|---|
 | `bars` | The taskbar on its edge and the right bar, as above. |
 | `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
-| `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the two traffic rates on one row ("↓ 1.2 MB/s   ↑ 14 KB/s", which opens the traffic panel, in place of the Upload and Download icons); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
+| `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
 
 In `dock` and `panel` the clock is a box with the time over the date: the
 `digital*` styles as they are, the `analog*` ones as their digital
-counterparts (the face needs the right bar's box). **Taskbar position** and
-`taskbarEdge` apply to `bars` only; the setting is kept for the return.
-`ReserveBarEdges` reserves the strip and the dock's band (top 52, bottom 88),
-or the panel's 264 px on the left, so maximised windows stop short of them,
-and `PlaceNotifications` keeps the toasts clear of the same edges.
+counterparts (the face needs an upright bar's box). **Taskbar position** is
+there in `bars` only; `dock` keeps `taskbarEdge` for the return, and `panel`
+reads *right* from it. `RoomOfBars` says how much room each layout's bars
+take - the strip and the dock's band (top 52, bottom 88), the panel's 264 px -
+which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
+`PlaceNotifications` keeps the toasts clear of.
 
 The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
 `layout-dock.svg` and `layout-panel.svg`, named by
@@ -129194,7 +129698,16 @@ earlier versions kept under `~/.config` is moved on the first start):
 ```json
 {
   "taskbarEdge": "left",
+  "taskbarShown": true,
+  "toolbarEdge": "right",
+  "toolbarShown": true,
   "layout": "bars",
+  "screens": [ { "screen": "HDMI-1", "layout": "bars", "taskbar": true, "taskbarEdge": "bottom",
+                 "toolbar": false, "toolbarEdge": "right" } ],
+  "appsShown": "all",
+  "appOrder": "automatic",
+  "appOrderVertical": "top",
+  "appOrderHorizontal": "right",
   "wallpaper": "",
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
@@ -129208,8 +129721,6 @@ earlier versions kept under `~/.config` is moved on the first start):
   "idleDimMinutes": 5,
   "idleSuspendBatteryMinutes": 15,
   "idleSuspendMainsMinutes": 0,
-  "trafficMinutes": 15,
-  "trafficIconColors": true,
   "toolOrder": "use",
   "toolUses": [ { "id": "clipboard", "uses": 41 }, { "id": "screenshot", "uses": 17 }, { "id": "categoryboard", "uses": 3 },
                 { "id": "stickerboard", "uses": 0 }, { "id": "widgets", "uses": 0 }, { "id": "todo", "uses": 0 } ],
@@ -129480,27 +129991,11 @@ same.
 | Applications window | the Start menu's programs, named as the Start menu names them, and the Microsoft Store apps (Calculator, Photos, Settings …) with their tile icons; instead of Explorer (Windows 11) the Win key opens it |
 | Virtual desktops | the organiser shows at least the settings' count of Windows' desktops and switches between them while Explorer runs; a button for a desktop Task View lacks adds it (Explorer's Ctrl+Win+D), removing one is done in Task View, and *Move to* moves only UltraDesktop's own windows |
 | Super+V | taken by Windows' own clipboard history while Explorer runs, so the clipboard panel opens from its bar button instead; free instead of Explorer |
-| Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper (the bars stay on the main monitor) |
+| Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper; either way UltraDesktop's bars on the monitors that are given some |
 | RAM disc | UltraFiler's RAM disc - an ImDisk drive, or a folder in `%TEMP%` without ImDisk, which UltraFiler's dialog says |
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/memory-widget.md
-==============================================================================
-
-- **A Memory card on the widget board** (**Add widget ▸ Memory**): what the
-  memory is used for, as three lines over the last two minutes -
-  applications, the system, and the cache of files kept in memory - each a
-  share of all the memory in the machine. Under the graph each has its amount
-  and its share, with what is unused. It updates every three seconds, on
-  Linux, Windows and macOS.
-- **The System monitor's memory figure is applications and system together**,
-  so it is the same number as on the Memory card. Before, it was what the
-  system did not call available, which could differ a little - most on a
-  Mac.
-- **Add widget**'s tooltip no longer lists the kinds of card; the menu does.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

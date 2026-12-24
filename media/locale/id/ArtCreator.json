@@ -43,7 +43,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "Salinan halaman ini, setelahnya",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Sebuah gambar dapat memiliki beberapa halaman, masing-masing dengan ukuran, lapisan, dan riwayat urungkan sendiri.\n\nHalaman baru menambahkan halaman kosong berukuran sama setelah halaman yang ditampilkan. Duplikat menambahkan salinannya. Hapus menghapus halaman itu (sebuah gambar selalu memiliki setidaknya satu halaman). Klik halaman untuk menyuntingnya, klik dua kali untuk memberinya nama; menu Halaman juga memindahkan halaman ke atas dan ke bawah.\n\nXAR dan PDF menyimpan setiap halaman. Membuka XAR atau PDF multihalaman, atau dokumen pengolah kata (DOCX, ODT, DOC), menghasilkan satu halaman untuk setiap halamannya. Format lain hanya menyimpan satu halaman: menyimpan ke format tersebut menyimpan halaman yang ditampilkan sebagai salinan. Ekspor sebagai gambar menggambar halaman yang ditampilkan.",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Sebuah gambar dapat memiliki beberapa halaman, masing-masing dengan ukuran, lapisan, dan riwayat urungkan sendiri.\n\nHalaman baru menambahkan halaman kosong berukuran sama setelah halaman yang ditampilkan. Duplikat menambahkan salinannya. Hapus menghapus halaman itu (sebuah gambar selalu memiliki setidaknya satu halaman). Klik halaman untuk menyuntingnya, klik dua kali untuk memberinya nama, seret untuk menaruhnya di tempat lain; menu Halaman juga memindahkan halaman ke atas dan ke bawah. Urungkan membatalkan halaman yang ditambahkan, dihapus, dipindahkan, atau diganti namanya, sama seperti suntingan.\n\nXAR dan PDF menyimpan setiap halaman. Membuka XAR atau PDF multihalaman, atau dokumen pengolah kata (DOCX, ODT, DOC), menghasilkan satu halaman untuk setiap halamannya. Format lain hanya menyimpan satu halaman: menyimpan ke format tersebut menyimpan halaman yang ditampilkan sebagai salinan. Ekspor sebagai gambar menggambar halaman yang ditampilkan.",
   "A drawing has unsaved changes. Quit anyway?": {
     "other": "{n} gambar memiliki perubahan yang belum disimpan. Tetap keluar?"
   },
@@ -166,8 +166,7 @@
   "Dashes": "Garis putus-putus",
   "Delete Node": "Hapus simpul",
   "Delete node": "Hapus simpul",
-  "Delete Page": "Hapus Halaman",
-  "Delete page {0} and everything on it? This cannot be undone.": "Hapus halaman {0} beserta semua isinya? Tindakan ini tidak dapat diurungkan.",
+  "Delete Page": "Hapus halaman",
   "Delete Page...": "Hapus halaman...",
   "Delete Text": "Hapus teks",
   "Delete this page": "Hapus halaman ini",
@@ -314,6 +313,7 @@
   "Move Layer Down": "Pindahkan lapisan ke bawah",
   "Move Layer Up": "Pindahkan lapisan ke atas",
   "Move Node": "Pindahkan simpul",
+  "Move Page": "Pindahkan halaman",
   "Move Page Down": "Pindahkan halaman ke bawah",
   "Move Page Up": "Pindahkan halaman ke atas",
   "Name of page {0}:": "Nama halaman {0}:",

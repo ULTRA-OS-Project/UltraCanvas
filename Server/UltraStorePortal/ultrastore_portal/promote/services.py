@@ -17,6 +17,7 @@ The rules:
   address, and goes after a month. An order names its click only through
   the token its buyer's store kept and sent with the checkout.
 
+Version: 0.7.0 - a top-up through any payment provider (topup_reported)
 Version: 0.6.0 - search words and what was searched, an offer per place,
                  the policy, who of a publisher may do what, suggestions,
                  the public library, a report as CSV
@@ -628,48 +629,64 @@ def open_topup(publisher: Publisher, amount: Decimal, user) -> TopUp:
     return made
 
 
-@transaction.atomic
-def topup_report(fields: dict[str, str]) -> TopUp:
-    """The payment provider's signed report on a top-up - the same report,
-    signed the same way, that pays an order (billing/services.py). Only it
-    puts money into a balance; the browser coming back proves nothing."""
+def topup_purchase(made: TopUp):
+    """What the payment provider is asked to take for a top-up."""
     from ..billing import services as billing
-    from ..billing import skrill
-    merchant_id, secret_word = billing.merchant()
-    if not secret_word or not skrill.verify_status(fields, merchant_id, secret_word):
-        raise billing.BillingError(403, "bad_signature", "The status report's signature is not the payment provider's")
-    made = TopUp.objects.select_for_update().select_related("publisher").filter(public_id=fields.get("transaction_id", "")).first()
+    return billing.purchase(made.public_id, amount=made.amount, currency=made.currency, name="Advertising balance", detail=made.publisher.name,
+                            path=f"/promote/topup/{made.public_id}/", email=made.created_by.email if made.created_by else "",
+                            tried=made.provider_transaction if made.status == TopUp.FAILED else "")
+
+
+def topup_reported(report) -> tuple[TopUp | None, Exception | None]:
+    """What the payment provider reported, when it is about a top-up
+    (billing/services.py, apply - which locks, commits and raises the
+    refusal). Only it puts money into a balance; the browser coming back
+    proves nothing."""
+    from ..billing import providers
+    from ..billing import services as billing
+    from ..billing.providers import Report
+    rows = TopUp.objects.select_for_update().select_related("publisher")
+    if report.reference:
+        made = rows.filter(public_id=report.reference).first()
+    else:
+        made = rows.filter(provider=report.provider, provider_transaction=report.payment).first() if report.payment else None
     if made is None:
-        raise billing.BillingError(404, "no_such_order", "The status report names no top-up of ours")
-    status = fields.get("status", "")
+        return None, None
     if made.status == TopUp.PAID:
-        return made   # the provider repeats a report it got no answer to
-    if status != skrill.STATUS_PROCESSED:
-        made.status = {skrill.STATUS_CANCELLED: TopUp.CANCELLED, skrill.STATUS_FAILED: TopUp.FAILED}.get(status, made.status)
-        made.note = f"status {status}"
-        made.save(update_fields=["status", "note"])
-        return made
-    amount = billing.parse_money(fields.get("amount") or fields.get("mb_amount", ""))
-    currency = (fields.get("currency") or fields.get("mb_currency", "")).upper()
-    if amount != made.amount or currency != made.currency:
-        raise billing.BillingError(400, "amount_mismatch", "The amount paid is not the top-up's")
-    made.status, made.paid_at = TopUp.PAID, timezone.now()
-    made.provider_transaction = fields.get("mb_transaction_id", "")
+        if report.kind == Report.PAID and report.payment != made.provider_transaction:
+            words = f"paid a second time, payment {report.payment}"
+            if words not in made.note:
+                try:
+                    providers.get(report.provider).refund(report.payment, amount=report.amount, currency=report.currency, whole=True,
+                                                          reference=made.public_id, note="paid a second time", once=f"not-owed-{report.payment}")
+                    words += ": given back"
+                except providers.ProviderError as refused:
+                    words += f": give it back by hand - {refused}"
+                made.note = "; ".join(filter(None, (made.note, words)))[:300]
+                made.save(update_fields=["note"])
+        elif report.kind in (Report.DISPUTED, Report.CHARGEBACK, Report.REFUNDED) and (words := f"{report.kind} {report.money}") not in made.note:
+            # What was paid in may be spent already: the operator settles it with the publisher.
+            made.note = "; ".join(filter(None, (made.note, words + report.because)))[:300]
+            made.save(update_fields=["note"])
+            audit(None, "promote.topup." + report.kind, "topup", made.public_id, publisher=made.publisher.slug, amount=report.money)
+            log.warning("Top-up %s of %s: %s", made.public_id, made.publisher.slug, words)
+        return made, None   # else the provider repeats a report it got no answer to
+    if report.kind != Report.PAID:
+        made.status = {Report.CANCELLED: TopUp.CANCELLED, Report.FAILED: TopUp.FAILED}.get(report.kind, made.status)
+        made.provider_transaction = report.payment
+        made.note = f"{report.kind}{report.because}"[:300]
+        made.save(update_fields=["status", "provider_transaction", "note"])
+        return made, None
+    if report.amount != made.amount or report.currency != made.currency:
+        made.note = f"amount mismatch: the provider reports {report.money}"[:300]
+        made.save(update_fields=["note"])
+        return made, billing.BillingError(400, "amount_mismatch", "The amount paid is not the top-up's")
+    made.status, made.paid_at, made.note = TopUp.PAID, timezone.now(), ""
+    made.provider, made.provider_transaction = report.provider, report.payment
     made.receipt_no = billing.next_receipt_no()
     made.save()
     credit(made.publisher, LedgerEntry.TOPUP, made.amount, f"Top-up, receipt no. {made.receipt_no}", made.created_by)
-    return made
-
-
-def test_topup_report(made: TopUp, status: str) -> dict[str, str]:
-    """The report the test provider's button sends, signed as Skrill signs."""
-    from ..billing import services as billing
-    from ..billing import skrill
-    merchant_id, secret_word = billing.merchant()
-    amount = money(made.amount)
-    return {"transaction_id": made.public_id, "mb_transaction_id": "test-" + secrets.token_hex(6), "mb_amount": amount, "mb_currency": made.currency,
-            "amount": amount, "currency": made.currency, "status": status, "merchant_id": merchant_id,
-            "md5sig": skrill.status_signature(merchant_id, made.public_id, secret_word, amount, made.currency, status)}
+    return made, None
 
 
 # ------------------------------------------------------------------ cleanup

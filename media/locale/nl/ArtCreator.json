@@ -48,7 +48,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "Een kopie van deze pagina, direct erna",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Een tekening kan meerdere pagina's hebben, elk met een eigen formaat, eigen lagen en een eigen geschiedenis voor ongedaan maken.\n\nNieuw voegt na de getoonde pagina een lege pagina van hetzelfde formaat toe. Dupliceren voegt er een kopie van toe. Verwijderen verwijdert de pagina (een tekening houdt minstens één pagina). Klik op een pagina om die te bewerken, dubbelklik erop om haar een naam te geven; het menu Pagina verplaatst pagina's ook omhoog en omlaag.\n\nXAR en PDF bewaren alle pagina's. Het openen van een XAR- of PDF-bestand met meerdere pagina's, of van een tekstverwerkingsdocument (DOCX, ODT, DOC), levert een pagina op voor elk van de pagina's. Andere formaten bewaren één pagina: opslaan in zo'n formaat slaat de getoonde pagina op, als kopie. Exporteren als afbeelding tekent de getoonde pagina.",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Een tekening kan meerdere pagina's hebben, elk met een eigen formaat, eigen lagen en een eigen geschiedenis voor ongedaan maken.\n\nNieuw voegt na de getoonde pagina een lege pagina van hetzelfde formaat toe. Dupliceren voegt er een kopie van toe. Verwijderen verwijdert de pagina (een tekening houdt minstens één pagina). Klik op een pagina om die te bewerken, dubbelklik erop om haar een naam te geven, sleep haar om haar op een andere plaats te zetten; het menu Pagina verplaatst pagina's ook omhoog en omlaag. Ongedaan maken draait het toevoegen, verwijderen, verplaatsen of hernoemen van een pagina terug, net als een bewerking.\n\nXAR en PDF bewaren alle pagina's. Het openen van een XAR- of PDF-bestand met meerdere pagina's, of van een tekstverwerkingsdocument (DOCX, ODT, DOC), levert een pagina op voor elk van de pagina's. Andere formaten bewaren één pagina: opslaan in zo'n formaat slaat de getoonde pagina op, als kopie. Exporteren als afbeelding tekent de getoonde pagina.",
   "A drawing has unsaved changes. Quit anyway?": {
     "one": "{n} tekening heeft niet-opgeslagen wijzigingen. Toch afsluiten?",
     "other": "{n} tekeningen hebben niet-opgeslagen wijzigingen. Toch afsluiten?"
@@ -174,7 +174,6 @@
   "Delete Node": "Knooppunt verwijderen",
   "Delete node": "Knooppunt verwijderen",
   "Delete Page": "Pagina verwijderen",
-  "Delete page {0} and everything on it? This cannot be undone.": "Pagina {0} en alles erop verwijderen? Dit kan niet ongedaan worden gemaakt.",
   "Delete Page...": "Pagina verwijderen...",
   "Delete Text": "Tekst verwijderen",
   "Delete this page": "Deze pagina verwijderen",
@@ -321,6 +320,7 @@
   "Move Layer Down": "Laag omlaag",
   "Move Layer Up": "Laag omhoog",
   "Move Node": "Knooppunt verplaatsen",
+  "Move Page": "Pagina verplaatsen",
   "Move Page Down": "Pagina omlaag",
   "Move Page Up": "Pagina omhoog",
   "Name of page {0}:": "Naam van pagina {0}:",

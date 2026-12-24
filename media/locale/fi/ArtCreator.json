@@ -48,7 +48,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "Kopio tästä sivusta heti sen jälkeen",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Piirroksessa voi olla useita sivuja, joilla kullakin on oma koko, omat tasot ja oma kumoamishistoria.\n\nUusi sivu lisää näytetyn sivun jälkeen samankokoisen tyhjän sivun. Monista lisää siitä kopion. Poista poistaa sen (piirroksessa on aina vähintään yksi sivu). Muokkaa sivua napsauttamalla sitä ja anna sille nimi kaksoisnapsauttamalla; Sivu-valikosta voi myös siirtää sivuja ylös ja alas.\n\nXAR ja PDF säilyttävät kaikki sivut. Monisivuisen XAR- tai PDF-tiedoston tai tekstinkäsittelyasiakirjan (DOCX, ODT, DOC) avaaminen tuottaa sivun jokaista sen sivua kohden. Muut muodot säilyttävät yhden sivun: niihin tallentaminen tallentaa näytetyn sivun kopiona. Vienti kuvana piirtää näytetyn sivun.",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Piirroksessa voi olla useita sivuja, joilla kullakin on oma koko, omat tasot ja oma kumoamishistoria.\n\nUusi sivu lisää näytetyn sivun jälkeen samankokoisen tyhjän sivun. Monista lisää siitä kopion. Poista poistaa sen (piirroksessa on aina vähintään yksi sivu). Muokkaa sivua napsauttamalla sitä, anna sille nimi kaksoisnapsauttamalla ja siirrä se toiseen kohtaan vetämällä; Sivu-valikosta voi myös siirtää sivuja ylös ja alas. Kumoa peruu sivun lisäämisen, poistamisen, siirtämisen tai uudelleennimeämisen samoin kuin muokkauksen.\n\nXAR ja PDF säilyttävät kaikki sivut. Monisivuisen XAR- tai PDF-tiedoston tai tekstinkäsittelyasiakirjan (DOCX, ODT, DOC) avaaminen tuottaa sivun jokaista sen sivua kohden. Muut muodot säilyttävät yhden sivun: niihin tallentaminen tallentaa näytetyn sivun kopiona. Vienti kuvana piirtää näytetyn sivun.",
   "A drawing has unsaved changes. Quit anyway?": {
     "one": "{n} piirroksessa on tallentamattomia muutoksia. Lopetetaanko silti?",
     "other": "{n} piirroksessa on tallentamattomia muutoksia. Lopetetaanko silti?"
@@ -174,7 +174,6 @@
   "Delete Node": "Solmun poisto",
   "Delete node": "Poista solmu",
   "Delete Page": "Poista sivu",
-  "Delete page {0} and everything on it? This cannot be undone.": "Poistetaanko sivu {0} ja kaikki sen sisältö? Tätä ei voi kumota.",
   "Delete Page...": "Poista sivu...",
   "Delete Text": "Tekstin poisto",
   "Delete this page": "Poista tämä sivu",
@@ -321,6 +320,7 @@
   "Move Layer Down": "Siirrä tasoa alemmas",
   "Move Layer Up": "Siirrä tasoa ylemmäs",
   "Move Node": "Solmun siirto",
+  "Move Page": "Siirrä sivu",
   "Move Page Down": "Siirrä sivua alemmas",
   "Move Page Up": "Siirrä sivua ylemmäs",
   "Name of page {0}:": "Sivun {0} nimi:",

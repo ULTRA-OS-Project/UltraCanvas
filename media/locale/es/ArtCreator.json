@@ -48,7 +48,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "Una copia de esta página, a continuación de ella",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Un dibujo puede tener varias páginas, cada una con su propio tamaño, sus capas y su historial de deshacer.\n\nNueva página añade una página vacía del mismo tamaño después de la mostrada. Duplicar añade una copia de ella. Eliminar la quita (un dibujo conserva al menos una página). Haga clic en una página para editarla y doble clic para ponerle un nombre; el menú Página también sube y baja las páginas.\n\nXAR y PDF conservan todas las páginas. Al abrir un XAR o PDF de varias páginas, o un documento de procesador de textos (DOCX, ODT, DOC), se obtiene una página por cada una de sus páginas. Los demás formatos conservan una página: al guardar en ellos se guarda la página mostrada, como copia. Exportar como imagen dibuja la página mostrada.",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "Un dibujo puede tener varias páginas, cada una con su propio tamaño, sus capas y su historial de deshacer.\n\nNueva página añade una página vacía del mismo tamaño después de la mostrada. Duplicar añade una copia de ella. Eliminar la quita (un dibujo conserva al menos una página). Haga clic en una página para editarla, doble clic para ponerle un nombre y arrástrela para colocarla en otro lugar; el menú Página también sube y baja las páginas. Deshacer revierte una página añadida, eliminada, movida o renombrada, como hace con una edición.\n\nXAR y PDF conservan todas las páginas. Al abrir un XAR o PDF de varias páginas, o un documento de procesador de textos (DOCX, ODT, DOC), se obtiene una página por cada una de sus páginas. Los demás formatos conservan una página: al guardar en ellos se guarda la página mostrada, como copia. Exportar como imagen dibuja la página mostrada.",
   "A drawing has unsaved changes. Quit anyway?": {
     "one": "{n} dibujo tiene cambios sin guardar. ¿Salir de todos modos?",
     "other": "{n} dibujos tienen cambios sin guardar. ¿Salir de todos modos?"
@@ -174,7 +174,6 @@
   "Delete Node": "Eliminar nodo",
   "Delete node": "Eliminar nodo",
   "Delete Page": "Eliminar página",
-  "Delete page {0} and everything on it? This cannot be undone.": "¿Eliminar la página {0} y todo lo que contiene? No se puede deshacer.",
   "Delete Page...": "Eliminar página...",
   "Delete Text": "Eliminación del texto",
   "Delete this page": "Eliminar esta página",
@@ -321,6 +320,7 @@
   "Move Layer Down": "Bajar capa",
   "Move Layer Up": "Subir capa",
   "Move Node": "Mover nodo",
+  "Move Page": "Mover página",
   "Move Page Down": "Bajar página",
   "Move Page Up": "Subir página",
   "Name of page {0}:": "Nombre de la página {0}:",

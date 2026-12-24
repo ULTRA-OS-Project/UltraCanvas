@@ -1,3 +1,67 @@
+#### 2026-12-24 *0.9.746*
+- **The Linux build restores the packages of its own architecture.** The
+  package cache of the x86_64 row was looked up by a name the arm64 row's
+  begins with as well; the row then had arm64 packages, downloaded every
+  package again, and on a slow mirror ran out of its 45 minutes. The cache is
+  named by runner and architecture now, and `scripts/check_cache_keys.py`
+  reports a name that stops at the runner.
+- **`DesktopScreenInfo` has the monitor's `name`** (`HDMI-1`, `DISPLAY2`), on
+  X11, Windows and Wayland, so a program can keep a setting per monitor.
+- **`ReserveScreenEdges` on Windows reserves the edges of the monitor the
+  window is on.** It measured from the primary monitor's edges, so a bar on
+  another monitor reserved room on the wrong one.
+- **The iOS build waits for a server that refuses a download.**
+  `scripts/ios-bootstrap-sysroot.sh` runs vcpkg again, up to four times with a
+  growing wait, when all it lacked were sources that did not download; before,
+  one refused archive ended the run. A library that does not compile still
+  ends it at once.
+- **UltraCloud says how full an account is, and when it is full.**
+  `CloudService::GetUsage` returns a `StorageUsage` - used, limit, no limit -
+  from Nextcloud, WebDAV servers with the RFC 4331 quota properties, Dropbox,
+  OneDrive, Google Drive and the demo provider; FTP answers `Unsupported`. An
+  upload the account has no room for ends as `ResultCode::StorageFull` on every
+  provider, where it used to be a general server error or, on Google Drive, a
+  refused sign-in, and `DescribeResult` names it in every language. A provider
+  adds the call by implementing `IStorageUsageProvider`; plug-ins built without
+  it are unaffected.
+- **UltraIM: contact requests and blocking.** `UltraIMConversation::isRequest`
+  marks a chat with someone the user has not let in (networks with
+  `UltraIMProviderInfo::contactRequests`: ChatCube Direct);
+  `UltraIM_AcceptRequest`, `UltraIM_BlockContact`, `UltraIM_UnblockContact` and
+  `UltraIM_FetchBlockedContacts` answer it.
+  - Lines about a group's members carry what they say in `UltraIMMessage::notice`
+    and `noticeNames`, for an application that shows them in its reader's language.
+  - ChatCube Direct seals a group's messages for the members its signed list
+    names, takes a file's parts from its sender alone, refuses an edit older than
+    the last, and keeps its database encrypted.
+  - The UltraIM plugin interface is ABI 17: provider modules are rebuilt with
+    the application.
+
+#### 2026-12-24 *0.9.745*
+- **`UltraCanvasTextArea` shows its error and warning markers.**
+  `AddErrorMarker` and `AddWarningMarker` kept a line and a message, and
+  nothing ever drew them. The line's text now has a wavy line under it, its
+  number a bar beside it, and the message is a tooltip on both;
+  `GetMarkerMessageAt(x, y)` returns it, and
+  `TextAreaStyle::errorMarkerColor` / `warningMarkerColor` are the colours.
+- **UltraScript, the scripting language, runs inside an application**
+  (`UltraCanvas/include/UltraScript/`, `Docs/Modules/UltraScript/README.md`):
+  the specification's Modern syntax, its executor with limits on time, depth,
+  text and output, a standard library, and the classes an application
+  describes its objects with, which are also the reference and the
+  dictionary. A script can do what the application offers and nothing else.
+  ArtCreator is the first application with it. The recorder, the other two
+  syntaxes and scripts across applications are still to come.
+- **`VectorHistory` makes one undo step of many edits**: `BeginGroup(label)`,
+  `EndGroup()`, `CancelGroup()` to take them all back, and
+  `MarkGroupEdited()` for changes made without `BeginEdit`.
+- **A new or copied vector shape no longer gets the Id of one already in the
+  drawing.** `VectorEdit::GenerateId` counts from 1 in every run of a
+  program, so a drawing saved and opened again held the next Ids already, and
+  selection and undo could go to the wrong shape. `EnsureIds` now moves the
+  count past the Ids of the document it is given, and `ReserveId` does so for
+  a single one.
+
 #### 2026-12-24 *0.9.744*
 - **`UltraCanvasHardwareInfo` says what the memory is used for.**
   `MemoryInfo::usage` divides the installed memory into applications, the

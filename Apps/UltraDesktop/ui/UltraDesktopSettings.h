@@ -5,6 +5,11 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.34.0 - trafficMinutes, trafficIconColors removed with the upload and download icons
+// Version: 0.33.0 - appsShown: every running application on every taskbar, or on each its own screen's
+// Version: 0.32.0 - appOrder, appOrderVertical, appOrderHorizontal: the running applications ordered
+//                  by last use; ScreenBars, screens: each screen's own layout, taskbar and toolbar,
+//                  shown or not and on which edge (toolbarEdge, TaskbarEdge::Right)
 // Version: 0.31.0 - widget kind "memory": what the memory is used for
 // Version: 0.30.0 - widget kind "ultranews": ULTRA OS News, on the first board
 // Version: 0.29.0 - toolOrder, toolUses: the organiser's tools ordered by how often they are used
@@ -62,10 +67,49 @@
 
 namespace UltraDesktop {
 
-enum class TaskbarEdge { Left, Top, Bottom };
+// The screen edge a bar lies on: the taskbar, and the toolbar (the bar with
+// the clock, the organiser and the info panel).
+enum class TaskbarEdge { Left, Top, Bottom, Right };
 
-const char* TaskbarEdgeName(TaskbarEdge edge);          // "left", "top", "bottom"
+const char* TaskbarEdgeName(TaskbarEdge edge);          // "left", "top", "bottom", "right"
 bool ParseTaskbarEdge(const std::string& text, TaskbarEdge& out);
+inline bool IsVerticalEdge(TaskbarEdge edge) { return edge == TaskbarEdge::Left || edge == TaskbarEdge::Right; }
+
+// The bars on one screen (a monitor): which layout they are in, whether the
+// taskbar (ULTRA OS settings, Applications, running and pinned applications)
+// and the toolbar (clock, weather, organiser, info panel) show there, and on
+// which edge each lies.
+//   "bars"  - each on its edge; on the same edge the taskbar is the outer one;
+//   "dock"  - the dock at the foot is the taskbar, the strip along the top
+//             the toolbar; their edges are fixed;
+//   "panel" - one panel with both, on the right when taskbarEdge is Right,
+//             else on the left; it shows while either of the two is on.
+struct ScreenBars {
+    std::string screen;                          // DesktopScreenKey; "" = the main screen
+    std::string layout = "bars";                 // DesktopSettings::IsLayout
+    bool taskbar = true;
+    TaskbarEdge taskbarEdge = TaskbarEdge::Left;
+    bool toolbar = true;
+    TaskbarEdge toolbarEdge = TaskbarEdge::Right;
+
+    // Nothing but the wallpaper on this screen.
+    bool Empty() const { return !taskbar && !toolbar; }
+    // Choosing a layout for a screen without bars is asking for its bars.
+    void ChooseLayout(const std::string& chosen) {
+        if (Empty()) taskbar = toolbar = true;
+        layout = chosen;
+    }
+    bool operator==(const ScreenBars& o) const {
+        return screen == o.screen && layout == o.layout && taskbar == o.taskbar && taskbarEdge == o.taskbarEdge &&
+               toolbar == o.toolbar && toolbarEdge == o.toolbarEdge;
+    }
+    bool operator!=(const ScreenBars& o) const { return !(*this == o); }
+};
+
+// What a screen's settings are kept by: the monitor's name where the system
+// gives one ("HDMI-1", "DISPLAY2"), so they follow it when it is moved, else
+// its size and place ("1920x1080+1920+0").
+std::string DesktopScreenKey(const std::string& name, int x, int y, int width, int height);
 
 // One note on the Stickerboard, in work-area coordinates.
 struct Sticker {
@@ -221,8 +265,45 @@ struct DesktopSettings {
     static bool IsLayout(const std::string& layout);
     // The layouts in the order the settings show them.
     static const std::vector<DesktopLayoutChoice>& Layouts();
-    // Where the taskbar sits in the "bars" layout.
+    // Where the taskbar sits in the "bars" layout, and which side the panel
+    // of the "panel" layout is on (Right, else left).
     TaskbarEdge taskbarEdge = TaskbarEdge::Left;
+    // The same for the toolbar - the bar with the clock, the organiser and
+    // the info panel - and whether each of the two shows at all. `layout`,
+    // `taskbarEdge` and these three are the main screen's (MainBars).
+    TaskbarEdge toolbarEdge = TaskbarEdge::Right;
+    bool taskbarShown = true;
+    bool toolbarShown = true;
+    // The other screens' bars, one entry per screen that was given any; a
+    // screen without an entry shows the wallpaper alone. An entry of a
+    // screen that is not connected is kept for when it is again. Chosen in
+    // UOS-Settings > Desktop, under the picture of the screens.
+    std::vector<ScreenBars> screens;
+    ScreenBars MainBars() const;
+    // The bars of a screen by its key; "" is the main screen.
+    ScreenBars BarsOn(const std::string& screen) const;
+    // Kept under bars.screen, "" being the main screen.
+    void SetBarsOn(const ScreenBars& bars);
+    // The order of the running applications on the taskbar: "automatic" (the
+    // default) by last use, "manual" as the person drags them. Automatic
+    // puts the application used last at one end of the bar - the top of an
+    // upright bar or its bottom (appOrderVertical), the right end of a lying
+    // one or its left (appOrderHorizontal) - and the others after it, the
+    // one used longest ago last. Chosen in UOS-Settings > Handling > Taskbar.
+    std::string appOrder = "automatic";
+    std::string appOrderVertical = "top";
+    std::string appOrderHorizontal = "right";
+    // Which running applications a taskbar shows where several screens have
+    // one: "all" (the default), or "screen" - those with a window on its own
+    // screen. Chosen on the same page.
+    std::string appsShown = "all";
+    static bool IsAppsShown(const std::string& which);
+    static bool IsAppOrder(const std::string& order);
+    static bool IsAppOrderVertical(const std::string& place);
+    static bool IsAppOrderHorizontal(const std::string& place);
+    // Whether the application used last comes first on a bar - its top or
+    // left end - lying upright (`vertical`) or not.
+    bool LastUsedFirst(bool vertical) const;
     std::string wallpaper;              // "" = the framework's default picture
     // kRamDiscFromFiler (the default): the button has UltraFiler show its RAM
     // disc, or offer to make one when there is none (`UltraFiler --ram-disc`).
@@ -273,11 +354,6 @@ struct DesktopSettings {
     int idleDimMinutes = 5;
     int idleSuspendBatteryMinutes = 15;
     int idleSuspendMainsMinutes = 0;
-    // The traffic panel's graph: the last 15, 30, 60 or 120 minutes.
-    int trafficMinutes = 15;
-    // The download and upload icons while data moves: in colour (blue,
-    // orange; the bars' own colour when idle), or with the yellow dot.
-    bool trafficIconColors = true;
     // The tool applications that have a button of their own on the right
     // bar's tool group (UltraClipboard, UltraSnip, UltraToDo): false (the
     // default) keeps their windows off the taskbar's running applications,

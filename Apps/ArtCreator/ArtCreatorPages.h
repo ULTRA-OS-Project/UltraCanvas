@@ -9,8 +9,11 @@
 // document's metadata), so a duplicated page keeps it and a page moved to
 // another place keeps it too.
 //
+// Version: 1.1.0 - ArtPageStep: a step of a drawing's undo list (a page's edit, or a page added,
+//                  deleted, moved, renamed); a thumbnail is dragged to move its page (onDrag,
+//                  onDrop, SetDropMark)
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -33,6 +36,26 @@ struct ArtDrawingPage {
     int activeLayerIndex = 0;
 };
 
+// One step of a drawing's undo list. A drawing of several pages keeps one
+// list, in the order things were done: an edit on a page (its content, undone
+// by that page's own history, the page shown first) or a change to the pages
+// themselves - one added, deleted, moved or renamed. Undo and Redo walk it, so
+// Ctrl+Z takes back a deleted page as it takes back a moved shape.
+struct ArtPageStep {
+    enum class Kind { Edit, Insert, Delete, Move, Rename };
+    Kind kind = Kind::Edit;
+    // The page it is about (Edit, Move, Rename); it lives as long as a step
+    // can bring it back.
+    ArtDrawingPage* page = nullptr;
+    // Insert and Delete: the page while it is out of the list - an added
+    // page undone, a deleted one not.
+    std::unique_ptr<ArtDrawingPage> held;
+    int index = 0;           // Insert, Delete: its place; Move: where it came from
+    int to = 0;              // Move: where it went
+    std::string before, after;   // Rename: the names
+    std::string label;       // what Undo and Redo call it (not for Edit: the page's history says)
+};
+
 // The name a page was given ("" when none), kept in its document.
 std::string PageName(const VectorStorage::VectorDocument& document);
 void SetPageName(VectorStorage::VectorDocument& document, const std::string& name);
@@ -41,7 +64,7 @@ void SetPageName(VectorStorage::VectorDocument& document, const std::string& nam
 std::string PageCaption(const VectorStorage::VectorDocument& document, int number);
 
 // A page in the page manager: drawn small, numbered and named, the active
-// page highlighted. A click picks it, a double click names it.
+// page highlighted. A click picks it, a double click names it, a drag moves it.
 class ArtPageThumbnail : public UltraCanvasUIElement {
 public:
     ArtPageThumbnail(const std::string& id, float width);
@@ -56,6 +79,16 @@ public:
 
     std::function<void()> onPick;
     std::function<void()> onRename;
+    // Dragged (pressed and moved a few pixels): where the pointer is, in the
+    // window, while it moves, and where it was let go. The thumbnail holds
+    // the mouse until then.
+    std::function<void(const Point2Di&)> onDrag;
+    std::function<void(const Point2Di&)> onDrop;
+
+    // Where a page dragged over the column would go, marked on this one: a
+    // bar before it, after it, or none.
+    enum class DropMark { Off, Before, After };
+    void SetDropMark(DropMark mark);
 
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
@@ -72,6 +105,9 @@ private:
     std::shared_ptr<UCPixmap> picture;
     int number = 1;
     bool active = false;
+    DropMark dropMark = DropMark::Off;
+    bool pressed = false, dragging = false;
+    Point2Di pressAt;
     bool stale = true;
     float panelWidth = 0;
     Color caption = Color(40, 40, 44, 255);

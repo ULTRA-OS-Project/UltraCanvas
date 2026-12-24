@@ -43,7 +43,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "이 페이지 뒤에 추가되는 사본",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "도면에는 여러 페이지가 있을 수 있으며, 각 페이지는 고유한 크기, 레이어 및 실행 취소 기록을 가집니다.\n\n새 페이지는 표시된 페이지 뒤에 같은 크기의 빈 페이지를 추가합니다. 복제는 그 사본을 추가합니다. 삭제는 그 페이지를 제거합니다(도면에는 최소 한 페이지가 남습니다). 페이지를 클릭하면 편집하고, 두 번 클릭하면 이름을 지정합니다. 페이지 메뉴에서 페이지를 위아래로 이동할 수도 있습니다.\n\nXAR와 PDF는 모든 페이지를 유지합니다. 여러 페이지로 된 XAR나 PDF, 또는 워드 프로세서 문서(DOCX, ODT, DOC)를 열면 각 페이지마다 한 페이지가 만들어집니다. 다른 형식은 한 페이지만 유지합니다. 이런 형식으로 저장하면 표시된 페이지가 사본으로 저장됩니다. 그림으로 내보내기는 표시된 페이지를 그립니다.",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "도면에는 여러 페이지가 있을 수 있으며, 각 페이지는 고유한 크기, 레이어 및 실행 취소 기록을 가집니다.\n\n새 페이지는 표시된 페이지 뒤에 같은 크기의 빈 페이지를 추가합니다. 복제는 그 사본을 추가합니다. 삭제는 그 페이지를 제거합니다(도면에는 최소 한 페이지가 남습니다). 페이지를 클릭하면 편집하고, 두 번 클릭하면 이름을 지정하고, 끌면 다른 위치로 옮깁니다. 페이지 메뉴에서 페이지를 위아래로 이동할 수도 있습니다. 실행 취소는 편집과 마찬가지로 페이지 추가, 삭제, 이동 또는 이름 바꾸기도 되돌립니다.\n\nXAR와 PDF는 모든 페이지를 유지합니다. 여러 페이지로 된 XAR나 PDF, 또는 워드 프로세서 문서(DOCX, ODT, DOC)를 열면 각 페이지마다 한 페이지가 만들어집니다. 다른 형식은 한 페이지만 유지합니다. 이런 형식으로 저장하면 표시된 페이지가 사본으로 저장됩니다. 그림으로 내보내기는 표시된 페이지를 그립니다.",
   "A drawing has unsaved changes. Quit anyway?": {
     "other": "도면 {n}개에 저장하지 않은 변경 내용이 있습니다. 그래도 종료하시겠습니까?"
   },
@@ -167,7 +167,6 @@
   "Delete Node": "노드 삭제",
   "Delete node": "노드 삭제",
   "Delete Page": "페이지 삭제",
-  "Delete page {0} and everything on it? This cannot be undone.": "페이지 {0}과(와) 그 안의 모든 내용을 삭제하시겠습니까? 이 작업은 실행 취소할 수 없습니다.",
   "Delete Page...": "페이지 삭제...",
   "Delete Text": "텍스트 삭제",
   "Delete this page": "이 페이지 삭제",
@@ -314,6 +313,7 @@
   "Move Layer Down": "레이어를 아래로 이동",
   "Move Layer Up": "레이어를 위로 이동",
   "Move Node": "노드 이동",
+  "Move Page": "페이지 이동",
   "Move Page Down": "페이지를 아래로 이동",
   "Move Page Up": "페이지를 위로 이동",
   "Name of page {0}:": "페이지 {0}의 이름:",

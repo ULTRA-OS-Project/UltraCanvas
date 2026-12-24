@@ -1,3 +1,32 @@
+#### 2026-12-24 *0.1.49*
+- **The store can change its payment service.** It sells through Stripe now;
+  Skrill stays available, and a subscription bought through the one before
+  goes on where it began. Buyers see the same steps: the payment page opens in
+  the browser, and the app is yours as soon as the payment is confirmed.
+- **Whoever gets a subscription refunded is not charged again.** A full refund
+  took the licence back and left the recurring payment running at the payment
+  service. Now both end together; if the payment service does not answer, it
+  is asked again every day until it has ended the payment. Subscriptions
+  refunded before this update are ended too.
+- **Money the store is not owed goes back by itself:** an order paid twice, or
+  a renewal charged after the subscription was refunded.
+- **Disputing a payment at your bank stops further charges**, and a refund
+  made on the payment service's own pages shows up in the order.
+
+#### 2026-12-24 *0.1.48*
+- **The store portal sells cloud storage** (portal 0.22.0). The operator sets
+  how much every account has free and offers larger amounts for a price a
+  month, a price a year, or both (`/operator/storage/`); an account buys one on
+  `/storage/` as a subscription, with the receipt, the tax invoice and the
+  renewals of any other purchase. A running subscription keeps its amount and
+  its price; buying another amount ends the renewal of the one before; an
+  account cannot be closed while its storage is renewed. No page and no offer
+  is shown until the operator adds the first one.
+- `GET /v1/storage` tells an application how much the signed-in account may
+  keep, `GET /v1/storage/plans` what is free and what can be bought. The
+  service that keeps the files is not connected yet
+  (`Server/UltraStorePortal/README.md`, *Cloud storage*).
+
 #### 2026-12-18 *0.1.47*
 - **A way back.** The header starts with a back arrow, as a browser's: it
   shows the page before - the section, the app page, the screenshot - and
