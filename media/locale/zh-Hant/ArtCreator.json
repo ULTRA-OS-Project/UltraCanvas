@@ -43,7 +43,7 @@
   "4K (3840 x 2160 px)": "4K (3840 x 2160 px)",
   "8 pt": "8 pt",
   "A copy of this page after it": "在此頁面之後新增的副本",
-  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name; the Page menu also moves pages up and down.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "一個繪圖可以包含多個頁面，每個頁面都有自己的尺寸、圖層和復原記錄。\n\n「新增頁面」會在目前顯示的頁面之後新增一個相同尺寸的空白頁面。「製作副本」會新增它的副本。「刪除」會移除該頁面（繪圖至少保留一個頁面）。按一下頁面可編輯它，按兩下可為它命名；「頁面」選單也可以將頁面上移或下移。\n\nXAR 和 PDF 會保留所有頁面。開啟多頁的 XAR 或 PDF，或文書處理文件（DOCX、ODT、DOC）時，其中每一頁都會成為一個頁面。其他格式只保留一個頁面：儲存為這些格式時，會將目前顯示的頁面另存為副本。匯出為圖片時會繪製目前顯示的頁面。",
+  "A drawing can have several pages, each with its own size, layers and undo history.\n\nNew page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click it to give it a name, drag it to put it in another place; the Page menu also moves pages up and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\nXAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document (DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving to them saves the page shown, as a copy. Export as a picture draws the page shown.": "一個繪圖可以包含多個頁面，每個頁面都有自己的尺寸、圖層和復原記錄。\n\n「新增頁面」會在目前顯示的頁面之後新增一個相同尺寸的空白頁面。「製作副本」會新增它的副本。「刪除」會移除該頁面（繪圖至少保留一個頁面）。按一下頁面可編輯它，按兩下可為它命名，拖曳可將它移到其他位置；「頁面」選單也可以將頁面上移或下移。復原可以撤回頁面的新增、刪除、移動或重新命名，就像撤回編輯一樣。\n\nXAR 和 PDF 會保留所有頁面。開啟多頁的 XAR 或 PDF，或文書處理文件（DOCX、ODT、DOC）時，其中每一頁都會成為一個頁面。其他格式只保留一個頁面：儲存為這些格式時，會將目前顯示的頁面另存為副本。匯出為圖片時會繪製目前顯示的頁面。",
   "A drawing has unsaved changes. Quit anyway?": {
     "other": "有 {n} 幅繪圖尚未儲存變更。仍要結束嗎？"
   },
@@ -166,7 +166,7 @@
   "Dashes": "虛線",
   "Delete Node": "刪除節點",
   "Delete node": "刪除節點",
-  "Delete page {0} and everything on it? This cannot be undone.": "要刪除頁面 {0} 及其上的所有內容嗎？此動作無法復原。",
+  "Delete Page": "刪除頁面",
   "Delete Page...": "刪除頁面...",
   "Delete Text": "刪除文字",
   "Delete this page": "刪除此頁面",
@@ -312,6 +312,7 @@
   "Move Layer Down": "將圖層下移",
   "Move Layer Up": "將圖層上移",
   "Move Node": "移動節點",
+  "Move Page": "移動頁面",
   "Move Page Down": "將頁面下移",
   "Move Page Up": "將頁面上移",
   "Name of page {0}:": "頁面 {0} 的名稱：",

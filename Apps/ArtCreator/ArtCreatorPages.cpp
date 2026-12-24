@@ -1,10 +1,12 @@
 // Apps/ArtCreator/ArtCreatorPages.cpp
 // The page manager's thumbnail and a page's name - see ArtCreatorPages.h.
+// Version: 1.1.0 - a thumbnail is dragged to move its page; the place it would go is marked
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorPages.h"
+#include "UltraCanvasApplication.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasVectorPreview.h"   // RenderVectorDocumentPixmap
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -18,6 +20,7 @@ namespace {
     constexpr const char* kPageNameKey = "ArtCreator.PageName";
     constexpr float kPad = 6.0f;            // round the picture, inside the highlight
     constexpr float kCaptionHeight = 18.0f;
+    constexpr int kDragStart = 5;           // pixels the pointer moves before a press is a drag
     const Color kActiveGround(186, 214, 250, 255);
     const Color kActiveFrame(52, 120, 220, 255);
     const Color kPageFrame(150, 150, 156, 255);
@@ -81,6 +84,12 @@ void ArtPageThumbnail::SetActive(bool on) {
     RequestRedraw();
 }
 
+void ArtPageThumbnail::SetDropMark(DropMark mark) {
+    if (dropMark == mark) return;
+    dropMark = mark;
+    RequestRedraw();
+}
+
 void ArtPageThumbnail::Invalidate() {
     stale = true;
     if (document) SetTooltip(PageCaption(*document, number));
@@ -138,6 +147,13 @@ void ArtPageThumbnail::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
     ctx->SetTextAlignment(TextAlignment::Center);
     ctx->DrawTextInRect(PageCaption(*document, number),
                         Rect2Dd(b.x + 2, b.y + b.height - kCaptionHeight, b.width - 4, kCaptionHeight));
+
+    // Where a dragged page would go: a bar at this page's edge.
+    if (dropMark != DropMark::Off) {
+        const double bx = dropMark == DropMark::Before ? b.x : b.x + b.width - 3;
+        ctx->SetFillPaint(kActiveFrame);
+        ctx->FillRoundedRectangle(Rect2Dd(bx, b.y + 2, 3, b.height - 4), 1.5);
+    }
 }
 
 bool ArtPageThumbnail::OnEvent(const UCEvent& event) {
@@ -146,7 +162,29 @@ bool ArtPageThumbnail::OnEvent(const UCEvent& event) {
         return true;
     }
     if (event.type == UCEventType::MouseDown && event.button == UCMouseButton::Left) {
+        // Shown at once; held, so a drag can follow and its release comes
+        // back here wherever the pointer is by then.
+        pressed = true;
+        dragging = false;
+        pressAt = event.pointerWindow;
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
         if (onPick) onPick();
+        return true;
+    }
+    if (event.type == UCEventType::MouseMove && pressed) {
+        const int dx = event.pointerWindow.x - pressAt.x, dy = event.pointerWindow.y - pressAt.y;
+        if (!dragging && dx * dx + dy * dy >= kDragStart * kDragStart) dragging = true;
+        if (dragging && onDrag) onDrag(event.pointerWindow);
+        return true;
+    }
+    if (event.type == UCEventType::MouseUp && pressed) {
+        pressed = false;
+        if (auto* app = UltraCanvasApplication::GetInstance())
+            if (app->GetCapturedElement() == this) app->ReleaseMouse();
+        if (dragging) {
+            dragging = false;
+            if (onDrop) onDrop(event.pointerWindow);
+        }
         return true;
     }
     return UltraCanvasUIElement::OnEvent(event);

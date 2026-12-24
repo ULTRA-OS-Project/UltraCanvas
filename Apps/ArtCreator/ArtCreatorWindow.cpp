@@ -3,6 +3,9 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.26.0 - one undo list per drawing: adding, deleting (no longer asked first), moving and
+//                  renaming a page are undone and redone with the edits, in the order made, the
+//                  page concerned shown; a page is dragged to its place in the Pages card
 // Version: 1.25.0 - RefreshDrawing; while a script runs, what shows the drawing waits for its end
 // Version: 1.24.0 - Export's settings after the system's save window are FileLoader's own step
 //                  (UltraCanvasFileLoader::SaveFileDialog), no longer this window's
@@ -722,7 +725,8 @@ void ArtCreatorWindow::UpdateTabTitle(int index) {
 
 bool ArtCreatorWindow::ActiveTabIsPristine() const {
     return activeDrawing >= 0 && document && documentPath.empty() && !modified && PageCount() == 1 &&
-           history && !history->CanUndo() && !history->CanRedo();
+           history && !history->CanUndo() && !history->CanRedo() &&
+           drawings[activeDrawing]->undoSteps.empty() && drawings[activeDrawing]->redoSteps.empty();
 }
 
 void ArtCreatorWindow::RequestCloseTab(int index) {
@@ -764,6 +768,8 @@ void ArtCreatorWindow::RemoveDrawingTab(int index) {
     tabStrip->RemoveTab(index);
     closingTab = false;
     for (auto& page : gone->pageList) if (page && page->history) page->history->onChanged = nullptr;
+    gone->undoSteps.clear();
+    gone->redoSteps.clear();
     const int last = static_cast<int>(drawings.size()) - 1;
     if (wasActive) SwitchToTab(std::clamp(tabStrip->GetActiveTab(), 0, last));
     else if (tabStrip->GetActiveTab() != activeDrawing) tabStrip->SetActiveTab(activeDrawing);
@@ -1600,6 +1606,8 @@ void ArtCreatorWindow::SetPages(std::vector<std::shared_ptr<VectorDocument>> doc
     if (activeDrawing < 0 || docs.empty()) return;
     DrawingTab& d = *drawings[activeDrawing];
     for (auto& page : d.pageList) if (page && page->history) page->history->onChanged = nullptr;
+    d.undoSteps.clear();
+    d.redoSteps.clear();
     d.pageList.clear();
     for (auto& doc : docs) {
         if (!doc) continue;
@@ -2001,8 +2009,8 @@ void ArtCreatorWindow::CmdAbout() {
 // EDIT COMMANDS
 // ===========================================================================
 
-void ArtCreatorWindow::CmdUndo() { CommitTextEdit(); history->Undo(); }
-void ArtCreatorWindow::CmdRedo() { CommitTextEdit(); history->Redo(); }
+void ArtCreatorWindow::CmdUndo() { CommitTextEdit(); UndoStep(); }
+void ArtCreatorWindow::CmdRedo() { CommitTextEdit(); RedoStep(); }
 
 void ArtCreatorWindow::CmdCopy() {
     clipboard.clear();
@@ -4451,8 +4459,14 @@ std::unique_ptr<ArtDrawingPage> ArtCreatorWindow::MakePage(std::shared_ptr<Vecto
     page->document = std::move(doc);
     // A page's notifications reach the window only while it is the one
     // edited; the others catch up when they are shown.
+    // Its edits go on the drawing's undo list too, in the order made.
     VectorHistory* h = page->history.get();
-    h->onChanged = [this, h]() { if (h == history) OnDocumentChanged(); };
+    ArtDrawingPage* self = page.get();
+    // A page not shown can change too (a script edits any page).
+    h->onChanged = [this, h, self]() {
+        if (h->LastChange() == VectorHistory::Change::Edit) NoteEdit(self, h->LastEditJoined());
+        if (h == history) OnDocumentChanged();
+    };
     VectorSelection* sel = page->selection.get();
     sel->AddListener([this, sel]() { if (sel == selection.get()) OnSelectionChanged(); });
     return page;
@@ -4606,8 +4620,10 @@ void ArtCreatorWindow::RebuildPageManager() {
         thumb->SetCaptionColor(look.roles.ink);
         thumb->SetPage(page->document, i + 1);
         thumb->SetActive(i == ActivePageIndex());
-        thumb->onPick = [this, i]() { ShowPage(i); };
+        thumb->onPick = [this, i]() { CommitTextEdit(); ShowPage(i); };
         thumb->onRename = [this, i]() { CmdPageRename(i); };
+        thumb->onDrag = [this, i](const Point2Di& at) { OnPageDrag(i, at); };
+        thumb->onDrop = [this, i](const Point2Di& at) { OnPageDrop(i, at); };
         thumb->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         row->AddChild(thumb);
         thumbnails.push_back(thumb);
@@ -4646,6 +4662,187 @@ void ArtCreatorWindow::RefreshActiveThumbnail() {
     if (i >= 0 && i < static_cast<int>(thumbnails.size()) && thumbnails[i]) thumbnails[i]->Invalidate();
 }
 
+// ----- the drawing's undo list -----
+
+int ArtCreatorWindow::IndexOfPage(const ArtDrawingPage* page) const {
+    if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size()) || !page) return -1;
+    const auto& pages = drawings[activeDrawing]->pageList;
+    for (size_t i = 0; i < pages.size(); ++i)
+        if (pages[i].get() == page) return static_cast<int>(i);
+    return -1;
+}
+
+void ArtCreatorWindow::NoteEdit(ArtDrawingPage* page, bool joined) {
+    // On the list of the drawing the page is in, shown or not.
+    DrawingTab* owner = nullptr;
+    for (const auto& tab : drawings) {
+        if (!tab) continue;
+        for (const auto& p : tab->pageList)
+            if (p.get() == page) { owner = tab.get(); break; }
+        if (owner) break;
+    }
+    if (!owner) return;
+    DrawingTab& d = *owner;
+    // Something new was done: what was undone is gone (pages an undone
+    // New page held with it).
+    d.redoSteps.clear();
+    if (joined) return;   // the page's history grew its last step, not a new one
+    ArtPageStep step;
+    step.kind = ArtPageStep::Kind::Edit;
+    step.page = page;
+    d.undoSteps.push_back(std::move(step));
+}
+
+ArtPageStep* ArtCreatorWindow::NextUndoStep() {
+    if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size())) return nullptr;
+    auto& steps = drawings[activeDrawing]->undoSteps;
+    while (!steps.empty()) {
+        ArtPageStep& s = steps.back();
+        if (s.kind != ArtPageStep::Kind::Edit) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->CanUndo()) return &s;
+        steps.pop_back();   // the page's history let it go
+    }
+    return nullptr;
+}
+
+ArtPageStep* ArtCreatorWindow::NextRedoStep() {
+    if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size())) return nullptr;
+    auto& steps = drawings[activeDrawing]->redoSteps;
+    while (!steps.empty()) {
+        ArtPageStep& s = steps.back();
+        if (s.kind != ArtPageStep::Kind::Edit) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->CanRedo()) return &s;
+        steps.pop_back();
+    }
+    return nullptr;
+}
+
+std::string ArtCreatorWindow::StepLabel(const ArtPageStep& step, bool undo) const {
+    if (step.kind != ArtPageStep::Kind::Edit) return step.label;
+    if (!step.page || !step.page->history) return std::string();
+    return undo ? step.page->history->UndoLabel() : step.page->history->RedoLabel();
+}
+
+void ArtCreatorWindow::UndoStep() {
+    if (history && history->IsEditing()) return;
+    ArtPageStep* next = NextUndoStep();
+    if (!next) return;
+    DrawingTab& d = *drawings[activeDrawing];
+    ArtPageStep step = std::move(d.undoSteps.back());
+    d.undoSteps.pop_back();
+    if (step.kind == ArtPageStep::Kind::Edit) {
+        // On the page it was made on, shown first.
+        ShowPage(IndexOfPage(step.page));
+        step.page->history->Undo();
+    } else {
+        ApplyPageStep(step, false);
+    }
+    d.redoSteps.push_back(std::move(step));
+    RefreshCommandStates();
+}
+
+void ArtCreatorWindow::RedoStep() {
+    if (history && history->IsEditing()) return;
+    ArtPageStep* next = NextRedoStep();
+    if (!next) return;
+    DrawingTab& d = *drawings[activeDrawing];
+    ArtPageStep step = std::move(d.redoSteps.back());
+    d.redoSteps.pop_back();
+    if (step.kind == ArtPageStep::Kind::Edit) {
+        ShowPage(IndexOfPage(step.page));
+        step.page->history->Redo();
+    } else {
+        ApplyPageStep(step, true);
+    }
+    d.undoSteps.push_back(std::move(step));
+    RefreshCommandStates();
+}
+
+void ArtCreatorWindow::DoPageStep(ArtPageStep step) {
+    if (activeDrawing < 0 || (history && history->IsEditing())) return;
+    ApplyPageStep(step, true);
+    DrawingTab& d = *drawings[activeDrawing];
+    d.redoSteps.clear();
+    d.undoSteps.push_back(std::move(step));
+    RefreshCommandStates();
+}
+
+void ArtCreatorWindow::MovePage(int from, int to) {
+    auto& pages = Pages();
+    const int n = static_cast<int>(pages.size());
+    if (from < 0 || from >= n || to < 0 || to >= n || from == to) return;
+    std::unique_ptr<ArtDrawingPage> page = std::move(pages[from]);
+    pages.erase(pages.begin() + from);
+    pages.insert(pages.begin() + to, std::move(page));
+}
+
+void ArtCreatorWindow::ApplyPageStep(ArtPageStep& step, bool forward) {
+    if (activeDrawing < 0) return;
+    DrawingTab& d = *drawings[activeDrawing];
+    StoreActivePage();
+    ArtDrawingPage* shown = d.activePage >= 0 && d.activePage < PageCount() ? d.pageList[d.activePage].get() : nullptr;
+    auto& pages = d.pageList;
+    // Insert forward and Delete back put the held page in; the others take it out.
+    const bool putIn = (step.kind == ArtPageStep::Kind::Insert) == forward;
+    switch (step.kind) {
+        case ArtPageStep::Kind::Insert:
+        case ArtPageStep::Kind::Delete: {
+            if (putIn) {
+                if (!step.held) return;
+                ArtDrawingPage* page = step.held.get();
+                const int at = std::clamp(step.index, 0, static_cast<int>(pages.size()));
+                pages.insert(pages.begin() + at, std::move(step.held));
+                AfterPagesChanged(page);
+            } else {
+                if (step.index < 0 || step.index >= static_cast<int>(pages.size()) || pages.size() <= 1) return;
+                step.held = std::move(pages[step.index]);
+                pages.erase(pages.begin() + step.index);
+                // The page that took its place shows, if it was the one shown.
+                ArtDrawingPage* next = shown == step.held.get()
+                    ? pages[std::clamp(step.index, 0, static_cast<int>(pages.size()) - 1)].get() : shown;
+                AfterPagesChanged(next);
+            }
+            break;
+        }
+        case ArtPageStep::Kind::Move:
+            if (forward) MovePage(step.index, step.to);
+            else MovePage(step.to, step.index);
+            AfterPagesChanged(step.page);
+            break;
+        case ArtPageStep::Kind::Rename:
+            if (step.page && step.page->document)
+                SetPageName(*step.page->document, forward ? step.after : step.before);
+            AfterPagesChanged(step.page);
+            break;
+        case ArtPageStep::Kind::Edit:
+            break;
+    }
+}
+
+void ArtCreatorWindow::AfterPagesChanged(ArtDrawingPage* show) {
+    DrawingTab& d = *drawings[activeDrawing];
+    modified = true;
+    int index = IndexOfPage(show);
+    if (index < 0) index = std::clamp(d.activePage, 0, PageCount() - 1);
+    if (show && show->document == document) {
+        // The page edited stays; only its place (or name) changed.
+        d.activePage = index;
+        RebuildPageManager();
+        RefreshCommandStates();
+        UpdateTitle();
+        UpdateStatus();
+        return;
+    }
+    // Another page is edited: the window lets go of the one it had (which
+    // may have left the list) and binds this one.
+    d.activePage = -1;
+    document.reset();
+    RebuildPageManager();
+    ShowPage(index);
+}
+
+// ----- the page commands -----
+
 void ArtCreatorWindow::CmdPageNew() {
     if (!document) return;
     // As big as the page shown, with one empty layer.
@@ -4655,71 +4852,51 @@ void ArtCreatorWindow::CmdPageNew() {
                    ? document->ViewBox : Rect2Dd{0, 0, document->Size.width, document->Size.height};
     doc->AddLayer(Tr("Layer 1"));
     EnsureIds(*doc);
-    const int at = ActivePageIndex() + 1;
-    Pages().insert(Pages().begin() + at, MakePage(doc));
-    modified = true;
-    RebuildPageManager();
-    ShowPage(at);
+    ArtPageStep step;
+    step.kind = ArtPageStep::Kind::Insert;
+    step.index = ActivePageIndex() + 1;
+    step.held = MakePage(doc);
+    step.label = Tr("New Page");
+    DoPageStep(std::move(step));
 }
 
 void ArtCreatorWindow::CmdPageDuplicate() {
     if (!document) return;
     auto doc = document->Clone();
     if (!doc) return;
-    const int at = ActivePageIndex() + 1;
-    Pages().insert(Pages().begin() + at, MakePage(doc));
-    modified = true;
-    RebuildPageManager();
-    ShowPage(at);
+    ArtPageStep step;
+    step.kind = ArtPageStep::Kind::Insert;
+    step.index = ActivePageIndex() + 1;
+    step.held = MakePage(doc);
+    step.label = Tr("Duplicate Page");
+    DoPageStep(std::move(step));
 }
 
 void ArtCreatorWindow::CmdPageDelete() {
+    // At once: Undo brings the page back, with what was on it and its own
+    // undo history.
     if (PageCount() <= 1) {
         if (statusHint) statusHint->SetText(Tr("A drawing keeps at least one page"));
         return;
     }
-    ArtDrawingPage* target = Pages()[ActivePageIndex()].get();
-    DrawingTab* tab = drawings[activeDrawing].get();
-    ConfirmDiscard(TrF("Delete page {0} and everything on it? This cannot be undone.", ActivePageIndex() + 1),
-                   [this, target, tab]() {
-        // The drawing and its pages may have changed while the question was open.
-        if (activeDrawing < 0 || drawings[activeDrawing].get() != tab || PageCount() <= 1) return;
-        auto& pages = Pages();
-        auto it = std::find_if(pages.begin(), pages.end(), [target](const auto& p) { return p.get() == target; });
-        if (it == pages.end()) return;
-        const int index = static_cast<int>(it - pages.begin());
-        const bool shown = index == ActivePageIndex();
-        if (shown) {
-            CommitTextEdit();
-            if (auto* t = ActiveTool()) t->Deactivate(toolContext);
-        }
-        (*it)->history->onChanged = nullptr;
-        // The window lets go of the page's parts before they go.
-        std::unique_ptr<ArtDrawingPage> gone = std::move(*it);
-        pages.erase(it);
-        DrawingTab& d = *drawings[activeDrawing];
-        if (d.activePage > index) --d.activePage;
-        const int next = std::clamp(shown ? index : d.activePage, 0, static_cast<int>(pages.size()) - 1);
-        d.activePage = -1;   // so ShowPage binds the page it is given
-        document.reset();
-        modified = true;
-        RebuildPageManager();
-        ShowPage(next);
-    });
+    ArtPageStep step;
+    step.kind = ArtPageStep::Kind::Delete;
+    step.index = ActivePageIndex();
+    step.label = Tr("Delete Page");
+    DoPageStep(std::move(step));
 }
 
 void ArtCreatorWindow::CmdPageMove(int direction) {
     const int from = ActivePageIndex();
     const int to = from + direction;
     if (to < 0 || to >= PageCount()) return;
-    std::swap(Pages()[from], Pages()[to]);
-    drawings[activeDrawing]->activePage = to;
-    modified = true;
-    RebuildPageManager();
-    RefreshCommandStates();
-    UpdateTitle();
-    ScrollPageIntoView(to);
-    UpdateStatus();
+    ArtPageStep step;
+    step.kind = ArtPageStep::Kind::Move;
+    step.page = Pages()[from].get();
+    step.index = from;
+    step.to = to;
+    step.label = Tr("Move Page");
+    DoPageStep(std::move(step));
 }
 
 void ArtCreatorWindow::CmdPageStep(int direction) {
@@ -4728,17 +4905,94 @@ void ArtCreatorWindow::CmdPageStep(int direction) {
 
 void ArtCreatorWindow::CmdPageRename(int index) {
     if (index < 0 || index >= PageCount()) return;
-    std::shared_ptr<VectorDocument> doc = Pages()[index]->document;
+    ArtDrawingPage* page = Pages()[index].get();
+    std::shared_ptr<VectorDocument> doc = page->document;
     if (!doc) return;
+    DrawingTab* tab = drawings[activeDrawing].get();
     UltraCanvasDialogManager::ShowInputDialog(TrF("Name of page {0}:", index + 1), Tr("Rename Page"), PageName(*doc),
-                                             InputType::Text, [this, doc](DialogResult r, const std::string& name) {
+                                             InputType::Text, [this, doc, page, tab](DialogResult r, const std::string& name) {
         if (r != DialogResult::OK) return;
+        // The drawing and its pages may have changed while the question was open.
+        if (activeDrawing < 0 || drawings[activeDrawing].get() != tab || IndexOfPage(page) < 0) return;
         if (name == PageName(*doc)) return;
-        SetPageName(*doc, name);
-        modified = true;
-        for (const auto& thumb : thumbnails) if (thumb) thumb->Invalidate();
-        UpdateTitle();
+        ArtPageStep step;
+        step.kind = ArtPageStep::Kind::Rename;
+        step.page = page;
+        step.before = PageName(*doc);
+        step.after = name;
+        step.label = Tr("Rename Page");
+        DoPageStep(std::move(step));
     }, window.get());
+}
+
+// ----- dragging a page in the Pages card -----
+
+int ArtCreatorWindow::PageDropSlot(const Point2Di& at) const {
+    // The thumbnail nearest the pointer; before it in the left half, after
+    // it in the right. A slot is a place between pages: 0 before the first,
+    // n after the last.
+    int best = -1;
+    float bestDistance = 0;
+    for (int i = 0; i < static_cast<int>(thumbnails.size()); ++i) {
+        if (!thumbnails[i]) continue;
+        const Point2Df p = thumbnails[i]->GetPositionInWindow();
+        const float w = thumbnails[i]->GetWidth(), h = thumbnails[i]->GetHeight();
+        const float dx = std::max({p.x - at.x, 0.0f, at.x - (p.x + w)});
+        const float dy = std::max({p.y - at.y, 0.0f, at.y - (p.y + h)});
+        // Rows first: a page level with the pointer beats one nearer above.
+        const float distance = dy * 4 + dx;
+        if (best < 0 || distance < bestDistance) { best = i; bestDistance = distance; }
+    }
+    if (best < 0) return -1;
+    const Point2Df p = thumbnails[best]->GetPositionInWindow();
+    return at.x < p.x + thumbnails[best]->GetWidth() / 2 ? best : best + 1;
+}
+
+void ArtCreatorWindow::OnPageDrag(int from, const Point2Di& at) {
+    const int slot = PageDropSlot(at);
+    const int n = static_cast<int>(thumbnails.size());
+    // No mark where the page would not move.
+    const bool still = slot == from || slot == from + 1;
+    for (int i = 0; i < n; ++i) {
+        if (!thumbnails[i]) continue;
+        ArtPageThumbnail::DropMark mark = ArtPageThumbnail::DropMark::Off;
+        if (!still && slot == i) mark = ArtPageThumbnail::DropMark::Before;
+        else if (!still && slot == n && i == n - 1) mark = ArtPageThumbnail::DropMark::After;
+        thumbnails[i]->SetDropMark(mark);
+    }
+    // Near the panel's top or bottom edge, the panel scrolls on.
+    if (rightPanel) {
+        const float top = rightPanel->GetPositionInWindow().y;
+        const int view = rightPanel->GetContentArea().height;
+        const int scroll = rightPanel->GetVerticalScrollPosition();
+        constexpr float edge = 24;
+        if (at.y < top + edge) rightPanel->ScrollToVertical(std::max(0, scroll - 12));
+        else if (view > 0 && at.y > top + view - edge) rightPanel->ScrollToVertical(scroll + 12);
+    }
+}
+
+void ArtCreatorWindow::OnPageDrop(int from, const Point2Di& at) {
+    for (const auto& thumb : thumbnails) if (thumb) thumb->SetDropMark(ArtPageThumbnail::DropMark::Off);
+    const int slot = PageDropSlot(at);
+    if (slot < 0 || from < 0 || from >= PageCount()) return;
+    const int to = slot > from ? slot - 1 : slot;
+    if (to == from) return;
+    // After the thumbnail that was let go has finished with the release: the
+    // move builds the column again.
+    ArtDrawingPage* page = Pages()[from].get();
+    DrawingTab* tab = drawings[activeDrawing].get();
+    if (auto* app = UltraCanvasApplication::GetInstance()) {
+        app->StartTimer(1, false, [this, page, tab, from, to](TimerId) {
+            if (activeDrawing < 0 || drawings[activeDrawing].get() != tab || IndexOfPage(page) != from) return;
+            ArtPageStep step;
+            step.kind = ArtPageStep::Kind::Move;
+            step.page = page;
+            step.index = from;
+            step.to = to;
+            step.label = Tr("Move Page");
+            DoPageStep(std::move(step));
+        });
+    }
 }
 
 void ArtCreatorWindow::CmdPagesHelp() {
@@ -4746,7 +5000,8 @@ void ArtCreatorWindow::CmdPagesHelp() {
         Tr("A drawing can have several pages, each with its own size, layers and undo history.\n\n"
            "New page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. "
            "Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click "
-           "it to give it a name; the Page menu also moves pages up and down.\n\n"
+           "it to give it a name, drag it to put it in another place; the Page menu also moves pages up "
+           "and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\n"
            "XAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document "
            "(DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving "
            "to them saves the page shown, as a copy. Export as a picture draws the page shown."),

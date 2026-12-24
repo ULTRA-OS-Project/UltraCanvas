@@ -11,6 +11,8 @@
 // The raster counterpart is UCRasterDocument / UCRasterSelection; the
 // split is the same: the model edits without a window, the element shows
 // it, the application owns the tools.
+// Version: 1.5.0 - VectorHistory::LastEditJoined: whether the edit reported was joined to the step
+//                  before it (coalesced, or made in a group) rather than a step of its own
 // Version: 1.4.1 - ReserveId; GenerateId repeats no Id of a document EnsureIds has seen
 // Version: 1.4.0 - VectorHistory::BeginGroup / EndGroup / CancelGroup: many edits as one undo step
 // Version: 1.3.0 - VectorHistory::LastChange: what the change just reported was - an edit, an undo, a
@@ -191,6 +193,12 @@ public:
     // holds parts of it still refreshes.
     enum class Change { Nothing, Edit, Undo, Redo, Cancel, Clear };
     Change LastChange() const { return lastChange; }
+    // Whether the edit just reported (Change::Edit) was joined to the step
+    // before it (EndEdit's coalesce, the same label) or made inside a group
+    // (EndGroup reports the group's one step) rather than made a step of its
+    // own - so whoever keeps its own list of the steps (a drawing of several
+    // pages, each with its history) counts each step once.
+    bool LastEditJoined() const { return lastJoined; }
 
     // A rough size of a document's content, what the budget counts.
     static size_t EstimateBytes(const VectorDocument& doc);
@@ -205,7 +213,11 @@ private:
     void Apply(const VectorDocument& snapshot);
     void Push(Entry entry);
     void Trim();
-    void Fire(Change change) { lastChange = change; if (onChanged) onChanged(); }
+    void Fire(Change change, bool joined = false) {
+        lastChange = change;
+        lastJoined = joined;
+        if (onChanged) onChanged();
+    }
 
     std::shared_ptr<VectorDocument> doc;
     std::deque<Entry> undoStack;
@@ -218,6 +230,7 @@ private:
     bool grouping = false;
     bool groupEdited = false;
     Change lastChange = Change::Nothing;
+    bool lastJoined = false;
     size_t memoryLimit = 256u * 1024u * 1024u;
     size_t memoryUsed = 0;
 };
