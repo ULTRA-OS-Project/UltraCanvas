@@ -576,6 +576,8 @@
   "text": "ข้อความ",
   "The 6-digit code UltraAuthenticator shows": "โค้ด 6 หลักที่ UltraAuthenticator แสดง",
   "The addresses of the people to add (@name:server), separated by commas:": "ที่อยู่ของผู้คนที่จะเพิ่ม (@name:server) คั่นด้วยเครื่องหมายจุลภาค:",
+  "The call from {0} was answered on another device": "สายจาก {0} ได้รับการรับบนอุปกรณ์อื่นแล้ว",
+  "The call from {0} was declined on another device": "สายจาก {0} ถูกปฏิเสธบนอุปกรณ์อื่นแล้ว",
   "The camera could not be opened.": "ไม่สามารถเปิดกล้องได้",
   "The camera could not be opened: {0}": "ไม่สามารถเปิดกล้องได้: {0}",
   "The camera: a short video message": "กล้อง: ข้อความวิดีโอสั้น",

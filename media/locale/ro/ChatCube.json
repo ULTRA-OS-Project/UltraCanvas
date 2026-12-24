@@ -586,6 +586,8 @@
   "text": "text",
   "The 6-digit code UltraAuthenticator shows": "Codul de 6 cifre afișat de UltraAuthenticator",
   "The addresses of the people to add (@name:server), separated by commas:": "Adresele persoanelor de adăugat (@nume:server), separate prin virgule:",
+  "The call from {0} was answered on another device": "Apelul de la {0} a fost preluat pe alt dispozitiv",
+  "The call from {0} was declined on another device": "Apelul de la {0} a fost respins pe alt dispozitiv",
   "The camera could not be opened.": "Camera nu a putut fi deschisă.",
   "The camera could not be opened: {0}": "Camera nu a putut fi deschisă: {0}",
   "The camera: a short video message": "Camera: un mesaj video scurt",

@@ -2,6 +2,7 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.2.3 - TestCallOtherDevices: one account on two ChatCubes - the other stops ringing
 // Version: 0.2.2 - TestVideoCallWithoutVideo: a video call to a ChatCube without video goes on as a voice call
 // Version: 0.2.1 - TestScreenShare: a voice call carries a shared screen, sharper than a camera, and stops
 // Version: 0.2.0 - people accept each other first (contact requests); what the suites share is
@@ -45,6 +46,7 @@
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
+#include <set>
 
 namespace {
 
@@ -935,6 +937,93 @@ void TestCallCandidatesFirst() {
     CHECK(early.load() > 0 && aActive && bActive);
     CHECK(a->calls.End(callId));
     CHECK(b->Wait([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Ended); }));
+    for (int i = 0; i < 200 && inFlight.load() > 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+}
+
+// One account on two ChatCubes, both rung: one answers, the other stops
+// ringing ("answered elsewhere", not missed); then one declines, the other
+// stops too ("declined elsewhere"). The calls connect between the caller and
+// the one that answered.
+void TestCallOtherDevices() {
+    using UltraIMDirect::CallManager;
+    struct Side {
+        CallManager calls;
+        std::mutex mutex;
+        std::condition_variable changed;
+        std::vector<UltraIMEvent> events;
+        bool Wait(const std::function<bool(const UltraIMEvent&)>& match, int ms = 15000) {
+            std::unique_lock<std::mutex> lock(mutex);
+            return changed.wait_for(lock, std::chrono::milliseconds(ms), [&]() {
+                for (const UltraIMEvent& e : events)
+                    if (match(e)) return true;
+                return false;
+            });
+        }
+    };
+    auto caller = std::make_shared<Side>();
+    auto phone = std::make_shared<Side>();
+    auto laptop = std::make_shared<Side>();
+    std::atomic<int> inFlight{0};
+    // Like the relay: to the callee, every one of its ChatCubes; to the caller,
+    // the one; and only the kinds a relay forwards (SIGNAL_KINDS in
+    // Server/ChatCubeRelay/chatcube_relay/app.py) - a new kind is dropped there.
+    static const std::set<std::string> relayKinds = {"offer", "answer", "ice", "hangup", "call-invite",
+                                                     "call-accept", "call-reject", "call-update"};
+    auto deliver = [&inFlight](const std::string& fromId, std::vector<std::weak_ptr<Side>> to) {
+        return [fromId, to, &inFlight](const std::string&, const std::string& kind, const std::string& session,
+                                       const std::string& data) {
+            if (!relayKinds.count(kind)) return false;
+            for (const auto& target : to) {
+                ++inFlight;
+                std::thread([=, &inFlight]() {
+                    if (auto side = target.lock()) side->calls.HandleSignal(fromId, kind, session, data);
+                    --inFlight;
+                }).detach();
+            }
+            return true;
+        };
+    };
+    for (auto* side : {caller.get(), phone.get(), laptop.get()}) {
+        side->calls.SetUseDevices(false);
+        side->calls.emit = [side](const UltraIMEvent& e) {
+            std::lock_guard<std::mutex> lock(side->mutex);
+            side->events.push_back(e);
+            side->changed.notify_all();
+        };
+    }
+    caller->calls.SetLocalUserId("caller");
+    phone->calls.SetLocalUserId("callee");
+    laptop->calls.SetLocalUserId("callee");
+    caller->calls.sendSignal = deliver("caller", {phone, laptop});
+    phone->calls.sendSignal = deliver("callee", {caller});
+    laptop->calls.sendSignal = deliver("callee", {caller});
+    auto rung = [](Side& side, const std::string& id) {
+        return side.Wait([&](const UltraIMEvent& e) { return e.type == UltraIMEventType::CallReceive && e.callId == id; });
+    };
+    auto ended = [](Side& side, const std::string& id, const std::string& why) {
+        return side.Wait([&](const UltraIMEvent& e) {
+            return IsCallState(e, id, UltraIMCallState::Ended) && e.errorText == why;
+        });
+    };
+
+    std::string first;
+    CHECK(caller->calls.Start("callee", false, first));
+    CHECK(rung(*phone, first) && rung(*laptop, first));
+    CHECK(phone->calls.Accept(first, false));
+    CHECK(ended(*laptop, first, "answered elsewhere"));
+    CHECK(caller->Wait([&](const UltraIMEvent& e) { return IsCallState(e, first, UltraIMCallState::Active); }));
+    CHECK(phone->Wait([&](const UltraIMEvent& e) { return IsCallState(e, first, UltraIMCallState::Active); }));
+    CHECK(!laptop->Wait([&](const UltraIMEvent& e) { return IsCallState(e, first, UltraIMCallState::Ended) && e.errorText == "missed"; }, 200));
+    CHECK(caller->calls.End(first));
+    CHECK(phone->Wait([&](const UltraIMEvent& e) { return IsCallState(e, first, UltraIMCallState::Ended); }));
+
+    std::string second;
+    CHECK(caller->calls.Start("callee", false, second));
+    CHECK(rung(*phone, second) && rung(*laptop, second));
+    CHECK(laptop->calls.End(second));       // declined
+    CHECK(ended(*phone, second, "declined elsewhere"));
+    CHECK(ended(*caller, second, "declined"));
+    std::printf("  one account on two ChatCubes: the other stops ringing when one answers or declines\n");
     for (int i = 0; i < 200 && inFlight.load() > 0; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
 }
 
@@ -2484,7 +2573,10 @@ int main() {
     TestLocalNetwork();
     TestLocalNetworkDiscovery();
     TestSignInProtection();
-    if (UltraRtc_GetCapabilities().audio) TestCallCandidatesFirst();
+    if (UltraRtc_GetCapabilities().audio) {
+        TestCallCandidatesFirst();
+        TestCallOtherDevices();
+    }
     UltraRtc_Shutdown();
 #endif
     std::printf("DirectProviderTests: %d checks, %d failures\n", g_checks, g_failures);

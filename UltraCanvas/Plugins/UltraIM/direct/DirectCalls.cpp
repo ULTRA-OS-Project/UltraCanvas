@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectCalls.cpp
 // ChatCube Direct - 1:1 voice and video calls
+// Version: 0.2.3 - the callee's other ChatCubes stop ringing ("answered elsewhere" / "declined
+//                  elsewhere") once one of them answers or declines: a hangup naming that one
 // Version: 0.2.2 - a video call the callee cannot show video in becomes a voice call; early network
 //                  candidates kept until the offer or answer is set (SetRemote); "no TURN server" said
 //                  when a call cannot connect without one
@@ -229,6 +231,7 @@ UltraIMResult CallManager::Start(const std::string& peerId, bool video, std::str
 
 UltraIMResult CallManager::Accept(const std::string& callId, bool camera) {
     std::string peerId;
+    std::string device;
     bool video = false;
     bool canVideo = false;
     {
@@ -247,6 +250,8 @@ UltraIMResult CallManager::Accept(const std::string& callId, bool camera) {
         camera = it->second.cameraOn;
         // Both can show a screen: a voice call gets a video track for one.
         it->second.shareTrack = !it->second.video && it->second.peerShows && canVideo;
+        it->second.device = UltraIM_NewClientMessageId();
+        device = it->second.device;
     }
     // The peer exists before the caller's offer can arrive.
     if (!StartMedia(callId, false)) {
@@ -257,6 +262,7 @@ UltraIMResult CallManager::Accept(const std::string& callId, bool camera) {
     JSONValue accept = JSONValue::MakeObject();
     accept.Set("camera", JSONValue(camera));
     accept.Set("video", JSONValue(video));
+    accept.Set("device", JSONValue(device));
     accept.Set("share", JSONValue(canVideo));
     Signal(peerId, "call-accept", callId, UltraCanvas::JSON::Serialize(accept));
     return UltraIMResult::Ok();
@@ -273,6 +279,7 @@ UltraIMResult CallManager::End(const std::string& callId) {
     if (declining) {
         JSONValue reject = JSONValue::MakeObject();
         reject.Set("reason", JSONValue("declined"));
+        reject.Set("device", JSONValue(UltraIM_NewClientMessageId()));
         Finish(callId, UltraIMCallState::Ended, "declined", "call-reject", UltraCanvas::JSON::Serialize(reject));
     } else {
         Finish(callId, UltraIMCallState::Ended, std::string(), "hangup");
@@ -711,6 +718,15 @@ void CallManager::HandleSignal(const std::string& from, const std::string& kind,
             it->second.shareTrack = !it->second.video && it->second.peerShows && CanVideo();
             call = it->second;
         }
+        // The callee's other ChatCubes, rung too, stop ringing: a hangup
+        // (a kind every relay forwards, and an older ChatCube obeys) naming
+        // the one that answered, which keeps the call.
+        if (!payload["device"].GetString().empty()) {
+            JSONValue taken = JSONValue::MakeObject();
+            taken.Set("by", JSONValue(payload["device"].GetString()));
+            taken.Set("answered", JSONValue(true));
+            Signal(from, "hangup", session, UltraCanvas::JSON::Serialize(taken));
+        }
         SetState(session, UltraIMCallState::Connecting);
         if (!StartMedia(session, true)) {
             Finish(session, UltraIMCallState::Failed, "The call could not be set up", "hangup");
@@ -725,7 +741,21 @@ void CallManager::HandleSignal(const std::string& from, const std::string& kind,
     } else if (kind == "call-reject") {
         if (!call.outgoing) return;
         const std::string reason = payload["reason"].GetString();
+        // Declined on one of the callee's ChatCubes: the others stop ringing.
+        if (!payload["device"].GetString().empty() && call.state == UltraIMCallState::Ringing) {
+            JSONValue taken = JSONValue::MakeObject();
+            taken.Set("by", JSONValue(payload["device"].GetString()));
+            taken.Set("answered", JSONValue(false));
+            Signal(from, "hangup", session, UltraCanvas::JSON::Serialize(taken));
+        }
         Finish(session, UltraIMCallState::Ended, reason.empty() ? "declined" : reason);
+    } else if (kind == "hangup" && !payload["by"].GetString().empty()) {
+        // Another of our ChatCubes answered or declined ("by" names it): this
+        // one stops, without a word to the caller; the one named keeps the call.
+        const std::string by = payload["by"].GetString();
+        if (call.outgoing || by == call.device) return;
+        Finish(session, UltraIMCallState::Ended,
+               payload["answered"].GetBoolean(true) ? "answered elsewhere" : "declined elsewhere");
     } else if (kind == "hangup") {
         // An incoming call the caller gave up on was missed.
         const bool missed = !call.outgoing && call.state == UltraIMCallState::Ringing;

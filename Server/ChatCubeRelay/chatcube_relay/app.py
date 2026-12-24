@@ -282,6 +282,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 await asyncio.sleep(3600)
                 tidy()
         tidy()                                  # what expired while the relay was down
+        if not (settings.turn_urls and settings.turn_secret):
+            log.warning("no TURN server (CHATCUBE_RELAY_TURN_URLS, CHATCUBE_RELAY_TURN_SECRET): "
+                        "calls between two different networks will not connect")
         task = asyncio.create_task(housekeeping())
         try:
             yield
@@ -332,7 +335,11 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
 
     @app.get("/healthz")
     async def healthz():
-        return {"status": "ok", "version": __version__}
+        # Whether calls get a STUN and a TURN server (no address, no secret):
+        # between two networks a call needs TURN, and this is where to see it.
+        return {"status": "ok", "version": __version__,
+                "calls": {"stun": bool(settings.stun_urls),
+                          "turn": bool(settings.turn_urls and settings.turn_secret)}}
 
     # ---- accounts ------------------------------------------------------------
 

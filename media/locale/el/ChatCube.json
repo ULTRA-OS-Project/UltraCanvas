@@ -581,6 +581,8 @@
   "text": "κείμενο",
   "The 6-digit code UltraAuthenticator shows": "Ο 6ψήφιος κωδικός που εμφανίζει το UltraAuthenticator",
   "The addresses of the people to add (@name:server), separated by commas:": "Οι διευθύνσεις των ατόμων προς προσθήκη (@όνομα:διακομιστής), χωρισμένες με κόμματα:",
+  "The call from {0} was answered on another device": "Η κλήση από {0} απαντήθηκε σε άλλη συσκευή",
+  "The call from {0} was declined on another device": "Η κλήση από {0} απορρίφθηκε σε άλλη συσκευή",
   "The camera could not be opened.": "Δεν ήταν δυνατό το άνοιγμα της κάμερας.",
   "The camera could not be opened: {0}": "Δεν ήταν δυνατό το άνοιγμα της κάμερας: {0}",
   "The camera: a short video message": "Η κάμερα: ένα σύντομο βιντεομήνυμα",

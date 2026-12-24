@@ -581,6 +581,8 @@
   "text": "tekst",
   "The 6-digit code UltraAuthenticator shows": "Den 6-sifrede koden UltraAuthenticator viser",
   "The addresses of the people to add (@name:server), separated by commas:": "Adressene til personene som skal legges til (@navn:server), atskilt med komma:",
+  "The call from {0} was answered on another device": "Anropet fra {0} ble besvart på en annen enhet",
+  "The call from {0} was declined on another device": "Anropet fra {0} ble avvist på en annen enhet",
   "The camera could not be opened.": "Kunne ikke åpne kameraet.",
   "The camera could not be opened: {0}": "Kunne ikke åpne kameraet: {0}",
   "The camera: a short video message": "Kameraet: en kort videomelding",

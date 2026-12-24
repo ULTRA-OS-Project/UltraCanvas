@@ -2,6 +2,8 @@
 // ChatCube Direct - 1:1 voice and video calls: the invite / accept /
 // reject / hang-up exchange over the provider's signalling, and one UltraRTC
 // peer per call with an Opus track (and a VP8 track for video)
+// Version: 0.2.2 - the callee's other ChatCubes (same account, each rung) stop ringing when one answers or
+//                  declines - a hangup naming that one - instead of ringing on and showing a missed call
 // Version: 0.2.1 - a video call answered by a ChatCube that cannot show video goes on as a voice call
 //                  ("video" in the accept) instead of failing; network candidates that come before the
 //                  offer or the answer kept until it is there; a call that cannot connect says when the
@@ -38,6 +40,12 @@ struct CallTimings {
 //                                  callee's ChatCube cannot show video (an older
 //                                  one says nothing: it can)
 //   call-reject  {"reason":"..."}  callee -> caller ("declined", "busy")
+//                accept and reject carry {"device":"..."}: which of the callee's
+//                ChatCubes (one account can have several, each rung) it was
+//   hangup       {"by":"...","answered":true}  caller -> callee: one of its
+//                ChatCubes answered (or declined); the others stop ringing, the
+//                one named goes on (a hangup: every relay forwards it, and an
+//                older ChatCube stops too)
 //   call-update  {"camera":false}  either side: its camera went off / on
 //   offer / answer / ice           the media peer, as for a chat link
 //   hangup                         either side, in any state
@@ -128,6 +136,7 @@ private:
         // answer (they can overtake it: the local network and the relay are
         // two ways), handed to the peer once the description is set
         bool             remoteSet = false;
+        std::string      device;            // the callee's: this ChatCube's mark in its accept or reject
         std::vector<std::pair<std::string, std::string>> earlyCandidates;   // candidate, mid
         std::shared_ptr<VideoSinks> sinks = std::make_shared<VideoSinks>();
     };

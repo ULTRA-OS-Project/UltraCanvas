@@ -591,6 +591,8 @@
   "text": "текст",
   "The 6-digit code UltraAuthenticator shows": "6-значный код, который показывает UltraAuthenticator",
   "The addresses of the people to add (@name:server), separated by commas:": "Адреса добавляемых людей (@имя:сервер) через запятую:",
+  "The call from {0} was answered on another device": "На звонок от {0} ответили на другом устройстве",
+  "The call from {0} was declined on another device": "Звонок от {0} отклонён на другом устройстве",
   "The camera could not be opened.": "Не удалось открыть камеру.",
   "The camera could not be opened: {0}": "Не удалось открыть камеру: {0}",
   "The camera: a short video message": "Камера: короткое видеосообщение",

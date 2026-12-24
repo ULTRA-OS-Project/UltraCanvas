@@ -576,6 +576,8 @@
   "text": "텍스트",
   "The 6-digit code UltraAuthenticator shows": "UltraAuthenticator에 표시되는 6자리 코드",
   "The addresses of the people to add (@name:server), separated by commas:": "추가할 사용자의 주소(@name:server, 쉼표로 구분):",
+  "The call from {0} was answered on another device": "{0} 님의 전화를 다른 기기에서 받았습니다",
+  "The call from {0} was declined on another device": "{0} 님의 전화를 다른 기기에서 거절했습니다",
   "The camera could not be opened.": "카메라를 열 수 없습니다.",
   "The camera could not be opened: {0}": "카메라를 열 수 없습니다: {0}",
   "The camera: a short video message": "카메라: 짧은 동영상 메시지",

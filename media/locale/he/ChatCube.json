@@ -591,6 +591,8 @@
   "text": "טקסט",
   "The 6-digit code UltraAuthenticator shows": "הקוד בן 6 הספרות ש-UltraAuthenticator מציגה",
   "The addresses of the people to add (@name:server), separated by commas:": "הכתובות של האנשים להוספה (@שם:שרת), מופרדות בפסיקים:",
+  "The call from {0} was answered on another device": "השיחה מ-{0} נענתה במכשיר אחר",
+  "The call from {0} was declined on another device": "השיחה מ-{0} נדחתה במכשיר אחר",
   "The camera could not be opened.": "לא ניתן היה לפתוח את המצלמה.",
   "The camera could not be opened: {0}": "לא ניתן היה לפתוח את המצלמה: {0}",
   "The camera: a short video message": "המצלמה: הודעת וידאו קצרה",

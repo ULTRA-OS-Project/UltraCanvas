@@ -7,3 +7,10 @@
 - **A missing microphone or speaker is said in the call bar**, not only in the
   status line; "No camera" shows in every language. A call that cannot
   connect says when the relay gave no TURN server.
+- **One account on several ChatCubes:** when one of them answers or declines a
+  call, the others stop ringing ("answered on another device") instead of
+  ringing on and then showing a missed call.
+- **ChatCube relay 1.8.1:** `/healthz` says whether calls get a STUN and a
+  TURN server (`"calls":{"stun":true,"turn":true}`), and the relay warns at
+  start when it has no TURN server - without one, calls between two
+  different networks ring, are answered and never connect.

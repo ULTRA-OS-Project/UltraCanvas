@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.59 - a call answered or declined on another of our ChatCubes said so, not missed
 // Version: 0.3.58 - a video call that goes on as a voice call (the other ChatCube, or this one, cannot show
 //                   video) shown as one; a microphone or speaker that would not open said in the call bar;
 //                   "No camera" found in the provider's English words in every language
@@ -8887,6 +8888,8 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         else if (e.errorText == "busy")      why = TrF("{0} is in another call", name);
         else if (e.errorText == "no answer") why = TrF("{0} did not answer", name);
         else if (e.errorText == "missed")    why = TrF("Missed call from {0}", name);
+        else if (e.errorText == "answered elsewhere") why = TrF("The call from {0} was answered on another device", name);
+        else if (e.errorText == "declined elsewhere") why = TrF("The call from {0} was declined on another device", name);
         else if (e.errorText == "offline")   why = TrF("{0} is offline", name);
         else if (!e.errorText.empty())       why = TrF("Call ended: {0}", e.errorText);
         else                                 why = Tr("Call ended");

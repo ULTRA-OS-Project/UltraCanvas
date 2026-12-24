@@ -581,6 +581,8 @@
   "text": "szöveg",
   "The 6-digit code UltraAuthenticator shows": "A 6 jegyű kód, amelyet az UltraAuthenticator mutat",
   "The addresses of the people to add (@name:server), separated by commas:": "A hozzáadandó személyek címei (@név:kiszolgáló), vesszővel elválasztva:",
+  "The call from {0} was answered on another device": "{0} hívását egy másik eszközön fogadták",
+  "The call from {0} was declined on another device": "{0} hívását egy másik eszközön elutasították",
   "The camera could not be opened.": "A kamerát nem sikerült megnyitni.",
   "The camera could not be opened: {0}": "A kamerát nem sikerült megnyitni: {0}",
   "The camera: a short video message": "A kamera: rövid videóüzenet",

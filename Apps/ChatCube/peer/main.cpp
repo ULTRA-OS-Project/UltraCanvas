@@ -10,7 +10,8 @@
 //   chatcube-peer --data /tmp/bob --call <ChatCube ID> --video --echo 60 --devices
 //   chatcube-peer --data /tmp/ben --name Ben --create --echo 600     (no relay: the local network)
 //
-// Version: 0.1.5 - --call-back: calls whoever writes first (calls in the other direction, from a script)
+// Version: 0.1.5 - --call-back: calls whoever writes first (calls in the other direction, from a script);
+//                  --decline-calls
 // Version: 0.1.4 - --share: a test screen shared once a call is active; the pictures received and
 //                  the other side's screen sharing printed
 // Version: 0.1.3 - whoever asks is accepted; --no-accept leaves them asking
@@ -67,6 +68,7 @@ void Usage() {
                 "  --echo <seconds>     stay online and answer every message for that long\n"
                 "  --no-accept          leave whoever asks to chat unanswered (default: accepted)\n"
                 "  --answer-calls       answer incoming voice calls\n"
+                "  --decline-calls      decline incoming calls\n"
                 "  --call <id>          call a contact (--video: a video call)\n"
                 "  --call-back          call whoever writes first (--video: a video call)\n"
                 "  --devices            calls use the microphone, speaker and camera\n"
@@ -96,6 +98,7 @@ int main(int argc, char** argv) {
     std::vector<std::pair<std::string, std::string>> sends;
     std::vector<std::pair<std::string, std::string>> fileSends;
     bool answerCalls = false;
+    bool declineCalls = false;
     bool acceptRequests = true;
     bool useDevices = false;
     std::string callTo;
@@ -132,6 +135,7 @@ int main(int argc, char** argv) {
         } else if (arg == "--echo") echoSeconds = std::atoi(next().c_str());
         else if (arg == "--no-accept") acceptRequests = false;
         else if (arg == "--answer-calls") answerCalls = true;
+        else if (arg == "--decline-calls") declineCalls = true;
         else if (arg == "--call") callTo = next();
         else if (arg == "--call-back") callBack = true;
         else if (arg == "--devices") useDevices = true;
@@ -378,6 +382,9 @@ int main(int argc, char** argv) {
             if (answerCalls) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(1500));
                 provider.AcceptCall(e.callId, e.isVideo);
+            } else if (declineCalls) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+                provider.EndCall(e.callId);
             }
         } else if (e.type == UltraIMEventType::CallStateChange) {
             static const char* const names[] = {"ringing", "connecting", "active", "ended", "failed"};

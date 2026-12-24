@@ -581,6 +581,8 @@
   "text": "teksti",
   "The 6-digit code UltraAuthenticator shows": "6-numeroinen koodi, jonka UltraAuthenticator näyttää",
   "The addresses of the people to add (@name:server), separated by commas:": "Lisättävien henkilöiden osoitteet (@nimi:palvelin) pilkuilla erotettuina:",
+  "The call from {0} was answered on another device": "Puheluun käyttäjältä {0} vastattiin toisella laitteella",
+  "The call from {0} was declined on another device": "Puhelu käyttäjältä {0} hylättiin toisella laitteella",
   "The camera could not be opened.": "Kameraa ei voitu avata.",
   "The camera could not be opened: {0}": "Kameraa ei voitu avata: {0}",
   "The camera: a short video message": "Kamera: lyhyt videoviesti",

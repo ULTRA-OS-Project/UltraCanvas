@@ -576,6 +576,8 @@
   "text": "文字",
   "The 6-digit code UltraAuthenticator shows": "UltraAuthenticator 顯示的 6 位數驗證碼",
   "The addresses of the people to add (@name:server), separated by commas:": "要新增的使用者地址（@name:server），以逗號分隔：",
+  "The call from {0} was answered on another device": "來自 {0} 的通話已在另一部裝置上接聽",
+  "The call from {0} was declined on another device": "來自 {0} 的通話已在另一部裝置上拒絕",
   "The camera could not be opened.": "無法開啟相機。",
   "The camera could not be opened: {0}": "無法開啟相機：{0}",
   "The camera: a short video message": "相機：傳送簡短影片訊息",

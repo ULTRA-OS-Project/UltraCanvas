@@ -576,6 +576,8 @@
   "text": "teks",
   "The 6-digit code UltraAuthenticator shows": "Kode 6 digit yang ditampilkan UltraAuthenticator",
   "The addresses of the people to add (@name:server), separated by commas:": "Alamat orang yang akan ditambahkan (@nama:server), dipisahkan koma:",
+  "The call from {0} was answered on another device": "Panggilan dari {0} dijawab di perangkat lain",
+  "The call from {0} was declined on another device": "Panggilan dari {0} ditolak di perangkat lain",
   "The camera could not be opened.": "Kamera tidak dapat dibuka.",
   "The camera could not be opened: {0}": "Kamera tidak dapat dibuka: {0}",
   "The camera: a short video message": "Kamera: pesan video singkat",

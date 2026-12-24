@@ -601,6 +601,8 @@
   "text": "نص",
   "The 6-digit code UltraAuthenticator shows": "الرمز المكوّن من 6 أرقام الذي يعرضه UltraAuthenticator",
   "The addresses of the people to add (@name:server), separated by commas:": "عناوين الأشخاص المراد إضافتهم (@الاسم:الخادم)، مفصولة بفواصل:",
+  "The call from {0} was answered on another device": "تم الرد على المكالمة من {0} على جهاز آخر",
+  "The call from {0} was declined on another device": "تم رفض المكالمة من {0} على جهاز آخر",
   "The camera could not be opened.": "تعذّر فتح الكاميرا.",
   "The camera could not be opened: {0}": "تعذّر فتح الكاميرا: {0}",
   "The camera: a short video message": "الكاميرا: رسالة فيديو قصيرة",

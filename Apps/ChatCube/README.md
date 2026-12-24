@@ -509,7 +509,9 @@ instead.
    *The call could not connect*) between two different networks usually
    needs a TURN server, which the relay hands out when its deployment sets
    one (`CHATCUBE_RELAY_TURN_URLS`, `Server/ChatCubeRelay/README.md`); the
-   message says so when the relay gave none.
+   message says so when the relay gave none, and the relay's `/healthz`
+   says whether it has one. Signed in on several ChatCubes, all of them
+   ring; the one that answers or declines stops the others.
    **Share screen** in the bar - once the call is answered - shows the other
    person your screen: a menu asks what, **The whole screen** (with several
    monitors, each by its number and size) or **A window or an area…**, which

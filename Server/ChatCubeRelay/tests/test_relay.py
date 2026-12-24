@@ -558,6 +558,15 @@ def test_a_websocket_without_a_session_is_refused(client):
             ws.receive_json()
 
 
+def test_healthz_says_whether_calls_get_stun_and_turn(client, tmp_path):
+    assert client.get("/healthz").json()["calls"] == {"stun": True, "turn": True}
+    bare = Settings(database=str(tmp_path / "bare.sqlite3"))
+    with TestClient(create_app(bare)) as c:
+        body = c.get("/healthz").json()
+    assert body["status"] == "ok" and body["calls"] == {"stun": False, "turn": False}
+    assert "secret" not in str(body) and "turn.example.org" not in str(body)
+
+
 def test_turn_credentials_are_short_lived_hmac(client):
     import hashlib
     import hmac

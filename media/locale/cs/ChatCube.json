@@ -586,6 +586,8 @@
   "text": "text",
   "The 6-digit code UltraAuthenticator shows": "6místný kód, který zobrazuje UltraAuthenticator",
   "The addresses of the people to add (@name:server), separated by commas:": "Adresy lidí k přidání (@jméno:server) oddělené čárkami:",
+  "The call from {0} was answered on another device": "Hovor od {0} byl přijat na jiném zařízení",
+  "The call from {0} was declined on another device": "Hovor od {0} byl odmítnut na jiném zařízení",
   "The camera could not be opened.": "Kameru se nepodařilo otevřít.",
   "The camera could not be opened: {0}": "Kameru se nepodařilo otevřít: {0}",
   "The camera: a short video message": "Kamera: krátká video zpráva",

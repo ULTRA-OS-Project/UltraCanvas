@@ -581,6 +581,8 @@
   "text": "tekst",
   "The 6-digit code UltraAuthenticator shows": "De 6-cijferige code die UltraAuthenticator toont",
   "The addresses of the people to add (@name:server), separated by commas:": "De adressen van de toe te voegen mensen (@naam:server), gescheiden door komma's:",
+  "The call from {0} was answered on another device": "Het gesprek van {0} is op een ander apparaat aangenomen",
+  "The call from {0} was declined on another device": "Het gesprek van {0} is op een ander apparaat geweigerd",
   "The camera could not be opened.": "De camera kon niet worden geopend.",
   "The camera could not be opened: {0}": "De camera kon niet worden geopend: {0}",
   "The camera: a short video message": "De camera: een kort videobericht",

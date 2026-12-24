@@ -581,6 +581,8 @@
   "text": "texto",
   "The 6-digit code UltraAuthenticator shows": "O código de 6 dígitos que o UltraAuthenticator mostra",
   "The addresses of the people to add (@name:server), separated by commas:": "Os endereços das pessoas a adicionar (@nome:servidor), separados por vírgulas:",
+  "The call from {0} was answered on another device": "A chamada de {0} foi atendida noutro dispositivo",
+  "The call from {0} was declined on another device": "A chamada de {0} foi recusada noutro dispositivo",
   "The camera could not be opened.": "Não foi possível abrir a câmara.",
   "The camera could not be opened: {0}": "Não foi possível abrir a câmara: {0}",
   "The camera: a short video message": "A câmara: uma mensagem de vídeo curta",
