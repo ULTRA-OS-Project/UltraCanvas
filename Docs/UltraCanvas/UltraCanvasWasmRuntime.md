@@ -316,8 +316,10 @@ node UltraCanvas/OS/WASM/runtime/test/runtime-test.mjs build-ucr
   app and its file package load on the runtime, and its window presents a
   frame with a clean console. The test lists what each page sent of its
   own. In UltraPaint it draws a stroke and saves: Save as proposes
-  `untitled.png` on the threaded runtime and the download is a PNG libvips
-  wrote, `untitled.ucd` on the single-threaded one;
+  `untitled.png` on the threaded runtime, the PNG settings with their
+  preview open centred on the page, and after Enter the download is a PNG
+  libvips wrote; `untitled.ucd`, without settings, on the single-threaded
+  one;
 - on the threaded runtime, the sample page served without the isolation
   headers: the loader names the headers the site must send.
 

@@ -10,10 +10,16 @@
 // by keyboard, the list under the map enlarges it 1 to 5 times, and a drawing is drawn again at the size chosen. A dialog
 // closed while a preview is being made ends cleanly.
 //
+// The step a Save dialog without a Settings button takes after it (the
+// platform's, the browser's: UltraCanvasFileLoader::AskSaveSettings) asks for
+// a bitmap type of a picture with a size and for nothing else, hands on the
+// size chosen, and turns Cancel into Cancel.
+//
 // Opens real windows, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY. ULTRACANVAS_SCREENSHOT_DIR keeps pictures of the dialog.
+// Version: 1.1.0 - the settings asked for after the platform's save dialog
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
@@ -27,10 +33,12 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasRasterDocument.h"
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasSpinner.h"
 #include "UltraCanvasWindow.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -274,6 +282,26 @@ int main() {
         const int off = low && as ? MostDifferent(*low, *as) : 999;
         std::cerr << "      lossless AVIF, quality 5: most a channel is off " << off << std::endl;
         TEST("... and the picture to within the rounding of its colour model", off <= 2);
+    }
+
+    // ===== NO TRANSPARENCY IN THE FORMAT =====
+    // The picture's see-through corner is white in such a file, and in its
+    // preview, whichever way it is written.
+    {
+        std::string dark;
+        for (const char* ext : {"jpg", "ppm", "hdr", "bmp"}) {
+            if (!UltraCanvasFileLoader::CanSaveImage(ext)) continue;
+            UCImageSave::ImageExportOptions options;
+            uint64_t bytes = 0;
+            const std::string path = PathToUtf8(scratch / (std::string("corner.") + ext));
+            if (!UltraCanvasFileLoader::GetImageExportOptions(path, options)) { dark += std::string(" ") + ext; continue; }
+            auto read = WriteAndRead(Picture(160, 160), path, options, bytes);
+            const uint32_t corner = read ? read->GetPixel(4, 4) : 0;
+            const bool white = ((corner >> 16) & 255) >= 250 && ((corner >> 8) & 255) >= 250 && (corner & 255) >= 250;
+            if (!white) dark += std::string(" ") + ext;
+        }
+        TEST("A format without transparency shows white where the picture is see-through" +
+             (dark.empty() ? "" : " - not:" + dark), dark.empty());
     }
 
     // ===== GREYED OUT =====
@@ -529,6 +557,47 @@ int main() {
         if (o.dialog) o.dialog->CloseDialog(DialogResult::Cancel);
     }
 
+    // ===== AS A DOCUMENT IS SAVED =====
+    // UltraPaint and ArtCreator write through UCRasterDocument: its file and
+    // the preview agree on what is see-through and what is on white.
+    {
+        const FileSavePixels p = Picture(160, 120);
+        std::string differs, wrong;
+        const auto compare = [&](const std::string& ext, bool keep) {
+            if (!UltraCanvasFileLoader::CanSaveImage(ext) || !UltraCanvasExportPreview::CanPreview(ext)) return;
+            const std::string name = " " + ext + (keep ? "+" : "-");
+            FileSaveSettings s = UltraCanvasFileLoader::GetSaveSettings(ext);
+            FileSaveFormat format;
+            const bool hasSetting = UltraCanvasFileLoader::FindSaveFormat(ext, format) && format.FindSetting("transparency");
+            if (hasSetting) { s.SetBool("transparency", keep); UltraCanvasFileLoader::SetSaveSettings(s); }
+            Opened o = Open(ext, Bitmap(160, 120));
+            PumpUntil(app, o.dialog, [&]() { return !o.preview || o.preview->GetState() == ExportPreviewState::Ready; });
+            auto shown = o.preview ? o.preview->GetExportedPixels() : nullptr;
+            UCRasterDocument doc(160, 120, RasterPixel(0, 0, 0, 0));
+            std::copy(p.rgba.begin(), p.rgba.end(), doc.GetActiveLayer()->Data());
+            UCImageSave::ImageExportOptions options;
+            std::string error;
+            const std::string path = PathToUtf8(scratch / ("document." + ext));
+            const bool saved = UltraCanvasFileLoader::GetImageExportOptions(path, options) &&
+                               doc.SaveToFile(path, error, &options);
+            auto file = saved ? UCImage::Load(path) : nullptr;
+            auto written = file ? file->CreatePixmap(160, 120, ImageFitMode::Fill) : nullptr;
+            const uint32_t expected = hasSetting && keep ? 0x00000000u : 0xFFFFFFFFu;
+            if (!shown || !written || std::abs(static_cast<int>(shown->GetPixel(3, 3) >> 24) -
+                                               static_cast<int>(written->GetPixel(3, 3) >> 24)) > 2 ||
+                std::abs(static_cast<int>(shown->GetPixel(3, 3) & 255) -
+                         static_cast<int>(written->GetPixel(3, 3) & 255)) > 5) differs += name;
+            if (written && (written->GetPixel(3, 3) >> 24) != (expected >> 24)) wrong += name;
+            if (o.dialog) o.dialog->CloseDialog(DialogResult::Cancel);
+            UltraCanvasFileLoader::ResetSaveSettings(ext);
+        };
+        for (const char* ext : {"png", "bmp", "qoi", "tif"}) { compare(ext, true); compare(ext, false); }
+        for (const char* ext : {"jpg", "ppm", "hdr"}) compare(ext, true);
+        TEST("The preview is see-through where the document's file is" + (differs.empty() ? "" : " - not:" + differs),
+             differs.empty());
+        TEST("... which is where Keep transparency says so" + (wrong.empty() ? "" : " - not:" + wrong), wrong.empty());
+    }
+
     // ===== EVERY TYPE THAT HAS ONE =====
     {
         std::string bad;
@@ -546,6 +615,80 @@ int main() {
         }
         TEST("Every type said to have a preview has one", bad.empty());
         if (!bad.empty()) std::cerr << "      without:" << bad << std::endl;
+    }
+
+    // ===== AFTER THE PLATFORM'S SAVE DIALOG =====
+    {
+        struct Answer { int times = 0; DialogResult result = DialogResult::NoResult; FileSaveImageSize size; };
+        const auto ask = [](const FileDialogOptions& opts, const std::string& path, std::shared_ptr<Answer>& answer) {
+            answer = std::make_shared<Answer>();
+            Opened o;
+            const size_t before = UltraCanvasDialogManager::GetActiveDialogs().size();
+            UltraCanvasFileLoader::AskSaveSettings(opts, path,
+                [answer](DialogResult r, const FileSaveImageSize& size) {
+                    ++answer->times;
+                    answer->result = r;
+                    answer->size = size;
+                });
+            const auto now = UltraCanvasDialogManager::GetActiveDialogs();
+            if (now.size() > before) o.dialog = now.back();
+            if (o.dialog) for (int i = 0; i < 3; ++i) o.dialog->UpdateAndRender();
+            o.preview = o.Find<UltraCanvasExportPreview>("SaveSettingsPreviewPicture");
+            return o;
+        };
+        FileDialogOptions picture;
+        picture.SetImageSize(400, 300)
+               .SetPicturePixels([](int, int, FileSavePixels& out) { out = Picture(400, 300); return true; });
+        std::shared_ptr<Answer> answer;
+
+        Opened o = ask(picture, "/somewhere/photo.JPEG", answer);
+        TEST("A picture's settings are asked for once it has a name", o.dialog && answer->times == 0);
+        TEST("... with the preview", o.preview != nullptr);
+        if (auto* width = o.Find<UltraCanvasSpinner>("SaveSizeWidth")) width->SetValue(200);
+        if (auto* quality = o.Find<UltraCanvasSlider>("SaveSetting_quality")) quality->SetValue(33);
+        if (o.dialog) o.dialog->ActivateButton(DialogButton::OK);
+        TEST("OK hands on the size chosen", answer->times == 1 && answer->result == DialogResult::OK &&
+                                            answer->size.width == 200 && answer->size.height == 150);
+        UCImageSave::ImageExportOptions options;
+        TEST("... and the file is written with the settings", UltraCanvasFileLoader::GetImageExportOptions(
+                 "/somewhere/photo.JPEG", answer->size, options) && options.jpeg.quality == 33 &&
+                 options.targetWidth == 200 && options.targetHeight == 150);
+
+        o = ask(picture, "photo.jpg", answer);
+        if (o.dialog) o.dialog->ActivateButton(DialogButton::OK);
+        TEST("The picture's own size is no size chosen",
+             answer->times == 1 && answer->result == DialogResult::OK && answer->size.IsOriginal());
+
+        o = ask(picture, "photo.jpg", answer);
+        if (auto* width = o.Find<UltraCanvasSpinner>("SaveSizeWidth")) width->SetValue(200);
+        if (auto* quality = o.Find<UltraCanvasSlider>("SaveSetting_quality")) quality->SetValue(77);
+        if (o.dialog) o.dialog->ActivateButton(DialogButton::Cancel);
+        TEST("Cancel cancels the save", answer->times == 1 && answer->result == DialogResult::Cancel &&
+                                        answer->size.IsOriginal());
+        TEST("... and keeps the settings", UltraCanvasFileLoader::GetSaveSettings("jpg").GetInt("quality") == 33);
+        o = ask(picture, "photo.jpg", answer);
+        if (o.dialog) o.dialog->CloseDialog(DialogResult::Close);
+        TEST("So does closing the window", answer->times == 1 && answer->result == DialogResult::Cancel);
+
+        o = ask(picture, "photo.bmp", answer);
+        TEST("A type with nothing but its size is asked for that",
+             o.dialog && o.Find<UltraCanvasSpinner>("SaveSizeWidth"));
+        if (o.dialog) o.dialog->CloseDialog(DialogResult::Cancel);
+
+        const auto unasked = [&](const FileDialogOptions& opts, const std::string& path) {
+            Opened shown = ask(opts, path, answer);
+            const bool ok = !shown.dialog && answer->times == 1 && answer->result == DialogResult::OK &&
+                            answer->size.IsOriginal();
+            if (shown.dialog) shown.dialog->CloseDialog(DialogResult::Cancel);
+            return ok;
+        };
+        TEST("A drawing type is not asked for", unasked(picture, "page.svg"));
+        TEST("... nor a layered picture", unasked(picture, "work.ucd"));
+        TEST("... nor a type that is no picture", unasked(picture, "notes.txt") && unasked(picture, "noextension"));
+        TEST("... nor a picture whose size is not given", unasked(FileDialogOptions(), "photo.jpg"));
+        TEST("... nor when the program's writer reads no settings",
+             unasked(FileDialogOptions(picture).SetSaveSettingsButton(false), "photo.jpg"));
+        UltraCanvasFileLoader::ResetSaveSettings("jpg");
     }
 
     // ===== CLOSED WHILE IT WORKS =====

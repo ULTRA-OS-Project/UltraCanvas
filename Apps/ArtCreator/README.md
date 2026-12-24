@@ -440,8 +440,8 @@ text - no effects), DXF, EMF, WMF; exports PDF, AI, EPS and CDR too
 clips a crop to the rectangle around it), and the
 page as a bitmap at any size - PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI
 or a Windows icon, each one this build can write (AVIF and HEIC need
-libheif's encoders): the Settings for those types - asked for in a window
-of their own once the system's save window has the name - open on
+libheif's encoders): the Settings for those types, which FileLoader asks
+for once the system's save window has the name, open on
 the page at 96 DPI and take any other size, and the page is drawn at that
 size - as sharp at 8000 pixels as at 800 - with the format's save settings
 (JPEG quality, PNG compression ...). An export is a copy: the drawing
