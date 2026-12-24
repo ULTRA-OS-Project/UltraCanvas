@@ -87,8 +87,16 @@ start() { adb shell am start -W -n "$package/$activity"; }
 
 say "$(adb shell getprop ro.build.version.release | tr -d '\r')" \
     "(API $(adb shell getprop ro.build.version.sdk | tr -d '\r'), $(adb shell getprop ro.product.cpu.abi | tr -d '\r'))"
-adb shell mkdir -p "$folder"
 pictures=(landscape.jpg artist.jpg dice.jpg "UOS phone.jpg" 3d-boxes.png)
+# Android mounts the shared storage a moment after it says it has booted, and
+# refuses every new file there until then ("Operation not permitted").
+for ((waited = 0; ; waited++)); do
+    if refused="$({ adb shell mkdir -p "$folder" &&
+                    adb push "$root/media/images/${pictures[0]}" "$folder/${pictures[0]}"; } 2>&1)"; then break; fi
+    [ "$waited" -lt 60 ] || fail "the storage took no picture within ${waited}s: $refused"
+    sleep 1
+done
+say "the storage was ready after ${waited}s"
 for picture in "${pictures[@]}"; do
     # Without blanks: adb hands the name to the device's shell.
     adb push "$root/media/images/$picture" "$folder/${picture// /-}" >/dev/null
