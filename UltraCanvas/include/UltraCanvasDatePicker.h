@@ -1,6 +1,7 @@
 // include/UltraCanvasDatePicker.h
 // Version: 1.6.0 - 2026-12-24 - the picker's own hint ("Select a date") is translated and follows a language
-//                  switched at run time; one set with SetPlaceholder stays
+//                  switched at run time; one set with SetPlaceholder stays. The range picker's "Check-in" and
+//                  "Check-out" too, until SetFieldLabels
 // Version: 1.3.0 - 2026-12-14 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too
 // Version: 1.2.0 - CalendarStyle::FromTheme, DatePickerStyle::FromTheme, ApplyTheme on the calendar view and the
 //                  two pickers: they follow the theme; a SetStyle by hand stops the following
@@ -654,7 +655,7 @@ namespace UltraCanvas {
         UltraCanvasDateRangePicker(const std::string& identifier, float x, float y, float w, float h);
         UltraCanvasDateRangePicker(const std::string& identifier, float w, float h)
             : UltraCanvasDateRangePicker(identifier, -1, -1, w, h) {}
-        ~UltraCanvasDateRangePicker() override = default;
+        ~UltraCanvasDateRangePicker() override;
 
         // ===== MODE =====
         void SetMode(DateRangePickerMode m);
@@ -670,6 +671,9 @@ namespace UltraCanvas {
 
         // ===== CONFIG =====
         void SetDateFormat(const std::string& fmt);
+        // The hints of the empty field(s). Until they are set they are
+        // "Check-in" and "Check-out" in the current language, again when
+        // that changes.
         void SetFieldLabels(const std::string& startLbl, const std::string& endLbl);
         void SetMinNights(int n);             // end >= start + n (default 1)
         void SetMaxNights(int n);             // <= 0 means unlimited
@@ -699,6 +703,8 @@ namespace UltraCanvas {
 
     private:
         void Rebuild();
+        void ResolveFieldLabels();       // the picker's own labels, in the current language
+        void ShowFieldLabels();          // startLabel / endLabel -> the fields' hints
         void LayoutFields();
         void ApplyConstraintsToCalendars();
         bool BaseSelectable(const UCDate& d) const;     // min/max + blocked + user predicate
@@ -719,8 +725,10 @@ namespace UltraCanvas {
         CalendarOrientation calOrientation = CalendarOrientation::Vertical;
         CalendarNavMode calNavMode = CalendarNavMode::Paged;
         std::string dateFormat = "yyyy-MM-dd";
-        std::string startLabel = "Check-in";
-        std::string endLabel = "Check-out";
+        std::string startLabel;          // "Check-in", translated, until SetFieldLabels
+        std::string endLabel;            // "Check-out", the same
+        bool customFieldLabels = false;
+        int languageHandler = 0;         // UltraLocalisation change handler, removed in the destructor
         std::set<long> blockedOrdinals;
         std::function<bool(const UCDate&)> userPredicate;
         DatePickerStyle style;

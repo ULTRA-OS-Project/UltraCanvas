@@ -2,14 +2,16 @@
 // The calendar view's weekday and month names follow the language: from
 // the standard set's context entries at construction, again when the
 // language changes while the view exists, and not at all once the
-// application set names of its own. The date picker's hint does the same.
-// No display: the view and the field are built, not shown.
-// Version: 1.1.0 - the date picker's hint
+// application set names of its own. The hints of the date picker, the range
+// picker and the time picker do the same.
+// No display: the view and the fields are built, not shown.
+// Version: 1.1.0 - the hints of the date, range and time pickers
 // Version: 1.0.0
 // Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #include "UltraCanvasDatePicker.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTimePicker.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasPathUtf8.h"
 
@@ -36,7 +38,8 @@ int main() {
     fs::create_directories(shipped / "de", ec);
     {
         std::ofstream out(shipped / "de" / "Standard.json", std::ios::binary);
-        out << "{ \"@language\": \"de\", \"weekday|Mo\": \"Mo\", \"weekday|Su\": \"So\", \"month|May\": \"Mai\", \"month-short|Mar\": \"März\", \"Select a date\": \"Datum wählen\" }";
+        out << "{ \"@language\": \"de\", \"weekday|Mo\": \"Mo\", \"weekday|Su\": \"So\", \"month|May\": \"Mai\", \"month-short|Mar\": \"März\", \"Select a date\": \"Datum wählen\", "
+               "\"Select time\": \"Uhrzeit wählen\", \"stay|Check-in\": \"Anreise\", \"stay|Check-out\": \"Abreise\" }";
     }
     UltraLocalisation::Reset();
     UltraLocalisation::SetFolders(PathToUtf8(shipped), "");
@@ -59,7 +62,7 @@ int main() {
     Check(view->GetWeekdayNames()[0] == "Su", "... while a view without its own follows");
 
     // The picker's hint: in English now, "Datum wählen" in German.
-    const auto shown = [](const UltraCanvasDatePicker& picker) {   // what the field in it was given
+    const auto shown = [](const UltraCanvasContainer& picker) {   // what the field in it was given
         for (const auto& child : picker.GetChildren())
             if (auto field = std::dynamic_pointer_cast<UltraCanvasTextInput>(child)) return field->GetPlaceholder();
         return std::string();
@@ -76,6 +79,43 @@ int main() {
     auto german = std::make_shared<UltraCanvasDatePicker>("date3", 0, 0, 160, 28);
     Check(shown(*german) == "Datum wählen", "a picker built in German starts German");
     UltraLocalisation::SetLanguage("en");
+
+    // The time picker's hint.
+    auto time = std::make_shared<UltraCanvasTimePicker>("time", 0, 0, 160, 28);
+    auto hintedTime = std::make_shared<UltraCanvasTimePicker>("time2", 0, 0, 160, 28);
+    hintedTime->SetPlaceholder("Opens at");
+    Check(shown(*time) == "Select time", "the time picker's hint in English");
+    Check(shown(*hintedTime) == "Opens at", "a hint set later reaches the time picker's field");
+    UltraLocalisation::SetLanguage("de");
+    Check(time->GetPlaceholder() == "Uhrzeit wählen" && shown(*time) == "Uhrzeit wählen",
+          "the time picker's hint follows a language switch, in the field too");
+    Check(hintedTime->GetPlaceholder() == "Opens at" && shown(*hintedTime) == "Opens at",
+          "a time picker's hint set by the application stays");
+    UltraLocalisation::SetLanguage("en");
+
+    // The range picker's two labels, as two fields and as one.
+    const auto labels = [&](const UltraCanvasDateRangePicker& range) {   // the hints of its fields, joined
+        std::string all;
+        for (const auto& child : range.GetChildren())
+            if (auto field = std::dynamic_pointer_cast<UltraCanvasDatePicker>(child))
+                all += (all.empty() ? "" : "/") + shown(*field);
+        return all;
+    };
+    auto two = CreateDateRangePicker("two", 0, 0, 320, 28, DateRangePickerMode::TwoFields);
+    auto one = CreateDateRangePicker("one", 0, 0, 320, 28, DateRangePickerMode::SingleField);
+    auto trip = CreateDateRangePicker("trip", 0, 0, 320, 28, DateRangePickerMode::TwoFields);
+    trip->SetFieldLabels("From", "To");
+    Check(labels(*two) == "Check-in/Check-out" && labels(*one) == "Check-in - Check-out", "the range labels in English");
+    UltraLocalisation::SetLanguage("de");
+    Check(labels(*two) == "Anreise/Abreise" && labels(*one) == "Anreise - Abreise", "the range labels follow a language switch");
+    Check(labels(*trip) == "From/To", "labels set by the application stay");
+    two->SetMode(DateRangePickerMode::SingleField);
+    trip->SetMode(DateRangePickerMode::SingleField);
+    Check(labels(*two) == "Anreise - Abreise" && labels(*trip) == "From - To", "... and through a change of the mode");
+    UltraLocalisation::SetLanguage("en");
+    Check(labels(*two) == "Check-in - Check-out", "the rebuilt field follows as well");
+    for (auto* timePicker : {&time, &hintedTime}) timePicker->reset();
+    for (auto* rangePicker : {&two, &one, &trip}) rangePicker->reset();
 
     view.reset();
     own.reset();

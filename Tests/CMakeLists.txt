@@ -2922,8 +2922,8 @@ endif()
 # ===== DATE PICKER LANGUAGE TEST =====
 # The calendar view's weekday and month names follow the language: from
 # the standard set at construction, again on a switch, never once the
-# application set its own; the date picker's hint too. Nothing is shown; no
-# display.
+# application set its own; the hints of the date, range and time pickers
+# too. Nothing is shown; no display.
 if(TARGET UltraCanvas)
     message(STATUS "  Building DatePickerLanguageTest...")
     add_executable(DatePickerLanguageTest ${CMAKE_CURRENT_SOURCE_DIR}/DatePickerLanguageTest.cpp)

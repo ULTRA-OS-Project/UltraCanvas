@@ -1,5 +1,10 @@
-- **The date picker's hint is translated.** An empty `UltraCanvasDatePicker`
-  said "Select a date" in English in every language, unless the application
-  set a hint of its own. It is in the person's language now and follows a
-  language switched while the field is there; a hint set with
-  `SetPlaceholder` stays as it is.
+- **The hints of the date, range and time pickers are translated.** An empty
+  `UltraCanvasDatePicker` said "Select a date", an empty
+  `UltraCanvasTimePicker` "Select time" and an `UltraCanvasDateRangePicker`
+  "Check-in" and "Check-out" in English in every language, unless the
+  application set hints of its own. They are in the person's language now
+  and follow a language switched while the field is there; what
+  `SetPlaceholder` or `SetFieldLabels` set stays as it is.
+- **A time picker shows the hint an application sets.**
+  `UltraCanvasTimePicker::SetPlaceholder` never reached the field, which kept
+  "Select time" whatever was set.

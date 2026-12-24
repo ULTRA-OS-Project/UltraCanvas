@@ -8,6 +8,7 @@ common date-selection philosophies, explains the trade-offs, and then documents
 the API that was chosen.
 
 **File Location**: `include/UltraCanvasDatePicker.h`
+**Version**: 1.6.0 - the empty fields' own hints are translated and follow the language
 **Version**: 1.5.0 - `FromTheme` on both styles, `ApplyTheme`: the pickers and the calendar follow the theme
 **Author**: UltraCanvas Framework
 
@@ -195,6 +196,10 @@ stay->SetMinNights(1);                  // check-out strictly after check-in
 stay->SetBlockedDates(alreadyBooked);   // unavailable nights
 stay->onRangeChanged = [](const UCDate& in, const UCDate& out) { /* ... */ };
 ```
+
+The empty fields say "Check-in" and "Check-out" in the current language and
+follow a language switch; `SetFieldLabels("From", "To")` gives them texts of
+your own, which stay as they are.
 
 `SetMinNights` / `SetMaxNights` bound the stay length; `onStartChanged`,
 `onEndChanged` and `onRangeChanged` report progress. The two modes are
