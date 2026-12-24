@@ -98,6 +98,10 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.43.0 - Save as for every kind of file, as itself or as a similar type
+//                   (UltraCanvasFileLoader::ConvertFile): a document, a page, text, a deck, a PDF, a
+//                   sheet, an e-book, a 3D model, a .ucd, a font; on the toolbar for every file beside
+//                   Print, in the right-click and the phone menu, and Ctrl+S
 // Version: 1.42.0 - the phone layout (SetPhoneLayout): a header with Back (SetBackAction), the
 //                   file's caption (SetCaptionProvider) and a menu, a touch-sized bar below, and a
 //                   finger's tap on the picture that hides both and brings them back
@@ -304,30 +308,36 @@ struct MediaAdjustments {
 // show. The viewer offers only these, so a video, a PDF or a 3D model is not
 // given colour sliders it cannot apply. Details (in the info bar) is always
 // available.
-//   bitmap image          zoom, transform, colour, save
+//   bitmap image          zoom, transform, colour, save (with its edits, in
+//                         any bitmap type)
 //   SVG / vector drawing  zoom, transform, save - on the image surface; the
 //                         vector view zooms and saves. Save writes the
 //                         drawing in any vector or bitmap type, or, turned
 //                         or mirrored here, the picture
-//   *.ucd preview         zoom (it is a picture of a document, not an image)
-//   PDF, e-book           zoom
+//   *.ucd preview         zoom (it is a picture of a document, not an
+//                         image), save
+//   PDF, e-book           zoom, save
 //   audio                 save (in any audio type this build encodes)
 //   video                 save (in any type FileLoader's ConvertVideoFile
 //                         writes - none unless a converter is registered,
 //                         VideoFX's: VideoFX_RegisterWithFileLoader); repair,
 //                         for a damaged MP4 / MOV that can be put right
 //                         (UltraCanvasFileLoader::CanRepairVideoFile)
-//   everything else       nothing: text, spreadsheet, font and 3D model
-//                         views bring their own controls
-// Print is the one tool that stays on the toolbar for every file, greyed
-// where it does not apply: a bitmap or a drawing, a PDF, a word-processing
-// document and a deck shown as its slides print (not while one waits for
-// Unlock) - not a video, a sound, a 3D model, or anything else yet.
+//   everything else       save: text, spreadsheet, font and 3D model views
+//                         bring their own controls
+// Save as and Print stay on the toolbar for every file, greyed where they do
+// not apply. Save as is there for every file that opened (not while it waits
+// for Unlock): where nothing above says otherwise, as itself - a copy - or as
+// a similar type (UltraCanvasFileLoader::AddConversionSaveTypes): a document,
+// page, text or e-book as .odt, .docx, .pdf, .html, .md or .txt, a deck, a
+// spreadsheet, a 3D model or a layered image as another of its kind. Print is
+// for a bitmap or a drawing, a PDF, a word-processing document and a deck
+// shown as its slides - not a video, a sound, a 3D model, or anything else yet.
 struct MediaViewerTools {
     bool zoom      = false;   // zoom out / zoom level / zoom in / fit
     bool transform = false;   // rotate left / right, mirror horizontally / vertically
     bool colour    = false;   // adjustments panel and Curves (with its histogram)
-    bool save      = false;   // Save as... (a picture with its edits, a drawing, a recording, a video)
+    bool save      = false;   // Save as... (what is on show, as its own or a similar type)
     bool unlock    = false;   // Unlock... (a password-protected file not unlocked yet)
     bool repair    = false;   // Repair... (a damaged video whose damage leaves something to repair)
     bool print     = false;   // Print... (a picture as shown, a drawing, a PDF, a word-processing document, a deck)
@@ -929,6 +939,14 @@ public:
     // where GetAvailableTools().print is false; a failure says why in a
     // message and on the info bar, a cancelled dialog says nothing.
     void Print();
+    // Save as... (the toolbar's button, the menus, Ctrl+S): the Save dialog
+    // for what is on show - a picture with its edits in any bitmap type, a
+    // drawing in any vector or bitmap type, a recording or a video in the
+    // types this build encodes, anything else as itself or as a similar type
+    // (UltraCanvasFileLoader::AddConversionSaveTypes / ConvertFile). Does
+    // nothing where GetAvailableTools().save is false; a failure says why in
+    // a message and on the info bar.
+    void ShowSaveDialog();
     // Asks for the password in a dialog over the viewer's window - again
     // when it is not right - and shows the file whole once it is.
     void Unlock();
@@ -1132,15 +1150,16 @@ private:
     // Histogram of the shown image for the Curves dialog backdrop, one bin per
     // 8-bit level per channel. Empty when there is no image (or no libvips).
     void FillCurveHistograms(UltraCanvasCurvesDialog& dialog) const;
-    // Save as..., for what is on show: a picture (the edits baked in, any
-    // bitmap type), a drawing (every vector and bitmap type this build
-    // writes - SaveVectorDocument) or a recording (every audio type it
-    // encodes - ConvertAudioFile).
-    void ShowSaveDialog();
     // The PDF of the word-processing document on show - the pages the
     // document view shows, kept for Print; empty for anything else.
     std::vector<uint8_t> shownDocumentPdf;
     void ShowImageSaveDialog();
+    // Anything without a dialog of its own here: the file's own type and the
+    // similar ones FileLoader converts it to (AddConversionSaveTypes).
+    void ShowConvertedSaveDialog();
+    // ... written: the file copied or converted, a sheet as it is on show;
+    // asks before a password-protected file is saved without its password.
+    void SaveConverted(const std::string& source, const std::string& target);
     void ShowDrawingSaveDialog(std::shared_ptr<VectorStorage::VectorDocument> drawing);
     void ShowAudioSaveDialog();
     void ShowVideoSaveDialog();
@@ -1289,6 +1308,8 @@ private:
     std::shared_ptr<UltraCanvasContainer>    bottomBar;
     std::shared_ptr<UltraCanvasLabel>        infoLabel;
     std::shared_ptr<UltraCanvasLabel>        zoomLabel;     // the zoom, right of the info text: never cut off
+    bool fileOpened = false;    // the text, sheet, model, book, font ... view read the file on show (Save as)
+    bool sheetEdited = false;   // the sheet on show was changed since it was opened
     bool audioOpened = false;   // the player opened the recording on show (Save as)
     bool videoOpened = false;   // ... and the video on show
     std::shared_ptr<VideoSaveJob> videoSaveJob;   // a video being saved (StartVideoSave)

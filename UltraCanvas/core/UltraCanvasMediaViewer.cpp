@@ -1,6 +1,9 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.43.0 - Save as for every kind of file, as a similar type: documents, pages, text, decks,
+//                   sheets, e-books, 3D models and .ucd through FileLoader's ConvertFile; always on
+//                   the toolbar beside Print (greyed with nothing to save), in both menus, and Ctrl+S
 // Version: 1.42.0 - the phone layout (SetPhoneLayout): header, touch-sized bar, a menu of one list
 // Version: 1.41.0 - a finger's swipe turns to the next or previous file: the picture follows it
 //                   with its neighbour, decoded on a thread, beside it (ScrollByTouch,
@@ -2073,8 +2076,11 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     IconOnly(toolbar->AddButton("mv_open", "", ViewerIconPath("folder-open.svg"),
                                 [this] { ShowOpenDialog(); }),
              "Open a file or folder");
-    // Always on the row, greyed where the file on show does not print
-    // (ApplyToolAvailability).
+    // Save as and Print are always on the row, greyed where the file on show
+    // has nothing to save or does not print (ApplyToolAvailability).
+    IconOnly(toolbar->AddButton("mv_save", "", ViewerIconPath("save.svg"),
+                                [this] { ShowSaveDialog(); }),
+             Tr("Save as") + "\xE2\x80\xA6 (Ctrl+S)");
     IconOnly(toolbar->AddButton("mv_print", "", ViewerIconPath("print.svg"),
                                 [this] { Print(); }),
              Tr("Print") + " (Ctrl+P)");
@@ -2166,9 +2172,6 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     IconOnly(toolbar->AddButton("mv_curves", "", ViewerIconPath("curves.svg"),
                                  [this] { ShowCurvesDialog(); }),
              "Curves");
-    IconOnly(toolbar->AddButton("mv_save", "", ViewerIconPath("save.svg"),
-                                 [this] { ShowSaveDialog(); }),
-             "Save as\xE2\x80\xA6");
     IconOnly(toolbar->AddButton("mv_unlock", "", ViewerIconPath("unlock.svg"),
                                  [this] { Unlock(); }),
              "Unlock: show this password-protected file (Enter)");
@@ -2277,6 +2280,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     // ----- SPREADSHEET VIEW (shown for ODS / CSV / TSV) -----
     {
         auto sv = std::make_shared<UltraCanvasSpreadsheet>("MV_Sheet", 0, 0, 0, 0);
+        sv->onUndoStackChange = [this] { sheetEdited = true; };   // Save as writes the sheet, not the file
         sv->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         sv->SetVisible(false);
@@ -3648,6 +3652,7 @@ void UltraCanvasMediaViewer::ReleaseViewBackends() {
     DropPluginView();
     if (surface) surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
     ucdDetails.clear();
+    fileOpened = false;
     locked = MediaLock::NotLocked;
     unlocked = false;   // what a password opened is closed with the rest
     // A stopped clip is still an OPEN clip: the decoder keeps the file until
@@ -3749,6 +3754,12 @@ void UltraCanvasMediaViewer::ShowOpenDialog() {
             });
 }
 
+// A kept password as text, for the call that takes it.
+static std::string BufferText(const UltraCryptSecureBuffer& buffer) {
+    return buffer.IsEmpty() ? std::string()
+                            : std::string(reinterpret_cast<const char*>(buffer.Data()), buffer.GetSize());
+}
+
 // ----- Save as -----
 // What Save writes follows what is on show. A drawing stays a drawing: every
 // vector type this build writes, and every bitmap type drawn sharp at the
@@ -3756,12 +3767,17 @@ void UltraCanvasMediaViewer::ShowOpenDialog() {
 // a PNG only, and not at all where the vector view showed it (a build whose
 // image pipeline has no SVG loader, Windows among them). A recording is
 // offered every audio type this build encodes. A picture - or a drawing
-// turned or mirrored here - is written with the edits baked in.
+// turned or mirrored here - is written with the edits baked in. Everything
+// else - a document, a page, text, a deck, a PDF, a sheet, an e-book, a 3D
+// model, a .ucd, a font - is offered its own type and the ones like it that
+// FileLoader converts it to (ConvertFile).
 
 void UltraCanvasMediaViewer::ShowSaveDialog() {
     if (!tools.save) return;
     if (activeKind == MediaKind::Audio) { ShowAudioSaveDialog(); return; }
     if (activeKind == MediaKind::Video) { ShowVideoSaveDialog(); return; }
+    const bool ownView = (activeKind != MediaKind::Image && activeKind != MediaKind::Vector) || pluginView;
+    if (ownView || ClassifyFile(GetCurrentPath()) == MediaKind::UCDoc) { ShowConvertedSaveDialog(); return; }
     if (auto drawing = DrawingToSave()) { ShowDrawingSaveDialog(drawing); return; }
     ShowImageSaveDialog();
 }
@@ -3849,6 +3865,58 @@ void UltraCanvasMediaViewer::ShowDrawingSaveDialog(std::shared_ptr<VectorStorage
                     infoLabel->SetText("Saved: " + BaseName(chosen) + " at " + std::to_string(size.width) +
                                        " x " + std::to_string(size.height) + " px");
             });
+}
+
+void UltraCanvasMediaViewer::ShowConvertedSaveDialog() {
+    const std::string source = GetCurrentPath();
+    FileDialogOptions opts;
+    opts.SetTitle(Tr("Save as"))
+        .SetDefaultFileName(BaseName(source))
+        .SetDefaultExtension(LowerExt(source))
+        .SetParentWindow(GetWindow());
+    // Settings only where the writer reads them: a layered image flattened
+    // into a bitmap type.
+    opts.saveSettingsButton = ClassifyFile(source) == MediaKind::UCDoc;
+    UltraCanvasFileLoader::AddConversionSaveTypes(opts, source);
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, source](DialogResult r, const std::string& chosen) {
+        // (Browsed on meanwhile: the file asked about is the one saved.)
+        if (r == DialogResult::OK && !chosen.empty()) SaveConverted(source, chosen);
+    });
+}
+
+void UltraCanvasMediaViewer::SaveConverted(const std::string& source, const std::string& target) {
+    // A sheet changed here is saved as it is now, not as its file is; and one
+    // written as a single sheet (.csv, .pdf) is the sheet on show.
+    if (activeKind == MediaKind::Sheet && sheetView && fileOpened && GetCurrentPath() == source &&
+        (sheetEdited || LowerExt(target) != LowerExt(source))) {
+        std::string err;
+        const bool ok = UltraCanvasFileLoader::SaveSpreadsheet(
+                *static_cast<UltraCanvasSpreadsheet*>(sheetView.get()), target, err);
+        ReportSave(infoLabel.get(), GetWindow(), target, ok, err, Tr("Save"));
+        return;
+    }
+    auto save = [this, source, target](const std::string& password) {
+        if (infoLabel) infoLabel->SetText(Tr("Saving\xE2\x80\xA6") + " " + BaseName(target));
+        std::string err;
+        const bool ok = UltraCanvasFileLoader::ConvertFile(source, target, err, password);
+        ReportSave(infoLabel.get(), GetWindow(), target, ok, err, Tr("Save"));
+    };
+    // The same type is the file copied, protection and all.
+    if (!unlocked || GetCurrentPath() != source || LowerExt(target) == LowerExt(source)) {
+        save(std::string());
+        return;
+    }
+    const auto kept = passwordForFile.find(source);
+    const std::string password = kept != passwordForFile.end() ? BufferText(*kept->second) : std::string();
+    if (UltraCanvasFileLoader::CanSaveWithPassword(target)) {
+        save(password);
+        return;
+    }
+    // What a password protects would lie open in the copy: asked first.
+    UltraCanvasDialogManager::ShowConfirmation(
+            TrF("\"{0}\" is password-protected, and a .{1} file is saved without a password: anyone can "
+                "open it. Save it anyway?", BaseName(source), LowerExt(target)),
+            Tr("Save as"), [save, password](bool anyway) { if (anyway) save(password); }, GetWindow());
 }
 
 void UltraCanvasMediaViewer::ShowAudioSaveDialog() {
@@ -4452,6 +4520,10 @@ void UltraCanvasMediaViewer::AddPhoneMenuItems(UltraCanvasMenu& menu) {
                                           // the bars back.
                                           SetPhoneBarsHidden(slideshowPlaying);
                                       }));
+    if (tools.save) {
+        menu.AddItem(MenuItemData::Separator());
+        menu.AddItem(MenuItemData::Action(Tr("Save as") + "\xE2\x80\xA6", [this] { ShowSaveDialog(); }));
+    }
     if (tools.zoom) {
         menu.AddItem(MenuItemData::Separator());
         menu.AddItem(MenuItemData::Action(Tr("Zoom In"), [this] { ZoomIn(); }));
@@ -4591,6 +4663,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
 #ifdef ULTRACANVAS_ENABLE_AUDIO
     if (audioPlayer) static_cast<UltraCanvasAudioPlayerElement*>(audioPlayer.get())->Stop();
 #endif
+    fileOpened = false;   // until its view has read it
 
     if (playlist.empty()) {
         ShowView(MediaKind::Image);
@@ -4700,7 +4773,9 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         ShowView(MediaKind::Sheet);
         surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
         auto* sv = static_cast<UltraCanvasSpreadsheet*>(sheetView.get());
-        if (!sv->LoadFromFile(path) && infoLabel)
+        fileOpened = sv->LoadFromFile(path);
+        sheetEdited = false;
+        if (!fileOpened && infoLabel)
             infoLabel->SetText("Failed to open spreadsheet: " + BaseName(path) +
                                " (" + sv->GetLastError() + ")");
         handled = true;
@@ -4710,7 +4785,8 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         ShowView(MediaKind::Model);
         surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
         auto* mv = static_cast<UltraCanvasSTLElement*>(modelView.get());
-        if (!mv->LoadFromFile(path) && infoLabel)
+        fileOpened = mv->LoadFromFile(path);
+        if (!fileOpened && infoLabel)
             infoLabel->SetText("Failed to open 3D model: " + BaseName(path));
         handled = true;
     }
@@ -4727,6 +4803,8 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         wv->SetVisible(true);
         webShown = true;
         wv->Navigate(FileUrlFromPath(path));
+        std::error_code ec;
+        fileOpened = fs::is_regular_file(PathFromUtf8(path), ec);
         handled = true;
     }
     if (!handled && kind == MediaKind::Text && textView) {
@@ -4807,6 +4885,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
             }
             ta->SetDisplayOnly(true);   // viewer, not editor (also implies read-only)
             ta->SetText(content);
+            fileOpened = true;
         }
         handled = true;
     }
@@ -4815,7 +4894,8 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         ShowView(MediaKind::Book);
         surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
         auto* bv = static_cast<UltraCanvasEBookViewer*>(bookView.get());
-        if (!bv->LoadDocument(path) && infoLabel)
+        fileOpened = bv->LoadDocument(path);
+        if (!fileOpened && infoLabel)
             infoLabel->SetText("Failed to open e-book: " + BaseName(path) +
                                " (" + bv->GetLastError() + ")");
         handled = true;
@@ -4826,7 +4906,8 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         ShowView(MediaKind::Font);
         surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
         auto* fv = static_cast<UltraCanvasFontViewer*>(fontView.get());
-        if (!fv->LoadFont(path) && infoLabel)
+        fileOpened = fv->LoadFont(path);
+        if (!fileOpened && infoLabel)
             infoLabel->SetText("Failed to open font: " + BaseName(path));
         handled = true;
     }
@@ -4840,6 +4921,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         UCDPreview ucd = ReadUCDPreview(path);
         ReadUCDPicture(path, ucd);
         if (ucd.lockedByPassword) locked = MediaLock::UCDImage;
+        fileOpened = ucd.valid;
         std::shared_ptr<UCImage> thumb = ucd.picture;
         if (!thumb && !ucd.thumbnail.empty()) thumb = UCImage::LoadFromMemory(ucd.thumbnail);
         const bool thumbShown = !ucd.picture && thumb && thumb->IsValid();
@@ -4907,6 +4989,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
             }
         }
         if (pluginView) {
+            fileOpened = true;
             ShowView(MediaKind::Vector);
             surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
             handled = true;
@@ -5052,6 +5135,9 @@ static bool DocumentViewIsOpen(const std::shared_ptr<UltraCanvasUIElement>& view
 void UltraCanvasMediaViewer::UpdateToolAvailability() {
     MediaViewerTools t;
     const std::string path = GetCurrentPath();
+    // A view of its own that has read the file: it saves as itself, or as a
+    // similar type (ShowConvertedSaveDialog). Not while it waits for Unlock.
+    t.save = fileOpened && !IsLocked() && !path.empty();
     switch (activeKind) {
         case MediaKind::Image: {
             // Only what actually shows: an empty surface, or a file whose
@@ -5060,8 +5146,8 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
             if (path.empty() || !img || !img->IsValid() || surface->HasDecodeFailure()) break;
             t.zoom = true;
             // A *.ucd stands in for a document - its thumbnail, or a layered
-            // image's layers composited: it can be looked at more closely,
-            // but it is not an image to turn or save here.
+            // image's layers composited: it can be looked at more closely and
+            // saved as the document it is, but it is not an image to turn.
             if (ClassifyFile(path) == MediaKind::UCDoc) break;
             t.transform = true;
             t.save = true;
@@ -5076,6 +5162,7 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
             // pages they are shown as. Nothing while it waits for Unlock.
             if (IsWordProcessingFile(path)) t.print = !shownDocumentPdf.empty() && !IsLocked();
             else t.print = !IsLocked() && DocumentViewIsOpen(pdfView);
+            t.save = t.print;
             break;
         case MediaKind::Book:       // reading text scale
             t.zoom = true;
@@ -5085,8 +5172,8 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
             // vector or bitmap type; a graphics plugin's own element is
             // hosted as it is and brings whatever controls it has.
             t.zoom = !pluginView && vectorView != nullptr;
-            t.save = t.zoom && static_cast<UltraCanvasVectorElement*>(vectorView.get())->GetDocument() != nullptr;
-            t.print = t.save;
+            t.print = t.zoom && static_cast<UltraCanvasVectorElement*>(vectorView.get())->GetDocument() != nullptr;
+            t.save = t.save || t.print;
             break;
         case MediaKind::Audio:
             // The player brings its transport; Save as writes the recording
@@ -5124,15 +5211,15 @@ void UltraCanvasMediaViewer::ApplyToolAvailability() {
         for (const char* id : { "mv_rotl", "mv_rotr", "mv_mirh", "mv_mirv" })   show(id, tools.transform);
         show("mv_adjust", tools.colour);
         show("mv_curves", tools.colour);
-        show("mv_save",   tools.save);
         show("mv_unlock", tools.unlock);
         show("mv_repair", tools.repair);
+        if (auto item = toolbar->GetWidget("mv_save")) item->SetDisabled(!tools.save);
         if (auto item = toolbar->GetWidget("mv_print")) item->SetDisabled(!tools.print);
-        // A separator only between two groups that are both up: the
-        // navigation / slideshow group is always there, the view and edit
+        // A separator only between two groups that are both up: the file and
+        // the navigation / slideshow group are always there, the view and edit
         // groups (Unlock and Repair among the latter) only for a file that
         // takes them.
-        const bool edit = tools.colour || tools.save || tools.unlock || tools.repair;
+        const bool edit = tools.colour || tools.unlock || tools.repair;
         show("mv_sep2", tools.zoom || tools.transform || edit);
         show("mv_sep3", tools.zoom && tools.transform);
         show("mv_sep4", (tools.zoom || tools.transform) && edit);
@@ -5322,6 +5409,7 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
     }
 
     unlocked = true;
+    fileOpened = true;
     // A password given - typed, or passed in by the host - is the user's
     // doing; the kept ones tried as a file is shown are not, or an unattended
     // slideshow through protected files would never be idle.
@@ -5336,11 +5424,6 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
 }
 
 namespace {
-    std::string BufferText(const UltraCryptSecureBuffer& buffer) {
-        return buffer.IsEmpty() ? std::string()
-                                : std::string(reinterpret_cast<const char*>(buffer.Data()), buffer.GetSize());
-    }
-
     // The same folder however it was written: "a/b", "a/b/", "a/./b".
     bool SameFolder(const std::string& a, const std::string& b) {
         auto normal = [](const std::string& s) {
@@ -7142,6 +7225,11 @@ void UltraCanvasMediaViewer::ShowContextMenu(const Point2Di& windowPoint) {
     contextMenu->AddItem(MenuItemData::ActionWithShortcut(
             slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow"), "Space",
             [this] { ToggleSlideshow(); }));
+    contextMenu->AddItem(MenuItemData::Separator());
+    MenuItemData saveAs = MenuItemData::ActionWithShortcut(Tr("Save as") + "\xE2\x80\xA6", "Ctrl+S",
+                                                           [this] { ShowSaveDialog(); });
+    saveAs.enabled = tools.save;
+    contextMenu->AddItem(saveAs);
 
     std::vector<MenuItemData> display;
     MenuItemData full = MenuItemData::Checkbox(Tr("Full screen"), fullScreen,
@@ -7560,6 +7648,12 @@ bool UltraCanvasMediaViewer::HandleViewerKeyDown(const UCEvent& event) {
     if (event.virtualKey == UCKeys::P && (event.ctrl || event.meta) && !event.alt && !event.shift &&
         topBarsVisible) {
         Print();
+        return true;
+    }
+    // Ctrl+S (Cmd+S): Save as, by the same rule.
+    if (event.virtualKey == UCKeys::S && (event.ctrl || event.meta) && !event.alt && !event.shift &&
+        topBarsVisible) {
+        ShowSaveDialog();
         return true;
     }
     // O: a deck as its outline, or as its slides.

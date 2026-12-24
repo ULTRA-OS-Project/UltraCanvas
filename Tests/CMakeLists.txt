@@ -10463,6 +10463,35 @@ else()
     message(STATUS "  MediaViewerSaveTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# ===== FILE LOADER: A FILE SAVED AS A SIMILAR TYPE =====
+# AddConversionSaveTypes / ConvertFile: what each kind of file is offered in a
+# Save dialog, and each type written and read back - documents, pages, text,
+# decks, sheets, e-books, 3D models, layered images. With every format plugin
+# this build has, as an application registers them. Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FileLoaderConvertTest...")
+    add_executable(FileLoaderConvertTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/FileLoaderConvertTest.cpp
+    )
+    target_include_directories(FileLoaderConvertTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(FileLoaderConvertTest PRIVATE cxx_std_20)
+    if(TARGET UltraCanvasAllFormats)
+        target_link_libraries(FileLoaderConvertTest PRIVATE
+            ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+    endif()
+    target_link_libraries(FileLoaderConvertTest PRIVATE UltraCanvas)
+    target_compile_definitions(FileLoaderConvertTest PRIVATE
+        UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
+    set_target_properties(FileLoaderConvertTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME FileLoaderConvertTest COMMAND FileLoaderConvertTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: FileLoaderConvertTest")
+else()
+    message(STATUS "  FileLoaderConvertTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== NODE DIAGRAM: NO OVERLAPS, CARD NODES =====
 # ResolveOverlaps and the force layout leave no two nodes overlapping, wide
 # card nodes in a small element included; the card fields round-trip

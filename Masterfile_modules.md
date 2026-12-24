@@ -2261,6 +2261,18 @@ core has no video encoder: an application with VideoFX links
 The media viewer's Save as converts a video it plays with it, on a worker
 thread behind a progress ring with Cancel, and offers none without a converter.
 
+A file of any kind saved as itself or as a similar type - *Save as* with a
+converter in it: `AddConversionSaveTypes(opts, source)` for the dialog's types,
+`ConvertFile(source, target, error, password)` to write the one chosen
+(`GetConversionExtensions`, `CanConvertFile`; `core/UltraCanvasFileLoaderConvert.cpp`).
+A document, web page, text or e-book as .odt, .docx, .pdf, .html, .md or .txt;
+a deck as .pptx, .odp or .pdf; a PDF as its text; a workbook as .ods, .xlsx,
+.csv, .tsv or .pdf (`SaveSpreadsheet` for one that is open); a 3D model as any
+type `WritableModelExtensions()` lists (`ConvertModelFile`,
+`UltraCanvasModelPreview.h`); pictures, drawings, sounds and videos through the
+calls above. The same type is copied as it is. `CanSaveWithPassword` says which
+types keep a protected file's password. The media viewer's Save as is these calls.
+
 The words in a file, as plain text: `UltraCanvasFileLoader::ExtractText(path,
 password)` (`TextExtractionResult`: text, `TextExtractionMethod`, error) reads
 documents and decks (`LoadTextDocument`), PDFs (page text; a scan by text
