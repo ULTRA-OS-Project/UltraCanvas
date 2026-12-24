@@ -1601,7 +1601,17 @@ For assistants:
    write from the run itself - the newest Build run of the head commit that
    was not cancelled concluded `success`, and the rows the pull request
    builds ran for minutes - and say in the report that the status was still
-   pending. Before re-running a cancelled Build run, look for a newer run of the
+   pending. *Pending* with "Attempt 2 of 6 got no machine - next try after
+   18:30 UTC: build (macos-15, Release)" is a job GitHub dropped because it
+   had no machine for it: no code ran, so there is nothing to fix, and it is
+   repeated without you - the first drop at once, the later ones after 20,
+   40, 60 and 120 minutes (`RERUN_WAITS` in `build-result.yml`;
+   `scripts/rerun_dropped_builds.py` starts them when a Build run ends, or on
+   an hourly timer). *Red* with "GitHub never started ... in 6 attempts" is
+   the end of that: re-run the failed jobs by hand, or say that the row was
+   not built. A release build is not covered (GitHub sends no event for a run
+   the changelog fold dispatched) and is re-run by hand.
+   Before re-running a cancelled Build run, look for a newer run of the
    same commit still going (`actions/workflows/build.yml/runs?head_sha=`,
    and the pull request's checks): a re-run joins the branch's concurrency
    group and cancels it. (#1243 changed Windows and macOS file naming without the label: its
