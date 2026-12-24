@@ -184,7 +184,7 @@ namespace UltraCanvas {
         FileSaveFormat format;
         const bool found = FindSaveFormat(extensionOrPath, format);
         // The size is offered for a picture of known size in a pixel format,
-        // even one with no settings of its own (BMP); a drawing's is the size
+        // even one with no settings of its own (HDR); a drawing's is the size
         // it is drawn at.
         const bool offerSize = found && format.bitmap && picture.HasSize();
         const bool drawing = offerSize && picture.drawing;

@@ -3,7 +3,7 @@
 
 # ultraim: recorded at abi 17
 ultraim abi 17
-ultraim fingerprint 44a43130e4ce78edabf806688177b2050f66c41fc1780321edb55e0768414502
+ultraim fingerprint 226b716bd00df8d27a864e4d939e896d138e6e16d745309ef44255ca93859794
 
 # element: no ABI change at table 1, uc 1: adds the host-side free function UltraCanvas_RegisterSelectedWidgets; the host table and the descriptor types are unchanged
 element table 1

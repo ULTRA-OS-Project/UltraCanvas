@@ -138,7 +138,7 @@
   "Cached catalog, sequence {0}": "แคตตาล็อกในแคช ลำดับที่ {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "แคตตาล็อกในแคช ลำดับที่ {0} ดึงมาเมื่อ {1} จาก {2}",
   "Cancelled before it started": "ยกเลิกก่อนเริ่ม",
-  "Cancelled; nothing was charged unless Skrill says so": "ยกเลิกแล้ว ไม่มีการเรียกเก็บเงิน เว้นแต่ Skrill จะแจ้งเป็นอย่างอื่น",
+  "Cancelled; nothing was charged unless the payment service says so": "ยกเลิกแล้ว ไม่มีการเรียกเก็บเงิน เว้นแต่บริการชำระเงินจะแจ้งเป็นอย่างอื่น",
   "Cancelling…": "กำลังยกเลิก…",
   "cannot place {0}": "ไม่สามารถวาง {0}",
   "Cannot read {0}": "ไม่สามารถอ่าน {0}",

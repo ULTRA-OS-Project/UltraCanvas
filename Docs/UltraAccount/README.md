@@ -160,8 +160,10 @@ UltraAuthenticator (the printed recovery code keeps working meanwhile).
 
 ## What comes next
 
-- A subscription in the portal, and cloud storage and the AI services
-  reading it to decide what a person may use.
+- The account's cloud storage, shown here: how much it may keep and what is
+  paid for it. The portal sells it and tells an application so
+  (`GET /v1/storage`, `Server/UltraStorePortal/README.md`, *Cloud storage*).
+- A subscription for the AI services, read the same way.
 - A code by text message, once the portal has verified phone numbers.
 - The devices signed in and the notices, which the account page in the
   browser has, here too.

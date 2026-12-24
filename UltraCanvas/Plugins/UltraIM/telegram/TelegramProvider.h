@@ -139,9 +139,9 @@ public:
     // no calls to this account, and is not told; their chat stays, and they
     // stay in the groups both are in. The names those of the interface's
     // blocking of people (BlockContact, UnblockContact, FetchBlockedContacts).
-    void BlockContact(const std::string& contactId, UltraIMResultCallback onResult);
-    void UnblockContact(const std::string& contactId, UltraIMResultCallback onResult);
-    void FetchBlockedContacts(UltraIMContactsCallback onResult);
+    void BlockContact(const std::string& contactId, UltraIMResultCallback onResult) override;
+    void UnblockContact(const std::string& contactId, UltraIMResultCallback onResult) override;
+    void FetchBlockedContacts(UltraIMContactsCallback onResult) override;
     // To Telegram's moderators (reportChat): the reasons and the words
     // Telegram asks for, step by step, in the account's language.
     bool CanReport() const override { return true; }

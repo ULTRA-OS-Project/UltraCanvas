@@ -373,6 +373,19 @@ Save As with a `.xar` name, as it cannot be written back.
   off, for finding and picking shapes in a dense drawing; *Fills + lines* -
   the colours without antialiasing; *Antialiased* - full quality (default).
 
+## Scripts
+
+*Script > Script Editor* opens a window to write, run (F5), open and save an
+UltraScript that works on the drawing; *Script > Run Script...* runs one from
+a file. A script is one undo step, and one that fails changes nothing. What a
+script can use, with examples:
+[`Docs/ArtCreator/Scripting.md`](../../Docs/ArtCreator/Scripting.md).
+
+`ArtCreatorScriptHost` (`ArtCreatorScript.cpp`) is what a script sees of the
+application. A new command of the menus is refused by `app.run()` until it is
+named in `RefusalOf`: only what asks the user nothing and touches no file
+belongs there.
+
 ## Icon mode
 
 An icon is drawn for the size it is shown at - 16 px in a menu, 24 px on a
@@ -431,8 +444,8 @@ text - no effects), DXF, EMF, WMF; exports PDF, AI, EPS and CDR too
 clips a crop to the rectangle around it), and the
 page as a bitmap at any size - PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI
 or a Windows icon, each one this build can write (AVIF and HEIC need
-libheif's encoders): the Settings for those types - asked for in a window
-of their own once the system's save window has the name - open on
+libheif's encoders): the Settings for those types, which FileLoader asks
+for once the system's save window has the name, open on
 the page at 96 DPI and take any other size, and the page is drawn at that
 size - as sharp at 8000 pixels as at 800 - with the format's save settings
 (JPEG quality, PNG compression ...). An export is a copy: the drawing
@@ -507,6 +520,8 @@ threaded one with libvips (`ON`, a cross-origin-isolated site,
 | `ArtCreatorWindow.{h,cpp}` | Window composition, the open-window registry, the drawings' tabs, panels, status bar, file open / save, every command's work |
 | `ArtCreatorPages.{h,cpp}` | A drawing's page (document, selection, undo history), the page's name, and the page manager's thumbnail |
 | `ArtCreatorCommands.cpp` | Every command registered once (menus, toolbar, palette, keys, live state), the default menu, toolbar and palette layouts, the icon sizes, the user's layouts kept, the Customise editor |
+| `ArtCreatorScript.{h,cpp}` | Scripts: the `app`, `document`, layer and shape objects, a run as one undo step, the commands a script may run |
+| `ArtCreatorScriptWindow.{h,cpp}` | The Script Editor and the reference beside it |
 | `ArtCreatorTools.{h,cpp}` | The `ArtTool` base, the 15 tools, the line gallery's named choices, the option-widget helpers |
 | `ArtCreatorDialogs.{h,cpp}` | New Drawing / Document Setup |
 | `ArtCreatorIcon.{h,cpp}` | Icon mode's sizes, the page drawn at the icon's size with its soft pixels, and the preview element |

@@ -129,13 +129,15 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
-// Version: 0.3.53 - ShowWholeMessage, SaveAsMarkdown: a message cut short in its bubble whole, in a window of its
+// Version: 0.3.54 - ShowWholeMessage, SaveAsMarkdown: a message cut short in its bubble whole, in a window of its
 //                   own (messageWindow_); words written in Markdown saved as a .md file
-// Version: 0.3.52 - PictureFile, CopyPicture, EditPicture: a message's picture copied, or edited in UltraPaint
-// Version: 0.3.51 - AlertNewMessage: called once the message is drawn
-// Version: 0.3.50 - Report: a chat or a message reported to the network's moderators, in the network's steps
+// Version: 0.3.53 - PictureFile, CopyPicture, EditPicture: a message's picture copied, or edited in UltraPaint
+// Version: 0.3.52 - AlertNewMessage: called once the message is drawn
+// Version: 0.3.51 - Report: a chat or a message reported to the network's moderators, in the network's steps
 //                   (reportMenu_ for the reason it asks for)
-// Version: 0.3.49 - BlocksMembers: a group's Block on Telegram too (its bans), not on ChatCube's network alone
+// Version: 0.3.50 - BlocksMembers: a group's Block on Telegram too (its bans), not on ChatCube's network alone
+// Version: 0.3.49 - a chat with someone who is no contact yet is a request: Accept, Delete and Block in place of
+//                   the field; Block in a chat's menu
 // Version: 0.3.48 - ShowMessageMenu knows a finger's press from a mouse's (Select text on an iPad)
 // Version: 0.3.47 - a video in the chat in a pane of its own under the messages, two thirds of the height, with a
 //                   bar to drag, and over the whole screen (SetVideoFullScreen)
@@ -989,6 +991,13 @@ private:
     void AskToAddMembers(const std::string& conversationId);
     void AddToGroup(const std::string& groupId, const std::string& memberId);
     void AskToLeave(const std::string& conversationId);
+    // A chat with someone who is no contact (UltraIMConversation::isRequest):
+    // who asks, with Accept, Delete and Block, in place of the field.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildRequestBar();
+    void UpdateRequestBar();
+    void AcceptRequest();
+    // Asks, then hears nothing more from the person of a 1:1 chat.
+    void AskToBlock(const std::string& conversationId);
     // The group editor (name, description, public, members, blocked).
     void OpenGroupEditor(const std::string& conversationId);
     // The picture or the name over the open chat clicked: who it is with - the
@@ -1290,6 +1299,13 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     composerBarTitle_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     composerBarText_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> composerRow_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> inputRow_;       // the field with all its bars
+    // A request's: in place of the field.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> requestBar_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     requestTitle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     requestText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    requestDelete_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    requestBlock_;
     UltraIMMessage replyTo_;            // replying when its messageId is set
     UltraIMMessage editing_;            // editing when its clientMessageId is set
     // Search.

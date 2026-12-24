@@ -158,7 +158,7 @@
   "Cached catalog, sequence {0}": "كتالوج مخزّن مؤقتًا، التسلسل {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "كتالوج مخزّن مؤقتًا، التسلسل {0}، جُلب {1} من {2}",
   "Cancelled before it started": "أُلغي قبل أن يبدأ",
-  "Cancelled; nothing was charged unless Skrill says so": "أُلغي؛ لم يُخصم أي مبلغ ما لم تُفِد Skrill بغير ذلك",
+  "Cancelled; nothing was charged unless the payment service says so": "أُلغي؛ لم يُخصم أي مبلغ ما لم تُفِد خدمة الدفع بغير ذلك",
   "Cancelling…": "جارٍ الإلغاء…",
   "cannot place {0}": "تعذّر وضع {0}",
   "Cannot read {0}": "تعذّرت قراءة {0}",

@@ -146,7 +146,7 @@
   "Cached catalog, sequence {0}": "Catalog din cache, secvența {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Catalog din cache, secvența {0}, preluat la {1} de la {2}",
   "Cancelled before it started": "Anulat înainte de a începe",
-  "Cancelled; nothing was charged unless Skrill says so": "Anulat; nu s-a perceput nimic, cu excepția cazului în care Skrill indică altfel",
+  "Cancelled; nothing was charged unless the payment service says so": "Anulat; nu s-a perceput nimic, cu excepția cazului în care serviciul de plată indică altfel",
   "Cancelling…": "Se anulează…",
   "cannot place {0}": "nu se poate plasa {0}",
   "Cannot read {0}": "Nu se poate citi {0}",

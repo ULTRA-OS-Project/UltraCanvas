@@ -2,6 +2,8 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.11.0 - v1/stripe/webhook
+Version: 0.10.0 - cloud storage: storage/, operator storage/, v1/storage, v1/storage/plans
 Version: 0.9.0 - ULTRA OS News: news/ (the pages, feed.atom, v1/posts, v1/categories, the team's v1/admin/),
                  operator news/
 Version: 0.8.0 - the team's applications sign in: v1/operators/; the second factor: account signin/code/,
@@ -31,11 +33,12 @@ from .api import feedback, operators
 from .api import news as news_api
 from .api import promote as ads
 from .api import recovery as recovery_keys
+from .api import storage as storage_api
 from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page
-from .web import account, affiliates, console, news, operator, pay, promote, shops, shops_console, storefront
+from .web import account, affiliates, console, news, operator, pay, promote, shops, shops_console, storage, storefront
 
 
 class AppId:
@@ -130,6 +133,12 @@ pay_patterns = ([
     path("orders/<str:public_id>/unsubscribe/", pay.order_unsubscribe, name="unsubscribe"),
 ], "pay")
 
+# Cloud storage (storage/): what an account may keep online, and buying more.
+storage_patterns = ([
+    path("", storage.home, name="home"),
+    path("<int:gigabytes>/<slug:pricing>/", storage.buy, name="buy"),
+], "storage")
+
 shops_patterns = ([
     path("basket/", shops.basket, name="basket"),
     path("basket/add/", shops.basket_add, name="basket_add"),
@@ -203,6 +212,7 @@ operator_patterns = ([
     path("affiliates/payouts/<int:pk>/", affiliates.operator_payout, name="affiliate_payout"),
     path("publish/", operator.publish, name="publish"),
     path("promote/", promote.operator_home, name="promote"),
+    path("storage/", storage.operator_storage, name="storage"),
     path("audit/", operator.audit, name="audit"),
     path("news/", news.operator_news, name="news"),
     path("news/new/", news.operator_news_edit, name="news_new"),
@@ -231,14 +241,17 @@ api_patterns = ([
     path("orders/<str:public_id>/subscription/cancel", buying.subscription_cancel, name="subscription_cancel"),
     path("licences/<str:licence_id>", buying.licence, name="licence"),
     path("keys", buying.keys, name="keys"),
+    path("stripe/webhook", buying.stripe_webhook, name="stripe_webhook"),
     path("skrill/status", buying.skrill_status, name="skrill_status"),
     path("skrill/recurring", buying.skrill_recurring, name="skrill_recurring"),
+    path("storage", storage_api.mine, name="storage"),
+    path("storage/plans", storage_api.plans, name="storage_plans"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
     path("promote/decide", ads.decide, name="promote_decide"),
     path("promote/events", ads.events, name="promote_events"),
     path("promote/why/<str:token>", ads.why, name="promote_why"),
     path("promote/library", ads.library, name="promote_library"),
-    path("promote/skrill/status", ads.skrill_status, name="promote_skrill_status"),
+    path("promote/skrill/status", buying.skrill_status, name="promote_skrill_status"),   # the address of 0.22.0 and before
 ], "api")
 
 # The feedback board (api/feedback.py), under <root>/feedback/ - where the
@@ -360,6 +373,7 @@ urlpatterns = [
     path("affiliate/", include(affiliate_patterns)),
     path("", include(store_patterns)),
     path("", include(shops_patterns)),
+    path("storage/", include(storage_patterns)),
     path("", include(pay_patterns)),
     path("account/", include(account_patterns)),
     path("", include(oidc_patterns)),

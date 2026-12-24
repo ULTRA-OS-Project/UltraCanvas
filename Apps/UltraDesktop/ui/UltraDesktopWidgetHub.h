@@ -2,7 +2,8 @@
 // The widgets' data, kept once for the whole desktop: the weather the bar's
 // item, the weather panel and the widget board's weather cards all show, the
 // headlines of each news feed on the board, ULTRA OS News, the price of each share, the
-// air quality at the weather's place and the system monitor's readings.
+// air quality at the weather's place and the readings of the system monitor
+// and the memory card.
 //
 // What is wanted follows the settings (the place, the units, the board's
 // cards); `Tick`, called by the desktop's UI timer, fetches whatever is
@@ -10,8 +11,10 @@
 // its own (UltraDesktopPanelWork), and tells the listeners on the UI thread
 // when an answer has come in. A failed fetch is tried again after two
 // minutes. Nothing here draws. The system monitor is read more often - every
-// few seconds while a system card is on the board - and keeps a short
-// history of the processor's load for the card's graph.
+// few seconds while a system or a memory card is on the board - and keeps a
+// short history of the processor's load and of what the memory is used for,
+// for the cards' graphs.
+// Version: 0.5.0 - what the memory is used for, over the last readings (MemoryHistory)
 // Version: 0.4.0 - ULTRA OS News (UltraNews), read from the store's server
 // Version: 0.3.0 - air quality (AirQuality) and the system monitor (System, CpuHistory)
 // Version: 0.2.0 - share prices from the settings' source, the Finnhub key read
@@ -67,10 +70,14 @@ public:
     const SystemReading* System() const;
     // The processor's load of the last readings, oldest first, 0..100.
     const std::deque<double>& CpuHistory() const { return cpuHistory_; }
+    // What the memory was used for in the last readings, oldest first; empty
+    // where the platform does not say.
+    const std::deque<MemoryShares>& MemoryHistory() const { return memoryHistory_; }
 
-    // How often the system monitor is read, and how many readings its graph keeps.
+    // How often the system is read, and how many readings the graphs keep:
+    // two minutes of them.
     static constexpr int kSystemEverySeconds = 3;
-    static constexpr size_t kCpuHistory = 40;
+    static constexpr size_t kSystemHistory = 40;
 
 private:
     template <typename Data>
@@ -106,6 +113,7 @@ private:
     bool systemInFlight_ = false;
     std::chrono::steady_clock::time_point nextSystem_{};
     std::deque<double> cpuHistory_;
+    std::deque<MemoryShares> memoryHistory_;
     std::map<int, std::function<void()>> listeners_;
     int nextListener_ = 1;
     bool forceAll_ = false;

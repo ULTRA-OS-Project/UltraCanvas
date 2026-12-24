@@ -109,7 +109,7 @@ namespace UltraCanvas {
         std::vector<FileSaveSettingSpec> settings;
         // A pixel format: a picture saved in it can be written at another
         // size (FileSaveImageSize). True for the built-in image formats,
-        // including the ones without settings (BMP, ICO, QOI ...).
+        // including the ones without settings (HDR, FITS).
         bool bitmap = false;
 
         const std::string& Key() const;

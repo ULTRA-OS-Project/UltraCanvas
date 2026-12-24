@@ -95,7 +95,7 @@ auto quick = UltraCanvasHardwareInfo::Capture(HardwareQuery::CPU |
 filled, so an empty vector never has to be read as "no such hardware".
 
 **`RefreshSensors` is the call a monitor loop makes.** It re-reads temperatures,
-clocks, utilisation, free memory and link state into an existing snapshot
+clocks, utilisation, the memory in use and link state into an existing snapshot
 without walking the device trees again, and it never adds or removes a device —
 indices into `storage`, `network` and `usbDevices` stay valid across it.
 
@@ -124,6 +124,36 @@ if (cpu.cpu.utilizationPercent)
 `UltraCanvasHardwareInfo::CPUUtilization(previousBusy, previousTotal, busy,
 total)` is the arithmetic on its own: nothing when there is no earlier
 reading, no time passed or the counters went back.
+
+**What the memory is used for** is `memory.usage`, four parts that add up to
+`memory.totalBytes`:
+
+| | Linux (`/proc/meminfo`) | Windows (`GetPerformanceInfo`) | macOS (`host_statistics64`) |
+|---|---|---|---|
+| `applicationBytes` - held by processes | anonymous and shared memory, huge pages in use | what is in use and not the kernel's | app memory and what the compressor holds |
+| `systemBytes` - held by the kernel, drivers, firmware | what the others leave | the paged and non-paged pools | wired memory and what the others leave |
+| `cacheBytes` - files, given back when needed | buffers, page cache (less shared memory), reclaimable slab | the system cache, at most what is available | file-backed and purgeable pages |
+| `freeBytes` - not used for anything | `MemFree` | available, less the cache | free pages, less those read ahead |
+
+`usage` is empty where there is no native backend. `applicationBytes +
+systemBytes` is what a person takes for the memory in use; `usedBytes` is
+what is not *available*, which Linux and macOS estimate in their own way, so
+the two differ a little. `RefreshSensors` reads them again, the swap too.
+
+```cpp
+HardwareSnapshot machine = UltraCanvasHardwareInfo::Capture(HardwareQuery::Memory, true);
+if (machine.memory.usage) {
+    const MemoryUsage& usage = *machine.memory.usage;
+    std::printf("Applications %s, system %s, cache %s\n",
+                UltraCanvasHardwareInfo::FormatBytes(usage.applicationBytes).c_str(),
+                UltraCanvasHardwareInfo::FormatBytes(usage.systemBytes).c_str(),
+                UltraCanvasHardwareInfo::FormatBytes(usage.cacheBytes).c_str());
+}
+```
+
+`UltraCanvasHardwareInfo::DivideMemory(total, applications, cache, free)` is
+the arithmetic on its own: the system gets what is left, and counters that add
+up to more than there is are cut to the total.
 
 Snapshots are cached for `HardwareInfoOptions::cacheLifetimeMs` (2 s by
 default), so several widgets asking at once cost one probe. `forceRefresh`
@@ -158,7 +188,8 @@ deliberate call, and it clears the snapshot cache so nothing masked is reused.
 | `CPUCacheInfo` | level, type, size, line size, associativity, `instanceCount`, `sharedByLogicalCores`, `Describe()` |
 | `GPUInfo` | vendor, model, driver, PCI ids, `kind` (integrated/discrete/virtual/software), VRAM, compute units, clock, temperature, utilisation |
 | `NPUInfo` | vendor, model, driver, `runtime` (OpenVINO / DirectML / Core ML / RKNN …), integrated flag |
-| `MemoryInfo` | installed / available / used, swap, page size, slots, `modules` |
+| `MemoryInfo` | installed / available / used, `usage`, swap, page size, slots, `modules` |
+| `MemoryUsage` | what the memory is used for: `applicationBytes`, `systemBytes`, `cacheBytes`, `freeBytes` |
 | `MemoryModuleInfo` | slot locator, type (DDR4/DDR5/LPDDR5), form factor, manufacturer, part and serial numbers, configured and rated MT/s, width and ECC, voltage |
 | `StorageDeviceInfo` | device path, model, firmware, serial, `bus`, `media`, `connector`, capacity, on-drive `cacheBytes`, rotation, sector sizes, `temperatureC`, `volumes` |
 | `NetworkInterfaceInfo` | name, description, MAC, driver, `type`, up/carrier, link speed, MTU, IPv4/IPv6, counters, `wifi` |
@@ -263,7 +294,7 @@ internal `UltraCanvasHardwareInfoBackend.h`. `GetBackendName()` returns
 | Hybrid P/E cores | ✅ | ✅ (efficiency class) | ✅ (performance levels) |
 | Instruction sets, psABI level | ✅ CPUID (x86), `/proc/cpuinfo` (ARM) | ✅ CPUID (x86), `PF_ARM_*` (ARM) | ✅ CPUID (Intel), `hw.optional.*` (Apple Silicon) |
 | Emulation / translation | ✖ no reliable check | ✅ `IsWow64Process2` | ✅ `sysctl.proc_translated` |
-| Memory totals | ✅ | ✅ | ✅ |
+| Memory totals, what it is used for | ✅ | ✅ | ✅ |
 | Memory modules | root only (DMI) | ✅ `GetSystemFirmwareTable` | ✖ |
 | GPU | ✅ DRM + PCI | ✅ display class registry | ✅ IOKit |
 | GPU temperature / load | ✅ amdgpu, hwmon | ✖ vendor libraries | ✖ |
@@ -351,5 +382,5 @@ thread and hand the result to the panel with `SetSnapshot`.
 `Tests/HardwareInfoTest.cpp` (`ctest -R HardwareInfoTests`) covers the
 formatters, masking, the query selector, report shape, and the invariants a live
 capture must hold on the machine it runs on — cores ≥ 1, physical ≤ logical,
-available memory ≤ installed, a narrowed query touching nothing else, a sensor
+available memory ≤ installed, the parts of the memory adding up to it, a narrowed query touching nothing else, a sensor
 refresh preserving the device lists, and the JSON export parsing back.

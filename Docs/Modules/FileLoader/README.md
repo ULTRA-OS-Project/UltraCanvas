@@ -299,7 +299,11 @@ a page of shapes) has no pixel size of its own: `SetDrawingSize` gives the
 size it is drawn at, offers the same row, and the caller draws it again at the
 size chosen. With the picture's pixels too (`SetPicturePixels`, made by
 `PicturePixels(image)` or `DrawingPixels(document)`) those settings show a
-preview of the file. See *Save settings*
+preview of the file. The system's save window and the browser's have no
+Settings button, so `SaveFileDialog` asks for a bitmap type's settings after
+them, once the file has a name; Cancel there cancels the save. A program that
+asks for the name its own way has the same step in `AskSaveSettings(opts, path,
+onDone)`. See *Save settings*
 in [the file dialog's documentation](../../UltraCanvas/UltraCanvasFileDialog.md#save-settings).
 
 ### A Drawing Saved as a Bitmap

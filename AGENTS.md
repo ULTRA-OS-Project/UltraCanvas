@@ -475,9 +475,12 @@ its kind, and closed pull requests' caches, after each build. Two rules for a
 new cache: a key that grows with every run ends in the run id, so the prune
 recognises it; and no leg's `restore-keys` prefix may be the start of another
 leg's key. `vcpkg-macos-15-` once matched `vcpkg-macos-15-intel-...`, and the
-arm64 leg restored x86_64 libraries and rebuilt them all; name a leg by its
+arm64 leg restored x86_64 libraries and rebuilt them all, and
+`apt-debs-ubuntu-22.04-` matched `apt-debs-ubuntu-22.04-arm-...`, so the
+x86_64 leg fetched every package from a slow mirror; name a leg by its
 runner and its architecture (`vcpkg-${{ matrix.os }}-${{ matrix.arch_label }}-`).
-`scripts/check_cache_keys.py` enforces the first rule in CI (`source-checks.yml`):
+`scripts/check_cache_keys.py` enforces both in CI (`source-checks.yml`): a
+`restore-keys` prefix that ends at `${{ matrix.os }}` is a finding;
 a key ending in a commit hash or carrying `github.run_number` is never
 pruned, the combined `actions/cache` with a run-numbered key saves on every
 run of every branch (restore on every run, save on `main` alone), and a

@@ -19,8 +19,9 @@
 //      runtime a visitor with the extension already has. Each window
 //      fills the browser window, and fills it again once that is resized.
 //      UltraPaint saves a new picture: a PNG on the threaded runtime, which
-//      libvips writes on its worker threads, its own .ucd on the
-//      single-threaded one.
+//      libvips writes on its worker threads, after the PNG settings with
+//      their preview (centred on the page, answered with Enter); its own
+//      .ucd on the single-threaded one.
 //
 // A threaded build (the pages' data-runtime-threads="1", the runtime with
 // libvips) is served with the cross-origin isolation headers it needs, and
@@ -38,6 +39,8 @@
 //   UCR_PLAYWRIGHT  the playwright package when not resolvable from here
 //   UCR_TIMEOUT     ms to wait for the app to start (default 120000)
 //
+// Version: 0.5.0 - 4: UltraPaint's PNG settings, which open once the file has its name: centred on
+//                  the page, and Enter saves
 // Version: 0.4.0 - 4: the applications' windows fill the browser window and follow it; UltraPaint's
 //                  new picture by Ctrl+N and its dialog's place from the window's centre
 // Version: 0.3.0 - the threaded runtime: served isolated, and UltraPaint saves a PNG through libvips
@@ -230,10 +233,30 @@ if (threaded) {
     fs.rmSync(profile, { recursive: true, force: true });
 }
 
+// Where the window over the app's own is on the page, once there is one and
+// it has the size it keeps: it is fitted to its content as it opens.
+async function dialogBox(page) {
+    const measure = () => page.evaluate(() => {
+        const shown = [...document.querySelectorAll('canvas')].filter((c) => c.offsetWidth > 0);
+        if (shown.length < 2) return null;
+        const r = shown[shown.length - 1].getBoundingClientRect();
+        return { x: r.left, y: r.top, width: r.width, height: r.height };
+    });
+    let last = null;
+    for (const until = Date.now() + 15000; Date.now() < until;) {
+        await page.waitForTimeout(500);
+        const now = await measure();
+        if (now && last && JSON.stringify(now) === JSON.stringify(last)) return now;
+        last = now;
+    }
+    return last;
+}
+
 // UltraPaint: a new picture, a stroke on it, and Save, which asks the name
 // (the browser's prompt) and downloads the file. The runtime decides the
 // type proposed: PNG where libvips writes it (the threaded runtime), the
-// picture's own .ucd where nothing else is written.
+// picture's own .ucd where nothing else is written. A PNG has settings: their
+// window opens once the name is given, and the file is written on its OK.
 async function savePicture(page, name) {
     // The window fills the page, so where its start page puts a button
     // depends on the page's size; New by its shortcut does not, and the
@@ -253,6 +276,17 @@ async function savePicture(page, name) {
     page.once('dialog', async (d) => { proposed = d.defaultValue(); await d.accept(d.defaultValue()); });
     const download = page.waitForEvent('download', { timeout: 30000 }).catch(() => null);
     await page.keyboard.press('Control+s');
+    if (threaded) {
+        const settings = await dialogBox(page);
+        await page.screenshot({ path: path.join(out, name + '-settings.png') });
+        check(settings, 'UltraPaint: the PNG settings open once the file has its name');
+        check(settings && Math.abs(settings.x + settings.width / 2 - view.width / 2) <= 2
+                  && Math.abs(settings.y + settings.height / 2 - view.height / 2) <= 2,
+              'UltraPaint: they are centred on the page'
+              + ` (${settings ? `${settings.x},${settings.y} ${settings.width}x${settings.height}` : 'no window'}`
+              + ` in ${view.width}x${view.height})`);
+        await page.keyboard.press('Enter');
+    }
     const file = await download;
     const bytes = file ? fs.readFileSync(await file.path()) : Buffer.alloc(0);
     const wanted = threaded ? { name: 'untitled.png', magic: '89504e47' } : { name: 'untitled.ucd' };

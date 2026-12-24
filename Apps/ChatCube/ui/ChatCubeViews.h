@@ -4,8 +4,9 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
-// Version: 0.2.31 - SetMarkdown, WholeMessageAt, IsCut: words written in Markdown formatted, too tall ones cut
-// Version: 0.2.30 - ConversationListModel::Before, Shows: the order and the filters, for one chat put in its place
+// Version: 0.2.32 - SetMarkdown, WholeMessageAt, IsCut: words written in Markdown formatted, too tall ones cut
+// Version: 0.2.31 - ConversationListModel::Before, Shows: the order and the filters, for one chat put in its place
+// Version: 0.2.30 - a line about a group's members (UltraIMNotice) centred, in the reader's language
 // Version: 0.2.29 - PresenceWord, PresenceColor, LastOnlineText; SetPresence takes when they were last online
 // Version: 0.2.28 - MessageListView::onHeightChanged: more or less room for the messages
 // Version: 0.2.27 - reactions given from here: the pill under a point (ReactionAt), our own ones in the
@@ -370,6 +371,8 @@ private:
                                const UltraCanvas::Rect2Dd& box, const UltraCanvas::Color& ink);
     int BubbleMaxWidth() const;
     int EstimateHeight(const MessageRow& row, bool showSender) const;
+    // The height a row was painted with, for the list.
+    void MeasuredAs(const MessageRow& row, bool showSender, int height);
     // The size a message's picture is shown at: the attachment's dimensions
     // (or the file's, or a 4:3 box while they are unknown) scaled into the bubble.
     UltraCanvas::Size2Di PictureSize(const UltraIMMessage& message, bool showSender) const;
