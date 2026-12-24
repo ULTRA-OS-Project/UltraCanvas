@@ -4,6 +4,7 @@
 // table (GetSystemFirmwareTable), the processor topology API, storage IOCTLs,
 // IP Helper, WLAN, SetupAPI and the Bluetooth API. Anything a header may be too
 // old to declare is guarded with __has_include and degrades to a warning.
+// Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, from GetPerformanceInfo
 // Version: 0.2.0 - ReadCPUTimes: GetSystemTimes (the kernel time includes the idle time)
 // Version: 0.1.2 - USB: a device property is read only as far as SetupAPI filled
 //                  it (a string filling the buffer has no terminator), long ones
@@ -12,7 +13,7 @@
 //                  case aside (none was found, every adapter read as not joined); joined
 //                  from the enumeration's state when the details are refused
 // Version: 0.1.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 // The storage temperature IOCTL and the processor-group topology API are gated
@@ -56,6 +57,7 @@
 #include <windows.h>
 #include <objbase.h>
 #include <winioctl.h>
+#include <psapi.h>
 #include <iphlpapi.h>
 #if __has_include(<ipifcons.h>)
     #include <ipifcons.h>
@@ -594,23 +596,50 @@ void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warni
 
 // ===== MEMORY =====
 
-void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
+namespace {
+
+// The totals and what the memory is used for. False, with `out` untouched,
+// when Windows does not answer.
+bool ReadMemoryCounters(MemoryInfo& out) {
     MEMORYSTATUSEX status{};
     status.dwLength = sizeof(status);
-    if (::GlobalMemoryStatusEx(&status)) {
-        out.totalBytes = status.ullTotalPhys;
-        out.availableBytes = status.ullAvailPhys;
-        out.usedBytes = status.ullTotalPhys - status.ullAvailPhys;
-        // Windows reports a commit limit rather than a swap file size; the
-        // difference from physical memory is what the page file adds.
-        if (status.ullTotalPageFile > status.ullTotalPhys) {
-            out.swapTotalBytes = status.ullTotalPageFile - status.ullTotalPhys;
-            const uint64_t availablePageFile =
-                status.ullAvailPageFile > status.ullAvailPhys
-                    ? status.ullAvailPageFile - status.ullAvailPhys : 0;
-            out.swapFreeBytes = std::min(out.swapTotalBytes, availablePageFile);
-        }
+    if (!::GlobalMemoryStatusEx(&status)) return false;
+    out.totalBytes = status.ullTotalPhys;
+    out.availableBytes = status.ullAvailPhys;
+    out.usedBytes = status.ullTotalPhys - status.ullAvailPhys;
+    // Windows reports a commit limit rather than a swap file size; the
+    // difference from physical memory is what the page file adds.
+    if (status.ullTotalPageFile > status.ullTotalPhys) {
+        out.swapTotalBytes = status.ullTotalPageFile - status.ullTotalPhys;
+        const uint64_t availablePageFile =
+            status.ullAvailPageFile > status.ullAvailPhys
+                ? status.ullAvailPageFile - status.ullAvailPhys : 0;
+        out.swapFreeBytes = std::min(out.swapTotalBytes, availablePageFile);
     }
+
+    out.usage.reset();
+    // psapi.h names the copy in kernel32 (K32GetPerformanceInfo) for the
+    // Windows version set above: no link to psapi.lib.
+    PERFORMANCE_INFORMATION counters{};
+    counters.cb = sizeof(counters);
+    if (::GetPerformanceInfo(&counters, sizeof(counters))) {
+        // Available memory is the standby list - files kept in case they are
+        // wanted again - and the pages nothing uses; SystemCache is the size
+        // of the first. Of what is in use, the kernel's two pools are the
+        // system's and the rest the processes'.
+        const uint64_t page = counters.PageSize;
+        const uint64_t kernel = std::min(static_cast<uint64_t>(counters.KernelTotal) * page, out.usedBytes);
+        const uint64_t cache = std::min(static_cast<uint64_t>(counters.SystemCache) * page, out.availableBytes);
+        out.usage = UltraCanvasHardwareInfo::DivideMemory(out.totalBytes, out.usedBytes - kernel, cache,
+                                                          out.availableBytes - cache);
+    }
+    return true;
+}
+
+} // namespace
+
+void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
+    ReadMemoryCounters(out);
     SYSTEM_INFO systemInfo{};
     ::GetSystemInfo(&systemInfo);
     out.pageSizeBytes = systemInfo.dwPageSize;
@@ -1336,14 +1365,7 @@ void RefreshSensors(HardwareSnapshot& snapshot) {
             snapshot.cpu.currentClockMHz = currentMHz;
     }
 
-    if (snapshot.Has(HardwareQuery::Memory)) {
-        MEMORYSTATUSEX status{};
-        status.dwLength = sizeof(status);
-        if (::GlobalMemoryStatusEx(&status)) {
-            snapshot.memory.availableBytes = status.ullAvailPhys;
-            snapshot.memory.usedBytes = status.ullTotalPhys - status.ullAvailPhys;
-        }
-    }
+    if (snapshot.Has(HardwareQuery::Memory)) ReadMemoryCounters(snapshot.memory);
 
     for (auto& device : snapshot.storage) {
         const size_t digits = device.devicePath.find_last_not_of("0123456789");

@@ -1,6 +1,8 @@
 // core/DataFormats/UltraCanvasVectorEdit.cpp
 // The editing layer over VectorStorage::VectorDocument: see the header.
-// Version: 1.4.0 - EndEdit reports whether the edit was joined to the step before (LastEditJoined)
+// Version: 1.5.0 - EndEdit reports whether the edit was joined to the step before (LastEditJoined)
+// Version: 1.4.1 - GenerateId keeps clear of the Ids a loaded document holds (EnsureIds, ReserveId)
+// Version: 1.4.0 - VectorHistory groups: many edits as one undo step
 // Version: 1.3.0 - VectorHistory says what each change it reports was (LastChange): an edit, an undo, a
 //                  redo, a cancelled edit or a clear
 // Version: 1.2.2 - ConvertToPath keeps the element's effects (shadow, feather, contour, bevel)
@@ -23,6 +25,7 @@
 #include <initializer_list>
 #include <map>
 #include <set>
+#include <string_view>
 
 namespace UltraCanvas {
 namespace VectorEdit {
@@ -87,12 +90,44 @@ namespace {
 // TREE HELPERS
 // ===========================================================================
 
+namespace {
+    // The number the next Id gets, one count for every prefix.
+    std::atomic<unsigned long long> nextIdNumber{1};
+}
+
 std::string GenerateId(const std::string& prefix) {
-    static std::atomic<unsigned long long> counter{1};
-    return prefix + "_" + std::to_string(counter++);
+    return prefix + "_" + std::to_string(nextIdNumber++);
+}
+
+void ReserveId(const std::string& id) {
+    // What GenerateId writes: digits behind the last underscore. The count
+    // began at 1 in every run of the program, so a drawing saved and opened
+    // again held the next Ids already. A number no run counts up to cannot
+    // meet one, and following it could turn the count over.
+    const size_t underscore = id.rfind('_');
+    if (underscore == std::string::npos) return;
+    const std::string_view digits = std::string_view(id).substr(underscore + 1);
+    if (digits.empty() || digits.size() > 15) return;
+    unsigned long long number = 0;
+    for (const char c : digits) {
+        if (c < '0' || c > '9') return;
+        number = number * 10 + static_cast<unsigned long long>(c - '0');
+    }
+    unsigned long long next = nextIdNumber.load();
+    while (next <= number && !nextIdNumber.compare_exchange_weak(next, number + 1)) {}
 }
 
 void EnsureIds(VectorDocument& doc) {
+    // All the Ids there are first, so that a new one is none of those further
+    // down either: a reference to an element would find the wrong one.
+    std::function<void(const ElementPtr&)> reserve = [&](const ElementPtr& e) {
+        if (!e) return;
+        ReserveId(e->Id);
+        if (auto* g = dynamic_cast<VectorGroup*>(e.get()))
+            for (const auto& c : g->Children) reserve(c);
+    };
+    for (const auto& layer : doc.Layers) reserve(layer);
+    for (const auto& [name, element] : doc.Definitions) { ReserveId(name); reserve(element); }
     std::set<std::string> seen;
     std::function<void(const ElementPtr&)> visit = [&](const ElementPtr& e) {
         if (!e) return;
@@ -442,6 +477,8 @@ void VectorHistory::SetDocument(std::shared_ptr<VectorDocument> document) {
     redoStack.clear();
     pending.reset();
     editing = false;
+    groupBefore.reset();
+    grouping = groupEdited = false;
     memoryUsed = 0;
 }
 
@@ -473,6 +510,12 @@ void VectorHistory::BeginEdit(const std::string& label) {
 void VectorHistory::EndEdit(bool coalesce) {
     if (!doc || !editing) return;
     editing = false;
+    if (grouping) {
+        pending.reset();
+        groupEdited = true;
+        Fire(Change::Edit);
+        return;
+    }
     Entry entry;
     entry.label = pendingLabel;
     entry.before = pending;
@@ -487,12 +530,52 @@ void VectorHistory::EndEdit(bool coalesce) {
         last.bytes = EstimateBytes(*last.before) + EstimateBytes(*last.after);
         memoryUsed += last.bytes;
     } else {
-        entry.bytes = EstimateBytes(*entry.before) + EstimateBytes(*entry.after);
-        memoryUsed += entry.bytes;
-        undoStack.push_back(std::move(entry));
+        Push(std::move(entry));
     }
     Trim();
     Fire(Change::Edit, joined);
+}
+
+void VectorHistory::Push(Entry entry) {
+    entry.bytes = EstimateBytes(*entry.before) + EstimateBytes(*entry.after);
+    memoryUsed += entry.bytes;
+    undoStack.push_back(std::move(entry));
+}
+
+void VectorHistory::BeginGroup(const std::string& label) {
+    if (!doc || editing || grouping) return;
+    groupBefore = doc->Clone();
+    groupLabel = label;
+    grouping = true;
+    groupEdited = false;
+}
+
+void VectorHistory::EndGroup() {
+    if (!doc || !grouping) return;
+    if (editing) { editing = false; pending.reset(); groupEdited = true; }
+    grouping = false;
+    if (groupEdited) {
+        Entry entry;
+        entry.label = groupLabel;
+        entry.before = groupBefore;
+        entry.after = doc->Clone();
+        redoStack.clear();
+        Push(std::move(entry));
+        Trim();
+    }
+    groupBefore.reset();
+    if (groupEdited) Fire(Change::Edit);
+}
+
+void VectorHistory::CancelGroup() {
+    if (!doc || !grouping) return;
+    const bool edited = groupEdited || editing;
+    editing = false;
+    pending.reset();
+    grouping = false;
+    if (edited && groupBefore) Apply(*groupBefore);
+    groupBefore.reset();
+    if (edited) Fire(Change::Cancel);
 }
 
 void VectorHistory::CancelEdit() {
@@ -516,7 +599,7 @@ void VectorHistory::Apply(const VectorDocument& snapshot) {
 }
 
 void VectorHistory::Undo() {
-    if (!doc || editing || undoStack.empty()) return;
+    if (!doc || editing || grouping || undoStack.empty()) return;
     Entry entry = std::move(undoStack.back());
     undoStack.pop_back();
     Apply(*entry.before);
@@ -525,7 +608,7 @@ void VectorHistory::Undo() {
 }
 
 void VectorHistory::Redo() {
-    if (!doc || editing || redoStack.empty()) return;
+    if (!doc || editing || grouping || redoStack.empty()) return;
     Entry entry = std::move(redoStack.back());
     redoStack.pop_back();
     Apply(*entry.after);

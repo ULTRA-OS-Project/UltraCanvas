@@ -11,9 +11,11 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
-// Version: 1.24.0 - the drawing's undo list (DrawingTab::undoSteps / redoSteps, ArtPageStep): page
+// Version: 1.25.0 - the drawing's undo list (DrawingTab::undoSteps / redoSteps, ArtPageStep): page
 //                  add, delete, move and rename are undone with the edits, in order; pages
 //                  dragged in the Pages card (OnPageDrag / OnPageDrop)
+// Version: 1.24.0 - scripts: RunScript, the Script menu's editor and Run Script (ArtCreatorScript);
+//                  RefreshDrawing, the part of OnDocumentChanged a script puts off to its end
 // Version: 1.23.0 - SetLineWidth
 // Version: 1.22.0 - the page manager is the Pages card (pageManager a group box, pageThumbs its rows);
 //                  MakeFoldable
@@ -99,6 +101,7 @@
 #include "UltraCanvasMenuLayout.h"
 #include "UltraCanvasToolbarLayout.h"
 #include "UltraCanvasAppSettings.h"
+#include "UltraScript/UltraScriptValue.h"
 
 #include "ArtCreatorTools.h"
 #include "ArtCreatorDialogs.h"
@@ -111,6 +114,8 @@
 #include <vector>
 
 namespace UltraCanvas {
+
+class ArtCreatorScriptWindow;
 
 class ArtCreatorWindow {
 public:
@@ -145,7 +150,14 @@ public:
     // (MobilePC logs it, and its emulator test waits for that line).
     int ObjectCountOf(const std::string& path) const;
 
+    // Runs an UltraScript on the drawing shown (ArtCreatorScript.h), as one
+    // undo step; one that fails changes nothing. `log` gets each line it
+    // writes with log().
+    UltraScriptResult RunScript(const std::string& script, const std::function<void(const std::string&)>& log = {});
+
 private:
+    friend class ArtCreatorScriptHost;      // what a script reaches of the window
+
     // ----- window registry -----
     static std::vector<std::shared_ptr<ArtCreatorWindow>>& OpenWindows();
     static void RetireWindow(ArtCreatorWindow* closed);
@@ -329,6 +341,7 @@ private:
     void ShowDialog(const std::shared_ptr<UltraCanvasWindow>& dialog);
     void ConfirmDiscard(const std::string& question, const std::function<void()>& proceed);
     void OnDocumentChanged();
+    void RefreshDrawing();      // everything that shows the drawing
     void OnSelectionChanged();
     void UpdateTitle();
     void UpdateStatus();
@@ -399,6 +412,11 @@ private:
     std::vector<std::shared_ptr<VectorStorage::VectorImage>> SelectedPictures() const;
     // The open effects dialog (one at a time).
     std::shared_ptr<UltraCanvasWindow> effectsDialog;
+    // Script > Script Editor and Run Script (ArtCreatorScript.cpp).
+    void CmdScriptEditor();
+    void CmdRunScriptFile();
+    std::shared_ptr<ArtCreatorScriptWindow> scriptWindow;
+    bool scriptRunning = false;     // what shows the drawing waits for its end
     bool CanTraceBitmap() const;
     // Picture sizes in pixels for the status bar, by image object.
     std::map<const VectorStorage::VectorImage*, std::pair<size_t, Size2Di>> pictureSizes;

@@ -7,7 +7,8 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
-// Version: 1.4.2 - Undo / Redo walk the drawing's undo list: page changes are undone with the edits
+// Version: 1.5.1 - Undo / Redo walk the drawing's undo list: page changes are undone with the edits
+// Version: 1.5.0 - the Script menu: Script Editor, Run Script
 // Version: 1.4.1 - Page Up / Page Down: Previous / Next Page (KeyName names the two keys)
 // Version: 1.4.0 - the Page menu (New, Duplicate, Delete, Rename, Move, Previous / Next Page, About
 //                  Pages) and View > Page Manager
@@ -112,7 +113,7 @@ namespace {
     // English - a saved arrangement finds its menus by them - and the menu
     // shows it through Tr as it is built (MaterializeLayout).
     [[maybe_unused]] std::vector<std::string> MenuTitlesForCatalogue() {
-        return { Tr("File"), Tr("Edit"), Tr("Arrange"), Tr("Object"), Tr("Bitmap"), Tr("Layer"), Tr("Page"), Tr("View"), Tr("Help") };
+        return { Tr("File"), Tr("Edit"), Tr("Arrange"), Tr("Object"), Tr("Bitmap"), Tr("Layer"), Tr("Page"), Tr("View"), Tr("Script"), Tr("Help") };
     }
 
     MenuLayoutNode Submenu(const char* label, std::vector<MenuLayoutNode> children) {
@@ -451,6 +452,10 @@ void ArtCreatorWindow::RegisterCommands() {
     }
     action("view.customise", Tr("View"), Tr("Customise Menus and Toolbars..."), "settings.svg", "", [this]() { OpenCustomise(); });
 
+    // ----- Script -----
+    action("script.editor", Tr("Script"), Tr("Script Editor"), "", "", [this]() { CmdScriptEditor(); });
+    action("script.run-file", Tr("Script"), Tr("Run Script..."), "", "", [this]() { CmdRunScriptFile(); });
+
     // ----- Help -----
     // UltraFeedback's form, with this application and its version filled in.
     action("help.report-problem", Tr("Help"), Tr("Report a problem"), "", "", [this]() {
@@ -529,6 +534,7 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
                        Item("view.icon-size"), Sep(),
                        Item("heading.look"), Item("view.look-desktop"), Item("view.look-light"), Item("view.look-dark"), Sep(),
                        Item("view.toolbars"), Item("view.customise") }),
+        Submenu("Script", { Item("script.editor"), Item("script.run-file") }),
         Submenu("Help", { Item("help.report-problem"), Sep(), Item("help.about") }),
     };
     return set;

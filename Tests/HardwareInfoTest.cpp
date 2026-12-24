@@ -7,9 +7,10 @@
 // Headless — the module has no UI dependency; the panel that renders it is
 // tested through the demo app.
 //
+// Version: 1.2.0 - what the memory is used for: the division, the report, the JSON, a live reading
 // Version: 1.1.0 - the CPU utilisation between two readings of the time counters
 // Version: 1.0.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfo.h"
@@ -326,6 +327,56 @@ static void TestCPUUtilization() {
 #endif
 }
 
+// The four parts of the memory add up to what is installed, whatever the counters say.
+static void TestMemoryUsage() {
+    std::printf("-- What the memory is used for --\n");
+    auto sum = [](const MemoryUsage& u) {
+        return u.applicationBytes + u.systemBytes + u.cacheBytes + u.freeBytes;
+    };
+    const MemoryUsage usual = UltraCanvasHardwareInfo::DivideMemory(1000, 400, 300, 200);
+    CHECK(usual.applicationBytes == 400 && usual.cacheBytes == 300 && usual.freeBytes == 200,
+          "what was counted is kept");
+    CHECK(usual.systemBytes == 100, "the system has what is left");
+    const MemoryUsage over = UltraCanvasHardwareInfo::DivideMemory(1000, 800, 300, 200);
+    CHECK(sum(over) == 1000 && over.applicationBytes == 500 && over.systemBytes == 0,
+          "counters that add up to too much are cut to the total");
+    CHECK(sum(UltraCanvasHardwareInfo::DivideMemory(0, 5, 5, 5)) == 0, "nothing of nothing");
+
+    HardwareSnapshot snapshot;
+    snapshot.captured = HardwareQuery::Memory;
+    snapshot.memory.totalBytes = 1000;
+    auto hasRow = [&snapshot](const std::string& name) {
+        for (const auto& group : UltraCanvasHardwareInfo::BuildReport(snapshot))
+            for (const auto& property : group.properties)
+                if (property.name == name) return true;
+        return false;
+    };
+    CHECK(!hasRow("Cache"), "no division, no rows");
+    CHECK(!JSON::Parse(UltraCanvasHardwareInfo::ToJSON(snapshot)).Get("memory").Get("usage").IsObject(),
+          "and none in the JSON");
+    snapshot.memory.usage = usual;
+    CHECK(hasRow("Applications") && hasRow("System") && hasRow("Cache") && hasRow("Unused"), "a row for each part");
+    CHECK(JSON::Parse(UltraCanvasHardwareInfo::ToJSON(snapshot)).Get("memory").Get("usage")
+                  .Get("cacheBytes").GetInteger() == 300,
+          "and the JSON has them");
+
+#if defined(ULTRACANVAS_HARDWAREINFO_NATIVE)
+    HardwareSnapshot live = UltraCanvasHardwareInfo::Capture(HardwareQuery::Memory, true);
+    CHECK(live.memory.usage.has_value(), "this machine says what its memory is used for");
+    if (live.memory.usage) {
+        CHECK(sum(*live.memory.usage) == live.memory.totalBytes, "the parts add up to what is installed");
+        CHECK(live.memory.usage->applicationBytes > 0, "the processes hold some of it, this test among them");
+    }
+    // 64 MB written to, so really there: the next reading of the same
+    // snapshot is a new one. No figure is asserted: other processes move too.
+    std::vector<char> held(64u * 1024 * 1024, 1);
+    live.memory.usage.reset();
+    UltraCanvasHardwareInfo::RefreshSensors(live);
+    CHECK(live.memory.usage && sum(*live.memory.usage) == live.memory.totalBytes && held.back() == 1,
+          "a refresh reads them again");
+#endif
+}
+
 int main() {
     std::printf("=== UltraCanvasHardwareInfo tests ===\n");
     TestFormatters();
@@ -337,6 +388,7 @@ int main() {
     TestLiveCapture();
     TestMaskingAppliesToCapture();
     TestCPUUtilization();
+    TestMemoryUsage();
     std::printf("=== %s ===\n", g_failures == 0 ? "all tests passed" : "FAILURES");
     return g_failures == 0 ? 0 : 1;
 }

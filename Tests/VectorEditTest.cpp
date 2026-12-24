@@ -11,7 +11,8 @@
 //
 // Usage: VectorEditTest
 // Exit code is the number of failed checks.
-// Version: 1.4.2 - VectorHistory::LastEditJoined
+// Version: 1.5.1 - VectorHistory::LastEditJoined
+// Version: 1.5.0 - VectorHistory groups: many edits as one undo step, given up as one
 // Version: 1.4.1 - VectorHistory::LastChange: edit, undo, redo, and a click's cancelled edit
 // Version: 1.4.0 - the canvas's scrollbars: shown while the page is not all in view, scrolled by
 //                  position, by the thumb and by the wheel, off the tool's hands
@@ -39,6 +40,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <functional>
+#include <memory>
+#include <set>
 #include <string>
 
 using namespace UltraCanvas;
@@ -271,6 +275,40 @@ int main() {
         history.CancelEdit();
         Check(changes == before + 1 && history.LastChange() == VectorHistory::Change::Cancel && history.UndoCount() == entries,
               "a click is a cancel: listeners refresh, nothing is recorded");
+        // A group: a script's many edits, undone at once.
+        const auto boundsOfR1 = [&]() { return DocumentBounds(doc->FindElementById("r1")); };
+        history.BeginGroup("Script");
+        Check(history.IsGrouping() && !history.CanUndo() && !history.CanRedo(), "nothing can be undone while a group is open");
+        history.Record("Move", [&]() { TranslateElements({doc->FindElementById("r1")}, 5, 0); });
+        history.Record("Move", [&]() { TranslateElements({doc->FindElementById("r1")}, 5, 0); });
+        Check(history.UndoCount() == entries && history.LastChange() == VectorHistory::Change::Edit, "an edit in a group is reported and leaves no entry");
+        history.Undo();
+        Check(NearRect(boundsOfR1(), 50, 10, 100, 50), "Undo does nothing in an open group");
+        history.BeginEdit("Drag");
+        TranslateElements({doc->FindElementById("r1")}, 100, 0);
+        history.CancelEdit();
+        Check(NearRect(boundsOfR1(), 50, 10, 100, 50), "an edit given up in a group goes back to where that edit began");
+        history.EndGroup();
+        Check(!history.IsGrouping() && history.UndoCount() == entries + 1 && history.UndoLabel() == "Script", "the group is one entry under its own name");
+        history.Undo();
+        Check(NearRect(boundsOfR1(), 40, 10, 100, 50), "undoing it takes back every edit of the group");
+        history.Redo();
+        Check(NearRect(boundsOfR1(), 50, 10, 100, 50), "and redoing it brings them all back");
+        history.Undo();
+        history.BeginGroup("Nothing");
+        history.EndGroup();
+        Check(history.UndoCount() == entries && history.CanRedo(), "a group without an edit leaves no entry and keeps redo");
+        history.BeginGroup("Direct");
+        TranslateElements({doc->FindElementById("r1")}, 7, 0);
+        history.MarkGroupEdited();
+        history.CancelGroup();
+        Check(NearRect(boundsOfR1(), 40, 10, 100, 50) && history.UndoCount() == entries && history.LastChange() == VectorHistory::Change::Cancel,
+              "a group given up puts back what was changed directly too");
+        history.BeginGroup("Open edit");
+        history.BeginEdit("Drag");
+        TranslateElements({doc->FindElementById("r1")}, 9, 0);
+        history.CancelGroup();
+        Check(NearRect(boundsOfR1(), 40, 10, 100, 50) && !history.IsEditing(), "also when an edit was still open in it");
         history.SetMemoryLimit(1);
         Check(history.UndoCount() == 1, "the memory budget keeps at least one entry");
         // Re-take the live pointers: the snapshots replaced the objects.
@@ -782,6 +820,51 @@ int main() {
         auto common = CombineShapes({clayer->Children[0], clayer->Children[1]}, CombineOp::Intersect);
         Check(common.size() == 1 && clayer->Children.size() == 1 && Near(common[0]->GetBoundingBox().width, 50, 1e-3),
               "Intersect keeps the shared strip");
+    }
+
+    // ===== IDS OF A DRAWING OPENED AGAIN =====
+    {
+        // As a drawing saved by an earlier run: it holds the very Ids that
+        // counting comes to next.
+        const std::string last = GenerateId();
+        const unsigned long long n = std::stoull(last.substr(last.rfind('_') + 1));
+        auto id = [n](const char* prefix, int k) { return std::string(prefix) + "_" + std::to_string(n + k); };
+        auto opened = std::make_shared<VectorDocument>();
+        auto page = opened->AddLayer("Layer 1");
+        page->Id = id("layer", 1);
+        auto nameless = MakeRect(0, 0, 10, 10, "");
+        auto one = MakeRect(0, 0, 10, 10, id("el", 2));
+        auto two = MakeRect(0, 0, 10, 10, id("el", 4));
+        auto box = std::make_shared<VectorGroup>();
+        box->Id = id("group", 5);
+        auto inBox = MakeRect(0, 0, 10, 10, id("el", 9));
+        box->AddChild(inBox);
+        for (const ElementPtr& e : std::vector<ElementPtr>{nameless, one, two, box}) page->AddChild(e);
+        opened->Definitions["el_" + std::to_string(n + 12)] = MakeRect(0, 0, 1, 1, id("el", 14));
+        EnsureIds(*opened);
+        Check(page->Id == id("layer", 1) && one->Id == id("el", 2) && two->Id == id("el", 4) && box->Id == id("group", 5)
+              && inBox->Id == id("el", 9), "a drawing keeps the Ids it came with");
+        Check(!nameless->Id.empty(), "an element without one gets one");
+
+        for (int i = 0; i < 6; ++i) DuplicateElements({one, box}, 5, 5);
+        std::vector<ElementPtr> drawn{MakeRect(0, 0, 10, 10, GenerateId()), MakeRect(0, 0, 10, 10, GenerateId())};
+        for (const auto& e : drawn) page->AddChild(e);
+        std::set<std::string> ids{"el_" + std::to_string(n + 12), id("el", 14)};
+        bool unique = true;
+        std::function<void(const ElementPtr&)> walk = [&](const ElementPtr& e) {
+            unique = ids.insert(e->Id).second && unique;
+            if (auto* g = dynamic_cast<VectorGroup*>(e.get())) for (const auto& c : g->Children) walk(c);
+        };
+        walk(page);
+        Check(unique && ids.size() == 2 + 6 + 6 * 3 + 2, "no copy and no new shape has the Id of another");
+
+        // Names that only look like it, or hold no number to count from.
+        const std::string before = GenerateId();
+        for (const char* name : {"", "_", "el_", "logo", "el_12x", "el_99999999999999999999999", "el_-7"}) ReserveId(name);
+        const std::string after = GenerateId();
+        Check(std::stoull(after.substr(3)) == std::stoull(before.substr(3)) + 1, "a name without a number changes nothing");
+        ReserveId("star_" + std::to_string(std::stoull(after.substr(3)) + 1));
+        Check(std::stoull(GenerateId().substr(3)) == std::stoull(after.substr(3)) + 2, "one with the next number is passed over");
     }
 
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);

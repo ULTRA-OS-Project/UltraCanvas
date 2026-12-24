@@ -3,9 +3,10 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
-// Version: 1.25.0 - one undo list per drawing: adding, deleting (no longer asked first), moving and
+// Version: 1.26.0 - one undo list per drawing: adding, deleting (no longer asked first), moving and
 //                  renaming a page are undone and redone with the edits, in the order made, the
 //                  page concerned shown; a page is dragged to its place in the Pages card
+// Version: 1.25.0 - RefreshDrawing; while a script runs, what shows the drawing waits for its end
 // Version: 1.24.0 - Export's settings after the system's save window are FileLoader's own step
 //                  (UltraCanvasFileLoader::SaveFileDialog), no longer this window's
 // Version: 1.23.0 - Export's settings show a preview of the file, the drawing drawn at the size chosen
@@ -1774,6 +1775,10 @@ void ArtCreatorWindow::OnDocumentChanged() {
     if (!history || history->LastChange() != VectorHistory::Change::Cancel) modified = true;
     if (selection && document) selection->Rebind(*document);
     if (activeLayerIndex >= static_cast<int>(document->Layers.size())) activeLayerIndex = std::max(0, static_cast<int>(document->Layers.size()) - 1);
+    if (!scriptRunning) RefreshDrawing();
+}
+
+void ArtCreatorWindow::RefreshDrawing() {
     canvas->Refresh();
     RebuildLayerPanel();
     RefreshCommandStates();
@@ -1786,6 +1791,7 @@ void ArtCreatorWindow::OnDocumentChanged() {
 }
 
 void ArtCreatorWindow::OnSelectionChanged() {
+    if (scriptRunning) return;
     SyncColourPanelFromSelection();
     SyncLinePanelFromSelection();
     RefreshTransformBar();
