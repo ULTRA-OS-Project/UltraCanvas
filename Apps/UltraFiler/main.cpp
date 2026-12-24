@@ -146,6 +146,8 @@ int main(int argc, char* argv[]) {
     UltraCanvasSingleInstance instance("org.ultraos.ultrafiler", "UltraFiler");
     // --ram-disc travels beside the paths, as "ramDisc": true.
     JSONValue request = UltraCanvasSingleInstance::MakeOpenRequest(foldersToOpen);
+    // Absolute from here on: the window leaves the working directory they name.
+    foldersToOpen = UltraCanvasSingleInstance::RequestPaths(request);
     if (openRamDisc) request.Set("ramDisc", JSONValue(true));
     const UltraCanvasSingleInstance::Start start = instance.Claim(request);
     if (start == UltraCanvasSingleInstance::Start::HandedOff) return EXIT_SUCCESS;   // the running copy shows it
