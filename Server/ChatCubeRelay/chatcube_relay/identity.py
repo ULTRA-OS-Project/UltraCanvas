@@ -2,7 +2,9 @@
 
 The user id is the lowercase hex of the first 16 bytes of SHA-256 of the
 public key, so nobody can claim an id without the matching key, and the
-relay never chooses one."""
+relay never chooses one. The ID's key registers the ID and signs the list of
+its devices (devices.py); a device signs in, and publishes the keys for new
+sessions, with a key of its own."""
 
 from __future__ import annotations
 
@@ -14,7 +16,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 REGISTER_CONTEXT = b"chatcube-register-v1\n"
-LOGIN_CONTEXT = b"chatcube-login-v1\n"
+LOGIN_CONTEXT = b"chatcube-login-v2\n"
 PREKEY_CONTEXT = b"chatcube-prekey-v1\n"
 
 
@@ -43,19 +45,22 @@ def register_message(public_key_b64: str, display_name: str) -> bytes:
     return REGISTER_CONTEXT + public_key_b64.encode() + b"\n" + display_name.encode("utf-8")
 
 
-def login_message(nonce_b64: str) -> bytes:
-    return LOGIN_CONTEXT + nonce_b64.encode()
+def login_message(nonce_b64: str, device: str) -> bytes:
+    """What a device signs, with its own key, to sign in."""
+    return LOGIN_CONTEXT + nonce_b64.encode() + b"\n" + device.encode()
 
 
 def prekey_message(user_id: str, prekeys: dict) -> bytes:
-    """What an owner signs of the keys others begin a session with
-    (Plugins/UltraIM/direct/DirectRatchet.h)."""
+    """What a device signs of the keys others begin a session with it
+    (Plugins/UltraIM/direct/DirectRatchet.h). `user_id` is the hash of the
+    signing key, as an ID's is of its own: here a device's key."""
     return PREKEY_CONTEXT + "\n".join(
         [user_id, prekeys["id"], str(prekeys["created"]), prekeys["x"], prekeys["k"]]).encode()
 
 
 def prekeys_hold(public_key: bytes, prekeys: dict) -> bool:
-    """Whether they are keys - X25519 and ML-KEM-768 - and their owner's."""
+    """Whether they are keys - X25519 and ML-KEM-768 - and signed with
+    `public_key`, the key of the device that publishes them."""
     exchange, kem, signature = (decode_b64(prekeys[name]) for name in ("x", "k", "sig"))
     return (exchange is not None and len(exchange) == 32 and kem is not None and len(kem) == 1184
             and signature is not None

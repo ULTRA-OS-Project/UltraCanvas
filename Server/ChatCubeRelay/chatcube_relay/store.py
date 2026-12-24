@@ -355,20 +355,30 @@ class Store:
 
     # ---- sessions ------------------------------------------------------------
 
-    def add_session(self, token: str, user_id: str, ttl: int) -> int:
+    def add_session(self, token: str, user_id: str, device: str, ttl: int) -> int:
+        """A sign-in of one device of the user."""
         expires = int(time.time()) + ttl
         with self._lock:
-            self._db.execute("INSERT INTO sessions(token_hash, user_id, expires_at) VALUES (?,?,?)",
-                             (hash_token(token), user_id, expires))
+            self._db.execute("INSERT INTO sessions(token_hash, user_id, device, expires_at) VALUES (?,?,?,?)",
+                             (hash_token(token), user_id, device, expires))
         return expires
 
-    def session_user(self, token: str) -> str | None:
+    def session(self, token: str) -> tuple[str, str] | None:
+        """Who is signed in with `token`: the user, and which device."""
         with self._lock:
-            row = self._db.execute("SELECT user_id, expires_at FROM sessions WHERE token_hash=?",
+            row = self._db.execute("SELECT user_id, device, expires_at FROM sessions WHERE token_hash=?",
                                    (hash_token(token),)).fetchone()
         if not row or row["expires_at"] < time.time():
             return None
-        return row["user_id"]
+        return row["user_id"], row["device"]
+
+    def forget_device(self, user_id: str, device: str) -> None:
+        """A device that left the list: its sign-ins, what waited for it and
+        the keys it published go."""
+        with self._lock:
+            self._db.execute("DELETE FROM sessions WHERE user_id=? AND device=?", (user_id, device))
+            self._db.execute("DELETE FROM messages WHERE recipient=? AND device=?", (user_id, device))
+            self._db.execute("DELETE FROM prekeys WHERE user_id=? AND device=?", (user_id, device))
 
     def remove_session(self, token: str) -> None:
         with self._lock:
@@ -489,20 +499,24 @@ class Store:
 
     # ---- prekeys ---------------------------------------------------------------
 
-    def set_prekeys(self, user_id: str, prekeys: str) -> None:
+    def set_prekeys(self, user_id: str, device: str, prekeys: str) -> None:
         with self._lock:
-            self._db.execute("INSERT INTO prekeys(user_id, prekeys, updated_at) VALUES (?,?,?) "
-                             "ON CONFLICT(user_id) DO UPDATE SET prekeys=excluded.prekeys, "
-                             "updated_at=excluded.updated_at", (user_id, prekeys, int(time.time())))
+            self._db.execute("INSERT INTO prekeys(user_id, device, prekeys, updated_at) VALUES (?,?,?,?) "
+                             "ON CONFLICT(user_id, device) DO UPDATE SET prekeys=excluded.prekeys, "
+                             "updated_at=excluded.updated_at", (user_id, device, prekeys, int(time.time())))
 
-    def prekeys(self, user_ids: list[str]) -> dict[str, str]:
-        """Of those who have any: user id -> the JSON they sent."""
-        out: dict[str, str] = {}
+    def prekeys(self, user_ids: list[str]) -> dict[str, dict[str, str]]:
+        """Of those who have any: user id -> device -> the JSON it sent, for
+        the devices on the user's list."""
+        out: dict[str, dict[str, str]] = {}
         with self._lock:
             for user_id in user_ids:
-                row = self._db.execute("SELECT prekeys FROM prekeys WHERE user_id=?", (user_id,)).fetchone()
-                if row:
-                    out[user_id] = row["prekeys"]
+                rows = self._db.execute(
+                    "SELECT p.device, p.prekeys FROM prekeys p JOIN devices d "
+                    "ON d.user_id = p.user_id AND d.device = p.device AND d.removed_at IS NULL "
+                    "WHERE p.user_id=?", (user_id,)).fetchall()
+                if rows:
+                    out[user_id] = {r["device"]: r["prekeys"] for r in rows}
         return out
 
     # ---- blocks ----------------------------------------------------------------
@@ -677,35 +691,49 @@ class Store:
 
     # ---- offline queue -------------------------------------------------------
 
-    def enqueue(self, recipient: str, sender: str, message_id: str, conversation: str,
+    # A copy waits for one device of its recipient. What waited before there
+    # were devices has '' for its device: it is the main device's.
+
+    def enqueue(self, recipient: str, device: str, sender: str, message_id: str, conversation: str,
                 envelope: str) -> int | None:
-        """Queues one copy. Returns its id, or None when the recipient already
+        """Queues one copy. Returns its id, or None when that device already
         holds this message id (a resend after a lost answer)."""
         with self._lock:
             try:
                 cur = self._db.execute(
-                    "INSERT INTO messages(recipient, sender, message_id, conversation, envelope, created_at) "
-                    "VALUES (?,?,?,?,?,?)",
-                    (recipient, sender, message_id, conversation, envelope, int(time.time())))
+                    "INSERT INTO messages(recipient, device, sender, message_id, conversation, envelope, created_at) "
+                    "VALUES (?,?,?,?,?,?,?)",
+                    (recipient, device, sender, message_id, conversation, envelope, int(time.time())))
                 return cur.lastrowid
             except sqlite3.IntegrityError:
                 return None
 
-    def pending(self, recipient: str, since: int, limit: int = 500) -> list[dict]:
+    @staticmethod
+    def _devices_of(device: str, is_main: bool) -> tuple[str, ...]:
+        return (device, "") if is_main else (device,)
+
+    def pending(self, recipient: str, device: str, is_main: bool, since: int, limit: int = 500) -> list[dict]:
+        """What waits for `device`; for the main one, what waited before
+        there were devices too."""
+        mine = self._devices_of(device, is_main)
         with self._lock:
             rows = self._db.execute(
                 "SELECT id, sender, message_id, conversation, envelope, created_at FROM messages "
-                "WHERE recipient=? AND id>? ORDER BY id LIMIT ?", (recipient, since, limit)).fetchall()
+                f"WHERE recipient=? AND device IN ({','.join('?' * len(mine))}) AND id>? ORDER BY id LIMIT ?",
+                (recipient, *mine, since, limit)).fetchall()
         return [{"id": r["id"], "from": r["sender"], "message_id": r["message_id"],
                  "conversation": r["conversation"], "envelope": r["envelope"],
                  "created_at": r["created_at"]} for r in rows]
 
-    def acknowledge(self, recipient: str, ids: list[int]) -> int:
+    def acknowledge(self, recipient: str, device: str, is_main: bool, ids: list[int]) -> int:
+        """Deletes copies `device` has: its own, never another device's."""
         if not ids:
             return 0
+        mine = self._devices_of(device, is_main)
         with self._lock:
-            cur = self._db.executemany("DELETE FROM messages WHERE recipient=? AND id=?",
-                                       [(recipient, i) for i in ids])
+            cur = self._db.executemany(
+                f"DELETE FROM messages WHERE recipient=? AND device IN ({','.join('?' * len(mine))}) AND id=?",
+                [(recipient, *mine, i) for i in ids])
             return cur.rowcount
 
     def expire(self, max_age_seconds: int) -> int:
