@@ -2,25 +2,31 @@
 where the provider sends them back, the order with its licence and
 downloads; and buying from an app's web page.
 
+Version: 0.23.0 - whichever provider the store sells through (send_on, billing/providers/)
 Version: 0.22.0 - an order of the store's cloud storage: nothing to install (_then)
 Version: 0.1.0
 """
 
 from __future__ import annotations
 
+import logging
+
 from django import forms
 from django.conf import settings
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.views.static import serve
 
 from ..billing import services as billing
-from ..billing import skrill, tax
+from ..billing import tax
 from ..billing.models import Order
+from ..billing.providers import Provider, ProviderError, Purchase, Report, dummy
 from .storefront import public_app_or_404
 from .utils import too_many
+
+log = logging.getLogger(__name__)
 
 
 class BuyForm(forms.Form):
@@ -76,20 +82,41 @@ def _checkout(public_id: str):
     return Checkout.objects.filter(public_id=public_id).first()
 
 
+def _message(request, title: str, text: str, *, status: int = 200, **more):
+    return render(request, "pay/message.html", {"title": title, "text": text, **more}, status=status)
+
+
+def send_on(request, provider: Provider, purchase: Purchase, title: str, **more):
+    """The buyer on their way to the provider's page: sent there, or with a
+    form that is posted there at once. (The test provider has no page: its
+    button is on one of the portal's.)"""
+    try:
+        to = provider.hand_off(purchase)
+    except ProviderError as refused:
+        log.error("%s did not open the payment of %s: %s", provider.name, purchase.reference, refused)
+        return _message(request, "The payment page did not open", f"{provider.name} did not answer as it should. Nothing was charged; "
+                                                                  "try again in a few minutes.", status=502, **more)
+    if to.fields is None:
+        response = HttpResponseRedirect(to.url, status=303)
+        response["Cache-Control"] = "no-store"
+        return response
+    return render(request, "pay/handoff.html", {
+        "title": title, "provider": provider, "purchase": purchase, "amount": billing.money(purchase.amount),
+        "renewal": billing.money(purchase.renewal) if purchase.renewal is not None else "", "pay_url": to.url, "fields": to.fields})
+
+
 def _checkout_handoff(request, checkout):
     orders = list(checkout.orders.select_related("app__publisher"))
     done_url = f"/basket/done/{checkout.public_id}/?secret={checkout.secret}"
     if checkout.paid:
         return redirect(done_url)
-    context = {"checkout": checkout, "orders": orders, "amount": billing.money(checkout.total)}
-    if settings.PAYMENT_PROVIDER == "test":
-        return render(request, "pay/test_checkout.html", context)
-    names = ", ".join(o.app_name for o in orders)
-    fields = skrill.checkout_fields(
-        pay_to_email=settings.SKRILL_PAY_TO_EMAIL, base_url=settings.BASE_URL, order_id=checkout.public_id, amount=billing.money(checkout.total),
-        currency=checkout.currency, app_name=names[:240], app_id=f"{len(orders)} order(s)", language=(orders[0].language if orders else "") or "EN")
-    fields["pay_from_email"] = checkout.payer_email
-    return render(request, "pay/handoff_checkout.html", {**context, "pay_url": settings.SKRILL_PAY_URL, "fields": fields})
+    try:
+        provider = billing.provider_to_pay(*orders)
+    except billing.BillingError as refused:
+        return _message(request, "The payment page did not open", refused.description, status=refused.status)
+    if provider.key == "test":
+        return render(request, "pay/test_checkout.html", {"checkout": checkout, "orders": orders, "amount": billing.money(checkout.total)})
+    return send_on(request, provider, billing.basket_purchase(checkout, orders), f"{len(orders)} order{'' if len(orders) == 1 else 's'}")
 
 
 def _then(order: Order) -> str:
@@ -106,39 +133,34 @@ def handoff(request, public_id: str):
     if order.paid_at:
         return render(request, "pay/message.html", {"title": "Already paid", "order": order,
                                                     "text": f"{order.app_name} is paid for. {_then(order)}; you can close this page."})
-    context = {"order": order, "amount": billing.money(order.amount), "list_price": billing.money(order.list_price)}
-    if order.provider == "test":
-        return render(request, "pay/test.html", context)
-    fields = skrill.checkout_fields(
-        pay_to_email=settings.SKRILL_PAY_TO_EMAIL, base_url=settings.BASE_URL, order_id=order.public_id, amount=billing.money(order.amount),
-        currency=order.currency, app_name=order.app_name, app_id=order.app.app_id, language=order.language or "EN",
-        cycle=order.cycle, rec_amount=billing.money(order.list_price), rec_grace_days=settings.GRACE_DAYS)
-    if order.payer_email:
-        fields["pay_from_email"] = order.payer_email
-    return render(request, "pay/handoff.html", {**context, "pay_url": settings.SKRILL_PAY_URL, "fields": fields})
+    try:
+        provider = billing.provider_to_pay(order)
+    except billing.BillingError as refused:
+        return _message(request, "The payment page did not open", refused.description, status=refused.status, order=order)
+    if provider.key == "test":
+        return render(request, "pay/test.html", {"order": order, "amount": billing.money(order.amount), "list_price": billing.money(order.list_price)})
+    return send_on(request, provider, billing.order_purchase(order), order.app_name, order=order)
+
+
+TEST_OUTCOMES = {"paid": Report.PAID, "failed": Report.FAILED}
 
 
 @require_POST
 def test_pay(request, public_id: str):
-    """The test provider's button: Skrill's report, signed with the test
-    secret, through the same code Skrill's goes through."""
+    """The test provider's button: the report a provider would send,
+    through the code every provider's goes through."""
     if settings.PAYMENT_PROVIDER != "test":
         raise Http404
     checkout = _checkout(public_id)
     order = checkout.orders.first() if checkout is not None else _order(public_id)
-    outcome = request.POST.get("outcome", "paid")
-    status = {"paid": skrill.STATUS_PROCESSED, "failed": skrill.STATUS_FAILED}.get(outcome, skrill.STATUS_CANCELLED)
-    if outcome == "cancelled":
+    kind = TEST_OUTCOMES.get(request.POST.get("outcome", "paid"))
+    if kind is None:
         return redirect("pay:cancel", public_id)
     try:
-        fields = billing.test_report(order, status)
-        if checkout is not None:   # the basket's one transaction: its id and its total
-            fields.update(transaction_id=checkout.public_id, amount=billing.money(checkout.total), mb_amount=billing.money(checkout.total))
-            fields["md5sig"] = skrill.status_signature(billing.TEST_MERCHANT_ID, checkout.public_id, billing.TEST_SECRET_WORD,
-                                                       billing.money(checkout.total), checkout.currency, status)
-        billing.report_status(fields)
+        billing.apply(dummy.report(kind, checkout.public_id, checkout.total, checkout.currency, payer_email=checkout.payer_email)
+                      if checkout is not None else billing.test_report(order, kind))
     except billing.BillingError as refused:
-        return render(request, "pay/message.html", {"title": "The payment was refused", "order": order, "text": refused.description}, status=400)
+        return _message(request, "The payment was refused", refused.description, status=400, order=order)
     return redirect("pay:return", public_id)
 
 

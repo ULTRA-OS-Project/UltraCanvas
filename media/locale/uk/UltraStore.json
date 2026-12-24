@@ -146,7 +146,7 @@
   "Cached catalog, sequence {0}": "Кешований каталог, порядковий номер {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Кешований каталог, порядковий номер {0}, отримано {1} з {2}",
   "Cancelled before it started": "Скасовано до початку",
-  "Cancelled; nothing was charged unless Skrill says so": "Скасовано; кошти не списано, якщо тільки Skrill не повідомить іншого",
+  "Cancelled; nothing was charged unless the payment service says so": "Скасовано; кошти не списано, якщо тільки платіжний сервіс не повідомить іншого",
   "Cancelling…": "Скасування…",
   "cannot place {0}": "не вдалося розмістити {0}",
   "Cannot read {0}": "Не вдалося прочитати {0}",

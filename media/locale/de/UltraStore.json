@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Zwischengespeicherter Katalog, Folgenummer {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Zwischengespeicherter Katalog, Folgenummer {0}, abgerufen am {1} von {2}",
   "Cancelled before it started": "Vor dem Start abgebrochen",
-  "Cancelled; nothing was charged unless Skrill says so": "Abgebrochen; es wurde nichts berechnet, sofern Skrill nichts anderes meldet",
+  "Cancelled; nothing was charged unless the payment service says so": "Abgebrochen; es wurde nichts berechnet, sofern der Zahlungsdienst nichts anderes meldet",
   "Cancelling…": "Wird abgebrochen …",
   "cannot place {0}": "{0} kann nicht abgelegt werden",
   "Cannot read {0}": "{0} kann nicht gelesen werden",

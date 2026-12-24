@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Gyorsítótárazott katalógus, sorszám: {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Gyorsítótárazott katalógus, sorszám: {0}, letöltve: {1}, forrás: {2}",
   "Cancelled before it started": "Megszakítva az indulás előtt",
-  "Cancelled; nothing was charged unless Skrill says so": "Megszakítva; nem történt terhelés, hacsak a Skrill mást nem jelez",
+  "Cancelled; nothing was charged unless the payment service says so": "Megszakítva; nem történt terhelés, hacsak a fizetési szolgáltatás mást nem jelez",
   "Cancelling…": "Megszakítás…",
   "cannot place {0}": "nem helyezhető el: {0}",
   "Cannot read {0}": "Nem olvasható: {0}",

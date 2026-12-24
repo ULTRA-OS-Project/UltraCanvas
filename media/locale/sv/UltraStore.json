@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Cachelagrad katalog, löpnummer {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Cachelagrad katalog, löpnummer {0}, hämtad {1} från {2}",
   "Cancelled before it started": "Avbröts innan det startade",
-  "Cancelled; nothing was charged unless Skrill says so": "Avbrutet; inget har debiterats om inte Skrill säger annat",
+  "Cancelled; nothing was charged unless the payment service says so": "Avbrutet; inget har debiterats om inte betaltjänsten säger annat",
   "Cancelling…": "Avbryter…",
   "cannot place {0}": "kan inte placera {0}",
   "Cannot read {0}": "Kan inte läsa {0}",

@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Cachelagret katalog, løbenummer {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Cachelagret katalog, løbenummer {0}, hentet {1} fra {2}",
   "Cancelled before it started": "Annulleret, før det startede",
-  "Cancelled; nothing was charged unless Skrill says so": "Annulleret; intet blev trukket, medmindre Skrill siger andet",
+  "Cancelled; nothing was charged unless the payment service says so": "Annulleret; intet blev trukket, medmindre betalingstjenesten siger andet",
   "Cancelling…": "Annullerer…",
   "cannot place {0}": "kan ikke placere {0}",
   "Cannot read {0}": "Kan ikke læse {0}",

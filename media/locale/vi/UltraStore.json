@@ -138,7 +138,7 @@
   "Cached catalog, sequence {0}": "Danh sách ứng dụng đã lưu đệm, số thứ tự {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Danh sách ứng dụng đã lưu đệm, số thứ tự {0}, tải lúc {1} từ {2}",
   "Cancelled before it started": "Đã hủy trước khi bắt đầu",
-  "Cancelled; nothing was charged unless Skrill says so": "Đã hủy; không có khoản phí nào trừ khi Skrill thông báo khác",
+  "Cancelled; nothing was charged unless the payment service says so": "Đã hủy; không có khoản phí nào trừ khi dịch vụ thanh toán thông báo khác",
   "Cancelling…": "Đang hủy…",
   "cannot place {0}": "không thể đặt {0}",
   "Cannot read {0}": "Không thể đọc {0}",

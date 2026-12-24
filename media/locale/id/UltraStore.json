@@ -138,7 +138,7 @@
   "Cached catalog, sequence {0}": "Katalog dalam cache, urutan {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Katalog dalam cache, urutan {0}, diambil {1} dari {2}",
   "Cancelled before it started": "Dibatalkan sebelum dimulai",
-  "Cancelled; nothing was charged unless Skrill says so": "Dibatalkan; tidak ada biaya yang ditagih kecuali Skrill menyatakan sebaliknya",
+  "Cancelled; nothing was charged unless the payment service says so": "Dibatalkan; tidak ada biaya yang ditagih kecuali layanan pembayaran menyatakan sebaliknya",
   "Cancelling…": "Membatalkan…",
   "cannot place {0}": "tidak dapat menempatkan {0}",
   "Cannot read {0}": "Tidak dapat membaca {0}",

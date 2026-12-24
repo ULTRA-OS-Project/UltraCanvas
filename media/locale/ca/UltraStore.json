@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Catàleg a la memòria cau, seqüència {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Catàleg a la memòria cau, seqüència {0}, obtingut el {1} de {2}",
   "Cancelled before it started": "S'ha cancel·lat abans de començar",
-  "Cancelled; nothing was charged unless Skrill says so": "S'ha cancel·lat; no s'ha cobrat res, tret que Skrill indiqui el contrari",
+  "Cancelled; nothing was charged unless the payment service says so": "S'ha cancel·lat; no s'ha cobrat res, tret que el servei de pagament indiqui el contrari",
   "Cancelling…": "S'està cancel·lant…",
   "cannot place {0}": "no es pot col·locar {0}",
   "Cannot read {0}": "No es pot llegir {0}",

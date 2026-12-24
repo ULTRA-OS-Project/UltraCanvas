@@ -2,6 +2,7 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.11.0 - v1/stripe/webhook
 Version: 0.10.0 - cloud storage: storage/, operator storage/, v1/storage, v1/storage/plans
 Version: 0.9.0 - ULTRA OS News: news/ (the pages, feed.atom, v1/posts, v1/categories, the team's v1/admin/),
                  operator news/
@@ -240,6 +241,7 @@ api_patterns = ([
     path("orders/<str:public_id>/subscription/cancel", buying.subscription_cancel, name="subscription_cancel"),
     path("licences/<str:licence_id>", buying.licence, name="licence"),
     path("keys", buying.keys, name="keys"),
+    path("stripe/webhook", buying.stripe_webhook, name="stripe_webhook"),
     path("skrill/status", buying.skrill_status, name="skrill_status"),
     path("skrill/recurring", buying.skrill_recurring, name="skrill_recurring"),
     path("storage", storage_api.mine, name="storage"),
@@ -249,7 +251,7 @@ api_patterns = ([
     path("promote/events", ads.events, name="promote_events"),
     path("promote/why/<str:token>", ads.why, name="promote_why"),
     path("promote/library", ads.library, name="promote_library"),
-    path("promote/skrill/status", ads.skrill_status, name="promote_skrill_status"),
+    path("promote/skrill/status", buying.skrill_status, name="promote_skrill_status"),   # the address of 0.22.0 and before
 ], "api")
 
 # The feedback board (api/feedback.py), under <root>/feedback/ - where the

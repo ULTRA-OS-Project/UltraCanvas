@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Välimuistissa oleva luettelo, järjestysnumero {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Välimuistissa oleva luettelo, järjestysnumero {0}, haettu {1} palvelimelta {2}",
   "Cancelled before it started": "Peruutettu ennen alkua",
-  "Cancelled; nothing was charged unless Skrill says so": "Peruutettu; mitään ei veloitettu, ellei Skrill toisin ilmoita",
+  "Cancelled; nothing was charged unless the payment service says so": "Peruutettu; mitään ei veloitettu, ellei maksupalvelu toisin ilmoita",
   "Cancelling…": "Peruutetaan…",
   "cannot place {0}": "ei voi sijoittaa: {0}",
   "Cannot read {0}": "Ei voi lukea: {0}",

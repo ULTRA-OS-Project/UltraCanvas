@@ -67,6 +67,7 @@ so it works for a buyer who is signed in:
 
 Not built: fixed boosts for hardware; codes; sales made outside the portal.
 
+Version: 0.14.0 - Skrill pays a payout whichever provider the store sells through
 Version: 0.13.0 - the rest of phase 3: settle_ban, the document with the
                   payout, pay_through_skrill, reports, the risk score in
                   maintain, a click recorded for the native store
@@ -89,7 +90,8 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from ..billing import skrill, split
+from ..billing import split
+from ..billing.providers import skrill
 from ..billing.models import Payment
 from ..store.models import App, PublisherMember
 from ..store.services import audit
@@ -867,12 +869,13 @@ def mark_paid(payout: AffiliatePayout, operator, reference: str, note: str = "")
 
 
 def skrill_api() -> skrill.SkrillApi:
-    """The store's Skrill account, for paying affiliates from it."""
-    return skrill.SkrillApi(settings.SKRILL_API_URL, settings.SKRILL_PAY_TO_EMAIL, settings.SKRILL_API_PASSWORD)
+    """The store's Skrill account, for paying affiliates from it - when it
+    has one; what it sells through is another setting."""
+    return skrill.api()
 
 
 def can_pay_through_skrill(payout: AffiliatePayout) -> bool:
-    return bool(payout.skrill_email) and payout.state == AffiliatePayout.OPEN and settings.PAYMENT_PROVIDER == "skrill" and skrill_api().configured
+    return bool(payout.skrill_email) and payout.state == AffiliatePayout.OPEN and skrill_api().configured
 
 
 def pay_through_skrill(payout: AffiliatePayout, operator, api: skrill.SkrillApi | None = None) -> AffiliatePayout:
