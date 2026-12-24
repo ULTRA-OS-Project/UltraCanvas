@@ -1,3 +1,8 @@
+#### 2026-12-24 *1.107.56*
+- **An upload to a cloud drive that has no room left says so** - "The cloud
+  storage is full - delete files there or get more storage" - instead of a
+  general server error or, on Google Drive, a refused sign-in.
+
 #### 2026-12-22 *1.107.55*
 - **The History view has the preview pane.** A file selected on its **Files**
   page is shown beside the list, as in the folder display, and so is the

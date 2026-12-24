@@ -1,3 +1,32 @@
+#### 2026-12-24 *0.1.67*
+- **Nobody reaches you just because they know your ID.** Whoever is new asks
+  first: their chat says *Wants to chat with you*, with *Accept*, *Delete* and
+  *Block* where the message field would be. Until you accept, they do not see
+  whether you are online or when you last were, that you read them, or your
+  picture; they cannot call you or learn your internet address, and only their
+  first ten short messages are kept. Before, a stranger could do all of that at once, as often as they
+  liked.
+  - *Block* is also in a chat's right-click menu, and *Settings > Messages >
+    Blocked people* lists whom you blocked, each with *Unblock*. They are not
+    told.
+  - Somebody who takes the name of one of your contacts is shown with the
+    beginning of their ID, so the two cannot be mixed up.
+  - Being put into a group by a stranger asks in the same way.
+- **Nobody can be slipped into a group.** The members of a group now sign who is
+  in it, and your messages are encrypted for these people only. Before, whoever
+  ran the server - or broke into it - could add a reader without anyone
+  noticing. If the server lists someone no member added, the chat says so, and
+  they are sent nothing. The chat also says who added, removed or left. Needs
+  ChatCube relay 1.8.0; an existing group is converted by itself.
+- **A member of a group can no longer change somebody else's file** by sending
+  parts of it, and **an old version of an edited message cannot be brought back**
+  by the server.
+- **Your ChatCube messages and contacts are encrypted on the computer.** They were
+  readable by any program, and by other users of the computer. The key is in your
+  key vault, so with a password set the messages open only after you sign in. An
+  existing history is encrypted at the next sign-in. The pictures and files you
+  received stay ordinary files, now readable by you alone.
+
 #### 2026-12-24 *0.1.66*
 - **The Edit profile and account windows open over ChatCube's window.**
   Both now open centred over the main window, on the monitor it is on, as
