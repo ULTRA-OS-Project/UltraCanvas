@@ -25,7 +25,7 @@ UltraCanvas/OS/<Platform>/             Platform backends, flat, picked up by
 ```
 
 Everything is in `namespace UltraCanvas`. Platform directories are
-`Linux`, `MSWindows`, `MacOS`, `Android`, `WASM`, `BSD` — the names the rest
+`Linux`, `MSWindows`, `MacOS`, `Android`, `WASM` — the names the rest
 of the tree already uses.
 
 The foundation layer depends on nothing but the standard library, so
