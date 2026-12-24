@@ -245,7 +245,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Włączone: usługa bez lokalnego dostawcy używa pierwszego skonfigurowanego dostawcy chmurowego zamiast dublera testowego. Usługi chmurowe wysyłają Twoje dane przez internet i mogą za to pobierać opłaty.",
   "Open a section on the left and choose the page to set:": "Otwórz sekcję po lewej i wybierz stronę do ustawienia:",
   "Open colibri's chat": "Otwórz czat colibri",
-  "Open folder": "Otwórz folder",
   "or": "lub",
   "Pick a model and install it.": "Wybierz model i zainstaluj go.",
   "Pick a provider first.": "Najpierw wybierz dostawcę.",

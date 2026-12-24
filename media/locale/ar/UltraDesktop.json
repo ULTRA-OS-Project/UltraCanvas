@@ -514,7 +514,6 @@
   "The feed could not be read: {0}": "تعذرت قراءة الموجز: {0}",
   "The feed has no headlines.": "لا توجد عناوين في الموجز.",
   "The feed's address (RSS or Atom)": "عنوان الموجز (RSS أو Atom)",
-  "The folder could not be opened: {0}": "تعذّر فتح المجلد: {0}",
   "The hardware page lists every device": "صفحة العتاد تسرد كل الأجهزة",
   "The key could not be written to the vault.": "تعذرت كتابة المفتاح في الخزنة.",
   "The key vault could not be opened: {0}": "تعذر فتح خزنة المفاتيح: {0}",

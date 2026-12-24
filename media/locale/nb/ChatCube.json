@@ -565,7 +565,6 @@
   "The description is too long - at most {0} characters.": "Beskrivelsen er for lang - høyst {0} tegn.",
   "the file": "filen",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "Filen kunne ikke leses eller lastes opp helt. Kontroller at den fortsatt finnes, og send den på nytt.",
-  "The folder could not be opened: {0}": "Mappen kunne ikke åpnes: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "Forstørrelsesglasset vises mens du drar et område; et vindu velges med et klikk, uten forstørrelsesglasset.",
   "The group is called {0} now.": "Gruppen heter nå {0}.",
   "The group needs a name.": "Gruppen trenger et navn.",

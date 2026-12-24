@@ -241,7 +241,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Hidup: layanan tanpa penyedia lokal memakai penyedia cloud pertama yang sudah diatur, bukan test double. Layanan cloud mengirim masukan Anda lewat internet dan mungkin dikenai biaya.",
   "Open a section on the left and choose the page to set:": "Buka bagian di sebelah kiri dan pilih halaman yang akan diatur:",
   "Open colibri's chat": "Buka obrolan colibri",
-  "Open folder": "Buka folder",
   "or": "atau",
   "Pick a model and install it.": "Pilih model lalu pasang.",
   "Pick a provider first.": "Pilih penyedia terlebih dahulu.",

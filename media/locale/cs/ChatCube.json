@@ -570,7 +570,6 @@
   "The description is too long - at most {0} characters.": "Popis je příliš dlouhý - nejvýše {0} znaků.",
   "the file": "soubor",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "Soubor nelze přečíst ani celý nahrát. Zkontrolujte, zda stále existuje, a odešlete jej znovu.",
-  "The folder could not be opened: {0}": "Složku se nepodařilo otevřít: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "Lupa se zobrazuje při tažení oblasti; okno se vybere kliknutím, bez lupy.",
   "The group is called {0} now.": "Skupina se nyní jmenuje {0}.",
   "The group needs a name.": "Skupina potřebuje název.",

@@ -560,7 +560,6 @@
   "The description is too long - at most {0} characters.": "Mô tả quá dài - tối đa {0} ký tự.",
   "the file": "tệp",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "Không thể đọc hoặc tải lên toàn bộ tệp. Hãy kiểm tra xem tệp vẫn còn đó không và gửi lại.",
-  "The folder could not be opened: {0}": "Không thể mở thư mục: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "Kính lúp hiện ra khi bạn kéo một vùng; cửa sổ được chọn bằng một cú nhấp, không có kính lúp.",
   "The group is called {0} now.": "Nhóm giờ có tên {0}.",
   "The group needs a name.": "Nhóm cần có tên.",

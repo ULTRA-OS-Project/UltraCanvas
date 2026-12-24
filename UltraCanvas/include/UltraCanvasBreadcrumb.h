@@ -1,5 +1,7 @@
 // include/UltraCanvasBreadcrumb.h
 // Hierarchical breadcrumb navigation control with overflow handling and per-item dropdowns
+// Version: 1.10.0 - BreadcrumbItem::contextMenuProvider: a right-click menu;
+//                  FolderBreadcrumbOptions::folderMenu: that menu for a folder
 // Version: 1.9.1 - FolderBreadcrumbOptions::computerLabel empty by default: "Computer" in the
 //                  language shown
 // Version: 1.9.0 - BreadcrumbStyle::FromTheme, ApplyTheme: the breadcrumb follows the theme; a SetStyle by hand
@@ -8,7 +10,7 @@
 //                  strip ("My Passport Ultra (D:)" for "D:")
 // Version: 1.7.0 - drop-downs open anchored to their crumb (SlotRectInWindow)
 // Version: 1.6.1
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -92,6 +94,10 @@ namespace UltraCanvas {
         // of a directory, the mounted drives — set it.
         bool sortDropdownItems = false;
         std::function<void()> onClick;                  // Per-item click callback
+        // What a right-click on the item opens at the pointer, asked for as it
+        // opens. Unset, or an empty answer: no menu. A right-click on the strip
+        // beside the items, or on the overflow "...", opens the current item's.
+        std::function<std::vector<MenuItemData>()> contextMenuProvider;
         void* userData = nullptr;                       // Arbitrary user data
 
         // Cached answer of dropdownAvailableProvider: -1 unknown, 0 empty,
@@ -282,6 +288,10 @@ namespace UltraCanvas {
         // built and as the list opens, so it must answer from what is already
         // known, not by asking the disk.
         std::function<std::string(const std::string& root)> driveLabel;
+        // The right-click menu of a node, given the folder a click on it goes
+        // to ("Open folder", "Copy path"). Unset: no menu. A "Computer" node
+        // with an onComputerClick of its own has none: it is no folder.
+        std::function<std::vector<MenuItemData>(const std::string& folder)> folderMenu;
     };
 
 // Rebuilds `crumb` as the path of `folderPath`: an optional "Computer" node,
@@ -349,12 +359,12 @@ namespace UltraCanvas {
         void SetItems(std::vector<BreadcrumbItem> newItems);
 
         // ===== DROPDOWNS =====
-        // Only one dropdown (an item's sibling list or the overflow "..." menu)
-        // is ever open at a time: opening one closes whichever was open before,
-        // and clicking the same chevron again toggles it shut.
+        // Only one menu (an item's sibling list, the overflow "..." menu or a
+        // right-click menu) is ever open at a time: opening one closes whichever
+        // was open before, and clicking the same chevron again toggles it shut.
         bool IsDropdownOpen() const;
         // Index of the item whose dropdown is open, -1 when none is open or the
-        // open menu is the overflow menu.
+        // open menu is the overflow menu or a right-click menu.
         int GetOpenDropdownItemIndex() const;
         void CloseDropdown();
         // Does this item currently show a dropdown control? False for an item
@@ -452,9 +462,11 @@ namespace UltraCanvas {
         // Both mean the previous menu has to be closed here.
         std::shared_ptr<UltraCanvasMenu> activePopupMenu;
         // Which menu activePopupMenu is: the item index for an item dropdown,
-        // kOverflowDropdown for the overflow ("...") menu, kNoDropdown for none.
+        // kOverflowDropdown for the overflow ("...") menu, kContextMenu for a
+        // right-click menu, kNoDropdown for none.
         static constexpr int kNoDropdown = -1;
         static constexpr int kOverflowDropdown = -2;
+        static constexpr int kContextMenu = -3;
         int activeDropdownItem = kNoDropdown;
 
         // ===== HELPERS =====
@@ -507,6 +519,9 @@ namespace UltraCanvas {
 
         void OpenDropdownForSlot(int slotIdx);
         void OpenOverflowMenu(int slotIdx);
+        // The right-click menu for a slot (-1: beside the items); false where
+        // there is none.
+        bool OpenContextMenu(int slotIdx, const Point2Di& windowPoint);
         // A slot's box in window coordinates: what its drop-down is anchored to.
         Rect2Di SlotRectInWindow(const ItemSlot& slot) {
             return Rect2Di(static_cast<int>(GetXInWindow()) + slot.rect.x,

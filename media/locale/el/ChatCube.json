@@ -565,7 +565,6 @@
   "The description is too long - at most {0} characters.": "Η περιγραφή είναι πολύ μεγάλη - έως {0} χαρακτήρες.",
   "the file": "το αρχείο",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "Δεν ήταν δυνατή η πλήρης ανάγνωση ή αποστολή του αρχείου. Ελέγξτε ότι υπάρχει ακόμη και στείλτε το ξανά.",
-  "The folder could not be opened: {0}": "Δεν ήταν δυνατό το άνοιγμα του φακέλου: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "Ο φακός εμφανίζεται ενώ σύρετε μια περιοχή· ένα παράθυρο επιλέγεται με ένα κλικ, χωρίς τον φακό.",
   "The group is called {0} now.": "Η ομάδα ονομάζεται τώρα {0}.",
   "The group needs a name.": "Η ομάδα χρειάζεται όνομα.",

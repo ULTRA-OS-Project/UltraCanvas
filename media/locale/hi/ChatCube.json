@@ -565,7 +565,6 @@
   "The description is too long - at most {0} characters.": "विवरण बहुत लंबा है - अधिकतम {0} वर्ण।",
   "the file": "फ़ाइल",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "फ़ाइल पूरी तरह पढ़ी या अपलोड नहीं की जा सकी। जाँचें कि वह अब भी मौजूद है और उसे फिर से भेजें।",
-  "The folder could not be opened: {0}": "फ़ोल्डर खोला नहीं जा सका: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "आवर्धक लेंस क्षेत्र खींचते समय दिखता है; विंडो एक क्लिक से ली जाती है, लेंस के बिना।",
   "The group is called {0} now.": "समूह का नाम अब {0} है।",
   "The group needs a name.": "समूह को एक नाम चाहिए।",

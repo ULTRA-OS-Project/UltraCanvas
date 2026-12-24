@@ -12,11 +12,15 @@
 // xdg-open when the database names no handler.
 // All entry points are serialized by the core's backend mutex (see
 // UltraCanvasFileAssociationsBackend.h) — no locking here.
+// Version: 1.1.0 - a folder opens in the file manager, whatever its name ends in ("Holiday.jpg")
+//                  and whichever other program registers for folders; with no program and no
+//                  xdg-open it says so
 // Version: 1.0.0
-// Last Modified: 2026-08-16
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileAssociationsBackend.h"
+#include "UltraCanvasDesktopShell.h"   // FindProgram
 #include "UltraCanvasDesktopEntry.h"   // the shared .desktop reader + icon lookup
 #include "UltraCanvasUtils.h"   // ToLowerCase, Split, Trim, LaunchDetachedProcess
 
@@ -94,6 +98,7 @@ namespace {
         std::string exec;
         bool terminal = false;
         bool noDisplay = false;
+        bool fileManager = false;   // Categories= names FileManager
         bool valid = false;     // Type=Application with a non-empty Exec
         std::vector<std::string> mimeTypes;
     };
@@ -274,6 +279,8 @@ namespace {
         entry.exec = parsed.exec;
         entry.terminal = parsed.terminal;
         entry.noDisplay = parsed.noDisplay;
+        entry.fileManager = std::find(parsed.categories.begin(), parsed.categories.end(), "FileManager") !=
+                            parsed.categories.end();
         entry.mimeTypes = std::move(parsed.mimeTypes);
         entry.valid = parsed.kind == UCDesktopEntry::Kind::Application &&
                       !entry.exec.empty();
@@ -460,6 +467,23 @@ namespace {
         return apps;
     }
 
+    // The program a folder opens in: the default the user or the desktop set,
+    // else an installed file manager. Never just the first candidate: image
+    // viewers and editors register for folders too (UltraViewer does). Empty:
+    // xdg-open asks the desktop.
+    std::string FolderHandler() {
+        std::vector<std::string> ids;
+        std::unordered_set<std::string> seen;
+        size_t defaultCount = 0;
+        CollectIdsForMime("inode/directory", ids, seen, &defaultCount);
+        for (size_t i = 0; i < ids.size(); ++i) {
+            const auto it = g_index.apps.find(ids[i]);
+            if (it == g_index.apps.end() || !it->second.valid || it->second.terminal) continue;
+            if (i < defaultCount || it->second.fileManager) return ids[i];
+        }
+        return {};
+    }
+
     // ===== EXEC EXPANSION =====
     // Tokenizing an Exec= value and expanding its field codes is the shared
     // reader's (UltraCanvasDesktopEntry): the file display expands the same
@@ -531,8 +555,13 @@ bool LaunchDefault(const std::vector<std::string>& paths, std::string& outError)
         const size_t slash = path.find_last_of('/');
         const std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
         std::string handlerId;
-        const std::vector<FileAssociationApp> apps = ResolveByMime(MimeTypeForName(name));
-        if (!apps.empty()) handlerId = apps[0].id;
+        std::error_code ec;
+        if (fs::is_directory(PathFromUtf8(path), ec)) {
+            handlerId = FolderHandler();
+        } else {
+            const std::vector<FileAssociationApp> apps = ResolveByMime(MimeTypeForName(name));
+            if (!apps.empty()) handlerId = apps[0].id;
+        }
         auto group = std::find_if(groups.begin(), groups.end(),
                                   [&](const auto& g) { return g.first == handlerId; });
         if (group == groups.end()) groups.push_back({handlerId, {path}});
@@ -549,11 +578,16 @@ bool LaunchDefault(const std::vector<std::string>& paths, std::string& outError)
         }
         if (!ok) {
             // No registered handler (or it failed to start): xdg-open knows
-            // desktop-specific fallbacks this backend does not.
-            std::vector<std::string> argv{"xdg-open"};
-            argv.insert(argv.end(), files.begin(), files.end());
-            ok = LaunchDetachedProcess(argv, PathToUtf8(PathFromUtf8(files[0]).parent_path()),
-                                       error);
+            // desktop-specific fallbacks this backend does not. Looked for
+            // first: a detached start cannot say that there is no such program.
+            const std::string opener = UltraCanvasDesktopShell::FindProgram("xdg-open");
+            if (opener.empty()) {
+                error = "No program is installed that opens \"" + files[0] + "\".";
+            } else {
+                std::vector<std::string> argv{opener};
+                argv.insert(argv.end(), files.begin(), files.end());
+                ok = LaunchDetachedProcess(argv, PathToUtf8(PathFromUtf8(files[0]).parent_path()), error);
+            }
         }
         if (!ok) {
             allOk = false;

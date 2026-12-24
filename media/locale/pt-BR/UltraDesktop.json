@@ -494,7 +494,6 @@
   "The feed could not be read: {0}": "Não foi possível carregar o feed: {0}",
   "The feed has no headlines.": "O feed não tem manchetes.",
   "The feed's address (RSS or Atom)": "O endereço do feed (RSS ou Atom)",
-  "The folder could not be opened: {0}": "Não foi possível abrir a pasta: {0}",
   "The hardware page lists every device": "A página de hardware lista todos os dispositivos",
   "The key could not be written to the vault.": "Não foi possível gravar a chave no cofre.",
   "The key vault could not be opened: {0}": "Não foi possível abrir o cofre de chaves: {0}",

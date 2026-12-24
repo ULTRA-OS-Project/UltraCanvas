@@ -438,7 +438,6 @@
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "A pasta de dados guarda o cofre de chaves do seu ChatCube ID, seus contatos e o histórico das suas conversas, as sessões do Matrix, do Telegram e do Mastodon, e em cache/ as imagens e arquivos das mensagens.",
   "The description is too long - at most {0} characters.": "A descrição é longa demais - no máximo {0} caracteres.",
   "the file": "o arquivo",
-  "The folder could not be opened: {0}": "Não foi possível abrir a pasta: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "A lupa aparece enquanto você arrasta uma área; uma janela é escolhida com um clique, sem a lupa.",
   "The group is called {0} now.": "O grupo agora se chama {0}.",
   "The group needs a name.": "O grupo precisa de um nome.",

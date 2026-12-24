@@ -10336,6 +10336,25 @@ else()
     message(STATUS "  MediaViewerPhoneLayoutTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# The path bar's right-click menu: Open folder, in the file manager.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerPathMenuTest...")
+    add_executable(MediaViewerPathMenuTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerPathMenuTest.cpp
+    )
+    target_include_directories(MediaViewerPathMenuTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerPathMenuTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerPathMenuTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerPathMenuTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerPathMenuTest COMMAND MediaViewerPathMenuTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerPathMenuTest")
+else()
+    message(STATUS "  MediaViewerPathMenuTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
 # MediaViewerWordDocumentTest - a .odt / .docx / .doc opens in the document
 # view as its pages; a password-protected .odt waits for Unlock. Xvfb. Uses
 # UltraCanvasMediaViewer's classes: only with MediaViewer compiled into the

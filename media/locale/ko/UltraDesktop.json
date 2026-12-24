@@ -494,7 +494,6 @@
   "The feed could not be read: {0}": "피드를 읽을 수 없습니다: {0}",
   "The feed has no headlines.": "피드에 헤드라인이 없습니다.",
   "The feed's address (RSS or Atom)": "피드 주소(RSS 또는 Atom)",
-  "The folder could not be opened: {0}": "폴더를 열 수 없습니다: {0}",
   "The hardware page lists every device": "하드웨어 페이지에 모든 장치가 나열됩니다",
   "The key could not be written to the vault.": "키를 보관함에 기록할 수 없습니다.",
   "The key vault could not be opened: {0}": "키 보관함을 열 수 없습니다: {0}",

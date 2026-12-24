@@ -10,10 +10,11 @@
 // handlers Explorer's own "Open with" lists) and macOS (NSWorkspace /
 // Launch Services, macOS 12+). WebAssembly has no application registry and
 // reports no candidates.
+// Version: 1.5.0 - CanOpenFolders; OpenWithDefaultApplication opens a folder in the file manager
 // Version: 1.4.1 - RunsCodeWhenOpened is header-only (UltraCanvasRunsCodeWhenOpened.h)
 // Version: 1.4.0 - RunsCodeWhenOpened: files an attachment or a preview must not open
 // Version: 1.3.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -84,9 +85,14 @@ namespace UltraCanvas {
 
         // Launch with the OS default application (Explorer / Finder
         // double-click semantics), detached: closing the caller never takes
-        // the launched application down.
+        // the launched application down. A folder opens in the file manager.
         bool OpenWithDefaultApplication(const std::vector<std::string>& paths,
                                         std::string& outError);
+
+        // Whether this platform has a file manager to hand a folder to
+        // (OpenWithDefaultApplication): false in the browser, on Android and
+        // on iOS, where an "Open folder" entry should not be offered.
+        bool CanOpenFolders();
 
         // Launch with one specific application from GetApplicationsForFiles().
         bool OpenWithApplication(const FileAssociationApp& app,

@@ -466,7 +466,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `OpenWithDefaultApplication` / `OpenWithApplication` /
     `OpenWithApplicationPath` — detached launches (default handler /
     enumerated app / user-picked executable; on Linux/BSD that path may also
-    be a `.desktop` file, whose own command is what then runs).
+    be a `.desktop` file, whose own command is what then runs). A folder
+    opens in the file manager; `CanOpenFolders` says whether there is one.
   - `RunsCodeWhenOpened` — whether opening a file of this name would run
     code (a program, script, installer, shortcut, disk image), by name
     alone: what a mail attachment or a preview must never open. UltraMail,

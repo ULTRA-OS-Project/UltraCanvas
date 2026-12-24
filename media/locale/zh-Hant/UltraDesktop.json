@@ -494,7 +494,6 @@
   "The feed could not be read: {0}": "無法讀取訂閱來源：{0}",
   "The feed has no headlines.": "訂閱來源中沒有新聞標題。",
   "The feed's address (RSS or Atom)": "訂閱來源的位址（RSS 或 Atom）",
-  "The folder could not be opened: {0}": "無法開啟資料夾：{0}",
   "The hardware page lists every device": "硬體頁面會列出所有裝置",
   "The key could not be written to the vault.": "無法將金鑰寫入金鑰庫。",
   "The key vault could not be opened: {0}": "無法開啟金鑰庫：{0}",

@@ -560,7 +560,6 @@
   "The description is too long - at most {0} characters.": "説明が長すぎます - {0} 文字までです。",
   "the file": "ファイル",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "ファイルの読み込みまたはアップロードを完了できませんでした。ファイルがまだあることを確認して、もう一度送信してください。",
-  "The folder could not be opened: {0}": "フォルダーを開けませんでした: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "拡大鏡は範囲をドラッグしている間に表示されます。ウィンドウはクリックで選択でき、そのとき拡大鏡は表示されません。",
   "The group is called {0} now.": "グループ名が {0} になりました。",
   "The group needs a name.": "グループには名前が必要です。",

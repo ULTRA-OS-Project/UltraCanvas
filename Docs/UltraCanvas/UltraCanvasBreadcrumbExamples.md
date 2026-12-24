@@ -98,6 +98,7 @@ struct BreadcrumbItem {
     std::function<bool()> dropdownAvailableProvider;  // "is there anything in it?" probe
     bool sortDropdownItems = false;                   // sort entries by label (case-insensitive)
     std::function<void()> onClick;
+    std::function<std::vector<MenuItemData>()> contextMenuProvider;   // right-click menu; empty: none
     void* userData    = nullptr;
 
     // Static helpers
@@ -169,6 +170,9 @@ struct FolderBreadcrumbOptions {
     // the UI thread, so answer from names already read (ReadVolumeName, off
     // the UI thread), never by asking the disk.
     std::function<std::string(const std::string& root)> driveLabel;
+    // The right-click menu of a node, given the folder a click on it goes to.
+    // Unset: no menu. A "Computer" node with an onComputerClick has none.
+    std::function<std::vector<MenuItemData>(const std::string& folder)> folderMenu;
 };
 
 // Rebuilds `crumb` as the path of `folderPath`: an optional "Computer" node, the
@@ -212,6 +216,21 @@ FolderBreadcrumbOptions options;
 options.driveLabel = [&volumeNames](const std::string& root) {
     auto it = volumeNames.find(root);
     return it != volumeNames.end() ? it->second : std::string();
+};
+BuildFolderBreadcrumb(crumb, path, onNavigate, options);
+```
+
+`folderMenu` gives every node a right-click menu for its folder; beside the
+nodes, and on the `...` of a collapsed path, it is the folder shown. The media
+viewer's path bar offers *Open folder* this way:
+
+```cpp
+FolderBreadcrumbOptions options;
+options.folderMenu = [](const std::string& folder) {
+    return std::vector<MenuItemData>{ MenuItemData::Action("Open folder", [folder] {
+        std::string error;
+        FileAssociations::OpenWithDefaultApplication({ folder }, error);
+    }) };
 };
 BuildFolderBreadcrumb(crumb, path, onNavigate, options);
 ```

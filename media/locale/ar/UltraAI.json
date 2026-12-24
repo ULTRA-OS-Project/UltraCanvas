@@ -251,7 +251,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "مفعّل: تستخدم الخدمة التي لا مزوّد محليًا لها أول مزوّد سحابي تم إعداده بدلًا من البديل التجريبي. ترسل الخدمات السحابية مدخلاتك عبر الإنترنت وقد تفرض رسومًا مقابل ذلك.",
   "Open a section on the left and choose the page to set:": "افتح قسمًا على اليسار واختر الصفحة المراد ضبطها:",
   "Open colibri's chat": "فتح محادثة colibri",
-  "Open folder": "فتح المجلد",
   "or": "أو",
   "Pick a model and install it.": "اختر نموذجًا وثبّته.",
   "Pick a provider first.": "اختر مزوّدًا أولًا.",

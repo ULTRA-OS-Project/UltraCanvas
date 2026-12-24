@@ -498,7 +498,6 @@
   "The feed could not be read: {0}": "फ़ीड पढ़ी नहीं जा सकी: {0}",
   "The feed has no headlines.": "फ़ीड में कोई सुर्खी नहीं है।",
   "The feed's address (RSS or Atom)": "फ़ीड का पता (RSS या Atom)",
-  "The folder could not be opened: {0}": "फ़ोल्डर नहीं खोला जा सका: {0}",
   "The hardware page lists every device": "हार्डवेयर पेज हर डिवाइस सूचीबद्ध करता है",
   "The key could not be written to the vault.": "कुंजी वॉल्ट में लिखी नहीं जा सकी।",
   "The key vault could not be opened: {0}": "कुंजी वॉल्ट खोला नहीं जा सका: {0}",

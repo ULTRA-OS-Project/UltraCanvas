@@ -494,7 +494,6 @@
   "The feed could not be read: {0}": "ไม่สามารถอ่านฟีด: {0}",
   "The feed has no headlines.": "ฟีดไม่มีพาดหัวข่าว",
   "The feed's address (RSS or Atom)": "ที่อยู่ของฟีด (RSS หรือ Atom)",
-  "The folder could not be opened: {0}": "ไม่สามารถเปิดโฟลเดอร์ได้: {0}",
   "The hardware page lists every device": "หน้าฮาร์ดแวร์แสดงรายการอุปกรณ์ทุกตัว",
   "The key could not be written to the vault.": "ไม่สามารถเขียนคีย์ลงในที่เก็บคีย์",
   "The key vault could not be opened: {0}": "ไม่สามารถเปิดที่เก็บคีย์: {0}",

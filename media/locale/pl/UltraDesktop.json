@@ -502,7 +502,6 @@
   "The feed could not be read: {0}": "Nie można odczytać kanału: {0}",
   "The feed has no headlines.": "Kanał nie zawiera nagłówków.",
   "The feed's address (RSS or Atom)": "Adres kanału (RSS lub Atom)",
-  "The folder could not be opened: {0}": "Nie można otworzyć folderu: {0}",
   "The hardware page lists every device": "Strona sprzętu zawiera listę wszystkich urządzeń",
   "The key could not be written to the vault.": "Nie można zapisać klucza w sejfie.",
   "The key vault could not be opened: {0}": "Nie można otworzyć sejfu kluczy: {0}",

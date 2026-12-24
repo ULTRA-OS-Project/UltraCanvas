@@ -498,7 +498,6 @@
   "The feed could not be read: {0}": "No s'ha pogut llegir el canal: {0}",
   "The feed has no headlines.": "El canal no té titulars.",
   "The feed's address (RSS or Atom)": "L'adreça del canal (RSS o Atom)",
-  "The folder could not be opened: {0}": "No s'ha pogut obrir la carpeta: {0}",
   "The hardware page lists every device": "La pàgina de maquinari llista tots els dispositius",
   "The key could not be written to the vault.": "No s'ha pogut escriure la clau a la caixa forta.",
   "The key vault could not be opened: {0}": "No s'ha pogut obrir la caixa forta de claus: {0}",

@@ -502,7 +502,6 @@
   "The feed could not be read: {0}": "Не удалось загрузить ленту: {0}",
   "The feed has no headlines.": "В ленте нет заголовков.",
   "The feed's address (RSS or Atom)": "Адрес ленты (RSS или Atom)",
-  "The folder could not be opened: {0}": "Не удалось открыть папку: {0}",
   "The hardware page lists every device": "На странице «Оборудование» перечислены все устройства",
   "The key could not be written to the vault.": "Не удалось записать ключ в хранилище.",
   "The key vault could not be opened: {0}": "Не удалось открыть хранилище ключей: {0}",

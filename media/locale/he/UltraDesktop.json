@@ -506,7 +506,6 @@
   "The feed could not be read: {0}": "לא ניתן היה לקרוא את הפיד: {0}",
   "The feed has no headlines.": "אין כותרות בפיד.",
   "The feed's address (RSS or Atom)": "כתובת הפיד (RSS או Atom)",
-  "The folder could not be opened: {0}": "לא ניתן לפתוח את התיקייה: {0}",
   "The hardware page lists every device": "דף החומרה מציג את כל ההתקנים",
   "The key could not be written to the vault.": "לא ניתן היה לכתוב את המפתח לכספת.",
   "The key vault could not be opened: {0}": "לא ניתן היה לפתוח את כספת המפתחות: {0}",

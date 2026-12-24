@@ -498,7 +498,6 @@
   "The feed could not be read: {0}": "Der Feed konnte nicht gelesen werden: {0}",
   "The feed has no headlines.": "Der Feed enthält keine Schlagzeilen.",
   "The feed's address (RSS or Atom)": "Adresse des Feeds (RSS oder Atom)",
-  "The folder could not be opened: {0}": "Der Ordner konnte nicht geöffnet werden: {0}",
   "The hardware page lists every device": "Die Hardwareseite führt jedes Gerät auf",
   "The key could not be written to the vault.": "Der Schlüssel konnte nicht in den Tresor geschrieben werden.",
   "The key vault could not be opened: {0}": "Der Schlüsseltresor konnte nicht geöffnet werden: {0}",

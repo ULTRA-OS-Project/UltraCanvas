@@ -973,6 +973,12 @@ A **right-click** on the display opens the viewer's menu
 | Display > Full screen (F11) | ticked while full screen; `SetFullScreen` |
 | Display > Zoom In (+), Zoom Out (-), Fit | where the file on show zooms |
 
+A right-click on the **path bar** opens a menu with *Open folder*: the node
+under the pointer opens in the system's file manager (Explorer, Finder, the
+desktop's own on Linux), and beside the nodes it is the folder on show. A
+folder that cannot be opened says why. In the browser, on Android and on iOS,
+which have no file manager to ask, there is no such menu.
+
 The document view (PDF, slides, word-processing documents), the spreadsheet
 and the text views keep the right-click menus of their own, and a host that
 hides the viewer's toolbar (`SetTopBarsVisible(false)`, the UltraFiler

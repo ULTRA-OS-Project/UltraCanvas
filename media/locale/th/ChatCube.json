@@ -560,7 +560,6 @@
   "The description is too long - at most {0} characters.": "คำอธิบายยาวเกินไป - ไม่เกิน {0} ตัวอักษร",
   "the file": "ไฟล์",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "อ่านหรืออัปโหลดไฟล์ได้ไม่ครบ ตรวจสอบว่าไฟล์ยังอยู่ แล้วส่งอีกครั้ง",
-  "The folder could not be opened: {0}": "ไม่สามารถเปิดโฟลเดอร์ได้: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "แว่นขยายจะแสดงขณะที่คุณลากพื้นที่ ส่วนหน้าต่างเลือกได้ด้วยการคลิก โดยไม่มีแว่นขยาย",
   "The group is called {0} now.": "ตอนนี้กลุ่มชื่อ {0}",
   "The group needs a name.": "กลุ่มต้องมีชื่อ",

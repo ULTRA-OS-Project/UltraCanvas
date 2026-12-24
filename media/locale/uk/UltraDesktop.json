@@ -502,7 +502,6 @@
   "The feed could not be read: {0}": "Не вдалося прочитати стрічку: {0}",
   "The feed has no headlines.": "У стрічці немає заголовків.",
   "The feed's address (RSS or Atom)": "Адреса стрічки (RSS або Atom)",
-  "The folder could not be opened: {0}": "Не вдалося відкрити папку: {0}",
   "The hardware page lists every device": "Сторінка обладнання показує всі пристрої",
   "The key could not be written to the vault.": "Не вдалося записати ключ до сховища.",
   "The key vault could not be opened: {0}": "Не вдалося відкрити сховище ключів: {0}",
