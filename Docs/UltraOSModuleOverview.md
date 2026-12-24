@@ -576,6 +576,7 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | UOS-Settings | System settings of ULTRA OS | core |
 | UltraWinManager / UltraWinSetup | Windows-application management | UltraWin |
 | UltraCanvasStart | Sets a computer up for writing UltraCanvas apps | core |
+| CoderBox | Programming environment for C, C++ and Pascal: build, run and debug (own repository) | core, GDB |
 | UltraMessageCli | Command-line client for UltraMessage | UltraMessage |
 | UltraOffice | Documents, spreadsheets and presentations in one window | core, FileLoader |
 | UltraStore | The app store | UltraNet, UltraCrypt, UltraDatabase |
