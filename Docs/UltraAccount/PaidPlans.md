@@ -124,6 +124,12 @@ is added here first, with its service and its default.
 | `ai/pro` | the same with 11000, and `ai.models` = standard, large |
 | `chatcube/enterprise`, per seat | `chatcube.meetings`, `.meeting_people` = 100, `.meeting_minutes` = 1440, `chatcube.cloud`, `chatcube.file_bytes` = 2 GiB, `storage.bytes` = 100 GB |
 
+**Decided (2026-12-24): a person's paid ChatCube is the storage plan.** There
+is no `chatcube` plan for one person, and ChatCube offers `product:
+"storage"` for everything but meetings. So **every** paid storage plan has to
+grant `chatcube.cloud` and `chatcube.file_bytes`: `/operator/plans/` fills
+both in for a new storage plan, and warns when one is saved without them.
+
 ## 4. The portal
 
 ### 4.1 From `storage/` to `plans/`
@@ -835,6 +841,7 @@ rule of §1 was broken somewhere.
 |---|---|
 | Merging grants; a plan that ended, was refunded, charged back; the last day and the day after | portal, `tests/test_plans.py` |
 | A storage order does not end an AI subscription | the same |
+| Every size of storage plan switches on `chatcube.cloud`; saving one without it warns | the same |
 | Five seats can be bought through Stripe, and their renewal costs five seats | the same - neither is so today (§4.4) |
 | `changed()` runs for each cause in §4.2, and when a period ends on its own | the same |
 | The provisioner fails: the payment stands, the job is repeated | the same |

@@ -1,8 +1,9 @@
 # Paid plans for the ULTRA OS services (Concept)
 
 **Date:** 2026-12-24
-**Status:** Concept, **not decided and not built**. The decisions it needs
-are in §11, each with a recommendation. The prices in §5 are starting values
+**Status:** Concept, **not built**. Of the nine decisions in §11 the first is
+made - ChatCube's paid account is the UltraCloud plan (2026-12-24) - and
+eight are open, each with a recommendation. The prices in §5 are starting values
 to argue about.
 **Scope:** what ULTRA OS charges for, how the plans are cut, what a person
 sees, and in which order it is built. Three products to start with: cloud
@@ -371,9 +372,11 @@ first day.
 
 ## 11. What has to be decided
 
+**Decided** by the owner on 2026-12-24: number 1. The others are open.
+
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | Is ChatCube's paid account the UltraCloud plan, or a plan of its own? | **The UltraCloud plan** (§4.2). Splitting them later is a row on the operator's page; merging two sold plans later is not. |
+| 1 | Is ChatCube's paid account the UltraCloud plan, or a plan of its own? | **Decided: the UltraCloud plan** (§4.2). There is no "ChatCube Plus". Splitting them later is a row on the operator's page; merging two sold plans later is not. |
 | 2 | The sizes and prices of §5? | As starting values, yes; **no 2 TB**. |
 | 3 | Does the free account keep 5 GB? | **Yes**, made at first use. Anyone without a taste of the drive does not buy a larger one. |
 | 4 | Who keeps the files? | **A Nextcloud of our own** on European servers: UltraCloud speaks it already - drive, links with password and end date, "how full" - and it has the limit per user. Writing a storage service of our own would take months to reach the same point. |
