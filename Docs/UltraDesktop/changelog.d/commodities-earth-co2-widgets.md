@@ -17,7 +17,8 @@
   pictures in place of the wallpaper and keeps it new: every 10 minutes to once a
   day, in the screen's own resolution or, for a smaller download, half of it. The
   last picture is kept, so it is there at the next start and without a network. A
-  line in the corner says when it was taken and by whom.
+  line in the corner says when it was taken and by whom. Asia and Australia is the
+  round Earth, whole, in the middle of a black screen.
 - **The wallpaper can fill the screen, show whole or be stretched.** *Wallpaper
   size* on the same menu and in UOS-Settings; until now every picture filled the
   screen with its edges cut off, which stays the default.

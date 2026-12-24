@@ -15,6 +15,7 @@
 // image element that can write one small line in its bottom right corner - for
 // the Earth the moment it shows and who took it, which the services' terms
 // ask for.
+// Version: 0.2.0 - Fit
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -61,6 +62,9 @@ public:
     // The picture to show; nullptr while the settings want none, or before the
     // first is there.
     std::shared_ptr<UltraCanvas::UCImage> Image() const;
+    // How it meets the screen: DesktopSettings::wallpaperFit, or "whole" for a
+    // globe. Without a picture the setting.
+    std::string Fit() const;
     // "24.12.2026 18:30 · Picture from EUMETSAT" for it, "" without one.
     std::string Caption() const;
     // The picture's credit in the words its service asks for.

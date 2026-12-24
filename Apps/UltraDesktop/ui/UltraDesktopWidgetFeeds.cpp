@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.11.0 - Asia and Australia is a globe: shown whole as a background, asked for in its one size
 // Version: 0.10.0 - the Earth over Europe alone and over India and the Middle East, with coastlines;
 //                  pictures as large as a screen, which take the services longer
 // Version: 0.9.0 - the Earth's pictures over Europe and Africa (EUMETSAT) and Asia and Australia (JMA)
@@ -964,7 +965,8 @@ const std::vector<EarthView>& EarthViews() {
              .height = 601,
              .everyMinutes = 10,
              .service = EarthView::Service::Jma,
-             .daylightUntil = 6 * 60},
+             .daylightUntil = 6 * 60,
+             .globe = true},
     };
     return views;
 }
@@ -1075,9 +1077,19 @@ std::string EarthPictureUrl(const EarthView& view, const std::string& time, cons
            "&FORMAT=image/jpeg&BGCOLOR=0x000000&TIME=" + time;
 }
 
-EarthFormat WallpaperEarthFormat(const EarthView& view, const std::string& fit, int screenWidth, int screenHeight,
-                                 bool highResolution) {
+std::string EarthWallpaperFit(const EarthView& view, const std::string& fit) {
+    return view.globe ? "whole" : fit;
+}
+
+EarthFormat WallpaperEarthFormat(const EarthView& view, const std::string& chosenFit, int screenWidth,
+                                 int screenHeight, bool highResolution) {
+    const std::string fit = EarthWallpaperFit(view, chosenFit);
     EarthFormat format;
+    if (view.service == EarthView::Service::Jma) {   // one size, whatever is asked
+        format.width = view.width;
+        format.height = view.height;
+        return format;
+    }
     const double across = std::max(screenWidth, 1);
     const double down = std::max(screenHeight, 1);
     // An upright screen shows more of the view's own, squarer picture.

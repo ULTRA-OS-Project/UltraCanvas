@@ -13,6 +13,7 @@
 // indexes' closes with their days, and the list of indexes the board offers;
 // the commodities, the times and addresses of the pictures of the Earth,
 // and NOAA's CO2 file.
+// Version: 1.9.0 - a round Earth is shown whole as the background, with black space
 // Version: 1.8.0 - the Earth over Europe alone and over India; the pictures and settings of the live background
 // Version: 1.7.0 - the Earth's pictures of EUMETSAT and JMA
 // Version: 1.6.0 - the CO2 level of every year since 1880
@@ -569,6 +570,7 @@ void TestLiveEarth() {
           "a map of the world has no other landscape");
     bool withinScreen = true;
     for (const EarthView& view : EarthViews()) {
+        if (view.globe) continue;
         for (const char* fit : {"fill", "whole", "stretch"}) {
             const EarthFormat format = WallpaperEarthFormat(view, fit, 7680, 4320, true);
             withinScreen = withinScreen && format.width * 1.0 * format.height <= kWallpaperEarthPixels * 1.001 &&
@@ -580,6 +582,13 @@ void TestLiveEarth() {
         Check(std::abs(shape - 16.0 / 9.0) < 0.01, "the landscape of \"" + view.id + "\" is 16 to 9");
     }
     Check(withinScreen, "at most a 4K screen's pixels, whatever the screen");
+    const EarthView& asia = *FindEarthView("asia");
+    Check(asia.globe && EarthWallpaperFit(asia, "fill") == "whole" && EarthWallpaperFit(asia, "stretch") == "whole" &&
+                  EarthWallpaperFit(americas, "fill") == "fill",
+          "a round Earth is shown whole, a map the way the setting says");
+    Check(WallpaperEarthFormat(asia, "fill", 3840, 2160, true) == EarthFormat{false, 601, 601} &&
+                  WallpaperEarthFormat(asia, "whole", 1920, 1080, false) == EarthFormat{false, 601, 601},
+          "Himawari's one size for every screen: never fetched twice");
     Check(EarthPictureUrl(americas, "2026-12-24T16:00:00Z", EarthFormat{true, 1920, 1080})
                           .find("&BBOX=-151,-28.5,1,57&WIDTH=1920&HEIGHT=1080&") != std::string::npos &&
                   EarthPictureUrl(americas, "2026-12-24T16:00:00Z", EarthFormat{}) ==

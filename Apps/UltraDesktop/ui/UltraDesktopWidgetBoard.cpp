@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.10.2 - the space around a globe on the Earth card is black (EarthImage)
 // Version: 0.10.1 - the Earth card's credit asks for the view it shows, not for its service
 // Version: 0.10.0 - the Earth over Europe and Africa and over Asia and Australia; a text too long for
 //                  its place is drawn smaller, not cut
@@ -1452,8 +1453,7 @@ void UltraDesktopWidgetBoard::FillEarth(const DesktopWidget& widget, CardView& v
     }
     auto& [moment, image] = earthPictures_[widget.display];
     if (!image || moment != picture->time) {
-        image = UCImageRaster::LoadFromMemory(std::vector<uint8_t>(picture->bytes.begin(), picture->bytes.end()));
-        if (image && !image->IsValid()) image = nullptr;
+        image = EarthImage(*area, picture->bytes);
         moment = picture->time;
     }
     if (!image) {

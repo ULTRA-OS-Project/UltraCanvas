@@ -1,11 +1,12 @@
 // Apps/UltraDesktop/ui/UltraDesktopLiveWallpaper.cpp
 // The Earth from space as the desktop's background. See the header.
+// Version: 0.2.0 - a globe is shown whole, whatever the wallpaper's size is set to (Fit)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopLiveWallpaper.h"
 #include "UltraDesktopSettings.h"
-#include "UltraDesktopWidgetViews.h"   // FormatMoment
+#include "UltraDesktopWidgetViews.h"   // EarthImage, FormatMoment
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasDebug.h"
@@ -87,6 +88,11 @@ std::shared_ptr<UCImage> UltraDesktopLiveWallpaper::Image() const {
     return settings_.liveEarth.empty() ? nullptr : image_;
 }
 
+std::string UltraDesktopLiveWallpaper::Fit() const {
+    const EarthView* view = Image() ? FindEarthView(shown_.view) : nullptr;
+    return view ? EarthWallpaperFit(*view, settings_.wallpaperFit) : settings_.wallpaperFit;
+}
+
 std::string UltraDesktopLiveWallpaper::Caption() const {
     const EarthView* view = Image() ? FindEarthView(shown_.view) : nullptr;
     return view ? TrF("{0} · Picture from {1}", FormatMoment(time_), EarthServiceName(view->service)) : std::string();
@@ -142,8 +148,9 @@ void UltraDesktopLiveWallpaper::WriteKept(const Kept& kept) {
 }
 
 void UltraDesktopLiveWallpaper::Show(const Kept& picture) {
-    auto image = UCImageRaster::LoadFromMemory(std::vector<uint8_t>(picture.bytes.begin(), picture.bytes.end()));
-    if (!image || !image->IsValid()) {
+    const EarthView* view = FindEarthView(picture.what.view);
+    auto image = view ? EarthImage(*view, picture.bytes) : nullptr;
+    if (!image) {
         Fail(picture.what, "no picture");
         return;
     }

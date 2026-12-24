@@ -2,6 +2,7 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.23.1 - a globe as the background is shown whole on black (LoadWallpaper, WallpaperFitItems)
 // Version: 0.23.0 - the Earth from space as the background (liveWallpaper_), kept up to date; the
 //                  background whole, filling the screen or stretched to it (wallpaperFit)
 // Version: 0.22.0 - no upload and download icons, panel-layout traffic row or traffic panel
@@ -759,9 +760,10 @@ std::string UltraDesktopWindow::DefaultWallpaperPath() {
 }
 
 void UltraDesktopWindow::LoadWallpaper(UltraDesktopWallpaper& wallpaper) const {
-    wallpaper.SetFitMode(settings_.wallpaperFit == "whole"     ? ImageFitMode::Contain
-                         : settings_.wallpaperFit == "stretch" ? ImageFitMode::Fill
-                                                               : ImageFitMode::Cover);
+    const std::string fit = liveWallpaper_ ? liveWallpaper_->Fit() : settings_.wallpaperFit;
+    wallpaper.SetFitMode(fit == "whole"     ? ImageFitMode::Contain
+                         : fit == "stretch" ? ImageFitMode::Fill
+                                            : ImageFitMode::Cover);
     if (const auto earth = liveWallpaper_ ? liveWallpaper_->Image() : nullptr; earth && wallpaper.LoadFromImage(earth)) {
         wallpaper.SetBackgroundColor(Colors::Black);   // space, beside a whole picture
         wallpaper.SetCaption(liveWallpaper_->Caption());
@@ -3120,12 +3122,18 @@ void UltraDesktopWindow::ShowWallpaper() {
 }
 
 std::vector<MenuItemData> UltraDesktopWindow::WallpaperFitItems() {
-    const auto choice = [this](const std::string& label, const char* fit) {
-        return MenuItemData::Radio(label, 5, settings_.wallpaperFit == fit, [this, fit]() {
+    // A round Earth is always shown whole: nothing to choose while it is there.
+    const EarthView* earth = FindEarthView(settings_.liveEarth);
+    const bool globe = earth && earth->globe;
+    const std::string shown = globe ? "whole" : settings_.wallpaperFit;
+    const auto choice = [this, globe, shown](const std::string& label, const char* fit) {
+        MenuItemData item = MenuItemData::Radio(label, 5, shown == fit, [this, fit]() {
             settings_.wallpaperFit = fit;
             SaveSettings();
             ShowWallpaper();
         });
+        item.enabled = !globe;
+        return item;
     };
     return {choice(Tr("Fill the screen, edges cut off"), "fill"), choice(Tr("Show the whole picture"), "whole"),
             choice(Tr("Stretch to the screen"), "stretch")};

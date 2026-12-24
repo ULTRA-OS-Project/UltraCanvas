@@ -49,6 +49,7 @@
 //       Forget button for a device that was reset or replaced and now
 //       presents a new certificate.
 //
+// Version: 0.28.1 - ShowLiveEarthUse
 // Version: 0.28.0 - Desktop: the wallpaper's size, a live picture of the Earth, how often and how large
 // Version: 0.27.0 - traffic_, trafficIcons_ removed
 // Version: 0.26.0 - Handling > Taskbar: which applications each taskbar shows (appsShown_)
@@ -143,6 +144,9 @@ private:
     // the sticky notes in it are UltraDesktop's).
     void SaveDesktopPage();
     void BrowseWallpaper();
+    // The wallpaper's size as the background is really shown, and the rows
+    // without a use while it is what it is (the live Earth, or none) greyed.
+    void ShowLiveEarthUse(const UltraDesktop::DesktopSettings& settings);
     // The desktop's screens as they are now: the picture of them, made anew
     // only when a screen came, went or moved.
     void RefreshScreens(const UltraDesktop::DesktopSettings& settings);

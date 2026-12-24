@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 // The weather's shared pieces. See the header.
+// Version: 0.8.0 - a picture of the Earth, with the space around a globe black (EarthImage)
 // Version: 0.7.0 - a text too long for its place is drawn smaller, not cut
 // Version: 0.6.0 - a graph over years, lines with gaps; a graph of many days answers for the day
 //                  pointed at, not for one beside it
@@ -351,6 +352,39 @@ std::string FormatDay(const std::string& isoDate) {
     day.tm_mday = std::atoi(isoDate.substr(8, 2).c_str());
     day.tm_wday = WeekdayOf(isoDate);
     return UltraLocalisation::FormatDate(day, UltraLocalisation::DateStyle::Short);
+}
+
+std::shared_ptr<UCImage> EarthImage(const EarthView& view, const std::string& bytes) {
+    auto image = UCImageRaster::LoadFromMemory(std::vector<uint8_t>(bytes.begin(), bytes.end()));
+    if (!image || !image->IsValid()) return nullptr;
+    if (!view.globe) return image;
+    const int width = image->GetWidth();
+    const int height = image->GetHeight();
+    // A pixmap of this picture's own, not the shared one others may draw.
+    const auto pixels = image->CreatePixmap(width, height, ImageFitMode::Fill);
+    uint32_t* data = pixels ? pixels->GetPixelData() : nullptr;
+    if (!data) return image;
+    // Space is 1 of 255, with the JPEG's noise up to 8 and beside the Earth a
+    // little more. Black below kBlack, and up to kFade it fades into the
+    // picture, so the night side has no edge. Deep sea by day is lighter.
+    constexpr int kBlack = 6;
+    constexpr int kFade = 18;
+    const size_t count = static_cast<size_t>(pixels->GetRawWidth()) * static_cast<size_t>(pixels->GetRawHeight());
+    for (size_t i = 0; i < count; ++i) {
+        const int red = (data[i] >> 16) & 0xFF;
+        const int green = (data[i] >> 8) & 0xFF;
+        const int blue = data[i] & 0xFF;
+        const int brightest = std::max({red, green, blue});
+        if (brightest >= kFade) continue;
+        const int share = std::max(brightest - kBlack, 0);
+        const auto dimmed = [share](int value) {
+            return static_cast<uint32_t>(value * share / (kFade - kBlack));
+        };
+        data[i] = 0xFF000000u | dimmed(red) << 16 | dimmed(green) << 8 | dimmed(blue);
+    }
+    auto black = UCImageRaster::FromBgra(reinterpret_cast<const uint8_t*>(data), pixels->GetRawWidth(),
+                                         pixels->GetRawHeight(), pixels->GetRawWidth() * 4, true);
+    return black ? black : image;
 }
 
 std::string FormatMoment(const std::string& iso) {

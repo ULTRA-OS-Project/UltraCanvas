@@ -441,7 +441,8 @@ Right-click the **wallpaper** for the desktop's menu:
     With no network the last one stays.
 - **Wallpaper size**: **Fill the screen, edges cut off**, **Show the whole
   picture** or **Stretch to the screen** - for your own pictures and for the live
-  Earth.
+  Earth. The round Earth of **Asia and Australia** is always shown whole, in the
+  middle of a black screen.
 - **Theme**: **Dark** (light icons on dark grey bars) or **Light** (dark
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window

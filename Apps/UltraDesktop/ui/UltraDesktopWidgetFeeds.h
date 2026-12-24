@@ -40,6 +40,8 @@
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.11.0 - a round Earth in space (EarthView::globe) is a whole picture on any screen
+//                   (EarthWallpaperFit)
 // Version: 0.10.0 - the Earth over Europe alone and over India and the Middle East (EarthView::srs,
 //                  landscape, product); a picture in another size (EarthFormat, WallpaperEarthFormat)
 // Version: 0.9.0 - EarthView::Service: pictures from EUMETSAT and JMA too, and only by daylight where one
@@ -326,6 +328,8 @@ struct EarthView {
     // without its top and bottom cut off. Empty: `area` does.
     Area landscape{};
     std::string product;       // Eumetsat: the picture's name, for the credit
+    // The Earth as a ball with space around it, not a map.
+    bool globe = false;
 };
 // The size and the part of a view's picture to ask for; none given: the
 // view's own. Jma has one size, whatever is asked.
@@ -355,8 +359,12 @@ std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView
 // The picture of a moment, `scale` times as large as the view's; Jma has one size.
 std::string EarthPictureUrl(const EarthView& view, const std::string& time, int scale = 1);
 std::string EarthPictureUrl(const EarthView& view, const std::string& time, const EarthFormat& format);
+// How a view meets the screen as its background: the way `fit` says
+// (DesktopSettings::wallpaperFit), but a globe is always "whole" - neither cut
+// off nor an egg - and black space fills the rest of the screen.
+std::string EarthWallpaperFit(const EarthView& view, const std::string& fit);
 // What to ask for as the background of a screen of so many pixels, shown the
-// way `fit` says (DesktopSettings::wallpaperFit): as many pixels as the screen
+// way EarthWallpaperFit says: as many pixels as the screen
 // shows of it, at most kWallpaperEarthPixels; half as many each way when not
 // in high resolution.
 inline constexpr double kWallpaperEarthPixels = 3840.0 * 2160.0;

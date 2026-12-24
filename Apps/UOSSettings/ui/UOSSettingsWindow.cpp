@@ -1,6 +1,7 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.35.1 - Desktop: no wallpaper size to choose while a round Earth is shown, always whole
 // Version: 0.35.0 - Desktop: how the wallpaper fits the screen, and the live Earth in its place -
 //                  which picture, how often a new one, in high resolution or not
 // Version: 0.34.0 - Desktop: "Traffic graph" and "Traffic icons" removed, as the desktop's upload and
@@ -2000,10 +2001,6 @@ void UOSSettingsWindow::RefreshDesktopPage() {
                     std::size(UltraDesktop::kIdleSuspendMinutes), settings.idleSuspendMainsMinutes);
     }
     if (wallpaper_) wallpaper_->SetText(settings.wallpaper);
-    if (wallpaperFit_) {
-        wallpaperFit_->SetSelectedIndex(settings.wallpaperFit == "whole" ? 1 : settings.wallpaperFit == "stretch" ? 2 : 0,
-                                        false);
-    }
     if (liveEarth_) {
         int index = 0;
         const auto& views = UltraDesktop::EarthViews();
@@ -2026,8 +2023,7 @@ void UOSSettingsWindow::RefreshDesktopPage() {
         liveEarthEvery_->SetSelectedIndex(static_cast<int>(at - times.begin()), false);
     }
     if (liveEarthSize_) liveEarthSize_->SetSelectedIndex(settings.liveEarthHighResolution ? 0 : 1, false);
-    if (liveEarthEvery_) liveEarthEvery_->SetDisabled(settings.liveEarth.empty());
-    if (liveEarthSize_) liveEarthSize_->SetDisabled(settings.liveEarth.empty());
+    ShowLiveEarthUse(settings);
     if (ramDisc_) ramDisc_->SetText(settings.ramDiscPath);
     if (filer_) filer_->SetText(settings.filerProgram);
     if (desktops_) desktops_->SetSelectedIndex(std::clamp(settings.virtualDesktops, 1, 9) - 1, false);
@@ -2098,7 +2094,7 @@ void UOSSettingsWindow::SaveDesktopPage() {
     UltraDesktop::SanitizeIdleMinutes(settings.idleDimMinutes, settings.idleSuspendBatteryMinutes,
                                       settings.idleSuspendMainsMinutes);
     if (wallpaper_) settings.wallpaper = wallpaper_->GetText();
-    if (wallpaperFit_) {
+    if (wallpaperFit_ && !wallpaperFit_->IsDisabled()) {
         const int index = wallpaperFit_->GetSelectedIndex();
         settings.wallpaperFit = index == 1 ? "whole" : index == 2 ? "stretch" : "fill";
     }
@@ -2108,8 +2104,7 @@ void UOSSettingsWindow::SaveDesktopPage() {
     }
     if (liveEarthEvery_) settings.liveEarthMinutes = level(*liveEarthEvery_, settings.liveEarthMinutes);
     if (liveEarthSize_) settings.liveEarthHighResolution = liveEarthSize_->GetSelectedIndex() != 1;
-    if (liveEarthEvery_) liveEarthEvery_->SetDisabled(settings.liveEarth.empty());
-    if (liveEarthSize_) liveEarthSize_->SetDisabled(settings.liveEarth.empty());
+    ShowLiveEarthUse(settings);
     if (ramDisc_) settings.ramDiscPath = ramDisc_->GetText();   // "" = no RAM disc button
     if (filer_ && !filer_->GetText().empty()) settings.filerProgram = filer_->GetText();
     if (desktops_) settings.virtualDesktops = std::clamp(desktops_->GetSelectedIndex() + 1, 1, 9);
@@ -2177,6 +2172,19 @@ void UOSSettingsWindow::SetSystemDesktop(DesktopReplacement how) {
         refreshing_ = false;
     }
     if (desktopStatus_) desktopStatus_->SetText(status);
+}
+
+void UOSSettingsWindow::ShowLiveEarthUse(const UltraDesktop::DesktopSettings& settings) {
+    if (liveEarthEvery_) liveEarthEvery_->SetDisabled(settings.liveEarth.empty());
+    if (liveEarthSize_) liveEarthSize_->SetDisabled(settings.liveEarth.empty());
+    if (!wallpaperFit_) return;
+    // A round Earth is always shown whole; the choice for the other pictures
+    // stays in the settings and is back with them.
+    const UltraDesktop::EarthView* earth = UltraDesktop::FindEarthView(settings.liveEarth);
+    const std::string fit = earth ? UltraDesktop::EarthWallpaperFit(*earth, settings.wallpaperFit)
+                                  : settings.wallpaperFit;
+    wallpaperFit_->SetSelectedIndex(fit == "whole" ? 1 : fit == "stretch" ? 2 : 0, false);
+    wallpaperFit_->SetDisabled(earth && earth->globe);
 }
 
 void UOSSettingsWindow::BrowseWallpaper() {

@@ -6,7 +6,8 @@
 // where the weather pictures are and what a day of the forecast is called,
 // the graph of a load the system monitor and the memory card draw, and the
 // month of a stock index the board's indexes card draws, the scale of a map's
-// colours and the years of the CO2 level.
+// colours, the years of the CO2 level and the pictures of the Earth, decoded.
+// Version: 0.7.0 - EarthImage
 // Version: 0.6.0 - BuildDayGraph over years, lines with gaps
 // Version: 0.5.0 - BuildDayGraph: several lines over the same days (BuildIndexGraph is one);
 //                  BuildColourScale; FormatMoment; prices of a few dollars with three places
@@ -20,6 +21,7 @@
 
 #include "UltraDesktopWidgetFeeds.h"
 
+#include "UltraCanvasImage.h"
 #include "UltraCanvasUIElement.h"
 
 #include <deque>
@@ -33,6 +35,11 @@ namespace UltraCanvas {
 }
 
 namespace UltraDesktop {
+
+// A picture of the Earth (EarthPicture::bytes) to draw; nullptr when it cannot
+// be read. The space around a globe, a very dark gray in the services' JPEGs,
+// is black in it.
+std::shared_ptr<UltraCanvas::UCImage> EarthImage(const EarthView& view, const std::string& bytes);
 
 // The picture for a WMO code: media/icons/weather/<WeatherIconName>.svg.
 std::string WeatherIconPath(int code, bool day);

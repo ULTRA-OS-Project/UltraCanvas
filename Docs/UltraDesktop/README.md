@@ -546,8 +546,11 @@ hour, every 3 - the default - or 6 hours, once a day).
   shows of it, at most those of a 4K screen: a few hundred kilobytes on a Full HD
   screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
   about a minute, so a smaller one comes first. Without it the picture has half as many pixels each way.
-  Asia and Australia comes in one size, 601 x 601 pixels, and is soft on a large
-  screen.
+- Asia and Australia is the round Earth in space (`EarthView::globe`): shown whole
+  whatever *Wallpaper size* says, in the middle of the screen, with black around
+  it. The space in the picture itself, a very dark gray, is made black too
+  (`EarthImage`), so it has no edge. It comes in one size, 601 x 601 pixels, and
+  is soft on a large screen.
 - The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
   and its facts beside it): it shows at once when the desktop starts, with or
   without a network, and a new one is looked for only when it is due. A failed
@@ -562,7 +565,8 @@ hour, every 3 - the default - or 6 hours, once a day).
 off* (the default), *Show the whole picture* (bars where the proportions differ,
 black beside the Earth) and *Stretch to the screen*. To fill a screen the live
 Earth is asked for a landscape of its region (`EarthView::landscape`), so nothing
-is cut off at the top and the bottom.
+is cut off at the top and the bottom. While a round Earth is shown there is
+nothing to choose, and the menu and UOS-Settings gray the choice out.
 
 **Files dropped on the wallpaper** go where `dropFilesOn` says:
 
