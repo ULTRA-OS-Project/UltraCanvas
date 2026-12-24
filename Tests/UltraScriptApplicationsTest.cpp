@@ -113,14 +113,14 @@ struct Lamps {
         if (!window) return false;
         menu = CreateMenuBar("menu", 0, 0, 640);
         MenuItemData zoom = MenuItemData::Radio("Large", 1, false, [this] { Note("large"); });
-        MenuItemData small = MenuItemData::Radio("Small", 1, true, [this] { Note("small"); });
+        MenuItemData smallSize = MenuItemData::Radio("Small", 1, true, [this] { Note("small"); });
         MenuItemData about = MenuItemData::Action("About Lamps...", [this] { OpenDialog(); });
         about.commandId = "help.about";
         MenuItemData never = MenuItemData::Action("Never", [this] { Note("never"); });
         never.enabled = false;
         for (const auto& item : { MenuItemData::Submenu("File", { MenuItemData::Action("New Lamp...", [this] { Note("new"); }), never,
                                                          MenuItemData::Submenu("Recent", [this] { return std::vector<MenuItemData>{ MenuItemData::Action("a.lamp", [this] { Note("recent"); }) }; }) }),
-                         MenuItemData::Submenu("View", { MenuItemData::Checkbox("Grid", false, [this](bool on) { Note(on ? "grid" : "no grid"); }), MenuItemData::Separator(), small, zoom }),
+                         MenuItemData::Submenu("View", { MenuItemData::Checkbox("Grid", false, [this](bool on) { Note(on ? "grid" : "no grid"); }), MenuItemData::Separator(), smallSize, zoom }),
                          MenuItemData::Submenu("Help", { about }) }) menu->AddItem(item);
         window->AddChild(menu);
         go = CreateButton("go", 10, 50, 100, 30, "Switch On");

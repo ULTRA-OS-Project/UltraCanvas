@@ -81,7 +81,7 @@ std::string ProgramOfProcess(int processId) {
         std::vector<wchar_t> path(32768);
         DWORD length = static_cast<DWORD>(path.size());
         if (::QueryFullProcessImageNameW(process, 0, path.data(), &length))
-            program = UltraCanvas::PathToUtf8(std::filesystem::path(std::wstring(path.data(), length)));
+            program = UltraCanvas::PathToUtf8(std::filesystem::path(std::wstring(path.data(), length)));   // path-string-ok: wide
         ::CloseHandle(process);
     }
     return program;
@@ -99,7 +99,7 @@ std::string ProgramOfProcess(int processId) {
     if (program.size() > kDeleted.size() && program.compare(program.size() - kDeleted.size(), kDeleted.size(), kDeleted) == 0)
         program.resize(program.size() - kDeleted.size());
     if (program.find("/.mount_") == std::string::npos) return program;
-    std::ifstream environment(proc + "/environ", std::ios::binary);
+    std::ifstream environment(UltraCanvas::PathFromUtf8(proc + "/environ"), std::ios::binary);
     for (std::string entry; std::getline(environment, entry, '\0');)
         if (entry.rfind("APPIMAGE=", 0) == 0 && entry.size() > 9)
             return entry.substr(9) + "/" + program.substr(program.find_last_of('/') + 1);

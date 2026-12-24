@@ -585,7 +585,7 @@ struct WindowObject : IUltraScriptable {
 // THE PROGRAM
 // ===========================================================================
 
-Value FindWindow(Call& call, const Post& post) {
+Value WindowCalled(Call& call, const Post& post) {
     const std::vector<WindowPtr> open = OpenWindows();
     if (open.empty()) return call.Fail("There is no window open");
     if (!call.Has(0)) {
@@ -641,7 +641,7 @@ void AddUltraScriptInterface(UltraScriptProgramObject& program, const UltraScrip
         return Value::List(std::move(items));
     });
     command("window", "The window of this title, or with it in its title; without one, the dialog or window in front.",
-            {{"title", Type::String, "The title", true}}, TypeRef::Object("Window"), [post](Call& call) { return FindWindow(call, post); });
+            {{"title", Type::String, "The title", true}}, TypeRef::Object("Window"), [post](Call& call) { return WindowCalled(call, post); });
     command("activate", "Brings it to the front.", {}, Type::Void, [activate = options.activate](Call&) {
         if (activate) activate();
         return Value();
