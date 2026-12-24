@@ -2665,6 +2665,11 @@ backing library is never visible in a public header.
   `UltraCrypt_SignaturePublicKeyToKeyExchange`,
   `UltraCrypt_SignatureSecretKeyToKeyExchange`,
   `UltraCrypt_GetKeyExchangeKeySize` / `…SecretSize` (X25519, RFC 7748)
+- `UltraCrypt_KemEncapsulate`, `UltraCrypt_KemDecapsulate`,
+  `UltraCrypt_GenerateKemKeyPair`, `UltraCrypt_KemKeyPairFromSeed` and the
+  `UltraCrypt_GetKem*Size` family (ML-KEM-768, FIPS 203: what a quantum
+  computer does not break, used together with X25519; the vendored
+  mlkem-native)
 - `UltraCrypt_RandomBytes`, `UltraCrypt_RandomSecureBuffer`,
   `UltraCrypt_RandomUInt32`, `UltraCrypt_GenerateUuidV4`
 - `UltraCrypt_SecureZero`, `UltraCrypt_ConstantTimeEquals`

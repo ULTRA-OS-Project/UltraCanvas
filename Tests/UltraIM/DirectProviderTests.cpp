@@ -319,7 +319,9 @@ void TestStoreSearch() {
                                    "contacts DROP COLUMN state", "contacts DROP COLUMN they_accepted",
                                    "conversations DROP COLUMN request"})
             CHECK(UltraDb_Exec("store-search-raw", std::string("ALTER TABLE ") + column));
-        CHECK(UltraDb_Exec("store-search-raw", "DROP TABLE rosters"));
+        for (const char* table : {"rosters", "prekeys", "peers", "sessions", "message_keys"})
+            CHECK(UltraDb_Exec("store-search-raw", std::string("DROP TABLE ") + table));
+        CHECK(UltraDb_Exec("store-search-raw", "ALTER TABLE outbox DROP COLUMN sent_ms"));
         CHECK(UltraDb_Exec("store-search-raw", "DELETE FROM ultradb_schema_version WHERE version >= 3"));
         UltraDb_CloseConnection("store-search-raw");
     }
@@ -2275,18 +2277,30 @@ void TestSignInProtection() {
 }
 #endif
 
-int main() {
-    TestEnvelope();
-    TestStore();
-    TestStoreSearch();
-    TestEndToEnd();
+// With names, only those parts run ("units", "relay", "lan", "vault"): side by
+// side, for they share nothing.
+int main(int argc, char** argv) {
+    const auto wanted = [&](const std::string& part) {
+        for (int i = 1; i < argc; ++i) {
+            if (part == argv[i]) return true;
+        }
+        return argc < 2;
+    };
+    if (wanted("units")) {
+        TestEnvelope();
+        TestStore();
+        TestStoreSearch();
+    }
+    if (wanted("relay")) TestEndToEnd();
 #if !defined(_WIN32)
     UltraNet_Initialize();
     UltraNet_SetPluginDirectory(ULTRAIM_NET_PLUGIN_DIR);     // the mDNS plug-in of this build
     UltraRtc_Initialize();
-    TestLocalNetwork();
-    TestLocalNetworkDiscovery();
-    TestSignInProtection();
+    if (wanted("lan")) {
+        TestLocalNetwork();
+        TestLocalNetworkDiscovery();
+    }
+    if (wanted("vault")) TestSignInProtection();
     UltraRtc_Shutdown();
 #endif
     std::printf("DirectProviderTests: %d checks, %d failures\n", g_checks, g_failures);

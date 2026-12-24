@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from chatcube_relay import roster
 from chatcube_relay.app import create_app
 from chatcube_relay.config import Settings
-from chatcube_relay.identity import login_message, register_message, user_id_for
+from chatcube_relay.identity import login_message, prekey_message, register_message, user_id_for
 from chatcube_relay.store import Store
 
 
@@ -1151,3 +1151,53 @@ def test_an_older_group_gets_a_list(client):
     assert adopt([alice, bob], alice).status_code == 409
     entry = alice.entry(gid, state_of(client, alice, gid), "remove", bob.user_id)
     assert client.post("/v1/groups/%s/log" % gid, headers=alice.auth, json={"entry": entry}).status_code == 200
+
+
+# ---- the keys others begin a session with (relay 1.9) ------------------------
+
+def prekeys_of(person: Person, number: int = 1, **changed) -> dict:
+    keys = {"id": f"{number:016x}", "created": 1_700_000_000_000 + number,
+            "x": base64.b64encode(bytes([number]) * 32).decode(),
+            "k": base64.b64encode(bytes([number]) * 1184).decode()}
+    keys["sig"] = person.sign(prekey_message(person.user_id, keys))
+    return {**keys, **changed}
+
+
+def test_prekeys_are_left_for_others(client):
+    alice, bob, carol = (Person(client, name).join() for name in ("Alice", "Bob", "Carol"))
+
+    def ask(*people: Person) -> dict:
+        r = client.post("/v1/prekeys/query", headers=alice.auth, json={"ids": [p.user_id for p in people]})
+        assert r.status_code == 200, r.text
+        return r.json()["prekeys"]
+
+    assert ask(bob, carol) == {}                        # ChatCubes from before there were any
+    first = prekeys_of(bob)
+    assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": first}).status_code == 200
+    assert ask(bob, carol) == {bob.user_id: first}
+    # New ones - a week later, or on a new device whose clock is behind - replace them.
+    second = prekeys_of(bob, 2, created=5)
+    second["sig"] = bob.sign(prekey_message(bob.user_id, second))
+    assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": second}).status_code == 200
+    assert ask(bob) == {bob.user_id: second}
+    assert client.post("/v1/prekeys/query", json={"ids": [bob.user_id]}).status_code == 401
+    assert client.post("/v1/prekeys/query", headers=alice.auth, json={"ids": ["x"] * 101}).status_code == 422
+
+
+def test_prekeys_must_be_their_owners(client):
+    bob, mallory = (Person(client, name).join() for name in ("Bob", "Mallory"))
+    good = prekeys_of(bob)
+    wrong = [
+        {**good, "created": good["created"] + 1},       # not what was signed
+        {**good, "sig": mallory.sign(prekey_message(bob.user_id, good))},
+        prekeys_of(mallory),
+        {**good, "x": "AAAA"}, {**good, "k": good["x"]}, {**good, "id": "short"}, {**good, "sig": "?"},
+        {k: v for k, v in good.items() if k != "k"},
+    ]
+    for keys in wrong:
+        assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": keys}).status_code in (400, 422)
+    short = {**good, "k": base64.b64encode(bytes(800)).decode()}
+    short["sig"] = bob.sign(prekey_message(bob.user_id, short))
+    assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": short}).status_code == 400
+    assert client.post("/v1/prekeys/query", headers=bob.auth,
+                       json={"ids": [bob.user_id]}).json()["prekeys"] == {}

@@ -76,7 +76,7 @@ def test_a_relay_1_0_database_keeps_its_data(tmp_path):
     path = tmp_path / "r10.sqlite3"
     made_by(path, RELAY_1_0)
     store = Store(str(path))
-    assert store.migrations_applied == [2, 3, 4, 5, 6, 7]
+    assert store.migrations_applied == [2, 3, 4, 5, 6, 7, 8]
     assert store.get_user("u1").display_name == "Erin"
     assert store.pending("u1", 0)[0]["envelope"] == "sealed"
     contacts = store.get_contacts("u1")
@@ -89,7 +89,7 @@ def test_a_relay_1_1_database_starts_unconfirmed(tmp_path):
     path = tmp_path / "r11.sqlite3"
     made_by(path, RELAY_1_1)
     store = Store(str(path))
-    assert store.migrations_applied == [3, 4, 5, 6, 7]
+    assert store.migrations_applied == [3, 4, 5, 6, 7, 8]
     contacts = store.get_contacts("u1")
     # What 1.1 kept is kept - and not confirmed: nobody had confirmed it.
     assert contacts.email == "erin@example.org" and contacts.phone == "+4915123456789"
@@ -108,7 +108,7 @@ CREATE TABLE recoveries (recovery_id TEXT PRIMARY KEY, user_id TEXT, email_diges
                          attempts INTEGER NOT NULL DEFAULT 0);
 """)
     store = Store(str(path))
-    assert store.migrations_applied == [3, 4, 5, 6, 7]
+    assert store.migrations_applied == [3, 4, 5, 6, 7, 8]
     assert "poll_digest" in columns(store, "recoveries")
     store.close()
 
@@ -168,7 +168,7 @@ INSERT INTO group_members VALUES ('g1', 'u1');
     db.execute("PRAGMA user_version = 6")
     db.close()
     store = Store(str(path))
-    assert store.migrations_applied == [7]
+    assert store.migrations_applied == [7, 8]
     contact, = store.contacts("u1")
     assert contact.accepted and contact.accepted_owner and contact.user.last_seen == 77
     assert store.get_group("g1").log_seq == 0 and store.blocked("u1") == []

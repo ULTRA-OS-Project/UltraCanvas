@@ -3640,6 +3640,10 @@ add_library(uc-crypt STATIC
     # Argon2id with more than one lane (libsodium's has one): LibreOffice's
     # ODF 1.4 encryption uses four
     ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraCryptArgon2.cpp
+    # ML-KEM-768 (FIPS 203): the vendored mlkem-native as one C file, and what
+    # wraps it. ChatCube Direct's messages are sealed with it and X25519.
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraCryptMlKem.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraCryptKem.cpp
     # HOTP / TOTP (RFC 4226 / 6238) and the otpauth:// URI: UltraAuthenticator
     # shows the codes, ChatCube Direct checks them at sign-in.
     ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraOtp.cpp
@@ -3648,6 +3652,7 @@ set_target_properties(uc-crypt PROPERTIES OUTPUT_NAME "UltraCrypt")
 target_include_directories(uc-crypt PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include/ultracanvas/include>)
+target_include_directories(uc-crypt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mlkem-native)
 target_compile_features(uc-crypt PUBLIC cxx_std_20)
 set_target_properties(uc-crypt PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # The secure Base32 decoder delegates to the shared codec in UltraCanvasBase32.
@@ -5103,8 +5108,11 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
     add_library(UltraIMDirectCore STATIC
         ${_ultraim_direct_dir}/DirectCrypto.cpp
         ${_ultraim_direct_dir}/DirectGroups.cpp
+        ${_ultraim_direct_dir}/DirectKeys.cpp
         ${_ultraim_direct_dir}/DirectPeople.cpp
+        ${_ultraim_direct_dir}/DirectRatchet.cpp
         ${_ultraim_direct_dir}/DirectRoster.cpp
+        ${_ultraim_direct_dir}/DirectSessions.cpp
         ${_ultraim_direct_dir}/DirectStore.cpp
         ${_ultraim_direct_dir}/DirectRelayClient.cpp
         ${_ultraim_direct_dir}/DirectCalls.cpp

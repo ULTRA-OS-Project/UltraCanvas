@@ -14,6 +14,8 @@
 //  - KDF determinism, salt sensitivity and stored-parameter honesty
 //  - Ed25519 against the RFC 8032 §7.1 vectors, plus a flipped message bit, a
 //    flipped signature bit and a wrong key, each reported as SignatureInvalid
+//  - ML-KEM-768 against vectors of a second implementation, both ways round,
+//    an altered ciphertext, and keys that are none
 //  - secure-buffer semantics (move-only, wipe on destroy)
 //  - X.509 and CMS, against a test authority made for these tests (openssl,
 //    valid to 2126): what a certificate says, the trust verdicts (trusted,
@@ -1197,6 +1199,91 @@ static void TestKeyExchange() {
     Check(!conv && conv.code == UltraCryptResultCode::InvalidKeySize, "a 31-byte Ed25519 key is refused");
 }
 
+// ===== Key encapsulation (ML-KEM-768) - vectors of kyber-py, a second,
+// independent implementation of FIPS 203 (seeds: SHA-256 of
+// "UltraCrypt ML-KEM-768 d", "... z"; the message of "... m") =====
+static void TestKeyEncapsulation() {
+    std::printf("Key encapsulation (ML-KEM-768)\n");
+    const auto alg = UltraCryptKemAlgorithm::MLKEM768;
+    Check(UltraCrypt_GetKemPublicKeySize(alg) == 1184 && UltraCrypt_GetKemSecretKeySize(alg) == 2400 &&
+          UltraCrypt_GetKemCiphertextSize(alg) == 1088 && UltraCrypt_GetKemSharedSecretSize(alg) == 32 &&
+          UltraCrypt_GetKemSeedSize(alg) == 64, "FIPS 203's sizes");
+    const auto bytesOf = [](const UltraCryptSecureBuffer& b) {
+        return std::vector<uint8_t>(b.Data(), b.Data() + b.GetSize());
+    };
+    const auto digestOf = [](const uint8_t* data, size_t size) {
+        std::vector<uint8_t> digest;
+        UltraCrypt_Hash(UltraCryptHashAlgorithm::SHA256, data, size, digest);
+        return digest;
+    };
+
+    const UltraCryptSecureBuffer seed = BufferFromHex("ef2f6f49c14c2ba3fbe4f95a93bdd5c1f98579eebd56cffb665e88e21e4cd304"
+                                                           "de9b98eef555a15e90495939bfb9dfc11523ce9af1760fed4742ab78d9b8811b");
+    std::vector<uint8_t> pk;
+    UltraCryptSecureBuffer sk;
+    Check(static_cast<bool>(UltraCrypt_KemKeyPairFromSeed(alg, seed, pk, sk)), "a pair from its seed");
+    CheckHex(digestOf(pk.data(), pk.size()), "7633314f4066c59d038f5a35a185f2685bf379122ecbf7f812b9e2c058eae4f4",
+             "the public key (its SHA-256)");
+    CheckHex(digestOf(sk.Data(), sk.GetSize()), "d930dfacfa32c6d52905c4735865bc98ce0e392a95819eb2830c07c697f9f576",
+             "the secret key (its SHA-256)");
+    std::vector<uint8_t> ct;
+    UltraCrypt_FromHex(
+        "119ac9576c480ff2a216d69f5eed7b299019db62aebeaa49dca10816e7d224e692faa2bd6321fc0f34f31f6c2ed552333a19"
+        "f55328117f87f51b7db28d2254adac13e4528b27c77b8cf393ea1f2258ad1245c9b82b410264b95bed09e8c6c92c3a14b2a5"
+        "a4aeef6c19d1bd5c7af4cc4de64d09881658e1c58ce3e5cdb07db75b25b5645c086ce4b4504e209b8b1e0c64d9e40b13cf7c"
+        "1aeba3b32330d7bb63c021fe38e8bbed0dcd83f5ef998cb5a144d29f7384a77abbdefd38edac79cdde1bcf296c44858e7949"
+        "54c1ec0a1d191491dc41d7c2f80c3519c4aad4fa1dd0da3387da0067810e38745277b2bd3022404469a13c785f03f480d1a9"
+        "c18fa5ec773bf9ac1385d39c9e670347481b8246e9ec3836fdebbcd8e36d8b57bcfac3c262698a33eb1b116ae499201262a5"
+        "3f3afe528e0cb3468f7d1faf1a93f0e2d5fc052cdf3225cabf2fe81db33b7517a894f9cb3436e66d0e2198622e359d80d5d0"
+        "4d85899b189244445c25a2224a7f1e33b3722b38f224fb52199e1ee57e16f58f1a8c9c68611a40ef6d169ffc993ee8252754"
+        "a10e660528d20049e1a356e2f62c688c827631b04e5e7c5f35393050289c42c1b717d9d8c66f0274bdd535f6061f7b29a494"
+        "92edc46c7b047a5de8fc1c3db4f9a668eaee0577506a03f00907747dde1c8e41271994f181c8e0a8a0cc8889f2f25cf04cae"
+        "7d4a165d5ee3dc6af7bbd021d145b41d9cba1763aabb2c79927c484265032b373cae6aee68d22c824cfecffc2e034e3a7b6f"
+        "a85d76d6ff2b4878faba6f222b4e7eca35a28654b971dcb4fd73e00e4d01e33838d971994c27001eef274afc5081af8359bb"
+        "7772cd6c48f69488d2f971b0265325cc84deb35bcbf352fb30122b3a2df53618b4f5c7d61eb85f1884dd5ae01cfe62f0af41"
+        "e69032839b4a61a4c2d160712846824eaffcc7dbde8a6010c5037242e81e745e93cecfc719c0c7f4ab5c1ebfe316bdd669a7"
+        "4a38af11f56333a12caf978c406ea3a5a5150fc44b08e8fa01b843e5d0d6274ca4e8ca0ff545e41b707ba33193d2cbd4f67f"
+        "acc3793634193a7c900c678979e7b05966ff67b905825be6401e16992eaae347dbf99cce43367a8760d53484835eae75c5bb"
+        "e7f1418ee54cae14c2453d6e027d244caad8646ad103c2419b6984946e7228d43afb04265407592676f432db7fdfdf2b8061"
+        "aa8158aa280e7fad1a4bd0ddd80f24d4c8422ae68869f824ef4871772d9a2aaa9790eff5efae0f686fa06d44760455f4a0fe"
+        "6ecc5f8ef3df0a1bca3cee667b31358e28a7fca17ec427b11dea8cdb62bf9bbf756d63c713edd602b554acf87fbbfba5acb9"
+        "0981d73204990b86a6f825ff3080402dc9f015a500824c7463c3bd0eb673cd7fdb89880ac0a28c642e5d4bbc4cea41bb6947"
+        "ef42bb765b41a935d13f1cd96c52e962f8ac1ed39e3c9fa98cd9fafbde16bacb4d1bd538a8a1616383cc26f5fa7142050cd2"
+        "5c67b5ea5e0bdd6154c982ab44c8736cbd526d16eed8fbb1a28f8b186acd5f4298958a1ac876", ct);
+    UltraCryptSecureBuffer shared;
+    Check(static_cast<bool>(UltraCrypt_KemDecapsulate(alg, sk, ct, shared)), "the ciphertext decapsulates");
+    CheckHex(bytesOf(shared), "568827994478c752805194b7acafa623d5bed9770d7d95837150aa6df84776db", "to the vector's secret");
+    // Altered: no error, a secret nobody has (implicit rejection).
+    ct[0] ^= 1;
+    Check(static_cast<bool>(UltraCrypt_KemDecapsulate(alg, sk, ct, shared)), "an altered ciphertext is no error");
+    CheckHex(bytesOf(shared), "37317e39af357e2ead54877a3dfb22677ed12f91df00824d35c715185b0eb02f", "its secret is FIPS 203's rejection value");
+
+    std::vector<uint8_t> pkA, pkB, c1, c2;
+    UltraCryptSecureBuffer skA, skB, s1, s2, back;
+    Check(UltraCrypt_GenerateKemKeyPair(alg, pkA, skA) && UltraCrypt_GenerateKemKeyPair(alg, pkB, skB) && pkA != pkB,
+          "two pairs are generated, and differ");
+    Check(UltraCrypt_KemEncapsulate(alg, pkA, c1, s1) && UltraCrypt_KemEncapsulate(alg, pkA, c2, s2) && c1 != c2 &&
+          bytesOf(s1) != bytesOf(s2), "two secrets for one key differ");
+    Check(UltraCrypt_KemDecapsulate(alg, skA, c1, back) && bytesOf(back) == bytesOf(s1), "both sides hold the secret");
+    Check(UltraCrypt_KemDecapsulate(alg, skB, c1, back) && bytesOf(back) != bytesOf(s1), "another key does not get it");
+
+    std::vector<uint8_t> bad(pkA.begin(), pkA.end() - 1), none;
+    auto refused = UltraCrypt_KemEncapsulate(alg, bad, none, back);
+    Check(!refused && refused.code == UltraCryptResultCode::InvalidKeySize && none.empty(), "a short public key is refused");
+    bad.assign(1184, 0xFF);            // coefficients above the modulus
+    refused = UltraCrypt_KemEncapsulate(alg, bad, none, back);
+    Check(!refused && refused.code == UltraCryptResultCode::InvalidArgument && none.empty(), "bytes that are no key are refused");
+    c1.pop_back();
+    refused = UltraCrypt_KemDecapsulate(alg, skA, c1, back);
+    Check(!refused && refused.code == UltraCryptResultCode::InvalidArgument, "a short ciphertext is refused");
+    c1.push_back(0);
+    skA.Data()[2400 - 40] ^= 1;        // the hash of the public key inside it
+    refused = UltraCrypt_KemDecapsulate(alg, skA, c1, back);
+    Check(!refused && refused.code == UltraCryptResultCode::InvalidArgument, "a damaged secret key is refused");
+    refused = UltraCrypt_KemKeyPairFromSeed(alg, BufferFromHex("00"), pkA, skA);
+    Check(!refused && refused.code == UltraCryptResultCode::InvalidKeySize, "a short seed is refused");
+}
+
 // ===== X.509 and CMS =====
 // A test authority, Alice's mail certificate (RSA, emailProtection, also as
 // PKCS #12 with password "geheim", AES and RC2) and a TLS server certificate
@@ -1898,6 +1985,7 @@ int main() {
     TestArgon2Lanes();
     TestSignatures();
     TestKeyExchange();
+    TestKeyEncapsulation();
     TestSecureBuffer();
     TestX509();
     TestRsaEcdsa();

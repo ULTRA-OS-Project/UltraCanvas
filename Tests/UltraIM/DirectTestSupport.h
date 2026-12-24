@@ -3,8 +3,9 @@
 // provider to wait for, a relay of their own on this computer
 // (Server/ChatCubeRelay, started with the python3 it finds), people signed in
 // at it. One test program includes it once.
+// Version: 0.2.0 - Sql, SqlText, Say, Befriend, ChatOf, History, Quick: from DirectSecurityTests.cpp
 // Version: 0.1.0 - from DirectProviderTests.cpp, for DirectSecurityTests.cpp too
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -206,6 +207,37 @@ inline bool WaitAttachment(const std::function<void(UltraIMAttachmentCallback)>&
 
 inline bool IsReceived(const UltraIMEvent& e, const std::string& text) {
     return e.type == UltraIMEventType::MessageReceive && e.message.text == text;
+}
+
+// Statements on a database file, one connection for all of them.
+inline bool Sql(const fs::path& database, const std::vector<std::string>& statements) {
+    UltraDbConnectionConfig config;
+    config.name = "security-raw";
+    config.driver = "sqlite";
+    config.database = UltraCanvas::PathToUtf8(database);
+    bool ok = static_cast<bool>(UltraDb_RegisterConnection(config));
+    for (const std::string& statement : statements) {
+        const UltraDbResult r = UltraDb_Exec("security-raw", statement);
+        if (!r) std::fprintf(stderr, "  sql: %s\n    %s\n", r.message.c_str(), statement.substr(0, 200).c_str());
+        ok = ok && r;
+    }
+    UltraDb_CloseConnection("security-raw");
+    return ok;
+}
+
+inline std::string SqlText(const fs::path& database, const std::string& query) {
+    UltraDbConnectionConfig config;
+    config.name = "security-raw";
+    config.driver = "sqlite";
+    config.database = UltraCanvas::PathToUtf8(database);
+    UltraDb_RegisterConnection(config);
+    UltraDbResultSet rows;
+    std::string out;
+    if (UltraDb_Query("security-raw", query, rows)) {
+        for (const auto& r : rows) out = r["x"].AsString();
+    }
+    UltraDb_CloseConnection("security-raw");
+    return out;
 }
 
 #if !defined(_WIN32)
@@ -410,5 +442,43 @@ inline bool SetPicture(DirectProvider& who, const fs::path& file) {
     profile.picturePath = UltraCanvas::PathToUtf8(file);
     UltraIMResult r;
     return WaitResult([&](UltraIMResultCallback cb) { who.UpdateAccountProfile(profile, cb); }, r) && r;
+}
+
+inline UltraIMResult Say(Person& from, const std::string& conversation, const std::string& text) {
+    UltraIMSendOptions o;
+    o.clientMessageId = UltraIM_NewClientMessageId();
+    return from.provider->SendText(conversation, text, o);
+}
+
+inline void Nap(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+
+inline bool Befriend(Person& a, Person& b) {
+    UltraIMConversation chat;
+    return WaitConversation([&](UltraIMConversationCallback cb) { a.provider->AddContact(b.id, cb); }, chat) &&
+           WaitConversation([&](UltraIMConversationCallback cb) { b.provider->AddContact(a.id, cb); }, chat);
+}
+
+inline UltraIMConversation ChatOf(Person& p, const std::string& id) {
+    UltraIMConversation out;
+    p.provider->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& list) {
+        for (const auto& c : list) {
+            if (c.conversationId == id) out = c;
+        }
+    });
+    return out;
+}
+
+inline std::vector<UltraIMMessage> History(Person& p, const std::string& id) {
+    std::vector<UltraIMMessage> out;
+    p.provider->FetchMessages(id, "", 100, [&](const UltraIMResult&, const std::vector<UltraIMMessage>& m) { out = m; });
+    return out;
+}
+
+inline ProviderTimings Quick() {
+    ProviderTimings t;
+    t.relayFallbackMs = 1000;
+    t.linkTimeoutMs = 4000;
+    t.lanDiscoveryMs = 0;
+    return t;
 }
 #endif
