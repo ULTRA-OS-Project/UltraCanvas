@@ -717,9 +717,11 @@ UOS-Settings is followed within a second.
   takes any symbol; side by side on a card wide enough), commodities (the
   same card for gold, silver, platinum, copper, oil, gas and crops: futures
   prices from Yahoo Finance, each with the unit it is for), the Earth (one of
-  four pictures from NASA's Global Imagery Browse Services, no key: the sea's
+  six pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
-  the whole Earth, the Americas every ten minutes; `EarthViews`), the CO2 in
+  the whole Earth and the Americas; Europe and Africa from EUMETSAT's
+  EUMETView; Asia and Australia, by daylight, from the Japan Meteorological
+  Agency; the last three every ten minutes; `EarthViews`), the CO2 in
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
@@ -972,7 +974,8 @@ whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 `display` `values`, the default, or `graphs`), `commodities` (the same two),
-`earth` (`display` `sea`, the default, `rain`, `earth` or `americas`), `co2`
+`earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
+or `asia`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `clock`, `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air

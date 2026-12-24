@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.10.0 - the Earth over Europe and Africa and over Asia and Australia; a text too long for
+//                  its place is drawn smaller, not cut
 // Version: 0.9.0 - the CO2 card's every year since 1880, or the last years with the seasons
 // Version: 0.8.0 - the commodities card, which is the stock indexes' with units; the Earth card: a
 //                  picture from NASA chosen on a menu; the CO2 card
@@ -112,6 +114,8 @@ std::shared_ptr<UltraCanvasLabel> Line(const std::string& id, const std::string&
                                        float size, const Color& color) {
     auto label = CreateLabel(id, 0, 0, width, height, text);
     label->SetFontSize(size);
+    // A text too long for its place in this language is smaller, not cut.
+    label->SetMinFontSize(std::max(6.5f, size * 0.7f));
     label->SetTextColor(color);
     label->SetPadding(0);
     label->layoutItem.SetFlexShrink(0.0f);
@@ -120,9 +124,14 @@ std::shared_ptr<UltraCanvasLabel> Line(const std::string& id, const std::string&
 
 std::shared_ptr<UltraCanvasLabel> Note(const std::string& id, const std::string& text, float width,
                                        bool error = false) {
-    // An error quotes the network's own words, a line more than the board's.
-    auto label = Line(id, text, width, error ? 50 : 34, 9.5f, error ? PanelColors().error : PanelColors().muted);
+    // As many lines as it takes: an error quotes the network's own words, and a
+    // narrow card or another language needs a line more.
+    auto label = Line(id, text, width, 34, 9.5f, error ? PanelColors().error : PanelColors().muted);
     label->SetWrap(TextWrap::WrapWord);
+    label->size.height = CSSLayout::Dimension::Auto();
+    CSSLayout::BoxConstraints limits;
+    limits.minHeight = CSSLayout::Dimension::Px(34);
+    label->boxConstraints = limits;
     return label;
 }
 
@@ -808,6 +817,9 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
                 : widget.kind == "commodities"
                         ? Tr("The price and the day's change, or the last month as a graph too")
                         : Tr("The level and the day's change, or the last month as a graph too"));
+        SegmentedControlStyle captions = view.display->GetStyle();
+        captions.minFontSize = 8.0f;   // smaller rather than cut, too
+        view.display->SetStyle(captions);
         view.display->layoutItem.SetFlexShrink(0.0f).SetAlignSelf(CSSLayout::AlignSelf::Start);
         view.display->onSegmentSelected = [this, cardId, choices](int index) {
             if (index < 0 || index >= static_cast<int>(choices.size())) return;
@@ -878,6 +890,8 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     }
     view.card->AddActionButton(id + ".Remove", Tr("Remove"),
                                [this, widgetId]() { Later([this, widgetId]() { RemoveWidget(widgetId); }); });
+    // Two buttons with long words on a narrow card: one under the other.
+    view.card->GetActions()->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
 
     // The size grip in the bottom-right corner, over the card's padding: a
     // press there reaches the board (OnEvent), which sizes the card.
@@ -1255,13 +1269,25 @@ void UltraDesktopWidgetBoard::FillStocks(const DesktopWidget& widget, CardView& 
         row->AddChild(names);
         if (quote && quote->ok) {
             const std::string currency = quote->currency.empty() ? std::string() : " " + quote->currency;
-            auto price = Line(rowId + ".Price", FormatPrice(quote->price) + currency, 96, 18, 10.0f, colors.text);
+            // Beside each other, or on a narrow card the change under the price.
+            const bool narrow = view.inner < 290;
+            auto price = Line(rowId + ".Price", FormatPrice(quote->price) + currency, narrow ? 104 : 96,
+                              narrow ? 16 : 18, 10.0f, colors.text);
             price->SetAlignment(TextAlignment::Right);
-            row->AddChild(price);
-            auto change = Line(rowId + ".Change", FormatPriceChange(quote->change, quote->changePercent), 110, 18,
-                               9.0f, ChangeColor(quote->change));
+            auto change = Line(rowId + ".Change", FormatPriceChange(quote->change, quote->changePercent),
+                               narrow ? 104 : 110, narrow ? 14 : 18, narrow ? 8.5f : 9.0f, ChangeColor(quote->change));
             change->SetAlignment(TextAlignment::Right);
-            row->AddChild(change);
+            if (narrow) {
+                auto figures = CreateContainer(rowId + ".Figures", 0, 0, 104, 30);
+                figures->layout.SetFlexColumn();
+                figures->layoutItem.SetFlexShrink(0.0f);
+                figures->AddChild(price);
+                figures->AddChild(change);
+                row->AddChild(figures);
+            } else {
+                row->AddChild(price);
+                row->AddChild(change);
+            }
         }
         row->SetTooltip(quote && quote->ok ? quote->name + " (" + symbol + ")" : symbol);
         view.data->AddChild(row);
@@ -1471,10 +1497,17 @@ void UltraDesktopWidgetBoard::FillEarth(const DesktopWidget& widget, CardView& v
                                              Tr("Heavy rain")));
         view.data->AddChild(Line(id + ".Snow", Tr("Snow is blue."), width, 14, 8.5f, colors.muted));
     }
-    auto credit = Line(id + ".Source", TrF("{0} · Picture from NASA", FormatMoment(picture->time)), width, 16, 8.0f,
-                       colors.muted);
-    // The words NASA asks for; a name of a service, the same in every language.
-    credit->SetTooltip("NASA Global Imagery Browse Services (GIBS), Earth Science Data and Information System (ESDIS)");
+    if (area->daylightUntil > area->daylightFrom) {
+        view.data->AddChild(Line(id + ".Daylight", Tr("Taken by daylight: at night the last one stays."), width, 14,
+                                 8.5f, colors.muted));
+    }
+    // JMA asks for three names, more than a narrow card's line holds.
+    const bool twoLines = area->service == EarthView::Service::Jma && width < 300;
+    auto credit = Line(id + ".Source",
+                       TrF("{0} · Picture from {1}", FormatMoment(picture->time), EarthServiceName(area->service)),
+                       width, twoLines ? 28 : 16, 8.0f, colors.muted);
+    if (twoLines) credit->SetWrap(TextWrap::WrapWord);
+    credit->SetTooltip(EarthServiceCredit(area->service, picture->time));
     view.data->AddChild(credit);
 }
 

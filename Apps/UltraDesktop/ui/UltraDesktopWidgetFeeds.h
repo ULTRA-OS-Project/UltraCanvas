@@ -28,13 +28,18 @@
 //   unit each is quoted in. Commodities lists the ones the board offers;
 // - the Earth: NASA's Global Imagery Browse Services (GIBS), open and without
 //   a key - one picture of a layer over a map (WMS), of the newest moment the
-//   layer has (its WMTS time domains);
+//   layer has (its WMTS time domains); over Europe and Africa EUMETSAT's
+//   EUMETView, a map service of the same kind; over Asia and Australia the
+//   true colour pictures of the Japan Meteorological Agency, a file for every
+//   ten minutes of the last day. Neither needs a key;
 // - carbon dioxide: the daily worldwide average NOAA's Global Monitoring
 //   Laboratory publishes as a text file.
 //
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.9.0 - EarthView::Service: pictures from EUMETSAT and JMA too, and only by daylight where one
+//                  is dark at night (EarthServiceName, EarthServiceCredit)
 // Version: 0.8.0 - the CO2 level of every year since 1880 (Co2History, Co2Report::years)
 // Version: 0.7.0 - commodities (Commodities, CommodityName, CommodityUnitWords), pictures of the Earth
 //                  (EarthViews, FetchEarthPicture) and the CO2 level (ParseCo2, FetchCo2)
@@ -281,13 +286,17 @@ std::string CommodityUnitWords(Commodity::Unit unit);
 
 // ===== THE EARTH =====
 
-// One of the pictures the Earth card can show: layers of NASA's GIBS over an
-// area of the Earth.
+// One of the pictures the Earth card can show: layers of a map service over
+// an area of the Earth, or the whole disc a satellite sees.
 struct EarthView {
-    std::string id;            // "sea" | "rain" | "earth" | "americas"
-    std::string layers;        // drawn in this order, comma-separated
+    // Nasa: GIBS. Eumetsat: EUMETView, the pictures of the Meteosat
+    // satellites. Jma: the Meteorological Satellite Center of the Japan
+    // Meteorological Agency, the pictures of the Himawari satellites.
+    enum class Service { Nasa, Eumetsat, Jma };
+    std::string id;            // "sea" | "rain" | "earth" | "americas" | "europe" | "asia"
+    std::string layers;        // drawn in this order, comma-separated; Jma: the kind of picture
     std::string timeLayer;     // the one whose times count
-    std::string tileSet;       // its tile matrix set, which its times are asked by
+    std::string tileSet;       // Nasa: its tile matrix set, which its times are asked by
     double west = -180, south = -80, east = 180, north = 80;
     int width = 1440;          // the picture asked for, in pixels
     int height = 640;
@@ -295,18 +304,27 @@ struct EarthView {
     // One a day, put together from the satellite's passes as they come in: the
     // newest day is only partly there, the day before it is whole.
     bool fillsDuringDay = false;
+    Service service = Service::Nasa;
+    // The minutes of the day, UTC, a picture is taken of: one that is dark at
+    // night keeps the last one by daylight. 0 and 0: at any time.
+    int daylightFrom = 0;
+    int daylightUntil = 0;
 };
 const std::vector<EarthView>& EarthViews();
 const EarthView* FindEarthView(const std::string& id);
 // "Sea temperature against normal", "Rain and snow", ..., translated.
 std::string EarthViewName(const std::string& id);
+// Who a view's pictures come from, for the line under them ("NASA") and in the
+// words its terms ask for, with the year of `time`.
+std::string EarthServiceName(EarthView::Service service);
+std::string EarthServiceCredit(EarthView::Service service, const std::string& time);
 // The times a view's layer has around `today` ("2026-12-24", UTC).
 std::string EarthTimesUrl(const EarthView& view, const std::string& today);
-// Reads GIBS's answer to it: the moments worth asking a picture of, newest
+// Reads the service's answer to it: the moments worth asking a picture of, newest
 // first, at most `count` - "2026-12-23", or "2026-12-24T16:00:00Z" for a view
 // with several a day.
 std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView& view, size_t count);
-// The picture of a moment, `scale` times as large as the view's.
+// The picture of a moment, `scale` times as large as the view's; Jma has one size.
 std::string EarthPictureUrl(const EarthView& view, const std::string& time, int scale = 1);
 
 struct EarthPicture {

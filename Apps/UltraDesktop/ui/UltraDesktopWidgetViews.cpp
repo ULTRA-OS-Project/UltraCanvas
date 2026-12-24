@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 // The weather's shared pieces. See the header.
+// Version: 0.7.0 - a text too long for its place is drawn smaller, not cut
 // Version: 0.6.0 - a graph over years, lines with gaps; a graph of many days answers for the day
 //                  pointed at, not for one beside it
 // Version: 0.5.0 - several lines on one graph (BuildDayGraph), the scale of a map's colours
@@ -64,6 +65,8 @@ std::shared_ptr<UltraCanvasLabel> TextLabel(const std::string& id, const std::st
                                             float height, float size, const Color& color) {
     auto label = CreateLabel(id, 0, 0, width, height, text);
     label->SetFontSize(size);
+    // A text too long for its place in this language is smaller, not cut.
+    label->SetMinFontSize(std::max(6.5f, size * 0.7f));
     label->SetTextColor(color);
     label->SetPadding(0);
     label->layoutItem.SetFlexShrink(0.0f);

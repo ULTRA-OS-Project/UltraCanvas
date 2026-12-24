@@ -11,8 +11,9 @@
 // readings from this machine and what the memory is used for (the memory
 // widget's shares); ULTRA OS News as the store's server sends it; the stock
 // indexes' closes with their days, and the list of indexes the board offers;
-// the commodities, the times and addresses of NASA's pictures of the Earth,
+// the commodities, the times and addresses of the pictures of the Earth,
 // and NOAA's CO2 file.
+// Version: 1.7.0 - the Earth's pictures of EUMETSAT and JMA
 // Version: 1.6.0 - the CO2 level of every year since 1880
 // Version: 1.5.0 - commodities, the Earth's pictures, the CO2 level; a day whose close is not
 //                  given yet, a future's settlement
@@ -465,7 +466,7 @@ void TestEarth() {
         names.insert(EarthViewName(view.id));
         displays = displays && WidgetSettings::IsWidgetDisplay("earth", view.id);
     }
-    Check(EarthViews().size() == 4 && names.size() == 4 && !names.count("") && displays,
+    Check(EarthViews().size() == 6 && names.size() == 6 && !names.count("") && displays,
           "each picture has a name and can be kept in the settings");
     const EarthView& sea = *FindEarthView("sea");
     const EarthView& earth = *FindEarthView("earth");
@@ -496,6 +497,40 @@ void TestEarth() {
     Check(address.find("&BBOX=-145,-60,-5,60&WIDTH=1792&HEIGHT=1536&") != std::string::npos &&
                   address.find("&TIME=2026-12-24T16:00:00Z") != std::string::npos,
           "the picture's address: its area, twice its size, its moment");
+
+    // EUMETView's answer: one span, its seconds with thousandths.
+    const EarthView& europe = *FindEarthView("europe");
+    Check(EarthTimesUrl(europe, "2026-12-24") ==
+                  "https://view.eumetsat.int/geoserver/mtg_fd/rgb_geocolour/ows?service=WMS&version=1.3.0"
+                  "&request=GetCapabilities",
+          "the address of Meteosat's times");
+    Check(ParseEarthTimes("<Dimension name=\"time\" default=\"2026-12-24T17:30:00Z\" units=\"ISO8601\" "
+                          "nearestValue=\"1\">2024-09-23T00:00:00.000Z/2026-12-24T17:30:00.000Z/PT10M</Dimension>",
+                          europe, 2) == std::vector<std::string>({"2026-12-24T17:30:00Z", "2026-12-24T17:20:00Z"}),
+          "Meteosat's newest moments");
+    const std::string meteosat = EarthPictureUrl(europe, "2026-12-24T17:30:00Z");
+    Check(meteosat.compare(0, 42, "https://view.eumetsat.int/geoserver/ows?SE") == 0 &&
+                  meteosat.find("&LAYERS=mtg_fd:rgb_geocolour&") != std::string::npos &&
+                  meteosat.find("&BBOX=-52,-38,62,70&WIDTH=912&HEIGHT=864&") != std::string::npos,
+          "the address of Meteosat's picture");
+
+    // The page of JMA's pictures: a file is named by the time its scan began.
+    const EarthView& asia = *FindEarthView("asia");
+    const std::string page = "<option value=\"trm\">True Color Reproduction Image</option>"
+                             "<option value=0600>06:10 UTC 1 January 2027</option>"
+                             "<option value=0550>06:00 UTC 1 January 2027</option>"
+                             "<option value=2350>00:00 UTC 1 January 2027</option>"
+                             "<option value=2340>23:50 UTC 31 December 2026</option>";
+    Check(ParseEarthTimes(page, asia, 6) == std::vector<std::string>({"2027-01-01T06:00:00Z", "2027-01-01T00:00:00Z"}),
+          "Himawari's newest moments by daylight");
+    Check(EarthPictureUrl(asia, "2027-01-01T06:00:00Z", 2) ==
+                          "https://www.data.jma.go.jp/mscweb/data/himawari/img/fd_/fd__trm_0550.jpg" &&
+                  EarthPictureUrl(asia, "2027-01-01T00:00:00Z").find("fd__trm_2350.jpg") != std::string::npos,
+          "the address of Himawari's picture, across midnight");
+    Check(EarthServiceName(europe.service) == "EUMETSAT" && EarthServiceName(asia.service) == "JMA, NOAA/NESDIS, CSU/CIRA" &&
+                  EarthServiceName(sea.service) == "NASA" &&
+                  EarthServiceCredit(europe.service, "2026-12-24T17:30:00Z").find("EUMETSAT Meteosat product 2026") == 0,
+          "who a picture is from, in the words its terms ask for");
 }
 
 void TestCo2() {

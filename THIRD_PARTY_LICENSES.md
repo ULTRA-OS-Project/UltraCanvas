@@ -636,6 +636,55 @@ one MPL file stays under it and its source is published here.
 
 ---
 
+## Pictures of the Earth on UltraDesktop's Earth card (fetched, not bundled)
+
+The card shows the pictures as the services give them and names the service and
+the time under each; the tooltip has the fuller wording.
+
+- **NASA** (sea temperature, rain and snow, the whole Earth, the Americas):
+  Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and
+  Information System (ESDIS). Open data, with the request to name the source.
+- **EUMETSAT** (Europe and Africa): Geo Colour picture of the Meteosat satellite
+  at 0 degrees, from EUMETView. "Core" data under EUMETSAT's Data Policy
+  (articles 4 to 6,
+  https://www-cdn.eumetsat.int/files/2026-01/45173%20-%20Data_Policy.pdf):
+  Creative Commons Attribution 4.0, with the attribution "EUMETSAT Meteosat
+  product" and the year.
+- **Japan Meteorological Agency** (Asia and Australia): True Color Reproduction
+  picture of the Himawari satellite, from the Meteorological Satellite Center of
+  JMA website, https://www.data.jma.go.jp/mscweb/data/himawari/. Its terms of use
+  (https://www.data.jma.go.jp/mscweb/en/general/note.html) are compatible with
+  Creative Commons Attribution 4.0 and allow commercial use. For these pictures
+  JMA asks for the following to be given, and at least for the names JMA,
+  NOAA/NESDIS and CSU/CIRA, which the card shows:
+  - *The pictures:* True Color Reproduction (TCR) technology enables the display
+    of earth images taken from space in a way that is familiar to the human eye.
+    The imagery consists of data from three visible bands (Band 1, 2 and 3), one
+    near-infrared band (Band 4) and one infrared band (Band 13). To reproduce
+    colors as seen by the human eye, RGB signals observed by AHI are converted
+    into CIE XYZ values and reconverted into RGB signals for output devices
+    compliant with sRGB (an international standard for RGB color space) (Murata
+    et al., 2018). In this process, as an alternative to the bi-spectral hybrid
+    green method outlined by Miller et al. (2016), the green band is optimally
+    adjusted using Band 2, 3 and 4. To make the imagery more vivid, atmospheric
+    correction (Rayleigh correction, Miller et al., 2016) is also applied to AHI
+    Bands 1-4. Software for this purpose was provided by the Cooperative
+    Institute for Research in the Atmosphere (CIRA) established by NOAA/NESDIS
+    and Colorado State University in United States of America.
+  - *Acknowledgement:* The imagery was developed on the basis of collaboration
+    between the JMA Meteorological Satellite Center and the NOAA/NESDIS/STAR
+    GOES-R Algorithm Working Group imagery team. We would like to acknowledge
+    them for the collaboration and their permission to use the software.
+  - *Reference:* Murata, H., K. Saitoh, Y. Sumida, 2018: True color imagery
+    rendering for Himawari-8 with a color reproduction approach based on the CIE
+    XYZ color system. J. Meteor. Soc. Japan. doi: 10.2151/jmsj.2018-049.
+    Miller, S., T. Schmit, C. Seaman, D. Lindsey, M. Gunshor, R. Kohrs, Y.
+    Sumida, and D. Hillger, 2016: A Sight for Sore Eyes - The Return of True
+    Color to Geostationary Satellites. Bull. Amer. Meteor. Soc. doi:
+    10.1175/BAMS-D-15-00154.1
+
+---
+
 ## Yearly CO2 levels since 1880 (data of UltraDesktop's CO2 card)
 
 - **Used by:** UltraDesktop (`Co2History` in

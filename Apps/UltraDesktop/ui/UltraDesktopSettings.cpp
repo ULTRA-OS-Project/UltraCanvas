@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.39.0 - the Earth card's "europe" and "asia"
 // Version: 0.38.0 - widget kinds "commodities", "earth" and "co2"; display checked against its kind
 // Version: 0.37.0 - a widget kind "indexes" (stock indexes) and how it shows them (display)
 // Version: 0.36.0 - the info bar has no upload and download icons; trafficMinutes, trafficIconColors gone
@@ -923,7 +924,10 @@ bool WidgetSettings::IsWidgetKind(const std::string& kind) {
 
 bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string& display) {
     if (kind == "indexes" || kind == "commodities") return display == "values" || display == "graphs";
-    if (kind == "earth") return display == "sea" || display == "rain" || display == "earth" || display == "americas";
+    if (kind == "earth") {
+        return display == "sea" || display == "rain" || display == "earth" || display == "americas" ||
+               display == "europe" || display == "asia";
+    }
     if (kind == "co2") return display == "history" || display == "recent";
     return false;
 }

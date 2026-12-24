@@ -560,11 +560,18 @@ button, **Close** or Escape close it. The cards:
     yesterday. The far north is black in winter, the far south in the northern
     summer: the sun does not rise there;
   - **The Americas** - from a weather satellite, about an hour old, with a new
-    picture every ten minutes. City lights show where it is night.
+    picture every ten minutes. City lights show where it is night;
+  - **Europe and Africa** - the same from the European weather satellite, about
+    half an hour old. Low clouds are blue where it is night;
+  - **Asia and Australia** - the half of the Earth the Japanese weather
+    satellite sees, from India to Hawaii, in the colours an eye would
+    see. It is dark there at night, so the card keeps the last picture taken by
+    daylight, at 6:00 UTC, until the next morning.
 
   The line under the picture says when it was taken. **Pictures ▸ Open the
-  large picture** shows it larger in your browser. The pictures come from NASA.
-  For two pictures side by side, add the card twice.
+  large picture** shows it larger in your browser. The line also names who the
+  picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
+  its partners. For two pictures side by side, add the card twice.
 - **CO₂ in the air** - how much carbon dioxide the air holds, averaged over the
   whole world, in parts per million (ppm): 430 ppm means 430 of every million
   molecules of dry air. Under it, how much it rose in one and in ten years,

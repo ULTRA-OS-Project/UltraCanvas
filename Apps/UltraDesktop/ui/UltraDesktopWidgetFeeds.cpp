@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.9.0 - the Earth's pictures over Europe and Africa (EUMETSAT) and Asia and Australia (JMA)
 // Version: 0.8.0 - the CO2 level of every year since 1880
 // Version: 0.7.0 - commodities, pictures of the Earth from NASA's GIBS, the CO2 level from NOAA
 // Version: 0.6.1 - the day's change over one day when Yahoo has no close for it yet; futures
@@ -825,6 +826,68 @@ long long MomentSeconds(const std::string& iso) {
     return duration_cast<seconds>(sys_days{date}.time_since_epoch()).count() + h * 3600LL + min * 60LL + sec;
 }
 
+namespace {
+
+const std::string kJmaHimawari = "https://www.data.jma.go.jp/mscweb/data/himawari/";
+
+// The spans of moments, a step apart, a service lists, in its order: GIBS as
+// <Domain>2026-12-21/2026-12-24T15:30:00Z/PT10M,2026-12-24T15:50:00Z/...</Domain>,
+// EUMETView as <Dimension name="time" ...>2024-09-23T00:00:00.000Z/...</Dimension>.
+using MomentSpans = std::vector<std::pair<long long, long long>>;
+
+MomentSpans ListedSpans(const std::string& xml, const std::string& element) {
+    MomentSpans spans;
+    auto moment = [](std::string text) {
+        if (const size_t dot = text.find(".000Z"); dot != std::string::npos) text.replace(dot, 5, "Z");
+        return MomentSeconds(text);
+    };
+    for (size_t at = 0; (at = xml.find("<" + element, at)) != std::string::npos;) {
+        at += element.size() + 1;
+        if (at < xml.size() && xml[at] != '>' && xml[at] != ' ') continue;   // <Domains>
+        const size_t open = xml.find('>', at);
+        const size_t end = xml.find("</" + element + ">", at);
+        if (open == std::string::npos || end == std::string::npos || open > end) break;
+        const std::string list = xml.substr(open + 1, end - open - 1) + ",";
+        for (size_t from = 0, comma; (comma = list.find(',', from)) != std::string::npos; from = comma + 1) {
+            const std::string span = Trimmed(list.substr(from, comma - from));
+            const size_t slash = span.find('/');
+            const long long first = moment(span.substr(0, slash));
+            const long long last = slash == std::string::npos
+                                           ? first
+                                           : moment(span.substr(slash + 1, span.find('/', slash + 1) - slash - 1));
+            if (first >= 0 && last >= first) spans.emplace_back(first, last);
+        }
+        at = end;
+    }
+    return spans;
+}
+
+// The moments on the page of JMA's pictures, each its own span:
+// <option value=1740>17:50 UTC 24 December 2026</option>
+MomentSpans ListedOptions(const std::string& page) {
+    static const std::string kMonths = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    MomentSpans spans;
+    for (size_t at = 0; (at = page.find("<option value=", at)) != std::string::npos; ++at) {
+        const size_t open = page.find('>', at);
+        if (open == std::string::npos) break;
+        int hour = 0, minute = 0, day = 0, year = 0;
+        char month[16] = {};
+        if (std::sscanf(page.c_str() + open + 1, "%2d:%2d UTC %2d %15[A-Za-z] %4d", &hour, &minute, &day, month,
+                        &year) != 5) {
+            continue;
+        }
+        const size_t index = kMonths.find(std::string(month).substr(0, 3));
+        if (index == std::string::npos || index % 3 != 0) continue;
+        char text[32];
+        std::snprintf(text, sizeof(text), "%04d-%02d-%02dT%02d:%02d:00Z", year, static_cast<int>(index / 3) + 1, day,
+                      hour, minute);
+        if (const long long moment = MomentSeconds(text); moment >= 0) spans.emplace_back(moment, moment);
+    }
+    return spans;
+}
+
+} // namespace
+
 const std::vector<EarthView>& EarthViews() {
     static const std::vector<EarthView> views = {
             // The sea's surface against the usual for the day of the year: El
@@ -839,6 +902,13 @@ const std::vector<EarthView>& EarthViews() {
              "250m", -180, -80, 180, 80, 1440, 640, 0, true},
             // The weather satellite over the equator at 75 degrees west.
             {"americas", "GOES-East_ABI_GeoColor", "GOES-East_ABI_GeoColor", "1km", -145, -60, -5, 60, 896, 768, 10},
+            // Meteosat, at 0 degrees; the lights of the cities show at night.
+            {"europe", "mtg_fd:rgb_geocolour", "mtg_fd/rgb_geocolour", "", -52, -38, 62, 70, 912, 864, 10, false,
+             EarthView::Service::Eumetsat},
+            // Himawari, at 140.7 degrees east: the whole disc in the colours an
+            // eye would see, so nothing at night. East Asia and Australia are
+            // both lit from 0 to 6 o'clock UTC.
+            {"asia", "trm", "", "", 0, 0, 0, 0, 601, 601, 10, false, EarthView::Service::Jma, 0, 6 * 60},
     };
     return views;
 }
@@ -855,10 +925,41 @@ std::string EarthViewName(const std::string& id) {
     if (id == "rain") return Tr("Rain and snow");
     if (id == "earth") return Tr("The whole Earth");
     if (id == "americas") return Tr("The Americas");
+    if (id == "europe") return Tr("Europe and Africa");
+    if (id == "asia") return Tr("Asia and Australia");
     return {};
 }
 
+std::string EarthServiceName(EarthView::Service service) {
+    switch (service) {
+        case EarthView::Service::Eumetsat: return "EUMETSAT";
+        // The three names JMA asks for with its true colour pictures.
+        case EarthView::Service::Jma: return "JMA, NOAA/NESDIS, CSU/CIRA";
+        case EarthView::Service::Nasa: break;
+    }
+    return "NASA";
+}
+
+std::string EarthServiceCredit(EarthView::Service service, const std::string& time) {
+    // Names and wordings the services ask for, the same in every language.
+    switch (service) {
+        case EarthView::Service::Eumetsat:
+            return "EUMETSAT Meteosat product " + time.substr(0, 4) + " (Geo Colour, EUMETView), CC BY 4.0";
+        case EarthView::Service::Jma:
+            return "Source: Meteorological Satellite Center of JMA website (" + kJmaHimawari +
+                   "). The imagery was developed on the basis of collaboration between the JMA Meteorological "
+                   "Satellite Center and the NOAA/NESDIS/STAR GOES-R Algorithm Working Group imagery team.";
+        case EarthView::Service::Nasa: break;
+    }
+    return "NASA Global Imagery Browse Services (GIBS), Earth Science Data and Information System (ESDIS)";
+}
+
 std::string EarthTimesUrl(const EarthView& view, const std::string& today) {
+    if (view.service == EarthView::Service::Eumetsat) {
+        return "https://view.eumetsat.int/geoserver/" + view.timeLayer +
+               "/ows?service=WMS&version=1.3.0&request=GetCapabilities";
+    }
+    if (view.service == EarthView::Service::Jma) return kJmaHimawari + "sat_img.php?area=fd_";
     // Back far enough for a layer that has fallen behind by a few days.
     const long long now = MomentSeconds(today);
     return "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/" + view.timeLayer + "/default/" + view.tileSet +
@@ -866,26 +967,14 @@ std::string EarthTimesUrl(const EarthView& view, const std::string& today) {
 }
 
 std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView& view, size_t count) {
-    // <Domain>2026-12-21/2026-12-24T15:30:00Z/PT10M,2026-12-24T15:50:00Z/...</Domain>:
-    // spans of moments, a step apart, with gaps between the spans.
-    std::vector<std::pair<long long, long long>> spans;
-    size_t at = 0;
-    while ((at = xml.find("<Domain>", at)) != std::string::npos) {
-        at += 8;
-        const size_t end = xml.find("</Domain>", at);
-        if (end == std::string::npos) break;
-        std::string list = xml.substr(at, end - at) + ",";
-        for (size_t from = 0, comma; (comma = list.find(',', from)) != std::string::npos; from = comma + 1) {
-            const std::string span = Trimmed(list.substr(from, comma - from));
-            const size_t slash = span.find('/');
-            const long long first = MomentSeconds(span.substr(0, slash));
-            const long long last = slash == std::string::npos
-                                           ? first
-                                           : MomentSeconds(span.substr(slash + 1, span.find('/', slash + 1) - slash - 1));
-            if (first >= 0 && last >= first) spans.emplace_back(first, last);
-        }
-        at = end;
-    }
+    MomentSpans spans = view.service == EarthView::Service::Jma        ? ListedOptions(xml)
+                        : view.service == EarthView::Service::Eumetsat ? ListedSpans(xml, "Dimension")
+                                                                       : ListedSpans(xml, "Domain");
+    const auto byDaylight = [&view](long long moment) {
+        const int minute = static_cast<int>(moment % kDaySeconds / 60);
+        return view.daylightUntil <= view.daylightFrom ||
+               (minute >= view.daylightFrom && minute <= view.daylightUntil);
+    };
     std::sort(spans.begin(), spans.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
     const long long step = view.everyMinutes > 0 ? view.everyMinutes * 60LL : kDaySeconds;
     std::vector<std::string> times;
@@ -897,6 +986,7 @@ std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView
                 continue;
             }
             newest = false;
+            if (!byDaylight(moment)) continue;
             times.push_back(view.everyMinutes > 0 ? IsoMoment(moment) : IsoDay(moment));
         }
     }
@@ -904,11 +994,20 @@ std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView
 }
 
 std::string EarthPictureUrl(const EarthView& view, const std::string& time, int scale) {
+    if (view.service == EarthView::Service::Jma) {
+        // A file is named by the time its scan began, ten minutes before the
+        // one it is listed at, and is replaced a day later.
+        const std::string began = IsoMoment(MomentSeconds(time) - view.everyMinutes * 60LL);
+        return kJmaHimawari + "img/fd_/fd__" + view.layers + "_" + began.substr(11, 2) + began.substr(14, 2) + ".jpg";
+    }
     auto degrees = [](double value) { return FormatFixedClassic(value, 0); };
-    return "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1"
+    const std::string server = view.service == EarthView::Service::Eumetsat
+                                       ? "https://view.eumetsat.int/geoserver/ows"
+                                       : "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi";
+    return server + "?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1"
            "&LAYERS=" + view.layers + "&STYLES=&SRS=EPSG:4326&BBOX=" + degrees(view.west) + "," + degrees(view.south) +
            "," + degrees(view.east) + "," + degrees(view.north) + "&WIDTH=" + std::to_string(view.width * scale) +
-           "&HEIGHT=" + std::to_string(view.height * scale) + "&FORMAT=image/jpeg&TIME=" + time;
+           "&HEIGHT=" + std::to_string(view.height * scale) + "&FORMAT=image/jpeg&BGCOLOR=0x000000&TIME=" + time;
 }
 
 // ===== CARBON DIOXIDE =====
