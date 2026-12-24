@@ -1,3 +1,22 @@
+#### 2026-12-24 *0.9.751*
+- **Sharing the screen in a call (UltraIM plugin ABI 18, UltraRTC 0.2.0).**
+  `UltraRtc_SetVideoConfig` changes a video track's size, frame rate and bit
+  rate mid-call (a key frame at the new size; the receiver follows);
+  `UltraRtcApiStatus` probes it (41 entries).
+  `UltraIM_CanShareScreen`, `UltraIM_SetCallScreenShare` and
+  `UltraIM_SendCallScreenFrame` share an application's pictures of the
+  screen in a call, the camera paused; the other side gets `CallMediaChange`
+  with `UltraIMEvent::isScreenShare`. ChatCube Direct implements it, in video
+  calls and in voice calls both sides can show a screen in.
+- **UltraIM Telegram: bans.** `BlockGroupMember` bans a member of a Telegram
+  group (`banChatMember`), `UnblockGroupMember` lifts the ban, and
+  `FetchBlockedMembers` lists a supergroup's banned members.
+- **UltraIM: reporting to the moderators (plugin ABI 18).** `UltraIM_Report`
+  sends a chat, or messages in it, to the network's moderators, in the steps
+  the network asks for (`UltraIMReportState`: a reason, some words, the
+  messages). `UltraIMProviderInfo::reporting` says where it works. Telegram
+  implements it with `reportChat`.
+
 #### 2026-12-24 *0.9.750*
 - **macOS packaging: a signature that got no timestamp from Apple is tried
   again.** Every signature of a release asks Apple's timestamp server, and
