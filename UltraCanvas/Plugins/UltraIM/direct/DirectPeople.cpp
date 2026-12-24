@@ -9,6 +9,7 @@
 // is told, so that it stops the same things sooner (relay 1.8), but its word
 // lets nobody in - except the first time, on a device that knows nobody yet.
 //
+// Version: 0.2.0 - FetchSecurityCode, SetContactVerified
 // Version: 0.1.1 - blocked: the copies the relay took go too
 // Version: 0.1.0
 // Last Modified: 2026-12-23
@@ -351,7 +352,10 @@ void DirectProvider::EmitConversation(const std::string& conversationId) {
     event.conversationId = conversationId;
     if (!store_.GetConversation(conversationId, event.conversation)) return;
     if (event.conversation.isGroup) FillGroupDetails(event.conversation);
-    else if (!event.conversation.isRequest) event.conversation.presence = EffectivePresence(conversationId);
+    else if (!event.conversation.isRequest) {
+        event.conversation.presence = EffectivePresence(conversationId);
+        event.conversation.lastSeenMs = EffectiveLastSeen(conversationId);
+    }
     Emit(event);
 }
 
@@ -434,6 +438,29 @@ void DirectProvider::FetchBlockedContacts(UltraIMContactsCallback onResult) {
         list.push_back(contact);
     }
     onResult(UltraIMResult::Ok(), list);
+}
+
+void DirectProvider::FetchSecurityCode(const std::string& contactId, UltraIMSecurityCodeCallback onResult) {
+    if (!identity_.IsValid())
+        return onResult(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"), {});
+    UltraIMSecurityCode code;
+    if (contactId != identity_.userId) code.groups = SecurityCode(identity_.signPublic, KeyOf(contactId));
+    if (code.groups.empty())
+        return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "The key of this person is not known yet"), {});
+    code.verifiedMs = store_.VerifiedMs(contactId);
+    code.isVerified = code.verifiedMs > 0;
+    code.hasForwardSecrecy = sessions_.KnowsSessions(contactId);
+    onResult(UltraIMResult::Ok(), code);
+}
+
+void DirectProvider::SetContactVerified(const std::string& contactId, bool verified, UltraIMResultCallback onResult) {
+    if (!identity_.IsValid())
+        return onResult(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"));
+    if (contactId == identity_.userId || KeyOf(contactId).empty() || !EnsureContactRow(contactId))
+        return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "The key of this person is not known yet"));
+    store_.SetVerified(contactId, verified ? NowMs() : 0);
+    EmitConversation(contactId);
+    onResult(UltraIMResult::Ok());
 }
 
 } // namespace UltraIMDirect

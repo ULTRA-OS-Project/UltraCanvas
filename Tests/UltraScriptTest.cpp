@@ -7,6 +7,7 @@
 //
 // Usage: UltraScriptTest
 // Exit code is the number of failed checks (at most 100).
+// Version: 1.2.0 - Natural and Classic, and one syntax written in another (UltraScriptSyntaxTest.cpp)
 // Version: 1.1.0 - the recorder
 // Version: 1.0.0
 // Last Modified: 2026-12-23
@@ -23,14 +24,17 @@
 
 using namespace UltraCanvas;
 
-namespace {
+static int failures = 0;
 
-int failures = 0;
-
+void Check(bool ok, const std::string& what);
 void Check(bool ok, const std::string& what) {
     if (!ok) { ++failures; std::printf("FAIL: %s\n", what.c_str()); }
     else std::printf("  ok: %s\n", what.c_str());
 }
+
+void TestSyntaxes();        // UltraScriptSyntaxTest.cpp
+
+namespace {
 
 // ===== AN OBJECT TO SCRIPT =====
 
@@ -136,6 +140,8 @@ std::string Repeat(const std::string& text, int times) {
 } // namespace
 
 int main() {
+    std::printf("== Natural and Classic ==\n");
+    TestSyntaxes();
     std::printf("== numbers and text ==\n");
     Is("1 + 2 * 3", "7");
     Is("(1 + 2) * 3", "9");
@@ -316,7 +322,7 @@ int main() {
         Room room;
         UltraScriptExecutor executor(room.names);
         const UltraScriptResult r = executor.Execute("tell lamp to blink", UltraScriptSyntax::Natural);
-        Check(!r.success && r.errorMessage.find("Modern") != std::string::npos, "the Natural and Classic styles are refused by name");
+        Check(r.success, "a sentence is read in the Natural syntax: " + r.errorMessage);
         Check(!executor.Execute("log(\"\xFF\xFE\")").success, "bytes that are no text are refused");
         const UltraScriptResult at = executor.Execute("let a = 1\nlet \xC3\xA4 = b");
         Check(at.errorLine == 2 && at.errorColumn == 9, "an error's column counts characters, not bytes");

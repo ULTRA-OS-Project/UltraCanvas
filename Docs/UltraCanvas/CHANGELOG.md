@@ -1,3 +1,81 @@
+#### 2026-12-24 *0.9.753*
+- **The hints of the date, range and time pickers are translated.** An empty
+  `UltraCanvasDatePicker` said "Select a date", an empty
+  `UltraCanvasTimePicker` "Select time" and an `UltraCanvasDateRangePicker`
+  "Check-in" and "Check-out" in English in every language, unless the
+  application set hints of its own. They are in the person's language now
+  and follow a language switched while the field is there; what
+  `SetPlaceholder` or `SetFieldLabels` set stays as it is.
+- **A time picker shows the hint an application sets.**
+  `UltraCanvasTimePicker::SetPlaceholder` never reached the field, which kept
+  "Select time" whatever was set.
+- **An Arabic or Hebrew hint no longer touches the date picker's button.** It
+  starts at the right, and did so on the line beside the button. It keeps the
+  field's margin from it now, also in the range picker's fields.
+- **A group box's title that is too long ends in "…".** It was cut off in the
+  middle of a letter at the frame, and ran under a close button at its right.
+  It now stops before the frame or the first button, and pointing at it shows
+  the whole title as a tooltip (unless the box has one of its own).
+  `UltraCanvasGroupBox::GetShownTitle` tells what is drawn; `GetTitle` stays
+  the whole title.
+- **Kanban board: an application can bring its own card dialog.** `onAddCard`
+  and `onEditCard` decide what "+ Add card" and a double click on a card do;
+  answering false keeps the built-in editor.
+  - `GetColumnCaption` and `GetColumnButtonStyle` make an `UltraCanvasButton`
+    look like a column's header, for a dialog that asks for a column.
+  - `KanbanCard::link` keeps the file or the address a card stands for beside
+    its description (`SetCardLink`, saved in the JSON).
+  - The paste key works in the built-in editor and in a column's name;
+    `IsTyping` says whether one of them has the keyboard.
+- **`RenderFileThumbnail` gives a text page without empty sides.** A
+  spreadsheet, a Markdown or a plain text file came back as a page in the
+  middle of a box as wide as asked for, so a caller fitting it into another
+  box drew it smaller than a PDF's page.
+
+#### 2026-12-24 *0.9.752*
+- **UltraIM: the security code of two people.** `UltraIM_FetchSecurityCode`
+  (`UltraIMSecurityCode`), `UltraIM_SetContactVerified` and
+  `UltraIMConversation::isVerified`; ChatCube Direct answers them (store schema
+  8). The plug-in interface is version 19: provider modules have to be built
+  again.
+
+#### 2026-12-24 *0.9.751*
+- **Sharing the screen in a call (UltraIM plugin ABI 18, UltraRTC 0.2.0).**
+  `UltraRtc_SetVideoConfig` changes a video track's size, frame rate and bit
+  rate mid-call (a key frame at the new size; the receiver follows);
+  `UltraRtcApiStatus` probes it (41 entries).
+  `UltraIM_CanShareScreen`, `UltraIM_SetCallScreenShare` and
+  `UltraIM_SendCallScreenFrame` share an application's pictures of the
+  screen in a call, the camera paused; the other side gets `CallMediaChange`
+  with `UltraIMEvent::isScreenShare`. ChatCube Direct implements it, in video
+  calls and in voice calls both sides can show a screen in.
+- **UltraIM Telegram: bans.** `BlockGroupMember` bans a member of a Telegram
+  group (`banChatMember`), `UnblockGroupMember` lifts the ban, and
+  `FetchBlockedMembers` lists a supergroup's banned members.
+- **UltraIM: reporting to the moderators (plugin ABI 18).** `UltraIM_Report`
+  sends a chat, or messages in it, to the network's moderators, in the steps
+  the network asks for (`UltraIMReportState`: a reason, some words, the
+  messages). `UltraIMProviderInfo::reporting` says where it works. Telegram
+  implements it with `reportChat`.
+
+#### 2026-12-24 *0.9.750*
+- **macOS packaging: a signature that got no timestamp from Apple is tried
+  again.** Every signature of a release asks Apple's timestamp server, and
+  one "The timestamp service is not available." ended the run: 0.9.738 was
+  not released, with every platform's build and tests green.
+  `package-macos.sh` now signs again up to `SIGN_ATTEMPTS` times (default 8,
+  about six minutes), for the apps, their libraries and the disk images. Any
+  other signing error still ends the run at once.
+
+#### 2026-12-24 *0.9.749*
+- **UltraScript: the Natural and Classic syntaxes** (`Docs/Modules/UltraScript/README.md`),
+  English sentences like AppleScript's beside the Modern one. `UltraScriptParser`
+  reads all three and tells which a text is in; `UltraScriptWriter` writes a
+  script in another, comments included. A class says with `Spoken` and `Making`
+  how sentences are made of its commands. New in the library: `rangeTo`, a range
+  that includes its end.
+- **Syntax highlighting for AppleScript** (`.applescript`).
+
 #### 2026-12-24 *0.9.748*
 - UltraCrypt: key encapsulation with ML-KEM-768 (FIPS 203), which a quantum
   computer does not break: `UltraCrypt_KemEncapsulate`,

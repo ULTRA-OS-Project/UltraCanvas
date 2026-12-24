@@ -1,5 +1,10 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.24 - ABI 19: FetchSecurityCode, SetContactVerified (the security code two people compare)
+// Version: 0.1.23 - ABI 18 also: sharing the screen in a call (CanShareScreen, SetCallScreenShare,
+//                   SendCallScreenFrame; UltraIMEvent::isScreenShare)
+// Version: 0.1.22 - ABI 18: reporting to the network's moderators (CanReport, Report,
+//                   UltraIMProviderInfo::reporting)
 // Version: 0.1.21 - ABI 17: contact requests (HasContactRequests, AcceptRequest) and blocking people
 //                   (BlockContact, UnblockContact, FetchBlockedContacts); UltraIMNotice
 // Version: 0.1.20 - ABI 16: lastSeenMs (when someone was last online), SetLastSeenShared
@@ -27,7 +32,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -217,6 +222,16 @@ public:
         (void)conversationId; (void)messageId;
         if (onResult) onResult(Unsupported("reacting to messages"), {});
     }
+    // Reporting to the network's moderators: true where Report works. A
+    // report is made in steps (UltraIMReportState): first with no option,
+    // then with the option chosen and the words asked for, until Done.
+    // messageIds: the messages reported ({} = the chat as a whole).
+    virtual bool CanReport() const { return false; }
+    virtual void Report(const std::string& conversationId, const std::vector<std::string>& messageIds,
+                        const std::string& optionId, const std::string& text, UltraIMReportCallback onResult) {
+        (void)conversationId; (void)messageIds; (void)optionId; (void)text;
+        if (onResult) onResult(Unsupported("reporting"), {});
+    }
     // upToMessageId "" = everything in the conversation.
     virtual UltraIMResult MarkRead(const std::string& conversationId,
                                    const std::string& upToMessageId) {
@@ -266,6 +281,28 @@ public:
                                             UltraIMVideoFrameCallback local) {
         (void)callId; (void)remote; (void)local;
         return Unsupported("video calls");
+    }
+    // Sharing the screen in a call. CanShareScreen: this call can carry it -
+    // a video call, or a voice call whose other side can show it.
+    // SetCallScreenShare(on): from now on the call's pictures are the ones
+    // the application hands to SendCallScreenFrame - a screen, a window, an
+    // area of width x height pixels, which the provider sends as sharp as
+    // its network allows - and the camera stops meanwhile; off: the camera
+    // again, if it was on. The other side gets CallMediaChange with
+    // isScreenShare. SendCallScreenFrame runs on the caller's thread (a
+    // capture thread), takes a picture of any size and copies what it needs.
+    virtual bool CanShareScreen(const std::string& callId) {
+        (void)callId;
+        return false;
+    }
+    virtual UltraIMResult SetCallScreenShare(const std::string& callId, bool on, int width, int height) {
+        (void)callId; (void)on; (void)width; (void)height;
+        return Unsupported("sharing the screen");
+    }
+    virtual UltraIMResult SendCallScreenFrame(const std::string& callId, const uint8_t* rgba, int width,
+                                              int height) {
+        (void)callId; (void)rgba; (void)width; (void)height;
+        return Unsupported("sharing the screen");
     }
 
     // ---- Credentials kept for another provider ---------------------------------
@@ -488,6 +525,21 @@ public:
         if (onResult) onResult(Unsupported("blocking people"), {});
     }
 
+    // ---- The security code --------------------------------------------------------
+    // FetchSecurityCode answers what the owner and one person compare to know
+    // that they have each other's key (UltraIMSecurityCode); CapabilityMissing
+    // from a network that has none, or does not tell. SetContactVerified keeps
+    // on this device that they matched, or takes it back; the conversation
+    // follows (UltraIMConversation::isVerified, ConversationUpdate).
+    virtual void FetchSecurityCode(const std::string& contactId, UltraIMSecurityCodeCallback onResult) {
+        (void)contactId;
+        if (onResult) onResult(Unsupported("security codes"), {});
+    }
+    virtual void SetContactVerified(const std::string& contactId, bool verified, UltraIMResultCallback onResult) {
+        (void)contactId; (void)verified;
+        if (onResult) onResult(Unsupported("security codes"));
+    }
+
 protected:
     static UltraIMResult Unsupported(const std::string& what) {
         return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
@@ -551,9 +603,15 @@ protected:
 // (HasContactRequests, AcceptRequest, BlockContact, UnblockContact,
 // FetchBlockedContacts, UltraIMConversation::isRequest,
 // UltraIMProviderInfo::contactRequests); UltraIMNotice on UltraIMMessage.
+// Version 18 (2026-12): reporting to the network's moderators (CanReport,
+// Report, UltraIMReportState, UltraIMProviderInfo::reporting); sharing the
+// screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame,
+// UltraIMEvent::isScreenShare).
+// Version 19 (2026-12): the security code (FetchSecurityCode,
+// SetContactVerified, UltraIMSecurityCode, UltraIMConversation::isVerified).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 17;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 19;
 
 struct UltraIMPluginHost {
     int abiVersion;

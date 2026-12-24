@@ -4,6 +4,8 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.32 - SetMarkdown, WholeMessageAt, IsCut: words written in Markdown formatted, too tall ones cut
+// Version: 0.2.31 - ConversationListModel::Before, Shows: the order and the filters, for one chat put in its place
 // Version: 0.2.30 - a line about a group's members (UltraIMNotice) centred, in the reader's language
 // Version: 0.2.29 - PresenceWord, PresenceColor, LastOnlineText; SetPresence takes when they were last online
 // Version: 0.2.28 - MessageListView::onHeightChanged: more or less room for the messages
@@ -56,11 +58,12 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "ChatCubeLinks.h"
+#include "ChatCubeMarkdown.h"
 #include "ChatCubeSettings.h"
 
 #include "UltraCanvasListDelegate.h"
@@ -315,6 +318,16 @@ public:
     }
     bool IsChoosing() const { return choosing_; }
 
+    // Words written in Markdown (LooksLikeMarkdown) shown formatted, without
+    // their marks: on unless turned off. The list is not repainted by this.
+    void SetMarkdown(bool on);
+    // A message whose formatted words are taller than the chat should give
+    // one (kWordsCap) is shown cut, ending in "...", with "Show the whole
+    // message" under it. WholeMessageAt: whether a point of the row (posInCell's
+    // space) is on that line; IsCut: whether the row's message was shown cut.
+    bool WholeMessageAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell) const;
+    bool IsCut(const UltraCanvas::IListModel* model, int row) const;
+
 private:
     // A message's words as last painted (TextIndexAt, LinkAt).
     struct PaintedText {
@@ -325,6 +338,30 @@ private:
         unsigned long serial = 0;      // when it was painted last (the oldest are let go)
     };
     const PaintedText* PaintedTextOf(const UltraCanvas::IListModel* model, int row) const;
+    // A message's words read as Markdown, kept until they change; null for
+    // words that are not, or with SetMarkdown off. `size`: how big they are
+    // formatted, at `width` in `font` (measured when either changes).
+    struct Formatted {
+        std::string raw;
+        std::shared_ptr<const MarkdownText> md;
+        int width = -1;
+        std::string font;
+        UltraCanvas::Size2Di size;
+        unsigned long serial = 0;      // when it was painted last
+    };
+    std::shared_ptr<const MarkdownText> FormattedOf(const std::string& clientId, const std::string& raw);
+    // A layout of formatted words: `font`, wrapped at `width`, each style's
+    // font and colour (the bars and shades are drawn by PaintMarkdownBlocks).
+    std::shared_ptr<UltraCanvas::ITextLayout> FormattedLayout(UltraCanvas::IRenderContext* ctx, const MarkdownText& md,
+                                                              const UltraCanvas::FontStyle& font, int width,
+                                                              const UltraCanvas::Color& muted,
+                                                              const UltraCanvas::Color& shade) const;
+    // Under a formatted layout drawn at `origin`: a quote's bar, a code
+    // block's shade, as far down as `height`.
+    static void PaintMarkdownBlocks(UltraCanvas::IRenderContext* ctx, const MarkdownText& md,
+                                    const UltraCanvas::ITextLayout& layout, const UltraCanvas::Point2Dd& origin,
+                                    int width, int height, const UltraCanvas::Color& bar,
+                                    const UltraCanvas::Color& shade);
     // What `places` (media_, bubble_, quote_, ...) says of a message row.
     static bool PlaceOf(const std::map<std::string, UltraCanvas::Rect2Di>& places, const UltraCanvas::IListModel* model,
                         int row, UltraCanvas::Rect2Di& outRect);
@@ -358,6 +395,9 @@ private:
     bool animating_ = false;
     bool choosing_ = false;                              // SetChoosing
     std::set<std::string> chosen_;
+    bool markdown_ = true;                               // SetMarkdown
+    std::map<std::string, Formatted> formatted_;         // client id -> its words read as Markdown
+    std::map<std::string, UltraCanvas::Rect2Di> whole_;  // client id -> its "Show the whole message" line
 };
 
 // What the hover action bar over a message offers.
@@ -553,6 +593,8 @@ public:
 
 private:
     void Sort();
+    bool Before(const UltraIMConversation& a, const UltraIMConversation& b) const;   // the list's order
+    bool Shows(const UltraIMConversation& c) const;                                  // the filters let it through
     void RowsChanged();                             // NotifyDataChanged, then onRowsChanged
     std::vector<UltraIMConversation> all_;          // every conversation, sorted
     std::vector<UltraIMConversation> list_;         // the rows: those of all_ the filter lets through

@@ -27,6 +27,7 @@
 // Author: UltraCanvas Framework
 #pragma once
 
+#include "UltraScript/UltraScriptParser.h"
 #include "UltraScript/UltraScriptValue.h"
 
 #include <functional>
@@ -107,6 +108,11 @@ struct UltraScriptCommand {
     std::vector<UltraScriptParameter> parameters;
     UltraScriptTypeRef result = UltraScriptType::Void;
     std::function<UltraScriptValue(IUltraScriptable&, UltraScriptCall&)> run;
+    // How Natural and Classic scripts are written, not what they may say:
+    // the word in front of the values (move sun "by" 10, 20), and whether the
+    // name is what it makes (make circle at 100, 100, 50).
+    std::string word;
+    bool makes = false;
 };
 
 class UltraScriptClass {
@@ -157,6 +163,10 @@ public:
         commands.push_back(std::move(c));
         return *this;
     }
+
+    // Of the command just added: see UltraScriptCommand.
+    UltraScriptClassOf& Spoken(std::string word) { commands.back().word = std::move(word); return *this; }
+    UltraScriptClassOf& Making(std::string word) { commands.back().makes = true; return Spoken(std::move(word)); }
 };
 
 // ===== OBJECTS =====
@@ -214,7 +224,9 @@ public:
     // The dictionary as XML, in the specification's form.
     std::string DictionaryXml(const std::string& applicationName) const;
     // The same to read: a heading per class, a line per name.
-    std::string DictionaryText() const;
+    // For Natural and Classic with the words sentences are made of: line
+    // width, move ... by dx, dy, make circle at centerX, centerY, radius.
+    std::string DictionaryText(UltraScriptSyntax syntax = UltraScriptSyntax::Modern) const;
 
 private:
     std::vector<Global> globals;

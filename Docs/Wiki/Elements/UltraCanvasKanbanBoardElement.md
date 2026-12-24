@@ -55,6 +55,8 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onCardHoverChanged` | `std::function<void(int cardId)> onCardHoverChanged` | The card under the pointer changed (-1 = none any more, also when a drag starts or the pointer leaves the board). |
 | `onCardPointerMoved` | `std::function<void(int cardId)> onCardPointerMoved` | The pointer moved over a card (not while dragging one): called on every move, the card's first one included, so a host that restarts a short timer here opens something when the pointer comes to rest. |
 | `onDeleteKey` | `std::function<bool(int cardId)> onDeleteKey` | The Delete key on the selected card of an editable board. Set, it decides: true = handled (the board removes nothing itself - the application asks first, say, or deletes what the card stands for); false = the board removes the card as when unset. |
+| `onAddCard` | `std::function<bool(int columnId)> onAddCard` | "+ Add card" was pressed. Set, it decides: true = the application adds the card itself (its own dialog, say) and the board makes none; false = the board's empty card and its editor, as when unset. |
+| `onEditCard` | `std::function<bool(int cardId)> onEditCard` | A card of an editable board was double-clicked, before the built-in editor opens for it: true = the application edits or opens the card itself, and neither the editor nor onCardDoubleClick follows. |
 | `canDropCard` | `std::function<bool(int cardId, int toColumnId)> canDropCard` | Editable boards can veto a drop (e.g. strict WIP enforcement). |
 | `onFilesDropped` | `std::function<void(const std::vector<std::string>& files, int columnId, int laneId)> onFilesDropped` | Files dropped onto the board from outside (a file manager, the desktop): the column under the drop point and its lane (-1 = none or no lanes). While set, a file drag over the board highlights the column it would land in; unset, drops pass on to the parents. |
 | `cardImageProvider` | `std::function<std::shared_ptr<UCPixmap>(const KanbanCard& card)> cardImageProvider` | A picture for a card - a file's thumbnail - drawn above its title, fitted into a band style.cardImageHeight high. Called while the board lays out and draws, on the UI thread, so it must answer at once: hand over what is ready, or nullptr (no picture, or not yet; InvalidateLayout() when it arrives). Not used by Pill or … |
@@ -90,6 +92,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSelectedCardId` | `int GetSelectedCardId() const` |  |
 | `GetCardBounds` | `Rect2Df GetCardBounds(int cardId) const` | A card's rectangle in the element's own coordinates, as last laid out; empty when the card is not on screen. |
 | `GetPreviewCardId` | `int GetPreviewCardId() const` |  |
+| `GetColumnCaption` | `std::string GetColumnCaption(int columnId) const` | For a dialog that lets the person pick a column: the title as the column's header writes it (capitals, "(4)" for its cards), and a style that makes an UltraCanvasButton look like that header - the column's colour, the text's colour, size and weight, the corners. An unknown column gives "" and a plain button's style. |
+| `GetColumnButtonStyle` | `ButtonStyle GetColumnButtonStyle(int columnId) const` |  |
+| `IsTyping` | `bool IsTyping() const` | A column's title is open for typing (BeginColumnRename, a double click on its header), or the built-in card editor is: what the keyboard sends is theirs. |
 
 ## Other methods
 
@@ -150,6 +155,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `laneId` | `int laneId = -1` | 1 = no lane / default lane |
 | `title` | `std::string title` |  |
 | `description` | `std::string description` |  |
+| `link` | `std::string link` | What the card stands for outside the board: a file's path, a web address. Kept and saved with the card and named in its tooltip; opening it is the application's. |
 | `assignee` | `std::string assignee` |  |
 | `tags` | `std::vector<std::string> tags` |  |
 | `priority` | `KanbanPriority priority = KanbanPriority::NoPriority` |  |

@@ -19,20 +19,23 @@
 // UI thread. A build without UltraMessage, or a session without a bus,
 // shows none, and the chime and the taskbar still tell.
 //
+// Version: 0.2.1 - PlayChime returns at once: the chime plays on a thread of its own
 // Version: 0.2.0 - the Windows toast activator (RegisterNotificationActivator): a click on a
 //                  notification after its broker's host has quit reaches onClicked too
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 
 namespace UltraCanvas {
 class UltraCanvasAudioPlayer;
@@ -49,7 +52,8 @@ public:
     MessageAlerts& operator=(const MessageAlerts&) = delete;
 
     // The chime; nothing when one played less than 1.5 seconds ago (a
-    // burst of messages rings once).
+    // burst of messages rings once). Returns at once: the sound plays on a
+    // thread of its own.
     void PlayChime();
 
     // A notification for the chat `key`: `summary` its heading (who, and
@@ -67,10 +71,19 @@ private:
     bool Connect();
     void Disconnect();
     std::string ChimePath();
+    void ChimeLoop();               // the chime's thread
+    void Ring();                    // on it: the chime from its start
 
     std::string cacheFolder_;
+    std::chrono::steady_clock::time_point lastChime_{};    // the UI thread's
+    // The chime's thread, started by the first chime. The player and its
+    // WAV file are its alone.
+    std::thread chimeThread_;
+    std::mutex chimeMutex_;
+    std::condition_variable chimeWake_;
+    bool chimeWanted_ = false;      // under chimeMutex_
+    bool chimeStop_ = false;        // under chimeMutex_
     std::shared_ptr<UltraCanvas::UltraCanvasAudioPlayer> chime_;
-    std::chrono::steady_clock::time_point lastChime_{};
     bool chimeWritten_ = false;
 
     uint64_t endpoint_ = 0;         // the bus endpoint (UltraMsgHandle), 0 none

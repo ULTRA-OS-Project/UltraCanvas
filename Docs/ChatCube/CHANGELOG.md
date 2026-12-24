@@ -1,3 +1,82 @@
+#### 2026-12-24 *0.1.70*
+- **A security code two people can compare.** A click on somebody's name over the
+  chat now also shows a code of 60 digits. Read it to each other, face to face or
+  in a video call: when both of you see the same one, your messages reach this
+  person and nobody in between. *We both see this code* keeps that, with the day,
+  and the chat says *verified* beside online or offline; *Undo* takes it back.
+  - The same window says when every message between you has a key of its own, so
+    that a key stolen later does not open old messages.
+  - For ChatCube's own contacts. Both people need this version to see the code.
+
+#### 2026-12-24 *0.1.69*
+- **Calls connect when their signals cross.** Network candidates that arrive
+  before the offer or answer (the local network and the relay carry a call's
+  signals at once) are kept until it is there, instead of being dropped - the
+  call no longer fails to connect then.
+- **A video call to a ChatCube that cannot show video** goes on as a voice
+  call, both sides told so, instead of failing.
+- **A missing microphone or speaker is said in the call bar**, not only in the
+  status line; "No camera" shows in every language. A call that cannot
+  connect says when the relay gave no TURN server.
+- **One account on several ChatCubes:** when one of them answers or declines a
+  call, the others stop ringing ("answered on another device") instead of
+  ringing on and then showing a missed call.
+- **ChatCube relay 1.9.1:** `/healthz` says whether calls get a STUN and a
+  TURN server (`"calls":{"stun":true,"turn":true}`), and the relay warns at
+  start when it has no TURN server - without one, calls between two
+  different networks ring, are answered and never connect.
+- **Copy a picture, or edit it in UltraPaint.** The hover bar's Copy, and
+  *Copy picture* in a picture's menu, put the picture itself on the clipboard,
+  ready to paste into another program; before, Copy was greyed out on a
+  picture without words. *Edit in UltraPaint* opens a copy of the picture
+  there; the one in the chat stays as it came.
+- **Messages written in Markdown show formatted.** A message pasted from a
+  document, a note or an assistant's answer shows its headings, bold, italic
+  and struck words, lists and task boxes, quotes, code and code blocks,
+  tables and links as they are meant to, without their marks - on every
+  network, the ones you send and the ones you get. A lone `*word*` or
+  snake_case name stays as written. A formatted message taller than the chat
+  should give one is cut and ends with *Show the whole message*, which opens
+  it whole, scrolled, in a window of its own. The message menu has *Show the
+  whole message* and *Save as Markdown…*, which saves its words as they were
+  written into a `.md` file; *Copy text* copies them marks and all.
+  *Settings > Messages > Formatting* turns it off.
+- **A new message shows at once, and the chime with it.** A chat that
+  changed (a message came, it was read) now goes alone to its place in the
+  chat list. Before, every change sorted and copied every chat again, members
+  and all. With the many chats of a Telegram account, and the several changes
+  Telegram reports per message, that held the window up: a message you sent
+  appeared late, and the chime of one that came rang before it showed. The
+  chime and the notification now come once the message is on the screen, and
+  the chime plays without making the window wait for the sound device.
+- **Report a chat or a message.** *Report…* in a chat's menu, or in the menu
+  of someone else's message, sends it to the network's moderators (Telegram,
+  so far). The network asks the questions: a reason from its own list in
+  your language, then sometimes a few words.
+- **A shared screen across the whole window.** A double-click on the other
+  person's picture in a call - a shared screen or a camera - shows it across
+  the whole window, the chat out of the way; another double-click or Escape
+  brings the chat back.
+- **A shared window is followed.** Moved or resized, what goes out moves with
+  it; closed, the share ends.
+- **Long plain messages are cut too**, like formatted ones, with *Show the
+  whole message* under them.
+- **A picture saved in UltraPaint is offered back.** After *Edit in
+  UltraPaint*, saving there puts the picture over the message field of its
+  chat, ready for *Send*.
+- **Share your screen in a call.** *Share screen* in the call bar shows the
+  other person the whole screen (each monitor by its number and size) or a
+  window or an area picked as for a screenshot - about ten sharp pictures a
+  second, up to 1920 × 1080, so text can be read. *Stop sharing* ends it. The
+  other person's screen takes most of the window. It works in voice calls
+  too, with a ChatCube that can show a screen; with an older one, in video
+  calls.
+- **Block in Telegram groups.** The group's creator can now block a member
+  of a Telegram group from the member menu or the group editor, as on
+  ChatCube's own network. On Telegram this is a ban: the member is taken out
+  and cannot come back through an invite link until unblocked. The editor's
+  *Blocked* list shows a supergroup's banned members, each with *Unblock*.
+
 #### 2026-12-24 *0.1.68*
 - **Old messages stay secret even if a key is stolen later.** Every ChatCube
   message now has a key of its own, which both sides throw away once it was used.

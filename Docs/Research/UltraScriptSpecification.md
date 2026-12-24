@@ -68,14 +68,15 @@
 
 ### 1.4 What is implemented
 
-Scripting inside one application, first in ArtCreator: the Modern syntax
-(§4.1), the type system and standard library (§4.4, §4.5) without `delay` and
+Scripting inside one application, first in ArtCreator: the Modern, Natural
+and Classic syntaxes (§4.1-§4.3) and a writer that turns a script of one into
+another, the type system and standard library (§4.4, §4.5) without `delay` and
 `beep`, the executor (§3.2.3) without stepping and breakpoints, and the
 dictionary (§6). The API is the one of
 [`Docs/Modules/UltraScript/README.md`](../Modules/UltraScript/README.md),
 which says where it differs from §7 and why. The recorder (§5) records what
 an action came to, as the application tells it, not events; ArtCreator has it
-as *Script > Record Script*. The Natural and Classic syntax (§4.2, §4.3), the
+as *Script > Record Script*. The
 shared Script Editor and cross-application scripting (§17) are not
 implemented.
 
