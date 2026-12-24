@@ -1,7 +1,7 @@
 # UltraScript - Specification and Implementation Guide
 
-**Document Version:** 1.1.0  
-**Last Modified:** 2026-09-17  
+**Document Version:** 1.2.0  
+**Last Modified:** 2026-12-23  
 **Author:** UltraCanvas Framework  
 **Status:** Master Specification
 
@@ -65,6 +65,17 @@
 | Object Model | Application-specific | Unified UltraCanvas model |
 | Performance | Interpreted | Compiled + Interpreted options |
 | IDE | Script Editor | UltraCanvas Script Editor |
+
+### 1.4 What is implemented
+
+Scripting inside one application, first in ArtCreator: the Modern syntax
+(§4.1), the type system and standard library (§4.4, §4.5) without `delay` and
+`beep`, the executor (§3.2.3) without stepping and breakpoints, and the
+dictionary (§6). The API is the one of
+[`Docs/Modules/UltraScript/README.md`](../Modules/UltraScript/README.md),
+which says where it differs from §7 and why. The recorder (§5), the Natural
+and Classic syntax (§4.2, §4.3), the shared Script Editor and
+cross-application scripting (§17) are not implemented.
 
 ---
 
@@ -1663,6 +1674,9 @@ launch()                    - Launch app
 ---
 
 ## 15. Version History
+
+**Version 1.2.0 (2026-12-23)**
+- New §1.4: what is implemented, and where its API is described
 
 **Version 1.1.0 (2026-09-17)**
 - New §17: cross-application scripting on UltraMessage — the `ui.*` verbs,

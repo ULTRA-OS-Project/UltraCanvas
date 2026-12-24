@@ -42,7 +42,7 @@ how UltraCanvas compares with Qt, GTK and others, see
 | [WasmHost](#wasmhost) | Sandboxed WebAssembly runtime for applications | 🟡 |
 | [UltraWin](#ultrawin) | Windows applications on Linux as native windows | 🟡 |
 | [UltraAndroid](#ultraandroid) | Android applications on Linux as native windows | 📝 |
-| [UltraScript](#ultrascript) | Scripting and automation language (an AppleScript equivalent) | 📝 |
+| [UltraScript](#ultrascript) | Scripting and automation language (an AppleScript equivalent) | 🟡 |
 | [SmartHome](#smarthome) | Smart-home devices: Matter, Thread, Zigbee, Z-Wave, KNX | 🟡 |
 | [OAuth sign-in service](#oauth-sign-in-service) | Server that brokers OAuth2 sign-ins for mail and cloud | ✅ |
 
@@ -438,7 +438,11 @@ recorder that turns user actions into script code, an SDEF-compatible
 dictionary generated from element metadata, and a Script Editor
 application.
 
-**Status:** specified only (`Docs/Research/UltraScriptSpecification.md`).
+**Status:** in part. Scripts in the Modern syntax run inside an application,
+ArtCreator being the first (`Docs/Modules/UltraScript/README.md`). The
+recorder, the other two syntaxes, the shared Script Editor and scripts that
+reach other applications are specified only
+(`Docs/Research/UltraScriptSpecification.md`).
 
 ---
 
