@@ -13,6 +13,8 @@
 // it in its undo entry (RasterUndoEntry::textBefore), the same way it keeps
 // the pixels; structural operations carry the text with the layer objects
 // they share or replace.
+// Version: 1.7.0 - ExportToFile: the file SaveToFile writes, as a copy - the document keeps its own file
+//                  and its unsaved changes
 // Version: 1.6.2 - SaveToFile keeps a BMP's transparency when the options or the save settings ask for
 //                  it; every Netpbm type and Radiance HDR are written on white, as PPM and PGM were
 // Version: 1.6.1 - LoadFromFile turns a picture upright as the file loader reads pictures
@@ -27,7 +29,7 @@
 //                 the text kept in .ucraster projects)
 // Version: 1.2.0 - SaveToFile without options writes with the user's save
 //                 settings for the format (UltraCanvasFileLoader), once set
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterDocument.h"
@@ -1050,8 +1052,27 @@ bool UCRasterDocument::LoadFromFile(const std::string& path, std::string& error)
 
 bool UCRasterDocument::SaveToFile(const std::string& path, std::string& error,
                                   const UCImageSave::ImageExportOptions* options) {
-    if (IsUCDFile(path)) return SaveUCD(path, error);
-    if (IsProjectFile(path)) return SaveProject(path, error);
+    return ExportToFile(path, error, options) && TakeFile(path);
+}
+
+bool UCRasterDocument::SaveProject(const std::string& path, std::string& error) {
+    return WriteProject(path, error) && TakeFile(path);
+}
+
+bool UCRasterDocument::SaveUCD(const std::string& path, std::string& error) {
+    return WriteUCD(path, error) && TakeFile(path);
+}
+
+bool UCRasterDocument::TakeFile(const std::string& path) {
+    filePath = path;
+    SetModified(false);
+    return true;
+}
+
+bool UCRasterDocument::ExportToFile(const std::string& path, std::string& error,
+                                    const UCImageSave::ImageExportOptions* options) const {
+    if (IsUCDFile(path)) return WriteUCD(path, error);
+    if (IsProjectFile(path)) return WriteProject(path, error);
     // The extension picks the format, so a name without one (saved under
     // "All files") has none to pick; libvips would only say it is "not a
     // known file format".
@@ -1100,8 +1121,6 @@ bool UCRasterDocument::SaveToFile(const std::string& path, std::string& error,
             // FileIO::Save throws with the reason; the catch below reports it.
             PixelFX::FileIO::Save(img, path);
         }
-        filePath = path;
-        SetModified(false);
         return true;
     } catch (const std::exception& e) {
         error = e.what();
@@ -1114,7 +1133,7 @@ bool UCRasterDocument::SaveToFile(const std::string& path, std::string& error,
 #endif
 }
 
-bool UCRasterDocument::SaveProject(const std::string& path, std::string& error) {
+bool UCRasterDocument::WriteProject(const std::string& path, std::string& error) const {
 #ifdef HAS_LIBVIPS
     UCZipPackageWriter zip;
     errno = 0;
@@ -1180,8 +1199,6 @@ bool UCRasterDocument::SaveProject(const std::string& path, std::string& error) 
         error = TrF("Could not write the file. {0}", FileWriteFailureReason(path, errno));
         return false;
     }
-    filePath = path;
-    SetModified(false);
     return true;
 #else
     (void)path;
@@ -1448,7 +1465,7 @@ namespace {
     }
 }
 
-bool UCRasterDocument::SaveUCD(const std::string& path, std::string& error) {
+bool UCRasterDocument::WriteUCD(const std::string& path, std::string& error) const {
     if (width > kMaxUCDSide || height > kMaxUCDSide) {
         error = Tr("An UltraCanvas document holds images up to 65535 pixels on a side");
         return false;
@@ -1509,10 +1526,7 @@ bool UCRasterDocument::SaveUCD(const std::string& path, std::string& error) {
         // The OpenDocument text inside is a ZIP already.
         if (!frames[i].empty()) writer.AddSection("VECT", std::move(frames[i]), UCD::Compression::Uncompressed);
     }
-    if (!writer.WriteToFile(path, error)) return false;
-    filePath = path;
-    SetModified(false);
-    return true;
+    return writer.WriteToFile(path, error);
 }
 
 bool UCRasterDocument::LoadUCD(const std::string& path, std::string& error, const std::string& password) {
