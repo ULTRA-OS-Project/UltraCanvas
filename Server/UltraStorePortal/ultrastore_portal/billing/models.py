@@ -1,6 +1,7 @@
 """A purchase: the order a store or a visitor opened, and every movement of
 money on it - the sale, a subscription's renewals, refunds, a chargeback.
 
+Version: 0.12.0 - an order of the store's own cloud storage (is_storage)
 Version: 0.11.0 - an order's buyer: the account that bought, when it is known
 Version: 0.10.0 - a payment's boost_amount: what of the publisher's share an
                   affiliate's boost took (affiliates/services.py)
@@ -20,6 +21,7 @@ from django.db import models
 
 from django.conf import settings
 
+from ..store import constants
 from ..store.models import App, Publisher
 
 
@@ -100,7 +102,12 @@ class Order(models.Model):
 
     @property
     def is_product(self) -> bool:
-        return self.app.kind not in ("app", "runtime", "library")
+        return self.app.kind in constants.PRODUCTS
+
+    @property
+    def is_storage(self) -> bool:
+        """An offer of the store's cloud storage (storage/)."""
+        return self.app.kind == constants.STORAGE
 
     def note(self, text: str) -> None:
         self.notes = (self.notes + "\n" if self.notes else "") + text

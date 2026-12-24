@@ -22,6 +22,7 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.11.0 - Messages > Blocked people: who is blocked, each with Unblock
 // Version: 0.10.0 - Messages > Last online: whether others see when the owner was last online - the relay's to
 //                  keep, so asked of it when the page is shown and changed there (FillLastSeen, ShareLastSeen)
 // Version: 0.9.0 - Handling > Video previews: a video that came without a preview picture fetched in
@@ -135,6 +136,7 @@ constexpr const char* kPageSending     = "messages/sending";
 constexpr const char* kPageTyping      = "messages/typing";
 constexpr const char* kPageLastSeen    = "messages/last-online";
 constexpr const char* kPageAlerts      = "messages/alerts";
+constexpr const char* kPageBlocked     = "messages/blocked";
 constexpr const char* kPageHandling    = "handling";
 constexpr const char* kPageTransfer    = "handling/transfer-images";
 constexpr const char* kPageVideoPreviews = "handling/video-previews";
@@ -162,6 +164,7 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     // Set while the controls are given the settings' values: the handlers
     // that fires must not save or apply them once more.
     bool                                  syncing = false;
+    std::shared_ptr<UltraCanvasContainer> blockedBox;       // Messages > Blocked people
     std::shared_ptr<UltraCanvasTreeView>  tree;
     std::shared_ptr<UltraCanvasContainer> pageArea;
     std::map<std::string, std::shared_ptr<UltraCanvasContainer>> pages;
@@ -997,6 +1000,64 @@ std::shared_ptr<UltraCanvasContainer> BuildAlertsPage(State* d) {
     return parts.page;
 }
 
+// ===== MESSAGES > BLOCKED PEOPLE =====
+
+void FillBlocked(State* d) {
+    if (!d->blockedBox || !d->hooks->blocked) return;
+    d->hooks->blocked([d](const std::string& error, std::vector<ChatCubeSettingsWindow::Person> people) {
+        if (d->closed) return;
+        d->blockedBox->ClearChildren();
+        if (!error.empty() || people.empty()) {
+            d->blockedBox->AddChild(MakeText("cc-set-blocked-none", error.empty() ? Tr("Nobody is blocked.") : error,
+                                             kTextWidth, kTextFontSize, &Look::inkMuted));
+        }
+        int n = 0;
+        for (const ChatCubeSettingsWindow::Person& person : people) {
+            const std::string id = "cc-set-blocked-" + std::to_string(n++);
+            auto block = std::make_shared<UltraCanvasContainer>(id);
+            block->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+            block->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            block->size.width = CSSLayout::Dimension::Px(kTextWidth);
+            OnLook(block, [](UltraCanvasContainer& c) {
+                c.SetBackgroundColor(L().panel);
+                c.SetBorders(1.0f, L().line, 8.0f);
+            });
+            block->SetPadding(8, 12, 8, 12);
+            auto name = MakeLabel(id + "-name", person.name, 11.0f);
+            name->SetFontWeight(FontWeight::Bold);
+            block->AddChild(name);
+            block->AddChild(MakeText(id + "-id", GroupUserId(person.id), kTextWidth - 26, kTextFontSize, &Look::inkMuted));
+            auto row = MakeButtonRow(id + "-row");
+            row->size.width = CSSLayout::Dimension::Px(kTextWidth - 26);
+            row->AddChild(MakeButton(id + "-unblock", Tr("Unblock"), 110, [d, person]() {
+                if (!d->hooks->unblock) return;
+                d->hooks->unblock(person.id, [d, person](const std::string& why) {
+                    if (d->closed) return;
+                    if (!why.empty())
+                        UltraCanvasAlert::Error(TrF("Could not unblock {0}: {1}", person.name, why), Tr("Blocked people"),
+                                                nullptr, d->window.get());
+                    FillBlocked(d);
+                });
+            }));
+            block->AddChild(row);
+            d->blockedBox->AddChild(block);
+        }
+        if (d->window) d->window->RequestRedraw();
+    });
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildBlockedPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-blocked", Tr("Blocked people"), Tr("Nothing these people send reaches you:"));
+    d->blockedBox = std::make_shared<UltraCanvasContainer>("cc-set-blocked");
+    d->blockedBox->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    d->blockedBox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    parts.body->AddChild(d->blockedBox);
+    AddNote(parts, "cc-set-blocked-note",
+            Tr("You block someone in the menu of their chat, or when they first write to you. They are not told. "
+            "Once unblocked, they have to ask again."));
+    return parts.page;
+}
+
 // ===== NETWORKS > ACCOUNTS =====
 
 void FillAccounts(State* d) {
@@ -1294,6 +1355,7 @@ void ShowPage(State* d, const std::string& nodeId) {
     if (nodeId == kPageAccounts) FillAccounts(d);     // where each network stands now
     if (nodeId == kPageStartup) FillStartup(d);       // what the startup list says now
     if (nodeId == kPageLastSeen) FillLastSeen(d);     // what the relay says now
+    if (nodeId == kPageBlocked) FillBlocked(d);       // who is blocked now
     UpdateRestoreButton(d);
     ApplyNarrow(d);
     if (d->window) d->window->RequestRedraw();
@@ -1407,6 +1469,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, kPageMessages, kPageTyping, Tr("Typing"));
     AddTreeNode(d, kPageMessages, kPageLastSeen, Tr("Last online"));
     AddTreeNode(d, kPageMessages, kPageAlerts, Tr("New messages"));
+    AddTreeNode(d, kPageMessages, kPageBlocked, Tr("Blocked people"));
     AddTreeNode(d, "settings", kPageHandling, Tr("Handling"));
     AddTreeNode(d, kPageHandling, kPageTransfer, Tr("Transfer images"));
     AddTreeNode(d, kPageHandling, kPageVideoPreviews, Tr("Video previews"));
@@ -1437,6 +1500,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageTyping, BuildTypingPage(d));
     AddPage(d, kPageLastSeen, BuildLastSeenPage(d));
     AddPage(d, kPageAlerts, BuildAlertsPage(d));
+    AddPage(d, kPageBlocked, BuildBlockedPage(d));
     AddPage(d, kPageTransfer, BuildTransferPage(d));
     AddPage(d, kPageVideoPreviews, BuildVideoPreviewsPage(d));
     AddPage(d, kPageAccounts, BuildAccountsPage(d));

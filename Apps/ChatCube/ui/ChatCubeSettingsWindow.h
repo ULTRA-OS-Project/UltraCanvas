@@ -33,6 +33,7 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.1.7 - Messages > Blocked people
 // Version: 0.1.6 - Messages > Last online: whether others see when the owner was last online
 // Version: 0.1.5 - Handling > Video previews
 // Version: 0.1.4 - Handling > Transfer images
@@ -66,6 +67,11 @@ public:
         std::string state;              // "Signed in as @me:matrix.org", "Not signed in", ...
         bool        canSignOut = false;
     };
+    // Someone on the Blocked people page.
+    struct Person {
+        std::string id;
+        std::string name;
+    };
     // What the window needs from the main one.
     struct Hooks {
         std::function<void()> applied;                              // after every change
@@ -78,6 +84,10 @@ public:
         // `supported`: it has the switch) and changed ("" done, else why not).
         std::function<void(std::function<void(bool reached, bool supported, bool shared)> onAnswer)> fetchLastSeen;
         std::function<void(bool shared, std::function<void(const std::string& error)> onAnswer)> shareLastSeen;
+        // The people blocked, handed to `show` (with why they cannot be listed).
+        std::function<void(std::function<void(const std::string& error, std::vector<Person> people)> show)> blocked;
+        // `done` with "" when they are not blocked any more, else why not.
+        std::function<void(const std::string& id, std::function<void(const std::string& error)> done)> unblock;
     };
 
     ChatCubeSettingsWindow(Settings& settings, std::string version, std::string dataFolder, Hooks hooks);

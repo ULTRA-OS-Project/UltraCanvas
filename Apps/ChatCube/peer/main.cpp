@@ -10,10 +10,11 @@
 //   chatcube-peer --data /tmp/bob --call <ChatCube ID> --video --echo 60 --devices
 //   chatcube-peer --data /tmp/ben --name Ben --create --echo 600     (no relay: the local network)
 //
+// Version: 0.1.3 - whoever asks is accepted; --no-accept leaves them asking
 // Version: 0.1.2 - --picture: the profile picture set (or removed) and sent to every contact
 // Version: 0.1.1 - --send-file: a video, a picture or a file
 // Version: 0.1.0
-// Last Modified: 2026-11-16
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "DirectProvider.h"
@@ -61,6 +62,7 @@ void Usage() {
                 "  --send-file <id> <path>  send a file (a video as a video, a picture as a\n"
                 "                       photo, anything else as a file; may repeat)\n"
                 "  --echo <seconds>     stay online and answer every message for that long\n"
+                "  --no-accept          leave whoever asks to chat unanswered (default: accepted)\n"
                 "  --answer-calls       answer incoming voice calls\n"
                 "  --call <id>          call a contact (--video: a video call)\n"
                 "  --devices            calls use the microphone, speaker and camera\n"
@@ -88,6 +90,7 @@ int main(int argc, char** argv) {
     std::vector<std::pair<std::string, std::string>> sends;
     std::vector<std::pair<std::string, std::string>> fileSends;
     bool answerCalls = false;
+    bool acceptRequests = true;
     bool useDevices = false;
     std::string callTo;
     std::vector<std::pair<std::string, int>> connects;
@@ -119,6 +122,7 @@ int main(int argc, char** argv) {
             std::string to = next();
             fileSends.emplace_back(to, next());
         } else if (arg == "--echo") echoSeconds = std::atoi(next().c_str());
+        else if (arg == "--no-accept") acceptRequests = false;
         else if (arg == "--answer-calls") answerCalls = true;
         else if (arg == "--call") callTo = next();
         else if (arg == "--devices") useDevices = true;
@@ -158,6 +162,10 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
     provider.SetCallUseDevices(useDevices);
+    // Someone who is no contact asks first (nothing for one who is).
+    auto accept = [&provider, acceptRequests](const std::string& conversationId) {
+        if (acceptRequests) provider.AcceptRequest(conversationId, [](const UltraIMResult&) {});
+    };
 
     // Each call waits for its answer.
     auto wait = [](const std::function<void(std::function<void(bool, std::string)>)>& call) {
@@ -185,6 +193,10 @@ int main(int argc, char** argv) {
     if (printId) std::printf("%s\n", provider.GetLocalUserId().c_str());
     if (provider.GetLanPort() > 0) std::printf("on the local network, port %d\n", provider.GetLanPort());
     std::fflush(stdout);
+    // Who asked while this was away.
+    provider.FetchConversations([accept](const UltraIMResult&, const std::vector<UltraIMConversation>& list) {
+        for (const UltraIMConversation& c : list) accept(c.conversationId);
+    });
     for (const auto& [host, port] : connects) provider.AddLanAddress(host, port);
 
     for (const auto& id : adds) {
@@ -292,7 +304,10 @@ int main(int argc, char** argv) {
             e = queue.events.front();
             queue.events.pop_front();
         }
-        if (e.type == UltraIMEventType::MessageReceive) {
+        if (e.type == UltraIMEventType::ConversationUpdate && e.conversation.isRequest) {
+            accept(e.conversation.conversationId);
+        } else if (e.type == UltraIMEventType::MessageReceive) {
+            accept(e.conversationId);
             std::printf("[%s] %s: %s\n", e.conversationId.substr(0, 8).c_str(), e.message.senderName.c_str(),
                         e.message.text.c_str());
             std::fflush(stdout);

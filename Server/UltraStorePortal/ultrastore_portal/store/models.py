@@ -234,6 +234,8 @@ class App(models.Model):
         return pictures.Picture(self.icon, self.icon_variants)
 
     def get_absolute_url(self) -> str:
+        if self.kind == constants.STORAGE:
+            return reverse("storage:home")
         if self.kind not in constants.SOFTWARE:   # a shop's product has its page in its shop (shops/)
             return reverse("shops:product", args=[constants.SHOP_OF_KIND.get(self.kind, "market"), self.app_id])
         return reverse("store:app", args=[self.app_id])

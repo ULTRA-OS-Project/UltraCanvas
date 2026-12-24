@@ -2,6 +2,7 @@
 where the provider sends them back, the order with its licence and
 downloads; and buying from an app's web page.
 
+Version: 0.22.0 - an order of the store's cloud storage: nothing to install (_then)
 Version: 0.1.0
 """
 
@@ -91,6 +92,11 @@ def _checkout_handoff(request, checkout):
     return render(request, "pay/handoff_checkout.html", {**context, "pay_url": settings.SKRILL_PAY_URL, "fields": fields})
 
 
+def _then(order: Order) -> str:
+    """What becomes of a paid purchase by itself."""
+    return "Your account has the storage" if order.is_storage else "UltraStore picks the licence up on its own"
+
+
 def handoff(request, public_id: str):
     """The page that sends the buyer on to the provider."""
     checkout = _checkout(public_id)
@@ -99,7 +105,7 @@ def handoff(request, public_id: str):
     order = _order(public_id)
     if order.paid_at:
         return render(request, "pay/message.html", {"title": "Already paid", "order": order,
-                                                    "text": f"{order.app_name} is paid for. UltraStore picks the licence up on its own; you can close this page."})
+                                                    "text": f"{order.app_name} is paid for. {_then(order)}; you can close this page."})
     context = {"order": order, "amount": billing.money(order.amount), "list_price": billing.money(order.list_price)}
     if order.provider == "test":
         return render(request, "pay/test.html", context)
@@ -152,8 +158,8 @@ def returned(request, public_id: str):
     if order.paid_at:
         text = f"{order.app_name} is yours. Receipt no. {order.receipt_no}, {billing.money(order.amount)} {order.currency}."
         if order.cycle:
-            text += f" The subscription renews every {order.cycle}; UltraStore shows it and lets you cancel it."
-        text += " UltraStore picks the licence up on its own; you can close this page."
+            text += f" The subscription renews every {order.cycle}; {'the storage page' if order.is_storage else 'UltraStore'} shows it and lets you cancel it."
+        text += f" {_then(order)}; you can close this page."
         return render(request, "pay/message.html", {"title": "Thank you", "order": order, "text": text, "ok": True})
     return render(request, "pay/message.html", {
         "title": "Thank you", "order": order,
@@ -193,7 +199,7 @@ def order_page(request, public_id: str):
     if order.buyer_id is None and request.user.is_authenticated and order.payer_email and order.payer_email.lower() == request.user.email.lower():
         order.buyer = request.user
         order.save(update_fields=["buyer"])
-    release = order.app.latest_release() if order.is_paid and not order.is_product else None
+    release = order.app.latest_release() if order.is_paid and not order.is_product and not order.is_storage else None
     from .shops import order_context
     response = render(request, "pay/order.html", {
         "order": order, "app": order.app, "amount": billing.money(order.amount), "release": release,

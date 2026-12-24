@@ -24,6 +24,8 @@ Two providers: Skrill Quick Checkout (skrill.py), and "test", which a
 developer's machine and the tests use - the hand-off page has a button in
 Skrill's place that sends the same signed report through the same code.
 
+Version: 0.12.0 - an order at a price the caller names (open_order): the
+                  store's own cloud storage (storage/)
 Version: 0.11.0 - an order knows its buyer's account, and the last
                   affiliate's link the buyer followed (`via`)
 Version: 0.10.0 - an order may carry an affiliate's link (`ref`); every
@@ -198,21 +200,35 @@ def _record(payment: Payment) -> Payment:
     return payment
 
 
-def create_order(app_id: str, *, source: str = "store", email: str = "", language: str = "", code: str = "", promote: str = "",
-                 country: str = "", ref: str = "", via: str = "", buyer=None, quantity: int = 1, delivery: Decimal = Decimal("0"),
-                 checkout=None) -> Order:
+def _must_sell() -> None:
     missing = missing_settings()
     if missing:
         raise BillingError(503, "not_configured", "The store is not set up to sell: " + ", ".join(missing))
-    app = sellable_app(app_id, quantity)
-    unit = app.product.price_for(quantity) if app.kind == "offer" else app.price
+
+
+def open_order(app: App, *, name: str, unit: Decimal, currency: str, cycle: str, source: str, email: str = "", language: str = "", code: str = "",
+               country: str = "", buyer=None, quantity: int = 1, delivery: Decimal = Decimal("0"), checkout=None) -> Order:
+    """An order at a price the caller names: a listing's (create_order), or
+    an offer of the store's own (storage/services.py)."""
+    _must_sell()
     order = Order.objects.create(
-        app=app, app_name=app.name, amount=unit * quantity + delivery, currency=app.currency.upper(), list_price=unit,
+        app=app, app_name=name, amount=unit * quantity + delivery, currency=currency.upper(), list_price=unit,
         quantity=quantity, delivery_charge=delivery, checkout=checkout,
         country=tax.clean_country(country), buyer=buyer if getattr(buyer, "is_authenticated", False) else None,
         code=code[:40], code_applied=False,   # discount codes are not built: the code is kept, the price is the list price
-        cycle=CYCLES.get(app.pricing_model, ""), provider=settings.PAYMENT_PROVIDER, source=source, payer_email=email, language=language[:8])
+        cycle=cycle, provider=settings.PAYMENT_PROVIDER, source=source, payer_email=email, language=language[:8])
     audit(None, "order.open", "order", order.public_id, app=app.app_id, amount=money(order.amount), currency=order.currency, source=source)
+    return order
+
+
+def create_order(app_id: str, *, source: str = "store", email: str = "", language: str = "", code: str = "", promote: str = "",
+                 country: str = "", ref: str = "", via: str = "", buyer=None, quantity: int = 1, delivery: Decimal = Decimal("0"),
+                 checkout=None) -> Order:
+    _must_sell()
+    app = sellable_app(app_id, quantity)
+    order = open_order(app, name=app.name, unit=app.product.price_for(quantity) if app.kind == "offer" else app.price, currency=app.currency,
+                       cycle=CYCLES.get(app.pricing_model, ""), source=source, email=email, language=language, code=code, country=country,
+                       buyer=buyer, quantity=quantity, delivery=delivery, checkout=checkout)
     if promote:   # the token of the advertisement the buyer last clicked, kept by their store
         from ..promote import services as advertising
         advertising.order_opened(order, promote)
@@ -361,6 +377,9 @@ def _settle(order: Order, fields: dict[str, str], transaction_id: str) -> Order:
     if order.is_product:
         from ..shops import services as shops
         shops.order_paid(order)
+    if order.is_storage:
+        from ..storage import services as storage
+        storage.order_paid(order)
     transaction.on_commit(lambda: send_receipt(order))
     return order
 
@@ -543,7 +562,7 @@ def test_report(order: Order, status: str = skrill.STATUS_PROCESSED, *, recurrin
 
 # ---------------------------------------------------- the buyer's own doings
 
-def cancel_subscription(order: Order) -> Order:
+def cancel_subscription(order: Order, *, because: str = "cancelled by the buyer") -> Order:
     """The buyer ends the subscription: the provider charges no more, and
     the licence lasts until the paid period ends."""
     if not order.cycle or not order.paid_at:
@@ -559,7 +578,7 @@ def cancel_subscription(order: Order) -> Order:
         except skrill.SkrillApiError as error:
             raise BillingError(502, "provider_refused", str(error)) from error
     order.subscription_status = "cancelled"
-    order.note("cancelled by the buyer")
+    order.note(because)
     order.save(update_fields=["subscription_status", "notes"])
     audit(None, "order.subscription_cancel", "order", order.public_id, app=order.app.app_id)
     return order

@@ -1,7 +1,8 @@
 // UltraCloud/providers/UltraCloudMemory.cpp
+// Version: 0.3.0 - GetUsage, SetLimit
 // Version: 0.2.0 - a transfer keeps the file's dates, as a real drive's does
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudMemory.h>
 #include <UltraCloud/UltraCloudWebDav.h>   // NormalizePath
@@ -31,7 +32,14 @@ using Tree = std::map<std::string, Item>;   // path → item, "/" implicit
 
 std::mutex& Mutex() { static std::mutex m; return m; }
 std::map<std::string, Tree>& Stores() { static std::map<std::string, Tree> s; return s; }
+std::map<std::string, int64_t>& Limits() { static std::map<std::string, int64_t> l; return l; }
 int& LinkCounter() { static int n = 0; return n; }
+
+int64_t UsedBy(const Tree& tree) {
+    int64_t used = 0;
+    for (const auto& [path, item] : tree) used += item.size;
+    return used;
+}
 
 std::string Parent(const std::string& path) {
     auto slash = path.find_last_of('/');
@@ -60,7 +68,24 @@ void MemoryProvider::Seed(const std::string& accountId, const std::string& path,
 void MemoryProvider::Clear() {
     std::lock_guard<std::mutex> lock(Mutex());
     Stores().clear();
+    Limits().clear();
     LinkCounter() = 0;
+}
+
+void MemoryProvider::SetLimit(const std::string& accountId, int64_t limitBytes) {
+    std::lock_guard<std::mutex> lock(Mutex());
+    if (limitBytes < 0) Limits().erase(accountId);
+    else Limits()[accountId] = limitBytes;
+}
+
+Result MemoryProvider::GetUsage(const Account& account, const Credentials&, StorageUsage& out) {
+    out = StorageUsage{};
+    std::lock_guard<std::mutex> lock(Mutex());
+    out.usedBytes = UsedBy(Stores()[account.accountId]);
+    const auto limit = Limits().find(account.accountId);
+    if (limit != Limits().end()) out.limitBytes = limit->second;
+    else out.unlimited = true;
+    return Result::Ok();
 }
 
 Result MemoryProvider::Verify(const Account&, const Credentials&) { return Result::Ok(); }
@@ -108,7 +133,17 @@ Result MemoryProvider::Upload(const Account& account, const Credentials&,
     internal::LocalFileDates(localPath, item.modifiedAt, item.createdAt);
     item.modified = internal::Rfc3339(item.modifiedAt);
     std::lock_guard<std::mutex> lock(Mutex());
-    Stores()[account.accountId][NormalizePath(remotePath)] = std::move(item);
+    Tree& tree = Stores()[account.accountId];
+    const std::string path = NormalizePath(remotePath);
+    const auto limit = Limits().find(account.accountId);
+    if (limit != Limits().end()) {
+        // The file it replaces makes room for it.
+        const auto old = tree.find(path);
+        const int64_t after = UsedBy(tree) - (old == tree.end() ? 0 : old->second.size) + item.size;
+        if (after > limit->second)
+            return Result::Error(ResultCode::StorageFull, "upload " + remotePath + ": the storage is full");
+    }
+    tree[path] = std::move(item);
     return Result::Ok();
 }
 

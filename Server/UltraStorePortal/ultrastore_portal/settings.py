@@ -1,6 +1,7 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
+Version: 0.22.0 - the app storage (cloud storage; its settings are the operator's, in the database)
 Version: 0.20.0 - the template library portal_pictures (web/pictures.py); MAX_PICTURE_WIDTH, MAX_PICTURE_HEIGHT
 Version: 0.19.0 - the team's applications sign in at the portal (OPERATOR_SESSION_HOURS); FEEDBACK_OPERATOR_SESSION_SECRET went
 Version: 0.18.0 - the feedback board (FEEDBACK_STAFF_TOKEN, FEEDBACK_MAX_ATTACHMENT_MB, FEEDBACK_MAX_ATTACHMENTS,
@@ -145,6 +146,7 @@ INSTALLED_APPS = [
     "ultrastore_portal.shops",
     "ultrastore_portal.feedback",
     "ultrastore_portal.news",
+    "ultrastore_portal.storage",
 ]
 
 MIDDLEWARE = [
