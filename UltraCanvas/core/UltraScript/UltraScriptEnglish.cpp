@@ -222,7 +222,7 @@ private:
         NodePtr n;
         if (AtLineEnd()) {
             n = Make(Kind::While, open);
-            Adopt(n, True(open));
+            Adopt(n, TrueNode(open));
         } else if (IsWord("while") || IsWord("until")) {
             const bool until = IsWord("until");
             const Token word = Now();
@@ -561,7 +561,7 @@ private:
         return failed ? nullptr : std::move(left);
     }
 
-    static NodePtr True(const Token& where) {
+    static NodePtr TrueNode(const Token& where) {
         auto n = Make(Kind::Literal, where);
         n->value = UltraScriptValue(true);
         return n;
