@@ -11,11 +11,7 @@
   "1 application added": {
     "other": "已新增 {n} 個應用程式"
   },
-  "15 min": "15 分鐘",
-  "2 hours": "2 小時",
-  "30 min": "30 分鐘",
   "3D printing": "3D 列印",
-  "60 min": "60 分鐘",
   "A Microsoft Store application cannot be started as administrator.": "Microsoft Store 應用程式無法以系統管理員身分啟動。",
   "A program is recording from a microphone now.": "有程式正在透過麥克風錄音。",
   "A program is using a camera now.": "有程式正在使用攝影機。",
@@ -150,9 +146,6 @@
   "Display settings...": "顯示設定...",
   "Display style": "顯示樣式",
   "Does {0} show this code?": "{0} 上是否顯示此代碼？",
-  "Download - the traffic coming in": "下載 - 傳入的流量",
-  "Download: {0}": "下載：{0}",
-  "Download: {0}/s": "下載：{0}/秒",
   "Drag to change the card's size; a double click gives it its standard size": "拖曳可變更卡片大小；按兩下可恢復標準大小",
   "Drag to move": "拖曳以移動",
   "Drawing": "繪圖",
@@ -211,7 +204,6 @@
   "Held by the operating system itself": "由作業系統本身佔用",
   "Hide the Sticker board (the pinboard icon shows it again)": "隱藏貼紙板（按一下圖釘板圖示可再次顯示）",
   "Hide the widget board (the widgets button shows it again)": "隱藏小工具面板（按一下小工具按鈕可再次顯示）",
-  "Highest in this time: {0}": "此時段峰值：{0}",
   "Home automation": "智慧家庭",
   "Humidity {0}": "濕度 {0}",
   "Info bar": "資訊列",
@@ -283,8 +275,6 @@
   "Mute": "靜音",
   "Muted": "已靜音",
   "My devices": "我的裝置",
-  "Network monitor...": "網路監控程式...",
-  "Network traffic": "網路流量",
   "Network: ↓ {0}/s   ↑ {1}/s": "網路：↓ {0}/秒   ↑ {1}/秒",
   "New category": "新增類別",
   "New note": "新增便箋",
@@ -312,7 +302,6 @@
   "No price for this symbol": "此股票代號沒有價格",
   "No program is recording.": "沒有程式正在錄音。",
   "No program is using a camera.": "沒有程式正在使用攝影機。",
-  "No reading yet": "尚無讀數",
   "No separate keyboard was recognised. A laptop's built-in keyboard, and a wireless receiver that does not name itself a keyboard, are not listed.": "未辨識到獨立鍵盤。筆記型電腦的內建鍵盤，以及未將自身標示為鍵盤的無線接收器，不會列出。",
   "No shares chosen yet: Symbols sets them.": "尚未選擇股票：可透過「股票代號」設定。",
   "No sound server": "沒有音效伺服器",
@@ -482,10 +471,11 @@
   "System settings": "系統設定",
   "Task Manager": "工作管理員",
   "Taskbar": "工作列",
-  "Taskbar and right bar": "工作列和右側列",
+  "Taskbar and toolbar": "工作列和工具列",
   "Taskbar at the bottom": "工作列在底部",
   "Taskbar at the top": "工作列在頂端",
   "Taskbar on the left": "工作列在左側",
+  "Taskbar on the right": "工作列在右側",
   "Taskbar position": "工作列位置",
   "Tasks": "工作",
   "Terminals": "終端機",
@@ -586,9 +576,6 @@
   "Unused": "未使用",
   "UOS-Settings, the ULTRA OS settings application, could not be started. It holds the desktop's settings too: install it beside UltraDesktop or on the PATH.": "無法啟動 ULTRA OS 的設定應用程式 UOS-Settings。桌面的設定也在其中：請將它安裝在 UltraDesktop 旁邊或 PATH 中。",
   "up to {0} x {1}": "最高 {0} x {1}",
-  "Upload - the traffic going out": "上傳 - 傳出的流量",
-  "Upload: {0}": "上傳：{0}",
-  "Upload: {0}/s": "上傳：{0}/秒",
   "US air quality index": "美國空氣品質指標",
   "USB": "USB",
   "USB - the devices attached": "USB - 已連接的裝置",
@@ -655,7 +642,6 @@
   "{0} asks to pair with this computer. Pair?": "{0} 要求與此電腦配對。是否配對？",
   "{0} can be pulled out now.": "現在可以拔出 {0} 了。",
   "{0} grains/m³": "{0} 粒/m³",
-  "{0} in the last {1}": "最近 {1}：{0}",
   "{0} items": "{0} 個項目",
   "{0} of {1} applications": "{0} / {1} 個應用程式",
   "{0} of {1} in use": "已使用 {0}，共 {1}",
@@ -664,12 +650,10 @@
   "{0} · {1}": "{0} · {1}",
   "{0}% - above the normal range": "{0}% - 超出正常範圍",
   "{0}% signal": "訊號 {0}%",
-  "{0}/s": "{0}/秒",
   "{n} device attached": {
     "other": "已連接 {n} 個裝置"
   },
   "{n} drive": {
     "other": "{n} 個磁碟機"
-  },
-  "↓ {0}/s   ↑ {1}/s": "↓ {0}/秒   ↑ {1}/秒"
+  }
 }

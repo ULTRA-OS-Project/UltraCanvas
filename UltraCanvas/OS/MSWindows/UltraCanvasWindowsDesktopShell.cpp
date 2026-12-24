@@ -56,6 +56,8 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
+// Version: 1.16.0 - ReserveScreenEdges reserves on the monitor the window is on, not always on the
+//                  primary; ListScreens gives each monitor its device's name ("DISPLAY2")
 // Version: 1.15.2 - every reason a call fails with goes through Tr / TrF
 // Version: 1.15.1 - the reason an MSIX copy cannot switch desktops goes through Tr
 // Version: 1.15.0 - DesktopReplacement::Instead only where Windows has a host
@@ -526,7 +528,17 @@ namespace {
     std::mutex g_edgeMutex;
     std::map<uint64_t, EdgeStrips> g_edges;     // by the window that reserved them
 
-    RECT PrimaryMonitorRect() {
+    // The monitor a window that reserves edges is on, and that monitor's
+    // rectangle: a desktop has a window of its own on every screen, and each
+    // reserves its bars where it is. The primary monitor's for no window.
+    HMONITOR MonitorOf(HWND window) {
+        return MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY);
+    }
+
+    RECT MonitorRect(HMONITOR monitor) {
+        MONITORINFO info = {};
+        info.cbSize = sizeof(info);
+        if (monitor && GetMonitorInfoW(monitor, &info)) return info.rcMonitor;
         RECT rc = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
         return rc;
     }
@@ -541,7 +553,9 @@ namespace {
         data.cbSize = sizeof(data);
         data.hWnd = bar;
         data.uEdge = edge;
-        data.rc = PrimaryMonitorRect();
+        // On the monitor of the window that reserved the edge (its owner);
+        // the bar itself is not placed yet the first time.
+        data.rc = MonitorRect(MonitorOf(GetWindow(bar, GW_OWNER)));
         SHAppBarMessage(ABM_QUERYPOS, &data);
         switch (edge) {
             case ABE_LEFT:   data.rc.right = data.rc.left + thickness; break;
@@ -625,18 +639,26 @@ namespace {
         else PostMessageW(bar, WM_CLOSE, 0, 0);
     }
 
-    // Without Explorer: the primary monitor less the widest strip any window
-    // reserved on each edge. Caller holds g_edgeMutex.
-    void ApplyWorkAreaLocked() {
+    // Without Explorer: `monitor` less the widest strip any window on it
+    // reserved on each edge. Windows sets the work area of the monitor the
+    // rectangle lies on. Caller holds g_edgeMutex.
+    void ApplyWorkAreaLocked(HMONITOR monitor) {
         int left = 0, right = 0, top = 0, bottom = 0;
-        for (const auto& [id, strips] : g_edges) {
-            if (strips.explorer) continue;
+        for (auto it = g_edges.begin(); it != g_edges.end();) {
+            const HWND owner = ToHwnd(it->first);
+            if (!IsWindow(owner)) {   // gone without releasing its edges
+                it = g_edges.erase(it);
+                continue;
+            }
+            const EdgeStrips& strips = it->second;
+            ++it;
+            if (strips.explorer || MonitorOf(owner) != monitor) continue;
             left = std::max(left, strips.left);
             right = std::max(right, strips.right);
             top = std::max(top, strips.top);
             bottom = std::max(bottom, strips.bottom);
         }
-        RECT area = PrimaryMonitorRect();
+        RECT area = MonitorRect(monitor);
         area.left += left;
         area.right -= right;
         area.top += top;
@@ -1636,6 +1658,9 @@ namespace {
         size_t digits = device.size();
         while (digits > 0 && iswdigit(device[digits - 1])) --digits;
         if (digits < device.size()) screen.number = std::stoi(device.substr(digits));
+        // The same without the "\\.\": the name what is kept per monitor goes by.
+        const size_t slash = device.find_last_of(L'\\');
+        screen.name = Narrow(slash == std::wstring::npos ? device : device.substr(slash + 1));
         reinterpret_cast<std::vector<DesktopScreenInfo>*>(param)->push_back(screen);
         return TRUE;
     }
@@ -1733,7 +1758,7 @@ bool ReserveScreenEdges(uint64_t id, int left, int right, int top, int bottom) {
 
     if (!explorer) {
         if (!releasing) g_edges.emplace(id, std::move(strips));
-        ApplyWorkAreaLocked();
+        ApplyWorkAreaLocked(MonitorOf(owner));
         return true;
     }
     if (releasing) return true;
