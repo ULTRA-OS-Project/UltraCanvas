@@ -661,9 +661,9 @@ Decided on 2026-12-24:
   is lost - but it is not instant. Worth a proposal of its own.
 - The sign-ins to Matrix, Telegram and the other networks: per device, as
   each network has its own idea of devices.
-- A security code two people compare, signatures a quantum computer cannot
-  forge, a new key for an ID that keeps its contacts: open in
-  `ChatCubeDirectPlan.md` §4, and not made harder by this.
-- `ChatCubeDirectPlan.md` §4 still says the ID's key never leaves the
-  device; recovery and the copied folder already contradict it. To be put
-  right with phase 1.
+- The security code two people compare (`ChatCubeDirectPlan.md` §4) is made
+  of the two IDs' keys, which devices do not change: compared once, it holds
+  for every device the ID signs for.
+- Signatures a quantum computer cannot forge, and a new key for an ID that
+  keeps its contacts: open in `ChatCubeDirectPlan.md` §4, and not made harder
+  by this.

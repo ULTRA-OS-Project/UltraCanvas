@@ -311,7 +311,7 @@ anybody else gets the main device and its certificate, enough to leave a few
 words for it, and not how many devices there are.
 
 This is the list alone. Signing in, the queue and the keys for new sessions
-are still the ID's, not a device's: a ChatCube (0.4 of its Direct provider)
+are still the ID's, not a device's: a ChatCube (0.5 of its Direct provider)
 makes its device key, begins its ID's list with itself as the main device,
 and keeps it in step with the relay's copy.
 

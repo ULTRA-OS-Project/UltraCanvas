@@ -27642,6 +27642,7 @@ common date-selection philosophies, explains the trade-offs, and then documents
 the API that was chosen.
 
 **File Location**: `include/UltraCanvasDatePicker.h`
+**Version**: 1.6.0 - the empty fields' own hints are translated and follow the language
 **Version**: 1.5.0 - `FromTheme` on both styles, `ApplyTheme`: the pickers and the calendar follow the theme
 **Author**: UltraCanvas Framework
 
@@ -27754,7 +27755,7 @@ Useful methods:
 | `SetSelectionMode(mode)` | `Single` (typeable) / `Range` / `Multiple` / `Week` |
 | `SetDateFormat(fmt)` | Display & parse format (`yyyy MM dd` tokens) |
 | `SetAllowTextInput(bool)` | Toggle free-text entry (default on for `Single`) |
-| `SetPlaceholder(text)` / `GetPlaceholder()` | Empty-state hint, set at any time |
+| `SetPlaceholder(text)` / `GetPlaceholder()` | Empty-state hint, set at any time. Until one is set it is "Select a date" in the current language, following a language switch |
 | `SetMinDate/SetMaxDate` | Hard bounds |
 | `SetDateEnabledPredicate(fn)` | Arbitrary per-date enable/disable |
 | `SetFirstDayOfWeek(0..6)` | 0=Sunday (default), 1=Monday |
@@ -27829,6 +27830,10 @@ stay->SetMinNights(1);                  // check-out strictly after check-in
 stay->SetBlockedDates(alreadyBooked);   // unavailable nights
 stay->onRangeChanged = [](const UCDate& in, const UCDate& out) { /* ... */ };
 ```
+
+The empty fields say "Check-in" and "Check-out" in the current language and
+follow a language switch; `SetFieldLabels("From", "To")` gives them texts of
+your own, which stay as they are.
 
 `SetMinNights` / `SetMaxNights` bound the stay length; `onStartChanged`,
 `onEndChanged` and `onRangeChanged` report progress. The two modes are
@@ -45243,6 +45248,7 @@ visually frames a set of related child elements under a caption. It extends
 layout, and scrolling machinery while adding a titled frame and optional
 interactive behaviour.
 
+**Version:** 1.8.0 - a title too long for the box ends in "…", with the whole of it as the tooltip
 **Version:** 1.7.0 - a tool panel's header: the "…" button, a chip, the header as a focus stop, dragging by the header
 **Header:** `include/UltraCanvasGroupBox.h`
 **Namespace:** `UltraCanvas`
@@ -45254,6 +45260,10 @@ interactive behaviour.
   in the top border), `Header` (caption strip + separator above the content) and
   `Flat` (no border, just a caption strip over an optional fill).
 - **Title Alignment**: `Left`, `Center`, `Right`.
+- **A title longer than the box** ends in "…" before the frame or the first
+  button at its right, and the whole of it is the tooltip under the pointer
+  (a tooltip set on the box with `SetTooltip` goes first). `GetTitle()` is
+  always the whole title, `GetShownTitle()` what was last drawn of it.
 - **Full Visual Styling**: border colour/width, corner radius, background fill,
   caption font/colour, header background and separator, content padding — all via
   `GroupBoxVisualStyle`.
@@ -45312,6 +45322,7 @@ auto gb = CreateGroupBox("settings", 20, 20, 300, 160, "Settings");
 
 ```cpp
 void SetTitle(const std::string& title);
+const std::string& GetShownTitle() const;                  // as last drawn: "…" at the end of a cut one
 void SetTitleAlignment(GroupBoxTitleAlignment alignment);   // Left / Center / Right
 void SetFrameStyle(GroupBoxFrameStyle style);               // Framed / Header / Flat
 
@@ -49803,10 +49814,14 @@ cursor. `RemoveLane` moves its cards to the default lane (-1).
 
 `AddCard(columnId, title, laneId = -1)` appends and records a creation
 history entry. Per-card setters: `SetCardTitle`, `SetCardDescription`,
-`SetCardAssignee`, `SetCardPriority` (`NoPriority`..`Urgent`),
+`SetCardLink`, `SetCardAssignee`, `SetCardPriority` (`NoPriority`..`Urgent`),
 `SetCardDueDate` / `ClearCardDueDate`, `SetCardColor`, `SetCardBlocked`
 (draws a red edge stripe; the reason joins the tooltip), `SetCardTags` /
 `AddCardTag`.
+
+`KanbanCard::link` is what a card stands for outside the board: a file's
+path, a web address. It is kept and saved with the card and named in its
+tooltip; opening it is the application's.
 
 A card can carry a picture - a file's thumbnail, a photo - drawn above its
 title in a band `style.cardImageHeight` high (0 turns pictures off). The
@@ -49828,7 +49843,7 @@ board->EditStyle().cardImageHeight = 56.0f;
 board->EditStyle().centerCardTitle = true;   // the name centred under the picture
 board->StyleChanged();
 board->cardImageProvider = [&thumbnails](const KanbanCard& card) -> std::shared_ptr<UCPixmap> {
-    auto found = thumbnails.find(card.description);   // the card's file
+    auto found = thumbnails.find(card.link);   // the card's file
     return found == thumbnails.end() ? nullptr : found->second;
 };
 ```
@@ -49942,8 +49957,21 @@ lists Overdue plus every priority actually used on the board.
   Save/Cancel/Delete; Tab cycles fields, Enter saves, Esc cancels. Each
   column shows a dashed "+ Add card" button; "+" past the last column adds a
   column; double-clicking a column header renames it inline; Del removes the
-  selected card. Programmatic access: `OpenCardEditor(id)`,
-  `CloseCardEditor(save)`, `SetEditable(bool)`.
+  selected card. The paste key (Ctrl+V, Cmd+V, Shift+Insert) puts the
+  clipboard's text into the editor's field or the column title that is open
+  for typing. Programmatic access: `OpenCardEditor(id)`,
+  `CloseCardEditor(save)`, `SetEditable(bool)`; `IsTyping()` says whether the
+  editor or a column title is open, so a window's own shortcuts can leave the
+  keyboard to it.
+- **A card dialog of your own** in place of the editor: `onAddCard(columnId)`
+  runs when "+ Add card" is pressed, `onEditCard(cardId)` when a card is
+  double-clicked. Return true and the board does nothing more - no empty
+  card, no editor, no `onCardDoubleClick`; return false for the built-in way.
+- **A column as a button**, for a dialog that asks which column something
+  goes to: `GetColumnCaption(columnId)` is the title as the header writes it
+  (capitals, the number of cards), `GetColumnButtonStyle(columnId)` a
+  `ButtonStyle` (`UltraCanvasButton.h`) in the header's colour, ink, font and
+  corners.
 - **Files from outside** (any board, editable or not): set `onFilesDropped`
   and files dragged in from a file manager or the desktop land on the column
   under the pointer; the column is highlighted while they hover it. What the
@@ -49971,6 +49999,18 @@ lists Overdue plus every priority actually used on the board.
   timer there. The host decides when it opens and makes the picture.
   `GetCardBounds(cardId)` is a card's rectangle as last laid out.
 
+<!-- doc-check: std::shared_ptr<UltraCanvasKanbanBoardElement> board; std::shared_ptr<UltraCanvasContainer> choices; int chosen = -1; -->
+```cpp
+for (const KanbanColumn& column : board->GetKanbanDataSource()->GetColumns()) {
+    auto button = CreateButton("Choose." + std::to_string(column.id), 0, 0, 160, 34,
+                               board->GetColumnCaption(column.id));
+    button->SetStyle(board->GetColumnButtonStyle(column.id));
+    button->SetFollowTheme(false);   // the column's colours, not the theme's
+    button->onClick = [&, id = column.id]() { chosen = id; };
+    choices->AddChild(button);
+}
+```
+
 Callbacks:
 
 ```cpp
@@ -49979,6 +50019,8 @@ board->onCardAdded = [](int id) { /* added */ };          // Via the editor UI
 board->onCardRemoved = [](int id) { /* removed */ };
 board->onCardClick = [](int id) { /* clicked */ };
 board->onCardDoubleClick = [](int id) { /* double-clicked */ };
+board->onAddCard = [](int columnId) { return false; };      // true = the application adds the card
+board->onEditCard = [](int id) { return false; };           // true = the application edits it
 board->onSelectionChanged = [](int id) { /* selected */ };   // -1 = cleared
 board->onWipExceeded = [](int columnId) { /* over WIP limit */ };
 board->onBoardChanged = []() { /* changed */ };             // Any editor mutation
@@ -92807,6 +92849,7 @@ fields are built from `UltraCanvasSpinner`, so hour/minute selection reuses the
 same arrow-driven control.
 
 **File Location**: `include/UltraCanvasTimePicker.h`
+**Version**: 1.3.0 - the field's own hint is translated and follows the language; `SetPlaceholder` reaches the field
 **Version**: 1.2.0 - `TimePickerStyle::FromTheme`, `ApplyTheme`: the picker and the clock view follow the theme
 **Author**: UltraCanvas Framework
 
@@ -92917,7 +92960,8 @@ void SetShowSeconds(bool);
 void SetMinuteStep(int);
 void SetSecondStep(int);
 void SetTimeFormat(const std::string& fmt);   // overrides the derived format
-void SetPlaceholder(const std::string&);
+void SetPlaceholder(const std::string&);      // any time; until then "Select time", translated,
+                                              // following a language switch
 void SetAllowTextInput(bool);
 void SetMinTime(const UCTime&);
 void SetMaxTime(const UCTime&);
@@ -116993,6 +117037,22 @@ Deleting a request is `UltraIM_LeaveConversation`; adding the person by
 their id (`UltraIM_AddContact`) accepts it. `ConversationUpdate` follows an
 acceptance, `ConversationRemove` a block.
 
+The security code: what the user and one person compare, face to face or in a
+video call, to know that they have each other's key and nobody is in between.
+Both see the same digits (`UltraIMSecurityCode::groups`). Show it beside who
+the person is, never as something to send in the same chat - somebody in
+between would change it. Once the user says that it matched, the provider
+keeps that on this device: `UltraIMConversation::isVerified` is set and a
+`ConversationUpdate` follows. ChatCube Direct answers it; a network without one
+says `CapabilityMissing`.
+
+```cpp
+UltraIM_FetchSecurityCode("direct", contactId, [](const UltraIMResult& r, const UltraIMSecurityCode& code) {
+    if (r) { /* code.groups: "48780", "28718", ...; code.isVerified, code.hasForwardSecrecy */ }
+});
+UltraIM_SetContactVerified("direct", contactId, true, onResult);    // false takes it back
+```
+
 Lines about a group's members arrive as `SystemEvent` messages. Their `text`
 is English; `notice` and `noticeNames` say the same thing for an application
 that shows it in the reader's language (`UltraIMNotice`: added, joined, left,
@@ -128600,14 +128660,23 @@ The notes button (🗒) shows and hides your sticky notes.
 ### 4.7 The Sticker board
 
 The pinboard button (📌) opens the Sticker board: your files and notes sorted
-into categories, on a board over the wallpaper. It starts with **Docs**,
-**Work** and **Home**.
+into categories, on a board that fills the space between the bars. It starts
+with **Docs**, **Work** and **Home**.
 
 - **Add a file:** drag it from the file manager and drop it on a category. A
   file that is already on the board moves to the category you drop it on.
+- **Paste something:** copy files, a picture or a text, then press Ctrl+V on
+  the board. Small previews show what you are about to paste; click the
+  category it belongs to. **Paste here** on a category's right-click menu
+  puts it there at once.
 - **Open a file:** double-click its card. It opens with its usual program.
 - **Move a card:** drag it to another category.
-- **Write a note:** **+ Add card**.
+- **Add a card yourself:** **+ Add card**. Type a title and a text, and drag
+  files into the marked area, pick them with **Add file**, or paste them.
+  Each file becomes a card of its own. A priority, a due date, a person and
+  tags are optional.
+- **Change a card:** double-click a note, or right-click a card and choose
+  **Edit**.
 - **Add a category:** **+ Add category**, then type its name. To rename a
   category later, double-click its title.
 - **Change the look:** the picker in the board's bar offers **Sticky notes**,
@@ -128623,8 +128692,7 @@ into categories, on a board over the wallpaper. It starts with **Docs**,
   opens beside it. Its size is **Display ▸ Mouse hover
   preview**: **Small**, **Medium** or **Large**. Both choices are also on
   the **Desktop** page of the settings.
-- **Move or resize the board:** drag it by its title; resize it by the grip
-  (◢) in its bottom-right corner.
+- **Hide the board:** **✕** in its bar, or the pinboard button again.
 
 The board, its look, how cards are shown and the preview size are kept.
 
@@ -129083,7 +129151,8 @@ at sign-in.
 | Screenshot button | click / right-click | UltraSnip snips an area / a window, the whole screen, a recording, the plain screenshot, open UltraSnip |
 | Clipboard panel | Up, Down, Enter, Delete, F2, Escape | choose, copy, delete, edit, close |
 | Sticker board | drop files / double-click a card / double-click a category title | add / open / rename |
-| Sticker board | right-click a card / rest the pointer on it for two seconds / Delete | Open, Copy, Delete, Move to, Display / a larger preview / the selected card's file to the trash, or the note deleted (asked first) |
+| Sticker board | Ctrl+V | add what is on the clipboard to the category you choose |
+| Sticker board | right-click a card / rest the pointer on it / Delete | Open, Copy, Delete, Move to, Display / a larger preview / the selected card's file to the trash, or the note deleted (asked first) |
 | A notification | click / × | its default action / dismiss |
 
 ## 8. Troubleshooting
@@ -129213,6 +129282,7 @@ anywhere.
 | What | Linux | Windows |
 |---|---|---|
 | Settings, notes, Sticker board, widgets | `~/.config/ultraos/desktop.json` | `%APPDATA%\ultraos\desktop.json` |
+| Pictures pasted onto the Sticker board | `~/.local/share/UltraDesktop/stickerboard/` | `%APPDATA%\UltraDesktop\stickerboard\` |
 | The Finnhub key (encrypted) | `~/.config/ultraos/Widgets/` | `%APPDATA%\ultraos\Widgets\` |
 | Clipboard history (encrypted) | `~/.local/share/ultraos/clipboard/` | `%LOCALAPPDATA%\ultraos\clipboard\` |
 | Screenshots | `~/Pictures/Screenshots/` | `Pictures\Screenshots\` in your user folder |
@@ -129980,16 +130050,30 @@ UOS-Settings is followed within a second.
   and the system's icon for anything else (a folder, an archive). It starts with *Docs*,
   *Work* and *Home*. Drop files from the file manager onto a category and
   they are added to it straight away, without a question; a file already on
-  the board moves to the category it was dropped on. A double-click opens a
-  file with its default application; cards are dragged from one category to
-  another, and *+ Add card* writes a note. *+ Add category* adds a category,
+  the board moves to the category it was dropped on. **Paste on the board**
+  (Ctrl+V, Cmd+V on macOS, Shift+Insert) asks for the category: a dialog
+  shows small previews of what is on the clipboard - files, a picture or a
+  text - and the categories as buttons that look like their headers on the
+  board, with *+ Add category* for a new one. *Paste here* on a category's
+  right-click menu needs no question. A pasted picture has no file of its
+  own, so the board keeps it as one in its data folder (`stickerboard`);
+  that file goes with its card, into the trash. A text becomes a note, its
+  first line the title; one longer than 16 KB becomes a text file.
+  *+ Add card* opens a dialog for a new card: a title and a text, an area to
+  drag files into with *Add file* and *Paste* in it, a priority, a due date,
+  a person and tags. The paste key works anywhere in it: files and pictures
+  join the card's files, text the field that is typed in. Several files
+  become a card each. A double-click opens a file with its default
+  application and a note in the same dialog; *Edit* on the right-click menu
+  opens it for a file's card too, to give it another title or a text. Cards
+  are dragged from one category to another. *+ Add category* adds a category,
   scrolls to it when the board is too wide to show them all, and lets you
   type its name (double-click a category's title to rename it later). The
   picker in the bar switches the display style: *Sticky notes*, *Poster*,
   *Schematic* or *Dark*. A right click on a card offers *Open*, *Copy* (the
   file onto the clipboard, as the file manager copies it), *Delete* (into the
   trash, after a question), *Remove from the board* and *Move to* another
-  category; on a note, *Open*, *Copy* its text and *Delete* it (after a
+  category; on a note, *Edit*, *Copy* its text and *Delete* it (after a
   question). The Delete key does what *Delete* does, after the same question,
   as on the desktop icons; *Remove from the board* takes a card off without
   touching its file. *Display*,
@@ -130400,6 +130484,29 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/stickerboard-paste-and-card-dialog.md
+==============================================================================
+
+- **Paste onto the Sticker board.** Ctrl+V (Cmd+V, Shift+Insert) on the board
+  asks for the category: "Select the category you want to paste the content
+  to.", small previews of the content - the first page of a PDF or a Word
+  document, a spreadsheet's cells, a deck's first slide, a picture, the first
+  lines of a text - and the categories as buttons that look like their headers
+  on the board. *+ Add category* there puts it into a new one. *Paste here* on
+  a category's right-click menu pastes without the question.
+  - Copied files become cards. A copied picture is kept as a file of the
+    board's own and goes to the trash with its card. A text becomes a note, its
+    first line the title.
+- **"+ Add card" opens a dialog** with a title, a text, a priority, a due date,
+  a person and tags - and files: drag them onto the marked area, choose them
+  with **Add file**, or paste them. Pasting works anywhere in the dialog, for
+  files, pictures and text. Several files become a card each.
+- **Edit** on a card's right-click menu opens the same dialog; a double-click on
+  a note does too. A file's card can now have a title and a text of its own.
+- A note shows the first lines of its text on its card.
+- A document's page on a card is as large as a PDF's, not smaller.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
@@ -132609,6 +132716,24 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
+
+==============================================================================
+FILE: Docs/UltraMail/changelog.d/filter-dates-in-a-narrow-list.md
+==============================================================================
+
+- **The filter panel's date fields show the whole date.** With the message
+  list at its narrowest the end of a date was cut off. The two fields have the
+  row to themselves there, and *Clear* is under them; in a wider list all
+  three stay in one row. The hints that were too long for the fields (Catalan,
+  Dutch, Greek, Indonesian, Portuguese, Spanish, Turkish) are shorter.
+
+==============================================================================
+FILE: Docs/UltraMail/changelog.d/message-list-title.md
+==============================================================================
+
+- **The message list's title ends in "…" where it does not fit.** In a narrow
+  list "Inbox — 81 messages, 17 unread" was cut off in the middle of a word,
+  most of all in the longer languages. Pointing at it shows all of it.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md

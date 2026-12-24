@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectCrypto.cpp
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
+// Version: 0.2.1 - SecurityCode
 // Version: 0.2.0 - envelope version 2
 // Version: 0.1.0
 // Last Modified: 2026-12-23
@@ -112,6 +113,41 @@ std::string SignalMessage(const std::string& from, const std::string& to, const 
 
 std::string LanAuthMessage(const std::string& nonceBase64, const std::string& signer, const std::string& verifier) {
     return "chatcube-lan-v1\n" + nonceBase64 + "\n" + signer + "\n" + verifier;
+}
+
+namespace {
+// Thirty digits of one key. The hash is made to take a while - for whoever
+// tries keys, not for who looks at a code now and then.
+std::string DigitsOf(const std::vector<uint8_t>& signPublic) {
+    constexpr int kRounds = 5200;
+    std::vector<uint8_t> hash, input;
+    const std::string start = "chatcube-code-v1\n" + UserIdFor(signPublic) + "\n";
+    input.assign(start.begin(), start.end());
+    for (int round = 0; round <= kRounds; ++round) {
+        input.insert(input.end(), signPublic.begin(), signPublic.end());
+        if (!UltraCrypt_Hash(UltraCryptHashAlgorithm::SHA512, input.data(), input.size(), hash)) return std::string();
+        input = hash;
+    }
+    std::string digits;
+    for (size_t at = 0; at < 30; at += 5) {
+        uint64_t number = 0;
+        for (size_t i = 0; i < 5; ++i) number = number << 8 | hash[at + i];
+        const std::string five = std::to_string(number % 100000);
+        digits += std::string(5 - five.size(), '0') + five;
+    }
+    return digits;
+}
+} // namespace
+
+std::vector<std::string> SecurityCode(const std::vector<uint8_t>& onePublic, const std::vector<uint8_t>& otherPublic) {
+    if (onePublic.size() != 32 || otherPublic.size() != 32) return {};
+    const bool oneFirst = UserIdFor(onePublic) < UserIdFor(otherPublic);
+    const std::string digits =
+        DigitsOf(oneFirst ? onePublic : otherPublic) + DigitsOf(oneFirst ? otherPublic : onePublic);
+    if (digits.size() != 60) return {};
+    std::vector<std::string> groups;
+    for (size_t at = 0; at < digits.size(); at += 5) groups.push_back(digits.substr(at, 5));
+    return groups;
 }
 
 // ============================================================================

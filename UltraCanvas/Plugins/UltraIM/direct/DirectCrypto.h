@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectCrypto.h
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
+// Version: 0.2.1 - SecurityCode
 // Version: 0.2.0 - the envelope of a session with forward secrecy (v 2, DirectRatchet.h); SealWith, OpenWith
 // Version: 0.1.0
 // Last Modified: 2026-12-23
@@ -51,6 +52,12 @@ std::string SignalMessage(const std::string& from, const std::string& to, const 
 // What each side of a local-network connection signs to prove its identity:
 // the other side's fresh nonce, then who signs and for whom.
 std::string LanAuthMessage(const std::string& nonceBase64, const std::string& signer, const std::string& verifier);
+
+// What two people read to each other: sixty digits in twelve groups, thirty
+// from each one's public key, the smaller id first - so both see the same.
+// Somebody in between has another key, and so another number; to find a key
+// whose thirty digits are the same takes 2^99 tries of 5200 hashes each.
+std::vector<std::string> SecurityCode(const std::vector<uint8_t>& onePublic, const std::vector<uint8_t>& otherPublic);
 
 // ============================================================================
 // ENVELOPE

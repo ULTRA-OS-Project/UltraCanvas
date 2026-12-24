@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.60 - "verified" over the chat with someone whose security code was compared
 // Version: 0.3.59 - a call answered or declined on another of our ChatCubes said so, not missed
 // Version: 0.3.58 - a video call that goes on as a voice call (the other ChatCube, or this one, cannot show
 //                   video) shown as one; a microphone or speaker that would not open said in the call bar;
@@ -3537,7 +3538,9 @@ void ChatCubeWindow::OpenConversationInfo() {
         OpenGroupEditor(c->conversationId);
         return;
     }
-    userWindow_->Show(window_.get(), *c, c->providerId.empty() || c->providerId == providerId_);
+    UltraIMConversation person = *c;
+    if (person.providerId.empty()) person.providerId = providerId_;
+    userWindow_->Show(window_.get(), person, person.providerId == providerId_);
 }
 
 void ChatCubeWindow::Report(const std::string& provider, const std::string& conversationId,
@@ -5400,7 +5403,8 @@ void ChatCubeWindow::UpdateHeader() {
                            (c->isPublic ? " \xC2\xB7 " + Tr("public group") : std::string()) +
                            (c->isEncrypted ? " \xC2\xB7 " + Tr("end-to-end encrypted") : std::string()));
     } else if (c->providerId == providerId_) {
-        subtitle_->SetText(PresenceText(c->presence));
+        subtitle_->SetText(PresenceText(c->presence) +
+                           (c->isVerified ? " \xC2\xB7 " + TrC("person", "verified") : std::string()));
     } else {
         // Not ChatCube Direct: no relay to wait on.
         // A network with no presence (Signal) leaves only the encryption: no dot before it.

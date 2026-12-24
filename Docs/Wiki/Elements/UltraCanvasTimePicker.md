@@ -70,7 +70,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetMinuteStep` | `void SetMinuteStep(int step)` |  |
 | `SetSecondStep` | `void SetSecondStep(int step)` |  |
 | `SetTimeFormat` | `void SetTimeFormat(const std::string& fmt)` | Explicit format string overrides the derived one (see UCTime::Format). |
-| `SetPlaceholder` | `void SetPlaceholder(const std::string& text)` |  |
+| `SetPlaceholder` | `void SetPlaceholder(const std::string& text)` | The hint shown while no time is in, set at any time. Until one is set it is "Select time" in the current language, again when that changes. |
 | `SetAllowTextInput` | `void SetAllowTextInput(bool allow)` |  |
 | `SetMinTime` | `void SetMinTime(const UCTime& t)` | Optional constraints; an empty UCTime means unbounded on that side. |
 | `SetMaxTime` | `void SetMaxTime(const UCTime& t)` |  |

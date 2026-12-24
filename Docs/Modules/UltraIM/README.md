@@ -113,6 +113,22 @@ Deleting a request is `UltraIM_LeaveConversation`; adding the person by
 their id (`UltraIM_AddContact`) accepts it. `ConversationUpdate` follows an
 acceptance, `ConversationRemove` a block.
 
+The security code: what the user and one person compare, face to face or in a
+video call, to know that they have each other's key and nobody is in between.
+Both see the same digits (`UltraIMSecurityCode::groups`). Show it beside who
+the person is, never as something to send in the same chat - somebody in
+between would change it. Once the user says that it matched, the provider
+keeps that on this device: `UltraIMConversation::isVerified` is set and a
+`ConversationUpdate` follows. ChatCube Direct answers it; a network without one
+says `CapabilityMissing`.
+
+```cpp
+UltraIM_FetchSecurityCode("direct", contactId, [](const UltraIMResult& r, const UltraIMSecurityCode& code) {
+    if (r) { /* code.groups: "48780", "28718", ...; code.isVerified, code.hasForwardSecrecy */ }
+});
+UltraIM_SetContactVerified("direct", contactId, true, onResult);    // false takes it back
+```
+
 Lines about a group's members arrive as `SystemEvent` messages. Their `text`
 is English; `notice` and `noticeNames` say the same thing for an application
 that shows it in the reader's language (`UltraIMNotice`: added, joined, left,

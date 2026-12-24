@@ -10,6 +10,7 @@
 //   chatcube-peer --data /tmp/bob --call <ChatCube ID> --video --echo 60 --devices
 //   chatcube-peer --data /tmp/ben --name Ben --create --echo 600     (no relay: the local network)
 //
+// Version: 0.1.6 - --code: the security code with somebody
 // Version: 0.1.5 - --call-back: calls whoever writes first (calls in the other direction, from a script);
 //                  --decline-calls
 // Version: 0.1.4 - --share: a test screen shared once a call is active; the pictures received and
@@ -65,6 +66,7 @@ void Usage() {
                 "  --send <id> <text>   send a message to a contact (may repeat)\n"
                 "  --send-file <id> <path>  send a file (a video as a video, a picture as a\n"
                 "                       photo, anything else as a file; may repeat)\n"
+                "  --code <id>          print the security code to compare with a contact\n"
                 "  --echo <seconds>     stay online and answer every message for that long\n"
                 "  --no-accept          leave whoever asks to chat unanswered (default: accepted)\n"
                 "  --answer-calls       answer incoming voice calls\n"
@@ -95,6 +97,7 @@ int main(int argc, char** argv) {
     bool setPicture = false;
     std::string pictureFile;
     std::vector<std::string> adds;
+    std::vector<std::string> codes;
     std::vector<std::pair<std::string, std::string>> sends;
     std::vector<std::pair<std::string, std::string>> fileSends;
     bool answerCalls = false;
@@ -122,6 +125,7 @@ int main(int argc, char** argv) {
         else if (arg == "--create") credentials.createAccount = true;
         else if (arg == "--print-id") printId = true;
         else if (arg == "--add") adds.push_back(next());
+        else if (arg == "--code") codes.push_back(next());
         else if (arg == "--picture") {
             setPicture = true;
             pictureFile = next();
@@ -230,6 +234,17 @@ int main(int argc, char** argv) {
                 changed.picturePath = pictureFile;
                 provider.UpdateAccountProfile(changed, [done](const UltraIMResult& u) { done(u.success, u.message); });
             });
+        });
+    }
+    for (const auto& id : codes) {
+        provider.FetchSecurityCode(id, [&](const UltraIMResult& r, const UltraIMSecurityCode& code) {
+            if (!r) {
+                std::fprintf(stderr, "chatcube-peer: no security code with %s: %s\n", id.c_str(), r.message.c_str());
+                return;
+            }
+            std::printf("security code with %s:", id.c_str());
+            for (const std::string& group : code.groups) std::printf(" %s", group.c_str());
+            std::printf("\n");
         });
     }
     for (const auto& [to, text] : sends) {

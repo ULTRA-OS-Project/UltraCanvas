@@ -571,6 +571,16 @@ instead.
    since the relay was updated, or whose network does not say. It follows
    them while it is open.
 
+   For a ChatCube contact the window also has a **security code**: 60 digits
+   made of both people's keys. Read it to each other, face to face or in a
+   video call; when both of you see the same one, what you write reaches this
+   person and nobody in between. *We both see this code* keeps that on this
+   computer with the day, and the chat says *verified* beside online or
+   offline; *Undo* takes it back. Do not send the code in the chat it is
+   about. The window also says when every message between you has a key of its
+   own, so that a key stolen later does not open old messages (*Building and
+   running*).
+
 9. **Settings** - the gear beside the copy button at the top of the sidebar
    - opens a window laid out as UltraFiler's: the sections on the left, the
    chosen page on the right, *Restore defaults* and *Close* at the foot.
@@ -753,7 +763,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `main.cpp` | start-up: UltraNet, UltraRTC, UltraIM with the UI-thread dispatcher, provider modules |
 | `ui/ChatCubeWindow.*` | the window: sign-in page (a new ID, or the password and code a protected one asks for), sidebar, conversation pane, UltraIM events |
 | `ui/ChatCubeGroupWindow.*` | Group settings: the name and description, public or private, the members and those blocked |
-| `ui/ChatCubeUserWindow.*` | who a chat is with: the picture, name, ID, online or not, last online |
+| `ui/ChatCubeUserWindow.*` | who a chat is with: the picture, name, ID, online or not, last online, the security code to compare |
 | `ui/ChatCubeMessageWindow.*` | a message whole, in a window of its own: formatted when it is Markdown, Copy, Save as Markdown |
 | `ui/ChatCubeScreenShare.*` | the screen shared in a call: an area captured about ten times a second on its own thread and sent |
 | `ui/ChatCubeMarkdown.*` | a message written in Markdown read into its words and their styles (the bubbles draw them) |

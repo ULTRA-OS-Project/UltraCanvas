@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.4.0 - schema 8: contacts.verified_ms; a conversation says whether its person was verified
 // Version: 0.3.0 - schema 7: prekeys, sessions, message keys, sent copies; PRAGMA secure_delete
 // Version: 0.2.0 - the file encrypted; StartFile; schema 6: contacts' states, requests, the parts by sender,
 //                  when a message was edited, a file's hash, the groups' verified member lists
@@ -121,6 +122,9 @@ const std::vector<UltraDbMigration>& Migrations() {
          "  PRIMARY KEY(peer, session, chain, number));"
          "CREATE INDEX message_keys_by_time ON message_keys(ts);"
          "ALTER TABLE outbox ADD COLUMN sent_ms INTEGER NOT NULL DEFAULT 0;"},
+        // Whose security code the owner compared, and when.
+        {8, "security codes compared",
+         "ALTER TABLE contacts ADD COLUMN verified_ms INTEGER NOT NULL DEFAULT 0;"},
     };
     return steps;
 }
@@ -211,8 +215,14 @@ UltraIMConversation ConversationFromRow(const UltraDbRow& r, const std::string& 
     c.lastMessageSnippet = r["snippet"].AsString();
     c.unreadCount = r["unread"].AsInt();
     c.isRequest = r["request"].AsInt() != 0;
+    c.isVerified = r["verified"].AsInt() != 0;
     return c;
 }
+
+// A conversation's row, and whether the code was compared with its person.
+const std::string kSelectConversations =
+    "SELECT *, (is_group=0 AND EXISTS(SELECT 1 FROM contacts WHERE contacts.user_id=conversations.direct_contact "
+    "AND contacts.verified_ms>0)) AS verified FROM conversations ";
 
 StoredContact ContactFromRow(const UltraDbRow& r) {
     StoredContact c;
@@ -487,6 +497,7 @@ void Store::UpsertContact(const StoredContact& c) {
     UltraDb_Exec(connection_,
                  "INSERT INTO contacts(user_id, display_name, public_key, presence) VALUES(?,?,?,?) "
                  "ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name, "
+                 "verified_ms=CASE WHEN public_key=excluded.public_key THEN verified_ms ELSE 0 END, "
                  "public_key=excluded.public_key, presence=excluded.presence",
                  {c.userId, c.displayName, c.publicKey, static_cast<int>(c.presence)});
 }
@@ -526,6 +537,19 @@ ContactState Store::GetContactState(const std::string& userId) {
     if (!UltraDb_Query(connection_, "SELECT state FROM contacts WHERE user_id=?", {userId}, rows) || rows.Empty())
         return ContactState::Known;
     return static_cast<ContactState>(rows.Row(0)["state"].AsInt());
+}
+
+void Store::SetVerified(const std::string& userId, int64_t ms) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "UPDATE contacts SET verified_ms=? WHERE user_id=?", {ms, userId});
+}
+
+int64_t Store::VerifiedMs(const std::string& userId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT verified_ms FROM contacts WHERE user_id=?", {userId}, rows) || rows.Empty())
+        return 0;
+    return rows.Row(0)["verified_ms"].AsInt64();
 }
 
 void Store::SetContactState(const std::string& userId, ContactState state) {
@@ -580,7 +604,7 @@ void Store::UpsertConversation(const UltraIMConversation& c) {
 bool Store::GetConversation(const std::string& id, UltraIMConversation& out) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
-    if (!UltraDb_Query(connection_, "SELECT * FROM conversations WHERE id=?", {id}, rows) || rows.Empty())
+    if (!UltraDb_Query(connection_, kSelectConversations + "WHERE id=?", {id}, rows) || rows.Empty())
         return false;
     out = ConversationFromRow(rows.Row(0), providerId_);
     return true;
@@ -590,7 +614,7 @@ std::vector<UltraIMConversation> Store::ListConversations() {
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<UltraIMConversation> out;
     UltraDbResultSet rows;
-    if (!UltraDb_Query(connection_, "SELECT * FROM conversations ORDER BY last_ts DESC", rows)) return out;
+    if (!UltraDb_Query(connection_, kSelectConversations + "ORDER BY last_ts DESC", rows)) return out;
     for (const auto& r : rows) out.push_back(ConversationFromRow(r, providerId_));
     return out;
 }

@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.21 - UltraIM_FetchSecurityCode, UltraIM_SetContactVerified
 // Version: 0.1.20 - UltraIM_CanShareScreen, _SetCallScreenShare, _SendCallScreenFrame: the screen in a call
 // Version: 0.1.19 - UltraIM_Report: a chat or its messages reported to the network's moderators, in steps
 // Version: 0.1.18 - UltraIM_AcceptRequest, _BlockContact, _UnblockContact, _FetchBlockedContacts
@@ -206,6 +207,14 @@ void UltraIM_BlockContact(const std::string& providerId, const std::string& cont
 void UltraIM_UnblockContact(const std::string& providerId, const std::string& contactId,
                             UltraIMResultCallback onResult);
 void UltraIM_FetchBlockedContacts(const std::string& providerId, UltraIMContactsCallback onResult);
+// The security code of the owner and one person: the same digits on both
+// screens when nobody is in between (UltraIMSecurityCode). Compared, that is
+// kept on this device with SetContactVerified - and the conversation says so
+// (UltraIMConversation::isVerified) - or taken back.
+void UltraIM_FetchSecurityCode(const std::string& providerId, const std::string& contactId,
+                               UltraIMSecurityCodeCallback onResult);
+void UltraIM_SetContactVerified(const std::string& providerId, const std::string& contactId, bool verified,
+                                UltraIMResultCallback onResult);
 
 // ---- Sending -----------------------------------------------------------------
 // Return at once; the outcome arrives as a MessageDelivered event carrying

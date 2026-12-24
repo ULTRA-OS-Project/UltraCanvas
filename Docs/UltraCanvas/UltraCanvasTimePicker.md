@@ -25,6 +25,7 @@ fields are built from `UltraCanvasSpinner`, so hour/minute selection reuses the
 same arrow-driven control.
 
 **File Location**: `include/UltraCanvasTimePicker.h`
+**Version**: 1.3.0 - the field's own hint is translated and follows the language; `SetPlaceholder` reaches the field
 **Version**: 1.2.0 - `TimePickerStyle::FromTheme`, `ApplyTheme`: the picker and the clock view follow the theme
 **Author**: UltraCanvas Framework
 
@@ -135,7 +136,8 @@ void SetShowSeconds(bool);
 void SetMinuteStep(int);
 void SetSecondStep(int);
 void SetTimeFormat(const std::string& fmt);   // overrides the derived format
-void SetPlaceholder(const std::string&);
+void SetPlaceholder(const std::string&);      // any time; until then "Select time", translated,
+                                              // following a language switch
 void SetAllowTextInput(bool);
 void SetMinTime(const UCTime&);
 void SetMaxTime(const UCTime&);

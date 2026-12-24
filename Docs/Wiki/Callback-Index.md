@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 897 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 899 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -66,6 +66,7 @@ Every callback of every element - 897 in all - A-Z by name. A callback is a publ
 | `onActivityDoubleClick` | [`UltraCanvasPertChart`](Elements/UltraCanvasPertChart.md) | `std::function<void(const std::string&)> onActivityDoubleClick` |
 | `onActivityDragged` | [`UltraCanvasPertChart`](Elements/UltraCanvasPertChart.md) | `std::function<void(const std::string&, double, double)> onActivityDragged` |
 | `onActivitySelected` | [`UltraCanvasPertChart`](Elements/UltraCanvasPertChart.md) | `std::function<void(const std::string&)> onActivitySelected` |
+| `onAddCard` | [`UltraCanvasKanbanBoardElement`](Elements/UltraCanvasKanbanBoardElement.md) | `std::function<bool(int columnId)> onAddCard` |
 | `onAllRulesMet` | [`UltraCanvasPasswordRuleLegend`](Elements/UltraCanvasPasswordRuleLegend.md) | `std::function<void(bool)> onAllRulesMet` |
 | `onApplicationExit` | [`UltraCanvasApplicationBase`](Elements/UltraCanvasApplicationBase.md) | `std::function<void()> onApplicationExit` |
 | `onApplicationExitRequest` | [`UltraCanvasApplicationBase`](Elements/UltraCanvasApplicationBase.md) | `std::function<bool()> onApplicationExitRequest` |
@@ -234,6 +235,7 @@ Every callback of every element - 897 in all - A-Z by name. A callback is a publ
 | `onDroppedOnFolder` | [`UltraCanvasFileDragIcon`](Elements/UltraCanvasFileDragIcon.md) | `std::function<void(const std::string& folder)> onDroppedOnFolder` |
 | `onEdgeClick` | [`UltraCanvasArcDiagram`](Elements/UltraCanvasArcDiagram.md) | `std::function<void(int, const ArcEdge&)> onEdgeClick` |
 | `onEdgeHover` | [`UltraCanvasArcDiagram`](Elements/UltraCanvasArcDiagram.md) | `std::function<void(int, const ArcEdge&)> onEdgeHover` |
+| `onEditCard` | [`UltraCanvasKanbanBoardElement`](Elements/UltraCanvasKanbanBoardElement.md) | `std::function<bool(int cardId)> onEditCard` |
 | `onEditChart` | [`UltraCanvasSlideEdit`](Elements/UltraCanvasSlideEdit.md) | `std::function<void(int shape)> onEditChart` |
 | `onEditFinished` | [`UltraCanvasCurveEditor`](Elements/UltraCanvasCurveEditor.md) | `std::function<void(const ToneCurveSet&)> onEditFinished` |
 | `onEditingFinished` | [`UltraCanvasSpinner`](Elements/UltraCanvasSpinner.md) | `std::function<void()> onEditingFinished` |
