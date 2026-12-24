@@ -3350,19 +3350,18 @@ UltraScript elements must comply with the following rules:
 - Cross-application recording via `app.command.echo`
 - `on message <topic>` handlers and scheduled scripts
 
-**Implementation status:** scripting inside one application, without the
-recorder. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
+**Implementation status:** scripting inside one application. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
 `UltraScriptValue`, `UltraScriptParser` (the Modern syntax; Natural and
 Classic are refused with a message), `UltraScriptClassOf<T>` /
 `UltraScriptEnvironment` (the objects and names an application offers, their
 reference and dictionary XML), `UltraScriptExecutor` with limits on time,
-depth, text and output, and the standard library. **ArtCreator** is the first
+depth, text and output, the standard library, and `UltraScriptRecorder` (what
+a person does as a script: the application says what each action came to, not
+the event dispatcher). **ArtCreator** is the first
 application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
 class and method names differ from the proposed surface above where
-`Docs/Modules/UltraScript/README.md` says so. Not yet: the recorder - the
-specification names event-dispatch hooks that do not exist under those names
-in the codebase (its §17.8 lists the corrections) -, the other two syntaxes,
-the shared Script Editor application, and all of Phase 3. Tests:
+`Docs/Modules/UltraScript/README.md` says so. Not yet: the other two
+syntaxes, the shared Script Editor application, and all of Phase 3. Tests:
 `Tests/UltraScriptTest.cpp`, `Tests/ArtCreatorScriptTest.cpp`.
 
 ### **15. NetworkMonitor**
@@ -99344,6 +99343,10 @@ history.onChanged = [&] {
 };
 ```
 
+`BeforeLastStep()` and `AfterLastStep()` are the document before and after
+the step Undo would take back - the history's own snapshots, to read only,
+null when there is none. Compared, they say what was done.
+
 An edit made with `coalesce` (the same label as the step before) grows that
 step instead of adding one; `LastEditJoined()` says so for the `Edit` just
 reported. A host that keeps its own list of the steps - a drawing of several
@@ -120912,9 +120915,10 @@ FILE: Docs/Modules/UltraScript/README.md
 the Modern syntax, its executor, the standard library, the objects an
 application shows a script and the dictionary of them. ArtCreator is the
 first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
-Not yet: the recorder, the Natural and Classic syntax, scripts that reach
-another application, and a script editor all applications share.
-**Version:** 1.0.0
+A recorder writes scripts of what a person does. Not yet: the Natural and
+Classic syntax, scripts that reach another application, and a script editor
+all applications share.
+**Version:** 1.1.0
 **Last Modified:** 2026-12-23
 
 An application describes its objects - their properties and commands, typed -
@@ -120932,6 +120936,7 @@ programs or native code.
 | `UltraScriptParser.h` | text to `UltraScriptProgram` |
 | `UltraScriptObject.h` | `IUltraScriptable`, `UltraScriptClassOf<T>`, `UltraScriptEnvironment`, the dictionary |
 | `UltraScriptExecutor.h` | `UltraScriptExecutor`, `UltraScriptLimits` |
+| `UltraScriptRecorder.h` | `UltraScriptRecorder`: what a person does, as a script |
 
 ## Giving an application scripts
 
@@ -120986,6 +120991,52 @@ if (!result.success) ShowLine(result.ErrorText());      // "Line 1: ..."
   `VectorHistory::BeginGroup` / `EndGroup` / `CancelGroup` do that for a
   drawing.
 
+## Recording what a person does
+
+`UltraScriptRecorder` makes a script of steps. The application says what each
+action came to, in statements about its objects; the recorder names them,
+says one thing for several objects in a loop, sets a page or a selection only
+when it is another one, and takes steps out and back in with Undo and Redo.
+
+```cpp
+#include "UltraScript/UltraScriptRecorder.h"
+
+using namespace UltraCanvas;
+
+std::string RecordedExample() {
+    UltraScriptRecorder recorder;
+    // How a script finds an object it did not make.
+    recorder.onReach = [](const std::string& key) {
+        return UltraScriptRecorder::Reach{ "document.shape(" + UltraScriptRecorder::Text(key) + ")", "shape" };
+    };
+
+    UltraScriptRecorder::Step draw("Rectangle");                // the label Undo shows
+    draw.Make("el_7", "rectangle", "document.rectangle(10, 10, 50, 30)");
+    recorder.Add(draw);
+
+    UltraScriptRecorder::Step paint("Fill Colour");
+    paint.Edit({ "el_7", "el_2" }, { ".fill = " + UltraScriptRecorder::Colour(Color(255, 0, 0)) });
+    recorder.Add(paint);
+
+    recorder.TakeBack();        // Undo
+    recorder.BringBack();       // Redo
+    return recorder.Script();
+    // const rectangle1 = document.rectangle(10, 10, 50, 30);
+    // for (shape in [rectangle1, document.shape("el_2")]) shape.fill = "#FF0000";
+}
+```
+
+- An object goes by a key of the application's; inside a statement write
+  `Object(key)` or `Objects(keys)`, never a name.
+- `Step::Need` says what must be set for the statements after it - the page,
+  the selection -, `Step::Leave` what the ones before left it at.
+- What cannot be said: `Step::Note` for a comment, or an `onReach` that
+  returns nothing. The person sees it in the script instead of missing it.
+- For a drawing, `VectorHistory::BeforeLastStep` and `AfterLastStep` are what
+  to compare; ArtCreator does (`Apps/ArtCreator/ArtCreatorScriptRecorder.cpp`).
+- Tell the person that they are being recorded for as long as they are, and
+  show them the script before it is used.
+
 ## Limits
 
 `UltraScriptExecutor::limits`: 30 seconds, 200 functions deep, 8 MB for one
@@ -121030,6 +121081,9 @@ log("sum " + total + ", sorted " + list.sort());
   thread.
 - The dictionary's XML has no `code` attributes (Apple's four-letter codes)
   and lists the names a script starts out with as `<global>`.
+- The recorder writes what an action came to, told by the application after
+  it, instead of events caught on their way to the elements: a script of
+  clicks would only fit the window it was recorded in.
 - Colours are written `#RRGGBB`, or `#RRGGBBAA` when they are not solid.
 
 ==============================================================================
@@ -127529,13 +127583,13 @@ which reads like JavaScript.
   can use. What is in the editor is kept between starts; *Save* writes it to
   a file (`.ultrascript`).
 - **Script > Run Script...** runs a script from a file without the editor.
+- **Script > Record Script** writes one for you: see
+  [Recording a script](#recording-a-script).
 
 ## What a script does to the drawing
 
-- **It is one undo step.** *Edit > Undo Run Script* takes all of it back. A
-  script that changes several pages is one step on each of them, as every
-  page has its own undo history. A page it adds or moves stays, as when the
-  Page menu does it.
+- **It is one undo step.** *Edit > Undo Run Script* takes all of it back, on
+  every page it changed, and the pages it added or moved with it.
 - **One that fails leaves nothing behind.** The drawing, its pages, the
   selection and the unsaved-changes mark are as they were before it.
 - **It ends.** A script is stopped after 30 seconds, and after 200,000 new
@@ -127543,6 +127597,35 @@ which reads like JavaScript.
 - **It reaches the drawing and nothing else**: no files, no other programs,
   no network. A script from a stranger can spoil the drawing shown, which
   Undo repairs.
+
+## Recording a script
+
+*Script > Record Script*, do something to the drawing with the mouse, the
+panels and the menus, then *Script > Stop Recording* - or the button at the
+left of the status bar, where the steps are counted while you record. The
+script opens in the Script Editor, to be looked at, changed, saved and run.
+
+- **What changed is recorded, not the mouse.** A rectangle drawn, moved and
+  filled is a rectangle made, a `move` and a colour. Moved twice, it says one
+  move; undone, it says nothing. That goes for pages as well: a new page
+  undone is not in the script.
+- **What was selected when you started is `selected`.** Select three shapes,
+  record how you align and colour them, and the script does the same to
+  whatever is selected when you run it. A shape you click on later is spoken
+  of by its name, `document.shape("el_4")`; give it a better one with
+  `shape.name = "sign"` first.
+- **It draws the same whatever the panels show**: it begins with
+  `document.plainStyle = true` and says each colour and line itself. Take
+  that line and the colours out, and it draws with the panels' settings.
+- **What scripts have no word for is noted**: `// Not recorded: Contour`.
+  These are contours and bevels, blends and moulds drawn by hand, pictures
+  put on the page, fills with a pattern or a picture, transparency that runs
+  across a shape, words in a style of their own, the page's size, a page
+  deleted or renamed, and what was done before the recording and undone while
+  it ran.
+- It records the drawing shown when you started, on all its pages. Another
+  tab is left out; closing the drawing ends the recording, closing the window
+  drops it. No script runs while one is recorded.
 
 ## Examples
 
@@ -127581,6 +127664,18 @@ for (shape in document.selection) {
 }
 ```
 
+```js
+// A sunset: a gradient behind a circle with a soft shadow.
+const sky = document.rectangle(0, 0, document.width, document.height);
+sky.line = null;
+sky.linearGradient(point(0, 0), point(0, document.height), ["#1B2A6B", [0.7, "#F08A4B"], [1, "#FFE3A1"]]);
+sky.toBack();
+const sun = document.circle(document.width / 2, document.height * 0.7, mm(25));
+sun.fill = "#FFD75E";
+sun.line = null;
+sun.shadow(0, 6, 12, 0.4);
+```
+
 ## The objects
 
 Lengths are in points, 72 to the inch; `mm(10)`, `cm(1)`, `inch(1)` and
@@ -127597,6 +127692,7 @@ of the page, `y` down from its top. A property marked *r* can only be read.
 | `layers` *r*, `activeLayer` | the layer at the back first; new shapes go on the active one |
 | `shapes` *r* | the shapes of the page on all its layers, the one at the back first; a group is one shape |
 | `selection` | a list of shapes |
+| `plainStyle` | `true`: what the script draws from there on has a black line 1 point wide, no fill and black upright letters, whatever the panels show |
 
 | Command | |
 |---|---|
@@ -127610,7 +127706,7 @@ of the page, `y` down from its top. A property marked *r* can only be read.
 | `group(shapes)`, `selectAll()`, `clearSelection()` | |
 
 A new shape goes on the active layer, in the colours and with the line the
-panels show, and is what the command returns:
+panels show (or plain, with `plainStyle`), and is what the command returns:
 `document.circle(50, 50, 20).fill = "red"`.
 
 **A shape**
@@ -127623,14 +127719,22 @@ panels show, and is what the command returns:
 | `rotation` | in degrees, anticlockwise |
 | `fill`, `line` | a colour, or `null` for none; `fillKind` *r* tells a gradient or a pattern |
 | `lineWidth`, `opacity`, `visible`, `selected` | the opacity goes from 0 to 1 |
+| `dash` | `"solid"`, `"dotted"`, `"dashed"`, `"dash-dot"`, `"long-dashes"` |
+| `startArrow`, `endArrow`, `arrowSize` | `"none"`, `"triangle"`, `"open"`, `"circle"`, `"square"`, `"diamond"`, `"bar"` ... as in the option bar; the size is 1 as a rule |
+| `lineProfile`, `brush` | `"even"`, `"taper-to-end"`, `"taper-from-start"`, `"taper-both"`, `"bulge"`; `"none"`, `"dots"`, `"dashes"`, `"hearts"` |
+| `feather` | how far its edges fade out, in points; 0 for sharp ones |
 | `cornerRadius` | of a rectangle |
-| `text`, `fontFamily`, `fontSize`, `bold`, `italic` | of a text |
+| `data` | of a path: its SVG path data, as before it was moved, turned or scaled |
+| `text`, `fontFamily`, `fontSize`, `bold`, `italic`, `underline` | of a text; `"\n"` in it begins a new line |
+| `align`, `letterSpacing`, `lineSpacing` | of a text: `"left"`, `"center"`, `"right"`; points between letters; heights of a letter from line to line |
 | `shapes` *r* | of a group |
 
 | Command | |
 |---|---|
 | `move(dx, dy)`, `moveTo(x, y)`, `resize(width, height)` | |
-| `scale(factor, factorY)`, `rotate(degrees, about)`, `skew(degrees)` | about its middle; `rotate` takes another point |
+| `scale(factor, factorY, about)`, `rotate(degrees, about)`, `skew(degrees)` | about its middle; `scale` and `rotate` take another point |
+| `linearGradient(from, to, colors)`, `radialGradient(center, edge, colors)` | a fill of two or more colours between two points of the page; `colors` is a list of colours, or of `[position, color]` with the position from 0 to 1 |
+| `shadow(dx, dy, blur, darkness, color, kind)`, `removeShadow()` | all but the first two may be left out; the kind is `"wall"`, `"floor"` or `"glow"` |
 | `duplicate(dx, dy)`, `delete()` | |
 | `toFront()`, `toBack()`, `forward()`, `backward()`, `moveToLayer(layer)` | |
 | `ungroup()`, `convertToPath()` | |
@@ -127650,8 +127754,8 @@ app.run("combine.add");
 ```
 
 `app.commands()` lists the ids, `app.isEnabled(id)` and `app.isChecked(id)`
-ask about one. The commands that open a window, reach a file or undo are
-refused, with the reason.
+ask about one. The commands that open a window, reach a file, delete a page
+or undo are refused, with the reason.
 
 ## Colours
 
@@ -127659,21 +127763,32 @@ refused, with the reason.
 alpha of 0 to 255, `hsl(32, 100, 50)`.
 
 ==============================================================================
-FILE: Docs/ArtCreator/changelog.d/page-undo-drag.md
+FILE: Docs/ArtCreator/changelog.d/script-recorder.md
 ==============================================================================
 
-- **Page changes are undone with the edits.** A drawing keeps one undo list
-  for all its pages, in the order things were done: adding, duplicating,
-  deleting, moving and renaming a page are steps on it beside the edits on
-  each page, and Undo / Redo walk it, showing the page a step is about
-  (*Undo Delete Page* brings the page back with its content and its own
-  undo history). Delete no longer asks first.
-- **Pages are dragged to their place in the Pages card.** A blue bar marks
-  where the page would go; the panel scrolls on near its edges; the move is
-  an undo step.
-- **A PDF's text opens as lines to edit as sentences.** Its words, which
-  many PDFs set one by one, are joined into one text per line (see the
-  framework's entry).
+- **Script > Record Script writes a script of what you do**
+  (`Docs/ArtCreator/Scripting.md`, *Recording a script*). Draw, move, colour,
+  align, group, add layers and pages; *Stop Recording* opens the script in the
+  Script Editor. What was selected at the start is `selected` in it, so it
+  works on other shapes too; an undone step is not in it; what scripts have no
+  word for is noted in a comment. A red *Recording* and a *Stop Recording*
+  button stand in the status bar meanwhile.
+- **Scripts can say more**: gradients (`linearGradient`, `radialGradient`),
+  `shadow`, `feather`, `dash`, arrowheads, line profiles and brushes, a path's
+  `data`, a text's `underline`, `align`, `letterSpacing` and `lineSpacing`,
+  `scale` about a point, and `document.plainStyle` to draw the same whatever
+  the panels show. A line break in a text begins a new line of it.
+- **Fixed: Undo after dragging in the colour picker or on the gradient ramp**
+  went back to a colour passed on the way, not to the one before.
+- *Align > Centre on Page* is one undo step instead of two.
+- **A script is one undo step whatever it did**: the shapes on every page and
+  the pages it added or moved go together, and a script that fails leaves
+  nothing in the undo list and what could be redone before it still can.
+- **Fixed: what was done on a page could be lost to Undo and Redo.** A new
+  page undone and redone came back without what had been drawn on it, and
+  after bringing back a deleted page the steps made on it could no longer be
+  undone.
+- The Script Editor's text and output go from edge to edge of its window.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
