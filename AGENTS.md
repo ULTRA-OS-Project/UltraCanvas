@@ -1310,13 +1310,22 @@ now" must find it without reading the report.
    finished and nothing follows, write `None — <what was delivered> is
    complete.` Never leave the block out because the answer is "nothing": an
    explicit "none" is the difference between finished and forgotten.
-2. **`## Other recommendations`** — defects and smells found *outside* the
+3. **`## Other recommendations`** — defects and smells found *outside* the
    change you were asked to make: a bug in another module, a stale document, a
    test asserting something untrue, a dependency that no longer resolves.
    One bullet each, naming the file or module, what is wrong, and why it was
    not fixed here. Write `None.` when a session turned up nothing.
 
-Two rules about the second block, because it is the one that goes wrong:
+**A question or an offer to the user lives inside these blocks, never in a
+paragraph of its own after them.** The user reads the blocks as the list of
+what is open; a suggestion repeated as a loose sentence under them reads as a
+second, separate list. An offer to do something outside the task ("Should I
+fix the Profile window's placement too?") is the bullet in `## Other
+recommendations` that names that defect, ending in the question; a decision
+the next step waits on is the `## Next Task` line. Nothing stands between the
+last block and the closing line.
+
+Two rules about the third block, because it is the one that goes wrong:
 
 - **Finding something is not permission to fix it.** Out-of-scope repairs
   belong in this block, not in the diff — unless the user asks for them, or
