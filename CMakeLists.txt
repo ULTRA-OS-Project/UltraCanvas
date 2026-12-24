@@ -2344,6 +2344,15 @@ endif()
 #            OUTPUT_NAME "Texter"
 #            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/..
 #    )
+
+    # The desktop entry, with the binary its Exec= / TryExec= name.
+    if(UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+        install(TARGETS Texter RUNTIME DESTINATION bin)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/Apps/Texter/Texter.desktop
+                DESTINATION share/applications)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/Texter.png
+                DESTINATION share/icons/hicolor/256x256/apps)
+    endif()
 endif()
 
 # ===== ULTRAFILER APPLICATION =====

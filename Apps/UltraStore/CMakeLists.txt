@@ -76,6 +76,7 @@ add_library(UltraStoreCore STATIC
     core/Registry.cpp
     core/Downloader.cpp
     core/Installer.cpp
+    core/ApplicationMenu.cpp
     core/StoreEngine.cpp
     core/StoreQuery.cpp
     core/AssetCache.cpp

@@ -9,8 +9,10 @@
 // sizes fits best. This resolves that the way the icon-theme specification
 // says, with one directory listing per theme (cached) rather than a
 // recursive walk per icon.
+// Version: 1.1.0 - a value's own escapes (\s \n \t \r \\) are undone, so a program or a
+//                  folder with a $, a quote or a backslash in its name starts
 // Version: 1.0.0
-// Last Modified: 2026-09-05
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #include "UltraCanvasDesktopEntry.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
@@ -341,6 +343,24 @@ namespace UltraCanvas {
             return {};
         }
 
+        // A value as it is meant: \s, \n, \t, \r and \\ stand for a blank, a
+        // line break, a tab, a carriage return and a backslash. That comes
+        // before Exec's quoting, which is why a dollar in a quoted argument is
+        // written \\$ there. Anything else after a backslash stays as it is,
+        // the backslash too: entries written with one level only still read.
+        std::string UnescapeValue(const std::string& raw) {
+            if (raw.find('\\') == std::string::npos) return raw;
+            std::string value;
+            for (size_t i = 0; i < raw.size(); ++i) {
+                const char next = raw[i] == '\\' && i + 1 < raw.size() ? raw[i + 1] : 0;
+                const char meant = next == 's' ? ' ' : next == 'n' ? '\n' : next == 't' ? '\t'
+                                 : next == 'r' ? '\r' : next == '\\' ? '\\' : 0;
+                value += meant ? meant : raw[i];
+                if (meant) ++i;
+            }
+            return value;
+        }
+
         // ===== EXEC =====
         // Split an Exec line the way the specification does: double quotes
         // group, and inside them a backslash escapes.
@@ -425,7 +445,7 @@ namespace UltraCanvas {
             const size_t eq = s.find('=');
             if (eq == std::string::npos) continue;
             std::string key = Trim(s.substr(0, eq));
-            const std::string value = Trim(s.substr(eq + 1));
+            const std::string value = UnescapeValue(Trim(s.substr(eq + 1)));
             // "Name[de_DE]" -> key "Name", language "de_DE".
             std::string language;
             const size_t bracket = key.find('[');

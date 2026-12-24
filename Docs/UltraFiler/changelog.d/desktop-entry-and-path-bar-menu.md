@@ -7,5 +7,8 @@
   tab* and *Copy path*, for the folder under the pointer or, beside the
   segments, the one shown. The split view's two path bars and a remote drive's
   have it too.
+- **A file on the command line opens its folder with the file selected**
+  (`UltraFiler photo.jpg`), in the running UltraFiler too. *Open folder* in the
+  other UltraCanvas applications uses it to show the file you were viewing.
 - **Several folders on the command line open in a tab each**; only the last one
   was opened.

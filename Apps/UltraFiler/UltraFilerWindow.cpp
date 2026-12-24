@@ -65,6 +65,7 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.67.0 - a file handed over (command line, a later start) is selected in its folder
 // Version: 1.66.0 - right-click on a path bar (the window's, the split view's, a remote drive's):
 //                  Open folder, Open in new tab, Copy path (PathBarFolderMenu)
 // Version: 1.65.0 - History: a selected file (or folder) shows in the preview pane, as in the
@@ -2070,6 +2071,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         fs::path absolute = fs::absolute(UltraCanvas::PathFromUtf8(start), ec);
         if (!ec) start = PathToUtf8(absolute.lexically_normal());
     }
+    // A file: its folder.
+    if (!start.empty() && fs::is_regular_file(UltraCanvas::PathFromUtf8(start), ec))
+        start = PathToUtf8(UltraCanvas::PathFromUtf8(start).parent_path());
     if (start.empty() || !fs::is_directory(UltraCanvas::PathFromUtf8(start), ec)) start = UserHomeDir();
     if (start.empty()) start = PathToUtf8(fs::current_path(ec));
 
@@ -2205,7 +2209,11 @@ void UltraFilerWindow::OpenFolders(const std::vector<std::string>& paths) {
         std::error_code ec;
         fs::path folder = folderKey(UltraCanvas::PathFromUtf8(path));
         if (!fs::exists(folder, ec)) continue;          // gone, or a URL: nothing to show
-        if (!fs::is_directory(folder, ec)) folder = folder.parent_path();   // a file: its folder
+        std::string file;
+        if (!fs::is_directory(folder, ec)) {   // a file: its folder, with the file selected
+            file = PathToUtf8(folder);
+            folder = folder.parent_path();
+        }
         if (folder.empty() || !fs::is_directory(folder, ec)) continue;
         folder = folderKey(folder);
 
@@ -2227,6 +2235,7 @@ void UltraFilerWindow::OpenFolders(const std::vector<std::string>& paths) {
         } else {
             AddNewTab(PathToUtf8(folder), true);
         }
+        if (!file.empty()) ShowFileSelected(file);
     }
     if (!window) return;
     if (window->IsMinimized()) window->Restore();
@@ -8153,6 +8162,7 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
         UpdateStatusBar();
         // The listing a folder opened in the folder preview waited for.
         FinishPendingPreviewStep();
+        FinishPendingShownFile();
     };
     tab->filer->onFolderRefreshed = [this, tab]() {
         // The folder listing changed (a file operation, a drop, a rename):
@@ -8170,6 +8180,7 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
         // has only now listed (a drive) is selected here, which is what
         // brings the pane up on it.
         FinishPendingPreviewStep();
+        FinishPendingShownFile();
         UpdatePreviewPane();
     };
     tab->filer->onFileActivated = [this, tab](const FilerEntry& entry) {
@@ -11692,6 +11703,30 @@ void UltraFilerWindow::FinishPendingPreviewStep() {
     if (filer->GetListingPendingStatus().empty()) return;
     pendingPreviewStepParent = parent;
     pendingPreviewStepFolder = opened;
+}
+
+void UltraFilerWindow::ShowFileSelected(const std::string& file) {
+    pendingShownFile = file;
+    FinishPendingShownFile();
+}
+
+void UltraFilerWindow::FinishPendingShownFile() {
+    if (pendingShownFile.empty()) return;
+    // Taken off the books first: the selection reports itself, as in
+    // FinishPendingPreviewStep.
+    const std::string waited = std::move(pendingShownFile);
+    pendingShownFile.clear();
+    const fs::path file = PathFromUtf8(waited);
+    if (!filer || (PathFromUtf8(filer->GetPath()) / "").lexically_normal() !=
+                  (file.parent_path() / "").lexically_normal()) return;
+    const std::string name = PathToUtf8(file.filename());
+    for (const FilerEntry& entry : filer->GetEntries()) {
+        if (entry.name != name) continue;
+        const std::string path = entry.path;   // a copy: the selection may list the folder again
+        filer->SelectPath(path);
+        return;
+    }
+    if (!filer->GetListingPendingStatus().empty()) pendingShownFile = waited;
 }
 
 UltraCanvasSplitPane* UltraFilerWindow::PreviewHostSplit() const {

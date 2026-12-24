@@ -7,10 +7,13 @@
 // test's own registered for folders: the file manager, not the first program
 // that takes folders, also for a folder whose name ends in ".jpg", the
 // default the user set before any file manager, and UltraFiler where none is
-// registered.
+// registered. The file being viewed goes with it, to be selected: to
+// UltraFiler on its command line, to another file manager over D-Bus
+// (org.freedesktop.FileManager1, on a private bus of the test's own).
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.1.0 - the file being viewed, selected
 // Version: 1.0.0
 // Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
@@ -35,6 +38,13 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#if defined(__linux__)
+#    include <fcntl.h>
+#    include <signal.h>
+#    include <sys/wait.h>
+#    include <unistd.h>
+#endif
 
 using namespace UltraCanvas;
 namespace fs = std::filesystem;
@@ -115,6 +125,34 @@ void Register(const fs::path& data, const std::string& id, const std::string& ca
               "[Desktop Entry]\nType=Application\nName=" + id + "\nExec=" + PathToUtf8(script) + " %f\nCategories=" +
                       categories + "\nMimeType=inode/directory;image/jpeg;\n");
 }
+
+std::string ReadFile(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+
+// A program of the system's, its output to `output`; the end of the object
+// ends it.
+struct Child {
+    pid_t pid = -1;
+    Child(std::vector<std::string> argv, const fs::path& output) {
+        pid = fork();
+        if (pid != 0) return;
+        const int fd = open(output.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);   // path-string-ok: ASCII temp path
+        dup2(fd, 1);
+        dup2(fd, 2);
+        std::vector<char*> args;
+        for (std::string& a : argv) args.push_back(a.data());
+        args.push_back(nullptr);
+        execvp(args[0], args.data());
+        _exit(127);
+    }
+    ~Child() {
+        if (pid <= 0) return;
+        kill(pid, SIGTERM);
+        waitpid(pid, nullptr, 0);
+    }
+};
 #endif
 
 } // namespace
@@ -144,6 +182,16 @@ int main() {
     WriteFile(data / "mime" / "globs2", "50:image/jpeg:*.jpg\n");
     WriteFile(data / "applications" / "mimeinfo.cache",
               "[MIME Cache]\ninode/directory=a-viewer.desktop;b-files.desktop;\nimage/jpeg=a-viewer.desktop;\n");
+    // A session bus of this test's own - or an address with none behind it:
+    // the session's file manager is never asked.
+    const fs::path services = data / "dbus-1" / "services", busLog = root / "bus";
+    fs::create_directories(services);
+    setenv("DBUS_SESSION_BUS_ADDRESS", ("unix:path=" + PathToUtf8(root / "socket")).c_str(), 1);
+    Child bus({ "dbus-daemon", "--session", "--nofork", "--nopidfile", "--nosyslog",
+                "--address=unix:path=" + PathToUtf8(root / "socket") }, root / "daemon.log");
+    for (int i = 0; i < 200 && !fs::exists(root / "socket", ec); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    Child monitor({ "dbus-monitor", "--session", "interface='org.freedesktop.FileManager1'" }, busLog);
+    for (int i = 0; i < 200 && ReadFile(busLog).find("NameLost") == std::string::npos; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
 #endif
 
     TestApplication app;
@@ -244,9 +292,9 @@ int main() {
         const std::vector<MenuItemData> menu = crumb->GetItem(item)->contextMenuProvider();
         menu[0].onClick();
         for (int i = 0; i < 500 && !fs::exists(note, ec); ++i) b.Pump(10);
-        std::ifstream in(note);
-        return std::string(std::istreambuf_iterator<char>(in), {});
+        return ReadFile(note);
     };
+    const std::string viewed = PathToUtf8(shown / "a.txt");
     std::string got = opened(last);
     Check(got == "b-files " + PathToUtf8(shown),
           "the file manager, though a viewer registers for folders first and the name ends in .jpg (" + got + ")");
@@ -255,6 +303,32 @@ int main() {
     WriteFile(config / "mimeapps.list", "[Default Applications]\ninode/directory=a-viewer.desktop\n");
     got = opened(last);
     Check(got == "a-viewer " + PathToUtf8(shown), "the default the user set comes first (" + got + ")");
+    // The file selected, by a file manager on the bus: one the bus would have
+    // to start, as a desktop's is after signing in. Nothing here answers it.
+    WriteFile(services / "org.freedesktop.FileManager1.service",
+              "[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=/bin/sleep 30\n");
+    if (std::system("dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus "
+                    "org.freedesktop.DBus.ReloadConfig > /dev/null 2>&1") == 0) {
+        fs::remove(note, ec);
+        crumb->GetItem(last)->contextMenuProvider()[0].onClick();
+        std::string asked;
+        for (int i = 0; i < 300 && asked.find("Holiday.jpg/a.txt\"") == std::string::npos; ++i) {
+            b.Pump(10);
+            asked = ReadFile(busLog);
+        }
+        Check(asked.find("member=ShowItems") != std::string::npos &&
+              asked.find("Trip%201/Holiday.jpg/a.txt\"") != std::string::npos && !fs::exists(note, ec),
+              "a file manager on the bus is asked to show the file being viewed");
+        got = opened(last - 1);
+        Check(got == "a-viewer " + PathToUtf8(shown.parent_path()), "a parent has no file to show (" + got + ")");
+    } else {
+        std::cout << "  (no dbus-daemon and dbus-send here: a file manager on the bus not tried)\n";
+    }
+    // UltraFiler gets it on its command line.
+    Register(data, "UltraFiler", "System;FileTools;FileManager;", note);
+    WriteFile(config / "mimeapps.list", "[Default Applications]\ninode/directory=UltraFiler.desktop\n");
+    got = opened(last);
+    Check(got == "UltraFiler " + viewed, "UltraFiler is given the file being viewed (" + got + ")");
     // Nothing registered: UltraFiler, where it is installed - and for a file
     // with no xdg-open to ask either, a reason, not a silent click.
     fs::remove_all(data / "applications", ec);
@@ -268,7 +342,7 @@ int main() {
     if (UltraCanvasDesktopShell::FindProgram("UltraFiler") == PathToUtf8(data / "UltraFiler")) {
         setenv("PATH", (PathToUtf8(data) + ":" + path).c_str(), 1);   // the script needs mv
         got = opened(last);
-        Check(got == "b-files " + PathToUtf8(shown), "with no file manager registered, UltraFiler (" + got + ")");
+        Check(got == "b-files " + viewed, "with no file manager registered, UltraFiler (" + got + ")");
     } else {
         std::cout << "  (a real UltraFiler lies beside this test: not started)\n";
     }

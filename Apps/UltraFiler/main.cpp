@@ -4,6 +4,7 @@
 // + media preview (UltraCanvasMediaViewer) in a Windows Explorer style window.
 // One copy per user: a second start hands its folder to the running copy,
 // which opens it in a new tab, and quits (UltraCanvasSingleInstance.h).
+// Version: 0.18.0 - a file opens its folder with the file selected
 // Version: 0.17.0 - several folders on the command line open in a tab each (UltraFiler.desktop's %F)
 // Version: 0.16.0 - iOS: the body is ultracanvas_app_main, called by the framework's
 //                  main() once UIKit has launched (OS/iOS/UltraCanvasiOSMain.mm)
@@ -78,7 +79,7 @@ static void SignalHandler(int signal) {
 static void PrintUsage(const char* programName) {
     std::cout << "UltraFiler - File Manager powered by UltraCanvas Framework" << std::endl;
     std::cout << std::endl;
-    std::cout << "Usage: " << programName << " [options] [folder ...]" << std::endl;
+    std::cout << "Usage: " << programName << " [options] [folder or file ...]" << std::endl;
     std::cout << std::endl;
     std::cout << "Options:" << std::endl;
     std::cout << "  -h, --help        Show this help message" << std::endl;
@@ -89,6 +90,7 @@ static void PrintUsage(const char* programName) {
     std::cout << "  " << programName << "                  # Open the home folder" << std::endl;
     std::cout << "  " << programName << " /home/user/Docs  # Open a specific folder" << std::endl;
     std::cout << "  " << programName << " Docs Pictures    # Open each folder in a tab" << std::endl;
+    std::cout << "  " << programName << " Docs/Plan.pdf    # Open the file's folder, with the file selected" << std::endl;
     std::cout << std::endl;
     std::cout << "While UltraFiler is running, starting it again opens the folder in a new" << std::endl;
     std::cout << "tab of the running window." << std::endl;
@@ -208,8 +210,8 @@ int main(int argc, char* argv[]) {
             return EXIT_FAILURE;
         }
         mainWindow.Show();
-        if (foldersToOpen.size() > 1)
-            mainWindow.OpenFolders({foldersToOpen.begin() + 1, foldersToOpen.end()});
+        // The first one's tab is there already; a file is selected in it.
+        if (!foldersToOpen.empty()) mainWindow.OpenFolders(foldersToOpen);
         if (openRamDisc) mainWindow.OpenRamDisc();
 
         debugOutput << "=== UltraFiler Ready ===" << std::endl;

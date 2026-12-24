@@ -102,7 +102,10 @@ cmake --build build --target Texter
 ```
 
 `Apps/Texter/CMakeLists.txt` builds it standalone as well. Its version comes
-from the first line of the changelog.
+from the first line of the changelog. On Linux, `make install` also places
+`Texter.desktop` in `share/applications` and the icon in the `hicolor` theme:
+UltraTexter is in the application menu, and under *Open with* for the text
+types it names.
 
 ## Layout
 

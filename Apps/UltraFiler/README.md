@@ -834,7 +834,9 @@ On Linux, `make install` also places `UltraFiler.desktop` in
 UltraFiler in the application menu and registers it as a file manager
 (`Categories=...FileManager`, `MimeType=inode/directory`): a desktop without
 another one opens folders in it, and so does *Open folder* in the other
-UltraCanvas applications. Where another file manager is the default, it stays
+UltraCanvas applications, with the file you were viewing selected. The
+portable package registers it with `./add-to-menu.sh`. Where another file
+manager is the default, it stays
 so until you change it:
 
 ```bash

@@ -10,6 +10,7 @@
 // handlers Explorer's own "Open with" lists) and macOS (NSWorkspace /
 // Launch Services, macOS 12+). WebAssembly has no application registry and
 // reports no candidates.
+// Version: 1.6.0 - ShowInFileManager: a file's folder in the file manager, the file selected
 // Version: 1.5.0 - CanOpenFolders; OpenWithDefaultApplication opens a folder in the file manager
 // Version: 1.4.1 - RunsCodeWhenOpened is header-only (UltraCanvasRunsCodeWhenOpened.h)
 // Version: 1.4.0 - RunsCodeWhenOpened: files an attachment or a preview must not open
@@ -93,6 +94,16 @@ namespace UltraCanvas {
         // (OpenWithDefaultApplication): false in the browser, on Android and
         // on iOS, where an "Open folder" entry should not be offered.
         bool CanOpenFolders();
+
+        // Opens the folder `path` lies in, in the file manager, with `path`
+        // selected - what Explorer and Finder call showing a file. Windows
+        // and macOS ask theirs; on Linux UltraFiler does it where it is the
+        // file manager for folders, any other through the freedesktop
+        // interface (org.freedesktop.FileManager1), and one that does not
+        // offer it opens the folder alone. A path that is gone opens the
+        // folder it was in. False, with the reason, where the folder did not
+        // open; see CanOpenFolders for the platforms without a file manager.
+        bool ShowInFileManager(const std::string& path, std::string& outError);
 
         // Launch with one specific application from GetApplicationsForFiles().
         bool OpenWithApplication(const FileAssociationApp& app,

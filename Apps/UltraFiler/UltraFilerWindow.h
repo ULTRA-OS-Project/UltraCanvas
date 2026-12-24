@@ -81,6 +81,7 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.54.0 - ShowFileSelected: a file handed over is selected in its folder
 // Version: 1.53.0 - PathBarFolderMenu: the right-click menu of the path bars
 // Version: 1.52.0 - ReadHistory, ShowHistoryPage: the History view's lists are read behind the
 //                  window and shown from memory; PreviewSourceFiler, PreviewHostSplit: the
@@ -215,16 +216,16 @@ class UltraFilerWindow {
 public:
     ~UltraFilerWindow();
 
-    // Creates the window and the whole UI; shows `startFolder` (falls back to
-    // the user's home directory when empty or not a directory).
+    // Creates the window and the whole UI; shows `startFolder` (a file's own
+    // folder; falls back to the user's home directory when empty or not there).
     bool Initialize(const std::string& startFolder = "");
     void Show();
     // Folders a later start of UltraFiler handed over (absolute, UTF-8 -
     // UltraCanvasSingleInstance::ListenOpen): each opens in a tab of its own,
     // as the tab strip's "+" opens one, so the folders already open stay where
     // they are. A folder a tab shows already is switched to instead; a file
-    // opens its folder; what does not exist is skipped. The window comes
-    // forward either way.
+    // opens its folder and is selected in it; what does not exist is skipped.
+    // The window comes forward either way.
     void OpenFolders(const std::vector<std::string>& paths);
     // `UltraFiler --ram-disc` (UltraDesktop's RAM disc button), at start-up
     // or handed over by a later start: shows the first RAM disc mounted now
@@ -1389,6 +1390,12 @@ private:
     // go when the display has moved elsewhere or something was selected
     // meanwhile.
     void FinishPendingPreviewStep();
+    // Selects `file` in the active display, which shows its folder. A listing
+    // still on its way (a drive's) selects it when it is in: the file waits in
+    // pendingShownFile until FinishPendingShownFile, run as the active display
+    // has listed a folder. A display that has moved on lets it go.
+    void ShowFileSelected(const std::string& file);
+    void FinishPendingShownFile();
     // Mirrors the preview toggle into every tab's filer: while the preview is
     // on, deleting the previewed file hands the selection to the neighbouring
     // entry, so the pane shows that file instead of folding away.
@@ -1974,6 +1981,7 @@ private:
     // it is listed. Both empty when nothing is waited for.
     std::string pendingPreviewStepParent;
     std::string pendingPreviewStepFolder;
+    std::string pendingShownFile;   // ShowFileSelected's, until its folder is listed
     // The file the preview pane last opened in the media viewer, as it was
     // then (its size and modification time, UltraCanvasFileStamp.h), and
     // when; the timer applies a change the throttle or a playing video held

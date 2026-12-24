@@ -1,7 +1,8 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
-// Version: 1.44.0 - right-click on the path bar: Open folder (in the file manager), Copy path
+// Version: 1.44.0 - right-click on the path bar: Open folder (in the file manager, with the file
+//                   on show selected), Copy path
 // Version: 1.43.0 - Save as for every kind of file, as a similar type: documents, pages, text, decks,
 //                   sheets, e-books, 3D models and .ucd through FileLoader's ConvertFile; always on
 //                   the toolbar beside Print (greyed with nothing to save), in both menus, and Ctrl+S
@@ -4644,9 +4645,13 @@ void UltraCanvasMediaViewer::UpdateBreadcrumb() {
     // path separator never becomes a node of its own. Clicking a node (or an
     // entry of its sub-folder dropdown) browses that folder here.
     // A right-click offers Open folder (in the file manager) and Copy path.
+    // The file on show is selected in the folder it lies in.
     FolderBreadcrumbOptions options;
-    options.folderMenu = [strip = breadcrumb.get()](const std::string& folder) {
-        return FolderPathMenu(folder, strip);
+    options.folderMenu = [this](const std::string& folder) {
+        const std::string file = GetCurrentPath();
+        const bool here = !file.empty() && PathFromUtf8(file).parent_path().lexically_normal() ==
+                                           (PathFromUtf8(folder) / "").lexically_normal().parent_path();
+        return FolderPathMenu(folder, breadcrumb.get(), here ? file : std::string());
     };
     BuildFolderBreadcrumb(breadcrumb.get(), currentFolder,
                           [this](const std::string& folder) { OpenFolder(folder); }, options);

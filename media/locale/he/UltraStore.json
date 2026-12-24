@@ -290,6 +290,7 @@
     "many": "מתקין את היישום המלא למשך {n} ימים",
     "other": "מתקין את היישום המלא למשך {n} ימים"
   },
+  "It could not be added to the application menu: {0}": "לא ניתן היה להוסיף את היישום לתפריט היישומים: {0}",
   "It crashes": "קורס",
   "It does not work as described": "לא עובד כפי שמתואר",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "רישיון היישום נשמר במחשב זה, כמו קודם. החשבון עדיין לא מעביר אותו למחשב אחר.",

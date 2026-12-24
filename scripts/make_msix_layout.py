@@ -158,8 +158,7 @@ def notification_activator_class_id(app_id: str) -> str:
 #   - a program with a desktop entry (Apps/*/*.desktop, which the Linux menus
 #     read too), named as the entry names it, described by its Comment= and
 #     drawn with its Icon= from media/appicon/;
-#   - a GUI-subsystem program without one (Texter, UltraCanvasDemo), under
-#     its own name;
+#   - a GUI-subsystem program without one, under its own name;
 #   - never a console program without one (ultramsg, videofx): that is a
 #     command-line tool. Nor a console companion (<App>.com): the entry
 #     starts the .exe.

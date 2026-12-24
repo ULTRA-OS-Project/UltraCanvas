@@ -84,12 +84,20 @@ struct FileAssociationApp {
   A **folder** opens in the file manager. On Linux/BSD that is the default the
   user or the desktop set for `inode/directory`, else an installed program of
   the category `FileManager`, else UltraFiler where it is installed beside the
-  program or on the PATH (a portable package registers nothing), else whatever
+  program or on the PATH (a portable package registers nothing until its
+  `add-to-menu.sh` is run), else whatever
   `xdg-open` answers with: image viewers and editors register for folders too, and a folder called
   `Holiday.jpg` is still a folder.
 - `CanOpenFolders()` — whether this platform has a file manager to hand a
   folder to: false in the browser, on Android and on iOS, where an *Open
   folder* entry should not be offered.
+- `ShowInFileManager(path, outError)` — opens the folder a file or a folder
+  lies in with it selected ("Show in folder"): Explorer on Windows, Finder on
+  macOS. On Linux/BSD UltraFiler is given the file where it is the file
+  manager (see above); every other one is asked over D-Bus
+  (`org.freedesktop.FileManager1`, which Files, Dolphin, Nemo, Caja and Thunar
+  answer), and without an answer the folder opens with nothing selected. When
+  the file is gone, its folder opens. Not where `CanOpenFolders()` is false.
 - `OpenWithApplication(app, paths, outError)` — launch a specific enumerated
   application.
 - `OpenWithApplicationPath(applicationPath, paths, outError)` — launch an

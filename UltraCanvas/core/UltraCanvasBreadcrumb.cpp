@@ -1791,15 +1791,19 @@ namespace UltraCanvas {
         }
     }
 
-    std::vector<MenuItemData> FolderPathMenu(const std::string& folder, UltraCanvasBreadcrumb* crumb) {
+    std::vector<MenuItemData> FolderPathMenu(const std::string& folder, UltraCanvasBreadcrumb* crumb,
+                                             const std::string& selectedFile) {
         const auto icon = [](const std::string& file) {
             return NormalizePath(GetResourcesDir() + "media/icons/menu/" + file);
         };
         std::vector<MenuItemData> menu;
         if (FileAssociations::CanOpenFolders()) {
-            menu.push_back(MenuItemData::Action(Tr("Open folder"), icon("folder.svg"), [folder, crumb]() {
+            menu.push_back(MenuItemData::Action(Tr("Open folder"), icon("folder.svg"), [folder, crumb, selectedFile]() {
                 std::string error;
-                if (!FileAssociations::OpenWithDefaultApplication({ folder }, error))
+                const bool opened = selectedFile.empty()
+                        ? FileAssociations::OpenWithDefaultApplication({ folder }, error)
+                        : FileAssociations::ShowInFileManager(selectedFile, error);
+                if (!opened)
                     UltraCanvasAlert::Error(TrF("The folder could not be opened: {0}", error), Tr("Open folder"),
                                             nullptr, crumb ? crumb->GetWindow() : nullptr);
             }));

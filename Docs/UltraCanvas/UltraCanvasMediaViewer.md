@@ -976,7 +976,8 @@ A **right-click** on the display opens the viewer's menu
 A right-click on the **path bar** opens a menu with *Open folder* and *Copy
 path*: the node under the pointer opens in the system's file manager
 (Explorer, Finder, the desktop's own or UltraFiler on Linux), or its path goes
-to the clipboard; beside the nodes it is the folder on show. A folder that
+to the clipboard; beside the nodes it is the folder on show, and the file
+being viewed is selected in it (`FileAssociations::ShowInFileManager`). A folder that
 cannot be opened says why. In the browser, on Android and on iOS, which have
 no file manager to ask, the menu is *Copy path* alone.
 

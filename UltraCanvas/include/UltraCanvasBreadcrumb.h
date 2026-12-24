@@ -2,7 +2,7 @@
 // Hierarchical breadcrumb navigation control with overflow handling and per-item dropdowns
 // Version: 1.10.0 - BreadcrumbItem::contextMenuProvider: a right-click menu;
 //                  FolderBreadcrumbOptions::folderMenu: that menu for a folder;
-//                  FolderPathMenu: Open folder and Copy path, ready made
+//                  FolderPathMenu: Open folder - with a file selected - and Copy path, ready made
 // Version: 1.9.1 - FolderBreadcrumbOptions::computerLabel empty by default: "Computer" in the
 //                  language shown
 // Version: 1.9.0 - BreadcrumbStyle::FromTheme, ApplyTheme: the breadcrumb follows the theme; a SetStyle by hand
@@ -307,8 +307,11 @@ namespace UltraCanvas {
 // FolderBreadcrumbOptions::folderMenu: "Open folder", in the system's file
 // manager - left out where there is none (the browser, Android, iOS) - and
 // "Copy path". `crumb` is the strip the menu opens on; a folder that cannot
-// be opened says why over its window.
-    std::vector<MenuItemData> FolderPathMenu(const std::string& folder, UltraCanvasBreadcrumb* crumb);
+// be opened says why over its window. `selectedFile` is a file in `folder`
+// the file manager shows selected (FileAssociations::ShowInFileManager),
+// empty for none.
+    std::vector<MenuItemData> FolderPathMenu(const std::string& folder, UltraCanvasBreadcrumb* crumb,
+                                             const std::string& selectedFile = {});
 
 // ===== MAIN BREADCRUMB CLASS =====
     class UltraCanvasBreadcrumb : public UltraCanvasUIElement {
