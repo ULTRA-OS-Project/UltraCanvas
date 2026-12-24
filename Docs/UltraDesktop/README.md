@@ -714,7 +714,14 @@ UOS-Settings is followed within a second.
   indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
   *Values*, or with the last month's closes under each as *Graphs*, on the
   chart engine's line chart; **Indexes** ticks them on a menu by region or
-  takes any symbol; side by side on a card wide enough), a clock, a
+  takes any symbol; side by side on a card wide enough), commodities (the
+  same card for gold, silver, platinum, copper, oil, gas and crops: futures
+  prices from Yahoo Finance, each with the unit it is for), the Earth (one of
+  four pictures from NASA's Global Imagery Browse Services, no key: the sea's
+  temperature against normal, in which El Nino shows, a day's rain and snow,
+  the whole Earth, the Americas every ten minutes; `EarthViews`), the CO2 in
+  the air (NOAA's worldwide daily figure, its change over one and ten years,
+  and the years since 2016 as a graph with and without the seasons), a clock, a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -742,10 +749,12 @@ UOS-Settings is followed within a second.
   same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
   Finance's chart API (no key, undocumented, so it may change or refuse) or
   Finnhub's quote API (documented, with a free key kept in a vault), each
-  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); a stock
-  index is asked of Yahoo Finance first whatever the setting says, as
-  Finnhub's free quotes have neither indexes nor past closes; the card's
-  foot names the source. *Widget settings...* under **Add widget** opens
+  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); stock
+  indexes and commodities are asked of Yahoo Finance first whatever the
+  setting says, as Finnhub's free quotes have neither, and no past closes;
+  the card's foot names the source. NASA's daily pictures and NOAA's figure are new once
+  a day and asked for every three hours at most; a picture is fetched only
+  when its time is newer than the one on the card. *Widget settings...* under **Add widget** opens
   UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
   categories on a Kanban board that fills the whole space between the bars.
@@ -919,7 +928,9 @@ earlier versions kept under `~/.config` is moved on the first start):
                "board": [ { "id": "w1", "kind": "clock" }, { "id": "w2", "kind": "weather" },
                           { "id": "w3", "kind": "news", "feed": "https://feeds.bbci.co.uk/news/world/rss.xml" },
                           { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
-                          { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" } ] },
+                          { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
+                          { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
+                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -958,9 +969,11 @@ search gave it and its coordinates; none until one is chosen), `units`
 whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
-`display` `values`, the default, or `graphs`), `clock`, `system` (the system monitor), `memory`
-(what the memory is used for) and `air` (air quality at the weather's
-place). A card dragged to a place of its own has `x` and `y` (pixels from
+`display` `values`, the default, or `graphs`), `commodities` (the same two),
+`earth` (`display` `sea`, the default, `rain`, `earth` or `americas`), `co2`,
+`clock`, `system` (the system monitor), `memory`
+(what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
+quality at the weather's place). A card dragged to a place of its own has `x` and `y` (pixels from
 the board's top left; without them it follows the others in rows), and one
 sized at its corner `width` and `height` (without them the standard 336 px
 wide, as tall as what it shows). Without `board` the board starts with a clock, the weather, the BBC's world news and five stocks.

@@ -10,7 +10,11 @@
 // with no pollen forecast) and the bands they fall in; the system monitor's
 // readings from this machine and what the memory is used for (the memory
 // widget's shares); ULTRA OS News as the store's server sends it; the stock
-// indexes' closes with their days, and the list of indexes the board offers.
+// indexes' closes with their days, and the list of indexes the board offers;
+// the commodities, the times and addresses of NASA's pictures of the Earth,
+// and NOAA's CO2 file.
+// Version: 1.5.0 - commodities, the Earth's pictures, the CO2 level; a day whose close is not
+//                  given yet, a future's settlement
 // Version: 1.4.0 - stock indexes: the closes' days, a day listed twice, the "indexes" card
 // Version: 1.3.0 - the memory widget: SharesOfMemory, the "memory" card across a save
 // Version: 1.2.0 - ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
@@ -26,6 +30,7 @@
 #include <clocale>
 #include <cmath>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -428,6 +433,95 @@ void TestIndexes() {
     Check(!FindStockIndex("AAPL"), "a share is no index");
 }
 
+void TestCommodities() {
+    std::cout << "Commodities\n";
+    std::set<std::string> symbols, names;
+    bool typeable = true, described = true;
+    for (const Commodity& commodity : Commodities()) {
+        symbols.insert(commodity.symbol);
+        names.insert(CommodityName(commodity.symbol));
+        typeable = typeable && ParseStockSymbols(commodity.symbol) == std::vector<std::string>({commodity.symbol});
+        described = described && !CommodityName(commodity.symbol).empty() && !CommodityUnitWords(commodity.unit).empty();
+    }
+    Check(symbols.size() == Commodities().size() && names.size() == symbols.size(), "each commodity once");
+    Check(typeable && described, "each can be typed, has a name and a unit");
+    Check(FindCommodity("GC=F") && CommodityName("GC=F") == "Gold" &&
+                  CommodityUnitWords(FindCommodity("GC=F")->unit) == "US$ per troy ounce",
+          "gold is priced by the troy ounce");
+    Check(!FindCommodity("^GSPC") && CommodityName("AAPL").empty(), "an index or a share is no commodity");
+    Check(StockChartUrl("GC=F").find("/chart/GC%3DF?") != std::string::npos, "a future's symbol in the address");
+}
+
+void TestEarth() {
+    std::cout << "The Earth\n";
+    Check(MomentSeconds("1970-01-02") == 86400 && MomentSeconds("2026-12-24T16:00:00Z") == 1798128000,
+          "a day's and a moment's seconds");
+    Check(MomentSeconds("") == -1 && MomentSeconds("2026-13-01") == -1 && MomentSeconds("2026-12-24T16:00") == -1,
+          "any other text is no moment");
+    std::set<std::string> names;
+    bool displays = true;
+    for (const EarthView& view : EarthViews()) {
+        names.insert(EarthViewName(view.id));
+        displays = displays && WidgetSettings::IsWidgetDisplay("earth", view.id);
+    }
+    Check(EarthViews().size() == 4 && names.size() == 4 && !names.count("") && displays,
+          "each picture has a name and can be kept in the settings");
+    const EarthView& sea = *FindEarthView("sea");
+    const EarthView& earth = *FindEarthView("earth");
+    const EarthView& americas = *FindEarthView("americas");
+    Check(!FindEarthView("moon"), "no other picture");
+    Check(EarthTimesUrl(americas, "2026-12-30") ==
+                  "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/GOES-East_ABI_GeoColor/default/1km/all/"
+                  "2026-12-23--2026-12-31.xml",
+          "the address of a layer's times, over the end of a month");
+
+    // As GIBS answers: spans with a gap between them, here not in order.
+    const std::string open = "<Domains xmlns:ows='http://www.opengis.net/ows/1.1'><DimensionDomain><ows:Identifier>time"
+                             "</ows:Identifier><Domain>";
+    const std::string close = "</Domain><Size>2</Size></DimensionDomain></Domains>";
+    Check(ParseEarthTimes(open + "2026-12-24T16:20:00Z/2026-12-24T16:20:00Z/PT10M,2026-12-21/2026-12-24T16:00:00Z/PT10M" +
+                                  close, americas, 3) ==
+                  std::vector<std::string>({"2026-12-24T16:20:00Z", "2026-12-24T16:00:00Z", "2026-12-24T15:50:00Z"}),
+          "the newest moments first, across a gap");
+    const std::string days = open + "2026-12-28/2027-01-01/P1D" + close;
+    Check(ParseEarthTimes(days, sea, 3) == std::vector<std::string>({"2027-01-01", "2026-12-31", "2026-12-30"}),
+          "the newest days first, across the year's end");
+    Check(ParseEarthTimes(days, earth, 2) == std::vector<std::string>({"2026-12-31", "2026-12-30"}),
+          "a day still being put together is left out");
+    Check(ParseEarthTimes(open + "2026-12-23/2026-12-23/P1D" + close, sea, 3).size() == 1, "one day alone");
+    Check(ParseEarthTimes("<Domains/>", sea, 3).empty() && ParseEarthTimes("no answer", sea, 3).empty(),
+          "no times in the answer");
+    const std::string address = EarthPictureUrl(americas, "2026-12-24T16:00:00Z", 2);
+    Check(address.find("&BBOX=-145,-60,-5,60&WIDTH=1792&HEIGHT=1536&") != std::string::npos &&
+                  address.find("&TIME=2026-12-24T16:00:00Z") != std::string::npos,
+          "the picture's address: its area, twice its size, its moment");
+}
+
+void TestCo2() {
+    std::cout << "The CO2 level\n";
+    // NOAA's file: a header, then a row a day. A year of days, ending on the 29th of February.
+    std::string file = "# USE OF NOAA GML DATA\n# year  month  day smoothed    trend\n";
+    long long moment = MomentSeconds("2027-02-28");
+    const long long last = MomentSeconds("2028-02-29");
+    int row = 0;
+    for (; moment <= last; moment += 86400, ++row) {
+        const std::time_t t = static_cast<std::time_t>(moment);
+        const std::tm* day = std::gmtime(&t);
+        file += "  " + std::to_string(day->tm_year + 1900) + "    " + std::to_string(day->tm_mon + 1) + "    " +
+                std::to_string(day->tm_mday) + "   " + std::to_string(430 + row / 100) + ".25   429.50\n";
+    }
+    file += "  2028     3     1  -999.99  -999.99\n  2028     3";
+    const Co2Report co2 = ParseCo2(file);
+    Check(co2.ok && co2.day == "2028-02-29" && Near(co2.level, 433.25), "the newest day with a figure");
+    Check(Near(co2.yearBefore, 430.25), "a year before the 29th of February: the 28th or the 1st of March");
+    Check(co2.decadeBefore == 0, "ten years before the file begins: not given");
+    Check(co2.days.size() == static_cast<size_t>((row + 6) / 7) && co2.days.back() == co2.day &&
+                  co2.levels.size() == co2.days.size() && co2.trend.size() == co2.days.size() &&
+                  MomentSeconds(co2.days.back()) - MomentSeconds(co2.days[co2.days.size() - 2]) == 7 * 86400,
+          "a day a week for the graph, ending with the newest");
+    Check(!ParseCo2("<html>404</html>").ok && !ParseCo2("").ok, "any other text fails");
+}
+
 void TestSettings() {
     std::cout << "Widget settings\n";
     DesktopSettings fresh;
@@ -481,7 +575,7 @@ void TestSettings() {
     Check(w.board.size() == 8 && w.board[7].kind == "indexes" && w.board[7].display == "graphs" &&
                   w.board[7].symbols == std::vector<std::string>({"^GSPC", "^GDAXI"}),
           "stock indexes, shown as graphs");
-    Check(w.board.size() == 8 && w.board[1].display == "values", "values where nothing else was chosen");
+    Check(w.board.size() == 8 && w.board[1].display.empty(), "no choice of how for the other cards");
     Check(w.board.size() == 8 && w.board[0].id != w.board[1].id && w.board[1].id != w.board[2].id &&
                   w.board[3].id != w.board[4].id,
           "the ids differ");
@@ -504,6 +598,24 @@ void TestSettings() {
     Check(oddDisplay.FromJson(R"({"widgets":{"board":[{"kind":"indexes","display":"candles"}]}})") &&
                   oddDisplay.widgets.board.size() == 1 && oddDisplay.widgets.board[0].display == "values",
           "an unknown way to show the indexes: values");
+
+    DesktopSettings nature;
+    nature.widgets.board.clear();
+    Check(nature.widgets.AddWidget("commodities").display == "values" &&
+                  nature.widgets.AddWidget("earth").display == "sea" && nature.widgets.AddWidget("co2").display.empty(),
+          "what the commodities, Earth and CO2 cards show at first");
+    nature.widgets.board[0].symbols = {"GC=F", "BZ=F"};
+    nature.widgets.board[0].display = "graphs";
+    nature.widgets.board[1].display = "americas";
+    DesktopSettings again;
+    Check(again.FromJson(nature.ToJson()) && again.widgets.board.size() == 3 &&
+                  again.widgets.board[0].symbols == std::vector<std::string>({"GC=F", "BZ=F"}) &&
+                  again.widgets.board[0].display == "graphs" && again.widgets.board[1].display == "americas" &&
+                  again.widgets.board[2].kind == "co2",
+          "and what was chosen on them, across a save");
+    Check(again.FromJson(R"({"widgets":{"board":[{"kind":"earth","display":"graphs"}]}})") &&
+                  again.widgets.board.size() == 1 && again.widgets.board[0].display == "sea",
+          "a way to show prices is no picture of the Earth");
     Check(!odd.widgets.HasPlace(), "a latitude out of range drops the place");
     Check(odd.widgets.board.size() == 1 && odd.widgets.board[0].id == "c1", "an unknown kind is left out");
     Check(odd.widgets.board.size() == 1 && !odd.widgets.board[0].IsPlaced() && odd.widgets.board[0].width == 0,
@@ -557,6 +669,9 @@ int main() {
     TestUltraNews();
     TestStocks();
     TestIndexes();
+    TestCommodities();
+    TestEarth();
+    TestCo2();
     TestAirQuality();
     TestSystemReading();
     TestSettings();

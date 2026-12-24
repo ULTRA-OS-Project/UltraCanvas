@@ -1,5 +1,8 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.7.0 - commodities, pictures of the Earth from NASA's GIBS, the CO2 level from NOAA
+// Version: 0.6.1 - the day's change over one day when Yahoo has no close for it yet; futures
+//                  against their settlement
 // Version: 0.6.0 - stock indexes: the list the board offers, the closes' days, the month's change
 // Version: 0.5.0 - ULTRA OS News: the pinned posts' covers fetched with the feed
 // Version: 0.4.0 - ULTRA OS News: the store server's JSON (ParseUltraNews, FetchUltraNews)
@@ -724,6 +727,252 @@ const StockIndex* FindStockIndex(const std::string& symbol) {
     return nullptr;
 }
 
+// ===== COMMODITIES =====
+
+const std::vector<Commodity>& Commodities() {
+    using Group = Commodity::Group;
+    using Unit = Commodity::Unit;
+    static const std::vector<Commodity> commodities = {
+            {"GC=F", Group::Metals, Unit::TroyOunce},
+            {"SI=F", Group::Metals, Unit::TroyOunce},
+            {"PL=F", Group::Metals, Unit::TroyOunce},
+            {"PA=F", Group::Metals, Unit::TroyOunce},
+            {"HG=F", Group::Metals, Unit::Pound},
+            {"ALI=F", Group::Metals, Unit::Tonne},
+            {"CL=F", Group::Energy, Unit::Barrel},
+            {"BZ=F", Group::Energy, Unit::Barrel},
+            {"NG=F", Group::Energy, Unit::MillionBtu},
+            {"ZW=F", Group::Crops, Unit::CentsPerBushel},
+            {"ZC=F", Group::Crops, Unit::CentsPerBushel},
+            {"ZS=F", Group::Crops, Unit::CentsPerBushel},
+            {"KC=F", Group::Crops, Unit::CentsPerPound},
+            {"SB=F", Group::Crops, Unit::CentsPerPound},
+            {"CT=F", Group::Crops, Unit::CentsPerPound},
+    };
+    return commodities;
+}
+
+const Commodity* FindCommodity(const std::string& symbol) {
+    for (const Commodity& commodity : Commodities()) {
+        if (commodity.symbol == symbol) return &commodity;
+    }
+    return nullptr;
+}
+
+std::string CommodityName(const std::string& symbol) {
+    if (symbol == "GC=F") return Tr("Gold");
+    if (symbol == "SI=F") return Tr("Silver");
+    if (symbol == "PL=F") return Tr("Platinum");
+    if (symbol == "PA=F") return Tr("Palladium");
+    if (symbol == "HG=F") return Tr("Copper");
+    if (symbol == "ALI=F") return Tr("Aluminium");
+    if (symbol == "CL=F") return Tr("Crude oil (WTI)");
+    if (symbol == "BZ=F") return Tr("Crude oil (Brent)");
+    if (symbol == "NG=F") return Tr("Natural gas");
+    if (symbol == "ZW=F") return Tr("Wheat");
+    if (symbol == "ZC=F") return Tr("Corn");
+    if (symbol == "ZS=F") return Tr("Soybeans");
+    if (symbol == "KC=F") return Tr("Coffee");
+    if (symbol == "SB=F") return Tr("Sugar");
+    if (symbol == "CT=F") return Tr("Cotton");
+    return {};
+}
+
+std::string CommodityUnitWords(Commodity::Unit unit) {
+    switch (unit) {
+        case Commodity::Unit::TroyOunce: return Tr("US$ per troy ounce");
+        case Commodity::Unit::Pound: return Tr("US$ per pound");
+        case Commodity::Unit::Tonne: return Tr("US$ per tonne");
+        case Commodity::Unit::Barrel: return Tr("US$ per barrel");
+        case Commodity::Unit::MillionBtu: return Tr("US$ per million BTU");
+        case Commodity::Unit::CentsPerBushel: return Tr("US cents per bushel");
+        case Commodity::Unit::CentsPerPound: return Tr("US cents per pound");
+    }
+    return {};
+}
+
+// ===== THE EARTH =====
+
+namespace {
+
+constexpr long long kDaySeconds = 24 * 60 * 60;
+
+// "2026-12-24T16:00:00Z" for a moment in seconds since 1970, UTC.
+std::string IsoMoment(long long seconds) {
+    const long long inDay = seconds - MomentSeconds(IsoDay(seconds));
+    char text[32];
+    std::snprintf(text, sizeof(text), "T%02d:%02d:%02dZ", static_cast<int>(inDay / 3600),
+                  static_cast<int>(inDay / 60 % 60), static_cast<int>(inDay % 60));
+    return IsoDay(seconds) + text;
+}
+
+} // namespace
+
+long long MomentSeconds(const std::string& iso) {
+    using namespace std::chrono;
+    int y = 0, h = 0, min = 0, sec = 0;
+    unsigned m = 0, d = 0;
+    if (iso.size() == 10) {
+        if (std::sscanf(iso.c_str(), "%4d-%2u-%2u", &y, &m, &d) != 3) return -1;
+    } else if (iso.size() != 20 || iso.back() != 'Z' ||
+               std::sscanf(iso.c_str(), "%4d-%2u-%2uT%2d:%2d:%2d", &y, &m, &d, &h, &min, &sec) != 6) {
+        return -1;
+    }
+    const year_month_day date{year{y}, month{m}, day{d}};
+    if (!date.ok()) return -1;
+    return duration_cast<seconds>(sys_days{date}.time_since_epoch()).count() + h * 3600LL + min * 60LL + sec;
+}
+
+const std::vector<EarthView>& EarthViews() {
+    static const std::vector<EarthView> views = {
+            // The sea's surface against the usual for the day of the year: El
+            // Nino is the warm band along the equator west of South America.
+            {"sea", "BlueMarble_ShadedRelief,GHRSST_L4_MUR_Sea_Surface_Temperature_Anomalies,Coastlines_15m",
+             "GHRSST_L4_MUR_Sea_Surface_Temperature_Anomalies", "1km"},
+            // Rain and snow of a day, seen by the GPM satellites, which reach
+            // the oceans no weather radar does.
+            {"rain", "BlueMarble_NextGeneration,IMERG_Precipitation_Rate,Coastlines_15m", "IMERG_Precipitation_Rate",
+             "2km"},
+            {"earth", "VIIRS_NOAA20_CorrectedReflectance_TrueColor", "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
+             "250m", -180, -80, 180, 80, 1440, 640, 0, true},
+            // The weather satellite over the equator at 75 degrees west.
+            {"americas", "GOES-East_ABI_GeoColor", "GOES-East_ABI_GeoColor", "1km", -145, -60, -5, 60, 896, 768, 10},
+    };
+    return views;
+}
+
+const EarthView* FindEarthView(const std::string& id) {
+    for (const EarthView& view : EarthViews()) {
+        if (view.id == id) return &view;
+    }
+    return nullptr;
+}
+
+std::string EarthViewName(const std::string& id) {
+    if (id == "sea") return Tr("Sea temperature against normal");
+    if (id == "rain") return Tr("Rain and snow");
+    if (id == "earth") return Tr("The whole Earth");
+    if (id == "americas") return Tr("The Americas");
+    return {};
+}
+
+std::string EarthTimesUrl(const EarthView& view, const std::string& today) {
+    // Back far enough for a layer that has fallen behind by a few days.
+    const long long now = MomentSeconds(today);
+    return "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/" + view.timeLayer + "/default/" + view.tileSet +
+           "/all/" + IsoDay(now - 7 * kDaySeconds) + "--" + IsoDay(now + kDaySeconds) + ".xml";
+}
+
+std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView& view, size_t count) {
+    // <Domain>2026-12-21/2026-12-24T15:30:00Z/PT10M,2026-12-24T15:50:00Z/...</Domain>:
+    // spans of moments, a step apart, with gaps between the spans.
+    std::vector<std::pair<long long, long long>> spans;
+    size_t at = 0;
+    while ((at = xml.find("<Domain>", at)) != std::string::npos) {
+        at += 8;
+        const size_t end = xml.find("</Domain>", at);
+        if (end == std::string::npos) break;
+        std::string list = xml.substr(at, end - at) + ",";
+        for (size_t from = 0, comma; (comma = list.find(',', from)) != std::string::npos; from = comma + 1) {
+            const std::string span = Trimmed(list.substr(from, comma - from));
+            const size_t slash = span.find('/');
+            const long long first = MomentSeconds(span.substr(0, slash));
+            const long long last = slash == std::string::npos
+                                           ? first
+                                           : MomentSeconds(span.substr(slash + 1, span.find('/', slash + 1) - slash - 1));
+            if (first >= 0 && last >= first) spans.emplace_back(first, last);
+        }
+        at = end;
+    }
+    std::sort(spans.begin(), spans.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    const long long step = view.everyMinutes > 0 ? view.everyMinutes * 60LL : kDaySeconds;
+    std::vector<std::string> times;
+    bool newest = true;
+    for (const auto& [first, last] : spans) {
+        for (long long moment = last; moment >= first && times.size() < count; moment -= step) {
+            if (newest && view.fillsDuringDay) {
+                newest = false;
+                continue;
+            }
+            newest = false;
+            times.push_back(view.everyMinutes > 0 ? IsoMoment(moment) : IsoDay(moment));
+        }
+    }
+    return times;
+}
+
+std::string EarthPictureUrl(const EarthView& view, const std::string& time, int scale) {
+    auto degrees = [](double value) { return FormatFixedClassic(value, 0); };
+    return "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1"
+           "&LAYERS=" + view.layers + "&STYLES=&SRS=EPSG:4326&BBOX=" + degrees(view.west) + "," + degrees(view.south) +
+           "," + degrees(view.east) + "," + degrees(view.north) + "&WIDTH=" + std::to_string(view.width * scale) +
+           "&HEIGHT=" + std::to_string(view.height * scale) + "&FORMAT=image/jpeg&TIME=" + time;
+}
+
+// ===== CARBON DIOXIDE =====
+
+Co2Report ParseCo2(const std::string& text) {
+    struct Row {
+        long long moment;
+        double level;
+        double trend;
+    };
+    std::vector<Row> rows;
+    for (size_t from = 0; from < text.size();) {
+        const size_t end = std::min(text.find('\n', from), text.size());
+        const char* at = text.data() + from;
+        const char* last = text.data() + end;
+        from = end + 1;
+        double fields[5];
+        size_t count = 0;
+        while (count < 5) {
+            while (at < last && std::isspace(static_cast<unsigned char>(*at))) ++at;
+            const char* after = at < last ? ParseFloatClassic(at, last, fields[count]) : at;
+            if (after == at) break;
+            at = after;
+            ++count;
+        }
+        // A comment, a line cut short, or a day without a figure (-999.99).
+        if (count < 5 || fields[3] <= 0 || fields[4] <= 0) continue;
+        char day[32];
+        std::snprintf(day, sizeof(day), "%04d-%02d-%02d", static_cast<int>(fields[0]), static_cast<int>(fields[1]),
+                      static_cast<int>(fields[2]));
+        const long long moment = MomentSeconds(day);
+        if (moment >= 0) rows.push_back({moment, fields[3], fields[4]});
+    }
+    Co2Report report;
+    if (rows.empty()) {
+        report.error = Tr("The service's answer could not be read");
+        return report;
+    }
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.moment < b.moment; });
+    report.day = IsoDay(rows.back().moment);
+    report.level = rows.back().level;
+    // The same day so many years earlier; the last one before it within a week
+    // when that day has no row (the 29th of February).
+    auto yearsBefore = [&](int years) {
+        using namespace std::chrono;
+        const year_month_day then{year_month_day{floor<days>(sys_seconds{seconds{rows.back().moment}})} -
+                                  std::chrono::years{years}};
+        const long long wanted =
+                duration_cast<seconds>(sys_days{then.year() / then.month() / 1}.time_since_epoch()).count() +
+                (static_cast<long long>(static_cast<unsigned>(then.day())) - 1) * kDaySeconds;
+        const auto after = std::upper_bound(rows.begin(), rows.end(), wanted,
+                                            [](long long moment, const Row& row) { return moment < row.moment; });
+        if (after == rows.begin() || wanted - std::prev(after)->moment > 7 * kDaySeconds) return 0.0;
+        return std::prev(after)->level;
+    };
+    report.yearBefore = yearsBefore(1);
+    report.decadeBefore = yearsBefore(10);
+    for (size_t i = (rows.size() - 1) % 7; i < rows.size(); i += 7) {
+        report.days.push_back(IsoDay(rows[i].moment));
+        report.levels.push_back(rows[i].level);
+        report.trend.push_back(rows[i].trend);
+    }
+    report.ok = true;
+    return report;
+}
+
 // ===== FETCHING =====
 
 namespace {
@@ -835,6 +1084,53 @@ NewsFeed FetchUltraNews(const std::string& url, size_t maxItems) {
         item.imageBytes = FetchBody(item.image, why);   // none on an error: the title alone
     }
     return feed;
+}
+
+EarthPicture FetchEarthPicture(const std::string& viewId, const std::string& known) {
+    EarthPicture picture;
+    picture.view = viewId;
+    const EarthView* view = FindEarthView(viewId);
+    if (!view) {
+        picture.error = Tr("No picture at the moment");
+        return picture;
+    }
+    using namespace std::chrono;
+    const std::string today =
+            IsoDay(duration_cast<seconds>(system_clock::now().time_since_epoch()).count());
+    const std::string times = FetchBody(EarthTimesUrl(*view, today), picture.error);
+    if (!picture.error.empty()) return picture;
+    // The newest moments are listed a little before their pictures are there:
+    // one of a single colour is a small file, and the one before it is asked for.
+    constexpr size_t kEmptyPicture = 20000;
+    for (const std::string& time : ParseEarthTimes(times, *view, view->everyMinutes > 0 ? 6 : 3)) {
+        picture.time = time;
+        if (time == known) {
+            picture.ok = picture.unchanged = true;
+            return picture;
+        }
+        picture.bytes = FetchBody(EarthPictureUrl(*view, time), picture.error);
+        if (!picture.error.empty()) return picture;
+        // A refusal is an XML text with the status of a success.
+        if (picture.bytes.compare(0, 2, "\xFF\xD8") == 0 && picture.bytes.size() >= kEmptyPicture) {
+            picture.ok = true;
+            return picture;
+        }
+    }
+    picture.bytes.clear();
+    picture.time.clear();
+    picture.error = Tr("No picture at the moment");
+    return picture;
+}
+
+Co2Report FetchCo2() {
+    std::string error;
+    const std::string body = FetchBody(kCo2Url, error);
+    if (!error.empty()) {
+        Co2Report report;
+        report.error = error;
+        return report;
+    }
+    return ParseCo2(body);
 }
 
 AirQualityReport FetchAirQuality(double latitude, double longitude) {

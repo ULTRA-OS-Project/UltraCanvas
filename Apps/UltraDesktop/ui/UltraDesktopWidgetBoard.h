@@ -3,15 +3,19 @@
 // window of its own as the Sticker board is - shown and hidden from the
 // organiser's widgets button, from the weather panel and from the desktop's
 // menu. A bar across the top adds a card (ULTRA OS News, weather, news, share
-// prices, stock indexes, a clock, the system monitor, the memory, air
-// quality), reads everything again and closes the page; the cards follow each
+// prices, stock indexes, commodities, the Earth from space, the CO2 level, a
+// clock, the system monitor, the memory, air quality), reads everything again and closes the page; the cards follow each
 // other in rows, as many to a row as the screen is wide.
 //
 // Each card is an UltraCanvasCard: the weather at the desktop's place, the
 // headlines of one feed (a click opens the article in the browser), the
 // prices of a list of shares with the day's change, a list of stock indexes
 // as values (the level and the day's change) or as graphs (the last month's
-// closes as well), switched on the card, the clock, the system
+// closes as well), switched on the card, commodities in the same two ways,
+// each with the unit its price is for, a picture of the Earth (the sea's
+// temperature against normal, which shows El Nino; a day's rain and snow; the
+// whole Earth; the Americas), the carbon dioxide in the air with its change
+// over a year and ten and the years as a graph, the clock, the system
 // monitor (the processor, memory and disk as rings, the processor's load over
 // the last two minutes, the network's rates - updated in place every few
 // seconds), what the memory is used for (applications, the system and the file
@@ -21,8 +25,9 @@
 // project's own posts from the store's server, each with its category and
 // day, pinned ones first (a click opens the post). A news and
 // a stocks card change what they show in place - an address, a list of
-// symbols -, an indexes card on a menu of the best-known indexes by region
-// (or by symbol), and every card can be removed. What the cards show comes from
+// symbols -, an indexes or a commodities card on a menu of the best-known ones
+// by region or kind (or by symbol), the Earth's on a menu of its pictures, and
+// every card can be removed. What the cards show comes from
 // the desktop's UltraDesktopWidgetHub; what is on the board is kept in the
 // settings (WidgetSettings::board).
 //
@@ -37,6 +42,8 @@
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
 // unless Shift is held then.
+// Version: 0.7.0 - the commodities card (as the stock indexes'), the Earth card (FillEarth) and
+//                  the CO2 card (FillCo2)
 // Version: 0.6.0 - the stock indexes card (FillIndexes): values or graphs, chosen on a menu
 // Version: 0.5.0 - the memory card (BuildMemory, FillMemoryCard)
 // Version: 0.4.0 - the ULTRA OS News card (FillUltraNews)
@@ -105,8 +112,8 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> edit;    // the address / symbols row, hidden
         std::shared_ptr<UltraCanvas::UltraCanvasTextInput> input;
         std::shared_ptr<UltraCanvas::UltraCanvasImageElement> grip;   // the size grip, bottom right
-        std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> display;   // indexes: Values | Graphs
-        std::shared_ptr<UltraCanvas::UltraCanvasButton> change;   // indexes: opens the menu of indexes
+        std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> display;   // indexes, commodities: Values | Graphs
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> change;   // indexes, commodities, earth: opens the card's menu
         std::string kind;
         float inner = 0;          // the width the contents are built for
         float systemWidth = 0;    // the width the system monitor's or the memory's parts were built for
@@ -129,8 +136,11 @@ private:
     void FillNews(const DesktopWidget& widget, CardView& view);
     void FillUltraNews(const DesktopWidget& widget, CardView& view);
     void FillStocks(const DesktopWidget& widget, CardView& view);
+    // The stock indexes and the commodities cards.
     void FillIndexes(const DesktopWidget& widget, CardView& view);
-    // One index: its name, level and day's change, with the last month under them when `graph`.
+    void FillEarth(const DesktopWidget& widget, CardView& view);
+    void FillCo2(CardView& view);
+    // One index or commodity: its name, level and day's change, with the last month under them when `graph`.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> IndexTile(const std::string& id, const std::string& symbol,
                                                                  float width, bool graph) const;
     // Where the prices shown came from, as the card's last line.
@@ -146,10 +156,13 @@ private:
     void AddWidget(const std::string& kind);
     void RemoveWidget(const std::string& id);
     void ShowAddMenu();
-    // The indexes card's menu: the best-known indexes by region, ticked where the card shows them.
-    void ShowIndexMenu(const std::string& id);
-    void ShowIndex(const std::string& id, const std::string& symbol, bool show);
-    void SetIndexDisplay(const std::string& id, const std::string& display);
+    // The indexes and the commodities card's menu: the best-known ones by region or kind, ticked
+    // where the card shows them.
+    void ShowSymbolMenu(const std::string& id);
+    void ShowSymbol(const std::string& id, const std::string& symbol, bool show);
+    // The Earth card's menu: its pictures, and the one shown in a larger size in the browser.
+    void ShowEarthMenu(const std::string& id);
+    void SetDisplay(const std::string& id, const std::string& display);
     void Later(std::function<void()> task);
 
     // The card's place (in the rows, or its own) and size from its settings.
@@ -191,6 +204,8 @@ private:
     std::map<std::string, CardView> views_;   // by DesktopWidget::id
     // The ULTRA OS News covers, decoded once, by their address.
     std::map<std::string, std::shared_ptr<UltraCanvas::UCImage>> newsCovers_;
+    // The Earth's pictures, decoded once: by view, with the moment each is of.
+    std::map<std::string, std::pair<std::string, std::shared_ptr<UltraCanvas::UCImage>>> earthPictures_;
     std::vector<std::string> order_;          // the ids in the order cards_ holds them
     bool light_ = false;                       // the palette the board was styled for
     bool laidOut_ = false;                     // cards_ has been filled once

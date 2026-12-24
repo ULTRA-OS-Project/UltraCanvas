@@ -541,6 +541,38 @@ button, **Close** or Escape close it. The cards:
   the indexes side by side. The levels are delayed and come from Yahoo
   Finance, whichever source you chose for share prices: Finnhub's free
   service has no indexes.
+- **Commodities** - what raw materials cost: gold, silver, platinum, copper
+  and the two kinds of crude oil (WTI and Brent) at first. It works as the
+  stock indexes card does, with **Values** and **Graphs** at the top, and says
+  under each name what the price is for: a troy ounce of gold (31.1 g), a pound
+  of copper (454 g), a barrel of oil (159 litres). **Commodities** opens the
+  list - metals, energy, crops - to tick the ones to show. These are futures
+  prices, the ones the markets trade at, in US dollars or US cents; a shop or a
+  filling station asks another price. They are delayed and come from Yahoo
+  Finance.
+- **Earth** - our planet from space. **Pictures** chooses which picture:
+  - **Sea temperature against normal** - red where the sea is warmer than usual
+    for the time of the year, blue and violet where it is colder. A red band
+    along the equator west of South America is El Niño, a blue one La Niña;
+  - **Rain and snow** - how hard it rained over a day, over the oceans too,
+    from green for light rain to dark red for heavy rain. Snow is blue;
+  - **The whole Earth** - its clouds, seas and lands as a satellite saw them
+    yesterday. The far north is black in winter, the far south in the northern
+    summer: the sun does not rise there;
+  - **The Americas** - from a weather satellite, about an hour old, with a new
+    picture every ten minutes. City lights show where it is night.
+
+  The line under the picture says when it was taken. **Pictures ▸ Open the
+  large picture** shows it larger in your browser. The pictures come from NASA.
+  For two pictures side by side, add the card twice.
+- **CO₂ in the air** - how much carbon dioxide the air holds, averaged over the
+  whole world, in parts per million (ppm): 430 ppm means 430 of every million
+  molecules of dry air. Under it, how much it rose in one and in ten years, and
+  since the time before industry, when it was about 280 ppm. In the graph, the
+  blue line goes up and down each year, as the plants of the north take up CO₂
+  in summer and give it back in winter; the orange line leaves that out and
+  shows where the level is heading. Point at the graph to read a day. The
+  figures come from the US weather and ocean agency NOAA, new each day.
 - **Clock** - an analog clock with today's date written out.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that
@@ -577,7 +609,8 @@ memory need no refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or
-stocks cards, each with its own feed or symbols, and several index cards. The board and its cards are
+stocks cards, each with its own feed or symbols, and several index,
+commodities and Earth cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** The cards start in rows, as many to a row as

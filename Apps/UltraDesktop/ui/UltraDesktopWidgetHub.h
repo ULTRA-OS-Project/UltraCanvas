@@ -2,18 +2,22 @@
 // The widgets' data, kept once for the whole desktop: the weather the bar's
 // item, the weather panel and the widget board's weather cards all show, the
 // headlines of each news feed on the board, ULTRA OS News, the price of each
-// share and stock index, the air quality at the weather's place and the
-// readings of the system monitor and the memory card.
+// share, stock index and commodity, the pictures of the Earth, the CO2 level,
+// the air quality at the weather's place and the readings of the system
+// monitor and the memory card.
 //
 // What is wanted follows the settings (the place, the units, the board's
 // cards); `Tick`, called by the desktop's UI timer, fetches whatever is
 // wanted and is missing or older than refreshMinutes, each on a thread of
 // its own (UltraDesktopPanelWork), and tells the listeners on the UI thread
 // when an answer has come in. A failed fetch is tried again after two
-// minutes. Nothing here draws. The system monitor is read more often - every
+// minutes, and what its service brings once a day is asked for less often than
+// that. Nothing here draws. The system monitor is read more often - every
 // few seconds while a system or a memory card is on the board - and keeps a
 // short history of the processor's load and of what the memory is used for,
 // for the cards' graphs.
+// Version: 0.7.0 - commodities, the pictures of the Earth (Earth) and the CO2 level (Co2), asked
+//                  for every few hours
 // Version: 0.6.0 - stock indexes: quotes asked for with their past closes, from Yahoo Finance first
 // Version: 0.5.0 - what the memory is used for, over the last readings (MemoryHistory)
 // Version: 0.4.0 - ULTRA OS News (UltraNews), read from the store's server
@@ -62,11 +66,15 @@ public:
     bool NewsLoading(const std::string& url) const;
     // ULTRA OS News from `url` ("" : kUltraNewsUrl); nullptr before the first answer.
     const NewsFeed* UltraNews(const std::string& url) const;
-    // A share's price or an index's level; nullptr before the first answer.
+    // A share's or a commodity's price or an index's level; nullptr before the first answer.
     const StockQuote* Quote(const std::string& symbol) const;
     bool QuoteLoading(const std::string& symbol) const;
     // The air quality at the settings' place; nullptr before the first answer.
     const AirQualityReport* AirQuality() const;
+    // The newest picture of a view (EarthView::id); nullptr before the first answer.
+    const EarthPicture* Earth(const std::string& view) const;
+    // The CO2 in the air; nullptr before the first answer.
+    const Co2Report* Co2() const;
     // The newest system reading; nullptr before the first.
     const SystemReading* System() const;
     // The processor's load of the last readings, oldest first, 0..100.
@@ -94,7 +102,9 @@ private:
     // per stocksKeyStamp, shared by the quotes' threads.
     struct StocksKey;
 
-    bool Due(bool have, bool ok, bool inFlight, std::chrono::steady_clock::time_point fetched) const;
+    // `atLeast`: not more often than that, whatever the settings say.
+    bool Due(bool have, bool ok, bool inFlight, std::chrono::steady_clock::time_point fetched,
+             std::chrono::minutes atLeast = {}) const;
     std::string WeatherKey() const;
     std::string PlaceKey() const;   // "lat,lon": the air quality's
     void TickSystem(std::chrono::steady_clock::time_point now);
@@ -107,6 +117,8 @@ private:
     std::map<std::string, Slot<NewsFeed>> ultraNews_;     // by address ("" : kUltraNewsUrl)
     std::map<std::string, Slot<StockQuote>> quotes_;      // by symbol
     std::map<std::string, Slot<AirQualityReport>> air_;   // by "lat,lon"
+    std::map<std::string, Slot<EarthPicture>> earth_;     // by view
+    Slot<Co2Report> co2_;
     // The system monitor: one sampler (it keeps the snapshot between
     // readings), read on a worker thread one reading at a time.
     std::shared_ptr<SystemSampler> sampler_;

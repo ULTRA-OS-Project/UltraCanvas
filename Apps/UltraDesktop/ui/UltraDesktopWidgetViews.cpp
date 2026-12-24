@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 // The weather's shared pieces. See the header.
+// Version: 0.5.0 - several lines on one graph (BuildDayGraph), the scale of a map's colours
 // Version: 0.4.0 - a stock index's month (BuildIndexGraph)
 // Version: 0.3.0 - UsageGraph draws several loads, a line each
 // Version: 0.2.0 - UsageGraph
@@ -75,12 +76,12 @@ std::shared_ptr<UltraCanvasImageElement> Picture(const std::string& id, const st
     return picture;
 }
 
-// A month of closes on the framework's line chart, at a card's size: small
+// Closes by the day on the framework's line chart, at a card's size: small
 // labels, three days named under the line instead of all of them, and a day
 // that is pointed at anywhere over the plot, not only on the line.
-class IndexGraph : public UltraCanvasEngineLineChart {
+class DayGraph : public UltraCanvasEngineLineChart {
 public:
-    IndexGraph(const std::string& id, float width, float height)
+    DayGraph(const std::string& id, float width, float height)
         : UltraCanvasEngineLineChart(id, 0, 0, static_cast<int>(width), static_cast<int>(height)) {
         axisFontSize = 8.0f;
         targetTickCount = 4;
@@ -134,6 +135,12 @@ public:
             Column column;
             column.id = HitRegionAt(at, &column.tooltip);
             column.x = at.x;
+            for (size_t other = 1; other < GetSeries().size(); ++other) {
+                const auto& line = GetSeries()[other];
+                if (i < line.values.size()) {
+                    column.tooltip += "\n" + line.name + ": " + UltraLocalisation::FormatNumber(line.values[i], 2);
+                }
+            }
             if (column.id >= 0) columns.push_back(std::move(column));
         }
         const double half = frame.plotArea.width / static_cast<double>(closes.size() - 1) / 2.0;
@@ -316,18 +323,20 @@ std::string FormatPrice(double value) {
     return UltraLocalisation::FormatNumber(value, std::fabs(value) >= 1000 ? 0 : 2);
 }
 
-std::string FormatPriceChange(double change, double percent) {
+std::string FormatPriceChange(double change, double percent, int places) {
     const std::string sign = change > 0 ? "+" : "";
     const std::string percentSign = percent > 0 ? "+" : "";
-    return sign + UltraLocalisation::FormatNumber(change, 2) + " (" + percentSign +
+    return sign + UltraLocalisation::FormatNumber(change, places) + " (" + percentSign +
            UltraLocalisation::FormatPercent(percent / 100.0, 2) + ")";
 }
 
-std::string FormatPercentChange(double percent) {
-    return (percent > 0 ? "+" : "") + UltraLocalisation::FormatPercent(percent / 100.0, 2);
+std::string FormatPercentChange(double percent, int places) {
+    return (percent > 0 ? "+" : "") + UltraLocalisation::FormatPercent(percent / 100.0, places);
 }
 
-std::string FormatIndexLevel(double value) { return UltraLocalisation::FormatNumber(value, 2); }
+std::string FormatIndexLevel(double value, int places) { return UltraLocalisation::FormatNumber(value, places); }
+
+int CommodityPlaces(double price) { return std::fabs(price) < 20 ? 3 : 2; }
 
 std::string FormatDay(const std::string& isoDate) {
     if (WeekdayOf(isoDate) < 0) return isoDate;
@@ -339,11 +348,64 @@ std::string FormatDay(const std::string& isoDate) {
     return UltraLocalisation::FormatDate(day, UltraLocalisation::DateStyle::Short);
 }
 
+std::string FormatMoment(const std::string& iso) {
+    const long long moment = MomentSeconds(iso);
+    if (iso.size() <= 10 || moment < 0) return FormatDay(iso);
+    return UltraLocalisation::FormatDateTime(static_cast<std::time_t>(moment));
+}
+
+Color GraphLineColor() { return PanelColors().light ? Color(37, 125, 224) : Color(51, 140, 237); }
+
 std::shared_ptr<UltraCanvasUIElement> BuildIndexGraph(const std::string& id, const StockQuote& quote,
                                                       const std::string& name, float width, float height,
                                                       const Color& ground) {
+    return BuildDayGraph(id, quote.closeDays, {{name, quote.closes, GraphLineColor()}}, width, height, ground);
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildColourScale(const std::string& id, const std::vector<Color>& colours,
+                                                       const std::string& low, const std::string& middle,
+                                                       const std::string& high) {
     const PanelPalette& colors = PanelColors();
-    auto graph = std::make_shared<IndexGraph>(id, width, height);
+    auto scale = CreateContainer(id, 0, 0, 0, 0);
+    scale->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    scale->layoutItem.SetFlexShrink(0.0f);
+    auto bar = CreateContainer(id + ".Bar", 0, 0, 0, 8);
+    bar->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(8));
+    bar->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    bar->layoutItem.SetFlexShrink(0.0f);
+    for (size_t i = 0; i < colours.size(); ++i) {
+        auto swatch = CreateContainer(id + ".Colour" + std::to_string(i), 0, 0, 0, 8);
+        swatch->SetBackgroundColor(colours[i]);
+        swatch->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        bar->AddChild(swatch);
+    }
+    scale->AddChild(bar);
+    auto words = CreateContainer(id + ".Words", 0, 0, 0, 14);
+    words->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(14));
+    words->layout.SetFlexRow()
+            .SetFlexAlignItems(CSSLayout::AlignItems::Center)
+            .SetFlexJustifyContent(CSSLayout::JustifyContent::SpaceBetween);
+    words->layoutItem.SetFlexShrink(0.0f);
+    // As wide as their text: a wider label would set an Arabic word at its
+    // other end, away from the colour it names.
+    auto word = [&](const char* name, const std::string& text) {
+        auto label = TextLabel(id + name, text, 0, 14, 8.0f, colors.muted);
+        label->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(14));
+        label->SetWrap(TextWrap::WrapNone);
+        words->AddChild(label);
+    };
+    word(".Low", low);
+    if (!middle.empty()) word(".Middle", middle);
+    word(".High", high);
+    scale->AddChild(words);
+    return scale;
+}
+
+std::shared_ptr<UltraCanvasUIElement> BuildDayGraph(const std::string& id, const std::vector<std::string>& isoDays,
+                                                    const std::vector<DayLine>& lines, float width, float height,
+                                                    const Color& ground) {
+    const PanelPalette& colors = PanelColors();
+    auto graph = std::make_shared<DayGraph>(id, width, height);
     graph->SetTheme(colors.light ? "Light" : "Dark");
     graph->SetBackgroundColor(ground);
     graph->SetPlotAreaColor(ground);
@@ -357,16 +419,21 @@ std::shared_ptr<UltraCanvasUIElement> BuildIndexGraph(const std::string& id, con
     graph->SetAnimateOnDataChange(false);
     graph->SetEnableTooltips(true);
     std::vector<std::string> days;
-    for (size_t i = 0; i < quote.closes.size(); ++i) {
-        days.push_back(i < quote.closeDays.size() ? FormatDay(quote.closeDays[i]) : std::to_string(i + 1));
+    std::vector<EngineLineSeries> series;
+    for (const DayLine& line : lines) {
+        for (size_t i = days.size(); i < line.values.size(); ++i) {
+            days.push_back(i < isoDays.size() ? FormatDay(isoDays[i]) : std::to_string(i + 1));
+        }
+        EngineLineSeries drawn;
+        drawn.name = line.name;
+        drawn.values = line.values;
+        drawn.color = line.color;
+        drawn.inLegend = false;             // a card names its lines itself, smaller
+        drawn.interactive = series.empty();   // the first line's tooltip says the others' values too
+        series.push_back(std::move(drawn));
     }
-    EngineLineSeries line;
-    line.name = name;
-    line.values = quote.closes;
-    // One colour for every index: the day's change beside the name says up or down.
-    line.color = colors.light ? Color(37, 125, 224) : Color(51, 140, 237);
     graph->SetCategories(days);
-    graph->SetSeries({line});
+    graph->SetSeries(series);
     return graph;
 }
 

@@ -5,7 +5,10 @@
 // large, the words and the details - and the days ahead, a row each. Also
 // where the weather pictures are and what a day of the forecast is called,
 // the graph of a load the system monitor and the memory card draw, and the
-// month of a stock index the board's indexes card draws.
+// month of a stock index the board's indexes card draws, the scale of a map's
+// colours and the years of the CO2 level.
+// Version: 0.5.0 - BuildDayGraph: several lines over the same days (BuildIndexGraph is one);
+//                  BuildColourScale; FormatMoment; prices of a few dollars with three places
 // Version: 0.4.0 - BuildIndexGraph: a month of closes on the chart engine's line chart;
 //                  FormatIndexLevel, FormatPercentChange, FormatDay
 // Version: 0.3.0 - UsageGraph: several loads, a line each (the memory card)
@@ -76,21 +79,47 @@ void StyleWidgetInput(UltraCanvas::UltraCanvasTextInput& input);
 // A price as people read it, in their own number format: "189.84".
 std::string FormatPrice(double value);
 // "+1.25 (+0.66 %)", "-3.10 (-1.20 %)".
-std::string FormatPriceChange(double change, double percent);
+std::string FormatPriceChange(double change, double percent, int places = 2);
 // "+0.66 %", "-1.20 %".
-std::string FormatPercentChange(double percent);
-// An index's level, always with two places: "6,932.05".
-std::string FormatIndexLevel(double value);
+std::string FormatPercentChange(double percent, int places = 2);
+// An index's level or a commodity's price, always with two places:
+// "6,932.05"; and the places a commodity needs, three below 20 (copper, gas).
+std::string FormatIndexLevel(double value, int places = 2);
+int CommodityPlaces(double price);
 // "2026-12-04" as a date in the person's own format; any other text as it is.
 std::string FormatDay(const std::string& isoDate);
+// "2026-12-24T16:00:00Z" as a date and a time of day where the person is; a
+// day alone as FormatDay.
+std::string FormatMoment(const std::string& iso);
 
-// The closes of `quote` as a line over their days, on `ground` (what lies
-// behind the graph), with the levels at the left and the first, middle and
-// last day below. The levels start near the lowest close, not at zero: an
-// index moves by a few percent in a month. Pointing anywhere over a day
-// names it and its close. Needs two closes.
+// Values over the same days, a line each, on `ground` (what lies behind the
+// graph), with the levels at the left and the first, middle and last day
+// below. The levels start near the lowest value of the first line, not at
+// zero. Pointing anywhere over a day names it and each line's value.
+struct DayLine {
+    std::string name;
+    std::vector<double> values;   // one for each day
+    UltraCanvas::Color color;
+};
+std::shared_ptr<UltraCanvas::UltraCanvasUIElement> BuildDayGraph(const std::string& id,
+                                                                 const std::vector<std::string>& isoDays,
+                                                                 const std::vector<DayLine>& lines, float width,
+                                                                 float height, const UltraCanvas::Color& ground);
+// The colour of a graph's line: one for every index, as the day's change
+// beside the name says up or down.
+UltraCanvas::Color GraphLineColor();
+
+// The closes of `quote` as a line over their days (BuildDayGraph): an index
+// moves by a few percent in a month. Needs two closes.
 std::shared_ptr<UltraCanvas::UltraCanvasUIElement> BuildIndexGraph(const std::string& id, const StockQuote& quote,
                                                                    const std::string& name, float width, float height,
                                                                    const UltraCanvas::Color& ground);
+
+// What a map's colours mean: the colours in a row, evenly spaced, and the
+// words for both ends (and the middle, when there are) under them.
+std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildColourScale(const std::string& id,
+                                                                    const std::vector<UltraCanvas::Color>& colours,
+                                                                    const std::string& low, const std::string& middle,
+                                                                    const std::string& high);
 
 } // namespace UltraDesktop

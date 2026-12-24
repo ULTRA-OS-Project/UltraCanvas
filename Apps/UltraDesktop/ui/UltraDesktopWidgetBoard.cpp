@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.8.0 - the commodities card, which is the stock indexes' with units; the Earth card: a
+//                  picture from NASA chosen on a menu; the CO2 card
 // Version: 0.7.0 - the stock indexes card: values or graphs, switched on the card; the indexes
 //                  ticked on a menu by region, any other by its symbol
 // Version: 0.6.0 - the memory card: what the memory is used for, a line each for applications,
@@ -94,6 +96,9 @@ std::string KindTitle(const std::string& kind) {
     if (kind == "news") return Tr("News");
     if (kind == "stocks") return Tr("Share prices");
     if (kind == "indexes") return Tr("Stock indexes");
+    if (kind == "commodities") return Tr("Commodities");
+    if (kind == "earth") return Tr("Earth");
+    if (kind == "co2") return Tr("CO₂ in the air");
     if (kind == "system") return Tr("System monitor");
     if (kind == "memory") return Tr("Memory");
     if (kind == "air") return Tr("Air quality");
@@ -113,7 +118,8 @@ std::shared_ptr<UltraCanvasLabel> Line(const std::string& id, const std::string&
 
 std::shared_ptr<UltraCanvasLabel> Note(const std::string& id, const std::string& text, float width,
                                        bool error = false) {
-    auto label = Line(id, text, width, 34, 9.5f, error ? PanelColors().error : PanelColors().muted);
+    // An error quotes the network's own words, a line more than the board's.
+    auto label = Line(id, text, width, error ? 50 : 34, 9.5f, error ? PanelColors().error : PanelColors().muted);
     label->SetWrap(TextWrap::WrapWord);
     return label;
 }
@@ -124,6 +130,62 @@ std::shared_ptr<UltraCanvasContainer> Row(const std::string& id, float height) {
     row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     row->layoutItem.SetFlexShrink(0.0f);
     return row;
+}
+
+// A figure behind a reading: what it is, and how much.
+std::shared_ptr<UltraCanvasContainer> FigureRow(const std::string& id, const std::string& name,
+                                                const std::string& value, const std::string& tip,
+                                                const Color& valueColor, float valueWidth = 120) {
+    const PanelPalette& colors = PanelColors();
+    auto line = Row(id, 24);
+    line->SetBackgroundColor(colors.row);
+    line->SetBorders(0, Colors::Transparent, 6);
+    line->SetPadding(2, 8);
+    auto label = Line(id + ".Name", name, 180, 18, 9.5f, colors.text);
+    label->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
+    line->AddChild(label);
+    auto amount = Line(id + ".Value", value, valueWidth, 18, 9.5f, valueColor);
+    amount->SetAlignment(TextAlignment::Right);
+    line->AddChild(amount);
+    if (!tip.empty()) line->SetTooltip(tip);
+    return line;
+}
+
+// The cards that show prices as values or as graphs: what differs between
+// stock indexes and commodities is what is on the menu.
+bool ShowsMarkets(const std::string& kind) { return kind == "indexes" || kind == "commodities"; }
+
+struct SymbolGroup {
+    std::string title;
+    std::vector<std::pair<std::string, std::string>> entries;   // the symbol and its name
+};
+
+std::vector<SymbolGroup> SymbolGroups(const std::string& kind) {
+    std::vector<SymbolGroup> groups;
+    if (kind == "commodities") {
+        using Group = Commodity::Group;
+        for (const auto& [group, title] : {std::pair<Group, std::string>{Group::Metals, Tr("Metals")},
+                                           std::pair<Group, std::string>{Group::Energy, Tr("Energy")},
+                                           std::pair<Group, std::string>{Group::Crops, Tr("Crops")}}) {
+            SymbolGroup list{title, {}};
+            for (const Commodity& commodity : Commodities()) {
+                if (commodity.group == group) list.entries.emplace_back(commodity.symbol, CommodityName(commodity.symbol));
+            }
+            groups.push_back(std::move(list));
+        }
+        return groups;
+    }
+    using Region = StockIndex::Region;
+    for (const auto& [region, title] : {std::pair<Region, std::string>{Region::Americas, Tr("Americas")},
+                                        std::pair<Region, std::string>{Region::Europe, Tr("Europe")},
+                                        std::pair<Region, std::string>{Region::AsiaPacific, Tr("Asia and Pacific")}}) {
+        SymbolGroup list{title, {}};
+        for (const StockIndex& index : StockIndexes()) {
+            if (index.region == region) list.entries.emplace_back(index.symbol, index.name);
+        }
+        groups.push_back(std::move(list));
+    }
+    return groups;
 }
 
 // The colour of a share in use: the accent below 70 %, orange to 90 %, red above.
@@ -270,7 +332,8 @@ void UltraDesktopWidgetBoard::ShowAddMenu() {
     menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.AddMenu", 0, 0, 220, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
     menu_->AddItem(MenuItemData::Header(Tr("Add widget")));
-    for (const char* kind : {"ultranews", "weather", "air", "news", "stocks", "indexes", "clock", "system", "memory"}) {
+    for (const char* kind : {"ultranews", "weather", "air", "earth", "co2", "news", "stocks", "indexes", "commodities", "clock",
+                             "system", "memory"}) {
         const std::string k = kind;
         menu_->AddItem(MenuItemData::Action(KindTitle(k), [this, k]() { Later([this, k]() { AddWidget(k); }); }));
     }
@@ -288,6 +351,7 @@ void UltraDesktopWidgetBoard::AddWidget(const std::string& kind) {
     if (kind == "news") widget.feed = "https://feeds.bbci.co.uk/news/world/rss.xml";
     if (kind == "stocks") widget.symbols = {"AAPL", "MSFT"};
     if (kind == "indexes") widget.symbols = {"^GSPC", "^IXIC", "^GDAXI", "^FTSE", "^N225"};
+    if (kind == "commodities") widget.symbols = {"GC=F", "SI=F", "PL=F", "HG=F", "CL=F", "BZ=F"};
     const std::string id = widget.id;
     if (hooks_.save) hooks_.save();
     Sync();
@@ -296,28 +360,24 @@ void UltraDesktopWidgetBoard::AddWidget(const std::string& kind) {
     hub_.Tick();
 }
 
-void UltraDesktopWidgetBoard::ShowIndexMenu(const std::string& id) {
+void UltraDesktopWidgetBoard::ShowSymbolMenu(const std::string& id) {
     auto* window = GetWindow();
     auto found = views_.find(id);
     if (!window || found == views_.end() || !found->second.change) return;
-    using Region = StockIndex::Region;
-    menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.IndexMenu", 0, 0, 240, 0);
+    menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.SymbolMenu", 0, 0, 240, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
-    menu_->AddItem(MenuItemData::Header(Tr("Stock indexes")));
-    for (const auto& [region, title] : {std::pair<Region, std::string>{Region::Americas, Tr("Americas")},
-                                        std::pair<Region, std::string>{Region::Europe, Tr("Europe")},
-                                        std::pair<Region, std::string>{Region::AsiaPacific, Tr("Asia and Pacific")}}) {
+    menu_->AddItem(MenuItemData::Header(KindTitle(found->second.kind)));
+    for (const SymbolGroup& group : SymbolGroups(found->second.kind)) {
         // Read when the list opens: a tick set in it stays when it is opened again.
-        menu_->AddItem(MenuItemData::Submenu(title, [this, id, region = region]() {
+        menu_->AddItem(MenuItemData::Submenu(group.title, [this, id, entries = group.entries]() {
             std::vector<MenuItemData> items;
             const DesktopWidget* widget = settings_.widgets.FindWidget(id);
             if (!widget) return items;
-            for (const StockIndex& index : StockIndexes()) {
-                if (index.region != region) continue;
-                const bool shown = std::find(widget->symbols.begin(), widget->symbols.end(), index.symbol) !=
-                                   widget->symbols.end();
-                items.push_back(MenuItemData::Checkbox(index.name, shown, [this, id, symbol = index.symbol](bool on) {
-                    Later([this, id, symbol, on]() { ShowIndex(id, symbol, on); });
+            for (const auto& [symbol, name] : entries) {
+                const bool shown =
+                        std::find(widget->symbols.begin(), widget->symbols.end(), symbol) != widget->symbols.end();
+                items.push_back(MenuItemData::Checkbox(name, shown, [this, id, symbol = symbol](bool on) {
+                    Later([this, id, symbol, on]() { ShowSymbol(id, symbol, on); });
                 }));
             }
             return items;
@@ -332,7 +392,33 @@ void UltraDesktopWidgetBoard::ShowIndexMenu(const std::string& id) {
     menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
 }
 
-void UltraDesktopWidgetBoard::ShowIndex(const std::string& id, const std::string& symbol, bool show) {
+void UltraDesktopWidgetBoard::ShowEarthMenu(const std::string& id) {
+    auto* window = GetWindow();
+    auto found = views_.find(id);
+    const DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!window || !widget || found == views_.end() || !found->second.change) return;
+    menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.EarthMenu", 0, 0, 260, 0);
+    menu_->SetMenuType(MenuType::PopupMenu);
+    menu_->AddItem(MenuItemData::Header(KindTitle(widget->kind)));
+    for (const EarthView& view : EarthViews()) {
+        menu_->AddItem(MenuItemData::Radio(EarthViewName(view.id), 1, view.id == widget->display,
+                                           [this, id, display = view.id]() {
+                                               Later([this, id, display]() { SetDisplay(id, display); });
+                                           }));
+    }
+    const EarthPicture* picture = hub_.Earth(widget->display);
+    const EarthView* shown = FindEarthView(widget->display);
+    if (picture && picture->ok && shown) {
+        const std::string address = EarthPictureUrl(*shown, picture->time, 2);
+        menu_->AddItem(MenuItemData::Separator());
+        menu_->AddItem(MenuItemData::Action(Tr("Open the large picture"), [address]() { OpenURL(address); }));
+    }
+    const Rect2Df at = found->second.change->GetBoundsInWindow();
+    PopupElementSettings popup;
+    menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
+}
+
+void UltraDesktopWidgetBoard::ShowSymbol(const std::string& id, const std::string& symbol, bool show) {
     DesktopWidget* widget = settings_.widgets.FindWidget(id);
     if (!widget) return;
     std::vector<std::string>& symbols = widget->symbols;
@@ -348,12 +434,13 @@ void UltraDesktopWidgetBoard::ShowIndex(const std::string& id, const std::string
     hub_.Tick();
 }
 
-void UltraDesktopWidgetBoard::SetIndexDisplay(const std::string& id, const std::string& display) {
+void UltraDesktopWidgetBoard::SetDisplay(const std::string& id, const std::string& display) {
     DesktopWidget* widget = settings_.widgets.FindWidget(id);
     if (!widget || widget->display == display) return;
     widget->display = display;
     if (hooks_.save) hooks_.save();
     Sync();
+    hub_.Tick();   // another picture of the Earth is fetched
 }
 
 void UltraDesktopWidgetBoard::RemoveWidget(const std::string& id) {
@@ -688,18 +775,20 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     style.iconSize = 24;
     view.card->SetStyle(style);
 
-    if (widget.kind == "indexes") {
+    if (ShowsMarkets(widget.kind)) {
         // Above the data, so a card that scrolls keeps the switch in reach.
         const std::string cardId = widget.id;
         view.display = CreateSegmentedControl(id + ".Display", 0, 0, 212, 26);
         view.display->AddSegment(Tr("Values"));
         view.display->AddSegment(Tr("Graphs"));
         view.display->SetSelectedIndex(widget.display == "graphs" ? 1 : 0);
-        view.display->SetTooltip(Tr("The level and the day's change, or the last month as a graph too"));
+        view.display->SetTooltip(widget.kind == "commodities"
+                                         ? Tr("The price and the day's change, or the last month as a graph too")
+                                         : Tr("The level and the day's change, or the last month as a graph too"));
         view.display->layoutItem.SetFlexShrink(0.0f).SetAlignSelf(CSSLayout::AlignSelf::Start);
         view.display->onSegmentSelected = [this, cardId](int index) {
             const std::string display = index == 1 ? "graphs" : "values";
-            Later([this, cardId, display]() { SetIndexDisplay(cardId, display); });
+            Later([this, cardId, display]() { SetDisplay(cardId, display); });
         };
         view.card->AddContent(view.display);
     }
@@ -718,7 +807,7 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     view.card->AddContent(view.data);
 
     const std::string widgetId = widget.id;
-    if (widget.kind == "news" || widget.kind == "stocks" || widget.kind == "indexes") {
+    if (widget.kind == "news" || widget.kind == "stocks" || ShowsMarkets(widget.kind)) {
         // The address or the symbols, changed in place.
         view.edit = Row(id + ".Edit", 32);
         view.input = CreateTextInput(id + ".Input", 0, 0, 200, 28);
@@ -737,15 +826,24 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
         view.edit->AddChild(apply);
         view.edit->SetVisible(false);
         view.card->AddContent(view.edit);
-        if (widget.kind == "indexes") {
-            view.change = view.card->AddActionButton(id + ".Change", Tr("Indexes"), [this, widgetId]() {
-                Later([this, widgetId]() { ShowIndexMenu(widgetId); });
-            });
-            if (view.change) view.change->SetTooltip(Tr("Choose the stock indexes on this card"));
+        if (ShowsMarkets(widget.kind)) {
+            const bool indexes = widget.kind == "indexes";
+            view.change = view.card->AddActionButton(
+                    id + ".Change", indexes ? Tr("Indexes") : Tr("Commodities"),
+                    [this, widgetId]() { Later([this, widgetId]() { ShowSymbolMenu(widgetId); }); });
+            if (view.change) {
+                view.change->SetTooltip(indexes ? Tr("Choose the stock indexes on this card")
+                                                : Tr("Choose the commodities on this card"));
+            }
         } else {
             view.card->AddActionButton(id + ".Change", widget.kind == "news" ? Tr("Feed") : Tr("Symbols"),
                                        [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
         }
+    }
+    if (widget.kind == "earth") {
+        view.change = view.card->AddActionButton(id + ".Change", Tr("Pictures"), [this, widgetId]() {
+            Later([this, widgetId]() { ShowEarthMenu(widgetId); });
+        });
     }
     if (widget.kind == "weather" || widget.kind == "air") {
         view.card->AddActionButton(id + ".Place", Tr("Place"), [this]() {
@@ -815,7 +913,7 @@ void UltraDesktopWidgetBoard::ApplyEdit(const std::string& id) {
         if (address.find("://") == std::string::npos) address = "https://" + address;
         widget->feed = address;
     } else {
-        widget->symbols = widget->kind == "indexes" ? ParseStockSymbols(text, kMaxIndexes) : ParseStockSymbols(text);
+        widget->symbols = ShowsMarkets(widget->kind) ? ParseStockSymbols(text, kMaxIndexes) : ParseStockSymbols(text);
     }
     found->second.edit->SetVisible(false);
     found->second.signature.clear();
@@ -863,14 +961,22 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
                 signature << item.link << item.title << item.category << item.pinned << item.published << item.image
                           << item.imageBytes.size();
         }
-    } else if (widget.kind == "stocks" || widget.kind == "indexes") {
-        if (widget.kind == "indexes") signature << widget.display << '|';
+    } else if (widget.kind == "earth") {
+        const EarthPicture* picture = hub_.Earth(widget.display);
+        signature << widget.display << '|' << settings_.widgets.units << '|' << (picture != nullptr);
+        if (picture) signature << picture->ok << picture->time << picture->error;
+    } else if (widget.kind == "co2") {
+        const Co2Report* co2 = hub_.Co2();
+        signature << (co2 != nullptr);
+        if (co2) signature << co2->ok << co2->day << co2->level << co2->error;
+    } else if (widget.kind == "stocks" || ShowsMarkets(widget.kind)) {
+        if (ShowsMarkets(widget.kind)) signature << widget.display << '|';
         for (const std::string& symbol : widget.symbols) {
             const StockQuote* quote = hub_.Quote(symbol);
             signature << settings_.widgets.stocksSource << symbol << ':' << (quote != nullptr);
             if (quote) {
                 signature << quote->ok << quote->price << '/' << quote->change << quote->error << quote->source;
-                if (widget.kind == "indexes") {
+                if (ShowsMarkets(widget.kind)) {
                     signature << quote->closes.size() << (quote->closeDays.empty() ? "" : quote->closeDays.back());
                 }
             }
@@ -890,7 +996,9 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     else if (widget.kind == "news") FillNews(widget, view);
     else if (widget.kind == "ultranews") FillUltraNews(widget, view);
     else if (widget.kind == "stocks") FillStocks(widget, view);
-    else if (widget.kind == "indexes") FillIndexes(widget, view);
+    else if (ShowsMarkets(widget.kind)) FillIndexes(widget, view);
+    else if (widget.kind == "earth") FillEarth(widget, view);
+    else if (widget.kind == "co2") FillCo2(view);
     else if (widget.kind == "air") FillAir(view);
     else FillClock(widget, view);
     view.card->InvalidateLayout();
@@ -1161,7 +1269,11 @@ void UltraDesktopWidgetBoard::FillIndexes(const DesktopWidget& widget, CardView&
     view.card->SetSubtitle(graphs ? Tr("Daily closes of the last month")
                                   : Tr("The day's change against the last close"));
     if (widget.symbols.empty()) {
-        view.data->AddChild(Note(id + ".NoSymbols", Tr("No index chosen yet: Indexes chooses them."), view.inner));
+        view.data->AddChild(Note(id + ".NoSymbols",
+                                 widget.kind == "indexes"
+                                         ? Tr("No index chosen yet: Indexes chooses them.")
+                                         : Tr("No commodity chosen yet: Commodities chooses them."),
+                                 view.inner));
         return;
     }
     if (!WidgetNetworkAvailable()) {
@@ -1186,7 +1298,12 @@ void UltraDesktopWidgetBoard::FillIndexes(const DesktopWidget& widget, CardView&
         tiles->AddChild(IndexTile(id + ".Index" + std::to_string(index++), symbol, width, graphs));
     }
     view.data->AddChild(tiles);
-    AddPriceSource(view, widget.symbols, "yahoo");
+    if (widget.kind == "commodities") {
+        view.data->AddChild(Line(id + ".Source", Tr("Futures prices from Yahoo Finance, delayed"), view.inner, 16, 8.0f,
+                                 PanelColors().muted));
+    } else {
+        AddPriceSource(view, widget.symbols, "yahoo");
+    }
 }
 
 std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::IndexTile(const std::string& id,
@@ -1196,7 +1313,14 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::IndexTile(const s
     const StockQuote* quote = hub_.Quote(symbol);
     const bool ok = quote && quote->ok;
     const StockIndex* known = FindStockIndex(symbol);
-    const std::string name = known ? known->name : ok && !quote->name.empty() ? quote->name : symbol;
+    // A commodity's price means nothing without what it is for.
+    const Commodity* commodity = FindCommodity(symbol);
+    const std::string unit = commodity ? CommodityUnitWords(commodity->unit) : std::string();
+    const std::string name = commodity                    ? CommodityName(symbol)
+                             : known                      ? known->name
+                             : ok && !quote->name.empty() ? quote->name
+                                                          : symbol;
+    const int places = commodity && ok ? CommodityPlaces(quote->price) : 2;
 
     auto tile = CreateContainer(id, 0, 0, 0, 0);
     tile->SetElementSize(CSSLayout::Dimension::Px(width), CSSLayout::Dimension::Auto());
@@ -1205,7 +1329,7 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::IndexTile(const s
     tile->SetBackgroundColor(colors.row);
     tile->SetBorders(0, Colors::Transparent, 6);
     tile->SetPadding(4, 8);
-    tile->SetTooltip(name == symbol ? symbol : name + " (" + symbol + ")");
+    tile->SetTooltip((name == symbol ? symbol : name + " (" + symbol + ")") + (unit.empty() ? "" : "\n" + unit));
     const float inner = width - 16;
 
     // Two lines: the name and the level, then what they are of and the day's change.
@@ -1223,7 +1347,7 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::IndexTile(const s
         tile->AddChild(line);
         return first;
     };
-    pair(".Level", name, ok ? FormatIndexLevel(quote->price) : std::string(), ok ? 100.0f : 0.0f, 18, 10.0f,
+    pair(".Level", name, ok ? FormatIndexLevel(quote->price, places) : std::string(), ok ? 100.0f : 0.0f, 18, 10.0f,
          colors.text, colors.text)->SetFontWeight(FontWeight::Bold);
     if (!ok) {
         pair(".Detail", quote ? quote->error : Tr("Reading..."), std::string(), 0, 16, 8.5f,
@@ -1233,15 +1357,18 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::IndexTile(const s
     const bool history = quote->closes.size() >= 2;
     std::string detail;
     // The markets close at different hours: the day a level is of.
-    if (!graph) detail = quote->closeDays.empty() ? symbol : FormatDay(quote->closeDays.back());
+    if (!graph && commodity) detail = unit;
+    else if (!graph) detail = quote->closeDays.empty() ? symbol : FormatDay(quote->closeDays.back());
     else if (history) detail = TrF("One month: {0}", FormatPercentChange(quote->MonthPercent()));
     // Beside the month's change a narrow card has room for the day's percent alone.
     const bool narrow = graph && inner < 230;
     pair(".Detail", detail,
-         narrow ? FormatPercentChange(quote->changePercent) : FormatPriceChange(quote->change, quote->changePercent),
+         narrow ? FormatPercentChange(quote->changePercent)
+                : FormatPriceChange(quote->change, quote->changePercent, places),
          narrow ? 64.0f : 112.0f, 16, 8.5f, colors.muted, ChangeColor(quote->change));
     if (graph) {
         if (history) {
+            if (commodity) tile->AddChild(Line(id + ".Unit", unit, inner, 14, 8.0f, colors.muted));
             tile->AddChild(BuildIndexGraph(id + ".Graph", *quote, name, inner,
                                            std::clamp(std::round(inner * 0.3f), 88.0f, 150.0f), colors.row));
         } else {
@@ -1249,6 +1376,165 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::IndexTile(const s
         }
     }
     return tile;
+}
+
+// ===== THE EARTH AND THE AIR =====
+
+void UltraDesktopWidgetBoard::FillEarth(const DesktopWidget& widget, CardView& view) {
+    const PanelPalette& colors = PanelColors();
+    const std::string id = view.data->GetIdentifier();
+    view.card->SetSubtitle(EarthViewName(widget.display));
+    const EarthPicture* picture = hub_.Earth(widget.display);
+    const EarthView* area = FindEarthView(widget.display);
+    if (!WidgetNetworkAvailable()) {
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
+        return;
+    }
+    if (!picture || !area) {
+        view.data->AddChild(Note(id + ".Loading", Tr("Reading..."), view.inner));
+        return;
+    }
+    if (!picture->ok) {
+        view.data->AddChild(Note(id + ".Error", TrF("The picture could not be read: {0}", picture->error), view.inner,
+                                 true));
+        return;
+    }
+    auto& [moment, image] = earthPictures_[widget.display];
+    if (!image || moment != picture->time) {
+        image = UCImageRaster::LoadFromMemory(std::vector<uint8_t>(picture->bytes.begin(), picture->bytes.end()));
+        if (image && !image->IsValid()) image = nullptr;
+        moment = picture->time;
+    }
+    if (!image) {
+        view.data->AddChild(Note(id + ".Error", TrF("The picture could not be read: {0}",
+                                                    Tr("The service's answer could not be read")), view.inner, true));
+        return;
+    }
+    // As wide as the card, in the area's own proportions.
+    const float width = view.inner - 2;
+    const float height = std::round(width * static_cast<float>(area->height) / static_cast<float>(area->width));
+    auto shown = CreateImageElement(id + ".Picture", width, height);
+    shown->SetElementSize(Size2Df(width, height));
+    shown->SetFitMode(ImageFitMode::Contain);
+    shown->LoadFromImage(image);
+    shown->SetMouseCursor(UCMouseCursor::SizeAll);   // the card is dragged by it too
+    shown->layoutItem.SetFlexShrink(0.0f);
+    view.data->AddChild(shown);
+
+    if (widget.display == "sea") {
+        // GIBS's own colours for this layer, half a degree apart.
+        static const std::vector<Color> kColours = {
+                {107, 0, 219},   {145, 9, 204},   {8, 124, 251},  {3, 248, 250}, {118, 255, 140}, {191, 244, 163},
+                {194, 202, 184}, {249, 248, 141}, {255, 194, 9},  {255, 130, 0}, {249, 1, 19},    {222, 0, 125},
+                {128, 0, 0}};
+        const bool imperial = settings_.widgets.units == "imperial";
+        const std::string degree = imperial ? " °F" : " °C";
+        const std::string end = (imperial ? UltraLocalisation::FormatNumber(5.4, 1) : UltraLocalisation::FormatInteger(3)) +
+                                degree;
+        view.data->AddChild(BuildColourScale(id + ".Scale", kColours, "−" + end,
+                                             UltraLocalisation::FormatInteger(0) + degree, "+" + end));
+        auto note = Line(id + ".ElNino",
+                         Tr("A red band along the equator west of South America is El Niño, a blue one La Niña."), width,
+                         width >= 560 ? 14 : 28, 8.5f, colors.muted);
+        note->SetWrap(TextWrap::WrapWord);
+        view.data->AddChild(note);
+    } else if (widget.display == "rain") {
+        // 0.1 to 40 mm an hour, each step about 1.7 times the one before.
+        static const std::vector<Color> kColours = {
+                {0, 118, 78},  {0, 151, 31},   {45, 184, 0},  {133, 212, 0}, {195, 228, 0}, {247, 217, 0},
+                {255, 144, 17}, {255, 89, 39}, {255, 13, 13}, {212, 0, 0},   {156, 0, 0},   {82, 0, 0}};
+        view.data->AddChild(BuildColourScale(id + ".Scale", kColours, Tr("Light rain"), std::string(),
+                                             Tr("Heavy rain")));
+        view.data->AddChild(Line(id + ".Snow", Tr("Snow is blue."), width, 14, 8.5f, colors.muted));
+    }
+    auto credit = Line(id + ".Source", TrF("{0} · Picture from NASA", FormatMoment(picture->time)), width, 16, 8.0f,
+                       colors.muted);
+    // The words NASA asks for; a name of a service, the same in every language.
+    credit->SetTooltip("NASA Global Imagery Browse Services (GIBS), Earth Science Data and Information System (ESDIS)");
+    view.data->AddChild(credit);
+}
+
+void UltraDesktopWidgetBoard::FillCo2(CardView& view) {
+    const PanelPalette& colors = PanelColors();
+    const std::string id = view.data->GetIdentifier();
+    view.card->SetSubtitle(Tr("Worldwide average"));
+    const Co2Report* co2 = hub_.Co2();
+    if (!WidgetNetworkAvailable()) {
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
+        return;
+    }
+    if (!co2) {
+        view.data->AddChild(Note(id + ".Loading", Tr("Reading..."), view.inner));
+        return;
+    }
+    if (!co2->ok) {
+        view.data->AddChild(Note(id + ".Error", TrF("The CO₂ level could not be read: {0}", co2->error), view.inner,
+                                 true));
+        return;
+    }
+    const float width = view.inner - 2;
+    auto top = Row(id + ".Level", 50);
+    auto number = Line(id + ".Number", UltraLocalisation::FormatNumber(co2->level, 1), 112, 46, 28.0f, colors.text);
+    number->SetFontWeight(FontWeight::Bold);
+    top->AddChild(number);
+    auto words = CreateContainer(id + ".Words", 0, 0, 0, 0);
+    words->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    words->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    // A narrow card has room for the short word alone.
+    auto unit = Line(id + ".Unit", width < 280 ? std::string("ppm") : Tr("parts per million"), width - 120, 18, 10.0f,
+                     colors.text);
+    unit->SetTooltip(Tr("parts per million"));
+    words->AddChild(unit);
+    words->AddChild(Line(id + ".Day", FormatDay(co2->day), width - 120, 16, 8.5f, colors.muted));
+    top->AddChild(words);
+    view.data->AddChild(top);
+
+    constexpr float kAmount = 72;
+    auto risen = [](double by) { return (by > 0 ? "+" : "") + UltraLocalisation::FormatNumber(by, 1) + " ppm"; };
+    if (co2->yearBefore > 0) {
+        view.data->AddChild(FigureRow(id + ".Year", Tr("In one year"), risen(co2->level - co2->yearBefore),
+                                      std::string(), colors.text, kAmount));
+    }
+    if (co2->decadeBefore > 0) {
+        view.data->AddChild(FigureRow(id + ".Decade", Tr("In ten years"), risen(co2->level - co2->decadeBefore),
+                                      std::string(), colors.text, kAmount));
+    }
+    view.data->AddChild(FigureRow(
+            id + ".Industry", Tr("Since before industry"),
+            FormatPercentChange((co2->level / kCo2BeforeIndustry - 1.0) * 100.0, 0),
+            TrF("About {0} ppm around the year 1750", UltraLocalisation::FormatInteger(static_cast<long long>(kCo2BeforeIndustry))),
+            colors.text, 46));
+
+    if (co2->levels.size() >= 2) {
+        // The level breathes with the plants of the north: the line without
+        // the seasons shows where it goes.
+        const Color measured = GraphLineColor();
+        const Color trend = colors.light ? Color(200, 90, 0) : Color(255, 159, 67);
+        const std::string seasons = Tr("Level");
+        const std::string plain = Tr("Without the seasons");
+        view.data->AddChild(BuildDayGraph(id + ".Graph", co2->days,
+                                          {{seasons, co2->levels, measured}, {plain, co2->trend, trend}}, width,
+                                          std::clamp(std::round(width * 0.36f), 96.0f, 220.0f), colors.panel));
+        auto legend = Row(id + ".Legend", 14);
+        int key = 0;
+        for (const auto& [colour, text] : {std::pair<Color, std::string>{measured, seasons},
+                                           std::pair<Color, std::string>{trend, plain}}) {
+            const std::string part = id + ".Key" + std::to_string(key++);
+            auto swatch = CreateContainer(part, 0, 0, 10, 3);
+            swatch->SetElementSize(Size2Df(10, 3));
+            swatch->SetBackgroundColor(colour);
+            swatch->layoutItem.SetFlexShrink(0.0f);
+            legend->AddChild(swatch);
+            // The first is one short word, the second the longer name.
+            legend->AddChild(Line(part + ".Text", text, std::floor((width - 44) * (key == 1 ? 0.35f : 0.65f)), 14, 8.0f,
+                                  colors.muted));
+        }
+        view.data->AddChild(legend);
+    }
+    auto credit = Line(id + ".Source", Tr("CO₂ level from NOAA"), width, 16, 8.0f, colors.muted);
+    // The laboratory's name, the same in every language.
+    credit->SetTooltip("NOAA Global Monitoring Laboratory (gml.noaa.gov/ccgg/trends)");
+    view.data->AddChild(credit);
 }
 
 void UltraDesktopWidgetBoard::FillClock(const DesktopWidget& widget, CardView& view) {
@@ -1520,19 +1806,7 @@ void UltraDesktopWidgetBoard::FillAir(CardView& view) {
     int row = 0;
     auto figure = [&](const std::string& name, const std::string& value, const std::string& tip,
                       const Color& valueColor) {
-        const std::string rowId = id + ".Row" + std::to_string(row++);
-        auto line = Row(rowId, 24);
-        line->SetBackgroundColor(colors.row);
-        line->SetBorders(0, Colors::Transparent, 6);
-        line->SetPadding(2, 8);
-        auto label = Line(rowId + ".Name", name, 180, 18, 9.5f, colors.text);
-        label->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
-        line->AddChild(label);
-        auto amount = Line(rowId + ".Value", value, 120, 18, 9.5f, valueColor);
-        amount->SetAlignment(TextAlignment::Right);
-        line->AddChild(amount);
-        if (!tip.empty()) line->SetTooltip(tip);
-        view.data->AddChild(line);
+        view.data->AddChild(FigureRow(id + ".Row" + std::to_string(row++), name, value, tip, valueColor));
     };
     figure(Tr("Fine dust (PM2.5)"), Micrograms(air->pm25), Tr("Particles under 2.5 micrometres"), colors.text);
     figure(Tr("Dust (PM10)"), Micrograms(air->pm10), Tr("Particles under 10 micrometres"), colors.text);

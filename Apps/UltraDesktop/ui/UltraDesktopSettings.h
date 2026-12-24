@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.36.0 - widget kinds "commodities", "earth" and "co2"; what a card shows by its kind (DefaultDisplay)
 // Version: 0.35.0 - widget kind "indexes": stock indexes as values or as graphs (DesktopWidget::display)
 // Version: 0.34.0 - trafficMinutes, trafficIconColors removed with the upload and download icons
 // Version: 0.33.0 - appsShown: every running application on every taskbar, or on each its own screen's
@@ -124,17 +125,19 @@ struct Sticker {
 };
 
 // One card on the widget board. `kind` is "weather", "news", "stocks",
-// "indexes" (stock indexes), "clock", "system" (the system monitor), "memory"
-// (what the memory is used for), "air" (air quality at the weather's place)
-// or "ultranews" (ULTRA OS News, the project's own posts from the store's
-// server); a news card reads `feed`, a stocks and an indexes card show
-// `symbols`, an ULTRA OS News card reads `feed` when it names one and
+// "indexes" (stock indexes), "commodities" (metals, energy, crops), "earth"
+// (a picture of the Earth from space), "co2" (carbon dioxide in the air),
+// "clock", "system" (the system monitor), "memory" (what the memory is used
+// for), "air" (air quality at the weather's place) or "ultranews" (ULTRA OS
+// News, the project's own posts from the store's server); a news card reads
+// `feed`, a stocks, an indexes and a commodities card show `symbols`, an
+// ULTRA OS News card reads `feed` when it names one and
 // kUltraNewsUrl when it does not.
 struct DesktopWidget {
     std::string id;                    // stable across sessions; the card's element id derives from it
     std::string kind;
     std::string feed;                  // news: the RSS or Atom address; ultranews: another server's, or ""
-    std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"; indexes: "^GSPC", "^GDAXI"
+    std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"; indexes: "^GSPC"; commodities: "GC=F"
     // Where the card was dragged to on the board, from the board's top-left;
     // negative = not placed by hand: the card follows the others in rows.
     float x = -1;
@@ -143,9 +146,10 @@ struct DesktopWidget {
     // width, and as tall as what it shows.
     float width = 0;
     float height = 0;
-    // indexes: "values" (the level and the day's change) or "graphs" (the
-    // last month as a line under each).
-    std::string display = "values";
+    // indexes and commodities: "values" (the level and the day's change) or
+    // "graphs" (the last month as a line under each); earth: which picture,
+    // "sea", "rain", "earth" or "americas"; "" for every other kind.
+    std::string display;
 
     bool IsPlaced() const { return x >= 0 && y >= 0; }
 };
@@ -175,7 +179,10 @@ struct WidgetSettings {
 
     static bool IsWidgetKind(const std::string& kind);
     static bool IsStocksSource(const std::string& source);
-    static bool IsWidgetDisplay(const std::string& display);
+    // Whether a card of `kind` can show `display`, and what it shows at first
+    // ("" for a kind that has no choice).
+    static bool IsWidgetDisplay(const std::string& kind, const std::string& display);
+    static std::string DefaultDisplay(const std::string& kind);
     static std::vector<DesktopWidget> DefaultBoard();
     bool HasPlace() const { return !placeName.empty(); }
     DesktopWidget* FindWidget(const std::string& id);

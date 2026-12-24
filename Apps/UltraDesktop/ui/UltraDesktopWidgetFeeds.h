@@ -23,11 +23,22 @@
 //   (FetchStockQuote with StockSourceOptions);
 // - stock indexes: the same answers for the indexes' symbols ("^GSPC"), with
 //   the day of each close. StockIndexes lists the ones the board offers by
-//   name.
+//   name;
+// - commodities: the same answers for the futures' symbols ("GC=F"), with the
+//   unit each is quoted in. Commodities lists the ones the board offers;
+// - the Earth: NASA's Global Imagery Browse Services (GIBS), open and without
+//   a key - one picture of a layer over a map (WMS), of the newest moment the
+//   layer has (its WMTS time domains);
+// - carbon dioxide: the daily worldwide average NOAA's Global Monitoring
+//   Laboratory publishes as a text file.
 //
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.7.0 - commodities (Commodities, CommodityName, CommodityUnitWords), pictures of the Earth
+//                  (EarthViews, FetchEarthPicture) and the CO2 level (ParseCo2, FetchCo2)
+// Version: 0.6.1 - ParseStockChart: a day over whose close is not given yet counts with its price;
+//                  a future's change is the one against its settlement
 // Version: 0.6.0 - stock indexes: StockIndexes, FindStockIndex; StockQuote::closeDays, MonthPercent;
 //                  a day Yahoo lists twice (its close so far, then the live price) counts once
 // Version: 0.5.0 - ULTRA OS News: a post's cover (NewsItem::image), fetched for the pinned ones
@@ -247,6 +258,93 @@ const std::vector<StockIndex>& StockIndexes();
 // The one with this symbol; nullptr for any other symbol.
 const StockIndex* FindStockIndex(const std::string& symbol);
 
+// ===== COMMODITIES =====
+
+// One of the commodities the board offers by name: the future traded most, as
+// Yahoo Finance follows it from one contract to the next.
+struct Commodity {
+    enum class Group { Metals, Energy, Crops };
+    // What a price is for; crops are quoted in cents by most exchanges.
+    enum class Unit { TroyOunce, Pound, Tonne, Barrel, MillionBtu, CentsPerBushel, CentsPerPound };
+    std::string symbol;        // "GC=F"
+    Group group = Group::Metals;
+    Unit unit = Unit::TroyOunce;
+};
+const std::vector<Commodity>& Commodities();
+// The one with this symbol; nullptr for any other symbol.
+const Commodity* FindCommodity(const std::string& symbol);
+// Its name, translated: "Gold", "Crude oil (Brent)"; "" for any other symbol.
+std::string CommodityName(const std::string& symbol);
+// "US$ per troy ounce", "US cents per bushel", translated.
+std::string CommodityUnitWords(Commodity::Unit unit);
+
+// ===== THE EARTH =====
+
+// One of the pictures the Earth card can show: layers of NASA's GIBS over an
+// area of the Earth.
+struct EarthView {
+    std::string id;            // "sea" | "rain" | "earth" | "americas"
+    std::string layers;        // drawn in this order, comma-separated
+    std::string timeLayer;     // the one whose times count
+    std::string tileSet;       // its tile matrix set, which its times are asked by
+    double west = -180, south = -80, east = 180, north = 80;
+    int width = 1440;          // the picture asked for, in pixels
+    int height = 640;
+    int everyMinutes = 0;      // a new one so often; 0: one a day
+    // One a day, put together from the satellite's passes as they come in: the
+    // newest day is only partly there, the day before it is whole.
+    bool fillsDuringDay = false;
+};
+const std::vector<EarthView>& EarthViews();
+const EarthView* FindEarthView(const std::string& id);
+// "Sea temperature against normal", "Rain and snow", ..., translated.
+std::string EarthViewName(const std::string& id);
+// The times a view's layer has around `today` ("2026-12-24", UTC).
+std::string EarthTimesUrl(const EarthView& view, const std::string& today);
+// Reads GIBS's answer to it: the moments worth asking a picture of, newest
+// first, at most `count` - "2026-12-23", or "2026-12-24T16:00:00Z" for a view
+// with several a day.
+std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView& view, size_t count);
+// The picture of a moment, `scale` times as large as the view's.
+std::string EarthPictureUrl(const EarthView& view, const std::string& time, int scale = 1);
+
+struct EarthPicture {
+    bool ok = false;
+    std::string error;
+    std::string view;          // EarthView::id
+    std::string time;          // the moment it shows, as ParseEarthTimes gives it
+    std::string bytes;         // the JPEG file
+    bool unchanged = false;    // FetchEarthPicture: `known` is the newest still; no bytes
+};
+
+// Seconds since 1970 of "2026-12-23" (its midnight) or "2026-12-24T16:00:00Z",
+// UTC; -1 for any other text.
+long long MomentSeconds(const std::string& iso);
+
+// ===== CARBON DIOXIDE =====
+
+// NOAA's daily estimate of the carbon dioxide in the air, averaged over four
+// observatories from Alaska to the South Pole, since ten years ago.
+inline constexpr const char* kCo2Url = "https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_trend_gl.txt";
+// The level before industry (about 1750), ppm.
+inline constexpr double kCo2BeforeIndustry = 280.0;
+
+struct Co2Report {
+    bool ok = false;
+    std::string error;
+    std::string day;           // the newest day, "2026-12-23"
+    double level = 0;          // ppm (molecules of CO2 per million of dry air) on that day
+    double yearBefore = 0;     // the level on the same day a year earlier; 0 when not given
+    double decadeBefore = 0;   // ten years earlier; 0 when not given
+    // A day a week, oldest first, ending with the newest: the level, which
+    // rises and falls with the seasons, and the same with the seasons taken out.
+    std::vector<std::string> days;
+    std::vector<double> levels;
+    std::vector<double> trend;
+};
+// Reads the file: "#" lines, then year, month, day, level, trend.
+Co2Report ParseCo2(const std::string& text);
+
 // ===== FETCHING (blocking: on a worker thread) =====
 
 // Whether this build can fetch at all (UltraNet is in it).
@@ -263,5 +361,9 @@ AirQualityReport FetchAirQuality(double latitude, double longitude);
 // Asks the sources in StockSourceOrder until one answers; when none does,
 // the first one's error (with the second's when there was one).
 StockQuote FetchStockQuote(const std::string& symbol, const StockSourceOptions& options = {});
+// The newest picture of a view. `known`: the time of the one at hand, which is
+// not fetched again (EarthPicture::unchanged).
+EarthPicture FetchEarthPicture(const std::string& view, const std::string& known = {});
+Co2Report FetchCo2();
 
 } // namespace UltraDesktop
