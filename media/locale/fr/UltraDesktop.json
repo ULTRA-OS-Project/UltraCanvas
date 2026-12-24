@@ -304,6 +304,7 @@
   "No Bluetooth adapter.": "Aucun adaptateur Bluetooth.",
   "No camera was found.": "Aucune caméra n'a été trouvée.",
   "No camera was found. (This build lists cameras through USB only.)": "Aucune caméra n'a été trouvée. (Cette version ne répertorie que les caméras USB.)",
+  "No date": "Sans date",
   "No devices paired yet. Add device looks for new ones.": "Aucun appareil associé pour l'instant. Ajouter un appareil en recherche de nouveaux.",
   "No feed chosen yet: Feed sets its address.": "Aucun flux choisi pour l'instant : Flux permet de définir son adresse.",
   "No microphone was found.": "Aucun microphone n'a été trouvé.",

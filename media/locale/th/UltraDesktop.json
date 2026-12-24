@@ -301,6 +301,7 @@
   "No Bluetooth adapter.": "ไม่มีอะแดปเตอร์ Bluetooth",
   "No camera was found.": "ไม่พบกล้อง",
   "No camera was found. (This build lists cameras through USB only.)": "ไม่พบกล้อง (บิลด์นี้แสดงรายการกล้องผ่าน USB เท่านั้น)",
+  "No date": "ไม่มีวันที่",
   "No devices paired yet. Add device looks for new ones.": "ยังไม่มีอุปกรณ์ที่จับคู่ “เพิ่มอุปกรณ์” จะค้นหาอุปกรณ์ใหม่",
   "No feed chosen yet: Feed sets its address.": "ยังไม่ได้เลือกฟีด: “ฟีด” ใช้กำหนดที่อยู่",
   "No microphone was found.": "ไม่พบไมโครโฟน",

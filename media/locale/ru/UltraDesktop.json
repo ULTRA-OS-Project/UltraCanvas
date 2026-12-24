@@ -307,6 +307,7 @@
   "No Bluetooth adapter.": "Нет адаптера Bluetooth.",
   "No camera was found.": "Камера не найдена.",
   "No camera was found. (This build lists cameras through USB only.)": "Камера не найдена. (Эта сборка показывает только камеры, подключённые по USB.)",
+  "No date": "Без даты",
   "No devices paired yet. Add device looks for new ones.": "Связанных устройств пока нет. «Добавить устройство» ищет новые.",
   "No feed chosen yet: Feed sets its address.": "Лента пока не выбрана: нажмите «Лента», чтобы задать её адрес.",
   "No microphone was found.": "Микрофон не найден.",

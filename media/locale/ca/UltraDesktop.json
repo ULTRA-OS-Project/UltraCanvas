@@ -304,6 +304,7 @@
   "No Bluetooth adapter.": "No hi ha cap adaptador Bluetooth.",
   "No camera was found.": "No s'ha trobat cap càmera.",
   "No camera was found. (This build lists cameras through USB only.)": "No s'ha trobat cap càmera. (Aquesta versió només llista les càmeres per USB.)",
+  "No date": "Sense data",
   "No devices paired yet. Add device looks for new ones.": "Encara no hi ha cap dispositiu aparellat. Afegeix un dispositiu en cerca de nous.",
   "No feed chosen yet: Feed sets its address.": "Encara no s'ha triat cap canal: Canal en defineix l'adreça.",
   "No microphone was found.": "No s'ha trobat cap micròfon.",

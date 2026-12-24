@@ -304,6 +304,7 @@
   "No Bluetooth adapter.": "Nincs Bluetooth-adapter.",
   "No camera was found.": "Nem található kamera.",
   "No camera was found. (This build lists cameras through USB only.)": "Nem található kamera. (Ez a build csak USB-n keresztül listázza a kamerákat.)",
+  "No date": "Nincs dátum",
   "No devices paired yet. Add device looks for new ones.": "Még nincs párosított eszköz. Az Eszköz hozzáadása újakat keres.",
   "No feed chosen yet: Feed sets its address.": "Még nincs kiválasztott hírcsatorna: a Hírcsatorna gombbal adható meg a címe.",
   "No microphone was found.": "Nem található mikrofon.",

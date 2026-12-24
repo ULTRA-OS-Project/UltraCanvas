@@ -304,6 +304,7 @@
   "No Bluetooth adapter.": "कोई Bluetooth अडैप्टर नहीं।",
   "No camera was found.": "कोई कैमरा नहीं मिला।",
   "No camera was found. (This build lists cameras through USB only.)": "कोई कैमरा नहीं मिला। (यह बिल्ड केवल USB के ज़रिए कैमरे सूचीबद्ध करता है।)",
+  "No date": "कोई तिथि नहीं",
   "No devices paired yet. Add device looks for new ones.": "अभी तक कोई डिवाइस पेयर नहीं हुआ। \"डिवाइस जोड़ें\" नए डिवाइस खोजता है।",
   "No feed chosen yet: Feed sets its address.": "अभी कोई फ़ीड नहीं चुनी गई: \"फ़ीड\" उसका पता सेट करता है।",
   "No microphone was found.": "कोई माइक्रोफ़ोन नहीं मिला।",

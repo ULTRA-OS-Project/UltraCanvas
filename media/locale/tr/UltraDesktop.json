@@ -304,6 +304,7 @@
   "No Bluetooth adapter.": "Bluetooth bağdaştırıcısı yok.",
   "No camera was found.": "Kamera bulunamadı.",
   "No camera was found. (This build lists cameras through USB only.)": "Kamera bulunamadı. (Bu derleme kameraları yalnızca USB üzerinden listeler.)",
+  "No date": "Tarih yok",
   "No devices paired yet. Add device looks for new ones.": "Henüz eşleştirilmiş aygıt yok. “Aygıt ekle” yenilerini arar.",
   "No feed chosen yet: Feed sets its address.": "Henüz akış seçilmedi: adresini “Akış” belirler.",
   "No microphone was found.": "Mikrofon bulunamadı.",

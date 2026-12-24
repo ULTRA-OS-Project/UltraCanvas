@@ -676,15 +676,21 @@ void UltraDesktopCategoryBoard::SaveCard(int cardId, int columnId, const CardDra
         else if (!note.body.empty()) note = SplitNoteText(note.body);
     }
     int last = -1;
-    if (edited || !own.empty() || !note.title.empty()) {
-        int id = cardId;
-        if (!edited) {
-            // A file that is on the board already keeps its card, which
-            // comes here with what was typed.
-            id = FileCard(own);
-            if (id >= 0) data_->MoveCard(id, columnId);
-            else id = data_->AddCard(columnId, note.title);
-        }
+    const int present = edited ? -1 : FileCard(own);
+    if (present >= 0) {
+        // A file that is on the board already keeps its card, which comes
+        // here. Only what was typed replaces what the card had.
+        data_->MoveCard(present, columnId);
+        if (!draft.title.empty()) data_->SetCardTitle(present, draft.title);
+        if (!draft.text.empty()) data_->SetCardDescription(present, draft.text);
+        if (!draft.assignee.empty()) data_->SetCardAssignee(present, draft.assignee);
+        if (!draft.tags.empty()) data_->SetCardTags(present, draft.tags);
+        if (draft.priority != KanbanPriority::NoPriority) data_->SetCardPriority(present, draft.priority);
+        if (draft.hasDueDate) data_->SetCardDueDate(present, draft.dueDate);
+        missing_.erase(own);
+        last = present;
+    } else if (edited || !own.empty() || !note.title.empty()) {
+        const int id = edited ? cardId : data_->AddCard(columnId, note.title);
         if (!note.title.empty()) data_->SetCardTitle(id, note.title);
         data_->SetCardDescription(id, note.body);
         data_->SetCardLink(id, own);

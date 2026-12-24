@@ -301,6 +301,7 @@
   "No Bluetooth adapter.": "沒有藍牙介面卡。",
   "No camera was found.": "找不到攝影機。",
   "No camera was found. (This build lists cameras through USB only.)": "找不到攝影機。（此組建僅列出透過 USB 連接的攝影機。）",
+  "No date": "無日期",
   "No devices paired yet. Add device looks for new ones.": "尚未配對任何裝置。「新增裝置」可尋找新裝置。",
   "No feed chosen yet: Feed sets its address.": "尚未選擇訂閱來源：可透過「訂閱來源」設定其位址。",
   "No microphone was found.": "找不到麥克風。",

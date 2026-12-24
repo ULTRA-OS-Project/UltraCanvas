@@ -301,6 +301,7 @@
   "No Bluetooth adapter.": "没有蓝牙适配器。",
   "No camera was found.": "未找到摄像头。",
   "No camera was found. (This build lists cameras through USB only.)": "未找到摄像头。（此版本仅列出通过 USB 连接的摄像头。）",
+  "No date": "无日期",
   "No devices paired yet. Add device looks for new ones.": "尚未配对任何设备。“添加设备”可查找新设备。",
   "No feed chosen yet: Feed sets its address.": "尚未选择订阅源：可通过“订阅源”设置其地址。",
   "No microphone was found.": "未找到麦克风。",

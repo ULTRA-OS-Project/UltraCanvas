@@ -255,6 +255,8 @@ void ShowCategoryPicker(UltraCanvasWindowBase* parent, const CardContent& conten
                                        kPickerButtonHeight, category.caption);
             ButtonStyle look = category.look;
             look.cornerRadius = std::min(look.cornerRadius, kPickerButtonHeight / 2);
+            // The ring of the one in focus lies on the dialog, not the board.
+            look.focusedColor = UltraCanvasTheme::Current().roles.ink;
             button->SetStyle(look);
             // The board's colours, which are the person's, in every look.
             button->SetFollowTheme(false);
@@ -627,6 +629,7 @@ void ShowCardDialog(UltraCanvasWindowBase* parent, const std::string& category, 
     d->priority = priority.get();
     addDetail("CardDialog.PriorityBox", Tr("Priority"), priority);
     auto due = CreateDatePicker("CardDialog.Due", 0, 0, 0, kFieldHeight);
+    due->SetPlaceholder(Tr("No date"));
     if (draft.hasDueDate) {
         int year = 0, month = 0, day = 0;
         draft.dueDate.ToYMD(year, month, day);

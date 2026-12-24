@@ -304,6 +304,7 @@
   "No Bluetooth adapter.": "Ei Bluetooth-sovitinta.",
   "No camera was found.": "Kameraa ei löytynyt.",
   "No camera was found. (This build lists cameras through USB only.)": "Kameraa ei löytynyt. (Tämä koontiversio luetteloi vain USB-kamerat.)",
+  "No date": "Ei päivämäärää",
   "No devices paired yet. Add device looks for new ones.": "Laitepareja ei ole vielä muodostettu. Lisää laite etsii uusia laitteita.",
   "No feed chosen yet: Feed sets its address.": "Syötettä ei ole vielä valittu: Syöte asettaa osoitteen.",
   "No microphone was found.": "Mikrofonia ei löytynyt.",

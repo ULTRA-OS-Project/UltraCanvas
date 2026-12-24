@@ -307,6 +307,7 @@
   "No Bluetooth adapter.": "Brak adaptera Bluetooth.",
   "No camera was found.": "Nie znaleziono kamery.",
   "No camera was found. (This build lists cameras through USB only.)": "Nie znaleziono kamery. (Ta kompilacja wykrywa tylko kamery podłączone przez USB.)",
+  "No date": "Brak daty",
   "No devices paired yet. Add device looks for new ones.": "Nie sparowano jeszcze żadnych urządzeń. Dodaj urządzenie wyszukuje nowe.",
   "No feed chosen yet: Feed sets its address.": "Nie wybrano jeszcze kanału: przycisk Kanał ustawia jego adres.",
   "No microphone was found.": "Nie znaleziono mikrofonu.",

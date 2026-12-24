@@ -301,6 +301,7 @@
   "No Bluetooth adapter.": "Bluetooth アダプターがありません。",
   "No camera was found.": "カメラが見つかりませんでした。",
   "No camera was found. (This build lists cameras through USB only.)": "カメラが見つかりませんでした。(このビルドでは USB 接続のカメラのみ一覧表示されます。)",
+  "No date": "日付なし",
   "No devices paired yet. Add device looks for new ones.": "ペアリング済みのデバイスはまだありません。「デバイスを追加」で新しいデバイスを検索します。",
   "No feed chosen yet: Feed sets its address.": "フィードがまだ選択されていません: 「フィード」でアドレスを設定します。",
   "No microphone was found.": "マイクが見つかりませんでした。",
