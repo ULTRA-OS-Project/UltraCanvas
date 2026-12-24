@@ -10481,7 +10481,8 @@ if(TARGET UltraCanvas)
     endif()
     target_link_libraries(FileLoaderConvertTest PRIVATE UltraCanvas)
     target_compile_definitions(FileLoaderConvertTest PRIVATE
-        UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
+        UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media"
+        UC_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
     set_target_properties(FileLoaderConvertTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )

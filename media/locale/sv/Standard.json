@@ -1414,6 +1414,7 @@
   "No sound server is running.": "Ingen ljudserver körs.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "Inget ljudserverbibliotek (libpulse.so.0): varken PulseAudio eller PipeWire är installerat.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "Inga ordlistor för stavningskontroll hittades på det här systemet.\n\nInstallera en ordlista för ditt språk (till exempel hunspell- eller myspell-paketet för det) och försök igen.",
+  "No text was found": "Ingen text hittades",
   "None": "Ingen",
   "none - the password signs in (optional)": "ingen - lösenordet loggar in (valfritt)",
   "Normal": "Normal",

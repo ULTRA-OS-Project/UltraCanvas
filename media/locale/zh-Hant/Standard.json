@@ -1390,6 +1390,7 @@
   "No sound server is running.": "沒有正在執行的聲音伺服器。",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "沒有聲音伺服器程式庫 (libpulse.so.0)：未安裝 PulseAudio 或 PipeWire。",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "在此系統上找不到拼字檢查字典。\n\n請安裝適用於您語言的字典（例如該語言的 hunspell 或 myspell 套件），然後再試一次。",
+  "No text was found": "找不到文字",
   "None": "無",
   "none - the password signs in (optional)": "無 - 以密碼登入（選填）",
   "Normal": "一般",

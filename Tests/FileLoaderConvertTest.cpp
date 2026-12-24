@@ -296,6 +296,12 @@ int main() {
     if (Converts("letter.pdf", "letter-words.txt"))
         Check(Contains(ReadFile(PathFromUtf8(InFolder("letter-words.txt"))), "Dear reader"), "... the words in it");
     Refuses("letter.pdf", "from-pdf.docx", "a PDF holds pages, not a document");
+    fs::copy_file(PathFromUtf8(std::string(UC_FIXTURE_DIR) + "/pdf-aes256-locked.pdf"),
+                  PathFromUtf8(InFolder("drawn.pdf")), ec);
+    Refuses("drawn.pdf", "drawn.txt", "its password was not given");
+    error.clear();
+    Check(!Loader::ConvertFile(InFolder("drawn.pdf"), InFolder("drawn.txt"), error, "tulip") && !error.empty() &&
+          !fs::exists(PathFromUtf8(InFolder("drawn.txt")), ec), "... and with it holds no text: no empty file (" + error + ")");
 #endif
 
     std::cout << "\nA 3D model\n";

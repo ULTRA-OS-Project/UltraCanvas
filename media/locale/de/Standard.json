@@ -1414,6 +1414,7 @@
   "No sound server is running.": "Es läuft kein Soundserver.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "Keine Soundserver-Bibliothek (libpulse.so.0): Weder PulseAudio noch PipeWire ist installiert.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "Auf diesem System wurden keine Wörterbücher für die Rechtschreibprüfung gefunden.\n\nInstallieren Sie ein Wörterbuch für Ihre Sprache (zum Beispiel das passende hunspell- oder myspell-Paket) und versuchen Sie es erneut.",
+  "No text was found": "Es wurde kein Text gefunden",
   "None": "Keine",
   "none - the password signs in (optional)": "keiner - das Passwort meldet an (optional)",
   "Normal": "Normal",

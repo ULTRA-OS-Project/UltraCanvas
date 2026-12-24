@@ -641,7 +641,14 @@ namespace UltraCanvas {
             case FileKind::Pdf: {
                 const TextExtractionResult words = ExtractText(sourcePath, password);
                 outError = words.error;
-                return words.Ok() && WriteText(targetPath, words.text + "\n", outError);
+                if (!words.Ok()) return false;
+                // A drawing, or a scan nothing here can read: an empty file
+                // would look like a text saved.
+                if (words.text.find_first_not_of(" \t\r\n\f") == std::string::npos) {
+                    outError = Tr("No text was found");
+                    return false;
+                }
+                return WriteText(targetPath, words.text + "\n", outError);
             }
             case FileKind::Spreadsheet: {
                 UltraCanvasSpreadsheet workbook;

@@ -1414,6 +1414,7 @@
   "No sound server is running.": "Δεν εκτελείται κανένας διακομιστής ήχου.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "Δεν υπάρχει βιβλιοθήκη διακομιστή ήχου (libpulse.so.0): δεν είναι εγκατεστημένο ούτε το PulseAudio ούτε το PipeWire.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "Δεν βρέθηκαν λεξικά ορθογραφικού ελέγχου σε αυτό το σύστημα.\n\nΕγκαταστήστε ένα λεξικό για τη γλώσσα σας (για παράδειγμα, το αντίστοιχο πακέτο hunspell ή myspell) και δοκιμάστε ξανά.",
+  "No text was found": "Δεν βρέθηκε κείμενο",
   "None": "Κανένα",
   "none - the password signs in (optional)": "κανένα - συνδέει ο κωδικός πρόσβασης (προαιρετικό)",
   "Normal": "Κανονικό",

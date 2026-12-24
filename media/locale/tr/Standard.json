@@ -1414,6 +1414,7 @@
   "No sound server is running.": "Çalışan bir ses sunucusu yok.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "Ses sunucusu kitaplığı (libpulse.so.0) yok: ne PulseAudio ne de PipeWire yüklü.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "Bu sistemde yazım denetimi sözlüğü bulunamadı.\n\nDiliniz için bir sözlük yükleyin (örneğin o dile ait hunspell veya myspell paketini) ve yeniden deneyin.",
+  "No text was found": "Metin bulunamadı",
   "None": "Hiçbiri",
   "none - the password signs in (optional)": "yok - parola ile oturum açılır (isteğe bağlı)",
   "Normal": "Normal",

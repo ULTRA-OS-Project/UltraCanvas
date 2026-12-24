@@ -1414,6 +1414,7 @@
   "No sound server is running.": "कोई साउंड सर्वर नहीं चल रहा है।",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "कोई साउंड सर्वर लाइब्रेरी (libpulse.so.0) नहीं: न PulseAudio इंस्टॉल है, न PipeWire।",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "इस सिस्टम पर वर्तनी जाँच का कोई शब्दकोश नहीं मिला।\n\nअपनी भाषा के लिए एक शब्दकोश इंस्टॉल करें (उदाहरण के लिए उसका hunspell या myspell पैकेज) और फिर से प्रयास करें।",
+  "No text was found": "कोई टेक्स्ट नहीं मिला",
   "None": "कोई नहीं",
   "none - the password signs in (optional)": "कोई नहीं - पासवर्ड से साइन इन होता है (वैकल्पिक)",
   "Normal": "सामान्य",

@@ -1414,6 +1414,7 @@
   "No sound server is running.": "Nem fut hangkiszolgáló.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "Nincs hangkiszolgáló-könyvtár (libpulse.so.0): sem a PulseAudio, sem a PipeWire nincs telepítve.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "Ezen a rendszeren nem található helyesírás-ellenőrző szótár.\n\nTelepítsen szótárat a saját nyelvéhez (például a nyelvhez tartozó hunspell- vagy myspell-csomagot), majd próbálja újra.",
+  "No text was found": "Nem található szöveg",
   "None": "Nincs",
   "none - the password signs in (optional)": "nincs - a jelszó jelentkezik be (nem kötelező)",
   "Normal": "Normál",

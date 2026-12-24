@@ -1390,6 +1390,7 @@
   "No sound server is running.": "Tidak ada server suara yang berjalan.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "Tidak ada pustaka server suara (libpulse.so.0): PulseAudio maupun PipeWire tidak terpasang.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "Tidak ditemukan kamus pemeriksa ejaan di sistem ini.\n\nPasang kamus untuk bahasa Anda (misalnya paket hunspell atau myspell untuk bahasa tersebut) lalu coba lagi.",
+  "No text was found": "Tidak ada teks yang ditemukan",
   "None": "Tidak ada",
   "none - the password signs in (optional)": "tidak ada - kata sandi yang masuk (opsional)",
   "Normal": "Normal",

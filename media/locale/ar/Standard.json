@@ -1510,6 +1510,7 @@
   "No sound server is running.": "لا يعمل أي خادم صوت.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "لا توجد مكتبة خادم صوت (libpulse.so.0): لم يُثبَّت PulseAudio ولا PipeWire.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "لم يُعثر على قواميس للتدقيق الإملائي على هذا النظام.\n\nثبّت قاموسًا للغتك (مثل حزمة hunspell أو myspell الخاصة بها) ثم حاول مرة أخرى.",
+  "No text was found": "لم يتم العثور على نص",
   "None": "بلا",
   "none - the password signs in (optional)": "لا شيء - تسجّل كلمة المرور الدخول (اختياري)",
   "Normal": "عادي",

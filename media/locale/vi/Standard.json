@@ -1390,6 +1390,7 @@
   "No sound server is running.": "Không có máy chủ âm thanh nào đang chạy.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "Không có thư viện máy chủ âm thanh (libpulse.so.0): chưa cài PulseAudio lẫn PipeWire.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "Không tìm thấy từ điển kiểm tra chính tả nào trên hệ thống này.\n\nHãy cài đặt từ điển cho ngôn ngữ của bạn (ví dụ gói hunspell hoặc myspell tương ứng) rồi thử lại.",
+  "No text was found": "Không tìm thấy văn bản",
   "None": "Không có",
   "none - the password signs in (optional)": "không có - đăng nhập bằng mật khẩu (tùy chọn)",
   "Normal": "Bình thường",

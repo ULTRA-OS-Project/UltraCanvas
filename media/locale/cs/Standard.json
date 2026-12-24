@@ -1438,6 +1438,7 @@
   "No sound server is running.": "Neběží žádný zvukový server.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "Chybí knihovna zvukového serveru (libpulse.so.0): není nainstalován PulseAudio ani PipeWire.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "V tomto systému nebyly nalezeny žádné slovníky pro kontrolu pravopisu.\n\nNainstalujte slovník pro svůj jazyk (například příslušný balíček hunspell nebo myspell) a zkuste to znovu.",
+  "No text was found": "Nebyl nalezen žádný text",
   "None": "Žádné",
   "none - the password signs in (optional)": "žádný - přihlašuje heslo (volitelné)",
   "Normal": "Normální",

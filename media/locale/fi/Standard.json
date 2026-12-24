@@ -1414,6 +1414,7 @@
   "No sound server is running.": "Mikään äänipalvelin ei ole käynnissä.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "Äänipalvelimen kirjastoa (libpulse.so.0) ei ole: PulseAudiota tai PipeWireä ei ole asennettu.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "Järjestelmästä ei löytynyt oikolukusanastoja.\n\nAsenna sanasto omalle kielellesi (esimerkiksi kielen hunspell- tai myspell-paketti) ja yritä uudelleen.",
+  "No text was found": "Tekstiä ei löytynyt",
   "None": "Ei mitään",
   "none - the password signs in (optional)": "ei mitään - salasana kirjaa sisään (valinnainen)",
   "Normal": "Normaali",

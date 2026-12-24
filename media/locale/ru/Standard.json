@@ -1438,6 +1438,7 @@
   "No sound server is running.": "Звуковой сервер не запущен.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "Нет библиотеки звукового сервера (libpulse.so.0): не установлены ни PulseAudio, ни PipeWire.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "В системе не найдено словарей для проверки орфографии.\n\nУстановите словарь для своего языка (например, соответствующий пакет hunspell или myspell) и повторите попытку.",
+  "No text was found": "Текст не найден",
   "None": "Нет",
   "none - the password signs in (optional)": "нет - вход по паролю (необязательно)",
   "Normal": "Обычный",

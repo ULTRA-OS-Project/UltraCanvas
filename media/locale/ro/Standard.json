@@ -1438,6 +1438,7 @@
   "No sound server is running.": "Nu rulează niciun server de sunet.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "Nu există biblioteca serverului de sunet (libpulse.so.0): nu este instalat nici PulseAudio, nici PipeWire.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "Nu s-a găsit niciun dicționar de verificare ortografică pe acest sistem.\n\nInstalați un dicționar pentru limba dumneavoastră (de exemplu, pachetul hunspell sau myspell corespunzător) și încercați din nou.",
+  "No text was found": "Nu s-a găsit niciun text",
   "None": "Niciunul",
   "none - the password signs in (optional)": "niciuna - parola autentifică (opțional)",
   "Normal": "Normal",

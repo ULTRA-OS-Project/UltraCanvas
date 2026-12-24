@@ -1390,6 +1390,7 @@
   "No sound server is running.": "실행 중인 사운드 서버가 없습니다.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "사운드 서버 라이브러리(libpulse.so.0)가 없습니다. PulseAudio와 PipeWire가 모두 설치되어 있지 않습니다.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "이 시스템에서 맞춤법 검사 사전을 찾을 수 없습니다.\n\n사용하는 언어의 사전(예: 해당 언어의 hunspell 또는 myspell 패키지)을 설치한 후 다시 시도하십시오.",
+  "No text was found": "텍스트를 찾지 못했습니다",
   "None": "없음",
   "none - the password signs in (optional)": "없음 - 비밀번호로 로그인(선택 사항)",
   "Normal": "보통",

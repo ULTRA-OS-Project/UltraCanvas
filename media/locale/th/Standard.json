@@ -1390,6 +1390,7 @@
   "No sound server is running.": "ไม่มีเซิร์ฟเวอร์เสียงที่ทำงานอยู่",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "ไม่มีไลบรารีเซิร์ฟเวอร์เสียง (libpulse.so.0): ไม่ได้ติดตั้งทั้ง PulseAudio และ PipeWire",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "ไม่พบพจนานุกรมตรวจสอบการสะกดในระบบนี้\n\nติดตั้งพจนานุกรมสำหรับภาษาของคุณ (เช่น แพ็กเกจ hunspell หรือ myspell ของภาษานั้น) แล้วลองอีกครั้ง",
+  "No text was found": "ไม่พบข้อความ",
   "None": "ไม่มี",
   "none - the password signs in (optional)": "ไม่มี - ลงชื่อเข้าใช้ด้วยรหัสผ่าน (ไม่บังคับ)",
   "Normal": "ปกติ",

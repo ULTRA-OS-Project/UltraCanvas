@@ -1414,6 +1414,7 @@
   "No sound server is running.": "No s'està executant cap servidor de so.",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "No hi ha biblioteca de servidor de so (libpulse.so.0): no hi ha instal·lat ni PulseAudio ni PipeWire.",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "No s'ha trobat cap diccionari de correcció ortogràfica en aquest sistema.\n\nInstal·leu un diccionari per a la vostra llengua (per exemple, el paquet hunspell o myspell corresponent) i torneu-ho a provar.",
+  "No text was found": "No s'ha trobat cap text",
   "None": "Cap",
   "none - the password signs in (optional)": "cap - la contrasenya inicia la sessió (opcional)",
   "Normal": "Normal",

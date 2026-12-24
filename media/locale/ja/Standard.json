@@ -1390,6 +1390,7 @@
   "No sound server is running.": "サウンドサーバーが実行されていません。",
   "No sound server library (libpulse.so.0): neither PulseAudio nor PipeWire is installed.": "サウンドサーバーのライブラリ (libpulse.so.0) がありません: PulseAudio も PipeWire もインストールされていません。",
   "No spell check dictionaries were found on this system.\n\nInstall a dictionary for your language (for example the hunspell or myspell package for it) and try again.": "このシステムにはスペルチェック用の辞書が見つかりませんでした。\n\nお使いの言語の辞書 (たとえばその言語の hunspell または myspell パッケージ) をインストールしてから、もう一度お試しください。",
+  "No text was found": "テキストが見つかりませんでした",
   "None": "なし",
   "none - the password signs in (optional)": "なし - パスワードでサインインします (任意)",
   "Normal": "標準",
