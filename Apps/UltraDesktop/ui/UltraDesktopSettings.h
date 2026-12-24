@@ -5,6 +5,8 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.37.0 - wallpaperFit; the live Earth as the background: liveEarth, liveEarthMinutes,
+//                  liveEarthHighResolution
 // Version: 0.36.0 - widget kinds "commodities", "earth" and "co2"; what a card shows by its kind (DefaultDisplay)
 // Version: 0.35.0 - widget kind "indexes": stock indexes as values or as graphs (DesktopWidget::display)
 // Version: 0.34.0 - trafficMinutes, trafficIconColors removed with the upload and download icons
@@ -148,9 +150,10 @@ struct DesktopWidget {
     float height = 0;
     // indexes and commodities: "values" (the level and the day's change) or
     // "graphs" (the last month as a line under each); earth: which picture,
-    // "sea", "rain", "earth", "americas", "europe" or "asia"; co2: "history"
-    // (every year since 1880) or "recent" (the last years with the seasons);
-    // "" for every other kind.
+    // "sea", "rain", "earth", "americas", "europe" (with Africa),
+    // "europe-closeup", "india" or "asia"; co2: "history" (every year since
+    // 1880) or "recent" (the last years with the seasons); "" for every other
+    // kind.
     std::string display;
 
     bool IsPlaced() const { return x >= 0 && y >= 0; }
@@ -196,6 +199,13 @@ struct WidgetSettings {
 // How often the widgets may read their sources again, in minutes: the
 // choices UOS-Settings offers (the file takes any value from 10 to 240).
 inline constexpr int kWidgetRefreshChoices[] = {10, 15, 30, 60, 120, 240};
+
+// How often the live Earth behind the desktop looks for a new picture, in
+// minutes: the choices the desktop's menu and UOS-Settings offer.
+inline constexpr int kLiveEarthMinutes[] = {10, 30, 60, 180, 360, 1440};
+// One of them in words, translated: "Every 3 hours"; any other number: "Every
+// 45 minutes".
+std::string LiveEarthEveryWords(int minutes);
 
 // The Finnhub key for the stocks widget, kept encrypted in a device-key
 // vault (UltraVault::DeviceKeyVault) in "Widgets" beside the settings file,
@@ -320,6 +330,22 @@ struct DesktopSettings {
     // left end - lying upright (`vertical`) or not.
     bool LastUsedFirst(bool vertical) const;
     std::string wallpaper;              // "" = the framework's default picture
+    // How the background's picture meets the screen: "fill" (it covers the
+    // screen, what is too much is cut off - the default), "whole" (all of it,
+    // with bars where the proportions differ) or "stretch" (all of it, pulled
+    // to the screen's proportions).
+    std::string wallpaperFit = "fill";
+    static bool IsWallpaperFit(const std::string& fit);
+    // A picture of the Earth from space in place of `wallpaper`: which one, as
+    // the Earth card's DesktopWidget::display; "" for none. `wallpaper` shows
+    // until the first is there. liveEarthMinutes: how often a new one is
+    // looked for (kLiveEarthMinutes are the choices offered, the file takes 10
+    // to 10080, a week). In high resolution it has the screen's own pixels,
+    // else half as many each way, a quarter of the download.
+    std::string liveEarth;
+    int liveEarthMinutes = 180;
+    bool liveEarthHighResolution = true;
+    static bool IsLiveEarth(const std::string& view);
     // kRamDiscFromFiler (the default): the button has UltraFiler show its RAM
     // disc, or offer to make one when there is none (`UltraFiler --ram-disc`).
     // A folder: the button opens that folder. "" = no RAM disc button.

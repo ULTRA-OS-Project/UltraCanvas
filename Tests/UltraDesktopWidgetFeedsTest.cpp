@@ -13,6 +13,7 @@
 // indexes' closes with their days, and the list of indexes the board offers;
 // the commodities, the times and addresses of the pictures of the Earth,
 // and NOAA's CO2 file.
+// Version: 1.8.0 - the Earth over Europe alone and over India; the pictures and settings of the live background
 // Version: 1.7.0 - the Earth's pictures of EUMETSAT and JMA
 // Version: 1.6.0 - the CO2 level of every year since 1880
 // Version: 1.5.0 - commodities, the Earth's pictures, the CO2 level; a day whose close is not
@@ -466,7 +467,7 @@ void TestEarth() {
         names.insert(EarthViewName(view.id));
         displays = displays && WidgetSettings::IsWidgetDisplay("earth", view.id);
     }
-    Check(EarthViews().size() == 6 && names.size() == 6 && !names.count("") && displays,
+    Check(EarthViews().size() == 8 && names.size() == 8 && !names.count("") && displays,
           "each picture has a name and can be kept in the settings");
     const EarthView& sea = *FindEarthView("sea");
     const EarthView& earth = *FindEarthView("earth");
@@ -529,8 +530,80 @@ void TestEarth() {
           "the address of Himawari's picture, across midnight");
     Check(EarthServiceName(europe.service) == "EUMETSAT" && EarthServiceName(asia.service) == "JMA, NOAA/NESDIS, CSU/CIRA" &&
                   EarthServiceName(sea.service) == "NASA" &&
-                  EarthServiceCredit(europe.service, "2026-12-24T17:30:00Z").find("EUMETSAT Meteosat product 2026") == 0,
+                  EarthServiceCredit(europe, "2026-12-24T17:30:00Z").find("EUMETSAT Meteosat product 2026") == 0,
           "who a picture is from, in the words its terms ask for");
+
+    // Europe alone, in metres of its own map; India by daylight.
+    const EarthView& closeup = *FindEarthView("europe-closeup");
+    const std::string alone = EarthPictureUrl(closeup, "2026-12-24T17:30:00Z");
+    Check(alone.find("&LAYERS=mtg_fd:rgb_geocolour,backgrounds:ne_10m_coastline&") != std::string::npos &&
+                  alone.find("&SRS=EPSG:3035&BBOX=1400000,1000000,6600000,5457000&WIDTH=1008&HEIGHT=864&") !=
+                          std::string::npos,
+          "the address of the picture of Europe, with its coastlines");
+    const EarthView& india = *FindEarthView("india");
+    Check(ParseEarthTimes("<Dimension name=\"time\">2026-12-23T00:00:00.000Z/2026-12-24T18:00:00.000Z/PT15M</Dimension>",
+                          india, 2) == std::vector<std::string>({"2026-12-24T09:00:00Z", "2026-12-24T08:45:00Z"}),
+          "India's newest moments by daylight, every quarter of an hour");
+    Check(EarthServiceCredit(india, "2026-12-24T09:00:00Z") ==
+                  "EUMETSAT Meteosat product 2026 (Natural Colour Enhanced, EUMETView), CC BY 4.0",
+          "the picture's own name in its credit");
+}
+
+// The picture asked for as the background of a screen.
+void TestLiveEarth() {
+    std::cout << "The live Earth behind the desktop\n";
+    const EarthView& americas = *FindEarthView("americas");
+    const EarthView& sea = *FindEarthView("sea");
+    Check(WallpaperEarthFormat(americas, "fill", 1920, 1080, true) == EarthFormat{true, 1920, 1080},
+          "filling a screen: the landscape in the screen's own pixels");
+    Check(WallpaperEarthFormat(americas, "fill", 1920, 1080, false) == EarthFormat{true, 960, 540},
+          "not in high resolution: half as many each way");
+    Check(WallpaperEarthFormat(americas, "fill", 1920, 1200, true) == EarthFormat{true, 2133, 1200},
+          "a squarer screen: tall enough, its sides cut off");
+    Check(WallpaperEarthFormat(americas, "whole", 1920, 1080, true) == EarthFormat{false, 1260, 1080},
+          "the whole picture: as high as the screen");
+    Check(WallpaperEarthFormat(americas, "stretch", 1920, 1080, true) == EarthFormat{false, 1920, 1646},
+          "stretched: the whole picture, no axis enlarged");
+    Check(!WallpaperEarthFormat(americas, "fill", 1080, 1920, true).landscape, "an upright screen: no landscape");
+    Check(WallpaperEarthFormat(sea, "fill", 1920, 1080, true) == EarthFormat{false, 2430, 1080},
+          "a map of the world has no other landscape");
+    bool withinScreen = true;
+    for (const EarthView& view : EarthViews()) {
+        for (const char* fit : {"fill", "whole", "stretch"}) {
+            const EarthFormat format = WallpaperEarthFormat(view, fit, 7680, 4320, true);
+            withinScreen = withinScreen && format.width * 1.0 * format.height <= kWallpaperEarthPixels * 1.001 &&
+                    format.width * 1.0 * format.height > kWallpaperEarthPixels * 0.99;
+        }
+        if (view.landscape.Empty()) continue;
+        // 16 to 9 on the map too, less what a degree of longitude is shorter by.
+        const double shape = (view.landscape.east - view.landscape.west) / (view.landscape.north - view.landscape.south);
+        Check(std::abs(shape - 16.0 / 9.0) < 0.01, "the landscape of \"" + view.id + "\" is 16 to 9");
+    }
+    Check(withinScreen, "at most a 4K screen's pixels, whatever the screen");
+    Check(EarthPictureUrl(americas, "2026-12-24T16:00:00Z", EarthFormat{true, 1920, 1080})
+                          .find("&BBOX=-151,-28.5,1,57&WIDTH=1920&HEIGHT=1080&") != std::string::npos &&
+                  EarthPictureUrl(americas, "2026-12-24T16:00:00Z", EarthFormat{}) ==
+                          EarthPictureUrl(americas, "2026-12-24T16:00:00Z"),
+          "the address of it; no format asks for the card's picture");
+
+    DesktopSettings settings;
+    Check(settings.wallpaperFit == "fill" && settings.liveEarth.empty(), "at first a picture that fills the screen");
+    settings.wallpaperFit = "stretch";
+    settings.liveEarth = "europe-closeup";
+    settings.liveEarthMinutes = 1440;
+    settings.liveEarthHighResolution = false;
+    DesktopSettings again;
+    Check(again.FromJson(settings.ToJson()) && again.wallpaperFit == "stretch" && again.liveEarth == "europe-closeup" &&
+                  again.liveEarthMinutes == 1440 && !again.liveEarthHighResolution,
+          "the background's settings across a save");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"wallpaperFit":"tiled","liveEarth":"moon","liveEarthMinutes":0})") &&
+                  odd.wallpaperFit == "fill" && odd.liveEarth.empty() && odd.liveEarthMinutes == 10,
+          "values the desktop does not know");
+    std::set<std::string> words;
+    for (const int minutes : kLiveEarthMinutes) words.insert(LiveEarthEveryWords(minutes));
+    Check(words.size() == std::size(kLiveEarthMinutes) && LiveEarthEveryWords(45) == "Every 45 minutes",
+          "how often, in words");
 }
 
 void TestCo2() {
@@ -723,6 +796,7 @@ int main() {
     TestIndexes();
     TestCommodities();
     TestEarth();
+    TestLiveEarth();
     TestCo2();
     TestAirQuality();
     TestSystemReading();

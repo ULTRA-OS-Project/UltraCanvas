@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.10.0 - the Earth over Europe alone and over India and the Middle East, with coastlines;
+//                  pictures as large as a screen, which take the services longer
 // Version: 0.9.0 - the Earth's pictures over Europe and Africa (EUMETSAT) and Asia and Australia (JMA)
 // Version: 0.8.0 - the CO2 level of every year since 1880
 // Version: 0.7.0 - commodities, pictures of the Earth from NASA's GIBS, the CO2 level from NOAA
@@ -898,17 +900,71 @@ const std::vector<EarthView>& EarthViews() {
             // the oceans no weather radar does.
             {"rain", "BlueMarble_NextGeneration,IMERG_Precipitation_Rate,Coastlines_15m", "IMERG_Precipitation_Rate",
              "2km"},
-            {"earth", "VIIRS_NOAA20_CorrectedReflectance_TrueColor", "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
-             "250m", -180, -80, 180, 80, 1440, 640, 0, true},
+            {.id = "earth",
+             .layers = "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
+             .timeLayer = "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
+             .tileSet = "250m",
+             .fillsDuringDay = true},
             // The weather satellite over the equator at 75 degrees west.
-            {"americas", "GOES-East_ABI_GeoColor", "GOES-East_ABI_GeoColor", "1km", -145, -60, -5, 60, 896, 768, 10},
+            {.id = "americas",
+             .layers = "GOES-East_ABI_GeoColor",
+             .timeLayer = "GOES-East_ABI_GeoColor",
+             .tileSet = "1km",
+             .area = {-145, -60, -5, 60},
+             .width = 896,
+             .height = 768,
+             .everyMinutes = 10,
+             .landscape = {-151, -28.5, 1, 57}},
             // Meteosat, at 0 degrees; the lights of the cities show at night.
-            {"europe", "mtg_fd:rgb_geocolour", "mtg_fd/rgb_geocolour", "", -52, -38, 62, 70, 912, 864, 10, false,
-             EarthView::Service::Eumetsat},
+            {.id = "europe",
+             .layers = "mtg_fd:rgb_geocolour",
+             .timeLayer = "mtg_fd/rgb_geocolour",
+             .area = {-52, -38, 62, 70},
+             .width = 912,
+             .height = 864,
+             .everyMinutes = 10,
+             .service = EarthView::Service::Eumetsat,
+             .landscape = {-68, -16.75, 72, 62},
+             .product = "Geo Colour"},
+            // The same satellite over Europe alone. In winter clouds hide most
+            // of the land, so the coastlines are drawn over them; in degrees
+            // the north would be twice as wide as it is, hence Europe's own
+            // equal-area map, in metres.
+            {.id = "europe-closeup",
+             .layers = "mtg_fd:rgb_geocolour,backgrounds:ne_10m_coastline",
+             .timeLayer = "mtg_fd/rgb_geocolour",
+             .area = {1400000, 1000000, 6600000, 5457000},
+             .width = 1008,
+             .height = 864,
+             .everyMinutes = 10,
+             .service = EarthView::Service::Eumetsat,
+             .srs = "EPSG:3035",
+             .landscape = {-100000, 1200000, 7200000, 5306250},
+             .product = "Geo Colour"},
+            // The Meteosat over the Indian Ocean, at 45.5 degrees east: nothing
+            // at night. From Turkey to Burma all is lit from 6 to 9 o'clock UTC.
+            {.id = "india",
+             .layers = "msg_iodc:rgb_naturalenhncd,backgrounds:ne_10m_coastline",
+             .timeLayer = "msg_iodc/rgb_naturalenhncd",
+             .area = {25, -10, 110, 55},
+             .width = 1008,
+             .height = 772,
+             .everyMinutes = 15,
+             .service = EarthView::Service::Eumetsat,
+             .daylightFrom = 6 * 60,
+             .daylightUntil = 9 * 60,
+             .landscape = {14, -8, 110, 46},
+             .product = "Natural Colour Enhanced"},
             // Himawari, at 140.7 degrees east: the whole disc in the colours an
             // eye would see, so nothing at night. East Asia and Australia are
             // both lit from 0 to 6 o'clock UTC.
-            {"asia", "trm", "", "", 0, 0, 0, 0, 601, 601, 10, false, EarthView::Service::Jma, 0, 6 * 60},
+            {.id = "asia",
+             .layers = "trm",
+             .width = 601,
+             .height = 601,
+             .everyMinutes = 10,
+             .service = EarthView::Service::Jma,
+             .daylightUntil = 6 * 60},
     };
     return views;
 }
@@ -926,6 +982,8 @@ std::string EarthViewName(const std::string& id) {
     if (id == "earth") return Tr("The whole Earth");
     if (id == "americas") return Tr("The Americas");
     if (id == "europe") return Tr("Europe and Africa");
+    if (id == "europe-closeup") return Tr("Europe");
+    if (id == "india") return Tr("India and the Middle East");
     if (id == "asia") return Tr("Asia and Australia");
     return {};
 }
@@ -940,11 +998,11 @@ std::string EarthServiceName(EarthView::Service service) {
     return "NASA";
 }
 
-std::string EarthServiceCredit(EarthView::Service service, const std::string& time) {
+std::string EarthServiceCredit(const EarthView& view, const std::string& time) {
     // Names and wordings the services ask for, the same in every language.
-    switch (service) {
+    switch (view.service) {
         case EarthView::Service::Eumetsat:
-            return "EUMETSAT Meteosat product " + time.substr(0, 4) + " (Geo Colour, EUMETView), CC BY 4.0";
+            return "EUMETSAT Meteosat product " + time.substr(0, 4) + " (" + view.product + ", EUMETView), CC BY 4.0";
         case EarthView::Service::Jma:
             return "Source: Meteorological Satellite Center of JMA website (" + kJmaHimawari +
                    "). The imagery was developed on the basis of collaboration between the JMA Meteorological "
@@ -994,20 +1052,44 @@ std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView
 }
 
 std::string EarthPictureUrl(const EarthView& view, const std::string& time, int scale) {
+    return EarthPictureUrl(view, time, EarthFormat{false, view.width * scale, view.height * scale});
+}
+
+std::string EarthPictureUrl(const EarthView& view, const std::string& time, const EarthFormat& format) {
     if (view.service == EarthView::Service::Jma) {
         // A file is named by the time its scan began, ten minutes before the
         // one it is listed at, and is replaced a day later.
         const std::string began = IsoMoment(MomentSeconds(time) - view.everyMinutes * 60LL);
         return kJmaHimawari + "img/fd_/fd__" + view.layers + "_" + began.substr(11, 2) + began.substr(14, 2) + ".jpg";
     }
-    auto degrees = [](double value) { return FormatFixedClassic(value, 0); };
+    auto edge = [](double value) { return FormatFixedClassic(value, 4); };
+    const EarthView::Area& area = format.landscape && !view.landscape.Empty() ? view.landscape : view.area;
     const std::string server = view.service == EarthView::Service::Eumetsat
                                        ? "https://view.eumetsat.int/geoserver/ows"
                                        : "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi";
     return server + "?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1"
-           "&LAYERS=" + view.layers + "&STYLES=&SRS=EPSG:4326&BBOX=" + degrees(view.west) + "," + degrees(view.south) +
-           "," + degrees(view.east) + "," + degrees(view.north) + "&WIDTH=" + std::to_string(view.width * scale) +
-           "&HEIGHT=" + std::to_string(view.height * scale) + "&FORMAT=image/jpeg&BGCOLOR=0x000000&TIME=" + time;
+           "&LAYERS=" + view.layers + "&STYLES=&SRS=" + view.srs + "&BBOX=" + edge(area.west) + "," + edge(area.south) +
+           "," + edge(area.east) + "," + edge(area.north) +
+           "&WIDTH=" + std::to_string(format.width > 0 ? format.width : view.width) +
+           "&HEIGHT=" + std::to_string(format.height > 0 ? format.height : view.height) +
+           "&FORMAT=image/jpeg&BGCOLOR=0x000000&TIME=" + time;
+}
+
+EarthFormat WallpaperEarthFormat(const EarthView& view, const std::string& fit, int screenWidth, int screenHeight,
+                                 bool highResolution) {
+    EarthFormat format;
+    const double across = std::max(screenWidth, 1);
+    const double down = std::max(screenHeight, 1);
+    // An upright screen shows more of the view's own, squarer picture.
+    format.landscape = fit == "fill" && !view.landscape.Empty() && across > down;
+    const double shape = format.landscape ? 16.0 / 9.0 : static_cast<double>(view.width) / view.height;
+    // The whole picture fits into the screen; else it covers the screen.
+    double width = fit == "whole" ? std::min(across, down * shape) : std::max(across, down * shape);
+    width = std::min(width, std::sqrt(kWallpaperEarthPixels * shape));
+    if (!highResolution) width /= 2;
+    format.width = std::max(1, static_cast<int>(std::lround(width)));
+    format.height = std::max(1, static_cast<int>(std::lround(width / shape)));
+    return format;
 }
 
 // ===== CARBON DIOXIDE =====
@@ -1131,15 +1213,21 @@ namespace {
 // The body of a GET, or "" with `error` set.
 using Headers = std::vector<std::pair<std::string, std::string>>;
 
-std::string FetchBody(const std::string& url, std::string& error, const Headers& headers = {}) {
+// A picture as large as a 4K screen: EUMETSAT's servers draw it for a minute,
+// longer when busy, and it comes to a few megabytes.
+constexpr int kLargePictureTimeoutMs = 240000;
+constexpr int kLargePictureMegabytes = 24;
+
+std::string FetchBody(const std::string& url, std::string& error, const Headers& headers = {}, int timeoutMs = 15000,
+                      int megabytes = 4) {
 #ifdef ULTRADESKTOP_HAVE_NET
     if (!UltraNet_IsInitialized()) UltraNet_Initialize();
     UltraNetHttpRequest request;
     request.url = url;
     request.method = UltraNetHttpMethod::Get;
-    request.options.timeoutMs = 15000;
+    request.options.timeoutMs = timeoutMs;
     request.options.httpsOnlyRedirects = false;   // a feed may well move to http
-    request.options.maxReceiveSize = int64_t(4) << 20;
+    request.options.maxReceiveSize = int64_t(megabytes) << 20;
     // Yahoo answers a request with no browser-like agent with 429.
     request.headers.Set("User-Agent", "Mozilla/5.0 (compatible; UltraDesktop widgets)");
     request.headers.Set("Accept", "application/json, application/rss+xml, application/atom+xml, text/xml, */*");
@@ -1170,6 +1258,8 @@ std::string FetchBody(const std::string& url, std::string& error, const Headers&
 #else
     (void)url;
     (void)headers;
+    (void)timeoutMs;
+    (void)megabytes;
     error = Tr("This build has no network support");
     return {};
 #endif
@@ -1237,7 +1327,7 @@ NewsFeed FetchUltraNews(const std::string& url, size_t maxItems) {
     return feed;
 }
 
-EarthPicture FetchEarthPicture(const std::string& viewId, const std::string& known) {
+EarthPicture FetchEarthPicture(const std::string& viewId, const std::string& known, const EarthFormat& format) {
     EarthPicture picture;
     picture.view = viewId;
     const EarthView* view = FindEarthView(viewId);
@@ -1259,7 +1349,8 @@ EarthPicture FetchEarthPicture(const std::string& viewId, const std::string& kno
             picture.ok = picture.unchanged = true;
             return picture;
         }
-        picture.bytes = FetchBody(EarthPictureUrl(*view, time), picture.error);
+        picture.bytes = FetchBody(EarthPictureUrl(*view, time, format), picture.error, {}, kLargePictureTimeoutMs,
+                                  kLargePictureMegabytes);
         if (!picture.error.empty()) return picture;
         // A refusal is an XML text with the status of a success.
         if (picture.bytes.compare(0, 2, "\xFF\xD8") == 0 && picture.bytes.size() >= kEmptyPicture) {

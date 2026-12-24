@@ -427,6 +427,21 @@ Right-click the **wallpaper** for the desktop's menu:
 
 - **Change wallpaper...** picks a picture; **Default wallpaper** goes back
   to ULTRA OS's own picture.
+- **Live Earth** puts a picture of the Earth from space behind the desktop, and
+  keeps it new. Choose the picture: the ones of the **Earth** widget (section
+  4.14), or **Off**.
+  - **New picture** is how often the desktop looks for one: from every 10
+    minutes to once a day.
+  - **High resolution** loads a picture as sharp as your screen. It is a larger
+    download; with a slow connection choose a longer time between pictures, or
+    switch it off.
+  - **Look for a new one now** does not wait.
+  - The small line in the corner says when the picture was taken and by whom;
+    **About the picture...** says more.
+    With no network the last one stays.
+- **Wallpaper size**: **Fill the screen, edges cut off**, **Show the whole
+  picture** or **Stretch to the screen** - for your own pictures and for the live
+  Earth.
 - **Theme**: **Dark** (light icons on dark grey bars) or **Light** (dark
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
@@ -563,6 +578,11 @@ button, **Close** or Escape close it. The cards:
     picture every ten minutes. City lights show where it is night;
   - **Europe and Africa** - the same from the European weather satellite, about
     half an hour old. Low clouds are blue where it is night;
+  - **Europe** - a closer look from the same satellite. White coastlines show
+    where the land is, which clouds often hide in winter;
+  - **India and the Middle East** - from Turkey to Burma, from the European
+    satellite over the Indian Ocean, with coastlines. A picture by daylight:
+    the card keeps the one of 9:00 UTC until the next morning;
   - **Asia and Australia** - the half of the Earth the Japanese weather
     satellite sees, from India to Hawaii, in the colours an eye would
     see. It is dark there at night, so the card keeps the last picture taken by

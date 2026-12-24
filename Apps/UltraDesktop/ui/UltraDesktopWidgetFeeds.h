@@ -28,16 +28,20 @@
 //   unit each is quoted in. Commodities lists the ones the board offers;
 // - the Earth: NASA's Global Imagery Browse Services (GIBS), open and without
 //   a key - one picture of a layer over a map (WMS), of the newest moment the
-//   layer has (its WMTS time domains); over Europe and Africa EUMETSAT's
-//   EUMETView, a map service of the same kind; over Asia and Australia the
-//   true colour pictures of the Japan Meteorological Agency, a file for every
-//   ten minutes of the last day. Neither needs a key;
+//   layer has (its WMTS time domains); over Europe, Africa, India and the
+//   Middle East EUMETSAT's EUMETView, a map service of the same kind; over
+//   Asia and Australia the true colour pictures of the Japan Meteorological
+//   Agency, a file for every ten minutes of the last day. Neither needs a key.
+//   The desktop's background asks for the same pictures at its own size
+//   (EarthFormat; UltraDesktopLiveWallpaper.h);
 // - carbon dioxide: the daily worldwide average NOAA's Global Monitoring
 //   Laboratory publishes as a text file.
 //
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.10.0 - the Earth over Europe alone and over India and the Middle East (EarthView::srs,
+//                  landscape, product); a picture in another size (EarthFormat, WallpaperEarthFormat)
 // Version: 0.9.0 - EarthView::Service: pictures from EUMETSAT and JMA too, and only by daylight where one
 //                  is dark at night (EarthServiceName, EarthServiceCredit)
 // Version: 0.8.0 - the CO2 level of every year since 1880 (Co2History, Co2Report::years)
@@ -286,18 +290,25 @@ std::string CommodityUnitWords(Commodity::Unit unit);
 
 // ===== THE EARTH =====
 
-// One of the pictures the Earth card can show: layers of a map service over
+// One of the pictures the Earth card and the desktop's background can show: layers of a map service over
 // an area of the Earth, or the whole disc a satellite sees.
 struct EarthView {
     // Nasa: GIBS. Eumetsat: EUMETView, the pictures of the Meteosat
     // satellites. Jma: the Meteorological Satellite Center of the Japan
     // Meteorological Agency, the pictures of the Himawari satellites.
     enum class Service { Nasa, Eumetsat, Jma };
-    std::string id;            // "sea" | "rain" | "earth" | "americas" | "europe" | "asia"
+    // The edges of an area, in the units of `srs`.
+    struct Area {
+        double west = 0, south = 0, east = 0, north = 0;
+        bool Empty() const { return east <= west || north <= south; }
+    };
+    // "sea" | "rain" | "earth" | "americas" | "europe" (with Africa) |
+    // "europe-closeup" | "india" (with the Middle East) | "asia"
+    std::string id;
     std::string layers;        // drawn in this order, comma-separated; Jma: the kind of picture
     std::string timeLayer;     // the one whose times count
     std::string tileSet;       // Nasa: its tile matrix set, which its times are asked by
-    double west = -180, south = -80, east = 180, north = 80;
+    Area area{-180, -80, 180, 80};
     int width = 1440;          // the picture asked for, in pixels
     int height = 640;
     int everyMinutes = 0;      // a new one so often; 0: one a day
@@ -309,6 +320,23 @@ struct EarthView {
     // night keeps the last one by daylight. 0 and 0: at any time.
     int daylightFrom = 0;
     int daylightUntil = 0;
+    // The map projection: degrees, or metres of a map that keeps the shapes.
+    std::string srs = "EPSG:4326";
+    // The same region with more around it, 16 to 9: what fills a screen
+    // without its top and bottom cut off. Empty: `area` does.
+    Area landscape{};
+    std::string product;       // Eumetsat: the picture's name, for the credit
+};
+// The size and the part of a view's picture to ask for; none given: the
+// view's own. Jma has one size, whatever is asked.
+struct EarthFormat {
+    bool landscape = false;    // EarthView::landscape in place of the whole picture
+    int width = 0;             // pixels
+    int height = 0;
+    bool operator==(const EarthFormat& other) const {
+        return landscape == other.landscape && width == other.width && height == other.height;
+    }
+    bool operator!=(const EarthFormat& other) const { return !(*this == other); }
 };
 const std::vector<EarthView>& EarthViews();
 const EarthView* FindEarthView(const std::string& id);
@@ -317,7 +345,7 @@ std::string EarthViewName(const std::string& id);
 // Who a view's pictures come from, for the line under them ("NASA") and in the
 // words its terms ask for, with the year of `time`.
 std::string EarthServiceName(EarthView::Service service);
-std::string EarthServiceCredit(EarthView::Service service, const std::string& time);
+std::string EarthServiceCredit(const EarthView& view, const std::string& time);
 // The times a view's layer has around `today` ("2026-12-24", UTC).
 std::string EarthTimesUrl(const EarthView& view, const std::string& today);
 // Reads the service's answer to it: the moments worth asking a picture of, newest
@@ -326,6 +354,14 @@ std::string EarthTimesUrl(const EarthView& view, const std::string& today);
 std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView& view, size_t count);
 // The picture of a moment, `scale` times as large as the view's; Jma has one size.
 std::string EarthPictureUrl(const EarthView& view, const std::string& time, int scale = 1);
+std::string EarthPictureUrl(const EarthView& view, const std::string& time, const EarthFormat& format);
+// What to ask for as the background of a screen of so many pixels, shown the
+// way `fit` says (DesktopSettings::wallpaperFit): as many pixels as the screen
+// shows of it, at most kWallpaperEarthPixels; half as many each way when not
+// in high resolution.
+inline constexpr double kWallpaperEarthPixels = 3840.0 * 2160.0;
+EarthFormat WallpaperEarthFormat(const EarthView& view, const std::string& fit, int screenWidth, int screenHeight,
+                                 bool highResolution);
 
 struct EarthPicture {
     bool ok = false;
@@ -393,8 +429,10 @@ AirQualityReport FetchAirQuality(double latitude, double longitude);
 // the first one's error (with the second's when there was one).
 StockQuote FetchStockQuote(const std::string& symbol, const StockSourceOptions& options = {});
 // The newest picture of a view. `known`: the time of the one at hand, which is
-// not fetched again (EarthPicture::unchanged).
-EarthPicture FetchEarthPicture(const std::string& view, const std::string& known = {});
+// not fetched again (EarthPicture::unchanged). A picture as large as a screen
+// takes the service up to a minute.
+EarthPicture FetchEarthPicture(const std::string& view, const std::string& known = {},
+                               const EarthFormat& format = {});
 Co2Report FetchCo2();
 
 } // namespace UltraDesktop

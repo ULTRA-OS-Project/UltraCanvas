@@ -8,9 +8,19 @@
   how much warmer or colder the sea is than usual, in which El Niño and La Niña
   can be seen, with the scale of its colours. *Pictures* on the card switches to
   a day's rain and snow, the whole Earth, or the weather satellites' pictures of
-  the Americas, of Europe and Africa and of Asia and Australia, new every ten
+  the Americas, of Europe and Africa, of Europe alone with its coastlines, of
+  India and the Middle East and of Asia and Australia, new every ten or fifteen
   minutes, and opens a larger one in the browser. The pictures are NASA's,
   EUMETSAT's and the Japan Meteorological Agency's.
+- **The live Earth as the desktop's background.** *Live Earth* on the
+  wallpaper's right-click menu, or in UOS-Settings ▸ Desktop, shows one of these
+  pictures in place of the wallpaper and keeps it new: every 10 minutes to once a
+  day, in the screen's own resolution or, for a smaller download, half of it. The
+  last picture is kept, so it is there at the next start and without a network. A
+  line in the corner says when it was taken and by whom.
+- **The wallpaper can fill the screen, show whole or be stretched.** *Wallpaper
+  size* on the same menu and in UOS-Settings; until now every picture filled the
+  screen with its edges cut off, which stays the default.
 - **A widget for the CO₂ in the air.** *Add widget ▸ CO₂ in the air* shows the
   worldwide level of the day from NOAA, how much it rose in one and in ten
   years, since 1880 and since before industry, and a graph: every year since

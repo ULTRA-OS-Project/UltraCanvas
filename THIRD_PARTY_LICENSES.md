@@ -639,13 +639,17 @@ one MPL file stays under it and its source is published here.
 ## Pictures of the Earth on UltraDesktop's Earth card (fetched, not bundled)
 
 The card shows the pictures as the services give them and names the service and
-the time under each; the tooltip has the fuller wording.
+the time under each; the tooltip has the fuller wording. As the desktop's
+background (*Live Earth*) a picture has the same line in its corner, and the
+fuller wording under *About the picture...* on the wallpaper's menu.
 
 - **NASA** (sea temperature, rain and snow, the whole Earth, the Americas):
   Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and
   Information System (ESDIS). Open data, with the request to name the source.
-- **EUMETSAT** (Europe and Africa): Geo Colour picture of the Meteosat satellite
-  at 0 degrees, from EUMETView. "Core" data under EUMETSAT's Data Policy
+- **EUMETSAT** (Europe and Africa, Europe, India and the Middle East): Geo Colour
+  picture of the Meteosat satellite at 0 degrees and Natural Colour Enhanced
+  picture of the one over the Indian Ocean, from EUMETView, which draws the
+  coastlines on two of them (Natural Earth, public domain). "Core" data under EUMETSAT's Data Policy
   (articles 4 to 6,
   https://www-cdn.eumetsat.int/files/2026-01/45173%20-%20Data_Policy.pdf):
   Creative Commons Attribution 4.0, with the attribution "EUMETSAT Meteosat

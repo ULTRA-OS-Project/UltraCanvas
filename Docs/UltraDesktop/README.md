@@ -518,7 +518,8 @@ already.
 
 - **The wallpaper** (right click): *Change wallpaper...* (an Open dialog
   with every picture type this build reads, through FileLoader), *Default
-  wallpaper* (when another is set), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
+  wallpaper* (when another or the live Earth is set), *Live Earth* and *Wallpaper
+  size* (below), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
   position* (*on the left*, *at the top*, *at the bottom*), *Drop files*
   (*Drop on sticker board*, *Drop on desktop*; below), *Arrange icons* (with
   the desktop icons), *Notes on the wallpaper*, *Display settings...* and *Desktop settings...* (UOS-Settings).
@@ -534,6 +535,34 @@ already.
   virtual desktop, a service icon): the taskbar's edge, the theme and
   *Desktop settings...*. The ⚙ button's menu has *Taskbar position* and
   *Theme* as submenus.
+
+**The background** is a picture file (`wallpaper`) or the *live Earth*
+(`liveEarth`): the newest picture of one of the Earth widget's eight views,
+fetched again at an interval (*New picture*: every 10 or 30 minutes, every
+hour, every 3 - the default - or 6 hours, once a day).
+`UltraDesktopLiveWallpaper` does it on a worker thread.
+
+- *High resolution* (the default) asks for as many pixels as the largest screen
+  shows of it, at most those of a 4K screen: a few hundred kilobytes on a Full HD
+  screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
+  about a minute, so a smaller one comes first. Without it the picture has half as many pixels each way.
+  Asia and Australia comes in one size, 601 x 601 pixels, and is soft on a large
+  screen.
+- The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
+  and its facts beside it): it shows at once when the desktop starts, with or
+  without a network, and a new one is looked for only when it is due. A failed
+  try keeps it and is repeated after five minutes. Before the first picture is
+  there, the picture file shows.
+- A line in the bottom right corner names the moment the picture shows and its
+  source; *About the picture...* on the menu has the credit in full. *Look for a
+  new one now* does not wait for the interval.
+- *Change wallpaper...* and *Default wallpaper* end it.
+
+*Wallpaper size* (`wallpaperFit`) is for both kinds: *Fill the screen, edges cut
+off* (the default), *Show the whole picture* (bars where the proportions differ,
+black beside the Earth) and *Stretch to the screen*. To fill a screen the live
+Earth is asked for a landscape of its region (`EarthView::landscape`), so nothing
+is cut off at the top and the bottom.
 
 **Files dropped on the wallpaper** go where `dropFilesOn` says:
 
@@ -717,11 +746,13 @@ UOS-Settings is followed within a second.
   takes any symbol; side by side on a card wide enough), commodities (the
   same card for gold, silver, platinum, copper, oil, gas and crops: futures
   prices from Yahoo Finance, each with the unit it is for), the Earth (one of
-  six pictures, no key: from NASA's Global Imagery Browse Services the sea's
+  eight pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
-  the whole Earth and the Americas; Europe and Africa from EUMETSAT's
-  EUMETView; Asia and Australia, by daylight, from the Japan Meteorological
-  Agency; the last three every ten minutes; `EarthViews`), the CO2 in
+  the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa,
+  Europe alone with its coastlines, which show under winter's clouds too, and, by
+  daylight, India and the Middle East; Asia and Australia, by daylight, from the
+  Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
+  `EarthViews`), the CO2 in
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
@@ -904,6 +935,10 @@ earlier versions kept under `~/.config` is moved on the first start):
   "appOrderVertical": "top",
   "appOrderHorizontal": "right",
   "wallpaper": "",
+  "wallpaperFit": "fill",
+  "liveEarth": "",
+  "liveEarthMinutes": 180,
+  "liveEarthHighResolution": true,
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
   "virtualDesktops": 3,
@@ -944,7 +979,11 @@ An empty wallpaper shows ULTRA OS's own picture, `media/images/desktop/ULTRA OS 
 Each of ULTRA OS's pictures there has a JPEG beside it (`ULTRA OS A.jpg`):
 a build that cannot read AVIF (no libheif - Android's, whose APK carries only
 the JPEGs) shows that, and the framework's `media/images/landscape.jpg` only
-where neither can be read. An
+where neither can be read. `wallpaperFit` is `fill` (the default), `whole` or
+`stretch`. `liveEarth` names a view of the Earth widget (`display` of an `earth`
+card, below) to show in the wallpaper's place, empty for none;
+`liveEarthMinutes`, 10 to 10080, is how often a new picture is looked for, and
+`liveEarthHighResolution` whether it has the screen's own pixels. An
 empty `ramDiscPath` leaves the RAM disc button out; `"ultrafiler"`, the
 default, asks UltraFiler for its RAM disc (with another `filerProgram` the
 button just opens it), and a folder opens that folder. A file holding the
@@ -975,7 +1014,7 @@ one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 `display` `values`, the default, or `graphs`), `commodities` (the same two),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
-or `asia`), `co2`
+(with Africa), `europe-closeup`, `india` or `asia`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `clock`, `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air

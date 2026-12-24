@@ -2,6 +2,8 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.40.0 - wallpaperFit, liveEarth and its interval and resolution; the Earth card's
+//                  "europe-closeup" and "india"
 // Version: 0.39.0 - the Earth card's "europe" and "asia"
 // Version: 0.38.0 - widget kinds "commodities", "earth" and "co2"; display checked against its kind
 // Version: 0.37.0 - a widget kind "indexes" (stock indexes) and how it shows them (display)
@@ -180,6 +182,10 @@ std::string DesktopSettings::ToJson() const {
     root.Set("appOrderVertical", appOrderVertical);
     root.Set("appOrderHorizontal", appOrderHorizontal);
     root.Set("wallpaper", wallpaper);
+    root.Set("wallpaperFit", wallpaperFit);
+    root.Set("liveEarth", liveEarth);
+    root.Set("liveEarthMinutes", liveEarthMinutes);
+    root.Set("liveEarthHighResolution", liveEarthHighResolution);
     root.Set("ramDiscPath", ramDiscPath);
     root.Set("filerProgram", filerProgram);
     root.Set("clockStyle", clockStyle);
@@ -359,6 +365,13 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     const std::string lying = root.Get("appOrderHorizontal").GetString(loaded.appOrderHorizontal);
     if (IsAppOrderHorizontal(lying)) loaded.appOrderHorizontal = lying;
     loaded.wallpaper = root.Get("wallpaper").GetString();
+    const std::string fit = root.Get("wallpaperFit").GetString(loaded.wallpaperFit);
+    if (IsWallpaperFit(fit)) loaded.wallpaperFit = fit;
+    const std::string earth = root.Get("liveEarth").GetString();
+    if (IsLiveEarth(earth)) loaded.liveEarth = earth;
+    loaded.liveEarthMinutes = std::clamp(
+            static_cast<int>(root.Get("liveEarthMinutes").GetInteger(loaded.liveEarthMinutes)), 10, 7 * 24 * 60);
+    loaded.liveEarthHighResolution = root.Get("liveEarthHighResolution").GetBoolean(loaded.liveEarthHighResolution);
     loaded.ramDiscPath = root.Get("ramDiscPath").GetString(loaded.ramDiscPath);
     // The earlier default opened the tmpfs itself, where UltraFiler's discs
     // are folders: the button now asks UltraFiler for the disc instead.
@@ -671,6 +684,26 @@ bool DesktopSettings::IsTheme(const std::string& theme) {
     return theme == "dark" || theme == "light";
 }
 
+bool DesktopSettings::IsWallpaperFit(const std::string& fit) {
+    return fit == "fill" || fit == "whole" || fit == "stretch";
+}
+
+bool DesktopSettings::IsLiveEarth(const std::string& view) {
+    return view.empty() || WidgetSettings::IsWidgetDisplay("earth", view);
+}
+
+std::string LiveEarthEveryWords(int minutes) {
+    switch (minutes) {
+        case 10: return Tr("Every 10 minutes");
+        case 30: return Tr("Every 30 minutes");
+        case 60: return Tr("Every hour");
+        case 180: return Tr("Every 3 hours");
+        case 360: return Tr("Every 6 hours");
+        case 1440: return Tr("Once a day");
+        default: return TrF("Every {0} minutes", minutes);
+    }
+}
+
 bool DesktopSettings::IsDropTarget(const std::string& target) {
     return target == "board" || target == "desktop";
 }
@@ -926,7 +959,7 @@ bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string&
     if (kind == "indexes" || kind == "commodities") return display == "values" || display == "graphs";
     if (kind == "earth") {
         return display == "sea" || display == "rain" || display == "earth" || display == "americas" ||
-               display == "europe" || display == "asia";
+               display == "europe" || display == "europe-closeup" || display == "india" || display == "asia";
     }
     if (kind == "co2") return display == "history" || display == "recent";
     return false;

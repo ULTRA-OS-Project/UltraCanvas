@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.35.0 - Desktop: how the wallpaper fits the screen, and the live Earth in its place -
+//                  which picture, how often a new one, in high resolution or not
 // Version: 0.34.0 - Desktop: "Traffic graph" and "Traffic icons" removed, as the desktop's upload and
 //                  download icons are
 // Version: 0.33.0 - Handling > Taskbar: Apps shown - all on every taskbar, or on each its screen's
@@ -1558,6 +1560,35 @@ void UOSSettingsWindow::BuildDesktopPage() {
     browse->SetOnClick([this]() { BrowseWallpaper(); });
     addRow("uos-dt-wallpaper-row", Tr("Wallpaper"), wallpaper_, browse);
 
+    const auto addChoice = [&](std::shared_ptr<UltraCanvasDropdown>& list, const std::string& id,
+                               const std::string& caption) {
+        list = std::make_shared<UltraCanvasDropdown>(id, 0, 0, 260, 28);
+        list->onSelectionChanged = [this](int, const DropdownItem&) {
+            if (!refreshing_) SaveDesktopPage();
+        };
+        addRow(id + "-row", caption, list);
+    };
+    addChoice(wallpaperFit_, "uos-dt-wallpaper-fit", Tr("Wallpaper size"));
+    wallpaperFit_->AddItem(Tr("Fill the screen, edges cut off"), "fill");
+    wallpaperFit_->AddItem(Tr("Show the whole picture"), "whole");
+    wallpaperFit_->AddItem(Tr("Stretch to the screen"), "stretch");
+
+    // A picture of the Earth from space in the wallpaper's place, where the
+    // desktop can fetch one.
+    if (UltraDesktop::WidgetNetworkAvailable()) {
+        addChoice(liveEarth_, "uos-dt-live-earth", Tr("Live Earth"));
+        liveEarth_->SetTooltip(Tr("The newest picture of the Earth from space in place of the wallpaper."));
+        liveEarth_->AddItem(Tr("Off"), "");
+        for (const UltraDesktop::EarthView& view : UltraDesktop::EarthViews()) {
+            liveEarth_->AddItem(UltraDesktop::EarthViewName(view.id), view.id);
+        }
+        addChoice(liveEarthEvery_, "uos-dt-live-earth-every", Tr("New picture"));
+        addChoice(liveEarthSize_, "uos-dt-live-earth-size", Tr("Picture quality"));
+        liveEarthSize_->SetTooltip(Tr("High resolution downloads up to a few megabytes for each picture, standard a quarter of that."));
+        liveEarthSize_->AddItem(Tr("High resolution"), "high");
+        liveEarthSize_->AddItem(Tr("Standard"), "standard");
+    }
+
     ramDisc_ = std::make_shared<UltraCanvasTextInput>("uos-dt-ramdisc", 0, 0, 260, 28);
     ramDisc_->SetPlaceholder(Tr("None: no RAM disc button"));
     ramDisc_->SetTooltip(Tr("\"ultrafiler\": UltraFiler shows its RAM disc, or offers to make one. A folder: that folder opens. Empty: no RAM disc button."));
@@ -1969,6 +2000,34 @@ void UOSSettingsWindow::RefreshDesktopPage() {
                     std::size(UltraDesktop::kIdleSuspendMinutes), settings.idleSuspendMainsMinutes);
     }
     if (wallpaper_) wallpaper_->SetText(settings.wallpaper);
+    if (wallpaperFit_) {
+        wallpaperFit_->SetSelectedIndex(settings.wallpaperFit == "whole" ? 1 : settings.wallpaperFit == "stretch" ? 2 : 0,
+                                        false);
+    }
+    if (liveEarth_) {
+        int index = 0;
+        const auto& views = UltraDesktop::EarthViews();
+        for (size_t i = 0; i < views.size(); ++i) {
+            if (views[i].id == settings.liveEarth) index = static_cast<int>(i) + 1;
+        }
+        liveEarth_->SetSelectedIndex(index, false);
+    }
+    if (liveEarthEvery_) {
+        // With the file's own interval when it is none of those offered.
+        std::vector<int> times(std::begin(UltraDesktop::kLiveEarthMinutes), std::end(UltraDesktop::kLiveEarthMinutes));
+        const auto known = std::find(times.begin(), times.end(), settings.liveEarthMinutes);
+        if (known == times.end()) times.push_back(settings.liveEarthMinutes);
+        std::sort(times.begin(), times.end());
+        liveEarthEvery_->ClearItems();
+        for (const int minutes : times) {
+            liveEarthEvery_->AddItem(UltraDesktop::LiveEarthEveryWords(minutes), std::to_string(minutes));
+        }
+        const auto at = std::find(times.begin(), times.end(), settings.liveEarthMinutes);
+        liveEarthEvery_->SetSelectedIndex(static_cast<int>(at - times.begin()), false);
+    }
+    if (liveEarthSize_) liveEarthSize_->SetSelectedIndex(settings.liveEarthHighResolution ? 0 : 1, false);
+    if (liveEarthEvery_) liveEarthEvery_->SetDisabled(settings.liveEarth.empty());
+    if (liveEarthSize_) liveEarthSize_->SetDisabled(settings.liveEarth.empty());
     if (ramDisc_) ramDisc_->SetText(settings.ramDiscPath);
     if (filer_) filer_->SetText(settings.filerProgram);
     if (desktops_) desktops_->SetSelectedIndex(std::clamp(settings.virtualDesktops, 1, 9) - 1, false);
@@ -2039,6 +2098,18 @@ void UOSSettingsWindow::SaveDesktopPage() {
     UltraDesktop::SanitizeIdleMinutes(settings.idleDimMinutes, settings.idleSuspendBatteryMinutes,
                                       settings.idleSuspendMainsMinutes);
     if (wallpaper_) settings.wallpaper = wallpaper_->GetText();
+    if (wallpaperFit_) {
+        const int index = wallpaperFit_->GetSelectedIndex();
+        settings.wallpaperFit = index == 1 ? "whole" : index == 2 ? "stretch" : "fill";
+    }
+    if (liveEarth_) {
+        const DropdownItem* item = liveEarth_->GetSelectedItem();
+        settings.liveEarth = item ? item->value : std::string();
+    }
+    if (liveEarthEvery_) settings.liveEarthMinutes = level(*liveEarthEvery_, settings.liveEarthMinutes);
+    if (liveEarthSize_) settings.liveEarthHighResolution = liveEarthSize_->GetSelectedIndex() != 1;
+    if (liveEarthEvery_) liveEarthEvery_->SetDisabled(settings.liveEarth.empty());
+    if (liveEarthSize_) liveEarthSize_->SetDisabled(settings.liveEarth.empty());
     if (ramDisc_) settings.ramDiscPath = ramDisc_->GetText();   // "" = no RAM disc button
     if (filer_ && !filer_->GetText().empty()) settings.filerProgram = filer_->GetText();
     if (desktops_) settings.virtualDesktops = std::clamp(desktops_->GetSelectedIndex() + 1, 1, 9);
@@ -2118,6 +2189,7 @@ void UOSSettingsWindow::BrowseWallpaper() {
                                                           const std::string& path) {
         if (result != DialogResult::OK || path.empty() || !wallpaper_) return;
         wallpaper_->SetText(path);
+        if (liveEarth_) liveEarth_->SetSelectedIndex(0, false);   // else it would stay hidden behind it
         SaveDesktopPage();
     });
 }

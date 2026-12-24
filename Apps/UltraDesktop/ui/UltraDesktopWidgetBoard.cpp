@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.10.1 - the Earth card's credit asks for the view it shows, not for its service
 // Version: 0.10.0 - the Earth over Europe and Africa and over Asia and Australia; a text too long for
 //                  its place is drawn smaller, not cut
 // Version: 0.9.0 - the CO2 card's every year since 1880, or the last years with the seasons
@@ -1507,7 +1508,7 @@ void UltraDesktopWidgetBoard::FillEarth(const DesktopWidget& widget, CardView& v
                        TrF("{0} · Picture from {1}", FormatMoment(picture->time), EarthServiceName(area->service)),
                        width, twoLines ? 28 : 16, 8.0f, colors.muted);
     if (twoLines) credit->SetWrap(TextWrap::WrapWord);
-    credit->SetTooltip(EarthServiceCredit(area->service, picture->time));
+    credit->SetTooltip(EarthServiceCredit(*area, picture->time));
     view.data->AddChild(credit);
 }
 
