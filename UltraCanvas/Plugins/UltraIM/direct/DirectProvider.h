@@ -24,6 +24,7 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.4.0 - FetchSecurityCode, SetContactVerified
 // Version: 0.3.2 - SetCallVideoCapable: a test's side without video
 // Version: 0.3.1 - sharing the screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame)
 // Version: 0.3.0 - every message sealed with a key of its own, from a session with forward secrecy, also against a
@@ -213,6 +214,10 @@ public:
     void BlockContact(const std::string& contactId, UltraIMResultCallback onResult) override;
     void UnblockContact(const std::string& contactId, UltraIMResultCallback onResult) override;
     void FetchBlockedContacts(UltraIMContactsCallback onResult) override;
+    // The security code of our key and theirs. An ID is the hash of a key, so
+    // what comparing it proves is that the ID is the right person's.
+    void FetchSecurityCode(const std::string& contactId, UltraIMSecurityCodeCallback onResult) override;
+    void SetContactVerified(const std::string& contactId, bool verified, UltraIMResultCallback onResult) override;
     // "telegram": the Telegram application's API ID and hash the relay keeps
     // (GET /v1/telegram-credentials; NotFound when it keeps none).
     void FetchSharedCredentials(const std::string& forProviderId, UltraIMSharedCredentialsCallback onResult) override;

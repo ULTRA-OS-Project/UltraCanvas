@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.24 - ABI 19: FetchSecurityCode, SetContactVerified (the security code two people compare)
 // Version: 0.1.23 - ABI 18 also: sharing the screen in a call (CanShareScreen, SetCallScreenShare,
 //                   SendCallScreenFrame; UltraIMEvent::isScreenShare)
 // Version: 0.1.22 - ABI 18: reporting to the network's moderators (CanReport, Report,
@@ -524,6 +525,21 @@ public:
         if (onResult) onResult(Unsupported("blocking people"), {});
     }
 
+    // ---- The security code --------------------------------------------------------
+    // FetchSecurityCode answers what the owner and one person compare to know
+    // that they have each other's key (UltraIMSecurityCode); CapabilityMissing
+    // from a network that has none, or does not tell. SetContactVerified keeps
+    // on this device that they matched, or takes it back; the conversation
+    // follows (UltraIMConversation::isVerified, ConversationUpdate).
+    virtual void FetchSecurityCode(const std::string& contactId, UltraIMSecurityCodeCallback onResult) {
+        (void)contactId;
+        if (onResult) onResult(Unsupported("security codes"), {});
+    }
+    virtual void SetContactVerified(const std::string& contactId, bool verified, UltraIMResultCallback onResult) {
+        (void)contactId; (void)verified;
+        if (onResult) onResult(Unsupported("security codes"));
+    }
+
 protected:
     static UltraIMResult Unsupported(const std::string& what) {
         return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
@@ -591,9 +607,11 @@ protected:
 // Report, UltraIMReportState, UltraIMProviderInfo::reporting); sharing the
 // screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame,
 // UltraIMEvent::isScreenShare).
+// Version 19 (2026-12): the security code (FetchSecurityCode,
+// SetContactVerified, UltraIMSecurityCode, UltraIMConversation::isVerified).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 18;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 19;
 
 struct UltraIMPluginHost {
     int abiVersion;
