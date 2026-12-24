@@ -1,8 +1,9 @@
 // core/UltraCanvasTimePicker.cpp
 // Platform-independent time-of-day picker implementation.
+// Version: 1.4.0 - the picker's own hint is translated and follows the language; SetPlaceholder reaches the field
 // Version: 1.3.0 - ForgetDestroyedWindow reaches its popup, which SetWindow reaches too
 // Version: 1.2.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTimePicker.h"
@@ -536,8 +537,29 @@ namespace UltraCanvas {
                                                  float x, float y, float w, float h)
             : UltraCanvasContainer(identifier, x, y, w, h) {
         mouseCursor = UCMouseCursor::Default;
+        // The field's own hint in the current language, and again whenever
+        // that changes - unless the application set one.
+        placeholder = Tr("Select time");
+        languageHandler = UltraLocalisation::AddChangeHandler([this](const std::string&) {
+            if (customPlaceholder) return;
+            placeholder = Tr("Select time");
+            if (textInput) textInput->SetPlaceholder(placeholder);
+            RequestRedraw();
+        });
         BuildTextInput();
         ApplyThemeIfFollowing();
+    }
+
+    UltraCanvasTimePicker::~UltraCanvasTimePicker() {
+        if (languageHandler != 0) UltraLocalisation::RemoveChangeHandler(languageHandler);
+    }
+
+    void UltraCanvasTimePicker::SetPlaceholder(const std::string& text) {
+        placeholder = text;
+        customPlaceholder = true;
+        // The field is built once, with the hint of that moment.
+        if (textInput) textInput->SetPlaceholder(placeholder);
+        RequestRedraw();
     }
 
     void UltraCanvasTimePicker::SetStyle(const TimePickerStyle& s) {

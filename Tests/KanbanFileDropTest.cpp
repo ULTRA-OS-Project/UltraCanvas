@@ -14,13 +14,16 @@
 // larger preview over the board (ShowCardPreview) are checked the same way.
 // With KANBAN_TEST_PNG_DIR set, the three Sticker board displays and the
 // preview are written there as PNGs to look at.
+// Version: 1.2.0 - a card's link, onAddCard and onEditCard, pasting while typing, a column as a button
 // Version: 1.1.1 - the hover test runs with tooltips on again (no window: no tooltip, no crash)
 // Version: 1.1.0 - card displays, context menu, hover, preview, their settings
 // Version: 1.0.0
-// Last Modified: 2026-11-06
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasKanbanBoard.h"
+#include "UltraCanvasButton.h"
+#include "UltraCanvasClipboard.h"
 #include "UltraCanvasRenderContext.h"
 
 #include "UltraDesktopSettings.h"
@@ -496,6 +499,139 @@ void TestSettingsKeepTheDropTarget() {
     Check(odd.dropFilesOn == "board", "a target it does not know is the Sticker board");
 }
 
+// ===== A CARD'S LINK, THE APPLICATION'S DIALOGS, PASTING =====
+
+UCEvent PasteKey(bool shiftInsert = false) {
+    UCEvent event;
+    event.type = UCEventType::KeyDown;
+    event.virtualKey = shiftInsert ? UCKeys::Insert : UCKeys::V;
+    event.shift = shiftInsert;
+    event.ctrl = !shiftInsert;
+    return event;
+}
+
+void Draw(const Board& board) {
+    auto ctx = CreateRenderContext(Size2Di(720, 360), nullptr);
+    if (ctx) board.element->Render(ctx.get(), Rect2Df(0, 0, 720, 360));
+}
+
+void TestCardLink() {
+    std::cout << "\nWhat a card stands for\n";
+    KanbanDataSource data;
+    const int column = data.AddColumn("Docs");
+    const int card = data.AddCard(column, "Report");
+    Check(data.SetCardLink(card, "/home/me/März/Report.pdf") && data.SetCardDescription(card, "For Monday"),
+          "a card takes a link and a text beside it");
+    KanbanDataSource read;
+    std::string error;
+    Check(read.LoadFromJSONText(data.ToJSON(false), &error), "the board reads back" + (error.empty() ? "" : ": " + error));
+    const KanbanCard* same = read.FindCard(card);
+    Check(same && same->link == "/home/me/März/Report.pdf" && same->description == "For Monday",
+          "with both, each where it was");
+    data.SetCardLink(card, "");
+    Check(data.ToJSON(false).find("\"link\"") == std::string::npos, "a card without one writes none");
+}
+
+void TestApplicationAddsAndEdits() {
+    std::cout << "\nThe application's own card dialog\n";
+    Board board;
+    board.element->SetEditable(true);
+    const int card = board.data->AddCard(board.work, "Note");
+    Draw(board);
+    int askedColumn = -1, askedCard = -1, doubleClicks = 0;
+    board.element->onAddCard = [&](int columnId) { askedColumn = columnId; return true; };
+    board.element->onEditCard = [&](int cardId) { askedCard = cardId; return true; };
+    board.element->onCardDoubleClick = [&](int) { ++doubleClicks; };
+
+    // "+ Add card" is at the column's foot, wherever the design puts it.
+    const int x = board.PointIn(board.work).x;
+    for (int y = 359; y > 100 && askedColumn < 0; y -= 4) {
+        board.element->OnEvent(MouseEvent(UCEventType::MouseDown, Point2Di(x, y), UCMouseButton::Left));
+        board.element->OnEvent(MouseEvent(UCEventType::MouseUp, Point2Di(x, y), UCMouseButton::Left));
+    }
+    Check(askedColumn == board.work, "\"+ Add card\" asks it, with the column");
+    Check(board.data->CardCountInColumn(board.work) == 1 && !board.element->IsTyping(),
+          "and the board makes no card and opens no editor");
+
+    const UCEvent twice = MouseEvent(UCEventType::MouseDoubleClick, CentreOf(board.element->GetCardBounds(card)),
+                                     UCMouseButton::Left);
+    board.element->OnEvent(twice);
+    Check(askedCard == card, "a double click on a card asks it too");
+    Check(doubleClicks == 0 && !board.element->IsTyping(), "and nothing else follows");
+    board.element->onEditCard = [](int) { return false; };
+    board.element->OnEvent(twice);
+    Check(doubleClicks == 1 && board.element->IsTyping(),
+          "declined, the board's own editor opens and onCardDoubleClick follows");
+}
+
+class TextClipboard : public UltraCanvasClipboardBackend {
+public:
+    explicit TextClipboard(std::shared_ptr<std::string> text) : text_(std::move(text)) {}
+    bool Initialize() override { return true; }
+    void Shutdown() override {}
+    bool GetClipboardText(std::string& text) override { text = *text_; return true; }
+    bool SetClipboardText(const std::string& text) override { *text_ = text; return true; }
+    bool GetClipboardImage(std::vector<uint8_t>&, std::string&) override { return false; }
+    bool SetClipboardImage(const std::vector<uint8_t>&, const std::string&) override { return false; }
+    bool GetClipboardFiles(std::vector<std::string>&) override { return false; }
+    bool SetClipboardFiles(const std::vector<std::string>&) override { return false; }
+    bool HasClipboardChanged() override { return false; }
+    void ResetChangeState() override {}
+    std::vector<std::string> GetAvailableFormats() override { return {"text/plain"}; }
+    bool IsFormatAvailable(const std::string& format) override { return format == "text/plain"; }
+
+private:
+    std::shared_ptr<std::string> text_;
+};
+
+void TestPasteWhileTyping() {
+    std::cout << "\nThe clipboard's text while something is typed\n";
+    auto text = std::make_shared<std::string>("Summer\r\nparty\n");
+    if (!InitializeClipboard() && !GetClipboard()) {
+        Check(false, "there is a clipboard");
+        return;
+    }
+    GetClipboard()->InitializeWithBackend(std::make_unique<TextClipboard>(text));
+
+    Board board;
+    board.element->SetEditable(true);
+    Draw(board);
+    UCEvent enter;
+    enter.type = UCEventType::KeyDown;
+    enter.virtualKey = UCKeys::Return;
+    board.element->BeginColumnRename(board.home, /*startEmpty=*/true);
+    Check(board.element->IsTyping(), "a category's name is open for typing");
+    board.element->OnEvent(PasteKey());
+    board.element->OnEvent(enter);
+    const KanbanColumn* column = board.data->FindColumn(board.home);
+    Check(column && column->title == "Summer party", "and takes the clipboard's text on one line");
+    Check(!board.element->IsTyping(), "until it is confirmed");
+    board.element->BeginColumnRename(board.home, /*startEmpty=*/true);
+    *text = "Garden";
+    board.element->OnEvent(PasteKey(/*shiftInsert=*/true));
+    board.element->OnEvent(enter);
+    column = board.data->FindColumn(board.home);
+    Check(column && column->title == "Garden", "Shift+Insert pastes as well");
+}
+
+void TestColumnAsButton() {
+    std::cout << "\nA column as a button\n";
+    Board board;
+    const Color blue(20, 60, 160, 255);
+    board.data->SetColumnColor(board.work, blue);
+    const std::string caption = board.element->GetColumnCaption(board.work);
+    Check(caption == (board.element->GetStyle().uppercaseHeaders ? "WORK" : "Work"),
+          "is written as its header writes it");
+    const ButtonStyle dark = board.element->GetColumnButtonStyle(board.work);
+    Check(dark.normalColor == blue, "in the column's colour");
+    Check(!(dark.hoverColor == dark.normalColor) && !(dark.pressedColor == dark.hoverColor),
+          "that changes under the pointer and when pressed");
+    board.data->SetColumnColor(board.work, Color(250, 240, 180, 255));
+    const ButtonStyle light = board.element->GetColumnButtonStyle(board.work);
+    Check(!(light.normalTextColor == dark.normalTextColor), "with an ink that reads on a dark and on a light one");
+    Check(board.element->GetColumnCaption(999).empty(), "a column that is not there has no caption");
+}
+
 } // namespace
 
 int main() {
@@ -515,6 +651,10 @@ int main() {
     TestDeleteKeyGoesToTheApplication();
     TestSettingsKeepTheTheme();
     TestSettingsKeepTheDropTarget();
+    TestCardLink();
+    TestApplicationAddsAndEdits();
+    TestPasteWhileTyping();
+    TestColumnAsButton();
     std::cout << "\n" << (g_failures == 0 ? "All passed" : std::to_string(g_failures) + " failed") << "\n";
     return g_failures == 0 ? 0 : 1;
 }

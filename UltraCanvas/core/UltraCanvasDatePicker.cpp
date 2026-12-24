@@ -1,6 +1,8 @@
 // core/UltraCanvasDatePicker.cpp
 // Implementation of UCDate, UltraCanvasCalendarView and UltraCanvasDatePicker.
 // The history is in the header (include/UltraCanvasDatePicker.h).
+// Version: 1.6.1 - a right-to-left hint keeps the field's margin from the button
+// Version: 1.6.0 - the picker's own hint is translated and follows the language, the range picker's two as well
 // Version: 1.5.0 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too
 // Version: 1.4.0 - SetPlaceholder reaches the field after it was built
 // Version: 1.3.2 - the range field's separator is an en dash
@@ -11,6 +13,7 @@
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasRichDocumentEditor.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include <ctime>
 #include <cstdio>
@@ -1441,6 +1444,15 @@ namespace UltraCanvas {
     UltraCanvasDatePicker::UltraCanvasDatePicker(const std::string& identifier,
                                                  float x, float y, float w, float h)
             : UltraCanvasContainer(identifier, x, y, w, h) {
+        // The field's own hint in the current language, and again whenever
+        // that changes - unless the application set one.
+        placeholder = Tr("Select a date");
+        languageHandler = UltraLocalisation::AddChangeHandler([this](const std::string&) {
+            if (customPlaceholder) return;
+            placeholder = Tr("Select a date");
+            if (textInput) textInput->SetPlaceholder(placeholder);
+            RequestRedraw();
+        });
         BuildTextInput();
         calendar = std::make_shared<UltraCanvasCalendarView>(identifier + "_calendar", 0, 0, 0, 0);
         calendar->SetStyle(style.calendarStyle);
@@ -1473,10 +1485,15 @@ namespace UltraCanvas {
         ApplyThemeIfFollowing();
     }
 
+    UltraCanvasDatePicker::~UltraCanvasDatePicker() {
+        if (languageHandler != 0) UltraLocalisation::RemoveChangeHandler(languageHandler);
+    }
+
     void UltraCanvasDatePicker::SetPlaceholder(const std::string& text) {
         placeholder = text;
+        customPlaceholder = true;
         // The field is built once, with the hint of that moment; a hint set
-        // later has to be handed on, or "Select a date" stays.
+        // later has to be handed on, or the first one stays.
         if (textInput) textInput->SetPlaceholder(placeholder);
         RequestRedraw();
     }
@@ -1673,8 +1690,14 @@ namespace UltraCanvas {
 
     Rect2Df UltraCanvasDatePicker::TextRect() const {
         Rect2Df b = GetLocalBounds();
-        return Rect2Df(b.x + style.paddingLeft, b.y,
-                       b.width - style.paddingLeft - style.buttonWidth, b.height);
+        float width = b.width - style.paddingLeft - style.buttonWidth;
+        // A right-to-left hint starts at the right end of this area, where
+        // the line beside the button is: the same margin there as a
+        // left-to-right one has on its side. Only for the hint - a date is
+        // digits, starts on the left and keeps the whole width.
+        if (textInput && textInput->GetText().empty() && UCRichDocumentEditor::FirstStrongDirection(placeholder) > 0)
+            width -= style.paddingLeft;
+        return Rect2Df(b.x + style.paddingLeft, b.y, std::max(0.0f, width), b.height);
     }
 
     void UltraCanvasDatePicker::RenderCalendarIcon(IRenderContext* ctx, const Rect2Df& rect, const Color& color) {
@@ -1914,8 +1937,34 @@ namespace UltraCanvas {
     UltraCanvasDateRangePicker::UltraCanvasDateRangePicker(const std::string& identifier,
                                                            float x, float y, float w, float h)
             : UltraCanvasContainer(identifier, x, y, w, h) {
+        // The two labels in the current language, and again whenever that
+        // changes - unless the application set its own.
+        ResolveFieldLabels();
+        languageHandler = UltraLocalisation::AddChangeHandler([this](const std::string&) {
+            if (customFieldLabels) return;
+            ResolveFieldLabels();
+            ShowFieldLabels();
+        });
         Rebuild();
         ApplyThemeIfFollowing();
+    }
+
+    UltraCanvasDateRangePicker::~UltraCanvasDateRangePicker() {
+        if (languageHandler != 0) UltraLocalisation::RemoveChangeHandler(languageHandler);
+    }
+
+    void UltraCanvasDateRangePicker::ResolveFieldLabels() {
+        // With a context: the first and the last day of a stay, not the
+        // check-in of a flight.
+        startLabel = TrC("stay", "Check-in");
+        endLabel = TrC("stay", "Check-out");
+    }
+
+    void UltraCanvasDateRangePicker::ShowFieldLabels() {
+        if (startPicker) startPicker->SetPlaceholder(startLabel);
+        if (endPicker) endPicker->SetPlaceholder(endLabel);
+        if (singlePicker) singlePicker->SetPlaceholder(startLabel + " - " + endLabel);
+        RequestRedraw();
     }
 
     std::vector<UCDate> UltraCanvasDateRangePicker::BlockedList() const {
@@ -1951,7 +2000,6 @@ namespace UltraCanvas {
             startPicker = std::make_shared<UltraCanvasDatePicker>(GetIdentifier() + "_start", 0, 0, 10, 10);
             startPicker->SetSelectionMode(DateSelectionMode::Single);
             startPicker->SetDateFormat(dateFormat);
-            startPicker->SetPlaceholder(startLabel);
             startPicker->onDateChanged = [this](const UCDate& d) {
                 if (d.IsEmpty()) {
                     startDate = UCDate();
@@ -1964,7 +2012,6 @@ namespace UltraCanvas {
             endPicker = std::make_shared<UltraCanvasDatePicker>(GetIdentifier() + "_end", 0, 0, 10, 10);
             endPicker->SetSelectionMode(DateSelectionMode::Single);
             endPicker->SetDateFormat(dateFormat);
-            endPicker->SetPlaceholder(endLabel);
             endPicker->onDateChanged = [this](const UCDate& d) {
                 if (d.IsEmpty()) {
                     endDate = UCDate();
@@ -1987,13 +2034,13 @@ namespace UltraCanvas {
             singlePicker = std::make_shared<UltraCanvasDatePicker>(GetIdentifier() + "_single", 0, 0, 10, 10);
             singlePicker->SetSelectionMode(DateSelectionMode::Range);
             singlePicker->SetDateFormat(dateFormat);
-            singlePicker->SetPlaceholder(startLabel + " - " + endLabel);
             singlePicker->onRangeChanged = [this](const UCDate& s, const UCDate& e) {
                 HandleSingleRange(s, e);
             };
             AddChild(singlePicker);
         }
 
+        ShowFieldLabels();
         ApplyConstraintsToCalendars();
         LayoutFields();
 
@@ -2191,10 +2238,8 @@ namespace UltraCanvas {
     void UltraCanvasDateRangePicker::SetFieldLabels(const std::string& startLbl, const std::string& endLbl) {
         startLabel = startLbl;
         endLabel = endLbl;
-        if (startPicker) startPicker->SetPlaceholder(startLabel);
-        if (endPicker) endPicker->SetPlaceholder(endLabel);
-        if (singlePicker) singlePicker->SetPlaceholder(startLabel + " - " + endLabel);
-        RequestRedraw();
+        customFieldLabels = true;
+        ShowFieldLabels();
     }
 
     void UltraCanvasDateRangePicker::SetMinNights(int n) { minNights = n < 0 ? 0 : n; ApplyConstraintsToCalendars(); }
