@@ -1,8 +1,9 @@
 // core/UltraRTC/UltraRTCEngine.cpp
 // UltraRTC - the UltraRtc_* API over libdatachannel (peers, data channels,
 // audio and video tracks)
+// Version: 0.2.0 - UltraRtc_SetVideoConfig: the encoder reopened at another size, a key frame first
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraRTC/UltraRTCCore.h"
@@ -1159,6 +1160,20 @@ UltraRtcResult UltraRtc_SendVideoFrame(UltraRtcHandle track, const UltraRtcVideo
         frame.rgba.size() < static_cast<size_t>(frame.width) * static_cast<size_t>(frame.height) * 4)
         return UltraRtcResult::Error(UltraRtcResultCode::InvalidArgument, "Not a whole RGBA picture");
     SendPicture(*video, frame.rgba.data(), frame.width, frame.height, frame.width * 4, false);
+    return UltraRtcResult::Ok();
+}
+
+UltraRtcResult UltraRtc_SetVideoConfig(UltraRtcHandle track, const UltraRtcVideoConfig& config) {
+    if (config.width < 16 || config.height < 16 || config.fps < 1 || config.bitrateKbps < 50)
+        return UltraRtcResult::Error(UltraRtcResultCode::InvalidArgument, "Not a usable video size, rate or bit rate");
+    auto video = FindVideo(track);
+    if (!video) return BadHandle();
+    std::lock_guard<std::mutex> lock(video->sendMutex);
+    video->config = config;
+    video->encoder.Close();             // reopened at the new size by the next picture
+    // The next picture is a key frame: the receiver's decoder starts over at
+    // the new size. (The clock runs on: RTP timestamps never go back.)
+    video->keyWanted = true;
     return UltraRtcResult::Ok();
 }
 

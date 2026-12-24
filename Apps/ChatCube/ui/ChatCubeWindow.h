@@ -129,6 +129,18 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.58 - callNoMicrophone_, callNoSpeaker_: a device that would not open, said in the call bar
+// Version: 0.3.57 - SetCallFullWindow: the other side's picture across the whole window; BeginScreenShare
+//                   with the window picked, which the share follows
+// Version: 0.3.56 - sharing the screen in a call: Share screen (a monitor, a window or an area), the
+//                   other side's screen shown large (ChatCubeScreenShare)
+// Version: 0.3.54 - ShowWholeMessage, SaveAsMarkdown: a message cut short in its bubble whole, in a window of its
+//                   own (messageWindow_); words written in Markdown saved as a .md file
+// Version: 0.3.53 - PictureFile, CopyPicture, EditPicture: a message's picture copied, or edited in UltraPaint
+// Version: 0.3.52 - AlertNewMessage: called once the message is drawn
+// Version: 0.3.51 - Report: a chat or a message reported to the network's moderators, in the network's steps
+//                   (reportMenu_ for the reason it asks for)
+// Version: 0.3.50 - BlocksMembers: a group's Block on Telegram too (its bans), not on ChatCube's network alone
 // Version: 0.3.49 - a chat with someone who is no contact yet is a request: Accept, Delete and Block in place of
 //                   the field; Block in a chat's menu
 // Version: 0.3.48 - ShowMessageMenu knows a finger's press from a mouse's (Select text on an iPad)
@@ -259,7 +271,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -271,6 +283,8 @@
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeSheet.h"
 #include "ChatCubeUserWindow.h"
+#include "ChatCubeMessageWindow.h"
+#include "ChatCubeScreenShare.h"
 #include "ChatCubeEmoji.h"
 #include "ChatCubeLocationWindow.h"
 #include "ChatCubeViews.h"
@@ -554,7 +568,8 @@ private:
     // it has gone, an area of it chosen (a window clicked, or a rectangle
     // dragged; Esc gives up), and the picture goes into the strip like a
     // pasted one. The window comes back either way.
-    void TakeScreenshot();
+    // forShare: the area chosen is shared in the call, not put in a message.
+    void TakeScreenshot(bool forShare = false);
     void PickScreenArea();
     void StageScreenshot(const UltraCanvas::Rect2Di& area);
     void EndScreenshot();
@@ -833,7 +848,38 @@ private:
     // A message from someone else, new now: the chime when it is not in
     // sight, and while ChatCube is not in front the notification on the
     // desktop and the taskbar button (Settings > Messages > New messages).
+    // OnEvent calls it in the loop's next turn, once the message is drawn.
     void AlertNewMessage(const UltraIMEvent& e);
+    // A message's picture on this computer ("" none: not a picture, or not
+    // here yet); onto the clipboard as a PNG; a copy of it opened in UltraPaint.
+    std::string PictureFile(const UltraIMMessage& m) const;
+    void CopyPicture(const UltraIMMessage& m);
+    void EditPicture(const UltraIMMessage& m);
+    // The copy opened in UltraPaint, watched: saved there, it is offered in
+    // its chat - in the strip over the message field, for Send (the chat
+    // open; otherwise once it is opened). Watched while ChatCube runs, for
+    // kPaintWatchHours at most.
+    struct PaintEdit {
+        std::string path;
+        std::string providerId;
+        std::string conversationId;
+        int64_t written = 0;        // the file's time when copied, then when last offered
+        int64_t seenTime = 0;       // at the last look: a save still being written settles first
+        int64_t seenSize = -1;
+        bool ready = false;         // saved, its chat not open: offered when it is
+        int64_t sinceMs = 0;        // when it was opened in UltraPaint
+    };
+    std::vector<PaintEdit> paintEdits_;
+    uint64_t paintTimer_ = 0;
+    void WatchPaintEdit(const std::string& path, const std::string& providerId, const std::string& conversationId);
+    void PollPaintEdits();
+    void OfferPaintEdit(const PaintEdit& edit);     // into the strip, the open chat's
+    // A message whole, in a window of its own: one cut short in its bubble
+    // ("Show the whole message"), or one written in Markdown.
+    void ShowWholeMessage(const UltraIMMessage& m);
+    // A message's words as they were written - Markdown, marks and all -
+    // into a .md file where the user says.
+    void SaveAsMarkdown(const UltraIMMessage& m);
     // The new messages of every chat counted: on the taskbar button (the
     // Dock's icon) and at the head of the title, "(3) ChatCube 0.1.44".
     void UpdateUnreadSignals();
@@ -985,6 +1031,14 @@ private:
     void OpenConversationInfo();
     // The owner's: out of the group, and kept out until unblocked (asks first).
     void BlockMember(const std::string& conversationId, const std::string& memberId);
+    // Whether the network keeps a group's members out: ChatCube's blocks, Telegram's bans.
+    bool BlocksMembers(const std::string& provider) const;
+    // To the network's moderators (UltraIM_Report): the chat as a whole
+    // (messageIds {}) or those messages. The network leads: a reason chosen
+    // from its own list (reportMenu_), a few words, until it is made.
+    void Report(const std::string& provider, const std::string& conversationId,
+                const std::vector<std::string>& messageIds, const std::string& optionId = std::string(),
+                const std::string& text = std::string());
     // The open conversation gone (left, deleted, its network signed out of).
     void CloseConversationView();
 
@@ -1011,6 +1065,19 @@ private:
     void ToggleMute();
     void ToggleCamera();
     void ConnectVideo();            // the call's pictures into the tiles
+    // Sharing the screen: what to share (a whole monitor, or a window or an
+    // area through the screenshot's picker), the share itself, its end.
+    bool CanShareScreen() const;
+    void OpenShareMenu();
+    // `windowId`: the window the area is (followed when it moves), 0 for an
+    // area or a monitor; `desktop`: the screen it is kept on.
+    void BeginScreenShare(const UltraCanvas::Rect2Di& area, uint64_t windowId = 0,
+                          const UltraCanvas::Rect2Di& desktop = UltraCanvas::Rect2Di());
+    void StopScreenShare(const std::string& why = std::string());
+    void ShowCallPictures();        // the video panel's size and captions for what is shown
+    // The other side's picture across the whole window, the chat out of the
+    // way (a double-click on it, Escape back)
+    void SetCallFullWindow(bool on);
     void OnCallEvent(const UltraIMEvent& event);
     void UpdateCallBar();
     std::string ContactName(const std::string& contactId) const;
@@ -1191,6 +1258,7 @@ private:
     uint64_t networkBlinkTimer_ = 0;        // the pills' blink (0: none)
     bool     networkBlinkOn_ = false;       // its lit half
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> networkMenu_;   // "Add on which network?"
+    std::shared_ptr<UltraCanvas::UltraCanvasMenu> reportMenu_;    // the reasons a network offers for a report
     std::string activeProvider_;    // the open conversation's provider
     std::shared_ptr<UltraCanvas::UltraCanvasListView>  conversationList_;
     std::shared_ptr<ConversationListModel>             conversations_;
@@ -1252,6 +1320,7 @@ private:
     // the frozen screen, and the picker over it
     uint64_t screenshotTimer_ = 0;
     bool     screenshotRunning_ = false;
+    bool     screenPickForShare_ = false;     // the area picked is for the call
     UltraCanvas::DesktopScreenImage screenShot_;
     std::unique_ptr<UltraCanvas::UltraCanvasScreenAreaPicker> screenPicker_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    send_;
@@ -1389,6 +1458,7 @@ private:
     std::unique_ptr<ChatCubeProfileWindow>             profileWindow_;  // Edit profile
     std::unique_ptr<ChatCubeGroupWindow>               groupWindow_;    // a group's editor
     std::unique_ptr<ChatCubeUserWindow>                userWindow_;     // who a chat is with
+    std::unique_ptr<ChatCubeMessageWindow>             messageWindow_;  // a message whole
     std::unique_ptr<MessageAlerts>                     alerts_;          // the chime and the notifications
     std::set<std::string>                              alerted_;         // messages told of already
     int                                                unreadShown_ = -1; // the count in the title and on the button
@@ -1401,7 +1471,17 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callAccept_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callMute_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callCamera_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    callShare_;
+    std::shared_ptr<UltraCanvas::UltraCanvasMenu>      shareMenu_;
+    std::unique_ptr<ChatCubeScreenShare>               screenShare_;
+    bool             sharingScreen_ = false;    // ours goes out
+    bool             remoteScreen_ = false;     // the other side's comes in
+    bool             remotePictures_ = false;   // the other side sends pictures (camera or screen)
+    bool             callFullWindow_ = false;   // its picture across the window (SetCallFullWindow)
+    bool             callNoMicrophone_ = false; // the call's devices that would not open
+    bool             callNoSpeaker_ = false;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoPanel_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> chatBody_;     // under the call's pictures
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> remoteVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> selfVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callEnd_;

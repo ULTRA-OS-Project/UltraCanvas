@@ -3618,6 +3618,7 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 `UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`.
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
+`UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),
 `UltraRtc_SetVideoFrameCallback`, `UltraRtc_RequestKeyFrame`,
 `UltraRtc_StartCamera` / `UltraRtc_StopCamera`; pictures shown with the
 `UltraCanvasVideoTile` element.
