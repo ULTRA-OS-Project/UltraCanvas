@@ -5,6 +5,7 @@
 // The relay is a real one (Server/ChatCubeRelay) on this computer; what its
 // operator could do is done in its database. The stranger is a client of its
 // own making (Stranger), so it sends what ChatCube would not.
+// Version: 0.2.0 - the security code two people compare
 // Version: 0.1.1 - what DirectSessionTests.cpp needs too moved to DirectTestSupport.h
 // Version: 0.1.0
 // Last Modified: 2026-12-23
@@ -143,6 +144,63 @@ void TestStoreRules() {
 
 // The database file: encrypted; one from before made so, with everything in
 // it; unreadable with another key, and not lost for that.
+// The digits two people compare: the same for both, others with anybody in between.
+void TestSecurityCode() {
+    Identity alice, bob, mal;
+    std::string error;
+    CHECK(CreateIdentity(alice, error) && CreateIdentity(bob, error) && CreateIdentity(mal, error));
+    const std::vector<std::string> code = SecurityCode(alice.signPublic, bob.signPublic);
+    CHECK(code.size() == 12 && code == SecurityCode(bob.signPublic, alice.signPublic));
+    for (const std::string& group : code) {
+        CHECK(group.size() == 5 && group.find_first_not_of("0123456789") == std::string::npos);
+    }
+    // Mal in between: Alice's screen and Bob's each show Mal's half, and never the same number.
+    const std::vector<std::string> atAlice = SecurityCode(alice.signPublic, mal.signPublic);
+    const std::vector<std::string> atBob = SecurityCode(mal.signPublic, bob.signPublic);
+    CHECK(atAlice != code && atBob != code && atAlice != atBob);
+    // One bit of a key changes its half, all of it.
+    std::vector<uint8_t> other = bob.signPublic;
+    other[31] ^= 1;
+    CHECK(SecurityCode(alice.signPublic, other) != code);
+    CHECK(SecurityCode(alice.signPublic, {}).empty() && SecurityCode({1, 2, 3}, bob.signPublic).empty());
+    // Fixed keys, a fixed code (worked out by a program of its own): every version of ChatCube shows this one.
+    std::vector<uint8_t> one(32), two(32);
+    for (size_t i = 0; i < 32; ++i) {
+        one[i] = static_cast<uint8_t>(i);
+        two[i] = static_cast<uint8_t>(255 - i);
+    }
+    CHECK(SecurityCode(one, two) == std::vector<std::string>({"48780", "28718", "26287", "62850", "90405", "28920", "76155", "84607", "64064", "44323", "46582", "25571"}));
+
+    // Kept with the key it was compared for, and shown on the conversation.
+    Store store;
+    CHECK(store.Open(":memory:", "direct", error));
+    StoredContact c;
+    c.userId = bob.userId;
+    c.displayName = "Bob";
+    c.publicKey = "key-1";
+    store.UpsertContact(c);
+    UltraIMConversation chat;
+    chat.conversationId = chat.directContactId = bob.userId;
+    chat.title = "Bob";
+    store.UpsertConversation(chat);
+    CHECK(store.VerifiedMs(bob.userId) == 0 && store.GetConversation(bob.userId, chat) && !chat.isVerified);
+    store.SetVerified(bob.userId, 1234);
+    CHECK(store.VerifiedMs(bob.userId) == 1234 && store.GetConversation(bob.userId, chat) && chat.isVerified);
+    c.displayName = "Robert";
+    store.UpsertContact(c);
+    CHECK(store.VerifiedMs(bob.userId) == 1234 && store.ListConversations().front().isVerified);
+    // A group is nobody's: its id beside a verified person's makes it no verified one.
+    UltraIMConversation group;
+    group.conversationId = "group:g";
+    group.directContactId = bob.userId;
+    group.isGroup = true;
+    store.UpsertConversation(group);
+    CHECK(store.GetConversation("group:g", group) && !group.isVerified);
+    c.publicKey = "key-2";
+    store.UpsertContact(c);
+    CHECK(store.VerifiedMs(bob.userId) == 0 && store.GetConversation(bob.userId, chat) && !chat.isVerified);
+}
+
 void TestStoreAtRest() {
     const fs::path dir = TempDir("rest");
     const fs::path file = dir / "direct.sqlite3";
@@ -175,6 +233,7 @@ void TestStoreAtRest() {
                      "PRIMARY KEY(file_id, seq))",
                      "INSERT INTO parts VALUES('file-1', 0, 'AQID')", "INSERT INTO parts VALUES('nobodys', 0, 'AQID')",
                      "ALTER TABLE contacts DROP COLUMN state", "ALTER TABLE contacts DROP COLUMN they_accepted",
+                     "ALTER TABLE contacts DROP COLUMN verified_ms",
                      "ALTER TABLE conversations DROP COLUMN request", "ALTER TABLE messages DROP COLUMN edited_ms",
                      "ALTER TABLE messages DROP COLUMN file_hash",
                      "DELETE FROM ultradb_schema_version WHERE version >= 6"}));
@@ -456,6 +515,46 @@ std::vector<UltraIMContact> BlockedOf(Person& p) {
     return out;
 }
 
+UltraIMResult CodeWith(Person& p, const std::string& id, UltraIMSecurityCode& code) {
+    UltraIMResult result;
+    p.provider->FetchSecurityCode(id, [&](const UltraIMResult& r, const UltraIMSecurityCode& c) {
+        result = r;
+        code = c;
+    });
+    return result;
+}
+
+// Two contacts compare their codes: the same on both, each keeps for itself that it was.
+void TestCompared(Person& alice, Person& bob) {
+    UltraIMSecurityCode atAlice, atBob;
+    CHECK(CodeWith(alice, bob.id, atAlice) && CodeWith(bob, alice.id, atBob));
+    CHECK(atAlice.groups.size() == 12 && atAlice.groups == atBob.groups);
+    CHECK(!atAlice.isVerified && atAlice.verifiedMs == 0 && !ChatOf(alice, bob.id).isVerified);
+    UltraIMSecurityCode none;
+    CHECK(CodeWith(alice, std::string(32, '0'), none).code == UltraIMResultCode::NotFound && none.groups.empty());
+    CHECK(CodeWith(alice, alice.id, none).code == UltraIMResultCode::NotFound);
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) {
+        alice.provider->SetContactVerified(std::string(32, '0'), true, cb);
+    }, r) && r.code == UltraIMResultCode::NotFound);
+
+    alice.events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->SetContactVerified(bob.id, true, cb); }, r) && r);
+    CHECK(alice.events.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConversationUpdate && e.conversationId == bob.id && e.conversation.isVerified;
+    }));
+    CHECK(CodeWith(alice, bob.id, atAlice) && atAlice.isVerified && atAlice.verifiedMs > 0);
+    CHECK(ChatOf(alice, bob.id).isVerified);
+    CHECK(CodeWith(bob, alice.id, atBob) && !atBob.isVerified && !ChatOf(bob, alice.id).isVerified);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->SetContactVerified(bob.id, false, cb); }, r) && r);
+    CHECK(CodeWith(alice, bob.id, atAlice) && !atAlice.isVerified && !ChatOf(alice, bob.id).isVerified);
+    // Once they wrote to each other, their messages have keys of their own.
+    CHECK(Say(alice, bob.id, "seen it?") && bob.events.WaitFor([](const UltraIMEvent& e) {
+        return IsReceived(e, "seen it?");
+    }, nullptr, 30));
+    CHECK(CodeWith(bob, alice.id, atBob) && atBob.hasForwardSecrecy);
+}
+
 // Mal knows Bob's ID, and calls himself Alice, as Bob's contact is called.
 // The relay lets him through: its own list says Bob accepted him, which Bob
 // did not.
@@ -465,6 +564,7 @@ void TestStrangers(const std::string& url, const fs::path& base) {
     CHECK(alice.Join("Alice", url, base, Quick()) && bob.Join("Bob", url, base, Quick()));
     CHECK(Befriend(alice, bob));
     CHECK(!ChatOf(bob, alice.id).isRequest && !ChatOf(alice, bob.id).isRequest);
+    TestCompared(alice, bob);
     WriteJpeg(base / "bob.jpg", 4000, 1);
     CHECK(SetPicture(*bob.provider, base / "bob.jpg"));
     Stranger mal;
@@ -793,6 +893,7 @@ int main(int argc, char** argv) {
     };
     if (wanted("units")) {
         TestStoreRules();
+        TestSecurityCode();
         TestStoreAtRest();
         TestRoster();
     }

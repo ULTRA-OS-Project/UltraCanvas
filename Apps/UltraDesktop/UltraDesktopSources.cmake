@@ -8,7 +8,8 @@
 # Defines ULTRADESKTOP_UI_DIR and ULTRADESKTOP_UI_SOURCES (absolute paths).
 # A new source goes here, not into either CMakeLists.txt.
 #
-# Version: 0.6.0 - the live wallpaper (UltraDesktopLiveWallpaper)
+# Version: 0.7.0 - the live wallpaper (UltraDesktopLiveWallpaper)
+# Version: 0.6.0 - the Sticker board's paste and card dialogs (UltraDesktopCardContent, UltraDesktopCardDialogs)
 # Version: 0.5.0 - a program's number on its taskbar button (UltraDesktopProgramNumbers)
 # Version: 0.4.0 - Alt+Tab's overview of the open windows (UltraDesktopWindowSwitcher)
 # Version: 0.3.0 - the system monitor's readings (UltraDesktopSystemReading)
@@ -23,6 +24,8 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppProperties.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppStarter.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopBluetoothPanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopCardContent.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopCardDialogs.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCategoryBoard.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClipboardPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClockPanel.cpp

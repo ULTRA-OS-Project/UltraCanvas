@@ -3,6 +3,8 @@
 {% block content %}
 <div class="page-head"><h1>Cloud storage</h1></div>
 {% if missing %}<div class="alert alert-warning"><b>The store is not selling.</b> Missing: {{ missing|join:", " }}. No offer is shown until then.</div>{% endif %}
+{% if unconnected %}<div class="alert alert-warning"><b>There is no storage yet.</b> Missing: {{ unconnected|join:", " }}. Until then nothing can be stored, and no offer is shown.</div>
+{% else %}<p class="text-secondary">{{ kept.files }} file{{ kept.files|pluralize }} of {{ kept.accounts }} account{{ kept.accounts|pluralize }} are kept, {{ kept.bytes|filesizeformat }} in all.</p>{% endif %}
 <div class="panels">
 <div class="card"><div class="card-body">
   <h2>For everybody</h2>
@@ -24,7 +26,7 @@
     <tbody>
     {% for row in plans %}{% with plan=row.plan %}
     <tr>
-      <td><b>{{ plan.name }}</b>{% if plan.active and not row.offered and not missing %}<div class="small text-secondary">not shown: no more than the free amount</div>{% endif %}</td>
+      <td><b>{{ plan.name }}</b>{% if plan.active and not row.offered and not missing and not unconnected %}<div class="small text-secondary">not shown: no more than the free amount</div>{% endif %}</td>
       <td><input form="plan-{{ plan.gigabytes }}" class="form-control form-control-sm" style="width:7rem" name="monthly" value="{{ plan.monthly|default_if_none:'' }}" inputmode="decimal" aria-label="{{ plan.name }}, a month"{% if not may.money_manage %} disabled{% endif %}></td>
       <td><input form="plan-{{ plan.gigabytes }}" class="form-control form-control-sm" style="width:7rem" name="yearly" value="{{ plan.yearly|default_if_none:'' }}" inputmode="decimal" aria-label="{{ plan.name }}, a year"{% if not may.money_manage %} disabled{% endif %}></td>
       <td><input form="plan-{{ plan.gigabytes }}" class="form-check-input" type="checkbox" name="active"{% if plan.active %} checked{% endif %} aria-label="{{ plan.name }}, offered"{% if not may.money_manage %} disabled{% endif %}></td>

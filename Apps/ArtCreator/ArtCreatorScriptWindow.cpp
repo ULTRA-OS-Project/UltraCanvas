@@ -1,6 +1,6 @@
 // Apps/ArtCreator/ArtCreatorScriptWindow.cpp
 // Script > Script Editor: see ArtCreatorScriptWindow.h.
-// Version: 1.1.0
+// Version: 1.2.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
@@ -45,6 +45,24 @@ namespace {
         "document.selection = [document.group(ring)];\n"
         "log(\"Drew \" + ring.length + \" circles\");\n";
 
+    constexpr UltraScriptSyntax kSyntaxes[] = { UltraScriptSyntax::Modern, UltraScriptSyntax::Natural, UltraScriptSyntax::Classic };
+
+    std::string NameOf(UltraScriptSyntax syntax) {
+        switch (syntax) {
+            case UltraScriptSyntax::Natural: return Tr("Natural");
+            case UltraScriptSyntax::Classic: return Tr("Classic");
+            default: return Tr("Modern");
+        }
+    }
+
+    // `script`, written in Modern, in the syntax the user chose. One that
+    // cannot be stays Modern.
+    std::string InSyntax(const std::string& script, UltraScriptSyntax wanted) {
+        if (wanted == UltraScriptSyntax::Modern) return script;
+        const UltraScriptWritten w = ArtCreatorScriptHost::Translate(script, UltraScriptSyntax::Modern, wanted);
+        return w.success ? w.text : script;
+    }
+
     // The program's own file, not one of the user's.
     std::filesystem::path DraftPath() {
         const std::filesystem::path folder = ArtCreatorSettings::ConfigFolder();
@@ -72,7 +90,7 @@ namespace {
     // The reference, in a window of its own to read beside the script.
     class ReferenceWindow : public UltraCanvasWindow {
     public:
-        ReferenceWindow() : UltraCanvasWindow() {
+        explicit ReferenceWindow(UltraScriptSyntax syntax) : UltraCanvasWindow() {
             config_.title = Tr("Script Reference");
             config_.width = 760; config_.height = 640;
             config_.minWidth = 360; config_.minHeight = 240;
@@ -83,7 +101,7 @@ namespace {
             auto text = CodeArea("acs-reference");
             text->SetReadOnly(true);
             text->SetWordWrap(true);
-            text->SetText(ArtCreatorScriptHost::ReferenceText());
+            text->SetText(ArtCreatorScriptHost::ReferenceText(syntax));
             AddChild(text);
         }
     };
@@ -118,6 +136,15 @@ ArtCreatorScriptWindow::ArtCreatorScriptWindow() : UltraCanvasWindow() {
     button("acs-save", Tr("Save"), [this]() { Save(false); });
     button("acs-save-as", Tr("Save As..."), [this]() { Save(true); });
     button("acs-reference-button", Tr("Reference"), [this]() { ShowReference(); });
+    auto space = std::make_shared<UltraCanvasContainer>("acs-space", 0, 0, 0, 1);
+    space->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    bar->AddChild(space);
+    syntaxList = CreateDropdown("acs-syntax", 0, 0, 120, 28);
+    for (const auto s : kSyntaxes) syntaxList->AddItem(NameOf(s));
+    syntaxList->SetTooltip(Tr("The syntax scripts are written in"));
+    syntaxList->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    syntaxList->onSelectionChanged = [this](int index, const DropdownItem&) { if (index >= 0 && index < 3) ChooseSyntax(kSyntaxes[index]); };
+    bar->AddChild(syntaxList);
     AddChild(bar);
 
     auto split = CreateVerticalSplitPane("acs-split", 0, 0, 0, 0);
@@ -129,7 +156,6 @@ ArtCreatorScriptWindow::ArtCreatorScriptWindow() : UltraCanvasWindow() {
     };
     code = CodeArea("acs-code");
     code->SetHighlightSyntax(true);
-    code->SetProgrammingLanguage("JavaScript");     // whose words UltraScript's are
     code->SetShowLineNumbers(true);
     code->SetHighlightCurrentLine(true);            // where an error is
     code->SetTabSize(4);
@@ -150,17 +176,65 @@ ArtCreatorScriptWindow::ArtCreatorScriptWindow() : UltraCanvasWindow() {
     }, { UCEventType::KeyDown });
 
     const std::string draft = ReadDraft();
-    code->SetText(draft.empty() ? kFirstScript : draft);
+    ArtCreatorSettings settings;
+    settings.Load();
+    code->SetText(draft.empty() ? InSyntax(kFirstScript, settings.scriptSyntax) : draft);
     if (draft.empty()) savedText = code->GetText();
+    ShowSyntax(UltraScriptParser::SyntaxOf(code->GetText(), settings.scriptSyntax));
 }
 
 void ArtCreatorScriptWindow::SetScript(const std::string& script) {
     code->ClearMarkers();
     code->SetText(script);
     output->SetText("");
+    ShowSyntax(UltraScriptParser::SyntaxOf(script, syntax));
 }
 
-void ArtCreatorScriptWindow::TakeRecorded(const std::string& script) {
+// ===== SYNTAX =====
+
+void ArtCreatorScriptWindow::ShowSyntax(UltraScriptSyntax now) {
+    syntax = now;
+    // Modern has JavaScript's words, the other two AppleScript's.
+    code->SetProgrammingLanguage(now == UltraScriptSyntax::Modern ? "JavaScript" : "AppleScript");
+    syntaxList->SetSelectedIndex(static_cast<int>(std::find(std::begin(kSyntaxes), std::end(kSyntaxes), now) - std::begin(kSyntaxes)), false);
+}
+
+void ArtCreatorScriptWindow::ChooseSyntax(UltraScriptSyntax wanted) {
+    const std::string script = code->GetText();
+    const UltraScriptSyntax now = UltraScriptParser::SyntaxOf(script, syntax);
+    if (now != wanted && script.find_first_not_of(" \t\r\n") != std::string::npos) {
+        const UltraScriptWritten written = ArtCreatorScriptHost::Translate(script, now, wanted);
+        if (!written.success) {
+            ShowSyntax(now);
+            output->SetText(TrF("This script cannot be written in the {0} syntax:", NameOf(wanted)) + "\n" +
+                            (written.errorLine > 0 ? TrF("Line {0}: {1}", std::to_string(written.errorLine), written.errorMessage) : written.errorMessage) + "\n");
+            ShowError(written.errorMessage, written.errorLine);
+            return;
+        }
+        const bool untouched = script == savedText && filePath.empty();
+        code->ClearMarkers();
+        code->SetText(written.text);
+        output->SetText("");
+        if (untouched) savedText = code->GetText();       // still nothing of the user's
+    }
+    ShowSyntax(wanted);
+    ArtCreatorSettings settings;
+    settings.Load();
+    settings.Update([wanted](ArtCreatorSettings& s) { s.scriptSyntax = wanted; });
+    if (referenceWindow) referenceWindow->Close();        // which speaks of the other
+}
+
+void ArtCreatorScriptWindow::ShowError(const std::string& message, int line) {
+    if (line <= 0) return;
+    code->AddErrorMarker(line - 1, message);
+    code->GoToLine(line - 1);
+    code->SetFocus(true);
+}
+
+void ArtCreatorScriptWindow::TakeRecorded(const std::string& recorded) {
+    ArtCreatorSettings settings;
+    settings.Load();
+    const std::string script = InSyntax(recorded, settings.scriptSyntax);
     const auto replace = [this, script]() {
         SetScript(script);
         filePath.clear();       // a script of its own: Save asks where
@@ -169,10 +243,11 @@ void ArtCreatorScriptWindow::TakeRecorded(const std::string& script) {
     };
     if (code->GetText().empty() || code->GetText() == savedText) { replace(); return; }
     UltraCanvasDialogManager::ShowConfirmation(Tr("The script in the editor has unsaved changes. Replace it with the recorded one? No keeps it and adds the recorded one below."),
-                                               Tr("Recorded Script"), [this, replace, script](bool yes) {
+                                               Tr("Recorded Script"), [this, replace, recorded](bool yes) {
         if (yes) { replace(); return; }
         code->ClearMarkers();
-        code->SetText(code->GetText() + "\n\n" + script);
+        const std::string before = code->GetText();
+        code->SetText(before + "\n\n" + InSyntax(recorded, UltraScriptParser::SyntaxOf(before, syntax)));
     }, this);
 }
 
@@ -187,12 +262,9 @@ void ArtCreatorScriptWindow::Run() {
         if (!result.value.IsNull()) lines += "= " + result.valueText + "\n";
     } else {
         lines += result.ErrorText() + "\n";
-        if (result.errorLine > 0) {
-            code->AddErrorMarker(result.errorLine - 1, result.errorMessage);
-            code->GoToLine(result.errorLine - 1);
-            code->SetFocus(true);
-        }
+        ShowError(result.errorMessage, result.errorLine);
     }
+    ShowSyntax(UltraScriptParser::SyntaxOf(code->GetText(), syntax));       // of what was typed or pasted
     output->SetText(lines);
     output->GoToLine(static_cast<int>(std::count(lines.begin(), lines.end(), '\n')));     // the end of it in view
 }
@@ -275,7 +347,7 @@ void ArtCreatorScriptWindow::Save(bool askWhere) {
 
 void ArtCreatorScriptWindow::ShowReference() {
     if (referenceWindow) { referenceWindow->RaiseAndFocus(); return; }
-    referenceWindow = std::make_shared<ReferenceWindow>();
+    referenceWindow = std::make_shared<ReferenceWindow>(syntax);
     referenceWindow->onWindowClosed = [this]() { referenceWindow.reset(); };
     referenceWindow->Create();
     referenceWindow->SetTransientParent(this);

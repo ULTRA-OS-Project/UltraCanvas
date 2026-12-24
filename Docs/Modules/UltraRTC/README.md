@@ -159,7 +159,11 @@ receiver shows nothing more until a key frame arrives - it asks for one with
 an RTCP PLI (at most every 300 ms), which the sender answers with its next
 picture. Re-enabling a track starts it with a key frame too.
 `UltraRtc_SendVideoFrame` feeds a track directly (tests, an application with
-its own pictures). The camera is the framework's video capture -
+its own pictures). `UltraRtc_SetVideoConfig` changes what a track sends during
+the call - its size, frame rate and bit rate: the encoder starts again at the
+new size with a key frame, and the receiver's pictures change size with it,
+with nothing negotiated (ChatCube sends a shared screen this way, sharper and
+fewer pictures a second than its camera). The camera is the framework's video capture -
 `UltraCanvasVideoRecorder`'s live preview with nothing recorded (GStreamer
 on Linux, Media Foundation, AVFoundation, Android); a camera that cannot be
 opened makes `UltraRtc_StartCamera` fail, and the track still receives.

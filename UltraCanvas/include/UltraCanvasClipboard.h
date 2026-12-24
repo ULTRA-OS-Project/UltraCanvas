@@ -204,6 +204,10 @@ public:
     // HTML with its plain text (see UltraCanvasClipboardBackend).
     bool GetHtml(std::string& html);
     bool SetHtml(const std::string& html, const std::string& plainText);
+    // The picture on the clipboard as a file of its format, which is named by
+    // its MIME type ("image/png"). PNG where the other program offers it, else
+    // JPEG, a bitmap, WebP, TIFF or GIF, as far as the platform hands them
+    // over (Linux: all of them).
     bool GetImage(std::vector<uint8_t>& imageData, std::string& format);
     bool SetImage(const std::vector<uint8_t>& imageData, const std::string& format);
     bool GetFiles(std::vector<std::string>& filePaths);

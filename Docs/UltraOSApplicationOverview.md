@@ -686,10 +686,14 @@ description and attached files, the most urgent first.
 - Ordered by the latest start (planned end minus estimated time), overdue
   tasks first.
 - Files attached as to a mail, copied with the task and shown as
-  thumbnails.
-- A reminder before the latest start and an alarm at the planned end, as
-  desktop notifications and in the window; `--background` keeps them
-  running without the window.
+  thumbnails: chosen, dropped on a task, or pasted with Ctrl+V - a copied
+  picture as well.
+- A daily check that warns of overdue tasks and tasks to start until they
+  are done, also when the computer starts, wakes up or is unlocked.
+- Any number of reminders and alarms a task - before or at the latest start,
+  before, at or after the planned end, or on a date - as desktop
+  notifications and in the window; `--background` keeps them running without
+  the window.
 
 **Built on:** UltraMessage (notifications), FileLoader (the file dialogs).
 **Version:** 0.1.0 (2026-11-17).

@@ -4,10 +4,13 @@
 // $XDG_CONFIG_HOME/autostart, which every freedesktop session starts at
 // sign-in. An entry of the same name in a system folder ($XDG_CONFIG_DIRS,
 // /etc/xdg/autostart) is turned off by a Hidden=true entry in the user's.
+// Version: 1.0.1 - a program updated while it runs is started from where the update is, not from
+//                  "<path> (deleted)"; an entry written with that name reads as off
 // Version: 1.0.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #include "UltraCanvasLaunchAtLogin.h"
+#include "UltraCanvasLinuxProgramPath.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -70,7 +73,9 @@ fs::path SystemEntryPath(const std::string& id) {
 }
 
 // Whether an entry file starts its program: not Hidden, not switched off
-// with GNOME's X-GNOME-Autostart-enabled=false.
+// with GNOME's X-GNOME-Autostart-enabled=false - nor one that names a program
+// replaced while it ran ("<path> (deleted)", as 1.0.0 wrote it), which starts
+// nothing: read as off, the choice can be made again.
 bool EntryStarts(const fs::path& file) {
     std::ifstream in(file);
     if (!in) return false;
@@ -92,6 +97,10 @@ bool EntryStarts(const fs::path& file) {
         while (!value.empty() && value.front() == ' ') value.erase(value.begin());
         if (key == "Hidden" && value == "true") return false;
         if (key == "X-GNOME-Autostart-enabled" && value == "false") return false;
+        if (key == "Exec" && !value.empty() && value.front() == '"') {
+            const std::string program = value.substr(1, value.find('"', 1) - 1);
+            if (LinuxProgramPath::WithoutGone(program) != program) return false;
+        }
     }
     return true;
 }
@@ -101,12 +110,7 @@ std::string ThisProgram() {
     // program ends; the AppImage itself is what is started again.
     const std::string appImage = Env("APPIMAGE");
     if (!appImage.empty() && appImage.front() == '/') return appImage;
-    for (const char* link : {"/proc/self/exe", "/proc/curproc/file", "/proc/curproc/exe"}) {
-        std::error_code ec;
-        const fs::path target = fs::read_symlink(link, ec);
-        if (!ec && !target.empty()) return PathToUtf8(target);
-    }
-    return {};
+    return LinuxProgramPath::Get();
 }
 
 // One argument of Exec=, quoted where the specification asks: inside double

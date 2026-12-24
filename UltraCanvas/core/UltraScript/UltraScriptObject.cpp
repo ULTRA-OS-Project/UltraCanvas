@@ -6,6 +6,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptObject.h"
+#include "UltraScriptReading.h"
 #include "UltraCanvasTextUtils.h"
 
 #include <algorithm>
@@ -140,6 +141,39 @@ namespace {
         return result.type == UltraScriptType::Void ? std::string() : " -> " + result.Describe();
     }
 
+    // lineWidth: line width.
+    std::string SpokenName(const std::string& name) {
+        std::string out;
+        for (const auto& w : UltraScriptReading::SplitWords(name)) out += (out.empty() ? "" : " ") + w;
+        return out;
+    }
+
+    // How a command is said in a sentence, as UltraScriptWriter writes it:
+    // move ... by dx, dy; make circle at centerX, centerY, radius.
+    std::string SentenceOf(const UltraScriptCommand& c) {
+        const auto words = UltraScriptReading::SplitWords(c.name);
+        const auto values = [&c](size_t from) {
+            std::string out;
+            for (size_t i = from; i < c.parameters.size(); ++i)
+                out += (i > from ? ", " : "") + (c.parameters[i].optional ? "[" + c.parameters[i].name + "]" : c.parameters[i].name);
+            return out;
+        };
+        const std::string word = c.word.empty() ? std::string() : " " + c.word + " ";
+        if (c.makes) {
+            const size_t first = !c.parameters.empty() && (c.word.empty() || c.parameters.front().type.type == UltraScriptType::String) ? 1 : 0;
+            return "make " + SpokenName(c.name) + (first ? " " + c.parameters.front().name : std::string()) + (c.parameters.size() > first ? word + values(first) : std::string());
+        }
+        if (c.parameters.empty()) {
+            if (words.size() == 2 && words[0] == "to") return (words[1] == "back" ? "send ... to " : "bring ... to ") + words[1];
+            if (words.size() == 3 && words[1] == "to") return words[0] + " ... to " + words[2];
+            return SpokenName(c.name) + (words.size() == 1 ? " ..." : " of ...");
+        }
+        if (!c.word.empty() && words.size() == 1) return c.name + " ..." + word + values(0);
+        if (words.size() > 1 && words[1] == "to") return words[0] + " ... to " + values(0);
+        if (words.size() == 1 && c.parameters.size() == 1) return c.name + " " + values(0) + " of ...";
+        return c.name + "(" + values(0) + ") of ...";
+    }
+
     void AddFunctionsText(std::string& out, const std::vector<UltraScriptFunction>& functions, size_t from, size_t to) {
         for (size_t i = from; i < to; ++i) {
             const auto& f = functions[i];
@@ -184,7 +218,8 @@ std::string UltraScriptEnvironment::DictionaryXml(const std::string& application
     return out + "    </suite>\n</dictionary>\n";
 }
 
-std::string UltraScriptEnvironment::DictionaryText() const {
+std::string UltraScriptEnvironment::DictionaryText(UltraScriptSyntax syntax) const {
+    const bool english = syntax != UltraScriptSyntax::Modern;
     std::string out;
     if (!globals.empty()) {
         out += "NAMES\n";
@@ -196,9 +231,9 @@ std::string UltraScriptEnvironment::DictionaryText() const {
         std::transform(title.begin(), title.end(), title.begin(), [](char ch) { return ch >= 'a' && ch <= 'z' ? static_cast<char>(ch - 32) : ch; });
         out += title + "\n    " + c->Description() + "\n\n";
         for (const auto& p : c->Properties())
-            out += "    " + p.name + ": " + p.type.Describe() + (p.set ? "" : ", read only") + "\n        " + p.description + "\n";
+            out += "    " + (english ? SpokenName(p.name) : p.name) + ": " + p.type.Describe() + (p.set ? "" : ", read only") + "\n        " + p.description + "\n";
         for (const auto& command : c->Commands())
-            out += "    " + UltraScriptSignature(command.name, command.parameters) + ResultText(command.result) + "\n        " + command.description + "\n";
+            out += "    " + (english ? SentenceOf(command) : UltraScriptSignature(command.name, command.parameters)) + ResultText(command.result) + "\n        " + command.description + "\n";
         out += "\n";
     }
     if (functions.size() > librarySize) {

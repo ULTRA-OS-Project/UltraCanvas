@@ -132,8 +132,17 @@ and UltraRTC include no UltraCanvas UI header.
   and requests*).
 - **On the disk** the message store is encrypted with a random key kept in
   the identity's vault.
-- **Not yet**: a security code to compare on both screens, hiding a
-  message's size, signatures a quantum computer cannot forge.
+- **The security code** is what two people compare to know that nobody is in
+  between: sixty digits, thirty from each one's identity key, the smaller ID's
+  first, so both screens show the same (`SecurityCode`, `DirectCrypto.h`).
+  Thirty digits are `h = SHA-512(h, key)` taken 5201 times, starting with
+  `"chatcube-code-v1\n" id "\n"`, and six times five bytes of it, big-endian,
+  modulo 100000. An ID is already the hash of its key, so the relay cannot put
+  another key under a known ID; what the code rules out is that the ID itself
+  came from somebody else. That it was compared is kept on the device, with the
+  key it was compared for.
+- **Not yet**: hiding a message's size, signatures a quantum computer cannot
+  forge.
 - **Login to the relay** is challenge–response: the relay sends a random
   nonce, the client signs it with its identity key, the relay verifies
   against the registered public key and issues a session token. No password

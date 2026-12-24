@@ -108,7 +108,9 @@ public:
                            const ShareLinkOptions& options, ShareLink& out);
 
     // Upload `localPath` into `remoteFolder` (empty = the account's remoteFolder,
-    // created if missing) and return a share link for it.
+    // created if missing) and return a share link for it. Unsupported, with
+    // nothing uploaded, for a provider without share links
+    // (ProviderCapabilities::shareLinks).
     Result UploadAndShare(const std::string& accountId, const std::string& localPath,
                           const std::string& remoteFolder, const ShareLinkOptions& options,
                           ShareLink& out, std::string* remotePathOut = nullptr);

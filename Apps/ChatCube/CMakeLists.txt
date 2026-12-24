@@ -4,6 +4,9 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.18 - ChatCubeScreenShare.cpp (the screen shared in a call)
+# Version: 0.1.17 - ChatCubeMarkdown.cpp (a message written in Markdown, formatted) and
+#                   ChatCubeMessageWindow.cpp (a message whole, in a window of its own)
 # Version: 0.1.16 - ChatCubeForwardWindow.cpp (where forwarded messages go)
 # Version: 0.1.15 - ChatCubeLinks.cpp (the web addresses in a message's words)
 # Version: 0.1.14 - ChatCubeSheet.cpp (menus as sheets on a phone); iOS: iPhone and iPad (the iPad-only
@@ -44,6 +47,9 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeEmoji.cpp
     ui/ChatCubeLocationWindow.cpp
     ui/ChatCubeLinks.cpp
+    ui/ChatCubeMarkdown.cpp
+    ui/ChatCubeMessageWindow.cpp
+    ui/ChatCubeScreenShare.cpp
     ui/ChatCubeLottie.cpp
     ui/ChatCubeKeptChats.cpp
     ui/ChatCubeControls.cpp

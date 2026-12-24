@@ -1,5 +1,8 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.18 - UltraIM_FetchSecurityCode, UltraIM_SetContactVerified
+// Version: 0.1.17 - UltraIM_CanShareScreen, _SetCallScreenShare, _SendCallScreenFrame
+// Version: 0.1.16 - UltraIM_Report; UltraIMProviderInfo::reporting (CanReport)
 // Version: 0.1.15 - UltraIM_AcceptRequest, _BlockContact, _UnblockContact, _FetchBlockedContacts
 // Version: 0.1.14 - UltraIM_SetLastSeenShared
 // Version: 0.1.13 - UltraIM_SetReaction, UltraIM_FetchReactionChoices
@@ -21,7 +24,7 @@
 // Version: 0.1.2 - the account's profile and its sign-in protection
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"
@@ -184,6 +187,7 @@ UltraIMProviderInfo DescribeProvider(const IUltraIMProviderPlugin& provider) {
     info.authHint = provider.GetAuthHint();
     info.authResendHint = provider.GetAuthResendHint();
     info.contactRequests = provider.HasContactRequests();
+    info.reporting = provider.CanReport();
     info.hasStoredSession = provider.HasStoredSession();
     return info;
 }
@@ -1131,6 +1135,29 @@ void UltraIM_FetchBlockedContacts(const std::string& providerId, UltraIMContacts
                                             : [](const UltraIMResult&, const std::vector<UltraIMContact>&) {});
 }
 
+void UltraIM_FetchSecurityCode(const std::string& providerId, const std::string& contactId,
+                               UltraIMSecurityCodeCallback onResult) {
+    auto callback = Redispatch<UltraIMResult, UltraIMSecurityCode>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId), {});
+        return;
+    }
+    provider->FetchSecurityCode(contactId,
+                                callback ? callback : [](const UltraIMResult&, const UltraIMSecurityCode&) {});
+}
+
+void UltraIM_SetContactVerified(const std::string& providerId, const std::string& contactId, bool verified,
+                                UltraIMResultCallback onResult) {
+    auto callback = Redispatch<UltraIMResult>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId));
+        return;
+    }
+    provider->SetContactVerified(contactId, verified, callback ? callback : [](const UltraIMResult&) {});
+}
+
 // ============================================================================
 // SENDING
 // ============================================================================
@@ -1239,6 +1266,19 @@ void UltraIM_FetchReactionChoices(const std::string& providerId, const std::stri
                                    callback ? callback : [](const UltraIMResult&, const std::vector<std::string>&) {});
 }
 
+void UltraIM_Report(const std::string& providerId, const std::string& conversationId,
+                    const std::vector<std::string>& messageIds, const std::string& optionId,
+                    const std::string& text, UltraIMReportCallback onResult) {
+    auto callback = Redispatch<UltraIMResult, UltraIMReportState>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId), {});
+        return;
+    }
+    provider->Report(conversationId, messageIds, optionId, text,
+                     callback ? callback : [](const UltraIMResult&, const UltraIMReportState&) {});
+}
+
 UltraIMResult UltraIM_MarkRead(const std::string& providerId, const std::string& conversationId,
                                const std::string& upToMessageId) {
     ProviderPtr provider = FindProvider(providerId);
@@ -1312,6 +1352,25 @@ UltraIMResult UltraIM_SetCallVideoSinks(const std::string& providerId, const std
     ProviderPtr provider = FindProvider(providerId);
     if (!provider) return NotFound(providerId);
     return provider->SetCallVideoSinks(callId, std::move(remote), std::move(local));
+}
+
+bool UltraIM_CanShareScreen(const std::string& providerId, const std::string& callId) {
+    ProviderPtr provider = FindProvider(providerId);
+    return provider && provider->CanShareScreen(callId);
+}
+
+UltraIMResult UltraIM_SetCallScreenShare(const std::string& providerId, const std::string& callId, bool on,
+                                         int width, int height) {
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) return NotFound(providerId);
+    return provider->SetCallScreenShare(callId, on, width, height);
+}
+
+UltraIMResult UltraIM_SendCallScreenFrame(const std::string& providerId, const std::string& callId,
+                                          const uint8_t* rgba, int width, int height) {
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) return NotFound(providerId);
+    return provider->SendCallScreenFrame(callId, rgba, width, height);
 }
 
 // ============================================================================

@@ -28,14 +28,17 @@ from .test_billing import SKRILL
 from .test_portal import PASSWORD, ROOT, PortalCase, User
 
 GB = 1024 ** 3
+# A storage behind the amounts; nothing here asks it for anything (test_storage_files.py does).
+CONNECTED = dict(STORAGE_ENDPOINT="http://127.0.0.1:9", STORAGE_BUCKET="files", STORAGE_ACCESS_KEY_ID="key", STORAGE_SECRET_ACCESS_KEY="secret")
 
 
 class StorageCase(PortalCase):
     provider = dict(PAYMENT_PROVIDER="test", RESTRICTED_SECRET="link-secret")
+    storage = CONNECTED
 
     def setUp(self):
         super().setUp()
-        override = override_settings(**self.provider)
+        override = override_settings(**self.provider, **self.storage)
         override.enable()
         self.addCleanup(override.disable)
         self.carl = User.objects.create_user("carl@example.org", PASSWORD, name="Carl", email_verified=True)
@@ -43,8 +46,8 @@ class StorageCase(PortalCase):
     def offer(self, gigabytes=100, monthly="1.99", yearly="19.90", active=True) -> StoragePlan:
         return services.save_plan(str(gigabytes), monthly, yearly, active, self.operator)
 
-    def token(self, user) -> dict:
-        grant = Grant.objects.create(user=user, client=Client.objects.get(client_id="ultraaccount"), scope="openid", auth_time=timezone.now())
+    def token(self, user, scope="openid") -> dict:
+        grant = Grant.objects.create(user=user, client=Client.objects.get(client_id="ultraaccount"), scope=scope, auth_time=timezone.now())
         return {"Authorization": "Bearer " + provider.issue_tokens(grant)["access_token"]}
 
     def mine(self, user=None) -> dict:
@@ -69,11 +72,23 @@ class StorageCase(PortalCase):
 
 class VariableTests(StorageCase):
     def test_nothing_is_offered_until_the_operator_offers_it(self):
-        self.assertEqual(self.client.get("/storage/").status_code, 404)
-        self.assertEqual(self.client.get("/v1/storage/plans").json(), {"free_bytes": 5 * GB, "currency": "EUR", "url": ROOT + "/storage/", "plans": []})
-        self.sign_in("carl@example.org")
-        self.assertNotContains(self.client.get("/account/"), "Cloud storage")
+        self.assertContains(self.client.get("/storage/"), "<b>5 GB</b> free")
+        self.assertEqual(self.client.get("/v1/storage/plans").json(), {"free_bytes": 5 * GB, "currency": "EUR", "url": ROOT + "/storage/", "connected": True, "plans": []})
         self.assertFalse(App.objects.filter(kind=constants.STORAGE).exists())
+
+    def test_without_a_storage_there_is_nothing_to_sell(self):
+        plan = self.offer()
+        with override_settings(STORAGE_SECRET_ACCESS_KEY=""):
+            plans = self.client.get("/v1/storage/plans").json()
+            self.assertEqual((plans["connected"], plans["plans"], services.offers()), (False, [], []))
+            with self.assertRaisesMessage(services.Refused, "not offered"):
+                services.buy(self.carl, plan, "monthly")
+            self.sign_in("carl@example.org")
+            self.assertEqual([self.client.get(path).status_code for path in ("/storage/", "/storage/100/monthly/")], [404, 404])
+            self.assertNotContains(self.client.get("/account/"), "Cloud storage")
+            self.sign_in("operator@example.org")
+            self.assertContains(self.client.get("/operator/storage/"), "Missing: ULTRASTORE_PORTAL_STORAGE_SECRET_ACCESS_KEY.")
+        self.assertEqual(services.offers(), [plan])
 
     def test_the_operator_sets_the_free_amount_and_the_offers(self):
         self.sign_in("operator@example.org")
@@ -139,7 +154,7 @@ class VariableTests(StorageCase):
 class BuyingTests(StorageCase):
     def test_bought_by_the_month_from_the_page(self):
         self.offer()
-        self.assertEqual(self.mine(), {"limit_bytes": 5 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/", "paid": []})
+        self.assertEqual(self.mine(), {"limit_bytes": 5 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/", "used_bytes": 0, "connected": True, "paid": []})
         self.assertIn("signin", self.client.get("/storage/100/monthly/")["Location"])   # an account it is for
         self.sign_in("carl@example.org")
         self.assertContains(self.client.get("/storage/100/monthly/"), "1.99 EUR now and every month")
@@ -151,7 +166,7 @@ class BuyingTests(StorageCase):
         self.assertContains(self.client.get(f"/pay/{order.public_id}/"), "Cloud storage 100 GB")
         self.post(f"/pay/{order.public_id}/test/", {"outcome": "paid"})
         until = billing.add_cycle(timezone.localdate(), "month")
-        self.assertEqual(self.mine(), {"limit_bytes": 100 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/",
+        self.assertEqual(self.mine(), {"limit_bytes": 100 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/", "used_bytes": 0, "connected": True,
                                        "paid": [{"gigabytes": 100, "bytes": 100 * GB, "cycle": "month", "paid_until": until.isoformat(), "renews": True}]})
         # The order's page, the mail and the storage page speak of storage, not of an app to install.
         page = self.client.get(f"/pay/{order.public_id}/return/", follow=True)
@@ -253,7 +268,8 @@ class BuyingTests(StorageCase):
     def test_a_token_is_asked_for(self):
         for headers in ({}, {"Authorization": "Bearer nonsense"}):
             answer = self.client.get("/v1/storage", headers=headers)
-            self.assertEqual((answer.status_code, answer["Cache-Control"]), (401, "no-store"))
+            self.assertEqual(answer.status_code, 401)
+            self.assertIn("no-store", answer["Cache-Control"])
             self.assertIn("invalid_token", answer["WWW-Authenticate"])
 
 

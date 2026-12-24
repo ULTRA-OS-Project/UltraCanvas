@@ -35,7 +35,12 @@ the two devices. On a local network ChatCube works without it.
 
 TURN is a different thing (coturn, `deploy/turnserver.conf`): it only
 forwards encrypted packets when no direct path between two devices exists,
-stores nothing and knows no users.
+stores nothing and knows no users. Calls between two different networks
+(two homes, a phone on mobile data) mostly need it: without
+`CHATCUBE_RELAY_TURN_URLS` and `CHATCUBE_RELAY_TURN_SECRET` they ring, are
+answered, and never connect. `curl -s https://relay.example.org/healthz`
+says whether the relay hands them out (`"calls":{"stun":true,"turn":true}`),
+and the relay warns at start when it has no TURN server.
 
 ## Identity
 
@@ -94,7 +99,7 @@ too, in its upgrade request).
 | `POST /v1/messages/ack` | `{ids}` — deletes them |
 | `GET /v1/turn-credentials` | `{ice_servers: [{url, username?, credential?}], ttl}` — coturn `use-auth-secret` |
 | `GET /v1/telegram-credentials` | `{api_id, api_hash}` — this ChatCube's Telegram application, from `CHATCUBE_RELAY_TELEGRAM_API_ID` / `_HASH`; 404 `not_configured` when the relay has none |
-| `GET /healthz` | `{status, version}` |
+| `GET /healthz` | `{status, version, calls: {stun, turn}}` — whether calls get a STUN and a TURN server (1.9.1) |
 
 WebSocket `/v1/ws`, JSON frames:
 
@@ -364,7 +369,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.9.0"}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.9.1","calls":{"stun":true,"turn":true}}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

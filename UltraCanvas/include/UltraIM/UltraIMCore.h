@@ -1,5 +1,8 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.21 - UltraIM_FetchSecurityCode, UltraIM_SetContactVerified
+// Version: 0.1.20 - UltraIM_CanShareScreen, _SetCallScreenShare, _SendCallScreenFrame: the screen in a call
+// Version: 0.1.19 - UltraIM_Report: a chat or its messages reported to the network's moderators, in steps
 // Version: 0.1.18 - UltraIM_AcceptRequest, _BlockContact, _UnblockContact, _FetchBlockedContacts
 // Version: 0.1.17 - UltraIM_SetLastSeenShared: whether others see when the owner was last online
 // Version: 0.1.16 - UltraIM_SetReaction, UltraIM_FetchReactionChoices: reacting to a message
@@ -22,7 +25,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -204,6 +207,14 @@ void UltraIM_BlockContact(const std::string& providerId, const std::string& cont
 void UltraIM_UnblockContact(const std::string& providerId, const std::string& contactId,
                             UltraIMResultCallback onResult);
 void UltraIM_FetchBlockedContacts(const std::string& providerId, UltraIMContactsCallback onResult);
+// The security code of the owner and one person: the same digits on both
+// screens when nobody is in between (UltraIMSecurityCode). Compared, that is
+// kept on this device with SetContactVerified - and the conversation says so
+// (UltraIMConversation::isVerified) - or taken back.
+void UltraIM_FetchSecurityCode(const std::string& providerId, const std::string& contactId,
+                               UltraIMSecurityCodeCallback onResult);
+void UltraIM_SetContactVerified(const std::string& providerId, const std::string& contactId, bool verified,
+                                UltraIMResultCallback onResult);
 
 // ---- Sending -----------------------------------------------------------------
 // Return at once; the outcome arrives as a MessageDelivered event carrying
@@ -258,6 +269,12 @@ void          UltraIM_SetReaction(const std::string& providerId, const std::stri
                                   UltraIMResultCallback onResult = nullptr);
 void          UltraIM_FetchReactionChoices(const std::string& providerId, const std::string& conversationId,
                                            const std::string& messageId, UltraIMReactionsCallback onResult);
+// Reporting a chat, or the messages named in it, to the network's moderators
+// (UltraIMProviderInfo::reporting): first with no option, then again with
+// what each answer asks for (UltraIMReportState) until it says Done.
+void          UltraIM_Report(const std::string& providerId, const std::string& conversationId,
+                             const std::vector<std::string>& messageIds, const std::string& optionId,
+                             const std::string& text, UltraIMReportCallback onResult);
 UltraIMResult UltraIM_MarkRead(const std::string& providerId, const std::string& conversationId,
                                const std::string& upToMessageId = std::string());
 UltraIMResult UltraIM_SetTyping(const std::string& providerId, const std::string& conversationId,
@@ -279,6 +296,15 @@ UltraIMResult UltraIM_SetCallMuted(const std::string& providerId, const std::str
 UltraIMResult UltraIM_SetCallCamera(const std::string& providerId, const std::string& callId, bool on);
 UltraIMResult UltraIM_SetCallVideoSinks(const std::string& providerId, const std::string& callId,
                                         UltraIMVideoFrameCallback remote, UltraIMVideoFrameCallback local);
+// Sharing the screen in a call: whether this call can carry it, on and off
+// (width x height: the area shared), and its pictures, handed over from a
+// capture thread (RGBA, rows top first, width * 4 bytes per row). The other
+// side gets CallMediaChange with isScreenShare. See IUltraIMProviderPlugin.
+bool          UltraIM_CanShareScreen(const std::string& providerId, const std::string& callId);
+UltraIMResult UltraIM_SetCallScreenShare(const std::string& providerId, const std::string& callId, bool on,
+                                         int width, int height);
+UltraIMResult UltraIM_SendCallScreenFrame(const std::string& providerId, const std::string& callId,
+                                          const uint8_t* rgba, int width, int height);
 
 // ---- End-to-end encryption keys ------------------------------------------------
 // A passphrase-protected export of the keys to the provider's encrypted

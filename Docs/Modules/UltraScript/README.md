@@ -3,13 +3,12 @@
 <!-- doc-check: std::function<void(const std::string&)> ShowLine; -->
 
 **Status:** the first part of [the specification](../../Research/UltraScriptSpecification.md):
-the Modern syntax, its executor, the standard library, the objects an
+the Modern, Natural and Classic syntaxes, their executor, the standard library, the objects an
 application shows a script and the dictionary of them. ArtCreator is the
 first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
-A recorder writes scripts of what a person does. Not yet: the Natural and
-Classic syntax, scripts that reach another application, and a script editor
-all applications share.
-**Version:** 1.1.0
+A recorder writes scripts of what a person does. Not yet: scripts that reach
+another application, and a script editor all applications share.
+**Version:** 1.2.0
 **Last Modified:** 2026-12-23
 
 An application describes its objects - their properties and commands, typed -
@@ -19,12 +18,13 @@ programs or native code.
 
 - Headers: `UltraCanvas/include/UltraScript/`
 - Implementation: `UltraCanvas/core/UltraScript/`, part of the shared core
-- Test: `Tests/UltraScriptTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
+- Test: `Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
 
 | Header | |
 |---|---|
 | `UltraScriptValue.h` | `UltraScriptValue`, the types, `UltraScriptResult` |
-| `UltraScriptParser.h` | text to `UltraScriptProgram` |
+| `UltraScriptParser.h` | text in any of the three syntaxes to `UltraScriptProgram`; which syntax a text is in |
+| `UltraScriptWriter.h` | `UltraScriptWriter`: a program as text, in any of the three |
 | `UltraScriptObject.h` | `IUltraScriptable`, `UltraScriptClassOf<T>`, `UltraScriptEnvironment`, the dictionary |
 | `UltraScriptExecutor.h` | `UltraScriptExecutor`, `UltraScriptLimits` |
 | `UltraScriptRecorder.h` | `UltraScriptRecorder`: what a person does, as a script |
@@ -81,6 +81,55 @@ if (!result.success) ShowLine(result.ErrorText());      // "Line 1: ..."
 - Make a script one undo step, and take it back when it fails:
   `VectorHistory::BeginGroup` / `EndGroup` / `CancelGroup` do that for a
   drawing.
+
+## Three syntaxes
+
+| `UltraScriptSyntax` | |
+|---|---|
+| `Modern` | reads like JavaScript: [The language](#the-language) |
+| `Natural` | English sentences like AppleScript's, each naming its object |
+| `Classic` | the same sentences, grouped in `tell` blocks |
+
+All three come to one kind of program and one executor. Natural and Classic
+are read by the same reader; they differ in how the writer writes them.
+
+```cpp
+#include "UltraScript/UltraScriptExecutor.h"
+#include "UltraScript/UltraScriptWriter.h"
+
+using namespace UltraCanvas;
+
+void InAnySyntax(const std::string& script, const UltraScriptEnvironment& names) {
+    // Which one it is, its lines tell; for an empty script, the second value.
+    const UltraScriptSyntax syntax = UltraScriptParser::SyntaxOf(script, UltraScriptSyntax::Modern);
+    UltraScriptExecutor(names).Execute(script, syntax);
+
+    // The same script in another, its comments and blank lines with it.
+    const UltraScriptWritten natural = UltraScriptWriter::Translate(script, syntax, UltraScriptSyntax::Natural, names);
+    if (!natural.success) ShowLine("Line " + std::to_string(natural.errorLine) + ": " + natural.errorMessage);
+    else ShowLine(natural.text);
+}
+```
+
+A command says how sentences are made of it, right behind its description:
+
+- `c.Command("move", ...).Spoken("by")`: *move sun by 10, 5*. `moveTo` needs
+  nothing: *move sun to 0, 0*; nor do `toFront` (*bring sun to front*),
+  `convertToPath` (*convert sun to path*) and `moveToLayer` with a `Layer`
+  (*move sun to layer "Back"*).
+- `c.Command("circle", ...).Making("at")`: *make circle at 100, 100, 50 in
+  document*. With a text first: *make text "Hello" at 10, 20*.
+- A parameter called `to`, `by`, `at`, `with`, `from`, `about`, `around`,
+  `into`, `onto`, `using`, `through` or `for` is written with its name:
+  *rotate sun by 45 about point(0, 0)*.
+
+These words are for the writer and the reference (`DictionaryText(syntax)`).
+The reader takes any of them, and `move(10, 5) of sun` as well.
+
+In Natural and Classic only the objects a script meets decide what a word
+means - `clear selection of document` is `clearSelection()` when the document
+has that. So the writer needs the environment the script runs in, and says
+with the line when something has no words in the other syntax.
 
 ## Recording what a person does
 
@@ -162,6 +211,34 @@ log("sum " + total + ", sorted " + list.sort());
 | Lists | `range`, `count`, `first`, `last`, `item`, `append`, `insert`, `removeItem`, `reverse`, `sort`, `slice`, `join`, `contains`, `indexOf` |
 | Colours and places | `rgb`, `hsl`, `color`, `point`, `rect` |
 | Other | `log`, `typeOf`, `toString`, `toInt`, `toReal`, `toBool` |
+
+The same in Natural:
+
+```applescript
+set total to 0
+repeat with i from 1 to 10
+    set total to total + i
+end repeat
+on twice(x)
+    return x * 2
+end twice
+set list to {3, 1, 2}
+append twice(total) to list
+log "sum " & total & ", sorted " & sort(list)
+```
+
+- A line is a statement; `¬` at its end goes on in the next. Comments are
+  `--`, `#` and `(* ... *)`.
+- `item 1 of list` is the first. `every`, `first`, `last`, `items 2 through 4
+  of`, `number of ... of` and `character 2 of` are there too.
+- `set` and a command go to every object of a list.
+- Inside a `tell` a word is looked for in the object told, the innermost
+  first, then in the script. `it` is that object, `my x` the script's own `x`.
+- What a function sets is its own, unless it says `global x`.
+- The language's words are the same in capitals: `If ... Then`. Names are
+  not. A name that is such a word is written `|end|`.
+- `try`, `considering`, `whose` and references to other applications are not
+  part of it.
 
 ## Where it differs from the specification
 

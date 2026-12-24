@@ -5,6 +5,7 @@
 // Version: 0.23.1 - a globe as the background is shown whole on black (LoadWallpaper, WallpaperFitItems)
 // Version: 0.23.0 - the Earth from space as the background (liveWallpaper_), kept up to date; the
 //                  background whole, filling the screen or stretched to it (wallpaperFit)
+// Version: 0.22.1 - the paste key on the Sticker board's window is the board's (HandlePasteKey)
 // Version: 0.22.0 - no upload and download icons, panel-layout traffic row or traffic panel
 // Version: 0.21.0 - each taskbar with its own screen's applications (DesktopSettings::appsShown);
 //                  a window dragged to another screen takes its button along
@@ -3613,6 +3614,13 @@ void UltraDesktopWindow::PrepareCategoryBoard() {
         categoryBoard_ = std::make_shared<UltraDesktopCategoryBoard>("CategoryBoard", this);
         categoryBoard_->LoadFrom(settings_);
         boardWindow_->AddChild(categoryBoard_);
+        // Ctrl+V anywhere on the board's window is the board's, whatever in
+        // it has the focus (its display-style list, say).
+        boardWindow_->InstallEventFilter("CategoryBoard.Paste",
+                                         [board = categoryBoard_.get()](const UCEvent& event) {
+                                             return board->HandlePasteKey(event);
+                                         },
+                                         {UCEventType::KeyDown});
         auto fit = [board = categoryBoard_.get(), win = boardWindow_.get()](int w, int h) {
             board->SetElementAbsolutePosition(Point2Df(0, 0));
             board->SetElementSize(Size2Df(static_cast<float>(std::max(1, w)), static_cast<float>(std::max(1, h))));
