@@ -3,6 +3,8 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.24.0 - Export's settings after the system's save window are FileLoader's own step
+//                  (UltraCanvasFileLoader::SaveFileDialog), no longer this window's
 // Version: 1.23.0 - Export's settings show a preview of the file, the drawing drawn at the size chosen
 // Version: 1.22.0 - SetLineWidth: one way to change the line width, for every tool's width field and the
 //                  Line width commands; it reaches the selection as it is typed, and leaves the line's
@@ -87,7 +89,7 @@
 //                 and edit commands (was the black Texter set), and an icon on
 //                 most menu items
 // Version: 1.3.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -1933,36 +1935,18 @@ void ArtCreatorWindow::CmdExport() {
     opts.SetPicturePixels(UltraCanvasFileLoader::DrawingPixels(document));   // the Settings' preview
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
-    // The framework's save window has those Settings; the system's (which
-    // this program uses) has none, so they are asked for after it.
-    const bool settingsAfter = UltraCanvasDialogManager::GetUseNativeDialogs();
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this, settingsAfter](DialogResult r, const std::string& path,
-                                                                      const FileSaveImageSize& size) {
-        // The dialog hands back the name with the chosen type's extension.
-        if (r != DialogResult::OK || path.empty() || !document) return;
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path,
+                                                       const FileSaveImageSize& size) {
+        // The dialog hands back the name with the chosen type's extension,
+        // and with Cancel the one whose settings were given up.
+        if (r != DialogResult::OK) {
+            if (!path.empty() && statusHint) statusHint->SetText(TrF("{0} was not exported", FileNameOf(path)));
+            return;
+        }
+        if (path.empty() || !document) return;
         FileSaveImageSize at = size;
         if (iconSize > 0 && at.IsOriginal()) { at.width = iconSize; at.height = IconRasterHeight(); }
-        if (!settingsAfter || !UltraCanvasFileLoader::CanSaveImage(path)) { SaveToPath(path, at, true); return; }
-        // A bitmap type: its size - the page's to begin with, an icon's its
-        // own - and the format's settings (quality, compression), in
-        // FileLoader's window; Cancel there writes nothing.
-        FileSavePicture picture;
-        const Size2Di page = iconSize > 0 ? Size2Di(iconSize, IconRasterHeight())
-                                          : UltraCanvasFileLoader::GetVectorDocumentPixelSize(*document);
-        picture.width = page.width;
-        picture.height = page.height;
-        picture.drawing = true;
-        picture.pixels = UltraCanvasFileLoader::DrawingPixels(document);   // shown as the file will be
-        UltraCanvasFileLoader::ShowSaveSettingsDialog(path, picture, at, window.get(),
-            [this, path, picture](DialogResult closed, const FileSaveImageSize& chosen) {
-                if (closed != DialogResult::OK) {
-                    if (statusHint) statusHint->SetText(TrF("{0} was not exported", FileNameOf(path)));
-                    return;
-                }
-                FileSaveImageSize exportAt = chosen;
-                if (exportAt.IsOriginal()) { exportAt.width = picture.width; exportAt.height = picture.height; }
-                SaveToPath(path, exportAt, true);
-            });
+        SaveToPath(path, at, true);
     });
 }
 

@@ -199,7 +199,7 @@ JPEG, ...) holds the text as the pixels it shows.
 
 - **File:** New (presets, background; in a new tab), New Window, Open (in a
   new tab), Import Image (merge into this image or open it in a new tab),
-  Save, Save As, Export with Options (the framework's format dialog), Password
+  Save, Save As, Export with Options (see *Files*), Password
   Protection (see *Files*), Close Tab, Next / Previous Tab, Quit.
 - **Edit:** Undo / Redo, Cut, Copy, Copy Merged, Paste as New Layer, Paste
   as New Image, Paste Last Copied Image (Ctrl+Alt+V), Delete, Fill with
@@ -335,7 +335,11 @@ Opens and saves the formats the framework's FileLoader lists for this build
 PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, BMP, JXL, TGA, QOI, ICO, camera RAW,
 … - whatever libvips and the framework's plugins read and write here), not
 a list of its own. *Save* / *Save As* write the flattened image in the
-format of the extension; *Export with Options* adds the per-format knobs.
+format of the extension. *Save As* and *Export with Options* (Ctrl+E) ask for the
+settings of a picture type - its quality, compression, transparency, the size
+to write it at - with a preview of the file, in the framework's own window:
+after the system's save window, which has no such settings. Cancel there
+writes nothing. The settings are kept per format, and *Save* uses them.
 Layered work is kept in one of the two **layered images** FileLoader lists:
 
 - **`.ucd`, an UltraCanvas layered image** - the UCD 2.2 container

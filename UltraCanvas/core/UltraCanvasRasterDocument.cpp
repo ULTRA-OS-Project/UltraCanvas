@@ -13,6 +13,8 @@
 // it in its undo entry (RasterUndoEntry::textBefore), the same way it keeps
 // the pixels; structural operations carry the text with the layer objects
 // they share or replace.
+// Version: 1.6.2 - SaveToFile keeps a BMP's transparency when the options or the save settings ask for
+//                  it; every Netpbm type and Radiance HDR are written on white, as PPM and PGM were
 // Version: 1.6.1 - LoadFromFile turns a picture upright as the file loader reads pictures
 //                  (UltraCanvasFileLoader::OrientDecodedImage), not always
 // Version: 1.6.0 - a text layer's letter spacing: "letterSpacingPx" in a project, a version 2
@@ -25,7 +27,7 @@
 //                 the text kept in .ucraster projects)
 // Version: 1.2.0 - SaveToFile without options writes with the user's save
 //                 settings for the format (UltraCanvasFileLoader), once set
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterDocument.h"
@@ -1063,7 +1065,20 @@ bool UCRasterDocument::SaveToFile(const std::string& path, std::string& error,
         auto flat = Flatten();
         PixelFX::PFXImage img = flat->ToPixelFX();
         const std::string ext = LowerExt(path);
-        if (ext == "jpg" || ext == "jpeg" || ext == "bmp" || ext == "ppm" || ext == "pgm") {
+        // No options from the caller: the user's save settings for the
+        // format, once they have chosen any (the Save dialog's Settings
+        // button). Until then the writer keeps its own defaults.
+        UCImageSave::ImageExportOptions stored;
+        if (!options && UltraCanvasFileLoader::HasStoredSaveSettings(path) &&
+            UltraCanvasFileLoader::GetImageExportOptions(path, stored)) {
+            options = &stored;
+        }
+        // On white what the format cannot hold see-through. A BMP can, but is
+        // written so only when it is asked for (its Keep transparency): most
+        // programs show a BMP's see-through parts black.
+        const bool keepInBmp = options && options->preserveTransparency;
+        if (ext == "jpg" || ext == "jpeg" || (ext == "bmp" && !keepInBmp) || ext == "ppm" || ext == "pgm" ||
+            ext == "pbm" || ext == "pfm" || ext == "hdr") {
             img = PixelFX::Colour::Flatten(img);
         }
 
@@ -1078,14 +1093,6 @@ bool UCRasterDocument::SaveToFile(const std::string& path, std::string& error,
         // it is complete. A failure - no space left, a codec error, a
         // destination another program holds - therefore leaves the image the
         // user had, not the remains of the write.
-        // No options from the caller: the user's save settings for the
-        // format, once they have chosen any (the Save dialog's Settings
-        // button). Until then the writer keeps its own defaults.
-        UCImageSave::ImageExportOptions stored;
-        if (!options && UltraCanvasFileLoader::HasStoredSaveSettings(path) &&
-            UltraCanvasFileLoader::GetImageExportOptions(path, stored)) {
-            options = &stored;
-        }
         if (options) {
             const std::string err = ExportVImage(img, path, *options);
             if (!err.empty()) { error = err; return false; }

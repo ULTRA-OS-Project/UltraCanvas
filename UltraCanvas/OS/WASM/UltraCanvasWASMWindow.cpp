@@ -1,5 +1,7 @@
 // OS/WASM/UltraCanvasWASMWindow.cpp
 // WebAssembly (Emscripten) platform window implementation
+// Version: 2.5.1 - SetWindowSize notes the size at once, as the other platforms do: a dialog fitted
+//                  to its content was centred with the size it had before, too low on the page
 // Version: 2.5.0 - a Standard window opened over the page's own is framed like a dialog;
 //                  the title bar has a close button (WindowCloseRequest) and maximizes or
 //                  restores the window on a double click; a framed Standard window is fitted
@@ -11,7 +13,7 @@
 //   while the window types through it; that focus move is not a window blur
 // Version: 2.1.0 - the first presented frame is logged with its time since navigation start
 // Version: 2.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasApplication.h"
@@ -566,6 +568,12 @@ namespace UltraCanvas {
         if (width == config_.width && height == config_.height) {
             return;
         }
+        // Known from here on, as on the other platforms: whoever places the
+        // window next (CenterOnParent, after a dialog was fitted to its
+        // content) reads the size it is going to have.
+        config_.width = width;
+        config_.height = height;
+        _needsResize = true;
         // Deliver the resize the same way a native window system would:
         // through the event queue, so HandleResizeEvent() runs and the base
         // performs DoResize() on the next UpdateAndRender().

@@ -5,6 +5,8 @@
 // implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.29.0 - SaveFileDialog asks for a picture's save settings after a dialog that has no
+//                  Settings button (the platform's, the browser's); AskSaveSettings, that step alone
 // Version: 1.28.0 - FileDialogOptions::SetPicturePixels, DrawingPixels, PicturePixels: the picture itself,
 //                  so the save settings show what the file will look like; GetImageExportOptions from
 //                  settings that are not stored
@@ -55,7 +57,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -111,8 +113,10 @@ namespace UltraCanvas {
         bool registerAsRecent = true;          // opt-out for NotifyRecentFile
         // Save: the framework dialog's Settings button on the type row,
         // which edits the chosen type's save settings (GetSaveSettings below;
-        // FileDialogConfig::saveSettingsButton). Turn it off when the file is
-        // written by a writer that does not read them.
+        // FileDialogConfig::saveSettingsButton). The platform's dialog has no
+        // such button: a picture's settings are asked for after it
+        // (SaveFileDialog). Turn it off when the file is written by a writer
+        // that does not read them; neither is offered then.
         bool saveSettingsButton = true;
         // Save: the size of the picture being saved, in pixels (0: not a
         // picture, or not said). With it, the settings of a bitmap type offer
@@ -266,11 +270,27 @@ namespace UltraCanvas {
         // The same, for a picture: `size` is the pixel size chosen for this
         // save in the Settings of a bitmap type (the Size row, offered when
         // opts carries the picture's size - SetImageSize), IsOriginal() when
-        // none was chosen, the type is not a bitmap format, or the dialog was
-        // the platform's. Write it with GetImageExportOptions(path, size, ...).
+        // none was chosen or the type is not a bitmap format. Write it with
+        // GetImageExportOptions(path, size, ...).
+        //
+        // The platform's dialog and the browser's have no Settings button, so
+        // there a bitmap type's settings - with the preview, when opts has the
+        // picture (SetPicturePixels) - open after the name was given
+        // (AskSaveSettings). Cancel in them cancels the save: `onResult` gets
+        // Cancel, and the path that was chosen, for a caller that says which
+        // file was not written.
         static void SaveFileDialog(const FileDialogOptions& opts,
                                    std::function<void(DialogResult, const std::string&,
                                                       const FileSaveImageSize& size)> onResult);
+        // That step alone, for a program that asks for the name its own way:
+        // the save settings of `path`'s type for the picture in `opts`
+        // (SetImageSize / SetDrawingSize, SetPicturePixels), over opts'
+        // parent window. `onDone` gets OK and the size chosen, or Cancel. OK
+        // at once, with the picture's own size, when there is nothing to ask:
+        // opts has no picture size, `path` is not a bitmap type this build
+        // writes, or saveSettingsButton is off.
+        static void AskSaveSettings(const FileDialogOptions& opts, const std::string& path,
+                                    std::function<void(DialogResult, const FileSaveImageSize& size)> onDone);
 
         static void SelectFolderDialog(const FileDialogOptions& opts,
                                        std::function<void(DialogResult, const std::string&)> onResult);
