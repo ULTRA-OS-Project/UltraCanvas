@@ -743,7 +743,7 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     if (widget.kind == "memory") {
         const bool build = view.lines.empty() || view.systemWidth != view.inner;
         if (build) BuildMemory(view);
-        FillMemory(view);
+        FillMemoryCard(view);
         return build;
     }
     // What the card would show, in a line: refilled only when it changed,
@@ -1227,7 +1227,7 @@ void UltraDesktopWidgetBoard::BuildMemory(CardView& view) {
     }
 }
 
-void UltraDesktopWidgetBoard::FillMemory(CardView& view) {
+void UltraDesktopWidgetBoard::FillMemoryCard(CardView& view) {
     const SystemReading* reading = hub_.System();
     if (!view.graph || view.lines.size() < 8) return;
     const std::optional<MemoryShares> shares = reading ? SharesOfMemory(*reading) : std::nullopt;

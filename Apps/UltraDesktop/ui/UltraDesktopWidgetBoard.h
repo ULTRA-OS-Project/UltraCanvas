@@ -34,7 +34,7 @@
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
 // unless Shift is held then.
-// Version: 0.5.0 - the memory card (BuildMemory, FillMemory)
+// Version: 0.5.0 - the memory card (BuildMemory, FillMemoryCard)
 // Version: 0.4.0 - the ULTRA OS News card (FillUltraNews)
 // Version: 0.3.1 - a card moved or sized settles on a 16 px grid on release (Shift: where let go)
 // Version: 0.3.0 - the cards dragged to a place of their own and sized at their corner; Arrange
@@ -124,7 +124,7 @@ private:
     void FillClock(const DesktopWidget& widget, CardView& view);
     void FillSystem(CardView& view);
     void BuildSystem(CardView& view);
-    void FillMemory(CardView& view);
+    void FillMemoryCard(CardView& view);
     void BuildMemory(CardView& view);
     void FillAir(CardView& view);
     void ToggleEdit(const std::string& id);
