@@ -1,8 +1,8 @@
 # ChatCube Direct on several devices — Design Proposal
 
 **Date:** 2026-12-24
-**Status:** Proposal. M1 to M8 were decided on 2026-12-24 (§15); M9 and M10
-are for review. Nothing here is implemented.
+**Status:** All ten decisions (M1 to M10) were taken on 2026-12-24 (§15).
+Nothing here is implemented.
 **Builds on:** [`ChatCubeDirectPlan.md`](ChatCubeDirectPlan.md) (identity,
 relay, groups) and on the sessions with forward secrecy of
 [pull request 1634](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1634),
@@ -324,11 +324,11 @@ the keys they were sealed for; sessions then begin anew, between devices.
 | `GET /v1/users/{id}/devices?since=<seq>` | `{seq, head, entries, skip}` - the signed list, and the devices nobody seals for just now (dormant, or logged out); to accepted contacts and fellow group members |
 | `POST /v1/devices` | `{entry}` - `add`, `remove`, `main`, `leave`; checked as a group's log entry is. 409 `conflict` when the list has moved on. A `main` entry without a session: §4.2 |
 | `GET /v1/devices` | the owner's own: each device with its name, when it was added, when it was last online, and whether it is dormant or logged out (by which device, when) |
-| `POST /v1/devices/{device}/logout` | the emergency logout (§11.2), asked by any signed-in device of the ID for another one: `{code}` when an authenticator confirms it; otherwise, or as well, 202 and a link to the confirmed address. Five an hour |
+| `POST /v1/devices/{device}/logout` | the emergency logout (§11.2), asked by any signed-in device of the ID for another one: `{code}` for an owner who chose the authenticator; otherwise 202 and a link to the confirmed address. Five an hour |
 | `GET` / `POST /logout-device?token=` | the page the link opens: which device, which one asked and when, and a button - a form `POST` the relay takes only from its own page, as `/recover`. Good for 30 minutes, once |
 | `DELETE /v1/devices/{device}/logout` | the main device lets a device back in. The main device itself: asked with its own key, and confirmed as the logout was |
 | `PUT` / `DELETE /v1/profile/authenticator` | the authenticator that confirms an emergency logout: `{secret, code}`, proven with a first code; kept encrypted with the relay's recovery key, as the recovery copy is |
-| `PUT /v1/profile` | also `emergency_logout`: `email`, `code` or `both`; the profile says `emergency_logout_available` |
+| `PUT /v1/profile` | also `emergency_logout`: `email` (the default) or `code`; the profile says `emergency_logout_available` |
 | `PUT /v1/prekeys`, `POST /v1/prekeys/query` | per device: `{<user>: {<device>: bundle}}`. To someone who may not read the list (§6.6), the main device's alone |
 | `POST /v1/messages` | each copy names its `device`. The answer carries each recipient's list number (§6.4) |
 | `GET /v1/messages`, `POST /v1/messages/ack` | the calling device's queue alone |
@@ -443,10 +443,10 @@ the one that was stolen. So any device of the ID can have another one, the
 main one included, **logged out at the relay at once**:
 
 1. *Settings > Devices > "Laptop" > Log out now*, on any device.
-2. The relay wants a confirmation that is more than a device's word: a **link
-   e-mailed to the confirmed address** (a page with a button, as recovery
-   has), or the **code of an authenticator** the ID registered with the
-   relay, or both - as the owner chose beforehand.
+2. The relay wants a confirmation that is more than a device's word (M9):
+   by default a **link e-mailed to the confirmed address** (a page with a
+   button, as recovery has). An owner who chose so beforehand gives the
+   **code of an authenticator** the ID registered with the relay instead.
 3. From that moment the relay lets that device in no more, closes its
    connections, and names it in the answers about the device list, so that
    **nobody seals for it** (as for a dormant device). Every other device of
@@ -467,7 +467,8 @@ What it is, and what it is not:
 - **Somebody who steals a linked device and reads the owner's e-mail** could
   log the owner's other devices out. The main device undoes that and removes
   the stolen device, which ends it: a removed device can ask for nothing.
-  Owners who want more choose *both*, the link and the code.
+  An owner whose mailbox is open on every device chooses the authenticator
+  code instead of the link.
 - **The authenticator** here is one the relay can check, so the relay keeps
   its secret (encrypted with the relay's recovery key, as the recovery copy
   is). It is not the authenticator that protects a device's sign-in: that
@@ -487,9 +488,11 @@ owner's choice keeps **a copy of the ID's key that only a passphrase opens**.
 
 - **Making it**, on the main device: *Settings > Devices > "Phone" > Keep a
   spare key on this device* - offered when the first device is linked. The
-  owner sets a **spare-key passphrase**: ChatCube offers six random words to
-  write down, or takes the owner's own of 16 characters or more. The main
-  device encrypts the ID's key under it (Argon2id, then XChaCha20-Poly1305 -
+  **spare-key passphrase** is six random words (M10): ChatCube draws them
+  from a fixed list of 7776 words - about 77 bits of chance - shows them
+  once for the owner to write down, and has them typed back before it goes
+  on. It takes no passphrase of the owner's own making. The main device
+  encrypts the ID's key under it (Argon2id, then XChaCha20-Poly1305 -
   what the key vault's password protection uses - with the ID and the device
   as associated data) and sends the result to that device over their
   session. The passphrase is kept nowhere.
@@ -567,7 +570,8 @@ says *This ChatCube is open on another computer - link that one as a device*.
   - On a linked device: *Sign out of this device*, and *Make this the main
     device* where a spare key is kept.
   - On any device: *Log out now* beside every other device, and *Confirming
-    an emergency logout* - the e-mail link, an authenticator code, or both.
+    an emergency logout* - the e-mail link, or an authenticator code
+    instead.
 - **In a chat**: the one-line notices of §4.3.
 - **Edit profile > Getting this ID back** says what it means once devices
   exist: the key comes back as the *main* device, here or on a new computer,
@@ -587,7 +591,7 @@ All of it built from UltraCanvas elements, every text through `Tr`.
 | the stolen device kept a spare key | as above for the device; for the ID's key, the passphrase alone holds from then on (§11.3) |
 | the main device is stolen | logged out from any device, then replaced by a new main device: at an honest relay it is out for good. It keeps the ID's key, unless a password protects its vault |
 | a replaced main device still has the ID's key | it can write list entries, but deliver them only through a relay that helps it, or to a ChatCube on its own local network that has not heard of the real ones - one that has refuses the fork and says so. It can open messages somebody recorded from before sessions. An owner who fears that much makes a new ID; nobody else has to |
-| the thief also reads the owner's e-mail | they can confirm a logout or a recovery as the owner can. The mailbox is the root of an ID with recovery today, and stays it; *both* (link and code) raises the bar |
+| the thief also reads the owner's e-mail | they can confirm a logout or a recovery as the owner can. The mailbox is the root of an ID with recovery today, and stays it; for the logout, the authenticator code instead of the link takes the mailbox out of it |
 | the relay does not log a device out, or lets one back in | an emergency logout is the relay's word (§11.2). A removal and a replaced main device are on the signed list, and hold regardless |
 | a device's record is copied | forward secrecy is per device: the copy opens what that device had stored; a session somebody looked into closes again behind them, as 1634 has it, and removing the device ends it for good |
 
@@ -634,13 +638,8 @@ Decided on 2026-12-24:
 | M6 | Are contacts told when someone links a device? | **Yes, one quiet line in the chat** | No: quieter, but a device nobody expected goes unnoticed |
 | M7 | Who may read a device list? | **Accepted contacts and fellow group members**; a request reaches the main device (§6.6) | Anyone who may write: requests reach every device directly, and anyone who knows an ID learns how many devices it has |
 | M8 | ChatCubes from before devices | **Not supported.** ChatCube is in testing, with two users: the relay and every ChatCube are updated together (§7) | A path through the main device for older ChatCubes, in both directions |
-
-Proposed, for review:
-
-| Id | Question | Proposed | The other way |
-|---|---|---|---|
-| M9 | What confirms an emergency logout? | **A link to the confirmed e-mail address; an authenticator code instead or as well, as the owner chooses** (§11.2) | A device's word alone: any stolen device that is still signed in could then log the others out |
-| M10 | The spare key's passphrase | **Six random words ChatCube offers, or the owner's own of 16 characters or more; on one device** (§11.3) | A shorter one: easier to keep in mind, and guessable by whoever steals the device |
+| M9 | What confirms an emergency logout? | **A link to the confirmed e-mail address by default; an authenticator code instead, for an owner who chooses it** (§11.2) | Both together; or a device's word alone, with which any stolen device that is still signed in could log the others out |
+| M10 | The spare key's passphrase | **Six random words that ChatCube makes** (§11.3) | A passphrase of the owner's own: easier to keep in mind, and easier to guess for whoever steals the device |
 
 ## 16. Not in this proposal
 
