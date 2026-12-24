@@ -556,6 +556,7 @@
   "Radiance RGBE — high dynamic range": "Radiance RGBE — vysoký dynamický rozsah",
   "Rows": "Řádky",
   "Seats of a chamber by party. Reads the parties and their seats.": "Křesla sněmovny podle strany. Čte strany a jejich křesla.",
+  "Select a date": "Vyberte datum",
   "Select the data for the pivot table: a block of cells whose first row names its columns.": "Vyberte data pro kontingenční tabulku: blok buněk, jehož první řádek pojmenovává sloupce.",
   "Several measures round a circle, a shape per series. Reads at least three names, then one or more columns of numbers.": "Několik měr kolem kruhu, jeden tvar na řadu. Čte nejméně tři názvy, pak jeden či více sloupců čísel.",
   "Solid": "Plné",

@@ -556,6 +556,7 @@
   "Radiance RGBE — high dynamic range": "Radiance RGBE — расширенный динамический диапазон",
   "Rows": "Строки",
   "Seats of a chamber by party. Reads the parties and their seats.": "Места в палате по партиям. Читает партии и их места.",
+  "Select a date": "Выбрать дату",
   "Select the data for the pivot table: a block of cells whose first row names its columns.": "Выделите данные для сводной таблицы: блок ячеек, первая строка которого называет его столбцы.",
   "Several measures round a circle, a shape per series. Reads at least three names, then one or more columns of numbers.": "Несколько показателей по кругу, по фигуре на ряд. Читает не менее трёх имён, затем один или несколько столбцов чисел.",
   "Solid": "Сплошной",

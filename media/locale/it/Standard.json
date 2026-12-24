@@ -551,6 +551,7 @@
   "Radiance RGBE — high dynamic range": "Radiance RGBE — gamma dinamica elevata",
   "Rows": "Righe",
   "Seats of a chamber by party. Reads the parties and their seats.": "Seggi di un’assemblea per partito. Legge i partiti e i loro seggi.",
+  "Select a date": "Scegli data",
   "Select the data for the pivot table: a block of cells whose first row names its columns.": "Seleziona i dati per la tabella pivot: un blocco di celle la cui prima riga dà il nome alle colonne.",
   "Several measures round a circle, a shape per series. Reads at least three names, then one or more columns of numbers.": "Più misure lungo un cerchio, una forma per serie. Legge almeno tre nomi, poi una o più colonne di numeri.",
   "Solid": "Continuo",

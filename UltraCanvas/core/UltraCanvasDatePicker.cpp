@@ -1,6 +1,7 @@
 // core/UltraCanvasDatePicker.cpp
 // Implementation of UCDate, UltraCanvasCalendarView and UltraCanvasDatePicker.
 // The history is in the header (include/UltraCanvasDatePicker.h).
+// Version: 1.6.0 - the picker's own hint is translated and follows the language
 // Version: 1.5.0 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too
 // Version: 1.4.0 - SetPlaceholder reaches the field after it was built
 // Version: 1.3.2 - the range field's separator is an en dash
@@ -1441,6 +1442,15 @@ namespace UltraCanvas {
     UltraCanvasDatePicker::UltraCanvasDatePicker(const std::string& identifier,
                                                  float x, float y, float w, float h)
             : UltraCanvasContainer(identifier, x, y, w, h) {
+        // The field's own hint in the current language, and again whenever
+        // that changes - unless the application set one.
+        placeholder = Tr("Select a date");
+        languageHandler = UltraLocalisation::AddChangeHandler([this](const std::string&) {
+            if (customPlaceholder) return;
+            placeholder = Tr("Select a date");
+            if (textInput) textInput->SetPlaceholder(placeholder);
+            RequestRedraw();
+        });
         BuildTextInput();
         calendar = std::make_shared<UltraCanvasCalendarView>(identifier + "_calendar", 0, 0, 0, 0);
         calendar->SetStyle(style.calendarStyle);
@@ -1473,10 +1483,15 @@ namespace UltraCanvas {
         ApplyThemeIfFollowing();
     }
 
+    UltraCanvasDatePicker::~UltraCanvasDatePicker() {
+        if (languageHandler != 0) UltraLocalisation::RemoveChangeHandler(languageHandler);
+    }
+
     void UltraCanvasDatePicker::SetPlaceholder(const std::string& text) {
         placeholder = text;
+        customPlaceholder = true;
         // The field is built once, with the hint of that moment; a hint set
-        // later has to be handed on, or "Select a date" stays.
+        // later has to be handed on, or the first one stays.
         if (textInput) textInput->SetPlaceholder(placeholder);
         RequestRedraw();
     }

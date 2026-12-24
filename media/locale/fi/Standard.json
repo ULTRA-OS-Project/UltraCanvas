@@ -551,6 +551,7 @@
   "Radiance RGBE — high dynamic range": "Radiance RGBE — laaja dynaaminen alue",
   "Rows": "Rivit",
   "Seats of a chamber by party. Reads the parties and their seats.": "Kamarin paikat puolueittain. Lukee puolueet ja niiden paikat.",
+  "Select a date": "Valitse päivä",
   "Select the data for the pivot table: a block of cells whose first row names its columns.": "Valitse pivot-taulukon tiedot: solualue, jonka ensimmäinen rivi nimeää sarakkeet.",
   "Several measures round a circle, a shape per series. Reads at least three names, then one or more columns of numbers.": "Useita mittoja ympyrän ympärillä, muoto sarjaa kohden. Lukee vähintään kolme nimeä, sitten yhden tai useamman lukusarakkeen.",
   "Solid": "Yhtenäinen",

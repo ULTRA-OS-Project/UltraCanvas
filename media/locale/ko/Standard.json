@@ -546,6 +546,7 @@
   "Radiance RGBE — high dynamic range": "Radiance RGBE — 높은 동적 범위",
   "Rows": "행",
   "Seats of a chamber by party. Reads the parties and their seats.": "정당별 의회 의석. 정당과 의석수를 읽습니다.",
+  "Select a date": "날짜 선택",
   "Select the data for the pivot table: a block of cells whose first row names its columns.": "피벗 테이블의 데이터를 선택하세요: 첫 행이 열의 이름인 셀 블록입니다.",
   "Several measures round a circle, a shape per series. Reads at least three names, then one or more columns of numbers.": "원 둘레의 여러 지표, 계열마다 도형 하나. 이름 세 개 이상을 읽고, 숫자 열 하나 이상을 읽습니다.",
   "Solid": "실선",

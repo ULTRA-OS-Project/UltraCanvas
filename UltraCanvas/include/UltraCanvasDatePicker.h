@@ -1,4 +1,6 @@
 // include/UltraCanvasDatePicker.h
+// Version: 1.6.0 - 2026-12-24 - the picker's own hint ("Select a date") is translated and follows a language
+//                  switched at run time; one set with SetPlaceholder stays
 // Version: 1.3.0 - 2026-12-14 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too
 // Version: 1.2.0 - CalendarStyle::FromTheme, DatePickerStyle::FromTheme, ApplyTheme on the calendar view and the
 //                  two pickers: they follow the theme; a SetStyle by hand stops the following
@@ -36,7 +38,7 @@
 // Version: 1.1.0 - 2026-06-17 - several months per view, stacked or side by side (SetMonthsPerView,
 //                  CalendarOrientation)
 // Version: 1.0.0 - 2026-06-14 - UltraCanvasCalendarView and UltraCanvasDatePicker
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -529,7 +531,7 @@ namespace UltraCanvas {
             : UltraCanvasDatePicker(identifier, -1, -1, w, h) {}
         explicit UltraCanvasDatePicker(const std::string& identifier)
             : UltraCanvasDatePicker(identifier, -1, -1, -1, -1) {}
-        ~UltraCanvasDatePicker() override = default;
+        ~UltraCanvasDatePicker() override;
 
         // ===== CONFIG =====
         void SetSelectionMode(DateSelectionMode mode);
@@ -546,6 +548,8 @@ namespace UltraCanvas {
         const std::string& GetDateFormat() const { return dateFormat; }
         // The hint shown while no date is in: reaches the field, whenever it
         // is set (until 2026-10 the field kept the hint it was made with).
+        // Until one is set it is "Select a date" in the current language,
+        // again when that changes.
         void SetPlaceholder(const std::string& text);
         const std::string& GetPlaceholder() const { return placeholder; }
 
@@ -618,7 +622,9 @@ namespace UltraCanvas {
         bool calendarOpen = false;
 
         std::string dateFormat = "yyyy-MM-dd";
-        std::string placeholder = "Select a date";
+        std::string placeholder;         // "Select a date", translated, until the application sets one
+        bool customPlaceholder = false;
+        int languageHandler = 0;         // UltraLocalisation change handler, removed in the destructor
         bool allowTextInput = true;
 
         // The editable field. Always present; read-only when typing does

@@ -546,6 +546,7 @@
   "Radiance RGBE — high dynamic range": "Radiance RGBE — ช่วงไดนามิกสูง",
   "Rows": "แถว",
   "Seats of a chamber by party. Reads the parties and their seats.": "ที่นั่งของสภาตามพรรค อ่านพรรคและจำนวนที่นั่ง",
+  "Select a date": "เลือกวันที่",
   "Select the data for the pivot table: a block of cells whose first row names its columns.": "เลือกข้อมูลสำหรับ PivotTable: กลุ่มเซลล์ที่แถวแรกตั้งชื่อคอลัมน์",
   "Several measures round a circle, a shape per series. Reads at least three names, then one or more columns of numbers.": "หลายค่าวัดรอบวงกลม หนึ่งรูปต่อชุดข้อมูล อ่านอย่างน้อยสามชื่อ แล้วอ่านตัวเลขหนึ่งคอลัมน์ขึ้นไป",
   "Solid": "ทึบ",

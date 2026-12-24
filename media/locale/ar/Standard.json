@@ -571,6 +571,7 @@
   "Radiance RGBE — high dynamic range": "Radiance RGBE — نطاق ديناميكي عالٍ",
   "Rows": "صفوف",
   "Seats of a chamber by party. Reads the parties and their seats.": "مقاعد مجلس حسب الحزب. يقرأ الأحزاب ومقاعدها.",
+  "Select a date": "اختيار تاريخ",
   "Select the data for the pivot table: a block of cells whose first row names its columns.": "حدد بيانات الجدول المحوري: كتلة خلايا يسمّي صفها الأول أعمدتها.",
   "Several measures round a circle, a shape per series. Reads at least three names, then one or more columns of numbers.": "عدة مقاييس حول دائرة، شكل لكل سلسلة. يقرأ ثلاثة أسماء على الأقل، ثم عمودًا أو أكثر من الأرقام.",
   "Solid": "مصمت",

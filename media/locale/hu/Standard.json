@@ -551,6 +551,7 @@
   "Radiance RGBE — high dynamic range": "Radiance RGBE — nagy dinamikatartomány",
   "Rows": "Sorok",
   "Seats of a chamber by party. Reads the parties and their seats.": "Egy testület helyei pártonként. A pártokat és helyeiket olvassa.",
+  "Select a date": "Dátum",
   "Select the data for the pivot table: a block of cells whose first row names its columns.": "Jelölje ki a kimutatás adatait: egy cellatömböt, amelynek első sora elnevezi az oszlopokat.",
   "Several measures round a circle, a shape per series. Reads at least three names, then one or more columns of numbers.": "Több mérőszám egy kör mentén, soronként egy alakzat. Legalább három nevet olvas, majd egy vagy több számoszlopot.",
   "Solid": "Tömör",

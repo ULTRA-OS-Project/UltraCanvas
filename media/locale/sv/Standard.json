@@ -551,6 +551,7 @@
   "Radiance RGBE — high dynamic range": "Radiance RGBE — högt dynamiskt omfång",
   "Rows": "Rader",
   "Seats of a chamber by party. Reads the parties and their seats.": "Platser i en kammare per parti. Läser partierna och deras platser.",
+  "Select a date": "Välj ett datum",
   "Select the data for the pivot table: a block of cells whose first row names its columns.": "Markera data för pivottabellen: ett block av celler vars första rad namnger kolumnerna.",
   "Several measures round a circle, a shape per series. Reads at least three names, then one or more columns of numbers.": "Flera mått runt en cirkel, en form per serie. Läser minst tre namn, sedan en eller flera kolumner med tal.",
   "Solid": "Heldragen",

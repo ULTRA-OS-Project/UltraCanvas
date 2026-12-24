@@ -546,6 +546,7 @@
   "Radiance RGBE — high dynamic range": "Radiance RGBE — ハイ ダイナミック レンジ",
   "Rows": "行",
   "Seats of a chamber by party. Reads the parties and their seats.": "政党ごとの議会の議席。政党とその議席数を読み取ります。",
+  "Select a date": "日付を選択",
   "Select the data for the pivot table: a block of cells whose first row names its columns.": "ピボットテーブルのデータを選択してください: 先頭行で列に名前を付けたセルのブロックです。",
   "Several measures round a circle, a shape per series. Reads at least three names, then one or more columns of numbers.": "円周上の複数の指標を、系列ごとの形で表示します。3 つ以上の名前、続いて 1 つ以上の数値の列を読み取ります。",
   "Solid": "実線",

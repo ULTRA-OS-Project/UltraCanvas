@@ -546,6 +546,7 @@
   "Radiance RGBE — high dynamic range": "Radiance RGBE — 高动态范围",
   "Rows": "行",
   "Seats of a chamber by party. Reads the parties and their seats.": "按政党划分的议会席位。读取政党及其席位。",
+  "Select a date": "选择日期",
   "Select the data for the pivot table: a block of cells whose first row names its columns.": "请选择数据透视表的数据：首行为各列命名的单元格块。",
   "Several measures round a circle, a shape per series. Reads at least three names, then one or more columns of numbers.": "围绕圆周的多项指标,每个系列一个形状。至少读取三个名称,然后读取一列或多列数字。",
   "Solid": "实线",

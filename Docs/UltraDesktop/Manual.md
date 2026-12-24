@@ -304,8 +304,8 @@ The notes button (🗒) shows and hides your sticky notes.
 ### 4.7 The Sticker board
 
 The pinboard button (📌) opens the Sticker board: your files and notes sorted
-into categories, on a board over the wallpaper. It starts with **Docs**,
-**Work** and **Home**.
+into categories, on a board that fills the space between the bars. It starts
+with **Docs**, **Work** and **Home**.
 
 - **Add a file:** drag it from the file manager and drop it on a category. A
   file that is already on the board moves to the category you drop it on.
@@ -336,8 +336,7 @@ into categories, on a board over the wallpaper. It starts with **Docs**,
   opens beside it. Its size is **Display ▸ Mouse hover
   preview**: **Small**, **Medium** or **Large**. Both choices are also on
   the **Desktop** page of the settings.
-- **Move or resize the board:** drag it by its title; resize it by the grip
-  (◢) in its bottom-right corner.
+- **Hide the board:** **✕** in its bar, or the pinboard button again.
 
 The board, its look, how cards are shown and the preview size are kept.
 
@@ -797,7 +796,7 @@ at sign-in.
 | Clipboard panel | Up, Down, Enter, Delete, F2, Escape | choose, copy, delete, edit, close |
 | Sticker board | drop files / double-click a card / double-click a category title | add / open / rename |
 | Sticker board | Ctrl+V | add what is on the clipboard to the category you choose |
-| Sticker board | right-click a card / rest the pointer on it for two seconds / Delete | Open, Copy, Delete, Move to, Display / a larger preview / the selected card's file to the trash, or the note deleted (asked first) |
+| Sticker board | right-click a card / rest the pointer on it / Delete | Open, Copy, Delete, Move to, Display / a larger preview / the selected card's file to the trash, or the note deleted (asked first) |
 | A notification | click / × | its default action / dismiss |
 
 ## 8. Troubleshooting
