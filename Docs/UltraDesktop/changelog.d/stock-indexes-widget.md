@@ -9,4 +9,6 @@
   - A wider card shows the indexes side by side.
 - **The day's change is reckoned against the day before**, for shares too,
   when Yahoo Finance lists the running day twice - its row so far and the
-  live price: the price was compared with the same day then.
+  live price: the price was compared with the same day then. Also when it
+  has no close yet for a day that is over, as for hours after Tokyo, Hong Kong
+  or Seoul close: the change covered two days then.

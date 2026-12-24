@@ -584,11 +584,30 @@ StockQuote ParseStockChart(const std::string& json, const std::string& symbol) {
         if (dated) quote.closeDays.push_back(day);
     }
     quote.price = meta.Get("regularMarketPrice").GetNumber(quote.closes.empty() ? 0.0 : quote.closes.back());
+    // Yahoo may leave the running day's close empty for hours after an
+    // exchange has closed (Asia's, mostly). The price is that day's then:
+    // without it the last close here is the day before's, and the change
+    // would be reckoned over two days.
+    if (!quote.closeDays.empty() && quote.price > 0 && meta.Get("regularMarketTime").IsNumber()) {
+        const std::string day =
+                IsoDay(static_cast<long long>(meta.Get("regularMarketTime").GetNumber(0)) + zone);
+        if (day > quote.closeDays.back()) {
+            quote.closes.push_back(quote.price);
+            quote.closeDays.push_back(day);
+        }
+    }
     // The previous close: the close before the last one in the chart, which
     // is today's (or the last trading day's) - the meta's chartPreviousClose
     // is the close before the whole month.
     if (quote.closes.size() >= 2) quote.previousClose = quote.closes[quote.closes.size() - 2];
     else quote.previousClose = meta.Get("chartPreviousClose").GetNumber(meta.Get("previousClose").GetNumber(0));
+    // A futures price is compared with the last settlement, which is not the
+    // day's last trade the closes hold - and those are another contract's
+    // after a change to the next one. Yahoo reckons that change itself.
+    const JSONValue& settled = meta.Get("regularMarketChangePercent");
+    if (meta.Get("instrumentType").GetString() == "FUTURE" && settled.IsNumber() && settled.GetNumber(0) > -100) {
+        quote.previousClose = quote.price / (1.0 + settled.GetNumber(0) / 100.0);
+    }
     if (quote.price <= 0 && quote.closes.empty()) {
         quote.error = Tr("No price for this symbol");
         return quote;

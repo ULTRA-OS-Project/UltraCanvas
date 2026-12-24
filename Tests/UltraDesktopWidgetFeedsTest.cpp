@@ -386,6 +386,25 @@ void TestIndexes() {
         "indicators":{"quote":[{"close":[6800.0,6900.0]}]}}],"error":null}})", "^GSPC");
     Check(spx.closeDays == std::vector<std::string>({"2025-12-01", "2025-12-02"}), "a day west of Greenwich");
 
+    // After Tokyo closed on the 24th: Yahoo has the price, but no close for the day yet.
+    const StockQuote late = ParseStockChart(R"({"chart":{"result":[{"meta":{"symbol":"^N225","gmtoffset":32400,
+        "regularMarketPrice":60615.39,"regularMarketTime":1798094700,"instrumentType":"INDEX",
+        "regularMarketChangePercent":0.7},"timestamp":[1797897600,1797984000,1798070400],
+        "indicators":{"quote":[{"close":[61013.6,60196.63,null]}]}}],"error":null}})", "^N225");
+    Check(late.closeDays == std::vector<std::string>({"2026-12-22", "2026-12-23", "2026-12-24"}) &&
+                  Near(late.closes.back(), 60615.39),
+          "a day whose close is still missing ends the month with its price");
+    Check(Near(late.previousClose, 60196.63) && Near(late.change, 60615.39 - 60196.63),
+          "its change is over one day, not two");
+
+    // A future: against the settlement, not the last trade of the day before.
+    const StockQuote gas = ParseStockChart(R"({"chart":{"result":[{"meta":{"symbol":"NG=F","gmtoffset":-18000,
+        "regularMarketPrice":3.0,"regularMarketTime":1798130417,"instrumentType":"FUTURE",
+        "regularMarketChangePercent":-4.0},"timestamp":[1798002000,1798122600],
+        "indicators":{"quote":[{"close":[3.5,3.0]}]}}],"error":null}})", "NG=F");
+    Check(gas.closes.size() == 2 && Near(gas.changePercent, -4.0) && Near(gas.previousClose, 3.125),
+          "a future's change is Yahoo's own, against the settlement");
+
     const StockQuote undated = ParseStockChart(R"({"chart":{"result":[{"meta":{"regularMarketPrice":12.0},
         "indicators":{"quote":[{"close":[10.0,10.0,12.0]}]}}],"error":null}})", "X");
     Check(undated.ok && undated.closes.size() == 3 && undated.closeDays.empty(), "no moments given: the closes without days");
