@@ -160,10 +160,14 @@ UltraAuthenticator (the printed recovery code keeps working meanwhile).
 
 ## What comes next
 
-- The account's cloud storage, shown here: how much it may keep and what is
-  paid for it. The portal sells it and tells an application so
-  (`GET /v1/storage`, `Server/UltraStorePortal/README.md`, *Cloud storage*).
-- A subscription for the AI services, read the same way.
+- **Paid plans** - cloud storage, ChatCube, UltraAI Cloud - and what each
+  application does with them. The concept is
+  [`PaidPlansConcept.md`](../Research/PaidPlansConcept.md), the guide the
+  code is written from [`PaidPlans.md`](PaidPlans.md); in short:
+  - The account's cloud storage, shown here: how much it may keep and what is
+    paid for it. The portal sells it and tells an application so
+    (`GET /v1/storage`, `Server/UltraStorePortal/README.md`, *Cloud storage*).
+  - A subscription for the AI services, read the same way.
 - A code by text message, once the portal has verified phone numbers.
 - The devices signed in and the notices, which the account page in the
   browser has, here too.

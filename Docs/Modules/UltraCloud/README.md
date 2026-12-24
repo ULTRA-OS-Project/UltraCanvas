@@ -571,4 +571,5 @@ sent; a large upload never holds more than one chunk in memory.
    place to pick a local file from, then upload + link through the matching
    account.
 4. The ULTRA OS own storage service as one more provider, shipped as the
-   default account.
+   default account: planned in
+   [`Docs/UltraAccount/PaidPlans.md`](../../UltraAccount/PaidPlans.md), §8.

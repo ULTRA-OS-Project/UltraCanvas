@@ -1874,7 +1874,9 @@ In the order the store needs it:
    an outside review before a service that is not ours is registered;
    back-channel logout; a daily timer for `oidc cleanup`. A recovery code
    by text message, once the account has a verified phone number; a
-   subscription on the account for the paid services beside cloud storage.
+   subscription on the account for the paid services beside cloud storage -
+   planned in `Docs/UltraAccount/PaidPlans.md` (§4: `storage/` grows into
+   `plans/`, with entitlements, tickets for our services, and seats).
 8. **The operator's staff, what is left** (*The operator's staff*): a rule
    that an operator must have a second factor before the operator's pages
    open; a page for an admin to make operators and set roles without the
@@ -1889,7 +1891,7 @@ In the order the store needs it:
    pages.
 12. **Cloud storage behind the amounts** (*Cloud storage*): an account's
    space at the storage provider made and its quota set when an order is
-   paid, is renewed or runs out.
+   paid, is renewed or runs out (`Docs/UltraAccount/PaidPlans.md`, §8).
 13. Discount and affiliate codes (a `code` sent with a checkout is kept on
    the order and takes nothing off), strikes and notices to publishers, a
    hash chain over the audit log, statistics for publishers.
