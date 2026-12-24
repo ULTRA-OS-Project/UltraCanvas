@@ -151,6 +151,19 @@ history.onChanged = [&] {
 };
 ```
 
+An edit made with `coalesce` (the same label as the step before) grows that
+step instead of adding one; `LastEditJoined()` says so for the `Edit` just
+reported. A host that keeps its own list of the steps - a drawing of several
+pages, each with its history, undone in the order things were done - adds a
+step only when it is `false`:
+
+```cpp
+history.onChanged = [&] {
+    if (history.LastChange() == VectorHistory::Change::Edit && !history.LastEditJoined())
+        steps.push_back(page);   // one step on the drawing's list
+};
+```
+
 ## Hit testing
 
 ```cpp
