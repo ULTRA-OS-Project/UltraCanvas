@@ -22,6 +22,7 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.11.0 - Messages > Formatting: messages written in Markdown shown formatted, or as written
 // Version: 0.10.0 - Messages > Last online: whether others see when the owner was last online - the relay's to
 //                  keep, so asked of it when the page is shown and changed there (FillLastSeen, ShareLastSeen)
 // Version: 0.9.0 - Handling > Video previews: a video that came without a preview picture fetched in
@@ -54,7 +55,7 @@
 // Version: 0.2.0 - Networks > Proxy: the proxy Matrix and the relay are
 //                  reached through, shared by every ULTRA OS application
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
@@ -133,6 +134,7 @@ constexpr const char* kPageMagnifier   = "display/magnifier";
 constexpr const char* kPageMessages    = "messages";
 constexpr const char* kPageSending     = "messages/sending";
 constexpr const char* kPageTyping      = "messages/typing";
+constexpr const char* kPageFormatting  = "messages/formatting";
 constexpr const char* kPageLastSeen    = "messages/last-online";
 constexpr const char* kPageAlerts      = "messages/alerts";
 constexpr const char* kPageHandling    = "handling";
@@ -206,6 +208,8 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     UltraCanvasRadioGroup             videoGroup;
     // Messages > Typing
     std::shared_ptr<UltraCanvasSwitch> sendTypingSwitch, showTypingSwitch;
+    // Messages > Formatting
+    std::shared_ptr<UltraCanvasSwitch> markdownSwitch;
     // Messages > Last online: the relay's to say (FillLastSeen)
     std::shared_ptr<UltraCanvasSwitch> lastSeenSwitch;
     std::shared_ptr<UltraCanvasLabel>  lastSeenStatus;
@@ -888,6 +892,33 @@ std::shared_ptr<UltraCanvasContainer> BuildTypingPage(State* d) {
     return parts.page;
 }
 
+// ===== MESSAGES > FORMATTING =====
+
+std::shared_ptr<UltraCanvasContainer> BuildFormattingPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-formatting", Tr("Formatting"),
+                               Tr("Messages written in Markdown - pasted from a document, a note or an assistant's "
+                                  "answer:"));
+    d->markdownSwitch = MakeSwitch("cc-set-markdown", Tr("Show them formatted"), d->settings->showMarkdown,
+                                   [d](bool on) {
+        d->settings->showMarkdown = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->markdownSwitch);
+    d->resets[kPageFormatting] = [d]() {
+        d->settings->showMarkdown = true;
+        d->markdownSwitch->SetChecked(true);
+    };
+
+    AddNote(parts, "cc-set-markdown-note1",
+            Tr("On, headings, bold and italic words, lists, quotes, code and tables show as they are meant to, "
+               "without their marks (#, **, `, |). Off, every message shows as it was written."));
+    AddNote(parts, "cc-set-markdown-note2",
+            Tr("A formatted message too long for its bubble ends with \"Show the whole message\", which opens it "
+               "in a window of its own. Its menu saves it as a Markdown file, and Copy copies it as it was "
+               "written, marks and all."));
+    return parts.page;
+}
+
 // ===== MESSAGES > NEW MESSAGES =====
 
 // ===== MESSAGES > LAST ONLINE =====
@@ -1405,6 +1436,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, "settings", kPageMessages, Tr("Messages"));
     AddTreeNode(d, kPageMessages, kPageSending, Tr("Sending"));
     AddTreeNode(d, kPageMessages, kPageTyping, Tr("Typing"));
+    AddTreeNode(d, kPageMessages, kPageFormatting, Tr("Formatting"));
     AddTreeNode(d, kPageMessages, kPageLastSeen, Tr("Last online"));
     AddTreeNode(d, kPageMessages, kPageAlerts, Tr("New messages"));
     AddTreeNode(d, "settings", kPageHandling, Tr("Handling"));
@@ -1435,6 +1467,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageMagnifier, BuildMagnifierPage(d));
     AddPage(d, kPageSending, BuildSendingPage(d));
     AddPage(d, kPageTyping, BuildTypingPage(d));
+    AddPage(d, kPageFormatting, BuildFormattingPage(d));
     AddPage(d, kPageLastSeen, BuildLastSeenPage(d));
     AddPage(d, kPageAlerts, BuildAlertsPage(d));
     AddPage(d, kPageTransfer, BuildTransferPage(d));

@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.54 - words written in Markdown shown formatted in their bubble; one too tall for it cut, with
+//                   "Show the whole message" under it, which opens it in a window of its own; the message menu's
+//                   Show the whole message and Save as Markdown
 // Version: 0.3.53 - a picture: Copy (the hover bar's, and Copy picture in its menu) puts the picture on the
 //                   clipboard; Edit in UltraPaint opens a copy of it there
 // Version: 0.3.52 - a new message's chime and notification come in the loop's next turn, after the window was
@@ -151,7 +154,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -458,10 +461,12 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
       profileWindow_(std::make_unique<ChatCubeProfileWindow>(providerId_)),
       groupWindow_(std::make_unique<ChatCubeGroupWindow>()),
       userWindow_(std::make_unique<ChatCubeUserWindow>()),
+      messageWindow_(std::make_unique<ChatCubeMessageWindow>()),
       alerts_(std::make_unique<MessageAlerts>(PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache"))) {
     SetDateTimeStyle(settings_.clock24, settings_.dateStyle);
     keptFolder_ = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "kept");
     profileWindow_->onSaved = [this](const std::string& text) { SetStatus(text); };
+    messageWindow_->onOpenLink = [this](const std::string& url) { OpenLink(url); };
     // A click on a new message's notification: the window, at that chat.
     alerts_->onClicked = [this](const std::string& conversationId) {
         if (!window_) return;
@@ -1694,6 +1699,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         return conversations_->PictureOfContact(provider, m.senderId);
     };
     bubbles_ = std::make_shared<MessageBubbleDelegate>();
+    bubbles_->SetMarkdown(settings_.showMarkdown);
     // A bubble measured while painting came out another height than laid
     // out: lay the list out again once this frame is done.
     bubbles_->onHeightsChanged = [this]() {
@@ -1744,6 +1750,12 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
             if (!CanReact(message)) return;
             partClicked_ = std::chrono::steady_clock::now();
             ToggleReaction(message, reaction);
+            return;
+        }
+        // Under words cut short: the whole message, in a window of its own.
+        if (bubbles_->WholeMessageAt(messages_.get(), row, posInCell)) {
+            partClicked_ = std::chrono::steady_clock::now();
+            ShowWholeMessage(all[static_cast<size_t>(row)].message);
             return;
         }
         // A reply's quote: its picture opens, the rest leads to the message.
@@ -7605,6 +7617,19 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
         }));
         ++entries;
     }
+    // Words cut short in their bubble, or written in Markdown: whole, in a
+    // window; Markdown into a file of its own.
+    const bool markdownWords = !message.text.empty() && LooksLikeMarkdown(message.text);
+    if (bubbles_->IsCut(messages_.get(), row) || markdownWords) {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Show the whole message"), MenuIconPath("whole-message"),
+                                                   [this, message]() { ShowWholeMessage(message); }));
+        ++entries;
+    }
+    if (markdownWords) {
+        messageMenu_->AddItem(MenuItemData::Action(Tr("Save as Markdown\xE2\x80\xA6"), MenuIconPath("save-markdown"),
+                                                   [this, message]() { SaveAsMarkdown(message); }));
+        ++entries;
+    }
     const bool picture = !PictureFile(message).empty();
     if (picture) {
         messageMenu_->AddItem(MenuItemData::Action(Tr("Copy picture"), MenuIconPath("copy-picture"),
@@ -8077,6 +8102,17 @@ void ChatCubeWindow::ForwardMessages(const std::string& providerId, const std::v
     (*step)();
 }
 
+void ChatCubeWindow::ShowWholeMessage(const UltraIMMessage& m) {
+    if (!window_ || m.text.empty()) return;
+    const std::string sender = m.isOwn ? Tr("You") : m.senderName;
+    messageWindow_->Show(window_.get(), m, sender, LooksLikeMarkdown(m.text));
+}
+
+void ChatCubeWindow::SaveAsMarkdown(const UltraIMMessage& m) {
+    if (!window_ || m.text.empty()) return;
+    SaveMessageAsMarkdown(window_.get(), m.text, [this](const std::string& status) { SetStatus(status); });
+}
+
 void ChatCubeWindow::OpenLink(const std::string& url) {
     // FindLinks makes http and https addresses only; anything else (a file,
     // a program's own scheme) is not opened from a message.
@@ -8500,6 +8536,11 @@ void ChatCubeWindow::ApplySettings() {
     UpdateComposerPlaceholder();
     if (send_) UpdateAttachmentStrip();     // the button's tooltip names the key
     ApplyFeatureIcons();                    // Display > Feature icons
+    // Messages > Formatting: the bubbles measured and painted again.
+    if (bubbles_) {
+        bubbles_->SetMarkdown(settings_.showMarkdown);
+        if (messageList_) messageList_->RequestRedraw();
+    }
     // Typing: nothing more goes out, and what was shown goes.
     if (!settings_.sendTyping && !activeConversation_.empty() && lastTypingSentMs_ != 0) {
         lastTypingSentMs_ = 0;
@@ -8742,6 +8783,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                 }
                 messages_->Upsert(update);
                 EnsureVideoPreview(update);
+                messageWindow_->Update(update);
             }
             break;
         case UltraIMEventType::TransferProgress:
@@ -8754,6 +8796,7 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             break;
         case UltraIMEventType::MessageDelete:
             if (e.conversationId == activeConversation_) messages_->Remove(e.message.messageId);
+            messageWindow_->Removed(e.message.messageId);
             break;
         case UltraIMEventType::ConnectionStateChange:
             if (settingsWindow_) settingsWindow_->RefreshAccounts();

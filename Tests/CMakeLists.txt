@@ -1969,6 +1969,26 @@ add_test(NAME ChatCubeLinksTest COMMAND ChatCubeLinksTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: ChatCubeLinksTest")
 
+# ===== CHATCUBE MARKDOWN TEST =====
+# A message written in Markdown as ChatCube shows it
+# (Apps/ChatCube/ui/ChatCubeMarkdown.cpp): what reads as Markdown and what
+# stays plain, the words without their marks, each style where its words
+# are, and which links open. Plain C++, no window.
+message(STATUS "  Building ChatCubeMarkdownTest...")
+add_executable(ChatCubeMarkdownTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeMarkdownTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui/ChatCubeMarkdown.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui/ChatCubeLinks.cpp
+)
+target_include_directories(ChatCubeMarkdownTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+target_compile_features(ChatCubeMarkdownTest PRIVATE cxx_std_20)
+set_target_properties(ChatCubeMarkdownTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME ChatCubeMarkdownTest COMMAND ChatCubeMarkdownTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: ChatCubeMarkdownTest")
+
 # ===== CHATCUBE QUOTE TEST =====
 # A reply's quote in ChatCube and the message it answers
 # (Apps/ChatCube/ui/ChatCubeViews.cpp, MessageListModel): found among those
@@ -1984,6 +2004,7 @@ if(TARGET ChatCube)
         ${_cc_ui}/ChatCubeTheme.cpp
         ${_cc_ui}/ChatCubeControls.cpp
         ${_cc_ui}/ChatCubeLinks.cpp
+        ${_cc_ui}/ChatCubeMarkdown.cpp
         ${_cc_ui}/ChatCubeLocationWindow.cpp
         ${_cc_ui}/ChatCubeLottie.cpp
     )

@@ -129,6 +129,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.53 - ShowWholeMessage, SaveAsMarkdown: a message cut short in its bubble whole, in a window of its
+//                   own (messageWindow_); words written in Markdown saved as a .md file
 // Version: 0.3.52 - PictureFile, CopyPicture, EditPicture: a message's picture copied, or edited in UltraPaint
 // Version: 0.3.51 - AlertNewMessage: called once the message is drawn
 // Version: 0.3.50 - Report: a chat or a message reported to the network's moderators, in the network's steps
@@ -262,7 +264,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -274,6 +276,7 @@
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeSheet.h"
 #include "ChatCubeUserWindow.h"
+#include "ChatCubeMessageWindow.h"
 #include "ChatCubeEmoji.h"
 #include "ChatCubeLocationWindow.h"
 #include "ChatCubeViews.h"
@@ -843,6 +846,12 @@ private:
     std::string PictureFile(const UltraIMMessage& m) const;
     void CopyPicture(const UltraIMMessage& m);
     void EditPicture(const UltraIMMessage& m);
+    // A message whole, in a window of its own: one cut short in its bubble
+    // ("Show the whole message"), or one written in Markdown.
+    void ShowWholeMessage(const UltraIMMessage& m);
+    // A message's words as they were written - Markdown, marks and all -
+    // into a .md file where the user says.
+    void SaveAsMarkdown(const UltraIMMessage& m);
     // The new messages of every chat counted: on the taskbar button (the
     // Dock's icon) and at the head of the title, "(3) ChatCube 0.1.44".
     void UpdateUnreadSignals();
@@ -1393,6 +1402,7 @@ private:
     std::unique_ptr<ChatCubeProfileWindow>             profileWindow_;  // Edit profile
     std::unique_ptr<ChatCubeGroupWindow>               groupWindow_;    // a group's editor
     std::unique_ptr<ChatCubeUserWindow>                userWindow_;     // who a chat is with
+    std::unique_ptr<ChatCubeMessageWindow>             messageWindow_;  // a message whole
     std::unique_ptr<MessageAlerts>                     alerts_;          // the chime and the notifications
     std::set<std::string>                              alerted_;         // messages told of already
     int                                                unreadShown_ = -1; // the count in the title and on the button

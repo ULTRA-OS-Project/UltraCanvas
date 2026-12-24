@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.37 - words written in Markdown drawn formatted (FormattedLayout, PaintMarkdownBlocks: a quote's
+//                   bar, a code block's shade); too tall ones cut, with "Show the whole message" under them
 // Version: 0.2.36 - a chat that changed goes alone to its place in the chat list (Upsert): the others are not
 //                   sorted and copied again; a new message no longer copies the whole chat to see it is the newest
 // Version: 0.2.35 - PresenceWord, PresenceColor, LastOnlineText; when they were last online kept with the presence
@@ -69,7 +71,7 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
@@ -147,6 +149,33 @@ constexpr int   kReactionTop = 6;      // over the first row
 constexpr float kReactionFont = 10.0f;
 constexpr int   kSeparatorHeight = 34;
 constexpr int   kLineHeightEstimate = 17;
+// Words written in Markdown taller than this are cut, ending in "...", with
+// "Show the whole message" under them (a pasted document is no bubble).
+constexpr int   kWordsCap = 360;
+constexpr int   kMoreHeight = 26;      // that line, the gap over it included
+constexpr float kMoreFont = 9.5f;
+constexpr int   kMoreIcon = 13;
+constexpr int   kMoreGap = 6;          // between its icon and its words
+// A formatted heading's size, against the body's.
+constexpr float kHeading1Scale = 1.4f;
+constexpr float kHeading2Scale = 1.2f;
+
+// `a` turned toward `b` by `t` (0 none, 1 all of it), opaque: a text's
+// background takes no alpha.
+Color MixInk(const Color& a, const Color& b, double t) {
+    auto lerp = [t](uint8_t x, uint8_t y) { return static_cast<uint8_t>(std::lround(x + (y - x) * t)); };
+    return Color(lerp(a.r, b.r), lerp(a.g, b.g), lerp(a.b, b.b), 255);
+}
+
+// The font code is shown in: the system's fixed-width one.
+const std::string& MonospaceFamily() {
+    static std::string family;
+    if (family.empty()) {
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) family = app->GetDefaultMonospacedFontStyle().fontFamily;
+        if (family.empty()) family = "monospace";
+    }
+    return family;
+}
 // Pictures in bubbles: a photo or a video's preview at most this tall, a
 // sticker at most this wide and tall; the gap to the caption under it.
 constexpr int   kPictureMaxHeight = 320;
@@ -981,6 +1010,116 @@ bool MessageBubbleDelegate::TextRangeRect(const IListModel* model, int row, size
     return true;
 }
 
+void MessageBubbleDelegate::SetMarkdown(bool on) {
+    if (markdown_ == on) return;
+    markdown_ = on;
+    formatted_.clear();
+    texts_.clear();
+    measured_.clear();
+    whole_.clear();
+}
+
+std::shared_ptr<const MarkdownText> MessageBubbleDelegate::FormattedOf(const std::string& clientId,
+                                                                       const std::string& raw) {
+    if (!markdown_ || raw.empty()) return nullptr;
+    auto it = formatted_.find(clientId);
+    if (it == formatted_.end() || it->second.raw != raw) {
+        // Read once, again only when the words change (an edit).
+        Formatted f;
+        f.raw = raw;
+        if (LooksLikeMarkdown(raw)) f.md = std::make_shared<const MarkdownText>(ParseMarkdown(raw));
+        it = formatted_.insert_or_assign(clientId, std::move(f)).first;
+    }
+    it->second.serial = paintSerial_;
+    return it->second.md;
+}
+
+std::shared_ptr<ITextLayout> MessageBubbleDelegate::FormattedLayout(IRenderContext* ctx, const MarkdownText& md,
+                                                                    const FontStyle& font, int width,
+                                                                    const Color& muted, const Color& shade) const {
+    std::shared_ptr<ITextLayout> layout = ctx->CreateTextLayout(md.text, false);
+    layout->SetFontStyle(font);
+    layout->SetAlignment(TextAlignment::Left);
+    layout->SetWrap(TextWrap::WrapWordChar);
+    layout->SetVerticalAlignment(VerticalAlignment::Top);
+    layout->SetExplicitWidth(width);
+    const auto add = [&layout](std::unique_ptr<ITextAttribute> attribute, const MarkdownSpan& span) {
+        attribute->SetRange(static_cast<int>(span.begin), static_cast<int>(span.end));
+        layout->InsertAttribute(std::move(attribute));
+    };
+    for (const MarkdownSpan& span : md.spans) {
+        switch (span.style) {
+            case MarkdownStyle::Bold:
+                add(TextAttributeFactory::CreateFontWeight(FontWeight::Bold), span);
+                break;
+            case MarkdownStyle::Italic:
+                add(TextAttributeFactory::CreateFontStyle(FontSlant::Italic), span);
+                break;
+            case MarkdownStyle::Strike:
+                add(TextAttributeFactory::CreateStrikethrough(true), span);
+                break;
+            case MarkdownStyle::Code:
+                add(TextAttributeFactory::CreateFontFamily(MonospaceFamily()), span);
+                add(TextAttributeFactory::CreateBackground(shade), span);
+                break;
+            case MarkdownStyle::CodeBlock:
+            case MarkdownStyle::Table:
+                add(TextAttributeFactory::CreateFontFamily(MonospaceFamily()), span);
+                break;
+            case MarkdownStyle::Heading1:
+            case MarkdownStyle::Heading2:
+                add(TextAttributeFactory::CreateFontSize(
+                        font.fontSize * (span.style == MarkdownStyle::Heading1 ? kHeading1Scale : kHeading2Scale)),
+                    span);
+                add(TextAttributeFactory::CreateFontWeight(FontWeight::Bold), span);
+                break;
+            case MarkdownStyle::Heading3:
+                add(TextAttributeFactory::CreateFontWeight(FontWeight::Bold), span);
+                break;
+            case MarkdownStyle::Quote:
+            case MarkdownStyle::Rule:
+            case MarkdownStyle::Muted:
+                add(TextAttributeFactory::CreateForeground(muted), span);
+                break;
+        }
+    }
+    return layout;
+}
+
+void MessageBubbleDelegate::PaintMarkdownBlocks(IRenderContext* ctx, const MarkdownText& md, const ITextLayout& layout,
+                                                const Point2Dd& origin, int width, int height, const Color& bar,
+                                                const Color& shade) {
+    for (const MarkdownSpan& span : md.spans) {
+        if ((span.style != MarkdownStyle::CodeBlock && span.style != MarkdownStyle::Quote) || span.end <= span.begin)
+            continue;
+        // From the top of its first line to the foot of its last, no further
+        // than the words are shown (cut words end higher).
+        size_t last = span.end - 1;
+        while (last > span.begin && (static_cast<unsigned char>(md.text[last]) & 0xC0) == 0x80) --last;
+        const Rect2Di first = layout.IndexToPos(static_cast<int>(span.begin));
+        const Rect2Di end = layout.IndexToPos(static_cast<int>(last));
+        const double top = first.y;
+        const double bottom = std::min<double>(end.y + end.height, height);
+        if (bottom <= top) continue;
+        if (span.style == MarkdownStyle::CodeBlock)
+            ctx->DrawFilledRectangle(Rect2Dd(origin.x - 5, origin.y + top - 3, width + 10, bottom - top + 6), shade, 0.0f,
+                                     Colors::Transparent, 6.0f);
+        else
+            ctx->DrawFilledRectangle(Rect2Dd(origin.x + 1, origin.y + top + 1, 3, bottom - top - 2), bar, 0.0f,
+                                     Colors::Transparent, 1.5f);
+    }
+}
+
+bool MessageBubbleDelegate::WholeMessageAt(const IListModel* model, int row, const Point2Di& posInCell) const {
+    Rect2Di place;
+    return PlaceOf(whole_, model, row, place) && place.Contains(posInCell);
+}
+
+bool MessageBubbleDelegate::IsCut(const IListModel* model, int row) const {
+    Rect2Di place;
+    return PlaceOf(whole_, model, row, place);
+}
+
 std::string MessageBubbleDelegate::PaintedWords(const IListModel* model, int row) const {
     const PaintedText* painted = PaintedTextOf(model, row);
     return painted ? painted->layout->GetText() : std::string();
@@ -1064,7 +1203,14 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     const bool location = LocationOf(m, place);
     // In a group, the sender's avatar sits left of their bubble.
     const int inset = showSender ? kSenderAvatarInset : 0;
-    const std::string text = location ? place.name : MessageText(m);
+    const std::string raw = location ? place.name : MessageText(m);
+    // A message's own words (not a file's name, a voice message's line or
+    // a place's name): drawn through a layout of their own, below.
+    const bool words = !location && (m.type == UltraIMMessageType::Text || m.type == UltraIMMessageType::Image ||
+                                     m.type == UltraIMMessageType::Video);
+    // Written in Markdown: shown formatted, without their marks.
+    const std::shared_ptr<const MarkdownText> md = words ? FormattedOf(m.clientMessageId, raw) : nullptr;
+    const std::string text = md ? md->text : raw;
     const bool picture = location || HasPicture(m);
     const Size2Di pictureSize =
         location ? Size2Di(std::min(kMapCardWidth, BubbleMaxWidth() - 2 * kBubblePadH - inset), kMapCardHeight)
@@ -1088,7 +1234,39 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     ctx->SetFontSize(bodyFont);
     ctx->SetFontWeight(FontWeight::Normal);
     ctx->SetTextWrap(TextWrap::WrapWordChar);
-    const Size2Di textSize = text.empty() ? Size2Di(0, 0) : ctx->GetTextDimensions(text, Size2Di(maxText, 0));
+    Size2Di textSize(0, 0);
+    if (md && !text.empty()) {
+        // Formatted: measured as the layout it is drawn with, again only
+        // when the width or the font changes.
+        Formatted& f = formatted_[m.clientMessageId];
+        FontStyle font = ctx->GetFontStyle();
+        const std::string fontKey = font.ToFontDesc();
+        if (f.width != maxText || f.font != fontKey) {
+            // The colours do not change the size.
+            const std::shared_ptr<ITextLayout> layout =
+                FormattedLayout(ctx, *md, font, maxText, look.inkMuted, look.well);
+            const Size2Dd size = layout->GetLayoutSize();
+            f.size = Size2Di(static_cast<int>(std::ceil(size.width)), static_cast<int>(std::ceil(size.height)));
+            f.width = maxText;
+            f.font = fontKey;
+        }
+        textSize = f.size;
+    } else if (!text.empty()) {
+        textSize = ctx->GetTextDimensions(text, Size2Di(maxText, 0));
+    }
+    // Too tall for the chat: cut, with the line that opens it whole under it.
+    const bool cut = md && textSize.height > kWordsCap;
+    if (cut) textSize.height = kWordsCap;
+    const int moreHeight = cut ? kMoreHeight : 0;
+    const std::string moreWords = cut ? Tr("Show the whole message") : std::string();
+    int moreWidth = 0;
+    if (cut) {
+        ctx->SetFontSize(kMoreFont);
+        ctx->SetFontWeight(FontWeight::Bold);
+        moreWidth = kMoreIcon + kMoreGap + ctx->GetTextLineWidth(moreWords);
+        ctx->SetFontSize(bodyFont);
+        ctx->SetFontWeight(FontWeight::Normal);
+    }
     // The time, then for our own message its state: a word, or ticks drawn
     // after the time.
     const bool failed = m.isOwn && m.deliveryStatus == UltraIMDeliveryStatus::Failed;
@@ -1166,13 +1344,13 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     const int reactionsHeight =
         reactionRows ? kReactionTop + reactionRows * kReactionHeight + (reactionRows - 1) * kReactionGap : 0;
     const int contentWidth = std::min(maxText + textInset,
-                                      std::max({textSize.width + textInset, metaWidth, senderWidth, pictureSize.width,
+                                      std::max({textSize.width + textInset, moreWidth + textInset, metaWidth, senderWidth, pictureSize.width,
                                                 std::min(quoteWidth, maxText + textInset), reactionsWidth}));
     // A file on its way gets room for its bar and its words.
     const int bubbleWidth = std::max(transferHeight ? 220 : kBubbleMinWidth, contentWidth + 2 * kBubblePadH);
     const int pictureHeight = picture ? pictureSize.height + (text.empty() ? 0 : kPictureGap) : 0;
     const int quoteHeight = quoted ? kQuoteHeight + kQuoteGap : 0;
-    const int bodyHeight = std::max(textSize.height, voiceHeight);
+    const int bodyHeight = std::max(textSize.height + moreHeight, voiceHeight);
     const int bubbleHeight = 2 * kBubblePadV + quoteHeight + pictureHeight + bodyHeight + reactionsHeight +
                              transferHeight + kMetaHeight + (showSender ? kSenderHeight : 0);
     const int rowHeight = bubbleHeight + 2 * kRowPadV;
@@ -1343,15 +1521,14 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         // drawing made the renderer give up on the second line and end the
         // first with an ellipsis - every wrapped message, on a phone nearly
         // all of them. The text is top-aligned, so the slack draws nothing.
-        const Rect2Dd textRect(x + textInset, y + (bodyHeight - textSize.height) / 2.0, maxText,
-                               textSize.height + bodyFont);
-        // A message's own words (not a file's name, a voice message's line or
-        // a place's name): through a layout of their own, laid out as
-        // DrawTextInRect lays them out, with the links in the accent and
-        // underlined and the selected part on a tint - kept for TextIndexAt
-        // and LinkAt.
-        const bool words = !location && (m.type == UltraIMMessageType::Text || m.type == UltraIMMessageType::Image ||
-                                         m.type == UltraIMMessageType::Video);
+        // Cut words get no slack: the renderer ends them with "..." where
+        // the rectangle ends.
+        const Rect2Dd textRect(x + textInset, y + (bodyHeight - moreHeight - textSize.height) / 2.0, maxText,
+                               cut ? textSize.height : textSize.height + bodyFont);
+        // A message's own words: through a layout of their own, laid out as
+        // DrawTextInRect lays them out (formatted, when they are Markdown),
+        // with the links in the accent and underlined and the selected part
+        // on a tint - kept for TextIndexAt and LinkAt.
         if (words) {
             const bool selected = selectedId_ == m.clientMessageId && selectedBegin_ < selectedEnd_;
             const Color bubbleFill = m.isOwn ? look.bubbleOwn : look.bubbleOther;
@@ -1359,25 +1536,36 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
             const Color tint(static_cast<uint8_t>((look.accent.r + bubbleFill.r) / 2),
                              static_cast<uint8_t>((look.accent.g + bubbleFill.g) / 2),
                              static_cast<uint8_t>((look.accent.b + bubbleFill.b) / 2), 255);
+            // Formatted words: the muted ink, a code's shade and a quote's
+            // bar, each a mix of the ink and the bubble.
+            const Color ink = m.isOwn ? look.bubbleOwnInk : look.ink;
+            const Color muted = MixInk(bubbleFill, ink, 0.62);
+            const Color shade = MixInk(bubbleFill, ink, 0.09);
+            const Color bar = MixInk(bubbleFill, look.accent, 0.7);
             FontStyle font = ctx->GetFontStyle();
             const Size2Di box(static_cast<int>(textRect.width), static_cast<int>(textRect.height));
             const std::string key = text + '\x1f' + std::to_string(box.width) + 'x' + std::to_string(box.height) +
                                     '\x1f' + font.ToFontDesc() + '\x1f' + std::to_string(look.accent.ToARGB()) + '/' +
-                                    std::to_string(tint.ToARGB()) + '\x1f' +
+                                    std::to_string(tint.ToARGB()) + '/' + std::to_string(ink.ToARGB()) + '\x1f' +
                                     (selected ? std::to_string(selectedBegin_) + '-' + std::to_string(selectedEnd_)
                                               : std::string());
             PaintedText& painted = texts_[m.clientMessageId];
             painted.serial = ++paintSerial_;
             if (!painted.layout || painted.key != key) {
-                std::shared_ptr<ITextLayout> layout = ctx->CreateTextLayout(text, false);
-                layout->SetFontStyle(font);
-                layout->SetAlignment(TextAlignment::Left);
-                layout->SetWrap(TextWrap::WrapWordChar);
-                layout->SetVerticalAlignment(VerticalAlignment::Top);
-                layout->SetExplicitWidth(box.width);
+                std::shared_ptr<ITextLayout> layout;
+                if (md) {
+                    layout = FormattedLayout(ctx, *md, font, box.width, muted, shade);
+                } else {
+                    layout = ctx->CreateTextLayout(text, false);
+                    layout->SetFontStyle(font);
+                    layout->SetAlignment(TextAlignment::Left);
+                    layout->SetWrap(TextWrap::WrapWordChar);
+                    layout->SetVerticalAlignment(VerticalAlignment::Top);
+                    layout->SetExplicitWidth(box.width);
+                }
                 layout->SetExplicitHeight(box.height);
                 layout->SetEllipsize(EllipsizeMode::EllipsizeEnd);
-                painted.links = FindLinks(text);
+                painted.links = md ? md->links : FindLinks(text);
                 for (const TextLink& link : painted.links) {
                     auto ink = TextAttributeFactory::CreateForeground(look.accent);
                     ink->SetRange(static_cast<int>(link.begin), static_cast<int>(link.end));
@@ -1396,12 +1584,42 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
             }
             painted.box = Rect2Di(static_cast<int>(textRect.x - rowRect.x), static_cast<int>(textRect.y - cell.y),
                                   textSize.width, textSize.height);
+            if (md)
+                PaintMarkdownBlocks(ctx, *md, *painted.layout, textRect.TopLeft(), textSize.width, textSize.height, bar,
+                                    shade);
             ctx->DrawTextLayout(*painted.layout, textRect.TopLeft());
+            if (cut) {
+                // Under the cut words, the line that opens them whole.
+                const Rect2Dd line(textRect.x, textRect.y + textSize.height + 3, moreWidth, kMoreHeight - 6);
+                UCImagePtr mark = UCImage::Get(IconPath("expand"));
+                if (mark && mark->IsValid())
+                    ctx->DrawMask(look.accent, *mark,
+                                  Rect2Dd(line.x, line.y + (line.height - kMoreIcon) / 2.0, kMoreIcon, kMoreIcon),
+                                  ImageFitMode::Contain);
+                ctx->SetFontSize(kMoreFont);
+                ctx->SetFontWeight(FontWeight::Bold);
+                ctx->SetTextWrap(TextWrap::WrapNone);
+                ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
+                ctx->SetTextPaint(look.accent);
+                ctx->DrawTextInRect(moreWords, Rect2Dd(line.x + kMoreIcon + kMoreGap, line.y,
+                                                       line.width - kMoreIcon - kMoreGap, line.height));
+                whole_[m.clientMessageId] = Rect2Di(static_cast<int>(line.x - rowRect.x),
+                                                    static_cast<int>(line.y - cell.y), moreWidth,
+                                                    static_cast<int>(line.height));
+            } else {
+                whole_.erase(m.clientMessageId);
+            }
             // The words of the messages painted lately are kept; older ones
             // go, a long chat's worth of layouts not held for nothing.
             if (texts_.size() > 256) {
                 for (auto it = texts_.begin(); it != texts_.end();) {
                     if (it->second.serial + 128 < paintSerial_) it = texts_.erase(it);
+                    else ++it;
+                }
+            }
+            if (formatted_.size() > 256) {
+                for (auto it = formatted_.begin(); it != formatted_.end();) {
+                    if (it->second.serial + 128 < paintSerial_) it = formatted_.erase(it);
                     else ++it;
                 }
             }

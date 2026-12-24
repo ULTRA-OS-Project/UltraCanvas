@@ -343,6 +343,27 @@ instead.
    on a picture, a video, a song or a file - Download, which is *Save as*.
    On a picture, Copy copies the picture; its words are *Copy text* in the menu.
 
+   A message written in **Markdown** - pasted from a document, a note or an
+   assistant's answer - shows formatted: headings, **bold**, *italic* and
+   ~~struck~~ words, lists (with ☐ / ☑ for a task list), quotes with a bar
+   at their left, `code` and fenced code blocks in the fixed-width font on a
+   shade, pipe tables with their columns lined up, and `[label](url)` links
+   (which open http and https addresses only). What counts as Markdown: a
+   heading, a fenced block, a table, a quote, `**bold**`, `` `code` ``,
+   `~~struck~~`, a link or a list of two items or more - a lone `*word*` or
+   `_word_`, snake_case names and `2*3` stay as they were written. A
+   formatted message taller than the chat should give one is cut, and ends
+   with **Show the whole message**, which opens it in a window of its own:
+   all of it, formatted and scrolled there, with **Copy** and **Save as
+   Markdown…**. Such a message's menu has **Show the whole message** and
+   **Save as Markdown…** (a `.md` file of its words as they were written,
+   named after its first heading); **Copy text** copies it as it was
+   written, marks and all, so it pastes as Markdown elsewhere. *Messages >
+   Formatting* in the Settings turns it off: every message then shows as it
+   was written. It is how ChatCube shows the words - what the network
+   carries is the text with its marks, so another messenger shows them as
+   they came.
+
    **Forward** (in the menu and among those icons) chooses messages to send
    on to other chats: a box appears beside every message, the one you asked
    on ticked, and a click on another message ticks it or takes the tick
@@ -519,6 +540,8 @@ instead.
    "(3) ChatCube" - everywhere). Nothing is announced during a call (one
    ringing too) - the count goes up quietly - nor for a muted chat, whose
    messages are not counted on the taskbar or in the title either.
+   *Messages > Formatting*: whether messages written in Markdown show
+   formatted (on) or as they were written.
    *Messages > Last online*: whether others see when you were last online.
    The relay keeps this choice, not `settings.json`: it is your ChatCube ID's,
    on every device. Off, the relay deletes the time it kept and keeps none;
@@ -656,6 +679,8 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeWindow.*` | the window: sign-in page (a new ID, or the password and code a protected one asks for), sidebar, conversation pane, UltraIM events |
 | `ui/ChatCubeGroupWindow.*` | Group settings: the name and description, public or private, the members and those blocked |
 | `ui/ChatCubeUserWindow.*` | who a chat is with: the picture, name, ID, online or not, last online |
+| `ui/ChatCubeMessageWindow.*` | a message whole, in a window of its own: formatted when it is Markdown, Copy, Save as Markdown |
+| `ui/ChatCubeMarkdown.*` | a message written in Markdown read into its words and their styles (the bubbles draw them) |
 | `ui/ChatCubeForwardWindow.*` | Forward: the network, then the chats to send the chosen messages to, and the words to go with them |
 | `ui/ChatCubeProfileWindow.*` | Edit profile: the name, e-mail and phone, and how signing in is protected (the UltraAuthenticator QR code) |
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |
