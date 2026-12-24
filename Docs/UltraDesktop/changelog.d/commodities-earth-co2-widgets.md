@@ -11,5 +11,6 @@
   minutes, and opens a larger one in the browser.
 - **A widget for the CO₂ in the air.** *Add widget ▸ CO₂ in the air* shows the
   worldwide level of the day from NOAA, how much it rose in one and in ten
-  years and since before industry, and the years since 2016 as a graph, with
-  and without the ups and downs of the seasons.
+  years, since 1880 and since before industry, and a graph: every year since
+  1880 - from ice cores up to 1958, measured in the air after that - or the last
+  ten years with and without the ups and downs of the seasons.

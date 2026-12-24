@@ -720,8 +720,10 @@ UOS-Settings is followed within a second.
   four pictures from NASA's Global Imagery Browse Services, no key: the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
   the whole Earth, the Americas every ten minutes; `EarthViews`), the CO2 in
-  the air (NOAA's worldwide daily figure, its change over one and ten years,
-  and the years since 2016 as a graph with and without the seasons), a clock, a
+  the air (NOAA's worldwide daily figure, its change over one and ten years
+  and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
+  cores up to 1958, measured in the air after it, the newest years from NOAA's
+  daily file - or of the last ten years with and without the seasons), a clock, a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -930,7 +932,7 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
                           { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
                           { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
-                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2" } ] },
+                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -970,7 +972,8 @@ whether the board was open; `board` lists its cards in order, each `kind`
 one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 `display` `values`, the default, or `graphs`), `commodities` (the same two),
-`earth` (`display` `sea`, the default, `rain`, `earth` or `americas`), `co2`,
+`earth` (`display` `sea`, the default, `rain`, `earth` or `americas`), `co2`
+(`display` `history`, the default, every year since 1880, or `recent`),
 `clock`, `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
 quality at the weather's place). A card dragged to a place of its own has `x` and `y` (pixels from

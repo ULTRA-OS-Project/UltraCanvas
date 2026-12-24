@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.8.0 - the CO2 level of every year since 1880
 // Version: 0.7.0 - commodities, pictures of the Earth from NASA's GIBS, the CO2 level from NOAA
 // Version: 0.6.1 - the day's change over one day when Yahoo has no close for it yet; futures
 //                  against their settlement
@@ -29,6 +30,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <utility>
 
 using namespace UltraCanvas;
@@ -911,6 +913,41 @@ std::string EarthPictureUrl(const EarthView& view, const std::string& time, int 
 
 // ===== CARBON DIOXIDE =====
 
+const std::vector<double>& Co2History() {
+    // Years that are over do not change any more, so they need no download.
+    //   1880-1958  M. Meinshausen et al., Historical greenhouse gas
+    //              concentrations for climate modelling (CMIP6), Geosci. Model
+    //              Dev. 10, 2057-2116, 2017, doi:10.5194/gmd-10-2057-2017
+    //              (CC BY 3.0): the worldwide yearly mean.
+    //   1959-1978  NOAA GML, co2_annmean_mlo.txt
+    //   1979-2025  NOAA GML, co2_annmean_gl.txt, of 16 December 2026
+    // Where the first runs on beside NOAA's worldwide means (1979 to 2014) the
+    // two agree within 0.4 ppm.
+    static const std::vector<double> levels = {
+            // Air in ice cores.
+            289.5, 289.7, 290.0, 290.3, 290.5, 290.8, 291.1, 291.4, 291.8, 292.1,   // 1880
+            292.5, 292.8, 293.2, 293.5, 293.8, 294.1, 294.4, 294.6, 295.0, 295.3,   // 1890
+            295.7, 296.0, 296.3, 296.7, 297.0, 297.3, 297.7, 298.1, 298.5, 298.9,   // 1900
+            299.4, 299.8, 300.4, 300.9, 301.4, 301.9, 302.5, 303.0, 303.4, 303.8,   // 1910
+            304.2, 304.6, 304.9, 305.3, 305.6, 305.8, 306.0, 306.2, 306.3, 306.5,   // 1920
+            306.6, 306.8, 307.1, 307.4, 307.8, 308.2, 309.0, 309.8, 310.3, 310.9,   // 1930
+            311.4, 311.8, 312.2, 312.4, 312.4, 312.4, 312.4, 312.5, 312.5, 312.6,   // 1940
+            312.8, 313.0, 313.3, 313.7, 314.1, 314.4, 314.7, 315.0, 315.3,   // 1950
+            // Mauna Loa.
+            315.98,   // 1959
+            316.91, 317.64, 318.45, 318.99, 319.62, 320.04, 321.37, 322.18, 323.05, 324.62,   // 1960
+            325.68, 326.32, 327.46, 329.68, 330.19, 331.13, 332.03, 333.84, 335.41,   // 1970
+            // Worldwide.
+            336.86,   // 1979
+            338.91, 340.11, 340.85, 342.53, 344.07, 345.54, 346.97, 348.68, 351.16, 352.79,   // 1980
+            354.06, 355.40, 356.09, 356.83, 358.33, 360.18, 361.93, 363.04, 365.70, 367.79,   // 1990
+            368.96, 370.57, 372.58, 375.14, 376.94, 378.98, 381.15, 382.90, 385.02, 386.50,   // 2000
+            388.75, 390.62, 392.65, 395.40, 397.34, 399.65, 403.07, 405.22, 407.61, 410.08,   // 2010
+            412.44, 414.70, 417.08, 419.35, 422.79, 425.63,   // 2020
+    };
+    return levels;
+}
+
 Co2Report ParseCo2(const std::string& text) {
     struct Row {
         long long moment;
@@ -968,6 +1005,21 @@ Co2Report ParseCo2(const std::string& text) {
         report.days.push_back(IsoDay(rows[i].moment));
         report.levels.push_back(rows[i].level);
         report.trend.push_back(rows[i].trend);
+    }
+    report.yearLevels = Co2History();
+    for (size_t i = 0; i < report.yearLevels.size(); ++i) report.years.push_back(kCo2FirstYear + static_cast<int>(i));
+    for (size_t i = 0; i < rows.size();) {
+        const std::string first = IsoDay(rows[i].moment);
+        double sum = 0;
+        size_t count = 0;
+        for (; i < rows.size() && IsoDay(rows[i].moment).compare(0, 4, first, 0, 4) == 0; ++i, ++count) {
+            sum += rows[i].trend;
+        }
+        // A year the file begins in the middle of has no mean.
+        const int year = std::atoi(first.c_str());
+        if (year <= report.years.back() || first.compare(5, 2, "01") != 0) continue;
+        report.years.push_back(year);
+        report.yearLevels.push_back(sum / static_cast<double>(count));
     }
     report.ok = true;
     return report;

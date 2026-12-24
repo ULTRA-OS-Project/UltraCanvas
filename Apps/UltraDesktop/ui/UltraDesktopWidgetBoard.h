@@ -112,7 +112,7 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> edit;    // the address / symbols row, hidden
         std::shared_ptr<UltraCanvas::UltraCanvasTextInput> input;
         std::shared_ptr<UltraCanvas::UltraCanvasImageElement> grip;   // the size grip, bottom right
-        std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> display;   // indexes, commodities: Values | Graphs
+        std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> display;   // indexes, commodities: Values | Graphs; co2: 1880-2026 | 2016-2026
         std::shared_ptr<UltraCanvas::UltraCanvasButton> change;   // indexes, commodities, earth: opens the card's menu
         std::string kind;
         float inner = 0;          // the width the contents are built for
@@ -139,7 +139,7 @@ private:
     // The stock indexes and the commodities cards.
     void FillIndexes(const DesktopWidget& widget, CardView& view);
     void FillEarth(const DesktopWidget& widget, CardView& view);
-    void FillCo2(CardView& view);
+    void FillCo2(const DesktopWidget& widget, CardView& view);
     // One index or commodity: its name, level and day's change, with the last month under them when `graph`.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> IndexTile(const std::string& id, const std::string& symbol,
                                                                  float width, bool graph) const;

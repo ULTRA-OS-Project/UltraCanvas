@@ -148,7 +148,9 @@ struct DesktopWidget {
     float height = 0;
     // indexes and commodities: "values" (the level and the day's change) or
     // "graphs" (the last month as a line under each); earth: which picture,
-    // "sea", "rain", "earth" or "americas"; "" for every other kind.
+    // "sea", "rain", "earth" or "americas"; co2: "history" (every year since
+    // 1880) or "recent" (the last years with the seasons); "" for every other
+    // kind.
     std::string display;
 
     bool IsPlaced() const { return x >= 0 && y >= 0; }

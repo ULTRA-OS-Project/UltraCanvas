@@ -13,6 +13,7 @@
 // indexes' closes with their days, and the list of indexes the board offers;
 // the commodities, the times and addresses of NASA's pictures of the Earth,
 // and NOAA's CO2 file.
+// Version: 1.6.0 - the CO2 level of every year since 1880
 // Version: 1.5.0 - commodities, the Earth's pictures, the CO2 level; a day whose close is not
 //                  given yet, a future's settlement
 // Version: 1.4.0 - stock indexes: the closes' days, a day listed twice, the "indexes" card
@@ -519,6 +520,21 @@ void TestCo2() {
                   co2.levels.size() == co2.days.size() && co2.trend.size() == co2.days.size() &&
                   MomentSeconds(co2.days.back()) - MomentSeconds(co2.days[co2.days.size() - 2]) == 7 * 86400,
           "a day a week for the graph, ending with the newest");
+    const std::vector<double>& history = Co2History();
+    bool rising = true;
+    for (size_t i = 10; i < history.size(); ++i) rising = rising && history[i] > history[i - 10];
+    Check(history.size() == 2025 - kCo2FirstYear + 1 && Near(history.front(), 289.5) && Near(history.back(), 425.63) &&
+                  Near(history[static_cast<size_t>(kCo2FirstMeasured - kCo2FirstYear)], 315.98),
+          "a level for each year from 1880 to 2025, Mauna Loa's from 1959 on");
+    Check(rising, "each year higher than the one ten years before");
+    // The file above begins in February 2027: that year has no mean.
+    Check(co2.years.size() == history.size() + 1 && co2.years.front() == 1880 && co2.years.back() == 2028 &&
+                  co2.yearLevels.size() == co2.years.size() && Near(co2.yearLevels.back(), 429.5),
+          "the years after them from the file, without the seasons");
+    const Co2Report later = ParseCo2("2024 1 1 400.0 400.0\n2026 1 1 428.0 427.0\n2026 1 2 428.2 427.5\n");
+    Check(later.years.size() == history.size() + 1 && later.years.back() == 2026 &&
+                  Near(later.yearLevels.back(), 427.25) && Near(later.yearLevels[2024 - 1880], 422.79),
+          "the running year so far; a year that is over keeps its level");
     Check(!ParseCo2("<html>404</html>").ok && !ParseCo2("").ok, "any other text fails");
 }
 
@@ -602,16 +618,17 @@ void TestSettings() {
     DesktopSettings nature;
     nature.widgets.board.clear();
     Check(nature.widgets.AddWidget("commodities").display == "values" &&
-                  nature.widgets.AddWidget("earth").display == "sea" && nature.widgets.AddWidget("co2").display.empty(),
+                  nature.widgets.AddWidget("earth").display == "sea" && nature.widgets.AddWidget("co2").display == "history",
           "what the commodities, Earth and CO2 cards show at first");
     nature.widgets.board[0].symbols = {"GC=F", "BZ=F"};
     nature.widgets.board[0].display = "graphs";
     nature.widgets.board[1].display = "americas";
+    nature.widgets.board[2].display = "recent";
     DesktopSettings again;
     Check(again.FromJson(nature.ToJson()) && again.widgets.board.size() == 3 &&
                   again.widgets.board[0].symbols == std::vector<std::string>({"GC=F", "BZ=F"}) &&
                   again.widgets.board[0].display == "graphs" && again.widgets.board[1].display == "americas" &&
-                  again.widgets.board[2].kind == "co2",
+                  again.widgets.board[2].kind == "co2" && again.widgets.board[2].display == "recent",
           "and what was chosen on them, across a save");
     Check(again.FromJson(R"({"widgets":{"board":[{"kind":"earth","display":"graphs"}]}})") &&
                   again.widgets.board.size() == 1 && again.widgets.board[0].display == "sea",

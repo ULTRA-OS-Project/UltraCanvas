@@ -924,12 +924,14 @@ bool WidgetSettings::IsWidgetKind(const std::string& kind) {
 bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string& display) {
     if (kind == "indexes" || kind == "commodities") return display == "values" || display == "graphs";
     if (kind == "earth") return display == "sea" || display == "rain" || display == "earth" || display == "americas";
+    if (kind == "co2") return display == "history" || display == "recent";
     return false;
 }
 
 std::string WidgetSettings::DefaultDisplay(const std::string& kind) {
     if (kind == "indexes" || kind == "commodities") return "values";
     if (kind == "earth") return "sea";
+    if (kind == "co2") return "history";
     return {};
 }
 

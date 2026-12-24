@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.9.0 - the CO2 card's every year since 1880, or the last years with the seasons
 // Version: 0.8.0 - the commodities card, which is the stock indexes' with units; the Earth card: a
 //                  picture from NASA chosen on a menu; the CO2 card
 // Version: 0.7.0 - the stock indexes card: values or graphs, switched on the card; the indexes
@@ -45,6 +46,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <iterator>
 #include <optional>
@@ -154,6 +156,24 @@ std::shared_ptr<UltraCanvasContainer> FigureRow(const std::string& id, const std
 // The cards that show prices as values or as graphs: what differs between
 // stock indexes and commodities is what is on the menu.
 bool ShowsMarkets(const std::string& kind) { return kind == "indexes" || kind == "commodities"; }
+
+// "1880–2026", in any language.
+std::string YearSpan(const std::string& first, const std::string& last) { return first + "–" + last; }
+
+// The two ways a card can be shown, switched at its top: what the settings
+// call each, and its name; none for a card that has one way, or a menu.
+std::vector<std::pair<std::string, std::string>> DisplayChoices(const std::string& kind) {
+    if (ShowsMarkets(kind)) return {{"values", Tr("Values")}, {"graphs", Tr("Graphs")}};
+    if (kind == "co2") {
+        // NOAA's file of the days goes back ten years (FillCo2 says which when it is read).
+        const std::chrono::year_month_day today{
+                std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now())};
+        const int year = static_cast<int>(today.year());
+        return {{"history", YearSpan(std::to_string(kCo2FirstYear), std::to_string(year))},
+                {"recent", YearSpan(std::to_string(year - 10), std::to_string(year))}};
+    }
+    return {};
+}
 
 struct SymbolGroup {
     std::string title;
@@ -775,19 +795,23 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     style.iconSize = 24;
     view.card->SetStyle(style);
 
-    if (ShowsMarkets(widget.kind)) {
+    if (const auto choices = DisplayChoices(widget.kind); !choices.empty()) {
         // Above the data, so a card that scrolls keeps the switch in reach.
         const std::string cardId = widget.id;
         view.display = CreateSegmentedControl(id + ".Display", 0, 0, 212, 26);
-        view.display->AddSegment(Tr("Values"));
-        view.display->AddSegment(Tr("Graphs"));
-        view.display->SetSelectedIndex(widget.display == "graphs" ? 1 : 0);
-        view.display->SetTooltip(widget.kind == "commodities"
-                                         ? Tr("The price and the day's change, or the last month as a graph too")
-                                         : Tr("The level and the day's change, or the last month as a graph too"));
+        for (const auto& [display, name] : choices) {
+            view.display->AddSegment(name);
+            if (display == widget.display) view.display->SetSelectedIndex(static_cast<int>(view.display->GetSegmentCount()) - 1);
+        }
+        view.display->SetTooltip(
+                widget.kind == "co2" ? Tr("The level of every year, or the last years week by week")
+                : widget.kind == "commodities"
+                        ? Tr("The price and the day's change, or the last month as a graph too")
+                        : Tr("The level and the day's change, or the last month as a graph too"));
         view.display->layoutItem.SetFlexShrink(0.0f).SetAlignSelf(CSSLayout::AlignSelf::Start);
-        view.display->onSegmentSelected = [this, cardId](int index) {
-            const std::string display = index == 1 ? "graphs" : "values";
+        view.display->onSegmentSelected = [this, cardId, choices](int index) {
+            if (index < 0 || index >= static_cast<int>(choices.size())) return;
+            const std::string display = choices[static_cast<size_t>(index)].first;
             Later([this, cardId, display]() { SetDisplay(cardId, display); });
         };
         view.card->AddContent(view.display);
@@ -967,7 +991,7 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
         if (picture) signature << picture->ok << picture->time << picture->error;
     } else if (widget.kind == "co2") {
         const Co2Report* co2 = hub_.Co2();
-        signature << (co2 != nullptr);
+        signature << widget.display << '|' << (co2 != nullptr);
         if (co2) signature << co2->ok << co2->day << co2->level << co2->error;
     } else if (widget.kind == "stocks" || ShowsMarkets(widget.kind)) {
         if (ShowsMarkets(widget.kind)) signature << widget.display << '|';
@@ -998,7 +1022,7 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     else if (widget.kind == "stocks") FillStocks(widget, view);
     else if (ShowsMarkets(widget.kind)) FillIndexes(widget, view);
     else if (widget.kind == "earth") FillEarth(widget, view);
-    else if (widget.kind == "co2") FillCo2(view);
+    else if (widget.kind == "co2") FillCo2(widget, view);
     else if (widget.kind == "air") FillAir(view);
     else FillClock(widget, view);
     view.card->InvalidateLayout();
@@ -1454,7 +1478,7 @@ void UltraDesktopWidgetBoard::FillEarth(const DesktopWidget& widget, CardView& v
     view.data->AddChild(credit);
 }
 
-void UltraDesktopWidgetBoard::FillCo2(CardView& view) {
+void UltraDesktopWidgetBoard::FillCo2(const DesktopWidget& widget, CardView& view) {
     const PanelPalette& colors = PanelColors();
     const std::string id = view.data->GetIdentifier();
     view.card->SetSubtitle(Tr("Worldwide average"));
@@ -1499,41 +1523,66 @@ void UltraDesktopWidgetBoard::FillCo2(CardView& view) {
         view.data->AddChild(FigureRow(id + ".Decade", Tr("In ten years"), risen(co2->level - co2->decadeBefore),
                                       std::string(), colors.text, kAmount));
     }
+    if (!co2->yearLevels.empty()) {
+        view.data->AddChild(FigureRow(id + ".History", TrF("Since {0}", std::to_string(kCo2FirstYear)),
+                                      risen(co2->level - co2->yearLevels.front()), std::string(), colors.text, kAmount));
+    }
     view.data->AddChild(FigureRow(
             id + ".Industry", Tr("Since before industry"),
             FormatPercentChange((co2->level / kCo2BeforeIndustry - 1.0) * 100.0, 0),
             TrF("About {0} ppm around the year 1750", UltraLocalisation::FormatInteger(static_cast<long long>(kCo2BeforeIndustry))),
             colors.text, 46));
 
-    if (co2->levels.size() >= 2) {
+    if (view.display && !co2->days.empty() && !co2->years.empty()) {
+        view.display->SetSegmentText(0, YearSpan(std::to_string(co2->years.front()), std::to_string(co2->years.back())));
+        view.display->SetSegmentText(1, YearSpan(co2->days.front().substr(0, 4), co2->days.back().substr(0, 4)));
+    }
+    const bool history = widget.display != "recent";
+    const Color measured = GraphLineColor();
+    std::vector<std::string> days;
+    std::vector<DayLine> lines;
+    if (history) {
+        // Each year; the years before there were measurements in another colour.
+        DayLine air{Tr("Measured in the air"), co2->yearLevels, measured};
+        DayLine ice{Tr("From ice cores"), {}, colors.light ? Color(0, 121, 107) : Color(77, 208, 190)};
+        for (size_t i = 0; i < co2->years.size(); ++i) {
+            days.push_back(std::to_string(co2->years[i]));
+            // One year on, to meet the other line.
+            if (co2->years[i] <= kCo2FirstMeasured) ice.values.push_back(co2->yearLevels[i]);
+            if (co2->years[i] < kCo2FirstMeasured) air.values[i] = std::nan("");
+        }
+        lines = {air, ice};
+    } else {
         // The level breathes with the plants of the north: the line without
         // the seasons shows where it goes.
-        const Color measured = GraphLineColor();
-        const Color trend = colors.light ? Color(200, 90, 0) : Color(255, 159, 67);
-        const std::string seasons = Tr("Level");
-        const std::string plain = Tr("Without the seasons");
-        view.data->AddChild(BuildDayGraph(id + ".Graph", co2->days,
-                                          {{seasons, co2->levels, measured}, {plain, co2->trend, trend}}, width,
-                                          std::clamp(std::round(width * 0.36f), 96.0f, 220.0f), colors.panel));
+        days = co2->days;
+        lines = {{Tr("Level"), co2->levels, measured},
+                 {Tr("Without the seasons"), co2->trend, colors.light ? Color(200, 90, 0) : Color(255, 159, 67)}};
+    }
+    if (days.size() >= 2) {
+        view.data->AddChild(BuildDayGraph(id + ".Graph", days, lines, width,
+                                          std::clamp(std::round(width * 0.36f), 96.0f, 220.0f), colors.panel, 1));
+        // What the lines are, in the order of their years.
+        if (history) std::swap(lines[0], lines[1]);
+        const float first = history ? 0.45f : 0.35f;
         auto legend = Row(id + ".Legend", 14);
-        int key = 0;
-        for (const auto& [colour, text] : {std::pair<Color, std::string>{measured, seasons},
-                                           std::pair<Color, std::string>{trend, plain}}) {
-            const std::string part = id + ".Key" + std::to_string(key++);
+        for (size_t i = 0; i < lines.size(); ++i) {
+            const std::string part = id + ".Key" + std::to_string(i);
             auto swatch = CreateContainer(part, 0, 0, 10, 3);
             swatch->SetElementSize(Size2Df(10, 3));
-            swatch->SetBackgroundColor(colour);
+            swatch->SetBackgroundColor(lines[i].color);
             swatch->layoutItem.SetFlexShrink(0.0f);
             legend->AddChild(swatch);
-            // The first is one short word, the second the longer name.
-            legend->AddChild(Line(part + ".Text", text, std::floor((width - 44) * (key == 1 ? 0.35f : 0.65f)), 14, 8.0f,
-                                  colors.muted));
+            legend->AddChild(Line(part + ".Text", lines[i].name, std::floor((width - 44) * (i == 0 ? first : 1 - first)),
+                                  14, 8.0f, colors.muted));
         }
         view.data->AddChild(legend);
     }
-    auto credit = Line(id + ".Source", Tr("CO₂ level from NOAA"), width, 16, 8.0f, colors.muted);
-    // The laboratory's name, the same in every language.
-    credit->SetTooltip("NOAA Global Monitoring Laboratory (gml.noaa.gov/ccgg/trends)");
+    auto credit = Line(id + ".Source", Tr("CO₂ level from NOAA") + (history ? " · Meinshausen et al. 2017" : ""), width,
+                       16, 8.0f, colors.muted);
+    // Names, the same in every language.
+    credit->SetTooltip(std::string("NOAA Global Monitoring Laboratory (gml.noaa.gov/ccgg/trends)") +
+                       (history ? "\nMeinshausen et al. 2017 (doi:10.5194/gmd-10-2057-2017, CC BY 3.0)" : ""));
     view.data->AddChild(credit);
 }
 

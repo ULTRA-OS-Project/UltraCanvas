@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 // The weather's shared pieces. See the header.
+// Version: 0.6.0 - a graph over years, lines with gaps; a graph of many days answers for the day
+//                  pointed at, not for one beside it
 // Version: 0.5.0 - several lines on one graph (BuildDayGraph), the scale of a map's colours
 // Version: 0.4.0 - a stock index's month (BuildIndexGraph)
 // Version: 0.3.0 - UsageGraph draws several loads, a line each
@@ -24,6 +26,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -99,56 +102,55 @@ public:
 
     void DescribeAxes(ChartAxisSet& axes) override {
         UltraCanvasEngineLineChart::DescribeAxes(axes);
-        if (axes.Count() < 2 || GetSeries().empty()) return;
-        const std::vector<double>& closes = GetSeries().front().values;
-        const auto [lowest, highest] = std::minmax_element(closes.begin(), closes.end());
-        if (lowest == closes.end()) return;
+        if (axes.Count() < 2) return;
+        double lowest = std::numeric_limits<double>::max(), highest = std::numeric_limits<double>::lowest();
+        for (const EngineLineSeries& line : GetSeries()) {
+            for (double value : line.values) {
+                if (std::isnan(value)) continue;
+                lowest = std::min(lowest, value);
+                highest = std::max(highest, value);
+            }
+        }
+        if (lowest > highest) return;
         // The labels in the person's number format. A whole level needs no
         // decimals beside the line unless the levels lie close together.
-        const bool close = *highest - *lowest < 10;
+        const bool close = highest - lowest < 10;
         axes.At(0).formatter = [close](double value) {
             const bool whole = std::fabs(value - std::round(value)) < 1e-6;
             return UltraLocalisation::FormatNumber(value, whole && !close ? 0 : 2);
         };
-        const size_t last = closes.size() - 1;
-        std::vector<double> days = {0.0};
-        if (last >= 8) days.push_back(static_cast<double>(last / 2));
-        if (last > 0) days.push_back(static_cast<double>(last));
-        axes.At(1).tickValues = std::move(days);
+        axes.At(1).tickValues = named;
+    }
+
+    // Which days are named under the lines, and what pointing at each says.
+    void SetDays(std::vector<double> namedDays, std::vector<std::string> dayTooltips) {
+        named = std::move(namedDays);
+        tooltips = std::move(dayTooltips);
     }
 
     void RenderChartContent(IRenderContext* ctx, const ChartEngineFrame& frame) override {
         UltraCanvasEngineLineChart::RenderChartContent(ctx, frame);
-        if (!frame.axes || !frame.projection || frame.axes->Count() < 2 || GetSeries().empty()) return;
-        // Each day's column answers with what its point on the line says.
-        const std::vector<double>& closes = GetSeries().front().values;
-        if (closes.size() < 2) return;
-        struct Column {
-            int64_t id;
-            double x;
-            std::string tooltip;
-        };
-        std::vector<Column> columns;
-        for (size_t i = 0; i < closes.size(); ++i) {
-            const Point2Dd at = frame.projection->ToScreen(ChartNormalizedPoint(
-                    frame.axes->At(1).Normalize(static_cast<double>(i)), frame.axes->At(0).Normalize(closes[i])));
-            Column column;
-            column.id = HitRegionAt(at, &column.tooltip);
-            column.x = at.x;
-            for (size_t other = 1; other < GetSeries().size(); ++other) {
-                const auto& line = GetSeries()[other];
-                if (i < line.values.size()) {
-                    column.tooltip += "\n" + line.name + ": " + UltraLocalisation::FormatNumber(line.values[i], 2);
-                }
+        if (!frame.axes || !frame.projection || frame.axes->Count() < 2 || tooltips.size() < 2) return;
+        // Each day's whole column answers for it. The points' own regions,
+        // which are wider than a day when there are many, lie under these.
+        const double half = frame.plotArea.width / static_cast<double>(tooltips.size() - 1) / 2.0;
+        for (size_t i = 0; i < tooltips.size(); ++i) {
+            for (size_t s = 0; s < GetSeries().size(); ++s) {
+                const std::vector<double>& values = GetSeries()[s].values;
+                if (i >= values.size() || std::isnan(values[i])) continue;
+                const Point2Dd at = frame.projection->ToScreen(ChartNormalizedPoint(
+                        frame.axes->At(1).Normalize(static_cast<double>(i)), frame.axes->At(0).Normalize(values[i])));
+                // The line chart's number for this point, so that it is the one marked.
+                AddHitRegion(Rect2Dd(at.x - half, frame.plotArea.y, half * 2.0, frame.plotArea.height),
+                             static_cast<int64_t>(s) * 1000000 + static_cast<int64_t>(i), tooltips[i]);
+                break;
             }
-            if (column.id >= 0) columns.push_back(std::move(column));
-        }
-        const double half = frame.plotArea.width / static_cast<double>(closes.size() - 1) / 2.0;
-        for (const Column& column : columns) {
-            AddHitRegion(Rect2Dd(column.x - half, frame.plotArea.y, half * 2.0, frame.plotArea.height), column.id,
-                         column.tooltip);
         }
     }
+
+private:
+    std::vector<double> named;
+    std::vector<std::string> tooltips;
 };
 
 } // namespace
@@ -403,7 +405,7 @@ std::shared_ptr<UltraCanvasContainer> BuildColourScale(const std::string& id, co
 
 std::shared_ptr<UltraCanvasUIElement> BuildDayGraph(const std::string& id, const std::vector<std::string>& isoDays,
                                                     const std::vector<DayLine>& lines, float width, float height,
-                                                    const Color& ground) {
+                                                    const Color& ground, int places) {
     const PanelPalette& colors = PanelColors();
     auto graph = std::make_shared<DayGraph>(id, width, height);
     graph->SetTheme(colors.light ? "Light" : "Dark");
@@ -418,20 +420,41 @@ std::shared_ptr<UltraCanvasUIElement> BuildDayGraph(const std::string& id, const
     graph->SetCategoryPadding(0.0);
     graph->SetAnimateOnDataChange(false);
     graph->SetEnableTooltips(true);
+    auto isYear = [&isoDays](size_t i) { return i < isoDays.size() && isoDays[i].size() == 4; };
     std::vector<std::string> days;
     std::vector<EngineLineSeries> series;
     for (const DayLine& line : lines) {
         for (size_t i = days.size(); i < line.values.size(); ++i) {
-            days.push_back(i < isoDays.size() ? FormatDay(isoDays[i]) : std::to_string(i + 1));
+            days.push_back(i >= isoDays.size() ? std::to_string(i + 1) : isYear(i) ? isoDays[i] : FormatDay(isoDays[i]));
         }
         EngineLineSeries drawn;
         drawn.name = line.name;
         drawn.values = line.values;
         drawn.color = line.color;
         drawn.inLegend = false;             // a card names its lines itself, smaller
-        drawn.interactive = series.empty();   // the first line's tooltip says the others' values too
         series.push_back(std::move(drawn));
     }
+    std::vector<std::string> tooltips;
+    std::vector<double> named;
+    for (size_t i = 0; i < days.size(); ++i) {
+        std::string tip = lines.size() == 1 ? lines.front().name + "\n" + days[i] : days[i];
+        double said = std::nan("");
+        for (const DayLine& line : lines) {
+            // A line that only runs on to where the next begins adds nothing.
+            if (i >= line.values.size() || std::isnan(line.values[i]) || line.values[i] == said) continue;
+            said = line.values[i];
+            tip += (lines.size() == 1 ? ": " : "\n" + line.name + ": ") + UltraLocalisation::FormatNumber(said, places);
+        }
+        tooltips.push_back(std::move(tip));
+        const bool last = i + 1 == days.size();
+        const bool name = isYear(i) ? std::atoi(days[i].c_str()) % 40 == 0 || i == 0 : i == 0 || (i >= 4 && i == (days.size() - 1) / 2);
+        // The last always; the one before it gives way when they would touch.
+        if (last && isYear(i) && !named.empty() && static_cast<double>(i) - named.back() < 15 && named.size() > 1) {
+            named.pop_back();
+        }
+        if (name || last) named.push_back(static_cast<double>(i));
+    }
+    graph->SetDays(std::move(named), std::move(tooltips));
     graph->SetCategories(days);
     graph->SetSeries(series);
     return graph;

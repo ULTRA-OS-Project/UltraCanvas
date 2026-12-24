@@ -567,12 +567,21 @@ button, **Close** or Escape close it. The cards:
   For two pictures side by side, add the card twice.
 - **CO₂ in the air** - how much carbon dioxide the air holds, averaged over the
   whole world, in parts per million (ppm): 430 ppm means 430 of every million
-  molecules of dry air. Under it, how much it rose in one and in ten years, and
-  since the time before industry, when it was about 280 ppm. In the graph, the
-  blue line goes up and down each year, as the plants of the north take up CO₂
-  in summer and give it back in winter; the orange line leaves that out and
-  shows where the level is heading. Point at the graph to read a day. The
-  figures come from the US weather and ocean agency NOAA, new each day.
+  molecules of dry air. Under it, how much it rose in one and in ten years,
+  since 1880, and since the time before industry, when it was about 280 ppm. Two
+  buttons at the top of the card choose the graph:
+  - **1880–2026** - one level for every year. Up to 1958 (green) it is known
+    from air that was enclosed in the ice of Antarctica as the snow fell; from
+    1959 on (blue) it was measured in the air, first on Mauna Loa in Hawaii and
+    from 1979 all over the world. The last point is the running year so far.
+  - **2016–2026** - the last ten years, week by week. The blue line goes up and
+    down each year, as the plants of the north take up CO₂ in summer and give it
+    back in winter; the orange line leaves that out and shows where the level is
+    heading.
+
+  Point at the graph to read a year or a day. The figures come from the US
+  weather and ocean agency NOAA, new each day; those from the ice were put
+  together for climate research by Meinshausen and others (2017).
 - **Clock** - an analog clock with today's date written out.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that

@@ -636,6 +636,25 @@ one MPL file stays under it and its source is published here.
 
 ---
 
+## Yearly CO2 levels since 1880 (data of UltraDesktop's CO2 card)
+
+- **Used by:** UltraDesktop (`Co2History` in
+  `Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp`), 146 numbers.
+- **1880 to 1958:** M. Meinshausen et al., *Historical greenhouse gas
+  concentrations for climate modelling (CMIP6)*, Geosci. Model Dev. 10,
+  2057-2116, 2017, https://doi.org/10.5194/gmd-10-2057-2017 - the worldwide
+  yearly means, rounded to 0.1 ppm, as RCMIP 5.1.0 gives them.
+- **1959 to 2025:** X. Lan, P. Tans and K. W. Thoning, *Trends in
+  globally-averaged CO2 determined from NOAA Global Monitoring Laboratory
+  measurements*, https://doi.org/10.15138/9N0H-ZH07, and *Trends in Atmospheric
+  Carbon Dioxide* (Mauna Loa, 1959 to 1978; to April 1974 C. D. Keeling, Scripps
+  Institution of Oceanography).
+- **License:** the article Creative Commons Attribution 3.0; NOAA's data are
+  made freely available to the public, with the request to name the source. The
+  card names both.
+
+---
+
 ## External services UltraAI talks to (no code bundled)
 
 These are separate programs or hosted APIs that UltraAI adapters

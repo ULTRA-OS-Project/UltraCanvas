@@ -35,6 +35,7 @@
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.8.0 - the CO2 level of every year since 1880 (Co2History, Co2Report::years)
 // Version: 0.7.0 - commodities (Commodities, CommodityName, CommodityUnitWords), pictures of the Earth
 //                  (EarthViews, FetchEarthPicture) and the CO2 level (ParseCo2, FetchCo2)
 // Version: 0.6.1 - ParseStockChart: a day over whose close is not given yet counts with its price;
@@ -329,6 +330,14 @@ inline constexpr const char* kCo2Url = "https://gml.noaa.gov/webdata/ccgg/trends
 // The level before industry (about 1750), ppm.
 inline constexpr double kCo2BeforeIndustry = 280.0;
 
+// The level of each year from kCo2FirstYear to 2025, ppm. Up to 1958 from the
+// air enclosed in ice cores (Meinshausen et al. 2017, the history the climate
+// models are given); from kCo2FirstMeasured on measured in the air by NOAA: on
+// Mauna Loa, and from 1979 averaged over the whole world.
+inline constexpr int kCo2FirstYear = 1880;
+inline constexpr int kCo2FirstMeasured = 1959;
+const std::vector<double>& Co2History();
+
 struct Co2Report {
     bool ok = false;
     std::string error;
@@ -341,6 +350,10 @@ struct Co2Report {
     std::vector<std::string> days;
     std::vector<double> levels;
     std::vector<double> trend;
+    // Every year since kCo2FirstYear: Co2History, then the file's years after
+    // it; the last is the running year so far, without the seasons.
+    std::vector<int> years;
+    std::vector<double> yearLevels;
 };
 // Reads the file: "#" lines, then year, month, day, level, trend.
 Co2Report ParseCo2(const std::string& text);

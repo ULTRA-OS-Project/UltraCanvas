@@ -7,6 +7,7 @@
 // the graph of a load the system monitor and the memory card draw, and the
 // month of a stock index the board's indexes card draws, the scale of a map's
 // colours and the years of the CO2 level.
+// Version: 0.6.0 - BuildDayGraph over years, lines with gaps
 // Version: 0.5.0 - BuildDayGraph: several lines over the same days (BuildIndexGraph is one);
 //                  BuildColourScale; FormatMoment; prices of a few dollars with three places
 // Version: 0.4.0 - BuildIndexGraph: a month of closes on the chart engine's line chart;
@@ -94,17 +95,19 @@ std::string FormatMoment(const std::string& iso);
 
 // Values over the same days, a line each, on `ground` (what lies behind the
 // graph), with the levels at the left and the first, middle and last day
-// below. The levels start near the lowest value of the first line, not at
-// zero. Pointing anywhere over a day names it and each line's value.
+// below. The levels start near the lowest value, not at zero. Pointing
+// anywhere over a day names it and each line's value, with `places` decimals.
+// A "day" of four digits is a year: every fortieth and the last are named.
 struct DayLine {
     std::string name;
-    std::vector<double> values;   // one for each day
+    std::vector<double> values;   // one for each day; NaN, or none any more, where the line has none
     UltraCanvas::Color color;
 };
 std::shared_ptr<UltraCanvas::UltraCanvasUIElement> BuildDayGraph(const std::string& id,
                                                                  const std::vector<std::string>& isoDays,
                                                                  const std::vector<DayLine>& lines, float width,
-                                                                 float height, const UltraCanvas::Color& ground);
+                                                                 float height, const UltraCanvas::Color& ground,
+                                                                 int places = 2);
 // The colour of a graph's line: one for every index, as the day's change
 // beside the name says up or down.
 UltraCanvas::Color GraphLineColor();
