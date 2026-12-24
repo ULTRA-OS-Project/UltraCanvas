@@ -15,6 +15,10 @@
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
 // Which libtdjson is loaded: the one ULTRAIM_TDJSON_PATH names, and no other.
+// Version: 0.1.19 - blocking people: on the list by name, the last first; unblocked, off it
+// Version: 0.1.18 - reporting in Telegram's steps (a reason, the messages, words); the report as made
+// Version: 0.1.17 - bans: Carol may not ban; Alice bans a member of the supergroup (out of it, on the
+//                   list of the banned), unbans them (off it); a basic group lists none
 // Version: 0.1.16 - when Bob was last online, on the presence, the chat and the contact
 // Version: 0.1.15 - the library ULTRAIM_TDJSON_PATH names wins over the bundled one, and is not replaced by it
 // Version: 0.1.14 - reacting: an emoji given, seen by both and marked as one's own, another in its place,
@@ -38,7 +42,7 @@
 // Version: 0.1.2 - the code asked for another way
 // Version: 0.1.1 - the step timeout
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -57,6 +61,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -603,6 +608,83 @@ void TestTelegram() {
         }));
         CHECK(TdType(SetReactions("1", {{thumbs, 1}})) != "ok");     // no such message
     }
+    // Reporting, in Telegram's steps: the chat as a whole first asks for a
+    // reason; Spam then wants the messages, and with one named is made;
+    // Other asks for words, which it needs.
+    {
+        CHECK(bob->CanReport());
+        const std::string there = got.conversationId, id = got.message.messageId;
+        const auto report = [&](const std::vector<std::string>& ids, const std::string& option, const std::string& text,
+                                UltraIMResult& r, UltraIMReportState& state) {
+            std::promise<std::pair<UltraIMResult, UltraIMReportState>> p;
+            auto f = p.get_future();
+            bob->Report(there, ids, option, text, [&p](const UltraIMResult& result, const UltraIMReportState& s) {
+                p.set_value({result, s});
+            });
+            CHECK(f.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+            auto answer = f.get();
+            r = answer.first;
+            state = answer.second;
+        };
+        UltraIMResult r;
+        UltraIMReportState state;
+        report({}, "", "", r, state);
+        CHECK(r.success && state.step == UltraIMReportStep::ChooseOption && state.title == "Report");
+        CHECK(state.options.size() == 2 && state.options[0].text == "Spam" && state.options[1].text == "Other");
+        const std::string spam = state.options.empty() ? "" : state.options[0].id;
+        const std::string other = state.options.size() < 2 ? "" : state.options[1].id;
+        report({}, spam, "", r, state);
+        CHECK(r.success && state.step == UltraIMReportStep::ChooseMessages);
+        report({id}, spam, "", r, state);
+        CHECK(r.success && state.step == UltraIMReportStep::Done);
+        TdObject last = TdObject::MakeObject();
+        last.Set("@type", TdObject("fakeLastReport"));
+        last = TdJsonLibrary::Instance().Execute(last);
+        CHECK(last["option_id"].GetString() == spam && last["message_ids"].GetElements().size() == 1 &&
+              std::to_string(TdInt(last["message_ids"].GetElements()[0])) == id);
+        report({}, other, "", r, state);
+        CHECK(r.success && state.step == UltraIMReportStep::AddText && !state.textOptional && !state.optionId.empty());
+        const std::string words = state.optionId;
+        report({}, words, "Pretends to be my bank", r, state);
+        CHECK(r.success && state.step == UltraIMReportStep::Done);
+        last = TdObject::MakeObject();
+        last.Set("@type", TdObject("fakeLastReport"));
+        last = TdJsonLibrary::Instance().Execute(last);
+        CHECK(last["text"].GetString() == "Pretends to be my bank" && last["message_ids"].GetElements().empty());
+        report({"not-a-message"}, spam, "", r, state);
+        CHECK(!r && r.code == UltraIMResultCode::InvalidArgument);
+    }
+    // Blocking people: Bob blocks Alice and Carol (on his list by name, the
+    // last first), not himself; unblocked, Alice is off it.
+    {
+        const auto blockedOf = [&](TelegramProvider* who, UltraIMResult& r) {
+            std::promise<std::pair<UltraIMResult, std::vector<UltraIMContact>>> p;
+            auto f = p.get_future();
+            who->FetchBlockedContacts([&p](const UltraIMResult& result, const std::vector<UltraIMContact>& l) {
+                p.set_value({result, l});
+            });
+            CHECK(f.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+            auto answer = f.get();
+            r = answer.first;
+            return answer.second;
+        };
+        const std::string a = std::to_string(aliceId);
+        UltraIMResult r;
+        CHECK(blockedOf(bob.get(), r).empty() && r.success);
+        CHECK(Await([&](UltraIMResultCallback cb) { bob->BlockContact(a, cb); }).success);
+        CHECK(Await([&](UltraIMResultCallback cb) { bob->BlockContact(carolId, cb); }).success);
+        std::vector<UltraIMContact> list = blockedOf(bob.get(), r);
+        CHECK(r.success && list.size() == 2);
+        CHECK(list.size() == 2 && list[0].contactId == carolId && list[0].displayName == "Carol Smith" &&
+              list[1].contactId == a);
+        UltraIMResult self = Await([&](UltraIMResultCallback cb) { bob->BlockContact(std::to_string(bobId), cb); });
+        CHECK(!self && self.code == UltraIMResultCode::InvalidArgument);
+        CHECK(Await([&](UltraIMResultCallback cb) { bob->UnblockContact(a, cb); }).success);
+        list = blockedOf(bob.get(), r);
+        CHECK(r.success && list.size() == 1 && !list.empty() && list[0].contactId == carolId);
+        CHECK(Await([&](UltraIMResultCallback cb) { bob->UnblockContact(carolId, cb); }).success);
+        CHECK(blockedOf(bob.get(), r).empty());
+    }
     // Reacting: one's own emoji on a message, seen by both sides and marked
     // as given on one's own only; one each, so another takes its place.
     {
@@ -986,6 +1068,46 @@ void TestTelegram() {
                    std::find(e.conversation.memberIds.begin(), e.conversation.memberIds.end(), b) ==
                        e.conversation.memberIds.end();
         }));
+
+        // Bans: Carol (no administrator) may not; Alice bans the first of
+        // the crowd - out of the room, and on the list of the banned by
+        // name - and unbans them: off the list, not back in.
+        const std::string banned = std::to_string(crowd[2]);
+        UltraIMResult refused = Await([&](UltraIMResultCallback cb) { carol->BlockGroupMember(sg, banned, cb); });
+        CHECK(!refused && refused.code == UltraIMResultCode::PermissionDenied);
+        std::vector<UltraIMContact> list;
+        UltraIMResult listed;
+        const auto fetchBanned = [&](TelegramProvider* who, const std::string& id) {
+            std::promise<std::pair<UltraIMResult, std::vector<UltraIMContact>>> p;
+            auto f = p.get_future();
+            who->FetchBlockedMembers(id, [&p](const UltraIMResult& r, const std::vector<UltraIMContact>& l) {
+                p.set_value({r, l});
+            });
+            CHECK(f.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+            auto answer = f.get();
+            listed = answer.first;
+            list = answer.second;
+        };
+        fetchBanned(carol.get(), sg);
+        CHECK(!listed && listed.code == UltraIMResultCode::PermissionDenied);
+        CHECK(Await([&](UltraIMResultCallback cb) { alice->BlockGroupMember(sg, banned, cb); }).success);
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::ConversationUpdate && e.conversationId == sg &&
+                   e.conversation.memberCount == 206 &&
+                   std::find(e.conversation.memberIds.begin(), e.conversation.memberIds.end(), banned) ==
+                       e.conversation.memberIds.end();
+        }));
+        fetchBanned(alice.get(), sg);
+        CHECK(listed.success && list.size() == 1);
+        CHECK(!list.empty() && list[0].contactId == banned && list[0].displayName == "Member0");
+        UltraIMResult self = Await([&](UltraIMResultCallback cb) { alice->BlockGroupMember(sg, a, cb); });
+        CHECK(!self && self.code == UltraIMResultCode::InvalidArgument);
+        CHECK(Await([&](UltraIMResultCallback cb) { alice->UnblockGroupMember(sg, banned, cb); }).success);
+        fetchBanned(alice.get(), sg);
+        CHECK(listed.success && list.empty());
+        // A basic group keeps no list of the banned.
+        fetchBanned(alice.get(), group.conversationId);
+        CHECK(listed.success && list.empty());
     }
 
     // Pictures as Telegram takes them. The application's preview maker is

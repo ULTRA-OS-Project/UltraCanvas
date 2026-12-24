@@ -1334,6 +1334,31 @@ else()
     message(STATUS "  KanbanFileDropTest skipped (UltraCanvas or charts not present)")
 endif()
 
+# ===== ULTRADESKTOP CARD CONTENT TEST =====
+# What a paste brings to the Sticker board: the clipboard read into files, a
+# text or a picture, a text split into a note, the files the board keeps for
+# itself. Headless, over a clipboard of its own.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraDesktopCardContentTest...")
+    add_executable(UltraDesktopCardContentTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopCardContentTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCardContent.cpp
+    )
+    target_include_directories(UltraDesktopCardContentTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopCardContentTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopCardContentTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopCardContentTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopCardContentTest COMMAND UltraDesktopCardContentTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopCardContentTest")
+else()
+    message(STATUS "  UltraDesktopCardContentTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== EMBEDDED WINDOW MANAGER TEST =====
 # The in-program window manager (Android's desktop mode, MobilePC):
 # placement, stacking bands, focus, title bars kept with their windows,
@@ -1969,6 +1994,26 @@ add_test(NAME ChatCubeLinksTest COMMAND ChatCubeLinksTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: ChatCubeLinksTest")
 
+# ===== CHATCUBE MARKDOWN TEST =====
+# A message written in Markdown as ChatCube shows it
+# (Apps/ChatCube/ui/ChatCubeMarkdown.cpp): what reads as Markdown and what
+# stays plain, the words without their marks, each style where its words
+# are, and which links open. Plain C++, no window.
+message(STATUS "  Building ChatCubeMarkdownTest...")
+add_executable(ChatCubeMarkdownTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeMarkdownTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui/ChatCubeMarkdown.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui/ChatCubeLinks.cpp
+)
+target_include_directories(ChatCubeMarkdownTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+target_compile_features(ChatCubeMarkdownTest PRIVATE cxx_std_20)
+set_target_properties(ChatCubeMarkdownTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME ChatCubeMarkdownTest COMMAND ChatCubeMarkdownTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: ChatCubeMarkdownTest")
+
 # ===== CHATCUBE QUOTE TEST =====
 # A reply's quote in ChatCube and the message it answers
 # (Apps/ChatCube/ui/ChatCubeViews.cpp, MessageListModel): found among those
@@ -1984,6 +2029,7 @@ if(TARGET ChatCube)
         ${_cc_ui}/ChatCubeTheme.cpp
         ${_cc_ui}/ChatCubeControls.cpp
         ${_cc_ui}/ChatCubeLinks.cpp
+        ${_cc_ui}/ChatCubeMarkdown.cpp
         ${_cc_ui}/ChatCubeLocationWindow.cpp
         ${_cc_ui}/ChatCubeLottie.cpp
     )
@@ -2380,6 +2426,7 @@ if(TARGET UltraCanvas)
     message(STATUS "  Building UltraScriptTest...")
     add_executable(UltraScriptTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptTest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptSyntaxTest.cpp
     )
     target_include_directories(UltraScriptTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(UltraScriptTest PRIVATE cxx_std_20)
@@ -2432,6 +2479,13 @@ if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
     )
     add_test(NAME ArtCreatorScriptTest COMMAND ArtCreatorScriptTest
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    # Every script of the test once more, written in the other syntaxes.
+    foreach(syntax Natural Classic)
+        add_test(NAME ArtCreatorScriptTest${syntax} COMMAND ArtCreatorScriptTest
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        set_tests_properties(ArtCreatorScriptTest${syntax} PROPERTIES
+            ENVIRONMENT "ULTRASCRIPT_TEST_SYNTAX=${syntax}")
+    endforeach()
     message(STATUS "    Test registered: ArtCreatorScriptTest")
 else()
     message(STATUS "  ArtCreatorScriptTest skipped (UltraCanvas target not present)")
@@ -2896,10 +2950,25 @@ if(TARGET UltraLocalisation)
     message(STATUS "    Test registered: UltraLocalisationTest")
 endif()
 
+# ===== GROUP BOX TITLE TEST =====
+# A title too long for its box ends in an ellipsis before the frame or the
+# first button at its right. Drawn without a window; no display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building GroupBoxTitleTest...")
+    add_executable(GroupBoxTitleTest ${CMAKE_CURRENT_SOURCE_DIR}/GroupBoxTitleTest.cpp)
+    target_include_directories(GroupBoxTitleTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(GroupBoxTitleTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_features(GroupBoxTitleTest PRIVATE cxx_std_20)
+    set_target_properties(GroupBoxTitleTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME GroupBoxTitleTest COMMAND GroupBoxTitleTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: GroupBoxTitleTest")
+endif()
+
 # ===== DATE PICKER LANGUAGE TEST =====
 # The calendar view's weekday and month names follow the language: from
 # the standard set at construction, again on a switch, never once the
-# application set its own. Builds the view without showing it; no display.
+# application set its own; the hints of the date, range and time pickers
+# too. Nothing is shown; no display.
 if(TARGET UltraCanvas)
     message(STATUS "  Building DatePickerLanguageTest...")
     add_executable(DatePickerLanguageTest ${CMAKE_CURRENT_SOURCE_DIR}/DatePickerLanguageTest.cpp)
@@ -8022,6 +8091,27 @@ if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN 
     message(STATUS "    Test registered: ClipboardTargetsTest")
 else()
     message(STATUS "  ClipboardTargetsTest skipped (UltraCanvas target not present, or not X11)")
+endif()
+
+# ===== LAUNCH AT LOGIN TEST =====
+# The startup entry a program writes on Linux and the BSDs, also after an
+# update replaced the program's file while it runs. Needs no display.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+    message(STATUS "  Building LaunchAtLoginTest...")
+    add_executable(LaunchAtLoginTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/LaunchAtLoginTest.cpp
+    )
+    target_include_directories(LaunchAtLoginTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(LaunchAtLoginTest PRIVATE cxx_std_20)
+    target_link_libraries(LaunchAtLoginTest PRIVATE UltraCanvas)
+    set_target_properties(LaunchAtLoginTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME LaunchAtLoginTest COMMAND LaunchAtLoginTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: LaunchAtLoginTest")
+else()
+    message(STATUS "  LaunchAtLoginTest skipped (UltraCanvas target not present, or no XDG autostart)")
 endif()
 
 # ===== EXIT DURING WARM-UP TEST =====

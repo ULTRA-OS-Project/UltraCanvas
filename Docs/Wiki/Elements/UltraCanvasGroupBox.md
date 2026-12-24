@@ -103,6 +103,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetAccessibleRole` | `AccessibleRole GetAccessibleRole() const override` | A group named by its title. |
 | `GetAccessibleName` | `std::string GetAccessibleName() const override` |  |
 | `GetTitle` | `const std::string& GetTitle() const` |  |
+| `GetShownTitle` | `const std::string& GetShownTitle() const` | The title as it was last drawn: ending in "…" where the box is too narrow for all of it. The whole title is then the tooltip under the pointer, unless the box has a tooltip of its own (SetTooltip). |
 | `GetTitleAlignment` | `GroupBoxTitleAlignment GetTitleAlignment() const` |  |
 | `GetFrameStyle` | `GroupBoxFrameStyle GetFrameStyle() const` |  |
 | `GetVisualStyle` | `const GroupBoxVisualStyle& GetVisualStyle() const` |  |
@@ -219,7 +220,10 @@ Resolved layout of the caption row, computed against a render context.
 | `moreRect` | `Rect2Df moreRect` | "…" button, left of the close button |
 | `chipRect` | `Rect2Df chipRect` | header chip, right of the caption |
 | `textPos` | `Point2Df textPos` | caption text top-left |
-| `textSize` | `Size2Di textSize` |  |
+| `textSize` | `Size2Di textSize` | of what is shown of it |
+| `text` | `std::string text` | the title, or its start and "…" |
+| `textCut` | `bool textCut = false` |  |
+| `textLimit` | `float textLimit = 0.0f` | no text right of here |
 | `borderGaps` | `std::vector<std::pair<float, float>> borderGaps` | Top-border gap intervals (Framed style) covering on-border items. |
 
 ---

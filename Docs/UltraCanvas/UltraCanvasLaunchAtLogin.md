@@ -50,7 +50,7 @@ what will really happen at the next sign-in.
 | `id` | The entry's name: the `.desktop` file's, the registry value's, the LaunchAgent's label. Reverse-DNS by convention; letters, digits, `.`, `-` and `_` only (anything else is refused). |
 | `displayName` | The program's name, where the desktop lists the entries. |
 | `comment`, `iconName` | The Linux entry's `Comment=` and `Icon=` (optional). |
-| `executable` | The program to start (UTF-8). Empty: this program - inside an AppImage the AppImage (`$APPIMAGE`, since the mounted copy is gone once it ends), inside a macOS `.app` bundle the bundle. |
+| `executable` | The program to start (UTF-8). Empty: this program - inside an AppImage the AppImage (`$APPIMAGE`, since the mounted copy is gone once it ends), inside a macOS `.app` bundle the bundle. A program an update replaced while it runs (Linux, BSD) is named by its path, where the update is. |
 | `arguments` | Its arguments, each passed as one argument whatever it holds (spaces, quotes, `%`). |
 
 ## Backends

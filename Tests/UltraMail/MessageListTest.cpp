@@ -15,7 +15,10 @@
 // out from here hands the selection to the one after it.
 //
 // The filter panel beside the search field narrows the list by an address,
-// the subject and a span of days, together.
+// the subject and a span of days, together. Its two date fields show a whole
+// date however narrow the list is: there its Clear button goes under them.
+// The list's title ends in "…" there when it is too long, and the whole of it
+// is the tooltip under the pointer.
 //
 // The search field finds a word in the text of the downloaded messages, read
 // off the UI thread, as well as in the sender and the subject.
@@ -28,22 +31,27 @@
 //
 // Builds the mail view on an in-memory store in a real window, so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
+// Version: 1.5.0 - the list's title in a narrow list
+// Version: 1.4.0 - the filter panel's date fields in a narrow list
 // Version: 1.3.0 - a deletion shows while it runs (MarkDeleting, MessageDeleted)
 // Version: 1.3.0 - so does what the search field holds
 // Version: 1.2.0 - a filter belongs to its account (Keep filter / Reset filter)
 // Version: 1.1.0 - the search field looks in the messages' text
 // Version: 1.0.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasDatePicker.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasListView.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasSplitPane.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasWindow.h"
 #include "UltraMailMailView.h"
 #include "UltraMailStorage.h"
@@ -335,6 +343,80 @@ int main() {
     TEST("the conditions stay across a refresh of the folder", view.ShownMessages().size() == 5);
     view.SetCriteria({});
     TEST("no condition: everything again", view.ShownMessages().size() == 81);
+
+    // ----- its date fields, in a wide and in the narrowest list -----
+    auto* split = dynamic_cast<UltraCanvasSplitPane*>(root->FindChildById("mailInnerSplit"));
+    auto* from  = dynamic_cast<UltraCanvasDatePicker*>(root->FindChildById("messageFilterFrom"));
+    auto* to    = dynamic_cast<UltraCanvasDatePicker*>(root->FindChildById("messageFilterTo"));
+    auto* clear = root->FindChildById("messageFilterClear");
+    TEST("the panel has its date fields and its Clear button", split && from && to && clear);
+    if (funnel && panel && split && from && to && clear) {
+        funnel->onClick();
+        const auto topOf    = [](UltraCanvasUIElement* e) { return e->GetPositionInWindow().y; };
+        const auto bottomOf = [&](UltraCanvasUIElement* e) { return topOf(e) + e->GetHeight(); };
+        const auto rightOf  = [](UltraCanvasUIElement* e) { return e->GetPositionInWindow().x + e->GetWidth(); };
+        // What a field needs for a whole date, beside its margin and button.
+        IRenderContext* ctx = window->GetRenderContext();
+        ctx->SetFontFace(from->GetStyle().fontFamily, FontWeight::Normal, FontSlant::Normal);
+        ctx->SetFontSize(from->GetStyle().fontSize);
+        const float needed = static_cast<float>(ctx->GetTextLineWidth("2026-12-24"))
+                           + from->GetStyle().paddingLeft + from->GetStyle().buttonWidth;
+
+        split->SetPaneFixedSize(0, 520);
+        frames();
+        TEST("a wide list has the dates and Clear in one row",
+             bottomOf(clear) <= bottomOf(from) + 1 && bottomOf(to) <= bottomOf(from) + 1);
+        TEST("a wide list's date fields show a whole date", from->GetWidth() >= needed && to->GetWidth() >= needed);
+        split->SetPaneFixedSize(0, 300);
+        frames();
+        std::cerr << "      300 px: fields " << from->GetWidth() << " / " << to->GetWidth()
+                  << ", a date needs " << needed << std::endl;
+        TEST("the narrowest list's date fields show a whole date",
+             from->GetWidth() >= needed && to->GetWidth() >= needed);
+        TEST("... beside each other, with Clear under them",
+             topOf(from) == topOf(to) && topOf(clear) >= bottomOf(from));
+        TEST("... all of it inside the panel, and the list under it",
+             bottomOf(clear) <= bottomOf(panel) + 1 && rightOf(to) <= rightOf(panel) + 1
+             && topOf(list) >= bottomOf(clear));
+        funnel->onClick();
+
+        // ----- the list's title there: all 81 selected make it a long one -----
+        list->OnEvent(Key(UCKeys::A, /*shift=*/false, /*ctrl=*/true));
+        frames();
+        const std::string mark = "\xE2\x80\xA6";
+        const std::string whole = box->GetTitle();
+        const std::string cut   = box->GetShownTitle();
+        std::cerr << "      300 px: \"" << cut << "\" of \"" << whole << "\"" << std::endl;
+        TEST("a title too long for the list ends in an ellipsis",
+             whole.find("81 selected") != std::string::npos && cut != whole
+             && cut.size() > mark.size() && cut.compare(cut.size() - mark.size(), mark.size(), mark) == 0);
+        const auto pointAt = [&](UCEventType type, int x, int y) {
+            UCEvent event;
+            event.type = type;
+            event.pointer = Point2Di(x, y);
+            const Point2Df origin = box->GetPositionInWindow();
+            event.pointerWindow = Point2Di(static_cast<int>(origin.x) + x, static_cast<int>(origin.y) + y);
+            box->OnEvent(event);
+        };
+        const auto tooltipShows = [&](const std::string& text) {
+            return (UltraCanvasTooltipManager::IsVisible() || UltraCanvasTooltipManager::IsPending())
+                   && UltraCanvasTooltipManager::GetCurrentText() == text;
+        };
+        UltraCanvasTooltipManager::HideTooltipImmediately();
+        pointAt(UCEventType::MouseMove, 60, 8);
+        TEST("and the whole of it is the tooltip under the pointer", tooltipShows(whole));
+        pointAt(UCEventType::MouseLeave, -1, -1);
+        TEST("which goes with the pointer", !UltraCanvasTooltipManager::IsPending());
+        split->SetPaneFixedSize(0, 520);
+        frames();
+        TEST("a wide list shows the whole title", box->GetShownTitle() == whole);
+        UltraCanvasTooltipManager::HideTooltipImmediately();
+        pointAt(UCEventType::MouseMove, 60, 8);
+        TEST("and needs no tooltip for it",
+             !UltraCanvasTooltipManager::IsPending() && !UltraCanvasTooltipManager::IsVisible());
+        selection->Select(0);
+        frames();
+    }
 
     // ----- the search field and the messages' text -----
     namespace fs = std::filesystem;

@@ -1,12 +1,14 @@
 // Apps/ChatCube/ui/ChatCubeAlerts.cpp
 // The chime and the desktop notification of a new message (ChatCubeAlerts.h).
+// Version: 0.2.2 - the chime plays on a thread of its own (ChimeLoop): the sound device's answers no longer
+//                  hold up the window
 // Version: 0.2.1 - the notification names ChatCube's own icon apart (appIcon): Windows heads its toasts
 //                  with it, and a balloon that cannot draw the portrait (a JPEG) shows it, not the
 //                  icon of the program hosting the broker (UltraDesktop's)
 // Version: 0.2.0 - the toast activator: a click on a Windows notification after the broker's host
 //                  has quit (or ChatCube itself) still opens the chat, from the notification's launch
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeAlerts.h"
@@ -89,7 +91,12 @@ MessageAlerts::MessageAlerts(std::string cacheFolder) : cacheFolder_(std::move(c
 }
 
 MessageAlerts::~MessageAlerts() {
-    if (chime_) chime_->Stop();
+    {
+        std::lock_guard<std::mutex> lock(chimeMutex_);
+        chimeStop_ = true;
+    }
+    chimeWake_.notify_one();
+    if (chimeThread_.joinable()) chimeThread_.join();
     Disconnect();
 }
 
@@ -111,6 +118,32 @@ void MessageAlerts::PlayChime() {
     const auto now = std::chrono::steady_clock::now();
     if (lastChime_.time_since_epoch().count() != 0 && now - lastChime_ < kChimeGap) return;
     lastChime_ = now;
+    // The sound device is asked on the chime's own thread: opening it the
+    // first time, and starting and stopping it, waits for the system's
+    // sound server, and the window must not wait with it.
+    std::lock_guard<std::mutex> lock(chimeMutex_);
+    chimeWanted_ = true;
+    if (!chimeThread_.joinable()) chimeThread_ = std::thread([this]() { ChimeLoop(); });
+    chimeWake_.notify_one();
+}
+
+void MessageAlerts::ChimeLoop() {
+    std::unique_lock<std::mutex> lock(chimeMutex_);
+    for (;;) {
+        chimeWake_.wait(lock, [this]() { return chimeWanted_ || chimeStop_; });
+        if (chimeStop_) break;
+        chimeWanted_ = false;
+        lock.unlock();
+        Ring();
+        lock.lock();
+    }
+    lock.unlock();
+    // The player goes on the thread that used it.
+    if (chime_) chime_->Stop();
+    chime_.reset();
+}
+
+void MessageAlerts::Ring() {
     if (!chime_) {
         const std::string path = ChimePath();
         if (path.empty()) return;

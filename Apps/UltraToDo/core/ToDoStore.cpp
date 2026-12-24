@@ -1,5 +1,7 @@
 // Apps/UltraToDo/core/ToDoStore.cpp
 // See ToDoStore.h.
+// Version: 0.3.0 - the reminders and alarms as a list
+// Version: 0.2.0 - LastCheck, PastedFolder
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ToDoStore.h"
@@ -26,6 +28,7 @@ namespace {
 const char* const kDataFolderName = "UltraToDo";
 const char* const kTaskFileName = "tasks.json";
 const char* const kAttachmentFolder = "attachments";
+const char* const kPastedFolder = "pasted";
 constexpr int kFormat = 1;
 
 fs::path TaskFile(const std::string& folder) {
@@ -34,6 +37,29 @@ fs::path TaskFile(const std::string& folder) {
 
 fs::path AttachmentFolderOf(const std::string& folder, const std::string& taskId) {
     return PathFromUtf8(folder) / kAttachmentFolder / PathFromUtf8(taskId);
+}
+
+// How the task file names what a reminder's or an alarm's time counts from.
+constexpr std::pair<ToDoSignal::When, const char*> kWhenNames[] = {
+    {ToDoSignal::When::BeforeStart, "beforeStart"},
+    {ToDoSignal::When::BeforeEnd, "beforeEnd"},
+    {ToDoSignal::When::AfterEnd, "afterEnd"},
+    {ToDoSignal::When::OnDate, "onDate"},
+};
+
+const char* WhenName(ToDoSignal::When when) {
+    for (const auto& [value, name] : kWhenNames)
+        if (value == when) return name;
+    return "";
+}
+
+bool WhenNamed(const std::string& name, ToDoSignal::When& when) {
+    for (const auto& [value, known] : kWhenNames) {
+        if (name != known) continue;
+        when = value;
+        return true;
+    }
+    return false;
 }
 
 bool ReadWholeFile(const fs::path& path, std::string& out) {
@@ -55,14 +81,21 @@ JSONValue ToJson(const ToDoTask& task) {
     o.Set("due", task.due);
     o.Set("dueHasTime", task.dueHasTime);
     o.Set("estimateMinutes", task.estimateMinutes);
-    o.Set("reminderMinutes", task.reminderMinutes);
-    o.Set("alarm", task.alarm);
     o.Set("done", task.done);
     o.Set("started", task.started);
     o.Set("created", task.created);
     o.Set("completed", task.completed);
-    o.Set("remindedFor", task.remindedFor);
-    o.Set("alarmedFor", task.alarmedFor);
+    JSONValue signals = JSONValue::MakeArray();
+    for (const ToDoSignal& signal : task.signals) {
+        JSONValue s = JSONValue::MakeObject();
+        s.Set("kind", std::string(signal.kind == ToDoNoticeKind::Alarm ? "alarm" : "reminder"));
+        s.Set("when", std::string(WhenName(signal.when)));
+        if (signal.when == ToDoSignal::When::OnDate) s.Set("at", signal.at);
+        else s.Set("minutes", signal.minutes);
+        s.Set("givenFor", signal.givenFor);
+        signals.Append(std::move(s));
+    }
+    o.Set("signals", std::move(signals));
     JSONValue files = JSONValue::MakeArray();
     for (const ToDoAttachment& a : task.attachments) {
         JSONValue f = JSONValue::MakeObject();
@@ -82,14 +115,32 @@ ToDoTask FromJson(const JSONValue& o) {
     task.due = o.Get("due").GetInteger();
     task.dueHasTime = o.Get("dueHasTime").GetBoolean();
     task.estimateMinutes = static_cast<int>(o.Get("estimateMinutes").GetInteger());
-    task.reminderMinutes = static_cast<int>(o.Get("reminderMinutes").GetInteger(kNoReminder));
-    task.alarm = o.Get("alarm").GetBoolean();
     task.done = o.Get("done").GetBoolean();
     task.started = o.Get("started").GetInteger();
     task.created = o.Get("created").GetInteger();
     task.completed = o.Get("completed").GetInteger();
-    task.remindedFor = o.Get("remindedFor").GetInteger();
-    task.alarmedFor = o.Get("alarmedFor").GetInteger();
+    if (o.Get("signals").IsArray()) {
+        for (const JSONValue& s : o.Get("signals").GetElements()) {
+            ToDoSignal signal;
+            // A time this version does not know is left out, not guessed.
+            if (!WhenNamed(s.Get("when").GetString(), signal.when)) continue;
+            signal.kind = s.Get("kind").GetString() == "alarm" ? ToDoNoticeKind::Alarm : ToDoNoticeKind::Reminder;
+            signal.minutes = static_cast<int>(s.Get("minutes").GetInteger());
+            signal.at = s.Get("at").GetInteger();
+            signal.givenFor = s.Get("givenFor").GetInteger();
+            task.signals.push_back(signal);
+        }
+    } else {
+        // Written before a task had a list of them: one reminder before the
+        // latest start (-1: none) and an alarm at the planned end.
+        const int minutes = static_cast<int>(o.Get("reminderMinutes").GetInteger(-1));
+        if (minutes >= 0)
+            task.signals.push_back({ToDoNoticeKind::Reminder, ToDoSignal::When::BeforeStart, minutes, 0,
+                                    o.Get("remindedFor").GetInteger()});
+        if (o.Get("alarm").GetBoolean())
+            task.signals.push_back({ToDoNoticeKind::Alarm, ToDoSignal::When::BeforeEnd, 0, 0,
+                                    o.Get("alarmedFor").GetInteger()});
+    }
     for (const JSONValue& f : o.Get("attachments").GetElements()) {
         ToDoAttachment a;
         a.name = f.Get("name").GetString();
@@ -127,6 +178,7 @@ bool ToDoStore::Load(std::string& error) {
     error.clear();
     tasks_.clear();
     nextId_ = 1;
+    lastCheck_ = 0;
     const fs::path file = TaskFile(folder_);
     std::error_code ec;
     if (!fs::exists(file, ec)) return true;
@@ -146,6 +198,7 @@ bool ToDoStore::Load(std::string& error) {
         if (!task.id.empty()) tasks_.push_back(std::move(task));
     }
     nextId_ = std::max<int64_t>(1, root.Get("nextId").GetInteger(1));
+    lastCheck_ = root.Get("lastCheck").GetInteger();
     return true;
 }
 
@@ -156,6 +209,7 @@ bool ToDoStore::Save(std::string& error) const {
     JSONValue root = JSONValue::MakeObject();
     root.Set("format", kFormat);
     root.Set("nextId", nextId_);
+    root.Set("lastCheck", lastCheck_);
     JSONValue list = JSONValue::MakeArray();
     for (const ToDoTask& task : tasks_) list.Append(ToJson(task));
     root.Set("tasks", std::move(list));
@@ -246,10 +300,10 @@ bool ToDoStore::SetStarted(const std::string& id, bool started, int64_t now) {
     return true;
 }
 
-bool ToDoStore::MarkGiven(const ToDoNotice& notice) {
-    ToDoTask* task = FindMutable(notice.taskId);
+bool ToDoStore::MarkGiven(const std::string& id, int64_t now) {
+    ToDoTask* task = FindMutable(id);
     if (!task) return false;
-    MarkNoticeGiven(*task, notice);
+    MarkSignalsGiven(*task, now);
     return true;
 }
 
@@ -299,6 +353,15 @@ bool ToDoStore::RemoveAttachment(const std::string& taskId, const std::string& f
 
 std::string ToDoStore::AttachmentPath(const std::string& taskId, const std::string& file) const {
     return PathToUtf8(AttachmentFolderOf(folder_, taskId) / PathFromUtf8(file));
+}
+
+std::string ToDoStore::PastedFolder() const {
+    return PathToUtf8(PathFromUtf8(folder_) / kPastedFolder);
+}
+
+void ToDoStore::ClearPasted() const {
+    std::error_code ec;
+    fs::remove_all(PathFromUtf8(PastedFolder()), ec);
 }
 
 } // namespace UltraToDo

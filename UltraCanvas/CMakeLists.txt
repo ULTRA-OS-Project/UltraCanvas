@@ -1008,6 +1008,9 @@ set(ULTRACANVAS_CORE_SOURCES
         # application describes itself with. Docs/Modules/UltraScript/README.md.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptValue.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptParser.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptEnglish.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptReading.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptWriter.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptObject.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptLibrary.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptExecutor.cpp

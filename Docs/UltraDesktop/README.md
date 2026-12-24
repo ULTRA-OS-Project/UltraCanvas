@@ -752,16 +752,30 @@ UOS-Settings is followed within a second.
   and the system's icon for anything else (a folder, an archive). It starts with *Docs*,
   *Work* and *Home*. Drop files from the file manager onto a category and
   they are added to it straight away, without a question; a file already on
-  the board moves to the category it was dropped on. A double-click opens a
-  file with its default application; cards are dragged from one category to
-  another, and *+ Add card* writes a note. *+ Add category* adds a category,
+  the board moves to the category it was dropped on. **Paste on the board**
+  (Ctrl+V, Cmd+V on macOS, Shift+Insert) asks for the category: a dialog
+  shows small previews of what is on the clipboard - files, a picture or a
+  text - and the categories as buttons that look like their headers on the
+  board, with *+ Add category* for a new one. *Paste here* on a category's
+  right-click menu needs no question. A pasted picture has no file of its
+  own, so the board keeps it as one in its data folder (`stickerboard`);
+  that file goes with its card, into the trash. A text becomes a note, its
+  first line the title; one longer than 16 KB becomes a text file.
+  *+ Add card* opens a dialog for a new card: a title and a text, an area to
+  drag files into with *Add file* and *Paste* in it, a priority, a due date,
+  a person and tags. The paste key works anywhere in it: files and pictures
+  join the card's files, text the field that is typed in. Several files
+  become a card each. A double-click opens a file with its default
+  application and a note in the same dialog; *Edit* on the right-click menu
+  opens it for a file's card too, to give it another title or a text. Cards
+  are dragged from one category to another. *+ Add category* adds a category,
   scrolls to it when the board is too wide to show them all, and lets you
   type its name (double-click a category's title to rename it later). The
   picker in the bar switches the display style: *Sticky notes*, *Poster*,
   *Schematic* or *Dark*. A right click on a card offers *Open*, *Copy* (the
   file onto the clipboard, as the file manager copies it), *Delete* (into the
   trash, after a question), *Remove from the board* and *Move to* another
-  category; on a note, *Open*, *Copy* its text and *Delete* it (after a
+  category; on a note, *Edit*, *Copy* its text and *Delete* it (after a
   question). The Delete key does what *Delete* does, after the same question,
   as on the desktop icons; *Remove from the board* takes a card off without
   touching its file. *Display*,

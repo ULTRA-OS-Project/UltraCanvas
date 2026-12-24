@@ -1,10 +1,16 @@
 // Apps/UltraToDo/ui/TaskDialog.cpp
 // See TaskDialog.h.
+// Version: 0.4.0 - any number of reminders and alarms (SignalRows) in place of one of each
+// Version: 0.3.0 - pictures and files pasted (Ctrl+V, Paste) and dropped; the attachments with thumbnails,
+//                  in a list that scrolls
 // Version: 0.2.0 - follows the theme: its surface, buttons by role and texts by ink, also while open
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "TaskDialog.h"
 
+#include "ClipboardFiles.h"
+#include "SignalRows.h"
+#include "ThumbnailLoader.h"
 #include "ToDoFormat.h"
 #include "ToDoTheme.h"
 
@@ -12,8 +18,8 @@
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDatePicker.h"
-#include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasImageElement.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSpinner.h"
@@ -31,7 +37,17 @@ using namespace UltraCanvas;
 namespace UltraToDo {
 
 namespace {
-constexpr float kLabelWidth = 130.0f;
+constexpr float kLabelWidth = 134.0f;
+constexpr float kDescriptionHeight = 96.0f;
+// The list of attachments shows three files and the start of a fourth, then
+// scrolls - fewer when many reminders need the room; a file's thumbnail there
+// keeps the panels' shape.
+constexpr float kAttachmentListHeight = 112.0f;
+// The reminders and alarms the line below them says the moments of.
+constexpr size_t kSummarySignals = 2;
+constexpr int kFirstReminderMinutes = 15;
+constexpr float kRowThumbHeight = Theme::kControlHeight - 4.0f;
+constexpr float kRowThumbWidth = kRowThumbHeight * Theme::kThumbWidth / Theme::kThumbHeight;
 
 // What the dialog collects while it is open: the files added, the ones taken
 // off, and what the list of attachments shows.
@@ -39,6 +55,7 @@ struct AttachmentEdits {
     std::vector<ToDoAttachment> kept;     // already on the task, still on it
     std::vector<std::string> added;       // paths chosen in this dialog
     std::vector<std::string> removed;     // ToDoAttachment::file of the ones taken off
+    TaskDialogFiles files;                // the window's: thumbnails, folders
 };
 
 std::shared_ptr<UltraCanvasContainer> MakeRow(const std::string& id, float height) {
@@ -63,8 +80,16 @@ std::string FileNameOf(const std::string& path) {
 // takes it off again.
 void FillAttachmentList(UltraCanvasContainer* list, const std::shared_ptr<AttachmentEdits>& edits) {
     list->ClearChildren();
-    auto addRow = [list, &edits](const std::string& id, const std::string& name, std::function<void()> remove) {
+    auto addRow = [list, &edits](const std::string& id, const std::string& name, const std::string& path,
+                                 std::function<void()> remove) {
         auto row = MakeRow(id, Theme::kControlHeight);
+        if (edits->files.thumbnails) {
+            auto image = CreateImageElement(id + ".thumb", kRowThumbWidth, kRowThumbHeight);
+            image->SetFitMode(ImageFitMode::Contain);
+            image->layoutItem.SetFlexShrink(0);
+            edits->files.thumbnails->Request(path, image);
+            row->AddChild(image);
+        }
         auto label = Theme::MakeRoleLine(id + ".name", name, Theme::kControlHeight, Theme::SizeBody());
         label->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         row->AddChild(label);
@@ -79,9 +104,18 @@ void FillAttachmentList(UltraCanvasContainer* list, const std::shared_ptr<Attach
         row->AddChild(button);
         list->AddChild(row);
     };
+    // The files added in this dialog on top, the last one first.
+    for (size_t i = edits->added.size(); i-- > 0;) {
+        const std::string path = edits->added[i];
+        addRow("tdAdded" + std::to_string(i), FileNameOf(path), path, [edits, path]() {
+            auto& added = edits->added;
+            added.erase(std::remove(added.begin(), added.end(), path), added.end());
+        });
+    }
     for (size_t i = 0; i < edits->kept.size(); ++i) {
         const std::string file = edits->kept[i].file;
-        addRow("tdAttached" + std::to_string(i), edits->kept[i].name, [edits, file]() {
+        const std::string path = edits->files.pathOf ? edits->files.pathOf(file) : std::string();
+        addRow("tdAttached" + std::to_string(i), edits->kept[i].name, path, [edits, file]() {
             auto& kept = edits->kept;
             kept.erase(std::remove_if(kept.begin(), kept.end(),
                                       [&file](const ToDoAttachment& a) { return a.file == file; }),
@@ -89,40 +123,33 @@ void FillAttachmentList(UltraCanvasContainer* list, const std::shared_ptr<Attach
             edits->removed.push_back(file);
         });
     }
-    for (size_t i = 0; i < edits->added.size(); ++i) {
-        const std::string path = edits->added[i];
-        addRow("tdAdded" + std::to_string(i), FileNameOf(path), [edits, path]() {
-            auto& added = edits->added;
-            added.erase(std::remove(added.begin(), added.end(), path), added.end());
-        });
-    }
     if (edits->kept.empty() && edits->added.empty()) {
         list->AddChild(Theme::MakeRoleLine("tdNoAttachments", Tr("No files attached"), Theme::kControlHeight,
                                            Theme::SizeBody(), LabelVariant::Faint));
     }
 }
+
+// Files chosen, pasted or dropped: each once, and shown.
+void AddFiles(UltraCanvasContainer* list, const std::shared_ptr<AttachmentEdits>& edits,
+              const std::vector<std::string>& paths) {
+    if (paths.empty()) return;
+    for (const std::string& path : paths)
+        if (std::find(edits->added.begin(), edits->added.end(), path) == edits->added.end())
+            edits->added.push_back(path);
+    FillAttachmentList(list, edits);
+    list->ScrollToVertical(0);
+}
 } // namespace
 
-const std::vector<int>& ReminderChoices() {
-    static const std::vector<int> choices = {kNoReminder, 0, 5, 15, 30, 60, 120, 24 * 60, 2 * 24 * 60};
-    return choices;
-}
-
-std::string ReminderChoiceText(int minutes) {
-    if (minutes < 0) return Tr("No reminder");
-    if (minutes == 0) return Tr("At the latest start");
-    return TrF("{0} before the latest start", FormatDuration(minutes));
-}
-
-void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
+void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task, TaskDialogFiles files,
                       std::function<void(TaskDialogResult&)> onSave) {
     const bool editing = !task.id.empty();
     const int64_t now = NowSeconds();
 
     DialogConfig config;
     config.title      = editing ? Tr("Edit task") : Tr("New task");
-    config.width      = 600;
-    config.height     = 580;
+    config.width      = 760;
+    config.height     = 680;
     config.dialogType = DialogType::Custom;
     config.buttons    = DialogButtons::NoButtons;
     config.showIcon   = false;
@@ -149,14 +176,14 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
         form->AddChild(row);
     }
 
-    auto description = std::make_shared<UltraCanvasTextArea>("tdDescription", 0, 0, 0, 110);
+    auto description = std::make_shared<UltraCanvasTextArea>("tdDescription", 0, 0, 0, kDescriptionHeight);
     description->SetWordWrap(true);
     description->SetShowLineNumbers(false);
     description->SetHighlightSyntax(false);
     description->SetText(task.description, false);
     description->SetPlaceholder(Tr("Details, steps, links ..."));
     {
-        auto row = MakeRow("tdDescriptionRow", 110);
+        auto row = MakeRow("tdDescriptionRow", kDescriptionHeight);
         row->AddChild(MakeCaption("tdDescriptionLabel", Tr("Description")));
         description->layoutItem.SetFlexGrow(1);
         row->AddChild(description);
@@ -215,49 +242,42 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
         form->AddChild(row);
     }
 
-    // ----- reminder, alarm -----
-    auto reminder = CreateDropdown("tdReminder", 0, 0, 0, Theme::kControlHeight);
-    int reminderIndex = 0;
-    const auto& choices = ReminderChoices();
-    for (size_t i = 0; i < choices.size(); ++i) {
-        reminder->AddItem(ReminderChoiceText(choices[i]));
-        if (choices[i] == task.reminderMinutes) reminderIndex = static_cast<int>(i);
-    }
-    reminder->SetSelectedIndex(reminderIndex, false);
+    // ----- reminders and alarms -----
+    auto signals = std::make_shared<SignalRows>();
     {
-        auto row = MakeRow("tdReminderRow", Theme::kControlHeight);
-        row->AddChild(MakeCaption("tdReminderLabel", Tr("Reminder")));
-        reminder->layoutItem.SetFlexGrow(1);
-        row->AddChild(reminder);
-        form->AddChild(row);
-    }
-    auto alarm = UltraCanvasCheckbox::CreateCheckbox("tdAlarm", 0, 0, 0, Theme::kControlHeight,
-                                                     Tr("Alarm at the planned end"), task.alarm);
-    alarm->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    {
-        auto row = MakeRow("tdAlarmRow", Theme::kControlHeight);
-        row->AddChild(MakeCaption("tdAlarmLabel", Tr("Alarm")));
-        row->AddChild(alarm);
+        auto row = CreateContainer("tdSignalsRow", 0, 0, 0, 0);
+        row->layout.SetFlexRow().SetFlexGap(Theme::kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+        row->size.height = CSSLayout::Dimension::Auto();
+        row->layoutItem.SetFlexShrink(0);
+        row->AddChild(MakeCaption("tdSignalsLabel", Tr("Reminders")));
+        row->AddChild(signals->Build(task.signals, task.HasDue()));
         form->AddChild(row);
     }
 
     // What the schedule comes to, as it is being set.
     auto summary = Theme::MakeRoleWrapped("tdSummary", "", Theme::SizeSmall(), LabelVariant::Muted);
+    summary->layoutItem.SetFlexShrink(0);
     form->AddChild(summary);
 
     // ----- attachments -----
     auto edits = std::make_shared<AttachmentEdits>();
     edits->kept = task.attachments;
-    auto attachments = CreateContainer("tdAttachments", 0, 0, 0, 0);
+    edits->added = files.attach;
+    edits->files = std::move(files);
+    auto attachments = CreateContainer("tdAttachments", 0, 0, 0, kAttachmentListHeight);
     attachments->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    ContainerStyle listStyle = attachments->GetContainerStyle();
+    listStyle.autoShowScrollbars = true;
+    listStyle.autoShowHorizontalScrollbar = false;
+    attachments->SetContainerStyle(listStyle);
     attachments->size.height = CSSLayout::Dimension::Auto();
-    attachments->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    attachments->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     FillAttachmentList(attachments.get(), edits);
+    std::shared_ptr<UltraCanvasButton> pasteButton;
     {
-        auto row = CreateContainer("tdAttachRow", 0, 0, 0, 0);
+        auto row = CreateContainer("tdAttachRow", 0, 0, 0, kAttachmentListHeight);
         row->layout.SetFlexRow().SetFlexGap(Theme::kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
-        row->size.height = CSSLayout::Dimension::Auto();
-        row->layoutItem.SetFlexShrink(0);
+        row->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         row->AddChild(MakeCaption("tdAttachLabel", Tr("Attachments")));
         row->AddChild(attachments);
         auto attach = Theme::MakePill("tdAttach", Tr("Attach files"), 96);
@@ -268,14 +288,19 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
             options.parentWindow = dlg;
             UltraCanvasFileLoader::OpenMultipleFilesDialog(
                 options, [list, edits](DialogResult result, const std::vector<std::string>& paths) {
-                    if (result != DialogResult::OK) return;
-                    for (const std::string& path : paths)
-                        if (std::find(edits->added.begin(), edits->added.end(), path) == edits->added.end())
-                            edits->added.push_back(path);
-                    FillAttachmentList(list, edits);
+                    if (result == DialogResult::OK) AddFiles(list, edits, paths);
                 });
         };
-        row->AddChild(attach);
+        pasteButton = Theme::MakePill("tdPaste", Tr("Paste"), 96);
+        pasteButton->SetTooltip(Tr("Attach the picture or the files on the clipboard (Ctrl+V)"));
+        auto ways = CreateContainer("tdAttachWays", 0, 0, 0, 0);
+        ways->layout.SetFlexColumn().SetFlexGap(Theme::kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        ways->size.width = CSSLayout::Dimension::Auto();
+        ways->size.height = CSSLayout::Dimension::Auto();
+        ways->layoutItem.SetFlexShrink(0);
+        ways->AddChild(attach);
+        ways->AddChild(pasteButton);
+        row->AddChild(ways);
         form->AddChild(row);
     }
 
@@ -287,6 +312,30 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
     error->SetTextColor(Theme::Danger());
     error->layoutItem.SetFlexShrink(0);
     dialog->AddChild(error);
+
+    // ----- pasting and dropping -----
+    // The button says why nothing was attached; Ctrl+V does only where there
+    // was something to attach, and leaves text to the field with the focus.
+    pasteButton->onClick = [list = attachments.get(), edits, error = error.get()]() {
+        const AttachableFiles found = FilesOnClipboard(edits->files.pasteFolder, /*textFirst=*/false);
+        AddFiles(list, edits, found.files);
+        error->SetText(found.Problem());
+    };
+    dialog->InstallEventFilter(
+        "tdFiles",
+        [list = attachments.get(), edits, error = error.get()](const UCEvent& event) {
+            AttachableFiles found;
+            if (event.type == UCEventType::Drop) {
+                found = FilesAmong(event.droppedFiles);
+            } else if (IsPasteKey(event)) {
+                found = FilesOnClipboard(edits->files.pasteFolder, /*textFirst=*/true);
+            }
+            if (found.files.empty() && found.folders == 0 && !found.unreadablePicture) return false;
+            AddFiles(list, edits, found.files);
+            error->SetText(found.Problem());
+            return true;
+        },
+        {UCEventType::KeyDown, UCEventType::Drop});
 
     // ----- Cancel / Save -----
     auto buttons = MakeRow("tdButtons", Theme::kControlHeight + 4);
@@ -301,8 +350,8 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
     // The task as the fields say it is.
     auto collect = [base = task, title = title.get(), description = description.get(), hasDue = hasDue.get(),
                     date = date.get(), hasTime = hasTime.get(), time = time.get(), days = days.get(),
-                    hours = hours.get(), minutes = minutes.get(), reminder = reminder.get(),
-                    alarm = alarm.get()]() {
+                    hours = hours.get(), minutes = minutes.get(),
+                    signals = std::weak_ptr<SignalRows>(signals)]() {
         ToDoTask out = base;
         out.title = title->GetText();
         out.description = description->GetText();
@@ -320,51 +369,67 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
         }
         out.estimateMinutes = static_cast<int>(days->GetValue()) * 24 * 60 +
                               static_cast<int>(hours->GetValue()) * 60 + static_cast<int>(minutes->GetValue());
-        const int index = reminder->GetSelectedIndex();
-        const auto& all = ReminderChoices();
-        out.reminderMinutes = index >= 0 && static_cast<size_t>(index) < all.size() ? all[static_cast<size_t>(index)]
-                                                                                  : kNoReminder;
-        out.alarm = alarm->IsChecked();
-        // A changed schedule is reminded of again.
-        if (ReminderTimeOf(out) != ReminderTimeOf(base)) out.remindedFor = 0;
-        if (AlarmTimeOf(out) != AlarmTimeOf(base)) out.alarmedFor = 0;
+        if (const auto rows = signals.lock()) out.signals = rows->Collect();
         return out;
     };
 
     // The parts that only mean something with a planned end follow its box.
     auto refresh = [collect, now, summary = summary.get(), hasDue = hasDue.get(), date = date.get(),
-                    hasTime = hasTime.get(), time = time.get(), reminder = reminder.get(), alarm = alarm.get()]() {
+                    hasTime = hasTime.get(), time = time.get(), signals = std::weak_ptr<SignalRows>(signals)]() {
         const bool due = hasDue->IsChecked();
         date->SetDisabled(!due);
         hasTime->SetDisabled(!due);
         time->SetDisabled(!due || !hasTime->IsChecked());
-        reminder->SetDisabled(!due);
-        alarm->SetDisabled(!due);
+        if (const auto rows = signals.lock()) rows->SetHasEnd(due);
         const ToDoTask preview = collect();
-        std::string text = ScheduleText(preview, now);
-        if (preview.HasDue() && preview.reminderMinutes != kNoReminder)
-            text += (text.empty() ? "" : "   ·   ") + TrF("Reminder: {0}", FormatMoment(ReminderTimeOf(preview), true, now));
-        if (!preview.HasDue()) text = Tr("Without a planned end the task is listed after the planned ones.");
+        std::string text = preview.HasDue() ? ScheduleText(preview, now)
+                                            : Tr("Without a planned end the task is listed after the planned ones.");
+        if (std::any_of(preview.signals.begin(), preview.signals.end(),
+                        [&preview](const ToDoSignal& s) { return SignalTimeOf(preview, s) == 0; }) && !preview.HasDue())
+            text += " " + Tr("Reminders and alarms counted from its start or end will not come.");
+        const std::string coming = SignalsText(preview, now, kSummarySignals);
+        if (!coming.empty()) text += (text.empty() ? "" : "\n") + coming;
         summary->SetText(text);
     };
     refresh();
-    hasDue->onStateChanged = [refresh](CheckedState, CheckedState) { refresh(); };
+    // A new task given its planned end is reminded of shortly before it has
+    // to be started; once, so that one taken off stays off.
+    hasDue->onStateChanged = [refresh, remind = !editing, hasDue = hasDue.get(),
+                              signals = std::weak_ptr<SignalRows>(signals)](CheckedState, CheckedState) mutable {
+        const auto rows = signals.lock();
+        if (remind && rows && hasDue->IsChecked()) {
+            remind = false;
+            rows->AddFirst({ToDoNoticeKind::Reminder, ToDoSignal::When::BeforeStart, kFirstReminderMinutes});
+        }
+        refresh();
+    };
     hasTime->onStateChanged = [refresh](CheckedState, CheckedState) { refresh(); };
-    alarm->onStateChanged = [refresh](CheckedState, CheckedState) { refresh(); };
     date->onDateChanged = [refresh](const UCDate&) { refresh(); };
     time->onTimeChanged = [refresh](const UCTime&) { refresh(); };
-    reminder->onSelectionChanged = [refresh](int, const DropdownItem&) { refresh(); };
     days->onValueChanged = [refresh](double) { refresh(); };
     hours->onValueChanged = [refresh](double) { refresh(); };
     minutes->onValueChanged = [refresh](double) { refresh(); };
+    signals->onChanged = refresh;
 
     auto result = std::make_shared<TaskDialogResult>();
     save->onClick = [dlg, collect, edits, result, error = error.get()]() {
         ToDoTask out = collect();
+        const int64_t saved = NowSeconds();
         if (out.title.find_first_not_of(" \t\r\n") == std::string::npos) {
             error->SetText(Tr("Give the task a title."));
             return;
         }
+        // A date that was set and has passed would never come; one given
+        // already is a reminder the task had, and stays.
+        if (std::any_of(out.signals.begin(), out.signals.end(), [saved](const ToDoSignal& s) {
+                return s.when == ToDoSignal::When::OnDate && s.at <= saved && s.givenFor != s.at;
+            })) {
+            error->SetText(Tr("The date of a reminder or alarm has passed: choose a later one."));
+            return;
+        }
+        // The others whose time has passed by what was set here: the person
+        // has the task before them, and is not told of it at once.
+        MarkSignalsGiven(out, saved);
         result->task = std::move(out);
         result->attach = edits->added;
         result->detach = edits->removed;
@@ -380,9 +445,12 @@ void TaskDialog::Show(UltraCanvasWindowBase* parent, const ToDoTask& task,
 
     UltraCanvasDialogManager::ShowDialog(
         dialog,
-        [result, onSave, themeHandler](DialogResult r) {
+        // The rows of reminders are kept until here: the elements know them
+        // weakly.
+        [result, onSave, themeHandler, edits, signals](DialogResult r) {
             UltraCanvasTheme::RemoveChangeHandler(themeHandler);
             if (r == DialogResult::OK && onSave) onSave(*result);
+            if (edits->files.onClosed) edits->files.onClosed();
         },
         parent);
     dlg->SetFocusedElement(title.get());
