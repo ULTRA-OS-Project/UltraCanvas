@@ -1,3 +1,12 @@
+#### 2026-12-24 *0.9.750*
+- **macOS packaging: a signature that got no timestamp from Apple is tried
+  again.** Every signature of a release asks Apple's timestamp server, and
+  one "The timestamp service is not available." ended the run: 0.9.738 was
+  not released, with every platform's build and tests green.
+  `package-macos.sh` now signs again up to `SIGN_ATTEMPTS` times (default 8,
+  about six minutes), for the apps, their libraries and the disk images. Any
+  other signing error still ends the run at once.
+
 #### 2026-12-24 *0.9.749*
 - **UltraScript: the Natural and Classic syntaxes** (`Docs/Modules/UltraScript/README.md`),
   English sentences like AppleScript's beside the Modern one. `UltraScriptParser`
