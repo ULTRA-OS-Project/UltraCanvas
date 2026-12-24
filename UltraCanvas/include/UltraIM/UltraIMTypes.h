@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.23 - UltraIMEvent::isScreenShare: a call's pictures are the other side's screen
 // Version: 0.1.22 - reporting a chat or its messages to the network's moderators: UltraIMReportOption,
 //                   UltraIMReportStep, UltraIMReportState, UltraIMReportCallback; UltraIMProviderInfo::reporting
 // Version: 0.1.21 - contact requests: UltraIMConversation::isRequest, UltraIMProviderInfo::contactRequests;
@@ -34,7 +35,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -589,7 +590,8 @@ enum class UltraIMEventType {
     AuthStepChange,         // authStep, errorText (the hint): SignIn wants that next
     CallReceive,            // callId, contactId, isVideo
     CallStateChange,        // callId, callState, errorText
-    CallMediaChange,        // callId, isVideo: the other side turned its camera on or off
+    CallMediaChange,        // callId, isVideo: the other side turned its camera on or off;
+                            // isScreenShare: what it sends is its screen (on) or not (off)
     NearbyChange,           // the people on the local network changed: fetch them again
     TransferProgress        // message (its clientMessageId, conversationId): a file on its way -
                             // transferredBytes of totalBytes, isUpload (ours going out) or not
@@ -611,6 +613,9 @@ struct UltraIMEvent {
     bool                    isTyping = false;
     std::string             callId;
     bool                    isVideo = false;
+    // CallMediaChange: the pictures are the other side's screen, not its
+    // camera (UltraIM_SetCallScreenShare) - shown whole, not mirrored.
+    bool                    isScreenShare = false;
     UltraIMCallState        callState = UltraIMCallState::Ringing;
     UltraIMAuthStep         authStep = UltraIMAuthStep::Idle;
     std::string             errorText;

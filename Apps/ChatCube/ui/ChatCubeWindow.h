@@ -129,6 +129,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.56 - sharing the screen in a call: Share screen (a monitor, a window or an area), the
+//                   other side's screen shown large (ChatCubeScreenShare)
 // Version: 0.3.54 - ShowWholeMessage, SaveAsMarkdown: a message cut short in its bubble whole, in a window of its
 //                   own (messageWindow_); words written in Markdown saved as a .md file
 // Version: 0.3.53 - PictureFile, CopyPicture, EditPicture: a message's picture copied, or edited in UltraPaint
@@ -279,6 +281,7 @@
 #include "ChatCubeSheet.h"
 #include "ChatCubeUserWindow.h"
 #include "ChatCubeMessageWindow.h"
+#include "ChatCubeScreenShare.h"
 #include "ChatCubeEmoji.h"
 #include "ChatCubeLocationWindow.h"
 #include "ChatCubeViews.h"
@@ -562,7 +565,8 @@ private:
     // it has gone, an area of it chosen (a window clicked, or a rectangle
     // dragged; Esc gives up), and the picture goes into the strip like a
     // pasted one. The window comes back either way.
-    void TakeScreenshot();
+    // forShare: the area chosen is shared in the call, not put in a message.
+    void TakeScreenshot(bool forShare = false);
     void PickScreenArea();
     void StageScreenshot(const UltraCanvas::Rect2Di& area);
     void EndScreenshot();
@@ -1039,6 +1043,13 @@ private:
     void ToggleMute();
     void ToggleCamera();
     void ConnectVideo();            // the call's pictures into the tiles
+    // Sharing the screen: what to share (a whole monitor, or a window or an
+    // area through the screenshot's picker), the share itself, its end.
+    bool CanShareScreen() const;
+    void OpenShareMenu();
+    void BeginScreenShare(const UltraCanvas::Rect2Di& area);
+    void StopScreenShare(const std::string& why = std::string());
+    void ShowCallPictures();        // the video panel's size and captions for what is shown
     void OnCallEvent(const UltraIMEvent& event);
     void UpdateCallBar();
     std::string ContactName(const std::string& contactId) const;
@@ -1281,6 +1292,7 @@ private:
     // the frozen screen, and the picker over it
     uint64_t screenshotTimer_ = 0;
     bool     screenshotRunning_ = false;
+    bool     screenPickForShare_ = false;     // the area picked is for the call
     UltraCanvas::DesktopScreenImage screenShot_;
     std::unique_ptr<UltraCanvas::UltraCanvasScreenAreaPicker> screenPicker_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    send_;
@@ -1431,7 +1443,14 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callAccept_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callMute_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callCamera_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    callShare_;
+    std::shared_ptr<UltraCanvas::UltraCanvasMenu>      shareMenu_;
+    std::unique_ptr<ChatCubeScreenShare>               screenShare_;
+    bool             sharingScreen_ = false;    // ours goes out
+    bool             remoteScreen_ = false;     // the other side's comes in
+    bool             remotePictures_ = false;   // the other side sends pictures (camera or screen)
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoPanel_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> chatBody_;     // under the call's pictures
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> remoteVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> selfVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callEnd_;

@@ -500,6 +500,22 @@ instead.
    call shows the other person large and you, mirrored, small; when one of
    you turns the camera off the other sees "camera off" instead of a frozen
    picture.
+   **Share screen** in the bar - once the call is answered - shows the other
+   person your screen: a menu asks what, **The whole screen** (with several
+   monitors, each by its number and size) or **A window or an area…**, which
+   hides ChatCube and opens the screenshot's picker (click a window, drag an
+   area, Enter for the whole screen, Escape to give up). About ten pictures
+   a second go out, at up to 1920 × 1080 and sharper than a camera's, so
+   text can be read; your camera, if it was on, waits meanwhile. Your own
+   small picture shows what goes out, the bar says *Sharing your screen*, and
+   **Stop sharing** ends it (so does hanging up). A window is shared as the
+   rectangle it had when you picked it - moved, it is not followed, and on
+   X11 what lies over it is shared too. The other person's screen takes most
+   of the window, under the bar's *... is sharing the screen*. It works in a
+   voice call too, with someone whose ChatCube can show a screen; with an
+   older ChatCube, in a video call only (it shows your screen where your
+   camera was). Where the screen cannot be captured (Android, the browser)
+   there is no button.
 
 8. **A right-click on a chat** in the list opens its menu, and leaves the
    open chat as it is. Every chat: *Open*, *Mark as read* / *Mark as
@@ -716,6 +732,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeGroupWindow.*` | Group settings: the name and description, public or private, the members and those blocked |
 | `ui/ChatCubeUserWindow.*` | who a chat is with: the picture, name, ID, online or not, last online |
 | `ui/ChatCubeMessageWindow.*` | a message whole, in a window of its own: formatted when it is Markdown, Copy, Save as Markdown |
+| `ui/ChatCubeScreenShare.*` | the screen shared in a call: an area captured about ten times a second on its own thread and sent |
 | `ui/ChatCubeMarkdown.*` | a message written in Markdown read into its words and their styles (the bubbles draw them) |
 | `ui/ChatCubeForwardWindow.*` | Forward: the network, then the chats to send the chosen messages to, and the words to go with them |
 | `ui/ChatCubeProfileWindow.*` | Edit profile: the name, e-mail and phone, and how signing in is protected (the UltraAuthenticator QR code) |

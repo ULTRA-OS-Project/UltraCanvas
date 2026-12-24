@@ -2,8 +2,10 @@
 // ChatCube Direct - 1:1 voice and video calls: the invite / accept /
 // reject / hang-up exchange over the provider's signalling, and one UltraRTC
 // peer per call with an Opus track (and a VP8 track for video)
+// Version: 0.2.0 - sharing the screen: CanShareScreen, SetScreenShare, SendScreenFrame, ScreenVideoConfig;
+//                  "share" in the invite and the accept, a video track in a voice call both can show it in
 // Version: 0.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -59,6 +61,18 @@ public:
     UltraIMResult SetCamera(const std::string& callId, bool on);
     UltraIMResult SetVideoSinks(const std::string& callId, UltraIMVideoFrameCallback remote,
                                 UltraIMVideoFrameCallback local);
+    // Sharing the screen: a video call, or a voice call both sides said they
+    // can show a screen in ("share" in the invite and the accept - an older
+    // ChatCube says nothing, and its voice calls stay as they were). On, the
+    // video track sends the pictures of SendScreenFrame at a size fitted to
+    // width x height instead of the camera's; off, the camera's again.
+    bool CanShareScreen(const std::string& callId);
+    UltraIMResult SetScreenShare(const std::string& callId, bool on, int width, int height);
+    UltraIMResult SendScreenFrame(const std::string& callId, const uint8_t* rgba, int width, int height);
+    // What a shared area of width x height is sent as: at most 1920 x 1080,
+    // its proportions kept, never enlarged; 10 pictures a second, the bit
+    // rate after the size.
+    static UltraRtcVideoConfig ScreenVideoConfig(int width, int height);
     bool InCall();
 
     void HandleSignal(const std::string& from, const std::string& kind,
@@ -95,6 +109,10 @@ private:
         UltraRtcHandle   videoTrack = UltraRtcInvalidHandle;
         bool             muted = false;
         bool             cameraOn = false;
+        bool             peerShows = false;     // its invite or accept said "share"
+        bool             shareTrack = false;    // a voice call with a video track for a screen
+        bool             sharing = false;       // our screen goes out
+        UltraRtcVideoConfig shareConfig;
         int64_t          lostAtMs = 0;      // the media connection dropped (0: it did not)
         std::shared_ptr<VideoSinks> sinks = std::make_shared<VideoSinks>();
     };
@@ -107,7 +125,7 @@ private:
     void Finish(const std::string& callId, UltraIMCallState state, const std::string& reason,
                 const char* signalKind = nullptr, const std::string& signalData = std::string());
     void EmitState(const Call& call, const std::string& reason);
-    void EmitMedia(const Call& call, bool remoteCamera);
+    void EmitMedia(const Call& call, bool remotePictures, bool remoteScreen = false);
     // Starts our camera on the call's video track (devices in use, camera on).
     void StartCamera(const std::string& callId);
     bool Signal(const std::string& to, const char* kind, const std::string& session,

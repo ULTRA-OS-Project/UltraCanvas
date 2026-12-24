@@ -1,9 +1,9 @@
 # The plug-in ABIs as last recorded - see scripts/check_plugin_abi.py.
 # Written by `check_plugin_abi.py --update`; never edit by hand.
 
-# ultraim: recorded at abi 17
-ultraim abi 17
-ultraim fingerprint 226b716bd00df8d27a864e4d939e896d138e6e16d745309ef44255ca93859794
+# ultraim: recorded at abi 18
+ultraim abi 18
+ultraim fingerprint 0c6cf1025c2326d83df8aac26d7bbbe9d7722824875c99b71d859e29c10ce9f5
 
 # element: no ABI change at table 1, uc 1: adds the host-side free function UltraCanvas_RegisterSelectedWidgets; the host table and the descriptor types are unchanged
 element table 1

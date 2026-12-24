@@ -2,6 +2,7 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.2.1 - TestScreenShare: a voice call carries a shared screen, sharper than a camera, and stops
 // Version: 0.2.0 - people accept each other first (contact requests); what the suites share is
 //                  DirectTestSupport.h; what someone who means harm can do is DirectSecurityTests.cpp
 // Version: 0.1.17 - TestLastSeen: when a contact was last online, hidden and shown again by its owner, and what
@@ -39,7 +40,7 @@
 // Version: 0.1.3 - the relay's port probed free, three tries
 // Version: 0.1.2 - the plaintext check on the sealed bytes
 // Version: 0.1.1 - TestRelayRedirect: the relay behind a redirector
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -838,6 +839,102 @@ void TestVideoCall(DirectProvider& alice, Events& aliceEvents, DirectProvider& b
     // hang-up for Bob too, not a lost call.
     std::this_thread::sleep_for(std::chrono::milliseconds(2000));
     CHECK(!bobEvents.Any([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Failed); }));
+}
+
+// What a shared area is sent as: never larger than 1080p, its proportions
+// kept, a small one as it is.
+void TestScreenVideoConfig() {
+    const UltraRtcVideoConfig uhd = UltraIMDirect::CallManager::ScreenVideoConfig(3840, 2160);
+    CHECK(uhd.width == 1920 && uhd.height == 1080 && uhd.fps == 10 && uhd.bitrateKbps == 2500);
+    const UltraRtcVideoConfig tall = UltraIMDirect::CallManager::ScreenVideoConfig(1000, 3000);
+    CHECK(tall.height == 1080 && tall.width == 360);
+    const UltraRtcVideoConfig small = UltraIMDirect::CallManager::ScreenVideoConfig(801, 600);
+    CHECK(small.width == 800 && small.height == 600 && small.bitrateKbps >= 400 && small.bitrateKbps < 2500);
+    const UltraRtcVideoConfig tiny = UltraIMDirect::CallManager::ScreenVideoConfig(3, 3);
+    CHECK(tiny.width == 16 && tiny.height == 16);
+}
+
+// A voice call, both ChatCubes able to show a screen: Alice shares an area
+// of 1280 x 720, Bob is told it is a screen and gets its pictures at that
+// size (not the camera's), then Alice stops and Bob is told that too.
+void TestScreenShare(DirectProvider& alice, Events& aliceEvents, DirectProvider& bob, Events& bobEvents,
+                     const std::string& bobId) {
+    alice.SetCallUseDevices(false);
+    bob.SetCallUseDevices(false);
+    std::string callId;
+    CHECK(alice.StartCall(bobId, false, callId));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallReceive && e.callId == callId && !e.isVideo;
+    }));
+    std::mutex mutex;
+    int bobSaw = 0, bobWidth = 0, bobHeight = 0;
+    uint8_t bobCentre[3] = {0, 0, 0};
+    CHECK(bob.SetCallVideoSinks(callId, [&](const uint8_t* rgba, int width, int height) {
+        std::lock_guard<std::mutex> lock(mutex);
+        ++bobSaw;
+        bobWidth = width;
+        bobHeight = height;
+        const size_t at = (static_cast<size_t>(height / 2) * static_cast<size_t>(width) + static_cast<size_t>(width / 2)) * 4;
+        bobCentre[0] = rgba[at];
+        bobCentre[1] = rgba[at + 1];
+        bobCentre[2] = rgba[at + 2];
+    }, nullptr));
+    CHECK(!alice.SendCallScreenFrame(callId, nullptr, 0, 0));
+    CHECK(bob.AcceptCall(callId, false));
+    CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Active); }));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Active); }));
+    CHECK(alice.CanShareScreen(callId));
+    CHECK(bob.CanShareScreen(callId));
+    CHECK(!alice.CanShareScreen("call:nonsense"));
+    // A voice call has its video track for the screen, with nothing on it yet.
+    const UltraRtcHandle aliceVideo = alice.GetCallVideoTrack(callId);
+    CHECK(aliceVideo != UltraRtcInvalidHandle);
+    CHECK(alice.SendCallScreenFrame(callId, nullptr, 2, 2).code == UltraIMResultCode::InvalidArgument);
+
+    UltraRtcVideoFrame screen;
+    screen.width = 1280;
+    screen.height = 720;
+    screen.rgba.resize(1280 * 720 * 4);
+    for (size_t i = 0; i < screen.rgba.size(); i += 4) {
+        screen.rgba[i] = 230;
+        screen.rgba[i + 1] = 120;
+        screen.rgba[i + 2] = 30;
+        screen.rgba[i + 3] = 255;
+    }
+    CHECK(alice.SendCallScreenFrame(callId, screen.rgba.data(), 1280, 720).code == UltraIMResultCode::InvalidState);
+    CHECK(alice.SetCallScreenShare(callId, true, 1, 1).code == UltraIMResultCode::InvalidArgument);
+    CHECK(alice.SetCallScreenShare(callId, true, 1280, 720));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallMediaChange && e.callId == callId && e.isVideo && e.isScreenShare;
+    }));
+    for (int i = 0; i < 50 && !UltraRtc_IsTrackOpen(aliceVideo); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    for (int i = 0; i < 20; ++i) {
+        CHECK(alice.SendCallScreenFrame(callId, screen.rgba.data(), 1280, 720));
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        std::printf("  screen share: Bob saw %d pictures, %dx%d, centre %d,%d,%d\n", bobSaw, bobWidth, bobHeight,
+                    bobCentre[0], bobCentre[1], bobCentre[2]);
+        CHECK(bobSaw >= 8);
+        CHECK(bobWidth == 1280 && bobHeight == 720);
+        CHECK(bobCentre[0] > 200 && bobCentre[1] > 90 && bobCentre[1] < 150 && bobCentre[2] < 70);
+    }
+
+    // Stopped: Bob is told there is no picture any more, and none follow.
+    CHECK(alice.SetCallScreenShare(callId, false, 0, 0));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallMediaChange && e.callId == callId && !e.isVideo && !e.isScreenShare;
+    }));
+    CHECK(alice.SendCallScreenFrame(callId, screen.rgba.data(), 1280, 720).code == UltraIMResultCode::InvalidState);
+    CHECK(alice.SetCallScreenShare(callId, false, 0, 0));        // already off: nothing to do
+
+    CHECK(bob.SetCallVideoSinks(callId, nullptr, nullptr));
+    CHECK(alice.EndCall(callId));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) { return IsCallState(e, callId, UltraIMCallState::Ended); }));
+    CHECK(!alice.CanShareScreen(callId));
 }
 #endif
 
@@ -1904,6 +2001,8 @@ void TestEndToEnd() {
 
     if (UltraRtc_GetCapabilities().audio && UltraRtc_GetCapabilities().video) {
         TestVideoCall(*alice, aliceEvents, *bob, bobEvents, bobId);
+        TestScreenVideoConfig();
+        TestScreenShare(*alice, aliceEvents, *bob, bobEvents, bobId);
     } else {
         std::printf("  video call skipped: this build has no Opus or no VP8\n");
     }

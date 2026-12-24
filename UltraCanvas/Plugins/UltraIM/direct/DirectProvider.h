@@ -24,6 +24,7 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.2.1 - sharing the screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame)
 // Version: 0.2.0 - whoever is no contact asks first: a few words, and nothing goes back until the owner accepts
 //                  (requests, blocking: DirectPeople.cpp); a group's members are those its signed list names
 //                  (DirectGroups.cpp); a file's parts count only from who sent it; an old edit changes nothing;
@@ -66,7 +67,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -259,6 +260,10 @@ public:
     UltraIMResult SetCallCamera(const std::string& callId, bool on) override;
     UltraIMResult SetCallVideoSinks(const std::string& callId, UltraIMVideoFrameCallback remote,
                                     UltraIMVideoFrameCallback local) override;
+    bool CanShareScreen(const std::string& callId) override;
+    UltraIMResult SetCallScreenShare(const std::string& callId, bool on, int width, int height) override;
+    UltraIMResult SendCallScreenFrame(const std::string& callId, const uint8_t* rgba, int width,
+                                      int height) override;
 
     // ---- for tests ----------------------------------------------------------
     void SetTimings(const ProviderTimings& timings) { timings_ = timings; }

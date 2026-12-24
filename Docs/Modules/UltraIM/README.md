@@ -140,6 +140,19 @@ says whether our camera goes on; `UltraIM_SetCallCamera` turns it off and on
 during the call, and the other side gets `CallMediaChange` (`isVideo` = the
 camera is on), so it can show a caption instead of a frozen picture.
 
+Sharing the screen: `UltraIM_CanShareScreen(provider, callId)` says whether
+the call can carry it - a video call, or a voice call whose other side can
+show a screen (ChatCube Direct: both said so in the invite and the accept,
+and the voice call got a video track for it). `UltraIM_SetCallScreenShare(
+provider, callId, true, width, height)` starts it - the size of the area
+shared, which the provider sends as sharp as its network allows (ChatCube
+Direct: fitted into 1920 x 1080, ten pictures a second, the bit rate after
+the size) - and stops the camera meanwhile; the application then hands
+every picture to `UltraIM_SendCallScreenFrame` from its capture thread
+(RGBA, any size), and `false` ends it, the camera coming back if it was on.
+The other side gets `CallMediaChange` with `isScreenShare` (and `isVideo`):
+show the picture whole, not mirrored, and large enough to read.
+
 A sign-in that takes more than one round (Telegram: the phone number, the
 code Telegram sends, the two-step password, a name for a new account)
 answers `NeedsInput` until the last step. `UltraIMProviderInfo::authStep`

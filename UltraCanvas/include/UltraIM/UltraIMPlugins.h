@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.23 - ABI 18 also: sharing the screen in a call (CanShareScreen, SetCallScreenShare,
+//                   SendCallScreenFrame; UltraIMEvent::isScreenShare)
 // Version: 0.1.22 - ABI 18: reporting to the network's moderators (CanReport, Report,
 //                   UltraIMProviderInfo::reporting)
 // Version: 0.1.21 - ABI 17: contact requests (HasContactRequests, AcceptRequest) and blocking people
@@ -29,7 +31,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -278,6 +280,28 @@ public:
                                             UltraIMVideoFrameCallback local) {
         (void)callId; (void)remote; (void)local;
         return Unsupported("video calls");
+    }
+    // Sharing the screen in a call. CanShareScreen: this call can carry it -
+    // a video call, or a voice call whose other side can show it.
+    // SetCallScreenShare(on): from now on the call's pictures are the ones
+    // the application hands to SendCallScreenFrame - a screen, a window, an
+    // area of width x height pixels, which the provider sends as sharp as
+    // its network allows - and the camera stops meanwhile; off: the camera
+    // again, if it was on. The other side gets CallMediaChange with
+    // isScreenShare. SendCallScreenFrame runs on the caller's thread (a
+    // capture thread), takes a picture of any size and copies what it needs.
+    virtual bool CanShareScreen(const std::string& callId) {
+        (void)callId;
+        return false;
+    }
+    virtual UltraIMResult SetCallScreenShare(const std::string& callId, bool on, int width, int height) {
+        (void)callId; (void)on; (void)width; (void)height;
+        return Unsupported("sharing the screen");
+    }
+    virtual UltraIMResult SendCallScreenFrame(const std::string& callId, const uint8_t* rgba, int width,
+                                              int height) {
+        (void)callId; (void)rgba; (void)width; (void)height;
+        return Unsupported("sharing the screen");
     }
 
     // ---- Credentials kept for another provider ---------------------------------
@@ -564,7 +588,9 @@ protected:
 // FetchBlockedContacts, UltraIMConversation::isRequest,
 // UltraIMProviderInfo::contactRequests); UltraIMNotice on UltraIMMessage.
 // Version 18 (2026-12): reporting to the network's moderators (CanReport,
-// Report, UltraIMReportState, UltraIMProviderInfo::reporting).
+// Report, UltraIMReportState, UltraIMProviderInfo::reporting); sharing the
+// screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame,
+// UltraIMEvent::isScreenShare).
 // ============================================================================
 
 constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 18;

@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.20 - UltraIM_CanShareScreen, _SetCallScreenShare, _SendCallScreenFrame: the screen in a call
 // Version: 0.1.19 - UltraIM_Report: a chat or its messages reported to the network's moderators, in steps
 // Version: 0.1.18 - UltraIM_AcceptRequest, _BlockContact, _UnblockContact, _FetchBlockedContacts
 // Version: 0.1.17 - UltraIM_SetLastSeenShared: whether others see when the owner was last online
@@ -23,7 +24,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -286,6 +287,15 @@ UltraIMResult UltraIM_SetCallMuted(const std::string& providerId, const std::str
 UltraIMResult UltraIM_SetCallCamera(const std::string& providerId, const std::string& callId, bool on);
 UltraIMResult UltraIM_SetCallVideoSinks(const std::string& providerId, const std::string& callId,
                                         UltraIMVideoFrameCallback remote, UltraIMVideoFrameCallback local);
+// Sharing the screen in a call: whether this call can carry it, on and off
+// (width x height: the area shared), and its pictures, handed over from a
+// capture thread (RGBA, rows top first, width * 4 bytes per row). The other
+// side gets CallMediaChange with isScreenShare. See IUltraIMProviderPlugin.
+bool          UltraIM_CanShareScreen(const std::string& providerId, const std::string& callId);
+UltraIMResult UltraIM_SetCallScreenShare(const std::string& providerId, const std::string& callId, bool on,
+                                         int width, int height);
+UltraIMResult UltraIM_SendCallScreenFrame(const std::string& providerId, const std::string& callId,
+                                          const uint8_t* rgba, int width, int height);
 
 // ---- End-to-end encryption keys ------------------------------------------------
 // A passphrase-protected export of the keys to the provider's encrypted

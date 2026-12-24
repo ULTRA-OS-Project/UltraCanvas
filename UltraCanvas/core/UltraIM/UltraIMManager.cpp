@@ -1,5 +1,6 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.17 - UltraIM_CanShareScreen, _SetCallScreenShare, _SendCallScreenFrame
 // Version: 0.1.16 - UltraIM_Report; UltraIMProviderInfo::reporting (CanReport)
 // Version: 0.1.15 - UltraIM_AcceptRequest, _BlockContact, _UnblockContact, _FetchBlockedContacts
 // Version: 0.1.14 - UltraIM_SetLastSeenShared
@@ -22,7 +23,7 @@
 // Version: 0.1.2 - the account's profile and its sign-in protection
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"
@@ -1327,6 +1328,25 @@ UltraIMResult UltraIM_SetCallVideoSinks(const std::string& providerId, const std
     ProviderPtr provider = FindProvider(providerId);
     if (!provider) return NotFound(providerId);
     return provider->SetCallVideoSinks(callId, std::move(remote), std::move(local));
+}
+
+bool UltraIM_CanShareScreen(const std::string& providerId, const std::string& callId) {
+    ProviderPtr provider = FindProvider(providerId);
+    return provider && provider->CanShareScreen(callId);
+}
+
+UltraIMResult UltraIM_SetCallScreenShare(const std::string& providerId, const std::string& callId, bool on,
+                                         int width, int height) {
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) return NotFound(providerId);
+    return provider->SetCallScreenShare(callId, on, width, height);
+}
+
+UltraIMResult UltraIM_SendCallScreenFrame(const std::string& providerId, const std::string& callId,
+                                          const uint8_t* rgba, int width, int height) {
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) return NotFound(providerId);
+    return provider->SendCallScreenFrame(callId, rgba, width, height);
 }
 
 // ============================================================================

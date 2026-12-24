@@ -10,11 +10,13 @@
 //   chatcube-peer --data /tmp/bob --call <ChatCube ID> --video --echo 60 --devices
 //   chatcube-peer --data /tmp/ben --name Ben --create --echo 600     (no relay: the local network)
 //
+// Version: 0.1.4 - --share: a test screen shared once a call is active; the pictures received and
+//                  the other side's screen sharing printed
 // Version: 0.1.3 - whoever asks is accepted; --no-accept leaves them asking
 // Version: 0.1.2 - --picture: the profile picture set (or removed) and sent to every contact
 // Version: 0.1.1 - --send-file: a video, a picture or a file
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "DirectProvider.h"
@@ -66,7 +68,9 @@ void Usage() {
                 "  --answer-calls       answer incoming voice calls\n"
                 "  --call <id>          call a contact (--video: a video call)\n"
                 "  --devices            calls use the microphone, speaker and camera\n"
-                "                       (default: a tone and a moving test picture)\n");
+                "                       (default: a tone and a moving test picture)\n"
+                "  --share              share a test screen once a call is active (a voice\n"
+                "                       call too, with a ChatCube that can show one)\n");
 }
 
 // Events arrive on the provider's threads; this tool handles them on main.
@@ -95,6 +99,7 @@ int main(int argc, char** argv) {
     std::string callTo;
     std::vector<std::pair<std::string, int>> connects;
     bool callVideo = false;
+    bool shareScreen = false;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -127,6 +132,7 @@ int main(int argc, char** argv) {
         else if (arg == "--call") callTo = next();
         else if (arg == "--devices") useDevices = true;
         else if (arg == "--video") callVideo = true;
+        else if (arg == "--share") shareScreen = true;
         else if (arg == "--lan") credentials.localNetwork = true;
         else if (arg == "--connect") {
             const std::string address = next();
@@ -272,6 +278,41 @@ int main(int argc, char** argv) {
             std::this_thread::sleep_for(std::chrono::milliseconds(40));
         }
     });
+    // --share: a test screen - a light page with lines of "text" and a band
+    // moving down it - at 1280 x 720, ten times a second, as ChatCube sends one.
+    std::mutex shareMutex;
+    std::string shareCallId;
+    std::thread screen([&]() {
+        std::vector<uint8_t> page(1280 * 720 * 4);
+        int tick = 0;
+        while (!toneStop) {
+            std::string callId;
+            {
+                std::lock_guard<std::mutex> lock(shareMutex);
+                callId = shareCallId;
+            }
+            if (!callId.empty()) {
+                const int band = (tick * 12) % 720;
+                for (int y = 0; y < 720; ++y) {
+                    for (int x = 0; x < 1280; ++x) {
+                        uint8_t* p = page.data() + (static_cast<size_t>(y) * 1280 + static_cast<size_t>(x)) * 4;
+                        const bool title = y < 48;
+                        const bool line = !title && (y % 28) > 8 && (y % 28) < 18 && x > 60 &&
+                                          x < 60 + ((y * 37) % 900) + 200 && ((x / 9) % 7) != 0;
+                        const bool inBand = y >= band && y < band + 6;
+                        const uint8_t v = title ? 70 : line ? 60 : 248;
+                        p[0] = inBand ? 40 : (title ? 40 : v);
+                        p[1] = inBand ? 120 : (title ? 110 : v);
+                        p[2] = inBand ? 220 : (title ? 200 : v);
+                        p[3] = 255;
+                    }
+                }
+                provider.SendCallScreenFrame(callId, page.data(), 1280, 720);
+                ++tick;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+    });
     std::thread tone([&]() {
         UltraRtcAudioFrame frame;
         frame.samples.resize(960);
@@ -334,10 +375,37 @@ int main(int argc, char** argv) {
                 toneTrack = provider.GetCallAudioTrack(e.callId);
                 pictureTrack = provider.GetCallVideoTrack(e.callId);
             }
+            if (e.callState == UltraIMCallState::Active) {
+                // What reaches us, counted: a screen the other side shares shows up here.
+                auto seen = std::make_shared<std::atomic<int>>(0);
+                provider.SetCallVideoSinks(e.callId, [seen](const uint8_t*, int width, int height) {
+                    if ((++*seen) % 50 == 1) {
+                        std::printf("  pictures received: %d, %dx%d\n", seen->load(), width, height);
+                        std::fflush(stdout);
+                    }
+                }, nullptr);
+            }
+            if (e.callState == UltraIMCallState::Active && shareScreen) {
+                const UltraIMResult r = provider.SetCallScreenShare(e.callId, true, 1280, 720);
+                std::printf("sharing a test screen: %s\n", r ? "yes" : r.message.c_str());
+                std::fflush(stdout);
+                if (r) {
+                    pictureTrack = UltraRtcInvalidHandle;       // the screen, not the colour bars
+                    std::lock_guard<std::mutex> lock(shareMutex);
+                    shareCallId = e.callId;
+                }
+            }
             if (e.callState == UltraIMCallState::Ended || e.callState == UltraIMCallState::Failed) {
                 toneTrack = UltraRtcInvalidHandle;
                 pictureTrack = UltraRtcInvalidHandle;
+                std::lock_guard<std::mutex> lock(shareMutex);
+                shareCallId.clear();
             }
+        } else if (e.type == UltraIMEventType::CallMediaChange) {
+            std::printf("the other side %s\n", e.isScreenShare ? "shares its screen"
+                                                : e.isVideo     ? "sends its camera"
+                                                                : "sends no picture");
+            std::fflush(stdout);
         } else if (e.type == UltraIMEventType::MessageDelivered) {
             std::printf("  %s -> %d\n", e.message.clientMessageId.substr(0, 8).c_str(),
                         static_cast<int>(e.deliveryStatus));
@@ -347,6 +415,7 @@ int main(int argc, char** argv) {
     toneStop = true;
     tone.join();
     picture.join();
+    screen.join();
     provider.Shutdown();
     UltraRtc_Shutdown();
     UltraNet_Shutdown();

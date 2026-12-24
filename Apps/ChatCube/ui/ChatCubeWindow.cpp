@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.56 - sharing the screen in a call: Share screen in the call bar - a whole monitor, or a
+//                   window or an area through the screenshot's picker - sent about ten times a second
+//                   (ChatCubeScreenShare); the other side's screen shown large, in a voice call too
 // Version: 0.3.55 - words written in Markdown shown formatted in their bubble; one too tall for it cut, with
 //                   "Show the whole message" under it, which opens it in a window of its own; the message menu's
 //                   Show the whole message and Save as Markdown
@@ -259,7 +262,8 @@ constexpr int   kTileClose = 20;        // the x on a tile
 constexpr size_t  kMenuMembers = 40;     // members listed in a group's menu before "and N more"
 constexpr int64_t kTypingShownMs = 5000;
 constexpr int64_t kTypingResendMs = 3000;
-constexpr unsigned kScreenshotSettleMs = 350;   // the hidden window has left the screen by then
+constexpr unsigned kScreenshotSettleMs = 350;
+constexpr float kVideoPanelHeight = 330.0f;      // a call's pictures; a shared screen gets more   // the hidden window has left the screen by then
 constexpr int   kJumpDownInset = 16;          // the Down button off the messages' bottom right corner
 constexpr int   kVideoPaneMin = 190;          // a video in the chat: its title, a picture and the controls
 constexpr int   kVideoChatMin = 90;           // and what the messages over it keep
@@ -510,6 +514,7 @@ ChatCubeWindow::~ChatCubeWindow() {
     previewQueue_.reset();
     if (themeHandler_) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
     // The tiles go with the window: no picture may be pushed into them after.
+    screenShare_.reset();           // the capture thread ends first
     if (!callId_.empty()) UltraIM_SetCallVideoSinks(providerId_, callId_, nullptr, nullptr);
     if (subscription_) UltraIM_Unsubscribe(subscription_);
     if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
@@ -2282,6 +2287,11 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildChatView() {
     callAccept_ = MakeIconButton("cc-call-accept", "accept", Tr("Accept"), 96, true);
     callAccept_->SetOnClick([this]() { AcceptCall(); });
     callBar_->AddChild(callAccept_);
+    callShare_ = MakeIconButton("cc-call-share", "share-screen", Tr("Share screen"), 140, false, false);
+    callShare_->SetTooltip(Tr("Share your screen, a window or an area of it"));
+    callShare_->SetOnClick([this]() { OpenShareMenu(); });
+    callShare_->SetVisible(false);
+    callBar_->AddChild(callShare_);
     callCamera_ = MakeIconButton("cc-call-camera", "camera-off", Tr("Camera off"), 116, false, false);
     callCamera_->SetOnClick([this]() { ToggleCamera(); });
     callBar_->AddChild(callCamera_);
@@ -2307,8 +2317,8 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildChatView() {
     videoPanel_->SetPadding(10, 12, 10, 12);
     videoPanel_->SetBackgroundColor(Color(16, 16, 20, 255));
     videoPanel_->layout.SetFlexAlignItems(CSSLayout::AlignItems::End);
-    videoPanel_->size.height = CSSLayout::Dimension::Px(330.0f);
-    videoPanel_->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(330.0f));
+    videoPanel_->size.height = CSSLayout::Dimension::Px(kVideoPanelHeight);
+    videoPanel_->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(kVideoPanelHeight));
     remoteVideo_ = std::make_shared<UltraCanvasVideoTile>("cc-remote-video", 0, 0, 400, 310);
     remoteVideo_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     VideoTileStyle remoteStyle;
@@ -2333,6 +2343,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildChatView() {
     auto body = std::make_shared<UltraCanvasContainer>("cc-chat-body");
     body->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     body->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    chatBody_ = body;
     body->AddChild(BuildSidebar());
     body->AddChild(BuildConversationPane());
     chatView_->AddChild(body);
@@ -6051,12 +6062,15 @@ void ChatCubeWindow::InsertLocation(const MapPlace& place) {
 
 // ===== A SCREENSHOT INTO THE COMPOSER =====
 
-void ChatCubeWindow::TakeScreenshot() {
-    if (activeConversation_.empty() || screenshotRunning_ || !window_) return;
-    if (!AttachmentsPossible()) {
+void ChatCubeWindow::TakeScreenshot(bool forShare) {
+    if (screenshotRunning_ || !window_) return;
+    if (forShare && callId_.empty()) return;
+    if (!forShare && activeConversation_.empty()) return;
+    if (!forShare && !AttachmentsPossible()) {
         SetStatus(Tr("This network does not take pictures yet."));
         return;
     }
+    screenPickForShare_ = forShare;
     auto* app = UltraCanvasApplicationBase::GetCurrent();
     if (!app) return;
     // Out of the picture: hidden, and given a moment to leave the screen
@@ -6091,8 +6105,11 @@ void ChatCubeWindow::PickScreenArea() {
         app->PostToUIThread([this, area, alive]() {
             if (auto a = alive.lock(); !a || !*a) return;
             screenPicker_.reset();
-            StageScreenshot(area);
+            const bool forShare = screenPickForShare_;
+            if (!forShare) StageScreenshot(area);
             EndScreenshot();
+            // Shared once ChatCube is back: what was picked is what goes out.
+            if (forShare) BeginScreenShare(area);
         });
     };
     screenPicker_->onCancelled = [this, app, alive]() {
@@ -6133,6 +6150,7 @@ void ChatCubeWindow::StageScreenshot(const Rect2Di& area) {
 void ChatCubeWindow::EndScreenshot() {
     screenShot_ = DesktopScreenImage();     // the whole screen's pixels, let go of
     screenshotRunning_ = false;
+    screenPickForShare_ = false;
     if (!window_) return;
     window_->Show();
     window_->RaiseAndFocus();
@@ -8399,7 +8417,8 @@ void ChatCubeWindow::StartCall(bool video) {
     callVideo_ = video;
     cameraOn_ = video;
     callState_ = UltraIMCallState::Ringing;
-    if (video) ConnectVideo();
+    // A voice call too: the other side may share its screen in it.
+    ConnectVideo();
     UpdateCallBar();
     UpdateHeader();
 }
@@ -8412,7 +8431,11 @@ void ChatCubeWindow::ConnectVideo() {
     remote->ClearFrame();
     self->ClearFrame();
     remote->SetCaption(Tr("Connecting\xE2\x80\xA6"));
-    self->SetCaption(cameraOn_ ? Tr("Starting camera\xE2\x80\xA6") : Tr("Camera off"));
+    self->SetCaption(!callVideo_ ? std::string() : cameraOn_ ? Tr("Starting camera\xE2\x80\xA6") : Tr("Camera off"));
+    sharingScreen_ = false;
+    remoteScreen_ = false;
+    remotePictures_ = callVideo_;
+    ShowCallPictures();
     UltraIM_SetCallVideoSinks(providerId_, callId_,
         [remote](const uint8_t* rgba, int width, int height) { remote->PushFrame(rgba, width, height); },
         [self](const uint8_t* rgba, int width, int height) { self->PushFrame(rgba, width, height); });
@@ -8422,6 +8445,11 @@ void ChatCubeWindow::ToggleCamera() {
     if (callId_.empty() || !callVideo_) return;
     if (!UltraIM_SetCallCamera(providerId_, callId_, !cameraOn_)) return;
     cameraOn_ = !cameraOn_;
+    // The self view shows the shared screen meanwhile; the camera's turn comes after.
+    if (sharingScreen_) {
+        UpdateCallBar();
+        return;
+    }
     if (!cameraOn_) {
         selfVideo_->ClearFrame();
         selfVideo_->SetCaption(Tr("Camera off"));
@@ -8456,7 +8484,9 @@ void ChatCubeWindow::UpdateCallBar() {
     const bool inCall = !callId_.empty();
     callBar_->SetVisible(inCall);
     // The pictures once the call is answered (the caller sees its own while ringing).
-    const bool showVideo = inCall && callVideo_ && (callState_ != UltraIMCallState::Ringing || !callIncoming_);
+    // A screen shared, ours or theirs, shows in a voice call as well.
+    const bool showVideo = inCall && (callVideo_ || sharingScreen_ || remoteScreen_) &&
+                           (callState_ != UltraIMCallState::Ringing || !callIncoming_);
     videoPanel_->SetVisible(showVideo);
     if (inCall) {
         const std::string name = ContactName(callContact_);
@@ -8477,6 +8507,8 @@ void ChatCubeWindow::UpdateCallBar() {
                               static_cast<int>(seconds % 60));
                 text = TrF("In call with {0}   {1}", name, clock);
                 if (callMuted_) text += "   " + Tr("(muted)");
+                if (sharingScreen_) text += "   " + Tr("Sharing your screen");
+                else if (remoteScreen_) text += "   " + TrF("{0} is sharing the screen", name);
                 break;
             }
             case UltraIMCallState::Ended:
@@ -8488,11 +8520,138 @@ void ChatCubeWindow::UpdateCallBar() {
         callAccept_->SetVisible(ringingHere);
         callMute_->SetVisible(!ringingHere);
         callCamera_->SetVisible(!ringingHere && callVideo_);
+        callShare_->SetVisible(!ringingHere && callState_ == UltraIMCallState::Active &&
+                               (sharingScreen_ || CanShareScreen()));
+        callShare_->SetText(sharingScreen_ ? Tr("Stop sharing") : Tr("Share screen"));
         callCamera_->SetText(cameraOn_ ? Tr("Camera off") : Tr("Camera on"));
         callMute_->SetText(callMuted_ ? Tr("Unmute") : Tr("Mute"));
         callEnd_->SetText(ringingHere ? Tr("Decline") : (callState_ == UltraIMCallState::Ringing ? Tr("Cancel") : Tr("Hang up")));
     }
     if (window_) window_->RequestRedraw();
+}
+
+bool ChatCubeWindow::CanShareScreen() const {
+    return !callId_.empty() && UltraCanvasDesktopShell::CanCaptureScreen() &&
+           UltraIM_CanShareScreen(providerId_, callId_);
+}
+
+void ChatCubeWindow::OpenShareMenu() {
+    if (callId_.empty() || !window_) return;
+    if (sharingScreen_) {
+        StopScreenShare();
+        return;
+    }
+    if (!CanShareScreen()) {
+        SetStatus(TrF("{0}'s ChatCube cannot show a screen yet.", ContactName(callContact_)));
+        return;
+    }
+    // A whole monitor at once; a window or an area through the picker.
+    shareMenu_ = std::make_shared<UltraCanvasMenu>("cc-share-menu", 0, 0, 260, 0);
+    shareMenu_->SetMenuType(MenuType::PopupMenu);
+    shareMenu_->AddItem(MenuItemData::Header(Tr("What do you share?")));
+    const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
+    for (size_t i = 0; i < screens.size(); ++i) {
+        const DesktopScreenInfo& screen = screens[i];
+        // In the capture's pixels (a display's own on macOS).
+        Rect2Di area(static_cast<int>(static_cast<float>(screen.x) * screen.scale),
+                     static_cast<int>(static_cast<float>(screen.y) * screen.scale),
+                     static_cast<int>(static_cast<float>(screen.width) * screen.scale),
+                     static_cast<int>(static_cast<float>(screen.height) * screen.scale));
+        const std::string number = std::to_string(screen.number > 0 ? screen.number : static_cast<int>(i) + 1);
+        const std::string size = std::to_string(area.width) + " \xC3\x97 " + std::to_string(area.height);
+        const std::string text = screens.size() == 1 ? Tr("The whole screen")
+                                 : screen.primary   ? TrF("Screen {0} ({1}, the main one)", number, size)
+                                                    : TrF("Screen {0} ({1})", number, size);
+        shareMenu_->AddItem(MenuItemData::Action(text, MenuIconPath("share-screen"),
+                                                 [this, area]() { BeginScreenShare(area); }));
+    }
+    shareMenu_->AddItem(MenuItemData::Action(Tr("A window or an area\xE2\x80\xA6"), MenuIconPath("share-area"),
+                                             [this]() { TakeScreenshot(true); }));
+    if (OpenAsSheet(*shareMenu_)) return;
+    PopupElementSettings settings;
+    const Rect2Df at = callShare_->GetBoundsInWindow();
+    shareMenu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height) + 4), *window_, settings);
+}
+
+void ChatCubeWindow::BeginScreenShare(const Rect2Di& area) {
+    if (callId_.empty() || callState_ != UltraIMCallState::Active || sharingScreen_) return;
+    if (area.width < 2 || area.height < 2) return;
+    const UltraIMResult r = UltraIM_SetCallScreenShare(providerId_, callId_, true, area.width, area.height);
+    if (!r) {
+        SetStatus(TrF("The screen cannot be shared: {0}", r.message));
+        return;
+    }
+    if (!screenShare_) screenShare_ = std::make_unique<ChatCubeScreenShare>();
+    // The self view shows what goes out; the window outlives the capture thread
+    // (it is stopped in the destructor and when the call ends).
+    UltraCanvasVideoTile* self = selfVideo_.get();
+    self->ClearFrame();
+    self->SetCaption("");
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    std::weak_ptr<bool> alive = alive_;
+    const std::string callId = callId_;
+    const bool started = screenShare_->Start(providerId_, callId_, area,
+        [self](const uint8_t* rgba, int width, int height) { self->PushFrame(rgba, width, height); },
+        [this, app, alive, callId](const std::string& reason) {
+            if (!app) return;
+            app->PostToUIThread([this, alive, callId, reason]() {
+                if (auto a = alive.lock(); !a || !*a) return;
+                if (callId != callId_ || !sharingScreen_) return;
+                StopScreenShare(TrF("Sharing the screen stopped: {0}", reason));
+            });
+        });
+    if (!started) {
+        UltraIM_SetCallScreenShare(providerId_, callId_, false, 0, 0);
+        SetStatus(Tr("The screen cannot be shared."));
+        return;
+    }
+    sharingScreen_ = true;
+    ShowCallPictures();
+    UpdateCallBar();
+    SetStatus(TrF("{0} sees your screen. Stop sharing ends it.", ContactName(callContact_)));
+}
+
+void ChatCubeWindow::StopScreenShare(const std::string& why) {
+    if (screenShare_) screenShare_->Stop();     // no picture follows once this returns
+    if (!sharingScreen_) return;
+    sharingScreen_ = false;
+    if (!callId_.empty()) UltraIM_SetCallScreenShare(providerId_, callId_, false, 0, 0);
+    selfVideo_->ClearFrame();
+    selfVideo_->SetCaption(!callVideo_ ? std::string()
+                           : cameraOn_ ? Tr("Starting camera\xE2\x80\xA6") : Tr("Camera off"));
+    ShowCallPictures();
+    UpdateCallBar();
+    SetStatus(why.empty() ? Tr("You stopped sharing the screen.") : why);
+}
+
+void ChatCubeWindow::ShowCallPictures() {
+    if (!videoPanel_) return;
+    // The self view: a mirror of the camera, or the shared screen as it is.
+    selfVideo_->SetMirrored(!sharingScreen_);
+    selfVideo_->SetFit(sharingScreen_ ? VideoTileFit::Contain : VideoTileFit::Cover);
+    // The other side's screen gets most of the window, to be read; a camera
+    // keeps its strip over the chat.
+    // (Both start from nothing and share what is left 3 : 1, the panel never
+    // under its usual height.)
+    if (remoteScreen_) {
+        videoPanel_->size.height = CSSLayout::Dimension::Auto();
+        CSSLayout::BoxConstraints atLeast;
+        atLeast.minHeight = CSSLayout::Dimension::Px(kVideoPanelHeight);
+        videoPanel_->boxConstraints = atLeast;
+        videoPanel_->layoutItem.SetFlexGrow(3).SetFlexShrink(0).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        if (chatBody_) chatBody_->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0));
+    } else {
+        videoPanel_->size.height = CSSLayout::Dimension::Px(kVideoPanelHeight);
+        videoPanel_->boxConstraints.reset();
+        videoPanel_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetFlexBasis(CSSLayout::Dimension::Px(kVideoPanelHeight));
+        if (chatBody_) chatBody_->layoutItem.SetFlexBasis(CSSLayout::Dimension::Auto());
+    }
+    // Our own picture: the camera's in a video call, the shared screen's.
+    selfVideo_->SetVisible(callVideo_ || sharingScreen_);
+    // Our screen goes out in a voice call: the other side's tile says so.
+    if (sharingScreen_ && !remotePictures_)
+        remoteVideo_->SetCaption(TrF("{0} sees your screen", ContactName(callContact_)));
+    if (window_) window_->InvalidateLayout();
 }
 
 void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
@@ -8506,7 +8665,7 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         callVideo_ = e.isVideo;
         cameraOn_ = e.isVideo;
         callState_ = UltraIMCallState::Ringing;
-        if (callVideo_) ConnectVideo();
+        ConnectVideo();             // a voice call too: a screen may be shared in it
         SetStatus(callVideo_ ? TrF("Incoming video call from {0}", ContactName(e.contactId))
                              : TrF("Incoming call from {0}", ContactName(e.contactId)));
         if (activeConversation_.empty() && conversations_->Find(e.contactId)) OpenConversation(e.contactId);
@@ -8517,13 +8676,22 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
     }
     if (e.callId != callId_) return;
     if (e.type == UltraIMEventType::CallMediaChange) {
-        // The other side's camera: off shows a caption, not a frozen picture.
+        // The other side's camera or screen: off shows a caption, not a frozen picture.
+        const std::string name = ContactName(callContact_);
+        const bool wasScreen = remoteScreen_;
+        remotePictures_ = e.isVideo;
+        remoteScreen_ = e.isVideo && e.isScreenShare;
         if (!e.isVideo) {
             remoteVideo_->ClearFrame();
-            remoteVideo_->SetCaption(TrF("{0} turned the camera off", ContactName(callContact_)));
+            remoteVideo_->SetCaption(wasScreen ? TrF("{0} stopped sharing the screen", name)
+                                               : TrF("{0} turned the camera off", name));
         } else {
             remoteVideo_->SetCaption("");
         }
+        if (remoteScreen_ && !wasScreen) SetStatus(TrF("{0} is sharing the screen", name));
+        if (wasScreen && !remoteScreen_) SetStatus(TrF("{0} stopped sharing the screen", name));
+        ShowCallPictures();
+        UpdateCallBar();
         return;
     }
     const bool becameActive = e.callState == UltraIMCallState::Active && callState_ != UltraIMCallState::Active;
@@ -8532,7 +8700,7 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         // Active comes again with a notice (no camera) - the clock runs on.
         if (becameActive) callActiveSinceMs_ = NowMs();
         if (!e.errorText.empty()) SetStatus(e.errorText);           // e.g. no microphone
-        if (e.errorText.rfind(Tr("No camera"), 0) == 0) selfVideo_->SetCaption(Tr("No camera"));
+        if (e.errorText.rfind(Tr("No camera"), 0) == 0 && !sharingScreen_) selfVideo_->SetCaption(Tr("No camera"));
         if (app && !callTimer_) callTimer_ = app->StartTimer(1000, true, [this](TimerId) { UpdateCallBar(); });
     }
     if (e.callState == UltraIMCallState::Ended && e.errorText == "crossed") {
@@ -8552,11 +8720,16 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         else if (!e.errorText.empty())       why = TrF("Call ended: {0}", e.errorText);
         else                                 why = Tr("Call ended");
         if (!why.empty()) SetStatus(why);
-        if (callVideo_) {
-            UltraIM_SetCallVideoSinks(providerId_, callId_, nullptr, nullptr);
-            remoteVideo_->ClearFrame();
-            selfVideo_->ClearFrame();
-        }
+        // The share ends with the call; then no picture reaches the tiles.
+        if (screenShare_) screenShare_->Stop();
+        sharingScreen_ = false;
+        remoteScreen_ = false;
+        remotePictures_ = false;
+        if (screenPicker_ && screenPickForShare_) screenPickForShare_ = false;     // picked too late: not shared
+        UltraIM_SetCallVideoSinks(providerId_, callId_, nullptr, nullptr);
+        remoteVideo_->ClearFrame();
+        selfVideo_->ClearFrame();
+        ShowCallPictures();
         callVideo_ = false;
         callId_.clear();
         callContact_.clear();
