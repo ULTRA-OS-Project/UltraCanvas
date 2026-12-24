@@ -1,3 +1,24 @@
+#### 2026-12-24 *0.9.748*
+- UltraCrypt: key encapsulation with ML-KEM-768 (FIPS 203), which a quantum
+  computer does not break: `UltraCrypt_KemEncapsulate`,
+  `UltraCrypt_KemDecapsulate`, `UltraCrypt_GenerateKemKeyPair` and
+  `UltraCrypt_KemKeyPairFromSeed`, on the vendored mlkem-native in every
+  build. To be used together with X25519, never instead of it.
+- **UltraIM, ChatCube Direct: sessions with forward secrecy, post-quantum.** Every
+  message is sealed with a key of its own from a session (a start after PQXDH, the
+  Double Ratchet, ML-KEM-768 mixed in at the start and daily): envelope version 2,
+  store schema 7, `DirectRatchet`, `DirectSessions`, `DirectKeys`. ChatCubes and
+  relays from before are written to as they were. The plug-in interface is
+  unchanged.
+- **ChatCube relay 1.9.0:** `PUT /v1/prekeys`, `POST /v1/prekeys/query`; database
+  schema 8.
+- **`UltraScriptRecorder`: what a person does in an application, as an
+  UltraScript** (`Docs/Modules/UltraScript/README.md`). The application says
+  what each action came to; the recorder names the objects, writes loops, and
+  follows Undo and Redo. ArtCreator is the first with it.
+- **`VectorHistory::BeforeLastStep` / `AfterLastStep`**: the document before
+  and after the step Undo would take back, to see what was done.
+
 #### 2026-12-24 *0.9.747*
 - **PDF import joins words into lines.** `ImportPDFAsVectorDocument` /
   `ImportPDFAsVectorPages` made a span per word, pinned where the PDF put it,
