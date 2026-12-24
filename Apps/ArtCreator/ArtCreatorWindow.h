@@ -266,10 +266,8 @@ private:
     void UndoStep();
     void RedoStep();
     int IndexOfPage(const ArtDrawingPage* page) const;
-    // A page change the script recorder cannot record, noted in its script
-    // when it records the active drawing (Delete Page, Rename Page, a page
-    // dragged, a page change undone or redone).
-    void NoteUnrecorded(const std::string& label);
+    // The recorder, while it is the active drawing it records.
+    ArtCreatorScriptRecorder* ActiveRecorder() const;
     // The page list changed: `show` is shown (the canvas rebound when it is
     // not the page edited), the page manager rebuilt.
     void AfterPagesChanged(ArtDrawingPage* show);
@@ -441,6 +439,7 @@ private:
     void RunCommand(const std::string& id);
     std::shared_ptr<ArtCreatorScriptWindow> scriptWindow;
     bool scriptRunning = false;     // what shows the drawing waits for its end
+    int lastStepId = 0;             // of the undo lists (ArtPageStep::id)
     bool CanTraceBitmap() const;
     // Picture sizes in pixels for the status bar, by image object.
     std::map<const VectorStorage::VectorImage*, std::pair<size_t, Size2Di>> pictureSizes;

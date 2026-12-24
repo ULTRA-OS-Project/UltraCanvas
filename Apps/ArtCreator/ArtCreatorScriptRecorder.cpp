@@ -37,6 +37,9 @@ constexpr double kDegreesPerRadian = 57.29577951308232;
 constexpr double kSamePlace = 1e-4;
 // So many shapes are put in order one by one; for more it is not said.
 constexpr size_t kMostReordered = 60;
+// The notes on what was done before the recording and undone in it: Undo gets
+// there only once the recording's own steps are undone.
+const char* const kEarlier = "earlier";
 
 std::string N(double v) { return Recorder::Number(v, 4); }
 std::string YesNo(bool v) { return v ? "true" : "false"; }
@@ -927,6 +930,8 @@ ArtCreatorScriptRecorder::ArtCreatorScriptRecorder(ArtCreatorWindow& w) : window
     steps.onReach = [this](const std::string& key) { return ReachOf(key); };
     drawing = window.drawings[static_cast<size_t>(window.activeDrawing)].get();
     for (const auto& p : window.Pages()) order.push_back(p->document);
+    settled = order;
+    firstStep = window.lastStepId;
     Page& page = See(Current());
     steps.beginning.Leave("document.pageNumber", PageNumber(page));
     const auto selected = Keys(page, window.selection->Ids());
@@ -994,8 +999,14 @@ UltraScriptRecorder::Reach ArtCreatorScriptRecorder::ReachOf(const std::string& 
     return {};
 }
 
-void ArtCreatorScriptRecorder::Add(UltraScriptRecorder::Step step, Page& page, bool replacesLast) {
-    steps.Add(std::move(step), Scope(page), replacesLast);
+int ArtCreatorScriptRecorder::LastStep() const {
+    const auto& done = window.drawings[static_cast<size_t>(window.activeDrawing)]->undoSteps;
+    return done.empty() ? 0 : done.back().id;
+}
+
+void ArtCreatorScriptRecorder::Add(int id, UltraScriptRecorder::Step step, bool replacesLast) {
+    steps.Add(std::move(step), std::string(), replacesLast);
+    said.insert(id);
     Changed();
 }
 
@@ -1025,23 +1036,52 @@ void ArtCreatorScriptRecorder::PageShown() {
 void ArtCreatorScriptRecorder::DocumentChanged() {
     if (!Shown() || window.history->IsGrouping()) return;
     Page& page = See(Current());
-    switch (window.history->LastChange()) {
-        case VectorHistory::Change::Edit:
-            if (depth > 0) ++commandEdits;
-            else RecordEdit();
-            break;
-        case VectorHistory::Change::Undo:
-        case VectorHistory::Change::Redo: {
-            const bool undo = window.history->LastChange() == VectorHistory::Change::Undo;
-            const bool ours = undo ? steps.TakeBack(Scope(page)) : steps.BringBack(Scope(page));
-            page.canContinue = false;
-            if (!undo && !ours) { RecordEdit(); return; }       // undone before the recording began
-            page.now = window.document->Clone();
-            Changed();
-            break;
-        }
-        default: break;         // a cancelled edit left the page as it was
+    // Undo and Redo are told by the step (StepUndone, StepRedone); a cancelled
+    // edit left the page as it was.
+    if (window.history->LastChange() != VectorHistory::Change::Edit) return;
+    if (depth > 0) ++commandEdits;
+    else RecordEdit();
+}
+
+// The drawing has one undo list for the edits of all its pages and for the
+// changes to the pages, and so has the script: what is undone is taken out of
+// it, and comes back with Redo.
+void ArtCreatorScriptRecorder::StepUndone(const ArtPageStep& step, const std::string& label) {
+    if (!Shown()) return;
+    if (said.count(step.id)) {
+        steps.TakeBack();
+    } else if (step.id <= firstStep) {
+        // The script begins with it done.
+        UltraScriptRecorder::Step note(label);
+        if (!label.empty()) note.Note(TrF("Not recorded: {0}", TrF("Undo {0}", label)));
+        steps.Add(std::move(note), kEarlier);
+        earlier.insert(step.id);
+    }   // else one of several of a command, whose last one says it all
+    Settle(step.id, true);
+}
+
+void ArtCreatorScriptRecorder::StepRedone(const ArtPageStep& step) {
+    if (!Shown()) return;
+    if (said.count(step.id)) {
+        steps.BringBack();
+    } else if (earlier.erase(step.id)) {
+        steps.TakeBack(kEarlier);
+    } else if (step.id <= firstStep) {      // undone before the recording began: done now
+        if (step.kind == ArtPageStep::Kind::Edit) RecordEdit();
+        else Missed(step.id, step.label);
+        return;
     }
+    Settle(step.id, false);
+}
+
+void ArtCreatorScriptRecorder::Settle(int id, bool undone) {
+    const auto known = orders.find(id);
+    if (known != orders.end()) order = undone ? known->second.undone : known->second.done;
+    else if (order != settled) orders[id] = undone ? Orders{ order, settled } : Orders{ settled, order };
+    settled = order;
+    for (auto& [p, page] : pages) page.canContinue = false;
+    See(Current()).now = window.document->Clone();
+    Changed();
 }
 
 void ArtCreatorScriptRecorder::RecordEdit() {
@@ -1052,7 +1092,7 @@ void ArtCreatorScriptRecorder::RecordEdit() {
     const std::string label = history.UndoLabel();
     // The history went on with its last step: so does the recording.
     const bool same = page.canContinue && page.entry == entry;
-    if (same) steps.TakeBack(Scope(page));
+    if (same) steps.TakeBack();
 
     const auto compare = [&](const std::shared_ptr<const VectorDocument>& from) {
         Comparison c(Scope(page), from, after, label);
@@ -1085,7 +1125,7 @@ void ArtCreatorScriptRecorder::RecordEdit() {
     page.objects = change.objects;
     page.now = after;
     // Only what directly follows the last step can take its place.
-    Add(std::move(step), page, replaces);
+    Add(LastStep(), std::move(step), replaces);
     for (auto& [shown, other] : pages) if (&other != &page) other.canContinue = false;
 }
 
@@ -1093,6 +1133,7 @@ void ArtCreatorScriptRecorder::BeginCommand(const std::string& id) {
     if (depth++ > 0) return;
     command = id;
     commandEdits = 0;
+    commandPageStep = 0;
     commandPage.reset();
     if (!Shown()) return;
     commandPage = Current().document;
@@ -1104,7 +1145,10 @@ void ArtCreatorScriptRecorder::BeginCommand(const std::string& id) {
 void ArtCreatorScriptRecorder::EndCommand() {
     if (depth == 0 || --depth > 0) return;
     if (!commandPage || !Shown()) return;
-    if (command.rfind("page.", 0) == 0 && RecordPageCommand()) return;
+    if (command.rfind("page.", 0) == 0) {
+        if (commandPageStep != 0 && !RecordPageCommand()) Missed(commandPageStep, commandPageLabel);
+        return;
+    }
     if (commandPage != Current().document) return;
     Page& page = See(Current());
     if (command == "edit.select-all") {
@@ -1113,8 +1157,7 @@ void ArtCreatorScriptRecorder::EndCommand() {
         return;
     }
     if (commandEdits == 0) return;
-    // As many steps as Undo will take back; the last one says it all.
-    for (int i = 1; i < commandEdits; ++i) steps.Add(UltraScriptRecorder::Step(), Scope(page));
+    // Of several undo steps the last one says it all.
     if (SaidAsCommand(command)) RecordCommand();
     else RecordEdit();
 }
@@ -1161,14 +1204,24 @@ void ArtCreatorScriptRecorder::RecordCommand() {
     step.Leave("document.activeLayer", UltraScriptRecorder::Object(ActiveLayerKey(page)), scope);
     page.now = after;
     page.canContinue = false;
-    Add(std::move(step), page, false);
+    Add(LastStep(), std::move(step));
 }
 
-// The pages are in no undo history: what is done to them stays recorded.
+void ArtCreatorScriptRecorder::PageStepDone(const ArtPageStep& step) {
+    if (!Shown()) return;
+    // What a command of the menus did is said as the command, once it is done.
+    if (depth > 0 && (command == "page.new" || command == "page.duplicate" || command == "page.move-up" || command == "page.move-down")) {
+        commandPageStep = step.id;
+        commandPageLabel = step.label;
+    } else {
+        Missed(step.id, step.label);
+    }
+}
+
+// False when a script's pages are not such that it can say it.
 bool ArtCreatorScriptRecorder::RecordPageCommand() {
-    if (command != "page.new" && command != "page.duplicate" && command != "page.move-up" && command != "page.move-down") return true;
     const auto was = pages.find(commandPage.get());
-    if (was == pages.end()) return true;
+    if (was == pages.end()) return false;
     UltraScriptRecorder::Step step(command);
     step.Need("document.pageNumber", PageNumber(was->second));
     const Document shown = Current().document;
@@ -1186,26 +1239,28 @@ bool ArtCreatorScriptRecorder::RecordPageCommand() {
         const auto& all = window.Pages();
         const std::ptrdiff_t place = std::find_if(all.begin(), all.end(), [&shown](const auto& p) { return p->document == shown; }) - all.begin();
         const std::ptrdiff_t neighbour = place - by;        // the page it changed places with
-        if (at == order.end() || neighbour < 0 || neighbour >= static_cast<std::ptrdiff_t>(all.size())) return true;
+        if (at == order.end() || neighbour < 0 || neighbour >= static_cast<std::ptrdiff_t>(all.size())) return false;
         const auto other = std::find(order.begin(), order.end(), all[static_cast<size_t>(neighbour)]->document);
-        if (other == order.end() || other - at != by) return true;      // it was at the end already
+        if (other == order.end() || other - at != by) return false;     // a page the script cannot delete is between them
         std::iter_swap(at, other);
     }
-    if (order == commandOrder) return true;
+    if (order == commandOrder) return false;
     step.Say("app.run(" + UltraScriptRecorder::Text(command) + ")");
     step.Leave("document.pageNumber", PageNumber(pages[shown.get()]));
-    steps.Add(std::move(step), "pages");
+    orders[commandPageStep] = { commandOrder, order };
+    settled = order;
     for (auto& [p, page] : pages) page.canContinue = false;
-    Changed();
+    Add(commandPageStep, std::move(step));
     return true;
 }
 
-void ArtCreatorScriptRecorder::Missed(const std::string& label) {
+void ArtCreatorScriptRecorder::Missed(int id, const std::string& label) {
     UltraScriptRecorder::Step step(label);
     step.Note(TrF("Not recorded: {0}", label));
-    steps.Add(std::move(step), "pages");
+    orders[id] = { settled, order };
+    settled = order;
     for (auto& [p, page] : pages) page.canContinue = false;
-    Changed();
+    Add(id, std::move(step));
 }
 
 std::string ArtCreatorScriptRecorder::Script() const {

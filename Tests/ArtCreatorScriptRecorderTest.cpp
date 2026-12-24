@@ -355,6 +355,96 @@ void TestRecorder(UltraCanvasApplication& app) {
         s.Drag(300, 100, 400, 200);
     }, { "app.run(\"page.new\")", "app.run(\"page.duplicate\")", "app.run(\"page.move-up\")", "document.pageNumber = 1" }, { "Not recorded" });
 
+    Recorded(app, "a page undone", kThree, [&](Studio& s) {
+        s.Do("page.new");
+        s.Key(UCKeys::R);
+        s.Drag(100, 500, 200, 600);
+        s.Do("edit.undo");
+        s.Do("edit.undo");
+        s.Drag(300, 500, 400, 600);
+    }, { "= document.rectangle(" }, { "page.new", "pageNumber", "Not recorded" });
+
+    Recorded(app, "pages undone and redone", kThree, [&](Studio& s) {
+        s.Do("page.new");
+        s.Key(UCKeys::R);
+        s.Drag(100, 500, 200, 600);
+        s.Do("page.duplicate");
+        s.Do("page.move-up");
+        s.Do("page.delete");
+        for (int i = 0; i < 5; ++i) s.Do("edit.undo");
+        for (int i = 0; i < 4; ++i) s.Do("edit.redo");
+        s.Drag(300, 500, 400, 600);
+    }, { "app.run(\"page.new\")", "app.run(\"page.duplicate\")", "app.run(\"page.move-up\")" }, { "Not recorded" });
+
+    Recorded(app, "two pages undone in turn", kThree, [&](Studio& s) {
+        s.Key(UCKeys::R);
+        s.Drag(100, 500, 200, 600);
+        s.Do("page.new");
+        s.Drag(100, 300, 200, 400);
+        s.Do("page.previous");
+        s.Drag(300, 500, 400, 600);
+        s.Do("page.next");
+        s.Drag(300, 300, 400, 400);
+        for (int i = 0; i < 3; ++i) s.Do("edit.undo");
+        for (int i = 0; i < 2; ++i) s.Do("edit.redo");
+        s.Drag(420, 420, 480, 480);
+    }, { "app.run(\"page.new\")" }, { "Not recorded" });
+
+    const Script beyond = Recorded(app, "undone to before the recording began, and redone", kThree, [&](Studio& s) {
+        s.Key(UCKeys::R);
+        s.Drag(100, 500, 200, 600);
+        s.Drag(300, 500, 400, 600);
+        for (int i = 0; i < 3; ++i) s.Do("edit.undo");
+        for (int i = 0; i < 2; ++i) s.Do("edit.redo");
+    }, { "= document.rectangle(" }, { "Not recorded" });
+    Check(beyond.find("document.rectangle(") == beyond.rfind("document.rectangle("), "what was made once is said once");
+
+    {
+        std::cerr << "\n-- a page from before the recording --" << std::endl;
+        Studio s(app);
+        s.Setup(kThree);
+        s.Do("page.new");
+        s.editor->StartRecording();
+        s.Do("edit.undo");
+        s.Key(UCKeys::R);
+        s.Drag(100, 500, 200, 600);
+        s.Do("edit.undo");
+        const std::string script = s.editor->StopRecording();
+        Check(script.find("// Not recorded: Undo New Page") != std::string::npos && script.find("rectangle") == std::string::npos, "undone, it is noted: " + script);
+        s.Do("page.new");
+        s.editor->StartRecording();
+        s.Do("edit.undo");
+        s.Do("edit.redo");
+        Check(s.editor->StopRecording().empty(), "and not when it is brought back");
+        s.Do("page.delete");
+        s.editor->StartRecording();
+        s.Do("edit.undo");
+        s.Do("edit.redo");
+        s.Do("edit.undo");
+        s.Do("edit.undo");
+        s.Do("edit.redo");
+        const std::string deleted = s.editor->StopRecording();
+        Check(deleted.find("Undo Delete Page") != std::string::npos && deleted.find("New Page") == std::string::npos, "each by itself: " + deleted);
+    }
+    {
+        std::cerr << "\n-- pages no script can change --" << std::endl;
+        Studio s(app);
+        s.Setup(kThree);
+        s.Do("page.new");
+        s.Do("page.new");
+        s.Do("page.previous");
+        s.editor->StartRecording();
+        s.Do("page.delete");
+        s.Do("page.move-up");
+        const std::string script = s.editor->StopRecording();
+        Check(script.find("// Not recorded: Delete Page") != std::string::npos, "are noted: " + script);
+        Check(script.find("// Not recorded: Move Page") != std::string::npos, "and so is a move past the page the script still has: " + script);
+        s.editor->StartRecording();
+        s.Do("page.delete");
+        s.Do("edit.undo");
+        Check(s.editor->StopRecording().empty(), "undone, there is nothing to note");
+    }
+
     {
         std::cerr << "\n-- what no script can do --" << std::endl;
         Studio s(app);

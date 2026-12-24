@@ -13,4 +13,11 @@
 - **Fixed: Undo after dragging in the colour picker or on the gradient ramp**
   went back to a colour passed on the way, not to the one before.
 - *Align > Centre on Page* is one undo step instead of two.
+- **A script is one undo step whatever it did**: the shapes on every page and
+  the pages it added or moved go together, and a script that fails leaves
+  nothing in the undo list and what could be redone before it still can.
+- **Fixed: what was done on a page could be lost to Undo and Redo.** A new
+  page undone and redone came back without what had been drawn on it, and
+  after bringing back a deleted page the steps made on it could no longer be
+  undone.
 - The Script Editor's text and output go from edge to edge of its window.

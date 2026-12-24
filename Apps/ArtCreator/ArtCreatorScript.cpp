@@ -284,6 +284,8 @@ struct ArtCreatorScriptHost::Session : std::enable_shared_from_this<ArtCreatorSc
     int startLayer = 0;
     bool startModified = false;
     std::vector<std::string> startSelection;
+    int startStep = 0;                      // the last step of the undo list
+    std::vector<ArtPageStep> startRedo;     // what was undone: put back unless the script changes something
 
     void Begin(ArtCreatorWindow& w) {
         window = &w;
@@ -293,7 +295,11 @@ struct ArtCreatorScriptHost::Session : std::enable_shared_from_this<ArtCreatorSc
         startLayer = w.activeLayerIndex;
         startModified = w.modified;
         startSelection = w.selection->Ids();
+        startStep = w.lastStepId;
+        startRedo.swap(Tab().redoSteps);
     }
+
+    ArtCreatorWindow::DrawingTab& Tab() const { return *window->drawings[static_cast<size_t>(window->activeDrawing)]; }
 
     // The page's history, open for this script's edits. Called before the
     // first change to the page, so the group starts with it as it was.
@@ -314,13 +320,22 @@ struct ArtCreatorScriptHost::Session : std::enable_shared_from_this<ArtCreatorSc
 
     void Finish(bool keep) {
         ArtCreatorWindow& w = *window;
-        if (!keep) RestorePages();
+        auto& done = Tab().undoSteps;
+        if (!keep) {
+            done.erase(std::remove_if(done.begin(), done.end(), [this](const ArtPageStep& s) { return s.id > startStep; }), done.end());
+            RestorePages();
+        }
         for (const auto& p : w.Pages()) {
             if (!p->history->IsGrouping()) continue;
             if (keep) p->history->EndGroup();
             else p->history->CancelGroup();
             p->selection->Rebind(*p->document);
         }
+        // Its edits and the pages it added or moved are one step.
+        bool changed = false;
+        for (auto& s : done) if (s.id > startStep) { s.script = startStep + 1; changed = true; }
+        if (!changed) Tab().redoSteps = std::move(startRedo);
+        startRedo.clear();
         if (!keep) {
             w.activeLayerIndex = startLayer;
             w.Reselect(startSelection);
@@ -1237,6 +1252,7 @@ std::string ArtCreatorScriptHost::RefusalOf(const MenuCommand& command) {
         for (const auto& group : allowedGroups) if (id.rfind(group, 0) == 0) return std::string();
     }
     if (id == "edit.undo" || id == "edit.redo") return "a script is one undo step itself, taken back from the Edit menu when it is done";
+    if (id == "page.delete") return "a script cannot delete a page";
     if (id.rfind("file.", 0) == 0 || id == "bitmap.fill" || id == "bitmap.replace" || id == "bitmap.save")
         return "a script has no access to files";
     return "it opens a window, which a script cannot answer";

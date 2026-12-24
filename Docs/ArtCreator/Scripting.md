@@ -17,10 +17,8 @@ which reads like JavaScript.
 
 ## What a script does to the drawing
 
-- **It is one undo step.** *Edit > Undo Run Script* takes all of it back. A
-  script that changes several pages is one step on each of them, as every
-  page has its own undo history. A page it adds or moves stays, as when the
-  Page menu does it.
+- **It is one undo step.** *Edit > Undo Run Script* takes all of it back, on
+  every page it changed, and the pages it added or moved with it.
 - **One that fails leaves nothing behind.** The drawing, its pages, the
   selection and the unsaved-changes mark are as they were before it.
 - **It ends.** A script is stopped after 30 seconds, and after 200,000 new
@@ -38,7 +36,8 @@ script opens in the Script Editor, to be looked at, changed, saved and run.
 
 - **What changed is recorded, not the mouse.** A rectangle drawn, moved and
   filled is a rectangle made, a `move` and a colour. Moved twice, it says one
-  move; undone, it says nothing.
+  move; undone, it says nothing. That goes for pages as well: a new page
+  undone is not in the script.
 - **What was selected when you started is `selected`.** Select three shapes,
   record how you align and colour them, and the script does the same to
   whatever is selected when you run it. A shape you click on later is spoken
@@ -50,8 +49,9 @@ script opens in the Script Editor, to be looked at, changed, saved and run.
 - **What scripts have no word for is noted**: `// Not recorded: Contour`.
   These are contours and bevels, blends and moulds drawn by hand, pictures
   put on the page, fills with a pattern or a picture, transparency that runs
-  across a shape, words in a style of their own, the page's size, and a page
-  deleted or renamed.
+  across a shape, words in a style of their own, the page's size, a page
+  deleted or renamed, and what was done before the recording and undone while
+  it ran.
 - It records the drawing shown when you started, on all its pages. Another
   tab is left out; closing the drawing ends the recording, closing the window
   drops it. No script runs while one is recorded.
@@ -183,8 +183,8 @@ app.run("combine.add");
 ```
 
 `app.commands()` lists the ids, `app.isEnabled(id)` and `app.isChecked(id)`
-ask about one. The commands that open a window, reach a file or undo are
-refused, with the reason.
+ask about one. The commands that open a window, reach a file, delete a page
+or undo are refused, with the reason.
 
 ## Colours
 

@@ -4,7 +4,9 @@
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
 // Version: 1.27.0 - a recording follows the drawing and shows in the status bar; Undo of a colour
-//                  dragged in the picker or on the ramp gives back the looks from before the drag
+//                  dragged in the picker or on the ramp gives back the looks from before the drag; all
+//                  a script did is undone in one, and a page step is on its list before the pages
+//                  change (the steps made on the page were lost while it was out)
 // Version: 1.26.0 - one undo list per drawing: adding, deleting (no longer asked first), moving and
 //                  renaming a page are undone and redone with the edits, in the order made, the
 //                  page concerned shown; a page is dragged to its place in the Pages card
@@ -4716,10 +4718,8 @@ void ArtCreatorWindow::RefreshActiveThumbnail() {
 
 // ----- the drawing's undo list -----
 
-void ArtCreatorWindow::NoteUnrecorded(const std::string& label) {
-    // A change to the pages a script recording this drawing cannot say: the
-    // script notes it, so its reader knows what it leaves out.
-    if (recorder && activeDrawing >= 0 && recorder->Records(drawings[activeDrawing].get())) recorder->Missed(label);
+ArtCreatorScriptRecorder* ArtCreatorWindow::ActiveRecorder() const {
+    return recorder && activeDrawing >= 0 && recorder->Records(drawings[activeDrawing].get()) ? recorder.get() : nullptr;
 }
 
 int ArtCreatorWindow::IndexOfPage(const ArtDrawingPage* page) const {
@@ -4748,6 +4748,7 @@ void ArtCreatorWindow::NoteEdit(ArtDrawingPage* page, bool joined) {
     ArtPageStep step;
     step.kind = ArtPageStep::Kind::Edit;
     step.page = page;
+    step.id = ++lastStepId;
     d.undoSteps.push_back(std::move(step));
 }
 
@@ -4758,6 +4759,7 @@ ArtPageStep* ArtCreatorWindow::NextUndoStep() {
         ArtPageStep& s = steps.back();
         if (s.kind != ArtPageStep::Kind::Edit) return &s;
         if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->CanUndo()) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->IsGrouping()) return nullptr;   // not now: a script is at it
         steps.pop_back();   // the page's history let it go
     }
     return nullptr;
@@ -4770,12 +4772,14 @@ ArtPageStep* ArtCreatorWindow::NextRedoStep() {
         ArtPageStep& s = steps.back();
         if (s.kind != ArtPageStep::Kind::Edit) return &s;
         if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->CanRedo()) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->IsGrouping()) return nullptr;
         steps.pop_back();
     }
     return nullptr;
 }
 
 std::string ArtCreatorWindow::StepLabel(const ArtPageStep& step, bool undo) const {
+    if (step.script != 0) return Tr("Run Script");
     if (step.kind != ArtPageStep::Kind::Edit) return step.label;
     if (!step.page || !step.page->history) return std::string();
     return undo ? step.page->history->UndoLabel() : step.page->history->RedoLabel();
@@ -4786,17 +4790,26 @@ void ArtCreatorWindow::UndoStep() {
     ArtPageStep* next = NextUndoStep();
     if (!next) return;
     DrawingTab& d = *drawings[activeDrawing];
-    ArtPageStep step = std::move(d.undoSteps.back());
-    d.undoSteps.pop_back();
-    if (step.kind == ArtPageStep::Kind::Edit) {
-        // On the page it was made on, shown first.
-        ShowPage(IndexOfPage(step.page));
-        step.page->history->Undo();
-    } else {
-        ApplyPageStep(step, false);
-        NoteUnrecorded(TrF("Undo {0}", step.label));
-    }
-    d.redoSteps.push_back(std::move(step));
+    const int script = next->script;
+    std::string label = StepLabel(*next, true);
+    do {        // all that one script did
+        ArtPageStep step = std::move(d.undoSteps.back());
+        d.undoSteps.pop_back();
+        if (step.kind == ArtPageStep::Kind::Edit) {
+            // On the page it was made on, shown first.
+            ShowPage(IndexOfPage(step.page));
+            step.page->history->Undo();
+            d.redoSteps.push_back(std::move(step));
+        } else {
+            // On the list first: the menus ask for the next step while the
+            // pages change, and must find this one before those of its page.
+            d.redoSteps.push_back(std::move(step));
+            ApplyPageStep(d.redoSteps.back(), false);
+        }
+        if (auto* r = ActiveRecorder()) r->StepUndone(d.redoSteps.back(), label);
+        label.clear();
+        next = NextUndoStep();
+    } while (script != 0 && next && next->script == script);
     RefreshCommandStates();
 }
 
@@ -4805,25 +4818,33 @@ void ArtCreatorWindow::RedoStep() {
     ArtPageStep* next = NextRedoStep();
     if (!next) return;
     DrawingTab& d = *drawings[activeDrawing];
-    ArtPageStep step = std::move(d.redoSteps.back());
-    d.redoSteps.pop_back();
-    if (step.kind == ArtPageStep::Kind::Edit) {
-        ShowPage(IndexOfPage(step.page));
-        step.page->history->Redo();
-    } else {
-        ApplyPageStep(step, true);
-        NoteUnrecorded(TrF("Redo {0}", step.label));
-    }
-    d.undoSteps.push_back(std::move(step));
+    const int script = next->script;
+    do {
+        ArtPageStep step = std::move(d.redoSteps.back());
+        d.redoSteps.pop_back();
+        if (step.kind == ArtPageStep::Kind::Edit) {
+            ShowPage(IndexOfPage(step.page));
+            step.page->history->Redo();
+            d.undoSteps.push_back(std::move(step));
+        } else {
+            d.undoSteps.push_back(std::move(step));
+            ApplyPageStep(d.undoSteps.back(), true);
+        }
+        if (auto* r = ActiveRecorder()) r->StepRedone(d.undoSteps.back());
+        next = NextRedoStep();
+    } while (script != 0 && next && next->script == script);
     RefreshCommandStates();
 }
 
 void ArtCreatorWindow::DoPageStep(ArtPageStep step) {
+    CommitTextEdit();       // a step of its own, before this one
     if (activeDrawing < 0 || (history && history->IsEditing())) return;
-    ApplyPageStep(step, true);
     DrawingTab& d = *drawings[activeDrawing];
     d.redoSteps.clear();
+    step.id = ++lastStepId;
     d.undoSteps.push_back(std::move(step));
+    ApplyPageStep(d.undoSteps.back(), true);
+    if (auto* r = ActiveRecorder()) r->PageStepDone(d.undoSteps.back());
     RefreshCommandStates();
 }
 
@@ -4944,7 +4965,6 @@ void ArtCreatorWindow::CmdPageDelete() {
     step.index = ActivePageIndex();
     step.label = Tr("Delete Page");
     DoPageStep(std::move(step));
-    NoteUnrecorded(Tr("Delete Page"));
 }
 
 void ArtCreatorWindow::CmdPageMove(int direction) {
@@ -4983,7 +5003,6 @@ void ArtCreatorWindow::CmdPageRename(int index) {
         step.after = name;
         step.label = Tr("Rename Page");
         DoPageStep(std::move(step));
-        NoteUnrecorded(Tr("Rename Page"));
     }, window.get());
 }
 
@@ -5053,7 +5072,6 @@ void ArtCreatorWindow::OnPageDrop(int from, const Point2Di& at) {
             step.to = to;
             step.label = Tr("Move Page");
             DoPageStep(std::move(step));
-            NoteUnrecorded(Tr("Move Page"));
         });
     }
 }
