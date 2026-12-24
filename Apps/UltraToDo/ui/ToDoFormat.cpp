@@ -1,5 +1,7 @@
 // Apps/UltraToDo/ui/ToDoFormat.cpp
 // See ToDoFormat.h.
+// Version: 0.3.0 - SignalsText
+// Version: 0.2.0 - WarningTitle, WarningText
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ToDoFormat.h"
@@ -11,6 +13,7 @@
 
 using UltraCanvas::Tr;
 using UltraCanvas::TrF;
+using UltraCanvas::TrN;
 
 namespace UltraToDo {
 
@@ -141,14 +144,56 @@ std::string MarkerText(const ToDoTask& task, int64_t now) {
     return countdown + "  \u00B7  " + TimeLeftText(task, now);
 }
 
-std::string NoticeText(const ToDoTask& task, ToDoNoticeKind kind, int64_t now) {
-    if (kind == ToDoNoticeKind::Alarm) {
-        return TrF("\"{0}\" has reached its planned end ({1}).", task.title,
-                   FormatMoment(task.due, task.dueHasTime, now));
+std::string SignalsText(const ToDoTask& task, int64_t now, size_t maxShown) {
+    const char* const kBetween = "   ·   ";
+    const std::vector<ToDoSignal> coming = SignalsToCome(task, now);
+    std::string text;
+    size_t shown = 0;
+    for (const ToDoSignal& signal : coming) {
+        if (shown == maxShown) break;
+        if (shown++ > 0) text += kBetween;
+        const bool alarm = signal.kind == ToDoNoticeKind::Alarm;
+        if (alarm && signal.when == ToDoSignal::When::BeforeEnd && signal.minutes == 0) {
+            text += Tr("Alarm at the planned end");
+            continue;
+        }
+        const std::string moment = FormatMoment(SignalTimeOf(task, signal), true, now);
+        text += alarm ? TrF("Alarm: {0}", moment) : TrF("Reminder: {0}", moment);
     }
+    if (coming.size() > shown) {
+        const int more = static_cast<int>(coming.size() - shown);
+        text += kBetween + TrN("and {n} more", "and {n} more", more);
+    }
+    return text;
+}
+
+std::string NoticeText(const ToDoTask& task, const ToDoSignal& signal, int64_t now) {
+    if (!task.HasDue()) return TrF("You asked to be told of \"{0}\" now.", task.title);
+    const std::string end = FormatMoment(task.due, task.dueHasTime, now);
+    if (now >= task.due) return TrF("\"{0}\" has reached its planned end ({1}).", task.title, end);
+    if (signal.when != ToDoSignal::When::BeforeStart)
+        return TrF("\"{0}\" has to be finished by its planned end ({1}).", task.title, end);
     return TrF("Time to start \"{0}\". Latest start: {1}. Planned end: {2}.", task.title,
-               FormatMoment(LatestStartOf(task), true, now),
-               FormatMoment(task.due, task.dueHasTime, now));
+               FormatMoment(LatestStartOf(task), true, now), end);
+}
+
+std::string WarningTitle() {
+    return Tr("Tasks overdue or to start today");
+}
+
+std::string WarningText(const std::vector<ToDoTask>& tasks, int64_t now, size_t maxLines) {
+    std::string text;
+    size_t lines = 0;
+    for (const ToDoTask& task : tasks) {
+        if (lines == maxLines) break;
+        if (lines++ > 0) text += "\n";
+        text += task.title + "   ·   " + UrgencyText(task, now);
+    }
+    if (tasks.size() > lines) {
+        const int more = static_cast<int>(tasks.size() - lines);
+        text += "\n" + TrN("and {n} more", "and {n} more", more);
+    }
+    return text;
 }
 
 } // namespace UltraToDo

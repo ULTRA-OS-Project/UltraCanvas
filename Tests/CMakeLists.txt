@@ -8093,6 +8093,27 @@ else()
     message(STATUS "  ClipboardTargetsTest skipped (UltraCanvas target not present, or not X11)")
 endif()
 
+# ===== LAUNCH AT LOGIN TEST =====
+# The startup entry a program writes on Linux and the BSDs, also after an
+# update replaced the program's file while it runs. Needs no display.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+    message(STATUS "  Building LaunchAtLoginTest...")
+    add_executable(LaunchAtLoginTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/LaunchAtLoginTest.cpp
+    )
+    target_include_directories(LaunchAtLoginTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(LaunchAtLoginTest PRIVATE cxx_std_20)
+    target_link_libraries(LaunchAtLoginTest PRIVATE UltraCanvas)
+    set_target_properties(LaunchAtLoginTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME LaunchAtLoginTest COMMAND LaunchAtLoginTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: LaunchAtLoginTest")
+else()
+    message(STATUS "  LaunchAtLoginTest skipped (UltraCanvas target not present, or no XDG autostart)")
+endif()
+
 # ===== EXIT DURING WARM-UP TEST =====
 # A program that starts the application and returns at once exits cleanly:
 # no thread of the framework is still loading libraries into the exit. Run

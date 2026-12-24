@@ -17,9 +17,13 @@
 // HTML and a file list asked of it are then no text, no HTML and no files
 // (the PNG's bytes were pasted into a document as text), and the picture is
 // still the picture.
+//
+// A program that offers a picture as GIF, WebP or TIFF alone is read as
+// that, one that offers several formats hands over the best of them.
+// Version: 1.2.0 - GIF, WebP and TIFF, and which of several formats is taken
 // Version: 1.1.0 - a program that answers every target with its picture: only GetImage takes it
 // Version: 1.0.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -78,17 +82,20 @@ const std::vector<unsigned char> kDotPng = {
     0x44,0xAE,0x42,0x60,0x82};
 
 // Another program on the clipboard: owns CLIPBOARD and answers TARGETS, and
-// every other target with its picture (typed image/png, as xclip does).
+// every other target with its picture (typed image/png, as xclip does) - or,
+// started with `perTarget`, only the picture formats it offers, each with its
+// own name for bytes.
 class OtherProgram {
 public:
-    bool Start() {
+    bool Start(const std::vector<std::string>& offered = kOffered, bool perTarget = false) {
+        ownBytes = perTarget;
         display = XOpenDisplay(nullptr);
         if (!display) return false;
         window = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0, 1, 1, 0, 0, 0);
         clipboard = XInternAtom(display, "CLIPBOARD", False);
         targets = XInternAtom(display, "TARGETS", False);
         png = XInternAtom(display, "image/png", False);
-        for (const std::string& name : kOffered) atoms.push_back(XInternAtom(display, name.c_str(), False));
+        for (const std::string& name : offered) atoms.push_back(XInternAtom(display, name.c_str(), False));
         XSetSelectionOwner(display, clipboard, window, CurrentTime);
         XSync(display, False);
         if (XGetSelectionOwner(display, clipboard) != window) return false;
@@ -126,6 +133,15 @@ private:
                                     PropModeReplace, reinterpret_cast<unsigned char*>(list.data()),
                                     static_cast<int>(list.size()));
                     reply.property = request.property;
+                } else if (ownBytes && request.property != None) {
+                    if (std::find(atoms.begin(), atoms.end(), request.target) != atoms.end()) {
+                        char* name = XGetAtomName(display, request.target);
+                        XChangeProperty(display, request.requestor, request.property, request.target, 8,
+                                        PropModeReplace, reinterpret_cast<unsigned char*>(name),
+                                        static_cast<int>(std::char_traits<char>::length(name)));
+                        XFree(name);
+                        reply.property = request.property;
+                    }
                 } else if (request.property != None) {
                     XChangeProperty(display, request.requestor, request.property, png, 8, PropModeReplace,
                                     kDotPng.data(), static_cast<int>(kDotPng.size()));
@@ -144,6 +160,7 @@ private:
     Atom targets = 0;
     Atom png = 0;
     std::vector<Atom> atoms;
+    bool ownBytes = false;
     std::atomic<bool> running{true};
     std::thread worker;
 };
@@ -193,6 +210,35 @@ int main() {
     TEST("...its format said [" + imageFormat + "]", imageFormat.find("png") != std::string::npos);
 
     other.Stop();
+
+    // What is offered, and the format the picture is read in.
+    struct Offer { std::vector<std::string> formats; std::string taken; };
+    const std::vector<Offer> offers = {
+        {{"TARGETS", "image/gif"}, "image/gif"},
+        {{"TARGETS", "image/webp"}, "image/webp"},
+        {{"TARGETS", "image/tiff", "text/html"}, "image/tiff"},
+        {{"TARGETS", "image/gif", "image/tiff", "image/webp"}, "image/webp"},
+        {{"TARGETS", "image/gif", "image/png"}, "image/png"},
+        {{"TARGETS", "text/html"}, ""},
+    };
+    for (const Offer& offer : offers) {
+        OtherProgram program;
+        if (!program.Start(offer.formats, true)) {
+            program.Stop();
+            TEST("a second program owns the clipboard", false);
+            continue;
+        }
+        image.clear();
+        imageFormat.clear();
+        const bool read = clipboard->GetImage(image, imageFormat);
+        const std::string bytes(image.begin(), image.end());
+        std::string names;
+        for (size_t i = 1; i < offer.formats.size(); ++i) names += (i > 1 ? ", " : "") + offer.formats[i];
+        TEST("offered " + names + ": read [" + (read ? imageFormat : std::string()) + "]",
+             read == !offer.taken.empty() && (!read || (imageFormat == offer.taken && bytes == offer.taken)));
+        program.Stop();
+    }
+
     std::cerr << "\n" << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
     return failCount == 0 ? 0 : 1;
 }

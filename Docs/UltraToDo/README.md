@@ -3,8 +3,9 @@
 The task list of ULTRA OS. A round **+** at the top left writes a task; below
 it every task is a panel with round corners and a pastel border, the most urgent first.
 A task can have a planned end, an estimate of the time it takes, a
-description, files attached to it as to a mail (shown as thumbnails), a
-reminder before it has to be started and an alarm at its planned end.
+description, files attached to it as to a mail (shown as thumbnails), and any
+number of reminders and alarms, each at a time of its own. Once a day, and when the computer starts, it warns of the tasks that are overdue or
+have to be started, until they are marked done.
 
 ## Contents
 
@@ -34,6 +35,7 @@ says what it does.
 | *Reopen* (in the history) | moves the task back to the list of tasks to do |
 | A panel's mark (top right) | how urgent it is: *Overdue by 2 h*, *Start now*, *Start in 30 min*, *No date*; *Done* in the history |
 | Paper clip (*Attach*) | adds documents, pictures or any other file to the task (open tasks) |
+| Ctrl+V, or files dropped on the window | attaches the picture or the files to the task under the pointer; beside the panels it opens a new task with them (see [Attachments](#attachments)) |
 | Pencil (*Edit*) | everything about the task, in the task dialog (open tasks) |
 | Bin (*Delete*) | deletes the task and the files attached to it, after asking |
 
@@ -56,9 +58,12 @@ read.
 
 The task dialog has the title, the description, the planned end (a day, and
 a time of day if it has one; a day alone means the end of that day), the
-estimated time (days, hours, minutes), the reminder, the alarm and the
-attachments. The line under the fields says what they come to: the planned
-end, the time needed, the latest start and when the reminder comes.
+estimated time (days, hours, minutes), the
+[reminders and alarms](#reminders-and-alarms) and the attachments - with a
+thumbnail each, added with *Attach files*, *Paste* or by dropping them on the
+dialog. The lines under the reminders say what it all comes to: the planned
+end, the time needed, the latest start and when the next reminders and alarms
+come.
 
 ## How urgent a task is
 
@@ -102,6 +107,13 @@ The choice is kept in `<data>/UltraToDo/settings.json`, with the display
 under supervision is kept, but means nothing under Simple: the task shows,
 and is reminded, as one not started.
 
+Below it, the **daily check**:
+
+| Choice | What it does |
+|---|---|
+| *Warn of overdue tasks and tasks to start* (on by default) | the warning described under [Daily check](#daily-check) (`"dailyCheck"`) |
+| *Start UltraToDo with the computer* | adds UltraToDo to the programs the computer starts as you sign in, in the background. The entry is the computer's own (`~/.config/autostart` on Linux, the `Run` list on Windows, a login item on macOS), so removing it there switches it off here too |
+
 ## Blinking
 
 With task supervision two things blink, so an urgent task is seen from across the room:
@@ -113,27 +125,72 @@ With task supervision two things blink, so an urgent task is seen from across th
 
 Where the desktop asks for reduced motion both are drawn steady instead.
 
+## Daily check
+
+UltraToDo warns of every open task that is **overdue** and every one that
+**has to be started by the end of today** (its latest start is today or has
+passed; under supervision, not one already started). The warning is a desktop
+notification, a line above the list, and - with the window open - a dialog
+that waits to be answered. It names the tasks, the most urgent first, and
+comes back every day until they are marked *Done* (or get a later planned
+end).
+
+| When | It warns |
+|---|---|
+| the program runs into a new day | at 8:00, not at midnight |
+| the computer starts and you sign in | every time, a few seconds after signing in - with *Start UltraToDo with the computer* |
+| you start UltraToDo yourself | the first time that day; after that the list shows the same |
+| the computer wakes up, or is unlocked | when the last check was at least an hour ago |
+
+A task the warning names gets no second notification for a reminder or an
+alarm that is due at the same moment. Started with the computer, UltraToDo
+has no window: when the desktop has no notification service to show the
+warning, the window opens with it.
+
+The first time a task with a planned end is saved, UltraToDo asks once
+whether to start with the computer. The answer can be changed in the
+[settings](#settings), where the daily check can be switched off as well.
+
 ## Reminders and alarms
 
-- A task already started (*Start*) gets no reminder to start; its alarm
-  still comes.
-- **Reminder**: from two days before the latest start to the latest start
-  itself (*No reminder*, *At the latest start*, 5 / 15 / 30 min, 1 / 2 h,
-  1 / 2 days before).
-- **Alarm**: at the planned end, while the task is still open.
+**Add reminder or alarm** in the task dialog adds a row; a task can have as
+many as it needs, and the bin at the end of a row takes it off again. A row
+says:
+
+| Part | Choices |
+|---|---|
+| what comes | a *Reminder*, which is shown and goes again, or an *Alarm*, which also opens a dialog that stays until it is answered |
+| how much time | 1 to 999 minutes, hours, days or weeks |
+| when | *before the latest start*, *at the latest start*, *before the planned end*, *at the planned end*, *after the planned end*, or *on a date* - a day and a time of its own |
+
+So a task can say two weeks ahead that it is coming, the day before that it
+has to be started, ring at its planned end and once more an hour after it. A
+new task is given its first reminder, 15 minutes before the latest start,
+together with its planned end; take it off if it is not wanted.
+
+- A task without a planned end can only be reminded of *on a date*. The rows
+  counted from its start or end stay, and come once it has one.
+- A date that has passed is not taken: the dialog says so and stays open.
+- A task already started (*Start*) gets none of those before or at the latest
+  start; the others still come. A finished task gets none.
+- Once the planned end has passed, a reminder of the time before it is not
+  given any more; an alarm, and what is set after the end or on a date, is.
+
+A task's panel names the next two and how many follow.
 
 Every 15 seconds UltraToDo looks for one that is due. It is put on the
 desktop as a notification (a `system.notification` on UltraMessage - the
 desktop's notification service shows it), and in the window as a line above
 the list; an alarm also opens a dialog that waits to be answered. A click on
 the notification brings the window forward with the task marked. Each one
-is given once: a reminder and an alarm that were both missed while the
-program was not running come as the alarm alone. A task whose planned end,
-estimate or reminder changes is reminded of again.
+is given once. Several of a task's that were missed while the program was not
+running come as one: the latest alarm, or else the latest reminder. When the
+planned end, the estimate or a row is changed, the ones that have a new time
+still to come are given at it.
 
-The reminders run while UltraToDo runs. Start it with `--background` (for
-example with the desktop) to have them without the window: closing the
-window then hides it, and *Quit* ends the program.
+The reminders run while UltraToDo runs. With *Start UltraToDo with the
+computer* in the settings (or started with `--background`) they come without
+the window: closing the window then hides it, and *Quit* ends the program.
 
 ## Attachments
 
@@ -145,24 +202,48 @@ first lines (the pictures UltraFiler makes), else the type's icon - and a
 click opens it in the program the system opens it with. Thumbnails are made
 on worker threads, so a large file never holds the window up.
 
+A picture or files get to a task in four ways:
+
+- **choosing** them: the paper clip on the panel, *Attach files* in the task
+  dialog;
+- **pasting in the task dialog**: Ctrl+V, Shift+Insert or *Paste*. Files
+  copied in a file manager are attached; a copied picture - a screenshot, one
+  from a web page or a paint program - becomes a file named
+  *Pasted image 2026-12-23 14-05-12.png*. Copied text is pasted into the
+  field that has the focus, as always; *Paste* takes the picture even where
+  the clipboard holds text as well;
+- **pasting in the list**: Ctrl+V attaches to the task under the pointer, and
+  beside the panels opens a new task with the files attached;
+- **dropping** files on a task's panel, beside the panels (a new task) or on
+  the task dialog.
+
+A copied picture is kept in the format the other program copied it in (PNG or
+JPEG as a rule, else WebP or GIF); a bitmap or a TIFF is written as PNG. Files
+of any kind can be attached. A folder cannot; the files in it can. The
+history's finished tasks take no files.
+
 ## Where the tasks are kept
 
 ```
 <data>/UltraToDo/tasks.json                    every task
 <data>/UltraToDo/attachments/<task id>/<file>  the files attached to one
+<data>/UltraToDo/settings.json                 the settings
+<data>/UltraToDo/pasted/                       pasted pictures until their task is saved
 ```
 
 `<data>` is the user's application data folder: `~/.local/share` (or
 `$XDG_DATA_HOME`) on Linux, `%APPDATA%` on Windows,
 `~/Library/Application Support` on macOS. The task file is written beside
 itself and renamed into place, so a write that fails leaves the list as it
-was.
+was. It also holds when the daily check last ran (`"lastCheck"`). A task's
+reminders and alarms are its `"signals"`; a file from before there could be
+several is read as it was, one reminder and one alarm a task.
 
 ## Command line
 
 ```
 UltraToDo                the window
-UltraToDo --background   no window: the reminders and alarms run
+UltraToDo --background   no window: the daily check, the reminders and alarms run
 UltraToDo --version
 ```
 
@@ -171,8 +252,8 @@ One copy runs per user: a second start brings the running one forward.
 ## Building
 
 Built with the framework (`BUILD_ULTRATODO`, on by default); the
-notifications need the UltraMessage module, without which reminders and
-alarms are shown in the window alone. The task model and the store
+notifications need the UltraMessage module, without which warnings, reminders
+and alarms are shown in the window alone. The task model and the store
 (`Apps/UltraToDo/core`, library `UltraToDoCore`) have no UI;
 `Tests/UltraToDoTests.cpp` (with `BUILD_TESTS`) checks the order, the
-reminders and the store.
+reminders, the daily check and the store.

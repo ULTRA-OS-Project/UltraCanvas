@@ -5,11 +5,15 @@
 // its planned end.
 //
 //   UltraToDo                the window
-//   UltraToDo --background   no window: the reminders and alarms run, and the
-//                            next start shows the window at once
+//   UltraToDo --background   no window: the reminders, the alarms and the
+//                            daily check run, and the next start shows the
+//                            window at once. What the computer's startup list
+//                            starts (Settings), so it warns of the tasks to
+//                            start and the overdue ones as the user signs in
 //
 // One copy per user (UltraCanvasSingleInstance): a later start brings the
 // running one forward.
+// Version: 0.2.0 - the start is the window's (UltraToDoWindow::Begin)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UltraToDoWindow.h"
@@ -48,7 +52,7 @@ void OnSignal(int) {
 void PrintUsage(const char* prog) {
     std::cout << "UltraToDo - tasks, the most urgent first, with reminders and alarms.\n"
               << "Usage: " << prog << " [options]\n"
-              << "  --background   start without a window; the reminders and alarms run\n"
+              << "  --background   start without a window; the reminders, alarms and warnings run\n"
               << "  -h, --help     show this message\n"
               << "  -v, --version  show version\n";
 }
@@ -111,8 +115,7 @@ int main(int argc, char* argv[]) {
             std::cerr << "Failed to create the main window\n";
             return EXIT_FAILURE;
         }
-        window->SetKeepRunning(background);
-        if (!background) window->Show();
+        window->Begin(background);
         UltraToDo::UltraToDoWindow* shown = window.get();
         instance.Listen([shown](const JSONValue& request) {
             if (request.Get("background").GetBoolean()) return;
