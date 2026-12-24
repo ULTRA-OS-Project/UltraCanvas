@@ -5,9 +5,9 @@
 Nothing here is implemented.
 **Builds on:** [`ChatCubeDirectPlan.md`](ChatCubeDirectPlan.md) (identity,
 relay, groups) and on the sessions with forward secrecy of
-[pull request 1634](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1634),
-which is open while this is written. This proposal assumes it has landed:
-relay 1.9, envelope version 2, one session per pair of people.
+[pull request 1634](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1634)
+(merged on 2026-12-24): relay 1.9, envelope version 2, one session per pair
+of people.
 **Touches:** `UltraCanvas/Plugins/UltraIM/direct/`, `Server/ChatCubeRelay/`,
 `Apps/ChatCube/ui/`
 
@@ -607,7 +607,7 @@ Each ends in something a person can use.
 
 | | Delivers | Mainly in |
 |---|---|---|
-| 0 | Pull request 1634 merged; relay 1.9 live | - |
+| 0 | Pull request 1634 merged (done, 2026-12-24); relay 1.9 live | - |
 | 1 | **A second device that chats.** Device keys and the signed list; linking by QR code on a phone and by number on a computer; a session, prekeys and a queue per device; copies to all devices, the owner's own included; every existing ID given its list at the first start; removing a device; the emergency logout confirmed by e-mail; the spare key and a new main device (by recovery too); *Settings > Devices*. Linked devices use the relay's queue only; no calls on them yet. | relay (`app.py`, `store.py`, `migrations.py`, a `devices.py` beside `roster.py`); `DirectDevices.*` (new), `DirectSessions`, `DirectStore`, `DirectProvider`; the sign-in card and settings |
 | 2 | **The same ChatCube everywhere.** Read state, deletions and calls told between devices; direct links and the local network per device; calls ring everywhere; groups made and changed from any device; the emergency logout confirmed by an authenticator code. | `DirectLinks`, `DirectLan`, `DirectCalls`, `DirectRoster`, `roster.py` |
 | 3 | **The history comes along.** Copy at linking, files on demand, catching up after a long absence. | `DirectHistory.*` (new), `DirectStore` |
