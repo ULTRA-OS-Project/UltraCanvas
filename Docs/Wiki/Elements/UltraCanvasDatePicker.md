@@ -67,7 +67,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetRange` | `void SetRange(const UCDate& start, const UCDate& end, bool runCallbacks = false)` |  |
 | `Clear` | `void Clear(bool runCallbacks = false)` |  |
 | `SetDateFormat` | `void SetDateFormat(const std::string& fmt)` |  |
-| `SetPlaceholder` | `void SetPlaceholder(const std::string& text)` | The hint shown while no date is in: reaches the field, whenever it is set (until 2026-10 the field kept the hint it was made with). |
+| `SetPlaceholder` | `void SetPlaceholder(const std::string& text)` | The hint shown while no date is in: reaches the field, whenever it is set (until 2026-10 the field kept the hint it was made with). Until one is set it is "Select a date" in the current language, again when that changes. |
 | `SetAllowTextInput` | `void SetAllowTextInput(bool allow)` | Whether the user may type the date directly into the field. |
 | `SetMinDate` | `void SetMinDate(const UCDate& d)` | Constraints / localisation forwarded to the calendar. |
 | `SetMaxDate` | `void SetMaxDate(const UCDate& d)` |  |

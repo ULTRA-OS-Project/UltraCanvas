@@ -112,7 +112,7 @@ All 220 element classes, A-Z, with their group and header.
 | [`UltraCanvasImageElement`](Elements/UltraCanvasImageElement.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasImageElement.h` | 7 own, 5 inherited |
 | [`UltraCanvasInputDialog`](Elements/UltraCanvasInputDialog.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasModalDialog.h` | 0 own, 4 inherited |
 | [`UltraCanvasJitterPlotElement`](Elements/UltraCanvasJitterPlotElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasJitterPlotElement.h` | 0 own, 6 inherited |
-| [`UltraCanvasKanbanBoardElement`](Elements/UltraCanvasKanbanBoardElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasKanbanBoard.h` | 15 own, 6 inherited |
+| [`UltraCanvasKanbanBoardElement`](Elements/UltraCanvasKanbanBoardElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasKanbanBoard.h` | 17 own, 6 inherited |
 | [`UltraCanvasLabel`](Elements/UltraCanvasLabel.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasLabel.h` | 6 own, 5 inherited |
 | [`UltraCanvasLabeledToggleBase`](Elements/UltraCanvasLabeledToggleBase.md) | [Base classes and other elements](Groups/Base-And-Other-Elements.md) | `UltraCanvas/include/UltraCanvasLabeledToggleBase.h` | 4 own, 5 inherited |
 | [`UltraCanvasLaTeXView`](Elements/UltraCanvasLaTeXView.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/Plugins/LaTeX/UltraCanvasLaTeXView.h` | 0 own, 5 inherited |
