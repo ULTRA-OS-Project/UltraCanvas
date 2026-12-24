@@ -24,6 +24,10 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.4.0 - this device has a key of its own, beside the ID's, and the ID's devices are a list the ID signs
+//                  (DirectDevices.h): begun at the first sign-in with this device as its main one, kept in the
+//                  record and in step with the relay's copy (relay 1.10; DirectOwnDevices.cpp). GetDeviceId,
+//                  GetOwnDevices
 // Version: 0.3.0 - every message sealed with a key of its own, from a session with forward secrecy, also against a
 //                  quantum computer (DirectSessions.h); the prekeys published and asked for, what could not be
 //                  read asked for again (DirectKeys.cpp); ProcessEnvelope says whether it was read
@@ -69,12 +73,13 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "DirectCalls.h"
 #include "DirectCrypto.h"
+#include "DirectDevices.h"
 #include "DirectLan.h"
 #include "DirectLinks.h"
 #include "DirectRelayClient.h"
@@ -264,6 +269,12 @@ public:
     UltraIMResult SetCallVideoSinks(const std::string& callId, UltraIMVideoFrameCallback remote,
                                     UltraIMVideoFrameCallback local) override;
 
+    // ---- this device among the owner's (DirectDevices.h) ---------------------
+    // This device's id ("" before the first sign-in), and the owner's device
+    // list as this device follows it: begun here, or read from the relay.
+    std::string GetDeviceId() const;
+    DeviceListState GetOwnDevices() const;
+
     // ---- for tests ----------------------------------------------------------
     void SetTimings(const ProviderTimings& timings) { timings_ = timings; }
     // Whether 1:1 copies have gone over a data channel (true) or the relay.
@@ -304,6 +315,10 @@ private:
     // authenticator secret and the profile read from it.
     VaultOpen OpenVault(const std::string& password, std::string& error);
     bool SaveIdentity();
+    // This device's own key, made at its first sign-in and kept in the vault
+    // beside the ID's: who has the vault has both, but another computer the
+    // ID comes to (recovered there) makes a key of its own.
+    bool EnsureDeviceKey(std::string& error);
     // The database opened with its key from the vault, encrypted now when it
     // was not (a ChatCube before 0.2.0): once the vault is open and the code,
     // if one is asked for, was right. Until then no chat is read.
@@ -453,6 +468,19 @@ private:
     bool ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink, bool groupRead = false);
     void HandleBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
 
+    // ---- the owner's devices (DirectOwnDevices.cpp) --------------------------------
+    // The list as this device kept it, read at sign-in.
+    void LoadOwnDevices();
+    // Begun, with this device as its main one, when the ID has none.
+    void BeginOwnDevices();
+    // Brought in step with the relay's copy: read from there, begun or
+    // handed over when the relay has less, taken over when it has more.
+    void TendOwnDevices(bool again = false);
+    // The entries after number `afterSeq`, one by one, to the relay.
+    void PostOwnEntries(int64_t afterSeq, bool again);
+    // The list - where it stands, and all its entries - into the record.
+    void KeepOwnDevices(const DeviceListState& state, const std::vector<DeviceEntry>& entries);
+
     // ---- sessions with forward secrecy (DirectKeys.cpp) ----------------------------
     void PublishPrekeys();
     void TendSessions(int64_t nowMs);
@@ -575,12 +603,19 @@ private:
     std::atomic<bool> relayKnowsRequests_{false};
     std::atomic<bool> relaySignsGroups_{false};
     std::atomic<bool> relayKnowsPrekeys_{true};     // relay 1.9; until it says it does not
+    std::atomic<bool> relayKnowsDevices_{false};    // relay 1.10: it keeps the IDs' device lists
     std::mutex      namesMutex_;
     bool            namesRead_ = false;
     std::map<std::string, std::set<std::string>> contactNames_;    // how a name looks -> the contacts with it
     UltraVault::DeviceKeyVault vault_;
     bool            vaultOpen_ = false;
     Identity        identity_;
+    // This device's own key (DirectDevices.h), and the owner's device list
+    // as this device follows it (devicesMutex_).
+    Identity        device_;
+    mutable std::mutex devicesMutex_;
+    DeviceListState ownDevices_;
+    std::vector<DeviceEntry> ownEntries_;       // as they were signed, from the first
     std::string     displayName_;
     // The account (accountMutex_): what was read from the vault, the
     // password it was opened with ("" : the device key), the authenticator's

@@ -33,7 +33,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from . import pages, roster
+from . import devices, pages, roster
 from .identity import decode_b64, login_message, prekeys_hold, register_message, user_id_for, verify
 from .notify import Notifier
 from .store import GROUP_PREFIX, Store, hash_token, normalize_email, normalize_phone
@@ -214,6 +214,11 @@ class GroupBody(BaseModel):
 
 
 class LogEntryBody(BaseModel):
+    entry: dict[str, Any]
+
+
+class DeviceEntryBody(BaseModel):
+    """An entry of the caller's device list (devices.py)."""
     entry: dict[str, Any]
 
 
@@ -398,8 +403,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             store.set_uses_requests(user.user_id, True)
         # "requests": this relay knows contact requests, blocks and signed
         # groups (1.8) - a client that finds it does things that way.
+        # "devices": it keeps the list of an ID's devices (1.10).
         return {"token": token, "expires_at": expires, "user_id": user.user_id,
-                "display_name": user.display_name, "requests": True}
+                "display_name": user.display_name, "requests": True, "devices": True}
 
     @app.post("/v1/logout")
     async def logout(authorization: str = Header(default=""), user_id: str = Depends(current_user)):
@@ -712,6 +718,67 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if not user:
             raise error(404, "unknown_user", "No such user")
         return user_json(user)
+
+    # ---- the devices of an ID (devices.py) ------------------------------------
+    # One ID, several devices: each has a key of its own, and which of them
+    # belong to the ID is a list the ID signs. The relay keeps it and hands it
+    # out; it checks every entry so that none gets in that the others would
+    # refuse, and they check again - the relay cannot add a device.
+
+    def devices_json(user, state: devices.State, since: int = 0) -> dict[str, Any]:
+        """A device list as its readers get it: where it stands, and its
+        entries after number `since`."""
+        return {"user_id": user.user_id, "public_key": base64.b64encode(user.public_key).decode(),
+                "seq": state.seq, "head": state.head, "main": state.main,
+                "entries": store.device_log(user.user_id, max(0, since)) if state.seq else [],
+                # The devices nobody seals for just now; none yet.
+                "skip": []}
+
+    def may_read_devices(owner: str, reader: str) -> bool:
+        """The owner, whoever the owner let in, and whoever shares a group
+        with them. Anybody else learns of the main device alone."""
+        return owner == reader or lets_in(owner, reader) or store.share_a_group(owner, reader)
+
+    @app.get("/v1/devices")
+    async def get_own_devices(since: int = 0, user_id: str = Depends(current_user)):
+        return devices_json(store.get_user(user_id), store.device_state(user_id), since)
+
+    @app.post("/v1/devices")
+    async def post_device_entry(body: DeviceEntryBody, user_id: str = Depends(current_user)):
+        user = store.get_user(user_id)
+        state = store.device_state(user_id)
+        try:
+            entry = devices.clean(body.entry)
+            if entry["seq"] != state.seq + 1 or entry["prev"] != state.head:
+                raise error(409, "conflict", "The device list has changed; read it and sign again")
+            after = devices.apply(user_id, user.public_key, entry, state)
+        except devices.NotAllowed as refused:
+            reason = str(refused)
+            raise error(403, "forbidden", reason[0].upper() + reason[1:]) from None
+        except devices.Refused as refused:
+            raise error(400, "invalid_entry", "The entry was refused: %s" % refused) from None
+        if entry["action"] == "add" and len(after.linked) > settings.max_devices:
+            raise error(400, "too_many_devices",
+                        "An ID has at most %d devices beside its main one" % settings.max_devices)
+        store.write_device_entry(user_id, entry, after)
+        frame = {"type": "devices.update", "user_id": user_id, "seq": after.seq}
+        for watcher in {user_id, *store.watchers(user_id)}:
+            await hub.send(watcher, frame)
+        return devices_json(user, after, state.seq)
+
+    @app.get("/v1/users/{other}/devices")
+    async def get_devices(other: str, since: int = 0, user_id: str = Depends(current_user)):
+        user = store.get_user(other)
+        if not user:
+            raise error(404, "unknown_user", "No such user")
+        state = store.device_state(other)
+        if may_read_devices(other, user_id):
+            return devices_json(user, state, since)
+        # Not let in yet: the main device and its certificate, so that a few
+        # words can be left for it - not how many devices there are.
+        entry = store.device_entry(other, "main", state.main) if state.main else None
+        return {"user_id": user.user_id, "public_key": base64.b64encode(user.public_key).decode(),
+                "main": {"device": entry["device"], "key": entry["key"], "cert": entry["cert"]} if entry else None}
 
     # ---- prekeys -------------------------------------------------------------
     # Whoever writes to someone for the first time - or anew - begins a

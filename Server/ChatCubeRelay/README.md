@@ -14,6 +14,7 @@ what two peers cannot do for themselves over the internet:
   until their device fetches and acknowledges it;
 - **groups**: the member list its members sign, and fan-out of group
   messages;
+- the **devices of an ID**: the list of them the ID signs;
 - short-lived **TURN credentials** for coturn;
 - the **Telegram application's keys** (API ID and hash from my.telegram.org)
   for ChatCube's Telegram account, so they are set here once and never built
@@ -58,7 +59,7 @@ too, in its upgrade request).
 |---|---|
 | `POST /v1/register` | `{public_key, display_name, signature}` → `{user_id}` (idempotent for the same key) |
 | `POST /v1/login/challenge` | `{user_id}` → `{nonce, expires_in}` |
-| `POST /v1/login` | `{user_id, nonce, signature, requests?}` → `{token, expires_at, user_id, display_name, requests}` — `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups |
+| `POST /v1/login` | `{user_id, nonce, signature, requests?}` → `{token, expires_at, user_id, display_name, requests}` — `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups. The answer's `devices: true` says that the relay keeps device lists (1.10.0) |
 | `POST /v1/logout` | ends this session |
 | `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). ChatCube sends them right after an ID is made, so a new user gets the link at registration |
 | `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, recovery_available, phone_codes_available, recovery_enabled, share_last_seen, sent}` — the caller's own |
@@ -72,6 +73,9 @@ too, in its upgrade request).
 | `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
 | `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token) |
 | `GET /v1/users/{id}` | `{user_id, public_key, display_name}` — contact discovery by id |
+| `GET /v1/devices?since=<seq>` | the caller's own device list (1.10.0; see *The devices of an ID*): `{user_id, public_key, seq, head, main, entries, skip}` — where the list stands, and its entries after number `since` |
+| `POST /v1/devices` | `{entry}` — an entry of the caller's device list: `main`, `add`, `remove`, `leave`. Answers the list as `GET` does, with that entry. 400 `invalid_entry` when it does not hold, 403 `forbidden` when its signer may not do that, 409 `conflict` when the list has moved on (read it, sign again), 400 `too_many_devices` past `CHATCUBE_RELAY_MAX_DEVICES` (1.10.0) |
+| `GET /v1/users/{id}/devices?since=<seq>` | somebody's device list, as above, for whom they let in and for fellow members of a group. Anyone else: `{user_id, public_key, main: {device, key, cert}}` — the main device alone, `null` for an ID without a list (1.10.0) |
 | `PUT /v1/prekeys` | `{prekeys: {id, created, x, k, sig}}` — the keys others begin a session with (1.9.0; see *Keys for new sessions*): an X25519 and an ML-KEM-768 public key, base64, signed by the caller's identity over `"chatcube-prekey-v1\n" user_id "\n" id "\n" created "\n" x "\n" k`. 400 `invalid_signature` when they are not |
 | `POST /v1/prekeys/query` | `{ids}` (1 to 100) → `{prekeys: {<user id>: {id, created, x, k, sig}}}` — of those who have any (1.9.0) |
 | `GET /v1/contacts` | `{contacts: [{user_id, public_key, display_name, accepted, accepted_you, presence, last_seen?}]}` — `last_seen` in Unix seconds, of one who accepted you, is offline and shares it (1.7.0; see *When someone was last online*). `accepted: false`: they ask, you have not answered; `accepted_you: false`: you ask, and `presence` is `unknown` until they answer (1.8.0) |
@@ -104,7 +108,8 @@ WebSocket `/v1/ws`, JSON frames:
 | server → | `presence {from, status: online\|offline, last_seen?}` — for the contacts who accepted you and fellow members of private groups; `last_seen` with `offline` only, as in `GET /v1/contacts` (1.7.0) |
 | server → | `message.new {message}` — a queued copy for you, as `GET /v1/messages` returns it |
 | server → | `group.update {group}` (`removed: true` when you left or were removed, at the revision the removal made) |
-| server → | `contact.added {contact: {user_id, public_key, display_name, presence}}` — someone added you; their chat appears before their first message (1.4.0). `contact.accepted {contact}` — someone you had added accepted you (1.8.0) |
+| server → | `contact.added {contact: {user_id, public_key, display_name, presence}}` — someone added you; their chat appears before their first message (1.4.0). `devices.update {user_id, seq}` — a device list changed: the owner's own devices are told, and whoever sees whether the owner is online (1.10.0). `contact.accepted {contact}` — someone you had added accepted you (1.8.0) |
+| server → | `devices.update {user_id, seq}` — a device list changed: its owner's devices are told, and whoever sees whether the owner is online; they read it again (1.10.0) |
 | ↔ | `typing {to, conversation, typing}` (arrives with `from`) |
 | ↔ | `signal {to, kind, session, payload}` — `kind` is `offer`, `answer`, `ice`, `hangup`, `call-invite`, `call-accept`, `call-reject` or `call-update` (a call's camera on or off); `payload` is forwarded untouched (arrives with `from`). Not online, or it has not accepted you: `signal.undeliverable {to, session}` comes back |
 | ↔ | `ping` → `pong` |
@@ -266,6 +271,45 @@ The private halves are on the owner's device alone. Somebody who recovered
 their ID on a new device cannot read what still waited in the queue for the
 old one: their ChatCube asks the senders for it again.
 
+## The devices of an ID
+
+One ChatCube ID can be used on several devices
+(`Docs/Research/ChatCubeMultiDeviceDesignProposal.md`). Each device has a key
+of its own, and which devices belong to an ID is a list the ID signs
+(1.10.0) - a log like a group's member list below: every entry signed, and
+naming the hash of the entry before. The relay keeps it and hands it out; a
+ChatCube follows it from the first entry, so the relay cannot give an ID a
+device of its own making.
+
+| Entry | Signed with | |
+|---|---|---|
+| `main` | the ID's key | this device is the main one: the installation that holds the ID's key. The first entry of every list; a later one replaces the main device, and the one it replaces is out |
+| `add` | the ID's key | this device belongs to the ID |
+| `remove` | the ID's key | the device is out (`note: "erase"`: it is asked to delete its history) |
+| `leave` | the device's own key | a device signs itself out |
+
+An entry is `{seq, prev, action, device, key, at, note, cert, sig}`: `device`
+is the first 16 hexadecimal digits of the SHA-256 of the device's Ed25519
+key, `key` that key (base64, `main` and `add` only), `cert` the ID's
+signature over `"chatcube-device-cert-v1\n" user_id "\n" key` - the device's
+certificate, which it can show where no list is in reach - and `sig` the
+signature over `"chatcube-device-v1\n" user_id \n seq \n prev \n action \n
+device \n key \n at \n note`. A device that was taken out stays out: its key
+is never listed again.
+
+The relay checks each entry by the same rules the clients do
+(`chatcube_relay/devices.py`), and takes one only into the list of whoever is
+signed in. An ID has at most `CHATCUBE_RELAY_MAX_DEVICES` devices beside its
+main one (5): every message will be sealed once for each of them. Who reads a
+list: the owner, whom the owner let in, and fellow members of a group;
+anybody else gets the main device and its certificate, enough to leave a few
+words for it, and not how many devices there are.
+
+This is the list alone. Signing in, the queue and the keys for new sessions
+are still the ID's, not a device's: a ChatCube (0.4 of its Direct provider)
+makes its device key, begins its ID's list with itself as the main device,
+and keeps it in step with the relay's copy.
+
 ## A group's signed member list
 
 The relay keeps who is in a group, but its word alone would let whoever runs
@@ -318,6 +362,7 @@ relay, or a newer one.
 | 6 | 1.7 | when a user was last online (`last_seen`, 0 for every existing user until they next connect) and whether others are told (`share_last_seen`, on) |
 | 7 | 1.8 | whether a contact is `accepted` (every existing one is), whether a client knows requests, the `blocks`, and the signed member lists (`group_log`) |
 | 8 | 1.9 | the keys others begin a session with (`prekeys`) |
+| 9 | 1.10 | the devices of an ID: the list's entries (`device_log`), each device it named (`devices`), and how far the list is (`device_seq`, `device_head` on a user) |
 | 3 | 1.2 | whether each is confirmed (`email_verified`, `phone_verified`, both starting unconfirmed - also what 1.1 kept), the confirmation and recovery links, the phone's codes, the recovery copies, recoveries under way, and the send counts behind the rate limits |
 
 Relays before 1.2 did not record a version: their databases are recognised
@@ -350,7 +395,8 @@ online, and the switch that hides it, need 1.7.0; before 1.8.0 the relay
 holds back nothing of a stranger's - ChatCube still asks its owner - and a
 group's member list is the relay's word, which ChatCube marks in the chat
 whenever someone appears in it; before 1.9.0 a first message, and the first
-after one side lost its record, has no forward secrecy), and an older relay
+after one side lost its record, has no forward secrecy; before 1.10.0 an
+ID's device list is kept on its devices alone), and an older relay
 answers ChatCube with `405 Method Not Allowed`, which ChatCube shows as "This
 relay cannot rename groups yet - it needs ChatCube relay 1.3.0 or later". On
 the server, with the layout of `deploy/chatcube-relay.service`:
@@ -364,7 +410,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.9.0"}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.10.0"}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

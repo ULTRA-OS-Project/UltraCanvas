@@ -2,7 +2,11 @@
 
 **Date:** 2026-12-24
 **Status:** All ten decisions (M1 to M10) were taken on 2026-12-24 (§15).
-Nothing here is implemented.
+Of phase 1, the first step is implemented: every device has a key of its
+own, and the device list of §4.2 exists - its rules on both sides
+(`DirectDevices.h`, `chatcube_relay/devices.py`), kept by each ChatCube and by
+the relay (1.10). Nothing is sealed for a device yet, signing in is still
+the ID's, and no second device can be linked: §14 says what follows.
 **Builds on:** [`ChatCubeDirectPlan.md`](ChatCubeDirectPlan.md) (identity,
 relay, groups) and on the sessions with forward secrecy of
 [pull request 1634](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1634)
@@ -612,6 +616,15 @@ Each ends in something a person can use.
 | 2 | **The same ChatCube everywhere.** Read state, deletions and calls told between devices; direct links and the local network per device; calls ring everywhere; groups made and changed from any device; the emergency logout confirmed by an authenticator code. | `DirectLinks`, `DirectLan`, `DirectCalls`, `DirectRoster`, `roster.py` |
 | 3 | **The history comes along.** Copy at linking, files on demand, catching up after a long absence. | `DirectHistory.*` (new), `DirectStore` |
 | 4 | **Housekeeping.** The main device handed over while it works; a device logged out from the relay's page with no device at hand; dormant devices; fewer bytes for big groups and files (the body sealed once, only its key per device). | relay and provider |
+
+Phase 1 comes in steps, each a pull request that leaves ChatCube working:
+
+| Step | | |
+|---|---|---|
+| 1a | The device key and the signed device list: the rules, each ChatCube's own list begun and kept in step with the relay's, the relay's calls for it. The list is still written by whoever is signed in with the ID's key | done |
+| 1b | Signing in, prekeys, sessions and the relay's queue per device; the envelope's `fd` and `td`; the ID's key signs the list and nothing else; the relay takes only a ChatCube that knows devices | next |
+| 1c | Linking a device (QR code, number), copies to all devices of both sides, *Settings > Devices* | |
+| 1d | Removing a device, the emergency logout by e-mail, the spare key, a new main device | |
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact
