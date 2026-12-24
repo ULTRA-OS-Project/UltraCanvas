@@ -65,6 +65,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.66.0 - right-click on a path bar (the window's, the split view's, a remote drive's):
+//                  Open folder, Open in new tab, Copy path (PathBarFolderMenu)
 // Version: 1.65.0 - History: a selected file (or folder) shows in the preview pane, as in the
 //                  folder display; the three lists are read on a worker thread - at start-up,
 //                  whenever the window comes to the front, and when the view opens - and shown
@@ -225,7 +227,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -10380,7 +10382,27 @@ void UltraFilerWindow::FillFolderBreadcrumb(
     // volume with no name, the strip keeps the letter.
     if (settings.pathBarVolumeNames)
         options.driveLabel = [this](const std::string& root) { return VolumeDisplayName(root); };
+    options.folderMenu = [this, path, onNavigate](const std::string& folder) {
+        return PathBarFolderMenu(folder, path, onNavigate);
+    };
     BuildFolderBreadcrumb(crumb, path, std::move(onNavigate), options);
+}
+
+std::vector<MenuItemData> UltraFilerWindow::PathBarFolderMenu(
+        const std::string& folder, const std::string& shown,
+        const std::function<void(const std::string&)>& onNavigate) {
+    // This is the file manager, so Open folder opens it here, not through
+    // the system's (FolderPathMenu, what the other path strips offer).
+    MenuItemData open = MenuItemData::Action(Tr("Open folder"), MenuIconPath("folder.svg"),
+            [onNavigate, folder]() { if (onNavigate) onNavigate(folder); });
+    open.enabled = folder != shown;
+    return {
+        open,
+        MenuItemData::Action(Tr("Open in new tab"), MenuIconPath("new.svg"),
+                [this, folder]() { AddNewTab(folder, true); }),
+        MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"),
+                [folder]() { SetClipboardText(folder); }),
+    };
 }
 
 std::string UltraFilerWindow::VolumeDisplayName(const std::string& root) const {
@@ -10459,6 +10481,9 @@ void UltraFilerWindow::FillRemoteBreadcrumb(
     const std::string root = MakeRemoteFilerPath(accountId, "/");
     BreadcrumbItem driveItem(driveLabel);
     driveItem.onClick = [onNavigate, root]() { if (onNavigate) onNavigate(root); };
+    driveItem.contextMenuProvider = [this, path, onNavigate, root]() {
+        return PathBarFolderMenu(root, path, onNavigate);
+    };
     items.push_back(driveItem);
 
     // One node per folder below the root. No sub-folder dropdowns: listing a
@@ -10475,6 +10500,9 @@ void UltraFilerWindow::FillRemoteBreadcrumb(
         const std::string target = MakeRemoteFilerPath(accountId, accum);
         BreadcrumbItem item(seg);
         item.onClick = [onNavigate, target]() { if (onNavigate) onNavigate(target); };
+        item.contextMenuProvider = [this, path, onNavigate, target]() {
+            return PathBarFolderMenu(target, path, onNavigate);
+        };
         items.push_back(item);
     }
     crumb->SetItems(items);

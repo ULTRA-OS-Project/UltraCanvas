@@ -255,6 +255,24 @@ int main() {
           "the whole list survives parsing (got " +
                   std::to_string(paint.mimeTypes.size()) + " types)");
 #endif
+    // UltraFiler's: what makes it a file manager to a desktop and to
+    // UltraCanvas' own Open folder.
+#ifdef ULTRAFILER_DESKTOP_FILE
+    std::cout << "\nThe UltraFiler launcher this repository ships\n";
+    UCDesktopEntry filer;
+    Check(ReadDesktopEntry(ULTRAFILER_DESKTOP_FILE, filer) && filer.kind == UCDesktopEntry::Kind::Application,
+          "UltraFiler.desktop is read");
+    CheckEqual(filer.name, "UltraFiler", "name");
+    CheckEqual(filer.iconName, "UltraFiler", "the icon name it is drawn with");
+    CheckEqual(filer.startupWMClass, "UltraFiler", "its windows' class");
+    Check(!filer.noDisplay && !filer.hidden && !filer.terminal, "it is shown in menus and needs no terminal");
+    Check(std::find(filer.categories.begin(), filer.categories.end(), "FileManager") != filer.categories.end(),
+          "it is a file manager by its categories");
+    Check(filer.mimeTypes == std::vector<std::string>{"inode/directory"}, "and opens folders");
+    const std::vector<std::string> filerArgv = DesktopEntryCommand(filer, {"/tmp/a b", "/tmp/c"});
+    Check(filerArgv == std::vector<std::string>{"UltraFiler", "/tmp/a b", "/tmp/c"},
+          "several at once reach argv intact -> \"" + Join(filerArgv) + "\"");
+#endif
 
     fs::remove_all(root, ec);
     std::cout << "\n"

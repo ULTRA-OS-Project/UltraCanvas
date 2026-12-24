@@ -253,8 +253,8 @@ Two more points:
   - a program with a desktop entry (`Apps/*/*.desktop`) is one, under the
     entry's `Name=`, with its `Comment=` as the description and its `Icon=`
     from `media/appicon/`;
-  - a GUI program without a desktop entry (Texter, UltraCanvasDemo,
-    UltraFiler) is one under its own name, with the icon CMake embeds in it;
+  - a GUI program without a desktop entry (Texter, UltraCanvasDemo) is one
+    under its own name, with the icon CMake embeds in it;
   - a console program without a desktop entry (`ultramsg`, `videofx`) is a
     command-line tool and is not one, and neither is UltraCanvasShellGuard.
 

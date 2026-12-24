@@ -83,8 +83,9 @@ struct FileAssociationApp {
   per application.
   A **folder** opens in the file manager. On Linux/BSD that is the default the
   user or the desktop set for `inode/directory`, else an installed program of
-  the category `FileManager`, else whatever `xdg-open` answers with: image
-  viewers and editors register for folders too, and a folder called
+  the category `FileManager`, else UltraFiler where it is installed beside the
+  program or on the PATH (a portable package registers nothing), else whatever
+  `xdg-open` answers with: image viewers and editors register for folders too, and a folder called
   `Holiday.jpg` is still a folder.
 - `CanOpenFolders()` — whether this platform has a file manager to hand a
   folder to: false in the browser, on Android and on iOS, where an *Open

@@ -98,7 +98,7 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
-// Version: 1.44.0 - right-click on the path bar > Open folder: the folder in the file manager
+// Version: 1.44.0 - right-click on the path bar: Open folder (in the file manager), Copy path
 // Version: 1.43.0 - Save as for every kind of file, as itself or as a similar type
 //                   (UltraCanvasFileLoader::ConvertFile): a document, a page, text, a deck, a PDF, a
 //                   sheet, an e-book, a 3D model, a .ucd, a font; on the toolbar for every file beside
@@ -1084,7 +1084,6 @@ private:
     void ApplyVideoPreviewToCurrent();
     void StopVideoClipTimer();
     void UpdateBreadcrumb();          // rebuild the folder path strip from currentFolder
-    void OpenInFileManager(const std::string& folder);   // the path strip's right-click > Open folder
     // Show the backdrop palette for a transparent image (and hide it for
     // everything else), and mark the swatch the current backdrop uses.
     void UpdateTransparencyPalette();

@@ -13,8 +13,8 @@
 // All entry points are serialized by the core's backend mutex (see
 // UltraCanvasFileAssociationsBackend.h) — no locking here.
 // Version: 1.1.0 - a folder opens in the file manager, whatever its name ends in ("Holiday.jpg")
-//                  and whichever other program registers for folders; with no program and no
-//                  xdg-open it says so
+//                  and whichever other program registers for folders: with none registered, in
+//                  UltraFiler where it is installed; with no program and no xdg-open it says so
 // Version: 1.0.0
 // Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
@@ -558,6 +558,13 @@ bool LaunchDefault(const std::vector<std::string>& paths, std::string& outError)
         std::error_code ec;
         if (fs::is_directory(PathFromUtf8(path), ec)) {
             handlerId = FolderHandler();
+            // No file manager registered: the suite's own, where it is
+            // installed beside this program (a portable package, a store
+            // package registers nothing).
+            const std::string ultraFiler =
+                    handlerId.empty() ? UltraCanvasDesktopShell::FindProgram("UltraFiler") : std::string();
+            std::string error;
+            if (!ultraFiler.empty() && LaunchDetachedProcess({ ultraFiler, path }, path, error)) continue;
         } else {
             const std::vector<FileAssociationApp> apps = ResolveByMime(MimeTypeForName(name));
             if (!apps.empty()) handlerId = apps[0].id;

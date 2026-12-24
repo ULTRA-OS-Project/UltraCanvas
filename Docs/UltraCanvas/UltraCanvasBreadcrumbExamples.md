@@ -175,6 +175,9 @@ struct FolderBreadcrumbOptions {
     std::function<std::vector<MenuItemData>(const std::string& folder)> folderMenu;
 };
 
+// The ready-made right-click menu of a folder: Open folder, Copy path.
+std::vector<MenuItemData> FolderPathMenu(const std::string& folder, UltraCanvasBreadcrumb* crumb);
+
 // Rebuilds `crumb` as the path of `folderPath`: an optional "Computer" node, the
 // drive / root node, then one node per folder — the path separator is never a
 // node of its own. Clicking a node, or picking an entry from a dropdown, calls
@@ -221,17 +224,16 @@ BuildFolderBreadcrumb(crumb, path, onNavigate, options);
 ```
 
 `folderMenu` gives every node a right-click menu for its folder; beside the
-nodes, and on the `...` of a collapsed path, it is the folder shown. The media
-viewer's path bar offers *Open folder* this way:
+nodes, and on the `...` of a collapsed path, it is the folder shown.
+`FolderPathMenu` is that menu ready made, as the media viewer and the file
+dialog have it: *Open folder*, in the system's file manager (left out where
+there is none: the browser, Android, iOS), and *Copy path*. A file manager
+gives its own instead - UltraFiler's *Open folder* opens the folder in its
+window, with *Open in new tab* beside it.
 
 ```cpp
 FolderBreadcrumbOptions options;
-options.folderMenu = [](const std::string& folder) {
-    return std::vector<MenuItemData>{ MenuItemData::Action("Open folder", [folder] {
-        std::string error;
-        FileAssociations::OpenWithDefaultApplication({ folder }, error);
-    }) };
-};
+options.folderMenu = [crumb](const std::string& folder) { return FolderPathMenu(folder, crumb); };
 BuildFolderBreadcrumb(crumb, path, onNavigate, options);
 ```
 

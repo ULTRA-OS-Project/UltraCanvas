@@ -1,11 +1,13 @@
 // Tests/MediaViewerPathMenuTest.cpp
 // The right-click menu of the media viewer's path bar: on a node, beside the
-// nodes and on "Computer", its one entry Open folder, and the folder it opens;
-// a drop-down and that menu close each other; a strip without a menu has none.
+// nodes and on "Computer", its entries Open folder and Copy path, the folder
+// they are for; a drop-down and that menu close each other; a strip without a
+// menu has none.
 // On Linux what Open folder starts is watched too, with programs of this
 // test's own registered for folders: the file manager, not the first program
-// that takes folders, also for a folder whose name ends in ".jpg", and the
-// default the user set before any file manager.
+// that takes folders, also for a folder whose name ends in ".jpg", the
+// default the user set before any file manager, and UltraFiler where none is
+// registered.
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
@@ -16,6 +18,8 @@
 #include "DisplayTestSupport.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasBreadcrumb.h"
+#include "UltraCanvasClipboard.h"
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasMediaViewer.h"
 #include "UltraCanvasMenu.h"
@@ -166,17 +170,26 @@ int main() {
     const int last = static_cast<int>(crumb->GetItemCount()) - 1;
 
     std::cout << "\nThe menu\n";
-    auto onlyOpenFolder = [&] {
+    auto folderMenu = [&] {
         UltraCanvasMenu* menu = b.Menu();
-        return menu && menu->GetItems().size() == 1 && menu->GetItems()[0].label == "Open folder";
+        return menu && menu->GetItems().size() == 2 && menu->GetItems()[0].label == "Open folder" &&
+               menu->GetItems()[1].label == "Copy path";
     };
     const Point2Di computer(static_cast<int>(bar.x) + 20, y), beside(static_cast<int>(bar.x + bar.width) - 10, y);
     b.Press(UCMouseButton::Right, computer);
-    Check(onlyOpenFolder(), "a right-click on Computer offers Open folder, and nothing else");
+    Check(folderMenu(), "a right-click on Computer offers Open folder and Copy path");
     Check(crumb->IsDropdownOpen() && crumb->GetOpenDropdownItemIndex() == -1, "a menu of the strip, not a node's drop-down");
     crumb->CloseDropdown();
     b.Press(UCMouseButton::Right, beside);
-    Check(onlyOpenFolder(), "so does one beside the nodes");
+    Check(folderMenu(), "so does one beside the nodes");
+    if (folderMenu()) {
+        b.Menu()->GetItems()[1].onClick();
+        std::string copied;
+        GetClipboardText(copied);
+        Check(copied == PathToUtf8(shown), "whose Copy path copies the folder shown (" + copied + ")");
+        for (const MenuItemData& item : b.Menu()->GetItems()) Check(!item.iconPath.empty() &&
+                fs::exists(PathFromUtf8(item.iconPath)), item.label + " has its icon");
+    }
     Check(viewer->GetCurrentPath().find("a.txt") != std::string::npos, "the viewer stays where it is");
 
     // The chevron of the folder shown lists its one sub-folder.
@@ -197,9 +210,9 @@ int main() {
     b.Press(UCMouseButton::Left, Point2Di(chevron, y));
     Check(crumb->GetOpenDropdownItemIndex() > 0, "its drop-down opens on a click");
     b.Press(UCMouseButton::Right, beside);
-    Check(onlyOpenFolder() && crumb->GetOpenDropdownItemIndex() == -1, "a right-click puts the menu in its place");
+    Check(folderMenu() && crumb->GetOpenDropdownItemIndex() == -1, "a right-click puts the menu in its place");
     b.Press(UCMouseButton::Left, Point2Di(chevron, y));
-    Check(crumb->GetOpenDropdownItemIndex() > 0 && !onlyOpenFolder(), "and the drop-down replaces the menu");
+    Check(crumb->GetOpenDropdownItemIndex() > 0 && !folderMenu(), "and the drop-down replaces the menu");
     crumb->CloseDropdown();
     Check(!b.Menu(), "one menu at a time: none is left behind");
 
@@ -242,14 +255,23 @@ int main() {
     WriteFile(config / "mimeapps.list", "[Default Applications]\ninode/directory=a-viewer.desktop\n");
     got = opened(last);
     Check(got == "a-viewer " + PathToUtf8(shown), "the default the user set comes first (" + got + ")");
-    // Nothing registered and no xdg-open to ask: a reason, not a silent click.
+    // Nothing registered: UltraFiler, where it is installed - and for a file
+    // with no xdg-open to ask either, a reason, not a silent click.
     fs::remove_all(data / "applications", ec);
     fs::remove(config / "mimeapps.list", ec);
     const std::string path = std::getenv("PATH") ? std::getenv("PATH") : "";
     setenv("PATH", PathToUtf8(data).c_str(), 1);
     std::string error;
-    Check(!FileAssociations::OpenWithDefaultApplication({ PathToUtf8(shown) }, error) &&
-          error.find("Holiday.jpg") != std::string::npos, "with no program for it, why it did not open (" + error + ")");
+    Check(!FileAssociations::OpenWithDefaultApplication({ PathToUtf8(shown / "a.txt") }, error) &&
+          error.find("a.txt") != std::string::npos, "with no program for it, why it did not open (" + error + ")");
+    fs::rename(data / "b-files.sh", data / "UltraFiler", ec);
+    if (UltraCanvasDesktopShell::FindProgram("UltraFiler") == PathToUtf8(data / "UltraFiler")) {
+        setenv("PATH", (PathToUtf8(data) + ":" + path).c_str(), 1);   // the script needs mv
+        got = opened(last);
+        Check(got == "b-files " + PathToUtf8(shown), "with no file manager registered, UltraFiler (" + got + ")");
+    } else {
+        std::cout << "  (a real UltraFiler lies beside this test: not started)\n";
+    }
     setenv("PATH", path.c_str(), 1);
 #endif
 

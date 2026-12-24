@@ -81,6 +81,7 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.53.0 - PathBarFolderMenu: the right-click menu of the path bars
 // Version: 1.52.0 - ReadHistory, ShowHistoryPage: the History view's lists are read behind the
 //                  window and shown from memory; PreviewSourceFiler, PreviewHostSplit: the
 //                  preview pane beside the History view's pages; FitCommandBar: what a narrow
@@ -144,7 +145,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -1052,6 +1053,11 @@ private:
     std::string TabTitleFor(const std::string& path) const;
     void FillRemoteBreadcrumb(UltraCanvasBreadcrumb* crumb, const std::string& path,
                               std::function<void(const std::string&)> onNavigate);
+    // The right-click menu of a folder on a strip that shows `shown`: Open
+    // folder (as a click does, so greyed for the folder shown), Open in new
+    // tab, Copy path.
+    std::vector<MenuItemData> PathBarFolderMenu(const std::string& folder, const std::string& shown,
+                                                const std::function<void(const std::string&)>& onNavigate);
     // Pin > To Favorites: each target goes into the tab its kind belongs to.
     void PinTargetsToFavorites();
     // Pin > To Treeview: each target folder appears under the tree's Pinned

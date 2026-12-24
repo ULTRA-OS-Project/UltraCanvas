@@ -1,7 +1,8 @@
 // include/UltraCanvasBreadcrumb.h
 // Hierarchical breadcrumb navigation control with overflow handling and per-item dropdowns
 // Version: 1.10.0 - BreadcrumbItem::contextMenuProvider: a right-click menu;
-//                  FolderBreadcrumbOptions::folderMenu: that menu for a folder
+//                  FolderBreadcrumbOptions::folderMenu: that menu for a folder;
+//                  FolderPathMenu: Open folder and Copy path, ready made
 // Version: 1.9.1 - FolderBreadcrumbOptions::computerLabel empty by default: "Computer" in the
 //                  language shown
 // Version: 1.9.0 - BreadcrumbStyle::FromTheme, ApplyTheme: the breadcrumb follows the theme; a SetStyle by hand
@@ -289,7 +290,7 @@ namespace UltraCanvas {
         // known, not by asking the disk.
         std::function<std::string(const std::string& root)> driveLabel;
         // The right-click menu of a node, given the folder a click on it goes
-        // to ("Open folder", "Copy path"). Unset: no menu. A "Computer" node
+        // to: FolderPathMenu below, or a host's own. Unset: no menu. A "Computer" node
         // with an onComputerClick of its own has none: it is no folder.
         std::function<std::vector<MenuItemData>(const std::string& folder)> folderMenu;
     };
@@ -301,6 +302,13 @@ namespace UltraCanvas {
                                const std::string& folderPath,
                                std::function<void(const std::string&)> onNavigate,
                                const FolderBreadcrumbOptions& options = FolderBreadcrumbOptions());
+
+// The right-click menu of a folder on a path strip, for
+// FolderBreadcrumbOptions::folderMenu: "Open folder", in the system's file
+// manager - left out where there is none (the browser, Android, iOS) - and
+// "Copy path". `crumb` is the strip the menu opens on; a folder that cannot
+// be opened says why over its window.
+    std::vector<MenuItemData> FolderPathMenu(const std::string& folder, UltraCanvasBreadcrumb* crumb);
 
 // ===== MAIN BREADCRUMB CLASS =====
     class UltraCanvasBreadcrumb : public UltraCanvasUIElement {

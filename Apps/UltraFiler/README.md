@@ -50,7 +50,8 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   offers it too), Eject RAM disc for a RAM disc, Configure / Remove drive for
   an FTP server or cloud account, and Refresh drives. Then come Back / Forward history (per tab), Up, Refresh, the Split
   view toggle (see below), clickable breadcrumb path (each segment's dropdown
-  lists sibling folders), folder tree with lazy expansion, and the History
+  lists sibling folders; a right-click offers Open folder, Open in new tab and
+  Copy path, beside the segments for the folder shown), folder tree with lazy expansion, and the History
   toggle (see below).
 - **The desktop's look.** The window is light or dark as the desktop is -
   Windows' and macOS' light or dark mode, the desktop's theme on Linux - or
@@ -794,6 +795,7 @@ program in the field right away to check the path.
 ```bash
 UltraFiler                  # opens the home folder
 UltraFiler /path/to/folder  # opens a specific folder
+UltraFiler Docs Pictures    # opens each folder in a tab
 ```
 
 One UltraFiler runs per user. Starting it again while it is running opens the
@@ -825,4 +827,16 @@ Built by the top-level CMake project when `BUILD_ULTRAFILER_APP` is `ON`
 
 ```bash
 mkdir build && cd build && cmake .. && make UltraFiler
+```
+
+On Linux, `make install` also places `UltraFiler.desktop` in
+`share/applications` and the app icon in the `hicolor` icon theme. That puts
+UltraFiler in the application menu and registers it as a file manager
+(`Categories=...FileManager`, `MimeType=inode/directory`): a desktop without
+another one opens folders in it, and so does *Open folder* in the other
+UltraCanvas applications. Where another file manager is the default, it stays
+so until you change it:
+
+```bash
+xdg-mime default UltraFiler.desktop inode/directory
 ```

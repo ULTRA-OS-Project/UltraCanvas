@@ -1,7 +1,7 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
-// Version: 1.44.0 - right-click on the path bar > Open folder: the folder in the file manager
+// Version: 1.44.0 - right-click on the path bar: Open folder (in the file manager), Copy path
 // Version: 1.43.0 - Save as for every kind of file, as a similar type: documents, pages, text, decks,
 //                   sheets, e-books, 3D models and .ucd through FileLoader's ConvertFile; always on
 //                   the toolbar beside Print (greyed with nothing to save), in both menus, and Ctrl+S
@@ -4643,24 +4643,14 @@ void UltraCanvasMediaViewer::UpdateBreadcrumb() {
     // drives / volumes, the drive (or root) node, then one node per folder — the
     // path separator never becomes a node of its own. Clicking a node (or an
     // entry of its sub-folder dropdown) browses that folder here.
-    // A right-click on a node opens its folder in the file manager.
+    // A right-click offers Open folder (in the file manager) and Copy path.
     FolderBreadcrumbOptions options;
-    if (FileAssociations::CanOpenFolders()) {
-        options.folderMenu = [this](const std::string& folder) {
-            return std::vector<MenuItemData>{
-                    MenuItemData::Action(Tr("Open folder"), [this, folder] { OpenInFileManager(folder); }) };
-        };
-    }
+    options.folderMenu = [strip = breadcrumb.get()](const std::string& folder) {
+        return FolderPathMenu(folder, strip);
+    };
     BuildFolderBreadcrumb(breadcrumb.get(), currentFolder,
                           [this](const std::string& folder) { OpenFolder(folder); }, options);
     breadcrumb->SetVisible(true);
-}
-
-void UltraCanvasMediaViewer::OpenInFileManager(const std::string& folder) {
-    std::string error;
-    if (!FileAssociations::OpenWithDefaultApplication({ folder }, error))
-        UltraCanvasAlert::Error(TrF("The folder could not be opened: {0}", error), Tr("Open folder"), nullptr,
-                                GetWindow());
 }
 
 void UltraCanvasMediaViewer::LoadCurrent(bool animated) {

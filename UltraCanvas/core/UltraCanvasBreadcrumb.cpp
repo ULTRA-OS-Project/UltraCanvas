@@ -1,6 +1,7 @@
 // core/UltraCanvasBreadcrumb.cpp
 // Hierarchical breadcrumb navigation control implementation
-// Version: 1.10.0 - a right-click opens the item's contextMenuProvider menu (OpenContextMenu)
+// Version: 1.10.0 - a right-click opens the item's contextMenuProvider menu (OpenContextMenu);
+//                  FolderPathMenu: Open folder and Copy path, for every folder path strip
 // Version: 1.9.0 - Pills / Arrow / Steps: the current item in the theme's accent, the text that reads on it
 // Version: 1.8.1 - the Computer node's name and tooltip go through Tr
 // Version: 1.8.0 - FolderBreadcrumbOptions::driveLabel names the drive node and the
@@ -12,6 +13,11 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBreadcrumb.h"
+#include "UltraCanvasAlert.h"
+#include "UltraCanvasClipboard.h"
+#include "UltraCanvasConfig.h"
+#include "UltraCanvasFileAssociations.h"
+#include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasVolumeMonitor.h"
@@ -1783,6 +1789,24 @@ namespace UltraCanvas {
             }
             return out;
         }
+    }
+
+    std::vector<MenuItemData> FolderPathMenu(const std::string& folder, UltraCanvasBreadcrumb* crumb) {
+        const auto icon = [](const std::string& file) {
+            return NormalizePath(GetResourcesDir() + "media/icons/menu/" + file);
+        };
+        std::vector<MenuItemData> menu;
+        if (FileAssociations::CanOpenFolders()) {
+            menu.push_back(MenuItemData::Action(Tr("Open folder"), icon("folder.svg"), [folder, crumb]() {
+                std::string error;
+                if (!FileAssociations::OpenWithDefaultApplication({ folder }, error))
+                    UltraCanvasAlert::Error(TrF("The folder could not be opened: {0}", error), Tr("Open folder"),
+                                            nullptr, crumb ? crumb->GetWindow() : nullptr);
+            }));
+        }
+        menu.push_back(MenuItemData::Action(Tr("Copy path"), icon("copy-path.svg"),
+                                            [folder]() { SetClipboardText(folder); }));
+        return menu;
     }
 
     void BuildFolderBreadcrumb(UltraCanvasBreadcrumb* crumb,
