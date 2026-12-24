@@ -302,7 +302,7 @@ the backing implementation can be replaced without affecting callers.
 - **UltraCanvasVectorEdit** (`DataFormats/UltraCanvasVectorEdit.h`,
   namespace `VectorEdit`) — the editing layer over `VectorDocument`, no UI
   in it; doc `Docs/UltraCanvas/UltraCanvasVectorCanvas.md`. Tree helpers
-  `EnsureIds` / `GenerateId` / `ParentOf` / `IndexInParent` / `LayerOf` /
+  `EnsureIds` / `GenerateId` / `ReserveId` / `ParentOf` / `IndexInParent` / `LayerOf` /
   `TopLevelOf` / `ParentToDocument` / `DocumentBounds` / `AllElements` /
   `Detach`. `VectorSelection` (ordered elements, `Bounds`, listeners,
   `Rebind` by Id after an undo). `VectorHistory` (`BeginEdit` / `EndEdit`
@@ -3350,10 +3350,20 @@ UltraScript elements must comply with the following rules:
 - Cross-application recording via `app.command.echo`
 - `on message <topic>` handlers and scheduled scripts
 
-**Implementation status:** none — specified only. The specification names
-event-dispatch hooks that do not exist under those names in the codebase
-(its §17.8 lists the corrections); resolving that is the first task of
-Phase 1.
+**Implementation status:** scripting inside one application, without the
+recorder. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
+`UltraScriptValue`, `UltraScriptParser` (the Modern syntax; Natural and
+Classic are refused with a message), `UltraScriptClassOf<T>` /
+`UltraScriptEnvironment` (the objects and names an application offers, their
+reference and dictionary XML), `UltraScriptExecutor` with limits on time,
+depth, text and output, and the standard library. **ArtCreator** is the first
+application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
+class and method names differ from the proposed surface above where
+`Docs/Modules/UltraScript/README.md` says so. Not yet: the recorder - the
+specification names event-dispatch hooks that do not exist under those names
+in the codebase (its §17.8 lists the corrections) -, the other two syntaxes,
+the shared Script Editor application, and all of Phase 3. Tests:
+`Tests/UltraScriptTest.cpp`, `Tests/ArtCreatorScriptTest.cpp`.
 
 ### **15. NetworkMonitor**
 
@@ -6866,6 +6876,8 @@ reuse.
   blend, mould.
 - Rulers, guides, grid and snapping. Arrange, group, align and layers.
 - Icon mode: pixel grid, snapping to pixels, a preview, export at icon sizes.
+- Scripts in UltraScript: an editor, one undo step per script
+  (`Docs/ArtCreator/Scripting.md`).
 - Opens SVG, XAR, EMF, WMF, DXF and DWG. Saves XAR (native), SVG, DXF, EMF
   and WMF. Exports PDF, AI, EPS, CDR and bitmaps at any size.
 
@@ -7703,7 +7715,7 @@ how UltraCanvas compares with Qt, GTK and others, see
 | [WasmHost](#wasmhost) | Sandboxed WebAssembly runtime for applications | 🟡 |
 | [UltraWin](#ultrawin) | Windows applications on Linux as native windows | 🟡 |
 | [UltraAndroid](#ultraandroid) | Android applications on Linux as native windows | 📝 |
-| [UltraScript](#ultrascript) | Scripting and automation language (an AppleScript equivalent) | 📝 |
+| [UltraScript](#ultrascript) | Scripting and automation language (an AppleScript equivalent) | 🟡 |
 | [SmartHome](#smarthome) | Smart-home devices: Matter, Thread, Zigbee, Z-Wave, KNX | 🟡 |
 | [OAuth sign-in service](#oauth-sign-in-service) | Server that brokers OAuth2 sign-ins for mail and cloud | ✅ |
 
@@ -8099,7 +8111,11 @@ recorder that turns user actions into script code, an SDEF-compatible
 dictionary generated from element metadata, and a Script Editor
 application.
 
-**Status:** specified only (`Docs/Research/UltraScriptSpecification.md`).
+**Status:** in part. Scripts in the Modern syntax run inside an application,
+ArtCreator being the first (`Docs/Modules/UltraScript/README.md`). The
+recorder, the other two syntaxes, the shared Script Editor and scripts that
+reach other applications are specified only
+(`Docs/Research/UltraScriptSpecification.md`).
 
 ---
 
@@ -88805,6 +88821,7 @@ FILE: Docs/UltraCanvas/UltraCanvasTextAreaExamples.md
   - [Single Selection](#single-selection)
   - [Performance Optimization](#performance-optimization)
 - [Integration with Other Components](#integration-with-other-components)
+- [Error and Warning Markers](#error-and-warning-markers)
 - [Spell Checking](#spell-checking)
   - [Options](#options)
   - [Correcting as you type](#correcting-as-you-type)
@@ -89858,6 +89875,32 @@ editorPane->layout.SetFlexColumn();
 editorPane->AddChild(textArea);
 textArea->layoutItem.SetFlexGrow(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 previewPane->AddChild(previewPanel);
+```
+
+## Error and Warning Markers
+
+What a compiler, a linter or a script says about a line (drawn since 3.28.0;
+before, a marker was only kept):
+
+```cpp
+textArea->ClearMarkers();                                  // those of the last run
+textArea->AddErrorMarker(11, "lgo is not defined. Did you mean log?");
+textArea->AddWarningMarker(3, "total is never used");      // the first line is 0
+```
+
+The line's text gets a wavy line under it, and with line numbers on a bar
+beside its number, in `TextAreaStyle::errorMarkerColor` or
+`warningMarkerColor`. The message shows as a tooltip while the pointer is on
+the line or its number; `GetMarkerMessageAt(x, y)` returns it for a point of the
+element. Of several markers on one line an error is the one drawn, and all
+their messages are told. An empty line gets a short mark where its text would
+begin.
+
+A marker stays at its line number whatever is typed, so clear them once the
+text they speak of changes:
+
+```cpp
+textArea->SetOnTextChanged([textArea](const std::string&) { textArea->ClearMarkers(); });
 ```
 
 ## Spell Checking
@@ -99221,6 +99264,13 @@ rect->Id = GenerateId();                        // or EnsureIds(*doc) after load
 layer->AddChild(rect);
 ```
 
+`GenerateId` counts from 1 in every run of a program, and `EnsureIds` moves
+the count past the Ids a document holds. Call it on every document that is
+opened, also one whose elements all have an Id: without it a new shape or a
+copy gets the Id of one saved earlier, and an undo selects the wrong one.
+`ReserveId(id)` does the same for a single Id the program did not generate,
+as a name the user typed.
+
 Tree helpers: `ParentOf`, `IndexInParent`, `LayerOf`, `TopLevelOf` (the
 layer's child that contains an element — what a click selects unless the
 user goes "inside" a group), `ParentToDocument` (the matrix from an
@@ -99268,6 +99318,13 @@ history.EndEdit();
 
 // Repeated nudges collapse into one step.
 history.Record("Nudge", [&] { TranslateElements(selection.Elements(), 1, 0); }, /*coalesce*/ true);
+
+// Several edits, one undo step (a script, a macro): BeginEdit / EndEdit and
+// Record inside work as always and leave no entries of their own.
+history.BeginGroup("Run Script");
+history.Record("Move", [&] { TranslateElements(selection.Elements(), 10, 0); });
+history.MarkGroupEdited();      // for a change made without BeginEdit
+history.EndGroup();             // or CancelGroup(): as it was at BeginGroup
 
 history.Undo();  history.Redo();  history.UndoLabel();
 history.SetMemoryLimit(256 * 1024 * 1024);
@@ -120749,6 +120806,138 @@ from the receiving side, simulcast. Known limit: the miniaudio backend
 opens the default devices whatever `deviceId` says.
 
 ==============================================================================
+FILE: Docs/Modules/UltraScript/README.md
+==============================================================================
+
+# UltraScript - scripting inside an application
+
+<!-- doc-check: std::function<void(const std::string&)> ShowLine; -->
+
+**Status:** the first part of [the specification](../../Research/UltraScriptSpecification.md):
+the Modern syntax, its executor, the standard library, the objects an
+application shows a script and the dictionary of them. ArtCreator is the
+first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
+Not yet: the recorder, the Natural and Classic syntax, scripts that reach
+another application, and a script editor all applications share.
+**Version:** 1.0.0
+**Last Modified:** 2026-12-23
+
+An application describes its objects - their properties and commands, typed -
+and runs scripts on them. A script can do what the application offers and
+nothing else: there is no way from the language to files, the network, other
+programs or native code.
+
+- Headers: `UltraCanvas/include/UltraScript/`
+- Implementation: `UltraCanvas/core/UltraScript/`, part of the shared core
+- Test: `Tests/UltraScriptTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
+
+| Header | |
+|---|---|
+| `UltraScriptValue.h` | `UltraScriptValue`, the types, `UltraScriptResult` |
+| `UltraScriptParser.h` | text to `UltraScriptProgram` |
+| `UltraScriptObject.h` | `IUltraScriptable`, `UltraScriptClassOf<T>`, `UltraScriptEnvironment`, the dictionary |
+| `UltraScriptExecutor.h` | `UltraScriptExecutor`, `UltraScriptLimits` |
+
+## Giving an application scripts
+
+A class of objects is described once:
+
+```cpp
+#include "UltraScript/UltraScriptExecutor.h"
+using namespace UltraCanvas;
+
+struct LampObject : IUltraScriptable {
+    bool lit = false;
+    std::string GetScriptName() const override { return "Desk lamp"; }
+    const UltraScriptClass& GetScriptClass() const override { return Class(); }
+
+    static const UltraScriptClassOf<LampObject>& Class() {
+        static const auto lamp = [] {
+            UltraScriptClassOf<LampObject> c("Lamp", "A lamp of the room.");
+            c.Property("on", UltraScriptType::Boolean, "Whether it is lit.",
+                       [](LampObject& l, UltraScriptCall&) { return UltraScriptValue(l.lit); },
+                       [](LampObject& l, const UltraScriptValue& v, UltraScriptCall&) { l.lit = v.Boolean(); });
+            c.Command("toggle", "Lights it, or puts it out.", {}, UltraScriptType::Void,
+                      [](LampObject& l, UltraScriptCall&) { l.lit = !l.lit; return UltraScriptValue(); });
+            return c;
+        }();
+        return lamp;
+    }
+};
+```
+
+Then an environment names what a script starts out with, and an executor
+runs scripts in it:
+
+```cpp
+UltraScriptEnvironment names;
+names.SetGlobal("lamp", UltraScriptValue(std::shared_ptr<IUltraScriptable>(std::make_shared<LampObject>())), "The desk lamp.");
+names.AddClass(LampObject::Class());
+
+UltraScriptExecutor executor(names);
+executor.onLog = [](const std::string& line) { ShowLine(line); };
+const UltraScriptResult result = executor.Execute("lamp.toggle(); lamp.on");
+if (!result.success) ShowLine(result.ErrorText());      // "Line 1: ..."
+```
+
+- Values are checked and converted by the declared types before a setter or a
+  command sees them, and a misspelt name is answered with the nearest one.
+- An object says what is wrong with `call.Fail("...")`. Nothing throws.
+- `names.DictionaryText()` is the reference to show, `DictionaryXml("App")`
+  the specification's dictionary. Both come from the descriptions above.
+- An object a script holds may outlive what it stands for. Let it find its
+  thing again or say that it is gone; ArtCreator's objects do both.
+- Make a script one undo step, and take it back when it fails:
+  `VectorHistory::BeginGroup` / `EndGroup` / `CancelGroup` do that for a
+  drawing.
+
+## Limits
+
+`UltraScriptExecutor::limits`: 30 seconds, 200 functions deep, 8 MB for one
+text, 10,000 lines of `log()`. The script runs on the calling thread;
+`onKeepRunning` is asked now and then and stops it with `false`.
+
+## The language
+
+```js
+let total = 0;                          // let, const, var
+for (i in range(1, 11)) total += i;     // also: for (;;), while, break, continue
+function twice(x) { return x * 2; }
+const list = [3, 1, 2];
+list.append(twice(total));              // the same as append(list, twice(total))
+log("sum " + total + ", sorted " + list.sort());
+```
+
+- A semicolon ends a statement, and so does a new line. A line that begins
+  with `(` or `[` is a statement of its own; one that begins with `.` goes on
+  from the line above.
+- Lists and texts count from 0.
+- `let` and `const` belong to their block, `var` to its function. A variable
+  set without any of them belongs to the whole script.
+- `==` compares values: `1 == 1.0`, `"1" != 1`, `[1, 2] == [1, 2]`.
+- The result of a script is what it returns, or its last statement when that
+  is a value.
+
+| | |
+|---|---|
+| Text | `length`, `uppercase`, `lowercase`, `trim`, `substring`, `replace`, `startsWith`, `endsWith`, `split`, `contains`, `indexOf` |
+| Numbers | `abs`, `round`, `floor`, `ceil`, `min`, `max`, `sqrt`, `pow`, `sin`, `cos`, `tan`, `atan2`, `radians`, `degrees`, `random`, `pi` |
+| Lists | `range`, `count`, `first`, `last`, `item`, `append`, `insert`, `removeItem`, `reverse`, `sort`, `slice`, `join`, `contains`, `indexOf` |
+| Colours and places | `rgb`, `hsl`, `color`, `point`, `rect` |
+| Other | `log`, `typeOf`, `toString`, `toInt`, `toReal`, `toBool` |
+
+## Where it differs from the specification
+
+- The environment and the executor are objects, one per run if need be, not
+  static classes; a class is described once (`UltraScriptClassOf`) instead of
+  each object registering its properties.
+- `delay` and `beep` are left out: a script runs on the user interface's
+  thread.
+- The dictionary's XML has no `code` attributes (Apple's four-letter codes)
+  and lists the names a script starts out with as `<global>`.
+- Colours are written `#RRGGBB`, or `#RRGGBBAA` when they are not solid.
+
+==============================================================================
 FILE: Docs/Modules/UltraSite/README.md
 ==============================================================================
 
@@ -127226,6 +127415,178 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
+FILE: Docs/ArtCreator/Scripting.md
+==============================================================================
+
+# Scripts in ArtCreator
+
+A script draws and changes things in the drawing shown: a ring of dots, a
+page of labels, every red line made thicker. Scripts are written in
+UltraScript, the scripting language of the UltraCanvas applications
+([`Docs/Modules/UltraScript/README.md`](../Modules/UltraScript/README.md)),
+which reads like JavaScript.
+
+- **Script > Script Editor** opens a window to write and run one. *Run* or
+  F5 runs it, what it writes with `log()` stands below it, an error names
+  its line, marks it and puts the caret there. *Reference* lists every word a script
+  can use. What is in the editor is kept between starts; *Save* writes it to
+  a file (`.ultrascript`).
+- **Script > Run Script...** runs a script from a file without the editor.
+
+## What a script does to the drawing
+
+- **It is one undo step.** *Edit > Undo Run Script* takes all of it back. A
+  script that changes several pages is one step on each of them, as every
+  page has its own undo history. A page it adds or moves stays, as when the
+  Page menu does it.
+- **One that fails leaves nothing behind.** The drawing, its pages, the
+  selection and the unsaved-changes mark are as they were before it.
+- **It ends.** A script is stopped after 30 seconds, and after 200,000 new
+  shapes; ArtCreator does not respond to the mouse while one runs.
+- **It reaches the drawing and nothing else**: no files, no other programs,
+  no network. A script from a stranger can spoil the drawing shown, which
+  Undo repairs.
+
+## Examples
+
+```js
+// Twelve dots in a ring, grouped and selected.
+const ring = [];
+for (let angle = 0; angle < 360; angle += 30) {
+    const a = radians(angle);
+    const dot = document.circle(mm(105) + mm(50) * cos(a), mm(148) + mm(50) * sin(a), mm(10));
+    dot.fill = hsl(angle, 80, 55);
+    ring.append(dot);
+}
+document.selection = [document.group(ring)];
+```
+
+```js
+// Every shape without a fill gets a pale one.
+let changed = 0;
+for (shape in document.shapes) {
+    if (shape.fillKind == "none") {
+        shape.fill = "#EEF3FF";
+        changed++;
+    }
+}
+log("Filled " + changed + " shapes");
+```
+
+```js
+// The selected shapes side by side, 5 mm apart, their tops in line.
+let x = null;
+let top = 0;
+for (shape in document.selection) {
+    if (x == null) { x = shape.x; top = shape.y; }
+    shape.moveTo(x, top);
+    x += shape.width + mm(5);
+}
+```
+
+## The objects
+
+Lengths are in points, 72 to the inch; `mm(10)`, `cm(1)`, `inch(1)` and
+`px(16)` are lengths in other units. `x` goes to the right from the left edge
+of the page, `y` down from its top. A property marked *r* can only be read.
+
+**`document`** - the drawing shown
+
+| Property | |
+|---|---|
+| `name` *r*, `modified` *r* | the name on its tab; whether it has unsaved changes |
+| `width` *r*, `height` *r* | of the page shown |
+| `pageCount` *r*, `pageNumber` | the first page is 1; set, it shows another |
+| `layers` *r*, `activeLayer` | the layer at the back first; new shapes go on the active one |
+| `shapes` *r* | the shapes of the page on all its layers, the one at the back first; a group is one shape |
+| `selection` | a list of shapes |
+
+| Command | |
+|---|---|
+| `rectangle(x, y, width, height, cornerRadius)` | the radius may be left out |
+| `circle(centerX, centerY, radius)`, `ellipse(centerX, centerY, radiusX, radiusY)` | |
+| `line(x1, y1, x2, y2)`, `polyline(points)`, `polygon(points)` | points are `[[x, y], [x, y], ...]` |
+| `path(data)` | SVG path data: `"M 10 10 L 50 10 L 30 40 Z"` |
+| `text(text, x, y, size)` | `y` is what its first line stands on; the size may be left out |
+| `shape(name)`, `findShape(name)` | the shape of that name; without one, `shape` ends the script and `findShape` is `null` |
+| `layer(name)`, `newLayer(name)` | |
+| `group(shapes)`, `selectAll()`, `clearSelection()` | |
+
+A new shape goes on the active layer, in the colours and with the line the
+panels show, and is what the command returns:
+`document.circle(50, 50, 20).fill = "red"`.
+
+**A shape**
+
+| Property | |
+|---|---|
+| `name` | its name, one of its kind on the page and saved with the drawing |
+| `kind` *r*, `layer` *r* | `"rectangle"`, `"ellipse"`, `"path"`, `"text"`, `"picture"`, `"group"` ...; the layer it is on |
+| `x`, `y`, `width`, `height`, `centerX`, `centerY`, `bounds` *r* | without the thickness of its line; `paintBounds` *r* has the line in it, as the option bar's fields |
+| `rotation` | in degrees, anticlockwise |
+| `fill`, `line` | a colour, or `null` for none; `fillKind` *r* tells a gradient or a pattern |
+| `lineWidth`, `opacity`, `visible`, `selected` | the opacity goes from 0 to 1 |
+| `cornerRadius` | of a rectangle |
+| `text`, `fontFamily`, `fontSize`, `bold`, `italic` | of a text |
+| `shapes` *r* | of a group |
+
+| Command | |
+|---|---|
+| `move(dx, dy)`, `moveTo(x, y)`, `resize(width, height)` | |
+| `scale(factor, factorY)`, `rotate(degrees, about)`, `skew(degrees)` | about its middle; `rotate` takes another point |
+| `duplicate(dx, dy)`, `delete()` | |
+| `toFront()`, `toBack()`, `forward()`, `backward()`, `moveToLayer(layer)` | |
+| `ungroup()`, `convertToPath()` | |
+
+Of a group, `fill`, `line` and `lineWidth` are set for every shape in it and
+read from its first.
+
+**A layer** has `name`, `visible`, `locked`, `shapes` *r* and `shapeCount`
+*r*. Locked keeps the mouse away, not a script.
+
+**`app`** runs the commands of the menus on the selection, by their ids:
+
+```js
+document.selectAll();
+app.run("align.left");
+app.run("combine.add");
+```
+
+`app.commands()` lists the ids, `app.isEnabled(id)` and `app.isChecked(id)`
+ask about one. The commands that open a window, reach a file or undo are
+refused, with the reason.
+
+## Colours
+
+`"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
+alpha of 0 to 255, `hsl(32, 100, 50)`.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/scripting.md
+==============================================================================
+
+- **Scripts: ArtCreator can be automated with UltraScript**
+  (`Docs/ArtCreator/Scripting.md`). The new *Script* menu has a *Script
+  Editor* - a script to type, run (F5), open and save, what it writes and an
+  error's line below it, and a reference of everything it can say - and *Run
+  Script...* for one from a file.
+  - A script draws shapes, texts and paths, finds shapes by name, changes
+    their place, size, angle, colours, line and text, works with layers,
+    groups, pages and the selection, and runs the menus' commands
+    (`app.run("align.left")`).
+  - It is one undo step. One that fails changes nothing.
+  - It reaches the drawing shown, not files, other programs or the network,
+    and is stopped after 30 seconds or 200,000 new shapes.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/shape-ids-after-reopening.md
+==============================================================================
+
+- **Fixed: after opening a saved drawing, a copied or newly drawn shape could
+  share its internal name with one already there**, and an undo could then
+  select the wrong one of the two.
+
+==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -129485,22 +129846,6 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/memory-widget.md
-==============================================================================
-
-- **A Memory card on the widget board** (**Add widget ▸ Memory**): what the
-  memory is used for, as three lines over the last two minutes -
-  applications, the system, and the cache of files kept in memory - each a
-  share of all the memory in the machine. Under the graph each has its amount
-  and its share, with what is unused. It updates every three seconds, on
-  Linux, Windows and macOS.
-- **The System monitor's memory figure is applications and system together**,
-  so it is the same number as on the Memory card. Before, it was what the
-  system did not call available, which could differ a little - most on a
-  Mac.
-- **Add widget**'s tooltip no longer lists the kinds of card; the menu does.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
