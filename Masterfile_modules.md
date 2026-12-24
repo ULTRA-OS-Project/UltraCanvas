@@ -662,7 +662,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`cmake/UltraCanvasSingleInstance.cmake`) compiles
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
-  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
+  UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, UltraAlbum, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
@@ -1701,6 +1701,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`UltraFilerDeviceProvider.h`). See
   `Docs/UltraCanvas/UltraCanvasPortableDevices.md`.
 
+- **UltraCanvasPhotoLibrary** (`UltraCanvasPhotoLibrary.h`) — the photos and
+  videos of the device, read only, behind the platform's permission: `Open`,
+  `GetAccess` / `RequestAccess` / `OpenAccessSettings` (`PhotoLibraryAccess`:
+  NotAsked, Denied, Blocked, Limited - Android 14's chosen photos - , Full),
+  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `onChanged`;
+  every call and answer on the UI thread. Backends: Android's MediaStore
+  (`OS/Android/UltraCanvasAndroidPhotoLibrary.cpp` with `PhotoLibrary.java`);
+  the Pictures and Videos folders on desktops
+  (`core/UltraCanvasPhotoLibrary.cpp`); none yet on iOS and in the browser.
+  Used by UltraAlbum. See `Docs/UltraCanvas/UltraCanvasPhotoLibrary.md`.
+
 - **UltraCanvasSessionLock** (`UltraCanvasSessionLock.h`) — a call when the
   desktop session locks and when it unlocks, so a program forgets what should
   not outlive the user stepping away (a kept password, a decrypted document on
@@ -1862,23 +1873,41 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - Language: `GetAvailableLanguages` / `SetLanguage` / `GetLanguage` /
     `GetLanguageInfo` / `DetectPreferredLanguage` (the desktop's languages
     from `UltraCanvasSystemLanguage.h`, then the backend's own
-    `GetPreferredLanguageHint` as a tie-breaker) / `ResolveAvailableLanguageCode`.
+    `GetPreferredLanguageHint` as a tie-breaker) / `SetPreferredLanguage` (the
+    one an application remembered, said before anything starts) /
+    `ResolveAvailableLanguageCode`.
     Codes are matched separator- and case-insensitively, so `en_US` from a
     settings file selects the `en-US` a Windows or macOS backend enumerates.
-  - Checking: `IsCorrect`, `GetSuggestions`, `CheckText` (synchronous), and the
+  - Checking: `IsCorrect`, `GetSuggestions` (closest first,
+    `SpellCheckText::SortByCloseness`; a hyphenated word whole), `CheckText` (synchronous), and the
     asynchronous `QueueCheckText` / `TryTakeResult` / `CancelContext` /
     `SetContextNotifier` pair-with-drain used by text elements.
   - Dictionary: `AddToUserDictionary` / `RemoveFromUserDictionary` /
     `IgnoreWord` / `ClearIgnoredWords` / `RequestRecheck`, with
     `SetUserDictionaryPath` / `Load` / `Save`.
+  - Correcting as you type (off by default): `SetAutoCorrectEnabled` /
+    `SetAutoCorrectOptions` (`SpellAutoCorrectOptions`), `GetAutoCorrection`,
+    `QueueAutoCorrection` for the elements, `RejectAutoCorrection` when one is
+    undone. The key that opens the suggestions of a misspelled word, F7:
+    `SetSuggestionShortcut` (`SpellSuggestionShortcut`), `IsSuggestionShortcut`.
+  - The user's own replacement list ("mfg" → "Mit freundlichen Grüßen"), applied
+    by the same mechanism in every application: `SetReplacement` /
+    `RemoveReplacement` / `GetReplacements` (`SpellReplacement`), kept in
+    `ReplacementList.txt` beside the user dictionary. Its window is
+    `ShowSpellReplacementsDialog` (`UltraCanvasSpellCheckDialogs.h`, with
+    `ShowSpellCheckUnavailable` for a system without a dictionary).
   - Menus: `BuildSpellCheckMenu` (a lambda-provided submenu that shows live
     state), `BuildSpellCheckMenuItems`, `BuildLanguageMenuItems` (radio group,
     with an optional handler so the application decides what picking a
-    dictionary does), `BuildSuggestionMenuItems` (right-click list).
+    dictionary does), `BuildSuggestionMenuItems` (right-click list),
+    `BuildSpellingMenuItems` (`SpellingMenuTarget`: the Spelling menu of one
+    element, which the spreadsheet and the rich text edit return as theirs).
   - `namespace SpellCheckText` — UTF-8 tokenizer and byte/codepoint mapping;
     `namespace SpellCheckRendering` — squiggle drawing over `IRenderContext`,
     usable by any component that can produce a word rectangle.
-  Wired into `UltraCanvasTextArea` via `SetSpellCheckEnabled`; the byte-range →
+  Wired into `UltraCanvasTextArea`, `UltraCanvasRichTextEdit` and
+  `UltraCanvasSpreadsheet` via `SetSpellCheckEnabled` (each with
+  `OpenSpellSuggestions` and an opt-out `SetAutoCorrectEnabled`); the byte-range →
   screen-rectangle mapping it needs is the element's own
   `GetCharacterRangeBounds`, which is equally usable for search highlighting,
   diff marks and comment anchors. Two element hooks exist for host
@@ -1894,6 +1923,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   scanner covering fenced and indented code, inline code spans, link and image
   targets, autolinks, inline HTML, math and YAML front matter, with the
   application half in `Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp`).
+  UltraOffice checks its documents and spreadsheets the same way
+  (`Apps/UltraOffice/UltraOfficeSpelling.h`).
   See `Docs/UltraCanvas/UltraCanvasSpellChecker.md`.
 
 **Raster editing section** — the editable-bitmap layer under UltraPaint
@@ -2192,7 +2223,9 @@ Save as (UltraViewer) offers it and draws a drawing again at the size
 chosen. With the picture's pixels (`FileDialogOptions::SetPicturePixels`,
 `PicturePixels` / `DrawingPixels`) those settings show a preview of the file
 (`UltraCanvasExportPreview`); a setting another one leaves without effect
-(`FileSaveSettingSpec::UnusedWhen`) is greyed out.
+(`FileSaveSettingSpec::UnusedWhen`) is greyed out. The platform's and the
+browser's save windows have no Settings button: `SaveFileDialog` asks for a
+bitmap type's settings after them (`AskSaveSettings`).
 
 A dialog's file types come from the format inventory, never an application's
 own list: `AddLoadTypes(opts, label, {categories})` (one Open filter of every

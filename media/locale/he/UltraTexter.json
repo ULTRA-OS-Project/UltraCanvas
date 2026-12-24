@@ -209,6 +209,7 @@
   "Spell checked against {0} ({1}) - click to change": "האיות נבדק לפי {0} ({1}) - יש ללחוץ כדי לשנות",
   "Spell checked against {0} ({1}), detected automatically - click to change": "האיות נבדק לפי {0} ({1}), שזוהה אוטומטית - יש ללחוץ כדי לשנות",
   "Spell checking is off - click to turn it on or pick a dictionary": "בדיקת האיות כבויה - יש ללחוץ כדי להפעיל אותה או לבחור מילון",
+  "Spelling Suggestions": "הצעות איות",
   "Spelling: no dictionary": "איות: אין מילון",
   "Spelling: off": "איות: כבוי",
   "Spelling: {0}": "איות: {0}",

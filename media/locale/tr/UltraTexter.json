@@ -205,6 +205,7 @@
   "Spell checked against {0} ({1}) - click to change": "Yazım {0} ({1}) ile denetleniyor - değiştirmek için tıklayın",
   "Spell checked against {0} ({1}), detected automatically - click to change": "Yazım {0} ({1}) ile denetleniyor, otomatik algılandı - değiştirmek için tıklayın",
   "Spell checking is off - click to turn it on or pick a dictionary": "Yazım denetimi kapalı - açmak veya sözlük seçmek için tıklayın",
+  "Spelling Suggestions": "Yazım Önerileri",
   "Spelling: no dictionary": "Yazım: sözlük yok",
   "Spelling: off": "Yazım: kapalı",
   "Spelling: {0}": "Yazım: {0}",

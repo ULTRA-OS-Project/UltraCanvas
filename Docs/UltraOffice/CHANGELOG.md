@@ -1,3 +1,24 @@
+#### 2026-12-23 *0.15.0*
+- **Documents check spelling.** *Check spelling* on the Review tab, or in the
+  Review panel, underlines the misspelled words (off until you switch it on, then
+  remembered). A right-click or F7 has the corrections; *Spelling* in the same
+  menu has the dictionary, the automatic language detection and *Correct Spelling
+  as You Type*. A right-click in a document now opens a menu, with Cut, Copy and
+  Paste.
+- **A replacement list of your own**, for documents and spreadsheets: "mfg"
+  becomes "Mit freundlichen Grüßen" as you type (*Spelling → Replacement
+  List...*).
+- **The closest correction is the first one**: "wich" offers "which" at the top.
+- Switching spelling on uses the dictionary chosen last time, and leaves *Detect
+  Language Automatically* as it was; both were lost before.
+- **Spreadsheets: misspelled words can be corrected as they are entered**
+  (*Spelling → Correct Spelling as You Type* in a cell's menu, off until you
+  switch it on, remembered). Only where there is no doubt what was meant; undo
+  brings the word back.
+- **Spreadsheets: F7 opens the corrections of a misspelled word** in the active
+  cell, or the nearest one: arrow keys and Enter choose one. The context-menu
+  key and Shift+F10 open the cell's menu.
+
 #### 2026-12-22 *0.14.0*
 - **Spreadsheets: every calculation checked.** All functions and operators
   were compared with LibreOffice, 5,600 formulas in all, and wrong results

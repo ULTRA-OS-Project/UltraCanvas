@@ -203,6 +203,7 @@
   "Spell checked against {0} ({1}) - click to change": "{0} ({1}) でスペルチェック中 - クリックして変更",
   "Spell checked against {0} ({1}), detected automatically - click to change": "{0} ({1}) でスペルチェック中 (自動検出) - クリックして変更",
   "Spell checking is off - click to turn it on or pick a dictionary": "スペルチェックはオフです - クリックしてオンにするか辞書を選択",
+  "Spelling Suggestions": "スペルの候補",
   "Spelling: no dictionary": "スペル: 辞書なし",
   "Spelling: off": "スペル: オフ",
   "Spelling: {0}": "スペル: {0}",

@@ -205,6 +205,7 @@
   "Spell checked against {0} ({1}) - click to change": "{0} ({1}) से वर्तनी जाँची गई - बदलने के लिए क्लिक करें",
   "Spell checked against {0} ({1}), detected automatically - click to change": "{0} ({1}) से वर्तनी जाँची गई, अपने-आप पहचाना गया - बदलने के लिए क्लिक करें",
   "Spell checking is off - click to turn it on or pick a dictionary": "वर्तनी जाँच बंद है - इसे चालू करने या शब्दकोश चुनने के लिए क्लिक करें",
+  "Spelling Suggestions": "वर्तनी सुझाव",
   "Spelling: no dictionary": "वर्तनी: कोई शब्दकोश नहीं",
   "Spelling: off": "वर्तनी: बंद",
   "Spelling: {0}": "वर्तनी: {0}",

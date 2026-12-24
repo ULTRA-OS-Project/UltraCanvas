@@ -7,6 +7,11 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.32.0 - the Spelling menu and the suggestions for a host's own (BuildSpellingMenuItems,
+//                   BuildSpellSuggestionItems, RequestSpellCheck); the words of the replacement list
+// Version: 1.31.0 - words corrected as they are typed (RequestAutoCorrection, ApplyAutoCorrection); the context
+//                   menu from the keyboard (OpenSpellSuggestions, OpenContextMenuAtCaret); a chosen correction
+//                   leaves the caret and the view; tracked deletions are blank to the spell checker
 // Version: 1.30.0 - tables: the lines between columns dragged with the pointer (MoveColumnLine,
 //                   FinishColumnDrag); the view's own grid drawn as one continuous grid, and every line of a
 //                   table once, over the fills (DrawTableLines): of two cells' lines on one edge the wider;
@@ -91,7 +96,7 @@
 // Version: 1.3.0 - the font report and its notice: the fonts the document needs that the
 //                  computer lacks, each a link to its download page
 // Version: 1.2.1 - list bullets "•" "◦" "▪" are drawn as shapes
-// Last Modified: 2026-12-03
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichTextEdit.h"
@@ -104,6 +109,7 @@
 #include "UltraCanvasOfficeClipboard.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasPdfSurface.h"
+#include "UltraCanvasSpellCheckDialogs.h"
 #include "UltraCanvasUtils.h"           // OpenURL
 #include "UltraCanvasVectorPreview.h"   // a metafile picture drawn through the vector readers
 #include "DataFormats/UltraCanvasVectorStorage.h"
@@ -578,6 +584,10 @@ UltraCanvasRichTextEdit::UltraCanvasRichTextEdit(const std::string& name, float 
         if (onSelectionChanged) onSelectionChanged();
         NotifyDocumentObservers(false);
     };
+    // Taken back: the word was meant as it was typed.
+    editor.onAutoCorrectionUndone = [](const std::string& word, bool undone) {
+        UltraCanvasSpellChecker::Instance().RejectAutoCorrection(word, undone);
+    };
     SetMouseCursor(UCMouseCursor::Text);
     // Typing gets a word processor's corrections (smart quotes, dashes,
     // lists from "1. "...); SetAutoFormatEnabled(false) turns them off.
@@ -614,6 +624,7 @@ void UltraCanvasRichTextEdit::SetDocument(std::shared_ptr<UCRichDocument> docume
     fontReportDirty = true;
     fontReportDue = true;
     fontNoticeDismissed = false;
+    QueueSpellCheck();                // the marks on hand are the last document's
     RequestRedraw();
 }
 
@@ -5121,7 +5132,12 @@ void UltraCanvasRichTextEdit::ScrollToTop() {
 }
 
 void UltraCanvasRichTextEdit::ScrollToCaret() {
-    const RichDocPosition caret = editor.GetCaret();
+    const bool toTop = caretToTop;
+    caretToTop = false;
+    ScrollToPosition(editor.GetCaret(), toTop);
+}
+
+void UltraCanvasRichTextEdit::ScrollToPosition(const RichDocPosition& caret, bool toTop) {
     int blockIndex = caret.blockIndex;
     if (blockIndex < 0 || blockIndex >= static_cast<int>(blockLayouts.size())) return;
     const BlockLayout& bl = blockLayouts[static_cast<size_t>(blockIndex)];
@@ -5143,8 +5159,6 @@ void UltraCanvasRichTextEdit::ScrollToCaret() {
         top = BlockToContentY(bl, cursor.y);
         bottom = top + std::max(cursor.height, 4.0f);
     }
-    const bool toTop = caretToTop;
-    caretToTop = false;
     if (toTop && (top < scrollOffset || bottom > scrollOffset + visibleArea.height)) {
         SetScrollOffset(std::max(0.0f, top - 24.0f));       // a little of what is above it shows
     } else if (top < scrollOffset) {
@@ -5154,7 +5168,8 @@ void UltraCanvasRichTextEdit::ScrollToCaret() {
     }
     // Sideways too, when the page is wider than the view.
     if (MaxHorizontalScroll() > 0.0f) {
-        const Rect2Df at = CaretRect();
+        // While composing, the caret is in the composition.
+        const Rect2Df at = caret == editor.GetCaret() ? CaretRect() : PositionRect(caret);
         const float margin = 16.0f;
         if (at.x < visibleArea.x + margin) {
             SetHorizontalScrollOffset(hScrollOffset - (visibleArea.x + margin - at.x));
@@ -5254,22 +5269,51 @@ std::string UltraCanvasRichTextEdit::BuildSpellText(std::vector<int>& outBlockSt
         // Recorded for every block, text or not, so the index of a block is
         // always usable as an index into this table.
         outBlockStarts[static_cast<size_t>(i)] = static_cast<int>(text.size());
-        text += editor.BlockText(i);
+        text += SpellBlockText(i);
+    }
+    return text;
+}
+
+// Text deleted with changes tracked is still in its block, struck out, and
+// would be checked as one word with its replacement right beside it. It is
+// blanked rather than left out, so an offset into this is one into the block.
+std::string UltraCanvasRichTextEdit::SpellBlockText(int blockIndex) const {
+    std::string text = editor.BlockText(blockIndex);
+    if (text.empty()) return text;
+    size_t at = 0;
+    for (const RichTextRun& run : editor.GetBlock(blockIndex).runs) {
+        if (run.lineBreakBefore) at++;
+        const size_t length = run.text.size();
+        if (run.IsDeleted() && at + length <= text.size()) text.replace(at, length, length, ' ');
+        at += length;
     }
     return text;
 }
 
 RichDocPosition UltraCanvasRichTextEdit::SpellBytePosition(size_t byteOffset) const {
-    if (spellBlockStarts.empty()) return {0, 0};
+    return SpellBytePosition(spellBlockStarts, byteOffset);
+}
+
+RichDocPosition UltraCanvasRichTextEdit::SpellBytePosition(const std::vector<int>& blockStarts,
+                                                           size_t byteOffset) const {
+    if (blockStarts.empty()) return {0, 0};
     // The last block whose start is at or before byteOffset owns it.
     int block = 0;
-    for (int i = 0; i < static_cast<int>(spellBlockStarts.size()); i++) {
-        if (static_cast<size_t>(spellBlockStarts[static_cast<size_t>(i)]) > byteOffset) break;
+    for (int i = 0; i < static_cast<int>(blockStarts.size()); i++) {
+        if (static_cast<size_t>(blockStarts[static_cast<size_t>(i)]) > byteOffset) break;
         block = i;
     }
     const int within = static_cast<int>(byteOffset)
-                     - spellBlockStarts[static_cast<size_t>(block)];
+                     - blockStarts[static_cast<size_t>(block)];
     return editor.ClampPosition(RichDocPosition(block, within));
+}
+
+size_t UltraCanvasRichTextEdit::SpellCaretByte(const std::vector<int>& blockStarts) const {
+    const RichDocPosition caret = editor.GetCaret();
+    if (caret.InCell() || caret.blockIndex < 0 || caret.blockIndex >= static_cast<int>(blockStarts.size())) {
+        return std::string::npos;
+    }
+    return static_cast<size_t>(blockStarts[static_cast<size_t>(caret.blockIndex)] + caret.byteOffset);
 }
 
 void UltraCanvasRichTextEdit::SetSpellCheckEnabled(bool enabled) {
@@ -5297,6 +5341,15 @@ void UltraCanvasRichTextEdit::RunSpellCheck() {
     QueueSpellCheck();
 }
 
+void UltraCanvasRichTextEdit::RequestSpellCheck(bool enabled) {
+    if (enabled && !UltraCanvasSpellChecker::Instance().MakeReady()) {
+        ShowSpellCheckUnavailable(GetWindow());
+        return;
+    }
+    SetSpellCheckEnabled(enabled);
+    if (onSpellCheckChange) onSpellCheckChange(enabled);
+}
+
 // Results are drained while rendering, so a check that finishes after an edit's
 // repaint would sit undelivered until something else redrew. This asks for that
 // frame. The notifier runs on the worker thread and can outlive this element,
@@ -5322,6 +5375,7 @@ void UltraCanvasRichTextEdit::RegisterSpellResultNotifier() {
 
 void UltraCanvasRichTextEdit::QueueSpellCheck() {
     if (!spellCheckEnabled) return;
+    lastSuggestionByte = std::string::npos;   // other text, other words to go through
 
     UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
     if (!service.IsEnabled()) return;
@@ -5340,6 +5394,7 @@ void UltraCanvasRichTextEdit::QueueSpellCheck() {
 
     // Queuing replaces any job still pending for this element, so holding a key
     // down builds no backlog.
+    spellGeneration = service.GetDictionaryGeneration();
     spellPendingJobId = service.QueueCheckText(spellContextId, text, options);
 }
 
@@ -5387,46 +5442,227 @@ bool UltraCanvasRichTextEdit::ApplySpellSuggestion(const SpellError& error,
     const RichDocPosition end = SpellBytePosition(startByte + byteLength);
     if (start.blockIndex != end.blockIndex) return false;   // spans a block: not a word
 
-    editor.ReplaceRange(RichDocRange(start, end), replacement);
+    // The view stays where the word is, and does not go to a caret elsewhere.
+    const bool scrollsToCaret = caretMoved;
+    if (!editor.CorrectWord(RichDocRange(start, end), replacement)) return false;
     AfterEdit();
-    QueueSpellCheck();
-    if (onDocumentChanged) onDocumentChanged();
+    caretMoved = scrollsToCaret;
     return true;
+}
+
+// ----- Correcting the word just typed -----
+
+void UltraCanvasRichTextEdit::RequestAutoCorrection() {
+    if (!spellCheckEnabled || !autoCorrectEnabled || readOnly || editor.HasSelection()) return;
+    UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+    if (!service.IsAutoCorrectEnabled()) return;
+    const RichDocPosition caret = editor.GetCaret();
+    if (caret.InCell() || caret.blockIndex < 0 || caret.blockIndex >= editor.GetBlockCount()) return;
+
+    // The block of the word: the caret's, or the one Enter has just ended.
+    // Looked at by itself first - most keys complete no word, and the text of
+    // the whole document is not needed to see that.
+    const int block = caret.byteOffset > 0 ? caret.blockIndex : caret.blockIndex - 1;
+    if (block < 0) return;
+    const std::string blockText = SpellBlockText(block) + "\n";
+    const size_t completedAt = caret.byteOffset > 0 ? static_cast<size_t>(caret.byteOffset) : blockText.size();
+    SpellCheckText::WordSpan word;
+    if (!service.FindWordToCorrect(blockText, completedAt, word)) return;
+
+    const RichBlockType type = editor.GetBlock(block).type;
+    if (type == RichBlockType::CodeBlock || type == RichBlockType::MathBlock) return;
+    size_t at = 0;
+    for (const RichTextRun& run : editor.GetBlock(block).runs) {
+        const size_t from = at + (run.lineBreakBefore ? 1 : 0);
+        at = from + run.text.size();
+        const bool inWord = from < word.startByte + word.byteLength && at > word.startByte;
+        if (inWord && (run.code || run.math || run.field != RichTextRun::Field::Plain)) return;
+    }
+
+    if (spellContextId == 0) spellContextId = reinterpret_cast<uint64_t>(this);
+    std::vector<int> starts;
+    const std::string text = BuildSpellText(starts);
+    SpellCheckOptions options = spellOptions;
+    if (onPrepareSpellCheck) onPrepareSpellCheck(options, text);
+
+    // The answer comes on the worker thread and may outlive this element: the
+    // same two guarded hops as RegisterSpellResultNotifier.
+    std::shared_ptr<std::atomic<bool>> alive = spellAlive;
+    service.QueueAutoCorrection(spellContextId, text, SpellCaretByte(starts), options,
+        [this, alive](const SpellAutoCorrection& correction) {
+            if (!alive->load()) return;
+            auto* app = UltraCanvasApplication::GetInstance();
+            if (!app) return;
+            app->PostToUIThread([this, alive, correction]() {
+                if (alive->load()) ApplyAutoCorrection(correction);
+            });
+        });
+}
+
+void UltraCanvasRichTextEdit::ApplyAutoCorrection(const SpellAutoCorrection& correction) {
+    if (!spellCheckEnabled || !autoCorrectEnabled || readOnly) return;
+    if (!UltraCanvasSpellChecker::Instance().IsAutoCorrectEnabled()) return;
+    // Typing went on meanwhile; a composition is shown at the caret's place.
+    if (editor.HasSelection() || !preeditText.empty()) return;
+
+    std::vector<int> starts;
+    const std::string text = BuildSpellText(starts);
+    SpellError word = correction.error;
+    if (!SpellCheckText::RelocateError(word, correction.text, text)) return;
+    // The user has gone back to the word: it is theirs to finish.
+    const size_t caret = SpellCaretByte(starts);
+    if (caret != std::string::npos && caret >= word.startByte && caret <= word.startByte + word.byteLength) return;
+
+    const RichDocPosition start = SpellBytePosition(starts, word.startByte);
+    const RichDocPosition end = SpellBytePosition(starts, word.startByte + word.byteLength);
+    if (start.blockIndex != end.blockIndex) return;
+
+    // The apostrophe the document would have got, had it been typed.
+    std::string replacement = correction.correction;
+    if (editor.IsAutoFormatEnabled() && editor.GetAutoFormatOptions().smartQuotes) {
+        for (size_t at = replacement.find('\''); at != std::string::npos; at = replacement.find('\'', at)) {
+            replacement.replace(at, 1, "\xE2\x80\x99");
+        }
+    }
+    if (editor.CorrectWord(RichDocRange(start, end), replacement, true)) AfterEdit();
+}
+
+// ----- The context menu from the keyboard -----
+
+bool UltraCanvasRichTextEdit::ShowSpellError(const SpellError& error, Rect2Di& outWord) {
+    IRenderContext* ctx = GetRenderContext();
+    if (!ctx) return false;
+    const RichDocPosition start = SpellBytePosition(error.startByte);
+    const RichDocPosition end = SpellBytePosition(error.startByte + error.byteLength);
+    if (start.blockIndex != end.blockIndex) return false;
+
+    // Blocks far from the view have only an estimated height, so a word there
+    // is reached in steps, each with the blocks around the last one laid out.
+    if (visibleAreaDirty) RecalculateVisibleArea();
+    EnsureLayouts(ctx);
+    for (int step = 0; step < 4; step++) {
+        const float before = scrollOffset;
+        ScrollToPosition(start, false);
+        EnsureLayouts(ctx);
+        if (std::abs(scrollOffset - before) < 0.01f) break;
+    }
+    caretMoved = false;   // the view is at the word now, not at the caret
+
+    const std::vector<Rect2Df> bounds = BlockRangeRects(start.blockIndex, start.byteOffset, end.byteOffset);
+    if (bounds.empty()) return false;
+    const Rect2Df word = ToElement(bounds.front());
+    outWord = Rect2Di(static_cast<int>(word.x) + 1, static_cast<int>(word.y),
+                      static_cast<int>(word.width), static_cast<int>(word.height));
+    return true;
+}
+
+bool UltraCanvasRichTextEdit::OpenContextMenuFor(const Rect2Di& subject) {
+    UltraCanvasWindowBase* window = GetWindow();
+    if (!window) return false;
+    // Still on it, for the hit test, and as low as that allows: the menu opens
+    // below.
+    const Point2Di position(subject.x, subject.y + subject.height - 1);
+    const UCEvent click = UltraCanvasMenu::ContextMenuEventAt(*this, position);
+    const bool opened = (onContextMenu && onContextMenu(click)) || ShowSpellSuggestionMenu(click);
+    if (opened) {
+        UltraCanvasMenu::HighlightFirstItemOf(
+            *window, Rect2Di(click.pointerWindow.x, click.pointerWindow.y - position.y + subject.y,
+                             subject.width, subject.height));
+    }
+    return opened;
+}
+
+bool UltraCanvasRichTextEdit::OpenSpellSuggestions() {
+    if (!spellCheckEnabled || readOnly || spellErrors.empty()) return false;
+    // In a table cell the caret has no place in the checked text: the table's.
+    const RichDocPosition caretPosition = editor.GetCaret();
+    size_t caret = SpellCaretByte(spellBlockStarts);
+    if (caret == std::string::npos) {
+        if (caretPosition.blockIndex < 0 || caretPosition.blockIndex >= static_cast<int>(spellBlockStarts.size())) return false;
+        caret = static_cast<size_t>(spellBlockStarts[static_cast<size_t>(caretPosition.blockIndex)]);
+    }
+
+    const bool again = lastSuggestionByte != std::string::npos && lastSuggestionCaret == caret;
+    const SpellError* found = again ? SpellCheckText::FindPreviousError(spellErrors, lastSuggestionByte)
+                                    : SpellCheckText::FindErrorNearCaret(spellErrors, caret);
+    Rect2Di word;
+    if (!found || !ShowSpellError(*found, word)) return false;
+    lastSuggestionByte = found->startByte;
+    lastSuggestionCaret = caret;
+    RequestRedraw();
+    return OpenContextMenuFor(word);
+}
+
+bool UltraCanvasRichTextEdit::OpenContextMenuAtCaret() {
+    IRenderContext* ctx = GetRenderContext();
+    if (!ctx) return false;
+    const size_t caret = SpellCaretByte(spellBlockStarts);
+    if (spellCheckEnabled && !readOnly && !spellErrors.empty() && caret != std::string::npos) {
+        const SpellError* error = SpellCheckText::FindErrorNearCaret(spellErrors, caret);
+        Rect2Di word;
+        if (error && caret >= error->startByte && caret <= error->startByte + error->byteLength &&
+            ShowSpellError(*error, word)) return OpenContextMenuFor(word);
+    }
+    if (visibleAreaDirty) RecalculateVisibleArea();
+    EnsureLayouts(ctx);
+    ScrollToCaret();
+    EnsureLayouts(ctx);
+    const Rect2Df caretRect = ToElement(CaretRect());
+    if (caretRect.height <= 0.0f) return false;
+    return OpenContextMenuFor(Rect2Di(static_cast<int>(caretRect.x), static_cast<int>(caretRect.y),
+                                      static_cast<int>(caretRect.width), static_cast<int>(caretRect.height)));
+}
+
+std::vector<MenuItemData> UltraCanvasRichTextEdit::BuildSpellSuggestionItems(const Point2Di& at) {
+    if (!spellCheckEnabled) return {};
+    const SpellError* hit = GetSpellErrorAtPosition(at.x, at.y);
+    if (!hit) return {};
+    // The menu outlives this call, and applying a suggestion re-runs the check
+    // and rebuilds spellErrors — which `hit` points into. Copy the error so the
+    // callbacks below never dereference freed storage.
+    const SpellError error = *hit;
+    std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
+    auto withSelf = [weakSelf](const std::function<void(UltraCanvasRichTextEdit&)>& act) {
+        if (auto self = std::static_pointer_cast<UltraCanvasRichTextEdit>(weakSelf.lock())) act(*self);
+    };
+    return UltraCanvasSpellChecker::BuildSuggestionMenuItems(
+        error,
+        [withSelf, error](const std::string& replacement) {
+            withSelf([&](UltraCanvasRichTextEdit& self) { self.ApplySpellSuggestion(error, replacement); });
+        },
+        [withSelf]() { withSelf([](UltraCanvasRichTextEdit& self) { self.RunSpellCheck(); }); });
+}
+
+std::vector<MenuItemData> UltraCanvasRichTextEdit::BuildSpellingMenuItems() {
+    std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
+    auto withSelf = [weakSelf](const std::function<void(UltraCanvasRichTextEdit&)>& act) {
+        if (auto self = std::static_pointer_cast<UltraCanvasRichTextEdit>(weakSelf.lock())) act(*self);
+    };
+    SpellingMenuTarget target;
+    target.isChecking = spellCheckEnabled;
+    target.check = [withSelf](bool on) {
+        withSelf([on](UltraCanvasRichTextEdit& self) { self.RequestSpellCheck(on); });
+    };
+    target.onSettingsChange = [withSelf]() {
+        withSelf([](UltraCanvasRichTextEdit& self) {
+            self.RunSpellCheck();
+            if (self.onSpellCheckChange) self.onSpellCheckChange(self.IsSpellCheckEnabled());
+        });
+    };
+    return UltraCanvasSpellChecker::BuildSpellingMenuItems(target);
 }
 
 bool UltraCanvasRichTextEdit::ShowSpellSuggestionMenu(const UCEvent& event) {
     if (!spellCheckEnabled) return false;
 
-    const SpellError* hit = GetSpellErrorAtPosition(event.pointer.x, event.pointer.y);
-    if (!hit) return false;
-
+    std::vector<MenuItemData> items = BuildSpellSuggestionItems(Point2Di(event.pointer.x, event.pointer.y));
     auto window = GetWindow();
-    if (!window) return false;
-
-    // The menu outlives this call, and applying a suggestion re-runs the check
-    // and rebuilds spellErrors — which `hit` points into. Copy the error so the
-    // callbacks below never dereference freed storage.
-    const SpellError error = *hit;
+    if (items.empty() || !window) return false;
 
     spellSuggestionMenu = std::make_shared<UltraCanvasMenu>(
         "RichTextEditSpellSuggestions", 0, 0, 220, 0);
     spellSuggestionMenu->SetMenuType(MenuType::PopupMenu);
-
-    std::weak_ptr<UltraCanvasRichTextEdit> weakSelf =
-        std::static_pointer_cast<UltraCanvasRichTextEdit>(shared_from_this());
-
-    for (MenuItemData& item : UltraCanvasSpellChecker::BuildSuggestionMenuItems(
-             error,
-             [weakSelf, error](const std::string& replacement) {
-                 if (auto self = weakSelf.lock()) {
-                     self->ApplySpellSuggestion(error, replacement);
-                 }
-             },
-             [weakSelf]() {
-                 if (auto self = weakSelf.lock()) self->RunSpellCheck();
-             })) {
-        spellSuggestionMenu->AddItem(std::move(item));
-    }
+    for (MenuItemData& item : items) spellSuggestionMenu->AddItem(std::move(item));
 
     spellSuggestionMenu->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
     return true;
@@ -5469,6 +5705,9 @@ void UltraCanvasRichTextEdit::DrawSpellErrorMarks(IRenderContext* ctx) {
     if (!ctx || !spellCheckEnabled) return;
 
     UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
+
+    // Another dictionary, a word added or ignored: what was found holds no more.
+    if (service.IsEnabled() && service.GetDictionaryGeneration() != spellGeneration) QueueSpellCheck();
 
     // Drain anything the worker finished since the last frame. The block table
     // is rebuilt with it: the offsets in a fresh result index the text as it is
@@ -5562,6 +5801,7 @@ bool UltraCanvasRichTextEdit::OnEvent(const UCEvent& event) {
         case UCEventType::MouseDoubleClick: return HandleDoubleClick(event);
         case UCEventType::MouseWheel:       return HandleMouseWheel(event);
         case UCEventType::KeyDown:
+            if (UltraCanvasMenu::IsContextMenuKey(event) && OpenContextMenuAtCaret()) return true;
             if (readOnly) return false;
             // Typed (committed) text ends any composition.
             if (!preeditText.empty() && !event.text.empty()) {
@@ -6168,8 +6408,12 @@ bool UltraCanvasRichTextEdit::HandleMouseWheel(const UCEvent& event) {
 
 bool UltraCanvasRichTextEdit::HandleKeyDown(const UCEvent& event) {
     UltraCanvasCaret::GetInstance().ResetBlink(this);
+    if (spellCheckEnabled && UltraCanvasSpellChecker::Instance().IsSuggestionShortcut(event) &&
+        OpenSpellSuggestions()) return true;
+
     bool handled = true;
     bool keepGoalColumn = false;
+    bool typed = false;         // a word may be complete now
 
     const RichDocPosition caret = editor.GetCaret();
 
@@ -6234,8 +6478,12 @@ bool UltraCanvasRichTextEdit::HandleKeyDown(const UCEvent& event) {
         case UCKeys::Enter:
             if (event.shift) {
                 editor.InsertLineBreak();
+                typed = true;
             } else {
+                // Enter may also end a list, which completes nothing.
+                const int blocks = editor.GetBlockCount();
                 editor.TypeEnter();
+                typed = editor.GetBlockCount() > blocks;
             }
             break;
         case UCKeys::Tab:
@@ -6298,10 +6546,13 @@ bool UltraCanvasRichTextEdit::HandleKeyDown(const UCEvent& event) {
     if (!handled && !event.ctrl && !event.alt && !event.text.empty()) {
         editor.TypeText(event.text);
         handled = true;
+        // At a block's start the text became something else ("- ", a list).
+        typed = editor.GetCaret().byteOffset > 0;
     }
     if (handled) {
         if (!keepGoalColumn) goalColumnX = -1.0f;
         AfterEdit();
+        if (typed) RequestAutoCorrection();
     }
     return handled;
 }
@@ -7017,6 +7268,7 @@ void UltraCanvasRichTextEdit::StartEditingPart(std::shared_ptr<UCRichDocument> p
     editor = UCRichDocumentEditor(std::move(part));
     editor.onChanged = state->bodyEditor.onChanged;
     editor.onSelectionChanged = state->bodyEditor.onSelectionChanged;
+    editor.onAutoCorrectionUndone = state->bodyEditor.onAutoCorrectionUndone;
     editor.SetAutoFormatEnabled(state->bodyEditor.IsAutoFormatEnabled());
     editor.SetAutoFormatOptions(state->bodyEditor.GetAutoFormatOptions());
     editor.SetMaxUndoSteps(state->bodyEditor.GetMaxUndoSteps());

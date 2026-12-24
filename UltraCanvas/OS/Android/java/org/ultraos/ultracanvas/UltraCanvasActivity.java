@@ -22,6 +22,7 @@
 // methods and every dialog falls back to its "cancelled" stub, so an app that
 // never opens a native dialog needs no Java at all.
 //
+// Version: 1.6.0 - getPhotoLibrary: the phone's gallery (PhotoLibrary.java), for UltraCanvasPhotoLibrary
 // Version: 1.5.0 - openUrl: an address in the app the system has for it (ACTION_VIEW), for
 //                  UltraCanvas::OpenURL
 // Version: 1.4.0 - the soft keyboard's height is measured and reported (nativeOnKeyboardHeight):
@@ -654,6 +655,7 @@ public class UltraCanvasActivity extends NativeActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
                                            int[] grantResults) {
+        if (photoLibrary != null && photoLibrary.onPermissionsResult(requestCode)) return;
         int index = permissionRequests.indexOfKey(requestCode);
         if (index < 0) {
             super.onRequestPermissionsResult(requestCode, permissions, grantResults);
@@ -666,6 +668,18 @@ public class UltraCanvasActivity extends NativeActivity {
         boolean granted = grantResults != null && grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         nativeOnPermissionResult(requestId, granted);
+    }
+
+    // The phone's gallery, made the first time it is asked for.
+    private PhotoLibrary photoLibrary;
+
+    /**
+     * The phone's photos and videos. Called from the native glue thread by
+     * UltraCanvasAndroidPhotoLibrary.cpp.
+     */
+    public synchronized PhotoLibrary getPhotoLibrary() {
+        if (photoLibrary == null) photoLibrary = new PhotoLibrary(this);
+        return photoLibrary;
     }
 
     /**
@@ -1068,6 +1082,7 @@ public class UltraCanvasActivity extends NativeActivity {
     @Override
     protected void onDestroy() {
         dismissPresentation();
+        if (photoLibrary != null) photoLibrary.close();
         if (displayListener != null) {
             DisplayManager displays = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
             if (displays != null) displays.unregisterDisplayListener(displayListener);

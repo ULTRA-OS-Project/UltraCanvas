@@ -1,6 +1,6 @@
 # Datenschutzerklärung — UltraMail
 
-**Version 1.3 (Entwurf zur rechtlichen Prüfung) · 22. Dezember 2026**
+**Version 1.4 (Entwurf zur rechtlichen Prüfung) · 23. Dezember 2026**
 
 Diese Erklärung beschreibt, welche personenbezogenen Daten die Anwendung
 **UltraMail** verarbeitet, wo diese Verarbeitung stattfindet, welche Dritten
@@ -76,6 +76,7 @@ neuen Ort.
 | Absender-Symbole | Symbole der Dienste und Websites, die Ihnen schreiben (siehe 5.4) | `cache/sender-icons/` |
 | Einstellungen | Ihre Einstellungen, darunter welche Absender Bilder aus dem Netz laden dürfen und welchen Websites Sie vertrauen | `preferences.ini` |
 | Eigenes Wörterbuch | Die Wörter, die Sie beim Schreiben dem Wörterbuch hinzufügen. Die Rechtschreibung wird auf Ihrem Rechner geprüft, von der Prüfung von Windows oder macOS oder mit den unter Linux installierten Wörterbüchern; UltraMail überträgt dafür keinen Text. Die Datei teilen sich die UltraCanvas-Anwendungen | `UltraCanvas/UserDictionary.txt` neben dem UltraMail-Ordner |
+| Ersetzungsliste | Die Abkürzungen, die Sie selbst eintragen, und der Text, der sie bei der Eingabe ersetzt („mfg“ → „Mit freundlichen Grüßen“), unverschlüsselt gespeichert. Die Datei teilen sich die UltraCanvas-Anwendungen | `UltraCanvas/ReplacementList.txt` neben dem UltraMail-Ordner |
 | Cloud-Speicherkonten | Die Cloud-Speicherkonten, die Sie für „Cloud-Link anhängen“ hinzufügen (siehe 5.6) | `cloud.db`, verschlüsselt (siehe 3.1) |
 | OAuth-Client-Registrierung | Falls Sie einen eigenen OAuth-Client bei Google, Microsoft oder Yahoo registrieren oder einen anderen Anmeldedienst benennen: dessen Client-ID und Secret, die Adresse des Dienstes | `oauth.ini` |
 | Zeitprotokoll | Ein Protokoll, was UltraMail gerade tut und wie lange jeder Schritt dauert, zur Leistungsdiagnose. Es nennt Konten, Ordner und Zeiten, keine Nachrichteninhalte. Es wird bei jedem Start geleert und verlässt Ihr Gerät nie. `ULTRAMAIL_TRACE=0` schaltet es ab | `trace.log` |

@@ -1,0 +1,36 @@
+{
+  "@language": "nl",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} foto",
+    "other": "{n} foto's"
+  },
+  "1 selected": {
+    "one": "{n} geselecteerd",
+    "other": "{n} geselecteerd"
+  },
+  "1 video": {
+    "one": "{n} video",
+    "other": "{n} video's"
+  },
+  "Allow access": "Toegang geven",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Sta foto's en video's toe onder Machtigingen in de instellingen van UltraAlbum.",
+  "Ask again": "Opnieuw vragen",
+  "Choose more": "Meer kiezen",
+  "Choose photos": "Foto's kiezen",
+  "Days": "Dagen",
+  "No access to your photos": "Geen toegang tot je foto's",
+  "No photos here": "Geen foto's hier",
+  "No photos yet": "Nog geen foto's",
+  "Only the photos you chose are shown.": "Alleen de foto's die je hebt gekozen worden getoond.",
+  "Open settings": "Instellingen openen",
+  "Reading your photos": "Je foto's worden gelezen",
+  "See your photos here": "Bekijk hier je foto's",
+  "Select": "Selecteren",
+  "The photos and videos you take appear here.": "De foto's en video's die je maakt verschijnen hier.",
+  "This photo cannot be opened. Its file may be gone.": "Deze foto kan niet worden geopend. Het bestand is misschien verdwenen.",
+  "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum kan de foto's op dit apparaat nog niet lezen.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum mag de foto's en video's op dit apparaat niet lezen, dus er is niets om te tonen.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum toont de foto's en video's op dit apparaat. Ze blijven erop: er wordt niets geüpload.",
+  "You have not chosen any photos for UltraAlbum.": "Je hebt geen foto's gekozen voor UltraAlbum."
+}

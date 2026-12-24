@@ -203,6 +203,7 @@
   "Spell checked against {0} ({1}) - click to change": "ตรวจตัวสะกดด้วย {0} ({1}) - คลิกเพื่อเปลี่ยน",
   "Spell checked against {0} ({1}), detected automatically - click to change": "ตรวจตัวสะกดด้วย {0} ({1}) ซึ่งตรวจพบโดยอัตโนมัติ - คลิกเพื่อเปลี่ยน",
   "Spell checking is off - click to turn it on or pick a dictionary": "การตรวจตัวสะกดปิดอยู่ - คลิกเพื่อเปิดหรือเลือกพจนานุกรม",
+  "Spelling Suggestions": "คำแนะนำการสะกด",
   "Spelling: no dictionary": "ตัวสะกด: ไม่มีพจนานุกรม",
   "Spelling: off": "ตัวสะกด: ปิด",
   "Spelling: {0}": "ตัวสะกด: {0}",

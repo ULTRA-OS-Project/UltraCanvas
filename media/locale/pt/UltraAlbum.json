@@ -1,0 +1,36 @@
+{
+  "@language": "pt",
+  "@translated-by": "machine draft 2026-12-22, reviewed by -",
+  "1 photo": {
+    "one": "{n} fotografia",
+    "other": "{n} fotografias"
+  },
+  "1 selected": {
+    "one": "{n} selecionada",
+    "other": "{n} selecionadas"
+  },
+  "1 video": {
+    "one": "{n} vídeo",
+    "other": "{n} vídeos"
+  },
+  "Allow access": "Permitir o acesso",
+  "Allow photos and videos under Permissions in the settings for UltraAlbum.": "Permita as fotografias e os vídeos em Permissões, nas definições do UltraAlbum.",
+  "Ask again": "Perguntar novamente",
+  "Choose more": "Escolher mais",
+  "Choose photos": "Escolher fotografias",
+  "Days": "Dias",
+  "No access to your photos": "Sem acesso às suas fotografias",
+  "No photos here": "Não há fotografias aqui",
+  "No photos yet": "Ainda não há fotografias",
+  "Only the photos you chose are shown.": "Só são mostradas as fotografias que escolheu.",
+  "Open settings": "Abrir definições",
+  "Reading your photos": "A ler as suas fotografias",
+  "See your photos here": "Veja aqui as suas fotografias",
+  "Select": "Selecionar",
+  "The photos and videos you take appear here.": "As fotografias e os vídeos que fizer aparecem aqui.",
+  "This photo cannot be opened. Its file may be gone.": "Não é possível abrir esta fotografia. O ficheiro pode já não existir.",
+  "UltraAlbum cannot read the photos of this device yet.": "O UltraAlbum ainda não consegue ler as fotografias deste dispositivo.",
+  "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "O UltraAlbum não tem autorização para ler as fotografias e os vídeos deste dispositivo, por isso não há nada para mostrar.",
+  "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "O UltraAlbum mostra as fotografias e os vídeos deste dispositivo. Ficam nele: nada é carregado para a Internet.",
+  "You have not chosen any photos for UltraAlbum.": "Não escolheu nenhuma fotografia para o UltraAlbum."
+}
