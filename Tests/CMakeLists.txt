@@ -2403,9 +2403,11 @@ if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
     message(STATUS "  Building ArtCreatorScriptTest...")
     add_executable(ArtCreatorScriptTest
         ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorScriptTest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorScriptRecorderTest.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorWindow.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorCommands.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScript.cpp
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScriptRecorder.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScriptWindow.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorPages.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorTools.cpp

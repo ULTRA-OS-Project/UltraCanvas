@@ -2,15 +2,18 @@
 // UltraScript without an application: the Modern syntax (what it takes and
 // what it says about what it does not), values and their conversions, the
 // standard library, an object with properties and commands, the limits that
-// stop a script that would never end, and the dictionary. Headless.
+// stop a script that would never end, the dictionary, and the recorder that
+// writes a script. Headless.
 //
 // Usage: UltraScriptTest
 // Exit code is the number of failed checks (at most 100).
+// Version: 1.1.0 - the recorder
 // Version: 1.0.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptExecutor.h"
+#include "UltraScript/UltraScriptRecorder.h"
 
 #include <algorithm>
 #include <cmath>
@@ -362,6 +365,91 @@ int main() {
             for (const auto& p : f.parameters) if (p.description.empty()) described = false;
         }
         Check(described, "every library function and parameter is described");
+    }
+
+    std::printf("== the recorder ==\n");
+    {
+        using Rec = UltraScriptRecorder;
+        const auto writes = [](const Rec& r, const std::string& expected, const std::string& what) {
+            const std::string script = r.Script();
+            Check(script == expected, what + (script == expected ? "" : "\n--- written\n" + script + "--- expected\n" + expected));
+        };
+        const auto made = [](const std::string& key, const std::string& word) {
+            Rec::Step step("Draw");
+            step.Make(key, word, "draw." + word + "()");
+            return step;
+        };
+        const auto edit = [](Rec::Keys keys, std::vector<std::string> lines, const std::string& label = "Change") {
+            Rec::Step step(label);
+            step.Edit(std::move(keys), std::move(lines));
+            return step;
+        };
+        const auto reach = [](const std::string& key) { return key == "far" ? Rec::Reach() : Rec::Reach{ "find(" + Rec::Text(key) + ")", "lamp" }; };
+
+        Check(Rec::Text("a \"b\"\\\n\x01") == "\"a \\\"b\\\"\\\\\\n\\u0001\"" && Answer(Rec::Text("a \"b\"\\\n")) == "a \"b\"\\\n", "a text is written so that a script reads the same");
+        Check(Rec::Number(2.0) == "2" && Rec::Number(-0.00001) == "0" && Rec::Number(1.23456) == "1.2346" && Rec::Number(0.123456789, 6) == "0.123457", "numbers without needless digits");
+        Check(Rec::Colour(Color(255, 128, 0)) == "\"#FF8000\"", "a colour");
+
+        Rec r;
+        r.onReach = reach;
+        Check(r.Script().empty() && r.StepCount() == 0, "nothing recorded, nothing written");
+        r.Add(made("1", "disc"));
+        writes(r, "draw.disc();\n", "what nothing speaks of again gets no name");
+        r.Add(edit({ "1" }, { ".size = 1" }));
+        r.Add(made("2", "disc"));
+        r.Add(edit({ "2", "1" }, { ".size = 2" }));
+        writes(r, "const disc1 = draw.disc();\ndisc1.size = 1;\nconst disc2 = draw.disc();\nfor (shape in [disc2, disc1]) shape.size = 2;\n", "objects are named and numbered; one thing said to several is a loop");
+        r.Add(edit({ "2" }, { ".size = 3", ".on = true" }));
+        r.Add(edit({ "2" }, { ".size = 4" }));
+        Check(r.Script().find("disc2.on = true;\ndisc2.size = 4;\n") != std::string::npos && r.Script().find("size = 3") == std::string::npos, "a property set again at once is said once: " + r.Script());
+        r.Add(edit({ "2" }, { ".on = null" }));
+        r.Add(edit({ "2" }, { ".size = 5" }));
+        Check(r.Script().find("disc2.size = 4;\ndisc2.on = null;\ndisc2.size = 5;\n") != std::string::npos, "but not across one set to null, which can change others");
+        Check(r.StepCount() == 8, "the steps are counted");
+
+        r.Clear();
+        r.Add(edit({ "a" }, { ".on = true" }));
+        writes(r, "find(\"a\").on = true;\n", "an object that was there is reached");
+        r.Add(edit({ "b" }, { ".on = true" }));
+        r.Add(edit({ "a" }, { ".blink(2)" }));
+        writes(r, "const lamp1 = find(\"a\");\nlamp1.on = true;\nfind(\"b\").on = true;\nlamp1.blink(2);\n", "and named when it is spoken of twice");
+        r.Add(edit({ "far" }, { ".on = true" }, "Switch on"));
+        r.Add(edit({ "far", "b" }, { ".on = false" }, "Switch off"));
+        Check(r.Script().find("// Not recorded: Switch on\n// Not recorded: Switch off\n") != std::string::npos, "what is out of reach is noted: " + r.Script());
+
+        r.Clear();
+        r.Add(edit({ "a" }, { ".x = 1" }));
+        r.Add(edit({ "b" }, { ".x = 2" }), "other");
+        r.Add(edit({ "a" }, { ".y = 3" }));
+        Check(r.TakeBack() && r.TakeBack() && !r.TakeBack(), "undo takes the steps of its own history back");
+        writes(r, "find(\"b\").x = 2;\n", "and leaves the others");
+        Check(r.BringBack() && r.Script() == "find(\"b\").x = 2;\nfind(\"a\").x = 1;\n", "redo brings one back, at the end");
+        r.Add(edit({ "a" }, { ".x = 9" }));
+        Check(!r.BringBack(), "after another step there is nothing to redo");
+
+        r.Clear();
+        r.Add(edit({ "a" }, { ".move(1)" }));
+        r.Add(edit({ "a" }, { ".move(3)" }), "", true);
+        writes(r, "find(\"a\").move(3);\n", "a step can stand for the one before as well");
+        r.TakeBack();
+        writes(r, "find(\"a\").move(1);\n", "which is there again when it is undone");
+
+        r.Clear();
+        r.beginning.NameList({ "a", "b" }, "chosen", "list");
+        r.beginning.Leave("page", "1");
+        Rec::Step on("Page");
+        on.Need("page", "1");
+        on.Edit({ "a", "b" }, { ".on = true" });
+        r.Add(on);
+        Rec::Step two("Page");
+        two.Need("page", "2");
+        two.Say("print(" + Rec::Objects({ "b", "a" }) + ", " + Rec::Object("a") + ")");
+        r.Add(two);
+        r.Add(two);
+        writes(r, "const chosen = list;\nfor (shape in chosen) shape.on = true;\npage = 2;\nprint([chosen[1], chosen[0]], chosen[0]);\nprint([chosen[1], chosen[0]], chosen[0]);\n",
+               "a list has one name; a setting is written when it is another");
+        const std::string script = r.Script({ "First", "Second" });
+        Check(script.rfind("// First\n// Second\n\nconst", 0) == 0, "the lines above it are comments");
     }
 
     std::printf("%d failure(s)\n", failures);

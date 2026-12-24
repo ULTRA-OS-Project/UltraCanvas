@@ -11,6 +11,7 @@
 // The raster counterpart is UCRasterDocument / UCRasterSelection; the
 // split is the same: the model edits without a window, the element shows
 // it, the application owns the tools.
+// Version: 1.6.0 - VectorHistory::BeforeLastStep / AfterLastStep: what the last step changed
 // Version: 1.5.0 - VectorHistory::LastEditJoined: whether the edit reported was joined to the step
 //                  before it (coalesced, or made in a group) rather than a step of its own
 // Version: 1.4.1 - ReserveId; GenerateId repeats no Id of a document EnsureIds has seen
@@ -177,6 +178,13 @@ public:
     void Redo();
     void Clear();
     size_t UndoCount() const { return undoStack.size(); }
+
+    // The document before and after the step Undo would take back: what a
+    // listener compares to know what was done (a script recorder does). They
+    // are the history's own snapshots, to read only; null when there is no
+    // step. A coalesced edit keeps the `before` it had.
+    std::shared_ptr<const VectorDocument> BeforeLastStep() const { return undoStack.empty() ? nullptr : undoStack.back().before; }
+    std::shared_ptr<const VectorDocument> AfterLastStep() const { return undoStack.empty() ? nullptr : undoStack.back().after; }
 
     void SetMemoryLimit(size_t bytes) { memoryLimit = bytes; Trim(); }
     size_t GetMemoryLimit() const { return memoryLimit; }
