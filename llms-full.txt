@@ -3356,8 +3356,9 @@ UltraScript elements must comply with the following rules:
 - `on message <topic>` handlers and scheduled scripts
 
 **Implementation status:** scripting inside one application. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
-`UltraScriptValue`, `UltraScriptParser` (the Modern syntax; Natural and
-Classic are refused with a message), `UltraScriptClassOf<T>` /
+`UltraScriptValue`, `UltraScriptParser` (all three syntaxes, and which one a
+script is in), `UltraScriptWriter` (a script written in another syntax),
+`UltraScriptClassOf<T>` /
 `UltraScriptEnvironment` (the objects and names an application offers, their
 reference and dictionary XML), `UltraScriptExecutor` with limits on time,
 depth, text and output, the standard library, and `UltraScriptRecorder` (what
@@ -3365,9 +3366,9 @@ a person does as a script: the application says what each action came to, not
 the event dispatcher). **ArtCreator** is the first
 application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
 class and method names differ from the proposed surface above where
-`Docs/Modules/UltraScript/README.md` says so. Not yet: the other two
-syntaxes, the shared Script Editor application, and all of Phase 3. Tests:
-`Tests/UltraScriptTest.cpp`, `Tests/ArtCreatorScriptTest.cpp`.
+`Docs/Modules/UltraScript/README.md` says so. Not yet: the
+shared Script Editor application, and all of Phase 3. Tests:
+`Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`, `Tests/ArtCreatorScriptTest.cpp`.
 
 ### **15. NetworkMonitor**
 
@@ -120990,13 +120991,12 @@ FILE: Docs/Modules/UltraScript/README.md
 <!-- doc-check: std::function<void(const std::string&)> ShowLine; -->
 
 **Status:** the first part of [the specification](../../Research/UltraScriptSpecification.md):
-the Modern syntax, its executor, the standard library, the objects an
+the Modern, Natural and Classic syntaxes, their executor, the standard library, the objects an
 application shows a script and the dictionary of them. ArtCreator is the
 first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
-A recorder writes scripts of what a person does. Not yet: the Natural and
-Classic syntax, scripts that reach another application, and a script editor
-all applications share.
-**Version:** 1.1.0
+A recorder writes scripts of what a person does. Not yet: scripts that reach
+another application, and a script editor all applications share.
+**Version:** 1.2.0
 **Last Modified:** 2026-12-23
 
 An application describes its objects - their properties and commands, typed -
@@ -121006,12 +121006,13 @@ programs or native code.
 
 - Headers: `UltraCanvas/include/UltraScript/`
 - Implementation: `UltraCanvas/core/UltraScript/`, part of the shared core
-- Test: `Tests/UltraScriptTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
+- Test: `Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
 
 | Header | |
 |---|---|
 | `UltraScriptValue.h` | `UltraScriptValue`, the types, `UltraScriptResult` |
-| `UltraScriptParser.h` | text to `UltraScriptProgram` |
+| `UltraScriptParser.h` | text in any of the three syntaxes to `UltraScriptProgram`; which syntax a text is in |
+| `UltraScriptWriter.h` | `UltraScriptWriter`: a program as text, in any of the three |
 | `UltraScriptObject.h` | `IUltraScriptable`, `UltraScriptClassOf<T>`, `UltraScriptEnvironment`, the dictionary |
 | `UltraScriptExecutor.h` | `UltraScriptExecutor`, `UltraScriptLimits` |
 | `UltraScriptRecorder.h` | `UltraScriptRecorder`: what a person does, as a script |
@@ -121068,6 +121069,55 @@ if (!result.success) ShowLine(result.ErrorText());      // "Line 1: ..."
 - Make a script one undo step, and take it back when it fails:
   `VectorHistory::BeginGroup` / `EndGroup` / `CancelGroup` do that for a
   drawing.
+
+## Three syntaxes
+
+| `UltraScriptSyntax` | |
+|---|---|
+| `Modern` | reads like JavaScript: [The language](#the-language) |
+| `Natural` | English sentences like AppleScript's, each naming its object |
+| `Classic` | the same sentences, grouped in `tell` blocks |
+
+All three come to one kind of program and one executor. Natural and Classic
+are read by the same reader; they differ in how the writer writes them.
+
+```cpp
+#include "UltraScript/UltraScriptExecutor.h"
+#include "UltraScript/UltraScriptWriter.h"
+
+using namespace UltraCanvas;
+
+void InAnySyntax(const std::string& script, const UltraScriptEnvironment& names) {
+    // Which one it is, its lines tell; for an empty script, the second value.
+    const UltraScriptSyntax syntax = UltraScriptParser::SyntaxOf(script, UltraScriptSyntax::Modern);
+    UltraScriptExecutor(names).Execute(script, syntax);
+
+    // The same script in another, its comments and blank lines with it.
+    const UltraScriptWritten natural = UltraScriptWriter::Translate(script, syntax, UltraScriptSyntax::Natural, names);
+    if (!natural.success) ShowLine("Line " + std::to_string(natural.errorLine) + ": " + natural.errorMessage);
+    else ShowLine(natural.text);
+}
+```
+
+A command says how sentences are made of it, right behind its description:
+
+- `c.Command("move", ...).Spoken("by")`: *move sun by 10, 5*. `moveTo` needs
+  nothing: *move sun to 0, 0*; nor do `toFront` (*bring sun to front*),
+  `convertToPath` (*convert sun to path*) and `moveToLayer` with a `Layer`
+  (*move sun to layer "Back"*).
+- `c.Command("circle", ...).Making("at")`: *make circle at 100, 100, 50 in
+  document*. With a text first: *make text "Hello" at 10, 20*.
+- A parameter called `to`, `by`, `at`, `with`, `from`, `about`, `around`,
+  `into`, `onto`, `using`, `through` or `for` is written with its name:
+  *rotate sun by 45 about point(0, 0)*.
+
+These words are for the writer and the reference (`DictionaryText(syntax)`).
+The reader takes any of them, and `move(10, 5) of sun` as well.
+
+In Natural and Classic only the objects a script meets decide what a word
+means - `clear selection of document` is `clearSelection()` when the document
+has that. So the writer needs the environment the script runs in, and says
+with the line when something has no words in the other syntax.
 
 ## Recording what a person does
 
@@ -121149,6 +121199,34 @@ log("sum " + total + ", sorted " + list.sort());
 | Lists | `range`, `count`, `first`, `last`, `item`, `append`, `insert`, `removeItem`, `reverse`, `sort`, `slice`, `join`, `contains`, `indexOf` |
 | Colours and places | `rgb`, `hsl`, `color`, `point`, `rect` |
 | Other | `log`, `typeOf`, `toString`, `toInt`, `toReal`, `toBool` |
+
+The same in Natural:
+
+```applescript
+set total to 0
+repeat with i from 1 to 10
+    set total to total + i
+end repeat
+on twice(x)
+    return x * 2
+end twice
+set list to {3, 1, 2}
+append twice(total) to list
+log "sum " & total & ", sorted " & sort(list)
+```
+
+- A line is a statement; `¬` at its end goes on in the next. Comments are
+  `--`, `#` and `(* ... *)`.
+- `item 1 of list` is the first. `every`, `first`, `last`, `items 2 through 4
+  of`, `number of ... of` and `character 2 of` are there too.
+- `set` and a command go to every object of a list.
+- Inside a `tell` a word is looked for in the object told, the innermost
+  first, then in the script. `it` is that object, `my x` the script's own `x`.
+- What a function sets is its own, unless it says `global x`.
+- The language's words are the same in capitals: `If ... Then`. Names are
+  not. A name that is such a word is written `|end|`.
+- `try`, `considering`, `whose` and references to other applications are not
+  part of it.
 
 ## Where it differs from the specification
 
@@ -127653,12 +127731,13 @@ A script draws and changes things in the drawing shown: a ring of dots, a
 page of labels, every red line made thicker. Scripts are written in
 UltraScript, the scripting language of the UltraCanvas applications
 ([`Docs/Modules/UltraScript/README.md`](../Modules/UltraScript/README.md)),
-which reads like JavaScript.
+which reads like JavaScript - or like English sentences: see
+[The three syntaxes](#the-three-syntaxes).
 
 - **Script > Script Editor** opens a window to write and run one. *Run* or
   F5 runs it, what it writes with `log()` stands below it, an error names
   its line, marks it and puts the caret there. *Reference* lists every word a script
-  can use. What is in the editor is kept between starts; *Save* writes it to
+  can use. The list at the right chooses the syntax. What is in the editor is kept between starts; *Save* writes it to
   a file (`.ultrascript`).
 - **Script > Run Script...** runs a script from a file without the editor.
 - **Script > Record Script** writes one for you: see
@@ -127754,6 +127833,75 @@ sun.line = null;
 sun.shadow(0, 6, 12, 0.4);
 ```
 
+## The three syntaxes
+
+The list at the right of the Script Editor says how scripts are written.
+Choose another, and the script in the editor is written in it; it does the
+same as before. A recorded script comes in the one you chose, and a script
+from a file runs in whichever it is written in.
+
+| | |
+|---|---|
+| **Modern** | reads like JavaScript: the examples above |
+| **Natural** | English sentences, as in AppleScript, each with the object it speaks of |
+| **Classic** | the same sentences, those about one object together in a `tell` |
+
+The ring of dots in Natural:
+
+```applescript
+-- Twelve dots in a ring, grouped and selected.
+set ring to {}
+repeat with angle from 0 to 330 by 30
+    set a to radians(angle)
+    set dot to make circle at 105 mm + 50 mm * cos(a), 148 mm + 50 mm * sin(a), 10 mm in document
+    set fill of dot to hsl(angle, 80, 55)
+    append dot to ring
+end repeat
+set selection of document to {group(ring) of document}
+```
+
+And a sign in Classic:
+
+```applescript
+tell document
+    set plate to make rectangle at 40, 40, 200, 80, 12
+    tell plate
+        set fill to "#1B2A6B"
+        set line to null
+        set name to "Plate"
+    end tell
+    set words to make text "Open" at 90, 92, 40
+    set fill of words to "white"
+    bring words to front
+    repeat with one in shapes
+        if kind of one is "text" then move one by 0, 5 mm
+    end repeat
+end tell
+```
+
+- **Values**: `set n to 5`, `width of x` or `x's width`, `line width` for
+  `lineWidth`, `{1, 2, 3}` for a list, `"a" & 1` to join texts, `10 mm`.
+- **Objects**: `shape "Plate" of document`, `item 2 of shapes` (the first is
+  1), `first shape`, `last shape`, `every shape of document`. `set` and a
+  command to every one of them go to each.
+- **Commands**: `move x by 10, 5`, `move x to 0, 0`, `rotate x by 45 about
+  point(0, 0)`, `scale x by 2`, `delete x`, `bring x to front`, `make circle
+  at 100, 100, 50`. A command without such words is written as in Modern:
+  `linearGradient(p, q, {"red", "blue"}) of x`.
+- **Deciding and repeating**: `if ... then ... else ... end if`, `is`, `is
+  not`, `is greater than`, `contains`, `starts with`; `repeat 5 times`,
+  `repeat with i from 1 to 5`, `repeat with s in shapes`, `repeat while`,
+  `exit repeat`, `next repeat`, all closed with `end repeat`.
+- **In a `tell`** the words of the object told come first: `width` is its
+  width. `it` is the object itself, `my width` the script's own variable.
+- **Functions**: `on ring(n) ... end ring`. What one sets is its own, unless
+  it says `global total`.
+- **Comments** begin with `--` or `#`. A line is a statement; `¬` at its end
+  goes on in the next.
+- A name that is a word of the language is written `|end|`.
+
+*Reference* shows every word in the syntax chosen.
+
 ## The objects
 
 Lengths are in points, 72 to the inch; `mm(10)`, `cm(1)`, `inch(1)` and
@@ -127839,6 +127987,17 @@ or undo are refused, with the reason.
 
 `"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
 alpha of 0 to 255, `hsl(32, 100, 50)`.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/script-syntaxes.md
+==============================================================================
+
+- **Scripts in English sentences** (`Docs/ArtCreator/Scripting.md`, *The three
+  syntaxes*). A list in the Script Editor chooses between *Modern*, which reads
+  like JavaScript, *Natural* - `set fill of sun to "gold"`, `move sun by 10, 5`
+  - and *Classic*, the same in `tell` blocks. The script in the editor is
+  written in the one chosen and does the same; recorded scripts come in it, and
+  *Reference* shows its words. A script file runs in whichever it is written.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
