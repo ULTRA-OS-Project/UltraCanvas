@@ -2426,7 +2426,9 @@ Save as (UltraViewer) offers it and draws a drawing again at the size
 chosen. With the picture's pixels (`FileDialogOptions::SetPicturePixels`,
 `PicturePixels` / `DrawingPixels`) those settings show a preview of the file
 (`UltraCanvasExportPreview`); a setting another one leaves without effect
-(`FileSaveSettingSpec::UnusedWhen`) is greyed out.
+(`FileSaveSettingSpec::UnusedWhen`) is greyed out. The platform's and the
+browser's save windows have no Settings button: `SaveFileDialog` asks for a
+bitmap type's settings after them (`AskSaveSettings`).
 
 A dialog's file types come from the format inventory, never an application's
 own list: `AddLoadTypes(opts, label, {categories})` (one Open filter of every
@@ -34993,8 +34995,8 @@ says what it does, the controls make one column with a slider's value beside
 it, and a rule parts the size (this save's) from the format's settings. For a picture of known size a
 bitmap type's dialog also has the picture's size for this save
 ([The picture's size](#the-pictures-size)). The button is greyed out while
-the type has nothing to set ("notes.txt", a name of no type, BMP without a
-picture size), and its tooltip names the type. The dialog's **Defaults** button puts every setting back to
+the type has nothing to set ("notes.txt", a name of no type, Radiance HDR
+without a picture size), and its tooltip names the type. The dialog's **Defaults** button puts every setting back to
 the format's default; Cancel keeps what was there.
 
 Every text of the dialog is in the reader's language. A format describes
@@ -35030,13 +35032,18 @@ transparency), JPEG (quality, progressive, optimised coding, subsampling),
 WebP, AVIF, HEIF, JPEG XL and JPEG 2000 (quality, lossless, effort or speed,
 bit depth), GIF (colours, dither, interlace), TIFF and OpenEXR (compression),
 Netpbm (binary), TGA, PCX, SGI and Photoshop (RLE), DPX and Cineon (bit
-depth). BMP, ICO, QOI, HDR, FITS and Farbfeld are written without options.
+depth). Every format that holds transparency also has *Keep transparency*,
+which is all there is for BMP, Windows icon, QOI and Farbfeld: off, the picture
+is laid on white. It is on to begin with, but for BMP: most programs show a
+BMP's see-through parts black. HDR and FITS are written without options.
 
 The bitmap export dialog (`UltraCanvasImageExportDialog`) is the other
 place these values are edited: it opens every format on its save settings,
 and on the format of the file name it is given, and its Save stores the
 format's options back (`SetImageExportOptions`) - so it and the Save dialog's
-Settings never disagree.
+Settings never disagree. It has no preview; an
+application's export goes through `SaveFileDialog` and the save settings, as
+UltraPaint's *Export with Options* does.
 
 A writer reads them back. `UCRasterDocument::SaveToFile` does so itself when
 the caller passes no options and the user has stored settings for the format
@@ -35079,8 +35086,8 @@ picture is (`FileDialogOptions::SetImageSize(width, height)`, or
 type** start with a **Size** row: width × height in pixels, opened on the
 picture's own size, and **Keep proportions** under it (on: change one side
 and the other follows the picture's shape; off: both are free). The row is
-there for every pixel format, so BMP, ICO and QOI - which have no settings of
-their own - get a Settings dialog with the size alone. Defaults puts the
+there for every pixel format, so Radiance HDR and FITS - which have no settings
+of their own - get a Settings dialog with the size alone. Defaults puts the
 picture's size back with the rest.
 
 With the size given, a line under the type says what is written. For a
@@ -35118,8 +35125,9 @@ UltraCanvasFileLoader::SaveFileDialog(opts, [doc](DialogResult r, const std::str
 ```
 
 `FileSaveImageSize` is the picture's own size while `IsOriginal()` - nothing
-chosen, a type that is not a bitmap format, or the platform's save dialog,
-which has no Settings. A dialog built directly reports it with
+chosen, or a type that is not a bitmap format. With the platform's save dialog
+it comes from the [settings asked for after it](#after-the-platforms-save-dialog).
+A dialog built directly reports it with
 `UltraCanvasFileDialog::GetSaveImageSize()`, and
 `ShowSaveSettingsDialog(extensionOrPath, pictureWidth, pictureHeight, size,
 parent, onClosed)` offers the same row anywhere else. UltraPaint's Save As
@@ -35180,6 +35188,38 @@ A program with pixels of its own gives a function that fills a
 and only when the settings are opened. `FileSavePicture::pixels` is the same
 for `ShowSaveSettingsDialog`. A type this build cannot read back (or without
 libvips) has its settings as before, without a preview.
+
+#### After the platform's save dialog
+
+The platform's save dialog, and the browser's, have no Settings button.
+`UltraCanvasFileLoader::SaveFileDialog` therefore asks for a picture's
+settings itself once such a dialog has answered with a name: the same window -
+size, settings, preview - over `parentWindow`, for the type of the name. The
+caller does nothing for it but give the picture's size (and its pixels, for the
+preview), as for the button:
+
+- **OK** hands `onResult` the path and the size chosen.
+- **Cancel** cancels the save: `onResult` gets `DialogResult::Cancel`, nothing
+  is to be written and the file does not join the recent ones. The path is
+  there all the same, for a caller that says which file was not written; a
+  dialog cancelled before that has none.
+- **Not asked** for a type that is not a bitmap this build writes, without a
+  picture size, or with `SetSaveSettingsButton(false)`.
+
+A program that gets the name another way has the step alone:
+
+<!-- doc-check: std::shared_ptr<UCImage> image; std::shared_ptr<UltraCanvasWindow> window; void Write(const std::string& path, const FileSaveImageSize& size); -->
+```cpp
+FileDialogOptions picture;
+picture.SetImageSize(image->GetWidth(), image->GetHeight())
+       .SetPicturePixels(UltraCanvasFileLoader::PicturePixels(image))
+       .SetParentWindow(window.get());
+const std::string path = "/home/me/photo.webp";
+UltraCanvasFileLoader::AskSaveSettings(picture, path,
+    [path](DialogResult r, const FileSaveImageSize& size) {
+        if (r == DialogResult::OK) Write(path, size);
+    });
+```
 
 #### Settings without effect
 
@@ -35301,8 +35341,7 @@ it together. An application that wants this dialog for files but the
 platform's message boxes builds the dialog itself as above. UltraViewer,
 UltraCleaner, UltraAIApp and UltraAuthenticator leave native dialogs off.
 The platforms' save dialogs have neither the file icon nor the Settings
-button; the save settings still apply to what is written, and an application
-can offer `UltraCanvasFileLoader::ShowSaveSettingsDialog` itself.
+button: a picture's settings are [asked for after them](#after-the-platforms-save-dialog).
 
 The platform's Open, Save and Select Folder windows take the application's
 look, light or dark, which may be the application's own choice and not the
@@ -58173,10 +58212,10 @@ formats and gets the same popup. `Copy` puts the whole listing on the clipboard.
 
 ## Who uses it
 
-The image export dialog (*Export with Options* in UltraPaint, the DemoApp's
-export button): its Metadata section shows a **Show…** button and an entry
-count only when the image being saved actually carries metadata — an image
-flattened in memory carries none, and then there is nothing to offer.
+The image export dialog (the DemoApp's export button): its Metadata section
+shows a **Show…** button and an entry count only when the image being saved
+actually carries metadata — an image flattened in memory carries none, and
+then there is nothing to offer.
 
 ## See also
 
@@ -86806,6 +86845,9 @@ UltraCanvasFileLoader::SelectFolderDialog(FileDialogOptions().SetTitle("Choose a
 dialog as a row of toggle buttons ("Show: Images | Audio | Video") rather than
 a dropdown; a native dialog gets them as a list headed by one that matches
 all of them. `SetShowHidden(true)` lists hidden files from the start.
+When a picture is saved (`SetImageSize` or `SetDrawingSize`), a bitmap type's
+[save settings](UltraCanvasFileDialog.md#after-the-platforms-save-dialog) are
+asked for after the platform's Save dialog, which has no button for them.
 Its modes, the overwrite question in Save and building it directly are in
 [UltraCanvasFileDialog.md](UltraCanvasFileDialog.md).
 
@@ -101777,8 +101819,10 @@ node UltraCanvas/OS/WASM/runtime/test/runtime-test.mjs build-ucr
   app and its file package load on the runtime, and its window presents a
   frame with a clean console. The test lists what each page sent of its
   own. In UltraPaint it draws a stroke and saves: Save as proposes
-  `untitled.png` on the threaded runtime and the download is a PNG libvips
-  wrote, `untitled.ucd` on the single-threaded one;
+  `untitled.png` on the threaded runtime, the PNG settings with their
+  preview open centred on the page, and after Enter the download is a PNG
+  libvips wrote; `untitled.ucd`, without settings, on the single-threaded
+  one;
 - on the threaded runtime, the sample page served without the isolation
   headers: the loader names the headers the site must send.
 
@@ -102504,7 +102548,7 @@ onto an HTML `<canvas>`.
 |---|---|---|
 | `app.Run()` | Blocks until the last window closes | **Never returns.** The browser owns the event loop; each animation frame runs one framework iteration. The application object must have static or heap storage (see below). |
 | Files | The user's disk | The Emscripten virtual filesystem (MEMFS), lost on reload. `WASMFileSystem` can mount an IndexedDB-backed subtree that persists. |
-| Open / Save dialogs | Native pickers | `UltraCanvasFileLoader::OpenFileDialog` / `OpenMultipleFilesDialog` / `SaveFileDialog` are the browser's, whichever dialogs the application chose: Open is the browser's file picker (the dialog's types become its accepted types) and answers a copy in the virtual filesystem, `/tmp/picked/<n>/<name>`; Save asks the file name (`window.prompt` with native dialogs, the framework's input dialog without) and answers `/tmp/downloads/<n>/<name>`. Each time the application writes a path either dialog answered - Save after Save As, or Save on an opened file - the browser downloads the file under its name, once its size and time have held still for one look (twice a second). `SelectFolderDialog` and the synchronous `UltraCanvasNativeDialogs::OpenFile` / `SaveFile` / `SelectFolder` still return Cancel. `SaveContent()` downloads too, and `WASMBrowser::PickFilesAsync()` imports without a dialog. |
+| Open / Save dialogs | Native pickers | `UltraCanvasFileLoader::OpenFileDialog` / `OpenMultipleFilesDialog` / `SaveFileDialog` are the browser's, whichever dialogs the application chose: Open is the browser's file picker (the dialog's types become its accepted types) and answers a copy in the virtual filesystem, `/tmp/picked/<n>/<name>`; Save asks the file name (`window.prompt` with native dialogs, the framework's input dialog without) and answers `/tmp/downloads/<n>/<name>`; for a picture its [save settings](UltraCanvasFileDialog.md#after-the-platforms-save-dialog) are asked for in between. Each time the application writes a path either dialog answered - Save after Save As, or Save on an opened file - the browser downloads the file under its name, once its size and time have held still for one look (twice a second). `SelectFolderDialog` and the synchronous `UltraCanvasNativeDialogs::OpenFile` / `SaveFile` / `SelectFolder` still return Cancel. `SaveContent()` downloads too, and `WASMBrowser::PickFilesAsync()` imports without a dialog. |
 | Message boxes | Native message dialogs | `window.alert` / `window.confirm`; two buttons at most, the title becomes the first line. |
 | Text input dialog | Native | `window.prompt`. Password prompts report Cancel (prompt() echoes the text). |
 | Clipboard | System clipboard, all formats | Text only, through the async Clipboard API plus a `paste`-event bridge. Copy (Ctrl+C) writes to the system clipboard; paste works with Ctrl+V / Cmd+V. Menu-driven Paste sees the last text the browser let the page read. |
@@ -107329,7 +107373,11 @@ a page of shapes) has no pixel size of its own: `SetDrawingSize` gives the
 size it is drawn at, offers the same row, and the caller draws it again at the
 size chosen. With the picture's pixels too (`SetPicturePixels`, made by
 `PicturePixels(image)` or `DrawingPixels(document)`) those settings show a
-preview of the file. See *Save settings*
+preview of the file. The system's save window and the browser's have no
+Settings button, so `SaveFileDialog` asks for a bitmap type's settings after
+them, once the file has a name; Cancel there cancels the save. A program that
+asks for the name its own way has the same step in `AskSaveSettings(opts, path,
+onDone)`. See *Save settings*
 in [the file dialog's documentation](../../UltraCanvas/UltraCanvasFileDialog.md#save-settings).
 
 ### A Drawing Saved as a Bitmap
@@ -127087,7 +127135,7 @@ Adjust and Filter menus is one PixelFX call chain:
 | Foreground / background colour with wheel, sliders, hex, eyedropper | `UltraCanvasColorPicker` |
 | Palette strip | `UltraCanvasColorSwatchBar` |
 | Curves dialog with histogram | `UltraCanvasCurvesDialog` / `UltraCanvasCurveEditor` / `ToneCurveSet` |
-| Export with per-format options | `UltraCanvasImageExportDialog` |
+| Export with per-format options and a preview | `UltraCanvasFileLoader::SaveFileDialog` (its save settings) |
 | Menus with shortcuts and icons, toolbars (horizontal and vertical), sliders, spinners, dropdowns, checkboxes, text input, labels, scrollable panels, modal / native dialogs, clipboard (text, files, images as encoded bytes), timers, event filters | `UltraCanvasMenu`, `UltraCanvasToolbar`, `UltraCanvasSlider`, `UltraCanvasSpinner`, `UltraCanvasDropdown`, `UltraCanvasCheckbox`, `UltraCanvasTextInput`, `UltraCanvasContainer`, `UltraCanvasDialogManager`, `UltraCanvasClipboard`, `UltraCanvasApplication::StartTimer`, `InstallEventFilter` |
 | Read-only zoom / pan of an image | `UltraCanvasZoomPanImage`, `UltraCanvasMediaSurface` — view only, no editing hooks |
 
@@ -127142,6 +127190,18 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/export-in-the-save-settings.md
+==============================================================================
+
+- **Export and Save as show the settings and a preview after the system's save
+  window.** *Export with Options* had an export window of its own, without a
+  preview; it now opens the same window as every other program - quality,
+  compression, transparency, size, and what the file will look like - and *Save
+  as* opens it too when a picture type is chosen. Cancel there writes nothing.
+  - The old window's *Preserve metadata*, *Multi-page* and colour depth for TIFF
+    and TGA are gone: none of them changed the file.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
