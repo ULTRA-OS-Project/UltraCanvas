@@ -1,5 +1,8 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.11.0 - the news card: the logo of the feed's website at its top, icons that switch between
+//                  short headlines, whole ones and whole ones with their text, and Add feed, which puts
+//                  another news card beside it; every card is removed with a wastebasket
 // Version: 0.10.2 - the space around a globe on the Earth card is black (EarthImage)
 // Version: 0.10.1 - the Earth card's credit asks for the view it shows, not for its service
 // Version: 0.10.0 - the Earth over Europe and Africa and over Asia and Australia; a text too long for
@@ -43,7 +46,9 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasSeparator.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"   // Contrast
 #include "UltraCanvasConfig.h"  // GetResourcesDir
 #include "UltraCanvasUtils.h"   // OpenURL, NormalizePath
 #include "UltraCanvasWindow.h"
@@ -72,7 +77,9 @@ constexpr float kCardPadding = 24;              // CardStyle::padding on both si
 constexpr float kBarHeight = 52;
 constexpr float kBoardPadding = 16;
 constexpr size_t kHeadlines = 8;
+constexpr size_t kHeadlinesWithText = 5;        // each with the text under it
 constexpr size_t kHeadlinesTall = 30;           // a card given a height scrolls the rest
+constexpr float kSiteLogo = 28;                 // a feed's site's logo, with the tile behind it
 // A card's size as it can be dragged: narrow enough for a column of small
 // cards, tall enough for its title and its buttons.
 constexpr float kMinCardWidth = 240;
@@ -184,6 +191,88 @@ std::vector<std::pair<std::string, std::string>> DisplayChoices(const std::strin
                 {"recent", YearSpan(std::to_string(year - 10), std::to_string(year))}};
     }
     return {};
+}
+
+// How a news card can show its headlines: what the settings call each, the
+// icon that stands for it beside the card's buttons, and what the icon says.
+struct NewsDisplay {
+    const char* id;
+    const char* icon;
+    std::string name;
+};
+
+std::vector<NewsDisplay> NewsDisplays() {
+    return {{"short", "news-short.svg", Tr("Short headlines, two lines at most")},
+            {"full", "news-full.svg", Tr("Whole headlines")},
+            {"summary", "news-summary.svg", Tr("Whole headlines with the text under them")}};
+}
+
+// A button with a picture in place of words, which its tooltip says.
+std::shared_ptr<UltraCanvasButton> AddIconButton(UltraCanvasCard& card, const std::string& id, const std::string& icon,
+                                                 const std::string& tip, std::function<void()> onClick) {
+    auto button = card.AddActionButton(id, std::string(), std::move(onClick), 28);
+    button->SetIcon(NormalizePath(GetResourcesDir() + "media/icons/" + icon));
+    button->SetIconSize(16, 16);
+    button->SetUseIconAsMask(true);   // in the colour the button's words would have
+    button->SetTooltip(tip);
+    button->SetAccessibleName(tip);
+    return button;
+}
+
+// A headline is a button: a click opens the article in the browser.
+std::shared_ptr<UltraCanvasButton> Headline(const std::string& id, const std::string& title, const std::string& link,
+                                            const std::string& tip, float width) {
+    const PanelPalette& colors = PanelColors();
+    auto headline = CreateButton(id, 0, 0, width, 40, title);
+    ButtonStyle style = headline->GetStyle();
+    style.normalColor = colors.panel;
+    style.hoverColor = colors.raisedHover;
+    style.pressedColor = colors.raised;
+    style.normalTextColor = colors.link;
+    style.hoverTextColor = colors.linkHover;
+    style.pressedTextColor = colors.linkHover;
+    style.borderWidth = 0;
+    style.cornerRadius = 4;
+    style.fontSize = 10.5f;
+    style.textAlign = TextAlignment::Left;
+    style.wrap = TextWrap::WrapWord;
+    headline->SetStyle(style);
+    headline->SetGrowToFitText(false);
+    headline->layoutItem.SetFlexShrink(0.0f);
+    headline->SetTooltip(tip.empty() ? link : tip);
+    headline->onClick = [link]() {
+        if (!link.empty()) OpenURL(link);
+    };
+    headline->SetDisabled(link.empty());
+    return headline;
+}
+
+// What to put behind a site's logo so that it can be seen on `card`: a dark
+// drawing on nothing, made for a white page, gets a light tile on a dark
+// card, a white one a dark tile on a light card. Transparent for a logo that
+// stands out by itself or brings a ground of its own.
+Color LogoTile(UCImage& logo, const Color& card) {
+    constexpr int kSample = 32;
+    const auto pixels = logo.GetPixmap(kSample, kSample, ImageFitMode::Fill, 1.0f);
+    if (!pixels || !pixels->IsValid()) return Colors::Transparent;
+    const int width = pixels->GetWidth(), height = pixels->GetHeight();
+    uint64_t red = 0, green = 0, blue = 0, alpha = 0;   // the colours are multiplied by their alpha already
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const uint32_t pixel = pixels->GetPixel(x, y);
+            alpha += pixel >> 24;
+            red += (pixel >> 16) & 0xFF;
+            green += (pixel >> 8) & 0xFF;
+            blue += pixel & 0xFF;
+        }
+    }
+    const uint64_t whole = uint64_t(255) * width * height;
+    if (alpha == 0 || alpha > whole * 95 / 100) return Colors::Transparent;
+    const Color drawn(static_cast<uint8_t>(std::min<uint64_t>(red * 255 / alpha, 255)),
+                      static_cast<uint8_t>(std::min<uint64_t>(green * 255 / alpha, 255)),
+                      static_cast<uint8_t>(std::min<uint64_t>(blue * 255 / alpha, 255)));
+    if (UltraCanvasTheme::Contrast(drawn, card) >= 2.5) return Colors::Transparent;
+    return UltraCanvasTheme::Luminance(card) < 0.18 ? Color(244, 246, 248) : Color(48, 52, 58);
 }
 
 struct SymbolGroup {
@@ -389,6 +478,21 @@ void UltraDesktopWidgetBoard::AddWidget(const std::string& kind) {
     // A new news or share card opens on its address or symbols.
     if (kind == "news" || kind == "stocks") ToggleEdit(id);
     hub_.Tick();
+}
+
+void UltraDesktopWidgetBoard::AddFeed(const std::string& after) {
+    const std::string id = settings_.widgets.AddWidget("news").id;
+    auto& board = settings_.widgets.board;
+    const auto from = std::find_if(board.begin(), board.end(), [&](const DesktopWidget& w) { return w.id == after; });
+    if (from != board.end()) {
+        board.back().display = from->display;   // shown the way the one beside it is
+        std::rotate(from + 1, board.end() - 1, board.end());
+    }
+    if (hooks_.save) hooks_.save();
+    Sync();
+    // With no feed yet its address field is open already (MakeCard).
+    const auto made = views_.find(id);
+    if (made != views_.end() && made->second.input) made->second.input->SetFocus(true);
 }
 
 void UltraDesktopWidgetBoard::ShowSymbolMenu(const std::string& id) {
@@ -804,6 +908,7 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     style.titleColor = colors.text;
     style.subtitleColor = colors.muted;
     style.iconSize = 24;
+    if (widget.kind == "news") style.iconSize = kSiteLogo;
     view.card->SetStyle(style);
 
     if (const auto choices = DisplayChoices(widget.kind); !choices.empty()) {
@@ -862,7 +967,7 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
         apply->layoutItem.SetFlexShrink(0.0f);
         apply->onClick = [this, widgetId]() { Later([this, widgetId]() { ApplyEdit(widgetId); }); };
         view.edit->AddChild(apply);
-        view.edit->SetVisible(false);
+        view.edit->SetVisible(widget.kind == "news" && widget.feed.empty());   // a new feed is asked for its address
         view.card->AddContent(view.edit);
         if (ShowsMarkets(widget.kind)) {
             const bool indexes = widget.kind == "indexes";
@@ -873,8 +978,38 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
                 view.change->SetTooltip(indexes ? Tr("Choose the stock indexes on this card")
                                                 : Tr("Choose the commodities on this card"));
             }
+        } else if (widget.kind == "news") {
+            // How the headlines are shown, at the left end of the buttons' row.
+            const std::vector<NewsDisplay> displays = NewsDisplays();
+            view.display = CreateSegmentedControl(id + ".Display", 0, 0, 96, 28);
+            SegmentedControlStyle icons = view.display->GetStyle();
+            icons.iconAsMask = true;
+            icons.paddingHorizontal = 7;
+            view.display->SetStyle(icons);
+            for (const NewsDisplay& display : displays) {
+                const int at = view.display->AddSegment(
+                        std::string(), NormalizePath(GetResourcesDir() + "media/icons/desktop/" + display.icon));
+                view.display->SetSegmentTooltip(at, display.name);
+                if (widget.display == display.id) view.display->SetSelectedIndex(at);
+            }
+            view.display->SetAccessibleName(Tr("How the headlines are shown"));
+            view.display->onSegmentSelected = [this, widgetId, displays](int index) {
+                if (index < 0 || index >= static_cast<int>(displays.size())) return;
+                const std::string display = displays[static_cast<size_t>(index)].id;
+                Later([this, widgetId, display]() { SetDisplay(widgetId, display); });
+            };
+            view.card->AddAction(view.display);
+            auto between = CreateContainer(id + ".ActionsGap", 0, 0, 0, 1);
+            view.card->AddAction(between);
+            between->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+            auto add = view.card->AddActionButton(id + ".AddFeed", Tr("Add feed"), [this, widgetId]() {
+                Later([this, widgetId]() { AddFeed(widgetId); });
+            });
+            add->SetTooltip(Tr("Put another news feed on the board, beside this one"));
+            AddIconButton(*view.card, id + ".Change", "clipboard/edit.svg", Tr("Change this feed's address"),
+                          [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
         } else {
-            view.card->AddActionButton(id + ".Change", widget.kind == "news" ? Tr("Feed") : Tr("Symbols"),
+            view.card->AddActionButton(id + ".Change", Tr("Symbols"),
                                        [this, widgetId]() { Later([this, widgetId]() { ToggleEdit(widgetId); }); });
         }
     }
@@ -890,8 +1025,8 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
             });
         });
     }
-    view.card->AddActionButton(id + ".Remove", Tr("Remove"),
-                               [this, widgetId]() { Later([this, widgetId]() { RemoveWidget(widgetId); }); });
+    AddIconButton(*view.card, id + ".Remove", "clipboard/delete.svg", Tr("Remove this card"),
+                  [this, widgetId]() { Later([this, widgetId]() { RemoveWidget(widgetId); }); });
     // Two buttons with long words on a narrow card: one under the other.
     view.card->GetActions()->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
 
@@ -987,7 +1122,8 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
         if (report) signature << report->ok << report->time << report->temperature << report->error;
     } else if (widget.kind == "news") {
         const NewsFeed* feed = hub_.News(widget.feed);
-        signature << widget.feed << '|' << (feed != nullptr);
+        signature << widget.feed << '|' << widget.display << '|' << hub_.NewsLogo(widget.feed) << '|'
+                  << (feed != nullptr);
         if (feed) {
             signature << feed->ok << feed->error << feed->title;
             for (const NewsItem& item : feed->items) signature << item.link << item.title;
@@ -1071,9 +1207,24 @@ void UltraDesktopWidgetBoard::FillNews(const DesktopWidget& widget, CardView& vi
     const PanelPalette& colors = PanelColors();
     const std::string id = view.data->GetIdentifier();
     const NewsFeed* feed = hub_.News(widget.feed);
-    view.card->SetSubtitle(widget.feed);
+    const bool read = feed && feed->ok;
+    // The feed's name, the site it comes from and that site's logo; until it
+    // is read, the address.
+    std::string site = read ? NewsSiteHost(feed->link, widget.feed) : std::string();
+    if (site.rfind("www.", 0) == 0) site.erase(0, 4);
+    view.card->SetTitle(read && !feed->title.empty() ? feed->title : KindTitle("news"));
+    view.card->SetSubtitle(site.empty() ? widget.feed : site);
+    if (auto address = view.card->GetSubtitleLabel()) address->SetTooltip(widget.feed);
+    const std::string logo = hub_.NewsLogo(widget.feed);
+    const auto picture = logo.empty() ? nullptr : UCImage::Get(logo);
+    const bool drawable = picture && picture->IsValid();
+    view.card->SetIcon(drawable ? logo : std::string());
+    CardStyle style = view.card->GetStyle();
+    style.iconBackgroundColor = drawable ? LogoTile(*picture, colors.panel) : Colors::Transparent;
+    style.iconPadding = style.iconBackgroundColor.a > 0 ? 3.0f : 0.0f;
+    view.card->SetStyle(style);
     if (widget.feed.empty()) {
-        view.data->AddChild(Note(id + ".NoFeed", Tr("No feed chosen yet: Feed sets its address."), view.inner));
+        view.data->AddChild(Note(id + ".NoFeed", Tr("Type the address of a news feed below."), view.inner));
         return;
     }
     if (!WidgetNetworkAvailable()) {
@@ -1088,41 +1239,47 @@ void UltraDesktopWidgetBoard::FillNews(const DesktopWidget& widget, CardView& vi
         view.data->AddChild(Note(id + ".Error", TrF("The feed could not be read: {0}", feed->error), view.inner, true));
         return;
     }
-    if (!feed->title.empty()) view.card->SetTitle(feed->title);
     if (feed->items.empty()) {
         view.data->AddChild(Note(id + ".None", Tr("The feed has no headlines."), view.inner));
         return;
     }
-    // A headline is a button: a click opens the article in the browser.
+    // Short: a headline has two lines, the rest is cut. Whole: as many as it
+    // takes, with a line between one item and the next.
+    const bool texts = widget.display == "summary";
+    const bool whole = texts || widget.display == "full";
     // A card given a height lists more of them and scrolls.
-    const size_t headlines = widget.height > 0 ? kHeadlinesTall : kHeadlines;
+    const size_t headlines = widget.height > 0 ? kHeadlinesTall : texts ? kHeadlinesWithText : kHeadlines;
     for (size_t i = 0; i < feed->items.size() && i < headlines; ++i) {
         const NewsItem& item = feed->items[i];
-        auto headline = CreateButton(id + ".Item" + std::to_string(i), 0, 0, view.inner, 40, item.title);
-        ButtonStyle style = headline->GetStyle();
-        style.normalColor = colors.panel;
-        style.hoverColor = colors.raisedHover;
-        style.pressedColor = colors.raised;
-        style.normalTextColor = colors.link;
-        style.hoverTextColor = colors.linkHover;
-        style.pressedTextColor = colors.linkHover;
-        style.borderWidth = 0;
-        style.cornerRadius = 4;
-        style.fontSize = 10.5f;
-        style.textAlign = TextAlignment::Left;
-        style.wrap = TextWrap::WrapWord;
-        headline->SetStyle(style);
-        headline->SetGrowToFitText(false);
-        headline->layoutItem.SetFlexShrink(0.0f);
-        std::string tip = item.summary;
+        const std::string itemId = id + ".Item" + std::to_string(i);
+        std::string tip = texts ? std::string() : item.summary;
         if (!item.published.empty()) tip += (tip.empty() ? "" : "\n") + item.published;
-        headline->SetTooltip(tip.empty() ? item.link : tip);
-        const std::string link = item.link;
-        headline->onClick = [link]() {
-            if (!link.empty()) OpenURL(link);
-        };
-        headline->SetDisabled(link.empty());
+        auto headline = Headline(itemId, item.title, item.link, tip, view.inner);
+        if (whole) {
+            headline->size.height = CSSLayout::Dimension::Auto();
+            headline->SetPadding(3, 4, texts ? 0 : 3, 4);   // its text close under it
+            if (texts) {
+                ButtonStyle bold = headline->GetStyle();
+                bold.fontWeight = FontWeight::Bold;
+                headline->SetStyle(bold);
+            }
+            if (i > 0) {
+                auto line = std::make_shared<UltraCanvasSeparator>(false, 1, static_cast<int>(view.inner), colors.edge);
+                line->layoutItem.SetFlexShrink(0.0f);
+                view.data->AddChild(line);
+            }
+        }
         view.data->AddChild(headline);
+        if (!texts || item.summary.empty() || item.summary == item.title) continue;
+        auto text = Line(itemId + ".Text", item.summary, view.inner, 14, 9.5f, colors.muted);
+        text->SetWrap(TextWrap::WrapWord);
+        text->size.height = CSSLayout::Dimension::Auto();
+        text->SetPadding(0, 4, 4, 4);
+        if (const std::string link = item.link; !link.empty()) {
+            text->SetMouseCursor(UCMouseCursor::Hand);
+            text->onClick = [link]() { OpenURL(link); };
+        }
+        view.data->AddChild(text);
     }
 }
 
@@ -1162,28 +1319,8 @@ void UltraDesktopWidgetBoard::FillUltraNews(const DesktopWidget& widget, CardVie
             auto meta = Line(itemId + ".Meta", tag, view.inner, 14, 8.5f, NewsCategoryColor(item.category));
             view.data->AddChild(meta);
         }
-        auto headline = CreateButton(itemId, 0, 0, view.inner, 40, item.title);
-        ButtonStyle style = headline->GetStyle();
-        style.normalColor = colors.panel;
-        style.hoverColor = colors.raisedHover;
-        style.pressedColor = colors.raised;
-        style.normalTextColor = colors.link;
-        style.hoverTextColor = colors.linkHover;
-        style.pressedTextColor = colors.linkHover;
-        style.borderWidth = 0;
-        style.cornerRadius = 4;
-        style.fontSize = 10.5f;
-        style.textAlign = TextAlignment::Left;
-        style.wrap = TextWrap::WrapWord;
-        headline->SetStyle(style);
-        headline->SetGrowToFitText(false);
-        headline->layoutItem.SetFlexShrink(0.0f);
-        headline->SetTooltip(item.summary.empty() ? item.link : item.summary);
         const std::string link = item.link;
-        headline->onClick = [link]() {
-            if (!link.empty()) OpenURL(link);
-        };
-        headline->SetDisabled(link.empty());
+        auto headline = Headline(itemId, item.title, link, item.summary, view.inner);
         // A pinned post's cover, small, beside its title.
         std::shared_ptr<UCImage> cover;
         if (item.pinned && !item.imageBytes.empty()) {

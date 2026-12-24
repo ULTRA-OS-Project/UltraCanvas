@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.8.0 - the logo of each news feed's website, asked for once
 // Version: 0.7.0 - commodities, the pictures of the Earth and the CO2 level
 // Version: 0.6.0 - stock indexes
 // Version: 0.5.0 - the memory card: read with the system monitor
@@ -205,6 +206,25 @@ void UltraDesktopWidgetHub::Tick() {
             Notify();
         });
     }
+    // Each feed's site is known once the feed is read. Its logo is asked for
+    // once; where there was none, again hours later.
+    for (const std::string& url : feeds) {
+        const NewsFeed& feed = news_[url].data;
+        const std::string host = feed.ok ? NewsSiteHost(feed.link, url) : std::string();
+        if (host.empty()) continue;
+        Slot<Logo>& slot = newsLogos_[host];
+        if (slot.inFlight || slot.data.ok || (slot.have && now - slot.fetched < kDailyEvery)) continue;
+        slot.inFlight = true;
+        work_.Run<std::string>([host]() { return FetchNewsLogo(host); }, [this, host](std::string file) {
+            Slot<Logo>& done = newsLogos_[host];
+            done.inFlight = false;
+            done.have = true;
+            done.fetched = std::chrono::steady_clock::now();
+            done.data.ok = !file.empty();
+            done.data.file = std::move(file);
+            if (done.data.ok) Notify();
+        });
+    }
     for (const std::string& url : ultraFeeds) {
         Slot<NewsFeed>& slot = ultraNews_[url];
         if (!Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched)) continue;
@@ -312,6 +332,13 @@ const NewsFeed* UltraDesktopWidgetHub::UltraNews(const std::string& url) const {
 bool UltraDesktopWidgetHub::NewsLoading(const std::string& url) const {
     const auto it = news_.find(url);
     return it != news_.end() && it->second.inFlight;
+}
+
+std::string UltraDesktopWidgetHub::NewsLogo(const std::string& url) const {
+    const auto feed = news_.find(url);
+    if (feed == news_.end() || !feed->second.data.ok) return {};
+    const auto logo = newsLogos_.find(NewsSiteHost(feed->second.data.link, url));
+    return logo != newsLogos_.end() ? logo->second.data.file : std::string();
 }
 
 const StockQuote* UltraDesktopWidgetHub::Quote(const std::string& symbol) const {

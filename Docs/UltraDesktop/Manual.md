@@ -441,8 +441,8 @@ Right-click the **wallpaper** for the desktop's menu:
     With no network the last one stays.
 - **Wallpaper size**: **Fill the screen, edges cut off**, **Show the whole
   picture** or **Stretch to the screen** - for your own pictures and for the live
-  Earth. The round Earth of **Asia and Australia** is always shown whole, in the
-  middle of a black screen.
+  Earth. The two round ones, **Europe and Africa as a globe** and **Asia and
+  Australia**, are always shown whole, in the middle of a black screen.
 - **Theme**: **Dark** (light icons on dark grey bars) or **Light** (dark
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
@@ -529,10 +529,16 @@ button, **Close** or Escape close it. The cards:
 - **Weather** - the place's weather now and the week ahead, as on the panel.
   **Place** chooses another.
 - **News** - the latest headlines of a news feed, the BBC's world news at
-  first. Click a headline to read the article in your browser. **Edit**, then
-  paste the address of any RSS or Atom feed and **Apply**.
+  first, under the logo and the name of the website they come from. Click a
+  headline to read the article in your browser.
+  - The three icons at the bottom choose how the headlines are shown: **short**,
+    two lines at most; **whole**, on as many lines as they need; or **whole with
+    the text under them**. Each card keeps its own.
+  - **Add feed** puts another news card beside this one. Paste the address of any
+    RSS or Atom feed into it and press **Apply**.
+  - The pencil changes the address of the card you are on.
 - **Stocks** - each share or index with its price and the day's change, green
-  when it rose and red when it fell. **Edit** takes the symbols as Yahoo
+  when it rose and red when it fell. **Symbols** takes the symbols as Yahoo
   Finance writes them, separated by commas or spaces: `AAPL, SAP.DE, ^GSPC`.
   Prices are delayed. They come from Yahoo Finance, which needs no key but
   does not promise its service to other programs: it may stop answering. For
@@ -579,6 +585,8 @@ button, **Close** or Escape close it. The cards:
     picture every ten minutes. City lights show where it is night;
   - **Europe and Africa** - the same from the European weather satellite, about
     half an hour old. Low clouds are blue where it is night;
+  - **Europe and Africa as a globe** - the same as the satellite sees it: the
+    round Earth in black space;
   - **Europe** - a closer look from the same satellite. White coastlines show
     where the land is, which clouds often hide in winter;
   - **India and the Middle East** - from Turkey to Burma, from the European
@@ -640,7 +648,7 @@ button, **Close** or Escape close it. The cards:
   the same as the weather's. The figures come from Open-Meteo's air quality
   service (Copernicus CAMS data), with no key.
 
-**Add widget** adds a card of any kind, **Remove** on a card takes it away,
+**Add widget** adds a card of any kind, the wastebasket on a card takes it away,
 **Refresh** fetches everything again at once (the system monitor and the
 memory need no refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**

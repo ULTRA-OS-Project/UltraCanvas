@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.12.0 - Europe and Africa as a globe, from straight above it; a news feed's logo, found by
+//                  UltraNet and kept in the cache folder
 // Version: 0.11.0 - Asia and Australia is a globe: shown whole as a background, asked for in its one size
 // Version: 0.10.0 - the Earth over Europe alone and over India and the Middle East, with coastlines;
 //                  pictures as large as a screen, which take the services longer
@@ -21,12 +23,16 @@
 #include "DataFormats/UltraCanvasJSON.h"
 #include "HTMLReader/HTMLDocument.h"
 #include "HTMLReader/HTMLParser.h"
+#include "UltraCanvasDiskCache.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTextUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #ifdef ULTRADESKTOP_HAVE_NET
 #include "UltraNet/UltraNetCore.h"
+#include "UltraNet/UltraNetCookieJar.h"   // SiteOf
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetSiteIcon.h"
 #endif
 
 #include <algorithm>
@@ -35,6 +41,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
 #include <utility>
 
 using namespace UltraCanvas;
@@ -489,6 +498,18 @@ NewsFeed ParseNewsFeed(const std::string& xml, size_t maxItems) {
     return feed;
 }
 
+std::string NewsSiteHost(const std::string& feedLink, const std::string& feedAddress) {
+    for (const std::string& address : {feedLink, feedAddress}) {
+        const size_t scheme = address.find("://");
+        if (scheme == std::string::npos) continue;
+        std::string host = address.substr(scheme + 3, address.find_first_of("/?#", scheme + 3) - scheme - 3);
+        host.erase(0, host.rfind('@') + 1);   // npos + 1 is 0
+        host = ToLowerCase(host.substr(0, host.find(':')));
+        if (host.find('.') != std::string::npos) return host;
+    }
+    return {};
+}
+
 // ===== ULTRA OS NEWS =====
 
 NewsFeed ParseUltraNews(const std::string& json, size_t maxItems) {
@@ -927,6 +948,19 @@ const std::vector<EarthView>& EarthViews() {
              .service = EarthView::Service::Eumetsat,
              .landscape = {-68, -16.75, 72, 62},
              .product = "Geo Colour"},
+            // The same as the satellite sees it, straight below it: the whole
+            // disc, in metres from its middle, with a little space around it.
+            {.id = "europe-globe",
+             .layers = "mtg_fd:rgb_geocolour",
+             .timeLayer = "mtg_fd/rgb_geocolour",
+             .area = {-6600000, -6600000, 6600000, 6600000},
+             .width = 864,
+             .height = 864,
+             .everyMinutes = 10,
+             .service = EarthView::Service::Eumetsat,
+             .srs = "AUTO:42003,9001,0,0",
+             .product = "Geo Colour",
+             .globe = true},
             // The same satellite over Europe alone. In winter clouds hide most
             // of the land, so the coastlines are drawn over them; in degrees
             // the north would be twice as wide as it is, hence Europe's own
@@ -984,6 +1018,7 @@ std::string EarthViewName(const std::string& id) {
     if (id == "earth") return Tr("The whole Earth");
     if (id == "americas") return Tr("The Americas");
     if (id == "europe") return Tr("Europe and Africa");
+    if (id == "europe-globe") return Tr("Europe and Africa as a globe");
     if (id == "europe-closeup") return Tr("Europe");
     if (id == "india") return Tr("India and the Middle East");
     if (id == "asia") return Tr("Asia and Australia");
@@ -1316,6 +1351,56 @@ NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems) {
         return feed;
     }
     return ParseNewsFeed(body, maxItems);
+}
+
+std::string FetchNewsLogo(const std::string& host) {
+#ifdef ULTRADESKTOP_HAVE_NET
+    namespace fs = std::filesystem;
+    if (!UltraNet_IsSiteHost(host)) return {};
+    const std::string directory = DiskCache::Directory("site-icons");
+    if (directory.empty()) return {};
+    static const std::vector<std::string> kKinds = {"png", "ico", "svg", "jpg", "gif", "webp"};
+    // Never touched when used, so a logo goes two weeks after it was read and
+    // the site's present one comes in its place.
+    static std::once_flag swept;
+    std::call_once(swept, [&directory]() {
+        std::vector<std::string> extensions = {".part"};
+        for (const std::string& kind : kKinds) extensions.push_back("." + kind);
+        DiskCache::Sweep(directory, extensions);
+    });
+    const fs::path folder = PathFromUtf8(directory);
+    std::error_code failed;
+    for (const std::string& kind : kKinds) {
+        const fs::path known = folder / PathFromUtf8(host + "." + kind);
+        if (fs::exists(known, failed)) return PathToUtf8(known);
+    }
+    // The site itself (a blog on a host of its own), then the domain it is on.
+    if (!UltraNet_IsInitialized()) UltraNet_Initialize();
+    const std::string site = UltraNetCookieJar::SiteOf(host);
+    std::vector<std::string> pages;
+    for (const std::string& name : {host, site, "www." + site}) {
+        const std::string page = "https://" + name + "/";
+        if (std::find(pages.begin(), pages.end(), page) == pages.end()) pages.push_back(page);
+    }
+    std::vector<uint8_t> logo;
+    if (!UltraNet_FetchSiteIcon(pages, UltraNet_SiteIconFetchers("Mozilla/5.0 (compatible; UltraDesktop widgets)"),
+                                logo)) {
+        return {};
+    }
+    // Written beside its place and renamed, so a half-written one is never read.
+    const fs::path file = folder / PathFromUtf8(host + "." + UltraNet_ImageExtension(logo));
+    const fs::path part = folder / PathFromUtf8(host + ".part");
+    {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(logo.data()), static_cast<std::streamsize>(logo.size()));
+        if (!out) return {};
+    }
+    fs::rename(part, file, failed);
+    return failed ? std::string() : PathToUtf8(file);
+#else
+    (void)host;
+    return {};
+#endif
 }
 
 NewsFeed FetchUltraNews(const std::string& url, size_t maxItems) {

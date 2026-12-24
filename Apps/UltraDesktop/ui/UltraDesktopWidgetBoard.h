@@ -112,7 +112,7 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> edit;    // the address / symbols row, hidden
         std::shared_ptr<UltraCanvas::UltraCanvasTextInput> input;
         std::shared_ptr<UltraCanvas::UltraCanvasImageElement> grip;   // the size grip, bottom right
-        std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> display;   // indexes, commodities: Values | Graphs; co2: 1880-2026 | 2016-2026
+        std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> display;   // indexes, commodities: Values | Graphs; co2: 1880-2026 | 2016-2026; news: how the headlines are shown, as icons beside the buttons
         std::shared_ptr<UltraCanvas::UltraCanvasButton> change;   // indexes, commodities, earth: opens the card's menu
         std::string kind;
         float inner = 0;          // the width the contents are built for
@@ -154,6 +154,8 @@ private:
     void ToggleEdit(const std::string& id);
     void ApplyEdit(const std::string& id);
     void AddWidget(const std::string& kind);
+    // A news card beside the card `after`, open for the address of its feed.
+    void AddFeed(const std::string& after);
     void RemoveWidget(const std::string& id);
     void ShowAddMenu();
     // The indexes and the commodities card's menu: the best-known ones by region or kind, ticked

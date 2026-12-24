@@ -16,6 +16,7 @@
 // few seconds while a system or a memory card is on the board - and keeps a
 // short history of the processor's load and of what the memory is used for,
 // for the cards' graphs.
+// Version: 0.8.0 - the logo of each news feed's website (NewsLogo)
 // Version: 0.7.0 - commodities, the pictures of the Earth (Earth) and the CO2 level (Co2), asked
 //                  for every few hours
 // Version: 0.6.0 - stock indexes: quotes asked for with their past closes, from Yahoo Finance first
@@ -64,6 +65,9 @@ public:
     // A feed's headlines; nullptr before the first answer.
     const NewsFeed* News(const std::string& url) const;
     bool NewsLoading(const std::string& url) const;
+    // The logo of the website a feed comes from, as a picture file; "" before
+    // it is read and for a site that has none.
+    std::string NewsLogo(const std::string& url) const;
     // ULTRA OS News from `url` ("" : kUltraNewsUrl); nullptr before the first answer.
     const NewsFeed* UltraNews(const std::string& url) const;
     // A share's or a commodity's price or an index's level; nullptr before the first answer.
@@ -114,6 +118,11 @@ private:
     UltraDesktopPanelWork work_;
     std::map<std::string, Slot<WeatherReport>> weather_;   // by "lat,lon,units"
     std::map<std::string, Slot<NewsFeed>> news_;          // by address
+    struct Logo {
+        std::string file;
+        bool ok = false;            // `file` is there
+    };
+    std::map<std::string, Slot<Logo>> newsLogos_;         // by the site's host
     std::map<std::string, Slot<NewsFeed>> ultraNews_;     // by address ("" : kUltraNewsUrl)
     std::map<std::string, Slot<StockQuote>> quotes_;      // by symbol
     std::map<std::string, Slot<AirQualityReport>> air_;   // by "lat,lon"

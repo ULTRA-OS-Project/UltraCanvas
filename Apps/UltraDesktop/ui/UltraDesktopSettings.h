@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.38.0 - DesktopWidget::display of a news card, and the Earth card's "europe-globe"
 // Version: 0.37.0 - wallpaperFit; the live Earth as the background: liveEarth, liveEarthMinutes,
 //                  liveEarthHighResolution
 // Version: 0.36.0 - widget kinds "commodities", "earth" and "co2"; what a card shows by its kind (DefaultDisplay)
@@ -151,8 +152,10 @@ struct DesktopWidget {
     // indexes and commodities: "values" (the level and the day's change) or
     // "graphs" (the last month as a line under each); earth: which picture,
     // "sea", "rain", "earth", "americas", "europe" (with Africa),
-    // "europe-closeup", "india" or "asia"; co2: "history" (every year since
-    // 1880) or "recent" (the last years with the seasons); "" for every other
+    // "europe-globe", "europe-closeup", "india" or "asia"; co2: "history"
+    // (every year since 1880) or "recent" (the last years with the seasons);
+    // news: "short" (headlines of at most two lines), "full" (the whole
+    // headline) or "summary" (with the text under it); "" for every other
     // kind.
     std::string display;
 

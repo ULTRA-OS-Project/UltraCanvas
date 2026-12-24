@@ -13,6 +13,7 @@
 // indexes' closes with their days, and the list of indexes the board offers;
 // the commodities, the times and addresses of the pictures of the Earth,
 // and NOAA's CO2 file.
+// Version: 1.10.0 - Europe and Africa as a globe; the site of a news feed, how a news card shows its headlines
 // Version: 1.9.0 - a round Earth is shown whole as the background, with black space
 // Version: 1.8.0 - the Earth over Europe alone and over India; the pictures and settings of the live background
 // Version: 1.7.0 - the Earth's pictures of EUMETSAT and JMA
@@ -285,6 +286,16 @@ void TestNews() {
           "RSS 1.0 is read");
 
     Check(!ParseNewsFeed("<html><body><p>Just a page</p></body></html>").ok, "a web page is not a feed");
+
+    // The site whose logo stands on the card.
+    const std::string address = "https://feeds.example.org/world/rss.xml";
+    Check(NewsSiteHost("https://WWW.Example.org/news?from=rss", address) == "www.example.org",
+          "the site the feed names, not the server it is read from");
+    Check(NewsSiteHost("", address) == "feeds.example.org" && NewsSiteHost("/news", address) == "feeds.example.org",
+          "a feed that names no site: the server");
+    Check(NewsSiteHost("http://reader:secret@news.example.org:8080", "") == "news.example.org",
+          "the host alone, with no name, password or port");
+    Check(NewsSiteHost("", "").empty() && NewsSiteHost("", "https://localhost/rss").empty(), "no site");
 }
 
 void TestUltraNews() {
@@ -468,7 +479,7 @@ void TestEarth() {
         names.insert(EarthViewName(view.id));
         displays = displays && WidgetSettings::IsWidgetDisplay("earth", view.id);
     }
-    Check(EarthViews().size() == 8 && names.size() == 8 && !names.count("") && displays,
+    Check(EarthViews().size() == 9 && names.size() == 9 && !names.count("") && displays,
           "each picture has a name and can be kept in the settings");
     const EarthView& sea = *FindEarthView("sea");
     const EarthView& earth = *FindEarthView("earth");
@@ -589,6 +600,16 @@ void TestLiveEarth() {
     Check(WallpaperEarthFormat(asia, "fill", 3840, 2160, true) == EarthFormat{false, 601, 601} &&
                   WallpaperEarthFormat(asia, "whole", 1920, 1080, false) == EarthFormat{false, 601, 601},
           "Himawari's one size for every screen: never fetched twice");
+    const EarthView& globe = *FindEarthView("europe-globe");
+    Check(globe.globe && EarthWallpaperFit(globe, "fill") == "whole" &&
+                  WallpaperEarthFormat(globe, "fill", 3840, 2160, true) == EarthFormat{false, 2160, 2160} &&
+                  WallpaperEarthFormat(globe, "stretch", 3840, 2160, false) == EarthFormat{false, 1080, 1080},
+          "Europe and Africa as a globe: whole, as high as the screen");
+    const std::string disc = EarthPictureUrl(globe, "2026-12-24T12:00:00Z", EarthFormat{false, 2160, 2160});
+    Check(disc.find("https://view.eumetsat.int/geoserver/ows?") == 0 &&
+                  disc.find("&SRS=AUTO:42003,9001,0,0&") != std::string::npos &&
+                  disc.find("&BBOX=-6600000,-6600000,6600000,6600000&WIDTH=2160&HEIGHT=2160&") != std::string::npos,
+          "the address of it, as seen from straight above: " + disc);
     Check(EarthPictureUrl(americas, "2026-12-24T16:00:00Z", EarthFormat{true, 1920, 1080})
                           .find("&BBOX=-151,-28.5,1,57&WIDTH=1920&HEIGHT=1080&") != std::string::npos &&
                   EarthPictureUrl(americas, "2026-12-24T16:00:00Z", EarthFormat{}) ==
@@ -750,6 +771,19 @@ void TestSettings() {
     Check(again.FromJson(R"({"widgets":{"board":[{"kind":"earth","display":"graphs"}]}})") &&
                   again.widgets.board.size() == 1 && again.widgets.board[0].display == "sea",
           "a way to show prices is no picture of the Earth");
+    DesktopSettings news;
+    news.widgets.board.clear();
+    Check(news.widgets.AddWidget("news").display == "short", "a news card shows short headlines at first");
+    news.widgets.AddWidget("news").display = "full";
+    news.widgets.AddWidget("news").display = "summary";
+    news.widgets.AddWidget("earth").display = "europe-globe";
+    Check(again.FromJson(news.ToJson()) && again.widgets.board.size() == 4 && again.widgets.board[0].display == "short" &&
+                  again.widgets.board[1].display == "full" && again.widgets.board[2].display == "summary" &&
+                  again.widgets.board[3].display == "europe-globe",
+          "how each shows them, and Europe as a globe, across a save");
+    Check(again.FromJson(R"({"widgets":{"board":[{"kind":"news","feed":"https://a.example/rss"}]}})") &&
+                  again.widgets.board.size() == 1 && again.widgets.board[0].display == "short",
+          "a news card saved before there was a choice: short headlines");
     Check(!odd.widgets.HasPlace(), "a latitude out of range drops the place");
     Check(odd.widgets.board.size() == 1 && odd.widgets.board[0].id == "c1", "an unknown kind is left out");
     Check(odd.widgets.board.size() == 1 && !odd.widgets.board[0].IsPlaced() && odd.widgets.board[0].width == 0,

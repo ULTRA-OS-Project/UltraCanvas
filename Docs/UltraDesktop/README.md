@@ -537,7 +537,7 @@ already.
   *Theme* as submenus.
 
 **The background** is a picture file (`wallpaper`) or the *live Earth*
-(`liveEarth`): the newest picture of one of the Earth widget's eight views,
+(`liveEarth`): the newest picture of one of the Earth widget's nine views,
 fetched again at an interval (*New picture*: every 10 or 30 minutes, every
 hour, every 3 - the default - or 6 hours, once a day).
 `UltraDesktopLiveWallpaper` does it on a worker thread.
@@ -546,11 +546,14 @@ hour, every 3 - the default - or 6 hours, once a day).
   shows of it, at most those of a 4K screen: a few hundred kilobytes on a Full HD
   screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
   about a minute, so a smaller one comes first. Without it the picture has half as many pixels each way.
-- Asia and Australia is the round Earth in space (`EarthView::globe`): shown whole
-  whatever *Wallpaper size* says, in the middle of the screen, with black around
-  it. The space in the picture itself, a very dark gray, is made black too
-  (`EarthImage`), so it has no edge. It comes in one size, 601 x 601 pixels, and
-  is soft on a large screen.
+- Two views are the round Earth in space (`EarthView::globe`), Europe and Africa
+  and Asia and Australia: shown whole whatever *Wallpaper size* says, in the
+  middle of the screen, with black around it. The space in the picture itself,
+  in Himawari's a very dark gray, is made black too (`EarthImage`), so it has no
+  edge. Europe and Africa is asked for as high as the screen, 2160 x 2160 pixels
+  on a 4K one (EUMETView's picture seen from straight above 0° N 0° E,
+  `EarthView::srs` `AUTO:42003`); Asia and Australia comes in one size,
+  601 x 601 pixels, and is soft on a large screen.
 - The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
   and its facts beside it): it shows at once when the desktop starts, with or
   without a network, and a new one is looked for only when it is due. A failed
@@ -742,7 +745,11 @@ UOS-Settings is followed within a second.
   day, pinned ones first, a pinned post's cover small beside its title -
   written by the team on the store portal's operator pages or in ULTRA OS
   News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
-  news feed (RSS or Atom; the headlines open in the browser), stocks (price
+  news feed (RSS or Atom; the headlines open in the browser; under the logo of
+  its website, found the way UltraMail finds a sender's, `UltraNetSiteIcon.h`,
+  and kept two weeks in the cache folder `site-icons`; the headlines short, whole
+  or whole with their text, chosen with three icons beside the card's buttons;
+  **Add feed** puts another news card beside it), stocks (price
   and the day's change from Yahoo Finance's chart API, delayed), stock
   indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
   *Values*, or with the last month's closes under each as *Graphs*, on the
@@ -750,9 +757,10 @@ UOS-Settings is followed within a second.
   takes any symbol; side by side on a card wide enough), commodities (the
   same card for gold, silver, platinum, copper, oil, gas and crops: futures
   prices from Yahoo Finance, each with the unit it is for), the Earth (one of
-  eight pictures, no key: from NASA's Global Imagery Browse Services the sea's
+  nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
-  the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa,
+  the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
+  a map and as a globe,
   Europe alone with its coastlines, which show under winter's clouds too, and, by
   daylight, India and the Middle East; Asia and Australia, by daylight, from the
   Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
@@ -771,8 +779,9 @@ UOS-Settings is followed within a second.
   `MemoryInfo::usage` of the same reading) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; **Edit** and
-  **Remove** on each card. A card is dragged by its surface (a press no
+  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; on each card a
+  wastebasket that removes it and, where there is something to choose, a button
+  for it. A card is dragged by its surface (a press no
   button, headline or field takes bubbles to the board, which moves the
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
@@ -1014,11 +1023,12 @@ search gave it and its coordinates; none until one is chosen), `units`
 `metric` or `imperial`, how often each reading is fetched again
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
-one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
+one of `weather`, `news` (with its `feed`, and `display` `short`, the default,
+`full` or `summary`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 `display` `values`, the default, or `graphs`), `commodities` (the same two),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
-(with Africa), `europe-closeup`, `india` or `asia`), `co2`
+(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `clock`, `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air

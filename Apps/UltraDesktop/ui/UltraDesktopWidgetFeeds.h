@@ -40,6 +40,8 @@
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.12.0 - Europe and Africa as a globe; a news feed's website and its logo (NewsSiteHost,
+//                  FetchNewsLogo)
 // Version: 0.11.0 - a round Earth in space (EarthView::globe) is a whole picture on any screen
 //                   (EarthWallpaperFit)
 // Version: 0.10.0 - the Earth over Europe alone and over India and the Middle East (EarthView::srs,
@@ -200,6 +202,11 @@ struct NewsFeed {
 // (<feed><entry>) document; at most `maxItems` items, in the feed's order.
 NewsFeed ParseNewsFeed(const std::string& xml, size_t maxItems = 20);
 
+// The website a feed belongs to, whose logo stands on its card: the host of
+// the feed's own link, else of the address it is read from; "" when neither
+// is a web address. "www.bbc.co.uk".
+std::string NewsSiteHost(const std::string& feedLink, const std::string& feedAddress);
+
 // ===== ULTRA OS NEWS =====
 
 // Where the ULTRA OS News card reads the posts when its card names no
@@ -305,7 +312,8 @@ struct EarthView {
         bool Empty() const { return east <= west || north <= south; }
     };
     // "sea" | "rain" | "earth" | "americas" | "europe" (with Africa) |
-    // "europe-closeup" | "india" (with the Middle East) | "asia"
+    // "europe-globe" (the same, as a globe) | "europe-closeup" |
+    // "india" (with the Middle East) | "asia" (with Australia, as a globe)
     std::string id;
     std::string layers;        // drawn in this order, comma-separated; Jma: the kind of picture
     std::string timeLayer;     // the one whose times count
@@ -432,6 +440,10 @@ std::vector<WeatherPlace> SearchWeatherPlaces(const std::string& name, const std
 NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems = 20);
 // ULTRA OS News from `url` (kUltraNewsUrl when empty).
 NewsFeed FetchUltraNews(const std::string& url, size_t maxItems = 20);
+// The logo of the website `host` (NewsSiteHost), found the way UltraMail finds
+// a sender's (UltraNetSiteIcon.h), as a file in the cache folder; "" when it
+// has none. It is read from the site again when the file is two weeks old.
+std::string FetchNewsLogo(const std::string& host);
 AirQualityReport FetchAirQuality(double latitude, double longitude);
 // Asks the sources in StockSourceOrder until one answers; when none does,
 // the first one's error (with the second's when there was one).

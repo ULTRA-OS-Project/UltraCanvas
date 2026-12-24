@@ -2,6 +2,8 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.41.0 - how a news card shows its headlines ("short", "full", "summary"); the Earth
+//                  card's "europe-globe"
 // Version: 0.40.0 - wallpaperFit, liveEarth and its interval and resolution; the Earth card's
 //                  "europe-closeup" and "india"
 // Version: 0.39.0 - the Earth card's "europe" and "asia"
@@ -959,9 +961,11 @@ bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string&
     if (kind == "indexes" || kind == "commodities") return display == "values" || display == "graphs";
     if (kind == "earth") {
         return display == "sea" || display == "rain" || display == "earth" || display == "americas" ||
-               display == "europe" || display == "europe-closeup" || display == "india" || display == "asia";
+               display == "europe" || display == "europe-globe" || display == "europe-closeup" ||
+               display == "india" || display == "asia";
     }
     if (kind == "co2") return display == "history" || display == "recent";
+    if (kind == "news") return display == "short" || display == "full" || display == "summary";
     return false;
 }
 
@@ -969,6 +973,7 @@ std::string WidgetSettings::DefaultDisplay(const std::string& kind) {
     if (kind == "indexes" || kind == "commodities") return "values";
     if (kind == "earth") return "sea";
     if (kind == "co2") return "history";
+    if (kind == "news") return "short";
     return {};
 }
 
@@ -1037,6 +1042,7 @@ std::vector<DesktopWidget> WidgetSettings::DefaultBoard() {
     board.push_back({"widget3", "news", "https://feeds.bbci.co.uk/news/world/rss.xml", {}});
     board.push_back({"widget4", "stocks", "", {"AAPL", "MSFT", "NVDA", "SAP.DE", "^GSPC"}});
     board.push_back({"widget5", "ultranews", "", {}});
+    for (DesktopWidget& widget : board) widget.display = DefaultDisplay(widget.kind);
     return board;
 }
 
