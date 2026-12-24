@@ -8,3 +8,6 @@
 - **A time picker shows the hint an application sets.**
   `UltraCanvasTimePicker::SetPlaceholder` never reached the field, which kept
   "Select time" whatever was set.
+- **An Arabic or Hebrew hint no longer touches the date picker's button.** It
+  starts at the right, and did so on the line beside the button. It keeps the
+  field's margin from it now, also in the range picker's fields.

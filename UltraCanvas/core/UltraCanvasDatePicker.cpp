@@ -1,6 +1,7 @@
 // core/UltraCanvasDatePicker.cpp
 // Implementation of UCDate, UltraCanvasCalendarView and UltraCanvasDatePicker.
 // The history is in the header (include/UltraCanvasDatePicker.h).
+// Version: 1.6.1 - a right-to-left hint keeps the field's margin from the button
 // Version: 1.6.0 - the picker's own hint is translated and follows the language, the range picker's two as well
 // Version: 1.5.0 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too
 // Version: 1.4.0 - SetPlaceholder reaches the field after it was built
@@ -12,6 +13,7 @@
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasRichDocumentEditor.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include <ctime>
 #include <cstdio>
@@ -1688,8 +1690,14 @@ namespace UltraCanvas {
 
     Rect2Df UltraCanvasDatePicker::TextRect() const {
         Rect2Df b = GetLocalBounds();
-        return Rect2Df(b.x + style.paddingLeft, b.y,
-                       b.width - style.paddingLeft - style.buttonWidth, b.height);
+        float width = b.width - style.paddingLeft - style.buttonWidth;
+        // A right-to-left hint starts at the right end of this area, where
+        // the line beside the button is: the same margin there as a
+        // left-to-right one has on its side. Only for the hint - a date is
+        // digits, starts on the left and keeps the whole width.
+        if (textInput && textInput->GetText().empty() && UCRichDocumentEditor::FirstStrongDirection(placeholder) > 0)
+            width -= style.paddingLeft;
+        return Rect2Df(b.x + style.paddingLeft, b.y, std::max(0.0f, width), b.height);
     }
 
     void UltraCanvasDatePicker::RenderCalendarIcon(IRenderContext* ctx, const Rect2Df& rect, const Color& color) {

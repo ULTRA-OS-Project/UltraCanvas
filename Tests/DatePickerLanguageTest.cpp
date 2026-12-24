@@ -4,7 +4,9 @@
 // language changes while the view exists, and not at all once the
 // application set names of its own. The hints of the date picker, the range
 // picker and the time picker do the same.
+// A right-to-left hint keeps its margin from the date picker's button.
 // No display: the view and the fields are built, not shown.
+// Version: 1.2.0 - the margin of a right-to-left hint
 // Version: 1.1.0 - the hints of the date, range and time pickers
 // Version: 1.0.0
 // Last Modified: 2026-12-24
@@ -12,6 +14,7 @@
 #include "UltraCanvasDatePicker.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTimePicker.h"
+#include "UltraCanvasRenderContext.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasPathUtf8.h"
 
@@ -116,6 +119,29 @@ int main() {
     Check(labels(*two) == "Check-in - Check-out", "the rebuilt field follows as well");
     for (auto* timePicker : {&time, &hintedTime}) timePicker->reset();
     for (auto* rangePicker : {&two, &one, &trip}) rangePicker->reset();
+
+    // A right-to-left hint starts at the right: as far from the line beside
+    // the button as a left-to-right one is from the left edge.
+    auto ctx = CreateRenderContext(Size2Di(200, 40), nullptr);
+    auto placed = std::make_shared<UltraCanvasDatePicker>("placed", 0, 0, 160, 28);
+    const float line = 160.0f - placed->GetStyle().buttonWidth;
+    const float margin = placed->GetStyle().paddingLeft;
+    const auto textArea = [&]() {   // where the field in it is, drawn as it is now
+        placed->Render(ctx.get(), Rect2Df(0, 0, 160, 28));
+        for (const auto& child : placed->GetChildren())
+            if (std::dynamic_pointer_cast<UltraCanvasTextInput>(child)) return child->GetBounds();
+        return Rect2Df();
+    };
+    Check(textArea().x == margin && textArea().Right() == line, "a left-to-right hint has the whole width");
+    placed->SetPlaceholder("اختيار تاريخ");
+    Check(textArea().x == margin && textArea().Right() == line - margin, "an Arabic hint keeps the margin from the line");
+    placed->SetPlaceholder("בחירת תאריך");
+    Check(textArea().Right() == line - margin, "a Hebrew hint too");
+    placed->SetSelectedDate(UCDate(2026, 12, 24));
+    Check(textArea().Right() == line, "a date has the whole width under such a hint");
+    placed->Clear();
+    Check(textArea().Right() == line - margin, "... and the hint its margin again");
+    placed.reset();
 
     view.reset();
     own.reset();

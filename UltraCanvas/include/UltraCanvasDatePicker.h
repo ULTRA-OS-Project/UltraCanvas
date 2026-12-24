@@ -1,4 +1,6 @@
 // include/UltraCanvasDatePicker.h
+// Version: 1.6.1 - 2026-12-24 - a right-to-left hint (Arabic, Hebrew) keeps the field's margin from the line
+//                  beside the button; it touched it
 // Version: 1.6.0 - 2026-12-24 - the picker's own hint ("Select a date") is translated and follows a language
 //                  switched at run time; one set with SetPlaceholder stays. The range picker's "Check-in" and
 //                  "Check-out" too, until SetFieldLabels
