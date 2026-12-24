@@ -1,5 +1,6 @@
 // core/UltraCanvasCard.cpp
 // The card surface, its header, content and actions (UltraCanvasCard.h).
+// Version: 1.1.0 - a tile behind the icon
 // Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasCard.h"
@@ -206,8 +207,14 @@ namespace UltraCanvas {
         if (iconImage && header->IsVisible()) {
             const Rect2Df hb = header->GetBounds();
             const float cy = hb.y + hb.height / 2.0f;
+            const Rect2Dd tile(hb.x, cy - style.iconSize / 2.0f, style.iconSize, style.iconSize);
+            if (style.iconBackgroundColor.a > 0) {
+                ctx->DrawFilledRectangle(tile, style.iconBackgroundColor, 0, Colors::Transparent,
+                                         style.iconCornerRadius);
+            }
+            const double inset = std::clamp<double>(style.iconPadding, 0.0, style.iconSize / 2.0);
             ctx->DrawImage(*iconImage,
-                           Rect2Dd(hb.x, cy - style.iconSize / 2.0f, style.iconSize, style.iconSize),
+                           Rect2Dd(tile.x + inset, tile.y + inset, tile.width - 2 * inset, tile.height - 2 * inset),
                            ImageFitMode::Contain);
         }
     }

@@ -99,6 +99,7 @@ certificate problem: unable to get local issuer certificate", or "schannel:
 | Auth | The client of an OAuth2 *sign-in service* (Server/OAuthCallback): a web service that holds the client registrations and receives the providers' redirects, so the application ships no secret and a provider that refuses loopback redirects (Yahoo) redirects like any other; PKCE end to end | `UltraNet/UltraNetOAuth2Service.h` |
 | Proxy | The operating system's proxy by default (the environment, GNOME / KDE, Windows' WPAD and PAC, macOS' PAC), or HTTP / HTTPS / SOCKS4 / SOCKS5 with exceptions and a sign-in; decided per URL and applied to every libcurl transfer - HTTP, WebSocket, FTP / SFTP and the mail plug-ins (see [Proxies](#proxies)) | `UltraNet/UltraNetCore.h`, `UltraNet/UltraNetCurlProxy.h` |
 | URL | Parse, build, encode, query strings | `UltraNet/UltraNetUrl.h` |
+| Website icons | The picture a website shows for itself: the best `<link rel="icon">` its page names, else `/favicon.ico`; HTTPS, a time limit and a size limit, and nothing that is not a picture. UltraMail's sender badges and UltraDesktop's news cards use it | `UltraNet/UltraNetSiteIcon.h` |
 | MIME | base64 / quoted-printable, RFC 2047 headers, multipart parse + build; text in any charset iconv knows (ISO-2022-JP - also raw in headers -, Shift_JIS, GB18030, KOI8-R, windows-125x, ...) converted to UTF-8, UTF-8 and Latin-1 without iconv; unlabelled 8-bit header text read in the body's charset or the best-scoring guess | `UltraNet/UltraNetMime.h` |
 
 ### Plugin-supplied (Tier 2/3)
@@ -392,6 +393,7 @@ UltraCanvas/                      (or wherever the build places it)
 │   ├── UltraNetOAuth2Service.h
 │   ├── UltraNetCurlProxy.h       (header-only, the proxy on a libcurl handle)
 │   ├── UltraNetUrl.h
+│   ├── UltraNetSiteIcon.h        (a website's icon)
 │   ├── UltraNetSsh.h             (SSH tunnels, through the ssh plug-in)
 │   ├── UltraNetMailAddr.h        (header-only, shared by the mail plug-ins)
 │   ├── UltraNetCurlDebug.h       (header-only, opt-in protocol trace)

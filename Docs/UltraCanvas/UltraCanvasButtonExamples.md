@@ -2,7 +2,7 @@
 
 <!-- doc-check: void CreateFolder(); void ShowNewEntryMenu(); -->
 
-**Version:** 1.3.1 - a container sized to its content grows with a button grown to its text  
+**Version:** 1.6.0 - a wrapped text and an automatic height: the button is as tall as its lines  
 **Last Modified:** 2026-11-11  
 **Author:** UltraCanvas Framework
 
@@ -568,6 +568,19 @@ tile->SetFontSize(12);
 tile->SetGrowToFitText(false);   // the tile keeps its width: the name wraps instead
 ```
 
+A button that is given no height is as tall as the lines its wrapped text takes
+at the width it gets - a headline in a list, shown whole:
+
+```cpp
+auto headline = std::make_shared<UltraCanvasButton>("headline", 0, 0, 312, 40,
+                                                    "Night trains between the north coast and the mountains return after eleven years");
+headline->SetTextAlign(TextAlignment::Left);
+headline->SetWrap(TextWrap::WrapWord);
+headline->SetGrowToFitText(false);
+headline->size.height = CSSLayout::Dimension::Auto();
+headline->layoutItem.SetFlexShrink(0);   // in a column: never squeezed to fewer lines
+```
+
 ### Disabled Button
 
 ```cpp
@@ -629,6 +642,7 @@ label, the badge and the segmented control centre one character the same way
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.6.0 | 2026-12-24 | A wrapped text and an automatic height: the button is as tall as its lines (A Tile: an Icon over a Wrapped Name) |
 | 1.5.0 | 2026-11-17 | A one-character label is centred on its ink (Rendering) |
 | 1.4.0 | 2026-11-14 | `SetColors` / `SetTextColors` with fewer colours derive the other states for the look (a dark theme's disabled button sinks toward the ground); a font size set by hand survives a theme change (Style Configuration, The theme and the button's variant) |
 | 1.3.1 | 2026-11-11 | A container sized to its content grows with its buttons: one more layout pass, run at the next frame (A Fixed Width Is a Minimum) |
