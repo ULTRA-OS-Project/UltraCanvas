@@ -74,7 +74,7 @@ Audio  [5 working / 9 probed]
   UltraRtc_SetAudioFrameCallback         WORKING          decoded 20 ms frames at 48 kHz mono: a 660 Hz tone arrived as 660 Hz; nullptr stops the delivery
   UltraRtc_StartMicrophone               IMPLEMENTED      no microphone could be opened on this machine: failed to open input stream
   ...
-TOTAL 40 API entries probed:  33 working, 7 implemented (unverified here), 0 not implemented, 0 broken
+TOTAL 41 API entries probed:  34 working, 7 implemented (unverified here), 0 not implemented, 0 broken
 ```
 
 The seven are the four device functions for audio, the two for the camera,
@@ -86,7 +86,7 @@ nothing in the process can hear it.
 
 In a build without OpenSSL the module is the stub: `UltraRtc_GetVersion`,
 `UltraRtc_IsAvailable` and `UltraRtc_GetCapabilities` are `WORKING` (they
-answer truthfully that there is no engine) and the other 37 are
+answer truthfully that there is no engine) and the other 38 are
 `NOT IMPLEMENTED`.
 
 ---

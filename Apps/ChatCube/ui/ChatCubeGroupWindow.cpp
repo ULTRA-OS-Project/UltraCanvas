@@ -1,12 +1,14 @@
 // Apps/ChatCube/ui/ChatCubeGroupWindow.cpp
 // The group editor - see the header.
+// Version: 0.2.1 - Block and the blocked list wherever the network keeps members out (blocking_): Telegram's
+//                  bans too
 // Version: 0.2.0 - the title over the page keeps its height (it alone gave way when the page was too
 //                  tall, and was cut) and wraps when it is long; the members scroll in a box of their
 //                  own and are found by name (FilterMembers); the cards whole beside the page's scrollbar
 // Version: 0.1.1 - opens centred on the main window through its parent (Create), not at a place worked
 //                  out by hand from the main window's position
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeGroupWindow.h"
@@ -103,10 +105,11 @@ bool ChatCubeGroupWindow::IsOpenFor(const std::string& conversationId) const {
 }
 
 void ChatCubeGroupWindow::Show(UltraCanvasWindowBase* host, const UltraIMConversation& group, const std::string& me,
-                               bool direct) {
+                               bool direct, bool blocking) {
     group_ = group;
     me_ = me;
     direct_ = direct;
+    blocking_ = blocking;
     if (!window_ || closed_) {
         Close();
         Build(host);
@@ -346,8 +349,8 @@ void ChatCubeGroupWindow::Fill() {
     ShowActions();
     membersHeading_->SetText(TrF("Members ({0})", MemberCount(group_)));
     FillMembers();
-    blockedCard_->SetVisible(direct_ && IsOwner());
-    if (direct_ && IsOwner()) RefreshBlocked();
+    blockedCard_->SetVisible(blocking_ && IsOwner());
+    if (blocking_ && IsOwner()) RefreshBlocked();
     window_->SetWindowTitle(TrF("{0} - ChatCube", group_.title));
     window_->RequestRedraw();
 }
@@ -379,7 +382,7 @@ void ChatCubeGroupWindow::FillMembers() {
                 });
                 row->AddChild(remove);
             }
-            if (direct_ && IsOwner()) {
+            if (blocking_ && IsOwner()) {
                 auto block = MakeButton("cc-group-member-block", Tr("Block"), 70);
                 const std::string id = group_.conversationId;
                 block->SetOnClick([this, id, member]() {
@@ -435,7 +438,7 @@ void ChatCubeGroupWindow::FilterMembers() {
 }
 
 void ChatCubeGroupWindow::RefreshBlocked() {
-    if (!window_ || closed_ || !direct_ || !IsOwner()) return;
+    if (!window_ || closed_ || !blocking_ || !IsOwner()) return;
     const std::string id = group_.conversationId;
     UltraIM_FetchBlockedMembers(ProviderId(), id,
                                 [this, id](const UltraIMResult& r, const std::vector<UltraIMContact>& list) {

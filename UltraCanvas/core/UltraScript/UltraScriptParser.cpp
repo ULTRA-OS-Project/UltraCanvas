@@ -1,363 +1,45 @@
 // core/UltraScript/UltraScriptParser.cpp
-// The Modern syntax of UltraScript: see UltraScriptParser.h.
+// The Modern syntax of UltraScript, and what tells a script's syntax: see
+// UltraScriptParser.h. Natural and Classic: UltraScriptEnglish.cpp.
+// Version: 1.1.0 - Natural and Classic; the words and signs moved to UltraScriptReading
 // Version: 1.0.0
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptParser.h"
 #include "UltraCanvasTextUtils.h"
-
-#include <algorithm>
-#include <cctype>
-#include <cmath>
-#include <set>
+#include "UltraScriptReading.h"
 
 namespace UltraCanvas {
 
+using namespace UltraScriptReading;
+
 namespace {
-
-using Node = UltraScriptNode;
-using Kind = UltraScriptNodeKind;
-using NodePtr = std::unique_ptr<Node>;
-
-// The parser calls itself for every bracket inside a bracket, and the
-// executor for every level of the tree: both stay well inside the 1 MB stack
-// of a Windows program.
-constexpr int kMaxNesting = 60;
-constexpr int kMaxTreeDepth = 250;
-
-enum class TokenKind { End, Word, Text, Number, Sign };
-
-struct Token {
-    TokenKind kind = TokenKind::End;
-    std::string text;            // a word, a sign, or the text between the quotes
-    UltraScriptValue value;      // of a Number
-    int line = 1, column = 1;
-    bool newLine = false;        // the first of its line
-};
-
-bool IsWordStart(char c) {
-    const auto u = static_cast<unsigned char>(c);
-    return (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || u == '_' || u == '$' || u >= 0x80;
-}
-bool IsDigit(char c) { return c >= '0' && c <= '9'; }
-
-// Words of JavaScript that are not part of UltraScript. Reserved, so that a
-// script that uses one is told so in place of a puzzling "Expected ;".
-const std::set<std::string>& ForeignWords() {
-    static const std::set<std::string> words = {
-        "async", "await", "case", "catch", "class", "default", "delete", "do", "export", "extends", "finally",
-        "import", "instanceof", "new", "super", "switch", "this", "throw", "try", "typeof", "undefined", "with", "yield" };
-    return words;
-}
-
-bool IsReserved(const std::string& word) {
-    const auto& own = UltraScriptParser::Keywords();
-    return std::find(own.begin(), own.end(), word) != own.end() || ForeignWords().count(word) > 0;
-}
-
-// ===== FROM TEXT TO TOKENS =====
-
-class Lexer {
-public:
-    explicit Lexer(const std::string& source) : text(source) {
-        if (text.compare(0, 3, "\xEF\xBB\xBF") == 0) at = lineStart = 3;   // a byte order mark
-    }
-
-    bool Run(std::vector<Token>& out) {
-        while (true) {
-            if (!SkipSpace()) return false;
-            Token token;
-            token.line = line;
-            token.column = ColumnAt(at);
-            token.newLine = newLine;
-            newLine = false;
-            if (at >= text.size()) { out.push_back(token); return true; }
-            const char c = text[at];
-            bool ok = true;
-            if (IsWordStart(c)) ok = ReadWord(token);
-            else if (IsDigit(c) || (c == '.' && at + 1 < text.size() && IsDigit(text[at + 1]))) ok = ReadNumber(token);
-            else if (c == '"' || c == '\'') ok = ReadText(token);
-            else ok = ReadSign(token);
-            if (!ok) return false;
-            out.push_back(std::move(token));
-        }
-    }
-
-    std::string error;
-    int errorLine = 0, errorColumn = 0;
-
-private:
-    int ColumnAt(size_t position) const {
-        return static_cast<int>(UltraScriptTextLength(text.substr(lineStart, position - lineStart))) + 1;
-    }
-
-    bool Fail(const std::string& message, size_t position) {
-        error = message;
-        errorLine = line;
-        errorColumn = ColumnAt(position);
-        return false;
-    }
-
-    void NextLine() { ++line; lineStart = at; newLine = true; }
-
-    bool SkipSpace() {
-        while (at < text.size()) {
-            const char c = text[at];
-            if (c == '\n') { ++at; NextLine(); }
-            else if (c == ' ' || c == '\t' || c == '\r') ++at;
-            else if (text.compare(at, 2, "\xC2\xA0") == 0) at += 2;        // a no-break space, from a web page
-            else if (text.compare(at, 2, "//") == 0) { while (at < text.size() && text[at] != '\n') ++at; }
-            else if (text.compare(at, 2, "/*") == 0) {
-                const size_t start = at;
-                const int startLine = line, startColumn = ColumnAt(at);
-                const size_t end = text.find("*/", at + 2);
-                if (end == std::string::npos) {
-                    Fail("This comment is not closed with */", start);
-                    errorLine = startLine;
-                    errorColumn = startColumn;
-                    return false;
-                }
-                while (at < end) { if (text[at++] == '\n') NextLine(); }
-                at = end + 2;
-            } else break;
-        }
-        return true;
-    }
-
-    bool ReadWord(Token& token) {
-        const size_t start = at;
-        while (at < text.size() && (IsWordStart(text[at]) || IsDigit(text[at]))) ++at;
-        token.kind = TokenKind::Word;
-        token.text = text.substr(start, at - start);
-        // A script pasted from a letter or a web page: its quotes are curly.
-        for (const char* curly : { "\xE2\x80\x9C", "\xE2\x80\x9D", "\xE2\x80\x9E", "\xE2\x80\x98", "\xE2\x80\x99" })
-            if (token.text.find(curly) != std::string::npos)
-                return Fail("These are printer's quotes: write a text in straight quotes, \"like this\"", start);
-        return true;
-    }
-
-    bool ReadNumber(Token& token) {
-        const size_t start = at;
-        token.kind = TokenKind::Number;
-        if (text[at] == '0' && at + 1 < text.size() && (text[at + 1] == 'x' || text[at + 1] == 'X')) {
-            at += 2;
-            int64_t v = 0;
-            int digits = 0;
-            for (; at < text.size(); ++at, ++digits) {
-                const char c = text[at];
-                const int d = IsDigit(c) ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
-                if (d < 0) break;
-                if (digits < 15) v = v * 16 + d;
-            }
-            if (digits == 0 || digits > 15) return Fail("This is not a hexadecimal number", start);
-            token.value = UltraScriptValue(v);
-        } else {
-            bool real = false;
-            while (at < text.size() && IsDigit(text[at])) ++at;
-            if (at + 1 < text.size() && text[at] == '.' && IsDigit(text[at + 1])) {
-                real = true;
-                ++at;
-                while (at < text.size() && IsDigit(text[at])) ++at;
-            }
-            if (at < text.size() && (text[at] == 'e' || text[at] == 'E')) {
-                size_t p = at + 1;
-                if (p < text.size() && (text[p] == '+' || text[p] == '-')) ++p;
-                if (p < text.size() && IsDigit(text[p])) {
-                    real = true;
-                    while (p < text.size() && IsDigit(text[p])) ++p;
-                    at = p;
-                }
-            }
-            double v = 0;
-            const std::string digits = text.substr(start, at - start);
-            if (!TryParseFloat(digits, v) || !std::isfinite(v)) return Fail("This number is too large", start);
-            if (!real && std::fabs(v) < 9.0e15) token.value = UltraScriptValue(static_cast<int64_t>(v));
-            else token.value = UltraScriptValue(v);
-        }
-        token.text = text.substr(start, at - start);
-        if (at < text.size() && IsWordStart(text[at])) {
-            size_t end = at;
-            while (end < text.size() && (IsWordStart(text[end]) || IsDigit(text[end]))) ++end;
-            const std::string unit = text.substr(at, end - at);
-            return Fail("A number cannot run on into \"" + unit + "\": write " + unit + "(" + token.text + ") for a unit", start);
-        }
-        return true;
-    }
-
-    bool ReadText(Token& token) {
-        const size_t start = at;
-        const char quote = text[at++];
-        token.kind = TokenKind::Text;
-        while (at < text.size() && text[at] != quote) {
-            const char c = text[at];
-            if (c == '\n') break;
-            if (c != '\\') { token.text += c; ++at; continue; }
-            if (++at >= text.size()) break;
-            const char e = text[at++];
-            switch (e) {
-                case 'n': token.text += '\n'; break;
-                case 't': token.text += '\t'; break;
-                case 'r': token.text += '\r'; break;
-                case '\\': case '"': case '\'': token.text += e; break;
-                case 'u': if (!ReadCharacterCode(token.text)) return false; break;
-                default: return Fail(std::string("\\") + e + " means nothing in a text: write \\\\ for a backslash", at - 2);
-            }
-        }
-        if (at >= text.size() || text[at] != quote) return Fail("This text is not closed with a quote on its line", start);
-        ++at;
-        return true;
-    }
-
-    // \u20AC or \u{1F600}, `at` behind the u.
-    bool ReadCharacterCode(std::string& out) {
-        const size_t start = at - 2;
-        const bool braces = at < text.size() && text[at] == '{';
-        if (braces) ++at;
-        uint32_t code = 0;
-        int digits = 0;
-        while (at < text.size() && digits < (braces ? 6 : 4) && std::isxdigit(static_cast<unsigned char>(text[at]))) {
-            const char c = text[at++];
-            code = code * 16 + static_cast<uint32_t>(IsDigit(c) ? c - '0' : (c | 0x20) - 'a' + 10);
-            ++digits;
-        }
-        const bool closed = !braces || (at < text.size() && text[at++] == '}');
-        if (digits < (braces ? 1 : 4) || !closed || code > 0x10FFFF || (code >= 0xD800 && code < 0xE000) || code == 0)
-            return Fail("This is not a character code: write \\u20AC or \\u{1F600}", start);
-        if (code < 0x80) out += static_cast<char>(code);
-        else if (code < 0x800) { out += static_cast<char>(0xC0 | (code >> 6)); out += static_cast<char>(0x80 | (code & 0x3F)); }
-        else if (code < 0x10000) {
-            out += static_cast<char>(0xE0 | (code >> 12));
-            out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (code & 0x3F));
-        } else {
-            out += static_cast<char>(0xF0 | (code >> 18));
-            out += static_cast<char>(0x80 | ((code >> 12) & 0x3F));
-            out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
-            out += static_cast<char>(0x80 | (code & 0x3F));
-        }
-        return true;
-    }
-
-    bool ReadSign(Token& token) {
-        // The longest first.
-        static const char* const signs[] = {
-            "===", "!==", "=>", "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=", "%=", "++", "--",
-            "+", "-", "*", "/", "%", "=", "<", ">", "!", "(", ")", "[", "]", "{", "}", ".", ",", ";", ":", "?" };
-        for (const char* sign : signs) {
-            const std::string s = sign;
-            if (text.compare(at, s.size(), s) != 0) continue;
-            if (s == "=>") return Fail("=> is not part of UltraScript: write function name(...) { ... }", at);
-            token.kind = TokenKind::Sign;
-            token.text = s == "===" ? "==" : s == "!==" ? "!=" : s;
-            at += s.size();
-            return true;
-        }
-        if (text[at] == '`') return Fail("Write a text in \"quotes\" and join its parts with +", at);
-        if (text[at] == '&' || text[at] == '|') return Fail(std::string("Write ") + text[at] + text[at] + " here", at);
-        return Fail(std::string("The character ") + text[at] + " means nothing here", at);
-    }
-
-    std::string text;
-    size_t at = 0, lineStart = 0;
-    int line = 1;
-    bool newLine = true;
-};
 
 // ===== FROM TOKENS TO THE TREE =====
 
-class ModernParser {
+class ModernParser : public ReaderBase {
 public:
-    explicit ModernParser(std::vector<Token> list) : tokens(std::move(list)) {}
+    using ReaderBase::ReaderBase;
 
-    NodePtr Program() {
+    NodePtr Program() override {
         auto body = Make(Kind::Block, Now());
         while (!failed && Now().kind != TokenKind::End) {
             if (auto s = Statement(true)) Adopt(body, std::move(s));
         }
         if (failed) return nullptr;
+        body->endLine = Now().line + 1;
         return body;
     }
 
-    std::string error;
-    int errorLine = 0, errorColumn = 0;
-
 private:
-    // ----- tokens -----
-    const Token& Now() const { return tokens[at]; }
-    const Token& After() const { return tokens[std::min(at + 1, tokens.size() - 1)]; }
-    bool IsSign(const char* s) const { return Now().kind == TokenKind::Sign && Now().text == s; }
-    bool IsWord(const char* s) const { return Now().kind == TokenKind::Word && Now().text == s; }
-    void Next() { if (at + 1 < tokens.size()) ++at; }
-    bool TakeSign(const char* s) { if (!IsSign(s)) return false; Next(); return true; }
-    bool TakeWord(const char* s) { if (!IsWord(s)) return false; Next(); return true; }
-
-    static std::string Shown(const Token& t) {
-        switch (t.kind) {
-            case TokenKind::End: return "the end of the script";
-            case TokenKind::Text: return "a text";
-            default: return "\"" + t.text + "\"";
-        }
-    }
-
-    NodePtr Fail(const std::string& message, const Token& where) {
-        if (!failed) {
-            failed = true;
-            error = message;
-            errorLine = where.line;
-            errorColumn = where.column;
-        }
-        return nullptr;
-    }
-
-    bool Expect(const char* sign, const std::string& where) {
-        if (TakeSign(sign)) return true;
-        Fail(std::string("Expected ") + sign + " " + where + ", not " + Shown(Now()), Now());
-        return false;
-    }
-
-    // ----- nodes -----
-    static NodePtr Make(Kind kind, const Token& where, std::string text = std::string()) {
-        auto n = std::make_unique<Node>();
-        n->kind = kind;
-        n->line = where.line;
-        n->column = where.column;
-        n->text = std::move(text);
-        return n;
-    }
-
-    // Puts `child` (or a null, for a part left out) under `parent`.
-    void Adopt(NodePtr& parent, NodePtr child) {
-        if (child) {
-            parent->depth = std::max(parent->depth, child->depth + 1);
-            if (parent->depth > kMaxTreeDepth && !failed) {
-                failed = true;
-                error = "This is too deeply nested: split it into several statements";
-                errorLine = child->line;
-                errorColumn = child->column;
-            }
-        }
-        parent->children.push_back(std::move(child));
-    }
-
-    struct Level {
-        explicit Level(ModernParser& p) : parser(p) { ++parser.nesting; }
-        ~Level() { --parser.nesting; }
-        ModernParser& parser;
-    };
-    bool TooDeep() {
-        if (nesting <= kMaxNesting) return false;
-        Fail("This is too deeply nested: split it into several statements", Now());
-        return true;
-    }
-
     // A name a script gives: a variable, a function, a parameter.
     bool NewName(std::string& out, const char* what) {
         if (Now().kind != TokenKind::Word) {
             Fail(std::string("Expected the name of ") + what + ", not " + Shown(Now()), Now());
             return false;
         }
-        if (IsReserved(Now().text)) {
+        if (IsModernReserved(Now().text)) {
             Fail("\"" + Now().text + "\" is a word of the language and cannot be the name of " + what, Now());
             return false;
         }
@@ -378,6 +60,12 @@ private:
     }
 
     NodePtr Statement(bool topLevel) {
+        auto s = StatementOf(topLevel);
+        if (s) s->endLine = LastLine();
+        return s;
+    }
+
+    NodePtr StatementOf(bool topLevel) {
         Level level(*this);
         if (TooDeep()) return nullptr;
         const Token& start = Now();
@@ -424,6 +112,7 @@ private:
             if (auto s = Statement(false)) Adopt(block, std::move(s));
         }
         if (failed) return nullptr;
+        block->endLine = Now().line;
         Next();
         return block;
     }
@@ -435,6 +124,7 @@ private:
             return Fail(std::string("Put this in { }: alone behind ") + whose + " nothing could use the variable", Now());
         auto block = Make(Kind::Block, Now());
         if (auto s = Statement(false)) Adopt(block, std::move(s));
+        block->endLine = LastLine();
         return failed ? nullptr : std::move(block);
     }
 
@@ -579,8 +269,6 @@ private:
         return failed ? nullptr : std::move(n);
     }
 
-    static bool CanBeSet(const Node& n) { return n.kind == Kind::Name || n.kind == Kind::Member || n.kind == Kind::Index; }
-
     NodePtr ChoiceOf() {
         auto condition = BinaryOf(0);
         if (failed || !IsSign("?")) return failed ? nullptr : std::move(condition);
@@ -702,7 +390,7 @@ private:
         switch (t.kind) {
             case TokenKind::Number: {
                 Next();
-                auto n = Make(Kind::Literal, t);
+                auto n = Make(Kind::Literal, t, t.text);
                 n->value = t.value;
                 return n;
             }
@@ -722,8 +410,8 @@ private:
                 if (t.text == "undefined") return Fail("Write null for \"nothing\"", t);
                 if (t.text == "typeof") return Fail("Write typeOf(value) for the type of a value", t);
                 if (t.text == "new") return Fail("Leave out new: write the name of the function alone", t);
-                if (ForeignWords().count(t.text)) return Fail("\"" + t.text + "\" is not part of UltraScript", t);
-                if (IsReserved(t.text)) return Fail("Expected a value, not the word \"" + t.text + "\"", t);
+                if (IsForeignWord(t.text)) return Fail("\"" + t.text + "\" is not part of UltraScript", t);
+                if (IsModernReserved(t.text)) return Fail("Expected a value, not the word \"" + t.text + "\"", t);
                 Next();
                 return Make(Kind::Name, t, t.text);
             }
@@ -744,38 +432,40 @@ private:
                 }
                 if (IsSign("{")) return Fail("{ } holds statements here: a value with named parts is not part of UltraScript", t);
                 break;
-            case TokenKind::End: break;
+            default: break;
         }
         return Fail("Expected a value, not " + Shown(t), t);
     }
 
-    std::vector<Token> tokens;
-    size_t at = 0;
-    int nesting = 0;
-    int loops = 0;
-    bool failed = false;
 };
 
 } // namespace
 
-const std::vector<std::string>& UltraScriptParser::Keywords() {
-    static const std::vector<std::string> words = {
+std::unique_ptr<ReaderBase> UltraScriptReading::ModernReader(std::vector<Token> tokens) {
+    return std::make_unique<ModernParser>(std::move(tokens));
+}
+
+const std::vector<std::string>& UltraScriptParser::Keywords(UltraScriptSyntax syntax) {
+    static const std::vector<std::string> modern = {
         "break", "const", "continue", "else", "false", "for", "function", "if", "in", "let", "null", "return",
         "true", "var", "while" };
-    return words;
+    static const std::vector<std::string> english = {
+        "about", "and", "around", "as", "at", "by", "contains", "continue", "does", "else", "end", "equals", "exit",
+        "false", "for", "from", "get", "global", "if", "in", "into", "is", "it", "its", "local", "me", "mod", "my",
+        "next", "not", "null", "of", "on", "onto", "or", "property", "repeat", "return", "set", "tell", "the",
+        "then", "through", "thru", "times", "to", "true", "try", "until", "using", "while", "with", "without" };
+    return syntax == UltraScriptSyntax::Modern ? modern : english;
 }
 
 UltraScriptProgram UltraScriptParser::Parse(const std::string& script, UltraScriptSyntax syntax) {
     UltraScriptProgram program;
-    if (syntax != UltraScriptSyntax::Modern) {
-        program.errorMessage = "Only the Modern syntax can be read so far, not Natural or Classic";
-        return program;
-    }
+    program.syntax = syntax;
     if (!IsWellFormedUtf8(script)) {
         program.errorMessage = "This is not a script: its characters are not UTF-8 text";
         return program;
     }
-    Lexer lexer(script);
+    const bool english = syntax != UltraScriptSyntax::Modern;
+    Lexer lexer(script, english);
     std::vector<Token> tokens;
     if (!lexer.Run(tokens)) {
         program.errorMessage = lexer.error;
@@ -783,15 +473,53 @@ UltraScriptProgram UltraScriptParser::Parse(const std::string& script, UltraScri
         program.errorColumn = lexer.errorColumn;
         return program;
     }
-    ModernParser parser(std::move(tokens));
-    program.body = parser.Program();
+    const auto reader = english ? EnglishReader(std::move(tokens)) : ModernReader(std::move(tokens));
+    program.body = reader->Program();
     program.success = program.body != nullptr;
+    program.comments = std::move(lexer.comments);
+    program.emptyLines = std::move(lexer.emptyLines);
     if (!program.success) {
-        program.errorMessage = parser.error;
-        program.errorLine = parser.errorLine;
-        program.errorColumn = parser.errorColumn;
+        program.errorMessage = reader->error;
+        program.errorLine = reader->errorLine;
+        program.errorColumn = reader->errorColumn;
     }
     return program;
+}
+
+const char* UltraScriptSyntaxName(UltraScriptSyntax syntax) {
+    switch (syntax) {
+        case UltraScriptSyntax::Natural: return "Natural";
+        case UltraScriptSyntax::Classic: return "Classic";
+        default: return "Modern";
+    }
+}
+
+UltraScriptSyntax UltraScriptParser::SyntaxOf(const std::string& script, UltraScriptSyntax otherwise) {
+    int modern = 0, english = 0;
+    bool tells = false;
+    for (size_t at = 0; at < script.size();) {
+        const size_t end = std::min(script.find('\n', at), script.size());
+        std::string line = script.substr(at, end - at);
+        at = end + 1;
+        const size_t from = line.find_first_not_of(" \t\r"), to = line.find_last_not_of(" \t\r");
+        if (from == std::string::npos) continue;
+        line = line.substr(from, to - from + 1);
+        const std::string first = line.substr(0, line.find_first_of(" \t(;{"));
+        const char next = first.size() < line.size() ? line[first.size()] : '\0';
+        const bool words = next == ' ' || next == '\t';
+        const auto has = [&line](const char* part) { return (line + " ").find(part) != std::string::npos; };
+        const char last = line.back();
+        if (last == ';' || last == '{' || line[0] == '}' || (words && (first == "let" || first == "const" || first == "var" || first == "function"))) ++modern;
+        else if (first == "tell" && words) { ++english; tells = true; }
+        else if ((words && (first == "set" || first == "copy") && has(" to ")) || (words && first == "on") || (words && first == "if" && has(" then ")) ||
+                 (first == "end" && (words || next == '\0')) || (first == "repeat" && next != '(') || line.compare(0, 3, "-- ") == 0 || line.compare(0, 2, "(*") == 0) ++english;
+    }
+    const UltraScriptSyntax sentences = tells ? UltraScriptSyntax::Classic : otherwise == UltraScriptSyntax::Modern ? UltraScriptSyntax::Natural : otherwise;
+    if (modern != english) return modern > english ? UltraScriptSyntax::Modern : sentences;
+    // Nothing that tells: the one that can read it.
+    if (Parse(script, otherwise).success) return otherwise;
+    const UltraScriptSyntax other = otherwise == UltraScriptSyntax::Modern ? sentences : UltraScriptSyntax::Modern;
+    return Parse(script, other).success ? other : otherwise;
 }
 
 } // namespace UltraCanvas
