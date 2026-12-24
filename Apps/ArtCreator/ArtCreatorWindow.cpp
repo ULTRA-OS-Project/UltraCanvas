@@ -4786,7 +4786,7 @@ std::string ArtCreatorWindow::StepLabel(const ArtPageStep& step, bool undo) cons
 }
 
 void ArtCreatorWindow::UndoStep() {
-    if (history && history->IsEditing()) return;
+    if (scriptRunning || (history && history->IsEditing())) return;     // a script's changes are one step once it is done
     ArtPageStep* next = NextUndoStep();
     if (!next) return;
     DrawingTab& d = *drawings[activeDrawing];
@@ -4814,7 +4814,7 @@ void ArtCreatorWindow::UndoStep() {
 }
 
 void ArtCreatorWindow::RedoStep() {
-    if (history && history->IsEditing()) return;
+    if (scriptRunning || (history && history->IsEditing())) return;     // a script's changes are one step once it is done
     ArtPageStep* next = NextRedoStep();
     if (!next) return;
     DrawingTab& d = *drawings[activeDrawing];
