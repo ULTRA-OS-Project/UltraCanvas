@@ -1089,15 +1089,23 @@ jobs:
       # same packages as the run before. Saved by main alone, as ccache is (a
       # pull request's cache would serve that pull request only and crowd the
       # repository's 10 GB); pruned to the versions installed, so it stays
-      # near the size of one install. One per runner image and architecture.
+      # near the size of one install. One per runner image and architecture,
+      # and named by both: `apt-debs-ubuntu-22.04-` is also the start of the
+      # arm64 row's `apt-debs-ubuntu-22.04-arm-...`, and on 2026-12-24 the
+      # x86_64 rows of main and of a pull request restored 371 arm64 packages,
+      # fetched everything from a slow mirror and ran out of the 45 minutes.
+      # The last restore key is the x86_64 packages under their old name, for
+      # until main has saved them under the new one.
       - name: Restore the apt package cache (Linux)
         if: runner.os == 'Linux'
         id: apt-cache
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/apt-debs
-          key: apt-debs-${{ matrix.os }}-
-          restore-keys: apt-debs-${{ matrix.os }}-
+          key: apt-debs-${{ matrix.os }}-${{ matrix.arch_label }}-
+          restore-keys: |
+            apt-debs-${{ matrix.os }}-${{ matrix.arch_label }}-
+            apt-debs-${{ matrix.os }}-750fa9def800b472
 
       - name: Put the cached packages in apt's cache (Linux)
         if: runner.os == 'Linux'
@@ -1618,7 +1626,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/apt-debs
-          key: apt-debs-${{ matrix.os }}-${{ steps.apt-keep.outputs.hash }}
+          key: apt-debs-${{ matrix.os }}-${{ matrix.arch_label }}-${{ steps.apt-keep.outputs.hash }}
 
       # ===== Rust toolchain — Vectorizer plugin (raster→SVG via VTracer) =====
       # Windows installs MSYS2's native rust package above (gnu/gnullvm ABI,
@@ -4097,8 +4105,10 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/apt-debs
-          key: apt-debs-ubuntu-22.04-
-          restore-keys: apt-debs-ubuntu-22.04-
+          key: apt-debs-ubuntu-22.04-x86_64-
+          restore-keys: |
+            apt-debs-ubuntu-22.04-x86_64-
+            apt-debs-ubuntu-22.04-750fa9def800b472
 
       - name: Put the cached packages in apt's cache
         run: scripts/ci-apt.sh cache-in "${{ runner.temp }}/apt-debs"
