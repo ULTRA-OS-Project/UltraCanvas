@@ -15,14 +15,13 @@ more for whoever pays for an offer by the month or the year.
 - **Another size is another subscription.** The one before is not renewed
   any more once the new one is paid; what was paid for it stays paid until
   its period ends.
-- **A limit that shrinks deletes nothing.** The portal says how much an
-  account may keep; the service that keeps the files refuses new ones over
-  it.
+- **A limit that shrinks deletes nothing.** New files are refused until
+  there is room for them (files.py).
 
-What is not here: the storage itself. This says what an account may use;
-how much it uses, the service holding the files knows (UltraCloud,
-CloudService::GetUsage).
+What an account keeps, and the limit made binding, is files.py; the storage
+behind it objects.py.
 
+Version: 0.2.0 - nothing is offered while there is no storage behind it
 Version: 0.1.0
 """
 
@@ -41,6 +40,7 @@ from ..billing.models import Order
 from ..store import constants
 from ..store.models import App, Publisher, Setting
 from ..store.services import audit
+from . import objects
 from .models import GIGABYTE, MAX_GIGABYTES, RENEWED, StoragePlan, StoragePurchase
 
 log = logging.getLogger(__name__)
@@ -114,8 +114,9 @@ def save_plan(gigabytes: str, monthly: str, yearly: str, active: bool, actor) ->
 
 
 def offers() -> list[StoragePlan]:
-    """What can be bought now: the offers that hold more than everybody has."""
-    if not billing.selling():
+    """What can be bought now: the offers that hold more than everybody
+    has, once there is a storage to keep it in."""
+    if not billing.selling() or not objects.connected():
         return []
     free = free_gigabytes()
     return [plan for plan in StoragePlan.objects.filter(active=True) if plan.gigabytes > free]
