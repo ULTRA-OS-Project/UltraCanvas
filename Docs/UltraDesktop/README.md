@@ -256,6 +256,11 @@ stands for all UltraFiler windows.
   `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
   the clipboard button turns to the bar's crossed-out glyph while recording
   is paused.
+  The three toggles show one at a time: opening one closes the one that was
+  open, also when it opens from a menu, the weather panel or a file dropped on
+  the wallpaper (`PutAwayOtherBoards`), and a click on the open one closes it.
+  The other three are applications with windows of their own and leave the
+  boards as they are.
   The tools are ordered by how often they are used (`toolOrder` `"use"`, the
   default): a click on one counts as a use (a toggle when it opens its
   board, not when it closes it), and a tool moves up past the one above it

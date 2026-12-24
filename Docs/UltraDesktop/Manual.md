@@ -294,7 +294,9 @@ way, and `UltraDesktop --screenshot <file>` saves to the file you name.
 
 ### 4.6 Notes on the wallpaper
 
-The notes button (🗒) shows and hides your sticky notes.
+The notes button (🗒) shows and hides your sticky notes. The notes, the
+Sticker board and the widget board show one at a time: opening one closes the
+one that was open.
 
 - **+** in the corner adds a note. Type straight into it.
 - Drag a note by its top bar; **◐** gives it the next of six paper colours;
