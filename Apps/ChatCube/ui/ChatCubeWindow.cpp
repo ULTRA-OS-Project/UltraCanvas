@@ -1,5 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.50 - chat requests: Accept, Delete and Block in place of the field (BuildRequestBar); Block in a
+//                   chat's menu; the people blocked for Settings > Messages > Blocked people
+// Version: 0.3.49 - the account window opens over the main window, centred on it and on its monitor
+//                   (its parent), not at a place worked out by hand
 // Version: 0.3.48 - a click on the picture or the name over the chat shows who it is with
 //                   (OpenConversationInfo): the group editor, or ChatCubeUserWindow for a person
 // Version: 0.3.47 - Select text in the menu a finger opens in the wide layout too (an iPad, a tablet),
@@ -141,7 +145,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -2205,6 +2209,8 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     inputRow->AddChild(composer);
     ApplyFeatureIcons();
     pane->AddChild(inputRow);
+    inputRow_ = inputRow;
+    pane->AddChild(BuildRequestBar());
     return pane;
 }
 
@@ -3229,6 +3235,10 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
     }
 
     // ---- out of it
+    if (!c.isGroup && info.contactRequests) {
+        sections[2].push_back(MenuItemData::Action(Tr("Block"), MenuIconPath("danger/block"),
+                                                   [this, id]() { AskToBlock(id); }));
+    }
     if (leave) {
         sections[2].push_back(MenuItemData::Action(c.isGroup ? Tr("Leave group") : Tr("Delete chat"),
                                                    MenuIconPath(c.isGroup ? "danger/leave" : "danger/delete"),
@@ -3561,6 +3571,83 @@ void ChatCubeWindow::AskToLeave(const std::string& conversationId) {
     }, window_.get());
 }
 
+std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildRequestBar() {
+    requestBar_ = std::make_shared<UltraCanvasContainer>("cc-request-bar");
+    requestBar_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    requestBar_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    requestBar_->SetPadding(12, 18, 14, 18);
+    OnLook(requestBar_, [](UltraCanvasContainer& c) {
+        c.SetBackgroundColor(L().panel);
+        c.SetBorderTop(1, L().line);
+    });
+    requestTitle_ = MakeLabel("cc-request-title", "", 11.0f);
+    requestTitle_->SetFontWeight(FontWeight::Bold);
+    requestTitle_->SetWrap(TextWrap::WrapWord);
+    requestBar_->AddChild(requestTitle_);
+    requestText_ = MakeLabel("cc-request-text", "", 10.0f, &Look::inkMuted);
+    requestText_->SetWrap(TextWrap::WrapWord);
+    requestText_->SetSelectable(true);              // the ID in it is compared, or copied
+    requestBar_->AddChild(requestText_);
+    auto buttons = MakeRow("cc-request-buttons", 8);
+    buttons->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
+    auto accept = MakeButton("cc-request-accept", TrC("request", "Accept"), 110, true);
+    accept->SetOnClick([this]() { AcceptRequest(); });
+    buttons->AddChild(accept);
+    requestDelete_ = MakeButton("cc-request-delete", Tr("Delete"), 110);
+    requestDelete_->SetOnClick([this]() { AskToLeave(activeConversation_); });
+    buttons->AddChild(requestDelete_);
+    requestBlock_ = MakeButton("cc-request-block", Tr("Block"), 110);
+    requestBlock_->SetOnClick([this]() { AskToBlock(activeConversation_); });
+    buttons->AddChild(requestBlock_);
+    requestBar_->AddChild(buttons);
+    requestBar_->SetVisible(false);
+    return requestBar_;
+}
+
+void ChatCubeWindow::UpdateRequestBar() {
+    if (!requestBar_ || !inputRow_) return;
+    const UltraIMConversation* c = conversations_->Find(activeConversation_);
+    const bool request = c && c->isRequest;
+    if (request && c->isGroup) {
+        requestTitle_->SetText(Tr("Someone who is not one of your contacts put you into this group."));
+        requestText_->SetText(Tr("Until you accept, the others do not see that you read this, or your picture."));
+        requestDelete_->SetText(Tr("Leave group"));
+    } else if (request) {
+        requestTitle_->SetText(TrF("{0} wants to chat with you.", c->title));
+        requestText_->SetText(TrF("Until you accept, they do not see whether you are online, that you read this, or "
+                                  "your picture. Their ChatCube ID: {0}", GroupUserId(c->directContactId)));
+        requestDelete_->SetText(Tr("Delete"));
+    }
+    if (request) requestBlock_->SetVisible(!c->isGroup);
+    if (request == requestBar_->IsVisible()) return;
+    requestBar_->SetVisible(request);
+    inputRow_->SetVisible(!request);
+    if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeWindow::AcceptRequest() {
+    // The chat's own field comes back with the ConversationUpdate that follows.
+    UltraIM_AcceptRequest(activeProvider_, activeConversation_, [this](const UltraIMResult& r) {
+        if (!r) SetStatus(TrF("Could not accept the request: {0}", r.message));
+    });
+}
+
+void ChatCubeWindow::AskToBlock(const std::string& conversationId) {
+    const UltraIMConversation* c = conversations_->Find(conversationId);
+    if (!c || c->isGroup) return;
+    const std::string provider = c->providerId.empty() ? providerId_ : c->providerId;
+    const std::string contact = c->directContactId.empty() ? conversationId : c->directContactId;
+    const std::string name = c->title;
+    const std::string question = TrF("Block {0}? This chat and its messages are deleted on this computer, and nothing "
+                                     "{0} sends you reaches you until you unblock them. They are not told.", name);
+    UltraCanvasDialogManager::ShowConfirmation(question, Tr("Block"), [this, provider, contact, name](bool yes) {
+        if (!yes) return;
+        UltraIM_BlockContact(provider, contact, [this, name](const UltraIMResult& r) {
+            SetStatus(r ? TrF("{0} is blocked.", name) : TrF("Could not block {0}: {1}", name, r.message));
+        });
+    }, window_.get());
+}
+
 void ChatCubeWindow::CloseConversationView() {
     EndForwarding();
     KeepShownMessages();
@@ -3733,11 +3820,9 @@ void ChatCubeWindow::ShowAccountForm(const std::string& providerId) {
         wc.maximizable = false;
         wc.type = WindowType::Dialog;
         wc.backgroundColor = L().ground;
+        // Over the main window, centred on it and on its monitor: Create
+        // does that for a window with a parent and no place of its own.
         wc.parentWindow = window_.get();
-        int hostX = 0, hostY = 0;
-        window_->GetWindowPosition(hostX, hostY);
-        wc.x = hostX + std::max(0, (static_cast<int>(window_->GetWidth()) - kAccountWindowWidth) / 2);
-        wc.y = hostY + 70;
         accountWindow_ = CreateWindow(wc);
         if (!accountWindow_ || !accountWindow_->IsCreated()) {
             accountWindow_.reset();
@@ -5103,6 +5188,7 @@ void ChatCubeWindow::PrefetchNext() {
 
 void ChatCubeWindow::UpdateHeader() {
     const UltraIMConversation* c = conversations_->Find(activeConversation_);
+    UpdateRequestBar();
     if (!c) {
         title_->SetText("");
         subtitle_->SetText("");
@@ -5149,6 +5235,8 @@ void ChatCubeWindow::UpdateHeader() {
     ApplyFeatureIcons();
     if (const std::string typing = TypingText(*c); !typing.empty()) {
         subtitle_->SetText(typing);
+    } else if (c->isRequest && !c->isGroup) {
+        subtitle_->SetText(Tr("Wants to chat with you"));
     } else if (c->isGroup) {
         subtitle_->SetText(TrN("{n} member", "{n} members", MemberCount(*c)) +
                            (c->isPublic ? " \xC2\xB7 " + Tr("public group") : std::string()) +
@@ -8276,6 +8364,17 @@ void ChatCubeWindow::OpenSettings() {
             UltraIM_SetLastSeenShared(providerId_, shared, [onAnswer](const UltraIMResult& r) {
                 onAnswer(r ? std::string() : r.message);
             });
+        };
+        hooks.blocked = [this](std::function<void(const std::string&, std::vector<ChatCubeSettingsWindow::Person>)> show) {
+            UltraIM_FetchBlockedContacts(providerId_, [show](const UltraIMResult& r, const std::vector<UltraIMContact>& list) {
+                std::vector<ChatCubeSettingsWindow::Person> people;
+                for (const UltraIMContact& c : list) people.push_back({c.contactId, c.displayName});
+                show(r ? std::string() : r.message, std::move(people));
+            });
+        };
+        hooks.unblock = [this](const std::string& contactId, std::function<void(const std::string&)> done) {
+            UltraIM_UnblockContact(providerId_, contactId,
+                                   [done](const UltraIMResult& r) { done(r ? std::string() : r.message); });
         };
         settingsWindow_ = std::make_unique<ChatCubeSettingsWindow>(settings_, version_, dataFolder_, std::move(hooks));
     }

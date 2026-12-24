@@ -51,6 +51,9 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.75.1 - a spreadsheet preview leaves out a row with nothing in the columns it has
+//                  room for (a lone value in column F of a three-column tile drew an empty row);
+//                  the next line takes its place
 // Version: 1.75.0 - UpdateFileList: a file list the host read on a worker thread, shown without
 //                  asking the disk again and without losing the scroll position, the selection
 //                  or the thumbnails; StatEntryForPath is public and static for it
@@ -249,7 +252,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -2004,8 +2007,10 @@ namespace UltraCanvas {
         // from the left and the last one is cut at the edge - only if it
         // still shows kMinCellChars characters (or all of a narrower
         // content), otherwise it is left out with those after it, so a small
-        // tile shows fewer columns rather than one letter of every one. A value runs on over the empty cells
-        // to its right, the column lines it crosses left out. Grid lines
+        // tile shows fewer columns rather than one letter of every one, and a
+        // row with nothing in the columns shown is left out (the next line
+        // takes its place). A value runs on over the empty cells to its
+        // right, the column lines it crosses left out. Grid lines
         // sit on whole pixels and every value is centred in its row and
         // clipped to its cell, so no value runs over a line.
         void DrawPreviewCellGrid(IRenderContext* ctx, const Rect2Dd& inner,
@@ -2013,22 +2018,26 @@ namespace UltraCanvas {
                                  double lineH, const Color& ink, const Color& inkMuted) {
             constexpr size_t kMinCellChars = 6;
             constexpr size_t kMaxCellChars = 10;   // a date: "26.02.2026"
-            rows = std::min(rows, lines.size());
-            std::vector<std::vector<std::string>> cells(rows);
-            size_t columns = 0;
-            for (size_t r = 0; r < rows; ++r) {
+            // Every line's cells; the columns are sized by the lines that
+            // would fill the page.
+            std::vector<std::vector<std::string>> all(lines.size());
+            for (size_t r = 0; r < lines.size(); ++r) {
                 const std::string& line = lines[r];
                 size_t start = 0;
                 while (true) {
                     const size_t tab = line.find('\t', start);
-                    cells[r].push_back(line.substr(start, tab == std::string::npos
-                                                                  ? std::string::npos
-                                                                  : tab - start));
+                    all[r].push_back(line.substr(start, tab == std::string::npos
+                                                                ? std::string::npos
+                                                                : tab - start));
                     if (tab == std::string::npos) break;
                     start = tab + 1;
                 }
-                columns = std::max(columns, cells[r].size());
             }
+            rows = std::min(rows, lines.size());
+            const std::vector<std::vector<std::string>> sized(all.begin(),
+                                                              all.begin() + static_cast<long>(rows));
+            size_t columns = 0;
+            for (const auto& row : sized) columns = std::max(columns, row.size());
             if (columns == 0 || inner.width < 4 || lineH < 2) return;
 
             const double charW = std::max(1.0, ctx->GetTextLineWidth("0000000000") / 10.0);
@@ -2041,7 +2050,7 @@ namespace UltraCanvas {
             // column - a title in A1 leaves column A as wide as the table
             // under it.
             std::vector<double> want(columns, charW + pad), least(columns);
-            for (const auto& row : cells) {
+            for (const auto& row : sized) {
                 size_t lastValue = row.size();
                 for (size_t c = row.size(); c-- > 0;)
                     if (!row[c].empty()) { lastValue = c; break; }
@@ -2072,6 +2081,20 @@ namespace UltraCanvas {
             } else {
                 width.back() = std::max(1.0, inner.width - (used - want[shown - 1]));
             }
+            // The rows drawn: those with a value in a column shown. A row
+            // whose values are all in the columns left out (a lone figure in
+            // column F of a tile that has room for three) would be an empty
+            // row of lines; the next line takes its place.
+            std::vector<std::vector<std::string>> cells;
+            for (const auto& row : all) {
+                if (cells.size() >= rows) break;
+                bool value = false;
+                for (size_t c = 0; c < shown && c < row.size() && !value; ++c)
+                    value = !row[c].empty();
+                if (value) cells.push_back(row);
+            }
+            rows = cells.size();
+            if (rows == 0) return;
             std::vector<int> edge(shown + 1);
             double x = inner.x;
             edge[0] = static_cast<int>(std::lround(inner.x));

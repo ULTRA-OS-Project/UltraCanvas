@@ -1,0 +1,240 @@
+// core/UltraScript/UltraScriptObject.cpp
+// UltraScript classes, the environment and the dictionary: see
+// UltraScriptObject.h.
+// Version: 1.0.0
+// Last Modified: 2026-12-23
+// Author: UltraCanvas Framework
+
+#include "UltraScript/UltraScriptObject.h"
+#include "UltraCanvasTextUtils.h"
+
+#include <algorithm>
+
+namespace UltraCanvas {
+
+// ===== CALL =====
+
+const UltraScriptValue& UltraScriptCall::operator[](size_t index) const {
+    static const UltraScriptValue nothing;
+    return index < arguments.size() ? arguments[index] : nothing;
+}
+
+UltraScriptValue UltraScriptCall::Fail(const std::string& text) {
+    if (!failed) message = text;             // the first reason is the reason
+    failed = true;
+    return UltraScriptValue();
+}
+
+// ===== DECLARED TYPES =====
+
+std::string UltraScriptTypeRef::Describe() const {
+    std::string out = UltraScriptTypeName(type);
+    if (!className.empty()) out = type == UltraScriptType::List ? "list of " + className : className;
+    return orNull ? out + " or null" : out;
+}
+
+bool UltraScriptTypeRef::Accept(const UltraScriptValue& value, UltraScriptValue& out) const {
+    if (value.IsNull()) {
+        if (!orNull && type != UltraScriptType::Any && type != UltraScriptType::Void) return false;
+        out = value;
+        return true;
+    }
+    UltraScriptValue converted;
+    if (!UltraScriptConvert(value, type, converted)) return false;
+    if (!className.empty()) {
+        if (type == UltraScriptType::Object && converted.TypeName() != className) return false;
+        if (type == UltraScriptType::List)
+            for (const auto& item : converted.ListValue()->items) if (item.TypeName() != className) return false;
+    }
+    out = std::move(converted);
+    return true;
+}
+
+// ===== CLASSES =====
+
+const UltraScriptProperty* UltraScriptClass::FindProperty(const std::string& propertyName) const {
+    for (const auto& p : properties) if (p.name == propertyName) return &p;
+    return nullptr;
+}
+
+const UltraScriptCommand* UltraScriptClass::FindCommand(const std::string& commandName) const {
+    for (const auto& c : commands) if (c.name == commandName) return &c;
+    return nullptr;
+}
+
+std::vector<std::string> UltraScriptClass::MemberNames() const {
+    std::vector<std::string> names;
+    for (const auto& p : properties) names.push_back(p.name);
+    for (const auto& c : commands) names.push_back(c.name);
+    return names;
+}
+
+// ===== ENVIRONMENT =====
+
+UltraScriptEnvironment::UltraScriptEnvironment() {
+    for (auto& f : UltraScriptStandardLibrary()) AddFunction(std::move(f));
+    librarySize = functions.size();
+    globals.push_back({ "pi", "3.14159..., the half circle in radians", UltraScriptValue(3.14159265358979323846) });
+}
+
+void UltraScriptEnvironment::SetGlobal(const std::string& name, UltraScriptValue value, const std::string& description) {
+    for (auto& g : globals) {
+        if (g.name != name) continue;
+        g.value = std::move(value);
+        g.description = description;
+        return;
+    }
+    globals.insert(globals.end() - 1, { name, description, std::move(value) });   // pi stays last in the dictionary
+}
+
+void UltraScriptEnvironment::AddFunction(UltraScriptFunction function) {
+    const auto it = functionIndex.find(function.name);
+    if (it != functionIndex.end()) { functions[it->second] = std::move(function); return; }
+    functionIndex[function.name] = functions.size();
+    functions.push_back(std::move(function));
+}
+
+void UltraScriptEnvironment::AddClass(const UltraScriptClass& scriptClass) {
+    if (std::find(classes.begin(), classes.end(), &scriptClass) == classes.end()) classes.push_back(&scriptClass);
+}
+
+const UltraScriptEnvironment::Global* UltraScriptEnvironment::FindGlobal(const std::string& name) const {
+    for (const auto& g : globals) if (g.name == name) return &g;
+    return nullptr;
+}
+
+const UltraScriptFunction* UltraScriptEnvironment::FindFunction(const std::string& name) const {
+    const auto it = functionIndex.find(name);
+    return it == functionIndex.end() ? nullptr : &functions[it->second];
+}
+
+// ===== DICTIONARY =====
+
+namespace {
+    std::string Xml(const std::string& text) {
+        std::string out;
+        for (char c : text) {
+            switch (c) {
+                case '&': out += "&amp;"; break;
+                case '<': out += "&lt;"; break;
+                case '>': out += "&gt;"; break;
+                case '"': out += "&quot;"; break;
+                default: out += c;
+            }
+        }
+        return out;
+    }
+
+    void AddCommandXml(std::string& out, const std::string& indent, const std::string& name, const std::string& description,
+                       const std::vector<UltraScriptParameter>& parameters, const UltraScriptTypeRef& result, bool anyNumber) {
+        out += indent + "<command name=\"" + Xml(name) + "\" description=\"" + Xml(description) + "\"" +
+               (anyNumber ? " repeat-last=\"true\"" : "") + ">\n";
+        for (const auto& p : parameters)
+            out += indent + "    <parameter name=\"" + Xml(p.name) + "\" type=\"" + Xml(p.type.Describe()) + "\"" +
+                   (p.optional ? " optional=\"true\"" : "") + " description=\"" + Xml(p.description) + "\"/>\n";
+        out += indent + "    <result type=\"" + Xml(result.Describe() == "null" ? "void" : result.Describe()) + "\"/>\n";
+        out += indent + "</command>\n";
+    }
+
+    std::string ResultText(const UltraScriptTypeRef& result) {
+        return result.type == UltraScriptType::Void ? std::string() : " -> " + result.Describe();
+    }
+
+    void AddFunctionsText(std::string& out, const std::vector<UltraScriptFunction>& functions, size_t from, size_t to) {
+        for (size_t i = from; i < to; ++i) {
+            const auto& f = functions[i];
+            out += "    " + UltraScriptSignature(f.name, f.parameters, f.anyNumber) + ResultText(f.result) + "\n        " + f.description + "\n";
+        }
+    }
+}
+
+std::string UltraScriptSignature(const std::string& name, const std::vector<UltraScriptParameter>& parameters, bool anyNumber) {
+    std::string out = name + "(";
+    for (size_t i = 0; i < parameters.size(); ++i) {
+        if (i > 0) out += ", ";
+        out += parameters[i].optional ? "[" + parameters[i].name + "]" : parameters[i].name;
+    }
+    return out + (anyNumber ? ", ...)" : ")");
+}
+
+std::string UltraScriptEnvironment::DictionaryXml(const std::string& applicationName) const {
+    std::string out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<dictionary>\n";
+    out += "    <suite name=\"Standard Suite\" description=\"The functions every script has\">\n";
+    for (size_t i = 0; i < librarySize; ++i) {
+        const auto& f = functions[i];
+        AddCommandXml(out, "        ", f.name, f.description, f.parameters, f.result, f.anyNumber);
+    }
+    out += "    </suite>\n    <suite name=\"" + Xml(applicationName) + " Suite\" description=\"What " + Xml(applicationName) + " adds\">\n";
+    for (const auto& g : globals)
+        out += "        <global name=\"" + Xml(g.name) + "\" type=\"" + Xml(g.value.TypeName()) + "\" description=\"" + Xml(g.description) + "\"/>\n";
+    for (size_t i = librarySize; i < functions.size(); ++i) {
+        const auto& f = functions[i];
+        AddCommandXml(out, "        ", f.name, f.description, f.parameters, f.result, f.anyNumber);
+    }
+    for (const auto* c : classes) {
+        out += "        <class name=\"" + Xml(c->Name()) + "\" description=\"" + Xml(c->Description()) + "\">\n";
+        for (const auto& p : c->Properties()) {
+            out += "            <property name=\"" + Xml(p.name) + "\" type=\"" + Xml(p.type.Describe()) + "\" access=\"" + (p.set ? "rw" : "r") + "\">\n";
+            out += "                <description>" + Xml(p.description) + "</description>\n            </property>\n";
+        }
+        for (const auto& command : c->Commands())
+            AddCommandXml(out, "            ", command.name, command.description, command.parameters, command.result, false);
+        out += "        </class>\n";
+    }
+    return out + "    </suite>\n</dictionary>\n";
+}
+
+std::string UltraScriptEnvironment::DictionaryText() const {
+    std::string out;
+    if (!globals.empty()) {
+        out += "NAMES\n";
+        for (const auto& g : globals) out += "    " + g.name + ": " + g.value.TypeName() + "\n        " + g.description + "\n";
+        out += "\n";
+    }
+    for (const auto* c : classes) {
+        std::string title = c->Name();
+        std::transform(title.begin(), title.end(), title.begin(), [](char ch) { return ch >= 'a' && ch <= 'z' ? static_cast<char>(ch - 32) : ch; });
+        out += title + "\n    " + c->Description() + "\n\n";
+        for (const auto& p : c->Properties())
+            out += "    " + p.name + ": " + p.type.Describe() + (p.set ? "" : ", read only") + "\n        " + p.description + "\n";
+        for (const auto& command : c->Commands())
+            out += "    " + UltraScriptSignature(command.name, command.parameters) + ResultText(command.result) + "\n        " + command.description + "\n";
+        out += "\n";
+    }
+    if (functions.size() > librarySize) {
+        out += "FUNCTIONS OF THE APPLICATION\n";
+        AddFunctionsText(out, functions, librarySize, functions.size());
+        out += "\n";
+    }
+    out += "FUNCTIONS OF EVERY SCRIPT\n";
+    AddFunctionsText(out, functions, 0, librarySize);
+    return out;
+}
+
+// ===== DID YOU MEAN =====
+
+std::string UltraScriptNearestName(const std::string& wrong, const std::vector<std::string>& known) {
+    const std::string word = ToLowerCase(wrong);
+    if (word.empty() || word.size() > 64) return std::string();
+    std::string best;
+    size_t bestDistance = std::max<size_t>(1, word.size() / 3) + 1;      // a third of the letters may be wrong
+    for (const auto& name : known) {
+        const std::string candidate = ToLowerCase(name);
+        if (candidate.size() > 64) continue;
+        // Letters wrong, missing, too many, or two of them swapped.
+        std::vector<std::vector<size_t>> d(word.size() + 1, std::vector<size_t>(candidate.size() + 1));
+        for (size_t i = 0; i <= word.size(); ++i) {
+            for (size_t j = 0; j <= candidate.size(); ++j) {
+                if (i == 0 || j == 0) { d[i][j] = i + j; continue; }
+                const size_t same = word[i - 1] == candidate[j - 1] ? 0 : 1;
+                d[i][j] = std::min({ d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + same });
+                if (i > 1 && j > 1 && word[i - 1] == candidate[j - 2] && word[i - 2] == candidate[j - 1])
+                    d[i][j] = std::min(d[i][j], d[i - 2][j - 2] + 1);
+            }
+        }
+        if (d.back().back() < bestDistance) { bestDistance = d.back().back(); best = name; }
+    }
+    return best;
+}
+
+} // namespace UltraCanvas

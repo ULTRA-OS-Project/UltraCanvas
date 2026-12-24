@@ -99,7 +99,7 @@ the backing implementation can be replaced without affecting callers.
 - **UltraCanvasVectorEdit** (`DataFormats/UltraCanvasVectorEdit.h`,
   namespace `VectorEdit`) — the editing layer over `VectorDocument`, no UI
   in it; doc `Docs/UltraCanvas/UltraCanvasVectorCanvas.md`. Tree helpers
-  `EnsureIds` / `GenerateId` / `ParentOf` / `IndexInParent` / `LayerOf` /
+  `EnsureIds` / `GenerateId` / `ReserveId` / `ParentOf` / `IndexInParent` / `LayerOf` /
   `TopLevelOf` / `ParentToDocument` / `DocumentBounds` / `AllElements` /
   `Detach`. `VectorSelection` (ordered elements, `Bounds`, listeners,
   `Rebind` by Id after an undo). `VectorHistory` (`BeginEdit` / `EndEdit`
@@ -1777,8 +1777,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     costs differ by orders of magnitude, and `HardwareSnapshot::Has` reports
     which categories were actually filled.
   - `RefreshSensors(snapshot)` — re-reads temperatures, clocks, utilisation,
-    free memory and link state in place, never adding or removing a device, so
-    a monitor loop keeps its indices.
+    the memory in use and link state in place, never adding or removing a
+    device, so a monitor loop keeps its indices.
+  - `MemoryInfo::usage` (`MemoryUsage`) — what the memory is used for:
+    applications, the system, the file cache, nothing; `DivideMemory` is its
+    arithmetic.
   - Single-category helpers `GetCPU` / `GetMemory` / `GetSystem` / `ListGPUs` /
     `ListNPUs` / `ListStorageDevices` / `ListNetworkInterfaces` /
     `ListUSBDevices` / `ListUSBControllers` / `ListBluetoothAdapters`.
@@ -2223,7 +2226,9 @@ Save as (UltraViewer) offers it and draws a drawing again at the size
 chosen. With the picture's pixels (`FileDialogOptions::SetPicturePixels`,
 `PicturePixels` / `DrawingPixels`) those settings show a preview of the file
 (`UltraCanvasExportPreview`); a setting another one leaves without effect
-(`FileSaveSettingSpec::UnusedWhen`) is greyed out.
+(`FileSaveSettingSpec::UnusedWhen`) is greyed out. The platform's and the
+browser's save windows have no Settings button: `SaveFileDialog` asks for a
+bitmap type's settings after them (`AskSaveSettings`).
 
 A dialog's file types come from the format inventory, never an application's
 own list: `AddLoadTypes(opts, label, {categories})` (one Open filter of every
@@ -3142,10 +3147,20 @@ UltraScript elements must comply with the following rules:
 - Cross-application recording via `app.command.echo`
 - `on message <topic>` handlers and scheduled scripts
 
-**Implementation status:** none — specified only. The specification names
-event-dispatch hooks that do not exist under those names in the codebase
-(its §17.8 lists the corrections); resolving that is the first task of
-Phase 1.
+**Implementation status:** scripting inside one application, without the
+recorder. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
+`UltraScriptValue`, `UltraScriptParser` (the Modern syntax; Natural and
+Classic are refused with a message), `UltraScriptClassOf<T>` /
+`UltraScriptEnvironment` (the objects and names an application offers, their
+reference and dictionary XML), `UltraScriptExecutor` with limits on time,
+depth, text and output, and the standard library. **ArtCreator** is the first
+application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
+class and method names differ from the proposed surface above where
+`Docs/Modules/UltraScript/README.md` says so. Not yet: the recorder - the
+specification names event-dispatch hooks that do not exist under those names
+in the codebase (its §17.8 lists the corrections) -, the other two syntaxes,
+the shared Script Editor application, and all of Phase 3. Tests:
+`Tests/UltraScriptTest.cpp`, `Tests/ArtCreatorScriptTest.cpp`.
 
 ### **15. NetworkMonitor**
 

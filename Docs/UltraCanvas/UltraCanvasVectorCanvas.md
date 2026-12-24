@@ -71,6 +71,13 @@ rect->Id = GenerateId();                        // or EnsureIds(*doc) after load
 layer->AddChild(rect);
 ```
 
+`GenerateId` counts from 1 in every run of a program, and `EnsureIds` moves
+the count past the Ids a document holds. Call it on every document that is
+opened, also one whose elements all have an Id: without it a new shape or a
+copy gets the Id of one saved earlier, and an undo selects the wrong one.
+`ReserveId(id)` does the same for a single Id the program did not generate,
+as a name the user typed.
+
 Tree helpers: `ParentOf`, `IndexInParent`, `LayerOf`, `TopLevelOf` (the
 layer's child that contains an element — what a click selects unless the
 user goes "inside" a group), `ParentToDocument` (the matrix from an
@@ -119,6 +126,13 @@ history.EndEdit();
 // Repeated nudges collapse into one step.
 history.Record("Nudge", [&] { TranslateElements(selection.Elements(), 1, 0); }, /*coalesce*/ true);
 
+// Several edits, one undo step (a script, a macro): BeginEdit / EndEdit and
+// Record inside work as always and leave no entries of their own.
+history.BeginGroup("Run Script");
+history.Record("Move", [&] { TranslateElements(selection.Elements(), 10, 0); });
+history.MarkGroupEdited();      // for a change made without BeginEdit
+history.EndGroup();             // or CancelGroup(): as it was at BeginGroup
+
 history.Undo();  history.Redo();  history.UndoLabel();
 history.SetMemoryLimit(256 * 1024 * 1024);
 ```
@@ -134,6 +148,19 @@ history.onChanged = [&] {
     if (history.LastChange() != VectorHistory::Change::Cancel) modified = true;
     selection.Rebind(*doc);
     canvas->Refresh();
+};
+```
+
+An edit made with `coalesce` (the same label as the step before) grows that
+step instead of adding one; `LastEditJoined()` says so for the `Edit` just
+reported. A host that keeps its own list of the steps - a drawing of several
+pages, each with its history, undone in the order things were done - adds a
+step only when it is `false`:
+
+```cpp
+history.onChanged = [&] {
+    if (history.LastChange() == VectorHistory::Change::Edit && !history.LastEditJoined())
+        steps.push_back(page);   // one step on the drawing's list
 };
 ```
 

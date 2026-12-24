@@ -138,7 +138,7 @@
   "Cached catalog, sequence {0}": "缓存的目录，序号 {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "缓存的目录，序号 {0}，于 {1} 从 {2} 获取",
   "Cancelled before it started": "在开始前已取消",
-  "Cancelled; nothing was charged unless Skrill says so": "已取消；除非 Skrill 另有说明，否则未扣款",
+  "Cancelled; nothing was charged unless the payment service says so": "已取消；除非支付服务另有说明，否则未扣款",
   "Cancelling…": "正在取消…",
   "cannot place {0}": "无法放置 {0}",
   "Cannot read {0}": "无法读取 {0}",

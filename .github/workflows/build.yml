@@ -1089,15 +1089,23 @@ jobs:
       # same packages as the run before. Saved by main alone, as ccache is (a
       # pull request's cache would serve that pull request only and crowd the
       # repository's 10 GB); pruned to the versions installed, so it stays
-      # near the size of one install. One per runner image and architecture.
+      # near the size of one install. One per runner image and architecture,
+      # and named by both: `apt-debs-ubuntu-22.04-` is also the start of the
+      # arm64 row's `apt-debs-ubuntu-22.04-arm-...`, and on 2026-12-24 the
+      # x86_64 rows of main and of a pull request restored 371 arm64 packages,
+      # fetched everything from a slow mirror and ran out of the 45 minutes.
+      # The last restore key is the x86_64 packages under their old name, for
+      # until main has saved them under the new one.
       - name: Restore the apt package cache (Linux)
         if: runner.os == 'Linux'
         id: apt-cache
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/apt-debs
-          key: apt-debs-${{ matrix.os }}-
-          restore-keys: apt-debs-${{ matrix.os }}-
+          key: apt-debs-${{ matrix.os }}-${{ matrix.arch_label }}-
+          restore-keys: |
+            apt-debs-${{ matrix.os }}-${{ matrix.arch_label }}-
+            apt-debs-${{ matrix.os }}-750fa9def800b472
 
       - name: Put the cached packages in apt's cache (Linux)
         if: runner.os == 'Linux'
@@ -1618,7 +1626,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/apt-debs
-          key: apt-debs-${{ matrix.os }}-${{ steps.apt-keep.outputs.hash }}
+          key: apt-debs-${{ matrix.os }}-${{ matrix.arch_label }}-${{ steps.apt-keep.outputs.hash }}
 
       # ===== Rust toolchain — Vectorizer plugin (raster→SVG via VTracer) =====
       # Windows installs MSYS2's native rust package above (gnu/gnullvm ABI,
@@ -2606,8 +2614,9 @@ jobs:
       #
       # The suites that sign in to a fake server need python3 and fork.
       # Windows prints "skipped" for them and is not asked either; of
-      # DirectProviderTests it runs what needs neither - envelopes and the
-      # message store, through Windows' file names. On macOS they run on the
+      # DirectProviderTests and DirectSecurityTests it runs what needs neither -
+      # envelopes, the message store and its encryption, through Windows' file
+      # names, and a group's signed member list. On macOS they run on the
       # Apple silicon row alone: the Intel runner is five to ten times slower
       # (see "Restore ccache"), these suites wait on clocks, and what they add
       # over Linux - the system's sockets, its LibreSSL, its python - does not
@@ -2647,7 +2656,7 @@ jobs:
               suites="$suites TelegramTdlibTests" ;;
           esac
           if [ "${{ runner.os }}" = "Windows" ]; then
-            suites="$suites DirectProviderTests"
+            suites="$suites DirectProviderTests DirectSecurityTests"
           fi
           # Which WebSocket client this row's UltraNet runs on: libcurl's
           # where the libcurl it links lists ws, its own where not.
@@ -2800,7 +2809,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: build
         env:
-          # DirectProviderTests: no relay is a failure, not a skip.
+          # DirectProviderTests, DirectSecurityTests: no relay is a failure, not a skip.
           ULTRAIM_TEST_RELAY_REQUIRED: 1
           # Avahi is up (started for the IPP test): DirectProviderTests' two
           # ChatCubes must find each other over mDNS, not skip.
@@ -3071,7 +3080,7 @@ jobs:
         run: |
           set -eu
           tests=(
-            AlbumTouchScrollTest AppLookChoiceTest
+            AlbumTouchScrollTest AppLookChoiceTest ArtCreatorScriptTest
             CaretStackingTest ClipboardIncrTest ClipboardTargetsTest
             ColorPaletteManagerTest ColorPickerAutoHeightTest
             ColorPickerDesignSelectorTest ColorPickerDragTest
@@ -3088,7 +3097,7 @@ jobs:
             TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
-            TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest
+            TextAreaMarkdownCaretLineTest TextAreaMarkdownSelectionTest TextAreaMarkerTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest
             TextMetricsScreenshotTest UltraAlbumWindowTest
@@ -4096,8 +4105,10 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/apt-debs
-          key: apt-debs-ubuntu-22.04-
-          restore-keys: apt-debs-ubuntu-22.04-
+          key: apt-debs-ubuntu-22.04-x86_64-
+          restore-keys: |
+            apt-debs-ubuntu-22.04-x86_64-
+            apt-debs-ubuntu-22.04-750fa9def800b472
 
       - name: Put the cached packages in apt's cache
         run: scripts/ci-apt.sh cache-in "${{ runner.temp }}/apt-debs"

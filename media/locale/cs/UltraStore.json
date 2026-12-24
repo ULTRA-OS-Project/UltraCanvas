@@ -146,7 +146,7 @@
   "Cached catalog, sequence {0}": "Katalog z mezipaměti, pořadové číslo {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Katalog z mezipaměti, pořadové číslo {0}, staženo {1} z {2}",
   "Cancelled before it started": "Zrušeno před zahájením",
-  "Cancelled; nothing was charged unless Skrill says so": "Zrušeno; nic nebylo účtováno, pokud Skrill neuvádí jinak",
+  "Cancelled; nothing was charged unless the payment service says so": "Zrušeno; nic nebylo účtováno, pokud platební služba neuvádí jinak",
   "Cancelling…": "Rušení…",
   "cannot place {0}": "nelze umístit {0}",
   "Cannot read {0}": "Nelze přečíst {0}",

@@ -9,6 +9,7 @@
 // A panel that shows a dialog of its own holds itself open meanwhile
 // (HoldOpen): the dialog takes the focus, which would close the panel under it.
 // Warn is that dialog for something that failed.
+// Version: 0.4.1 - Height: a panel opened above a bar
 // Version: 0.4.0 - Warn: what failed, in a warning dialog over the panel
 // Version: 0.3.0 - HoldOpen and ParentWindow, for a panel's own dialog
 // Version: 0.2.1 - Width
@@ -44,6 +45,7 @@ public:
     bool IsOpen() const { return open_ && window_; }
     // The panel's width in logical pixels (to place its top-right corner).
     int Width() const { return width_; }
+    int Height() const { return height_; }
     // The monitor the panel stays on, in screen pixels: the desktop's own.
     // Unset, the whole screen.
     void SetScreenArea(int x, int y, int width, int height);

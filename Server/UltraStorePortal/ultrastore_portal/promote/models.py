@@ -189,7 +189,7 @@ class TopUp(models.Model):
     currency = models.CharField(max_length=3)
     status = models.CharField(max_length=10, choices=STATES, default=OPEN, db_index=True)
     provider = models.CharField(max_length=16)
-    provider_transaction = models.CharField(max_length=64, blank=True)
+    provider_transaction = models.CharField(max_length=255, blank=True)
     receipt_no = models.PositiveBigIntegerField(null=True, blank=True)
     note = models.CharField(max_length=300, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Cloud storage - UltraStore{% endblock %}
+{% block description %}Cloud storage for your ULTRA OS account: {{ free }} free, more by the month or the year.{% endblock %}
+{% block content %}
+<div class="narrow" style="max-width:760px">
+  <h1>Cloud storage</h1>
+  {% if user.is_authenticated %}
+  <p class="mt-3">Your account <b>{{ user.email }}</b> has <b>{{ limit }}</b>{% if free == limit %}, free{% endif %}.</p>
+  {% else %}
+  <p class="mt-3">Every account has <b>{{ free }}</b> free. <a href="{% url 'account:signin' %}?next={% url 'storage:home' %}">Sign in</a> to see yours.</p>
+  {% endif %}
+
+  {% if mine %}
+  {% if renewed > 1 %}<div class="alert alert-warning">You are paying for more than one amount of storage. Only the largest counts: cancel the other one.</div>{% endif %}
+  <section class="section">
+    <h2 class="mb-2">What you pay for</h2>
+    <ul class="list-group">
+      {% for purchase in mine %}{% with order=purchase.order %}
+      <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+        <div class="me-auto"><b>{{ purchase.name }}</b><div class="small text-secondary">{{ order.list_price }} {{ order.currency }} every {{ order.cycle }}{% if not purchase.lasts %} - ended on {{ order.paid_until|date:"j F Y" }}: the next payment did not arrive. Cancel it if you do not want it any more{% elif purchase.renews %}, next on {{ order.paid_until|date:"j F Y" }}{% if order.subscription_status == "failing" %} - the last payment did not go through, and is tried again{% endif %}{% else %} - cancelled, yours until {{ order.paid_until|date:"j F Y" }}{% endif %}</div></div>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'pay:order' order.public_id %}?secret={{ order.secret }}">Receipts{% if purchase.renews %} and cancelling{% endif %}</a>
+      </li>
+      {% endwith %}{% endfor %}
+    </ul>
+    <p class="small text-secondary mt-2 mb-0">When it ends, the account has {{ free }} again. Nothing you keep is deleted then; new files are refused until there is room for them.</p>
+  </section>
+  {% endif %}
+
+  {% if offers %}
+  <section class="section">
+    <h2 class="mb-2">{% if mine %}Another amount{% else %}More storage{% endif %}</h2>
+    <div class="card"><div class="table-responsive px-2 py-1"><table class="table align-middle">
+      <thead><tr><th>In all</th><th class="text-end">By the month</th><th class="text-end">By the year</th></tr></thead>
+      <tbody>
+      {% for row in offers %}
+      <tr><td><b>{{ row.plan.name }}</b></td>
+        {% for offer in row.prices %}<td class="text-end">{% if offer.yours %}<span class="text-secondary">Yours</span>{% elif offer.price %}<a class="btn btn-soft-primary btn-sm" href="{% url 'storage:buy' row.plan.gigabytes offer.pricing %}">{{ offer.price }} {{ currency }}</a>{% endif %}</td>
+        {% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table></div></div>
+    <p class="small text-secondary mt-2 mb-0">A subscription, until you cancel it: on this page, at any time, for the end of the time that is paid.</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

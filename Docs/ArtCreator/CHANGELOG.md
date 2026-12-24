@@ -1,3 +1,34 @@
+#### 2026-12-24 *0.8.40*
+- **Page changes are undone with the edits.** A drawing keeps one undo list
+  for all its pages, in the order things were done: adding, duplicating,
+  deleting, moving and renaming a page are steps on it beside the edits on
+  each page, and Undo / Redo walk it, showing the page a step is about
+  (*Undo Delete Page* brings the page back with its content and its own
+  undo history). Delete no longer asks first.
+- **Pages are dragged to their place in the Pages card.** A blue bar marks
+  where the page would go; the panel scrolls on near its edges; the move is
+  an undo step.
+- **A PDF's text opens as lines to edit as sentences.** Its words, which
+  many PDFs set one by one, are joined into one text per line (see the
+  framework's entry).
+
+#### 2026-12-24 *0.8.39*
+- **Scripts: ArtCreator can be automated with UltraScript**
+  (`Docs/ArtCreator/Scripting.md`). The new *Script* menu has a *Script
+  Editor* - a script to type, run (F5), open and save, what it writes and an
+  error's line below it, and a reference of everything it can say - and *Run
+  Script...* for one from a file.
+  - A script draws shapes, texts and paths, finds shapes by name, changes
+    their place, size, angle, colours, line and text, works with layers,
+    groups, pages and the selection, and runs the menus' commands
+    (`app.run("align.left")`).
+  - It is one undo step. One that fails changes nothing.
+  - It reaches the drawing shown, not files, other programs or the network,
+    and is stopped after 30 seconds or 200,000 new shapes.
+- **Fixed: after opening a saved drawing, a copied or newly drawn shape could
+  share its internal name with one already there**, and an undo could then
+  select the wrong one of the two.
+
 #### 2026-12-23 *0.8.38*
 - **Export shows what the file will look like.** The settings of a picture type
   have a preview: a square part of the drawing, enlarged, as the file will show

@@ -1531,7 +1531,7 @@ endif()
 # place search, RSS 2.0 / RSS 1.0 / Atom feeds through the HTMLReader parser,
 # Yahoo Finance's chart answer and the symbols a person types; the request
 # addresses in a comma-decimal locale; the widget settings across a save;
-# Open-Meteo's air quality answer and the system monitor's readings.
+# Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for.
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopWidgetFeedsTest...")
     add_executable(UltraDesktopWidgetFeedsTest
@@ -2370,6 +2370,69 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraPaintAdjustStackTest")
 else()
     message(STATUS "  UltraPaintAdjustStackTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ULTRASCRIPT TEST =====
+# The scripting language without an application: syntax, values, the standard
+# library, an object's properties and commands, the limits that stop a script,
+# and the dictionary (UltraCanvas/{include,core}/UltraScript). Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraScriptTest...")
+    add_executable(UltraScriptTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptTest.cpp
+    )
+    target_include_directories(UltraScriptTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(UltraScriptTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraScriptTest PRIVATE UltraCanvas)
+    set_target_properties(UltraScriptTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraScriptTest COMMAND UltraScriptTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraScriptTest")
+else()
+    message(STATUS "  UltraScriptTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ARTCREATOR SCRIPT TEST =====
+# UltraScript on ArtCreator's real window: what a script draws and changes,
+# its one undo step, a failed one's rollback, the commands it may run, and the
+# Script menu's editor. Built from the app's own sources; runs under Xvfb,
+# skips without a display.
+if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
+    message(STATUS "  Building ArtCreatorScriptTest...")
+    add_executable(ArtCreatorScriptTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorScriptTest.cpp
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorWindow.cpp
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorCommands.cpp
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScript.cpp
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScriptWindow.cpp
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorPages.cpp
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorTools.cpp
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorDialogs.cpp
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorIcon.cpp
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorPictureEffects.cpp
+    )
+    target_include_directories(ArtCreatorScriptTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator
+    )
+    target_compile_features(ArtCreatorScriptTest PRIVATE cxx_std_20)
+    target_compile_definitions(ArtCreatorScriptTest PRIVATE
+        ARTCREATOR_VERSION="${ARTCREATOR_VERSION}"
+        ARTCREATOR_SCRIPTING_DOC="${ULTRACANVAS_ROOT}/Docs/ArtCreator/Scripting.md")
+    target_link_libraries(ArtCreatorScriptTest PRIVATE UltraCanvas)
+    if(TARGET UltraCanvasVectorPlugin)
+        target_link_libraries(ArtCreatorScriptTest PRIVATE UltraCanvasVectorPlugin)
+    endif()
+    set_target_properties(ArtCreatorScriptTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ArtCreatorScriptTest COMMAND ArtCreatorScriptTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ArtCreatorScriptTest")
+else()
+    message(STATUS "  ArtCreatorScriptTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== ARTCREATOR SETTINGS TEST =====
@@ -7786,6 +7849,27 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TextAreaSearchHighlightTest")
 else()
     message(STATUS "  TextAreaSearchHighlightTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXTAREA MARKER TEST =====
+# Error and warning markers are drawn, and their message is found and shown.
+# Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaMarkerTest...")
+    add_executable(TextAreaMarkerTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaMarkerTest.cpp
+    )
+    target_include_directories(TextAreaMarkerTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaMarkerTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaMarkerTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaMarkerTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaMarkerTest COMMAND TextAreaMarkerTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaMarkerTest")
+else()
+    message(STATUS "  TextAreaMarkerTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== TEXTAREA MARKDOWN SELECTION TEST =====

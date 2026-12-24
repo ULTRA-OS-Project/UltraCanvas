@@ -1002,6 +1002,15 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLRichDocumentImporter.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLPageLoader.cpp
 
+        # UltraScript: the scripting language of the applications - values,
+        # parser, executor, standard library, and the object model an
+        # application describes itself with. Docs/Modules/UltraScript/README.md.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptValue.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptParser.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptObject.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptLibrary.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptExecutor.cpp
+
         # eBook foundation: chapter-oriented engine interface + ZIP/DEFLATE
         # container access (format engines register themselves here).
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasEBookTypes.cpp
@@ -5092,6 +5101,9 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
     set(_ultraim_direct_dir ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/UltraIM/direct)
     add_library(UltraIMDirectCore STATIC
         ${_ultraim_direct_dir}/DirectCrypto.cpp
+        ${_ultraim_direct_dir}/DirectGroups.cpp
+        ${_ultraim_direct_dir}/DirectPeople.cpp
+        ${_ultraim_direct_dir}/DirectRoster.cpp
         ${_ultraim_direct_dir}/DirectStore.cpp
         ${_ultraim_direct_dir}/DirectRelayClient.cpp
         ${_ultraim_direct_dir}/DirectCalls.cpp

@@ -3,6 +3,7 @@
 // and posts progress and the outcome to the UI thread; the Downloads panel
 // shows the queue. The engine and the client are touched by the worker only
 // while a job runs and by the UI thread only while none does.
+// Version: 0.5.4 - the cancelled purchase names no payment service: the portal chooses it
 // Version: 0.5.3 - a checkout carries the account's access token when the store is signed in and the payment
 //                  service is the account's own (CheckoutToken): the order is then the account's
 // Version: 0.5.2 - a queued job's card and bar in the design's unit (StoreTheme.h 0.5.0, Px)
@@ -288,14 +289,14 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
                 if (!started) return fail(started.error);
                 order = started.Value();
                 remember({order.orderId, order.secret, job.appId, order.amount, order.currency, order.checkoutUrl, Today()});
-                // The browser takes the buyer to Skrill; this job waits for the
+                // The browser takes the buyer to the payment page; this job waits for the
                 // order to be paid, cancelled or given up on.
                 const std::string checkoutUrl = order.checkoutUrl;
                 app_.PostToUIThread([checkoutUrl]() { OpenURL(checkoutUrl); });
             }
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes(30);
             while (!order.Over()) {
-                if (cancelRunning_) return fail(Error{ErrorCode::NetworkError, Tr("Cancelled; nothing was charged unless Skrill says so")});
+                if (cancelRunning_) return fail(Error{ErrorCode::NetworkError, Tr("Cancelled; nothing was charged unless the payment service says so")});
                 if (std::chrono::steady_clock::now() > deadline) return fail(Error{ErrorCode::NetworkError, TrF("No payment arrived within 30 minutes; the order {0} stays open", order.orderId)});
                 progress(TrF("Waiting for the payment of {0} {1} in the browser (order {2})", order.amount, order.currency, order.orderId), -1.0);
                 for (int i = 0; i < 50 && !cancelRunning_; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));

@@ -138,7 +138,7 @@
   "Cached catalog, sequence {0}": "キャッシュ済みカタログ、シーケンス {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "キャッシュ済みカタログ、シーケンス {0}、{1} に {2} から取得",
   "Cancelled before it started": "開始前にキャンセルされました",
-  "Cancelled; nothing was charged unless Skrill says so": "キャンセルしました。Skrill から別途連絡がない限り、料金は請求されていません",
+  "Cancelled; nothing was charged unless the payment service says so": "キャンセルしました。決済サービスから別途連絡がない限り、料金は請求されていません",
   "Cancelling…": "キャンセル中…",
   "cannot place {0}": "{0} を配置できません",
   "Cannot read {0}": "{0} を読み込めません",

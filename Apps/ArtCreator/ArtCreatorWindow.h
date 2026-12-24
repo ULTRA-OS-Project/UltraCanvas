@@ -11,6 +11,11 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.25.0 - the drawing's undo list (DrawingTab::undoSteps / redoSteps, ArtPageStep): page
+//                  add, delete, move and rename are undone with the edits, in order; pages
+//                  dragged in the Pages card (OnPageDrag / OnPageDrop)
+// Version: 1.24.0 - scripts: RunScript, the Script menu's editor and Run Script (ArtCreatorScript);
+//                  RefreshDrawing, the part of OnDocumentChanged a script puts off to its end
 // Version: 1.23.0 - SetLineWidth
 // Version: 1.22.0 - the page manager is the Pages card (pageManager a group box, pageThumbs its rows);
 //                  MakeFoldable
@@ -66,7 +71,7 @@
 // Version: 1.5.0 - SaveToPath takes the bitmap size: Export saves every type through FileLoader
 // Version: 1.4.0 - ToolIconPath / SharedIconPath; MenuIconPath is the app's 16 px menu set
 // Version: 1.3.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -96,6 +101,7 @@
 #include "UltraCanvasMenuLayout.h"
 #include "UltraCanvasToolbarLayout.h"
 #include "UltraCanvasAppSettings.h"
+#include "UltraScript/UltraScriptValue.h"
 
 #include "ArtCreatorTools.h"
 #include "ArtCreatorDialogs.h"
@@ -108,6 +114,8 @@
 #include <vector>
 
 namespace UltraCanvas {
+
+class ArtCreatorScriptWindow;
 
 class ArtCreatorWindow {
 public:
@@ -142,7 +150,14 @@ public:
     // (MobilePC logs it, and its emulator test waits for that line).
     int ObjectCountOf(const std::string& path) const;
 
+    // Runs an UltraScript on the drawing shown (ArtCreatorScript.h), as one
+    // undo step; one that fails changes nothing. `log` gets each line it
+    // writes with log().
+    UltraScriptResult RunScript(const std::string& script, const std::function<void(const std::string&)>& log = {});
+
 private:
+    friend class ArtCreatorScriptHost;      // what a script reaches of the window
+
     // ----- window registry -----
     static std::vector<std::shared_ptr<ArtCreatorWindow>>& OpenWindows();
     static void RetireWindow(ArtCreatorWindow* closed);
@@ -159,6 +174,9 @@ private:
     struct DrawingTab {
         std::vector<std::unique_ptr<ArtDrawingPage>> pageList;   // in page order
         int activePage = 0;
+        // The drawing's undo list (ArtPageStep): its pages' edits and the
+        // changes to the pages, in the order they were made.
+        std::vector<ArtPageStep> undoSteps, redoSteps;
         std::shared_ptr<UltraCanvasVectorCanvas>       canvas;
         std::string documentPath;
         bool modified = false;
@@ -220,6 +238,33 @@ private:
     // The active page's thumbnail drawn again (after an edit).
     void ScrollPageIntoView(int index);
     void RefreshActiveThumbnail();
+    // ----- the drawing's undo list (ArtPageStep) -----
+    // A page's history made a step of its own (or joined one to the last).
+    void NoteEdit(ArtDrawingPage* page, bool joined);
+    // A change to the pages, made and put on the list (Redo's list emptied).
+    void DoPageStep(ArtPageStep step);
+    // Makes (forward) or takes back a page change; the page it is about shown.
+    void ApplyPageStep(ArtPageStep& step, bool forward);
+    // The step Undo / Redo would take, or none; edits a page's history no
+    // longer holds (it keeps a budget) are dropped on the way.
+    ArtPageStep* NextUndoStep();
+    ArtPageStep* NextRedoStep();
+    bool CanUndoStep() { return NextUndoStep() != nullptr; }
+    bool CanRedoStep() { return NextRedoStep() != nullptr; }
+    std::string StepLabel(const ArtPageStep& step, bool undo) const;
+    void UndoStep();
+    void RedoStep();
+    int IndexOfPage(const ArtDrawingPage* page) const;
+    // The page list changed: `show` is shown (the canvas rebound when it is
+    // not the page edited), the page manager rebuilt.
+    void AfterPagesChanged(ArtDrawingPage* show);
+    // A page dragged in the Pages card: the place it would go marked, and
+    // moved there when let go (an undoable step).
+    int PageDropSlot(const Point2Di& pointerWindow) const;
+    void OnPageDrag(int from, const Point2Di& pointerWindow);
+    void OnPageDrop(int from, const Point2Di& pointerWindow);
+    void MovePage(int from, int to);
+
     void CmdPageNew();
     void CmdPageDuplicate();
     void CmdPageDelete();
@@ -296,6 +341,7 @@ private:
     void ShowDialog(const std::shared_ptr<UltraCanvasWindow>& dialog);
     void ConfirmDiscard(const std::string& question, const std::function<void()>& proceed);
     void OnDocumentChanged();
+    void RefreshDrawing();      // everything that shows the drawing
     void OnSelectionChanged();
     void UpdateTitle();
     void UpdateStatus();
@@ -366,6 +412,11 @@ private:
     std::vector<std::shared_ptr<VectorStorage::VectorImage>> SelectedPictures() const;
     // The open effects dialog (one at a time).
     std::shared_ptr<UltraCanvasWindow> effectsDialog;
+    // Script > Script Editor and Run Script (ArtCreatorScript.cpp).
+    void CmdScriptEditor();
+    void CmdRunScriptFile();
+    std::shared_ptr<ArtCreatorScriptWindow> scriptWindow;
+    bool scriptRunning = false;     // what shows the drawing waits for its end
     bool CanTraceBitmap() const;
     // Picture sizes in pixels for the status bar, by image object.
     std::map<const VectorStorage::VectorImage*, std::pair<size_t, Size2Di>> pictureSizes;

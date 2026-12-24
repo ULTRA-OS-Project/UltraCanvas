@@ -1,6 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWindowPreviews.cpp
 // The pictures of an application's windows beside its taskbar button. See
 // the header.
+// Version: 0.3.0 - beside a bar on the right (PreviewSide::Left)
 // Version: 0.2.0 - live thumbnails where the compositor draws them; the last captured picture
 //                  of a minimized window
 // Version: 0.1.0
@@ -101,12 +102,13 @@ void UltraDesktopWindowPreviews::Show(const std::string& key, const std::vector<
     key_ = key;
 
     // As many tiles in a line as the monitor holds: a row above or below a
-    // bar at the top or bottom, a column beside the bar on the left.
+    // bar at the top or bottom, a column beside one on the left or right.
     const int count = static_cast<int>(items.size());
     const int logicalW = areaW > 0 ? static_cast<int>(areaW / scale) : 1920;
     const int logicalH = areaH > 0 ? static_cast<int>(areaH / scale) : 1080;
     int columns = 1, rows = 1;
-    if (side == PreviewSide::Right) {
+    const bool byColumn = side == PreviewSide::Right || side == PreviewSide::Left;
+    if (byColumn) {
         const int fit = std::max(1, (logicalH - 2 * kPanelPad + kGap) / (kTileH + kGap));
         rows = std::min(count, fit);
         columns = (count + rows - 1) / rows;
@@ -144,6 +146,10 @@ void UltraDesktopWindowPreviews::Show(const std::string& key, const std::vector<
             x = buttonX + buttonW + gap;
             y = buttonY + buttonH / 2 - physH / 2;
             break;
+        case PreviewSide::Left:
+            x = buttonX - physW - gap;
+            y = buttonY + buttonH / 2 - physH / 2;
+            break;
         case PreviewSide::Down:
             x = buttonX + buttonW / 2 - physW / 2;
             y = buttonY + buttonH + gap;
@@ -165,9 +171,8 @@ void UltraDesktopWindowPreviews::Show(const std::string& key, const std::vector<
 
     const CSSLayout::Position fill{CSSLayout::Dimension::Px(0), CSSLayout::Dimension::Px(0),
                                    CSSLayout::Dimension::Px(0), CSSLayout::Dimension::Px(0)};
-    // Line by line (rows of columns, or columns of rows beside a left bar),
+    // Line by line (rows of columns, or columns of rows beside an upright bar),
     // the windows in the bar's order.
-    const bool byColumn = side == PreviewSide::Right;
     if (byColumn) window.layout.SetFlexRow();
     const int lines = byColumn ? columns : rows;
     const int perLine = byColumn ? rows : columns;

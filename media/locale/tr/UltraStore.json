@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Önbellekteki katalog, sıra {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Önbellekteki katalog, sıra {0}, alınma: {1}, kaynak: {2}",
   "Cancelled before it started": "Başlamadan iptal edildi",
-  "Cancelled; nothing was charged unless Skrill says so": "İptal edildi; Skrill aksini belirtmedikçe hiçbir ücret alınmadı",
+  "Cancelled; nothing was charged unless the payment service says so": "İptal edildi; ödeme hizmeti aksini belirtmedikçe hiçbir ücret alınmadı",
   "Cancelling…": "İptal ediliyor…",
   "cannot place {0}": "{0} yerleştirilemiyor",
   "Cannot read {0}": "{0} okunamıyor",

@@ -150,7 +150,7 @@
   "Cached catalog, sequence {0}": "קטלוג שמור במטמון, מספר רצף {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "קטלוג שמור במטמון, מספר רצף {0}, הובא {1} מ-{2}",
   "Cancelled before it started": "בוטל לפני שהתחיל",
-  "Cancelled; nothing was charged unless Skrill says so": "בוטל; לא בוצע חיוב, אלא אם Skrill מציין אחרת",
+  "Cancelled; nothing was charged unless the payment service says so": "בוטל; לא בוצע חיוב, אלא אם שירות התשלומים מציין אחרת",
   "Cancelling…": "מבטל…",
   "cannot place {0}": "לא ניתן למקם את {0}",
   "Cannot read {0}": "לא ניתן לקרוא את {0}",

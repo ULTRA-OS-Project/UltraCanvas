@@ -53,7 +53,7 @@ each module uses are listed at the end of this document, in
 | [WasmHost](#wasmhost) | Sandboxed WebAssembly runtime for applications | 🟡 |
 | [UltraWin](#ultrawin) | Windows applications on Linux as native windows | 🟡 |
 | [UltraAndroid](#ultraandroid) | Android applications on Linux as native windows | 📝 |
-| [UltraScript](#ultrascript) | Scripting and automation language (an AppleScript equivalent) | 📝 |
+| [UltraScript](#ultrascript) | Scripting and automation language (an AppleScript equivalent) | 🟡 |
 | [SmartHome](#smarthome) | Smart-home devices: Matter, Thread, Zigbee, Z-Wave, KNX | ✅ |
 | [OAuth sign-in service](#oauth-sign-in-service) | Server that brokers OAuth2 sign-ins for mail and cloud | ✅ |
 
@@ -510,7 +510,11 @@ recorder that turns user actions into script code, an SDEF-compatible
 dictionary generated from element metadata, and a Script Editor
 application.
 
-**Status:** specified only (`Docs/Research/UltraScriptSpecification.md`).
+**Status:** in part. Scripts in the Modern syntax run inside an application,
+ArtCreator being the first (`Docs/Modules/UltraScript/README.md`). The
+recorder, the other two syntaxes, the shared Script Editor and scripts that
+reach other applications are specified only
+(`Docs/Research/UltraScriptSpecification.md`).
 
 ---
 
@@ -636,7 +640,7 @@ packages are in [Dependencies.md](Dependencies.md), and the licences in
 | WasmHost | wasmtime |
 | UltraWin | Wine and winetricks (runtime only), QEMU with KVM (VM tier, runtime only), FreeRDP (VM tier), yyjson (bundled) |
 | UltraAndroid | Not built yet |
-| UltraScript | Not built yet |
+| UltraScript | None: the parser, executor and standard library are written in-tree, part of the core |
 | SmartHome | None: Matter, Thread, Zigbee, Z-Wave and KNX are written in-tree; TweetNaCl (bundled, Z-Wave security) and the Matter root certificates are the only outside parts |
 | OAuth sign-in service | FastAPI (a Python server) |
 

@@ -1,3 +1,175 @@
+#### 2026-12-24 *0.9.747*
+- **PDF import joins words into lines.** `ImportPDFAsVectorDocument` /
+  `ImportPDFAsVectorPages` made a span per word, pinned where the PDF put it,
+  so a line could not be edited as a sentence - and many PDF writers set
+  every word with a text object of its own. Glyphs now gather into one
+  `VectorText` per line that flows, across text objects too, while the next
+  glyph sits on the line's baseline at its size and angle, not far after it,
+  with nothing drawn in between; a gap the PDF left instead of a space
+  becomes a space, a wider one (a column, a tab) starts a text of its own
+  where the PDF put it, and a run of another font or colour is a span of its
+  own in the line. `VectorPagesTest` checks it on a hand-made PDF.
+- **`VectorHistory::LastEditJoined()`**: whether the edit just reported was
+  joined to the step before (`EndEdit`'s coalesce) rather than made a step of
+  its own, for whoever keeps its own list of the steps (ArtCreator's undo
+  list across a drawing's pages).
+
+#### 2026-12-24 *0.9.746*
+- **The Linux build restores the packages of its own architecture.** The
+  package cache of the x86_64 row was looked up by a name the arm64 row's
+  begins with as well; the row then had arm64 packages, downloaded every
+  package again, and on a slow mirror ran out of its 45 minutes. The cache is
+  named by runner and architecture now, and `scripts/check_cache_keys.py`
+  reports a name that stops at the runner.
+- **`DesktopScreenInfo` has the monitor's `name`** (`HDMI-1`, `DISPLAY2`), on
+  X11, Windows and Wayland, so a program can keep a setting per monitor.
+- **`ReserveScreenEdges` on Windows reserves the edges of the monitor the
+  window is on.** It measured from the primary monitor's edges, so a bar on
+  another monitor reserved room on the wrong one.
+- **The iOS build waits for a server that refuses a download.**
+  `scripts/ios-bootstrap-sysroot.sh` runs vcpkg again, up to four times with a
+  growing wait, when all it lacked were sources that did not download; before,
+  one refused archive ended the run. A library that does not compile still
+  ends it at once.
+- **UltraCloud says how full an account is, and when it is full.**
+  `CloudService::GetUsage` returns a `StorageUsage` - used, limit, no limit -
+  from Nextcloud, WebDAV servers with the RFC 4331 quota properties, Dropbox,
+  OneDrive, Google Drive and the demo provider; FTP answers `Unsupported`. An
+  upload the account has no room for ends as `ResultCode::StorageFull` on every
+  provider, where it used to be a general server error or, on Google Drive, a
+  refused sign-in, and `DescribeResult` names it in every language. A provider
+  adds the call by implementing `IStorageUsageProvider`; plug-ins built without
+  it are unaffected.
+- **UltraIM: contact requests and blocking.** `UltraIMConversation::isRequest`
+  marks a chat with someone the user has not let in (networks with
+  `UltraIMProviderInfo::contactRequests`: ChatCube Direct);
+  `UltraIM_AcceptRequest`, `UltraIM_BlockContact`, `UltraIM_UnblockContact` and
+  `UltraIM_FetchBlockedContacts` answer it.
+  - Lines about a group's members carry what they say in `UltraIMMessage::notice`
+    and `noticeNames`, for an application that shows them in its reader's language.
+  - ChatCube Direct seals a group's messages for the members its signed list
+    names, takes a file's parts from its sender alone, refuses an edit older than
+    the last, and keeps its database encrypted.
+  - The UltraIM plugin interface is ABI 17: provider modules are rebuilt with
+    the application.
+
+#### 2026-12-24 *0.9.745*
+- **`UltraCanvasTextArea` shows its error and warning markers.**
+  `AddErrorMarker` and `AddWarningMarker` kept a line and a message, and
+  nothing ever drew them. The line's text now has a wavy line under it, its
+  number a bar beside it, and the message is a tooltip on both;
+  `GetMarkerMessageAt(x, y)` returns it, and
+  `TextAreaStyle::errorMarkerColor` / `warningMarkerColor` are the colours.
+- **UltraScript, the scripting language, runs inside an application**
+  (`UltraCanvas/include/UltraScript/`, `Docs/Modules/UltraScript/README.md`):
+  the specification's Modern syntax, its executor with limits on time, depth,
+  text and output, a standard library, and the classes an application
+  describes its objects with, which are also the reference and the
+  dictionary. A script can do what the application offers and nothing else.
+  ArtCreator is the first application with it. The recorder, the other two
+  syntaxes and scripts across applications are still to come.
+- **`VectorHistory` makes one undo step of many edits**: `BeginGroup(label)`,
+  `EndGroup()`, `CancelGroup()` to take them all back, and
+  `MarkGroupEdited()` for changes made without `BeginEdit`.
+- **A new or copied vector shape no longer gets the Id of one already in the
+  drawing.** `VectorEdit::GenerateId` counts from 1 in every run of a
+  program, so a drawing saved and opened again held the next Ids already, and
+  selection and undo could go to the wrong shape. `EnsureIds` now moves the
+  count past the Ids of the document it is given, and `ReserveId` does so for
+  a single one.
+
+#### 2026-12-24 *0.9.744*
+- **`UltraCanvasHardwareInfo` says what the memory is used for.**
+  `MemoryInfo::usage` divides the installed memory into applications, the
+  system, the file cache and what is free - four parts that add up to
+  `totalBytes` - from `/proc/meminfo` on Linux, `GetPerformanceInfo` on
+  Windows and `host_statistics64` on macOS; it is empty where there is no
+  native backend. `RefreshSensors` reads it again, and the swap figures with
+  it, which until now kept their first reading on Windows and macOS. The
+  report has a row for each part and the JSON export a `usage` object;
+  `DivideMemory` is the arithmetic on its own.
+
+#### 2026-12-24 *0.9.743*
+- **In the browser a dialog opens in the middle of its window.** A dialog is
+  fitted to its content and then centred, but the browser backend reported the
+  size it had before: a tall one opened too low, and in a small browser window
+  its buttons were below the page. `UltraCanvasWASMWindow::SetWindowSize` now
+  notes the new size at once, as the other platforms do.
+- **`SaveFileDialog` asks for a picture's settings after the system's save window.**
+  The platforms' and the browser's save windows have no *Settings* button, so
+  a program that uses them had no way to choose a quality or a size, and no
+  preview, unless it opened the settings itself. `UltraCanvasFileLoader` now
+  does: when the file has a name of a bitmap type and the caller gave the
+  picture's size (`SetImageSize`, `SetDrawingSize`), the save settings open
+  with the preview. Cancel there cancels the save.
+  - `UltraCanvasFileLoader::AskSaveSettings(options, path, onDone)` is that step
+    alone, for a program that asks for the name its own way.
+- ***Keep transparency* for every format that can hold it.** The save settings
+  had it for PNG, WebP, AVIF, HEIF, GIF, TIFF and JPEG XL. JPEG 2000, BMP,
+  Windows icon, QOI, TGA, OpenEXR, Photoshop, SGI and Farbfeld have it now too:
+  off, the picture is laid on white.
+  In a BMP it is off until it is ticked: most programs show a BMP's
+  see-through parts black. `UCRasterDocument::SaveToFile` keeps a BMP's
+  transparency when it is asked for; it always wrote one on white, whatever
+  the options said.
+- **A PPM or Radiance HDR file of a see-through picture is on white**, not on
+  black, whichever program writes it, as a JPEG is.
+
+#### 2026-12-23 *0.9.742*
+- **Misspelled words can be corrected as they are typed.** At the space, line
+  break or punctuation after it a word is replaced when there is no doubt what
+  was meant: "teh" becomes "the", "dont" "don't". A word with several likely
+  corrections, a name, code and words from another language stay as typed, and
+  marked. Ctrl+Z right after it brings the word back, which is then left alone.
+  Off by default: `UltraCanvasSpellChecker::SetAutoCorrectEnabled(true)`, or
+  *Correct Spelling as You Type* in the menus the checker builds; the text area,
+  the rich text editor and the spreadsheet each have a `SetAutoCorrectEnabled`
+  to stay out of it. An element of your own calls `QueueAutoCorrection`.
+- **The suggestions of a misspelled word open by keyboard: F7.** The menu a
+  right-click opens appears at the word at or before the caret with its first
+  suggestion highlighted, so the arrow keys and Enter choose one; it opens below
+  the word or above it, never over it. F7 again goes to the misspelled word
+  before. Works in the text area, the rich text editor
+  and the spreadsheet, also with an application's own menu. Another key:
+  `SetSuggestionShortcut`.
+- **The context-menu key and Shift+F10 open the context menu** at the caret of a
+  text area or rich text editor and at the active cell of a spreadsheet, its
+  first entry highlighted. On Linux the context-menu key did not reach
+  applications at all. `UltraCanvasMenu::HighlightFirstItemOf`,
+  `IsContextMenuKey` and `ContextMenuEventAt` do it for other elements.
+- **Applying a spelling suggestion leaves the caret and the view where they
+  were**; the caret used to jump behind the corrected word, and a long document
+  scrolled with it.
+- A rich text editor given another document while spell checking is on checks it
+  at once; the marks of the document before stayed until something was typed.
+  Text deleted with changes tracked is no longer checked.
+- **The suggestions for a misspelled word come closest first.** "wich" offers
+  *which* at the top, not *wite*, so F7 and Enter are usually enough: on 10 400
+  known misspellings the word meant is the first one for 95 of 100, against 90 in
+  the dictionary's order (short, common words: 93 against 76). A word with a
+  capital also gets the ordinary word's suggestions ("Teh": *The*).
+  `GetSuggestions` returns them so; `SpellCheckText::SortByCloseness` sorts a
+  list of your own.
+- **A misspelled hyphenated word keeps its other half.** On macOS and Windows
+  "cross-platfrom" was offered only *platform*, which replaced both halves; it is
+  offered *cross-platform* now, and corrected to that as you type. A half the
+  dictionary does not know stays as typed: "UltraCanvas-baesd" becomes
+  *UltraCanvas-based*.
+- **The user's own replacement list.** Pairs such as "mfg" → "Mit freundlichen
+  Grüßen" are applied while words are corrected as they are typed, in the text
+  area, the rich text editor and the spreadsheet. *Replacement List...* in the
+  spelling menus edits them, *Add to Replacement List...* below a word's
+  suggestions adds that word, and all applications share one list.
+  `SetReplacement`, `GetReplacements`, `ShowSpellReplacementsDialog`
+  (`UltraCanvasSpellCheckDialogs.h`).
+- **`UltraCanvasRichTextEdit` has a Spelling menu for a host's own menu**:
+  `BuildSpellingMenuItems`, `BuildSpellSuggestionItems`, `RequestSpellCheck` and
+  `onSpellCheckChange`, as the spreadsheet has them. It checks its document again
+  by itself when the dictionary changes. For other elements:
+  `UltraCanvasSpellChecker::BuildSpellingMenuItems`.
+- `SetPreferredLanguage` tells the spell checker which dictionary to start in,
+  without starting it.
+
 #### 2026-12-23 *0.9.741*
 - **Album: two fingers change how many photos fit in a row.** With the new
   `AlbumConfig::pinchItemsPerRow` a pinch on a touch screen goes between

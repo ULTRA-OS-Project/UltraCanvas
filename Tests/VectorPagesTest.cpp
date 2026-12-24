@@ -10,10 +10,14 @@
 //   - CanSaveVectorPages / CanLoadVectorPages: XAR and PDF keep pages, a
 //     word-processing document opens as pages where PDF is read.
 //
+//   - PDF text read back joined into lines: words a PDF set one by one
+//     are one text to edit (MuPDF builds).
+//
 // Files given on the command line are opened too and their pages listed
 // (a probe for real files; not part of the checks).
+// Version: 1.1.0 - PDF text joined into lines
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -23,7 +27,9 @@
 #include "DataFormats/UltraCanvasVectorStorage.h"
 
 #include <cmath>
+#include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -97,6 +103,80 @@ void RoundTrip(const fs::path& dir, const std::string& ext) {
     }
 }
 
+#ifdef ULTRACANVAS_PDF_MUPDF
+// Every text in the drawing, in order.
+void CollectTexts(const std::shared_ptr<VectorElement>& e, std::vector<std::shared_ptr<VectorText>>& out) {
+    if (!e) return;
+    if (auto t = std::dynamic_pointer_cast<VectorText>(e)) { out.push_back(t); return; }
+    if (auto g = std::dynamic_pointer_cast<VectorGroup>(e))
+        for (const auto& c : g->Children) CollectTexts(c, out);
+}
+
+// A PDF set as many writers set it (Xara among them): every word a text
+// object of its own, placed where it goes. Read back, a line is one text
+// that flows - a sentence to edit - and a word far to the right (a column)
+// stays a text of its own.
+void PdfTextLines(const fs::path& dir) {
+    std::cout << "\n-- PDF text: words joined into lines --\n";
+    std::string content =
+        "BT /F1 12 Tf 1 0 0 1 72 700 Tm (ULTRA) Tj ET\n"
+        "BT /F1 12 Tf 1 0 0 1 115 700 Tm (OS) Tj ET\n"
+        "BT /F1 12 Tf 1 0 0 1 136 700 Tm (is the solution) Tj ET\n"
+        "BT /F2 12 Tf 1 0 0 1 220 700 Tm (now) Tj ET\n"
+        "BT /F1 12 Tf 1 0 0 1 420 700 Tm (Page 1) Tj ET\n"
+        "BT /F1 12 Tf 1 0 0 1 72 680 Tm (Second line) Tj ET\n";
+    std::vector<std::string> objects = {
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+        "/Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>",
+        "<< /Length " + std::to_string(content.size()) + " >>\nstream\n" + content + "endstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+    };
+    std::string pdf = "%PDF-1.4\n";
+    std::vector<size_t> offsets;
+    for (size_t i = 0; i < objects.size(); ++i) {
+        offsets.push_back(pdf.size());
+        pdf += std::to_string(i + 1) + " 0 obj\n" + objects[i] + "\nendobj\n";
+    }
+    const size_t xref = pdf.size();
+    pdf += "xref\n0 " + std::to_string(objects.size() + 1) + "\n0000000000 65535 f \n";
+    for (size_t off : offsets) {
+        char line[32];
+        std::snprintf(line, sizeof line, "%010zu 00000 n \n", off);
+        pdf += line;
+    }
+    pdf += "trailer\n<< /Size " + std::to_string(objects.size() + 1) + " /Root 1 0 R >>\nstartxref\n" +
+           std::to_string(xref) + "\n%%EOF\n";
+    const fs::path path = dir / "words.pdf";
+    { std::ofstream f(path, std::ios::binary); f << pdf; }
+
+    std::string error;
+    auto pages = UltraCanvasFileLoader::LoadVectorPages(PathToUtf8(path), error);
+    Check(pages.size() == 1, "the PDF opens" + (error.empty() ? "" : ": " + error));
+    if (pages.size() != 1) return;
+    std::vector<std::shared_ptr<VectorText>> texts;
+    for (const auto& layer : pages[0]->Layers) CollectTexts(layer, texts);
+    std::vector<std::string> lines;
+    for (const auto& t : texts) lines.push_back(t->GetPlainText());
+    for (const auto& l : lines) std::cout << "   text: \"" << l << "\"\n";
+    Check(texts.size() == 3, "three texts: the joined line, the page number apart, the second line (" +
+                             std::to_string(texts.size()) + ")");
+    if (texts.size() != 3) return;
+    Check(lines[0] == "ULTRA OS is the solution now", "the words of the first line are one sentence");
+    Check(texts[0]->Spans.size() == 2 && texts[0]->Spans[1].Text == "now" &&
+          texts[0]->Spans[1].Style.Weight == FontWeight::Bold,
+          "the bold word is a span of its own in the line");
+    bool placed = true;
+    for (const auto& span : texts[0]->Spans) placed = placed && !span.Position.has_value();
+    Check(placed, "the line flows: no word is pinned to a place of its own");
+    Check(std::fabs(texts[0]->Position.x - 72) < 0.5, "the line starts where the PDF's does");
+    Check(lines[1] == "Page 1", "a word far to the right (a column) stays a text of its own");
+    Check(lines[2] == "Second line", "the next line is a text of its own");
+}
+#endif
+
 void Probe(const std::string& file) {
     std::string error;
     std::vector<std::string> notes;
@@ -136,6 +216,10 @@ int main(int argc, char** argv) {
 #ifdef ULTRACANVAS_PDF_MUPDF
     Check(UltraCanvasFileLoader::CanLoadVectorPages("docx") && UltraCanvasFileLoader::CanLoadVectorPages("odt"),
           "DOCX and ODT open as pages");
+#endif
+
+#ifdef ULTRACANVAS_PDF_MUPDF
+    PdfTextLines(dir);
 #endif
 
     for (int i = 1; i < argc; ++i) Probe(argv[i]);

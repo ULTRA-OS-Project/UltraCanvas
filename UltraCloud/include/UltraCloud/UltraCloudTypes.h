@@ -2,10 +2,11 @@
 // Core data types of the UltraCloud module: results, accounts, credentials,
 // remote entries and share links. Provider-independent; every provider and
 // every app-facing call speaks in these.
+// Version: 0.7.0 - StorageUsage, ResultCode::StorageFull
 // Version: 0.6.0 - ProviderCapabilities::partialUploadsRemain
 // Version: 0.5.1 - Credentials::privateKeyFile (SFTP with a key)
 // Version: 0.5.0 - ResultCode::Cancelled
-// Last Modified: 2026-10-17
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -29,8 +30,10 @@ enum class ResultCode {
                      // Google 403 that says so); the message says how long it
                      // asks to wait. After the older codes, so they keep their
                      // numbers.
-    Cancelled        // the caller called it off - a sign-in whose dialog was
+    Cancelled,       // the caller called it off - a sign-in whose dialog was
                      // closed (SetThreadSignInCancel). Not a failure to report.
+    StorageFull      // the account has no room for the upload: files have to go,
+                     // or its storage has to grow. Trying again changes nothing.
 };
 
 struct Result {
@@ -90,6 +93,22 @@ struct Entry {
     bool        isDirectory = false;
     int64_t     size = 0;
     std::string modified;     // as reported (RFC 1123 for WebDAV); empty if unknown
+};
+
+// How much an account holds and how much it may (CloudService::GetUsage).
+struct StorageUsage {
+    static constexpr int64_t kUnknown = -1;
+    int64_t usedBytes  = kUnknown;   // kUnknown: the service does not say
+    int64_t limitBytes = kUnknown;   // kUnknown: it does not say, or there is no limit
+    bool    unlimited  = false;      // it says there is no limit
+
+    bool HasLimit() const { return !unlimited && limitBytes >= 0; }
+    // What is left; kUnknown without a limit or a used size. 0 for an account
+    // over its limit - one whose limit was lowered under what it holds.
+    int64_t FreeBytes() const {
+        if (!HasLimit() || usedBytes < 0) return kUnknown;
+        return usedBytes >= limitBytes ? 0 : limitBytes - usedBytes;
+    }
 };
 
 struct ShareLinkOptions {

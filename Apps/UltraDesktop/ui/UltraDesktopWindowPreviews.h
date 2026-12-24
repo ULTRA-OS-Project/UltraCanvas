@@ -50,9 +50,9 @@ struct WindowPreviewItem {
     bool minimized = false;
 };
 
-// Which side of the button the strip opens on: beside a bar on the left,
-// below one on top, above one at the bottom.
-enum class PreviewSide { Right, Down, Up };
+// Which side of the button the strip opens on: beside a bar on the left or
+// the right, below one on top, above one at the bottom.
+enum class PreviewSide { Right, Down, Up, Left };
 
 class UltraDesktopWindowPreviews {
 public:

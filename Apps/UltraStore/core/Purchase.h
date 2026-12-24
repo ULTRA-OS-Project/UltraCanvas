@@ -2,7 +2,7 @@
 // Buying an app through the payment service (the UltraStore portal,
 // Server/UltraStorePortal, *Buying*; the store's README, *Payment*): the
 // checkout asked for, the order polled until
-// Skrill's report paid it, the licence verified with the key the catalog
+// the payment provider's report paid it, the licence verified with the key the catalog
 // names, and the signed URL for a paid app's restricted package. The HTTP
 // call is a function the caller hands in, so the tests use a map and nothing
 // here touches the network in a test; the default is UltraNet.
@@ -110,7 +110,7 @@ Result<AffiliateClick> RecordAffiliateLink(const std::string& paymentUrl, const 
 // GET /v1/orders/{id}?secret=: the order as it stands.
 Result<Order> OrderStatus(const std::string& paymentUrl, const std::string& orderId, const std::string& secret, const HttpCall& http);
 // POST /v1/orders/{id}/subscription/cancel: the buyer ends a subscription;
-// Skrill charges no more and the licence lasts until the paid period ends.
+// the payment provider charges no more and the licence lasts until the paid period ends.
 // The order as it stands afterwards.
 Result<Order> CancelSubscription(const std::string& paymentUrl, const std::string& orderId, const std::string& secret, const HttpCall& http);
 // POST /v1/orders/{id}/download: a URL for one of the app's restricted
