@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.39 - long plain words cut too, with "Show the whole message", not only Markdown
 // Version: 0.2.38 - words written in Markdown drawn formatted (FormattedLayout, PaintMarkdownBlocks: a quote's
 //                   bar, a code block's shade); too tall ones cut, with "Show the whole message" under them
 // Version: 0.2.37 - a chat that changed goes alone to its place in the chat list (Upsert): the others are not
@@ -153,8 +154,9 @@ constexpr int   kSeparatorHeight = 34;
 constexpr int   kNoticePadH = 12;       // a line about a group's members, centred
 constexpr int   kNoticePadV = 5;
 constexpr int   kLineHeightEstimate = 17;
-// Words written in Markdown taller than this are cut, ending in "...", with
-// "Show the whole message" under them (a pasted document is no bubble).
+// A message's words taller than this - Markdown or plain - are cut, ending in
+// "...", with "Show the whole message" under them (a pasted document is no
+// bubble).
 constexpr int   kWordsCap = 360;
 constexpr int   kMoreHeight = 26;      // that line, the gap over it included
 constexpr float kMoreFont = 9.5f;
@@ -1317,7 +1319,7 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         textSize = ctx->GetTextDimensions(text, Size2Di(maxText, 0));
     }
     // Too tall for the chat: cut, with the line that opens it whole under it.
-    const bool cut = md && textSize.height > kWordsCap;
+    const bool cut = words && textSize.height > kWordsCap;
     if (cut) textSize.height = kWordsCap;
     const int moreHeight = cut ? kMoreHeight : 0;
     const std::string moreWords = cut ? Tr("Show the whole message") : std::string();

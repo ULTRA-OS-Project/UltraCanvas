@@ -129,6 +129,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.57 - SetCallFullWindow: the other side's picture across the whole window; BeginScreenShare
+//                   with the window picked, which the share follows
 // Version: 0.3.56 - sharing the screen in a call: Share screen (a monitor, a window or an area), the
 //                   other side's screen shown large (ChatCubeScreenShare)
 // Version: 0.3.54 - ShowWholeMessage, SaveAsMarkdown: a message cut short in its bubble whole, in a window of its
@@ -852,6 +854,25 @@ private:
     std::string PictureFile(const UltraIMMessage& m) const;
     void CopyPicture(const UltraIMMessage& m);
     void EditPicture(const UltraIMMessage& m);
+    // The copy opened in UltraPaint, watched: saved there, it is offered in
+    // its chat - in the strip over the message field, for Send (the chat
+    // open; otherwise once it is opened). Watched while ChatCube runs, for
+    // kPaintWatchHours at most.
+    struct PaintEdit {
+        std::string path;
+        std::string providerId;
+        std::string conversationId;
+        int64_t written = 0;        // the file's time when copied, then when last offered
+        int64_t seenTime = 0;       // at the last look: a save still being written settles first
+        int64_t seenSize = -1;
+        bool ready = false;         // saved, its chat not open: offered when it is
+        int64_t sinceMs = 0;        // when it was opened in UltraPaint
+    };
+    std::vector<PaintEdit> paintEdits_;
+    uint64_t paintTimer_ = 0;
+    void WatchPaintEdit(const std::string& path, const std::string& providerId, const std::string& conversationId);
+    void PollPaintEdits();
+    void OfferPaintEdit(const PaintEdit& edit);     // into the strip, the open chat's
     // A message whole, in a window of its own: one cut short in its bubble
     // ("Show the whole message"), or one written in Markdown.
     void ShowWholeMessage(const UltraIMMessage& m);
@@ -1047,9 +1068,15 @@ private:
     // area through the screenshot's picker), the share itself, its end.
     bool CanShareScreen() const;
     void OpenShareMenu();
-    void BeginScreenShare(const UltraCanvas::Rect2Di& area);
+    // `windowId`: the window the area is (followed when it moves), 0 for an
+    // area or a monitor; `desktop`: the screen it is kept on.
+    void BeginScreenShare(const UltraCanvas::Rect2Di& area, uint64_t windowId = 0,
+                          const UltraCanvas::Rect2Di& desktop = UltraCanvas::Rect2Di());
     void StopScreenShare(const std::string& why = std::string());
     void ShowCallPictures();        // the video panel's size and captions for what is shown
+    // The other side's picture across the whole window, the chat out of the
+    // way (a double-click on it, Escape back)
+    void SetCallFullWindow(bool on);
     void OnCallEvent(const UltraIMEvent& event);
     void UpdateCallBar();
     std::string ContactName(const std::string& contactId) const;
@@ -1449,6 +1476,7 @@ private:
     bool             sharingScreen_ = false;    // ours goes out
     bool             remoteScreen_ = false;     // the other side's comes in
     bool             remotePictures_ = false;   // the other side sends pictures (camera or screen)
+    bool             callFullWindow_ = false;   // its picture across the window (SetCallFullWindow)
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoPanel_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> chatBody_;     // under the call's pictures
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> remoteVideo_;

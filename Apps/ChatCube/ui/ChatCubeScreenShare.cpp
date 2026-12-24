@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeScreenShare.cpp
 // ChatCube - the screen shared in a call, captured on a thread of its own
+// Version: 1.1.0 - a window followed (Follow, Lookup)
 // Version: 1.0.0
 // Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
@@ -7,6 +8,7 @@
 #include "ChatCubeScreenShare.h"
 
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasScreenAreaPicker.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraIM/UltraIMCore.h"
 
@@ -26,11 +28,37 @@ bool ChatCubeScreenShare::Start(const std::string& providerId, const std::string
     if (IsRunning() || area.width < 2 || area.height < 2) return false;
     providerId_ = providerId;
     callId_ = callId;
-    area_ = area;
+    {
+        std::lock_guard<std::mutex> lock(areaMutex_);
+        area_ = area;
+    }
     preview_ = std::move(preview);
     onFailed_ = std::move(onFailed);
     stop_.store(false);
     thread_ = std::thread([this]() { Run(); });
+    return true;
+}
+
+void ChatCubeScreenShare::Follow(uint64_t windowId, const Rect2Di& desktop, Resized onResized) {
+    if (IsRunning()) return;
+    windowId_ = windowId;
+    desktop_ = desktop;
+    onResized_ = std::move(onResized);
+}
+
+Rect2Di ChatCubeScreenShare::Area() const {
+    std::lock_guard<std::mutex> lock(areaMutex_);
+    return area_;
+}
+
+bool ChatCubeScreenShare::Lookup(Rect2Di& area) const {
+    int x = 0, y = 0, width = 0, height = 0;
+    if (!UltraCanvasDesktopShell::GetWindowBounds(windowId_, x, y, width, height)) return false;
+    Rect2Di now(x, y, width, height);
+    // Partly off the screen: the part on it (what can be captured); wholly
+    // off it, or minimized to nothing, the last place stays.
+    if (desktop_.width > 0 && desktop_.height > 0) now = ScreenArea::ClipRect(now, desktop_);
+    if (now.width >= 2 && now.height >= 2) area = now;
     return true;
 }
 
@@ -61,9 +89,28 @@ void ChatCubeScreenShare::Run() {
     std::vector<uint8_t> rgba;
     int failures = 0;
     std::string reason;
+    Rect2Di area = Area();
+    auto lookedUp = clock::now();
     while (!stop_.load()) {
+        if (windowId_ != 0 && clock::now() - lookedUp >= std::chrono::milliseconds(kFollowEveryMs)) {
+            lookedUp = clock::now();
+            Rect2Di now = area;
+            if (!Lookup(now)) {
+                reason = Tr("The window shared was closed.");
+                break;
+            }
+            if (!(now == area)) {
+                const bool resized = now.width != area.width || now.height != area.height;
+                area = now;
+                {
+                    std::lock_guard<std::mutex> lock(areaMutex_);
+                    area_ = area;
+                }
+                if (resized && onResized_) onResized_(area.width, area.height);
+            }
+        }
         std::string error;
-        if (UltraCanvasDesktopShell::CaptureScreenArea(area_.x, area_.y, area_.width, area_.height, shot, &error) &&
+        if (UltraCanvasDesktopShell::CaptureScreenArea(area.x, area.y, area.width, area.height, shot, &error) &&
             shot.IsValid()) {
             failures = 0;
             ToRgba(shot.pixels.data(), shot.width, shot.height, shot.stride, rgba);

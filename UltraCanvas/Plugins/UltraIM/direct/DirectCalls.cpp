@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectCalls.cpp
 // ChatCube Direct - 1:1 voice and video calls
+// Version: 0.2.1 - SetScreenShare while sharing only changes the size: the other side is not told again
+// Version: 0.2.0 - sharing the screen: SetScreenShare, SendScreenFrame, "share" in the invite and the accept
 // Version: 0.1.0
 // Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
@@ -361,6 +363,8 @@ UltraIMResult CallManager::SetScreenShare(const std::string& callId, bool on, in
             if (video && cameraOn && UltraRtc_IsTrackOpen(videoTrack)) StartCamera(callId);
         }
     }
+    // Only another size (a shared window resized): the other side knows already.
+    if (on && wasSharing) return UltraIMResult::Ok();
     // An older ChatCube reads only "camera": pictures on while the screen goes out.
     JSONValue update = JSONValue::MakeObject();
     update.Set("camera", JSONValue(on || (video && cameraOn)));

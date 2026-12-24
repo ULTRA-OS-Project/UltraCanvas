@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.57 - a double-click on the other side's picture shows it across the whole window (Escape, or
+//                   a double-click, brings the chat back); a window shared is followed when it moves
 // Version: 0.3.56 - sharing the screen in a call: Share screen in the call bar - a whole monitor, or a
 //                   window or an area through the screenshot's picker - sent about ten times a second
 //                   (ChatCubeScreenShare); the other side's screen shown large, in a voice call too
@@ -527,6 +529,7 @@ ChatCubeWindow::~ChatCubeWindow() {
         if (networkBlinkTimer_) app->StopTimer(networkBlinkTimer_);
         if (keptSaveTimer_) app->StopTimer(keptSaveTimer_);
         if (failureTimer_) app->StopTimer(failureTimer_);
+        if (paintTimer_) app->StopTimer(paintTimer_);
 #if defined(__ANDROID__)
         if (testPlacesTimer_) app->StopTimer(testPlacesTimer_);
 #endif
@@ -2325,6 +2328,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildChatView() {
     remoteStyle.cornerRadius = 6.0f;
     remoteStyle.captionFontSize = 12.0f;
     remoteVideo_->SetStyle(remoteStyle);
+    // A double-click: the picture across the whole window, and back.
+    remoteVideo_->eventCallback = [this](const UCEvent& event) {
+        if (event.type != UCEventType::MouseDoubleClick || event.button != UCMouseButton::Left) return false;
+        if (!remotePictures_ && !callFullWindow_) return false;
+        SetCallFullWindow(!callFullWindow_);
+        return true;
+    };
     videoPanel_->AddChild(remoteVideo_);
     selfVideo_ = std::make_shared<UltraCanvasVideoTile>("cc-self-video", 0, 0, 192, 144);
     selfVideo_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -2339,6 +2349,12 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildChatView() {
     videoPanel_->AddChild(selfVideo_);
     videoPanel_->SetVisible(false);
     chatView_->AddChild(videoPanel_);
+    // Escape, wherever the focus is, brings the chat back.
+    window_->InstallEventFilter("cc-call-full-window", [this](const UCEvent& event) {
+        if (!callFullWindow_ || event.type != UCEventType::KeyDown || event.virtualKey != UCKeys::Escape) return false;
+        SetCallFullWindow(false);
+        return true;
+    }, {UCEventType::KeyDown});
 
     auto body = std::make_shared<UltraCanvasContainer>("cc-chat-body");
     body->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -4972,6 +4988,12 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
     alerts_->Withdraw(conversationId);
     activeProvider_ = ProviderOf(conversationId);
     if (switching) RestoreDraft(conversationId);
+    // A picture saved in UltraPaint while this chat was not open: offered now.
+    for (PaintEdit& edit : paintEdits_) {
+        if (!edit.ready || edit.conversationId != conversationId || edit.providerId != activeProvider_) continue;
+        edit.ready = false;
+        OfferPaintEdit(edit);
+    }
     // Compact: the conversation takes the window; back from it, the chats.
     if (compact_ && sidebarPage_ != SidebarPage::Chats) {
         sidebarPage_ = SidebarPage::Chats;
@@ -6101,15 +6123,21 @@ void ChatCubeWindow::PickScreenArea() {
     // The picker is let go of from the UI thread's queue, not from inside
     // its own callback
     std::weak_ptr<bool> alive = alive_;
-    screenPicker_->onSelected = [this, app, alive](const Rect2Di& area) {
-        app->PostToUIThread([this, area, alive]() {
+    // A window clicked: the one whose rectangle - on the screen - is the
+    // area, topmost first; a shared window is followed when it moves.
+    const Rect2Di desktop(screenShot_.x, screenShot_.y, screenShot_.width, screenShot_.height);
+    screenPicker_->onSelected = [this, app, alive, windows, desktop](const Rect2Di& area) {
+        uint64_t windowId = 0;
+        for (auto w = windows.rbegin(); w != windows.rend() && windowId == 0; ++w)
+            if (w->bounds == area || ScreenArea::ClipRect(w->bounds, desktop) == area) windowId = w->id;
+        app->PostToUIThread([this, area, alive, windowId, desktop]() {
             if (auto a = alive.lock(); !a || !*a) return;
             screenPicker_.reset();
             const bool forShare = screenPickForShare_;
             if (!forShare) StageScreenshot(area);
             EndScreenshot();
             // Shared once ChatCube is back: what was picked is what goes out.
-            if (forShare) BeginScreenShare(area);
+            if (forShare) BeginScreenShare(area, windowId, desktop);
         });
     };
     screenPicker_->onCancelled = [this, app, alive]() {
@@ -6756,7 +6784,90 @@ void ChatCubeWindow::EditPicture(const UltraIMMessage& m) {
         SetStatus(TrF("UltraPaint could not be started: {0}", error));
         return;
     }
-    SetStatus(Tr("Opened in UltraPaint - a copy, so the picture in the chat stays as it is."));
+    SetStatus(Tr("Opened in UltraPaint - a copy, so the picture in the chat stays as it is. Saved there, it is "
+                 "offered here for sending."));
+    WatchPaintEdit(PathToUtf8(target), activeProvider_, m.conversationId.empty() ? activeConversation_
+                                                                                  : m.conversationId);
+}
+
+namespace {
+
+constexpr unsigned kPaintPollMs = 2000;
+constexpr int64_t  kPaintWatchHours = 8;
+
+// The file's time and size; false when it is not there (being replaced)
+bool FileState(const std::string& path, int64_t& time, int64_t& size) {
+    std::error_code ec;
+    const std::filesystem::path p = PathFromUtf8(path);
+    const auto written = std::filesystem::last_write_time(p, ec);
+    if (ec) return false;
+    const auto bytes = std::filesystem::file_size(p, ec);
+    if (ec) return false;
+    time = static_cast<int64_t>(written.time_since_epoch().count());
+    size = static_cast<int64_t>(bytes);
+    return true;
+}
+
+} // namespace
+
+void ChatCubeWindow::WatchPaintEdit(const std::string& path, const std::string& providerId,
+                                    const std::string& conversationId) {
+    PaintEdit edit;
+    edit.path = path;
+    edit.providerId = providerId;
+    edit.conversationId = conversationId;
+    edit.sinceMs = NowMs();
+    if (!FileState(path, edit.written, edit.seenSize)) return;
+    edit.seenTime = edit.written;
+    paintEdits_.push_back(std::move(edit));
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (app && !paintTimer_) paintTimer_ = app->StartTimer(kPaintPollMs, true, [this](TimerId) { PollPaintEdits(); });
+}
+
+void ChatCubeWindow::PollPaintEdits() {
+    const int64_t now = NowMs();
+    for (auto it = paintEdits_.begin(); it != paintEdits_.end();) {
+        if (now - it->sinceMs > kPaintWatchHours * 3600 * 1000) {
+            it = paintEdits_.erase(it);
+            continue;
+        }
+        int64_t time = 0, size = 0;
+        if (FileState(it->path, time, size) && time != it->written && size > 0) {
+            // Offered once the same at two looks in a row: not half written.
+            if (time == it->seenTime && size == it->seenSize) {
+                it->written = time;
+                if (it->conversationId == activeConversation_ && it->providerId == activeProvider_) {
+                    it->ready = false;
+                    OfferPaintEdit(*it);
+                } else {
+                    it->ready = true;
+                    const UltraIMConversation* c = conversations_->Find(it->conversationId);
+                    SetStatus(c ? TrF("The picture saved in UltraPaint waits in {0}, to be sent.", c->title)
+                                : Tr("The picture saved in UltraPaint waits in its chat, to be sent."));
+                }
+            }
+            it->seenTime = time;
+            it->seenSize = size;
+        }
+        ++it;
+    }
+    if (paintEdits_.empty() && paintTimer_) {
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->StopTimer(paintTimer_);
+        paintTimer_ = 0;
+    }
+}
+
+void ChatCubeWindow::OfferPaintEdit(const PaintEdit& edit) {
+    // Saved again: the strip's tile goes, the picture as it is now comes.
+    auto old = std::find_if(staged_.begin(), staged_.end(),
+                            [&](const StagedAttachment& item) { return item.path == edit.path; });
+    if (old != staged_.end()) {
+        attachmentStrip_->RemoveChild(old->tile);
+        staged_.erase(old);
+    }
+    StageAttachment(edit.path, false);
+    SetStatus(Tr("The picture saved in UltraPaint waits over the message field: Send shares it, its x leaves it "
+                 "out."));
 }
 
 // ============================================================================
@@ -8573,7 +8684,7 @@ void ChatCubeWindow::OpenShareMenu() {
     shareMenu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height) + 4), *window_, settings);
 }
 
-void ChatCubeWindow::BeginScreenShare(const Rect2Di& area) {
+void ChatCubeWindow::BeginScreenShare(const Rect2Di& area, uint64_t windowId, const Rect2Di& desktop) {
     if (callId_.empty() || callState_ != UltraIMCallState::Active || sharingScreen_) return;
     if (area.width < 2 || area.height < 2) return;
     const UltraIMResult r = UltraIM_SetCallScreenShare(providerId_, callId_, true, area.width, area.height);
@@ -8590,6 +8701,16 @@ void ChatCubeWindow::BeginScreenShare(const Rect2Di& area) {
     auto* app = UltraCanvasApplicationBase::GetCurrent();
     std::weak_ptr<bool> alive = alive_;
     const std::string callId = callId_;
+    // A window followed: moved, the capture goes with it (on its thread);
+    // another size, the call sends that size, from here.
+    if (windowId != 0) screenShare_->Follow(windowId, desktop, [this, app, alive, callId](int width, int height) {
+        if (!app) return;
+        app->PostToUIThread([this, alive, callId, width, height]() {
+            if (auto a = alive.lock(); !a || !*a) return;
+            if (callId != callId_ || !sharingScreen_) return;
+            UltraIM_SetCallScreenShare(providerId_, callId_, true, width, height);
+        });
+    });
     const bool started = screenShare_->Start(providerId_, callId_, area,
         [self](const uint8_t* rgba, int width, int height) { self->PushFrame(rgba, width, height); },
         [this, app, alive, callId](const std::string& reason) {
@@ -8624,8 +8745,22 @@ void ChatCubeWindow::StopScreenShare(const std::string& why) {
     SetStatus(why.empty() ? Tr("You stopped sharing the screen.") : why);
 }
 
+void ChatCubeWindow::SetCallFullWindow(bool on) {
+    if (on && (!remotePictures_ || callId_.empty())) on = false;
+    if (on == callFullWindow_) return;
+    callFullWindow_ = on;
+    ShowCallPictures();
+    SetStatus(on ? Tr("A double-click on the picture, or Escape, shows the chat again.") : std::string());
+}
+
 void ChatCubeWindow::ShowCallPictures() {
     if (!videoPanel_) return;
+    // Across the whole window only while there is a picture to show.
+    if (callFullWindow_ && (!remotePictures_ || callId_.empty())) callFullWindow_ = false;
+    if (chatBody_) chatBody_->SetVisible(!callFullWindow_);
+    remoteVideo_->SetTooltip(!remotePictures_   ? std::string()
+                             : callFullWindow_ ? Tr("Double-click: the chat again (Escape)")
+                                               : Tr("Double-click: across the whole window"));
     // The self view: a mirror of the camera, or the shared screen as it is.
     selfVideo_->SetMirrored(!sharingScreen_);
     selfVideo_->SetFit(sharingScreen_ ? VideoTileFit::Contain : VideoTileFit::Cover);
@@ -8633,7 +8768,11 @@ void ChatCubeWindow::ShowCallPictures() {
     // keeps its strip over the chat.
     // (Both start from nothing and share what is left 3 : 1, the panel never
     // under its usual height.)
-    if (remoteScreen_) {
+    if (callFullWindow_) {
+        videoPanel_->size.height = CSSLayout::Dimension::Auto();
+        videoPanel_->boxConstraints.reset();
+        videoPanel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    } else if (remoteScreen_) {
         videoPanel_->size.height = CSSLayout::Dimension::Auto();
         CSSLayout::BoxConstraints atLeast;
         atLeast.minHeight = CSSLayout::Dimension::Px(kVideoPanelHeight);
@@ -8646,8 +8785,9 @@ void ChatCubeWindow::ShowCallPictures() {
         videoPanel_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetFlexBasis(CSSLayout::Dimension::Px(kVideoPanelHeight));
         if (chatBody_) chatBody_->layoutItem.SetFlexBasis(CSSLayout::Dimension::Auto());
     }
-    // Our own picture: the camera's in a video call, the shared screen's.
-    selfVideo_->SetVisible(callVideo_ || sharingScreen_);
+    // Our own picture: the camera's in a video call, the shared screen's -
+    // out of the way while the other side's has the window.
+    selfVideo_->SetVisible((callVideo_ || sharingScreen_) && !callFullWindow_);
     // Our screen goes out in a voice call: the other side's tile says so.
     if (sharingScreen_ && !remotePictures_)
         remoteVideo_->SetCaption(TrF("{0} sees your screen", ContactName(callContact_)));

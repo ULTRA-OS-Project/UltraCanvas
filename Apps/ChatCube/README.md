@@ -351,7 +351,10 @@ instead.
    is not on this computer yet). A picture also has **Copy picture**, which puts
    the picture itself on the clipboard to paste into another program, and
    **Edit in UltraPaint**, which opens a copy of it in UltraPaint - the picture
-   in the chat stays as it came, and what you draw is saved from UltraPaint.
+   in the chat stays as it came. Saved in UltraPaint (Save, not Save as), the
+   copy is offered back: it waits over the message field of its chat - the
+   one open, or the chat when you next open it - and **Send** shares it, its
+   x leaves it out; saved again, the newer picture takes its place.
    **Delete for me** removes a message from
    your side only; **Delete for everyone** removes it from the other side
    too and asks first, since it cannot be taken back. The menu offers what
@@ -377,10 +380,10 @@ instead.
    heading, a fenced block, a table, a quote, `**bold**`, `` `code` ``,
    `~~struck~~`, a link or a list of two items or more - a lone `*word*` or
    `_word_`, snake_case names and `2*3` stay as they were written. A
-   formatted message taller than the chat should give one is cut, and ends
-   with **Show the whole message**, which opens it in a window of its own:
-   all of it, formatted and scrolled there, with **Copy** and **Save as
-   Markdown…**. Such a message's menu has **Show the whole message** and
+   message taller than the chat should give one - formatted or plain - is
+   cut, and ends with **Show the whole message**, which opens it in a window
+   of its own: all of it, scrolled there, with **Copy** (and **Save as
+   Markdown…** for a formatted one). Such a message's menu has **Show the whole message** and
    **Save as Markdown…** (a `.md` file of its words as they were written,
    named after its first heading); **Copy text** copies it as it was
    written, marks and all, so it pastes as Markdown elsewhere. *Messages >
@@ -508,10 +511,13 @@ instead.
    a second go out, at up to 1920 × 1080 and sharper than a camera's, so
    text can be read; your camera, if it was on, waits meanwhile. Your own
    small picture shows what goes out, the bar says *Sharing your screen*, and
-   **Stop sharing** ends it (so does hanging up). A window is shared as the
-   rectangle it had when you picked it - moved, it is not followed, and on
-   X11 what lies over it is shared too. The other person's screen takes most
-   of the window, under the bar's *... is sharing the screen*. It works in a
+   **Stop sharing** ends it (so does hanging up). A window picked is
+   followed: moved or resized, what goes out moves with it (looked up every
+   second; closed, the share ends), and on X11 what lies over it is shared
+   too. The other person's screen takes most of the window, under the bar's
+   *... is sharing the screen*; a double-click on it shows it across the
+   whole window, the chat out of the way, until another double-click or
+   Escape - for small text, and for a camera's picture too. It works in a
    voice call too, with someone whose ChatCube can show a screen; with an
    older ChatCube, in a video call only (it shows your screen where your
    camera was). Where the screen cannot be captured (Android, the browser)
