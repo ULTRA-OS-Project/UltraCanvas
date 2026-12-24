@@ -2919,6 +2919,20 @@ if(TARGET UltraLocalisation)
     message(STATUS "    Test registered: UltraLocalisationTest")
 endif()
 
+# ===== GROUP BOX TITLE TEST =====
+# A title too long for its box ends in an ellipsis before the frame or the
+# first button at its right. Drawn without a window; no display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building GroupBoxTitleTest...")
+    add_executable(GroupBoxTitleTest ${CMAKE_CURRENT_SOURCE_DIR}/GroupBoxTitleTest.cpp)
+    target_include_directories(GroupBoxTitleTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(GroupBoxTitleTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_features(GroupBoxTitleTest PRIVATE cxx_std_20)
+    set_target_properties(GroupBoxTitleTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME GroupBoxTitleTest COMMAND GroupBoxTitleTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: GroupBoxTitleTest")
+endif()
+
 # ===== DATE PICKER LANGUAGE TEST =====
 # The calendar view's weekday and month names follow the language: from
 # the standard set at construction, again on a switch, never once the
