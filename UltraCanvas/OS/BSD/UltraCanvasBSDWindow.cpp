@@ -1,7 +1,9 @@
 // OS/BSD/UltraCanvasBSDWindow.cpp
 // Complete BSD window implementation with all methods
+// Version: 1.0.1 - Hide withdraws the window (XWithdrawWindow), as on Linux: one hidden on another
+//                  virtual desktop came back with that desktop
 // Version: 1.0.0
-// Last Modified: 2025-10-08
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBSDWindow.h"
@@ -285,7 +287,10 @@ void UltraCanvasBSDWindow::Hide() {
     auto bsdApp = static_cast<UltraCanvasBSDApplication*>(application);
     Display* display = bsdApp->GetDisplay();
     
-    XUnmapWindow(display, xWindow);
+    // Withdrawn, not only unmapped: the window manager has unmapped a window
+    // on another virtual desktop (or a minimized one) itself and is told
+    // nothing by a second time, so it kept the window (UltraCanvasLinuxWindow).
+    XWithdrawWindow(display, xWindow, bsdApp->GetScreen());
     XFlush(display);
 
     _visible = false;
