@@ -2,7 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
-// Version: 0.22.1 - the Sticker board, the notes and the widget board show one at a time (PutAwayOtherBoards)
+// Version: 0.22.1 - the Sticker board, the notes and the widget board show one at a time (PutAwayOtherBoards);
+//                  a press on the wallpaper between the desktop icons gives the icons the keys
 // Version: 0.22.0 - no upload and download icons, panel-layout traffic row or traffic panel
 // Version: 0.21.0 - each taskbar with its own screen's applications (DesktopSettings::appsShown);
 //                  a window dragged to another screen takes its button along
@@ -2741,12 +2742,16 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildWorkArea() {
             DropFiles(event.droppedFiles, at);
             return true;
         }
-        // A left press between the desktop icons: a rubber band selects them
-        // (with Ctrl, adds to the selection); a plain click clears it.
-        if (event.button == UCMouseButton::Left && event.type == UCEventType::MouseDown && desktopIcons_ &&
-            at_ == main_ && desktopIcons_->IsVisible()) {
-            desktopIcons_->BeginRubberBand(event.pointer, event.ctrl);
-            return true;
+        // A press between the desktop icons: the keys are the icons' from here
+        // on (and a name being changed is done). A left one starts a rubber
+        // band that selects them (with Ctrl, adds to the selection); a plain
+        // click clears it.
+        if (event.type == UCEventType::MouseDown && desktopIcons_ && at_ == main_ && desktopIcons_->IsVisible()) {
+            if (!desktopIcons_->IsFocused()) desktopIcons_->SetFocus(true);
+            if (event.button == UCMouseButton::Left) {
+                desktopIcons_->BeginRubberBand(event.pointer, event.ctrl);
+                return true;
+            }
         }
         if (event.button != UCMouseButton::Right) return false;
         if (event.type == UCEventType::MouseDown) {

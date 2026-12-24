@@ -780,7 +780,9 @@ UOS-Settings is followed within a second.
 - **Notes** (the note button below it): free sticky notes over the
   wallpaper. *+* in the corner adds one; each note is edited in place,
   dragged by its top bar, cycled through six paper colours and closed with
-  ×. Notes come back where they were.
+  ×. Notes come back where they were. Between the notes the wallpaper is as
+  it is without them: its right-click menu, files dropped on it, the desktop
+  icons (`UltraDesktopStickerboard::Contains`).
 
 ### Notifications
 
