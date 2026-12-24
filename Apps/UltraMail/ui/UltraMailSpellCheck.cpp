@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailSpellCheck.cpp
+// Version: 0.2.0 - Correct Spelling as You Type, Replacement List
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSpellCheck.h"
@@ -70,6 +71,7 @@ bool DictionariesAvailable() {
 bool Checking() {
     if (!Current().enabled || !DictionariesAvailable()) return false;
     Service().SetMode(SpellCheckMode::AsYouType);
+    Service().SetAutoCorrectEnabled(Current().autoCorrect);
     return true;
 }
 
@@ -251,6 +253,15 @@ std::vector<MenuItemData> ComposeSpelling::SpellingMenuItems() {
     items.push_back(MenuItemData::Checkbox(Tr("Check Spelling"), Current().enabled, [weak](bool on) {
         if (auto self = weak.lock()) self->Toggle(on);
     }));
+    MenuItemData correct = MenuItemData::Checkbox(Tr("Correct Spelling as You Type"), Current().autoCorrect,
+        [](bool on) {
+            Current().autoCorrect = on;
+            SettingsChanged();
+            Service().SetAutoCorrectEnabled(on);   // one for the program: every compose window follows
+        });
+    correct.enabled = Current().enabled;   // it corrects what the check finds
+    items.push_back(std::move(correct));
+    items.push_back(UltraCanvasSpellChecker::BuildReplacementListMenuItem());
     items.push_back(MenuItemData::Separator());
     // Built when it opens, so the dictionaries are only looked for then.
     items.push_back(MenuItemData::Submenu(Tr("Dictionary"), [weak]() {

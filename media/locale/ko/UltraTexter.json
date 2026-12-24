@@ -203,6 +203,7 @@
   "Spell checked against {0} ({1}) - click to change": "{0}({1})(으)로 맞춤법 검사 중 - 클릭하여 변경",
   "Spell checked against {0} ({1}), detected automatically - click to change": "{0}({1})(으)로 맞춤법 검사 중(자동 감지) - 클릭하여 변경",
   "Spell checking is off - click to turn it on or pick a dictionary": "맞춤법 검사가 꺼져 있습니다. 클릭하여 켜거나 사전을 선택하십시오",
+  "Spelling Suggestions": "맞춤법 제안",
   "Spelling: no dictionary": "맞춤법: 사전 없음",
   "Spelling: off": "맞춤법: 끔",
   "Spelling: {0}": "맞춤법: {0}",

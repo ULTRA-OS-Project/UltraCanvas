@@ -1,3 +1,95 @@
+#### 2026-12-24 *0.9.744*
+- **`UltraCanvasHardwareInfo` says what the memory is used for.**
+  `MemoryInfo::usage` divides the installed memory into applications, the
+  system, the file cache and what is free - four parts that add up to
+  `totalBytes` - from `/proc/meminfo` on Linux, `GetPerformanceInfo` on
+  Windows and `host_statistics64` on macOS; it is empty where there is no
+  native backend. `RefreshSensors` reads it again, and the swap figures with
+  it, which until now kept their first reading on Windows and macOS. The
+  report has a row for each part and the JSON export a `usage` object;
+  `DivideMemory` is the arithmetic on its own.
+
+#### 2026-12-24 *0.9.743*
+- **In the browser a dialog opens in the middle of its window.** A dialog is
+  fitted to its content and then centred, but the browser backend reported the
+  size it had before: a tall one opened too low, and in a small browser window
+  its buttons were below the page. `UltraCanvasWASMWindow::SetWindowSize` now
+  notes the new size at once, as the other platforms do.
+- **`SaveFileDialog` asks for a picture's settings after the system's save window.**
+  The platforms' and the browser's save windows have no *Settings* button, so
+  a program that uses them had no way to choose a quality or a size, and no
+  preview, unless it opened the settings itself. `UltraCanvasFileLoader` now
+  does: when the file has a name of a bitmap type and the caller gave the
+  picture's size (`SetImageSize`, `SetDrawingSize`), the save settings open
+  with the preview. Cancel there cancels the save.
+  - `UltraCanvasFileLoader::AskSaveSettings(options, path, onDone)` is that step
+    alone, for a program that asks for the name its own way.
+- ***Keep transparency* for every format that can hold it.** The save settings
+  had it for PNG, WebP, AVIF, HEIF, GIF, TIFF and JPEG XL. JPEG 2000, BMP,
+  Windows icon, QOI, TGA, OpenEXR, Photoshop, SGI and Farbfeld have it now too:
+  off, the picture is laid on white.
+  In a BMP it is off until it is ticked: most programs show a BMP's
+  see-through parts black. `UCRasterDocument::SaveToFile` keeps a BMP's
+  transparency when it is asked for; it always wrote one on white, whatever
+  the options said.
+- **A PPM or Radiance HDR file of a see-through picture is on white**, not on
+  black, whichever program writes it, as a JPEG is.
+
+#### 2026-12-23 *0.9.742*
+- **Misspelled words can be corrected as they are typed.** At the space, line
+  break or punctuation after it a word is replaced when there is no doubt what
+  was meant: "teh" becomes "the", "dont" "don't". A word with several likely
+  corrections, a name, code and words from another language stay as typed, and
+  marked. Ctrl+Z right after it brings the word back, which is then left alone.
+  Off by default: `UltraCanvasSpellChecker::SetAutoCorrectEnabled(true)`, or
+  *Correct Spelling as You Type* in the menus the checker builds; the text area,
+  the rich text editor and the spreadsheet each have a `SetAutoCorrectEnabled`
+  to stay out of it. An element of your own calls `QueueAutoCorrection`.
+- **The suggestions of a misspelled word open by keyboard: F7.** The menu a
+  right-click opens appears at the word at or before the caret with its first
+  suggestion highlighted, so the arrow keys and Enter choose one; it opens below
+  the word or above it, never over it. F7 again goes to the misspelled word
+  before. Works in the text area, the rich text editor
+  and the spreadsheet, also with an application's own menu. Another key:
+  `SetSuggestionShortcut`.
+- **The context-menu key and Shift+F10 open the context menu** at the caret of a
+  text area or rich text editor and at the active cell of a spreadsheet, its
+  first entry highlighted. On Linux the context-menu key did not reach
+  applications at all. `UltraCanvasMenu::HighlightFirstItemOf`,
+  `IsContextMenuKey` and `ContextMenuEventAt` do it for other elements.
+- **Applying a spelling suggestion leaves the caret and the view where they
+  were**; the caret used to jump behind the corrected word, and a long document
+  scrolled with it.
+- A rich text editor given another document while spell checking is on checks it
+  at once; the marks of the document before stayed until something was typed.
+  Text deleted with changes tracked is no longer checked.
+- **The suggestions for a misspelled word come closest first.** "wich" offers
+  *which* at the top, not *wite*, so F7 and Enter are usually enough: on 10 400
+  known misspellings the word meant is the first one for 95 of 100, against 90 in
+  the dictionary's order (short, common words: 93 against 76). A word with a
+  capital also gets the ordinary word's suggestions ("Teh": *The*).
+  `GetSuggestions` returns them so; `SpellCheckText::SortByCloseness` sorts a
+  list of your own.
+- **A misspelled hyphenated word keeps its other half.** On macOS and Windows
+  "cross-platfrom" was offered only *platform*, which replaced both halves; it is
+  offered *cross-platform* now, and corrected to that as you type. A half the
+  dictionary does not know stays as typed: "UltraCanvas-baesd" becomes
+  *UltraCanvas-based*.
+- **The user's own replacement list.** Pairs such as "mfg" → "Mit freundlichen
+  Grüßen" are applied while words are corrected as they are typed, in the text
+  area, the rich text editor and the spreadsheet. *Replacement List...* in the
+  spelling menus edits them, *Add to Replacement List...* below a word's
+  suggestions adds that word, and all applications share one list.
+  `SetReplacement`, `GetReplacements`, `ShowSpellReplacementsDialog`
+  (`UltraCanvasSpellCheckDialogs.h`).
+- **`UltraCanvasRichTextEdit` has a Spelling menu for a host's own menu**:
+  `BuildSpellingMenuItems`, `BuildSpellSuggestionItems`, `RequestSpellCheck` and
+  `onSpellCheckChange`, as the spreadsheet has them. It checks its document again
+  by itself when the dictionary changes. For other elements:
+  `UltraCanvasSpellChecker::BuildSpellingMenuItems`.
+- `SetPreferredLanguage` tells the spell checker which dictionary to start in,
+  without starting it.
+
 #### 2026-12-23 *0.9.741*
 - **Album: two fingers change how many photos fit in a row.** With the new
   `AlbumConfig::pinchItemsPerRow` a pinch on a touch screen goes between

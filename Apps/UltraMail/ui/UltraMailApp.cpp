@@ -316,11 +316,13 @@ bool UltraMailApp::Initialize(const std::string& dataDir, std::string* outError)
     // scanned, on the sync's threads or in the reading pane.
     SetThreatScanOptions(prefs_.scamWarnings);
     SetSenderLists(prefs_.senderLists);
-    ComposeSpelling::SetSettings({ prefs_.spellCheck, prefs_.spellLanguage, prefs_.spellAutoLanguage },
+    ComposeSpelling::SetSettings({ prefs_.spellCheck, prefs_.spellLanguage, prefs_.spellAutoLanguage,
+                                   prefs_.spellAutoCorrect },
                                  [this](const SpellSettings& spelling) {
         prefs_.spellCheck        = spelling.enabled;
         prefs_.spellLanguage     = spelling.language;
         prefs_.spellAutoLanguage = spelling.autoLanguage;
+        prefs_.spellAutoCorrect  = spelling.autoCorrect;
         prefs_.Save(prefsPath_);
     });
     ApplyNeedsAnswerRules();

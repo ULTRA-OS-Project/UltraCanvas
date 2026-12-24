@@ -3,6 +3,8 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.11.0 - Export asks for its settings in FileLoader's window, with the preview, in place of
+//                   an export window of its own; Save as does after the system's save window
 // Version: 2.10.0 - Save as and Export give the picture to the dialog's Settings, which show a preview of
 //                   the file
 // Version: 2.9.0 - the Adjust menu shows the adjustments' panel in the right panel's place (every
@@ -93,7 +95,7 @@
 //                  buttons in the palette and the toolbar; every menu entry has an
 //                  icon from the 16 px menu set (media/icons/ultrapaint/16)
 // Version: 1.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraPaintWindow.h"
@@ -122,7 +124,6 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "../dialogs/UltraCanvasModelViewDialog.h"
 #ifdef HAS_LIBVIPS
-#include "../dialogs/UltraCanvasImageExportDialog.h"
 #include "PixelFX/PixelFX.h"
 #endif
 
@@ -3453,26 +3454,15 @@ void UltraPaintWindow::CmdExport() {
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path,
                                                        const FileSaveImageSize& size) {
-        if (r != DialogResult::OK || path.empty()) return;
-        try {
-            auto flat = document->Flatten();
-            vips::VImage vimg = flat->ToPixelFX();
-            // The export dialog opens on the format the name has, with that
-            // format's save settings, and on the size chosen in the Save
-            // dialog's Settings, if one was.
-            auto dlg = std::make_shared<UltraCanvasImageExportDialog>(vimg);
-            dlg->SetFileName(path);
-            if (!size.IsOriginal()) dlg->SetTargetSize(size.width, size.height);
-            dlg->onSave = [this, path](const UCImageSave::ImageExportOptions& options) {
-                std::string error;
-                if (!document->SaveToFile(path, error, &options))
-                    UltraCanvasDialogManager::ShowError(TrF("Could not export {0}", path) + "\n" + ShortError(error), Tr("Export"), nullptr, window.get());
-                else if (statusHint) statusHint->SetText(TrF("Exported {0}", FileNameOf(path)));
-            };
-            ShowDialog(dlg);
-        } catch (const std::exception& e) {
-            UltraCanvasDialogManager::ShowError(TrF("Export failed: {0}", e.what()), Tr("Export"), nullptr, window.get());
-        }
+        if (r != DialogResult::OK || path.empty() || !document) return;
+        // Written with the format's save settings, as the dialog left them,
+        // at the size chosen in them.
+        UCImageSave::ImageExportOptions options;
+        const bool known = UltraCanvasFileLoader::GetImageExportOptions(path, size, options);
+        std::string error;
+        if (!document->SaveToFile(path, error, known ? &options : nullptr))
+            UltraCanvasDialogManager::ShowError(TrF("Could not export {0}", path) + "\n" + ShortError(error), Tr("Export"), nullptr, window.get());
+        else if (statusHint) statusHint->SetText(TrF("Exported {0}", FileNameOf(path)));
     });
 #else
     UltraCanvasDialogManager::ShowError(Tr("Export needs a build with libvips."), Tr("Export"), nullptr, window.get());

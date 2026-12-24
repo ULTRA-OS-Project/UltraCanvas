@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.49 - the account window opens over the main window, centred on it and on its monitor
+//                   (its parent), not at a place worked out by hand
 // Version: 0.3.48 - a click on the picture or the name over the chat shows who it is with
 //                   (OpenConversationInfo): the group editor, or ChatCubeUserWindow for a person
 // Version: 0.3.47 - Select text in the menu a finger opens in the wide layout too (an iPad, a tablet),
@@ -141,7 +143,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -3733,11 +3735,9 @@ void ChatCubeWindow::ShowAccountForm(const std::string& providerId) {
         wc.maximizable = false;
         wc.type = WindowType::Dialog;
         wc.backgroundColor = L().ground;
+        // Over the main window, centred on it and on its monitor: Create
+        // does that for a window with a parent and no place of its own.
         wc.parentWindow = window_.get();
-        int hostX = 0, hostY = 0;
-        window_->GetWindowPosition(hostX, hostY);
-        wc.x = hostX + std::max(0, (static_cast<int>(window_->GetWidth()) - kAccountWindowWidth) / 2);
-        wc.y = hostY + 70;
         accountWindow_ = CreateWindow(wc);
         if (!accountWindow_ || !accountWindow_->IsCreated()) {
             accountWindow_.reset();

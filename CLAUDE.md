@@ -39,7 +39,9 @@ Quick pointers:
   `fs::path(str)` — see *Core conventions* in `AGENTS.md`
 - End every reply that reports work with a `## Delivery` block, a
   `## Next Task` block and an `## Other recommendations` block — see
-  *Reporting back* in `AGENTS.md`
+  *Reporting back* in `AGENTS.md`; a question or offer to the user goes in
+  those blocks (an offer is the recommendation's own bullet), never in a
+  separate paragraph under them
 - `## Delivery` is not optional when code was written. Run
   `git status --short` before writing it and report what it says:
   1. **anything uncommitted?** — this container is thrown away when the

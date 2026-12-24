@@ -532,6 +532,18 @@ button, **Close** or Escape close it. The cards:
   and the network's speed in each direction. It updates every three seconds.
   The processor shows a dash for its first three seconds - it needs two
   readings to tell how busy it was in between.
+- **Memory** - what the memory is used for, as three lines over the last two
+  minutes, each a share of all the memory in the machine:
+  - **Applications** (blue) - held by programs, those running in the
+    background too;
+  - **System** (orange) - held by the operating system itself;
+  - **Cache** (teal) - files kept in memory so that they open faster. It is
+    given back when a program needs the room, so a large cache is no sign of
+    too little memory.
+
+  Under the graph each has its amount and its share, and **Unused** what is
+  left. The line under the card's title adds applications and system up:
+  that is the memory in use. It updates every three seconds.
 - **Air quality** - the air at the weather's place: the air quality index
   large, in its band's colour, with what it means (*Good*, *Fair*,
   *Moderate*, ...); fine dust (PM2.5 and PM10), ozone and nitrogen dioxide
@@ -543,8 +555,8 @@ button, **Close** or Escape close it. The cards:
   service (Copernicus CAMS data), with no key.
 
 **Add widget** adds a card of any kind, **Remove** on a card takes it away,
-**Refresh** fetches everything again at once (the system monitor needs no
-refreshing). **Add widget ▸ Widget
+**Refresh** fetches everything again at once (the system monitor and the
+memory need no refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or

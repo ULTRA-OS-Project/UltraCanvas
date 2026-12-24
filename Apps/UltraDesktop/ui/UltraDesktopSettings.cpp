@@ -2,10 +2,11 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
-// Version: 0.35.0 - the info bar has no upload and download icons; trafficMinutes, trafficIconColors gone
-// Version: 0.34.0 - appsShown; the "bars" layout is called "Taskbar and toolbar"
-// Version: 0.33.0 - appOrder and its two places; the bars of each screen (screens, toolbarEdge,
+// Version: 0.36.0 - the info bar has no upload and download icons; trafficMinutes, trafficIconColors gone
+// Version: 0.35.0 - appsShown; the "bars" layout is called "Taskbar and toolbar"
+// Version: 0.34.0 - appOrder and its two places; the bars of each screen (screens, toolbarEdge,
 //                  taskbarShown, toolbarShown), DesktopScreenKey
+// Version: 0.33.0 - a widget kind "memory" (what the memory is used for)
 // Version: 0.32.0 - an info item "chat": ChatCube's unread messages
 // Version: 0.31.0 - a widget kind "ultranews" (ULTRA OS News), on the first board
 // Version: 0.30.0 - toolOrder, toolUses, NoteToolUsed, OrderTools
@@ -911,7 +912,7 @@ std::string DesktopSettings::NewStickerId() const {
 
 bool WidgetSettings::IsWidgetKind(const std::string& kind) {
     return kind == "weather" || kind == "news" || kind == "stocks" || kind == "clock" || kind == "system" ||
-           kind == "air" || kind == "ultranews";
+           kind == "memory" || kind == "air" || kind == "ultranews";
 }
 
 bool WidgetSettings::IsStocksSource(const std::string& source) {

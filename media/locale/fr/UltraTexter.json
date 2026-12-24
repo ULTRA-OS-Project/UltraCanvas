@@ -205,6 +205,7 @@
   "Spell checked against {0} ({1}) - click to change": "Orthographe vérifiée avec {0} ({1}) – cliquez pour changer",
   "Spell checked against {0} ({1}), detected automatically - click to change": "Orthographe vérifiée avec {0} ({1}), détecté automatiquement – cliquez pour changer",
   "Spell checking is off - click to turn it on or pick a dictionary": "La vérification orthographique est désactivée – cliquez pour l'activer ou choisir un dictionnaire",
+  "Spelling Suggestions": "Suggestions d'orthographe",
   "Spelling: no dictionary": "Orthographe : aucun dictionnaire",
   "Spelling: off": "Orthographe : désactivée",
   "Spelling: {0}": "Orthographe : {0}",

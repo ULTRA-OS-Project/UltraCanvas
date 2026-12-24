@@ -1,6 +1,8 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
+// Version: 1.22.0 - SaveFileDialog: a picture's save settings after the platform's or the browser's
+//                  dialog, which have no Settings button (AskSaveSettings)
 // Version: 1.21.0 - DrawingPixels, PicturePixels: the picture for the save settings' preview
 // Version: 1.20.0 - LoadVectorPages / SaveVectorPages and their extension lists: a drawing with
 //                  pages, a word-processing document laid out as pages (MuPDF builds)
@@ -37,7 +39,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -436,20 +438,23 @@ namespace UltraCanvas {
             const FileDialogOptions& opts,
             std::function<void(DialogResult, const std::string&, const FileSaveImageSize&)> onResult) {
 
-        const bool registerAsRecent = opts.registerAsRecent;
-        auto deliver = [registerAsRecent, onResult](DialogResult dr,
-                                                    const std::string& result) {
-            if (dr == DialogResult::OK && registerAsRecent) {
-                NotifyRecentFile(result);
+        // For the dialogs without a Settings button - the platform's and the
+        // browser's: a picture's settings are asked for once it has a name.
+        auto deliver = [opts, onResult](DialogResult dr, const std::string& result) {
+            if (dr != DialogResult::OK) {
+                if (onResult) onResult(dr, result, FileSaveImageSize());
+                return;
             }
-            // The platform's dialog has no Settings: the picture's own size.
-            if (onResult) onResult(dr, result, FileSaveImageSize());
+            AskSaveSettings(opts, result, [registerAsRecent = opts.registerAsRecent, result, onResult](
+                                                  DialogResult closed, const FileSaveImageSize& size) {
+                if (closed == DialogResult::OK && registerAsRecent) NotifyRecentFile(result);
+                if (onResult) onResult(closed, result, size);
+            });
         };
 
 #ifdef __EMSCRIPTEN__
         // In a browser: a name, then a download of what the application
-        // writes under it (OS/WASM/UltraCanvasWASMFileLoader.h). No Settings,
-        // so the picture's own size, as with a platform dialog.
+        // writes under it (OS/WASM/UltraCanvasWASMFileLoader.h).
         WASMFileDialogs::Save(opts, deliver);
         return;
 #endif
@@ -481,6 +486,30 @@ namespace UltraCanvas {
 
         std::string result = UltraCanvasNativeDialogs::SaveFile(effective);
         deliver(result.empty() ? DialogResult::Cancel : DialogResult::OK, result);
+    }
+
+    void UltraCanvasFileLoader::AskSaveSettings(
+            const FileDialogOptions& opts, const std::string& path,
+            std::function<void(DialogResult, const FileSaveImageSize&)> onDone) {
+        FileSavePicture picture;
+        picture.width = opts.imageWidth;
+        picture.height = opts.imageHeight;
+        picture.drawing = opts.imageIsDrawing;
+        picture.pixels = opts.picturePixels;
+        FileSaveFormat format;
+        // Not a type the image writer reads its settings for, or one this
+        // build has no writer for: nothing to ask.
+        if (!opts.saveSettingsButton || !picture.HasSize() || !CanSaveImage(path) ||
+            !FindSaveFormat(path, format) || !format.bitmap) {
+            if (onDone) onDone(DialogResult::OK, FileSaveImageSize());
+            return;
+        }
+        ShowSaveSettingsDialog(path, picture, FileSaveImageSize(), opts.parentWindow,
+                [onDone](DialogResult closed, const FileSaveImageSize& size) {
+            // Closed by its window's button is Cancel too.
+            const bool ok = closed == DialogResult::OK;
+            if (onDone) onDone(ok ? DialogResult::OK : DialogResult::Cancel, ok ? size : FileSaveImageSize());
+        });
     }
 
     void UltraCanvasFileLoader::SelectFolderDialog(

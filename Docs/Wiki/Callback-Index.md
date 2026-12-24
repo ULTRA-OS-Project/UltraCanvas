@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 895 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 897 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -33,6 +33,7 @@ Every callback of every element - 895 in all - A-Z by name. A callback is a publ
 | `AddToggleButton` | [`UltraCanvasToolbar`](Elements/UltraCanvasToolbar.md) | `std::shared_ptr<UltraCanvasButton> AddToggleButton( const std::string& id, const std::string& text, const std::string& icon = "", std::function<void(bool)> onToggle = nullptr)` |
 | `AddToolGroup` | [`UltraCanvasToolbar`](Elements/UltraCanvasToolbar.md) | `std::shared_ptr<UltraCanvasToolGroupButton> AddToolGroup( const std::string& id, const std::vector<ToolGroupItem>& items, std::function<void(const std::string&)> onSelect = nullptr)` |
 | `AddWideRow` | [`UltraCanvasToolValueRows`](Elements/UltraCanvasToolValueRows.md) | `void AddWideRow(const std::shared_ptr<UltraCanvasUIElement>& element, std::function<void()> sync =` |
+| `AskSaveSettings` | [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | `static void AskSaveSettings(const FileDialogOptions& opts, const std::string& path, std::function<void(DialogResult, const FileSaveImageSize& size)> onDone)` |
 | `canDropCard` | [`UltraCanvasKanbanBoardElement`](Elements/UltraCanvasKanbanBoardElement.md) | `std::function<bool(int cardId, int toColumnId)> canDropCard` |
 | `cardImageProvider` | [`UltraCanvasKanbanBoardElement`](Elements/UltraCanvasKanbanBoardElement.md) | `std::function<std::shared_ptr<UCPixmap>(const KanbanCard& card)> cardImageProvider` |
 | `chooseArchiveRunRoot` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<std::string(uint64_t bytesNeeded)> chooseArchiveRunRoot` |
@@ -651,6 +652,7 @@ Every callback of every element - 895 in all - A-Z by name. A callback is a publ
 | `onSlidersExpandedChanged` | [`UltraCanvasColorPicker`](Elements/UltraCanvasColorPicker.md) | `std::function<void(bool expanded)> onSlidersExpandedChanged` |
 | `onSocketRightClick` | [`UltraCanvasCompositorDiagram`](Elements/UltraCanvasCompositorDiagram.md) | `std::function<void(const std::string& nodeId, const std::string& socketId, bool isOutput, double worldX, double worldY)> onSocketRightClick` |
 | `onSortChanged` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(FilerSortField, bool)> onSortChanged` |
+| `onSpellCheckChange` | [`UltraCanvasRichTextEdit`](Elements/UltraCanvasRichTextEdit.md) | `std::function<void(bool)> onSpellCheckChange` |
 | `onSpellCheckChange` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(bool)> onSpellCheckChange` |
 | `onSpellLanguageSuggested` | [`UltraCanvasRichTextEdit`](Elements/UltraCanvasRichTextEdit.md) | `std::function<void(const std::string& )> onSpellLanguageSuggested` |
 | `onSpellLanguageSuggested` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(const std::string&)> onSpellLanguageSuggested` |

@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeProfileWindow.cpp
 // The Edit profile window - see the header.
+// Version: 0.1.9 - opens over the main window, centred on it and on its monitor (its parent), not at a
+//                   place worked out by hand
 // Version: 0.1.8 - a narrow window (a phone): the cards, the fields and the texts as wide as it has room
 //                   for (FitWidths)
 // Version: 0.1.7 - ConnectionChanged; UpdateRecovery says the relay cannot be reached while it cannot
@@ -15,7 +17,7 @@
 //                  by an e-mailed link, on once the address is confirmed
 // Version: 0.1.1 - confirming the e-mail and phone with the relay's codes; account recovery on or off
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeProfileWindow.h"
@@ -178,13 +180,9 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
     wc.resizable = true;
     wc.type = WindowType::Standard;
     wc.backgroundColor = L().ground;
-    if (host) {
-        wc.parentWindow = host;
-        int hx = 0, hy = 0;
-        host->GetWindowPosition(hx, hy);
-        wc.x = hx + std::max(0, (static_cast<int>(host->GetWidth()) - kWindowWidth) / 2);
-        wc.y = hy + 20;
-    }
+    // Over the main window, centred on it and on its monitor: Create does
+    // that for a window with a parent and no place of its own.
+    wc.parentWindow = host;
     window_ = CreateWindow(wc);
     if (!window_ || !window_->IsCreated()) {
         window_.reset();

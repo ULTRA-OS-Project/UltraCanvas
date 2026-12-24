@@ -80,6 +80,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetStyle` | `const MenuStyle& GetStyle() const` |  |
 | `GetItems` | `std::vector<MenuItemData>& GetItems()` |  |
 | `GetItem` | `MenuItemData* GetItem(int index)` |  |
+| `IsContextMenuKey` | `static bool IsContextMenuKey(const UCEvent& event)` | The key that asks for a context menu: the context-menu key, or Shift+F10 on a keyboard without one. |
 | `HasScrollbar` | `bool HasScrollbar() const` | The open menu is taller than the window can hold and scrolls (a menu opened at a point first moves up to fit the window whole). |
 | `GetItemX` | `int GetItemX(int index) const` | UPDATE: Fix for GetItemX method to properly calculate horizontal positions |
 | `GetItemY` | `int GetItemY(int index) const` |  |
@@ -98,6 +99,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `OpenMenu` | `void OpenMenu(const Point2Di& pos, UltraCanvasWindowBase& window, const PopupElementSettings& settings)` | Opens the menu with its top-left corner at `pos` (window coordinates) - where a context menu goes, at the pointer. When it does not fit below `pos` it ends there instead, above it. |
 | `OpenMenuAnchored` | `void OpenMenuAnchored(const Rect2Di& anchor, UltraCanvasWindowBase& window, const PopupElementSettings& settings, int gap = 2, MenuAnchorAlign align = MenuAnchorAlign::Left)` | Opens the menu for a widget - a button, a chip, a field - whose bounds in the window are `anchor`: `gap` pixels below it, or, when it does not fit below and does above, ending `gap` pixels above it, so it never covers the widget (as GTK's popovers and Windows' TrackPopupMenuEx with an exclude rectangle place theirs). … |
 | `CloseMenu` | `void CloseMenu()` |  |
+| `HighlightFirstItem` | `void HighlightFirstItem()` | Highlights the first entry that can be chosen, so Enter takes it and the arrow keys go on from there: what a menu opened by a key shows, while one opened by the mouse has nothing highlighted until the pointer or an arrow key says so. Call it once the menu is open. |
+| `HighlightFirstItemOf` | `static bool HighlightFirstItemOf(UltraCanvasWindowBase& window, const Rect2Di& subject = Rect2Di())` | The same for the menu on top in `window`, whoever opened it - an element's own or one the host put up in answer to onContextMenu. `subject` is what the menu is about, in window coordinates - a word, the caret's line, a cell: a menu opened at a point of it that has no room below then ends above it instead of covering … |
+| `ContextMenuEventAt` | `static UCEvent ContextMenuEventAt(const UltraCanvasUIElement& element, const Point2Di& position)` | The right-click at `position` (in the element's own coordinates) that such a key stands for, for a handler that takes right-clicks. |
 | `OpenSubmenu` | `void OpenSubmenu(int itemIndex)` |  |
 | `CloseActiveSubmenu` | `void CloseActiveSubmenu()` |  |
 | `CloseAllSubmenus` | `void CloseAllSubmenus()` |  |

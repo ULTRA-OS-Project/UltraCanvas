@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.5.0 - the memory card: read with the system monitor
 // Version: 0.4.0 - ULTRA OS News
 // Version: 0.3.0 - air quality; the system monitor every few seconds
 // Version: 0.2.0 - the stocks source and the Finnhub key
@@ -104,7 +105,11 @@ void UltraDesktopWidgetHub::TickSystem(std::chrono::steady_clock::time_point now
         systemInFlight_ = false;
         if (reading.cpuPercent) {
             cpuHistory_.push_back(*reading.cpuPercent);
-            while (cpuHistory_.size() > kCpuHistory) cpuHistory_.pop_front();
+            while (cpuHistory_.size() > kSystemHistory) cpuHistory_.pop_front();
+        }
+        if (const auto shares = SharesOfMemory(reading)) {
+            memoryHistory_.push_back(*shares);
+            while (memoryHistory_.size() > kSystemHistory) memoryHistory_.pop_front();
         }
         system_ = std::move(reading);
         haveSystem_ = true;
@@ -129,7 +134,7 @@ void UltraDesktopWidgetHub::Tick() {
     for (const DesktopWidget& card : w.board) {
         if (card.kind == "weather") weatherShown = true;
         else if (card.kind == "air") airShown = true;
-        else if (card.kind == "system") systemShown = true;
+        else if (card.kind == "system" || card.kind == "memory") systemShown = true;
         else if (card.kind == "news" && !card.feed.empty()) feeds.insert(card.feed);
         else if (card.kind == "ultranews") ultraFeeds.insert(card.feed);
         else if (card.kind == "stocks") symbols.insert(card.symbols.begin(), card.symbols.end());

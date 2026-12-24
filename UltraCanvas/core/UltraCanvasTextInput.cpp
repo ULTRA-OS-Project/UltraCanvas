@@ -1,5 +1,6 @@
 // UltraCanvasTextInput.cpp
 // Advanced text input component with validation, formatting, and feedback systems
+// Version: 1.16.0 - GetTextPositionBounds
 // Version: 1.15.0 - SetCompletionHint, SetTextMarks, onRightClick
 // Version: 1.14.0 - a right press opens the edit menu (HandleEditMenuPress) and no longer acts as a
 //                  click; a finger's press on the selection keeps it, its tremor selects nothing
@@ -12,7 +13,7 @@
 //                  SetInputType(Search) shows the clear button
 // Version: 1.10.0 - TextInputStyle::FromTheme
 // Version: 1.9.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // V1.9.0: An input method's composition is drawn in the line at the caret,
 //   underlined, with the caret inside it; the scroll keeps that caret in view.
 //   Composing over a selection replaces the selection; committed text, an
@@ -165,24 +166,12 @@ namespace UltraCanvas {
         bool IsReadOnly() const override { return input.readOnly || input.IsDisabled(); }
 
         Rect2Df GetCharacterBounds(int offset) const override {
-            IRenderContext* ctx = input.GetRenderContext();
-            const int count = GetCharacterCount();
-            if (!ctx || offset < 0 || offset > count) return Rect2Df(0, 0, 0, 0);
-            // Measured on the text as drawn, where the caret is drawn: the
-            // offset past the last character is the caret's box at the end.
-            const std::string shown = input.GetRenderText();
-            ctx->SetFontStyle(input.style.fontStyle);
-            auto widthTo = [&](size_t byte) {
-                const size_t rendered = input.ToRenderOffset(byte);
-                return rendered == 0 ? 0.0f : static_cast<float>(ctx->GetTextLineWidth(shown.substr(0, rendered)));
-            };
-            const float left = widthTo(ByteAt(offset));
-            const float right = offset < count ? widthTo(ByteAt(offset + 1)) : left;
-            const Rect2Dd area = input.GetTextArea();
-            const Rect2Dd line = input.GetTextLineBox(area, ctx);
+            if (!input.GetRenderContext() || offset < 0 || offset > GetCharacterCount()) return Rect2Df(0, 0, 0, 0);
+            Rect2Df bounds = input.GetTextPositionBounds(ByteAt(offset));
             const Point2Df origin = input.GetPositionInWindow();
-            return Rect2Df(origin.x + static_cast<float>(area.x) + left - static_cast<float>(input.scrollOffset),
-                           origin.y + static_cast<float>(line.y), right - left, static_cast<float>(line.height));
+            bounds.x += origin.x;
+            bounds.y += origin.y;
+            return bounds;
         }
         int GetOffsetAtPoint(const Point2Df& windowPoint) const override {
             const Point2Df origin = input.GetPositionInWindow();
@@ -205,6 +194,26 @@ namespace UltraCanvas {
 
         UltraCanvasTextInput& input;
     };
+
+    Rect2Df UltraCanvasTextInput::GetTextPositionBounds(size_t bytePosition) const {
+        IRenderContext* ctx = GetRenderContext();
+        if (!ctx) return Rect2Df(0, 0, 0, 0);
+        // Measured on the text as drawn, where the caret is drawn: the offset
+        // past the last character is the caret's box at the end.
+        const std::string shown = GetRenderText();
+        ctx->SetFontStyle(style.fontStyle);
+        auto widthTo = [&](size_t byte) {
+            const size_t rendered = ToRenderOffset(byte);
+            return rendered == 0 ? 0.0f : static_cast<float>(ctx->GetTextLineWidth(shown.substr(0, rendered)));
+        };
+        const size_t from = utf8_align_boundary(text, std::min(bytePosition, text.size()));
+        const float left = widthTo(from);
+        const float right = from < text.size() ? widthTo(utf8_next_boundary(text, from)) : left;
+        const Rect2Dd area = GetTextArea();
+        const Rect2Dd line = GetTextLineBox(area, ctx);
+        return Rect2Df(static_cast<float>(area.x) + left - static_cast<float>(scrollOffset), static_cast<float>(line.y),
+                       right - left, static_cast<float>(line.height));
+    }
 
     IAccessibleText* UltraCanvasTextInput::GetAccessibleTextInterface() {
         if (passwordMode) return nullptr;

@@ -1,3 +1,10 @@
+#### 2026-12-24 *0.1.66*
+- **The Edit profile and account windows open over ChatCube's window.**
+  Both now open centred over the main window, on the monitor it is on, as
+  the group window does, instead of at a place worked out by hand. That place
+  could fall half off a screen, or on another monitor than the window they
+  came from.
+
 #### 2026-12-22 *0.1.65*
 - **A click on the picture or the name over a chat shows who it is with.** For
   a person a window with their picture, name, ChatCube ID (or the address on

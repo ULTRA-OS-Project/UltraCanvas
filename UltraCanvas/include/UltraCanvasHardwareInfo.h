@@ -2,10 +2,12 @@
 // Read-only hardware inventory and sensor readings: CPU (caches, temperature),
 // GPU, NPU, memory, storage (temperature, connector), network (Ethernet/Wi-Fi),
 // USB controllers and attached devices, Bluetooth adapters and connections.
+// Version: 0.3.0 - MemoryInfo::usage: what the memory is used for (applications, the system, the
+//                  file cache, nothing), read again by RefreshSensors; DivideMemory
 // Version: 0.2.0 - CPUInfo::utilizationPercent: the share of time the processors were busy between
 //                  two readings (a snapshot and its RefreshSensors), from the platform's CPU time counters
 // Version: 0.1.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFO_H
@@ -211,6 +213,15 @@ struct MemoryModuleInfo {
     double   voltageVolts  = 0.0;
 };
 
+// What the installed memory is used for right now. The four parts add up to
+// MemoryInfo::totalBytes. Each platform counts in its own way; what they share:
+struct MemoryUsage {
+    uint64_t applicationBytes = 0;  // held by processes: their own data, shared and compressed memory
+    uint64_t systemBytes      = 0;  // held by the kernel, its drivers and the firmware
+    uint64_t cacheBytes       = 0;  // files kept in memory, given back when a process needs the room
+    uint64_t freeBytes        = 0;  // not used for anything
+};
+
 struct MemoryInfo {
     uint64_t totalBytes     = 0;
     uint64_t availableBytes = 0;
@@ -218,6 +229,11 @@ struct MemoryInfo {
     uint64_t swapTotalBytes = 0;
     uint64_t swapFreeBytes  = 0;
     uint64_t pageSizeBytes  = 0;
+
+    // Nothing where the platform does not tell (no native backend). usedBytes
+    // is not exactly applications + system: it is what is not *available*, and
+    // Linux and macOS each have their own idea of how much of the cache is.
+    std::optional<MemoryUsage> usage;
 
     // Per-module detail comes from firmware tables (SMBIOS/DMI, IORegistry) and
     // is often privileged; an empty list with a warning is the normal
@@ -441,7 +457,7 @@ public:
     static HardwareSnapshot Capture(HardwareQuery what = HardwareQuery::All,
                                     bool forceRefresh = false);
 
-    // Re-read only the live values (temperatures, utilisation, free memory, link
+    // Re-read only the live values (temperatures, utilisation, memory in use, link
     // state) into an existing snapshot, leaving the inventory alone. This is the
     // call a monitor loop makes; it does not walk the device trees.
     static void RefreshSensors(HardwareSnapshot& snapshot);
@@ -451,6 +467,13 @@ public:
     // them (or the counters went back: a reset).
     static std::optional<double> CPUUtilization(uint64_t previousBusy, uint64_t previousTotal,
                                                 uint64_t busy, uint64_t total);
+
+    // Divides `totalBytes` into the four parts of a MemoryUsage from the three
+    // a platform counts: the system has whatever they leave. Counters read a
+    // moment apart can add up to more than there is, so what is free is kept
+    // first, then the cache, then the applications.
+    static MemoryUsage DivideMemory(uint64_t totalBytes, uint64_t applicationBytes,
+                                    uint64_t cacheBytes, uint64_t freeBytes);
 
     // ----- Single-category convenience -----
     static CPUInfo                           GetCPU();
