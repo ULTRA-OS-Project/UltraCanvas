@@ -10,14 +10,25 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi.testclient import TestClient
 
-from chatcube_relay import roster
+from chatcube_relay import devices, roster
 from chatcube_relay.app import create_app
 from chatcube_relay.config import Settings
 from chatcube_relay.identity import login_message, prekey_message, register_message, user_id_for
 from chatcube_relay.store import Store
 
 
+# The main device of everyone who joined: where a test's copy for them goes
+# unless it says otherwise.
+MAIN: dict[str, str] = {}
+
+
+def main_of(user_id: str) -> str:
+    return MAIN.get(user_id, "0" * 16)
+
+
 class Person:
+    """An ID, and the one device it is used on: the main one."""
+
     def __init__(self, client: TestClient, name: str) -> None:
         self.client = client
         self.name = name
@@ -25,22 +36,51 @@ class Person:
         self.public = self.key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
         self.public_b64 = base64.b64encode(self.public).decode()
         self.user_id = user_id_for(self.public)
+        self.device_key = Ed25519PrivateKey.generate()
+        self.device_public = self.device_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        self.device_b64 = base64.b64encode(self.device_public).decode()
+        self.device_id = devices.device_id_for(self.device_public)
+        self.devices = devices.State()          # the ID's device list, as this device follows it
         self.token = ""
 
     def sign(self, data: bytes) -> str:
+        """With the ID's key."""
         return base64.b64encode(self.key.sign(data)).decode()
+
+    def sign_as_device(self, data: bytes) -> str:
+        return base64.b64encode(self.device_key.sign(data)).decode()
 
     def register(self):
         return self.client.post("/v1/register", json={
             "public_key": self.public_b64, "display_name": self.name,
             "signature": self.sign(register_message(self.public_b64, self.name))})
 
+    def device_entry(self, action: str, device: str, key_b64: str = "", note: str = "", sign=None) -> dict:
+        """An entry after the list as it stands, signed by the ID - or by `sign`."""
+        named = action in ("main", "add")
+        e = {"seq": self.devices.seq + 1, "prev": self.devices.head, "action": action, "device": device,
+             "key": key_b64 if named else "", "at": 1_700_000_000_000, "note": note,
+             "cert": self.sign(devices.cert_message(self.user_id, key_b64)) if named else ""}
+        return {**e, "sig": (sign or self.sign)(devices.statement(self.user_id, e))}
+
+    def begin(self):
+        """The ID's list begun with this device as its main one: taken with
+        nobody signed in, because nobody could be."""
+        entry = self.device_entry("main", self.device_id, self.device_b64)
+        r = self.client.post("/v1/devices", json={"user_id": self.user_id, "entry": entry})
+        if r.status_code == 200:
+            self.devices = devices.apply(self.user_id, self.public, devices.clean(entry), self.devices)
+            MAIN[self.user_id] = self.device_id
+        return r
+
     def login(self, **more) -> None:
         nonce = self.client.post("/v1/login/challenge", json={"user_id": self.user_id}).json()["nonce"]
-        r = self.client.post("/v1/login", json={"user_id": self.user_id, "nonce": nonce,
-                                                "signature": self.sign(login_message(nonce)), **more})
+        r = self.client.post("/v1/login", json={
+            "user_id": self.user_id, "device": self.device_id, "nonce": nonce,
+            "signature": self.sign_as_device(login_message(nonce, self.device_id)), **more})
         assert r.status_code == 200, r.text
         assert r.json()["requests"] is True         # how a client knows what the relay can do
+        assert r.json()["device"] == self.device_id
         self.token = r.json()["token"]
 
     @property
@@ -49,15 +89,30 @@ class Person:
 
     def join(self, **more) -> "Person":
         assert self.register().status_code == 200
+        assert self.begin().status_code == 200
         self.login(**more)
         return self
+
+    def elsewhere(self) -> "Person":
+        """The same ID on another computer: its key, and a device key of that
+        computer's own - what a recovery, or a copied key, leaves there."""
+        other = Person(self.client, self.name)
+        other.key, other.public, other.public_b64, other.user_id = self.key, self.public, self.public_b64, self.user_id
+        other.devices = self.devices
+        return other
+
+    def try_login(self):
+        nonce = self.client.post("/v1/login/challenge", json={"user_id": self.user_id}).json()["nonce"]
+        return self.client.post("/v1/login", json={
+            "user_id": self.user_id, "device": self.device_id, "nonce": nonce,
+            "signature": self.sign_as_device(login_message(nonce, self.device_id))})
 
     def add(self, other: "Person"):
         return self.client.put("/v1/contacts/" + other.user_id, headers=self.auth)
 
     def write(self, other: "Person", *ids: str):
         return self.client.post("/v1/messages", headers=self.auth, json={"messages": [
-            {"to": other.user_id, "message_id": i, "conversation": self.user_id, "envelope": "E"} for i in ids]})
+            {"to": other.user_id, "device": main_of(other.user_id), "message_id": i, "conversation": self.user_id, "envelope": "E"} for i in ids]})
 
     def entry(self, group_id: str, state: roster.State, action: str, subject: str = "", note: str = "") -> dict:
         """An entry this person signs into a group's log."""
@@ -92,20 +147,57 @@ def test_register_derives_the_user_id_and_needs_the_key(client):
 def test_login_is_challenge_response_and_single_use(client):
     alice = Person(client, "Alice")
     alice.register()
+    assert alice.begin().status_code == 200
     nonce = client.post("/v1/login/challenge", json={"user_id": alice.user_id}).json()["nonce"]
     other = Person(client, "Other")
-    wrong = client.post("/v1/login", json={"user_id": alice.user_id, "nonce": nonce,
-                                           "signature": other.sign(login_message(nonce))})
+    wrong = client.post("/v1/login", json={"user_id": alice.user_id, "device": alice.device_id, "nonce": nonce,
+                                           "signature": other.sign_as_device(login_message(nonce, alice.device_id))})
     assert wrong.status_code == 401
     # The nonce was spent by the failed attempt.
-    replay = client.post("/v1/login", json={"user_id": alice.user_id, "nonce": nonce,
-                                            "signature": alice.sign(login_message(nonce))})
+    replay = client.post("/v1/login", json={"user_id": alice.user_id, "device": alice.device_id, "nonce": nonce,
+                                            "signature": alice.sign_as_device(login_message(nonce, alice.device_id))})
     assert replay.status_code == 401
     alice.login()
     assert client.get("/v1/contacts", headers=alice.auth).status_code == 200
     assert client.get("/v1/contacts").status_code == 401
     assert client.post("/v1/logout", headers=alice.auth).status_code == 200
     assert client.get("/v1/contacts", headers=alice.auth).status_code == 401
+
+
+def test_a_device_signs_in_not_the_id(client):
+    """Signing in is a device's, with its own key (relay 1.11): the ID's key
+    signs the list of its devices, and opens no session."""
+    alice = Person(client, "Alice")
+    alice.register()
+
+    def attempt(signature_of, **fields):
+        nonce = client.post("/v1/login/challenge", json={"user_id": alice.user_id}).json()["nonce"]
+        return client.post("/v1/login", json={"user_id": alice.user_id, "nonce": nonce,
+                                              "signature": signature_of(nonce), **fields})
+
+    def as_device(nonce):
+        return alice.sign_as_device(login_message(nonce, alice.device_id))
+
+    # An ID with no list yet has no device that could sign in.
+    r = attempt(as_device, device=alice.device_id)
+    assert r.status_code == 403 and r.json()["error"] == "unknown_device"
+    assert alice.begin().status_code == 200
+    # A ChatCube from before devices names none: it is told to update.
+    r = attempt(lambda nonce: alice.sign(b"chatcube-login-v1\n" + nonce.encode()))
+    assert r.status_code == 426 and r.json()["error"] == "upgrade_required"
+    # The ID's key, though it is the ID's own: not for the device's name either.
+    r = attempt(lambda nonce: alice.sign(login_message(nonce, alice.device_id)), device=alice.device_id)
+    assert r.status_code == 401 and r.json()["error"] == "invalid_signature"
+    # A device that is not on the list - its key is nobody's here.
+    stranger = Person(client, "Stranger")
+    r = attempt(lambda nonce: stranger.sign_as_device(login_message(nonce, stranger.device_id)),
+                device=stranger.device_id)
+    assert r.status_code == 403 and r.json()["error"] == "unknown_device"
+    # What is signed names the device: a signature for another name is none.
+    r = attempt(lambda nonce: alice.sign_as_device(login_message(nonce, stranger.device_id)), device=alice.device_id)
+    assert r.status_code == 401
+    r = attempt(as_device, device=alice.device_id)
+    assert r.status_code == 200 and r.json()["device"] == alice.device_id and r.json()["devices"] is True
 
 
 def test_contacts_and_presence(client):
@@ -270,7 +362,7 @@ def test_recovery_email_and_phone_are_the_owners_alone(client):
 def test_offline_queue_is_store_and_forward(client):
     alice = Person(client, "Alice").join()
     bob = Person(client, "Bob").join()
-    copy = {"to": bob.user_id, "message_id": "m-1", "conversation": alice.user_id, "envelope": "CIPHERTEXT"}
+    copy = {"to": bob.user_id, "device": main_of(bob.user_id), "message_id": "m-1", "conversation": alice.user_id, "envelope": "CIPHERTEXT"}
     r = client.post("/v1/messages", headers=alice.auth, json={"messages": [copy]})
     assert r.status_code == 200
     first_id = r.json()["accepted"][0]["id"]
@@ -295,7 +387,7 @@ def test_a_message_to_an_online_device_is_pushed(client):
     with client.websocket_connect("/v1/ws", headers=bob.auth) as b:
         b.receive_json()
         client.post("/v1/messages", headers=alice.auth, json={"messages": [
-            {"to": bob.user_id, "message_id": "m-9", "conversation": alice.user_id, "envelope": "E"}]})
+            {"to": bob.user_id, "device": main_of(bob.user_id), "message_id": "m-9", "conversation": alice.user_id, "envelope": "E"}]})
         frame = b.receive_json()
         assert frame["type"] == "message.new"
         assert frame["message"]["message_id"] == "m-9" and frame["message"]["from"] == alice.user_id
@@ -312,16 +404,16 @@ def test_groups_fan_out_only_between_members(client):
     conversation = g["conversation"]
     assert conversation == "group:" + g["group_id"]
 
-    copies = [{"to": m, "message_id": "g-1", "conversation": conversation, "envelope": "E-" + m}
+    copies = [{"to": m, "device": main_of(m), "message_id": "g-1", "conversation": conversation, "envelope": "E-" + m}
               for m in (bob.user_id, carol.user_id)]
     assert client.post("/v1/messages", headers=alice.auth, json={"messages": copies}).status_code == 200
     assert client.get("/v1/messages", headers=carol.auth).json()["messages"][0]["envelope"] == "E-" + carol.user_id
 
     # Not a member: neither sending into the group nor being sent to.
     assert client.post("/v1/messages", headers=eve.auth, json={"messages": [
-        {"to": bob.user_id, "message_id": "x", "conversation": conversation, "envelope": "E"}]}).status_code == 403
+        {"to": bob.user_id, "device": main_of(bob.user_id), "message_id": "x", "conversation": conversation, "envelope": "E"}]}).status_code == 403
     assert client.post("/v1/messages", headers=alice.auth, json={"messages": [
-        {"to": eve.user_id, "message_id": "y", "conversation": conversation, "envelope": "E"}]}).status_code == 403
+        {"to": eve.user_id, "device": main_of(eve.user_id), "message_id": "y", "conversation": conversation, "envelope": "E"}]}).status_code == 403
     assert client.get("/v1/groups/" + g["group_id"], headers=eve.auth).status_code == 404
 
     # Only the owner removes someone else; anyone may leave.
@@ -433,7 +525,7 @@ def test_a_public_group_is_listed_and_joined_by_anyone(client):
         assert frame["type"] == "group.update" and bob.user_id in frame["group"]["members"]
     assert client.post(path + "/join", headers=bob.auth).status_code == 200            # again: the same
     assert client.get("/v1/public-groups", headers=bob.auth).json()["groups"][0]["joined"] is True
-    copy = {"to": alice.user_id, "message_id": "p-1", "conversation": g["conversation"], "envelope": "E"}
+    copy = {"to": alice.user_id, "device": main_of(alice.user_id), "message_id": "p-1", "conversation": g["conversation"], "envelope": "E"}
     assert client.post("/v1/messages", headers=bob.auth, json={"messages": [copy]}).status_code == 200
 
     # Removed by the owner: may join again. Blocked: not back by Join, nor
@@ -515,7 +607,7 @@ def test_a_public_group_holds_more_and_limits_posting(tmp_path):
         assert full.status_code == 400 and full.json()["error"] == "too_many_members"
 
         def post(message_id: str):
-            copies = [{"to": p.user_id, "message_id": message_id, "conversation": g["conversation"],
+            copies = [{"to": p.user_id, "device": main_of(p.user_id), "message_id": message_id, "conversation": g["conversation"],
                        "envelope": "E"} for p in people[:3]]
             return client.post("/v1/messages", headers=owner.auth, json={"messages": copies})
         for i in range(3):
@@ -784,6 +876,42 @@ def test_recovery_by_the_e_mailed_link_hands_the_key_back(recovering):
     body = r.json()
     assert body["user_id"] == erin.user_id and body["secret_key"] == secret_of(erin)
     assert body["email"] == "erin@example.org" and body["display_name"] == "Erin"
+    # The key alone signs nobody in: the computer that has it now is not on
+    # the list of Erin's devices...
+    new = erin.elsewhere()
+    assert new.try_login().json()["error"] == "unknown_device"
+    # ...until it has written itself there as the main device - which, with
+    # nobody signed in, takes the token the recovery gave.
+    entry = new.device_entry("main", new.device_id, new.device_b64)
+    for without in ({}, {"main_token": "x" * 43}, {"main_token": poll}):
+        r = recovering.post("/v1/devices", json={"user_id": erin.user_id, "entry": entry, **without})
+        assert r.status_code == 401, r.text
+    # The token is for a main device, not for any entry the ID's key signs.
+    spy = Person(recovering, "Spy")
+    added = new.device_entry("add", spy.device_id, spy.device_b64)
+    assert recovering.post("/v1/devices", json={"user_id": erin.user_id, "entry": added,
+                                                "main_token": body["main_token"]}).status_code == 401
+    # Nor for somebody else's list.
+    theirs = mallory.elsewhere()
+    assert recovering.post("/v1/devices", json={
+        "user_id": mallory.user_id, "entry": theirs.device_entry("main", theirs.device_id, theirs.device_b64),
+        "main_token": body["main_token"]}).status_code == 401
+    r = recovering.post("/v1/devices", json={"user_id": erin.user_id, "entry": entry,
+                                             "main_token": body["main_token"]})
+    assert r.status_code == 200 and r.json()["main"] == new.device_id, r.text
+    new.devices = devices.apply(erin.user_id, erin.public, devices.clean(entry), new.devices)
+    new.login()
+    assert recovering.get("/v1/contacts", headers=new.auth).status_code == 200
+    # The computer it replaced is out, though it has the ID's key still: its
+    # session ended, and it signs in no more.
+    assert recovering.get("/v1/contacts", headers=erin.auth).status_code == 401
+    assert erin.try_login().json()["error"] == "unknown_device"
+    # Once: the token does not write a second main device.
+    again = erin.elsewhere()
+    again.devices = new.devices
+    assert recovering.post("/v1/devices", json={
+        "user_id": erin.user_id, "entry": again.device_entry("main", again.device_id, again.device_b64),
+        "main_token": body["main_token"]}).status_code == 401
     # The owner is told.
     assert any("recovered" in e["subject"] for e in sent(recovering, "email", "erin@example.org", 3))
     # And it is spent: the key once, the link once.
@@ -889,7 +1017,7 @@ def test_what_cannot_be_used_any_more_is_deleted(tmp_path):
     db.execute("INSERT INTO codes(key, digest, expires_at) VALUES ('old', 'd', ?)", (long_ago,))
     store.note_send("k")
     db.execute("INSERT INTO sends(key, at) VALUES ('k', ?)", (long_ago,))
-    db.execute("INSERT INTO sessions VALUES ('old', 'u1', ?)", (long_ago,))
+    db.execute("INSERT INTO sessions(token_hash, user_id, expires_at) VALUES ('old', 'u1', ?)", (long_ago,))
     store.close()
     # Opening the relay tidies up what expired while it was down.
     settings = Settings(database=path)
@@ -1168,7 +1296,7 @@ def prekeys_of(person: Person, number: int = 1, **changed) -> dict:
     keys = {"id": f"{number:016x}", "created": 1_700_000_000_000 + number,
             "x": base64.b64encode(bytes([number]) * 32).decode(),
             "k": base64.b64encode(bytes([number]) * 1184).decode()}
-    keys["sig"] = person.sign(prekey_message(person.user_id, keys))
+    keys["sig"] = person.sign_as_device(prekey_message(user_id_for(person.device_public), keys))
     return {**keys, **changed}
 
 
@@ -1180,15 +1308,16 @@ def test_prekeys_are_left_for_others(client):
         assert r.status_code == 200, r.text
         return r.json()["prekeys"]
 
-    assert ask(bob, carol) == {}                        # ChatCubes from before there were any
+    assert ask(bob, carol) == {}                        # nobody has published any yet
     first = prekeys_of(bob)
     assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": first}).status_code == 200
-    assert ask(bob, carol) == {bob.user_id: first}
-    # New ones - a week later, or on a new device whose clock is behind - replace them.
+    # They are a device's: asked for by ID, answered by device.
+    assert ask(bob, carol) == {bob.user_id: {bob.device_id: first}}
+    # New ones - a week later, or with a clock that is behind - replace them.
     second = prekeys_of(bob, 2, created=5)
-    second["sig"] = bob.sign(prekey_message(bob.user_id, second))
+    second["sig"] = bob.sign_as_device(prekey_message(user_id_for(bob.device_public), second))
     assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": second}).status_code == 200
-    assert ask(bob) == {bob.user_id: second}
+    assert ask(bob) == {bob.user_id: {bob.device_id: second}}
     assert client.post("/v1/prekeys/query", json={"ids": [bob.user_id]}).status_code == 401
     assert client.post("/v1/prekeys/query", headers=alice.auth, json={"ids": ["x"] * 101}).status_code == 422
 
@@ -1198,15 +1327,18 @@ def test_prekeys_must_be_their_owners(client):
     good = prekeys_of(bob)
     wrong = [
         {**good, "created": good["created"] + 1},       # not what was signed
-        {**good, "sig": mallory.sign(prekey_message(bob.user_id, good))},
+        {**good, "sig": mallory.sign_as_device(prekey_message(user_id_for(bob.device_public), good))},
         prekeys_of(mallory),
+        # Signed with the ID's key: that key signs the device list, not these.
+        {**good, "sig": bob.sign(prekey_message(user_id_for(bob.device_public), good))},
+        {**good, "sig": bob.sign(prekey_message(bob.user_id, good))},
         {**good, "x": "AAAA"}, {**good, "k": good["x"]}, {**good, "id": "short"}, {**good, "sig": "?"},
         {k: v for k, v in good.items() if k != "k"},
     ]
     for keys in wrong:
         assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": keys}).status_code in (400, 422)
     short = {**good, "k": base64.b64encode(bytes(800)).decode()}
-    short["sig"] = bob.sign(prekey_message(bob.user_id, short))
+    short["sig"] = bob.sign_as_device(prekey_message(user_id_for(bob.device_public), short))
     assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": short}).status_code == 400
     assert client.post("/v1/prekeys/query", headers=bob.auth,
                        json={"ids": [bob.user_id]}).json()["prekeys"] == {}

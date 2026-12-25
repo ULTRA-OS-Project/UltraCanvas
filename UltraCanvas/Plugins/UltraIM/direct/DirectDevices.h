@@ -26,8 +26,9 @@
 // The relay checks the same rules before it takes an entry
 // (chatcube_relay/devices.py); a device checks them again.
 //
+// Version: 0.2.0 - a device's address (DeviceAddress, UserOfAddress, DeviceOfAddress)
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -48,6 +49,14 @@ inline constexpr size_t kMaxListedDevices = 64;
 // A device's id: the first 16 hexadecimal digits of the SHA-256 of its key
 // ("" for what is no key).
 std::string DeviceIdFor(const std::vector<uint8_t>& signPublic);
+
+// One device of one person: "<user id>/<device id>". What is sealed is sealed
+// for a device, so the sessions, the outbox and what is on its way are kept
+// by this address. A user id alone is an address whose device is not chosen
+// yet (DeviceOfAddress: "").
+std::string DeviceAddress(const std::string& userId, const std::string& deviceId);
+std::string UserOfAddress(const std::string& address);
+std::string DeviceOfAddress(const std::string& address);
 
 // What the ID signs of a device's key, and the signature: the certificate.
 std::string DeviceCertMessage(const std::string& userId, const std::string& keyBase64);

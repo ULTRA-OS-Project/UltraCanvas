@@ -20,8 +20,11 @@
 // (GetOwnDevices: its id is not among the devices); becoming the main device
 // there is a later step (the proposal's section 11.4).
 //
+// Version: 0.2.0 - this device signs in with its own key (LoginToRelay); one the ID's list does not name is
+//                  written there first where it may be (EnrollDevice): a list's first entry, or a new main
+//                  device after a recovery (AdoptRecoveredDevices)
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -29,6 +32,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <utility>
 
 namespace UltraIMDirect {
@@ -40,7 +44,142 @@ namespace {
 // The setting the owner's list is kept in: {"entries": [...]}, each as it was signed.
 constexpr const char* kOwnDevices = "own_devices";
 
+constexpr const char* kElsewhere =
+    "This ChatCube ID's main device is another computer. Use \"Recover my ChatCube ID\" here to make this "
+    "computer its main device.";
+
+// Whether a relay's version ("1.10.0") is before major.minor.
+bool IsOlderThan(const std::string& version, int major, int minor) {
+    const size_t dot = version.find('.');
+    if (dot == std::string::npos || dot == 0) return false;
+    const int theirMajor = std::atoi(version.substr(0, dot).c_str());
+    const int theirMinor = std::atoi(version.c_str() + dot + 1);
+    return theirMajor < major || (theirMajor == major && theirMinor < minor);
+}
+
 } // namespace
+
+// ============================================================================
+// SIGNING IN
+// A device signs in, with its own key (relay 1.11) - not the ID with the ID's.
+// The relay lets in a device the ID's list names. One it does not name is
+// written there first, where that is this device's to do: an ID that has no
+// list yet begins one with it, and an ID that came to this computer by a
+// recovery its owner approved makes it the main device. Otherwise the ID's
+// main device is another computer, and this one is told so.
+// ============================================================================
+
+void DirectProvider::LoginToRelay(RelayClient* relay, std::function<void(const UltraIMResult&)> finish,
+                                  bool enrolled) {
+    const auto fail = [this, finish](const RelayResponse& r, const std::string& why) {
+        UltraIMResult result = RelayError(r, UltraIMResultCode::AuthFailed);
+        if (!why.empty()) result.message = why;
+        SetState(UltraIMConnectionState::Error, result.message);
+        finish(result);
+    };
+    JSONValue challenge = JSONValue::MakeObject();
+    challenge.Set("user_id", JSONValue(identity_.userId));
+    relay->Request("POST", "/v1/login/challenge", &challenge,
+                   [this, relay, finish, fail, enrolled](const RelayResponse& c) {
+        if (!c.Ok()) return fail(c, std::string());
+        const std::string nonce = c.body["nonce"].GetString();
+        const std::string device = GetDeviceId();
+        JSONValue login = JSONValue::MakeObject();
+        login.Set("user_id", JSONValue(identity_.userId));
+        login.Set("device", JSONValue(device));
+        login.Set("nonce", JSONValue(nonce));
+        login.Set("signature", JSONValue(Sign(device_, LoginMessage(nonce, device))));
+        // Whoever adds this ID waits until its owner lets them in (relay 1.8).
+        login.Set("requests", JSONValue(true));
+        relay->Request("POST", "/v1/login", &login, [this, relay, finish, fail, enrolled](const RelayResponse& l) {
+            if (l.status == 403 && l.body["error"].GetString() == "unknown_device" && !enrolled)
+                return EnrollDevice(relay, finish);
+            if (l.status == 401) {
+                // A relay from before devices takes the signature for the
+                // ID's own, and refuses it: said as what it is.
+                relay->Request("GET", "/healthz", nullptr, [fail, l](const RelayResponse& h) {
+                    const bool older = h.Ok() && IsOlderThan(h.body["version"].GetString(), 1, 11);
+                    fail(l, older ? "This relay is older than this ChatCube - it needs ChatCube relay 1.11.0 or later"
+                                  : std::string());
+                });
+                return;
+            }
+            if (!l.Ok()) return fail(l, std::string());
+            relay->SetToken(l.body["token"].GetString());
+            // Where the relay settled: https:// for a bare host, the
+            // target of a redirect - so the next start goes straight there.
+            start_.Set("relay_url", relay->GetBaseUrl());
+            NoteRelay(l.body, relay->GetBaseUrl());
+            SetState(UltraIMConnectionState::Connected);
+            finish(UltraIMResult::Ok());
+            AfterLogin();
+        });
+    });
+}
+
+void DirectProvider::EnrollDevice(RelayClient* relay, std::function<void(const UltraIMResult&)> finish) {
+    const auto refuse = [this, finish](const std::string& why) {
+        SetState(UltraIMConnectionState::Error, why);
+        finish(UltraIMResult::Error(UltraIMResultCode::AuthFailed, why));
+    };
+    DeviceListState list;
+    std::vector<DeviceEntry> entries;
+    std::string token;
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        list = ownDevices_;
+        entries = ownEntries_;
+        token = mainToken_;
+    }
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("user_id", JSONValue(identity_.userId));
+    DeviceEntry entry;
+    bool becomesMain = false;
+    if (list.Has(GetDeviceId()) && !entries.empty()) {
+        // Begun here, and the relay has none of it: its first entry needs
+        // nobody signed in. What follows it goes once this device is
+        // (TendOwnDevices).
+        entry = entries.front();
+    } else if (!token.empty() && MakeDeviceEntry(identity_, list, "main", device_.signPublic, NowMs(), entry)) {
+        body.Set("main_token", JSONValue(token));
+        becomesMain = true;
+    } else {
+        return refuse(kElsewhere);
+    }
+    body.Set("entry", entry.ToJson());
+    relay->Request("POST", "/v1/devices", &body,
+                   [this, relay, finish, refuse, list, entries, entry, becomesMain](const RelayResponse& r) {
+        if (r.status == 0) return refuse(RelayError(r, UltraIMResultCode::NetworkError).message);
+        // The relay has another list for this ID, on which this device is not.
+        if (!r.Ok()) return refuse(kElsewhere);
+        if (becomesMain) {
+            DeviceListState after = list;
+            std::vector<DeviceEntry> all = entries;
+            std::string error;
+            if (ApplyDeviceEntry(identity_.userId, identity_.signPublic, entry, after, error)) {
+                all.push_back(entry);
+                KeepOwnDevices(after, all);
+            }
+            std::lock_guard<std::mutex> lock(devicesMutex_);
+            mainToken_.clear();
+        }
+        LoginToRelay(relay, finish, true);
+    });
+}
+
+void DirectProvider::AdoptRecoveredDevices() {
+    std::vector<DeviceEntry> shown;
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        shown.swap(recoveredEntries_);
+    }
+    if (shown.empty()) return;
+    // What the relay showed of the ID's list, by the ID's key alone.
+    DeviceListState theirs;
+    std::string error;
+    if (FollowDeviceList(identity_.userId, identity_.signPublic, shown, theirs, error) == DeviceListStep::Followed)
+        KeepOwnDevices(theirs, shown);
+}
 
 std::string DirectProvider::GetDeviceId() const {
     return DeviceIdFor(device_.signPublic);
@@ -60,14 +199,17 @@ void DirectProvider::LoadOwnDevices() {
         const JSONValue json = UltraCanvas::JSON::Parse(kept, &parsed);
         if (parsed.success && json.IsObject()) {
             // What was kept is followed again from its first entry: the
-            // record is no more believed than a relay.
+            // record is no more believed than a relay. As far as the ID
+            // signed it - an entry that does not hold, and what comes after
+            // it, is not there.
             for (const auto& entry : json["entries"].GetElements()) entries.push_back(DeviceEntry::FromJson(entry));
             std::string error;
-            if (FollowDeviceList(identity_.userId, identity_.signPublic, entries, state, error) ==
-                    DeviceListStep::Refused ||
-                state.seq != static_cast<int64_t>(entries.size())) {
-                state = DeviceListState();
-                entries.clear();
+            FollowDeviceList(identity_.userId, identity_.signPublic, entries, state, error);
+            const size_t held = entries.size();
+            entries.resize(static_cast<size_t>(std::min<int64_t>(state.seq, static_cast<int64_t>(held))));
+            if (entries.size() != held) {
+                KeepOwnDevices(state, entries);     // and is no longer in the record
+                return;
             }
         }
     }

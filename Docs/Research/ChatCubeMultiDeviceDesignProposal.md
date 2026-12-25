@@ -2,11 +2,11 @@
 
 **Date:** 2026-12-24
 **Status:** All ten decisions (M1 to M10) were taken on 2026-12-24 (§15).
-Of phase 1, the first step is implemented: every device has a key of its
-own, and the device list of §4.2 exists - its rules on both sides
-(`DirectDevices.h`, `chatcube_relay/devices.py`), kept by each ChatCube and by
-the relay (1.10). Nothing is sealed for a device yet, signing in is still
-the ID's, and no second device can be linked: §14 says what follows.
+Of phase 1, the first two steps are implemented (§14): every device has a
+key of its own and the device list of §4.2 exists (relay 1.10); and
+everything is a device's - signing in, prekeys, sessions, the relay's
+queue, the envelope's `fd` and `td` (relay 1.11). No second device can be
+linked yet: that is the next step.
 **Builds on:** [`ChatCubeDirectPlan.md`](ChatCubeDirectPlan.md) (identity,
 relay, groups) and on the sessions with forward secrecy of
 [pull request 1634](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1634)
@@ -146,9 +146,10 @@ first entry when it is made. An ID from before devices gets its list at the
 first start of a ChatCube that knows them: it makes the device's own key and
 writes `main`. Nothing works without a list (M8, §7).
 
-The relay checks every entry by the same rules as the clients, in the manner
-of `chatcube_relay/roster.py`, and takes one only from a signed-in device of
-that ID. So nobody adds a device with a signature alone, or with a sign-in
+The relay checks every entry by the same rules as the clients
+(`chatcube_relay/devices.py`), and takes one only from a signed-in device of
+that ID - but for a list's first entry, which nobody could be signed in to
+deliver. So nobody adds a device with a signature alone, or with a sign-in
 alone - and whoever has the ID's key on a device that was shut out can write
 entries but deliver none.
 
@@ -235,8 +236,10 @@ gives, and every other device of the owner says *A new device was linked:
 Pull request 1634's session (`DirectRatchet.h`) is kept as it is; it is
 counted per device instead of per person:
 
-- **Prekeys**: one bundle per device, signed by that device's key
-  (`"chatcube-prekey-v2\n" user \n device \n id \n created \n x \n k`).
+- **Prekeys**: one bundle per device, signed by that device's key - the
+  message 1634 signs, `"chatcube-prekey-v1\n" key_id \n id \n created \n x
+  \n k`, where `key_id` is now the hash of the device's key. Whose device it
+  is, the device list says.
 - **The start** (PQXDH): the "identity" on each side is the device's key. Both
   IDs and both device keys go into the salt, so a session belongs to these
   two devices of these two people and to nobody else.
@@ -621,9 +624,9 @@ Phase 1 comes in steps, each a pull request that leaves ChatCube working:
 
 | Step | | |
 |---|---|---|
-| 1a | The device key and the signed device list: the rules, each ChatCube's own list begun and kept in step with the relay's, the relay's calls for it. The list is still written by whoever is signed in with the ID's key | done |
-| 1b | Signing in, prekeys, sessions and the relay's queue per device; the envelope's `fd` and `td`; the ID's key signs the list and nothing else; the relay takes only a ChatCube that knows devices | next |
-| 1c | Linking a device (QR code, number), copies to all devices of both sides, *Settings > Devices* | |
+| 1a | The device key and the signed device list: the rules, each ChatCube's own list begun and kept in step with the relay's, the relay's calls for it | done |
+| 1b | Signing in, prekeys, sessions and the relay's queue per device; the envelope's `fd` and `td`; a copy for each device of the recipient, by their list; the relay takes only a ChatCube that knows devices; a recovered ID becomes the main device (the first part of §11.4). The ID's key still signs what phase 2 moves to devices: signalling, the local network's handshake, a group's entries | done |
+| 1c | Linking a device (QR code, number), copies to the owner's own other devices, *Settings > Devices* | next |
 | 1d | Removing a device, the emergency logout by e-mail, the spare key, a new main device | |
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside

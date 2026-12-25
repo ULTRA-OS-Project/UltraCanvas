@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.4.1 - an outbox row is for one device (its recipient an address); DropSessions
 // Version: 0.4.0 - SetVerified, VerifiedMs: whose security code was compared (schema 8)
 // Version: 0.3.0 - what sessions with forward secrecy keep (DirectSessions.h; schema 7): prekeys, sessions, the
 //                  keys of messages passed over; what was erased overwritten in the file; the copies the
@@ -16,7 +17,7 @@
 // Version: 0.1.2 - Search; the messages with a link in them noted by id (the links table)
 // Version: 0.1.1 - a message's attachment kept with it; the parts of a file on its way in
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -254,11 +255,14 @@ public:
     // false when it is not kept, or was sent again too often).
     void SettleOutbox(const std::string& clientId, const std::string& recipient, int64_t nowMs);
     bool SendAgain(const std::string& clientId, const std::string& recipient);
+    // A row's recipient is a device's address, "<user>/<device>"
+    // (DirectDevices.h) - or the user id alone while their devices are not
+    // known. The two below take a person's rows, for any of their devices.
     // Everything for someone alone (not a group's), sent or not.
-    void DropDirectOutbox(const std::string& recipient);
-    // Whether a copy whose id starts with `idPrefix` still waits for `recipient`
+    void DropDirectOutbox(const std::string& userId);
+    // Whether a copy whose id starts with `idPrefix` still waits for `userId`
     // (the bodies are not read: a picture's is tens of kilobytes).
-    bool HasOutbox(const std::string& idPrefix, const std::string& recipient);
+    bool HasOutbox(const std::string& idPrefix, const std::string& userId);
 
     // Every message's file and preview picture passed through `moved`, which
     // answers where a path is now ("" or the same path: where it was); the
@@ -301,6 +305,9 @@ public:
     // and keys of messages that never came, older than `beforeMs`; sent
     // copies nobody confirmed, a group's older than `groupBeforeMs`.
     void PurgeSessions(int64_t beforeMs, int64_t groupBeforeMs);
+    // Every session, every key of a message and this device's own prekeys:
+    // those from before sessions were between devices open nothing any more.
+    void DropSessions();
 
 private:
     std::string connection_;

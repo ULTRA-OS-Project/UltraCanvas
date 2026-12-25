@@ -274,98 +274,156 @@ def client(tmp_path):
 
 
 class Holder(Person):
-    """Someone signed in to the relay, who signs their device list."""
+    """Someone signed in to the relay on their main device, who signs their
+    device list: `devices` is the list as they follow it."""
 
-    def __init__(self, client: TestClient, name: str) -> None:
-        super().__init__(client, name)
-        self.state = devices.State()
+    def put(self, action: str, device: Device, note: str = "", by=None, signed_in: bool = True):
+        entry = self.device_entry(action, device.id, device.public_b64, note, by.sign if by else None)
+        return self.post(entry, signed_in)
 
-    def make(self, action: str, device: Device, note: str = "", by=None) -> dict:
-        return Owner.entry(self, self.state, action, device, note, by)
-
-    def post(self, entry: dict):
-        r = self.client.post("/v1/devices", headers=self.auth, json={"entry": entry})
+    def post(self, entry: dict, signed_in: bool = True):
+        body = {"entry": entry} if signed_in else {"entry": entry, "user_id": self.user_id}
+        r = self.client.post("/v1/devices", headers=self.auth if signed_in else {}, json=body)
         if r.status_code == 200:
-            self.state = devices.apply(self.user_id, self.public, devices.clean(entry), self.state)
-            assert (r.json()["seq"], r.json()["head"]) == (self.state.seq, self.state.head)
+            self.devices = devices.apply(self.user_id, self.public, devices.clean(entry), self.devices)
+            assert (r.json()["seq"], r.json()["head"]) == (self.devices.seq, self.devices.head)
         return r
 
-    def put(self, action: str, device: Device, note: str = "", by=None):
-        return self.post(self.make(action, device, note, by))
+    @property
+    def main(self) -> Device:
+        """This person's own device, as a Device."""
+        own = Device.__new__(Device)
+        own.key, own.public, own.public_b64, own.id = self.device_key, self.device_public, self.device_b64, self.device_id
+        return own
 
 
-def test_the_relay_says_that_it_keeps_device_lists(client):
-    alice = Person(client, "Alice")
-    alice.register()
-    nonce = client.post("/v1/login/challenge", json={"user_id": alice.user_id}).json()["nonce"]
-    answer = client.post("/v1/login", json={"user_id": alice.user_id, "nonce": nonce,
-                                            "signature": alice.sign(login_message(nonce))}).json()
-    assert answer["devices"] is True
+def signed_in(client: TestClient, user_id: str, device: Device) -> dict[str, str]:
+    """The headers of `device` signed in as a device of `user_id`."""
+    nonce = client.post("/v1/login/challenge", json={"user_id": user_id}).json()["nonce"]
+    r = client.post("/v1/login", json={"user_id": user_id, "device": device.id, "nonce": nonce,
+                                       "signature": device.sign(login_message(nonce, device.id))})
+    assert r.status_code == 200, r.text
+    return {"Authorization": "Bearer " + r.json()["token"]}
+
+
+def test_a_list_begins_with_nobody_signed_in_and_only_begins_so(client):
+    alice = Holder(client, "Alice")
+    assert alice.register().status_code == 200
+    # Nothing yet: nobody of Alice's could be signed in to write the first entry.
+    bob = Person(client, "Bob").join(requests=True)
+    assert not client.get(f"/v1/users/{alice.user_id}/devices", headers=bob.auth).json()["main"]
+    # Not somebody else's first entry for her, and not for an ID nobody registered.
+    mallory = Holder(client, "Mallory")
+    forged = mallory.device_entry("main", mallory.device_id, mallory.device_b64)
+    r = client.post("/v1/devices", json={"user_id": alice.user_id, "entry": forged})
+    assert r.status_code == 400 and r.json()["error"] == "invalid_entry"
+    assert client.post("/v1/devices", json={"user_id": mallory.user_id, "entry": forged}).status_code == 401
+    assert client.post("/v1/devices", json={"entry": forged}).status_code == 401
+    # Her own, signed with her ID's key.
+    assert alice.put("main", alice.main, signed_in=False).status_code == 200
+    alice.login(requests=True)
+    whole = client.get("/v1/devices", headers=alice.auth).json()
+    assert (whole["seq"], whole["main"], whole["skip"]) == (1, alice.device_id, [])
+    assert whole["user_id"] == alice.user_id and whole["public_key"] == alice.public_b64
+    # From then on the list is changed by a device of hers that is signed in:
+    # the ID's signature alone - on a copied key, say - delivers nothing.
+    phone = Device()
+    assert alice.put("add", phone, signed_in=False).status_code == 401
+    assert alice.put("main", phone, signed_in=False).status_code == 401
+    assert alice.put("add", phone).status_code == 200
+    assert client.get("/v1/devices").status_code == 401
 
 
 def test_an_id_writes_its_list_and_reads_it_back(client):
-    alice, desk, phone = Holder(client, "Alice").join(requests=True), Device(), Device()
-    empty = client.get("/v1/devices", headers=alice.auth).json()
-    assert (empty["seq"], empty["head"], empty["main"], empty["entries"]) == (0, "", "", [])
-    assert empty["user_id"] == alice.user_id and empty["public_key"] == alice.public_b64
-
-    first = alice.put("main", desk)
-    assert first.status_code == 200, first.text
-    assert first.json()["main"] == desk.id and len(first.json()["entries"]) == 1
+    alice, phone, laptop = Holder(client, "Alice").join(requests=True), Device(), Device()
     assert alice.put("add", phone).status_code == 200
-
     whole = client.get("/v1/devices", headers=alice.auth).json()
-    assert whole["seq"] == 2 and whole["main"] == desk.id and whole["skip"] == []
+    assert whole["seq"] == 2 and whole["main"] == alice.device_id
     # What the relay hands out is what was signed: it follows by the rules alone.
     state = devices.State()
     for entry in whole["entries"]:
         state = devices.apply(alice.user_id, alice.public, devices.clean(entry), state)
     assert (state.seq, state.head, state.linked) == (2, whole["head"], [phone.id])
     assert [e["seq"] for e in client.get("/v1/devices?since=1", headers=alice.auth).json()["entries"]] == [2]
-    assert client.get("/v1/devices").status_code == 401
+    # A linked device reads the list too, and signs itself out of it - that
+    # entry is its own to sign. Adding a device is not.
+    as_phone = signed_in(client, alice.user_id, phone)
+    assert client.get("/v1/devices", headers=as_phone).json()["seq"] == 2
+    added = alice.device_entry("add", laptop.id, laptop.public_b64, sign=phone.sign)
+    r = client.post("/v1/devices", headers=as_phone, json={"entry": added})
+    assert r.status_code == 400 and r.json()["error"] == "invalid_entry"
+    left = alice.device_entry("leave", phone.id, sign=phone.sign)
+    assert client.post("/v1/devices", headers=as_phone, json={"entry": left}).status_code == 200
+    assert client.get("/v1/devices", headers=alice.auth).json()["seq"] == 3
 
 
 def test_the_relay_takes_no_entry_the_others_would_refuse(client):
     alice, mallory = Holder(client, "Alice").join(requests=True), Holder(client, "Mallory").join(requests=True)
-    desk, phone, theirs = Device(), Device(), Device()
-    assert alice.put("main", desk).status_code == 200
-    assert mallory.put("main", Device()).status_code == 200
+    phone, theirs = Device(), Device()
 
     # Somebody else's session: an entry goes into the list of whoever is
     # signed in, and Alice's signature does not hold there - not even on an
     # entry that would follow that list.
-    r = mallory.post(Owner.entry(alice, mallory.state, "add", theirs))
-    assert r.status_code == 400 and r.json()["error"] == "invalid_entry"
-    r = mallory.post(Owner.entry(alice, mallory.state, "add", theirs, user_id=mallory.user_id))
+    other = Holder.elsewhere(alice)
+    other.devices = mallory.devices
+    r = mallory.post(other.device_entry("add", theirs.id, theirs.public_b64))
     assert r.status_code == 400 and r.json()["error"] == "invalid_entry"
     # The right session, somebody else's signature.
-    forged = alice.make("add", theirs, by=mallory)
-    r = alice.post(forged)
+    r = alice.put("add", theirs, by=mallory)
     assert r.status_code == 400 and r.json()["error"] == "invalid_entry"
     # An entry that does not follow the last one: read the list, sign again.
-    stale = {**alice.make("add", phone), "seq": 5}
+    stale = {**alice.device_entry("add", phone.id, phone.public_b64), "seq": 5}
     r = alice.post(stale)
     assert r.status_code == 409 and r.json()["error"] == "conflict"
     # The main device is not taken out.
-    r = alice.put("remove", desk)
+    r = alice.put("remove", alice.main)
     assert r.status_code == 403 and r.json()["error"] == "forbidden"
     assert client.get("/v1/devices", headers=alice.auth).json()["seq"] == 1
 
 
-def test_a_removed_device_stays_out_at_the_relay_too(client):
-    alice, desk, phone = Holder(client, "Alice").join(requests=True), Device(), Device()
-    assert alice.put("main", desk).status_code == 200
+def test_a_device_off_the_list_is_out_at_once(client):
+    """Its sign-ins end, what waited for it and its keys for new sessions go,
+    its connection closes - and it does not come back."""
+    alice, bob, phone = Holder(client, "Alice").join(requests=True), Person(client, "Bob").join(requests=True), Device()
+    assert alice.add(bob).status_code == 200 and bob.add(alice).status_code == 200
     assert alice.put("add", phone).status_code == 200
-    assert alice.put("remove", phone, "erase").status_code == 200
+    as_phone = signed_in(client, alice.user_id, phone)
+    keys = {"id": "0" * 15 + "1", "created": 1, "x": base64.b64encode(bytes(32)).decode(),
+            "k": base64.b64encode(bytes(1184)).decode()}
+    keys["sig"] = phone.sign(b"chatcube-prekey-v1\n" + "\n".join(
+        [user_id_for(phone.public), keys["id"], str(keys["created"]), keys["x"], keys["k"]]).encode())
+    assert client.put("/v1/prekeys", headers=as_phone, json={"prekeys": keys}).status_code == 200
+    copy = {"to": alice.user_id, "device": phone.id, "message_id": "m-1", "conversation": bob.user_id, "envelope": "E"}
+    assert client.post("/v1/messages", headers=bob.auth, json={"messages": [copy]}).json()["accepted"][0]["id"]
+    assert len(client.get("/v1/messages", headers=as_phone).json()["messages"]) == 1
+
+    with client.websocket_connect("/v1/ws", headers=as_phone) as socket:
+        assert socket.receive_json() == {"type": "hello", "user_id": alice.user_id, "device": phone.id}
+        assert alice.put("remove", phone, "erase").status_code == 200
+        with pytest.raises(Exception):          # closed by the relay
+            for _ in range(5):
+                socket.receive_json()
+    assert client.get("/v1/messages", headers=as_phone).status_code == 401
+    nonce = client.post("/v1/login/challenge", json={"user_id": alice.user_id}).json()["nonce"]
+    r = client.post("/v1/login", json={"user_id": alice.user_id, "device": phone.id, "nonce": nonce,
+                                       "signature": phone.sign(login_message(nonce, phone.id))})
+    assert r.status_code == 403 and r.json()["error"] == "unknown_device"
+    store = client.app.state.store
+    assert store.prekeys([alice.user_id]) == {} and store.pending(alice.user_id, phone.id, False, 0) == []
+    # Should keys of a device that is out be there all the same, nobody is handed them.
+    store.set_prekeys(alice.user_id, phone.id, "{}")
+    assert store.prekeys([alice.user_id]) == {}
+    # A copy still sent for it is not kept, and the sender is told.
+    r = client.post("/v1/messages", headers=bob.auth, json={"messages": [dict(copy, message_id="m-2")]}).json()
+    assert r["accepted"] == [{"to": alice.user_id, "device": phone.id, "message_id": "m-2", "id": None, "gone": True}]
+    assert r["devices"] == {alice.user_id: 3}
+    # And it stays out.
     r = alice.put("add", phone)
     assert r.status_code == 403 and "stays out" in r.json()["error_description"]
-    whole = client.get("/v1/devices", headers=alice.auth).json()
-    assert whole["seq"] == 3 and [e["action"] for e in whole["entries"]] == ["main", "add", "remove"]
 
 
 def test_an_id_has_only_so_many_linked_devices(client):
-    alice, desk = Holder(client, "Alice").join(requests=True), Device()
-    assert alice.put("main", desk).status_code == 200
+    alice = Holder(client, "Alice").join(requests=True)
     assert alice.put("add", Device()).status_code == 200
     gone = Device()
     assert alice.put("add", gone).status_code == 200
@@ -376,12 +434,95 @@ def test_an_id_has_only_so_many_linked_devices(client):
     assert alice.put("add", Device()).status_code == 200
 
 
+def test_a_copy_waits_for_one_device_and_no_other_takes_it(client):
+    alice, bob, phone = Holder(client, "Alice").join(requests=True), Person(client, "Bob").join(requests=True), Device()
+    assert alice.add(bob).status_code == 200 and bob.add(alice).status_code == 200
+    assert alice.put("add", phone).status_code == 200
+    as_phone = signed_in(client, alice.user_id, phone)
+
+    def copy(device: str, message_id: str = "m-1") -> dict:
+        return {"to": alice.user_id, "device": device, "message_id": message_id, "conversation": bob.user_id,
+                "envelope": "FOR-" + device}
+
+    with client.websocket_connect("/v1/ws", headers=alice.auth) as main, \
+            client.websocket_connect("/v1/ws", headers=as_phone) as other:
+        assert main.receive_json()["device"] == alice.device_id and other.receive_json()["device"] == phone.id
+        r = client.post("/v1/messages", headers=bob.auth,
+                        json={"messages": [copy(alice.device_id), copy(phone.id)]}).json()
+        ids = {a["device"]: a["id"] for a in r["accepted"]}
+        assert len(ids) == 2 and all(ids.values()) and r["devices"] == {alice.user_id: 2}
+        # Each device is pushed its own copy, of one message.
+        assert main.receive_json()["message"]["envelope"] == "FOR-" + alice.device_id
+        assert other.receive_json()["message"]["envelope"] == "FOR-" + phone.id
+    # And asked for, each gets its own.
+    assert [m["envelope"] for m in client.get("/v1/messages", headers=alice.auth).json()["messages"]] == \
+        ["FOR-" + alice.device_id]
+    assert [m["id"] for m in client.get("/v1/messages", headers=as_phone).json()["messages"]] == [ids[phone.id]]
+    # One device's acknowledgement deletes its copy - never the other's.
+    assert client.post("/v1/messages/ack", headers=alice.auth, json={"ids": list(ids.values())}).json()["deleted"] == 1
+    assert client.get("/v1/messages", headers=alice.auth).json()["messages"] == []
+    assert len(client.get("/v1/messages", headers=as_phone).json()["messages"]) == 1
+    # The same message once more: only for the device that no longer has it.
+    r = client.post("/v1/messages", headers=bob.auth,
+                    json={"messages": [copy(alice.device_id), copy(phone.id)]}).json()
+    assert [a["id"] is None for a in r["accepted"]] == [False, True]
+    # A copy has to name its device.
+    r = client.post("/v1/messages", headers=bob.auth, json={"messages": [
+        {"to": alice.user_id, "message_id": "m-3", "conversation": bob.user_id, "envelope": "E"}]})
+    assert r.status_code == 422
+
+
+def test_what_waited_before_devices_is_the_main_devices(client):
+    alice, bob, phone = Holder(client, "Alice").join(requests=True), Person(client, "Bob").join(requests=True), Device()
+    assert alice.put("add", phone).status_code == 200
+    as_phone = signed_in(client, alice.user_id, phone)
+    client.app.state.store._db.execute(
+        "INSERT INTO messages(recipient, device, sender, message_id, conversation, envelope, created_at) "
+        "VALUES (?,'',?,'old','dm','FROM-BEFORE',1)", (alice.user_id, bob.user_id))
+    assert client.get("/v1/messages", headers=as_phone).json()["messages"] == []
+    mine = client.get("/v1/messages", headers=alice.auth).json()["messages"]
+    assert [m["envelope"] for m in mine] == ["FROM-BEFORE"]
+    assert client.post("/v1/messages/ack", headers=as_phone, json={"ids": [mine[0]["id"]]}).json()["deleted"] == 0
+    assert client.post("/v1/messages/ack", headers=alice.auth, json={"ids": [mine[0]["id"]]}).json()["deleted"] == 1
+
+
+def test_keys_for_new_sessions_are_a_devices(client):
+    alice, bob, carol = Holder(client, "Alice").join(requests=True), Person(client, "Bob").join(requests=True), \
+        Person(client, "Carol").join(requests=True)
+    phone = Device()
+    assert alice.put("add", phone).status_code == 200
+    as_phone = signed_in(client, alice.user_id, phone)
+
+    def keys_of(device: Device, number: int) -> dict:
+        keys = {"id": f"{number:016x}", "created": number, "x": base64.b64encode(bytes([number]) * 32).decode(),
+                "k": base64.b64encode(bytes([number]) * 1184).decode()}
+        keys["sig"] = device.sign(b"chatcube-prekey-v1\n" + "\n".join(
+            [user_id_for(device.public), keys["id"], str(keys["created"]), keys["x"], keys["k"]]).encode())
+        return keys
+
+    mains, phones = keys_of(alice.main, 1), keys_of(phone, 2)
+    assert client.put("/v1/prekeys", headers=alice.auth, json={"prekeys": mains}).status_code == 200
+    assert client.put("/v1/prekeys", headers=as_phone, json={"prekeys": phones}).status_code == 200
+    # One device's keys are not taken from another: each signs its own.
+    assert client.put("/v1/prekeys", headers=alice.auth, json={"prekeys": phones}).status_code == 400
+    assert client.put("/v1/prekeys", headers=as_phone, json={"prekeys": mains}).status_code == 400
+
+    def ask(person) -> dict:
+        return client.post("/v1/prekeys/query", headers=person.auth, json={"ids": [alice.user_id]}).json()["prekeys"]
+
+    # Whom Alice let in gets every device's; a stranger the main device's alone.
+    assert ask(bob) == {alice.user_id: {alice.device_id: mains}}
+    assert alice.add(bob).status_code == 200 and bob.add(alice).status_code == 200
+    assert ask(bob) == {alice.user_id: {alice.device_id: mains, phone.id: phones}}
+    assert ask(carol) == {alice.user_id: {alice.device_id: mains}}
+
+
 def test_who_may_read_a_device_list(client):
     alice = Holder(client, "Alice").join(requests=True)
     bob = Person(client, "Bob").join(requests=True)
     carol = Person(client, "Carol").join(requests=True)
-    desk, phone = Device(), Device()
-    assert alice.put("main", desk).status_code == 200 and alice.put("add", phone).status_code == 200
+    phone = Device()
+    assert alice.put("add", phone).status_code == 200
 
     def read(person):
         return client.get(f"/v1/users/{alice.user_id}/devices", headers=person.auth)
@@ -390,14 +531,14 @@ def test_who_may_read_a_device_list(client):
     # words for it - and not how many devices there are.
     stranger = read(bob).json()
     assert set(stranger) == {"user_id", "public_key", "main"}
-    assert stranger["main"] == {"device": desk.id, "key": desk.public_b64,
-                                "cert": alice.sign(devices.cert_message(alice.user_id, desk.public_b64))}
+    assert stranger["main"] == {"device": alice.device_id, "key": alice.device_b64,
+                                "cert": alice.sign(devices.cert_message(alice.user_id, alice.device_b64))}
     # Bob asks; until Alice accepts, he is a stranger still.
     assert bob.add(alice).status_code == 200
     assert "entries" not in read(bob).json()
     assert alice.add(bob).status_code == 200
     accepted = read(bob).json()
-    assert accepted["seq"] == 2 and accepted["main"] == desk.id and len(accepted["entries"]) == 2
+    assert accepted["seq"] == 2 and accepted["main"] == alice.device_id and len(accepted["entries"]) == 2
     assert [e["seq"] for e in client.get(f"/v1/users/{alice.user_id}/devices?since=1",
                                          headers=bob.auth).json()["entries"]] == [2]
     # Somebody Alice blocked reads no more than a stranger.
@@ -413,9 +554,6 @@ def test_who_may_read_a_device_list(client):
     # Nobody, and nobody's list.
     assert client.get(f"/v1/users/{alice.user_id}/devices").status_code == 401
     assert client.get("/v1/users/" + "0" * 32 + "/devices", headers=bob.auth).status_code == 404
-    # Someone with no list yet.
-    none = client.get(f"/v1/users/{bob.user_id}/devices", headers=carol.auth).json()
-    assert none["main"] is None
 
 
 def test_the_others_are_told_when_a_list_changes(client):
@@ -429,8 +567,8 @@ def test_the_others_are_told_when_a_list_changes(client):
         assert theirs.receive_json()["type"] == "presence"      # Alice came online
         assert own.receive_json()["type"] == "hello"
         assert stranger.receive_json()["type"] == "hello"
-        assert alice.put("main", Device()).status_code == 200
-        update = {"type": "devices.update", "user_id": alice.user_id, "seq": 1}
+        assert alice.put("add", Device()).status_code == 200
+        update = {"type": "devices.update", "user_id": alice.user_id, "seq": 2}
         assert theirs.receive_json() == update
         assert own.receive_json() == update
         # Nobody else: the next thing a stranger hears is its own ping answered.
@@ -440,17 +578,17 @@ def test_the_others_are_told_when_a_list_changes(client):
 
 def test_a_list_is_kept_across_a_restart(tmp_path):
     path = str(tmp_path / "relay.sqlite3")
-    desk, phone, laptop = Device(), Device(), Device()
+    phone, laptop = Device(), Device()
     with TestClient(create_app(Settings(database=path))) as client:
         alice = Holder(client, "Alice").join(requests=True)
-        for step in (("main", desk), ("add", phone), ("add", laptop), ("remove", phone)):
+        for step in (("add", phone), ("add", laptop), ("remove", phone)):
             assert alice.put(*step).status_code == 200
-        before = alice.state
+        before = alice.devices
     store = Store(path)
     try:
         after = store.device_state(alice.user_id)
         assert after == before
-        assert (after.main, after.linked, after.removed) == (desk.id, [laptop.id], [phone.id])
+        assert (after.main, after.linked, after.removed) == (alice.device_id, [laptop.id], [phone.id])
         assert store.device_state("0" * 32) == devices.State()
     finally:
         store.close()

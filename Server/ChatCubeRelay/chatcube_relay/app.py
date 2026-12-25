@@ -20,6 +20,7 @@ import secrets
 import time
 import urllib.parse
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
@@ -55,23 +56,28 @@ SIGNAL_KINDS = {"offer", "answer", "ice", "hangup", "call-invite", "call-accept"
 # ============================================================================
 
 class Hub:
-    """The open WebSockets, by user. A user may be signed in on several
-    devices; every one receives what is pushed to the user."""
+    """The open WebSockets, by user and device. An ID may be signed in on
+    several devices: what is pushed to the user reaches every one of them, a
+    queued copy only the device it is for."""
 
     def __init__(self) -> None:
-        self._sockets: dict[str, set[WebSocket]] = {}
+        self._sockets: dict[str, dict[str, set[WebSocket]]] = {}
 
-    def add(self, user_id: str, ws: WebSocket) -> bool:
+    def add(self, user_id: str, device: str, ws: WebSocket) -> bool:
+        """True when the user had no device connected."""
         first = user_id not in self._sockets
-        self._sockets.setdefault(user_id, set()).add(ws)
+        self._sockets.setdefault(user_id, {}).setdefault(device, set()).add(ws)
         return first
 
-    def remove(self, user_id: str, ws: WebSocket) -> bool:
-        sockets = self._sockets.get(user_id)
-        if not sockets:
+    def remove(self, user_id: str, device: str, ws: WebSocket) -> bool:
+        """True when it was the user's last connection."""
+        devices = self._sockets.get(user_id)
+        if not devices or ws not in devices.get(device, ()):
             return False
-        sockets.discard(ws)
-        if not sockets:
+        devices[device].discard(ws)
+        if not devices[device]:
+            del devices[device]
+        if not devices:
             del self._sockets[user_id]
             return True
         return False
@@ -79,15 +85,38 @@ class Hub:
     def is_online(self, user_id: str) -> bool:
         return user_id in self._sockets
 
-    async def send(self, user_id: str, frame: dict[str, Any]) -> bool:
+    @staticmethod
+    async def _send(sockets, frame: dict[str, Any]) -> bool:
         sent = False
-        for ws in list(self._sockets.get(user_id, ())):
+        for ws in list(sockets):
             try:
                 await ws.send_json(frame)
                 sent = True
             except Exception:  # a socket closing under us; its handler cleans up
                 pass
         return sent
+
+    async def send(self, user_id: str, frame: dict[str, Any]) -> bool:
+        """To every device of the user."""
+        return await self._send([ws for sockets in self._sockets.get(user_id, {}).values() for ws in sockets], frame)
+
+    async def send_device(self, user_id: str, device: str, frame: dict[str, Any]) -> bool:
+        return await self._send(self._sockets.get(user_id, {}).get(device, ()), frame)
+
+    async def close_device(self, user_id: str, device: str) -> None:
+        """A device that left the list: its connections end."""
+        for ws in list(self._sockets.get(user_id, {}).get(device, ())):
+            try:
+                await ws.close(code=4403)
+            except Exception:
+                pass
+
+
+@dataclass(frozen=True)
+class Session:
+    """Who a request comes from: a user, and which of their devices."""
+    user_id: str
+    device: str
 
 
 # ============================================================================
@@ -106,6 +135,9 @@ class ChallengeBody(BaseModel):
 
 class LoginBody(BaseModel):
     user_id: str
+    # Which of the user's devices signs in, with its own key (relay 1.11).
+    # Left out by a ChatCube from before devices, which is asked to update.
+    device: str | None = Field(default=None, max_length=32)
     nonce: str
     signature: str
     # The client asks its owner before it lets someone new in (ChatCube 0.2):
@@ -191,6 +223,8 @@ def digits_of(code: str) -> str:
 
 class OutgoingMessage(BaseModel):
     to: str
+    # The device of `to` this copy is sealed for.
+    device: str = Field(min_length=1, max_length=32)
     message_id: str = Field(min_length=1, max_length=64)
     conversation: str = Field(min_length=1, max_length=128)
     envelope: str
@@ -218,8 +252,12 @@ class LogEntryBody(BaseModel):
 
 
 class DeviceEntryBody(BaseModel):
-    """An entry of the caller's device list (devices.py)."""
+    """An entry of a device list (devices.py): the caller's own - or, with
+    nobody signed in, the list of `user_id`: its first entry, or a new main
+    device with the `main_token` an approved recovery gave."""
     entry: dict[str, Any]
+    user_id: str | None = Field(default=None, max_length=64)
+    main_token: str | None = Field(default=None, max_length=128)
 
 
 class BlockMemberBody(BaseModel):
@@ -328,13 +366,24 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     def error(status: int, code: str, description: str) -> HTTPException:
         return HTTPException(status_code=status, detail={"error": code, "error_description": description})
 
-    def current_user(authorization: str = Header(default="")) -> str:
+    def session_of(authorization: str) -> Session | None:
+        found = store.session(authorization[7:]) if authorization.startswith("Bearer ") else None
+        return Session(*found) if found else None
+
+    def current_session(authorization: str = Header(default="")) -> Session:
         if not authorization.startswith("Bearer "):
             raise error(401, "unauthorized", "Bearer token required")
-        user_id = store.session_user(authorization[7:])
-        if not user_id:
+        session = session_of(authorization)
+        if not session:
             raise error(401, "unauthorized", "Session expired or unknown")
-        return user_id
+        return session
+
+    def current_user(session: Session = Depends(current_session)) -> str:
+        return session.user_id
+
+    def is_main(session: Session) -> bool:
+        """Whether the request comes from the ID's main device."""
+        return store.device_state(session.user_id).main == session.device
 
     async def push_presence(user_id: str, online: bool, last_seen: int = 0) -> None:
         frame = {"type": "presence", "from": user_id, "status": "online" if online else "offline"}
@@ -399,11 +448,20 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if not entry or entry[0] != body.user_id or entry[1] < time.time():
             raise error(401, "invalid_challenge", "Unknown or expired challenge")
         user = store.get_user(body.user_id)
-        signature = decode_b64(body.signature)
-        if not user or not signature or not verify(user.public_key, login_message(body.nonce), signature):
+        if not user:
             raise error(401, "invalid_signature", "The signature does not match the key")
+        # A device signs in, with its own key - not the ID with the ID's
+        # (relay 1.11). A ChatCube from before devices names none.
+        if not body.device:
+            raise error(426, "upgrade_required", "This relay needs a newer ChatCube - update it to sign in")
+        key = decode_b64(store.device_state(user.user_id).devices.get(body.device, ""))
+        if not key:
+            raise error(403, "unknown_device", "This device is not on the ID's list of devices")
+        signature = decode_b64(body.signature)
+        if not signature or not verify(key, login_message(body.nonce, body.device), signature):
+            raise error(401, "invalid_signature", "The signature does not match the device's key")
         token = secrets.token_urlsafe(32)
-        expires = store.add_session(token, user.user_id, settings.token_ttl_seconds)
+        expires = store.add_session(token, user.user_id, body.device, settings.token_ttl_seconds)
         # Once a client of this user asks, it stays so: an older one on another
         # computer does not open the door again.
         if body.requests:
@@ -411,7 +469,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         # "requests": this relay knows contact requests, blocks and signed
         # groups (1.8) - a client that finds it does things that way.
         # "devices": it keeps the list of an ID's devices (1.10).
-        return {"token": token, "expires_at": expires, "user_id": user.user_id,
+        return {"token": token, "expires_at": expires, "user_id": user.user_id, "device": body.device,
                 "display_name": user.display_name, "requests": True, "devices": True}
 
     @app.post("/v1/logout")
@@ -716,8 +774,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             f"Your ChatCube ID was recovered on another computer at {when}, through the link e-mailed to "
             "you.\n\nIf this was you, there is nothing to do. If it was not, someone has your e-mail: "
             "secure it, and make a new ChatCube ID - a recovered key cannot be taken back."))
+        # The ID's key alone signs nobody in: the computer that has it now
+        # writes itself into the ID's device list as the main device, and
+        # this token - once, for a while - is what lets it (POST /v1/devices).
+        main_token = secrets.token_urlsafe(32)
+        store.put_link(main_token, "main", user_id, contacts.email, settings.recovery_ttl_seconds)
         return {"user_id": user_id, "secret_key": base64.b64encode(secret).decode(),
-                "display_name": user.display_name, "email": contacts.email, "phone": contacts.phone}
+                "display_name": user.display_name, "email": contacts.email, "phone": contacts.phone,
+                "main_token": main_token, "devices": devices_json(user, store.device_state(user_id))}
 
     @app.get("/v1/users/{other}")
     async def get_user(other: str, user_id: str = Depends(current_user)):
@@ -751,9 +815,24 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         return devices_json(store.get_user(user_id), store.device_state(user_id), since)
 
     @app.post("/v1/devices")
-    async def post_device_entry(body: DeviceEntryBody, user_id: str = Depends(current_user)):
+    async def post_device_entry(body: DeviceEntryBody, authorization: str = Header(default="")):
+        # Who may deliver an entry: a device of the ID that is signed in. With
+        # nobody signed in, two entries are taken all the same, because no
+        # device could sign in without them - the list's first entry, and a
+        # new main device after a recovery the owner approved. The ID's key
+        # signed both, which the rules check as for any entry.
+        session = session_of(authorization)
+        user_id = session.user_id if session else (body.user_id or "")
         user = store.get_user(user_id)
+        if not user:
+            raise error(401, "unauthorized", "Sign in, or name the ID whose list this begins")
         state = store.device_state(user_id)
+        action = str(body.entry.get("action"))
+        recovered = None
+        if not session and state.seq:
+            recovered = store.find_link(body.main_token or "", "main")
+            if action != "main" or not recovered or recovered["user_id"] != user_id:
+                raise error(401, "unauthorized", "Only a signed-in device of the ID changes its list")
         try:
             entry = devices.clean(body.entry)
             if entry["seq"] != state.seq + 1 or entry["prev"] != state.head:
@@ -767,7 +846,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if entry["action"] == "add" and len(after.linked) > settings.max_devices:
             raise error(400, "too_many_devices",
                         "An ID has at most %d devices beside its main one" % settings.max_devices)
+        if recovered and not store.use_link(body.main_token or ""):
+            raise error(401, "unauthorized", "This recovery has been used")
         store.write_device_entry(user_id, entry, after)
+        # Whoever is off the list is out: its sign-ins, what waited for it,
+        # its keys for new sessions, its connections.
+        for gone in set(state.devices) - set(after.devices):
+            store.forget_device(user_id, gone)
+            await hub.close_device(user_id, gone)
         frame = {"type": "devices.update", "user_id": user_id, "seq": after.seq}
         for watcher in {user_id, *store.watchers(user_id)}:
             await hub.send(watcher, frame)
@@ -795,20 +881,28 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     # checks it again and need not believe the relay.
 
     @app.put("/v1/prekeys")
-    async def put_prekeys(body: PrekeysBody, user_id: str = Depends(current_user)):
-        user = store.get_user(user_id)
+    async def put_prekeys(body: PrekeysBody, session: Session = Depends(current_session)):
+        # A device's own: signed with its key, and kept for it.
+        key = decode_b64(store.device_state(session.user_id).devices.get(session.device, ""))
         prekeys = body.prekeys.model_dump()
-        if not user or not prekeys_hold(user.public_key, prekeys):
-            raise error(400, "invalid_signature", "These are not keys signed by this user")
-        store.set_prekeys(user_id, json.dumps(prekeys))
+        if not key or not prekeys_hold(key, prekeys):
+            raise error(400, "invalid_signature", "These are not keys signed by this device")
+        store.set_prekeys(session.user_id, session.device, json.dumps(prekeys))
         return {"status": "ok"}
 
     @app.post("/v1/prekeys/query")
-    async def query_prekeys(body: PrekeysQueryBody, _user_id: str = Depends(current_user)):
-        """Of those named, the ones who have any: someone missing has a
-        ChatCube from before there were sessions."""
-        return {"prekeys": {user_id: json.loads(prekeys)
-                            for user_id, prekeys in store.prekeys(body.ids).items()}}
+    async def query_prekeys(body: PrekeysQueryBody, user_id: str = Depends(current_user)):
+        """Of those named, the keys of each of their devices that left any.
+        Of someone who has not let the caller in, the main device's alone -
+        as with the device list."""
+        out: dict[str, dict[str, Any]] = {}
+        for other, by_device in store.prekeys(body.ids).items():
+            if not may_read_devices(other, user_id):
+                main = store.device_state(other).main
+                by_device = {device: keys for device, keys in by_device.items() if device == main}
+            if by_device:
+                out[other] = {device: json.loads(keys) for device, keys in by_device.items()}
+        return {"prekeys": out}
 
     # ---- contacts ------------------------------------------------------------
     # Being on someone's list is theirs to decide. Whoever adds a person is
@@ -1191,28 +1285,39 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                             % settings.public_posts_per_minute)
             public_posts[(user_id, gid)] = recent + [(now, i) for i in fresh]
         blocking = {to for to in {m.to for m in body.messages} if store.has_blocked(to, user_id)}
+        lists = {to: store.device_state(to) for to in {m.to for m in body.messages}}
         for m in body.messages:
-            queued_id = store.enqueue(m.to, user_id, m.message_id, m.conversation, m.envelope)
-            accepted.append({"to": m.to, "message_id": m.message_id, "id": queued_id})
+            # A copy is sealed for one device. One that is not on the
+            # recipient's list - taken out since, or never there - is not
+            # kept, and the sender is told: `gone`.
+            if m.device not in lists[m.to].devices:
+                accepted.append({"to": m.to, "device": m.device, "message_id": m.message_id, "id": None,
+                                 "gone": True})
+                continue
+            queued_id = store.enqueue(m.to, m.device, user_id, m.message_id, m.conversation, m.envelope)
+            accepted.append({"to": m.to, "device": m.device, "message_id": m.message_id, "id": queued_id})
             if m.to in blocking and not m.conversation.startswith(GROUP_PREFIX):
                 # Taken and dropped: whoever is blocked is not told so.
                 if queued_id is not None:
-                    store.acknowledge(m.to, [queued_id])
+                    store.acknowledge(m.to, m.device, False, [queued_id])
                 continue
             if queued_id is not None:
-                await hub.send(m.to, {"type": "message.new", "message": {
+                await hub.send_device(m.to, m.device, {"type": "message.new", "message": {
                     "id": queued_id, "from": user_id, "message_id": m.message_id,
                     "conversation": m.conversation, "envelope": m.envelope,
                     "created_at": int(time.time())}})
-        return {"accepted": accepted}
+        # How far each recipient's device list is: a sender whose copy of it
+        # is older reads it again, and seals for the devices it missed.
+        return {"accepted": accepted, "devices": {to: state.seq for to, state in lists.items()}}
 
     @app.get("/v1/messages")
-    async def get_messages(since: int = 0, user_id: str = Depends(current_user)):
-        return {"messages": store.pending(user_id, since)}
+    async def get_messages(since: int = 0, session: Session = Depends(current_session)):
+        """What waits for the calling device, and for no other."""
+        return {"messages": store.pending(session.user_id, session.device, is_main(session), since)}
 
     @app.post("/v1/messages/ack")
-    async def ack_messages(body: AckBody, user_id: str = Depends(current_user)):
-        return {"deleted": store.acknowledge(user_id, body.ids)}
+    async def ack_messages(body: AckBody, session: Session = Depends(current_session)):
+        return {"deleted": store.acknowledge(session.user_id, session.device, is_main(session), body.ids)}
 
     # ---- TURN ----------------------------------------------------------------
 
@@ -1253,18 +1358,18 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
 
     @app.websocket("/v1/ws")
     async def websocket(ws: WebSocket):
-        auth = ws.headers.get("authorization", "")
-        user_id = store.session_user(auth[7:]) if auth.startswith("Bearer ") else None
-        if not user_id:
+        session = session_of(ws.headers.get("authorization", ""))
+        if not session:
             await ws.close(code=4401)
             return
+        user_id, device = session.user_id, session.device
         await ws.accept()
-        if hub.add(user_id, ws):
+        if hub.add(user_id, device, ws):
             # Kept now too: should this relay stop without a goodbye, the
             # time is from this connection, not from the one before.
             store.note_seen(user_id)
             await push_presence(user_id, True)
-        await ws.send_json({"type": "hello", "user_id": user_id})
+        await ws.send_json({"type": "hello", "user_id": user_id, "device": device})
         try:
             while True:
                 frame = await ws.receive_json()
@@ -1294,7 +1399,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         except Exception:
             pass
         finally:
-            if hub.remove(user_id, ws):
+            if hub.remove(user_id, device, ws):
                 await push_presence(user_id, False, store.note_seen(user_id))
 
     return app
