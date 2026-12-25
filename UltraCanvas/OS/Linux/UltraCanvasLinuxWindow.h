@@ -1,5 +1,7 @@
 // OS/Linux/UltraCanvasX11Window.h
 // Linux platform implementation for UltraCanvas Framework
+// Version: 1.9.0 - the window's picture is a pixmap of its own, copied to the window (picture,
+//                  CopyPictureToWindow), instead of the X server's backing store
 // Version: 1.8.0 - SetBadgeCount: the number on the application's icon in the panel or dock
 //                  (the Unity launcher API, UltraCanvasLinuxLauncherEntry.h)
 // Version: 1.7.0 - RequestAttention (the urgency hint and _NET_WM_STATE_DEMANDS_ATTENTION)
@@ -11,7 +13,7 @@
 // Version: 1.3.0 - a destructor, which releases the native half
 // Version: 1.2.0 - SetNativeWindowShape
 // Version: 1.1.0 - per-monitor HiDPI (deviceScale) support
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -67,6 +69,16 @@ namespace UltraCanvas {
         void PushComposition(int caretCharacters);
 
         UltraCanvasLinuxDragDrop dragDropHandler;
+
+        // The window's picture, a pixmap on the X server that nativeSurface
+        // draws on. Frames are put together in it; InvalidateWindowNative
+        // copies it to the window, and an Expose the part that came to light.
+        Pixmap picture = 0;
+        int pictureWidth = 0, pictureHeight = 0;   // physical px
+        bool pictureDrawn = false;   // a frame was put in it since it was made
+        GC pictureGC = nullptr;
+        void FreePicture(Pixmap& pixmap);
+        void CopyPictureToWindow(int x, int y, int width, int height);
 
         bool CreateNative() override;
         void DestroyNative() override;

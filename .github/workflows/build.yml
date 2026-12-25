@@ -3106,7 +3106,7 @@ jobs:
             TextMetricsScreenshotTest UltraAlbumWindowTest UltraScriptApplicationsTest
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchHoldTest TouchScrollTest
-            VideoTimelineElementTest WindowCurrentDesktopTest WindowPositionX11Test
+            VideoTimelineElementTest WindowCurrentDesktopTest WindowExposeTest WindowPositionX11Test
             WindowPlacementTest
             UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
             UltraOfficeToolTableTest UltraOfficePanelsWindowTest

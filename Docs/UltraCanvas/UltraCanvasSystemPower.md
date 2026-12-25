@@ -84,10 +84,13 @@ With `--watch` running, a film in a browser or a player must show as
   screen would dim, `ServeIdleInhibition` sets the X screen saver to a
   timeout of 20 seconds and to show nothing (no blanking, no exposures) - so
   the X server no longer blanks the screen by itself while the caller runs.
-  There is no saver window: while one is up, wherever it is, the server draws
-  nothing of 32-bit windows such as UltraCanvas's, and they stand still until
-  the next input. `StopServingIdleInhibition` puts the user's settings back;
-  they are kept in a property on the root window meanwhile
+  There is no saver window: while one is up, wherever it is, the server does
+  not bring the windows it keeps a copy of itself (32-bit ones, and those with
+  a backing store) to the screen, and they stand still until the next input.
+  `StopServingIdleInhibition` puts the user's settings back - a timeout above
+  32767 seconds, which no request can carry, by asking for the server's
+  default, the only place one that long comes from; they are kept in a
+  property on the root window meanwhile
   (`_ULTRACANVAS_SCREEN_SAVER_BEFORE`), so a caller that dies leaves the next
   one able to. Where another program is the saver already (a locker such as
   xss-lock) nothing is taken, and its timeout is read the same way; one that

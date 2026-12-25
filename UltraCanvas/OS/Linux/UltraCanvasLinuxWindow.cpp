@@ -1,5 +1,9 @@
 // OS/Linux/UltraCanvasLinuxWindow.cpp
 // Complete Linux window implementation with all methods
+// Version: 1.16.0 - the window's picture is a pixmap of its own: frames are put together in it and copied to
+//                   the window (InvalidateWindowNative), and what comes to light is copied from it (Expose).
+//                   No backing store is asked for any more: the X server's own copy did not reach the
+//                   screen while a screen saver window was up, any program's, and the window froze
 // Version: 1.15.0 - SetBadgeCount: the number on the application's icon in the panel or dock
 //                   (com.canonical.Unity.LauncherEntry, UltraCanvasLinuxLauncherEntry.cpp)
 // Version: 1.14.0 - RequestAttention: the ICCCM urgency hint, and _NET_WM_STATE_DEMANDS_ATTENTION
@@ -34,7 +38,7 @@
 // Version: 1.3.0 - WindowType::Notification: EWMH notification type, above,
 //                  sticky, out of taskbars, input hint off
 // Version: 1.2.0 - per-monitor HiDPI: physical surface/window, hybrid DPI detect
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -198,15 +202,19 @@ namespace UltraCanvas {
 
 //        attrs.background_pixel = BlackPixel(display, screen);
 //        attrs.border_pixel = BlackPixel(display, screen);
-        attrs.backing_store = WhenMapped;
         attrs.colormap = colormap;
         attrs.event_mask = ExposureMask | KeyPressMask | KeyReleaseMask |
                            ButtonPressMask | ButtonReleaseMask | PointerMotionMask |
                            StructureNotifyMask | FocusChangeMask | PropertyChangeMask |
                            EnterWindowMask | LeaveWindowMask;
 
-//        unsigned long valueMask = CWBackPixel | CWBorderPixel | CWColormap | CWEventMask | CWBackingStore;
-        unsigned long valueMask = CWColormap | CWEventMask | CWBackingStore;
+//        unsigned long valueMask = CWBackPixel | CWBorderPixel | CWColormap | CWEventMask;
+        // No backing store is asked for (CWBackingStore): the window's picture
+        // is a pixmap of ours (CreateNativeCairoSurface), and what comes to
+        // light is copied from it. The server's own copy did not reach the
+        // screen while a screen saver window was up, any program's - a
+        // locker's, too - and the window stood still until the next input.
+        unsigned long valueMask = CWColormap | CWEventMask;
 
         // The tooltip's own window: override-redirect, so no window manager
         // frames, places or focuses it - it is put exactly where asked, and
@@ -520,18 +528,39 @@ namespace UltraCanvas {
         Display* display = application->GetDisplay();
         Visual* visual = application->GetVisual();
 
-        // The X window is sized in PHYSICAL px (logical × deviceScale); the xlib
-        // surface must match the drawable.
-        const int physW = LogicalToPhysical(config_.width);
-        const int physH = LogicalToPhysical(config_.height);
+        // The X window is sized in PHYSICAL px (logical × deviceScale); the
+        // picture and its xlib surface must match it.
+        const int physW = std::max(1, LogicalToPhysical(config_.width));
+        const int physH = std::max(1, LogicalToPhysical(config_.height));
+
+        // The window's picture: a pixmap on the X server the frames are put
+        // together in, as the other platforms do in memory. The window itself
+        // would show a frame half done, and could not be read back where
+        // another window covers it (GetPixelColor). Black until something is
+        // drawn: the server hands out a pixmap with whatever was in it.
+        picture = XCreatePixmap(display, xWindow, static_cast<unsigned>(physW), static_cast<unsigned>(physH),
+                                static_cast<unsigned>(application->GetDepth()));
+        pictureWidth = physW;
+        pictureHeight = physH;
+        pictureDrawn = false;
+        if (!pictureGC) {
+            // Without graphics exposures: every copy would send an event back
+            XGCValues values;
+            memset(&values, 0, sizeof(values));
+            values.graphics_exposures = False;
+            values.foreground = BlackPixel(display, application->GetScreen());
+            pictureGC = XCreateGC(display, picture, GCGraphicsExposures | GCForeground, &values);
+        }
+        XFillRectangle(display, picture, pictureGC, 0, 0, static_cast<unsigned>(physW), static_cast<unsigned>(physH));
 
         nativeSurface = cairo_xlib_surface_create(
-                display, xWindow, visual,
+                display, picture, visual,
                 physW, physH
         );
 
         if (!nativeSurface) {
             debugOutput << "UltraCanvas Linux: cairo_xlib_surface_create failed" << std::endl;
+            FreePicture(picture);
             return false;
         }
 
@@ -552,11 +581,26 @@ namespace UltraCanvas {
                       << cairo_status_to_string(status) << std::endl;
             cairo_surface_destroy(static_cast<cairo_surface_t *>(nativeSurface));
             nativeSurface = nullptr;
+            FreePicture(picture);
             return false;
         }
 
         debugOutput << "UltraCanvas Linux: Cairo surface and context created successfully" << std::endl;
         return true;
+    }
+
+    void UltraCanvasLinuxWindow::FreePicture(Pixmap& pixmap) {
+        auto application = UltraCanvasApplication::GetInstance();
+        if (pixmap && application && application->GetDisplay()) XFreePixmap(application->GetDisplay(), pixmap);
+        pixmap = 0;
+    }
+
+    void UltraCanvasLinuxWindow::CopyPictureToWindow(int x, int y, int width, int height) {
+        auto application = UltraCanvasApplication::GetInstance();
+        Display* display = application ? application->GetDisplay() : nullptr;
+        if (!display || !xWindow || !picture || !pictureGC || width <= 0 || height <= 0) return;
+        XCopyArea(display, picture, xWindow, pictureGC, x, y, static_cast<unsigned>(width),
+                  static_cast<unsigned>(height), x, y);
     }
 
     void UltraCanvasLinuxWindow::GetWindowCenterInRootCoords(Display* display, int& cx, int& cy) const {
@@ -652,12 +696,19 @@ namespace UltraCanvas {
         std::lock_guard<std::mutex> lock(cairoMutex);
 
         auto old = nativeSurface;
+        Pixmap oldPicture = picture;
         if (!CreateNativeCairoSurface()) {
+            // Failed after the new ones took their place: the old ones go too
+            if (picture != oldPicture) {
+                if (old) cairo_surface_destroy(static_cast<cairo_surface_t *>(old));
+                FreePicture(oldPicture);
+            }
             return false;
         }
         if (old) {
             cairo_surface_destroy(static_cast<cairo_surface_t *>(old));
         }
+        FreePicture(oldPicture);   // after its surface
         debugOutput << "UltraCanvasLinuxWindow::RecreateNativeSurface: rebuilt @ "
                     << deviceScale << "x" << std::endl;
         return true;
@@ -878,6 +929,11 @@ namespace UltraCanvas {
             cairo_surface_destroy(static_cast<cairo_surface_t *>(nativeSurface));
             nativeSurface = nullptr;
         }
+        FreePicture(picture);
+        pictureDrawn = false;
+        auto application = UltraCanvasApplication::GetInstance();
+        if (pictureGC && application && application->GetDisplay()) XFreeGC(application->GetDisplay(), pictureGC);
+        pictureGC = nullptr;
     }
 
     void UltraCanvasLinuxWindow::DestroyNative() {
@@ -1471,29 +1527,32 @@ namespace UltraCanvas {
     void UltraCanvasLinuxWindow::DoResizeNative() {
         // Rebuild the xlib surface at the new physical size (logical × deviceScale)
         // with the device scale re-asserted. RecreateNativeSurface() takes
-        // cairoMutex internally, so do not hold it here.
+        // cairoMutex internally, so do not hold it here. The new picture has
+        // nothing in it yet: the frame that follows a resize shows it.
         RecreateNativeSurface();
 
-        InvalidateWindowNative();
         XFlush(UltraCanvasApplication::GetInstance()->GetDisplay());
 
         debugOutput << "UltraCanvasLinuxWindow::DoResizeNative: Cairo surface updated successfully" << std::endl;
     }
 
     void UltraCanvasLinuxWindow::InvalidateWindowNative() {
-//        cairo_surface_t *ctxSurface = static_cast<cairo_surface_t *>(renderContext->GetSurface());
-//        cairo_surface_flush(stagingSurface);
-//        // Copy staging surface to window surface
-//        cairo_set_source_surface(targetContext, stagingSurface, 0, 0);
-//        cairo_set_operator(targetContext, CAIRO_OPERATOR_SOURCE);
-//        cairo_paint(targetContext);
-//
-//        cairo_surface_flush(cairoSurface);
-//            XFlush(application->GetDisplay());
+        // A frame is put together in the picture: onto the window with it
+        if (!nativeSurface) return;
+        cairo_surface_flush(static_cast<cairo_surface_t *>(nativeSurface));
+        pictureDrawn = true;
+        CopyPictureToWindow(0, 0, pictureWidth, pictureHeight);
     }
 
-// ===== EVENT HANDLING =====
     bool UltraCanvasLinuxWindow::HandleXEvent(const XEvent& event) {
+        // A part of the window came to light: its picture is there to copy it
+        // from, nothing has to be drawn again. Before the first frame, and
+        // between a resize and its frame, there is none: the event goes on and
+        // asks for one (WindowRepaint).
+        if (event.type == Expose && pictureDrawn) {
+            CopyPictureToWindow(event.xexpose.x, event.xexpose.y, event.xexpose.width, event.xexpose.height);
+            return true;
+        }
         // An active outgoing file drag (XDnD source) consumes pointer / key
         // events and the target's XdndStatus / XdndFinished replies.
         if (dragDropHandler.HandleSourceXEvent(event)) {

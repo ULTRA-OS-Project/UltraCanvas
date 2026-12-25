@@ -1810,6 +1810,30 @@ else()
     message(STATUS "  PopupOwnWindowTest skipped (UltraCanvas target not present, or not X11)")
 endif()
 
+# ===== WINDOW EXPOSE TEST =====
+# What the screen shows of a window after something was in front of it: another
+# program's window taken away or moved across, a menu, a tooltip, the window
+# unmapped and mapped again, the last pixels of a scaled one - and what it draws
+# while a screen saver window is up. Reads the X server's screen, so X11 only.
+# Skips without DISPLAY. CMAKE_DL_LIBS: libXss is loaded where it is installed.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
+    message(STATUS "  Building WindowExposeTest...")
+    add_executable(WindowExposeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/WindowExposeTest.cpp
+    )
+    target_include_directories(WindowExposeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(WindowExposeTest PRIVATE cxx_std_20)
+    target_link_libraries(WindowExposeTest PRIVATE UltraCanvas ${CMAKE_DL_LIBS})
+    set_target_properties(WindowExposeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME WindowExposeTest COMMAND WindowExposeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: WindowExposeTest")
+else()
+    message(STATUS "  WindowExposeTest skipped (UltraCanvas target not present, or not X11)")
+endif()
+
 # ===== WINDOW SHUTDOWN TEST =====
 # A window that is never closed, only destroyed: the application destroys its
 # windows before its own platform half goes (DestroyWindows), and each platform
