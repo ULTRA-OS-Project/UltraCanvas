@@ -2,11 +2,12 @@
 
 **Date:** 2026-12-24
 **Status:** All ten decisions (M1 to M10) were taken on 2026-12-24 (§15).
-Of phase 1, the first two steps are implemented (§14): every device has a
-key of its own and the device list of §4.2 exists (relay 1.10); and
-everything is a device's - signing in, prekeys, sessions, the relay's
-queue, the envelope's `fd` and `td` (relay 1.11). No second device can be
-linked yet: that is the next step.
+Of phase 1, three of four steps are implemented (§14): every device has a
+key of its own and the device list of §4.2 exists (relay 1.10); everything
+is a device's - signing in, prekeys, sessions, the relay's queue, the
+envelope's `fd` and `td` (relay 1.11); and a device is linked and chats -
+the pairing of §5, copies to the owner's own devices, *Settings > Networks >
+Devices* (relay 1.12). A device cannot be removed yet: that is the next step.
 **Builds on:** [`ChatCubeDirectPlan.md`](ChatCubeDirectPlan.md) (identity,
 relay, groups) and on the sessions with forward secrecy of
 [pull request 1634](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1634)
@@ -197,8 +198,10 @@ Started on the new device, approved on the main device.
 3. The two agree on a key over the pairing (X25519, each side committing to
    its key before showing it). A QR code carries the hash of the new
    device's key, which the main device checks: nothing is left to compare.
-   After a typed code, **both screens show a six-digit number**, and the main
-   device asks *Is this the number on the other device?* A phone whose
+   After a typed code, **both screens show a six-digit number**, and each
+   device asks whether the other shows the same: the main device before it
+   links, the new one before it takes the ID it is given (somebody in
+   between could otherwise hand it an ID of their own). A phone whose
    camera cannot be used takes the pairing code and the number, as a
    computer does.
 4. The main device shows what it is about to do in plain words - *"Phone"
@@ -294,12 +297,15 @@ Sealed bodies between the owner's own devices, never shown as messages:
 
 | Body | Says |
 |---|---|
-| `own` | what the owner wrote elsewhere (§6.3), or what only the main device was sent (§6.6) |
+| `own` | what the owner wrote elsewhere (§6.3), whom they let in there (`accept`), or what only the main device was sent (§6.6). Each is confirmed (`own-receipt`) |
 | `state` | read up to here in a conversation; deleted for myself; a conversation deleted; a call made, taken or missed elsewhere |
 | `history`, `history-request` | §10 |
 
-What needs no such body, because the relay keeps it for the ID: contacts,
-requests accepted, blocks, groups and their members, the profile's name.
+What needs no such body, because the relay keeps it for the ID: who the
+contacts are, groups and their members, the profile's name. Whom the owner
+*lets in* is another matter: a device accepts nobody on a relay's word, so
+the device it was said on tells the others (`own` with the body `accept`).
+Blocks go the same way, with `state`.
 
 Kept per device, on purpose: the password and authenticator that protect
 sign-in, the look, notification settings, and the sign-ins to Matrix,
@@ -327,10 +333,10 @@ the keys they were sealed for; sessions then begin anew, between devices.
 | | |
 |---|---|
 | `POST /v1/login/challenge`, `POST /v1/login` | take a `device`, which signs `"chatcube-login-v2\n" nonce \n device` with its own key. The relay lets in a device the list names, that was not removed or replaced, and that is not logged out (§11.2). Nobody signs in with the ID's key any more. A session belongs to one device. |
-| `POST /v1/link`, `GET` / `POST /v1/link/{id}` | a pairing (§5): opened without a session, joined by a signed-in main device, carries the two sides' frames, gone after ten minutes or one use |
+| `POST /v1/link`, `POST /v1/link/join`, `POST /v1/link/{id}`, `.../close` | a pairing (§5): opened without a session, joined by a signed-in main device with its code or id, carries the two sides' frames, gone after ten minutes or when one side closes it |
 | `GET /v1/users/{id}/devices?since=<seq>` | `{seq, head, entries, skip}` - the signed list, and the devices nobody seals for just now (dormant, or logged out); to accepted contacts and fellow group members |
 | `POST /v1/devices` | `{entry}` - `add`, `remove`, `main`, `leave`; checked as a group's log entry is. 409 `conflict` when the list has moved on. A `main` entry without a session: §4.2 |
-| `GET /v1/devices` | the owner's own: each device with its name, when it was added, when it was last online, and whether it is dormant or logged out (by which device, when) |
+| `GET /v1/devices`, `PUT /v1/devices/{device}` | the owner's own: each device with its name (set by the device itself, or by the main one), when it was added, when it was last online, and whether it is dormant or logged out (by which device, when) |
 | `POST /v1/devices/{device}/logout` | the emergency logout (§11.2), asked by any signed-in device of the ID for another one: `{code}` for an owner who chose the authenticator; otherwise 202 and a link to the confirmed address. Five an hour |
 | `GET` / `POST /logout-device?token=` | the page the link opens: which device, which one asked and when, and a button - a form `POST` the relay takes only from its own page, as `/recover`. Good for 30 minutes, once |
 | `DELETE /v1/devices/{device}/logout` | the main device lets a device back in. The main device itself: asked with its own key, and confirmed as the logout was |
@@ -626,8 +632,15 @@ Phase 1 comes in steps, each a pull request that leaves ChatCube working:
 |---|---|---|
 | 1a | The device key and the signed device list: the rules, each ChatCube's own list begun and kept in step with the relay's, the relay's calls for it | done |
 | 1b | Signing in, prekeys, sessions and the relay's queue per device; the envelope's `fd` and `td`; a copy for each device of the recipient, by their list; the relay takes only a ChatCube that knows devices; a recovered ID becomes the main device (the first part of §11.4). The ID's key still signs what phase 2 moves to devices: signalling, the local network's handshake, a group's entries | done |
-| 1c | Linking a device (QR code, number), copies to the owner's own other devices, *Settings > Devices* | next |
-| 1d | Removing a device, the emergency logout by e-mail, the spare key, a new main device | |
+| 1c | Linking a device (pairing code and number; the QR code shown, and taken as text), copies to the owner's own other devices, a stranger's words passed on by the main device, *Settings > Networks > Devices* | done |
+| 1d | Removing a device, the emergency logout by e-mail, the spare key, a new main device | next |
+
+Left out of step 1c, said plainly: the main device's **camera** does not read
+the QR code yet (the page takes the pairing code; the QR code's text is
+understood, so a scanner only has to hand it over); a pairing over the
+**local network** with no relay (§5); and, between the owner's devices, what
+the table of §6.5 calls `state` - read marks, deletions for oneself, blocks -
+and the owner's picture, which come with phase 2.
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact

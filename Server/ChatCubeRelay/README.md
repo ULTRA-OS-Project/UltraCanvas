@@ -81,7 +81,12 @@ too, in its upgrade request).
 | `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
 | `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone, main_token, devices}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token). `devices` is the ID's device list and `main_token` what lets the computer that has the key now write itself there as the main device (`POST /v1/devices`), once, within 30 minutes (1.11.0) |
 | `GET /v1/users/{id}` | `{user_id, public_key, display_name}` — contact discovery by id |
-| `GET /v1/devices?since=<seq>` | the caller's own device list (1.10.0; see *The devices of an ID*): `{user_id, public_key, seq, head, main, entries, skip}` — where the list stands, and its entries after number `since` |
+| `GET /v1/devices?since=<seq>` | the caller's own device list (1.10.0; see *The devices of an ID*): `{user_id, public_key, seq, head, main, entries, skip, devices}` — where the list stands, and its entries after number `since`. `devices` is for the owner alone (1.12.0): `[{device, name, main, added_at, last_seen, online}]`, the main device first |
+| `PUT /v1/devices/{device}` | `{name}` (up to 40 characters) — what the owner calls a device ("Phone"). A device names itself; the main device names any. Answers as `GET /v1/devices`; 403 `forbidden` from a linked device for another, 404 `unknown_device`. Nobody but the owner is shown a name (1.12.0) |
+| `POST /v1/link` | no session → `{link_id, code, token, expires_in}` — a pairing for linking a device (1.12.0; see *Linking a device*): the id a QR code carries, the eight-character code a person types, and the token that proves the new device to the relay. 429 `too_many_links` past `CHATCUBE_RELAY_LINK_STARTS_PER_CLIENT` an hour from one network address |
+| `POST /v1/link/join` | `{code}` or `{link_id}`, from an ID's **main** device → `{link_id, expires_in}`. 404 `unknown_link` (no such pairing, or it has ended), 403 `not_main` from a linked device, 409 `conflict` when another device joined it already, 429 `too_many_links` after 30 tries an hour (a code is short) |
+| `POST /v1/link/{id}` | `{token?, frame?, after}` — one call both ways: `frame` is left for the other side, and `{frames, next, joined, expires_in}` answers what the other side left after number `after`. The new device gives its `token`; the main device is signed in. 401 from anybody else, 404 once the pairing has ended, 400 `too_many_frames` past 16 from one side |
+| `POST /v1/link/{id}/close` | `{token?}` — one of the two ends the pairing |
 | `POST /v1/devices` | `{entry}` — an entry of the caller's device list: `main`, `add`, `remove`, `leave`. Answers the list as `GET` does, with that entry. 400 `invalid_entry` when it does not hold, 403 `forbidden` when its signer may not do that, 409 `conflict` when the list has moved on (read it, sign again), 400 `too_many_devices` past `CHATCUBE_RELAY_MAX_DEVICES` (1.10.0). With nobody signed in, `{user_id, entry}` is taken for a list's **first** entry, and `{user_id, entry, main_token}` for a new main device after a recovery - the two entries no device could sign in without (1.11.0); anything else is 401 |
 | `GET /v1/users/{id}/devices?since=<seq>` | somebody's device list, as above, for whom they let in and for fellow members of a group. Anyone else: `{user_id, public_key, main: {device, key, cert}}` — the main device alone, `null` for an ID without a list (1.10.0) |
 | `PUT /v1/prekeys` | `{prekeys: {id, created, x, k, sig}}` — the keys others begin a session with the calling **device** with (1.9.0; per device since 1.11.0; see *Keys for new sessions*): an X25519 and an ML-KEM-768 public key, base64, signed with the device's own key over `"chatcube-prekey-v1\n" key_id "\n" id "\n" created "\n" x "\n" k`, where `key_id` is the hash of the signing key as a user id is of an ID's. 400 `invalid_signature` when they are not |
@@ -326,6 +331,38 @@ before devices signs in with the ID's key, which the relay no longer takes
 before there were devices; the main device is handed it and, unable to open
 it, asks its sender for it again.
 
+## Linking a device
+
+A second device gets its place on an ID's list from the ID's main device -
+nobody else can sign for it. But before that it has no ID and cannot sign in,
+so the two meet in a **pairing** (1.12.0): the new device opens one with
+nobody signed in (`POST /v1/link`) and shows its code, and as a QR code its
+id; the main device joins with either (`POST /v1/link/join`); then each
+leaves frames for the other and asks for the other's (`POST /v1/link/{id}`,
+about once a second - a pairing lasts minutes).
+
+The relay cannot read the frames. The two agree on a key in them, and make
+sure they are talking to each other and to nobody in between - by a
+six-digit number both screens show, which the owner compares, or by the QR
+code the main device read off the new device's screen
+(`UltraCanvas/Plugins/UltraIM/direct/DirectLinking.h`). A relay that puts
+itself between the two makes the numbers differ. What it is trusted with is
+small: a pairing ends after ten minutes (`link_ttl_seconds`), is joined
+once, and only by a main device; one network address opens so many an hour
+(`CHATCUBE_RELAY_LINK_STARTS_PER_CLIENT`, 30), and one ID tries so many codes
+(30). Pairings are kept in memory: one that a restart loses is started
+again.
+
+When the owner has said yes, the main device signs the new device's key
+into the list (`POST /v1/devices`, an `add` entry), names it
+(`PUT /v1/devices/{device}`) and hands it, through the pairing, the ID's
+public key and the list. The new device signs in with its own key. The ID's
+key never leaves the main device, and never passes through here.
+
+What a device is called, and when it was last connected, the relay keeps for
+its owner alone (`GET /v1/devices`): contacts read the signed list, which
+has neither.
+
 ## A group's signed member list
 
 The relay keeps who is in a group, but its word alone would let whoever runs
@@ -380,6 +417,7 @@ relay, or a newer one.
 | 8 | 1.9 | the keys others begin a session with (`prekeys`) |
 | 9 | 1.10 | the devices of an ID: the list's entries (`device_log`), each device it named (`devices`), and how far the list is (`device_seq`, `device_head` on a user) |
 | 10 | 1.11 | everything per device: a sign-in's `device` (all sign-ins from before end), `prekeys` by user and device (those from before are dropped), the queue's `device` (what waited before is the main device's) |
+| 11 | 1.12 | what the owner sees of a device: its `name`, and when it was last connected (`last_seen` on `devices`) |
 | 3 | 1.2 | whether each is confirmed (`email_verified`, `phone_verified`, both starting unconfirmed - also what 1.1 kept), the confirmation and recovery links, the phone's codes, the recovery copies, recoveries under way, and the send counts behind the rate limits |
 
 Relays before 1.2 did not record a version: their databases are recognised
@@ -404,6 +442,8 @@ WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 
 ### Updating a running relay
 
+Linking a device needs relay 1.12.0 ("This relay cannot link devices yet -
+it needs ChatCube relay 1.12.0 or later").
 A ChatCube that signs in as a device needs relay 1.11.0: at an older one it
 says "This relay is older than this ChatCube - it needs ChatCube relay 1.11.0
 or later", and signs nobody in. (Among the relays before that, a ChatCube
@@ -430,7 +470,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.11.0","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.12.0","calls":{"stun":true,"turn":true}}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in
