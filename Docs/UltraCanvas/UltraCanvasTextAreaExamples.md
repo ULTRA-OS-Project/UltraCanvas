@@ -47,6 +47,7 @@
 - [Character Range Geometry](#character-range-geometry)
 - [Links in Markdown mode](#links-in-markdown-mode)
 - [The caret's line in Markdown mode](#the-carets-line-in-markdown-mode)
+- [List, quote and heading buttons](#list-quote-and-heading-buttons)
 - [Math in Markdown mode](#math-in-markdown-mode)
 - [Accessibility](#accessibility)
 - [Notes and Best Practices](#notes-and-best-practices)
@@ -1337,7 +1338,45 @@ md.styleCaretLine = true;                // false: the caret's line is plain sou
 ```
 
 A selection covers the rendered lines too: inside a table's cells, and as a
-tint across a rule, a picture or a display formula.
+tint across a rule, a picture or a display formula. While it covers more than
+one line, the caret's line is shown rendered like the others - except a line
+with no text of its own to put the caret in, such as a table row - and as its
+source again once the selection is gone.
+
+## List, quote and heading buttons
+
+`ToggleMarkdownLineFormat` is what a toolbar button for a list, a quote or a
+heading calls. It works on the lines the selection touches, or on the caret's
+line: the first call makes all of them list items, the next makes them plain
+lines again. Another format replaces the marker instead of being put in front
+of it, so *Numbered list* on a bullet list renumbers it and *Heading 2* on a
+list item gives a heading. `HasMarkdownLineFormat` is the button's pressed
+state: true when a click would take the format away.
+
+```cpp
+auto bullets = CreateButton("Bullets", 0, 0, 32, 32, "");
+bullets->SetOnClick([area, bullets]() {
+    area->ToggleMarkdownLineFormat(MarkdownLineFormat::BulletList, "list item");
+    bullets->SetPressed(area->HasMarkdownLineFormat(MarkdownLineFormat::BulletList));
+});
+area->SetOnCursorPositionChanged([area, bullets](const LineColumnIndex&) {
+    bullets->SetPressed(area->HasMarkdownLineFormat(MarkdownLineFormat::BulletList));
+});
+```
+
+- The formats are `BulletList`, `NumberedList`, `Checklist`, `Quote` and
+  `Heading1` to `Heading6`. A quote goes around the others: a quoted list
+  stays a list.
+- The second argument is a sample for an **empty** line, selected so that
+  typing replaces it. A line that has text never gets it.
+- Numbers go on from the list right above, each indent counting for itself.
+- Ticks, indents, blank lines, the caret and the selection stay as they are;
+  the call is one undo step.
+- Markers piled up in front of a line (`1. 1. - - text`) are taken for one,
+  and a checkbox typed as `- [ x]` is written as `- [x]`.
+
+The same without a text area, on lines of text, is `ToggleMarkdownLines` in
+`UltraCanvasMarkdownLineFormat.h`.
 
 ## Math in Markdown mode
 
@@ -1441,6 +1480,7 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.30.0** (2026-12-25): `ToggleMarkdownLineFormat()` and `HasMarkdownLineFormat()` - list, quote and heading markers of the selected lines switched on, off or for one another; a selection over several lines shows the caret's line rendered in Markdown mode
 - **3.27.0** (2026-12-23): A misspelled word is corrected once it has been typed (`SetAutoCorrectEnabled()`, with the spell checker's `SetAutoCorrectEnabled()`); F7 opens the suggestions of a misspelled word (`OpenSpellSuggestions()`), the context-menu key and Shift+F10 the context menu at the caret (`OpenContextMenuAtCaret()`); applying a suggestion leaves the caret and the view where they were
 - **3.25.0** (2026-12-07): One action is one undo step (typing over a selection, Replace and a spelling correction were two or three); typing joins into a step per word, a run of Backspace / Delete into one; `TextEditStep` / `TextEditKind`, `GetUndoSteps()`, `GetRedoSteps()`, `Undo(n)`, `Redo(n)`
 - **3.24.0** (2026-12-05): `ApplyDarkTheme` sets the punctuation, assembly and register colours (they stayed black, unreadable on the dark ground); `ApplyTheme` draws punctuation in the ink; `ApplyLightTheme` puts them and the default colour back after the dark preset

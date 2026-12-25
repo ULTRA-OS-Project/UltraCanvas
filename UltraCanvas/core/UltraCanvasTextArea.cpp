@@ -1887,14 +1887,16 @@ namespace UltraCanvas {
     void UltraCanvasTextArea::DrawCurrentLineBackground(IRenderContext* context) {
         auto bounds = GetContentRect();
 
-        if (highlightCurrentLine && currentLine) {
+        const LineLayoutBase* caretLine = currentLine.get();
+        if (!caretLine && ShowsCaretLineRendered()) caretLine = lineLayouts[cursorPosition.lineIndex].get();
+        if (highlightCurrentLine && caretLine) {
             float highlightX = style.showLineNumbers ? computedLineNumbersWidth : 0;
             float highlightW = bounds.width - (style.showLineNumbers ? computedLineNumbersWidth : 0);
-            float highlightY = visibleTextArea.y + currentLine->bounds.y - verticalScrollOffset;
+            float highlightY = visibleTextArea.y + caretLine->bounds.y - verticalScrollOffset;
             context->PushState();
             context->ClipRect(visibleTextArea);
             context->SetFillPaint(style.currentLineHighlightColor);
-            context->FillRectangle(Rect2Dd(highlightX, highlightY, highlightW, currentLine->bounds.height));
+            context->FillRectangle(Rect2Dd(highlightX, highlightY, highlightW, caretLine->bounds.height));
             context->PopState();
         }
     }
@@ -4708,8 +4710,10 @@ namespace UltraCanvas {
             return Rect2Di::INVALID;
         }
         // make plain line for formatted line as plain line will be edited then
+        // (a caret line that stays rendered has its caret in the rendered text)
         std::unique_ptr<LineLayoutBase> tmplPLainLineLayoutPtr;
-        if (line->layoutType != LineLayoutType::PlainLine) {
+        if (line->layoutType != LineLayoutType::PlainLine &&
+            !(idx.lineIndex == cursorPosition.lineIndex && ShowsCaretLineRendered())) {
             tmplPLainLineLayoutPtr = MakePlainLineLayout(GetRenderContext(), idx.lineIndex);
             tmplPLainLineLayoutPtr->bounds.x = line->bounds.x;
             tmplPLainLineLayoutPtr->bounds.y = line->bounds.y;
@@ -4720,10 +4724,9 @@ namespace UltraCanvas {
 
         std::string layoutText = line->layout->GetText();
         int layoutCpCount = utf8_length(layoutText);
-        // After the temp-plain-line construction above, `line` always has an identity
+        // After the temp-plain-line construction above, `line` has an identity
         // cpMap, so SourceCpToVisibleCp returns idx.columnIndex unchanged for in-bounds
-        // queries — but we route through it anyway so any future caller passing a
-        // non-plain `line` would still work.
+        // queries; the rendered caret line of a selection maps through its own.
         int layoutCol = std::max(0, std::min(SourceCpToVisibleCp(line->cpMap, idx.columnIndex),
                                              layoutCpCount));
         // While composing, the caret is in the composition.
@@ -4812,6 +4815,16 @@ namespace UltraCanvas {
         return nullptr;
     }
 
+    bool UltraCanvasTextArea::ShowsCaretLineRendered() const {
+        if (editingMode != TextAreaEditingMode::MarkdownHybrid || isSelectingText || !preeditText.empty() ||
+            !HasSelection() || selectionStart.lineIndex == selectionEnd.lineIndex) return false;
+        // A line without a text layout of its own (a table row, a rule) has
+        // no place for a caret: it stays source.
+        const int caretLine = cursorPosition.lineIndex;
+        return caretLine >= 0 && caretLine < static_cast<int>(lineLayouts.size()) &&
+               lineLayouts[caretLine] && lineLayouts[caretLine]->layout;
+    }
+
     void UltraCanvasTextArea::UpdateLineLayouts(IRenderContext* ctx) {
         // Refresh the markdown-wide index (abbreviations / footnotes / anchors / backlinks)
         // before line layouts query it. Lazy — only reruns when content changed.
@@ -4876,7 +4889,7 @@ namespace UltraCanvas {
             }
         }
 
-        if (cursorPosition.lineIndex >= 0 &&
+        if (cursorPosition.lineIndex >= 0 && !ShowsCaretLineRendered() &&
             !(isReadOnly && editingMode == TextAreaEditingMode::MarkdownHybrid)) {
             currentLine = MakePlainLineLayout(ctx, cursorPosition.lineIndex, /*withComposition=*/true);
             currentLineIndex = cursorPosition.lineIndex;

@@ -1,5 +1,9 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.30.0 - ToggleMarkdownLineFormat / HasMarkdownLineFormat: lists, quotes and headings of
+//                  the selected lines switched on and off (ApplyMarkdownLinePrefix only ever adds);
+//                  in Markdown mode a selection over several lines shows the caret's line rendered
+//                  like the others
 // Version: 3.29.0 - SetAccessibleValueText: assistive technology and scripts replace the text
 // Version: 3.28.0 - error and warning markers show: a wavy line, a bar beside the line number, the
 //                  message as a tooltip (GetMarkerMessageAt, TextAreaStyle::errorMarkerColor /
@@ -71,6 +75,7 @@
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasInlineMath.h"
+#include "UltraCanvasMarkdownLineFormat.h"
 #include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasSyntaxLineState.h"
@@ -672,9 +677,23 @@ namespace UltraCanvas {
         // Prepends `prefix` to every line touched by the current selection
         // (or the cursor's line when no selection exists). Adjusts cursor
         // and selection columns so they remain over the same logical text.
-        // Used by the markdown toolbar's list / quote / heading buttons.
+        // Always adds, whatever the line starts with already: a list, quote or
+        // heading button wants ToggleMarkdownLineFormat.
         // Pushes undo state. No-op when the area is read-only or `prefix` is empty.
         void ApplyMarkdownLinePrefix(const std::string& prefix);
+
+        // Makes the lines the selection touches (the caret's line without one)
+        // list items, quotes or headings, or plain lines again when all of
+        // them are that already. A marker is replaced by another, never put in
+        // front of it, numbers go on from the list above, and blank lines in
+        // the selection stay blank. The caret and the selection stay on their
+        // text; one undo step. On an empty line `sampleText` is put behind the
+        // marker and selected, to be typed over; a line with text never gets
+        // it. No-op when the area is read-only.
+        void ToggleMarkdownLineFormat(MarkdownLineFormat format, const std::string& sampleText = {});
+        // All of those lines have the format: a button for it is shown pressed,
+        // and ToggleMarkdownLineFormat would take it away.
+        bool HasMarkdownLineFormat(MarkdownLineFormat format) const;
 
         // Markdown auto-list-continuation. If the cursor is on a line whose
         // visible prefix is a markdown list marker ("- ", "* ", "+ ", "N. ",
@@ -1252,8 +1271,17 @@ namespace UltraCanvas {
         friend struct EditStep;
 
 
+        // The logical lines the selection touches, or the caret's: the index
+        // in `lines` of each one's first piece, top to bottom.
+        std::vector<int> SelectedLogicalLines() const;
+
         // parse the line text and create/update line layout
         void UpdateLineLayouts(IRenderContext* ctx);
+        // MarkdownHybrid: the caret's line is shown rendered like its
+        // neighbours, not as source - a selection covers several lines, so
+        // nothing is being edited at the caret. Not while the mouse still
+        // draws the selection: its end is found on the source.
+        bool ShowsCaretLineRendered() const;
         // Fills rawBlockLines when the caret sits in a MarkdownHybrid display-math block.
         void UpdateRawMathBlockLines(IRenderContext* ctx);
 

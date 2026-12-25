@@ -435,12 +435,10 @@ namespace UltraCanvas {
         void UpdateMarkdownToolbarVisibility();
         void InsertMarkdownSnippet(const std::string& prefix, const std::string& suffix,
                                    const std::string& sampleText);
-        // Variant for line-prefix markdown syntax (lists, quote, headings): when
-        // text is selected, applies `prefix` to every line in the selection so each
-        // becomes its own list item / quote / heading. Falls back to insert-with-
-        // sample behavior when no selection exists.
-        void InsertMarkdownLinePrefix(const std::string& prefix,
-                                      const std::string& sampleText);
+        // Lists, quote and headings are formats of whole lines: switched on, or
+        // off again, for every selected line or the caret's. Only an empty line
+        // gets the sample text, selected to be typed over.
+        void ToggleMarkdownLine(MarkdownLineFormat format, const std::string& sampleText);
         bool IsMarkdownMode() const;
         // Routes a toolbar button to the markdown text of a Markdown tab or to
         // the rich document of a word-processing tab.

@@ -2812,6 +2812,26 @@ add_test(NAME TexterMarkdownSpellRangesTest COMMAND TexterMarkdownSpellRangesTes
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: TexterMarkdownSpellRangesTest")
 
+# ===== MARKDOWN LINE FORMAT TEST =====
+# UltraCanvasMarkdownLineFormat.h: list, quote and heading markers switched on,
+# off and for one another, as the buttons of UltraTexter's Markdown toolbar do.
+# It has no framework dependency, so the test builds from that one source file.
+message(STATUS "  Building MarkdownLineFormatTest...")
+
+add_executable(MarkdownLineFormatTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/MarkdownLineFormatTest.cpp
+    ${ULTRACANVAS_CORE_DIR}/UltraCanvasMarkdownLineFormat.cpp
+)
+target_include_directories(MarkdownLineFormatTest PRIVATE
+    ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(MarkdownLineFormatTest PRIVATE cxx_std_20)
+set_target_properties(MarkdownLineFormatTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME MarkdownLineFormatTest COMMAND MarkdownLineFormatTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: MarkdownLineFormatTest")
+
 # ===== LANGUAGE DETECT TEST =====
 # DetectLanguageFromContent (UltraCanvasLanguageDetect.h): the language of text
 # with no file name, as UltraTexter uses for a paste into a new tab. It has no
@@ -7989,6 +8009,27 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TextAreaMarkdownSelectionTest")
 else()
     message(STATUS "  TextAreaMarkdownSelectionTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXTAREA MARKDOWN LIST TOGGLE TEST =====
+# ToggleMarkdownLineFormat on the selected lines of a text area, and the first
+# of two rows selected upwards showing its bullet. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaMarkdownListToggleTest...")
+    add_executable(TextAreaMarkdownListToggleTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaMarkdownListToggleTest.cpp
+    )
+    target_include_directories(TextAreaMarkdownListToggleTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaMarkdownListToggleTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaMarkdownListToggleTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaMarkdownListToggleTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaMarkdownListToggleTest COMMAND TextAreaMarkdownListToggleTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaMarkdownListToggleTest")
+else()
+    message(STATUS "  TextAreaMarkdownListToggleTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== TEXTAREA MARKDOWN CARET LINE TEST =====

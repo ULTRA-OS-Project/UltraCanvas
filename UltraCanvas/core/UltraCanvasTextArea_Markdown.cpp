@@ -1,6 +1,8 @@
 // UltraCanvas/core/UltraCanvasTextArea_Markdown.cpp
 // Markdown hybrid rendering enhancement for TextArea
 // Shows current line as plain text, all other lines as formatted markdown
+// Version: 2.10.0 - ToggleMarkdownLineFormat / HasMarkdownLineFormat: list, quote and heading
+//                  markers of the selected lines switched on, off or for one another
 // Version: 2.9.0 - StyleMarkdownCaretLine: the caret's line is formatted like the rendered
 //                  lines over its source, its markup dimmed, a table row's cells under their
 //                  columns
@@ -2698,6 +2700,162 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    std::vector<int> UltraCanvasTextArea::SelectedLogicalLines() const {
+        std::vector<int> starts;
+        if (lines.empty()) return starts;
+        const int count = static_cast<int>(lines.size());
+
+        int first = std::clamp(cursorPosition.lineIndex, 0, count - 1);
+        int last = first;
+        int lastColumn = -1;   // where a selection ends on `last`
+        if (HasSelection()) {
+            LineColumnIndex a = selectionStart, b = selectionEnd;
+            if (b.lineIndex < a.lineIndex ||
+                (b.lineIndex == a.lineIndex && b.columnIndex < a.columnIndex)) std::swap(a, b);
+            first = std::clamp(a.lineIndex, 0, count - 1);
+            last = std::clamp(b.lineIndex, 0, count - 1);
+            lastColumn = b.columnIndex;
+        }
+        // A long line is stored in pieces; its markers are on the first one.
+        while (first > 0 && !LineHasNewline(first - 1)) --first;
+        for (int i = first; i <= last; ++i) {
+            if (i == first || LineHasNewline(i - 1)) starts.push_back(i);
+        }
+        // A selection that ends before the last line's text has none of it: a
+        // drag down to the start of the next line means the lines above. The
+        // start of a rendered line is behind its marker.
+        if (starts.size() > 1 && starts.back() == last) {
+            const std::string text = GetLineContent(last);
+            const int textStart = static_cast<int>(ParseMarkdownLine(text).textStart);
+            const bool hasText = textStart < static_cast<int>(text.size());
+            if (lastColumn <= (hasText ? textStart : 0)) starts.pop_back();
+        }
+        return starts;
+    }
+
+    bool UltraCanvasTextArea::HasMarkdownLineFormat(MarkdownLineFormat format) const {
+        // Asked at every step of a selection, so it ends at the first line
+        // that is something else.
+        bool any = false;
+        for (int i : SelectedLogicalLines()) {
+            const std::string text = GetLineContent(i);
+            if (MarkdownLineHasFormat(text, format)) any = true;
+            else if (!IsBlankMarkdownLine(text)) return false;
+        }
+        return any;
+    }
+
+    void UltraCanvasTextArea::ToggleMarkdownLineFormat(MarkdownLineFormat format, const std::string& sampleText) {
+        if (isReadOnly) return;
+        const std::vector<int> touched = SelectedLogicalLines();
+        if (touched.empty()) return;
+
+        std::vector<std::string> before;
+        for (int i : touched) before.push_back(GetLineContent(i));
+
+        // The list the lines go on with: the list items right above, in the
+        // same quote.
+        std::vector<std::string> above;
+        const size_t quoteEnd = ParseMarkdownLine(before.front()).quoteEnd;
+        for (int i = touched.front() - 1; i >= 0; --i) {
+            if (i > 0 && !LineHasNewline(i - 1)) continue;   // a long line's later piece
+            const std::string text = GetLineContent(i);
+            const MarkdownLineParts parts = ParseMarkdownLine(text);
+            if (parts.quoteEnd != quoteEnd || parts.marker == MarkdownMarker::NoMarker ||
+                parts.marker == MarkdownMarker::Heading) break;
+            above.push_back(text);
+        }
+        std::reverse(above.begin(), above.end());
+
+        std::vector<MarkdownToggledLine> after = ToggleMarkdownLines(before, format, above);
+
+        // Only a line with nothing on it gets the sample, and a sample nobody
+        // typed over goes with its marker.
+        bool selectSample = false;
+        if (touched.size() == 1 && !sampleText.empty()) {
+            const bool wasOn = MarkdownLinesHaveFormat(before, format);
+            if (wasOn) {
+                if (HasSelection() && GetSelectedText() == sampleText &&
+                    before.front().substr(ParseMarkdownLine(before.front()).textStart) == sampleText) {
+                    after.front().line.resize(after.front().newTextStart);
+                }
+            } else if (!HasSelection() && IsBlankMarkdownLine(before.front())) {
+                after.front().line += sampleText;
+                selectSample = true;
+            }
+        }
+
+        bool changes = false;
+        for (size_t k = 0; k < before.size(); ++k) changes = changes || after[k].line != before[k];
+        if (!changes) return;
+
+        SaveState(TextEditKind::Edit);
+
+        // The caret and the selection stay on the text they were on; in or
+        // before a marker they go to where the text starts.
+        auto moved = [&](LineColumnIndex position) {
+            if (!position.IsValid()) return position;
+            const auto found = std::find(touched.begin(), touched.end(), position.lineIndex);
+            if (found == touched.end()) return position;
+            const MarkdownToggledLine& line = after[found - touched.begin()];
+            const int behindMarker = std::max(0, position.columnIndex - static_cast<int>(line.oldTextStart));
+            position.columnIndex = static_cast<int>(line.newTextStart) + behindMarker;
+            return position;
+        };
+        LineColumnIndex caret = moved(cursorPosition);
+        LineColumnIndex start = moved(selectionStart), end = moved(selectionEnd);
+
+        for (size_t k = 0; k < touched.size(); ++k) {
+            const int i = touched[k];
+            const bool newline = LineHasNewline(i);
+            lines[i] = std::move(after[k].line);
+            if (newline) lines[i].append("\n");
+            InvalidateLineLayout(i);
+        }
+
+        if (selectSample) {
+            const int line = touched.front();
+            const int textStart = static_cast<int>(after.front().newTextStart);
+            start = {line, textStart};
+            end = caret = {line, textStart + utf8_length(sampleText)};
+        }
+
+        // A line that became too long for one piece is split, which moves
+        // every line below it down.
+        auto place = [&](LineColumnIndex position) {
+            if (!position.IsValid()) return position;
+            position.columnIndex = std::min(position.columnIndex, GetLineVisibleLength(position.lineIndex));
+            return position;
+        };
+        caret = place(caret);
+        start = place(start);
+        end = place(end);
+        for (size_t k = touched.size(); k-- > 0;) {
+            const int i = touched[k];
+            const int added = ReshardSegment(i);
+            if (added == 0) continue;
+            for (LineColumnIndex* position : {&caret, &start, &end}) {
+                if (!position->IsValid()) continue;
+                if (position->lineIndex > i) {
+                    position->lineIndex += added;
+                } else if (position->lineIndex == i) {
+                    while (position->lineIndex < i + added &&
+                           position->columnIndex > GetLineVisibleLength(position->lineIndex)) {
+                        position->columnIndex -= GetLineVisibleLength(position->lineIndex);
+                        ++position->lineIndex;
+                    }
+                }
+            }
+        }
+
+        cursorPosition = caret;
+        selectionStart = start;
+        selectionEnd = end;
+        if (!HasSelection()) selectionStart = selectionEnd = LineColumnIndex::INVALID;
+        isCursorMoved = true;
+        RebuildText();
+        if (onCursorPositionChanged) onCursorPositionChanged(cursorPosition);
+    }
 
     void UltraCanvasTextArea::SetIndentedCodeLanguage(const std::string& language) {
         if (indentedCodeLanguage == language) return;
