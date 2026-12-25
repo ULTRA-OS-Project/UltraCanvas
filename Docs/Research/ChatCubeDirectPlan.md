@@ -59,8 +59,20 @@ and UltraRTC include no UltraCanvas UI header.
 ## 4. Identity and encryption (D5)
 
 - **One identity key pair per account**, Ed25519, generated on the device
-  with `UltraCrypt_GenerateSignatureKeyPair`. The secret key never leaves the
-  device; it is stored in UltraVault under `com.cloverleaf.chatcube.identity`.
+  with `UltraCrypt_GenerateSignatureKeyPair` and stored in the provider's key
+  vault (UltraVault, `identity`). It leaves that computer in two ways only,
+  both the owner's doing: the data folder copied, and account recovery, which
+  lets the relay keep a copy (*Account recovery* in the relay's README).
+- **A key per device, and a list of the ID's devices** (`DirectDevices.h`;
+  [`ChatCubeMultiDeviceDesignProposal.md`](ChatCubeMultiDeviceDesignProposal.md)):
+  every device makes an Ed25519 key of its own at its first sign-in (the
+  vault's `device`), and which devices belong to an ID is a log the ID signs,
+  each entry chained to the one before: `"chatcube-device-v1\n" user \n seq
+  \n prev \n action \n device \n key \n at \n note`. `main` (the installation
+  that holds the ID's key), `add` and `remove` are signed with the ID's key,
+  `leave` with the device's own; a device taken out is never listed again.
+  The relay keeps the list (1.10) and cannot add to it. So far it is the list
+  alone: messages are still sealed for the ID, and one device reads them.
 - **User id** = lowercase hex of the first 16 bytes of SHA-256 of the public
   key, shown grouped (`3f2a 9c01 …`) so two people can compare it.
 - **Key agreement** uses the X25519 form of the same key (`UltraCrypt_SignaturePublicKeyToKeyExchange` /

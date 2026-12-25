@@ -40,7 +40,8 @@ if(TARGET UltraIMDirectCore)
     # DirectSecurityTests: against a stranger, a member of a group, the relay's
     # operator and whoever reads the disk. DirectSessionTests: every message's
     # own key - what stays closed once a device or a key is taken.
-    foreach(_direct_test DirectProviderTests DirectSecurityTests DirectSessionTests)
+    # DirectDeviceTests: the devices of an ID, in a list only the ID signs.
+    foreach(_direct_test DirectProviderTests DirectSecurityTests DirectSessionTests DirectDeviceTests)
         add_executable(${_direct_test} ${_direct_test}.cpp)
         target_compile_features(${_direct_test} PRIVATE cxx_std_20)
         target_link_libraries(${_direct_test} PRIVATE UltraIMDirectCore)
