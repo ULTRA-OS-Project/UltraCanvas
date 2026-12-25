@@ -1327,6 +1327,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   wheel zoom, a pin by a click), `DrawMap` into any rectangle (a map card in
   a list's row) and `RenderMapToRgba` (a map picture); one tile cache for
   the program, fetched through UltraNet within OpenStreetMap's usage policy.
+  `SetMarkers` puts many places on it at once (`MapMarker`: colour, radius,
+  circle or diamond, tooltip; `onMarkerClicked`), as UltraAI's pool map does.
   Moved from ChatCube's location window. Core in `core/UltraCanvasMapView.cpp`.
   See `Docs/UltraCanvas/UltraCanvasMapView.md`.
 
@@ -1540,12 +1542,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `ServeIdleInhibition` serves it); `GetScreenBrightness` /
   `SetScreenBrightness` (the backlight, 1..100); `IsOnBattery`;
   `CanSuspend` / `Suspend`. Core in `core/UltraCanvasSystemPower.cpp`
-  (argument checks, the fallback that says "the system does it" on Windows
-  and macOS); backend `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
+  (argument checks); on Windows and macOS the idle time, the inhibitors and
+  the battery only, since the system dims and suspends itself
+  (`OS/MSWindows/UltraCanvasWindowsSystemPower.cpp`,
+  `OS/MacOS/UltraCanvasMacOSSystemPower.cpp`); backend
+  `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
   server's `IDLETIME` counter and its screen saver's state, or the
   compositor's `ext-idle-notify` in a Wayland build; logind over GDBus,
   `/sys/class/backlight`, `/sys/class/power_supply`); internal `UltraCanvasSystemPowerBackend.h`.
-  Used by UltraDesktop (dimming and suspend on idle) and UOS-Settings. See
+  Used by UltraDesktop (dimming and suspend on idle), UOS-Settings and UltraAI
+  (sharing with the Ultra AI Pool while nobody is there). See
   `Docs/UltraCanvas/UltraCanvasSystemPower.md`.
 
 - **UltraCanvasClipboardHistory** (`UltraCanvasClipboardHistory.h`,
@@ -2188,7 +2194,12 @@ this computer. `Docs/Modules/UltraAI/LocalRuntime.md`. The model server
 those catalogues and topics come from is `Server/UltraAIModelServer`
 (FastAPI on SQLite), managed with UltraAI ServerAdmin
 (`Apps/UltraAIServerAdmin`, `ModelServerClient.h`: the admin API's client;
-`Docs/UltraAIServerAdmin/README.md`).
+`Docs/UltraAIServerAdmin/README.md`). The Ultra AI Pool (`UltraAIPool.h`,
+`UltraAI/pool/`, `UltraAI_Pool`): `PoolClient` (`GetCapacity`, `Join`,
+`GetDonor`, `ChangeDonor`, `Leave`) and `PoolShare`, the worker that answers
+universities' and schools' questions with this computer's models or an AI API
+(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`); the server is
+`Server/UltraAIPool` (FastAPI on SQLite); `Docs/Modules/UltraAI/Pool.md`.
 
 ### **3. FileLoader**
 

@@ -404,7 +404,7 @@
   "This repository is gated: its publisher asks you to accept its terms on huggingface.co first, and the download is refused until then.": "Ez a tároló zárolt: a kiadója azt kéri, hogy előbb a huggingface.co-n fogadja el a feltételeit, és addig a letöltés meg van tagadva.",
   "Tick what may answer, then start sharing.": "Jelölje be, mi válaszolhat, majd indítsa el a megosztást.",
   "To download": "Letöltendő",
-  "Tokens a second": "Token másodpercenként",
+  "Tokens a second": "Token/másodperc",
   "Tokens a second, the last 24 hours": "Token másodpercenként, az utolsó 24 óra",
   "Tokens a second: {0}": "Token másodpercenként: {0}",
   "Too large": "Túl nagy",

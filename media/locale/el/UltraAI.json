@@ -404,7 +404,7 @@
   "This repository is gated: its publisher asks you to accept its terms on huggingface.co first, and the download is refused until then.": "Αυτό το αποθετήριο είναι περιορισμένης πρόσβασης: ο εκδότης του ζητά πρώτα να αποδεχτείτε τους όρους του στο huggingface.co και η λήψη απορρίπτεται μέχρι τότε.",
   "Tick what may answer, then start sharing.": "Επιλέξτε τι μπορεί να απαντά και μετά αρχίστε την κοινή χρήση.",
   "To download": "Προς λήψη",
-  "Tokens a second": "Tokens ανά δευτερόλεπτο",
+  "Tokens a second": "Tokens ανά δευτ.",
   "Tokens a second, the last 24 hours": "Tokens ανά δευτερόλεπτο, τελευταίες 24 ώρες",
   "Tokens a second: {0}": "Tokens ανά δευτερόλεπτο: {0}",
   "Too large": "Πολύ μεγάλο",
