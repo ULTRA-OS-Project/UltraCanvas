@@ -18883,7 +18883,7 @@ FILE: Docs/UltraCanvas/UltraCanvasButtonExamples.md
 
 <!-- doc-check: void CreateFolder(); void ShowNewEntryMenu(); -->
 
-**Version:** 1.3.1 - a container sized to its content grows with a button grown to its text  
+**Version:** 1.6.0 - a wrapped text and an automatic height: the button is as tall as its lines  
 **Last Modified:** 2026-11-11  
 **Author:** UltraCanvas Framework
 
@@ -19449,6 +19449,19 @@ tile->SetFontSize(12);
 tile->SetGrowToFitText(false);   // the tile keeps its width: the name wraps instead
 ```
 
+A button that is given no height is as tall as the lines its wrapped text takes
+at the width it gets - a headline in a list, shown whole:
+
+```cpp
+auto headline = std::make_shared<UltraCanvasButton>("headline", 0, 0, 312, 40,
+                                                    "Night trains between the north coast and the mountains return after eleven years");
+headline->SetTextAlign(TextAlignment::Left);
+headline->SetWrap(TextWrap::WrapWord);
+headline->SetGrowToFitText(false);
+headline->size.height = CSSLayout::Dimension::Auto();
+headline->layoutItem.SetFlexShrink(0);   // in a column: never squeezed to fewer lines
+```
+
 ### Disabled Button
 
 ```cpp
@@ -19510,6 +19523,7 @@ label, the badge and the segmented control centre one character the same way
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.6.0 | 2026-12-24 | A wrapped text and an automatic height: the button is as tall as its lines (A Tile: an Icon over a Wrapped Name) |
 | 1.5.0 | 2026-11-17 | A one-character label is centred on its ink (Rendering) |
 | 1.4.0 | 2026-11-14 | `SetColors` / `SetTextColors` with fewer colours derive the other states for the look (a dark theme's disabled button sinks toward the ground); a font size set by hand survives a theme change (Style Configuration, The theme and the button's variant) |
 | 1.3.1 | 2026-11-11 | A container sized to its content grows with its buttons: one more layout pass, run at the next frame (A Fixed Width Is a Minimum) |
@@ -20290,7 +20304,7 @@ buttons laid out as a flex column; the card adds the structure, the states and
 the surface.
 
 **File Location**: `include/UltraCanvasCard.h`
-**Version**: 1.1.0 - `CardStyle::FromTheme`, `ApplyTheme`: the card follows the theme
+**Version**: 1.2.0 - `CardStyle::iconBackgroundColor`: a tile behind the icon; 1.1.0 - `CardStyle::FromTheme`, `ApplyTheme`: the card follows the theme
 **Author**: UltraCanvas Framework
 
 ---
@@ -20373,6 +20387,21 @@ std::function<void()> onDoubleClick;
 corner radius, the padding and gaps, the icon size and the title / subtitle
 fonts and colours; `CardStyle::Default()` is white on a light border with a
 14 pt bold title.
+
+An icon that would not be seen on the card - a website's dark logo on a dark
+one - gets a rounded tile behind it: `iconBackgroundColor` (transparent, the
+default: no tile), `iconPadding`, the space the tile leaves around the icon, and
+`iconCornerRadius`. The tile takes `iconSize`; the icon is drawn inside it.
+
+```cpp
+auto news = std::make_shared<UltraCanvasCard>("news", 336, 200, "World news", "example.org");
+news->SetIcon("media/icons/ultravideo.svg");
+CardStyle look = news->GetStyle();
+look.iconSize = 28;
+look.iconBackgroundColor = Color(244, 246, 248);
+look.iconPadding = 3;
+news->SetStyle(look);
+```
 
 ## Following the theme
 
@@ -51150,6 +51179,7 @@ struct LabelStyle {
     VerticalAlignment verticalAlign = VerticalAlignment::Middle;
     TextWrap wrap = TextWrap::WrapNone;    // WrapNone, WrapWord, WrapChar, WrapWordChar
     bool insertHyphens = true;             // false: no hyphen where a word is broken across lines
+    float minFontSize = 0.f;               // a line too wide is drawn smaller, down to this; 0 = cut
     float lineHeightPx = 0.f;              // CSS line-height; 0 = the font's own
 
     bool hasShadow = false;                // the text drawn once more, offset, under it
@@ -51269,11 +51299,27 @@ void SetAlignment(TextAlignment horizontal,
                   VerticalAlignment vertical = VerticalAlignment::Middle);
 void SetWrap(TextWrap wrap);
 void SetInsertHyphens(bool insert);     // false: a word broken across lines reads as written
+void SetMinFontSize(float fontSize);    // a line too wide is drawn smaller, down to this; 0 = cut
+float GetShownFontSize() const;         // the size drawn: the style's, or a smaller one
 ```
 
 A word too long for a line is broken inside (`WrapChar`, `WrapWordChar`)
 with a hyphen at the break. A file name, a code or an address must read as
 it is written: `SetInsertHyphens(false)` breaks it without one.
+
+A single line (`WrapNone`) wider than its box is cut with an ellipsis. Where
+the box is as wide as it can be and the text is not known beforehand - a
+caption that is longer in another language, a price - `SetMinFontSize` draws
+it smaller instead, and cuts it only if it does not fit at that size either:
+
+```cpp
+auto name = CreateLabel("name", 0, 0, 140, 18, "Depuis l'ère préindustrielle");
+name->SetFontSize(9.5f);
+name->SetMinFontSize(7.0f);
+```
+
+The label still asks its layout for the room of the full size, so it is made
+smaller only where that room is not there.
 
 Every setter that changes the text's size (font, wrap, text, markup)
 re-measures the label and redraws it; a colour only redraws it. A shadow is
@@ -118283,6 +118329,30 @@ computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
 both.
 
+**One account on several devices.** A provider whose
+`UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
+account's devices - `UltraIM_FetchDevices(provider, cb)`: an `UltraIMDevice`
+each, the main one first, with its name, whether it is this device, whether
+it is online and when it was last - and lets the owner name one
+(`UltraIM_RenameDevice`). One more is linked in a *pairing*
+(`UltraIMDeviceLink`): `UltraIM_StartDeviceLink(provider, server, deviceName,
+cb)` on the new device, which has no account yet, answers a pairing code and
+the text of a QR code to show; `UltraIM_JoinDeviceLink(provider, {code,
+password, otpCode}, cb)` on the account's main device takes that code - typed,
+or the QR code's text - after what protects sign-in there (`NeedsInput` says
+what is missing, `AuthFailed` that it is wrong). From then on each step is a
+`DeviceLinkChange` event (`UltraIMEvent::deviceLink`, and
+`UltraIM_GetDeviceLink`): `Compare` - both devices show `number`, and the
+owner says on each whether it is the same - or, after a QR code, `Approve`
+on the main device alone; `UltraIM_ConfirmDeviceLink(provider, true, cb)`
+is the owner's yes, `false` or `UltraIM_CancelDeviceLink` ends the pairing.
+`Done` on the new device means the account is on it and `UltraIM_SignIn`
+signs in; `Failed` carries why. A `DevicesChange` event says the list
+changed, with the id of a device that was just linked in `contactId` - an
+application tells its owner on every device. In a 1:1 chat a line says when
+the other person's devices change (`UltraIMNotice::DeviceLinked`,
+`DeviceRemoved`, `MainDeviceChanged`, `DeviceListConflict`).
+
 **Online, and when last.** A contact and a 1:1 conversation carry the other
 person's `presence` and `lastSeenMs`, when they were last online in
 milliseconds since the Unix epoch; a `PresenceChange` event brings both. It
@@ -118496,9 +118566,41 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     `<user>/<device>` (`DeviceAddress`); an envelope names both devices
     (`fd`, `td`), which are sealed in with the rest of it. A direct link
     reaches the main device; a copy for another device goes through the relay.
+  - *Linking a device* (`DirectLinking.h`, `DirectLinkDevices.cpp`; relay
+    1.12.0): the new device opens a pairing at the relay with nobody signed
+    in and shows its code and a QR code; the main device joins with either.
+    In frames the relay carries and cannot read, the new device commits to a
+    key before it sees the other's and reveals it after, the two agree on a
+    key (X25519, HKDF over everything said), and both show six digits of it
+    all - somebody in between cannot make the two the same, so the owner
+    compares them, and each device asks. A QR code needs no number: it
+    carries the beginning of the new device's commitment and a secret the
+    main device proves it read. Then the new device says its key, with a
+    proof that it holds it; the main device signs it into the ID's list
+    (`add`), tells the relay, and hands over the grant: the ID's public key,
+    its name, the relay, the list - never the ID's key. The new device
+    checks that the list is that ID's own and names it, keeps it (the vault
+    item `linked`), and signs in with its device key.
+  - *A linked device* (`IsLinkedDevice`) holds no ID key, so what is signed
+    with it is the main device's to do, and the linked one says so: making a
+    group and changing its members, account recovery, linking another
+    device. It opens no direct link, takes no part on the local network and
+    makes no calls - all of that reaches it through the relay, until those
+    signatures move to device keys.
+  - *The owner's own devices* get a copy of what the owner writes -
+    `{"type": "own", "peer": whom it was for, "body": {...}}`, sealed for
+    each as for anybody (`QueueOwnCopies`, `HandleOwnBody`) - and file it as
+    their owner's own message: texts, files and their parts, edits, what was
+    taken back, and whom the owner let in (`accept`). Each confirms its copy
+    (`own-receipt`). A confirmation from the other person that arrives
+    before the copy is kept until it does. Somebody who is not let in is
+    shown the main device alone, so that device passes their words on
+    (`via: main`), and only it may: a linked device cannot put words into
+    anybody else's mouth.
   - Still the ID's own until the next phase: signalling for links and calls,
-    the local network's handshake, and a group's member list. No second
-    device can be linked yet.
+    the local network's handshake, and a group's member list. Not yet between
+    devices: what was read, what was deleted for oneself, blocks, the
+    owner's picture, the earlier history.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -120982,6 +121084,7 @@ certificate problem: unable to get local issuer certificate", or "schannel:
 | Auth | The client of an OAuth2 *sign-in service* (Server/OAuthCallback): a web service that holds the client registrations and receives the providers' redirects, so the application ships no secret and a provider that refuses loopback redirects (Yahoo) redirects like any other; PKCE end to end | `UltraNet/UltraNetOAuth2Service.h` |
 | Proxy | The operating system's proxy by default (the environment, GNOME / KDE, Windows' WPAD and PAC, macOS' PAC), or HTTP / HTTPS / SOCKS4 / SOCKS5 with exceptions and a sign-in; decided per URL and applied to every libcurl transfer - HTTP, WebSocket, FTP / SFTP and the mail plug-ins (see [Proxies](#proxies)) | `UltraNet/UltraNetCore.h`, `UltraNet/UltraNetCurlProxy.h` |
 | URL | Parse, build, encode, query strings | `UltraNet/UltraNetUrl.h` |
+| Website icons | The picture a website shows for itself: the best `<link rel="icon">` its page names, else `/favicon.ico`; HTTPS, a time limit and a size limit, and nothing that is not a picture. UltraMail's sender badges and UltraDesktop's news cards use it | `UltraNet/UltraNetSiteIcon.h` |
 | MIME | base64 / quoted-printable, RFC 2047 headers, multipart parse + build; text in any charset iconv knows (ISO-2022-JP - also raw in headers -, Shift_JIS, GB18030, KOI8-R, windows-125x, ...) converted to UTF-8, UTF-8 and Latin-1 without iconv; unlabelled 8-bit header text read in the body's charset or the best-scoring guess | `UltraNet/UltraNetMime.h` |
 
 ### Plugin-supplied (Tier 2/3)
@@ -121275,6 +121378,7 @@ UltraCanvas/                      (or wherever the build places it)
 │   ├── UltraNetOAuth2Service.h
 │   ├── UltraNetCurlProxy.h       (header-only, the proxy on a libcurl handle)
 │   ├── UltraNetUrl.h
+│   ├── UltraNetSiteIcon.h        (a website's icon)
 │   ├── UltraNetSsh.h             (SSH tunnels, through the ssh plug-in)
 │   ├── UltraNetMailAddr.h        (header-only, shared by the mail plug-ins)
 │   ├── UltraNetCurlDebug.h       (header-only, opt-in protocol trace)
@@ -129996,6 +130100,22 @@ Right-click the **wallpaper** for the desktop's menu:
 
 - **Change wallpaper...** picks a picture; **Default wallpaper** goes back
   to ULTRA OS's own picture.
+- **Live Earth** puts a picture of the Earth from space behind the desktop, and
+  keeps it new. Choose the picture: the ones of the **Earth** widget (section
+  4.14), or **Off**.
+  - **New picture** is how often the desktop looks for one: from every 10
+    minutes to once a day.
+  - **High resolution** loads a picture as sharp as your screen. It is a larger
+    download; with a slow connection choose a longer time between pictures, or
+    switch it off.
+  - **Look for a new one now** does not wait.
+  - The small line in the corner says when the picture was taken and by whom;
+    **About the picture...** says more.
+    With no network the last one stays.
+- **Wallpaper size**: **Fill the screen, edges cut off**, **Show the whole
+  picture** or **Stretch to the screen** - for your own pictures and for the live
+  Earth. The two round ones, **Europe and Africa as a globe** and **Asia and
+  Australia**, are always shown whole, in the middle of a black screen.
 - **Theme**: **Dark** (light icons on dark grey bars) or **Light** (dark
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
@@ -130082,10 +130202,16 @@ button, **Close** or Escape close it. The cards:
 - **Weather** - the place's weather now and the week ahead, as on the panel.
   **Place** chooses another.
 - **News** - the latest headlines of a news feed, the BBC's world news at
-  first. Click a headline to read the article in your browser. **Edit**, then
-  paste the address of any RSS or Atom feed and **Apply**.
+  first, under the logo and the name of the website they come from. Click a
+  headline to read the article in your browser.
+  - The three icons at the bottom choose how the headlines are shown: **short**,
+    two lines at most; **whole**, on as many lines as they need; or **whole with
+    the text under them**. Each card keeps its own.
+  - **Add feed** puts another news card beside this one. Paste the address of any
+    RSS or Atom feed into it and press **Apply**.
+  - The pencil changes the address of the card you are on.
 - **Stocks** - each share or index with its price and the day's change, green
-  when it rose and red when it fell. **Edit** takes the symbols as Yahoo
+  when it rose and red when it fell. **Symbols** takes the symbols as Yahoo
   Finance writes them, separated by commas or spaces: `AAPL, SAP.DE, ^GSPC`.
   Prices are delayed. They come from Yahoo Finance, which needs no key but
   does not promise its service to other programs: it may stop answering. For
@@ -130093,6 +130219,78 @@ button, **Close** or Escape close it. The cards:
   paste it on the **Widgets** page of the settings and choose **Finnhub**
   (it covers US shares; Yahoo still stands in for the others). The card's
   foot says which source its prices came from.
+- **Stock indexes** - how the markets are doing: S&P 500, Nasdaq Composite,
+  DAX, FTSE 100 and Nikkei 225 at first. Two buttons at the top of the card
+  choose how they are shown:
+  - **Values** - each index's level, the day it is of, and the day's change,
+    green when it rose and red when it fell;
+  - **Graphs** - the same, with the last month as a line under each and how
+    much the index changed over that month. Point anywhere on a graph to read
+    a day's close. The scale starts near the month's lowest close, not at
+    zero, so that a change of a few percent can be seen.
+
+  **Indexes** opens a list by region - Americas, Europe, Asia and Pacific:
+  tick the ones to show, untick the ones to leave out. **Other symbols...**
+  in it takes any other index as Yahoo Finance writes it (`^HSCE, ^OSEAX`),
+  and is also where you put them in another order. Make the card wider to see
+  the indexes side by side. The levels are delayed and come from Yahoo
+  Finance, whichever source you chose for share prices: Finnhub's free
+  service has no indexes.
+- **Commodities** - what raw materials cost: gold, silver, platinum, copper
+  and the two kinds of crude oil (WTI and Brent) at first. It works as the
+  stock indexes card does, with **Values** and **Graphs** at the top, and says
+  under each name what the price is for: a troy ounce of gold (31.1 g), a pound
+  of copper (454 g), a barrel of oil (159 litres). **Commodities** opens the
+  list - metals, energy, crops - to tick the ones to show. These are futures
+  prices, the ones the markets trade at, in US dollars or US cents; a shop or a
+  filling station asks another price. They are delayed and come from Yahoo
+  Finance.
+- **Earth** - our planet from space. **Pictures** chooses which picture:
+  - **Sea temperature against normal** - red where the sea is warmer than usual
+    for the time of the year, blue and violet where it is colder. A red band
+    along the equator west of South America is El Niño, a blue one La Niña;
+  - **Rain and snow** - how hard it rained over a day, over the oceans too,
+    from green for light rain to dark red for heavy rain. Snow is blue;
+  - **The whole Earth** - its clouds, seas and lands as a satellite saw them
+    yesterday. The far north is black in winter, the far south in the northern
+    summer: the sun does not rise there;
+  - **The Americas** - from a weather satellite, about an hour old, with a new
+    picture every ten minutes. City lights show where it is night;
+  - **Europe and Africa** - the same from the European weather satellite, about
+    half an hour old. Low clouds are blue where it is night;
+  - **Europe and Africa as a globe** - the same as the satellite sees it: the
+    round Earth in black space;
+  - **Europe** - a closer look from the same satellite. White coastlines show
+    where the land is, which clouds often hide in winter;
+  - **India and the Middle East** - from Turkey to Burma, from the European
+    satellite over the Indian Ocean, with coastlines. A picture by daylight:
+    the card keeps the one of 9:00 UTC until the next morning;
+  - **Asia and Australia** - the half of the Earth the Japanese weather
+    satellite sees, from India to Hawaii, in the colours an eye would
+    see. It is dark there at night, so the card keeps the last picture taken by
+    daylight, at 6:00 UTC, until the next morning.
+
+  The line under the picture says when it was taken. **Pictures ▸ Open the
+  large picture** shows it larger in your browser. The line also names who the
+  picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
+  its partners. For two pictures side by side, add the card twice.
+- **CO₂ in the air** - how much carbon dioxide the air holds, averaged over the
+  whole world, in parts per million (ppm): 430 ppm means 430 of every million
+  molecules of dry air. Under it, how much it rose in one and in ten years,
+  since 1880, and since the time before industry, when it was about 280 ppm. Two
+  buttons at the top of the card choose the graph:
+  - **1880–2026** - one level for every year. Up to 1958 (green) it is known
+    from air that was enclosed in the ice of Antarctica as the snow fell; from
+    1959 on (blue) it was measured in the air, first on Mauna Loa in Hawaii and
+    from 1979 all over the world. The last point is the running year so far.
+  - **2016–2026** - the last ten years, week by week. The blue line goes up and
+    down each year, as the plants of the north take up CO₂ in summer and give it
+    back in winter; the orange line leaves that out and shows where the level is
+    heading.
+
+  Point at the graph to read a year or a day. The figures come from the US
+  weather and ocean agency NOAA, new each day; those from the ice were put
+  together for climate research by Meinshausen and others (2017).
 - **Clock** - an analog clock with today's date written out.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that
@@ -130123,13 +130321,14 @@ button, **Close** or Escape close it. The cards:
   the same as the weather's. The figures come from Open-Meteo's air quality
   service (Copernicus CAMS data), with no key.
 
-**Add widget** adds a card of any kind, **Remove** on a card takes it away,
+**Add widget** adds a card of any kind, the wastebasket on a card takes it away,
 **Refresh** fetches everything again at once (the system monitor and the
 memory need no refreshing). **Add widget ▸ Widget
 settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or
-stocks cards, each with its own feed or symbols. The board and its cards are
+stocks cards, each with its own feed or symbols, and several index,
+commodities and Earth cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** The cards start in rows, as many to a row as
@@ -131026,7 +131225,8 @@ already.
 
 - **The wallpaper** (right click): *Change wallpaper...* (an Open dialog
   with every picture type this build reads, through FileLoader), *Default
-  wallpaper* (when another is set), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
+  wallpaper* (when another or the live Earth is set), *Live Earth* and *Wallpaper
+  size* (below), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
   position* (*on the left*, *at the top*, *at the bottom*), *Drop files*
   (*Drop on sticker board*, *Drop on desktop*; below), *Arrange icons* (with
   the desktop icons), *Notes on the wallpaper*, *Display settings...* and *Desktop settings...* (UOS-Settings).
@@ -131042,6 +131242,41 @@ already.
   virtual desktop, a service icon): the taskbar's edge, the theme and
   *Desktop settings...*. The ⚙ button's menu has *Taskbar position* and
   *Theme* as submenus.
+
+**The background** is a picture file (`wallpaper`) or the *live Earth*
+(`liveEarth`): the newest picture of one of the Earth widget's nine views,
+fetched again at an interval (*New picture*: every 10 or 30 minutes, every
+hour, every 3 - the default - or 6 hours, once a day).
+`UltraDesktopLiveWallpaper` does it on a worker thread.
+
+- *High resolution* (the default) asks for as many pixels as the largest screen
+  shows of it, at most those of a 4K screen: a few hundred kilobytes on a Full HD
+  screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
+  about a minute, so a smaller one comes first. Without it the picture has half as many pixels each way.
+- Two views are the round Earth in space (`EarthView::globe`), Europe and Africa
+  and Asia and Australia: shown whole whatever *Wallpaper size* says, in the
+  middle of the screen, with black around it. The space in the picture itself,
+  in Himawari's a very dark gray, is made black too (`EarthImage`), so it has no
+  edge. Europe and Africa is asked for as high as the screen, 2160 x 2160 pixels
+  on a 4K one (EUMETView's picture seen from straight above 0° N 0° E,
+  `EarthView::srs` `AUTO:42003`); Asia and Australia comes in one size,
+  601 x 601 pixels, and is soft on a large screen.
+- The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
+  and its facts beside it): it shows at once when the desktop starts, with or
+  without a network, and a new one is looked for only when it is due. A failed
+  try keeps it and is repeated after five minutes. Before the first picture is
+  there, the picture file shows.
+- A line in the bottom right corner names the moment the picture shows and its
+  source; *About the picture...* on the menu has the credit in full. *Look for a
+  new one now* does not wait for the interval.
+- *Change wallpaper...* and *Default wallpaper* end it.
+
+*Wallpaper size* (`wallpaperFit`) is for both kinds: *Fill the screen, edges cut
+off* (the default), *Show the whole picture* (bars where the proportions differ,
+black beside the Earth) and *Stretch to the screen*. To fill a screen the live
+Earth is asked for a landscape of its region (`EarthView::landscape`), so nothing
+is cut off at the top and the bottom. While a round Earth is shown there is
+nothing to choose, and the menu and UOS-Settings gray the choice out.
 
 **Files dropped on the wallpaper** go where `dropFilesOn` says:
 
@@ -131217,8 +131452,30 @@ UOS-Settings is followed within a second.
   day, pinned ones first, a pinned post's cover small beside its title -
   written by the team on the store portal's operator pages or in ULTRA OS
   News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
-  news feed (RSS or Atom; the headlines open in the browser), stocks (price
-  and the day's change from Yahoo Finance's chart API, delayed), a clock, a
+  news feed (RSS or Atom; the headlines open in the browser; under the logo of
+  its website, found the way UltraMail finds a sender's, `UltraNetSiteIcon.h`,
+  and kept two weeks in the cache folder `site-icons`; the headlines short, whole
+  or whole with their text, chosen with three icons beside the card's buttons;
+  **Add feed** puts another news card beside it), stocks (price
+  and the day's change from Yahoo Finance's chart API, delayed), stock
+  indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
+  *Values*, or with the last month's closes under each as *Graphs*, on the
+  chart engine's line chart; **Indexes** ticks them on a menu by region or
+  takes any symbol; side by side on a card wide enough), commodities (the
+  same card for gold, silver, platinum, copper, oil, gas and crops: futures
+  prices from Yahoo Finance, each with the unit it is for), the Earth (one of
+  nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
+  temperature against normal, in which El Nino shows, a day's rain and snow,
+  the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
+  a map and as a globe,
+  Europe alone with its coastlines, which show under winter's clouds too, and, by
+  daylight, India and the Middle East; Asia and Australia, by daylight, from the
+  Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
+  `EarthViews`), the CO2 in
+  the air (NOAA's worldwide daily figure, its change over one and ten years
+  and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
+  cores up to 1958, measured in the air after it, the newest years from NOAA's
+  daily file - or of the last ten years with and without the seasons), a clock, a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -131229,8 +131486,9 @@ UOS-Settings is followed within a second.
   `MemoryInfo::usage` of the same reading) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; **Edit** and
-  **Remove** on each card. A card is dragged by its surface (a press no
+  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; on each card a
+  wastebasket that removes it and, where there is something to choose, a button
+  for it. A card is dragged by its surface (a press no
   button, headline or field takes bubbles to the board, which moves the
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
@@ -131246,8 +131504,12 @@ UOS-Settings is followed within a second.
   same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
   Finance's chart API (no key, undocumented, so it may change or refuse) or
   Finnhub's quote API (documented, with a free key kept in a vault), each
-  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); the card's
-  foot names the source. *Widget settings...* under **Add widget** opens
+  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); stock
+  indexes and commodities are asked of Yahoo Finance first whatever the
+  setting says, as Finnhub's free quotes have neither, and no past closes;
+  the card's foot names the source. NASA's daily pictures and NOAA's figure are new once
+  a day and asked for every three hours at most; a picture is fetched only
+  when its time is newer than the one on the card. *Widget settings...* under **Add widget** opens
   UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
   categories on a Kanban board that fills the whole space between the bars.
@@ -131409,6 +131671,10 @@ earlier versions kept under `~/.config` is moved on the first start):
   "appOrderVertical": "top",
   "appOrderHorizontal": "right",
   "wallpaper": "",
+  "wallpaperFit": "fill",
+  "liveEarth": "",
+  "liveEarthMinutes": 180,
+  "liveEarthHighResolution": true,
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
   "virtualDesktops": 3,
@@ -131436,7 +131702,10 @@ earlier versions kept under `~/.config` is moved on the first start):
                "stocksSource": "yahoo", "stocksKeyStamp": 0,
                "board": [ { "id": "w1", "kind": "clock" }, { "id": "w2", "kind": "weather" },
                           { "id": "w3", "kind": "news", "feed": "https://feeds.bbci.co.uk/news/world/rss.xml" },
-                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] } ] },
+                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
+                          { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
+                          { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
+                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -131446,7 +131715,11 @@ An empty wallpaper shows ULTRA OS's own picture, `media/images/desktop/ULTRA OS 
 Each of ULTRA OS's pictures there has a JPEG beside it (`ULTRA OS A.jpg`):
 a build that cannot read AVIF (no libheif - Android's, whose APK carries only
 the JPEGs) shows that, and the framework's `media/images/landscape.jpg` only
-where neither can be read. An
+where neither can be read. `wallpaperFit` is `fill` (the default), `whole` or
+`stretch`. `liveEarth` names a view of the Earth widget (`display` of an `earth`
+card, below) to show in the wallpaper's place, empty for none;
+`liveEarthMinutes`, 10 to 10080, is how often a new picture is looked for, and
+`liveEarthHighResolution` whether it has the screen's own pixels. An
 empty `ramDiscPath` leaves the RAM disc button out; `"ultrafiler"`, the
 default, asks UltraFiler for its RAM disc (with another `filerProgram` the
 button just opens it), and a folder opens that folder. A file holding the
@@ -131473,10 +131746,16 @@ search gave it and its coordinates; none until one is chosen), `units`
 `metric` or `imperial`, how often each reading is fetched again
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
-one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
-Yahoo Finance writes them), `clock`, `system` (the system monitor), `memory`
-(what the memory is used for) and `air` (air quality at the weather's
-place). A card dragged to a place of its own has `x` and `y` (pixels from
+one of `weather`, `news` (with its `feed`, and `display` `short`, the default,
+`full` or `summary`), `stocks` (with its `symbols`, as
+Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
+`display` `values`, the default, or `graphs`), `commodities` (the same two),
+`earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
+(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
+(`display` `history`, the default, every year since 1880, or `recent`),
+`clock`, `system` (the system monitor), `memory`
+(what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
+quality at the weather's place). A card dragged to a place of its own has `x` and `y` (pixels from
 the board's top left; without them it follows the others in rows), and one
 sized at its corner `width` and `height` (without them the standard 336 px
 wide, as tall as what it shows). Without `board` the board starts with a clock, the weather, the BBC's world news and five stocks.
@@ -131696,6 +131975,80 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/commodities-earth-co2-widgets.md
+==============================================================================
+
+- **A widget for commodity prices.** *Add widget ▸ Commodities* shows gold,
+  silver, platinum, copper and crude oil (WTI and Brent), each with the unit its
+  price is for and the day's change, as *Values* or as *Graphs* of the last
+  month. *Commodities* on the card ticks others: palladium, aluminium, natural
+  gas, wheat, corn, soybeans, coffee, sugar and cotton. The prices are futures
+  from Yahoo Finance, delayed.
+- **A widget with pictures of the Earth from space.** *Add widget ▸ Earth* shows
+  how much warmer or colder the sea is than usual, in which El Niño and La Niña
+  can be seen, with the scale of its colours. *Pictures* on the card switches to
+  a day's rain and snow, the whole Earth, or the weather satellites' pictures of
+  the Americas, of Europe and Africa - as a map or as a globe -, of Europe alone
+  with its coastlines, of India and the Middle East and of Asia and Australia,
+  new every ten or fifteen minutes, and opens a larger one in the browser. The pictures are NASA's,
+  EUMETSAT's and the Japan Meteorological Agency's.
+- **The live Earth as the desktop's background.** *Live Earth* on the
+  wallpaper's right-click menu, or in UOS-Settings ▸ Desktop, shows one of these
+  pictures in place of the wallpaper and keeps it new: every 10 minutes to once a
+  day, in the screen's own resolution or, for a smaller download, half of it. The
+  last picture is kept, so it is there at the next start and without a network. A
+  line in the corner says when it was taken and by whom. Europe and Africa
+  as a globe, sharp on a 4K screen too, and Asia and Australia are the round
+  Earth, whole, in the middle of a black screen.
+- **The wallpaper can fill the screen, show whole or be stretched.** *Wallpaper
+  size* on the same menu and in UOS-Settings; until now every picture filled the
+  screen with its edges cut off, which stays the default.
+- **A widget for the CO₂ in the air.** *Add widget ▸ CO₂ in the air* shows the
+  worldwide level of the day from NOAA, how much it rose in one and in ten
+  years, since 1880 and since before industry, and a graph: every year since
+  1880 - from ice cores up to 1958, measured in the air after that - or the last
+  ten years with and without the ups and downs of the seasons.
+- **Widgets: long texts are drawn smaller instead of being cut.** A name, a
+  price or a button's caption that is too long for its place on a card, as in
+  French or Turkish, stays readable to its end. On a narrow card two buttons
+  with long names go one under the other, and *Stocks* shows the change under
+  the price: it hid the share's symbol there.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/news-card.md
+==============================================================================
+
+- **The news card shows the logo of its website** at the top, beside the feed's
+  name and the site's, and is easier to tell from the next one.
+- **Three ways to show the headlines**, chosen with icons at the bottom of a news
+  card: short ones of at most two lines, as until now, whole ones, or whole ones
+  with the text under them. Each card keeps its own.
+- **Add feed on a news card puts another one beside it**, open for the address of
+  its feed. The address of a card is changed with the pencil; the button for it
+  was *Feed*.
+- **A card is removed from the widget board with a wastebasket** in place of the
+  word *Remove*.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/stock-indexes-widget.md
+==============================================================================
+
+- **A widget for stock indexes, as values or as graphs.** *Add widget ▸ Stock
+  indexes* puts a card on the widget board with S&P 500, Nasdaq Composite,
+  DAX, FTSE 100 and Nikkei 225. *Values* shows each one's level and the day's
+  change; *Graphs* adds the last month as a line under each, with the change
+  over that month, and a day's close where the mouse points. The card
+  remembers which is chosen.
+  - *Indexes* on the card ticks 27 of the best-known indexes by region, and
+    *Other symbols...* takes any other as Yahoo Finance writes it.
+  - A wider card shows the indexes side by side.
+- **The day's change is reckoned against the day before**, for shares too,
+  when Yahoo Finance lists the running day twice - its row so far and the
+  live price: the price was compared with the same day then. Also when it
+  has no close yet for a day that is over, as for hours after Tokyo, Hong Kong
+  or Seoul close: the change covered two days then.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
@@ -133427,7 +133780,9 @@ holding two kinds of icon, each under a key:
   of the registrable domain it writes from (`https://example.com/`, then
   `https://www.example.com/`) is read for its `<link rel="icon">` — a size a
   badge can use first, then the home-screen icon, an icon of no stated size,
-  SVG, tiny ones — and `/favicon.ico` is the fallback (`FindSiteIconUrls`).
+  SVG, tiny ones — and `/favicon.ico` is the fallback
+  (`UltraNet_FetchSiteIcon`, `UltraNet/UltraNetSiteIcon.h`, shared with
+  UltraDesktop's news cards).
   Filed under `sites/example.com.png`. Key: `site:example.com` (`SiteIconKey`).
 
 How it is filled:
@@ -133891,6 +134246,7 @@ folder.
 |---|---|
 | Brand registry, domain helpers | `Apps/UltraMail/engine/UltraMailSenderBrands.{h,cpp}`; the table in `UltraMailSenderBrandTable.{h,cpp}` |
 | Icon cache | `Apps/UltraMail/engine/UltraMailSenderIconCache.{h,cpp}` |
+| Finding a website's icon | `UltraNet/UltraNetSiteIcon.h` |
 | Content scan | `Apps/UltraMail/engine/UltraMailThreatScan.{h,cpp}` |
 | Classification (address book + brand + verdict) | `Apps/UltraMail/engine/UltraMailSenderTrust.{h,cpp}` |
 | Collecting a sender into the address book | `Apps/UltraMail/engine/UltraMailContactCollector.{h,cpp}` |
