@@ -411,7 +411,7 @@ void UltraAIPoolSharePage::OnJoin() {
 
     busy_ = true;
     ShowState();
-    SetNote(TrF("Joining {0}…", HostOf(address)));
+    SetNote(TrF("Contacting {0}…", HostOf(address)));
     std::thread([this, alive = alive_, address, donor, invite = invite_->GetText()] {
         PoolClient client(address);
         PoolDonor made;
@@ -569,7 +569,7 @@ void UltraAIPoolMapPage::Refresh() {
         note_->SetText(Tr("Type a pool's address on the page \"Share this computer\" first."));
         return;
     }
-    note_->SetText(TrF("Asking {0}…", HostOf(address)));
+    note_->SetText(TrF("Contacting {0}…", HostOf(address)));
     std::thread([this, alive = alive_, address, asked = ++asked_] {
         PoolClient client(address);
         PoolCapacity capacity;
