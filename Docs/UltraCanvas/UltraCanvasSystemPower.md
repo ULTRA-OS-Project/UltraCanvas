@@ -81,15 +81,18 @@ With `--watch` running, a film in a browser or a player must show as
   saver (`XScreenSaverSuspend`: SDL games, older players) is told to nobody
   by the server, but it shows: the saver's timeout passes and the saver is
   still off. `IsIdleInhibited` reads that. For it to be readable before a
-  screen would dim, `ServeIdleInhibition` makes the caller the X screen
-  saver: a 1x1 window off the screen stands in for the blanking, and the
-  saver's timeout is 20 seconds - so the X server no longer blanks the
-  screen by itself while the caller runs. `StopServingIdleInhibition` puts
-  the user's timeout back; it is kept in a property on the root window
-  meanwhile (`_ULTRACANVAS_SCREEN_SAVER_BEFORE`), so a caller that dies
-  leaves the next one able to. Where another program is the saver already
-  (a locker such as xss-lock) nothing is taken, and its timeout is read the
-  same way. Without `libXss.so.1`, or with the saver switched off
+  screen would dim, `ServeIdleInhibition` sets the X screen saver to a
+  timeout of 20 seconds and to show nothing (no blanking, no exposures) - so
+  the X server no longer blanks the screen by itself while the caller runs.
+  There is no saver window: while one is up, wherever it is, the server draws
+  nothing of 32-bit windows such as UltraCanvas's, and they stand still until
+  the next input. `StopServingIdleInhibition` puts the user's settings back;
+  they are kept in a property on the root window meanwhile
+  (`_ULTRACANVAS_SCREEN_SAVER_BEFORE`), so a caller that dies leaves the next
+  one able to. Where another program is the saver already (a locker such as
+  xss-lock) nothing is taken, and its timeout is read the same way; one that
+  becomes the saver later gets the user's settings back at the next
+  `GetIdleSeconds`. Without `libXss.so.1`, or with the saver switched off
   (`xset s off`) and not taken, a suspension is not seen. A program that
   suspends the saver while the person is already away is seen with the
   next input, not before.
