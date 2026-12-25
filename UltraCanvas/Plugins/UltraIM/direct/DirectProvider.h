@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.11.0 - the local network is between devices: a linked device takes part, the owner's own devices
+//                   connect and link to each other (AcceptsLanDevice, OnLanPeerUp by address)
 // Version: 0.10.0 - a direct link is between two devices, and signalling is a device's: signed with its own key,
 //                   naming both devices (SendSignal, TakeSignal); a linked device links directly too
 // Version: 0.9.0 - what the owner did on one device holds on their others: a chat read, a message deleted for
@@ -366,7 +368,8 @@ public:
     // address to reach without mDNS (a person typed it in; tests).
     int  GetLanPort() const { return lan_.GetPort(); }
     void AddLanAddress(const std::string& host, int port) { lan_.AddAddress(host, port); }
-    bool IsOnLan(const std::string& userId) { return lan_.IsConnected(userId); }
+    bool IsOnLan(const std::string& userId) { return lan_.IsUserConnected(userId); }       // any device of theirs
+    bool IsOnLanWith(const std::string& address) { return lan_.IsConnected(address); }
 
 private:
     struct Attempt {
@@ -543,7 +546,12 @@ private:
     bool NotePresence(const std::string& userId, const std::string& status, const UltraCanvas::JSONValue& record);
     void EmitPresence(const std::string& userId);
     bool StartLan(std::string& error);
-    void OnLanPeerUp(const std::string& peerId, const std::vector<uint8_t>& key, const std::string& name);
+    // A device nearby proved its key and its ID's certificate for it
+    // (`address` is the device's).
+    void OnLanPeerUp(const std::string& address, const std::vector<uint8_t>& idKey, const std::string& name);
+    // Whether a device that proved itself may connect: not one its owner's
+    // list - as far as this device follows one - has taken out.
+    bool AcceptsLanDevice(const std::string& userId, const std::vector<uint8_t>& deviceKey);
     void OnLanFrame(const std::string& peerId, const UltraCanvas::JSONValue& frame);
     // A contact added from the local network: known once the handshake proves its key.
     // Accepted, or as one who asks.

@@ -1,5 +1,8 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.9.0 - the local network is between devices (DirectLan 0.2.0): peers by address, a linked device
+//                  takes part, the owner's own devices link to each other at home (StartLan, OnLanPeerUp,
+//                  OnLanFrame, AcceptsLanDevice; Pump and TakeSignal know the owner's own devices)
 // Version: 0.8.0 - a direct link is between two devices (LinkManager by address): a copy goes over the link
 //                  to the device it is for; signalling is signed by the device that sends it and names
 //                  both (SendSignal, TakeSignal); a linked device links directly, too
@@ -209,11 +212,16 @@ UltraIMResult DirectProvider::Initialize(const UltraIMConfig& config, UltraIMEve
     calls_.sendSignal = sendSignal;
     calls_.emit = [this](const UltraIMEvent& event) { Emit(event); };
     calls_.SetProviderId(providerId_);
-    lan_.onPeerUp = [this](const std::string& peer, const std::vector<uint8_t>& key, const std::string& name) {
-        OnLanPeerUp(peer, key, name);
+    lan_.onPeerUp = [this](const std::string& address, const std::vector<uint8_t>& idKey,
+                           const std::vector<uint8_t>&, const std::string& name) { OnLanPeerUp(address, idKey, name); };
+    lan_.onPeerDown = [this](const std::string& address) {
+        const std::string user = UserOfAddress(address);
+        if (user != identity_.userId) EmitPresence(user);
     };
-    lan_.onPeerDown = [this](const std::string& peer) { EmitPresence(peer); };
-    lan_.onFrame = [this](const std::string& peer, const JSONValue& frame) { OnLanFrame(peer, frame); };
+    lan_.onFrame = [this](const std::string& address, const JSONValue& frame) { OnLanFrame(address, frame); };
+    lan_.acceptPeer = [this](const std::string& user, const std::vector<uint8_t>&, const std::vector<uint8_t>& deviceKey) {
+        return AcceptsLanDevice(user, deviceKey);
+    };
     lan_.onNearbyChanged = [this]() {
         UltraIMEvent event;
         event.type = UltraIMEventType::NearbyChange;
@@ -281,9 +289,9 @@ bool DirectProvider::SendSignal(const std::string& to, const std::string& kind, 
         return false;
     }
     const std::string signature = Sign(device_, SignalMessage(identity_.userId, mine, user, device, session, kind, data));
-    // The local network when they are on it: no server in between. (It
-    // connects main devices, for now.)
-    if (lan_.IsConnected(user) && IsMainDeviceOf(DeviceAddress(user, device))) {
+    // The local network when that device is on it: no server in between.
+    const std::string address = DeviceAddress(user, device);
+    if (lan_.IsConnected(address)) {
         JSONValue frame = JSONValue::MakeObject();
         frame.Set("t", JSONValue("signal"));
         frame.Set("kind", JSONValue(kind));
@@ -292,8 +300,10 @@ bool DirectProvider::SendSignal(const std::string& to, const std::string& kind, 
         frame.Set("s", JSONValue(signature));
         frame.Set("fd", JSONValue(mine));
         frame.Set("td", JSONValue(device));
-        if (lan_.Send(user, frame)) return true;
+        if (lan_.Send(address, frame)) return true;
     }
+    // (To another device of the owner's that is the only way: the relay
+    // carries no signalling to oneself, and says so.)
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay) return false;
     JSONValue payload = JSONValue::MakeObject();
@@ -694,9 +704,6 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         }
         start_.Set("totp_last_step", std::to_string(step));
     }
-    // The local network's handshake proves the ID's key, which a linked
-    // device does not hold: it reaches the others through the relay.
-    if (IsLinkedDevice()) lanOn_ = false;
     // The password was right, and the code: the chats open.
     if (!OpenContent(error) || !EnsureDeviceKey(error)) {
         finish(UltraIMResult::Error(UltraIMResultCode::PluginError, error));
@@ -1433,7 +1440,7 @@ std::vector<uint8_t> DirectProvider::KeyOf(const std::string& userId) {
 }
 
 UltraIMPresence DirectProvider::EffectivePresence(const std::string& userId) {
-    if (lan_.IsConnected(userId)) return UltraIMPresence::Online;
+    if (lan_.IsUserConnected(userId)) return UltraIMPresence::Online;
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = presence_.find(userId);
     if (it != presence_.end()) return it->second;
@@ -1476,14 +1483,45 @@ void DirectProvider::EmitPresence(const std::string& userId) {
 // ============================================================================
 
 bool DirectProvider::StartLan(std::string& error) {
-    if (!lan_.Start(&identity_, displayName_, true, timings_.lanDiscoveryMs, error)) return false;
-    std::set<std::string> wanted;
+    // A connection there is between two devices: this one proves its own
+    // key and shows the ID's certificate for it - which a linked device has
+    // from its ID's list, and the main device can write itself.
+    LanSelf self;
+    self.userId = identity_.userId;
+    self.idKey = identity_.signPublic;
+    self.device = &device_;
+    self.cert = OwnCert();
+    if (self.cert.empty() && identity_.IsValid()) self.cert = MakeDeviceCert(identity_, device_.signPublic);
+    self.displayName = displayName_;
+    if (!lan_.Start(self, true, timings_.lanDiscoveryMs, error)) return false;
+    // Whom to connect to when they are seen: the contacts - and the owner,
+    // for their other devices.
+    std::set<std::string> wanted = {identity_.userId};
     for (const auto& c : store_.ListContacts(ContactState::Accepted)) wanted.insert(c.userId);
     lan_.SetWanted(wanted);
     return true;
 }
 
-void DirectProvider::OnLanPeerUp(const std::string& peerId, const std::vector<uint8_t>& key, const std::string& name) {
+bool DirectProvider::AcceptsLanDevice(const std::string& userId, const std::vector<uint8_t>& deviceKey) {
+    // The certificate it showed says the ID signed for the device once. A
+    // list that was followed says more: a device it took out stays out,
+    // whatever it shows. (Nobody's list is followed for a stranger nearby.)
+    const DeviceListState list = DevicesOf(userId);
+    if (list.seq == 0 || list.Has(DeviceIdFor(deviceKey))) return true;
+    // Linked a moment ago, perhaps: their list is read again for the next try.
+    RefreshDevices(userId);
+    return false;
+}
+
+void DirectProvider::OnLanPeerUp(const std::string& address, const std::vector<uint8_t>& key, const std::string& name) {
+    const std::string peerId = UserOfAddress(address);
+    if (peerId == identity_.userId) {
+        // Another device of the owner's: a link with it can be set up now.
+        // (Nobody is told that the owner is nearby.)
+        RetryLinksOf(peerId);
+        Wake();
+        return;
+    }
     {
         std::lock_guard<std::mutex> lock(mutex_);
         lanKeys_[peerId] = {key, name};
@@ -1494,7 +1532,7 @@ void DirectProvider::OnLanPeerUp(const std::string& peerId, const std::vector<ui
         contact.displayName = name;
         store_.UpsertContact(contact);
     }
-    SendPrekeysNearby(peerId);
+    SendPrekeysNearby(address);
     RetryLinksOf(peerId);
     EmitPresence(peerId);
     UltraIMEvent event;
@@ -1503,10 +1541,14 @@ void DirectProvider::OnLanPeerUp(const std::string& peerId, const std::vector<ui
     Emit(event);
 }
 
-void DirectProvider::OnLanFrame(const std::string& peerId, const JSONValue& frame) {
+void DirectProvider::OnLanFrame(const std::string& address, const JSONValue& frame) {
+    // The connection is with one device of theirs - or with another of the owner's own.
+    const std::string peerId = UserOfAddress(address);
+    const bool own = peerId == identity_.userId;
     // A ChatCube nearby added us (TellLanContactAdded): the connection proved
     // its key, so it is known, with its chat
     if (frame["t"].GetString() == "contact") {
+        if (own) return;
         // - as one who asks, unless the owner had let them in.
         const ContactState state = store_.GetContactState(peerId);
         if (state == ContactState::Blocked) return;
@@ -1536,10 +1578,11 @@ void DirectProvider::OnLanFrame(const std::string& peerId, const JSONValue& fram
 void DirectProvider::TakeSignal(const std::string& from, const std::string& fromDevice, const std::string& toDevice,
                                 const std::string& kind, const std::string& session, const std::string& data,
                                 const std::string& signature) {
-    // From contacts alone: answering anybody else would tell them our
-    // address. And for this device: the relay hands a signal to every device
-    // of the person it is for.
-    if (!IsAccepted(from) || fromDevice.empty() || toDevice.empty() || toDevice != GetDeviceId()) return;
+    // From contacts alone - and the owner's own other devices: answering
+    // anybody else would tell them our address. And for this device: the
+    // relay hands a signal to every device of the person it is for.
+    const bool own = from == identity_.userId;
+    if ((!own && !IsAccepted(from)) || fromDevice.empty() || toDevice.empty() || toDevice != GetDeviceId()) return;
     const std::string address = DeviceAddress(from, fromDevice);
     const auto take = [this, from, fromDevice, toDevice, address, kind, session, data, signature]() {
         // Only a device on their list - one that was taken out is not, and
@@ -1607,7 +1650,7 @@ UltraIMConversation DirectProvider::StoreLanContact(const std::string& userId, b
 void DirectProvider::TellLanContactAdded(const std::string& userId) {
     JSONValue frame = JSONValue::MakeObject();
     frame.Set("t", JSONValue("contact"));
-    lan_.Send(userId, frame);
+    for (const std::string& address : lan_.ConnectedOf(userId)) lan_.Send(address, frame);
 }
 
 void DirectProvider::CompletePendingAdds(int64_t nowMs) {
@@ -1656,7 +1699,7 @@ void DirectProvider::FetchNearbyContacts(UltraIMContactsCallback onResult) {
         for (const auto& entry : lanKeys_) proven.push_back({entry.first, entry.second.second});
     }
     for (const auto& p : proven) {
-        if (lan_.IsConnected(p.first)) add(p.first, p.second);
+        if (lan_.IsUserConnected(p.first)) add(p.first, p.second);
     }
     for (const LanPeer& peer : lan_.Nearby()) add(peer.userId, peer.displayName);
     onResult(UltraIMResult::Ok(), out);
@@ -1952,7 +1995,8 @@ void DirectProvider::OnLinkMessage(const std::string& peerAddress, const std::st
     if (!parsed.success) return;
     // The link is with one device of theirs.
     const std::string peerId = UserOfAddress(peerAddress), peerDevice = DeviceOfAddress(peerAddress);
-    if (!IsAccepted(peerId)) return;
+    const bool own = peerId == identity_.userId;        // another device of the owner's
+    if (!own && !IsAccepted(peerId)) return;
     const std::string t = frame["t"].GetString();
     if (t == "env") {
         const JSONValue& env = frame["env"];
@@ -1975,6 +2019,7 @@ void DirectProvider::OnLinkMessage(const std::string& peerAddress, const std::st
         }
         NotePartLeft(id);
         NotePictureLeft(id, peerId);
+        // (From the owner's own device this marks nothing: there is no chat with oneself.)
         MarkDelivered(peerId, id, UltraIMDeliveryStatus::Delivered);
     } else if (t == "typing") {
         UltraIMEvent event;
@@ -3597,7 +3642,10 @@ bool DirectProvider::CanCall(const std::string& conversationId, bool video) cons
     if (!store_.GetContact(conversationId, contact) || contact.state != ContactState::Accepted ||
         !contact.theyAccepted)
         return false;
-    if (lan_.IsConnected(conversationId)) return true;
+    // (A call is set up with their main device: that one on the local network.)
+    // (Their list is read from this device's record, and kept in mind: no change that anybody sees.)
+    const std::string theirMain = const_cast<DirectProvider*>(this)->MainDeviceOf(conversationId);
+    if (lan_.IsConnected(DeviceAddress(conversationId, theirMain))) return true;
     std::shared_ptr<RelayClient> relay = Relay();
     return relay && relay->IsSocketOpen();
 }
@@ -3876,9 +3924,7 @@ void DirectProvider::Pump() {
 
         // A direct link is between two devices: a copy goes over the link
         // to the device it is for, and through the relay while there is
-        // none. (There is none with the owner's own devices yet: a link is
-        // begun with somebody the owner let in, and the relay carries no
-        // signalling to oneself; they will find each other at home.)
+        // none.
         if (links_.IsOpen(entry.recipient)) {
             if ((attempt.linkSentMs == 0 || now - attempt.linkSentMs > timings_.linkAckTimeoutMs) &&
                 sealingFor(entry.recipient) == Sealing::Now) {
@@ -3901,7 +3947,11 @@ void DirectProvider::Pump() {
         // Their being online says that one of their devices is: a link to
         // a device that does not answer is given up, and not tried again
         // for every message (MayTryLink).
-        const bool online = EffectivePresence(user) == UltraIMPresence::Online && IsAccepted(user) &&
+        // (The owner's own device: when it is on the local network, which
+        // carries the signalling the relay does not.)
+        const bool online = (user == identity_.userId
+                                 ? lan_.IsConnected(entry.recipient)
+                                 : EffectivePresence(user) == UltraIMPresence::Online && IsAccepted(user)) &&
                             MayTryLink(entry.recipient, now);
         if (online) {
             if (!links_.Has(entry.recipient)) {

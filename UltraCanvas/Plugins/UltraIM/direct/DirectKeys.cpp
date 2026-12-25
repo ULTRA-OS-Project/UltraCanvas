@@ -2,6 +2,7 @@
 // ChatCube Direct - the provider's side of the sessions with forward secrecy:
 // the owner's prekeys published, the others' asked for, which key a copy is
 // sealed with, and what could not be read asked for again
+// Version: 0.2.3 - prekeys nearby go to a device, by its address
 // Version: 0.2.2 - what the owner did on one device ("state") is kept for their others until they confirm it
 // Version: 0.2.1 - a copy for the owner's own device is kept until that device confirms it; a device whose
 //                  keys are not there yet is asked about again soon
@@ -89,11 +90,12 @@ void DirectProvider::TendSessions(int64_t nowMs) {
     if (purge) sessions_.Purge(nowMs);
 }
 
-// To a ChatCube on the local network, once its ID's key is proven: no relay
+// To a device on the local network, once it has proved itself: no relay
 // needed. With them goes this device's key and its certificate - the ID's
 // word that the device is one of its own.
 void DirectProvider::SendPrekeysNearby(const std::string& peerId) {
-    const std::string cert = OwnCert();
+    std::string cert = OwnCert();
+    if (cert.empty() && identity_.IsValid()) cert = MakeDeviceCert(identity_, device_.signPublic);
     if (cert.empty()) return;
     JSONValue frame = JSONValue::MakeObject();
     frame.Set("t", JSONValue("prekeys"));

@@ -61,7 +61,8 @@ std::string SignalMessage(const std::string& from, const std::string& fromDevice
                           const std::string& toDevice, const std::string& session, const std::string& kind,
                           const std::string& data);
 // What each side of a local-network connection signs to prove its identity:
-// the other side's fresh nonce, then who signs and for whom.
+// the other side's fresh nonce, then who signs and for whom - each a
+// device's address, signed with that device's key (DirectLan.h).
 std::string LanAuthMessage(const std::string& nonceBase64, const std::string& signer, const std::string& verifier);
 
 // What two people read to each other: sixty digits in twelve groups, thirty

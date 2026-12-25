@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.64 - a device that is being linked may choose "Also find people on this network" as well: a
+//                   linked device takes part on the local network now
 // Version: 0.3.63 - Copy on a message chooses messages the way Forward does - a box beside each, more ticked by
 //                   a click - and the bar in the field's place has Copy, which puts the words of them all on
 //                   the clipboard: several each with its time and who wrote it. Where Settings > Handling >
@@ -2919,7 +2921,8 @@ void ChatCubeWindow::UpdateSignInForm() {
     phone_->SetVisible(safetyStep);
     protectionRow_->SetVisible(safetyStep);
     newPasswordRow_->SetVisible(safetyStep && UltraIM_ProtectionHasPassword(protection));
-    localNetwork_->SetVisible(!recovering && !nameStep && !linking);
+    // (A device that is being linked chooses it too: it takes part there with its own key.)
+    localNetwork_->SetVisible(!recovering && !nameStep);
     signUpBack_->SetVisible(safetyStep);
     unlockPassword_->SetVisible(!hasIdentity_ ? false : unlockStep_ == UltraIMAuthStep::Password);
     unlockCode_->SetVisible(!hasIdentity_ ? false : unlockStep_ == UltraIMAuthStep::Code);

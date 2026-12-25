@@ -5,6 +5,8 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.6.0 - the local network between devices (part "home"): the owner's own devices linked at home, two
+//                  linked devices of two people, handshakes made by hand, a device the list took out
 // Version: 0.5.0 - a direct link is between two devices, set up by signalling of the devices' own (part
 //                  "links"): a linked device's links, signals forged five ways, the retry back-off
 // Version: 0.4.0 - what the owner does to a chat holds on their other devices: read, deleted for oneself, the
@@ -27,6 +29,8 @@
 #include "DirectSessions.h"
 #include "DirectShared.h"
 #include "DirectSpareKey.h"
+
+#include "UltraNet/UltraNetSocket.h"
 
 #include <cctype>
 #include <chrono>
@@ -1830,6 +1834,8 @@ struct RogueDevice {
     RelayClient relay;
     std::string user;
     DeviceListState list;
+    std::vector<uint8_t> idKey;                 // its ID's key, and that key's word for this device
+    std::string cert;
     int number = 0;
 
     // Direct links, with signalling of its own making (StartSignalling).
@@ -1988,6 +1994,10 @@ struct RogueDevice {
         user = link.Grant().userId;
         if (FollowDeviceList(user, link.Grant().idKey, link.Grant().entries, list, error) != DeviceListStep::Followed)
             return false;
+        idKey = link.Grant().idKey;
+        for (const DeviceEntry& entry : link.Grant().entries) {
+            if (entry.device == IdOf(device)) cert = entry.cert;
+        }
         // Signed in, with the device's own key, and its keys for new sessions left.
         JSONValue who = JSONValue::MakeObject();
         who.Set("user_id", JSONValue(user));
@@ -3272,6 +3282,273 @@ void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& b
     carol.provider->Shutdown();
 }
 
+// ============================================================================
+// AT HOME
+// The local network is between devices: each proves its own key and shows
+// its ID's certificate for it. A linked device takes part, and the owner's
+// own devices find each other - and link, which the relay does not do for
+// them.
+// ============================================================================
+
+// A connection to a ChatCube's local-network port, frame by frame, with a
+// handshake of its own making.
+struct RawLan {
+    UltraNetHandle socket = UltraNetInvalidHandle;
+    std::vector<uint8_t> pending;
+    std::string theirAddress, theirNonce;
+
+    ~RawLan() { Close(); }
+    void Close() {
+        if (socket != UltraNetInvalidHandle) UltraNet_SocketClose(socket);
+        socket = UltraNetInvalidHandle;
+    }
+    bool Connect(int port) {
+        UltraNetSocketOptions options;
+        options.noDelay = true;
+        socket = UltraNet_TcpConnect("127.0.0.1", port, options);
+        return socket != UltraNetInvalidHandle;
+    }
+    bool Write(const JSONValue& frame) {
+        const std::string text = UltraCanvas::JSON::Serialize(frame);
+        std::vector<uint8_t> bytes(4 + text.size());
+        const uint32_t n = static_cast<uint32_t>(text.size());
+        bytes[0] = static_cast<uint8_t>(n >> 24);
+        bytes[1] = static_cast<uint8_t>(n >> 16);
+        bytes[2] = static_cast<uint8_t>(n >> 8);
+        bytes[3] = static_cast<uint8_t>(n);
+        std::copy(text.begin(), text.end(), bytes.begin() + 4);
+        size_t at = 0;
+        while (at < bytes.size()) {
+            const std::vector<uint8_t> rest(bytes.begin() + static_cast<std::ptrdiff_t>(at), bytes.end());
+            int sent = 0;
+            if (!UltraNet_TcpSend(socket, rest, sent).success || sent <= 0) return false;
+            at += static_cast<size_t>(sent);
+        }
+        return true;
+    }
+    // 1: a frame; 0: nothing came in that time; -1: the other side closed.
+    int Read(JSONValue& out, int waitMs) {
+        const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(waitMs);
+        for (;;) {
+            if (pending.size() >= 4) {
+                const size_t n = (static_cast<size_t>(pending[0]) << 24) | (static_cast<size_t>(pending[1]) << 16) |
+                                 (static_cast<size_t>(pending[2]) << 8) | static_cast<size_t>(pending[3]);
+                if (pending.size() >= 4 + n) {
+                    const std::string text(pending.begin() + 4, pending.begin() + 4 + static_cast<std::ptrdiff_t>(n));
+                    pending.erase(pending.begin(), pending.begin() + 4 + static_cast<std::ptrdiff_t>(n));
+                    UltraCanvas::JSONParseResult parsed;
+                    out = UltraCanvas::JSON::Parse(text, &parsed);
+                    return 1;
+                }
+            }
+            if (std::chrono::steady_clock::now() >= end) return 0;
+            std::vector<uint8_t> chunk;
+            const UltraNetResult r = UltraNet_TcpReceive(socket, chunk, 65536, 200);
+            if (r.success && chunk.empty()) return -1;
+            if (!r.success) {
+                if (r.code == UltraNetResultCode::Timeout) continue;
+                return -1;
+            }
+            pending.insert(pending.end(), chunk.begin(), chunk.end());
+        }
+    }
+    // Who is there, by their hello.
+    bool TheirHello() {
+        JSONValue hello;
+        if (Read(hello, 5000) != 1 || hello["t"].GetString() != "hello") return false;
+        theirAddress = DeviceAddress(hello["id"].GetString(), DeviceIdFor(FromBase64(hello["dk"].GetString())));
+        theirNonce = hello["nonce"].GetString();
+        return hello["v"].GetInteger(0) == 2 && !hello["cert"].GetString().empty();
+    }
+    // `deviceKey` empty: a ChatCube from before devices, which names no device.
+    bool Hello(const std::string& user, const std::vector<uint8_t>& idKey, const std::vector<uint8_t>& deviceKey,
+               const std::string& cert) {
+        JSONValue hello = JSONValue::MakeObject();
+        hello.Set("t", JSONValue("hello"));
+        hello.Set("v", JSONValue(static_cast<int64_t>(deviceKey.empty() ? 1 : 2)));
+        hello.Set("id", JSONValue(user));
+        hello.Set("pk", JSONValue(Base64(idKey)));
+        if (!deviceKey.empty()) {
+            hello.Set("dk", JSONValue(Base64(deviceKey)));
+            hello.Set("cert", JSONValue(cert));
+        }
+        hello.Set("name", JSONValue("Somebody nearby"));
+        hello.Set("nonce", JSONValue("0123456789abcdefghijkl"));
+        return Write(hello);
+    }
+    // Signed by `signer`, as the device at `myAddress`.
+    bool Auth(const Identity& signer, const std::string& myAddress) {
+        JSONValue auth = JSONValue::MakeObject();
+        auth.Set("t", JSONValue("auth"));
+        auth.Set("sig", JSONValue(Sign(signer, LanAuthMessage(theirNonce, myAddress, theirAddress))));
+        return Write(auth);
+    }
+    // Whether the other side closes within that time (what it still says is passed over).
+    bool Closed(int waitMs = 4000) {
+        JSONValue frame;
+        for (;;) {
+            const int r = Read(frame, waitMs);
+            if (r != 1) return r == -1;
+        }
+    }
+};
+
+// Signs out and in again with the local network on (a setting of each device).
+bool OnTheLocalNetwork(Person& p) {
+    p.provider->SignOut();
+    p.login.localNetwork = true;
+    return p.Back() && p.provider->GetLanPort() > 0;
+}
+
+void TestDevicesAtHome(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  at home: the local network is between devices - a linked one too, and the owner's own\n");
+    Person alice, bob, phone, laptop;
+    alice.login.localNetwork = true;
+    bob.login.localNetwork = true;
+    CHECK(alice.Join("HomeAlice", relayUrl, base, LinkTimings()) && bob.Join("HomeBob", relayUrl, base, LinkTimings()));
+    CHECK(alice.provider->GetLanPort() > 0 && bob.provider->GetLanPort() > 0);
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1) && ListSettled(bob, 1));
+    CHECK(LinkByCode(alice, phone, "HomeAlicePhone", base, relayUrl));
+    CHECK(LinkByCode(bob, laptop, "HomeBobLaptop", base, relayUrl));
+    // A linked device takes part: it proves its own key, and has its ID's certificate for it.
+    CHECK(OnTheLocalNetwork(phone) && OnTheLocalNetwork(laptop));
+    const std::string aDesk = alice.provider->GetDeviceId(), aPhone = phone.provider->GetDeviceId();
+    const std::string bLaptop = laptop.provider->GetDeviceId();
+    const std::string toHerDesk = DeviceAddress(alice.id, aDesk), toHerPhone = DeviceAddress(alice.id, aPhone);
+    const std::string toLaptop = DeviceAddress(bob.id, bLaptop);
+    CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id) && IsContactAt(laptop, alice.id); }));
+
+    // ---- her own two devices ------------------------------------------------------
+    // (By address here; in a home they see each other's announcement.)
+    alice.events.Clear();
+    phone.provider->AddLanAddress("127.0.0.1", alice.provider->GetLanPort());
+    CHECK(WaitUntil([&]() { return alice.provider->IsOnLanWith(toHerPhone) && phone.provider->IsOnLanWith(toHerDesk); }));
+    // Bob is away, with both his devices: what she writes at her desk is
+    // on her phone over a link between her own two devices - set up over
+    // the local network, which the relay would not do for them.
+    bob.provider->SignOut();
+    laptop.provider->SignOut();
+    CHECK(WaitUntil([&]() { return ChatOf(alice, bob.id).presence != UltraIMPresence::Online; }));
+    CHECK(Say(alice, bob.id, "first, while Bob is away"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "first, while Bob is away"); }));
+    CHECK(LinkedTo(alice, bob.id, {toHerPhone}));
+    CHECK(phone.provider->IsLinkOpenTo(toHerDesk));
+    const int overLink = alice.provider->CountSentOverLink();
+    CHECK(Say(alice, bob.id, "second, at home"));
+    UltraIMMessage onPhone, atDesk;
+    CHECK(WaitUntil([&]() { return Find(phone, bob.id, "second, at home", onPhone); }));
+    CHECK(onPhone.isOwn && alice.provider->CountSentOverLink() - overLink >= 1);
+    // And from the phone to the desk.
+    const int fromPhone = phone.provider->CountSentOverLink();
+    CHECK(Say(phone, bob.id, "third, from the phone"));
+    CHECK(WaitUntil([&]() { return Find(alice, bob.id, "third, from the phone", atDesk); }));
+    CHECK(atDesk.isOwn && phone.provider->CountSentOverLink() - fromPhone >= 1);
+    // That her own device has it does not say that Bob has.
+    Nap(800);
+    CHECK(Find(alice, bob.id, "second, at home", atDesk));
+    CHECK(atDesk.deliveryStatus != UltraIMDeliveryStatus::Delivered && atDesk.deliveryStatus != UltraIMDeliveryStatus::Read);
+    // Nobody was told that she is near herself.
+    CHECK(!alice.events.Any([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::PresenceChange && e.contactId == alice.id;
+    }));
+
+    // ---- two linked devices of two people ------------------------------------------
+    CHECK(bob.Back() && laptop.Back());
+    laptop.provider->AddLanAddress("127.0.0.1", phone.provider->GetLanPort());
+    CHECK(WaitUntil([&]() { return phone.provider->IsOnLanWith(toLaptop) && laptop.provider->IsOnLanWith(toHerPhone); }));
+    CHECK(phone.provider->IsOnLan(bob.id) && laptop.provider->IsOnLan(alice.id));
+    CHECK(Say(phone, bob.id, "across the room"));
+    CHECK(WaitUntil([&]() { return Has(laptop, alice.id, "across the room") && Has(bob, alice.id, "across the room"); }, 30));
+
+    // ---- who is let in --------------------------------------------------------------
+    const int port = alice.provider->GetLanPort();
+    std::string error;
+    Identity mal, other;
+    CHECK(CreateIdentity(mal, error) && CreateIdentity(other, error));
+    Identity malDevice = NewKey(), wrong = NewKey();
+    const std::string malAddress = DeviceAddress(mal.userId, IdOf(malDevice));
+    const std::string malCert = MakeDeviceCert(mal, malDevice.signPublic);
+    // Somebody nearby whose device proves itself: connected (and nobody's contact for that).
+    {
+        RawLan raw;
+        CHECK(raw.Connect(port) && raw.TheirHello());
+        CHECK(raw.theirAddress == toHerDesk);
+        CHECK(raw.Hello(mal.userId, mal.signPublic, malDevice.signPublic, malCert) && raw.Auth(malDevice, malAddress));
+        CHECK(WaitUntil([&]() { return alice.provider->IsOnLanWith(malAddress); }, 5));
+    }
+    CHECK(WaitUntil([&]() { return !alice.provider->IsOnLanWith(malAddress); }, 10));
+    const auto refused = [&](const std::string& address, const std::function<void(RawLan&)>& speak) {
+        RawLan raw;
+        if (!raw.Connect(port) || !raw.TheirHello()) return false;
+        speak(raw);
+        return raw.Closed() && !alice.provider->IsOnLanWith(address);
+    };
+    // A certificate that is another ID's word for the device, not this one's.
+    CHECK(refused(malAddress, [&](RawLan& raw) {
+        raw.Hello(mal.userId, mal.signPublic, malDevice.signPublic, MakeDeviceCert(other, malDevice.signPublic));
+        raw.Auth(malDevice, malAddress);
+    }));
+    // An ID that is not its key's - with that key's word for the device
+    // under the other ID's name, so that nothing else is wrong with it.
+    const std::string asOther = DeviceAddress(other.userId, IdOf(malDevice));
+    const std::string certAsOther = Sign(mal, DeviceCertMessage(other.userId, Base64(malDevice.signPublic)));
+    CHECK(Verify(mal.signPublic, DeviceCertMessage(other.userId, Base64(malDevice.signPublic)), certAsOther));
+    CHECK(refused(asOther, [&](RawLan& raw) {
+        raw.Hello(other.userId, mal.signPublic, malDevice.signPublic, certAsOther);
+        raw.Auth(malDevice, asOther);
+    }));
+    // The handshake signed with another key than the device's.
+    CHECK(refused(malAddress, [&](RawLan& raw) {
+        raw.Hello(mal.userId, mal.signPublic, malDevice.signPublic, malCert);
+        raw.Auth(wrong, malAddress);
+    }));
+    // A ChatCube from before devices: it names no device, and its ID's key signs.
+    CHECK(refused(malAddress, [&](RawLan& raw) {
+        raw.Hello(mal.userId, mal.signPublic, {}, std::string());
+        raw.Auth(mal, mal.userId);
+    }));
+    // This very device does not connect to itself.
+    alice.provider->AddLanAddress("127.0.0.1", port);
+    Nap(2500);
+    CHECK(!alice.provider->IsOnLanWith(toHerDesk));
+
+    // A device of hers: let in while it is on her list - and not once the
+    // list took it out, though its certificate still holds.
+    RogueDevice rogue;
+    CHECK(rogue.LinkTo(alice, relayUrl));
+    const std::string rogueId = IdOf(rogue.device), rogueAddress = DeviceAddress(alice.id, rogueId);
+    CHECK(!rogue.cert.empty() && VerifyDeviceCert(rogue.idKey, alice.id, rogue.device.signPublic, rogue.cert));
+    CHECK(WaitUntil([&]() { return alice.provider->GetOwnDevices().Has(rogueId); }));
+    const auto asRogue = [&](RawLan& raw) {
+        raw.Hello(alice.id, rogue.idKey, rogue.device.signPublic, rogue.cert);
+        raw.Auth(rogue.device, rogueAddress);
+    };
+    {
+        RawLan raw;
+        CHECK(raw.Connect(port) && raw.TheirHello());
+        asRogue(raw);
+        CHECK(WaitUntil([&]() { return alice.provider->IsOnLanWith(rogueAddress); }, 5));
+    }
+    CHECK(WaitUntil([&]() { return !alice.provider->IsOnLanWith(rogueAddress); }, 10));
+    UltraIMResult removed;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveDevice(rogueId, false, cb); }, removed) && removed);
+    CHECK(WaitUntil([&]() { return !alice.provider->GetOwnDevices().Has(rogueId); }));
+    CHECK(refused(rogueAddress, asRogue));
+
+    // Her phone goes: nobody is told that she went away from herself.
+    alice.events.Clear();
+    phone.provider->Shutdown();
+    CHECK(WaitUntil([&]() { return !alice.provider->IsOnLanWith(toHerPhone); }, 20));
+    Nap(300);
+    CHECK(!alice.events.Any([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::PresenceChange && e.contactId == alice.id;
+    }));
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    laptop.provider->Shutdown();
+}
+
 #endif
 
 } // namespace
@@ -3313,7 +3590,7 @@ int main(int argc, char** argv) {
 #else
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
-                                                "out", "logout", "spare", "state", "links"};
+                                                "out", "logout", "spare", "state", "links", "home"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
     if (anyWithRelay) {
@@ -3348,6 +3625,7 @@ int main(int argc, char** argv) {
             }
             if (wanted("state")) TestWhatTheOwnerDoesToAChatHoldsOnAllTheirDevices(relay.url, base);
             if (wanted("links")) TestALinkIsBetweenTwoDevices(relay.url, base);
+            if (wanted("home")) TestDevicesAtHome(relay.url, base);
             UltraRtc_Shutdown();
             relay.Stop();
         } else {
