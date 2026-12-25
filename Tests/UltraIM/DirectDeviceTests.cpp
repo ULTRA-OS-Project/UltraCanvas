@@ -798,8 +798,6 @@ void TestWhatIsSealedIsBound() {
     }
 }
 
-#if !defined(_WIN32)
-
 // ============================================================================
 // THE SPARE KEY (DirectSpareKey.h)
 // ============================================================================
@@ -960,6 +958,8 @@ void TestASpareKeyOpensWithItsWordsOnItsDevice() {
     publicOnly.userId = alice.id.userId;
     CHECK(!SealSpareKey(publicOnly, phoneId, words, 1, forged, error) && forged.empty());
 }
+
+#if !defined(_WIN32)
 
 // ============================================================================
 // WITH A RELAY
@@ -1981,11 +1981,6 @@ void TestThreeDevicesOfOneId(const std::string& relayUrl, const fs::path& base) 
     tablet.provider->Shutdown();
 }
 
-#endif
-
-} // namespace
-
-
 // ============================================================================
 // A DEVICE TAKEN OUT (DirectDevicesOut.cpp)
 // ============================================================================
@@ -2591,6 +2586,10 @@ void TestASpareKeyComesFromTheMainDeviceAndGoesAtItsOwn(const std::string& relay
     alice.provider->Shutdown();
     phone.provider->Shutdown();
 }
+
+#endif
+
+} // namespace
 
 int main(int argc, char** argv) {
     const auto wanted = [&](const std::string& part) {
