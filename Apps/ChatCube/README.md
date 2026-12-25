@@ -389,6 +389,22 @@ instead.
    on a picture, a video, a song or a file - Download, which is *Save as*.
    On a picture, Copy copies the picture; its words are *Copy text* in the menu.
 
+   **Copy** on a message's words (among those icons, and *Copy text* in the
+   menu) chooses messages the way Forward does, so that several can be
+   copied at once: a box appears beside every message, the one you asked on
+   ticked, and a click on another message ticks it or takes the tick away.
+   In the field's place a bar says how many are chosen, with a **Copy**
+   button: it - or Enter, or Ctrl+C - puts the words of the messages ticked
+   on the clipboard, and **×** or Escape stops with nothing copied. One
+   message is copied as its words. Several are copied in the chat's order,
+   a line each with its time and who wrote it (`[14:05] Anna: the words`),
+   and with the date before the time when they are not all of one day - so
+   that a stretch of a chat pasted elsewhere still says who said what. A
+   message without words (a picture with no caption) cannot be ticked. Part
+   of a message's words selected with the mouse is copied at once, as
+   before. *Settings > Handling > Copy messages* has a switch for each of
+   the two places: off, that Copy copies the one message at once.
+
    A message written in **Markdown** - pasted from a document, a note or an
    assistant's answer - shows formatted: headings, **bold**, *italic* and
    ~~struck~~ words, lists (with ☐ / ☑ for a task list), quotes with a bar
@@ -636,7 +652,10 @@ instead.
    always as the original file. *Handling > Video previews*: which videos
    that came without a preview picture are fetched in the background to
    show one - never, up to 10 MB (the default), up to 50 MB or every video
-   (one whose size the network does not say counts as large).
+   (one whose size the network does not say counts as large). *Handling >
+   Copy messages*: whether Copy chooses several messages before it copies -
+   one switch for the Copy icon over a message, one for *Copy text* in its
+   menu (both on by default).
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
