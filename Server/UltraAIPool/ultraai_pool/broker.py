@@ -85,6 +85,7 @@ class Job:
     expected: str = ""
     session: Session | None = None
     offer: Offer | None = None
+    size: int = 0                   # its text, in characters
     attempts: int = 0
     not_by: set[str] = field(default_factory=set)
     started: float = 0.0
@@ -109,6 +110,9 @@ class Broker:
         # The first figure for the graph once the computers have had a minute
         # to come back, or every restart would draw a fall to nothing.
         self._last_sample = time.monotonic() - settings.sample_seconds + min(60.0, settings.sample_seconds)
+        # What a computer's offer showed in its last check, kept while the
+        # computer rests: it is not checked again each time its owner gets up.
+        self._known: dict[tuple, tuple[float, float]] = {}
         self._served: dict[str, float] = {}      # when an institution last had a question handed out
 
     # ----- the computers -----
@@ -146,6 +150,9 @@ class Broker:
             raise StoreError("too_many_requests", f"one donor connects at most {COMPUTERS_PER_DONOR} computers", 429)
         session = Session(id=secrets.token_hex(12), donor=donor, computer=computer, offers=offers, hardware=hardware,
                           slots=min(max(number(body.get("slots"), "slots", 64), 1), 16), seen=time.monotonic())
+        if computer:
+            for offer in offers.values():
+                offer.checked_at, offer.tokens_per_second = self._known.get(self._offer_key(session, offer), (0.0, 0.0))
         self.sessions[session.id] = session
         self.store.donor_seen(donor["id"])
         return session
@@ -217,7 +224,8 @@ class Broker:
         if isinstance(failure, dict):
             if failure.get("code") == "rate_limited" and job.offer:
                 job.offer.rest_until = time.monotonic() + RATE_LIMIT_SECONDS
-            self._failed(job, text(str(failure.get("message") or "the computer could not answer")[:300], "message", 300))
+            why = self._lost if failure.get("code") in ("too_long", "refused") else self._failed
+            why(job, text(str(failure.get("message") or "the computer could not answer")[:300], "message", 300))
             return False
         done = body.get("done")
         if isinstance(done, dict):
@@ -256,7 +264,8 @@ class Broker:
         if len(self.waiting) >= self.settings.max_waiting:
             raise Busy("too many questions are waiting; try again in a few minutes")
         job = Job(id="uap-" + secrets.token_hex(12), model=model, messages=messages, max_tokens=max_tokens,
-                  temperature=temperature, owner=owner, created=time.monotonic())
+                  temperature=temperature, owner=owner, created=time.monotonic(),
+                  size=sum(len(m["content"]) for m in messages))
         if not any(self._could(s, o, job) for s in self.sessions.values() for o in s.offers.values()):
             raise Busy("no computer that can answer this is connected right now; try again later"
                        if model == AUTO else f"no connected computer offers {model} right now")
@@ -301,10 +310,16 @@ class Broker:
     def _trusted(session: Session) -> bool:
         return session.donor["status"] == "approved" and not session.closing
 
+    @staticmethod
+    def _offer_key(session: Session, offer: Offer) -> tuple:
+        return session.donor["id"], session.computer, offer.id, offer.kind, offer.model
+
     def _could(self, session: Session, offer: Offer, job: Job) -> bool:
         """Whether this offer may ever answer the job (it may be busy now)."""
         return (self._trusted(session) and bool(offer.checked_at) and session.id not in job.not_by
                 and (job.model == AUTO or offer.model == job.model)
+                # Three characters a token: fewer in English, more in Hindi or Arabic.
+                and (not offer.context or job.size // 3 + min(job.max_tokens, 512) <= offer.context)
                 and (offer.kind != "api" or bool(job.owner and job.owner["allow_api"])))
 
     def _hand_out(self) -> None:
@@ -415,7 +430,9 @@ class Broker:
                 # The first figure, from the whole time the short answer took
                 # (loading aside): low, and replaced by the first long answer.
                 self._measure(offer, output / max(0.2, time.monotonic() - (job.first_word or job.started)))
+            self._known[self._offer_key(job.session, offer)] = (offer.checked_at, offer.tokens_per_second)
             return
+        self._known.pop(self._offer_key(job.session, offer), None)
         offer.checked_at = 0.0
         offer.rest_until = time.monotonic() + COOL_SECONDS
         if failures >= FAILED_CHECKS_ALLOWED:
@@ -471,6 +488,8 @@ class Broker:
                     self._failed(job, "the computer went silent")
                 elif now - job.started > s.job_seconds:
                     self._failed(job, "the answer took too long")
+        for key in [k for k, (at, _) in self._known.items() if now - at > s.probe_seconds]:
+            del self._known[key]
         for job in list(self.waiting):
             if now - job.created > s.wait_seconds:
                 self.waiting.remove(job)

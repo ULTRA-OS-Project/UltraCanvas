@@ -376,6 +376,31 @@ def test_a_computer_that_comes_back_is_counted_once(pool):
     assert ready(pool)["capacity"]["computers"] == 1
 
 
+def test_a_computer_back_from_a_rest_is_not_checked_again(pool):
+    _, token = pool.donor()
+    c = pool.computer(token, computer="abc")
+    ready(pool)
+    c.stop()
+    c.http.post("/v1/worker/disconnect", json={"session": c.session})
+    assert pool.status()["capacity"]["computers"] == 0
+    back = pool.computer(token, computer="abc")
+    assert pool.status()["capacity"]["computers"] == 1
+    time.sleep(0.3)
+    assert back.seen == []
+
+
+def test_a_question_too_long_for_a_model_goes_to_one_that_takes_it(pool):
+    _, token = pool.donor()
+    small = pool.computer(token, offers=[{"id": "s", "kind": "model", "model": "small", "context": 2048}])
+    large = pool.computer(token, offers=[{"id": "l", "kind": "model", "model": "large", "context": 32768}])
+    ready(pool, 2)
+    key = pool.key()
+    assert pool.ask(key, "word " * 3000).json()["model"] == "large"
+    assert pool.ask(key, "word " * 3000, model="small").status_code == 503
+    assert pool.ask(key, model="small").status_code == 200
+    assert len(small.seen) == 2 and len(large.seen) == 2
+
+
 def test_a_computer_that_vanishes_is_forgotten(pool):
     _, token = pool.donor()
     c = pool.computer(token)
