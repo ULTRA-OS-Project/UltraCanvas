@@ -7074,6 +7074,7 @@ if(TARGET UltraCanvasVectorPlugin)
     target_compile_features(DWGReaderTest PRIVATE cxx_std_20)
     target_compile_definitions(DWGReaderTest PRIVATE
         DWG_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/DataFormats"
+        DWG_SAMPLES_DIR="${ULTRACANVAS_ROOT}/media/vector/DWG"
     )
     target_link_libraries(DWGReaderTest PRIVATE UltraCanvasVectorPlugin UltraCanvas)
     set_target_properties(DWGReaderTest PROPERTIES

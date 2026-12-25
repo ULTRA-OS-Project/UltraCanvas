@@ -112,7 +112,7 @@ work as for the suite. What differs:
 | | The suite | `--app Texter` |
 |---|---|---|
 | Files | everything in `dist/` | `Texter.exe`, `UltraFeedback.exe` and what they load (below) |
-| Start menu | one entry for each application | one entry, **UltraTexter** (UltraFeedback is an application of the package without one) |
+| Start menu | one entry for each application | one entry, **UltraTexter** (UltraFeedback is an application of the package without one; in the Store package only a file) |
 | Version | the framework's (`Docs/UltraCanvas/CHANGELOG.md`) | the application's own (`Docs/Texter/CHANGELOG.md`): 1.94 becomes 1.94.0.0 |
 | Identity | `ULTRAOSDevelopment.UltraCanvas`, or the suite product's from Partner Center | `ULTRAOSDevelopment.UltraTexter`, or the UltraTexter product's from Partner Center |
 | Package name | UltraCanvas | UltraTexter (`MSIX_DISPLAY_NAME` for another) |
@@ -130,7 +130,9 @@ UltraStore:
   (`AppListEntry="none"`) and with its toast activator, and UltraTexter
   starts it as that application, under its own AppUserModelID - see *From
   the MSIX package* in
-  [UltraCanvasNotificationActivation](UltraCanvasNotificationActivation.md);
+  [UltraCanvasNotificationActivation](UltraCanvasNotificationActivation.md).
+  The `--mode store` package is the exception: there it is only a file (see
+  *"Specifies a headless app"* below);
 - the DLLs the import tables of these reach inside `dist/`, and theirs in turn
   (`scripts/pe_imports.py`);
 - every plug-in family under `Plugins/` except UltraIM, which is ChatCube's,
@@ -140,7 +142,10 @@ UltraStore:
   coders and their configuration), with the DLLs they import;
 - `Resources/media/`: `fonts`, `icons`, `appicon`, `lib`, `locale`, `emoji`,
   `microtex` and `docs` (`APP_MEDIA` in the script). The demo's samples,
-  videos and 3D scenes stay out, and so does `Resources/Docs`;
+  videos and 3D scenes stay out, and so does `Resources/Docs`. The demo's own
+  package (`--app UltraCanvasDemo`) has what its pages show: the complete
+  `Resources/media/`, `Resources/Docs/` and `Resources/DemoApp/` (*View
+  Source*) - `APP_RESOURCES` in the script;
 - `cacert.pem` and `UltraCanvas-Package.ini`.
 
 The other programs are not in it. An application that starts another program
@@ -203,6 +208,25 @@ Partner Center account, not to the product, so `MSIX_PUBLISHER` and
    UltraTexter's own: it does not rise when only the framework changed. To
    resubmit such a build, set `MSIX_VERSION` to a higher `x.y.z`, for example
    `MSIX_VERSION=1.94.1` after 1.94.
+
+### "Specifies a headless app"
+
+Partner Center refuses an upload with *Package acceptance validation error:
+The package file ... specifies a headless app. You don't have permission to
+create a headless app* when **any** `<Application>` in the manifest has
+`AppListEntry="none"`, also one beside an application with a Start menu entry.
+The message reads as if the attribute were missing. It is the attribute that
+has to go, unless Microsoft has given the product the *HeadlessAppBypass*
+waiver.
+
+A package of one application (`--app`) had such an entry: UltraFeedback, the
+companion beside the program. So `--mode store` (`make_msix_layout.py
+--store`) declares only the application itself. `UltraFeedback.exe` is still
+in the package, and *Report a problem* starts it as a plain process. What that
+costs: its notifications are headed with the application's name, and a click
+on one after UltraFeedback has quit does not start it again. The `test` and
+`signed` packages, which do not go through Partner Center, keep the hidden
+application.
 
 ## What changes inside a package
 

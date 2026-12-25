@@ -157,7 +157,10 @@ the package did not have. So:
 - the package of one application makes each companion that is an application
   of the suite (`scripts/companion_programs.txt`) one of its own
   applications too, hidden from the Start menu (`AppListEntry="none"`), with
-  its activator declared as above;
+  its activator declared as above. The package for the Microsoft Store
+  (`--mode store`) does not: Partner Center refuses a hidden application, so
+  there the companion runs as a plain process under the application's ID, as
+  described above;
 - `UltraCanvasDesktopShell::LaunchProgram`, from a package, starts a program
   the manifest makes an application of as that application
   (`IApplicationActivationManager`, the arguments passed on), so it runs
