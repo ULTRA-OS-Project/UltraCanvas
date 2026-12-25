@@ -283,6 +283,7 @@ cmake -S UltraAI -B build \
 | ComfyUI adapter (`IImageGen`: txt2img / img2img / inpaint / upscale templates, uploads, WebSocket progress and previews, `/history` fallback, `/object_info` capabilities; `IVideoGen`: Stable Video Diffusion image-to-video) | Complete (v0.2 — text-to-video needs a caller-supplied workflow) |
 | WebSocket on the transport seam (`ITransport::WebSocketStream`, UltraNet-backed, scriptable, recordable) | Complete |
 | Text-LLM translator (`ITranslator` over any `ITextLLM`: batched JSON exchange, auto-detect, formality, domain, glossary, markup preservation, language detection; registered for every text-LLM provider) | Complete (v0.1 — quality is the chosen model's; no vendor glossary ids) |
+| Offline translator (`UltraAIMarianTranslator.h`: small translation models on the module's own engine; German, English, Russian) | Prototype (opt-in — no language detection, no du / Sie; `OfflineTranslation.md` has what it gets wrong) |
 | Agents (`UltraAIAgent.h`: the model ↔ tool loop over any `ITextLLM`; tools as C++ handlers with `ToolArguments`, permission and after-call hooks, progress events, streaming, turn limits, cancellation, `RunAsync`, conversations, subagents) | Complete (v0.1 — tools run one at a time; no built-in tools) |
 | Batches (`UltraAIBatch.h`: `ITextBatch` submit / get / cancel / results, `RunBatch`; Anthropic Message Batches, OpenAI Batch API, one-at-a-time fallback for every other provider) | Complete (v0.1 — chat requests only) |
 | Unit tests | Complete (19 test programs, all passing) |
@@ -299,14 +300,14 @@ cmake -S UltraAI -B build \
   credential-storage architecture comparison and recommendation.
 * [`../Docs/Modules/UltraAI/Agents.md`](../Docs/Modules/UltraAI/Agents.md) —
   agents: the tool loop, options, hooks, events, cancellation, subagents.
+* [`../Docs/Modules/UltraAI/OfflineTranslation.md`](../Docs/Modules/UltraAI/OfflineTranslation.md) —
+  offline translation with small models (the `marian` prototype): how to try
+  it, and what it translates well and what not.
 * [`../Docs/Modules/UltraAI/Batches.md`](../Docs/Modules/UltraAI/Batches.md) —
   batches: native and fallback providers, `RunBatch`, results.
 * [`../Docs/Modules/UltraAI/LocalRuntime.md`](../Docs/Modules/UltraAI/LocalRuntime.md) —
   the local runtime as built: the gallery and catalogue formats, storage,
   settings, the engine's command line, the `local` provider, testing.
-* [`../Docs/Modules/UltraAI/OfflineTranslation.md`](../Docs/Modules/UltraAI/OfflineTranslation.md) —
-  offline translation with small models (the `marian` prototype): how to try
-  it, and what it translates well and what not.
 * [`../Docs/Research/UltraAILocalRuntimeDesignProposal.md`](../Docs/Research/UltraAILocalRuntimeDesignProposal.md) —
   the design it follows: why separate processes, why a gallery of our own,
   the phases still to come (UI, speech, images, the supervisor process).
