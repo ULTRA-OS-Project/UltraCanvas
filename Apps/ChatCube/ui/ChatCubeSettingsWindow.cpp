@@ -22,6 +22,8 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.12.0 - Networks > Devices: the devices of the ChatCube ID, this device's name, and one more
+//                   linked by its pairing code and the number both show
 // Version: 0.12.0 - Messages > Formatting: messages written in Markdown shown formatted, or as written
 // Version: 0.11.0 - Messages > Blocked people: who is blocked, each with Unblock
 // Version: 0.10.0 - Messages > Last online: whether others see when the owner was last online - the relay's to
@@ -56,7 +58,7 @@
 // Version: 0.2.0 - Networks > Proxy: the proxy Matrix and the relay are
 //                  reached through, shared by every ULTRA OS application
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
@@ -147,6 +149,7 @@ constexpr const char* kPageAccounts    = "networks/accounts";
 constexpr const char* kPageLocal       = "networks/local";
 constexpr const char* kPageProxy       = "networks/proxy";
 constexpr const char* kPageRelay       = "networks/relay";
+constexpr const char* kPageDevices     = "networks/devices";
 constexpr const char* kPageExtras      = "extras";
 constexpr const char* kPageDataFolder  = "extras/data";
 constexpr const char* kPageAbout       = "extras/about";
@@ -220,6 +223,18 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     std::shared_ptr<UltraCanvasSwitch> alertSoundSwitch, alertDesktopSwitch, alertTaskbarSwitch;
     // Networks > Accounts: filled again by RefreshAccounts
     std::shared_ptr<UltraCanvasContainer> accountsBox;
+    // Networks > Devices: the list filled again by FillDevices; "Link a
+    // device" on the main device, with what the pairing asks of the owner
+    std::shared_ptr<UltraCanvasContainer> devicesBox;
+    std::shared_ptr<UltraCanvasContainer> linkBox;
+    std::shared_ptr<UltraCanvasTextInput> linkCodeInput, linkPasswordInput, linkOtpInput, deviceNameInput;
+    std::shared_ptr<UltraCanvasLabel>     linkStatus, linkNumber, linkQuestion, linkOnlyMain;
+    std::shared_ptr<UltraCanvasContainer> linkAskBox;
+    // What gives way while a pairing asks its question: the page has room
+    // for the list and the question, not for everything at once.
+    std::vector<std::shared_ptr<UltraCanvasUIElement>> linkGivesWay;
+    UltraIMSignInProtection               linkProtection = UltraIMSignInProtection::DeviceKey;
+    std::string                           ownDeviceId;
     // Networks > Local network
     std::shared_ptr<UltraCanvasSwitch> showNearbySwitch;
     // Networks > Relay
@@ -1181,6 +1196,240 @@ std::shared_ptr<UltraCanvasContainer> BuildAccountsPage(State* d) {
     return parts.page;
 }
 
+// ===== NETWORKS > DEVICES =====
+// One ChatCube ID on several devices. The list is what the ID signed (the
+// provider's), with what the relay tells its owner of each device. A device
+// is linked from the main one: the new device shows a pairing code, which is
+// typed here; the two then show a number the owner compares, and each asks.
+
+void ShowLinkStep(State* d, const UltraIMDeviceLink& link);
+
+void FillDevices(State* d) {
+    if (!d->devicesBox || !d->hooks->devices) return;
+    d->hooks->devices([d](const std::string& error, std::vector<ChatCubeSettingsWindow::Device> devices,
+                          UltraIMSignInProtection protection) {
+        if (d->closed) return;
+        d->devicesBox->ClearChildren();
+        if (!error.empty() || devices.empty()) {
+            d->devicesBox->AddChild(MakeText("cc-set-devices-none",
+                                             error.empty() ? Tr("This ChatCube ID has no device list yet.") : error,
+                                             kTextWidth, kTextFontSize, &Look::inkMuted));
+        }
+        bool onMain = false;
+        int n = 0;
+        for (const ChatCubeSettingsWindow::Device& device : devices) {
+            const std::string id = "cc-set-device-" + std::to_string(n++);
+            auto block = std::make_shared<UltraCanvasContainer>(id);
+            block->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+            block->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            block->size.width = CSSLayout::Dimension::Px(kTextWidth);
+            OnLook(block, [](UltraCanvasContainer& c) {
+                c.SetBackgroundColor(L().panel);
+                c.SetBorders(1.0f, L().line, 8.0f);
+            });
+            block->SetPadding(8, 12, 8, 12);
+            const std::string kind = device.isMain ? Tr("Main device") : Tr("Linked device");
+            auto name = MakeLabel(id + "-name", device.name.empty() ? kind : device.name, 11.0f);
+            name->SetFontWeight(FontWeight::Bold);
+            block->AddChild(name);
+            // What it is, whether it is this one, and when it was there.
+            std::string about = kind;
+            if (device.isThisDevice) about += " \xC2\xB7 " + Tr("this device");
+            if (device.isOnline) about += " \xC2\xB7 " + Tr("online now");
+            else if (device.lastOnlineMs > 0)
+                about += " \xC2\xB7 " + TrF("last online {0}, {1}", FormatDate(device.lastOnlineMs),
+                                           FormatTime(device.lastOnlineMs));
+            if (!device.isMain && device.addedMs > 0) about += " \xC2\xB7 " + TrF("linked {0}", FormatDate(device.addedMs));
+            block->AddChild(MakeText(id + "-about", about, kTextWidth - 26, kTextFontSize, &Look::inkMuted));
+            d->devicesBox->AddChild(block);
+            if (device.isThisDevice) {
+                onMain = device.isMain;
+                d->ownDeviceId = device.id;
+                if (d->deviceNameInput && !d->deviceNameInput->IsFocused()) d->deviceNameInput->SetText(device.name);
+            }
+        }
+        // A device is linked from the main one - and what protects signing
+        // in here is asked for again first.
+        if (d->linkBox) d->linkBox->SetVisible(error.empty() && onMain);
+        if (d->linkOnlyMain) d->linkOnlyMain->SetVisible(error.empty() && !onMain && !devices.empty());
+        d->linkProtection = protection;
+        if (d->linkPasswordInput) d->linkPasswordInput->SetVisible(UltraIM_ProtectionHasPassword(protection));
+        if (d->linkOtpInput) d->linkOtpInput->SetVisible(UltraIM_ProtectionHasCode(protection));
+        if (d->hooks->deviceLink) ShowLinkStep(d, d->hooks->deviceLink());
+        if (d->window) d->window->RequestRedraw();
+    });
+}
+
+// Where a pairing joined from here stands: what the owner is told, and asked.
+void ShowLinkStep(State* d, const UltraIMDeviceLink& link) {
+    if (!d->linkStatus || link.isNewDevice) return;
+    const std::string name = link.deviceName.empty() ? Tr("the new device") : link.deviceName;
+    const bool asks = link.step == UltraIMDeviceLinkStep::Compare || link.step == UltraIMDeviceLinkStep::Approve;
+    d->linkAskBox->SetVisible(asks);
+    for (const auto& element : d->linkGivesWay) element->SetVisible(!asks);
+    d->linkPasswordInput->SetVisible(!asks && UltraIM_ProtectionHasPassword(d->linkProtection));
+    d->linkOtpInput->SetVisible(!asks && UltraIM_ProtectionHasCode(d->linkProtection));
+    d->linkNumber->SetVisible(link.step == UltraIMDeviceLinkStep::Compare);
+    d->linkNumber->SetText(link.number);
+    switch (link.step) {
+        case UltraIMDeviceLinkStep::Waiting:
+            d->linkStatus->SetText(Tr("Talking to the new device\xE2\x80\xA6"));
+            break;
+        case UltraIMDeviceLinkStep::Compare:
+            d->linkStatus->SetText(std::string());
+            d->linkQuestion->SetText(TrF("Does \"{0}\" show this number? If it does, link it: \"{0}\" will receive all "
+                                         "your messages from now on. If it shows another number, do not link it.",
+                                         name));
+            break;
+        case UltraIMDeviceLinkStep::Approve:
+            d->linkStatus->SetText(std::string());
+            d->linkQuestion->SetText(TrF("Link \"{0}\"? It will receive all your messages from now on.", name));
+            break;
+        case UltraIMDeviceLinkStep::Linking:
+            d->linkStatus->SetText(Tr("Linking\xE2\x80\xA6"));
+            break;
+        case UltraIMDeviceLinkStep::Done:
+            d->linkStatus->SetText(TrF("\"{0}\" is linked. It receives your messages from now on.", name));
+            d->linkCodeInput->SetText(std::string());
+            d->linkPasswordInput->SetText(std::string());
+            d->linkOtpInput->SetText(std::string());
+            break;
+        case UltraIMDeviceLinkStep::Failed:
+            d->linkStatus->SetText(link.errorText);
+            break;
+        case UltraIMDeviceLinkStep::Idle:
+            break;
+    }
+    if (d->window) d->window->RequestRedraw();
+}
+
+void JoinDeviceLink(State* d) {
+    if (!d->hooks->joinDeviceLink) return;
+    const std::string code = d->linkCodeInput->GetText();
+    if (code.find_first_not_of(" \t") == std::string::npos) {
+        d->linkStatus->SetText(Tr("Type the pairing code the new device shows."));
+        return;
+    }
+    d->linkStatus->SetText(Tr("Asking the relay\xE2\x80\xA6"));
+    d->hooks->joinDeviceLink(code, d->linkPasswordInput->GetText(), d->linkOtpInput->GetText(),
+                             [d](const std::string& error) {
+        if (d->closed) return;
+        d->linkStatus->SetText(error.empty() ? Tr("Talking to the new device\xE2\x80\xA6") : error);
+        if (d->window) d->window->RequestRedraw();
+    });
+}
+
+void AnswerDeviceLink(State* d, bool yes) {
+    if (!d->hooks->confirmDeviceLink) return;
+    d->linkAskBox->SetVisible(false);
+    d->linkStatus->SetText(yes ? Tr("Linking\xE2\x80\xA6")
+                               : Tr("Nothing was linked. If the numbers were not the same, somebody may be between the "
+                                    "two devices: start again on the new device."));
+    d->hooks->confirmDeviceLink(yes, [d](const std::string& error) {
+        if (d->closed || error.empty()) return;
+        d->linkStatus->SetText(error);
+        if (d->window) d->window->RequestRedraw();
+    });
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-devices", TrC("account", "Devices"), Tr("The devices your ChatCube ID is used on:"));
+    d->devicesBox = std::make_shared<UltraCanvasContainer>("cc-set-devices");
+    d->devicesBox->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    d->devicesBox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    parts.body->AddChild(d->devicesBox);
+
+    // What the owner calls this device.
+    auto nameCaption = MakeText("cc-set-device-name-caption", Tr("The name of this device, as you see it in this list:"));
+    nameCaption->SetMargin(10, 0, 0, 0);
+    parts.body->AddChild(nameCaption);
+    auto nameRow = MakeButtonRow("cc-set-device-name-row");
+    d->deviceNameInput = MakeTextField("cc-set-device-name", Tr("Phone, Laptop, Desk\xE2\x80\xA6"), 300);
+    d->deviceNameInput->SetMaxLength(40);
+    nameRow->AddChild(d->deviceNameInput);
+    nameRow->AddChild(MakeButton("cc-set-device-rename", Tr("Save the name"), 140, [d]() {
+        if (!d->hooks->renameDevice || d->ownDeviceId.empty()) return;
+        d->hooks->renameDevice(d->ownDeviceId, d->deviceNameInput->GetText(), [d](const std::string& why) {
+            if (d->closed) return;
+            if (!why.empty())
+                UltraCanvasAlert::Error(TrF("The name could not be saved: {0}", why), TrC("account", "Devices"), nullptr,
+                                        d->window.get());
+            FillDevices(d);
+        });
+    }));
+    parts.body->AddChild(nameRow);
+    d->linkGivesWay = {nameCaption, nameRow};
+
+    // Linking one more, on the main device.
+    d->linkOnlyMain = MakeText("cc-set-link-only-main",
+                               Tr("A device is linked from your main device. This one is a linked device."),
+                               kTextWidth, kTextFontSize, &Look::inkMuted);
+    d->linkOnlyMain->SetMargin(10, 0, 0, 0);
+    d->linkOnlyMain->SetVisible(false);
+    parts.body->AddChild(d->linkOnlyMain);
+    d->linkBox = std::make_shared<UltraCanvasContainer>("cc-set-link");
+    d->linkBox->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    d->linkBox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    d->linkBox->SetMargin(10, 0, 0, 0);
+    d->linkBox->SetVisible(false);
+    auto how = MakeText("cc-set-link-how",
+                        Tr("To link a device: on the new device, choose \"Link this device to my ChatCube ID\" "
+                           "on ChatCube's first page. It shows a pairing code - type it here."));
+    d->linkBox->AddChild(how);
+    d->linkGivesWay.push_back(how);
+    d->linkCodeInput = MakeTextField("cc-set-link-code", Tr("Pairing code, like ABCD-EFGH"), 300);
+    d->linkCodeInput->onEnterPressed = [d](const std::string&) { JoinDeviceLink(d); return true; };
+    d->linkBox->AddChild(d->linkCodeInput);
+    d->linkPasswordInput = MakeTextField("cc-set-link-password", Tr("Your ChatCube password"), 300);
+    d->linkPasswordInput->SetInputType(TextInputType::Password);
+    d->linkPasswordInput->SetVisible(false);
+    d->linkBox->AddChild(d->linkPasswordInput);
+    d->linkOtpInput = MakeTextField("cc-set-link-otp", Tr("The 6-digit code UltraAuthenticator shows"), 300);
+    d->linkOtpInput->SetVisible(false);
+    d->linkBox->AddChild(d->linkOtpInput);
+    auto linkRow = MakeButtonRow("cc-set-link-row");
+    linkRow->AddChild(MakeButton("cc-set-link-go", Tr("Link a device"), 160, [d]() { JoinDeviceLink(d); }));
+    d->linkBox->AddChild(linkRow);
+    d->linkGivesWay.push_back(d->linkCodeInput);
+    d->linkGivesWay.push_back(linkRow);
+    // The number both devices show, and the question.
+    d->linkAskBox = std::make_shared<UltraCanvasContainer>("cc-set-link-ask");
+    d->linkAskBox->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    d->linkAskBox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    d->linkAskBox->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    OnLook(d->linkAskBox, [](UltraCanvasContainer& c) {
+        c.SetBackgroundColor(L().well);
+        c.SetBorders(1.0f, L().line, 8.0f);
+    });
+    d->linkAskBox->SetPadding(10, 12, 10, 12);
+    d->linkNumber = MakeLabel("cc-set-link-number", "", 22.0f);
+    d->linkNumber->SetFontWeight(FontWeight::Bold);
+    d->linkAskBox->AddChild(d->linkNumber);
+    d->linkQuestion = MakeText("cc-set-link-question", "", kTextWidth - 26);
+    d->linkAskBox->AddChild(d->linkQuestion);
+    auto askRow = MakeButtonRow("cc-set-link-ask-row");
+    askRow->size.width = CSSLayout::Dimension::Px(kTextWidth - 26);
+    askRow->AddChild(MakeButton("cc-set-link-yes", Tr("Link it"), 140, [d]() { AnswerDeviceLink(d, true); }));
+    askRow->AddChild(MakeButton("cc-set-link-no", Tr("Do not link it"), 160, [d]() { AnswerDeviceLink(d, false); }));
+    d->linkAskBox->AddChild(askRow);
+    d->linkAskBox->SetVisible(false);
+    d->linkBox->AddChild(d->linkAskBox);
+    d->linkStatus = MakeText("cc-set-link-status", "", kTextWidth, kTextFontSize, &Look::inkMuted);
+    d->linkBox->AddChild(d->linkStatus);
+    parts.body->AddChild(d->linkBox);
+
+    AddNote(parts, "cc-set-devices-note1",
+            Tr("Every device has a key of its own. Your ChatCube ID's key stays on the main device, which is the "
+               "only one that links another. A linked device receives your messages from the moment it is linked - "
+               "not the earlier ones."));
+    AddNote(parts, "cc-set-devices-note2",
+            Tr("For now a linked device makes no calls and changes no group's members: that is done on the main "
+               "device. And a device cannot be removed yet - link only devices you keep."));
+    AddNote(parts, "cc-set-devices-note3",
+            Tr("Your contacts see in their chat with you that you linked a device, never how you named it."));
+    return parts.page;
+}
+
 // ===== NETWORKS > RELAY =====
 
 std::shared_ptr<UltraCanvasContainer> BuildRelayPage(State* d) {
@@ -1387,6 +1636,7 @@ void ShowPage(State* d, const std::string& nodeId) {
     if (nodeId == kPageStartup) FillStartup(d);       // what the startup list says now
     if (nodeId == kPageLastSeen) FillLastSeen(d);     // what the relay says now
     if (nodeId == kPageBlocked) FillBlocked(d);       // who is blocked now
+    if (nodeId == kPageDevices) FillDevices(d);       // the ID's devices now
     UpdateRestoreButton(d);
     ApplyNarrow(d);
     if (d->window) d->window->RequestRedraw();
@@ -1507,6 +1757,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, kPageHandling, kPageVideoPreviews, Tr("Video previews"));
     AddTreeNode(d, "settings", kPageNetworks, Tr("Networks"));
     AddTreeNode(d, kPageNetworks, kPageAccounts, Tr("Accounts"));
+    AddTreeNode(d, kPageNetworks, kPageDevices, TrC("account", "Devices"));
     AddTreeNode(d, kPageNetworks, kPageLocal, Tr("Local network"));
     AddTreeNode(d, kPageNetworks, kPageProxy, Tr("Proxy"));
     AddTreeNode(d, kPageNetworks, kPageRelay, Tr("Relay"));
@@ -1537,6 +1788,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageTransfer, BuildTransferPage(d));
     AddPage(d, kPageVideoPreviews, BuildVideoPreviewsPage(d));
     AddPage(d, kPageAccounts, BuildAccountsPage(d));
+    AddPage(d, kPageDevices, BuildDevicesPage(d));
     AddPage(d, kPageLocal, BuildLocalNetworkPage(d));
     AddPage(d, kPageProxy, MakeProxySettingsPage("cc-set-proxy", d->window.get()));
     AddPage(d, kPageRelay, BuildRelayPage(d));
@@ -1639,6 +1891,18 @@ void ChatCubeSettingsWindow::Show(UltraCanvasWindowBase* parent) {
 
 void ChatCubeSettingsWindow::Close() {
     if (state_ && state_->window && !state_->closed) state_->window->Close();
+}
+
+void ChatCubeSettingsWindow::RefreshDevices() {
+    if (!state_ || !state_->window || state_->closed) return;
+    if (state_->shownPage == kPageDevices) FillDevices(state_.get());
+}
+
+void ChatCubeSettingsWindow::DeviceLinkChanged(const UltraIMDeviceLink& link) {
+    if (!state_ || !state_->window || state_->closed) return;
+    ShowLinkStep(state_.get(), link);
+    // Linked: the list has one more.
+    if (link.step == UltraIMDeviceLinkStep::Done && state_->shownPage == kPageDevices) FillDevices(state_.get());
 }
 
 void ChatCubeSettingsWindow::RefreshAccounts() {
