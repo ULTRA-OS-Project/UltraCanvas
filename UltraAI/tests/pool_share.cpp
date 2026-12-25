@@ -15,6 +15,7 @@
 #include "UltraAIPool.h"
 #include "UltraAIStreamHandleBase.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
@@ -127,14 +128,21 @@ int main(int argc, char** argv) {
 
     PoolShare share(options);
     share.Start();
+    // Until its time is up, its input ends, or the pool will not have it.
     const int seconds = args.count("--seconds") ? std::atoi(args["--seconds"].c_str()) : 0;
-    if (seconds > 0) {
-        for (int i = 0; i < seconds * 10 && !share.Status().final; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    } else {
-        std::string line;
-        while (!share.Status().final && std::getline(std::cin, line)) {}
+    static std::atomic<bool> ended{false};
+    if (seconds <= 0) {
+        std::thread([] {
+            std::string line;
+            while (std::getline(std::cin, line)) {}
+            ended = true;
+        }).detach();
+    }
+    for (int i = 0; !share.GetStatus().final && !ended && (seconds <= 0 || i < seconds * 10); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     share.Stop();
     share.Wait();
-    return share.Status().final ? 1 : 0;
+    std::cout.flush();
+    std::_Exit(share.GetStatus().final ? 1 : 0);       // a thread may still read the input
 }

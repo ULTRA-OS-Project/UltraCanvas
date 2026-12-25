@@ -369,8 +369,8 @@ void TestAnswering() {
         EXPECT_TRUE(!asked.sampling.temperature.has_value());
         EXPECT_TRUE(asked.tools.empty());
     }
-    EXPECT_TRUE(Within(2, [&] { return share.Status().state == State::Waiting; }));
-    EXPECT_EQ(share.Status().answers, 1);
+    EXPECT_TRUE(Within(2, [&] { return share.GetStatus().state == State::Waiting; }));
+    EXPECT_EQ(share.GetStatus().answers, 1);
     EXPECT_EQ(share.TokensToday("local"), 14);
     // The second question, and a reply lost on the way: the part goes out
     // again under its number.
@@ -378,11 +378,11 @@ void TestAnswering() {
     { std::lock_guard<std::mutex> lock(b.pool->mutex); b.pool->events.clear(); b.pool->loseReplies = 2; }
     b.pool->Ask("j2", "local", "Again");
     end = {};
-    EXPECT_TRUE(Within(5, [&] { b.pool->Answered(&end); return end.contains("done") && share.Status().answers == 2; }));
+    EXPECT_TRUE(Within(5, [&] { b.pool->Answered(&end); return end.contains("done") && share.GetStatus().answers == 2; }));
     EXPECT_EQ(b.pool->Answered(), "Der Himmel ist blau, gr\xC3\xBCn ist er nie. ");
     share.Stop();
     share.Wait();
-    EXPECT_TRUE(share.Status().state == State::Stopped);
+    EXPECT_TRUE(share.GetStatus().state == State::Stopped);
     EXPECT_EQ(b.pool->Get(&PlayedPool::disconnects), 1);
     EXPECT_EQ(b.pool->Get(&PlayedPool::connects), 1);
 }
@@ -397,7 +397,7 @@ void TestWithdrawnQuestion() {
     EXPECT_TRUE(Within(5, [&] { return !b.pool->Answered().empty(); }));
     { std::lock_guard<std::mutex> lock(b.pool->mutex); b.pool->withdrawn = true; }
     EXPECT_TRUE(Within(5, [&] { return b.script->cancels.load() == 1; }));
-    EXPECT_TRUE(Within(2, [&] { return share.Status().state == State::Waiting; }));
+    EXPECT_TRUE(Within(2, [&] { return share.GetStatus().state == State::Waiting; }));
 }
 
 void TestFailureKeepsItsWordsHere() {
@@ -412,7 +412,7 @@ void TestFailureKeepsItsWordsHere() {
     EXPECT_TRUE(Within(5, [&] { b.pool->Answered(&end); return end.contains("error"); }));
     EXPECT_EQ(end["error"]["code"].get<std::string>(), "engine");
     EXPECT_TRUE(end.dump().find("ada") == std::string::npos);
-    EXPECT_TRUE(Within(2, [&] { return share.Status().lastFailure == b.script->error.message; }));
+    EXPECT_TRUE(Within(2, [&] { return share.GetStatus().lastFailure == b.script->error.message; }));
     // An API that has given enough says so as such.
     { std::lock_guard<std::mutex> lock(b.pool->mutex); b.pool->events.clear(); }
     b.script->error.code = ErrorCode::RateLimited;
@@ -435,7 +435,7 @@ void TestApiOffers() {
         // Not confirmed: not offered, and the pool is not even called.
         PoolShare share(b.options);
         share.Start();
-        EXPECT_TRUE(Within(2, [&] { return share.Status().state == State::Resting; }));
+        EXPECT_TRUE(Within(2, [&] { return share.GetStatus().state == State::Resting; }));
         EXPECT_EQ(b.pool->Get(&PlayedPool::connects), 0);
     }
     offer.termsConfirmed = true;
@@ -446,7 +446,7 @@ void TestApiOffers() {
         b.pool->Ask("j2", "api", "Two");
         b.pool->Ask("j3", "api", "Three");
         // 14 tokens, 28 tokens: over the 20 it gives a day.
-        EXPECT_TRUE(Within(5, [&] { return share.Status().limitReached; }));
+        EXPECT_TRUE(Within(5, [&] { return share.GetStatus().limitReached; }));
         EXPECT_EQ(share.TokensToday("api"), 28);
         EXPECT_EQ(b.pool->questions.size(), 1u);
         EXPECT_EQ(b.pool->hello["offers"][0]["kind"].get<std::string>(), "api");
@@ -465,15 +465,15 @@ void TestRestingWhileInUse() {
     b.options.mayWork = [inUse](const PoolOffer&) { return inUse->load() ? std::string("you are using the computer") : std::string(); };
     PoolShare share(b.options);
     share.Start();
-    EXPECT_TRUE(Within(2, [&] { return share.Status().state == State::Resting; }));
-    EXPECT_EQ(share.Status().detail, "you are using the computer");
+    EXPECT_TRUE(Within(2, [&] { return share.GetStatus().state == State::Resting; }));
+    EXPECT_EQ(share.GetStatus().detail, "you are using the computer");
     EXPECT_EQ(b.pool->Get(&PlayedPool::connects), 0);
     inUse->store(false);
-    EXPECT_TRUE(Within(2, [&] { return share.Status().state == State::Waiting; }));
+    EXPECT_TRUE(Within(2, [&] { return share.GetStatus().state == State::Waiting; }));
     // Back at the computer: a question that comes now is given back.
     inUse->store(true);
     b.pool->Ask("j1", "local", "Hello");
-    EXPECT_TRUE(Within(3, [&] { return share.Status().state == State::Resting; }));
+    EXPECT_TRUE(Within(3, [&] { return share.GetStatus().state == State::Resting; }));
     EXPECT_EQ(b.pool->Get(&PlayedPool::disconnects), 1);
     std::lock_guard<std::mutex> lock(b.script->mutex);
     EXPECT_TRUE(b.script->asked.empty());
@@ -486,12 +486,12 @@ void TestTrouble() {
         PoolShare share(b.options);
         { std::lock_guard<std::mutex> lock(b.pool->mutex); b.pool->offline = true; }
         share.Start();
-        EXPECT_TRUE(Within(2, [&] { return share.Status().state == State::Trouble; }));
-        EXPECT_EQ(share.Status().detail, "no route to the pool");
-        EXPECT_TRUE(!share.Status().final);
+        EXPECT_TRUE(Within(2, [&] { return share.GetStatus().state == State::Trouble; }));
+        EXPECT_EQ(share.GetStatus().detail, "no route to the pool");
+        EXPECT_TRUE(!share.GetStatus().final);
         { std::lock_guard<std::mutex> lock(b.pool->mutex); b.pool->offline = false; }
-        EXPECT_TRUE(Within(5, [&] { return share.Status().state == State::Waiting; }));
-        EXPECT_TRUE(share.Status().pending);
+        EXPECT_TRUE(Within(5, [&] { return share.GetStatus().state == State::Waiting; }));
+        EXPECT_TRUE(share.GetStatus().pending);
         // The pool starts again and knows no session: connected anew.
         { std::lock_guard<std::mutex> lock(b.pool->mutex); b.pool->session = "another"; }
         EXPECT_TRUE(Within(5, [&] { return b.pool->Get(&PlayedPool::connects) == 2; }));
@@ -500,18 +500,18 @@ void TestTrouble() {
         b.options.token = "uapd_wrong";
         PoolShare share(b.options);
         share.Start();
-        EXPECT_TRUE(Within(2, [&] { return share.Status().final; }));
-        EXPECT_EQ(share.Status().detail, "the token is not a donor's of this pool");
+        EXPECT_TRUE(Within(2, [&] { return share.GetStatus().final; }));
+        EXPECT_EQ(share.GetStatus().detail, "the token is not a donor's of this pool");
         share.Wait();                                   // it has given up
-        EXPECT_TRUE(share.Status().state == State::Trouble);
+        EXPECT_TRUE(share.GetStatus().state == State::Trouble);
         share.Start();                                  // and may be started again
-        EXPECT_TRUE(Within(2, [&] { return share.Status().final; }));
+        EXPECT_TRUE(Within(2, [&] { return share.GetStatus().final; }));
     }
     {
         b.options.address = "http://pool.example.org";
         PoolShare share(b.options);
         share.Start();
-        EXPECT_TRUE(Within(2, [&] { return share.Status().final; }));
+        EXPECT_TRUE(Within(2, [&] { return share.GetStatus().final; }));
     }
 }
 
@@ -522,7 +522,7 @@ void TestStoppingAtOnce() {
     {
         PoolShare share(b.options);
         share.Start();
-        EXPECT_TRUE(Within(2, [&] { return share.Status().state == State::Waiting; }));
+        EXPECT_TRUE(Within(2, [&] { return share.GetStatus().state == State::Waiting; }));
     }
     // While the model loads, and while it speaks: it is not waited for.
     Bench slow;
@@ -531,7 +531,7 @@ void TestStoppingAtOnce() {
         PoolShare share(slow.options);
         share.Start();
         slow.pool->Ask("j1", "local", "Hello");
-        EXPECT_TRUE(Within(2, [&] { return share.Status().state == State::Answering; }));
+        EXPECT_TRUE(Within(2, [&] { return share.GetStatus().state == State::Answering; }));
     }
     Bench speaking;
     speaking.script->words.assign(5000, "word ");

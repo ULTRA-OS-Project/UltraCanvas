@@ -21,7 +21,7 @@
 //  - a question is text for a model and nothing else: no tools, no files,
 //    no command reaches this computer. Who asked is not told;
 //  - when a model fails here the pool hears that it failed, not the message
-//    (a path in it may carry the owner's name); PoolShare::Status has it.
+//    (a path in it may carry the owner's name); PoolShare::GetStatus has it.
 //
 // The address is https; http only for this computer itself, for a trial.
 //
@@ -235,7 +235,7 @@ public:
     void Stop();
     void Wait();
 
-    PoolShareStatus Status() const;
+    PoolShareStatus GetStatus() const;
     // What an offer has given today, question and answer together.
     int64_t TokensToday(const std::string& offerId) const;
 

@@ -455,6 +455,7 @@ struct PoolShare::Impl {
         const std::string id = Str(job, "id");
         Tell([&](PoolShareStatus& s) {
             s.state = PoolShareStatus::State::Answering;
+            s.pending = false;              // a donor who is not approved gets no question
             s.detail.clear();
             s.model = offer.model;
         });
@@ -653,7 +654,7 @@ PoolShare::~PoolShare() {
 void PoolShare::Start() {
     std::lock_guard<std::mutex> order(impl_->startStop);
     if (impl_->thread.joinable()) {
-        if (!impl_->Stopping() && !Status().final) return;      // it runs
+        if (!impl_->Stopping() && !GetStatus().final) return;      // it runs
         impl_->thread.join();
     }
     {
@@ -679,7 +680,7 @@ void PoolShare::Wait() {
     if (impl_->thread.joinable()) impl_->thread.join();
 }
 
-PoolShareStatus PoolShare::Status() const {
+PoolShareStatus PoolShare::GetStatus() const {
     std::lock_guard<std::mutex> lock(impl_->mutex);
     return impl_->status;
 }
