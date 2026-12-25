@@ -121,6 +121,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetCompletionHint` | `const std::string& GetCompletionHint() const` |  |
 | `GetTextMarks` | `const std::vector<TextInputMark>& GetTextMarks() const` |  |
 | `GetTextPositionAt` | `size_t GetTextPositionAt(const Point2Di& point)` | The byte offset in GetText() nearest to a point of the field (element- local coordinates), as a click there would place the caret. |
+| `GetTextPositionBounds` | `Rect2Df GetTextPositionBounds(size_t bytePosition) const` | The other way round: the box of the character at a byte offset of GetText(), as it is drawn, in element-local coordinates - no width behind the last one. Outside the field when the text is scrolled away. Empty while the field is on no window. |
 | `IsShowClearButton` | `bool IsShowClearButton() const` |  |
 | `GetClearButtonText` | `const std::string& GetClearButtonText() const` |  |
 | `IsShowPasswordToggle` | `bool IsShowPasswordToggle() const` |  |

@@ -207,6 +207,7 @@
   "Spell checked against {0} ({1}) - click to change": "Правопис перевіряється за словником {0} ({1}) — клацніть, щоб змінити",
   "Spell checked against {0} ({1}), detected automatically - click to change": "Правопис перевіряється за словником {0} ({1}), визначено автоматично — клацніть, щоб змінити",
   "Spell checking is off - click to turn it on or pick a dictionary": "Перевірку правопису вимкнено — клацніть, щоб увімкнути її або вибрати словник",
+  "Spelling Suggestions": "Варіанти виправлення",
   "Spelling: no dictionary": "Правопис: немає словника",
   "Spelling: off": "Правопис: вимк.",
   "Spelling: {0}": "Правопис: {0}",

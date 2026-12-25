@@ -202,9 +202,9 @@ string set's `media/locale/en/base/Shopping.json` (Basket, Add to basket,
 Proceed to checkout, Free shipping, Estimated delivery, Deal, Best
 sellers, Guest checkout, Voucher code, Compare, In stock, Low stock);
 payment is the store's own, as [the store's README](../README.md)
-*Payment* decides it: the payment service `Server/UltraStorePay` and
-Skrill Quick Checkout's hosted page (cards, the Skrill wallet, local
-methods), card data never in the marketplace, with the seller's invoice
+*Payment* decides it: the portal and its payment provider's hosted page
+(Stripe or Skrill Quick Checkout: cards, wallets, local methods), card
+data never in the marketplace, with the seller's invoice
 on every order. These variants are UltraStore's own business, not
 UltraPress's shop module. **Built** (the portal's README, *The shops*):
 `/market/` with the deals, the departments, the best sellers and the top
@@ -286,7 +286,7 @@ audit log, the data-archive and deletion requests with their deadlines, and
 never the password, the payment method or the listening history; the
 artboard says on its face what of it the service backs. Two-factor sign-in
 is UltraAuthenticator or any TOTP app, recovery codes in UltraPassword if
-wanted; payment stays on Skrill Quick Checkout's page through the store's
+wanted; payment stays on the payment provider's page through the store's
 payment service, the account keeping only a reference to the method.
 Customer messaging is a notice on the account, written by the operator or
 the service and sent by mail; a merchant's message to a buyer is relayed
@@ -306,7 +306,7 @@ UltraCanvas Audio plays MP3, WAV and FLAC always and M4A/M4B (AAC) with
 FAAD2, fdk-aac or the GStreamer plugins
 ([`UltraCanvasAudio.md`](../../UltraCanvas/UltraCanvasAudio.md)), and the
 store sells subscriptions (`monthly`, `yearly`) through its own payment
-service and Skrill Quick Checkout, which is what Books Plus would be.
+service and its payment provider, which is what Books Plus would be.
 **Built** (the portal's README, *The shops*): `/books/` with the book of
 the month, the genres, the editor's picks, the titles in both editions,
 the audiobooks, the series and the publishers; a title's page with its

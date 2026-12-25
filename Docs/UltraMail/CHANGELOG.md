@@ -1,3 +1,28 @@
+#### 2026-12-24 *0.10.113*
+- **The filter panel's date fields show the whole date.** With the message
+  list at its narrowest the end of a date was cut off. The two fields have the
+  row to themselves there, and *Clear* is under them; in a wider list all
+  three stay in one row. The hints that were too long for the fields (Catalan,
+  Dutch, Greek, Indonesian, Portuguese, Spanish, Turkish) are shorter.
+- **The message list's title ends in "…" where it does not fit.** In a narrow
+  list "Inbox — 81 messages, 17 unread" was cut off in the middle of a word,
+  most of all in the longer languages. Pointing at it shows all of it.
+
+#### 2026-12-23 *0.10.112*
+- **Misspelled words can be corrected as you type** (*Spelling → Correct Spelling
+  as You Type* in the compose window, off until you switch it on, then
+  remembered): "teh" becomes "the" at the space after it, in plain and in
+  formatted messages. Only where there is no doubt what was meant; Ctrl+Z right
+  after it brings the word back, which is then left alone. The text a reply
+  quotes is never changed.
+- **A replacement list of your own** (*Spelling → Replacement List...*): "mfg"
+  becomes "Mit freundlichen Grüßen" at the space after it, while *Correct
+  Spelling as You Type* is on. *Add to Replacement List...* below the suggestions
+  of a misspelled word adds that word. The list is shared with the other
+  UltraCanvas applications.
+- **F7 opens the suggestions of a misspelled word**, the one at or before the
+  caret, with the closest one highlighted: Enter takes it.
+
 #### 2026-12-23 *0.10.111*
 - **The search field no longer filters the next account.** What was typed there
   stayed when another account was chosen, and that account's list showed only

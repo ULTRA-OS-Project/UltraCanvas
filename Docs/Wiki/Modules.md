@@ -35,7 +35,7 @@ Read it before adding cross-module code.
 | **UltraRTC** | WebRTC peer connections, data channels, audio and video calls | [API status](../Modules/UltraRTC/ApiStatus.md) |
 | **UltraLocalisation** | `Tr()` and the translation catalogues | [README](../Modules/UltraLocalisation/README.md) |
 | **UltraSite** | static websites generated from routes | [README](../Modules/UltraSite/README.md) |
-| **UltraScript** | the scripting language for automating UltraCanvas applications | [`Masterfile_modules.md`](../../Masterfile_modules.md) |
+| **UltraScript** | the scripting language for automating UltraCanvas applications (ArtCreator first) | [README](../Modules/UltraScript/README.md) |
 | **NetworkMonitor** | the system's socket table with the owning process | [docs](../Modules/NetworkMonitor/) |
 | **IODeviceManager** | printers, cameras, scanners | [Architecture](../Modules/IODeviceManager/Architecture.md) |
 | **WasmHost** | running WebAssembly modules (WASI) inside an application | [`Masterfile_modules.md`](../../Masterfile_modules.md) |

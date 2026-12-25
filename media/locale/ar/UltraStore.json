@@ -158,7 +158,7 @@
   "Cached catalog, sequence {0}": "كتالوج مخزّن مؤقتًا، التسلسل {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "كتالوج مخزّن مؤقتًا، التسلسل {0}، جُلب {1} من {2}",
   "Cancelled before it started": "أُلغي قبل أن يبدأ",
-  "Cancelled; nothing was charged unless Skrill says so": "أُلغي؛ لم يُخصم أي مبلغ ما لم تُفِد Skrill بغير ذلك",
+  "Cancelled; nothing was charged unless the payment service says so": "أُلغي؛ لم يُخصم أي مبلغ ما لم تُفِد خدمة الدفع بغير ذلك",
   "Cancelling…": "جارٍ الإلغاء…",
   "cannot place {0}": "تعذّر وضع {0}",
   "Cannot read {0}": "تعذّرت قراءة {0}",
@@ -300,6 +300,7 @@
     "many": "يثبّت التطبيق الكامل لمدة {n} يومًا",
     "other": "يثبّت التطبيق الكامل لمدة {n} يوم"
   },
+  "It could not be added to the application menu: {0}": "تعذّرت إضافة التطبيق إلى قائمة التطبيقات: {0}",
   "It crashes": "ينهار",
   "It does not work as described": "لا يعمل كما هو موصوف",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "يُحفظ ترخيص التطبيق على هذا الجهاز كما في السابق، ولا ينقله الحساب إلى جهاز آخر بعد.",

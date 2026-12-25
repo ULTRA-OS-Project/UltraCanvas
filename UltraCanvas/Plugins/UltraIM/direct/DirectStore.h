@@ -1,6 +1,14 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.4.0 - SetVerified, VerifiedMs: whose security code was compared (schema 8)
+// Version: 0.3.0 - what sessions with forward secrecy keep (DirectSessions.h; schema 7): prekeys, sessions, the
+//                  keys of messages passed over; what was erased overwritten in the file; the copies the
+//                  relay took kept until their arrival is confirmed (SettleOutbox, SendAgain)
+// Version: 0.2.0 - the database file is encrypted (Store::Open with a key, which the vault keeps); StartFile: the few
+//                  settings needed before the vault is open; a contact's state (known, request, accepted,
+//                  blocked); a file's parts kept by who sent them; an edit older than the last one refused;
+//                  a deleted message does not come back; a group's verified member list (schema 6)
 // Version: 0.1.6 - RewriteAttachmentPaths: the files of the messages kept, told where they were moved to
 // Version: 0.1.5 - HasOutbox: whether a copy with such an id still waits for a recipient
 // Version: 0.1.4 - EditText: a message changed by its sender, marked edited (schema 5)
@@ -8,25 +16,54 @@
 // Version: 0.1.2 - Search; the messages with a link in them noted by id (the links table)
 // Version: 0.1.1 - a message's attachment kept with it; the parts of a file on its way in
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
+#include "UltraCrypt/UltraCryptCore.h"
 #include "UltraIM/UltraIMTypes.h"
 
 #include <cstdint>
 #include <functional>
+#include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
 namespace UltraIMDirect {
 
+// How far the owner let someone in. Only the owner raises it: nothing the
+// relay or the other side says makes a stranger a contact.
+enum class ContactState {
+    Known = 0,      // their key is here (a group member, a sender), nothing more
+    Request = 1,    // they wrote to us or added us; the owner has not answered
+    Accepted = 2,   // the owner added them, or accepted their request
+    Blocked = 3     // the owner wants nothing from them
+};
+
 struct StoredContact {
     std::string     userId;
     std::string     displayName;
     std::string     publicKey;      // Ed25519, base64
     UltraIMPresence presence = UltraIMPresence::Unknown;
+    ContactState    state = ContactState::Known;    // read here; SetContactState changes it
+    // Whether they have accepted us (the relay says; true until it says no).
+    bool            theyAccepted = true;
+};
+
+// A group's member list as this device has verified it (DirectRoster.h): the
+// signed log up to its entry `seq`, or - seq 0 - the list of a group without
+// a log, as this device came to trust it.
+struct StoredRoster {
+    std::string conversationId;
+    int64_t     seq = 0;
+    std::string head;                       // the last entry's hash ("" at seq 0)
+    std::string owner;
+    bool        isPublic = false;
+    std::vector<std::string> members;       // in the order they came
+    // Listed by the relay, signed for by nobody: said once, sent nothing.
+    std::vector<std::string> unconfirmed;
 };
 
 // A message not yet confirmed by any path (data channel ack or relay queue).
@@ -39,28 +76,113 @@ struct OutboxEntry {
     int         attempts = 0;
 };
 
+// ---- what a session with forward secrecy keeps (DirectSessions.h) -----------------
+
+// A prekey bundle of the owner's, and its private halves.
+struct StoredPrekeys {
+    std::string          id;
+    int64_t              createdMs = 0;
+    std::string          bundle;            // JSON, as published
+    std::vector<uint8_t> secret;            // PrekeySecret::Pack
+};
+
+// Someone the owner has a session with, or may begin one with.
+struct StoredPeer {
+    std::string userId;
+    std::string session;                    // the one messages go out in ("": the next begins one)
+    int64_t     startedMs = 0;              // when it became that
+    std::string bundle;                     // their prekeys, JSON ("": not known)
+    bool        secrecy = false;            // they were seen to have sessions: nothing goes to them without
+};
+
+// The key of one message of theirs: kept while the message is missing (or being
+// read), empty once it was read - the nonce then tells a copy of it from
+// another message in its place.
+struct StoredMessageKey {
+    std::string          chain;
+    uint32_t             number = 0;
+    std::vector<uint8_t> key;
+    std::string          nonce;
+};
+
+// The settings needed before the vault - and with it the database - is open:
+// the relay's address, whether a code is asked for, the pause after wrong
+// codes. A small JSON file, readable by this user alone; nothing of a chat
+// goes in it.
+class StartFile {
+public:
+    // Reads the file (none: empty). UTF-8 path; "" keeps everything in memory.
+    void Open(const std::string& path);
+    bool Exists() const;
+    std::string Get(const std::string& key) const;
+    void        Set(const std::string& key, const std::string& value);
+
+private:
+    bool Write() const;
+    std::string path_;
+    std::map<std::string, std::string> values_;
+    mutable std::mutex mutex_;
+};
+
+using StoreKey = std::shared_ptr<const UltraCryptSecureBuffer>;
+
+// Makes a folder (or a file) this user's alone: 0700 (0600). On Windows the
+// profile folder's own rights already say so.
+void MakePrivate(const std::string& path);
+
 class Store {
 public:
     ~Store();
 
     // Opens (and migrates) the database file, UTF-8 path; ":memory:" works.
-    bool Open(const std::string& path, const std::string& providerId, std::string& error);
+    // With a key the whole file is encrypted (UltraDatabaseEncryption.h): who
+    // wrote to whom, when and what. A file from before there was a key is
+    // encrypted now, in place; one encrypted with another key (the vault was
+    // lost, so nobody can read it) is set aside - "<path>.unreadable" - and a
+    // new one begun. Until it is open every read answers nothing and every
+    // write is dropped.
+    bool Open(const std::string& path, const std::string& providerId, std::string& error,
+              const StoreKey& key = nullptr);
     void Close();
+    bool IsOpen();
+    // The settings of a database not encrypted yet (from before 0.2.0), for
+    // StartFile; empty when there is none, or it is encrypted.
+    static std::map<std::string, std::string> SettingsOfPlainFile(const std::string& path);
 
     // ---- settings -----------------------------------------------------------
     std::string GetSetting(const std::string& key);
     void        SetSetting(const std::string& key, const std::string& value);
 
     // ---- contacts -----------------------------------------------------------
+    // The name, the key and the presence; the state is kept as it is (a new
+    // contact's is Known).
     void UpsertContact(const StoredContact& contact);
     bool GetContact(const std::string& userId, StoredContact& out);
     std::vector<StoredContact> ListContacts();
+    std::vector<StoredContact> ListContacts(ContactState state);
+    ContactState GetContactState(const std::string& userId);
+    void SetContactState(const std::string& userId, ContactState state);
+    // When the owner compared the security code with them (0: not). It is of
+    // the key they have: with another one it would be gone (UpsertContact).
+    void    SetVerified(const std::string& userId, int64_t ms);
+    int64_t VerifiedMs(const std::string& userId);
+    void SetTheyAccepted(const std::string& userId, bool accepted);
+
+    // ---- groups' member lists -------------------------------------------------
+    bool GetRoster(const std::string& conversationId, StoredRoster& out);
+    void PutRoster(const StoredRoster& roster);
 
     // ---- conversations ------------------------------------------------------
     void UpsertConversation(const UltraIMConversation& conversation);
     bool GetConversation(const std::string& id, UltraIMConversation& out);
     std::vector<UltraIMConversation> ListConversations();
+    // Its messages with it; each of theirs is noted as deleted, so a copy the
+    // relay sends once more does not bring it back.
     bool RemoveConversation(const std::string& id);
+    // A conversation the owner has not accepted yet (UltraIMConversation::isRequest).
+    void SetRequest(const std::string& conversationId, bool request);
+    int  CountRequests();
+    int  CountIncoming(const std::string& conversationId);
     void ClearUnread(const std::string& conversationId);
 
     // ---- messages -----------------------------------------------------------
@@ -70,21 +192,30 @@ public:
     bool UpdateStatus(const std::string& conversationId, const std::string& clientId,
                       UltraIMDeliveryStatus status);
     bool FindMessage(const std::string& conversationId, const std::string& clientId, UltraIMMessage& out);
-    // A message's new text, changed by its sender (marked edited); its
-    // links and, when it is the last, the conversation's line follow.
-    bool EditText(const std::string& conversationId, const std::string& clientId, const std::string& text);
+    // A message's new text, changed by its sender at `editedMs` (marked
+    // edited); its links and, when it is the last, the conversation's line
+    // follow. False when an edit as new or newer was applied before: one
+    // that comes late, or is sent once more, changes nothing.
+    bool EditText(const std::string& conversationId, const std::string& clientId, const std::string& text,
+                  int64_t editedMs);
+    // When the last edit applied was made (0: none).
+    int64_t EditedMs(const std::string& conversationId, const std::string& clientId);
     // A message's attachment as it stands (the file arrived, say); the
     // message is found by the attachment's remoteUrl (the file's id).
     bool UpdateAttachment(const std::string& conversationId, const std::string& clientId,
                           const UltraIMAttachment& attachment);
-    bool FindMessageByFile(const std::string& fileId, UltraIMMessage& out);
+    // A file belongs to who sent it: the same id from someone else is another.
+    bool FindMessageByFile(const std::string& sender, const std::string& fileId, UltraIMMessage& out);
+    // The SHA-256 (hex) its sender gave for the whole file ("": none).
+    void SetFileHash(const std::string& conversationId, const std::string& clientId, const std::string& sha256);
+    std::string FileHash(const std::string& conversationId, const std::string& clientId);
     // Takes one message out of the record - with its note in the links
     // table, the parts of its file still arriving and its copies still in
     // the outbox (a file's parts too) - and puts the conversation's last
     // line and unread count right. `removed` is the message as it was (its
-    // attachment's paths, for the caller to clear away). A file's id is
-    // noted as deleted (DeletedFileKey), so its parts that arrive later
-    // are dropped.
+    // attachment's paths, for the caller to clear away). The message and its
+    // file are noted as deleted (DeletedMessageKey, DeletedFileKey): a copy
+    // of it, or parts, that arrive later are dropped.
     bool RemoveMessage(const std::string& conversationId, const std::string& clientId, UltraIMMessage& removed);
     // Whether an incoming message was reported read (the conversation was
     // opened with it in it): UnreadIncoming has handed it out.
@@ -94,7 +225,13 @@ public:
     // the caller makes up, so they are dropped when they do arrive.
     void NoteDeleted(const std::string& key, int64_t timestampMs);
     bool IsDeleted(const std::string& key);
-    static std::string DeletedFileKey(const std::string& fileId) { return "f/" + fileId; }
+    static std::string DeletedFileKey(const std::string& sender, const std::string& fileId) {
+        return "f/" + sender + "/" + fileId;
+    }
+    static std::string DeletedMessageKey(const std::string& conversationId, const std::string& sender,
+                                         const std::string& clientId) {
+        return "m/" + conversationId + "/" + sender + "/" + clientId;
+    }
     // Oldest first; beforeClientId "" = the newest page.
     std::vector<UltraIMMessage> Messages(const std::string& conversationId,
                                          const std::string& beforeClientId, int limit);
@@ -109,7 +246,16 @@ public:
     // ---- outbox -------------------------------------------------------------
     void AddOutbox(const OutboxEntry& entry);
     void RemoveOutbox(const std::string& clientId, const std::string& recipient);
+    // What is still to be sent.
     std::vector<OutboxEntry> Outbox(const std::string& recipient = std::string());
+    // The relay has it: no longer sent, but kept until the recipient says it
+    // arrived (RemoveOutbox) - with a new device, or a lost database, they
+    // cannot read what waited for them, and ask for it again (SendAgain:
+    // false when it is not kept, or was sent again too often).
+    void SettleOutbox(const std::string& clientId, const std::string& recipient, int64_t nowMs);
+    bool SendAgain(const std::string& clientId, const std::string& recipient);
+    // Everything for someone alone (not a group's), sent or not.
+    void DropDirectOutbox(const std::string& recipient);
     // Whether a copy whose id starts with `idPrefix` still waits for `recipient`
     // (the bodies are not read: a picture's is tens of kilobytes).
     bool HasOutbox(const std::string& idPrefix, const std::string& recipient);
@@ -120,13 +266,41 @@ public:
     int RewriteAttachmentPaths(const std::function<std::string(const std::string& path)>& moved);
 
     // ---- parts of a file on its way in -------------------------------------------
-    // A file arrives in numbered parts (base64 text), each in its own sealed
-    // envelope, in any order; once all are here they are put together and
-    // dropped.
-    void AddPart(const std::string& fileId, int seq, const std::string& data);
-    int  CountParts(const std::string& fileId);
-    std::vector<std::string> Parts(const std::string& fileId);     // by seq
-    void RemoveParts(const std::string& fileId);
+    // A file arrives in numbered parts, each in its own sealed envelope, in
+    // any order; once all are here they are put together and dropped. A part
+    // belongs to who sent it: nobody else's parts go into their file.
+    void AddPart(const std::string& sender, const std::string& fileId, int seq, const std::vector<uint8_t>& data,
+                 int64_t nowMs);
+    int  CountParts(const std::string& sender, const std::string& fileId);
+    std::vector<std::vector<uint8_t>> Parts(const std::string& sender, const std::string& fileId);     // by seq
+    void RemoveParts(const std::string& sender, const std::string& fileId);
+    // The parts someone sent whose message is not here (yet).
+    int  CountOrphanParts(const std::string& sender);
+    // Those that have waited since before `beforeMs` go.
+    void RemoveOrphanParts(int64_t beforeMs);
+
+    // ---- sessions with forward secrecy (DirectSessions.h) ------------------------
+    // The prekeys published now; those of an id, published now or before.
+    bool CurrentPrekeys(StoredPrekeys& out);
+    bool GetPrekeys(const std::string& id, StoredPrekeys& out);
+    void PutPrekeys(const StoredPrekeys& prekeys, int64_t nowMs);
+    StoredPeer GetPeer(const std::string& userId);
+    void PutPeer(const StoredPeer& peer);
+    // False when there is no such session; an empty state: it is over.
+    bool GetSession(const std::string& peer, const std::string& id, std::vector<uint8_t>& state);
+    // The session's new state, the keys of messages that came with it and,
+    // where it changed, the peer - all of it or, answering false, nothing.
+    bool PutSession(const std::string& peer, const std::string& id, const std::vector<uint8_t>& state, int64_t nowMs,
+                    const std::vector<StoredMessageKey>& keys, const StoredPeer* peerNow);
+    bool GetMessageKey(const std::string& peer, const std::string& session, const std::string& chain, uint32_t number,
+                       StoredMessageKey& out);
+    // The message is read: its key goes, its nonce stays.
+    void EraseMessageKey(const std::string& peer, const std::string& session, const std::string& chain,
+                         uint32_t number, const std::string& nonce);
+    // What nothing can need any more goes: replaced prekeys, unused sessions
+    // and keys of messages that never came, older than `beforeMs`; sent
+    // copies nobody confirmed, a group's older than `groupBeforeMs`.
+    void PurgeSessions(int64_t beforeMs, int64_t groupBeforeMs);
 
 private:
     std::string connection_;

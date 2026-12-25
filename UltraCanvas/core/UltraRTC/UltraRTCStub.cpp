@@ -1,8 +1,9 @@
 // core/UltraRTC/UltraRTCStub.cpp
 // UltraRTC - the UltraRtc_* API in a build without an engine (no OpenSSL):
 // every call answers Unsupported, so callers can offer the feature or not.
+// Version: 0.2.0 - UltraRtc_SetVideoConfig
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraRTC/UltraRTCCore.h"
@@ -70,6 +71,7 @@ UltraRtcResult UltraRtc_AddVideoTrack(UltraRtcHandle, const std::string&, UltraR
 }
 UltraRtcResult UltraRtc_SendVideoFrame(UltraRtcHandle, const UltraRtcVideoFrame&) { return NoEngine(); }
 UltraRtcResult UltraRtc_SetVideoFrameCallback(UltraRtcHandle, UltraRtcVideoFrameCallback) { return NoEngine(); }
+UltraRtcResult UltraRtc_SetVideoConfig(UltraRtcHandle, const UltraRtcVideoConfig&) { return NoEngine(); }
 UltraRtcResult UltraRtc_RequestKeyFrame(UltraRtcHandle) { return NoEngine(); }
 UltraRtcResult UltraRtc_StartCamera(UltraRtcHandle, const std::string&, UltraRtcVideoFrameCallback) { return NoEngine(); }
 UltraRtcResult UltraRtc_StopCamera(UltraRtcHandle) { return NoEngine(); }

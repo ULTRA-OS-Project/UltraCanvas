@@ -1,0 +1,15 @@
+# Not installed by CMake (the demo has no install rule): the entry of the
+# portable Linux package and the name in the Windows Start menu.
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=UltraCanvasDemo
+GenericName=UltraCanvas Demo
+Comment=Every UltraCanvas element, tried out live with its documentation
+Exec=UltraCanvasDemo
+TryExec=UltraCanvasDemo
+Icon=Demo
+Terminal=false
+StartupNotify=true
+Categories=Development;
+Keywords=UltraCanvas;demo;widgets;examples;

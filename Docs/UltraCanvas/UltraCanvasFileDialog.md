@@ -6,8 +6,9 @@ every platform:
 
 - the folder shown as a breadcrumb, as in UltraFiler (a leading **Computer**
   whose drop-down lists the drives, then one segment per folder: a click
-  opens it, its drop-down lists the folders inside; the whole path on
-  hover), after a **Home** button (the user's home folder), a **Computer**
+  opens it, its drop-down lists the folders inside, a right-click offers
+  *Open folder* - in the system's file manager - and *Copy path*; the whole
+  path on hover), after a **Home** button (the user's home folder), a **Computer**
   button (a drop-down of every drive and mounted volume) and an **Up**
   button, and with six view buttons (Details, List and four icon sizes);
 - a folder tree (the folders pinned in UltraFiler's tree - see
@@ -314,8 +315,8 @@ says what it does, the controls make one column with a slider's value beside
 it, and a rule parts the size (this save's) from the format's settings. For a picture of known size a
 bitmap type's dialog also has the picture's size for this save
 ([The picture's size](#the-pictures-size)). The button is greyed out while
-the type has nothing to set ("notes.txt", a name of no type, BMP without a
-picture size), and its tooltip names the type. The dialog's **Defaults** button puts every setting back to
+the type has nothing to set ("notes.txt", a name of no type, Radiance HDR
+without a picture size), and its tooltip names the type. The dialog's **Defaults** button puts every setting back to
 the format's default; Cancel keeps what was there.
 
 Every text of the dialog is in the reader's language. A format describes
@@ -351,13 +352,18 @@ transparency), JPEG (quality, progressive, optimised coding, subsampling),
 WebP, AVIF, HEIF, JPEG XL and JPEG 2000 (quality, lossless, effort or speed,
 bit depth), GIF (colours, dither, interlace), TIFF and OpenEXR (compression),
 Netpbm (binary), TGA, PCX, SGI and Photoshop (RLE), DPX and Cineon (bit
-depth). BMP, ICO, QOI, HDR, FITS and Farbfeld are written without options.
+depth). Every format that holds transparency also has *Keep transparency*,
+which is all there is for BMP, Windows icon, QOI and Farbfeld: off, the picture
+is laid on white. It is on to begin with, but for BMP: most programs show a
+BMP's see-through parts black. HDR and FITS are written without options.
 
 The bitmap export dialog (`UltraCanvasImageExportDialog`) is the other
 place these values are edited: it opens every format on its save settings,
 and on the format of the file name it is given, and its Save stores the
 format's options back (`SetImageExportOptions`) - so it and the Save dialog's
-Settings never disagree.
+Settings never disagree. It has no preview; an
+application's export goes through `SaveFileDialog` and the save settings, as
+UltraPaint's *Export with Options* does.
 
 A writer reads them back. `UCRasterDocument::SaveToFile` does so itself when
 the caller passes no options and the user has stored settings for the format
@@ -400,8 +406,8 @@ picture is (`FileDialogOptions::SetImageSize(width, height)`, or
 type** start with a **Size** row: width × height in pixels, opened on the
 picture's own size, and **Keep proportions** under it (on: change one side
 and the other follows the picture's shape; off: both are free). The row is
-there for every pixel format, so BMP, ICO and QOI - which have no settings of
-their own - get a Settings dialog with the size alone. Defaults puts the
+there for every pixel format, so Radiance HDR and FITS - which have no settings
+of their own - get a Settings dialog with the size alone. Defaults puts the
 picture's size back with the rest.
 
 With the size given, a line under the type says what is written. For a
@@ -439,8 +445,9 @@ UltraCanvasFileLoader::SaveFileDialog(opts, [doc](DialogResult r, const std::str
 ```
 
 `FileSaveImageSize` is the picture's own size while `IsOriginal()` - nothing
-chosen, a type that is not a bitmap format, or the platform's save dialog,
-which has no Settings. A dialog built directly reports it with
+chosen, or a type that is not a bitmap format. With the platform's save dialog
+it comes from the [settings asked for after it](#after-the-platforms-save-dialog).
+A dialog built directly reports it with
 `UltraCanvasFileDialog::GetSaveImageSize()`, and
 `ShowSaveSettingsDialog(extensionOrPath, pictureWidth, pictureHeight, size,
 parent, onClosed)` offers the same row anywhere else. UltraPaint's Save As
@@ -501,6 +508,38 @@ A program with pixels of its own gives a function that fills a
 and only when the settings are opened. `FileSavePicture::pixels` is the same
 for `ShowSaveSettingsDialog`. A type this build cannot read back (or without
 libvips) has its settings as before, without a preview.
+
+#### After the platform's save dialog
+
+The platform's save dialog, and the browser's, have no Settings button.
+`UltraCanvasFileLoader::SaveFileDialog` therefore asks for a picture's
+settings itself once such a dialog has answered with a name: the same window -
+size, settings, preview - over `parentWindow`, for the type of the name. The
+caller does nothing for it but give the picture's size (and its pixels, for the
+preview), as for the button:
+
+- **OK** hands `onResult` the path and the size chosen.
+- **Cancel** cancels the save: `onResult` gets `DialogResult::Cancel`, nothing
+  is to be written and the file does not join the recent ones. The path is
+  there all the same, for a caller that says which file was not written; a
+  dialog cancelled before that has none.
+- **Not asked** for a type that is not a bitmap this build writes, without a
+  picture size, or with `SetSaveSettingsButton(false)`.
+
+A program that gets the name another way has the step alone:
+
+<!-- doc-check: std::shared_ptr<UCImage> image; std::shared_ptr<UltraCanvasWindow> window; void Write(const std::string& path, const FileSaveImageSize& size); -->
+```cpp
+FileDialogOptions picture;
+picture.SetImageSize(image->GetWidth(), image->GetHeight())
+       .SetPicturePixels(UltraCanvasFileLoader::PicturePixels(image))
+       .SetParentWindow(window.get());
+const std::string path = "/home/me/photo.webp";
+UltraCanvasFileLoader::AskSaveSettings(picture, path,
+    [path](DialogResult r, const FileSaveImageSize& size) {
+        if (r == DialogResult::OK) Write(path, size);
+    });
+```
 
 #### Settings without effect
 
@@ -622,8 +661,7 @@ it together. An application that wants this dialog for files but the
 platform's message boxes builds the dialog itself as above. UltraViewer,
 UltraCleaner, UltraAIApp and UltraAuthenticator leave native dialogs off.
 The platforms' save dialogs have neither the file icon nor the Settings
-button; the save settings still apply to what is written, and an application
-can offer `UltraCanvasFileLoader::ShowSaveSettingsDialog` itself.
+button: a picture's settings are [asked for after them](#after-the-platforms-save-dialog).
 
 The platform's Open, Save and Select Folder windows take the application's
 look, light or dark, which may be the application's own choice and not the

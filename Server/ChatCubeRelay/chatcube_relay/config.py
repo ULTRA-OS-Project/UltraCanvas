@@ -22,6 +22,9 @@ class Settings:
     max_envelope_bytes: int = 64 * 1024
     max_batch: int = 256                 # copies in one POST /v1/messages
     max_group_members: int = 64
+    # The devices one ID may link beside its main one (devices.py): every
+    # message is sealed once for each device, so not without bound.
+    max_devices: int = 5
     # A public group, found and joined by anyone: bigger, but each message is
     # still sealed for every member (one copy each), so not without bound -
     # never more than max_batch, the copies one request carries.
@@ -29,6 +32,10 @@ class Settings:
     # Messages one member may post into one public group in a minute (a
     # file's parts not counted): spam stays small.
     public_posts_per_minute: int = 30
+    # To someone who has not accepted the sender yet: so many messages in a
+    # day, and so many such people a day. A request, not a flood.
+    messages_before_accepted: int = 30
+    strangers_per_day: int = 50
     queue_ttl_seconds: int = 30 * 24 * 3600
     stun_urls: list[str] = field(default_factory=list)
     turn_urls: list[str] = field(default_factory=list)
@@ -90,8 +97,12 @@ class Settings:
         s.turn_secret = os.environ.get("CHATCUBE_RELAY_TURN_SECRET", "")
         s.max_public_group_members = min(
             int(os.environ.get("CHATCUBE_RELAY_MAX_PUBLIC_GROUP_MEMBERS", s.max_public_group_members)), s.max_batch)
+        s.max_devices = min(int(os.environ.get("CHATCUBE_RELAY_MAX_DEVICES", s.max_devices)), 63)
         s.public_posts_per_minute = int(os.environ.get("CHATCUBE_RELAY_PUBLIC_POSTS_PER_MINUTE",
                                                        s.public_posts_per_minute))
+        s.messages_before_accepted = int(os.environ.get("CHATCUBE_RELAY_MESSAGES_BEFORE_ACCEPTED",
+                                                        s.messages_before_accepted))
+        s.strangers_per_day = int(os.environ.get("CHATCUBE_RELAY_STRANGERS_PER_DAY", s.strangers_per_day))
         s.telegram_api_id = int(os.environ.get("CHATCUBE_RELAY_TELEGRAM_API_ID", "0") or 0)
         s.telegram_api_hash = os.environ.get("CHATCUBE_RELAY_TELEGRAM_API_HASH", "").strip()
         s.recovery_key = os.environ.get("CHATCUBE_RELAY_RECOVERY_KEY")

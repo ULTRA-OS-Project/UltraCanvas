@@ -71,8 +71,8 @@ void PrintUsage(const char* programName) {
         "Usage: %s [options]\n"
         "\n"
         "  (no options)        Open the desktop\n"
-        "  --edge <where>      Put the taskbar on the left (default), top or bottom for\n"
-        "                      this run, without changing the settings file\n"
+        "  --edge <where>      Put the taskbar on the left (default), top, bottom or\n"
+        "                      right for this run, without changing the settings file\n"
         "  --settings <file>   Use this settings file instead of the default\n"
         "  --windows           Print the open windows and exit\n"
         "  --apps              Print the installed applications and exit\n"
@@ -228,7 +228,7 @@ int main(int argc, char* argv[]) {
             shellSession = true;
         } else if (arg == "--edge") {
             if (i + 1 >= argc || !UltraDesktop::ParseTaskbarEdge(argv[i + 1], edge)) {
-                std::printf("--edge needs a value: left, top or bottom\n");
+                std::printf("--edge needs a value: left, top, bottom or right\n");
                 return EXIT_FAILURE;
             }
             ++i;

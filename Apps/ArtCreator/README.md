@@ -274,13 +274,22 @@ card at the foot of the right-hand panel, lists them:
 - a click shows that page on the canvas (zoomed to fit, as pages may differ
   in size), a double click asks for its name - kept in the page's document,
   so a duplicated or moved page keeps it;
+- a page dragged to another place in the list goes there: a blue bar marks
+  where it would go while it is dragged, and the panel scrolls on near its
+  top and bottom edges;
 - **New page** adds an empty page of the same size after the one shown,
-  **Duplicate** a copy of it, **Delete** removes it after asking (a drawing
-  keeps at least one page), **Help...** explains the above.
+  **Duplicate** a copy of it, **Delete** removes it at once (a drawing
+  keeps at least one page; Undo brings it back), **Help...** explains the
+  above.
 
 The *Page* menu has the same and Move Page Up / Down, Previous / Next Page
 (Page Up / Page Down). The status bar shows *Page 3 of 12* after the zoom.
-Page changes are not undo steps; they mark the drawing as changed. *View >
+A drawing has one undo list for all its pages, in the order things were
+done: an edit on a page (undone by that page's own history, the page shown
+first) or a page added, duplicated, deleted, moved or renamed - so *Undo
+Delete Page* brings a page back with what was on it and its own history,
+and Undo after editing page 2 and moving page 5 takes back the move, then
+the edit on page 2. *View >
 Page Manager* hides or shows the card (`view.pages` in the settings file); a
 click on its title folds it, as every card there. The panel scrolls to the
 page shown when it changes.
@@ -373,6 +382,20 @@ Save As with a `.xar` name, as it cannot be written back.
   off, for finding and picking shapes in a dense drawing; *Fills + lines* -
   the colours without antialiasing; *Antialiased* - full quality (default).
 
+## Scripts
+
+*Script > Script Editor* opens a window to write, run (F5), open and save an
+UltraScript that works on the drawing; *Script > Run Script...* runs one from
+a file; *Script > Record Script* writes one of what you do until *Stop
+Recording*. A script is one undo step, and one that fails changes nothing. What a
+script can use, with examples:
+[`Docs/ArtCreator/Scripting.md`](../../Docs/ArtCreator/Scripting.md).
+
+`ArtCreatorScriptHost` (`ArtCreatorScript.cpp`) is what a script sees of the
+application. A new command of the menus is refused by `app.run()` until it is
+named in `RefusalOf`: only what asks the user nothing and touches no file
+belongs there.
+
 ## Icon mode
 
 An icon is drawn for the size it is shown at - 16 px in a menu, 24 px on a
@@ -431,8 +454,8 @@ text - no effects), DXF, EMF, WMF; exports PDF, AI, EPS and CDR too
 clips a crop to the rectangle around it), and the
 page as a bitmap at any size - PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI
 or a Windows icon, each one this build can write (AVIF and HEIC need
-libheif's encoders): the Settings for those types - asked for in a window
-of their own once the system's save window has the name - open on
+libheif's encoders): the Settings for those types, which FileLoader asks
+for once the system's save window has the name, open on
 the page at 96 DPI and take any other size, and the page is drawn at that
 size - as sharp at 8000 pixels as at 800 - with the format's save settings
 (JPEG quality, PNG compression ...). An export is a copy: the drawing
@@ -507,6 +530,9 @@ threaded one with libvips (`ON`, a cross-origin-isolated site,
 | `ArtCreatorWindow.{h,cpp}` | Window composition, the open-window registry, the drawings' tabs, panels, status bar, file open / save, every command's work |
 | `ArtCreatorPages.{h,cpp}` | A drawing's page (document, selection, undo history), the page's name, and the page manager's thumbnail |
 | `ArtCreatorCommands.cpp` | Every command registered once (menus, toolbar, palette, keys, live state), the default menu, toolbar and palette layouts, the icon sizes, the user's layouts kept, the Customise editor |
+| `ArtCreatorScript.{h,cpp}` | Scripts: the `app`, `document`, layer and shape objects, a run as one undo step, the commands a script may run |
+| `ArtCreatorScriptRecorder.{h,cpp}` | Record Script: each undo step as statements, by comparing the page before and after it, or as the menu command it was |
+| `ArtCreatorScriptWindow.{h,cpp}` | The Script Editor and the reference beside it |
 | `ArtCreatorTools.{h,cpp}` | The `ArtTool` base, the 15 tools, the line gallery's named choices, the option-widget helpers |
 | `ArtCreatorDialogs.{h,cpp}` | New Drawing / Document Setup |
 | `ArtCreatorIcon.{h,cpp}` | Icon mode's sizes, the page drawn at the icon's size with its soft pixels, and the preview element |

@@ -205,6 +205,7 @@
   "Spell checked against {0} ({1}) - click to change": "Ortografia revisada amb {0} ({1}): feu clic per canviar-ho",
   "Spell checked against {0} ({1}), detected automatically - click to change": "Ortografia revisada amb {0} ({1}), detectat automàticament: feu clic per canviar-ho",
   "Spell checking is off - click to turn it on or pick a dictionary": "La revisió ortogràfica està desactivada: feu clic per activar-la o triar un diccionari",
+  "Spelling Suggestions": "Suggeriments d'ortografia",
   "Spelling: no dictionary": "Ortografia: cap diccionari",
   "Spelling: off": "Ortografia: desactivada",
   "Spelling: {0}": "Ortografia: {0}",

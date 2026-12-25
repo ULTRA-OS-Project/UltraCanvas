@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeSettings.cpp
 // ChatCube's preferences in <settings folder>/ChatCube/settings.json.
+// Version: 0.11.0 - messages.markdown (words written in Markdown shown formatted)
 // Version: 0.10.0 - display.video-share (25 to 90 percent)
 // Version: 0.9.0 - handling.video-previews (never, 10mb, 50mb, always)
 // Version: 0.8.0 - handling.transfer-images (optimize, ask, original)
@@ -11,7 +12,7 @@
 // Version: 0.3.0 - the relay server (networks.relay)
 // Version: 0.2.0 - the look is system, light or dark
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettings.h"
@@ -99,6 +100,7 @@ void Settings::Load() {
                      == "ctrl-enter";
     sendTyping = file.GetBool("messages.send-typing", defaults.sendTyping);
     showTyping = file.GetBool("messages.show-typing", defaults.showTyping);
+    showMarkdown = file.GetBool("messages.markdown", defaults.showMarkdown);
     alertSound = file.GetBool("alerts.sound", defaults.alertSound);
     alertDesktop = file.GetBool("alerts.desktop", defaults.alertDesktop);
     alertTaskbar = file.GetBool("alerts.taskbar", defaults.alertTaskbar);
@@ -131,6 +133,7 @@ bool Settings::Save() const {
     file.Set("messages.send-key", ctrlEnterSends ? "ctrl-enter" : "enter");
     file.Set("messages.send-typing", sendTyping);
     file.Set("messages.show-typing", showTyping);
+    file.Set("messages.markdown", showMarkdown);
     file.Set("alerts.sound", alertSound);
     file.Set("alerts.desktop", alertDesktop);
     file.Set("alerts.taskbar", alertTaskbar);

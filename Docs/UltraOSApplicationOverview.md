@@ -100,6 +100,8 @@ reuse.
   blend, mould.
 - Rulers, guides, grid and snapping. Arrange, group, align and layers.
 - Icon mode: pixel grid, snapping to pixels, a preview, export at icon sizes.
+- Scripts in UltraScript: an editor, one undo step per script
+  (`Docs/ArtCreator/Scripting.md`).
 - Opens SVG, XAR, EMF, WMF, DXF and DWG. Saves XAR (native), SVG, DXF, EMF
   and WMF. Exports PDF, AI, EPS, CDR and bitmaps at any size.
 
@@ -572,7 +574,7 @@ the commands when given one.
   `Docs/UltraStoreAdmin/README.md`.
 - The payment service it reported sales from (`Server/UltraStorePay`) was
   removed 2026-12-04: the UltraStore portal (`Server/UltraStorePortal`)
-  sells - Skrill Quick Checkout, the status report verified, the licence
+  sells - Stripe or Skrill Quick Checkout, the signed report verified, the licence
   and the receipt, the signed download URLs - and keeps its own sales.
 
 ### UltraDesktop
@@ -684,10 +686,14 @@ description and attached files, the most urgent first.
 - Ordered by the latest start (planned end minus estimated time), overdue
   tasks first.
 - Files attached as to a mail, copied with the task and shown as
-  thumbnails.
-- A reminder before the latest start and an alarm at the planned end, as
-  desktop notifications and in the window; `--background` keeps them
-  running without the window.
+  thumbnails: chosen, dropped on a task, or pasted with Ctrl+V - a copied
+  picture as well.
+- A daily check that warns of overdue tasks and tasks to start until they
+  are done, also when the computer starts, wakes up or is unlocked.
+- Any number of reminders and alarms a task - before or at the latest start,
+  before, at or after the planned end, or on a date - as desktop
+  notifications and in the window; `--background` keeps them running without
+  the window.
 
 **Built on:** UltraMessage (notifications), FileLoader (the file dialogs).
 **Version:** 0.1.0 (2026-11-17).

@@ -1,3 +1,147 @@
+#### 2026-12-25 *0.1.71*
+- **The ground for using one ChatCube ID on several devices.** Each computer
+  or phone now has a key of its own beside your ID's key, and your ID keeps a
+  signed list of its devices that no server can add to. You see nothing of it
+  yet: linking a second device comes with the next versions. Your ID, your
+  contacts and your chats stay as they are.
+  - The server (relay) needs version 1.10 to keep the list; with an older one
+    ChatCube keeps it on the device alone.
+
+#### 2026-12-24 *0.1.70*
+- **A security code two people can compare.** A click on somebody's name over the
+  chat now also shows a code of 60 digits. Read it to each other, face to face or
+  in a video call: when both of you see the same one, your messages reach this
+  person and nobody in between. *We both see this code* keeps that, with the day,
+  and the chat says *verified* beside online or offline; *Undo* takes it back.
+  - The same window says when every message between you has a key of its own, so
+    that a key stolen later does not open old messages.
+  - For ChatCube's own contacts. Both people need this version to see the code.
+
+#### 2026-12-24 *0.1.69*
+- **Calls connect when their signals cross.** Network candidates that arrive
+  before the offer or answer (the local network and the relay carry a call's
+  signals at once) are kept until it is there, instead of being dropped - the
+  call no longer fails to connect then.
+- **A video call to a ChatCube that cannot show video** goes on as a voice
+  call, both sides told so, instead of failing.
+- **A missing microphone or speaker is said in the call bar**, not only in the
+  status line; "No camera" shows in every language. A call that cannot
+  connect says when the relay gave no TURN server.
+- **One account on several ChatCubes:** when one of them answers or declines a
+  call, the others stop ringing ("answered on another device") instead of
+  ringing on and then showing a missed call.
+- **ChatCube relay 1.9.1:** `/healthz` says whether calls get a STUN and a
+  TURN server (`"calls":{"stun":true,"turn":true}`), and the relay warns at
+  start when it has no TURN server - without one, calls between two
+  different networks ring, are answered and never connect.
+- **Copy a picture, or edit it in UltraPaint.** The hover bar's Copy, and
+  *Copy picture* in a picture's menu, put the picture itself on the clipboard,
+  ready to paste into another program; before, Copy was greyed out on a
+  picture without words. *Edit in UltraPaint* opens a copy of the picture
+  there; the one in the chat stays as it came.
+- **Messages written in Markdown show formatted.** A message pasted from a
+  document, a note or an assistant's answer shows its headings, bold, italic
+  and struck words, lists and task boxes, quotes, code and code blocks,
+  tables and links as they are meant to, without their marks - on every
+  network, the ones you send and the ones you get. A lone `*word*` or
+  snake_case name stays as written. A formatted message taller than the chat
+  should give one is cut and ends with *Show the whole message*, which opens
+  it whole, scrolled, in a window of its own. The message menu has *Show the
+  whole message* and *Save as Markdown…*, which saves its words as they were
+  written into a `.md` file; *Copy text* copies them marks and all.
+  *Settings > Messages > Formatting* turns it off.
+- **A new message shows at once, and the chime with it.** A chat that
+  changed (a message came, it was read) now goes alone to its place in the
+  chat list. Before, every change sorted and copied every chat again, members
+  and all. With the many chats of a Telegram account, and the several changes
+  Telegram reports per message, that held the window up: a message you sent
+  appeared late, and the chime of one that came rang before it showed. The
+  chime and the notification now come once the message is on the screen, and
+  the chime plays without making the window wait for the sound device.
+- **Report a chat or a message.** *Report…* in a chat's menu, or in the menu
+  of someone else's message, sends it to the network's moderators (Telegram,
+  so far). The network asks the questions: a reason from its own list in
+  your language, then sometimes a few words.
+- **A shared screen across the whole window.** A double-click on the other
+  person's picture in a call - a shared screen or a camera - shows it across
+  the whole window, the chat out of the way; another double-click or Escape
+  brings the chat back.
+- **A shared window is followed.** Moved or resized, what goes out moves with
+  it; closed, the share ends.
+- **Long plain messages are cut too**, like formatted ones, with *Show the
+  whole message* under them.
+- **A picture saved in UltraPaint is offered back.** After *Edit in
+  UltraPaint*, saving there puts the picture over the message field of its
+  chat, ready for *Send*.
+- **Share your screen in a call.** *Share screen* in the call bar shows the
+  other person the whole screen (each monitor by its number and size) or a
+  window or an area picked as for a screenshot - about ten sharp pictures a
+  second, up to 1920 × 1080, so text can be read. *Stop sharing* ends it. The
+  other person's screen takes most of the window. It works in voice calls
+  too, with a ChatCube that can show a screen; with an older one, in video
+  calls.
+- **Block in Telegram groups.** The group's creator can now block a member
+  of a Telegram group from the member menu or the group editor, as on
+  ChatCube's own network. On Telegram this is a ban: the member is taken out
+  and cannot come back through an invite link until unblocked. The editor's
+  *Blocked* list shows a supergroup's banned members, each with *Unblock*.
+
+#### 2026-12-24 *0.1.68*
+- **Old messages stay secret even if a key is stolen later.** Every ChatCube
+  message now has a key of its own, which both sides throw away once it was used.
+  Whoever recorded your encrypted messages and gets hold of your key or your
+  computer later cannot open what you had already read by then. Before, the same
+  key opened everything two people ever wrote to each other.
+  - **A future quantum computer does not open them either:** the keys are also
+    made with ML-KEM-768, the method standardised against it (FIPS 203).
+  - Nothing to switch on. Both people need this version; with somebody who has an
+    older one you chat as before, and the protection begins by itself with the
+    first answer after they update.
+  - If your computer lost its message record, messages still on their way are
+    asked for again by themselves, and the sender's ChatCube sends them once
+    more.
+  - What it does not cover: the history on your own computer (it is encrypted
+    there, and opens with your key vault), and voice and video calls, which have
+    their own encryption without the protection against quantum computers.
+- **An older server that has no public groups is recognised again**, so ChatCube
+  says that it needs a newer one.
+
+#### 2026-12-24 *0.1.67*
+- **Nobody reaches you just because they know your ID.** Whoever is new asks
+  first: their chat says *Wants to chat with you*, with *Accept*, *Delete* and
+  *Block* where the message field would be. Until you accept, they do not see
+  whether you are online or when you last were, that you read them, or your
+  picture; they cannot call you or learn your internet address, and only their
+  first ten short messages are kept. Before, a stranger could do all of that at once, as often as they
+  liked.
+  - *Block* is also in a chat's right-click menu, and *Settings > Messages >
+    Blocked people* lists whom you blocked, each with *Unblock*. They are not
+    told.
+  - Somebody who takes the name of one of your contacts is shown with the
+    beginning of their ID, so the two cannot be mixed up.
+  - Being put into a group by a stranger asks in the same way.
+- **Nobody can be slipped into a group.** The members of a group now sign who is
+  in it, and your messages are encrypted for these people only. Before, whoever
+  ran the server - or broke into it - could add a reader without anyone
+  noticing. If the server lists someone no member added, the chat says so, and
+  they are sent nothing. The chat also says who added, removed or left. Needs
+  ChatCube relay 1.8.0; an existing group is converted by itself.
+- **A member of a group can no longer change somebody else's file** by sending
+  parts of it, and **an old version of an edited message cannot be brought back**
+  by the server.
+- **Your ChatCube messages and contacts are encrypted on the computer.** They were
+  readable by any program, and by other users of the computer. The key is in your
+  key vault, so with a password set the messages open only after you sign in. An
+  existing history is encrypted at the next sign-in. The pictures and files you
+  received stay ordinary files, now readable by you alone.
+
+#### 2026-12-24 *0.1.66*
+- **The Edit profile and account windows open over ChatCube's window.**
+  Both now open centred over the main window, on the monitor it is on, as
+  the group window does, instead of at a place worked out by hand. That place
+  could fall half off a screen, or on another monitor than the window they
+  came from.
+
 #### 2026-12-22 *0.1.65*
 - **A click on the picture or the name over a chat shows who it is with.** For
   a person a window with their picture, name, ChatCube ID (or the address on

@@ -12,6 +12,7 @@
   - [Editable Vector Documents](#editable-vector-documents)
   - [Save Settings](#save-settings)
   - [A Drawing Saved as a Bitmap](#a-drawing-saved-as-a-bitmap)
+  - [A File of Any Kind Saved as a Similar Type](#a-file-of-any-kind-saved-as-a-similar-type)
   - [A Video Saved in Another Type](#a-video-saved-in-another-type)
   - [A Damaged Video Repaired](#a-damaged-video-repaired)
   - [Transparent Decompression](#transparent-decompression)
@@ -299,7 +300,11 @@ a page of shapes) has no pixel size of its own: `SetDrawingSize` gives the
 size it is drawn at, offers the same row, and the caller draws it again at the
 size chosen. With the picture's pixels too (`SetPicturePixels`, made by
 `PicturePixels(image)` or `DrawingPixels(document)`) those settings show a
-preview of the file. See *Save settings*
+preview of the file. The system's save window and the browser's have no
+Settings button, so `SaveFileDialog` asks for a bitmap type's settings after
+them, once the file has a name; Cancel there cancels the save. A program that
+asks for the name its own way has the same step in `AskSaveSettings(opts, path,
+onDone)`. See *Save settings*
 in [the file dialog's documentation](../../UltraCanvas/UltraCanvasFileDialog.md#save-settings).
 
 ### A Drawing Saved as a Bitmap
@@ -341,6 +346,57 @@ it: libvips' HEIF loader takes both file endings wherever libheif is, but
 libheif decodes a HEIC only with its HEVC plug-in (libde265) and an AVIF only
 with an AV1 one (aomdec, dav1d). The build asks libheif when its headers are
 installed; without them, the inventory goes by the loader's file endings.
+
+### A File of Any Kind Saved as a Similar Type
+
+*Save as* for a file whatever it is: `AddConversionSaveTypes(opts, source)`
+gives the Save dialog the types this file can be saved as, its own first, and
+`ConvertFile(source, target, error, password)` reads the file and writes the
+one its new name ends in. A program that shows files of every kind - the media
+viewer does it this way - needs no list of its own:
+
+<!-- doc-check: void ShowError(const std::string& message); -->
+```cpp
+const std::string source = "report.docx";
+FileDialogOptions save;
+save.SetDefaultFileName("report.docx").SetDefaultExtension("docx").SetSaveSettingsButton(false);
+UltraCanvasFileLoader::AddConversionSaveTypes(save, source);   // DOCX, ODT, PDF, HTML, Markdown, text
+UltraCanvasFileLoader::SaveFileDialog(save, [source](DialogResult r, const std::string& target) {
+    std::string error;
+    if (r == DialogResult::OK && !UltraCanvasFileLoader::ConvertFile(source, target, error))
+        ShowError(error);
+});
+```
+
+| Source | Similar types |
+|---|---|
+| Word-processing document, web page, plain text, Markdown, source code, e-book | `.odt`, `.docx`, `.pdf`, `.html`, `.md`, `.txt` |
+| Presentation | `.pptx`, `.odp`, `.pdf`; its outline as `.html`, `.md`, `.txt` |
+| PDF | `.txt` - the words in it (`ExtractText`) |
+| Spreadsheet | `.ods`, `.xlsx`, `.csv`, `.tsv`, `.pdf` (the last three: the active sheet) |
+| 3D model | every type `WritableModelExtensions()` lists: `.stl`, with the Models plugin `.obj`, `.ply`, `.3ds`, `.step`, `.dae`, … |
+| Picture | every bitmap type (`AddImageSaveTypes`) |
+| Layered image (`.ucd`, `.ucraster`) | the layered types; every bitmap type, flattened |
+| Drawing | every vector and bitmap type (`SaveVectorDocument`) |
+| Sound, video | what `ConvertAudioFile` / `ConvertVideoFile` write |
+| Anything else (a font, an e-mail) | none: only the copy |
+
+- The file's own type is always there, even one that is only read (`.doc`,
+  `.xls`): it is the file copied byte for byte, never written again.
+- Source code, a log or JSON goes into a document as a listing, its lines and
+  columns kept, and as `.txt` it is the same text; a `.txt` is taken as it
+  is, not as Markdown. A web page takes the pictures beside it along, but
+  fetches nothing from the network, and only a file that is a picture goes in.
+- `password` opens a protected source. A type that can carry a password
+  (`CanSaveWithPassword`: `.docx`, `.xlsx`, `.pptx` and kin, `.ucd`) is
+  written with the same one; any other is written open, so ask first.
+- `GetConversionExtensions(source)` is the list itself and
+  `CanConvertFile(source, "pdf")` one question of it.
+- A workbook that is open, with changes its file does not have, goes through
+  `SaveSpreadsheet(workbook, path, error, password)`: the same types.
+
+It runs on the UI thread. For a long video call `ConvertVideoFile` on a thread
+of its own, which reports how far it has got.
 
 ### A Video Saved in Another Type
 

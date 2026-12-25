@@ -3,10 +3,11 @@
 // snapshot caching, identifier masking, the display report and its text/JSON
 // renderings. Every value shown here is read by a platform backend under
 // OS/<Platform>/ - this file never touches the machine directly.
+// Version: 0.3.0 - what the memory is used for (DivideMemory), in the report and the JSON
 // Version: 0.2.0 - CPU utilisation between a snapshot's readings (CPUUtilization, ReadCPUTimes);
 //                  the report's Utilisation row
 // Version: 0.1.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -398,6 +399,22 @@ std::optional<double> UltraCanvasHardwareInfo::CPUUtilization(uint64_t previousB
     return std::clamp(share, 0.0, 100.0);
 }
 
+MemoryUsage UltraCanvasHardwareInfo::DivideMemory(uint64_t totalBytes, uint64_t applicationBytes,
+                                                  uint64_t cacheBytes, uint64_t freeBytes) {
+    MemoryUsage usage;
+    uint64_t rest = totalBytes;
+    auto take = [&rest](uint64_t wanted) {
+        const uint64_t part = std::min(wanted, rest);
+        rest -= part;
+        return part;
+    };
+    usage.freeBytes = take(freeBytes);
+    usage.cacheBytes = take(cacheBytes);
+    usage.applicationBytes = take(applicationBytes);
+    usage.systemBytes = rest;
+    return usage;
+}
+
 // ===== SINGLE-CATEGORY CONVENIENCE =====
 
 CPUInfo UltraCanvasHardwareInfo::GetCPU() {
@@ -724,6 +741,12 @@ HardwarePropertyGroup BuildMemoryGroup(const MemoryInfo& memory) {
         const double percent = 100.0 * static_cast<double>(memory.usedBytes) /
                                static_cast<double>(memory.totalBytes);
         AddRow(group, "Usage", FormatDouble(percent, 1) + " %");
+    }
+    if (memory.usage) {
+        AddRow(group, "Applications", memory.usage->applicationBytes);
+        AddRow(group, "System", memory.usage->systemBytes);
+        AddRow(group, "Cache", memory.usage->cacheBytes);
+        AddRow(group, "Unused", memory.usage->freeBytes);
     }
     AddRow(group, "Swap total", memory.swapTotalBytes);
     AddRow(group, "Swap free", memory.swapFreeBytes);
@@ -1142,6 +1165,14 @@ std::string UltraCanvasHardwareInfo::ToJSON(const HardwareSnapshot& snapshot) {
         value.Set("swapTotalBytes", static_cast<int64_t>(memory.swapTotalBytes));
         value.Set("swapFreeBytes", static_cast<int64_t>(memory.swapFreeBytes));
         value.Set("pageSizeBytes", static_cast<int64_t>(memory.pageSizeBytes));
+        if (memory.usage) {
+            JSONValue usage = JSONValue::MakeObject();
+            usage.Set("applicationBytes", static_cast<int64_t>(memory.usage->applicationBytes));
+            usage.Set("systemBytes", static_cast<int64_t>(memory.usage->systemBytes));
+            usage.Set("cacheBytes", static_cast<int64_t>(memory.usage->cacheBytes));
+            usage.Set("freeBytes", static_cast<int64_t>(memory.usage->freeBytes));
+            value.Set("usage", std::move(usage));
+        }
         value.Set("slotsTotal", static_cast<int64_t>(memory.slotsTotal));
         value.Set("slotsUsed", static_cast<int64_t>(memory.slotsUsed));
         JSONValue modules = JSONValue::MakeArray();

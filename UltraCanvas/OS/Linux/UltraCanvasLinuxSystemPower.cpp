@@ -29,14 +29,18 @@
 //     X11, a program that suspends the X screen saver instead
 //     (XScreenSaverSuspend: SDL games, older players): the server tells
 //     nobody, but it shows - the saver's timeout passes and the saver is
-//     still off. So while inhibitions are served this file is also the X
+//     still off. So while inhibitions are served this file runs the X
 //     screen saver (MIT-SCREEN-SAVER, through libXss where it is installed;
-//     loaded at run time, the build does not need it): a 1x1 window off
-//     the screen stands in for the saver, so nothing is blanked, and the
-//     timeout is kSaverProbeSeconds. The user's own timeout is kept in a
-//     property on the root window and put back at the end - by the next
-//     run if this one dies. Another program already being the saver (a
-//     locker) is left alone; its timeout is read the same way.
+//     loaded at run time, the build does not need it) with a timeout of
+//     kSaverProbeSeconds and told neither to blank nor to repaint: it only
+//     changes its state. It has no window of its own, not even one off the
+//     screen: while any saver window is up the server draws nothing of the
+//     32-bit windows it composites itself, and every UltraCanvas window
+//     stood still until the next input. The user's own settings are kept in
+//     a property on the root window and put back at the end - by the next
+//     run if this one dies. Another program being the saver (a locker) is
+//     left alone, and gets the user's timeout back when it comes later; its
+//     timeout is read the same way.
 //   - Backlight: the first device under /sys/class/backlight that belongs
 //     to the firmware or the platform (else the first of any type), its
 //     `brightness` out of `max_brightness`. Written directly where the file
@@ -47,8 +51,8 @@
 //   - Suspend: logind's Manager.CanSuspend ("yes") and Suspend(false) - no
 //     password prompt; a session that may not suspend is told so.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-12
+// Version: 1.1.0
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSystemPowerBackend.h"
@@ -210,7 +214,7 @@ namespace {
     // MIT-SCREEN-SAVER as libXss speaks it. The library is loaded when it is
     // installed (libXss.so.1 - every desktop has it, a browser needs it);
     // the build needs neither it nor its header, so the reply's layout and
-    // the two state values are written out here.
+    // the values used of its state and kind are written out here.
     struct XssInfo {
         Window window;
         int state;
@@ -220,6 +224,7 @@ namespace {
         unsigned long eventMask;
     };
     constexpr int kXssSaverOff = 0;
+    constexpr int kXssSaverExternal = 2;   // a program's window is the saver
 
     struct Xss {
         Bool (*queryExtension)(Display*, int*, int*) = nullptr;
@@ -295,15 +300,17 @@ namespace {
         return 0;
     }
 
-    // Under the lock. Become the X screen saver: a window nobody sees in
-    // place of the blanking, and a short timeout, so that "the timeout has
-    // passed and the saver is off" can be seen before the screen would dim.
+    // Under the lock. A screen saver that shows nothing, with a short
+    // timeout, so that "the timeout has passed and the saver is off" can be
+    // seen before the screen would dim.
     void TakeScreenSaver(IdleCounter& idle) {
         if (!idle.tried) OpenIdleCounter(idle);
         if (idle.saverTaken || !idle.display || !idle.xss.usable) return;
         const Window root = DefaultRootWindow(idle.display);
 
-        // BadAccess when another program is the saver already: noted, not fatal.
+        // BadAccess when another program is the saver already: noted, not
+        // fatal. Only asked: a saver window of ours would stop the drawing of
+        // every 32-bit window for as long as the saver is on.
         XSync(idle.display, False);
         g_saverRequestRefused.store(false);
         XErrorHandler previous = XSetErrorHandler(NoteSaverRefusal);
@@ -312,6 +319,7 @@ namespace {
         XSync(idle.display, False);
         XSetErrorHandler(previous);
         if (g_saverRequestRefused.load()) return;
+        idle.xss.unsetAttributes(idle.display, root);
 
         // The user's own timeout: what an earlier run that died left on the
         // root window, else what the server has now.
@@ -340,22 +348,32 @@ namespace {
             XChangeProperty(idle.display, root, before, XA_INTEGER, 32, PropModeReplace,
                             reinterpret_cast<const unsigned char*>(values), 4);
         }
-        XSetScreenSaver(idle.display, kSaverProbeSeconds, idle.savedInterval, idle.savedBlanking,
-                        idle.savedExposures);
+        XSetScreenSaver(idle.display, kSaverProbeSeconds, idle.savedInterval, DontPreferBlanking,
+                        DontAllowExposures);
         XSync(idle.display, False);
         idle.saverTaken = true;
     }
 
-    // Under the lock. The user's timeout back, the stand-in window gone.
+    // Under the lock. The user's timeout and blanking back.
     void ReleaseScreenSaver(IdleCounter& idle) {
         if (!idle.saverTaken || !idle.display) return;
         const Window root = DefaultRootWindow(idle.display);
         XSetScreenSaver(idle.display, idle.savedTimeout, idle.savedInterval, idle.savedBlanking,
                         idle.savedExposures);
-        idle.xss.unsetAttributes(idle.display, root);
         XDeleteProperty(idle.display, root, XInternAtom(idle.display, kSaverBeforeProperty, False));
         XSync(idle.display, False);
         idle.saverTaken = false;
+    }
+
+    // Under the lock. A locker that became the screen saver after this
+    // program would come up after the short timeout: it gets the user's.
+    void YieldScreenSaver(IdleCounter& idle) {
+        if (!idle.saverTaken || !idle.display) return;
+        XssInfo info{};
+        if (idle.xss.queryInfo(idle.display, DefaultRootWindow(idle.display), &info) &&
+            info.kind == kXssSaverExternal) {
+            ReleaseScreenSaver(idle);
+        }
     }
 
     // Under the lock. A program suspended the X screen saver: its timeout
@@ -745,6 +763,7 @@ int IdleSeconds() {
     std::lock_guard<std::mutex> lock(idle.mutex);
     if (!idle.tried) OpenIdleCounter(idle);
     if (!idle.display || !idle.found) return -1;
+    YieldScreenSaver(idle);
     XSyncValue value;
     if (!XSyncQueryCounter(idle.display, idle.counter, &value)) return -1;
     const int64_t milliseconds = (static_cast<int64_t>(XSyncValueHigh32(value)) << 32) |

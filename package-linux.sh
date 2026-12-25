@@ -7,11 +7,13 @@
 # Resulting layout:
 #   UltraCanvas-Linux-<ver>-<arch>/            <- arch: x86_64 or arm64
 #     UltraCanvasDemo  Texter  UltraFiler ...   <- wrapper scripts
+#     add-to-menu.sh                            <- the apps in the desktop's menu (scripts/)
 #     bin/                                                 <- real ELF executables
 #     lib/                                                 <- libUltraCanvas.so + all deps
 #         ImageMagick-<ver>/                               <- ImageMagick coder modules
 #     etc/ImageMagick-6/                                   <- ImageMagick config
 #     share/{media,Docs,DemoApp}/                          <- runtime resources
+#     share/applications/                                  <- desktop entries, for add-to-menu.sh
 #
 # Usage: ./package-linux.sh
 # Env overrides:
@@ -97,6 +99,11 @@ APPS+=(EmailCleaner UltraCleaner UltraDesktop UltraOffice UltraSnip UltraSocial
 # each with its reason; the check after the executables are copied refuses
 # every other one that was built and is not in the package. None today.
 STARTED_BUT_NOT_PACKAGED=()
+
+# Packaged programs without a desktop entry (Apps/*/*.desktop): command lines
+# that have no place in a menu. Every other one must have an entry, or
+# add-to-menu.sh would leave it out without a word.
+NO_MENU_ENTRY=(ultramsg)
 
 # Shared libraries that must come from the host, NOT be bundled: the glibc/loader
 # core, and the GPU/GL/driver + display stack that has to match the running system.
@@ -210,6 +217,32 @@ if [ "${#MISSING_COMPANIONS[@]}" -gt 0 ]; then
     echo "       Add each to APPS in package-linux.sh, or to STARTED_BUT_NOT_PACKAGED with the reason." >&2
     exit 1
 fi
+
+# --- desktop entries, for the application menu --------------------------------
+
+# Unpacking an archive runs nothing, so the package cannot put itself into the
+# menu: it carries each program's entry and add-to-menu.sh, which writes them
+# to the user's applications folder with this folder's paths. package-store-app.sh
+# takes the entries from here too.
+mkdir -p "$PKG/share/applications"
+cp "$PROJECTDIR/scripts/add-to-menu.sh" "$PKG/add-to-menu.sh"
+chmod 755 "$PKG/add-to-menu.sh"
+WITHOUT_ENTRY=()
+for app in "${FOUND_APPS[@]}"; do
+    entry="$(grep -lxF "TryExec=$app" "$PROJECTDIR"/Apps/*/*.desktop | head -1 || true)"
+    if [ -n "$entry" ]; then
+        cp "$entry" "$PKG/share/applications/"
+        continue
+    fi
+    case " ${NO_MENU_ENTRY[*]} " in *" $app "*) continue ;; esac
+    WITHOUT_ENTRY+=("$app")
+done
+if [ "${#WITHOUT_ENTRY[@]}" -gt 0 ]; then
+    echo "Error: packaged without a desktop entry (Apps/<App>/<App>.desktop with TryExec=<program>): ${WITHOUT_ENTRY[*]}" >&2
+    echo "       Add one for each, or name it in NO_MENU_ENTRY in package-linux.sh if it is a command line." >&2
+    exit 1
+fi
+log "  menu $(ls -1 "$PKG/share/applications"/*.desktop | wc -l) desktop entries (add-to-menu.sh)"
 
 # --- UltraCanvas + plugin libs ----------------------------------------------
 
@@ -403,3 +436,4 @@ log "  Apps:     ${FOUND_APPS[*]}"
 log "  Size:     $TOTAL_SIZE"
 log "  Dir:      $PKG"
 log "  Tarball:  $OUTPUTDIR/$PKGNAME.tar.gz"
+log "  Menu:     ./add-to-menu.sh in the unpacked folder"

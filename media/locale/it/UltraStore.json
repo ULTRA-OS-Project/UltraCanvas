@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Catalogo in cache, sequenza {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Catalogo in cache, sequenza {0}, scaricato il {1} da {2}",
   "Cancelled before it started": "Annullato prima di iniziare",
-  "Cancelled; nothing was charged unless Skrill says so": "Annullato; non è stato addebitato nulla, salvo diversa indicazione di Skrill",
+  "Cancelled; nothing was charged unless the payment service says so": "Annullato; non è stato addebitato nulla, salvo diversa indicazione del servizio di pagamento",
   "Cancelling…": "Annullamento…",
   "cannot place {0}": "impossibile collocare {0}",
   "Cannot read {0}": "Impossibile leggere {0}",
@@ -280,6 +280,7 @@
     "one": "Installa l'app completa per {n} giorno",
     "other": "Installa l'app completa per {n} giorni"
   },
+  "It could not be added to the application menu: {0}": "Impossibile aggiungerla al menu delle applicazioni: {0}",
   "It crashes": "Si blocca",
   "It does not work as described": "Non funziona come descritto",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "La sua licenza resta su questo computer, come prima. L'account non la porta ancora su un altro computer.",

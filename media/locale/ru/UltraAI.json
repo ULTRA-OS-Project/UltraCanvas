@@ -245,7 +245,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Включено: служба без локального поставщика использует первого настроенного облачного поставщика вместо тестовой заглушки. Облачные службы отправляют ваши данные через интернет и могут быть платными.",
   "Open a section on the left and choose the page to set:": "Откройте раздел слева и выберите страницу для настройки:",
   "Open colibri's chat": "Открыть чат colibri",
-  "Open folder": "Открыть папку",
   "or": "или",
   "Pick a model and install it.": "Выберите модель и установите её.",
   "Pick a provider first.": "Сначала выберите поставщика.",

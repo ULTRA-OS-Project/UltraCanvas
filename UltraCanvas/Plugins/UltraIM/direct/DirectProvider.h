@@ -24,6 +24,20 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.5.0 - this device has a key of its own, beside the ID's, and the ID's devices are a list the ID signs
+//                  (DirectDevices.h): begun at the first sign-in with this device as its main one, kept in the
+//                  record and in step with the relay's copy (relay 1.10; DirectOwnDevices.cpp). GetDeviceId,
+//                  GetOwnDevices
+// Version: 0.4.0 - FetchSecurityCode, SetContactVerified
+// Version: 0.3.2 - SetCallVideoCapable: a test's side without video
+// Version: 0.3.1 - sharing the screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame)
+// Version: 0.3.0 - every message sealed with a key of its own, from a session with forward secrecy, also against a
+//                  quantum computer (DirectSessions.h); the prekeys published and asked for, what could not be
+//                  read asked for again (DirectKeys.cpp); ProcessEnvelope says whether it was read
+// Version: 0.2.0 - whoever is no contact asks first: a few words, and nothing goes back until the owner accepts
+//                  (requests, blocking: DirectPeople.cpp); a group's members are those its signed list names
+//                  (DirectGroups.cpp); a file's parts count only from who sent it; an old edit changes nothing;
+//                  the database encrypted with a key from the vault, opened at the sign-in
 // Version: 0.1.20 - when a contact was last online, as the relay says it (last_seen, relay 1.7):
 //                   NotePresence, EffectiveLastSeen; SetLastSeenShared
 // Version: 0.1.19 - the files that arrived (pictures, videos, documents and their previews) kept with the
@@ -62,15 +76,17 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "DirectCalls.h"
 #include "DirectCrypto.h"
+#include "DirectDevices.h"
 #include "DirectLan.h"
 #include "DirectLinks.h"
 #include "DirectRelayClient.h"
+#include "DirectSessions.h"
 #include "DirectStore.h"
 
 #include "UltraIM/UltraIMPlugins.h"
@@ -195,6 +211,18 @@ public:
     void UnblockGroupMember(const std::string& conversationId, const std::string& memberId,
                             UltraIMResultCallback onResult) override;
     void FetchBlockedMembers(const std::string& conversationId, UltraIMContactsCallback onResult) override;
+    // Whoever is not a contact asks first (DirectPeople.cpp). The relay is
+    // told whom the owner accepts and blocks (1.8), and stops the rest before
+    // it gets here; this device decides all the same.
+    bool HasContactRequests() const override { return true; }
+    void AcceptRequest(const std::string& conversationId, UltraIMResultCallback onResult) override;
+    void BlockContact(const std::string& contactId, UltraIMResultCallback onResult) override;
+    void UnblockContact(const std::string& contactId, UltraIMResultCallback onResult) override;
+    void FetchBlockedContacts(UltraIMContactsCallback onResult) override;
+    // The security code of our key and theirs. An ID is the hash of a key, so
+    // what comparing it proves is that the ID is the right person's.
+    void FetchSecurityCode(const std::string& contactId, UltraIMSecurityCodeCallback onResult) override;
+    void SetContactVerified(const std::string& contactId, bool verified, UltraIMResultCallback onResult) override;
     // "telegram": the Telegram application's API ID and hash the relay keeps
     // (GET /v1/telegram-credentials; NotFound when it keeps none).
     void FetchSharedCredentials(const std::string& forProviderId, UltraIMSharedCredentialsCallback onResult) override;
@@ -247,6 +275,16 @@ public:
     UltraIMResult SetCallCamera(const std::string& callId, bool on) override;
     UltraIMResult SetCallVideoSinks(const std::string& callId, UltraIMVideoFrameCallback remote,
                                     UltraIMVideoFrameCallback local) override;
+    bool CanShareScreen(const std::string& callId) override;
+    UltraIMResult SetCallScreenShare(const std::string& callId, bool on, int width, int height) override;
+    UltraIMResult SendCallScreenFrame(const std::string& callId, const uint8_t* rgba, int width,
+                                      int height) override;
+
+    // ---- this device among the owner's (DirectDevices.h) ---------------------
+    // This device's id ("" before the first sign-in), and the owner's device
+    // list as this device follows it: begun here, or read from the relay.
+    std::string GetDeviceId() const;
+    DeviceListState GetOwnDevices() const;
 
     // ---- for tests ----------------------------------------------------------
     void SetTimings(const ProviderTimings& timings) { timings_ = timings; }
@@ -260,6 +298,8 @@ public:
     UltraRtcHandle GetCallAudioTrack(const std::string& callId) { return calls_.GetAudioTrack(callId); }
     UltraRtcHandle GetCallVideoTrack(const std::string& callId) { return calls_.GetVideoTrack(callId); }
     void SetCallVideoConfig(const UltraRtcVideoConfig& config) { calls_.SetVideoConfig(config); }
+    // As if this build had no VP8 codec (false): its calls take no video.
+    void SetCallVideoCapable(bool capable) { calls_.SetVideoCapable(capable); }
     // The local network: the port we listen on (0: not running), and an
     // address to reach without mDNS (a person typed it in; tests).
     int  GetLanPort() const { return lan_.GetPort(); }
@@ -288,6 +328,14 @@ private:
     // authenticator secret and the profile read from it.
     VaultOpen OpenVault(const std::string& password, std::string& error);
     bool SaveIdentity();
+    // This device's own key, made at its first sign-in and kept in the vault
+    // beside the ID's: who has the vault has both, but another computer the
+    // ID comes to (recovered there) makes a key of its own.
+    bool EnsureDeviceKey(std::string& error);
+    // The database opened with its key from the vault, encrypted now when it
+    // was not (a ChatCube before 0.2.0): once the vault is open and the code,
+    // if one is asked for, was right. Until then no chat is read.
+    bool OpenContent(std::string& error);
     bool SaveProfile();
     // The vault used with the password it was opened with ("" : the device key).
     bool WithVault(const std::function<void(UltraVault::DeviceKeyVault& vault)>& use);
@@ -314,19 +362,82 @@ private:
     void AfterLogin();
     void FetchUser(const std::string& userId, std::function<void(bool known)> onDone);
     std::vector<uint8_t> KeyOf(const std::string& userId);
-    UltraIMConversation EnsureDirectConversation(const std::string& userId);
+    UltraIMConversation EnsureDirectConversation(const std::string& userId, bool request = false);
+
+    // ---- who is let in (DirectPeople.cpp) -----------------------------------------
+    bool IsAccepted(const std::string& userId) const;
+    // Contact: from now on, and their request, if there is one, answered.
+    void AcceptLocally(const std::string& userId);
+    // Their conversation as a request; empty when too many wait already.
+    UltraIMConversation MakeRequest(const std::string& userId);
+    // A row for someone known only by their connection on the local network.
+    bool EnsureContactRow(const std::string& userId);
+    bool ReadContact(const UltraCanvas::JSONValue& json, StoredContact& contact);
+    void OnContactAdded(const UltraCanvas::JSONValue& json);
+    void OnContactAccepted(const UltraCanvas::JSONValue& json);
+    void TellRelayAccepted(const std::string& userId);
+    // What the relay can do, from its answer to the sign-in.
+    void NoteRelay(const UltraCanvas::JSONValue& login, const std::string& url);
+    void RefreshContactList();
+    // Whether what arrives belongs to a request, and what is kept of it.
+    bool IsRequest(const Envelope& envelope);
+    void HandleRequestBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // Not into a request; no file to someone who has not let us in.
+    UltraIMResult MayWrite(const UltraIMConversation& conversation, bool file);
+    // The name to show for someone; with the beginning of their ID when it is
+    // a contact's name, or the owner's, and they are not that contact.
+    std::string NameFor(const std::string& userId, const std::string& otherwise = std::string());
+    void ForgetNames();         // a contact changed: the names are read again
+    void EmitConversation(const std::string& conversationId);
+
+    // ---- groups (DirectGroups.cpp) ------------------------------------------------
     void RefreshGroups();
+    // One group read again; false when the relay did not answer.
+    void RefreshGroup(const std::string& conversationId, std::function<void(bool answered)> onDone);
     // The contacts as the relay has them: at sign-in, and again each time
     // its socket opens - what it pushes (contact.added) while the socket is
     // closed, or not open yet, is not sent a second time.
     void RefreshContacts();
-    // Stores the relay's record of a group, tells the listeners, and returns
+    // Stores the relay's record of a group, tells the listeners, and answers
     // the conversation as that record has it (empty when it says removed) -
     // what a request's callback reports, rather than a re-read of the store,
     // which an older push on the socket can have overwritten in between. A
     // record older than the newest applied (its revision, relay 1.6) is
-    // dropped, and the conversation as we hold it returned instead.
-    UltraIMConversation UpsertGroup(const UltraCanvas::JSONValue& group);
+    // dropped, and the conversation as we hold it answered instead. Its
+    // members are those of the signed log (DirectRoster.h), which is read on
+    // when the record tells too little of it: `settled` is false when it
+    // could not be. `trusted`: the owner's groups on a new device, no requests.
+    using GroupCallback = std::function<void(const UltraIMConversation& conversation, bool settled)>;
+    void UpsertGroup(const UltraCanvas::JSONValue& group, GroupCallback onDone = nullptr, bool trusted = false,
+                     bool wholeLog = false);
+    // A request about a group answered with it as it is now.
+    void AnswerGroup(const RelayResponse& r, UltraIMConversationCallback onResult);
+    void ForgetGroup(const std::string& conversationId);
+    bool HasSignedList(const std::string& conversationId);
+    bool IsMemberOf(const std::string& conversationId, const std::string& userId);
+    void ReadLog(const std::string& conversationId, int64_t since,
+                 std::function<void(bool ok, const UltraCanvas::JSONValue& group)> onDone,
+                 std::shared_ptr<UltraCanvas::JSONValue> soFar = nullptr);
+    // A change of the members, signed and sent; again when somebody else's came first.
+    void PostRosterEntry(const std::string& conversationId, const std::string& action, const std::string& subject,
+                         UltraIMConversationCallback onResult, int triesLeft = 3);
+    // The first entry for a group from before there were logs.
+    void AdoptGroup(const std::string& conversationId, const std::vector<std::string>& members,
+                    const std::string& owner, bool isPublic);
+    void JoinSigned(const std::string& conversationId, UltraIMConversationCallback onResult, int triesLeft);
+    void JoinUnsigned(const std::string& conversationId, UltraIMConversationCallback onResult);
+    void BlockMemberNow(const std::string& conversationId, const std::string& memberId, UltraIMResultCallback onResult,
+                        int triesLeft);
+    void SetRosterOf(const std::string& conversationId, UltraCanvas::JSONValue& body);
+    void CheckRosterOf(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // A line in the chat about its members (UltraIMNotice); `id` keeps it from
+    // being said twice.
+    struct Notice {
+        UltraIMNotice            what = UltraIMNotice::Other;
+        std::vector<std::string> people;        // user ids
+        std::string              id;
+    };
+    void AddNotices(const std::string& conversationId, const std::vector<Notice>& notices);
     // What the store does not keep onto a group's conversation: its owner, as
     // the relay last said, and the names of the members it knows.
     void FillGroupDetails(UltraIMConversation& conversation);
@@ -354,7 +465,8 @@ private:
     void OnLanPeerUp(const std::string& peerId, const std::vector<uint8_t>& key, const std::string& name);
     void OnLanFrame(const std::string& peerId, const UltraCanvas::JSONValue& frame);
     // A contact added from the local network: known once the handshake proves its key.
-    UltraIMConversation StoreLanContact(const std::string& userId);
+    // Accepted, or as one who asks.
+    UltraIMConversation StoreLanContact(const std::string& userId, bool accepted);
     // The person just added on the local network is told, so their chat
     // shows us before our first message (OnLanFrame's "contact").
     void TellLanContactAdded(const std::string& userId);
@@ -364,10 +476,46 @@ private:
     void OnFrame(const UltraCanvas::JSONValue& frame);
     void OnLinkMessage(const std::string& peerId, const std::string& text);
     // envelopeJson from a channel (relayId 0) or the relay queue.
-    void ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink);
+    // `groupRead`: its group was read again for it already. False when no key
+    // here opens it: it is not acknowledged, so it comes again.
+    bool ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink, bool groupRead = false);
     void HandleBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
 
+    // ---- the owner's devices (DirectOwnDevices.cpp) --------------------------------
+    // The list as this device kept it, read at sign-in.
+    void LoadOwnDevices();
+    // Begun, with this device as its main one, when the ID has none.
+    void BeginOwnDevices();
+    // Brought in step with the relay's copy: read from there, begun or
+    // handed over when the relay has less, taken over when it has more.
+    void TendOwnDevices(bool again = false);
+    // The entries after number `afterSeq`, one by one, to the relay.
+    void PostOwnEntries(int64_t afterSeq, bool again);
+    // The list - where it stands, and all its entries - into the record.
+    void KeepOwnDevices(const DeviceListState& state, const std::vector<DeviceEntry>& entries);
+
+    // ---- sessions with forward secrecy (DirectKeys.cpp) ----------------------------
+    void PublishPrekeys();
+    void TendSessions(int64_t nowMs);
+    void SendPrekeysNearby(const std::string& peerId);
+    void AskForPrekeys(const std::set<std::string>& people);
+    // Whether a copy for someone can be sealed: now; once the relay said what
+    // it has of theirs (`ask`: whom to ask it for); or not until they are
+    // heard from.
+    enum class Sealing { Now, Asking, Held };
+    Sealing SealingFor(const std::string& to, int64_t nowMs, std::set<std::string>& ask);
+    bool SealCopy(const OutboxEntry& copy, Envelope& envelope);
+    static bool IsKeptUntilArrived(const OutboxEntry& copy);
+    bool IsHeard(const std::string& userId);
+    void NoteUnreadable(const Envelope& envelope, int64_t relayId);
+    void AskAgain(int64_t nowMs);
+    void HandleResend(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    void QueuePartAgain(const std::string& outboxId, const std::string& to);
+
     // ---- files ---------------------------------------------------------------------
+    // The "chunk" body of one part, read from the file ("": it is not there,
+    // or not as it was sent).
+    static std::string PartBody(const std::string& localPath, int64_t fileSize, const std::string& fileId, int seq);
     UltraIMResult SendMedia(const std::string& conversationId, const std::string& localPath, const std::string& caption,
                             UltraIMMessageType type, const UltraIMSendOptions& options);
     // Where a file that arrived (or its preview picture) is kept: with the
@@ -391,10 +539,10 @@ private:
     void MovePicturesOutOfCache();
     // All parts here and the message known: the file is put together, the
     // message updated, and whoever waits for it told.
-    void TryAssemble(const std::string& fileId);
+    void TryAssemble(const std::string& sender, const std::string& fileId);
     // The "file" and "chunk" bodies.
     void HandleFileBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
-    void HandleChunkBody(const UltraCanvas::JSONValue& body);
+    void HandleChunkBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     // A "delete" from the sender of the messages it names.
     void HandleDeleteBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     void HandleEditBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
@@ -437,7 +585,7 @@ private:
     // lies); MessageDelete and ConversationUpdate follow.
     bool RemoveLocally(const std::string& conversationId, const std::string& clientId);
     // Whether its sender deleted an arriving message before it got here.
-    bool IsDeletedBeforeArrival(const UltraIMMessage& message);
+    bool IsDeletedBeforeArrival(const Envelope& envelope);
     // Whether a path is one of the files this provider keeps (MediaPath, or
     // the older place while a file is still there).
     bool IsMediaFile(const std::string& path) const;
@@ -448,7 +596,8 @@ private:
     void SendReceipt(const std::string& to, const std::vector<std::string>& ids, const char* status);
     void Pump();                     // one pass over the outbox
     void PostToRelay(const std::vector<OutboxEntry>& copies);
-    void MarkDelivered(const std::string& conversation, const std::string& clientId, UltraIMDeliveryStatus status);
+    void MarkDelivered(const std::string& conversation, const std::string& clientId, UltraIMDeliveryStatus status,
+                       const std::string& why = std::string());
     void WorkerLoop();
     void Wake();
 
@@ -458,17 +607,35 @@ private:
     ProviderTimings timings_;
 
     std::atomic<UltraIMConnectionState> state_{UltraIMConnectionState::Disconnected};
-    mutable Store   store_;         // (its reads lock and are not const)
-    bool            storeOpen_ = false;
+    mutable Store   store_;         // (its reads lock and are not const); open once OpenContent said so
+    StartFile       start_;
+    std::string     databasePath_;
+    bool            initialized_ = false;
+    // Relay 1.8: contact requests and blocks; groups with a signed list - for
+    // good, once this relay has had them.
+    std::atomic<bool> relayKnowsRequests_{false};
+    std::atomic<bool> relaySignsGroups_{false};
+    std::atomic<bool> relayKnowsPrekeys_{true};     // relay 1.9; until it says it does not
+    std::atomic<bool> relayKnowsDevices_{false};    // relay 1.10: it keeps the IDs' device lists
+    std::mutex      namesMutex_;
+    bool            namesRead_ = false;
+    std::map<std::string, std::set<std::string>> contactNames_;    // how a name looks -> the contacts with it
     UltraVault::DeviceKeyVault vault_;
     bool            vaultOpen_ = false;
     Identity        identity_;
+    // This device's own key (DirectDevices.h), and the owner's device list
+    // as this device follows it (devicesMutex_).
+    Identity        device_;
+    mutable std::mutex devicesMutex_;
+    DeviceListState ownDevices_;
+    std::vector<DeviceEntry> ownEntries_;       // as they were signed, from the first
     std::string     displayName_;
     // The account (accountMutex_): what was read from the vault, the
     // password it was opened with ("" : the device key), the authenticator's
     // secret (empty: no code asked) and one being set up.
     mutable std::mutex accountMutex_;
     std::string     vaultPassword_;
+    StoreKey        storeKey_;                  // the database's, from the vault
     UltraCryptSecureBuffer totpSecret_;
     UltraCryptSecureBuffer pendingTotp_;
     bool            codeAccepted_ = false;      // this start's code was right
@@ -477,7 +644,8 @@ private:
     std::string     authHint_;
     std::atomic<UltraIMAuthStep> authStep_{UltraIMAuthStep::Idle};
     std::vector<std::function<void()>> jobs_;   // under mutex_
-    KeyRing         keyRing_;
+    KeyRing         keyRing_;                   // those without sessions
+    Sessions        sessions_{store_};
     LinkManager     links_;
     CallManager     calls_;
     LanTransport    lan_;
@@ -502,6 +670,7 @@ private:
     };
     std::mutex groupOrderMutex_;                        // a group record's check and write, as one step
     std::map<std::string, GroupRevision> groupRevisions_;   // group conversation -> newest applied
+    std::set<std::string> adopting_;                    // (mutex_) groups whose first entry is on its way
     std::set<std::string> fetchingUsers_;
     // Proven by a local connection's handshake: user id -> (key, name).
     std::map<std::string, std::pair<std::vector<uint8_t>, std::string>> lanKeys_;
@@ -511,7 +680,7 @@ private:
         int64_t deadlineMs = 0;
     };
     std::vector<PendingAdd> pendingAdds_;
-    std::map<std::string, std::vector<UltraIMAttachmentCallback>> mediaWaiters_;    // file id -> DownloadAttachment's callbacks
+    std::map<std::string, std::vector<UltraIMAttachmentCallback>> mediaWaiters_;    // sender/file id -> DownloadAttachment's callbacks
     // A file of ours on its way out: which message, how big, how many of
     // its parts (one per recipient) have left - for TransferProgress.
     struct Upload {
@@ -523,13 +692,33 @@ private:
         int         lastPercent = -1;
     };
     std::map<std::string, Upload> uploads_;                // file id -> its upload
-    std::map<std::string, int>    downloadPercent_;        // file id -> the last percent reported
+    std::map<std::string, int>    downloadPercent_;        // sender/file id -> the last percent reported
     // The profile picture, this session (mutex_): the copies the relay would
     // not take and the versions asked of contacts ("user|version"), and when
     // each contact last asked for ours.
     std::set<std::string>          pictureRefused_;
     std::set<std::string>          pictureAsked_;
     std::map<std::string, int64_t> pictureRequestedMs_;
+    // Sessions (mutex_): our prekeys as published - for whoever is nearby -
+    // and the id of those the relay has; when it was asked for someone's;
+    // whose messages could not be read; the parts of files cut once more.
+    struct PrekeyAsk {
+        int64_t askedMs = 0;        // 0: not waiting for an answer
+        int64_t answeredMs = 0;
+        int64_t failedMs = 0;
+    };
+    struct Unreadable {
+        std::vector<std::string> ids;
+        std::vector<int64_t>     relayIds;
+        int64_t                  lastMs = 0;
+    };
+    UltraCanvas::JSONValue         ownPrekeys_;
+    std::string                    publishedPrekeys_;
+    std::map<std::string, PrekeyAsk>  prekeyAsks_;
+    std::map<std::string, Unreadable> unreadable_;
+    std::map<std::string, int>     partsAgain_;
+    int64_t                        tendedMs_ = 0;
+    int64_t                        purgedMs_ = 0;
 
     std::thread     worker_;
     std::condition_variable wake_;

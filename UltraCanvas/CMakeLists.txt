@@ -704,6 +704,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # it lands in the build twice.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea_SpellCheck.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpellChecker.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpellCheckDialogs.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSystemLanguage.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckLanguageNames.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckBackendHunspell.cpp
@@ -967,6 +968,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # ExtractText: the words in a file (documents, PDF, spreadsheets,
         # pictures through text recognition, recordings through speech to text).
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderText.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderConvert.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSupportedFormats.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaCodecRegistry.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasNewDocumentDialog.cpp
@@ -1000,6 +1002,22 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLForms.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLRichDocumentImporter.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/HTMLReader/HTMLPageLoader.cpp
+
+        # UltraScript: the scripting language of the applications - values,
+        # parser, executor, standard library, and the object model an
+        # application describes itself with. Docs/Modules/UltraScript/README.md.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptValue.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptParser.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptEnglish.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptReading.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptWriter.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptObject.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptLibrary.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptExecutor.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptRecorder.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptExchange.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptInterface.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptApplications.cpp
 
         # eBook foundation: chapter-oriented engine interface + ZIP/DEFLATE
         # container access (format engines register themselves here).
@@ -3629,6 +3647,10 @@ add_library(uc-crypt STATIC
     # Argon2id with more than one lane (libsodium's has one): LibreOffice's
     # ODF 1.4 encryption uses four
     ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraCryptArgon2.cpp
+    # ML-KEM-768 (FIPS 203): the vendored mlkem-native as one C file, and what
+    # wraps it. ChatCube Direct's messages are sealed with it and X25519.
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraCryptMlKem.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraCryptKem.cpp
     # HOTP / TOTP (RFC 4226 / 6238) and the otpauth:// URI: UltraAuthenticator
     # shows the codes, ChatCube Direct checks them at sign-in.
     ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraOtp.cpp
@@ -3637,6 +3659,7 @@ set_target_properties(uc-crypt PROPERTIES OUTPUT_NAME "UltraCrypt")
 target_include_directories(uc-crypt PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include/ultracanvas/include>)
+target_include_directories(uc-crypt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mlkem-native)
 target_compile_features(uc-crypt PUBLIC cxx_std_20)
 set_target_properties(uc-crypt PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # The secure Base32 decoder delegates to the shared codec in UltraCanvasBase32.
@@ -5091,6 +5114,14 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
     set(_ultraim_direct_dir ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/UltraIM/direct)
     add_library(UltraIMDirectCore STATIC
         ${_ultraim_direct_dir}/DirectCrypto.cpp
+        ${_ultraim_direct_dir}/DirectDevices.cpp
+        ${_ultraim_direct_dir}/DirectGroups.cpp
+        ${_ultraim_direct_dir}/DirectKeys.cpp
+        ${_ultraim_direct_dir}/DirectOwnDevices.cpp
+        ${_ultraim_direct_dir}/DirectPeople.cpp
+        ${_ultraim_direct_dir}/DirectRatchet.cpp
+        ${_ultraim_direct_dir}/DirectRoster.cpp
+        ${_ultraim_direct_dir}/DirectSessions.cpp
         ${_ultraim_direct_dir}/DirectStore.cpp
         ${_ultraim_direct_dir}/DirectRelayClient.cpp
         ${_ultraim_direct_dir}/DirectCalls.cpp

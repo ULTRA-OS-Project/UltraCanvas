@@ -1,5 +1,7 @@
 // libspecific/Cairo/ImageCairo.cpp
 // Cross-platform image loader implementation using PIMPL idiom
+// Version: 2.16.1 - a Netpbm and a Radiance HDR file, which hold no transparency, are written on white
+//                   as a JPEG is, not on black
 // Version: 2.16.0 - AVIF and HEIF written lossless keep the colour at full resolution, whatever the quality;
 //                   ReleaseCachedFiles may be called from several threads (the export previews)
 // Version: 2.15.1 - an export without transparency (preserveTransparency off, or a JPEG) writes what was
@@ -43,7 +45,7 @@
 // Version: 2.4.0 - GetFresh reads a file saved over again, RemoveFromCacheIfChanged
 //                  drops it; RemoveFromCache releases libvips' cached operations
 //                  too; pixmap keys carry the source stamp
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImage.h"
@@ -1680,18 +1682,38 @@ namespace UltraCanvas {
         return lossless ? VIPS_FOREIGN_SUBSAMPLE_OFF : VIPS_FOREIGN_SUBSAMPLE_AUTO;
     }
 
+    // Formats without an alpha channel, whose libvips savers lay a picture
+    // on black.
+    static bool HoldsNoTransparency(UCImageSaveFormat format) {
+        switch (format) {
+            case UCImageSaveFormat::JPEG:
+            case UCImageSaveFormat::PPM:
+            case UCImageSaveFormat::PGM:
+            case UCImageSaveFormat::PBM:
+            case UCImageSaveFormat::PFM:
+            case UCImageSaveFormat::HDR:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     // The encoding half of ExportVImage. It writes wherever it is told, which
     // is never the caller's file directly - see ExportVImage below.
     static std::string EncodeVImageTo(vips::VImage vImg, const std::string &imagePath, const UCImageSave::ImageExportOptions& opts) {
         vips_error_clear();   // see UCImageRaster::Save — keep error reports scoped to this export
         // No transparency in what is written - the caller asked for none
-        // (preserveTransparency off), or the format has none (JPEG): what
+        // (preserveTransparency off), or the format has none (JPEG, PPM): what
         // was see-through becomes white, as on paper and in every viewer.
         // The alpha band used to be dropped by itself here, which showed the
         // colour hidden under the transparency - black, in most pictures with
         // a transparent ground - and libvips' own flattening for a JPEG is
         // onto black too.
-        if ((!opts.preserveTransparency || opts.format == UCImageSaveFormat::JPEG) && vImg.has_alpha()) {
+        // A picture in floating point keeps libvips' own way for those: its
+        // white and its opaque are not 255.
+        const bool wholeNumbers = vImg.format() == VIPS_FORMAT_UCHAR || vImg.format() == VIPS_FORMAT_USHORT;
+        if (vImg.has_alpha() && (!opts.preserveTransparency || opts.format == UCImageSaveFormat::JPEG ||
+                                 (wholeNumbers && HoldsNoTransparency(opts.format)))) {
             const double white = vImg.format() == VIPS_FORMAT_USHORT ? 65535.0 : 255.0;
             vImg = vImg.flatten(vips::VImage::option()
                                         ->set("background", std::vector<double>{white, white, white})

@@ -178,6 +178,22 @@ int main() {
     CheckEqual(Join(DesktopEntryCommand(dropped, {"/tmp/b"})),
                "app --flag=100% /tmp/b",
                "%i/%c/%k are dropped and %% is a literal percent");
+    // A value has escapes of its own under Exec's quoting: a dollar and a
+    // quote in a quoted argument are written \\$ and \\", a backslash \\\\.
+    const fs::path escaped = root / "applications" / "Escaped.desktop";
+    WriteTextFile(escaped, R"([Desktop Entry]
+Type=Application
+Name=Back\\slash
+Path=/tmp/two\swords
+Exec="/opt/a \\$HOME/app" "say \\"hi\\"" "c:\\\\dir" "one \$level" %f
+)");
+    UCDesktopEntry escapedEntry;
+    Check(ReadDesktopEntry(escaped.string(), escapedEntry), "an entry with escapes is read");
+    CheckEqual(escapedEntry.name, "Back\\slash", "a backslash in its name");
+    CheckEqual(escapedEntry.workingDirectory, "/tmp/two words", "a blank written \\s");
+    CheckEqual(Join(DesktopEntryCommand(escapedEntry, {"/tmp/b"})),
+               "/opt/a $HOME/app say \"hi\" c:\\dir one $level /tmp/b", "and its command");
+    Check(DesktopEntryCommand(escapedEntry, {"/tmp/b"}).size() == 5, "in five words");
 
     std::cout << "\nOther kinds of entry\n";
     const fs::path link = root / "applications" / "Site.desktop";
@@ -254,6 +270,36 @@ int main() {
     Check(paint.mimeTypes.size() > 20,
           "the whole list survives parsing (got " +
                   std::to_string(paint.mimeTypes.size()) + " types)");
+#endif
+    // AnchorPoint Receive's: a shell command with quotes and variables of its
+    // own, which the shell has to get as they are.
+#ifdef ANCHORPOINT_CLI_DESKTOP_FILE
+    std::cout << "\nThe AnchorPoint Receive launcher this repository ships\n";
+    UCDesktopEntry receive;
+    Check(ReadDesktopEntry(ANCHORPOINT_CLI_DESKTOP_FILE, receive) && receive.terminal, "anchorpoint-cli.desktop is read");
+    const std::vector<std::string> receiveArgv = DesktopEntryCommand(receive);
+    Check(receiveArgv.size() == 3 && receiveArgv[0] == "sh" && receiveArgv[1] == "-c", "a shell and one command for it");
+    Check(receiveArgv.size() == 3 && receiveArgv[2].find("anchorpoint-cli recv --out \"$d\" --listen;") != std::string::npos &&
+                  receiveArgv[2].find('\\') == std::string::npos,
+          "with its quotes and variables -> \"" + (receiveArgv.empty() ? std::string() : receiveArgv.back()) + "\"");
+#endif
+    // UltraFiler's: what makes it a file manager to a desktop and to
+    // UltraCanvas' own Open folder.
+#ifdef ULTRAFILER_DESKTOP_FILE
+    std::cout << "\nThe UltraFiler launcher this repository ships\n";
+    UCDesktopEntry filer;
+    Check(ReadDesktopEntry(ULTRAFILER_DESKTOP_FILE, filer) && filer.kind == UCDesktopEntry::Kind::Application,
+          "UltraFiler.desktop is read");
+    CheckEqual(filer.name, "UltraFiler", "name");
+    CheckEqual(filer.iconName, "UltraFiler", "the icon name it is drawn with");
+    CheckEqual(filer.startupWMClass, "UltraFiler", "its windows' class");
+    Check(!filer.noDisplay && !filer.hidden && !filer.terminal, "it is shown in menus and needs no terminal");
+    Check(std::find(filer.categories.begin(), filer.categories.end(), "FileManager") != filer.categories.end(),
+          "it is a file manager by its categories");
+    Check(filer.mimeTypes == std::vector<std::string>{"inode/directory"}, "and opens folders");
+    const std::vector<std::string> filerArgv = DesktopEntryCommand(filer, {"/tmp/a b", "/tmp/c"});
+    Check(filerArgv == std::vector<std::string>{"UltraFiler", "/tmp/a b", "/tmp/c"},
+          "several at once reach argv intact -> \"" + Join(filerArgv) + "\"");
 #endif
 
     fs::remove_all(root, ec);

@@ -193,6 +193,76 @@ def _v6_last_seen(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE users ADD COLUMN share_last_seen INTEGER NOT NULL DEFAULT 1")
 
 
+def _v7_requests_blocks_and_signed_groups(db: sqlite3.Connection) -> None:
+    # Whoever is on someone's list now stays an accepted contact. `requests`
+    # is set at the login of a client that asks its owner first; for the
+    # others an add works both ways, as it did.
+    if "requests" not in _columns(db, "users"):
+        db.execute("ALTER TABLE users ADD COLUMN requests INTEGER NOT NULL DEFAULT 0")
+    if "accepted" not in _columns(db, "contacts"):
+        db.execute("ALTER TABLE contacts ADD COLUMN accepted INTEGER NOT NULL DEFAULT 1")
+    # A group's log of signed changes: how far it is, the last entry's hash
+    # and the members it names. 0: a group from before there were logs.
+    columns = _columns(db, "groups")
+    if "log_seq" not in columns:
+        db.execute("ALTER TABLE groups ADD COLUMN log_seq INTEGER NOT NULL DEFAULT 0")
+    if "log_head" not in columns:
+        db.execute("ALTER TABLE groups ADD COLUMN log_head TEXT NOT NULL DEFAULT ''")
+    if "log_members" not in columns:
+        db.execute("ALTER TABLE groups ADD COLUMN log_members TEXT NOT NULL DEFAULT ''")
+    _run(db, """
+CREATE TABLE IF NOT EXISTS blocks (
+    owner      TEXT NOT NULL,
+    blocked    TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (owner, blocked)
+);
+CREATE TABLE IF NOT EXISTS group_log (
+    group_id TEXT NOT NULL,
+    seq      INTEGER NOT NULL,
+    entry    TEXT NOT NULL,
+    PRIMARY KEY (group_id, seq)
+)""")
+
+
+def _v8_prekeys(db: sqlite3.Connection) -> None:
+    # The public keys others begin a session with (DirectRatchet.h), signed
+    # by their owner; the JSON as it was sent. One row a user: the newest.
+    _run(db, """
+CREATE TABLE IF NOT EXISTS prekeys (
+    user_id    TEXT PRIMARY KEY REFERENCES users(user_id),
+    prekeys    TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+)""")
+
+
+def _v9_device_lists(db: sqlite3.Connection) -> None:
+    # The devices of an ID (devices.py): the log its entries are kept in, how
+    # far it is and its last entry's hash, and each device it ever named -
+    # its key, whether it is the main one, since when, and until when.
+    columns = _columns(db, "users")
+    if "device_seq" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN device_seq INTEGER NOT NULL DEFAULT 0")
+    if "device_head" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN device_head TEXT NOT NULL DEFAULT ''")
+    _run(db, """
+CREATE TABLE IF NOT EXISTS device_log (
+    user_id TEXT NOT NULL,
+    seq     INTEGER NOT NULL,
+    entry   TEXT NOT NULL,
+    PRIMARY KEY (user_id, seq)
+);
+CREATE TABLE IF NOT EXISTS devices (
+    user_id    TEXT NOT NULL,
+    device     TEXT NOT NULL,
+    public_key TEXT NOT NULL,
+    main       INTEGER NOT NULL DEFAULT 0,
+    added_at   INTEGER NOT NULL,
+    removed_at INTEGER,
+    PRIMARY KEY (user_id, device)
+)""")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
@@ -200,6 +270,10 @@ MIGRATIONS: list[Migration] = [
     Migration(4, "public groups, a group's description, the owner's blocks (relay 1.5)", _v4_public_groups),
     Migration(5, "a revision on every group, one more with each change (relay 1.6)", _v5_group_revisions),
     Migration(6, "when a user was last online, and whether others are told (relay 1.7)", _v6_last_seen),
+    Migration(7, "contact requests, blocks, groups' signed member lists (relay 1.8)",
+              _v7_requests_blocks_and_signed_groups),
+    Migration(8, "the keys others begin a session with (relay 1.9)", _v8_prekeys),
+    Migration(9, "the devices of an ID, in a list the ID signs (relay 1.10)", _v9_device_lists),
 ]
 LATEST = MIGRATIONS[-1].version
 

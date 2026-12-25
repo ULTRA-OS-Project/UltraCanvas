@@ -57,6 +57,7 @@ UltraCanvas/OS/Linux/Wayland/UltraCanvasWaylandApplication.cpp::win32-macro-decl
 UltraCanvas/OS/Linux/Wayland/UltraCanvasWaylandApplication.h::win32-macro-declaration::interface
 UltraCanvas/OS/Linux/Wayland/UltraCanvasWaylandDesktopShell.cpp::win32-macro-declaration::interface
 UltraCanvas/OS/MacOS/UltraCanvasMacOSWireless.mm::win32-macro-declaration::interface
+UltraCanvas/PixelFX/PixelFX.cpp::win32-macro-declaration::CopyMemory
 UltraCanvas/Plugins/Diagrams/UltraCanvasERDiagram.cpp::win32-name-qualified::GetRoleText
 UltraCanvas/Plugins/Diagrams/UltraCanvasSequenceDiagram.cpp::win32-name-member::GetMessage
 UltraCanvas/Plugins/Diagrams/UltraCanvasSequenceModel.cpp::win32-name-qualified::GetMessage
@@ -78,6 +79,8 @@ UltraCanvas/core/UltraCanvasModalDialog.cpp::win32-name-qualified::SetCurrentDir
 UltraCanvas/core/UltraCanvasProgressDialog.cpp::win32-macro-declaration::small
 UltraCanvas/core/UltraCanvasTextArea.cpp::win32-name-qualified::ReplaceText
 UltraCanvas/core/UltraMessage/UltraMessageEndpoint.cpp::win32-name-declaration::SendMessage
+UltraCanvas/include/PixelFX/PixelFX.h::win32-macro-declaration::CopyMemory
+UltraCanvas/include/PixelFX/PixelFX.h::win32-macro-undef::CopyMemory
 UltraCanvas/include/Plugins/Diagrams/UltraCanvasERDiagram.h::win32-name-declaration::GetRoleText
 UltraCanvas/include/Plugins/Diagrams/UltraCanvasSequenceModel.h::win32-name-declaration::GetMessage
 UltraCanvas/include/Plugins/Documents/UltraCanvasPDF.h::win32-name-declaration::ReplaceText

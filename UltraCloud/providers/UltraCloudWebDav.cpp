@@ -1,11 +1,12 @@
 // UltraCloud/providers/UltraCloudWebDav.cpp
+// Version: 0.7.0 - GetUsage (ParseQuota)
 // Version: 0.6.0 - a transfer keeps the file's dates: X-OC-Mtime / X-OC-CTime on
 //                  an upload (Nextcloud, ownCloud), Last-Modified on a download
 // Version: 0.5.0 - a download is written to disk as it arrives (DownloadToFile),
 //                  an upload sent from the file as it goes (bodyFilePath)
 // Version: 0.4.0 - Delete and Rename, so a WebDAV server is a drive and a publish target that can prune
 // Version: 0.3.0 - WebDavErrorMessage: the <s:message> of an error body
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudWebDav.h>
 
@@ -129,6 +130,28 @@ std::string WebDavErrorMessage(const std::string& xml) {
     return UltraCanvas::HTML::DecodeEntities(Trim(xml.substr(ms, me - ms)));
 }
 
+bool ParseQuota(const std::string& xml, StorageUsage& out) {
+    out = StorageUsage{};
+    const std::string lower = Lower(xml);
+    // A property the server does not have comes back as an empty element (in a
+    // 404 propstat): no number, so not known.
+    auto number = [&](const char* name, long long& value) {
+        std::size_t s, e;
+        if (!FindElement(lower, name, 0, lower.size(), s, e)) return false;
+        const std::string text = Trim(xml.substr(s, e - s));
+        char* end = nullptr;
+        value = std::strtoll(text.c_str(), &end, 10);
+        return !text.empty() && end && *end == '\0';
+    };
+    long long used = 0, available = 0;
+    if (number("quota-used-bytes", used) && used >= 0) out.usedBytes = used;
+    if (number("quota-available-bytes", available)) {
+        if (available == -3) out.unlimited = true;
+        else if (available >= 0 && out.usedBytes >= 0) out.limitBytes = out.usedBytes + available;
+    }
+    return out.usedBytes >= 0 || out.unlimited;
+}
+
 std::vector<Entry> ParseMultistatus(const std::string& xml, const std::string& folderPath) {
     std::vector<Entry> out;
     const std::string lower = Lower(xml);
@@ -236,6 +259,32 @@ Result WebDavProvider::List(const Account& account, const Credentials& credentia
     Result r = FromHttp(net, resp, "list " + path);
     if (!r) return r;
     out = ParseMultistatus(std::string(resp.body.begin(), resp.body.end()), path);
+    return Result::Ok();
+}
+
+Result WebDavProvider::GetUsage(const Account& account, const Credentials& credentials,
+                                StorageUsage& out) {
+    out = StorageUsage{};
+    UltraNetHttpRequest req;
+    req.url = DavUrl(account, "/");
+    if (req.url.back() != '/') req.url.push_back('/');
+    req.method = UltraNetHttpMethod::Custom;
+    req.customMethod = "PROPFIND";
+    req.headers.Set("Depth", "0");
+    req.headers.Set("Content-Type", "application/xml; charset=utf-8");
+    const std::string body =
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
+        "<d:propfind xmlns:d=\"DAV:\"><d:prop>"
+        "<d:quota-used-bytes/><d:quota-available-bytes/>"
+        "</d:prop></d:propfind>";
+    req.body.assign(body.begin(), body.end());
+
+    UltraNetResponse resp;
+    UltraNetResult net = Send(credentials, req, resp);
+    Result r = FromHttp(net, resp, "read the storage used");
+    if (!r) return r;
+    if (!ParseQuota(BodyText(resp), out))
+        return Result::Error(ResultCode::Unsupported, "the server does not say how much is used");
     return Result::Ok();
 }
 

@@ -3,11 +3,12 @@
 // function (UltraNet_HttpRequest by default, a fake in tests), Basic /
 // Bearer auth from the credentials, the HTTP → Result mapping, and the wait
 // and retry when a service limits requests (RateLimitPolicy).
+// Version: 0.6.1 - FromHttp: StorageFull
 // Version: 0.6.0 - DownloadToFile hands back the answer's headers (`answered`)
 // Version: 0.5.0 - DownloadToFile: a download goes to disk as it arrives
 // Version: 0.4.0 - a throttled request is sent again after the wait the
 //                  service asks for (RateLimitPolicy, per thread)
-// Last Modified: 2026-10-19
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -78,7 +79,8 @@ protected:
                           const std::string& localPath, const std::string& what,
                           UltraNetResponse* answered = nullptr) const;
     // Map an HTTP outcome onto a Result (2xx → Ok; 429, or a 503 / Google 403
-    // that says so → RateLimited; 401/403 → AuthFailed; 404 → NotFound; other
+    // that says so → RateLimited; 507, or a Dropbox 409 / Google 403 that says
+    // so → StorageFull; 401/403 → AuthFailed; 404 → NotFound; other
     // 4xx/5xx → Server; transport failure → Network). A refusal's message
     // carries the status and the service's own reason ("list /x: not found
     // (HTTP 404 - path/not_found)"), and its diagnostics the request ID, the

@@ -1,0 +1,6 @@
+{% if order.cycle %}
+  <p class="mt-3">Paid until {{ order.paid_until|date:"j F Y" }}{% if order.subscription_status == "cancelled" %} - the subscription is cancelled and ends then{% else %}, renewed every {{ order.cycle }}{% endif %}.</p>
+  {% if order.subscription_status != "cancelled" %}
+  <form method="post" action="{% url 'pay:unsubscribe' order.public_id %}?secret={{ order.secret }}" onsubmit="return confirm('End the subscription? {{ ends }}')">{% csrf_token %}<button class="btn btn-soft-danger btn-sm">Cancel the subscription</button></form>
+  {% endif %}
+{% endif %}

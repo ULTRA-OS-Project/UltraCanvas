@@ -3,6 +3,7 @@ Apps/UltraStore/core/Catalog.cpp reads (Docs/UltraStore/README.md, *The
 admin backend's settings*). A word added here that the native store does
 not know is refused or ignored there, so the lists move together.
 
+Version: 0.4.0 - the store's own cloud storage as a kind (STORAGE)
 Version: 0.3.0 - which processors go with which system (ARCHITECTURES_OF)
 Version: 0.1.0
 """
@@ -36,9 +37,13 @@ SOFTWARE_KINDS = [("app", "Application"), ("runtime", "Runtime"), ("library", "L
 # publisher are one thing for every shop. The catalog the native store reads carries software only.
 PRODUCT_KINDS = [("goods", "Goods"), ("offer", "Trade offer"), ("video", "Video"), ("album", "Album"), ("podcast", "Podcast"),
                  ("ebook", "E-book"), ("audiobook", "Audiobook")]
-KINDS = SOFTWARE_KINDS + PRODUCT_KINDS
+# The store's own cloud storage (storage/): one row, which every storage order names. It is in no list, no
+# catalog and no checkout but its own page's, so it is neither software nor a product.
+STORAGE = "storage"
+KINDS = SOFTWARE_KINDS + PRODUCT_KINDS + [(STORAGE, "Cloud storage")]
 SOFTWARE = tuple(k for k, _ in SOFTWARE_KINDS)
-SELLABLE_KINDS = ("app",) + tuple(k for k, _ in PRODUCT_KINDS)
+PRODUCTS = tuple(k for k, _ in PRODUCT_KINDS)
+SELLABLE_KINDS = ("app",) + PRODUCTS
 SHOP_OF_KIND = {"goods": "market", "offer": "trade", "video": "video", "album": "music", "podcast": "music", "ebook": "books", "audiobook": "books"}
 
 OPERATING_SYSTEMS = [

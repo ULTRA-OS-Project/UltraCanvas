@@ -5,6 +5,12 @@
 // implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.30.0 - a file of any kind saved as a similar type: ConvertFile, CanConvertFile,
+//                  GetConversionExtensions, AddConversionSaveTypes (a document, a page, a text, a
+//                  deck, a PDF, a workbook, an e-book, a 3D model, a picture, a drawing, a recording,
+//                  a video); SaveSpreadsheet; CanSaveWithPassword
+// Version: 1.29.0 - SaveFileDialog asks for a picture's save settings after a dialog that has no
+//                  Settings button (the platform's, the browser's); AskSaveSettings, that step alone
 // Version: 1.28.0 - FileDialogOptions::SetPicturePixels, DrawingPixels, PicturePixels: the picture itself,
 //                  so the save settings show what the file will look like; GetImageExportOptions from
 //                  settings that are not stored
@@ -55,7 +61,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -81,6 +87,7 @@ namespace UltraCanvas {
     using UCImage = UCImageRaster;
     class UCAudio;
     class UCRichDocument;
+    class UltraCanvasSpreadsheet;
     struct PptxPresentation;
     namespace VectorStorage { class VectorDocument; }
     namespace UCImageSave { struct ImageExportOptions; }
@@ -111,8 +118,10 @@ namespace UltraCanvas {
         bool registerAsRecent = true;          // opt-out for NotifyRecentFile
         // Save: the framework dialog's Settings button on the type row,
         // which edits the chosen type's save settings (GetSaveSettings below;
-        // FileDialogConfig::saveSettingsButton). Turn it off when the file is
-        // written by a writer that does not read them.
+        // FileDialogConfig::saveSettingsButton). The platform's dialog has no
+        // such button: a picture's settings are asked for after it
+        // (SaveFileDialog). Turn it off when the file is written by a writer
+        // that does not read them; neither is offered then.
         bool saveSettingsButton = true;
         // Save: the size of the picture being saved, in pixels (0: not a
         // picture, or not said). With it, the settings of a bitmap type offer
@@ -266,11 +275,27 @@ namespace UltraCanvas {
         // The same, for a picture: `size` is the pixel size chosen for this
         // save in the Settings of a bitmap type (the Size row, offered when
         // opts carries the picture's size - SetImageSize), IsOriginal() when
-        // none was chosen, the type is not a bitmap format, or the dialog was
-        // the platform's. Write it with GetImageExportOptions(path, size, ...).
+        // none was chosen or the type is not a bitmap format. Write it with
+        // GetImageExportOptions(path, size, ...).
+        //
+        // The platform's dialog and the browser's have no Settings button, so
+        // there a bitmap type's settings - with the preview, when opts has the
+        // picture (SetPicturePixels) - open after the name was given
+        // (AskSaveSettings). Cancel in them cancels the save: `onResult` gets
+        // Cancel, and the path that was chosen, for a caller that says which
+        // file was not written.
         static void SaveFileDialog(const FileDialogOptions& opts,
                                    std::function<void(DialogResult, const std::string&,
                                                       const FileSaveImageSize& size)> onResult);
+        // That step alone, for a program that asks for the name its own way:
+        // the save settings of `path`'s type for the picture in `opts`
+        // (SetImageSize / SetDrawingSize, SetPicturePixels), over opts'
+        // parent window. `onDone` gets OK and the size chosen, or Cancel. OK
+        // at once, with the picture's own size, when there is nothing to ask:
+        // opts has no picture size, `path` is not a bitmap type this build
+        // writes, or saveSettingsButton is off.
+        static void AskSaveSettings(const FileDialogOptions& opts, const std::string& path,
+                                    std::function<void(DialogResult, const FileSaveImageSize& size)> onDone);
 
         static void SelectFolderDialog(const FileDialogOptions& opts,
                                        std::function<void(DialogResult, const std::string&)> onResult);
@@ -642,6 +667,80 @@ namespace UltraCanvas {
         static void AddVectorDocumentSaveTypes(FileDialogOptions& opts,
                                                const VectorStorage::VectorDocument& document,
                                                bool withBitmaps = true);
+
+        // ===== A FILE SAVED AS A SIMILAR TYPE =====
+        // Save as for a file of any kind, without the program knowing what
+        // kind it is: the types it can be saved as are asked for by its path
+        // and one call writes the one chosen. A viewer's Save as is these
+        // two calls and SaveFileDialog:
+        //     AddConversionSaveTypes(opts, source);
+        //     SaveFileDialog(opts, [source](DialogResult r, const std::string& target) {
+        //         std::string error;
+        //         if (r == DialogResult::OK) ConvertFile(source, target, error);
+        //     });
+        //
+        // What each kind becomes, besides its own type (the file copied as
+        // it is - always offered, also where nothing else can be written):
+        //   word-processing document   .odt, .docx, .pdf, .html, .md, .txt
+        //     (.odt .docx .doc .tex ...)
+        //   web page, text or source   the same (source code, a log, JSON as
+        //     file                     a listing: their lines are kept)
+        //   e-book                     the same, every chapter on a new page
+        //   presentation               .pptx, .odp, .pdf, and its outline as
+        //                              .html, .md, .txt
+        //   PDF                        .txt - the words in it (ExtractText)
+        //   spreadsheet                .ods, .xlsx, .csv, .tsv, .pdf (the last
+        //                              three hold one sheet: the active one)
+        //   3D model                   every model type this build writes:
+        //                              .stl, and with the Models plugin .obj,
+        //                              .ply, .3ds, .step, .dae, .x3d ...
+        //   picture                    every bitmap type (CanSaveImage)
+        //   layered image (.ucd ...)   the layered types, and every bitmap
+        //                              type, flattened
+        //   drawing                    every vector and every bitmap type
+        //   sound / video              every type ConvertAudioFile /
+        //                              ConvertVideoFile writes
+        //   anything else (a font, an  its own type only
+        //     e-mail message ...)
+        // A Markdown or plain text file holds no pictures, so a document's
+        // are left out there, and what a type cannot hold is dropped.
+        //
+        // Lowercase, undotted, the file's own type first. Goes by the name;
+        // only a .ucd (whose header says what it holds) and a file of a type
+        // this build does not know (is it text?) are looked into.
+        static std::vector<std::string> GetConversionExtensions(const std::string& sourcePath);
+        // Whether ConvertFile writes `targetExtensionOrPath` from this file.
+        static bool CanConvertFile(const std::string& sourcePath, const std::string& targetExtensionOrPath);
+        // GetConversionExtensions as a Save dialog's file types, each under
+        // its name, the file's own type first.
+        static void AddConversionSaveTypes(FileDialogOptions& opts, const std::string& sourcePath);
+        // `sourcePath` read and written to `targetPath` as the type its name
+        // ends in. The same type is the file copied byte for byte. Written
+        // beside the target and moved there when complete, except where a
+        // format's own writer writes the file itself. False, with `outError`,
+        // when the type is not one of GetConversionExtensions, the source
+        // cannot be read or the target cannot be written.
+        //
+        // `password` opens a protected source (a .docx, .odt, .pptx, .odp,
+        // .xlsx, .ods, .pdf or .ucd). A target that can carry a password
+        // (CanSaveWithPassword) is written with the same one; any other is
+        // written WITHOUT protection, so a program asks before it does that.
+        //
+        // On the UI thread, but for a sound or a video, which may also be
+        // converted on a thread of its own (a long film takes minutes: use
+        // ConvertVideoFile, which reports its progress).
+        static bool ConvertFile(const std::string& sourcePath, const std::string& targetPath,
+                                std::string& outError, const std::string& password = std::string());
+        // Whether a file of this type can be saved with a password by the
+        // calls here: .docx, .xlsx, .pptx and their kin, and .ucd.
+        static bool CanSaveWithPassword(const std::string& extensionOrPath);
+        // A workbook as it is in `workbook` - its unsaved edits included -
+        // written as any type AddConversionSaveTypes offers a spreadsheet:
+        // what SaveToFile writes, and .pdf (the active sheet, cut into pages
+        // by its print settings). `password` protects an .xlsx or .xltx; any
+        // other type with one is refused.
+        static bool SaveSpreadsheet(UltraCanvasSpreadsheet& workbook, const std::string& filePath,
+                                    std::string& outError, const std::string& password = std::string());
 
         // ===== TEXT FROM A FILE =====
         // The words in a file, as plain text a person can paste: a word

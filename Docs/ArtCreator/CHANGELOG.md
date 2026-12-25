@@ -1,3 +1,78 @@
+#### 2026-12-25 *0.8.43*
+- **Scripts that control other applications** (`Docs/ArtCreator/Scripting.md`,
+  *Other applications*). `application("UltraPaint")` opens files, chooses from
+  menus, fills in dialogs and presses buttons in any UltraCanvas application
+  that runs one copy at a time. One that is not running is started, after
+  asking; and each asks, once, whether ArtCreator may control it. *Script >
+  Script Permissions* lists what has been allowed and takes it back.
+- **Scripts of other applications draw in ArtCreator**, too, once you allow it:
+  they find the same `document` as a script of its own, in the window used
+  last. One undo step, and nothing left behind when the script fails.
+
+#### 2026-12-24 *0.8.42*
+- **Scripts in English sentences** (`Docs/ArtCreator/Scripting.md`, *The three
+  syntaxes*). A list in the Script Editor chooses between *Modern*, which reads
+  like JavaScript, *Natural* - `set fill of sun to "gold"`, `move sun by 10, 5`
+  - and *Classic*, the same in `tell` blocks. The script in the editor is
+  written in the one chosen and does the same; recorded scripts come in it, and
+  *Reference* shows its words. A script file runs in whichever it is written.
+
+#### 2026-12-24 *0.8.41*
+- **Script > Record Script writes a script of what you do**
+  (`Docs/ArtCreator/Scripting.md`, *Recording a script*). Draw, move, colour,
+  align, group, add layers and pages; *Stop Recording* opens the script in the
+  Script Editor. What was selected at the start is `selected` in it, so it
+  works on other shapes too; an undone step is not in it; what scripts have no
+  word for is noted in a comment. A red *Recording* and a *Stop Recording*
+  button stand in the status bar meanwhile.
+- **Scripts can say more**: gradients (`linearGradient`, `radialGradient`),
+  `shadow`, `feather`, `dash`, arrowheads, line profiles and brushes, a path's
+  `data`, a text's `underline`, `align`, `letterSpacing` and `lineSpacing`,
+  `scale` about a point, and `document.plainStyle` to draw the same whatever
+  the panels show. A line break in a text begins a new line of it.
+- **Fixed: Undo after dragging in the colour picker or on the gradient ramp**
+  went back to a colour passed on the way, not to the one before.
+- *Align > Centre on Page* is one undo step instead of two.
+- **A script is one undo step whatever it did**: the shapes on every page and
+  the pages it added or moved go together, and a script that fails leaves
+  nothing in the undo list and what could be redone before it still can.
+- **Fixed: what was done on a page could be lost to Undo and Redo.** A new
+  page undone and redone came back without what had been drawn on it, and
+  after bringing back a deleted page the steps made on it could no longer be
+  undone.
+- The Script Editor's text and output go from edge to edge of its window.
+
+#### 2026-12-24 *0.8.40*
+- **Page changes are undone with the edits.** A drawing keeps one undo list
+  for all its pages, in the order things were done: adding, duplicating,
+  deleting, moving and renaming a page are steps on it beside the edits on
+  each page, and Undo / Redo walk it, showing the page a step is about
+  (*Undo Delete Page* brings the page back with its content and its own
+  undo history). Delete no longer asks first.
+- **Pages are dragged to their place in the Pages card.** A blue bar marks
+  where the page would go; the panel scrolls on near its edges; the move is
+  an undo step.
+- **A PDF's text opens as lines to edit as sentences.** Its words, which
+  many PDFs set one by one, are joined into one text per line (see the
+  framework's entry).
+
+#### 2026-12-24 *0.8.39*
+- **Scripts: ArtCreator can be automated with UltraScript**
+  (`Docs/ArtCreator/Scripting.md`). The new *Script* menu has a *Script
+  Editor* - a script to type, run (F5), open and save, what it writes and an
+  error's line below it, and a reference of everything it can say - and *Run
+  Script...* for one from a file.
+  - A script draws shapes, texts and paths, finds shapes by name, changes
+    their place, size, angle, colours, line and text, works with layers,
+    groups, pages and the selection, and runs the menus' commands
+    (`app.run("align.left")`).
+  - It is one undo step. One that fails changes nothing.
+  - It reaches the drawing shown, not files, other programs or the network,
+    and is stopped after 30 seconds or 200,000 new shapes.
+- **Fixed: after opening a saved drawing, a copied or newly drawn shape could
+  share its internal name with one already there**, and an undo could then
+  select the wrong one of the two.
+
 #### 2026-12-23 *0.8.38*
 - **Export shows what the file will look like.** The settings of a picture type
   have a preview: a square part of the drawing, enlarged, as the file will show

@@ -22,6 +22,7 @@
       /operator/promote/            the placements and their prices, the settings, every
                                     campaign with its stop, clicks to credit, vouchers
 
+Version: 0.7.0 - a top-up through any payment provider
 Version: 0.6.0 - search words, offers by place, the policy, roles,
                  suggestions, the library, the report as CSV
 Version: 0.5.0
@@ -45,12 +46,14 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from ..billing import services as billing
-from ..billing import skrill
+from ..billing import providers
+from ..billing.providers import dummy
 from ..promote import decide, services
 from ..promote.models import AREAS, Campaign, Click, Keyword, LedgerEntry, Placement, PolicyVersion, TopUp, area_of
 from ..store import constants as store_constants
 from ..store.models import App, Publisher, Report
 from .forms import ReportForm
+from .pay import TEST_OUTCOMES, send_on
 from .utils import client_address, operator_required, publisher_required, too_many
 
 
@@ -333,34 +336,31 @@ def topup(request, public_id: str):
     made = _own_topup(request, public_id)
     if made.status == TopUp.PAID:
         return redirect("promote:balance")
-    context = {"topup": made, "amount": services.money(made.amount)}
-    if made.provider == "test":
-        return render(request, "promote/topup_test.html", context)
-    root = settings.BASE_URL
-    fields = {
-        "pay_to_email": settings.SKRILL_PAY_TO_EMAIL, "recipient_description": "UltraStore", "transaction_id": made.public_id,
-        "return_url": f"{root}/promote/topup/{made.public_id}/return/", "return_url_text": "Back to UltraStore",
-        "cancel_url": f"{root}/promote/topup/{made.public_id}/cancel/", "status_url": f"{root}/v1/promote/skrill/status",
-        "language": "EN", "amount": services.money(made.amount), "currency": made.currency,
-        "detail1_description": "Advertising balance:", "detail1_text": made.publisher.name,
-    }
-    return render(request, "promote/topup.html", {**context, "pay_url": settings.SKRILL_PAY_URL, "fields": fields})
+    provider = providers.current()
+    if provider is None or not provider.configured:
+        messages.error(request, services.topups_open()[1] or "The store's payment provider is not set up.")
+        return redirect("promote:balance")
+    if made.provider != provider.key:   # opened before the store changed its provider
+        made.provider = provider.key
+        made.save(update_fields=["provider"])
+    if provider.key == "test":
+        return render(request, "promote/topup_test.html", {"topup": made, "amount": services.money(made.amount)})
+    return send_on(request, provider, services.topup_purchase(made), "Advertising balance")
 
 
 @promote_on
 @require_POST
 @member
 def topup_test(request, public_id: str):
-    """The test provider's button: the provider's report, signed with the
-    test secret, through the code the provider's own goes through."""
+    """The test provider's button: the report a provider would send,
+    through the code every provider's goes through."""
     if settings.PAYMENT_PROVIDER != "test":
         raise Http404
     needs(request, services.MONEY)
     made = _own_topup(request, public_id)
-    outcome = request.POST.get("outcome", "paid")
-    status = {"paid": skrill.STATUS_PROCESSED, "failed": skrill.STATUS_FAILED}.get(outcome, skrill.STATUS_CANCELLED)
+    kind = TEST_OUTCOMES.get(request.POST.get("outcome", "paid"), dummy.Report.CANCELLED)
     try:
-        services.topup_report(services.test_topup_report(made, status))
+        billing.apply(dummy.report(kind, made.public_id, made.amount, made.currency))
     except billing.BillingError as refused:
         messages.error(request, refused.description)
     return redirect("promote:topup_return", public_id)

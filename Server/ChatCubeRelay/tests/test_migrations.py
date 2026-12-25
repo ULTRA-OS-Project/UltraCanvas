@@ -66,8 +66,9 @@ def test_a_new_database_gets_every_migration(tmp_path):
     store = Store(str(tmp_path / "new.sqlite3"))
     assert store.migrations_applied == [m.version for m in migrations.MIGRATIONS]
     assert {"email_verified", "phone_verified"} <= columns(store, "recovery")
-    assert {"links", "escrow", "recoveries", "codes", "sends"} <= {
+    assert {"links", "escrow", "recoveries", "codes", "sends", "device_log", "devices"} <= {
         r[0] for r in store._db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert {"device_seq", "device_head"} <= columns(store, "users")
     store.close()
     assert version_of(tmp_path / "new.sqlite3") == LATEST
 
@@ -76,8 +77,10 @@ def test_a_relay_1_0_database_keeps_its_data(tmp_path):
     path = tmp_path / "r10.sqlite3"
     made_by(path, RELAY_1_0)
     store = Store(str(path))
-    assert store.migrations_applied == [2, 3, 4, 5, 6]
+    assert store.migrations_applied == [2, 3, 4, 5, 6, 7, 8, 9]
     assert store.get_user("u1").display_name == "Erin"
+    # Someone from before device lists has none, until their ChatCube writes one.
+    assert store.device_state("u1").seq == 0 and store.device_log("u1") == []
     assert store.pending("u1", 0)[0]["envelope"] == "sealed"
     contacts = store.get_contacts("u1")
     assert contacts.email == "" and not contacts.email_verified
@@ -89,7 +92,7 @@ def test_a_relay_1_1_database_starts_unconfirmed(tmp_path):
     path = tmp_path / "r11.sqlite3"
     made_by(path, RELAY_1_1)
     store = Store(str(path))
-    assert store.migrations_applied == [3, 4, 5, 6]
+    assert store.migrations_applied == [3, 4, 5, 6, 7, 8, 9]
     contacts = store.get_contacts("u1")
     # What 1.1 kept is kept - and not confirmed: nobody had confirmed it.
     assert contacts.email == "erin@example.org" and contacts.phone == "+4915123456789"
@@ -108,7 +111,7 @@ CREATE TABLE recoveries (recovery_id TEXT PRIMARY KEY, user_id TEXT, email_diges
                          attempts INTEGER NOT NULL DEFAULT 0);
 """)
     store = Store(str(path))
-    assert store.migrations_applied == [3, 4, 5, 6]
+    assert store.migrations_applied == [3, 4, 5, 6, 7, 8, 9]
     assert "poll_digest" in columns(store, "recoveries")
     store.close()
 
@@ -149,6 +152,29 @@ def test_users_from_before_1_7_have_no_time_and_share_it(tmp_path):
     assert store.shares_last_seen("u1")
     seen = store.note_seen("u1")
     assert seen and store.get_user("u1").last_seen == seen
+    store.close()
+
+
+def test_a_relay_1_7_keeps_its_contacts_and_groups(tmp_path):
+    path = tmp_path / "r17.sqlite3"
+    made_by(path, RELAY_1_1 + """
+INSERT INTO groups VALUES ('g1', 'Team', 'u1', 1);
+INSERT INTO group_members VALUES ('g1', 'u1');
+""")
+    db = sqlite3.connect(path, isolation_level=None)
+    for migration in migrations.MIGRATIONS[2:6]:
+        migration.apply(db)
+    db.execute("INSERT INTO users(user_id, public_key, display_name, created_at, last_seen) "
+               "VALUES ('u2', x'01', 'Finn', 1, 77)")
+    db.execute("INSERT INTO contacts(owner, contact, created_at) "
+               "VALUES ('u1', 'u2', 1), ('u2', 'u1', 1)")
+    db.execute("PRAGMA user_version = 6")
+    db.close()
+    store = Store(str(path))
+    assert store.migrations_applied == [7, 8, 9]
+    contact, = store.contacts("u1")
+    assert contact.accepted and contact.accepted_owner and contact.user.last_seen == 77
+    assert store.get_group("g1").log_seq == 0 and store.blocked("u1") == []
     store.close()
 
 

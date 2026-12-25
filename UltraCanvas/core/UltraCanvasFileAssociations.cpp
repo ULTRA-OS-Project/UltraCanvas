@@ -7,10 +7,12 @@
 // Threading model: every backend call — from the worker and from cold-path
 // synchronous lookups alike — runs under one backend mutex, so the backends
 // stay lock-free. The cache has its own mutex and is safe from any thread.
+// Version: 1.4.0 - ShowInFileManager
+// Version: 1.3.0 - CanOpenFolders
 // Version: 1.2.1 - RunsCodeWhenOpened moved to UltraCanvasRunsCodeWhenOpened.h (header-only)
 // Version: 1.2.0 - RunsCodeWhenOpened
 // Version: 1.1.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileAssociations.h"
@@ -256,6 +258,26 @@ bool OpenWithDefaultApplication(const std::vector<std::string>& paths,
     return FileAssociationsBackend::LaunchDefault(paths, outError);
 }
 
+bool CanOpenFolders() {
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__) || defined(ULTRACANVAS_IOS)
+    return false;   // the backend below, which launches nothing
+#else
+    return true;
+#endif
+}
+
+bool ShowInFileManager(const std::string& path, std::string& outError) {
+    outError.clear();
+    if (path.empty()) return false;
+    std::error_code ec;
+    const std::filesystem::path file = PathFromUtf8(path);
+    Service& service = Service::Instance();
+    std::lock_guard<std::mutex> lk(service.backendMutex);
+    if (std::filesystem::exists(file, ec))
+        return FileAssociationsBackend::ShowInFolder(path, outError);
+    return FileAssociationsBackend::LaunchDefault({ PathToUtf8(file.parent_path()) }, outError);
+}
+
 bool OpenWithApplication(const FileAssociationApp& app,
                          const std::vector<std::string>& paths,
                          std::string& outError) {
@@ -420,6 +442,10 @@ namespace FileAssociationsBackend {
     std::string MimeTypeFor(const std::string&) { return {}; }
     std::string MimeGenericIconFor(const std::string&) { return {}; }
     bool LaunchDefault(const std::vector<std::string>&, std::string& outError) {
+        outError = "Opening files with applications is not available here.";
+        return false;
+    }
+    bool ShowInFolder(const std::string&, std::string& outError) {
         outError = "Opening files with applications is not available here.";
         return false;
     }

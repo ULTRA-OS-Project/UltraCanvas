@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Cachelagrad katalog, löpnummer {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Cachelagrad katalog, löpnummer {0}, hämtad {1} från {2}",
   "Cancelled before it started": "Avbröts innan det startade",
-  "Cancelled; nothing was charged unless Skrill says so": "Avbrutet; inget har debiterats om inte Skrill säger annat",
+  "Cancelled; nothing was charged unless the payment service says so": "Avbrutet; inget har debiterats om inte betaltjänsten säger annat",
   "Cancelling…": "Avbryter…",
   "cannot place {0}": "kan inte placera {0}",
   "Cannot read {0}": "Kan inte läsa {0}",
@@ -280,6 +280,7 @@
     "one": "Installerar den fullständiga appen i {n} dag",
     "other": "Installerar den fullständiga appen i {n} dagar"
   },
+  "It could not be added to the application menu: {0}": "Den kunde inte läggas till i programmenyn: {0}",
   "It crashes": "Den kraschar",
   "It does not work as described": "Den fungerar inte som beskrivet",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Licensen sparas på den här datorn, som tidigare. Kontot för ännu inte över den till en annan dator.",

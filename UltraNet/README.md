@@ -58,7 +58,7 @@ libcurl was built against on each platform:
 
 UltraNet never calls TLS-library APIs directly, so swapping the backend
 is purely a libcurl build option. There is no separate ULTRA OS platform
-backend (`UltraCanvas/OS/` holds Linux, Android, BSD, Windows, macOS and
+backend (`UltraCanvas/OS/` holds Linux, Android, iOS, Windows, macOS and
 WASM), so ULTRA OS inherits the Linux row above; a native backend remains
 planned (see the status table below).
 

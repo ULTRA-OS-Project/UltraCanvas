@@ -5,14 +5,16 @@
 //
 // Extension dispatch itself lives in UltraCanvasModelFormatsDispatch.cpp,
 // which has no UI dependency.
+// Version: 1.1.0 - the model preview seam saves a model as another format (ConvertModelFile)
 // Version: 1.0.0
-// Last Modified: 2026-09-10
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "Models/UltraCanvasModelFormatsPlugin.h"
 
 #include "Models/UltraCanvasModelMesh3D.h"
 #include "Models/STL/UltraCanvasSTLElement.h"
+#include "Models/STL/UltraCanvasSTLLoader.h"
 #include "Models/STL/UltraCanvasSTLPlugin.h"
 
 #ifdef ULTRACANVAS_HAS_BLEND_CONVERTER
@@ -25,6 +27,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <memory>
 #include "UltraCanvasPathUtf8.h"
 
 namespace UltraCanvas {
@@ -213,6 +216,36 @@ void RegisterModelFormatsPlugin() {
         if (!document || document->Empty()) return false;
         out = ModelDocumentToMesh3D(*document);
         return !out.Empty();
+    };
+    provider.SaveExtensions = [] {
+        return UltraCanvasModelFormatsPlugin::SupportedSaveExtensions();
+    };
+    // File to file, as a document: the scene, its names and its materials
+    // reach the other format as far as it holds them. Only an .stl arrives as
+    // the flat mesh it is.
+    provider.Convert = [](const std::string& source, const std::string& target, std::string& error) {
+        std::vector<std::string> warnings;
+        ConversionOptions options;
+        options.TriangulateOnImport = true;
+        options.TessellateOnImport = true;
+        options.WarningCallback = [&warnings](const std::string& warning) { warnings.push_back(warning); };
+        const auto fail = [&](const char* what) {
+            error = warnings.empty() ? std::string(what) : std::string(what) + ": " + warnings.back();
+            return false;
+        };
+        std::shared_ptr<ModelStorage::ModelDocument> document;
+        if (UltraCanvasSTLLoader::HasSTLExtension(source)) {
+            Mesh3D mesh;
+            if (!UltraCanvasSTLLoader::Load(source, mesh, &error)) return false;
+            if (!mesh.Empty())
+                document = std::make_shared<ModelStorage::ModelDocument>(Mesh3DToModelDocument(mesh));
+        } else {
+            document = UltraCanvasModelFormatsPlugin::LoadModelDocument(source, options);
+        }
+        if (!document || document->Empty()) return fail("The model could not be read");
+        if (!UltraCanvasModelFormatsPlugin::SaveModelDocument(*document, target, options))
+            return fail("The model could not be written");
+        return true;
     };
     SetModelPreviewProvider(std::move(provider));
 }

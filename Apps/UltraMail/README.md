@@ -353,8 +353,9 @@ panel under it: *Sender or recipient address* (every word must occur in the
 sender's name or address or in a recipient's address - `anna`,
 `@example.com`), *Subject contains*, and a *From date* and a *To date* (both
 days included, either may be left open). The conditions apply together, and
-together with the search field and the *Show emails ▸* kind; **Clear** takes them all off. They stay when the
-folder changes, as the search does. Both belong to the account they were set
+together with the search field and the *Show emails ▸* kind; **Clear** takes them all off (in a
+narrow list it stands under the two dates, which keep the room for a whole
+date). They stay when the folder changes, as the search does. Both belong to the account they were set
 in: another account starts without them, and coming back puts them on again
 and asks whether to keep them (*Keep filter* / *Reset filter*). The funnel stays lit and the
 list's title says "filtered" for as long as one is set, also with the panel
@@ -409,12 +410,18 @@ display; the GUI needs the UI toolkit.
 **Spelling:** misspelled words are marked while a message is written, plain or
 formatted; a right-click on one offers the suggestions, *Add to Dictionary* and
 *Ignore*. The *Spelling: English* button in the compose window opens the menu
-UltraTexter has: *Check Spelling*, *Dictionary* (the installed ones), *Detect
-Language Automatically* and *Recheck Document*. Checking is on until it is
-switched off there; the choices hold for every compose window and are kept in
-`preferences.ini` (`spell_check`, `spell_language`, `spell_auto_language`). The
-text a reply quotes is not checked. On Linux the dictionaries are the Hunspell
-ones the system has (`hunspell-en-us`, `hunspell-de-de`, …).
+UltraTexter has: *Check Spelling*, *Correct Spelling as You Type*, *Replacement
+List...*, *Dictionary* (the installed ones), *Detect Language Automatically* and
+*Recheck Document*. Checking is on until it is switched off there, correcting is
+off until it is switched on: then "teh" becomes "the" at the space after it, and
+a pair of the replacement list ("mfg" → "Mit freundlichen Grüßen") is applied
+the same way; Ctrl+Z brings back what was typed. F7 opens the suggestions of the
+misspelled word at or before the caret. The choices hold for every compose
+window and are kept in `preferences.ini` (`spell_check`, `spell_language`,
+`spell_auto_language`, `spell_auto_correct`); the replacement list is the one of
+all UltraCanvas applications. The text a reply quotes is neither checked nor
+corrected, and the subject line is not checked. On Linux the dictionaries are
+the Hunspell ones the system has (`hunspell-en-us`, `hunspell-de-de`, …).
 
 **Drafts:** closing the compose window with something written in it asks *Save
 this email into the Draft folder?* **Yes** keeps the message, attachments

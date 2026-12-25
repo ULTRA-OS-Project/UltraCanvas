@@ -109,6 +109,11 @@ def script():
     return steps[0]["run"]
 
 
+def rerun_waits():
+    """RERUN_WAITS as the workflow gives it to the step."""
+    return yaml.safe_load(WORKFLOW.read_text())["env"]["RERUN_WAITS"]
+
+
 def run(run_id, attempt=1, status="queued", conclusion=None):
     """A run as the run endpoint answers for it now."""
     return {"id": run_id, "run_attempt": attempt, "status": status, "conclusion": conclusion,
@@ -160,7 +165,7 @@ class World:
         env = dict(os.environ, PATH=f"{self.dir}{os.pathsep}{os.environ['PATH']}",
                    FAKE_GH_STATE=str(state), FAKE_GH_LOG=str(self.log), GH_TOKEN="x",
                    REPO=REPO, ACTION=action, RUN_ID=str(run_id), ATTEMPT=str(attempt), SHA=SHA,
-                   CONCLUSION=conclusion, WORKFLOW_ID=WORKFLOW_ID,
+                   CONCLUSION=conclusion, WORKFLOW_ID=WORKFLOW_ID, RERUN_WAITS=rerun_waits(),
                    RUN_URL=f"https://github.com/{REPO}/actions/runs/{run_id}")
         done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script()],
                               env=env, capture_output=True, text=True)
@@ -178,6 +183,10 @@ class World:
     def statuses(self):
         return [(p["fields"]["state"], p["fields"]["target_url"].rsplit("/", 1)[-1])
                 for p in self.posted() if p["endpoint"].endswith(f"/statuses/{SHA}")]
+
+    def descriptions(self):
+        return [p["fields"]["description"] for p in self.posted()
+                if p["endpoint"].endswith(f"/statuses/{SHA}")]
 
     def reruns(self, refused=False):
         return [p["endpoint"] for p in self.posted(refused)
@@ -275,6 +284,11 @@ class BuildResult(unittest.TestCase):
         condition = yaml.safe_load(WORKFLOW.read_text())["jobs"]["status"]["if"]
         self.assertIn("github.event.workflow_run.event != 'schedule'", condition)
 
+    def test_the_status_step_runs_for_a_build_only(self):
+        # The hourly timer and a dispatch have no Build run to report.
+        step = yaml.safe_load(WORKFLOW.read_text())["jobs"]["status"]["steps"][0]
+        self.assertEqual(step["if"], "github.event_name == 'workflow_run'")
+
     # ----- events late or lost -----
 
     def test_a_late_event_of_an_older_run_sets_what_the_newest_ended_with(self):
@@ -340,7 +354,7 @@ class BuildResult(unittest.TestCase):
 
     # ----- what a finished run reports (as before) -----
 
-    def test_jobs_github_never_started_are_re_run_once(self):
+    def test_the_first_drop_is_re_run_at_once(self):
         w = self.world
         w.runs["901"] = run(901, status="completed", conclusion="failure")
         w.jobs["901/1"] = [job(9011, "success"), job(9012, "cancelled", ran=False)]
@@ -348,6 +362,46 @@ class BuildResult(unittest.TestCase):
         w.event("completed", 901, conclusion="failure")
         self.assertEqual(w.reruns(), [f"repos/{REPO}/actions/runs/901/rerun-failed-jobs"])
         self.assertEqual(w.statuses(), [("pending", "901")])
+        self.assertEqual(w.descriptions(),
+                         ["GitHub never started job 9012 - re-running it (attempt 2 of 6)"])
+
+    def dropped(self, run_id, attempt, *names):
+        """Attempt `attempt` ends with these jobs dropped and one that passed."""
+        w = self.world
+        w.runs[str(run_id)] = run(run_id, attempt, "completed", "failure")
+        w.jobs[f"{run_id}/{attempt}"] = [job(1, "success")] + [
+            dict(job(i, "cancelled", ran=False), name=name) for i, name in enumerate(names, 2)]
+        w.listing = [listed(w.runs[str(run_id)])]
+        w.event("completed", run_id, attempt, "failure")
+        return w
+
+    def test_a_later_drop_waits_and_says_until_when(self):
+        # Attempts 2 to 5: nothing is re-run here, and the status stays
+        # pending with the time scripts/rerun_dropped_builds.py goes by.
+        for attempt in range(2, 6):
+            with self.subTest(attempt=attempt):
+                w = self.dropped(1700 + attempt, attempt, "build (macos-15, Release)")
+                self.assertEqual(w.reruns(), [])
+                self.assertEqual(w.statuses()[-1], ("pending", str(1700 + attempt)))
+                self.assertRegex(w.descriptions()[-1],
+                                 rf"^Attempt {attempt} of 6 got no machine - next try after "
+                                 r"\d\d:\d\d UTC: build \(macos-15, Release\)$")
+
+    def test_the_last_attempt_dropped_is_red_and_says_why(self):
+        w = self.dropped(1801, 6, "build (macos-15, Release)")
+        self.assertEqual(w.reruns(), [])
+        self.assertEqual(w.statuses(), [("failure", "1801")])
+        self.assertEqual(w.descriptions(), ["GitHub never started build (macos-15, Release) "
+                                            "in 6 attempts - re-run it"])
+
+    def test_a_dropped_job_beside_one_that_failed_is_red(self):
+        w = self.world
+        w.runs["1901"] = run(1901, 2, "completed", "failure")
+        w.jobs["1901/2"] = [job(19011, "failure"), job(19012, "cancelled", ran=False)]
+        w.listing = [listed(w.runs["1901"])]
+        w.event("completed", 1901, 2, "failure")
+        self.assertEqual(w.reruns(), [])
+        self.assertEqual(w.statuses(), [("failure", "1901")])
 
     def test_a_job_that_failed_is_red(self):
         w = self.world

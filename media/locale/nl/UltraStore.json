@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Catalogus in cache, volgnummer {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Catalogus in cache, volgnummer {0}, opgehaald op {1} van {2}",
   "Cancelled before it started": "Geannuleerd voordat het begon",
-  "Cancelled; nothing was charged unless Skrill says so": "Geannuleerd; er is niets afgeschreven, tenzij Skrill iets anders meldt",
+  "Cancelled; nothing was charged unless the payment service says so": "Geannuleerd; er is niets afgeschreven, tenzij de betaaldienst iets anders meldt",
   "Cancelling…": "Annuleren…",
   "cannot place {0}": "kan {0} niet plaatsen",
   "Cannot read {0}": "Kan {0} niet lezen",
@@ -280,6 +280,7 @@
     "one": "Installeert de volledige app voor {n} dag",
     "other": "Installeert de volledige app voor {n} dagen"
   },
+  "It could not be added to the application menu: {0}": "De app kon niet aan het toepassingenmenu worden toegevoegd: {0}",
   "It crashes": "Het crasht",
   "It does not work as described": "Het werkt niet zoals beschreven",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "De licentie blijft zoals voorheen op dit apparaat bewaard. Het account brengt die nog niet over naar een ander apparaat.",

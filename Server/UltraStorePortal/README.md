@@ -41,7 +41,11 @@ project that is, in one place, what a store like Google Play is in two:
 - **ULTRA OS News** - the project's own announcements (a release, an
   update, a security notice, an event), written by the operator's staff and
   read on the web, as an Atom feed and by the desktop's *ULTRA OS News*
-  widget (*ULTRA OS News*).
+  widget (*ULTRA OS News*);
+- **cloud storage** - the files an account keeps online, in an object
+  storage behind the portal (Cloudflare R2 first), and how much of it: a
+  free amount for everybody and larger ones sold by the month or the year,
+  all of them the operator's to set (*Cloud storage*).
 
 It has replaced the store's small services - `Server/UltraStoreAccount`
 (removed from the repository 2026-12-02), `Server/UltraStoreMarket` and
@@ -69,8 +73,11 @@ board (*Feedback*); 0.19.0 is the operator's staff - the roles, two-factor
 sign-in and the sign-in of the team's applications (*The operator's
 staff*); 0.20.0 publishes the pictures as WebP and AVIF at the sizes the
 pages show them, with a detail view (*The pictures*); 0.21.0 is ULTRA OS
-News, the posts the desktop's widget shows (*ULTRA OS News*); *What comes next*
-names the rest.
+News, the posts the desktop's widget shows (*ULTRA OS News*); 0.22.0 sells
+cloud storage (*Cloud storage*); 0.23.0 sells through a payment provider
+that can be changed, Stripe first (*Payment providers*); 0.24.0 keeps the
+files of the cloud storage, in Cloudflare R2 or any storage like it
+(*Cloud storage*, *The files*); *What comes next* names the rest.
 
 ## Decisions
 
@@ -82,7 +89,7 @@ names the rest.
 | Compatibility with the earlier services? | **None kept** - they were not in use (decided 2026-11-20). The portal names no payment, account or marketplace service in the catalog. What is kept is the **catalog's format** (`catalog.json`, schema 2, the Ed25519 signature beside it), because it is the buyer client's, not a service's: the native UltraStore reads the portal's catalog with the parser and the verifier it has. |
 | Which stack? | **Django 5.2 LTS**, with its own accounts, forms, admin site and migrations, and three dependencies in all: Django, `cryptography` (the catalog's Ed25519 signature) and Pillow (checking uploaded pictures). No front-end build: server-rendered pages on **Bootstrap 5.3**, with Dropzone for the upload areas - both copied into `static/portal/vendor/` as published, nothing fetched from another host - a theme stylesheet and one script of the portal's own (*The pages*). The JSON service is plain Django views - ten read-only endpoints do not need a REST framework. |
 | Which database? | **MySQL in production** (decided 2026-11-20; MySQL 8.0 is what the tests run on, MariaDB speaks the same driver), SQLite for tests and development only. PostgreSQL works as well; the tests run on all three in CI. |
-| Who sells? | **The store, through Skrill Quick Checkout** (Paysafe) - the provider the store's design had settled on. The buyer pays on Skrill's page, the store never sees a card, and only Skrill's signed server-to-server report pays an order. The buyer client's protocol is kept like the catalog's format: `POST /v1/checkout`, the order polled with its secret, the `ULIC1` licence, the signed link (`Apps/UltraStore/core/Purchase.cpp`). |
+| Who sells? | **The store, through a payment provider that can be changed** (decided 2026-12-23): Stripe now, Skrill Quick Checkout (Paysafe) kept beside it, each behind one interface (`billing/providers/`, *Payment providers*). The buyer pays on the provider's page, the store never sees a card, and only the provider's signed server-to-server report pays an order. The buyer client's protocol is kept like the catalog's format: `POST /v1/checkout`, the order polled with its secret, the `ULIC1` licence, the signed link (`Apps/UltraStore/core/Purchase.cpp`). |
 | Where do packages live? | **Private until published.** An upload goes into the package store under its SHA-256, which no web server serves; the publish lays the packages of *published* releases out beside the catalog. A build in review is reachable by the reviewer alone. |
 | What is reviewed? | **Every publisher once, every release each time.** A listing edit of an app that is already public is live at once - see *What comes next*. |
 
@@ -113,6 +120,7 @@ names the rest.
 | `/v1/…` | the JSON service (below) |
 | `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
 | `/news/`, `/news/<slug>/`, `/news/feed.atom`, `/news/v1/posts` | ULTRA OS News: the posts, one post, the Atom feed and the JSON service the desktop's widget reads; `/operator/news/` where the staff write them (*ULTRA OS News*) |
+| `/storage/`, `/storage/<GB>/monthly/`, `.../yearly/` | cloud storage: the free amount, how much of it is used, the offers and what the account pays for; buying one. Not there until a storage is connected. `/operator/storage/` where they are set (*Cloud storage*) |
 | `/v1/packages/<sha256>.<format>` | the packages of published releases, served by nginx |
 | `/v1/restricted/<sha256>.<format>?md5=&expires=` | a paid app's package, served by nginx to a signed link only |
 | `/media/…`, `/static/…` | pictures and the stylesheet, served by nginx |
@@ -133,6 +141,9 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/products` | the shops' live products: `shop=` (`market`, `trade`, `video`, `music`, `books`; required), `kind=`, `genre=`, `q=`, `price_min=`, `price_max=`, `rating=`, `sort=` (the shop's sorts), `page=`, `per_page=` → `{count, page, pages, filters, results: [product]}`; a product is `{id, shop, kind, name, summary, creator, genre, publisher, cover, pricing, rating, sold, views, published, featured, url}` plus `deal`, `goods` (stock, condition, delivery, returns, sku), `offer` (unit, min_order, lead_time_days, samples, origin_country, tiers) or `media` (duration, pages, isbn, language, narrator, series, licence, explicit, sample, companion, chapters, tracks) by its kind |
 | `GET /v1/products/<id>` | one product |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
+| `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
+| `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
+| `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
 | `POST /v1/reports` | `{target_kind: app\|release\|merchant, target, kind, text, reporter?}` → 201 `{id, secret, state}`: the native store's *Report a problem* (`Apps/UltraStore/core/Report.cpp`; the catalog's `market_url` is the root) |
@@ -151,7 +162,8 @@ the catalog's `payment_url` is the root):
 | `POST /v1/orders/<order>/subscription/cancel?secret=` | the buyer ends a subscription |
 | `GET /v1/licences/<licence id>` | `{licence_id, app, status, cycle, valid_until, revoked_reason}`: `valid`, `expired` or `revoked` |
 | `GET /v1/keys` | `{licence_public_key, environment}` |
-| `POST /v1/skrill/status`, `/v1/skrill/recurring` | Skrill's signed reports (form fields) → `OK` |
+| `POST /v1/stripe/webhook` | Stripe's signed events (JSON) → `OK`; 404 while the store has no Stripe account |
+| `POST /v1/skrill/status`, `/v1/skrill/recurring` | Skrill's signed reports (form fields) → `OK`; 404 while the store has no Skrill account |
 
 ### The catalog
 
@@ -367,14 +379,14 @@ catalog (the native store then sends *Buy* to the publisher's page).
    becomes the account's when its owner opens it signed in with the
    address it was bought under. The order is still reached by its secret,
    and its JSON says nothing of who bought.
-2. The buyer's browser opens `/pay/<order>/`, a form posted at once to
-   Skrill (`pay_to_email`, the order as `transaction_id`, the amount, the
-   return and cancel pages, `status_url`).
-3. Skrill posts its report to `POST /v1/skrill/status`, signed with the
-   secret word (`md5sig`). The signature, the amount and the currency are
-   checked against the order; status 2 pays it: the licence is issued, the
-   receipt numbered, the buyer mailed. A repeat changes nothing, a forgery
-   is a 403, another amount a 400 noted on the order. **The browser coming
+2. The buyer's browser opens `/pay/<order>/` and is sent on to the payment
+   provider's page - a Checkout page of Stripe's, or a form posted at once to
+   Skrill - with the order's reference, the amount, and where to come back to.
+3. The provider reports to the portal, server to server, and signs it. The
+   signature, the amount and the currency are checked against the order; a
+   payment that went through pays it: the licence is issued, the receipt
+   numbered, the buyer mailed. A repeat changes nothing, a forgery is refused,
+   another amount is noted on the order and pays nothing. **The browser coming
    back proves nothing and pays nothing.**
 4. The UltraStore app polls the order with its secret, keeps the licence and
    fetches the package through a signed link. A web buyer lands on
@@ -396,25 +408,43 @@ in `deploy/nginx.conf`), for ten minutes. A paid app *with* a trial keeps
 its package public: the trial installs the same build, and the licence
 gates what the trial lacks.
 
-**A subscription** is an app priced monthly or yearly: Quick Checkout's
+**A subscription** is an app priced monthly or yearly: the provider's
 recurring billing. The first report pays the order and sets the paid
 period; the licence is valid until that plus the grace days
-(`ULTRASTORE_PORTAL_GRACE_DAYS`, 7), in which Skrill retries a failed
-renewal. Each renewal Skrill reports (`POST /v1/skrill/recurring`) starts
-the next period where the paid one ends and re-issues the licence under the
-same id; a failed one marks the subscription `failing`, a cancelled one
-`cancelled`. The buyer cancels from the store's app or the order's page
-(Skrill is told through its API); the licence lasts until the paid period
-ends.
+(`ULTRASTORE_PORTAL_GRACE_DAYS`, 7), in which the provider retries a failed
+renewal. Each renewal it reports starts the next period where the paid one
+ends and re-issues the licence under the same id; a failed one marks the
+subscription `failing`, a cancelled one `cancelled`. The buyer cancels from
+the store's app or the order's page (the provider is told through its API);
+the licence lasts until the paid period ends.
 
 **Refunds and chargebacks.** The operator refunds from the order's page
-(`/operator/orders/<n>/`): the latest payment, whole or in part, through
-Skrill's refund API (`ULTRASTORE_PORTAL_SKRILL_API_PASSWORD`). The licence
-is taken back when everything paid is refunded, or when the operator says
-so; a partial refund leaves it. A chargeback comes as Skrill's report
-(status -3) and takes the licence back at once. A licence taken back is no
-longer handed out, its downloads are refused, and `GET /v1/licences/<id>`
-answers `revoked`.
+(`/operator/orders/<n>/`): the latest payment that has something left, whole
+or in part, through the API of the provider it was paid through. The licence
+is taken back when everything paid is refunded, when the running period of a
+subscription is refunded whole, or when the operator says so; a partial
+refund leaves it. A chargeback takes it back at once. A licence taken back
+is no longer handed out, its downloads are refused, and
+`GET /v1/licences/<id>` answers `revoked`.
+
+**Whoever has no licence any more is not charged any more** (0.23.0). Taking
+a subscription's licence back ends its recurring payment at the provider in
+the same step, whether a refund, a chargeback or the operator took it.
+Does the provider not answer, the refund stands, the order says so
+(*Buyers who may still be charged* on `/operator/`), and it is asked again:
+from the order's page, and every day by `ultrastore-portal money maintain`.
+Until 0.22.0 the recurring payment was left running; the update marks the
+subscriptions that were refunded or charged back before, and the first
+`money maintain` ends them. In the same spirit:
+
+- a renewal that arrives after the licence was taken back, and an order paid
+  a second time (two tabs), is given back at once, by itself;
+- a buyer who disputes a payment at the bank is charged no more; the licence
+  stays until the dispute is lost;
+- a refund made on the provider's own pages is taken into the books, with
+  everything that follows from it;
+- what the provider refuses is written on the order and mailed to nobody: the
+  operator's pages show it.
 
 **The store's fee and the publisher's share** (0.7.0). The store keeps a
 fee of every payment - **15 %** of what the buyer paid
@@ -498,7 +528,7 @@ the last day of last month) writes them; each says what to pay and where -
 the publisher's payout details as they stood. The operator pays it at the
 bank or the provider and marks it paid with the transfer's reference, which
 is refused empty. The publisher's owner says where the share goes on the
-publisher profile (the account holder and IBAN, or a Skrill address, with
+publisher profile (the account holder and IBAN, with
 the legal name and a VAT id) - the owner alone: another member neither sees
 nor changes it. `/console/sales/` shows what is not paid out yet and every
 payout; `/console/payouts/<n>/` is its statement, payment by payment.
@@ -513,15 +543,66 @@ bought.
 
 **The test provider.** `ULTRASTORE_PORTAL_PAYMENT_PROVIDER=test` (refused
 without `ULTRASTORE_PORTAL_DEBUG=1`) puts a page with *Pay*, *Let the
-payment fail* and *Cancel* where Skrill's is; the button sends the same
-signed report through the same code, so a developer's machine sells end to
-end with no money moving.
+payment fail* and *Cancel* where the provider's is; the button sends a
+report through the code every provider's goes through, so a developer's
+machine sells end to end with no money moving.
 
-**Not exercised against Skrill itself.** The integration is written to
-Skrill's Quick Checkout and Automated Payments Interface guides and tested
-against reports signed the documented way and a faked API; its first
-meeting with Skrill is a sandbox run with a merchant account in test mode.
-Until that run, treat the field names and the refund calls as unproven.
+### Payment providers
+
+Every provider is one module of `billing/providers/` behind the same
+interface (`base.py`, `Provider`), and nothing outside that folder knows
+which one the store sells through:
+
+| What the portal needs | `Provider` | Stripe | Skrill |
+|---|---|---|---|
+| the buyer on the page that takes the money | `hand_off(purchase)` | a Checkout Session, the browser sent to its address | a form posted to Quick Checkout |
+| what happened to the money | a `Report` read from the provider's own address: `paid`, `pending`, `cancelled`, `failed`, `renewed`, `renewal_failed`, `ended`, `disputed`, `chargeback`, `refunded`, `refund_failed` | `/v1/stripe/webhook`, signed (`Stripe-Signature`), at most five minutes old | `/v1/skrill/status` and `/v1/skrill/recurring`, signed (`md5sig`) |
+| money given back | `refund(payment, …)` | `POST /v1/refunds` | the refund API |
+| nobody charged any more | `end_recurring(recurring)` | the subscription cancelled at once | the recurring payment cancelled |
+| what is wrong with the set-up | `missing()`, `problems()` | the settings; the webhook endpoint and its events | the settings |
+
+`billing.apply(report)` is the one place a report changes an order, a basket
+or an advertising top-up. **Another provider** is a module with those four
+methods, its entry in `providers/__init__.py`, an address in
+`api/billing.py`, and its name in `settings.py`; the orders, the licences,
+the invoices, the refunds and the pages stay as they are.
+
+**Changing the provider** is `ULTRASTORE_PORTAL_PAYMENT_PROVIDER`. An order
+keeps the provider that has its money: renewals, refunds and the end of a
+subscription go to that one, and its address goes on answering while its
+settings are there. So the settings of the provider before **stay until its
+last subscription is over**; without them those can neither be refunded nor
+ended here. An order that is still open is paid through the new one.
+
+**Setting Stripe up:**
+
+1. In Stripe, make a **restricted key** with these rights and no others:
+   Checkout Sessions, Charges and Refunds, and Subscriptions *write*;
+   Invoices and Webhook Endpoints *read*. (Stripe's answer to a request it
+   refuses names the right that is missing; the log has it.) It is
+   `ULTRASTORE_PORTAL_STRIPE_SECRET_KEY` (`rk_…`; a secret key, `sk_…`, works
+   too and may do everything).
+2. Add a **webhook endpoint** `<BASE_URL>/v1/stripe/webhook` with the API
+   version `2026-12-16.endive` and these events: `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `checkout.session.expired`,
+   `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`,
+   `charge.dispute.created`, `charge.dispute.closed`, `refund.created`,
+   `refund.failed`. Its signing secret is
+   `ULTRASTORE_PORTAL_STRIPE_WEBHOOK_SECRET` (`whsec_…`).
+3. `ULTRASTORE_PORTAL_PAYMENT_PROVIDER=stripe`, restart, and
+   `ultrastore-portal money provider`: it asks Stripe and names what is
+   missing or wrong.
+4. Once a day, from a systemd timer: `ultrastore-portal money maintain`.
+
+A key with `_test_` in it is Stripe's test mode: no real money moves, and
+the JSON service answers `environment: sandbox`.
+
+**Not exercised against Stripe or Skrill themselves.** Both are written to
+the providers' published interfaces and tested against stand-ins that sign
+and answer the documented way. The first meeting is a run in test mode: one
+purchase, one renewal, one refund, one cancelled subscription. Until that
+run, treat the field names and the calls as unproven.
 
 ## One sign-in for every service
 
@@ -622,7 +703,8 @@ What keeps it honest:
 `name`; `email` adds `email` and `email_verified`; `offline_access` adds a
 refresh token; `recovery_keys` lets the service keep and remove the
 person's recovery keys (*Recovery keys*; a client must be registered for
-it). The identity token carries them too, with `iss`, `aud`,
+it); `cloud_storage` lets it read, store and delete the person's files
+(*Cloud storage*; registered for it likewise). The identity token carries them too, with `iss`, `aud`,
 `exp`, `iat`, `auth_time`, `nonce`, `sid` (the sign-in) and `at_hash`, signed
 RS256.
 
@@ -719,7 +801,7 @@ the application's file (`identity/recovery.py`, `api/recovery.py`;
 client, `ultraaccount`, made by the migration that brings the tables
 (`identity/migrations/0002_recovery_keys.py`): public, PKCE, the return
 address `http://127.0.0.1/callback`, the scopes `openid profile email
-offline_access recovery_keys`, and ours (`trusted`) - shown the consent page
+offline_access recovery_keys cloud_storage`, and ours (`trusted`) - shown the consent page
 every time all the same, being on the person's machine. The UltraAccount
 application (`Apps/UltraAccount`) signs in with it in the browser and keeps
 the session the other applications use.
@@ -771,7 +853,7 @@ different things, and one end:
 |---|---|---|---|
 | **Closed** | *Close the account* on `/account/leave/`, with the password | Signed out everywhere, every service's access ended, nothing signs in to it. Kept whole for `ULTRASTORE_PORTAL_ACCOUNT_CLOSED_DAYS` (**365**) | Signing in with the right password in that time shows *This account is closed* with **Reactivate my account**; it is then as it was left, and the services need signing in again. A forgotten password can still be reset |
 | **Deleting** | *Delete the account* on the same page, with the password | It stays usable for `ULTRASTORE_PORTAL_ACCOUNT_DELETION_GRACE_DAYS` (**90**); the account's page says the day it goes | **Keep my account** on the account's page takes the request back |
-| **Erased** | nothing: the end of both, when the days are over | The row stays under its id with the address replaced (`erased-<id>@erased.invalid`, so the address is free again), the name and the password gone, every grant, token, sign-in and consent removed, the memberships removed, and the audit rows it acted in naming `account <id>` in place of the address | None. The same person signing up again is somebody new |
+| **Erased** | nothing: the end of both, when the days are over | The row stays under its id with the address replaced (`erased-<id>@erased.invalid`, so the address is free again), the name and the password gone, every grant, token, sign-in and consent removed, everything it kept in the cloud storage deleted, the memberships removed, and the audit rows it acted in naming `account <id>` in place of the address | None. The same person signing up again is somebody new |
 
 A mail goes out when an account is closed and when a deletion is asked for,
 with the day and the way back - which is also how the owner learns of it if
@@ -780,7 +862,9 @@ always says: only the owner, with the password, is told it is closed.
 
 **Who cannot leave this way:** an operator (another operator removes the
 account) and the owner of a publisher (the publisher is handed over first:
-an app must not be left with nobody behind it). The page says which.
+an app must not be left with nobody behind it), and an account whose cloud
+storage is renewed: its subscription is cancelled first, so that nobody pays
+for what they cannot reach (*Cloud storage*). The page says which.
 
 **What is not the account's:** orders and receipts. A purchase is reached by
 its order's secret, not by the account, and stays as the law asks.
@@ -936,9 +1020,10 @@ anyone anything.
   to the design's question T1 may change a note; the mechanics stay.
 - **Skrill pays it** (0.15.0) where the affiliate gave a **Skrill
   address** in their profile and the store's Skrill API is configured
-  (`SKRILL_PAY_TO_EMAIL`, `SKRILL_API_PASSWORD`): *Pay through Skrill* on
+  (`SKRILL_PAY_TO_EMAIL`, `SKRILL_API_PASSWORD`; whichever provider the store
+  sells through, and without them nobody is asked for an address): *Pay through Skrill* on
   the payout's page sends the gross from the store's Skrill account
-  (the Automated Payments Interface's send money, `billing/skrill.py`)
+  (the Automated Payments Interface's send money, `billing/providers/skrill.py`)
   and marks the payout paid with Skrill's transaction id. Skrill is given
   the payout's number as the transfer's reference, so a second try pays
   nothing twice. Everything else is still paid at the bank and marked paid
@@ -1464,6 +1549,152 @@ in a `PUT` makes one of its pictures the cover, null none.
 A field the form refuses answers 400 `invalid` with the reason; a
 signed-out bearer 401, a role without `news.post` 403.
 
+## Cloud storage
+
+How much an account may keep online and paying for more (0.22.0), and the
+files themselves (0.24.0), `storage/`. The portal decides and sells the
+**amount**, keeps the **tree** - folders, names, sizes - and holds everyone
+to the limit; the **bytes** lie in a bucket of an object storage,
+Cloudflare R2 first, and go between it and the application without passing
+the portal.
+
+### The amounts
+
+**The variables**, on `/operator/storage/` (an admin's to change, every
+change in the audit log):
+
+| | |
+|---|---|
+| Free storage | what every account has without paying, in gigabytes, decimals allowed; **5** until it is set - a starting value, not a decided one |
+| Currency | of every offer; EUR until it is set |
+| The offers | each a size in gigabytes with a price a month, a price a year, or both, and offered or not. **None is seeded** |
+
+- **Nothing shows before there is a storage** (*Connecting Cloudflare R2*,
+  below): no `/storage/` page, no line on the account's page, and
+  `GET /v1/storage/plans` says `connected: false` and lists no offer - so
+  nobody pays for what is not there. Without a store that can sell
+  (*Buying*) every account has its free amount and no offer is shown; an
+  offer no larger than the free amount is left out.
+- **An offer is the whole amount, not a top-up.** 100 GB are 100 GB, the
+  free ones included. An account's limit is the free amount or the largest
+  amount it has paid for, whichever is more.
+- **Bought for an account, by the month or the year**: whoever buys is
+  signed in. It is an order as any other (*Buying*): the payment provider,
+  the receipt, VAT and the invoice, the renewals, a refund and a chargeback
+  are the same code. The limit is there when the provider's report is in,
+  and it lasts until the paid period and the grace days
+  (`ULTRASTORE_PORTAL_GRACE_DAYS`) are over.
+- **A running subscription keeps its size and its price.** A price changed
+  or an offer switched off is for new buyers.
+- **Another size is another subscription**, paid from today. The one before
+  is cancelled as soon as the new one is paid; nothing of it is refunded,
+  and its amount stays until its period ends. If the provider does not
+  accept the cancellation, the order carries a note, the log a warning, and
+  the buyer's page says that two amounts are being paid for.
+- **Nothing is deleted when a limit shrinks.** What is there can be
+  fetched, moved and deleted; new files are refused until there is room.
+- **The money is the store's**: the whole net, with no publisher's share and
+  no payout, and no affiliate earns on it. Every storage order names one row
+  of the App table, of the kind `storage`, that is made for the first order
+  and is in no list, no catalog and no other checkout.
+
+A discount for the time left on the plan before, and one amount for one
+person decided by the operator, are not there.
+
+### The files
+
+An application asks with the token of a sign-in that was granted the scope
+`cloud_storage` (*One sign-in for every service*); the token of a service a
+person merely signed in to reads how much there is and none of it. A path is
+`/Photos/2026/a.jpg`, `/` the top. All are a `POST` with a JSON body, so that
+no name of a person's file stands in a web server's log:
+
+| | |
+|---|---|
+| `/v1/storage/list` | `{path, after?}` → `{folder: true, items: [{name, folder, size, modified}], next}`: a folder's content, a thousand at a time; `next` is the `after` of the next page, null at the end. Of a file: `folder: false` and the file |
+| `/v1/storage/folder` | `{path}` → `{item, created}`; one that is there already is the answer too |
+| `/v1/storage/upload` | `{path, size, modified?}` → `{upload, method, url, headers, expires_in}`: room for a file of this size, and the link to store it. `modified` is the file's own date (`2026-12-23T10:00:00Z`), which it keeps; without one it is the day it was stored |
+| `/v1/storage/finish` | `{upload}` → `{item}`: the file is there, in the place of one that had the name before. Asked twice it answers the same |
+| `/v1/storage/cancel` | `{upload}` → `{cancelled}`: the room is free again |
+| `/v1/storage/download` | `{path}` → `{method, url, headers, expires_in, size, modified}`: the link to fetch it |
+| `/v1/storage/move` | `{from, to}` → `{item}`: another name, another folder, or both; never over something that is there |
+| `/v1/storage/delete` | `{path}` → `{deleted}`: a file, or a folder with everything in it |
+
+The request the link is for is the application's own, to the storage, with
+the method and exactly the headers named - and **without the account's
+token**, which is not the storage's to see.
+
+What an application acts on: `storage_full` (507, with `used_bytes`,
+`limit_bytes`, `needed_bytes` and `url`, the page to get more),
+`too_large` (413, `most_bytes`), `not_uploaded` (409: the file has not
+arrived), `upload_ended` (409: another upload to the same place took over, or
+a day went by), `not_found`, `exists`, `is_a_folder`, `not_a_folder`,
+`folder_gone`, `bad_name`, `insufficient_scope` (403: sign in again),
+`unverified` (403), `not_connected` (503), `storage_unreachable` (502: try
+again), `too_many_requests` (429).
+
+- **The limit is binding.** Nobody gets a link for more than fits, an upload
+  counts from the moment its link is handed out, and a link is for one
+  object of exactly the size agreed, once, for fifteen minutes to begin
+  with it. What was stored is measured before it becomes a file.
+- **The bucket's key never leaves the server**, and an object's name in the
+  bucket is chance: neither whose it is nor what it is called stands there.
+- **One file has less than 5 GB**, what the storage takes in one request;
+  an account at most 200,000 files and folders.
+- **Deleted is deleted**: the object goes with the file, and with the
+  account when that is erased (*Leaving an account*).
+- **Not encrypted end to end.** The storage encrypts what it keeps, and the
+  way there is TLS; but whoever runs the portal can read a file. An
+  application that promises more encrypts it before storing it - the portal
+  never looks into one. No page of the staff shows a file's name.
+- **An application in a browser** needs the bucket to allow its origin
+  (CORS, set at the storage) beside this service; the desktop's do not.
+
+### Connecting Cloudflare R2
+
+1. In Cloudflare's dashboard, *R2 Object Storage*, make a bucket for the
+   accounts' files and nothing else. Its **jurisdiction** - the European
+   Union - is chosen here and cannot be changed later. No public address, no
+   custom domain: the files are reached through links alone.
+2. Make an **API token** for it: *Object Read & Write*, for this bucket only.
+   It shows an access key ID, a secret access key and the address of the S3
+   API - for a bucket of the European Union the one with `.eu.` in it.
+3. Set them where the portal's other secrets are
+   (`deploy/ultrastore-portal.env.example`), and start it again:
+
+   ```
+   ULTRASTORE_PORTAL_STORAGE_ENDPOINT=https://<account id>.eu.r2.cloudflarestorage.com
+   ULTRASTORE_PORTAL_STORAGE_BUCKET=<the bucket>
+   ULTRASTORE_PORTAL_STORAGE_ACCESS_KEY_ID=
+   ULTRASTORE_PORTAL_STORAGE_SECRET_ACCESS_KEY=
+   ```
+4. **Try it:** `ultrastore-portal storage check` stores, fetches and deletes
+   a small object and attempts what a link must not allow - a longer file, a
+   second one, the bucket without a link. It says what is wrong, or that all
+   of it holds.
+5. A daily timer for `ultrastore-portal storage maintain`: it ends uploads
+   nobody finished and deletes what the storage did not answer for.
+6. The free amount and the offers on `/operator/storage/`.
+
+`ultrastore-portal storage compare` holds the bucket beside the portal's own
+books: files whose object is missing, and objects nobody knows. It deletes
+those only with `--delete-unknown`: a portal set up on another one's bucket
+knows none of them. **The database is what says which object is whose file:**
+back it up, or the bucket's content cannot be told apart.
+
+**Another storage** with the S3 API (AWS, a provider in Europe, MinIO on
+one's own server) is other settings, `ULTRASTORE_PORTAL_STORAGE_REGION` among
+them where it has regions - once the objects have been copied to it under
+the same names. Nothing in the code is Cloudflare's own.
+
+**Verified** against a storage on the same machine (`tests/s3_stand_in.py`,
+which reckons every signature by itself and was itself tried with Amazon's
+own library), and the signature against the examples Amazon publishes.
+**Not yet against Cloudflare**: that is what step 4 is for.
+
+**Not built:** files of 5 GB and more (in parts), links to share a file with
+others, older versions of a file, a page to see one's files in the browser.
+
 ## The operator's staff
 
 An operator is a portal account with `is_staff` - the account a person
@@ -1482,9 +1713,9 @@ operator with none named is an admin, which every operator was before):
 | `support` | handle the reports, suspend and reinstate an app, answer the feedback |
 | `auditor` | read everything, change nothing |
 
-Money - refunds, the tax rates, the payouts - and the two programmes (the
-affiliates' admission and sanctions, advertising's prices and stops) are
-an admin's alone. A page shows an operator the controls of their role and
+Money - refunds, the tax rates, the payouts, cloud storage's free amount
+and offers - and the two programmes (the affiliates' admission and
+sanctions, advertising's prices and stops) are an admin's alone. A page shows an operator the controls of their role and
 no other: a form the role may not send is not drawn, and where a whole
 card would be left empty - the decision on a release, the refund of an
 order - a line says that the role reads this and does not change it; the
@@ -1609,7 +1840,9 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `MAX_PICTURE_WIDTH` (1920), `MAX_PICTURE_HEIGHT` (1440) | the largest picture published - a screenshot's and a shop picture's detail view (*The pictures*) |
 | `SMTP_URL`, `MAIL_FROM` | the mail; without `SMTP_URL` it goes to the log |
 | `SIGNING_SEED`, `TRUSTED_KEYS`, `SEQUENCE_FLOOR` | the catalog's key, keys being rotated in, the sequence to count on from |
-| `PAYMENT_PROVIDER` | `skrill`, `test` (with `DEBUG` only), or empty: nothing is sold |
+| `PAYMENT_PROVIDER` | the provider the store sells through: `stripe`, `skrill`, `test` (with `DEBUG` only), or empty: nothing is sold (*Payment providers*) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | the Stripe account: a restricted key (`rk_…`) or the secret key (`sk_…`), and the signing secret of the webhook endpoint (`whsec_…`) |
+| `STRIPE_API_URL` | `https://api.stripe.com` |
 | `SKRILL_PAY_TO_EMAIL`, `SKRILL_SECRET_WORD`, `SKRILL_MERCHANT_ID`, `SKRILL_API_PASSWORD` | the Skrill merchant account; the API password for refunds and ending a recurring payment |
 | `SKRILL_PAY_URL`, `SKRILL_API_URL` | `https://pay.skrill.com`, `https://www.skrill.com/app`; another host when Skrill gives a test endpoint |
 | `LICENCE_SEED`, `GRACE_DAYS` (7) | the licence key, a subscription's grace |
@@ -1672,17 +1905,22 @@ ultrastore_portal/
     tax.py         VAT by the buyer's country, the rates, invoices and credit notes, a quarter's figures
     payouts.py     what a publisher is owed, the payouts, marking one paid
     licence.py     the ULIC1 token
-    skrill.py      Quick Checkout's form and signature, the refund and recurring API
+    providers/     who takes the money, behind one interface: base.py (Provider, Purchase, Report), stripe.py (Checkout, the
+                   signed events, refunds, subscriptions), skrill.py (Quick Checkout's form and signature, the refund and
+                   recurring API), dummy.py (the test provider)
   news/            ULTRA OS News: models.py (Post: draft, scheduled, live, ended), services.py (the JSON card,
                    the Atom feed, the ETag, publish and withdraw - audited)
+  storage/         cloud storage: models.py (StoragePlan, StoragePurchase; StoredItem, StoredContent), services.py (the
+                   variables, an account's limit, buying, what follows a payment), files.py (the tree, uploads, the limit
+                   held, what is deleted), objects.py (the bucket: signed links and requests of the S3 API)
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
                    services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
                    products.json, reply_texts.json, mail_texts.json
-  web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, news.py, forms.py,
+  web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, news.py, storage.py, forms.py,
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in), news.py (ULTRA OS News, under /news/)
+                   operators.py (the team's applications signing in), news.py (ULTRA OS News, under /news/), storage.py (cloud storage)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
@@ -1694,8 +1932,9 @@ deploy/            the environment file, the systemd unit, the nginx server
 
 In the order the store needs it:
 
-1. **The Skrill sandbox run** - a merchant account in test mode, one
-   purchase, one renewal, one refund (*Buying*, the last paragraph).
+1. **The run in Stripe's test mode** - one purchase, one renewal, one
+   refund, one cancelled subscription (*Payment providers*, the last
+   paragraph).
 2. **Tax and payouts, what is left of them.** VAT by the buyer's country,
    invoices and credit notes, a quarter's figures and the publishers'
    payouts are built (*Buying*, 0.9.0). Left: a business buyer's VAT id and
@@ -1733,7 +1972,7 @@ In the order the store needs it:
    an outside review before a service that is not ours is registered;
    back-channel logout; a daily timer for `oidc cleanup`. A recovery code
    by text message, once the account has a verified phone number; a
-   subscription on the account for the paid services.
+   subscription on the account for the paid services beside cloud storage.
 8. **The operator's staff, what is left** (*The operator's staff*): a rule
    that an operator must have a second factor before the operator's pages
    open; a page for an admin to make operators and set roles without the
@@ -1746,6 +1985,10 @@ In the order the store needs it:
 11. **Translations** of listings (the catalog carries a text per language;
    the portal stores the one the publisher wrote) and of the portal's own
    pages.
-12. Discount and affiliate codes (a `code` sent with a checkout is kept on
+12. **Cloud storage, what is left** (*Cloud storage*): the run against the
+   real bucket (`ultrastore-portal storage check`); files of 5 GB and more,
+   links to share a file - with a way to report and stop one - and a page
+   for a person's files.
+13. Discount and affiliate codes (a `code` sent with a checkout is kept on
    the order and takes nothing off), strikes and notices to publishers, a
    hash chain over the audit log, statistics for publishers.

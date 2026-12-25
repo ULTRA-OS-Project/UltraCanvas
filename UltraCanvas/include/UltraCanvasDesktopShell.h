@@ -45,6 +45,8 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.26.0 - DesktopScreenInfo::name: the monitor's name where the system gives one, for what
+//                  is kept per monitor
 // Version: 1.25.0 - DesktopNoticeKind: a notice says whether its count is the publisher's own or a
 //                  total of other programs' (UltraNotifications'), which no taskbar button shows
 // Version: 1.24.0 - UltraCanvasLauncherCounts: the numbers other programs put on their icons
@@ -162,6 +164,12 @@ namespace UltraCanvas {
         // Windows: n of its \\.\DISPLAYn device, which its display settings
         // show in the same way - else 0 (X11 numbers none).
         int number = 0;
+        // The system's name for the monitor's connection, which stays the
+        // same while the monitor is moved or changes its resolution: RandR's
+        // ("HDMI-1") on X11, the output's ("DP-1") on Wayland, "DISPLAY2" on
+        // Windows; empty where the platform names none. Not compared by ==,
+        // which asks whether two entries are the same place on the screen.
+        std::string name;
         // Capture pixels per unit of this rectangle: 1 where it is in
         // pixels already (X11, Wayland, Windows), the display's backing
         // scale on macOS - 2 on a Retina display. x * scale, y * scale,

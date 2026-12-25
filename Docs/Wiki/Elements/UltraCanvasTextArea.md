@@ -16,10 +16,10 @@ The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasTextAreaExamples](../../UltraCanvas/UltraCanvasTextAreaExamples.md)
 - [UltraCanvasRichTextEdit](../../UltraCanvas/UltraCanvasRichTextEdit.md)
+- [UltraCanvasSpellChecker](../../UltraCanvas/UltraCanvasSpellChecker.md)
 - [UltraCanvasTextInputExamples](../../UltraCanvas/UltraCanvasTextInputExamples.md)
 - [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
 - [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
-- [UltraCanvasAccessibility](../../UltraCanvas/UltraCanvasAccessibility.md)
 
 ## Creating it
 
@@ -62,6 +62,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `SetAccessibleValueText` | `bool SetAccessibleValueText(const std::string& text) override` | Replaces the whole text as typing over all of it would: one undo step, and the callbacks fire. |
 | `SetBounds` | `void SetBounds(const Rect2Df& b) override` | Override SetBounds to trigger layout recalculation on resize |
 | `SetText` | `void SetText(const std::string& text, bool runNotifications = true)` | Text manipulation - now UTF-8 aware |
 | `InsertText` | `void InsertText(const std::string& text)` |  |
@@ -108,12 +109,13 @@ Everything that configures the element: appearance, behaviour and content.
 | `ShowAutoComplete` | `void ShowAutoComplete(const std::vector<std::string>& suggestions)` | Auto-completion: a list of suggestions just under the caret, the first one highlighted. While it is open Up, Down, Page Up and Page Down move in it; Enter or Tab puts the highlighted suggestion in place of the word before the caret (GetAutoCompletePrefix) and closes it, as a click on a suggestion does; Escape closes … |
 | `HideAutoComplete` | `void HideAutoComplete()` |  |
 | `ClearAllBookmarks` | `void ClearAllBookmarks()` |  |
-| `AddErrorMarker` | `void AddErrorMarker(int lineIndex, const std::string& message)` | Error markers |
+| `AddErrorMarker` | `void AddErrorMarker(int lineIndex, const std::string& message)` | Error markers: what a compiler or a script says about a line (the first is 0). The line's text gets a wavy line under it, its number a bar beside it, and the message shows as a tooltip while the pointer is on the line. A marker stays at its line number whatever is typed; clear them when the text they speak of changes. |
 | `AddWarningMarker` | `void AddWarningMarker(int lineIndex, const std::string& message)` |  |
 | `ClearMarkers` | `void ClearMarkers()` |  |
 | `SetSpellCheckEnabled` | `void SetSpellCheckEnabled(bool enabled)` | Checking runs on the shared UltraCanvasSpellChecker worker thread; the element only queues text and drains finished results while rendering. Requires the service to be initialised and enabled as well. |
 | `SetSpellCheckOptions` | `void SetSpellCheckOptions(const SpellCheckOptions& options)` |  |
 | `ShowSpellSuggestionMenu` | `bool ShowSpellSuggestionMenu(const UCEvent& event)` | Opens the suggestion menu if the event lands on a flagged word. Returns false when it does not, so the caller can fall through to its normal handling. Called from HandleMouseDown for right-clicks. |
+| `SetAutoCorrectEnabled` | `void SetAutoCorrectEnabled(bool enabled)` | Whether a misspelled word typed here is corrected, once UltraCanvasSpellChecker::SetAutoCorrectOptions has switched that on (on by default). Off for an area that holds something other than prose. Each correction is an undo step, and a word whose correction was undone is not corrected again. |
 | `ShowReadOnlyContextMenu` | `bool ShowReadOnlyContextMenu(const UCEvent& event)` | Opens the read-only context menu - Copy (Ctrl+C, dimmed without a selection) and Select All (Ctrl+A) - at the click. Called from HandleMouseDown for a right-click on a read-only or display-only area that neither the host (onContextMenu) nor the spell checker took, so text a viewer shows can be copied even though a … |
 | `SetReadOnlyContextMenu` | `void SetReadOnlyContextMenu(bool enabled)` | Whether a right-click on a read-only area opens the Copy / Select All menu above (on by default). Off leaves the right-click to the host's own handling, as before the menu existed. |
 | `ShowEditContextMenu` | `bool ShowEditContextMenu(const UCEvent& event)` | The same for an editable area: Cut, Copy, Paste and Select All (the platform's own menu where it has one, UltraCanvasEditMenu.h), after the host (onContextMenu) and the spell checker. Paste is a Ctrl+V, which onBeforeKeyDown sees. False for a read-only area and in hex mode. |
@@ -182,11 +184,13 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSystemDefaultLineEnding` | `static LineEndingType GetSystemDefaultLineEnding()` |  |
 | `IsAutoCompleteOpen` | `bool IsAutoCompleteOpen() const` |  |
 | `GetAutoCompletePrefix` | `std::string GetAutoCompletePrefix() const` | The word that ends at the caret - letters, digits, '_' and '$' and any character beyond ASCII - which a suggestion replaces. |
+| `GetMarkerMessageAt` | `std::string GetMarkerMessageAt(int x, int y)` | The messages for the line at a point of the element, one under the other; empty where no marked line is. |
 | `GetCharacterRangeBounds` | `std::vector<Rect2Df> GetCharacterRangeBounds(size_t startByte, size_t byteLength)` | Not spell-check specific: search-result highlighting, inline diff marks, comment anchors and collaborative cursors need the same map. |
 | `IsSpellCheckEnabled` | `bool IsSpellCheckEnabled() const` |  |
 | `GetSpellCheckOptions` | `const SpellCheckOptions& GetSpellCheckOptions() const` |  |
 | `GetSpellErrors` | `const std::vector<SpellError>& GetSpellErrors() const` |  |
 | `GetSpellErrorAtPosition` | `const SpellError* GetSpellErrorAtPosition(int x, int y)` | Error under a screen point, or nullptr. Used to open the suggestion menu on right-click. |
+| `IsAutoCorrectEnabled` | `bool IsAutoCorrectEnabled() const` |  |
 | `GetReadOnlyContextMenu` | `bool GetReadOnlyContextMenu() const` |  |
 | `GetEditContextMenu` | `bool GetEditContextMenu() const` |  |
 | `IsMarkdownHybridMode` | `bool IsMarkdownHybridMode() const` | @brief Check if hybrid markdown mode is enabled @return true if hybrid markdown mode is active |
@@ -280,7 +284,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `PreviousBookmark` | `void PreviousBookmark()` |  |
 | `ReplaceTextRange` | `bool ReplaceTextRange(size_t startByte, size_t byteLength, const std::string& replacement)` | Replaces a byte range of the document. Goes through the selection and undo machinery, so the edit is undoable and fires onTextChanged like any other. Returns false on a read-only area or an out-of-range span. |
 | `RunSpellCheck` | `void RunSpellCheck()` | Queues a check of the current text immediately. |
-| `ApplySpellSuggestion` | `bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement)` | Replaces the flagged word with `replacement` and re-queues a check. |
+| `ApplySpellSuggestion` | `bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement)` | Replaces the flagged word with `replacement` and re-queues a check. The caret keeps its place in the text, unless it is in the word: it then goes behind it. |
+| `OpenSpellSuggestions` | `bool OpenSpellSuggestions()` | Opens the context menu at a misspelled word with its first suggestion highlighted, so the arrow keys and Enter choose the correction: what the key set with UltraCanvasSpellChecker::SetSuggestionShortcut (F7) does. The word is the one the caret is in or behind, else the last one before the caret, else the first one … |
+| `OpenContextMenuAtCaret` | `bool OpenContextMenuAtCaret()` | The context menu at the caret, which the context-menu key and Shift+F10 open: a right-click there, with the first entry highlighted. A misspelled word at the caret counts as clicked. |
 | `HandleMarkdownClick` | `bool HandleMarkdownClick(int mouseX, int mouseY)` | @brief Handle click on markdown link or image @param mouseX Mouse X coordinate @param mouseY Mouse Y coordinate @return true if a clickable markdown element was hit |
 | `HandleMarkdownHover` | `bool HandleMarkdownHover(const UCEvent& event)` | @brief Handle hover over markdown elements (updates cursor, shows footnote / abbreviation / anchor tooltips) @param event The mouse move: its pointer (element coordinates) finds the element, its pointerWindow places the tooltip @return true if hovering over a clickable element |
 
@@ -422,6 +428,8 @@ Text area style structure
 | `cursorColor` | `Color cursorColor` |  |
 | `searchHighlightColor` | `Color searchHighlightColor = Color(255, 200, 0, 110)` | Background of every search match (HighlightMatches); the current match is the selection, painted over it in selectionColor. |
 | `placeholderColor` | `Color placeholderColor = Color(150, 150, 150, 255)` | Placeholder hint shown when the document is empty |
+| `errorMarkerColor` | `Color errorMarkerColor = Color(220, 38, 38, 255)` | The wavy line and the gutter bar of AddErrorMarker / AddWarningMarker |
+| `warningMarkerColor` | `Color warningMarkerColor = Color(234, 138, 0, 255)` |  |
 | `hiddenCharacterColor` | `Color hiddenCharacterColor = Color(150, 150, 150, 200)` | Marks drawn over spaces, tabs and line ends (SetShowHiddenCharacters) |
 | `showLineNumbers` | `bool showLineNumbers` | Line numbers |
 | `lineNumbersColor` | `Color lineNumbersColor` |  |
@@ -659,6 +667,7 @@ Undo/Redo stacks. Positions are stored as LineColumnIndex (authoritative since S
 | `kind` | `TextEditKind kind = TextEditKind::Edit` | The edit that follows this state (undo) or led to it (redo). |
 | `editText` | `std::string editText` |  |
 | `editReplacement` | `std::string editReplacement` |  |
+| `autoCorrected` | `bool autoCorrected = false` | the edit was the spell checker's, not the user's |
 
 ### struct `Marker`
 

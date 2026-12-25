@@ -146,7 +146,7 @@
   "Cached catalog, sequence {0}": "Кешированный каталог, порядковый номер {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Кешированный каталог, порядковый номер {0}, получен {1} с {2}",
   "Cancelled before it started": "Отменено до начала",
-  "Cancelled; nothing was charged unless Skrill says so": "Отменено; деньги не списаны, если только Skrill не сообщит об обратном",
+  "Cancelled; nothing was charged unless the payment service says so": "Отменено; деньги не списаны, если только платёжный сервис не сообщит об обратном",
   "Cancelling…": "Отмена…",
   "cannot place {0}": "не удалось разместить {0}",
   "Cannot read {0}": "Не удалось прочитать {0}",
@@ -285,6 +285,7 @@
     "few": "Устанавливает полную версию на {n} дня",
     "many": "Устанавливает полную версию на {n} дней"
   },
+  "It could not be added to the application menu: {0}": "Не удалось добавить его в меню приложений: {0}",
   "It crashes": "Вылетает",
   "It does not work as described": "Работает не так, как описано",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Его лицензия, как и прежде, хранится на этом компьютере. Учётная запись пока не переносит её на другой компьютер.",

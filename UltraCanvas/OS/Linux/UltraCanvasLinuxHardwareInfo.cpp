@@ -3,11 +3,12 @@
 // sysfs - no daemon, no helper process, no extra library - so the probe works on
 // a minimal system and inside a container, and degrades to a warning wherever
 // the kernel keeps a value behind root (SMBIOS tables, SMART, ATA IDENTIFY).
+// Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, from /proc/meminfo
 // Version: 0.2.0 - ReadCPUTimes: the busy and all time of /proc/stat's "cpu" line
 // Version: 0.1.1 - pci.ids / usb.ids ids parsed from a named string: the end
 //                  pointer strtoul returned read a destroyed temporary
 // Version: 0.1.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -842,28 +843,57 @@ void ReadMemoryModules(MemoryInfo& out, std::vector<std::string>& warnings) {
                            "to /sys/firmware/dmi/entries, which is restricted to root.");
 }
 
-} // namespace
-
-void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
+// The totals and what the memory is used for, from one reading of
+// /proc/meminfo. False, with `out` untouched, where it cannot be read.
+bool ReadMemoryCounters(MemoryInfo& out) {
+    // The figures as written: kilobytes, but for the HugePages_* page counts.
+    std::unordered_map<std::string, uint64_t> figures;
     for (const auto& line : ReadLines("/proc/meminfo")) {
         const size_t colon = line.find(':');
         if (colon == std::string::npos) continue;
-        const std::string key = line.substr(0, colon);
-        const uint64_t kilobytes = std::strtoull(Trim(line.substr(colon + 1)).c_str(), nullptr, 10);
-        const uint64_t bytes = kilobytes * 1024ull;
-        if (key == "MemTotal") out.totalBytes = bytes;
-        else if (key == "MemAvailable") out.availableBytes = bytes;
-        else if (key == "SwapTotal") out.swapTotalBytes = bytes;
-        else if (key == "SwapFree") out.swapFreeBytes = bytes;
+        figures[line.substr(0, colon)] =
+            std::strtoull(Trim(line.substr(colon + 1)).c_str(), nullptr, 10);
     }
-    if (out.totalBytes == 0) {
+    auto bytes = [&figures](const char* key) {
+        const auto found = figures.find(key);
+        return found != figures.end() ? found->second * 1024ull : 0ull;
+    };
+    if (bytes("MemTotal") == 0) return false;
+    out.totalBytes = bytes("MemTotal");
+    out.availableBytes = bytes("MemAvailable");
+    out.swapTotalBytes = bytes("SwapTotal");
+    out.swapFreeBytes = bytes("SwapFree");
+    out.usedBytes = out.totalBytes >= out.availableBytes ? out.totalBytes - out.availableBytes : 0;
+
+    out.usage.reset();
+    if (figures.count("MemFree") && figures.count("AnonPages")) {
+        // "Cached" counts shared memory and tmpfs too, which cannot be given
+        // back: that is the applications', as `free` has it. SReclaimable is
+        // the kernel's cache of names and inodes, given back like the files.
+        const uint64_t shared = bytes("Shmem");
+        const uint64_t files = bytes("Buffers") + bytes("Cached") + bytes("SReclaimable");
+        // Huge pages set aside for databases and virtual machines are in none
+        // of the other figures; the ones in use are an application's.
+        const uint64_t hugePages = figures["HugePages_Total"] > figures["HugePages_Free"]
+                                       ? figures["HugePages_Total"] - figures["HugePages_Free"] : 0;
+        out.usage = UltraCanvasHardwareInfo::DivideMemory(
+            out.totalBytes, bytes("AnonPages") + shared + hugePages * bytes("Hugepagesize"),
+            files > shared ? files - shared : 0, bytes("MemFree"));
+    }
+    return true;
+}
+
+} // namespace
+
+void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
+    if (!ReadMemoryCounters(out)) {
         struct sysinfo info {};
         if (::sysinfo(&info) == 0) {
             out.totalBytes = static_cast<uint64_t>(info.totalram) * info.mem_unit;
             out.availableBytes = static_cast<uint64_t>(info.freeram) * info.mem_unit;
+            if (out.totalBytes >= out.availableBytes) out.usedBytes = out.totalBytes - out.availableBytes;
         }
     }
-    if (out.totalBytes >= out.availableBytes) out.usedBytes = out.totalBytes - out.availableBytes;
     const long pageSize = ::sysconf(_SC_PAGESIZE);
     if (pageSize > 0) out.pageSizeBytes = static_cast<uint64_t>(pageSize);
 
@@ -1727,22 +1757,7 @@ void RefreshSensors(HardwareSnapshot& snapshot) {
         if (load > 0.0) snapshot.cpu.loadPercent = load;
     }
 
-    if (snapshot.Has(HardwareQuery::Memory)) {
-        MemoryInfo refreshed;
-        std::vector<std::string> ignored;
-        for (const auto& line : ReadLines("/proc/meminfo")) {
-            const size_t colon = line.find(':');
-            if (colon == std::string::npos) continue;
-            const std::string key = line.substr(0, colon);
-            const uint64_t bytes =
-                std::strtoull(Trim(line.substr(colon + 1)).c_str(), nullptr, 10) * 1024ull;
-            if (key == "MemAvailable") snapshot.memory.availableBytes = bytes;
-            else if (key == "SwapFree") snapshot.memory.swapFreeBytes = bytes;
-        }
-        if (snapshot.memory.totalBytes >= snapshot.memory.availableBytes)
-            snapshot.memory.usedBytes = snapshot.memory.totalBytes - snapshot.memory.availableBytes;
-        (void)refreshed; (void)ignored;
-    }
+    if (snapshot.Has(HardwareQuery::Memory)) ReadMemoryCounters(snapshot.memory);
 
     for (auto& gpu : snapshot.gpus) {
         if (gpu.busId.empty()) continue;

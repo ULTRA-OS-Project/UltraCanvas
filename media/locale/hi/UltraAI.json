@@ -243,7 +243,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "चालू: जिस सेवा का कोई लोकल प्रदाता नहीं है वह टेस्ट डबल की जगह सेट किए गए पहले क्लाउड प्रदाता का उपयोग करती है। क्लाउड सेवाएँ आपका इनपुट इंटरनेट पर भेजती हैं और इसके लिए शुल्क ले सकती हैं।",
   "Open a section on the left and choose the page to set:": "बाईं ओर कोई अनुभाग खोलें और सेट करने के लिए पृष्ठ चुनें:",
   "Open colibri's chat": "colibri की चैट खोलें",
-  "Open folder": "फ़ोल्डर खोलें",
   "or": "या",
   "Pick a model and install it.": "एक मॉडल चुनें और उसे इंस्टॉल करें।",
   "Pick a provider first.": "पहले कोई प्रदाता चुनें।",

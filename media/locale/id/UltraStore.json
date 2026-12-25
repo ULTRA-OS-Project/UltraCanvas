@@ -138,7 +138,7 @@
   "Cached catalog, sequence {0}": "Katalog dalam cache, urutan {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Katalog dalam cache, urutan {0}, diambil {1} dari {2}",
   "Cancelled before it started": "Dibatalkan sebelum dimulai",
-  "Cancelled; nothing was charged unless Skrill says so": "Dibatalkan; tidak ada biaya yang ditagih kecuali Skrill menyatakan sebaliknya",
+  "Cancelled; nothing was charged unless the payment service says so": "Dibatalkan; tidak ada biaya yang ditagih kecuali layanan pembayaran menyatakan sebaliknya",
   "Cancelling…": "Membatalkan…",
   "cannot place {0}": "tidak dapat menempatkan {0}",
   "Cannot read {0}": "Tidak dapat membaca {0}",
@@ -275,6 +275,7 @@
   "Installs the full app for {n} day": {
     "other": "Menginstal aplikasi lengkap selama {n} hari"
   },
+  "It could not be added to the application menu: {0}": "Aplikasi tidak dapat ditambahkan ke menu aplikasi: {0}",
   "It crashes": "Mogok",
   "It does not work as described": "Tidak bekerja seperti yang dijelaskan",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Lisensinya disimpan di mesin ini, seperti sebelumnya. Akun belum memindahkannya ke mesin lain.",

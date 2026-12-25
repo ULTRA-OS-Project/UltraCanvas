@@ -146,7 +146,7 @@
   "Cached catalog, sequence {0}": "Katalog z mezipaměti, pořadové číslo {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Katalog z mezipaměti, pořadové číslo {0}, staženo {1} z {2}",
   "Cancelled before it started": "Zrušeno před zahájením",
-  "Cancelled; nothing was charged unless Skrill says so": "Zrušeno; nic nebylo účtováno, pokud Skrill neuvádí jinak",
+  "Cancelled; nothing was charged unless the payment service says so": "Zrušeno; nic nebylo účtováno, pokud platební služba neuvádí jinak",
   "Cancelling…": "Rušení…",
   "cannot place {0}": "nelze umístit {0}",
   "Cannot read {0}": "Nelze přečíst {0}",
@@ -285,6 +285,7 @@
     "few": "Nainstaluje plnou verzi aplikace na {n} dny",
     "other": "Nainstaluje plnou verzi aplikace na {n} dní"
   },
+  "It could not be added to the application menu: {0}": "Nepodařilo se ji přidat do nabídky aplikací: {0}",
   "It crashes": "Padá",
   "It does not work as described": "Nefunguje podle popisu",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Její licence se uchovává v tomto počítači, stejně jako dosud. Do jiného počítače ji účet zatím nepřenese.",

@@ -8,9 +8,12 @@
 //     document's Size and ViewBox, so the drawing opens on the PDF's own page
 //   - paths, filled and stroked (a fill and a stroke of the same path, which
 //     is how PDF's B operator reaches a device, become one shape)
-//   - text, a VectorText per line with a span per word placed where the PDF
-//     put it, so a substituted font cannot push a line out of its column;
-//     text without Unicode, and outlined text, as the glyphs' outlines
+//   - text, a VectorText per line that flows as one text, to be edited as a
+//     sentence (a span per run of one font and colour), joined across the
+//     PDF's text objects - many writers set each word with one of its own;
+//     a wide gap (a column, a tab) starts a text of its own where the PDF
+//     put it. Text without Unicode, and outlined text, as the glyphs'
+//     outlines
 //   - images: a JPEG or PNG stream embedded as it is in the file (no
 //     re-encoding of a 30000-pixel poster), anything else - masked, CMYK,
 //     Flate, stencil masks - drawn to RGBA and embedded as PNG
@@ -24,11 +27,13 @@
 // (ULTRACANVAS_PDF_MUPDF); MuPDF stays private to this library, so the
 // Vector plugin reaches it through this function and never includes fitz.h.
 //
+// Version: 1.2.0 - a line of text is one VectorText that flows (words joined, across the PDF's text
+//                  objects too), not a span per word set where the PDF put it
 // Version: 1.1.0 - ImportPDFAsVectorPages: every page, each a document of its own, the PDF
 //                  opened once (a drawing program's multi-page Open)
 // Version: 1.0.1 - builds against MuPDF after 1.23 too (end_mask, begin_tile)
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "Plugins/Documents/UltraCanvasPDF.h"
@@ -585,9 +590,16 @@ private:
         return shape;
     }
 
-    // A span is cut into lines (a VectorText each) and words (a span each,
-    // with its own position), so the words stay where the PDF set them
-    // whatever font draws them here.
+    // The glyphs are gathered into lines, a VectorText each that flows as
+    // one text - so a line is edited as a sentence, not word by word. A
+    // line goes on across the PDF's text objects (many writers set every
+    // word with an object of its own) while the next glyph sits on its
+    // baseline, at its size and angle, not far after it, and nothing was
+    // drawn in between. A gap the PDF left instead of a space becomes one;
+    // a wider one (a column, a tab) starts a text of its own where the PDF
+    // put it. A run of another font or colour is a span of its own in the
+    // line. The line starts where the PDF's does; the words after follow
+    // the font that draws them here, not the PDF's own spacing.
     void TextSpan(const fz_text_span* span, fz_matrix ctm, const FillData& paint) {
         bool hasUnicode = false;
         for (int i = 0; i < span->len && !hasUnicode; ++i) hasUnicode = span->items[i].ucs > 0;
@@ -602,29 +614,12 @@ private:
             return;
         }
         const VectorTextStyle base = FontStyleOf(ctx, span->font);
-        std::shared_ptr<VectorText> line;
-        TextSpanData word;
-        bool wordOpen = false;
-        fz_point expected{0, 0};
-        double size = 0, angle = 0;
-        fz_point direction{1, 0};
-        Matrix3x3 toLine = Matrix3x3::Identity();   // page -> the line's upright space
-
-        auto closeWord = [&]() {
-            if (wordOpen && !word.Text.empty()) line->AddSpan(word);
-            word = TextSpanData();
-            wordOpen = false;
-        };
-        auto closeLine = [&]() {
-            closeWord();
-            if (line && !line->Spans.empty()) Add(line);
-            line.reset();
-        };
+        const Color* solid = std::get_if<Color>(&paint);
 
         for (int i = 0; i < span->len; ++i) {
             const fz_text_item& item = span->items[i];
             if (item.gid < 0) {   // more characters for the glyph before
-                if (wordOpen) AppendUtf8(word.Text, item.ucs);
+                if (LineOpen() && !openLine.text->Spans.empty()) AppendUtf8(openLine.text->Spans.back().Text, item.ucs);
                 continue;
             }
             fz_matrix trm = span->trm;
@@ -637,54 +632,91 @@ private:
             if (itemSize <= 0) continue;
             const float advance = fz_advance_glyph(ctx, span->font, item.gid, 0);
             const fz_point step = fz_transform_vector(fz_make_point(advance, 0), m);
+            const bool isSpace = item.ucs == ' ' || item.ucs == 0xA0;
 
-            bool newLine = !line || std::fabs(itemSize - size) > 0.05 * size || std::fabs(itemAngle - angle) > 0.01;
             double gap = 0;
-            if (!newLine) {
-                // Along the line and across it, in the line's own terms.
-                const double dx = origin.x - expected.x, dy = origin.y - expected.y;
-                gap = dx * direction.x + dy * direction.y;
-                const double across = -dx * direction.y + dy * direction.x;
-                newLine = std::fabs(across) > 0.3 * size || gap < -0.5 * size || gap > 4.0 * size;
+            const bool goesOn = Continues(origin, itemSize, itemAngle, solid, gap);
+            if (!goesOn) {
+                // A space with no line to belong to sets nothing.
+                if (isSpace) { openLine.text.reset(); continue; }
+                StartLine(origin, itemSize, itemAngle, m, base, paint);
+            } else if (gap > 0.2 * openLine.size) {
+                openLine.space = true;   // a gap the PDF left instead of a space
             }
-            if (newLine) {
-                closeLine();
-                size = itemSize;
-                angle = itemAngle;
-                const double len = std::hypot(m.a, m.b);
-                direction = len > 0 ? fz_make_point(static_cast<float>(m.a / len), static_cast<float>(m.b / len))
-                                    : fz_make_point(1, 0);
-                line = std::make_shared<VectorText>();
-                line->BaseStyle = base;
-                line->BaseStyle.FontSize = static_cast<float>(size);
-                line->Style.Fill = paint;
-                if (std::fabs(angle) > 0.01) {
-                    // Rotated: the line is set upright at its start and turned.
-                    line->Transform = Matrix3x3::Translate(origin.x, origin.y) * Matrix3x3::Rotate(angle);
-                    toLine = line->Transform->Inverse();
-                    line->Position = Point2Dd(0, 0);
-                } else {
-                    toLine = Matrix3x3::Identity();
-                    line->Position = Point2Dd(origin.x, origin.y);
-                }
-            } else if (gap > 0.2 * size) {
-                // A gap the PDF left instead of a space.
-                if (wordOpen && !word.Text.empty() && word.Text.back() != ' ') word.Text.push_back(' ');
-                closeWord();
-            }
-            if (item.ucs == ' ' || item.ucs == 0xA0) {
-                if (wordOpen) word.Text.push_back(' ');
-                closeWord();
+            if (isSpace) {
+                openLine.space = true;
             } else {
-                if (!wordOpen) {
-                    word.Position = toLine.Transform(Point2Dd(origin.x, origin.y));
-                    wordOpen = true;
+                VectorTextStyle style = base;
+                style.FontSize = static_cast<float>(openLine.size);
+                std::optional<Color> own;
+                if (solid && openLine.solid && !(*solid == *openLine.solid)) own = *solid;
+                std::vector<TextSpanData>& spans = openLine.text->Spans;
+                if (openLine.space && !spans.empty() && !spans.back().Text.empty() && spans.back().Text.back() != ' ')
+                    spans.back().Text.push_back(' ');
+                openLine.space = false;
+                const bool sameRun = !spans.empty() && spans.back().Style.FontFamily == style.FontFamily &&
+                                     spans.back().Style.Weight == style.Weight &&
+                                     spans.back().Style.Slant == style.Slant && spans.back().Style.FillColor == own;
+                if (!sameRun) {
+                    TextSpanData run;
+                    run.Style = style;
+                    run.Style.FillColor = own;
+                    spans.push_back(std::move(run));
                 }
-                AppendUtf8(word.Text, item.ucs > 0 ? item.ucs : 0xFFFD);
+                AppendUtf8(spans.back().Text, item.ucs > 0 ? item.ucs : 0xFFFD);
             }
-            expected = fz_make_point(origin.x + step.x, origin.y + step.y);
+            openLine.expected = fz_make_point(origin.x + step.x, origin.y + step.y);
         }
-        closeLine();
+    }
+
+    // The line being set: still the last thing drawn in the group being
+    // filled, or no longer openLine.
+    struct OpenLine {
+        std::shared_ptr<VectorText> text;
+        fz_point expected{0, 0};      // where its next glyph would start
+        fz_point direction{1, 0};     // along its baseline, in page space
+        double size = 0, angle = 0;
+        std::optional<Color> solid;   // its fill, when one colour
+        bool space = false;           // a space is due before the next glyph
+    };
+    OpenLine openLine;
+
+    bool LineOpen() const {
+        return openLine.text && !Current()->Children.empty() && Current()->Children.back() == openLine.text;
+    }
+
+    bool Continues(fz_point origin, double size, double angle, const Color* solid, double& gap) const {
+        if (!LineOpen()) return false;
+        if (std::fabs(size - openLine.size) > 0.05 * openLine.size || std::fabs(angle - openLine.angle) > 0.01) return false;
+        if (!solid || !openLine.solid) return false;   // a gradient's text keeps its own object
+        const double dx = origin.x - openLine.expected.x, dy = origin.y - openLine.expected.y;
+        gap = dx * openLine.direction.x + dy * openLine.direction.y;
+        const double across = -dx * openLine.direction.y + dy * openLine.direction.x;
+        return std::fabs(across) <= 0.3 * openLine.size && gap >= -0.5 * openLine.size && gap <= 1.5 * openLine.size;
+    }
+
+    void StartLine(fz_point origin, double size, double angle, const fz_matrix& m, const VectorTextStyle& base,
+                   const FillData& paint) {
+        openLine = OpenLine();
+        openLine.size = size;
+        openLine.angle = angle;
+        const double len = std::hypot(m.a, m.b);
+        openLine.direction = len > 0 ? fz_make_point(static_cast<float>(m.a / len), static_cast<float>(m.b / len))
+                                 : fz_make_point(1, 0);
+        if (const Color* c = std::get_if<Color>(&paint)) openLine.solid = *c;
+        auto line = std::make_shared<VectorText>();
+        line->BaseStyle = base;
+        line->BaseStyle.FontSize = static_cast<float>(size);
+        line->Style.Fill = paint;
+        if (std::fabs(angle) > 0.01) {
+            // Rotated: the line is set upright at its start and turned.
+            line->Transform = Matrix3x3::Translate(origin.x, origin.y) * Matrix3x3::Rotate(angle);
+            line->Position = Point2Dd(0, 0);
+        } else {
+            line->Position = Point2Dd(origin.x, origin.y);
+        }
+        Add(line);
+        openLine.text = line;
     }
 
     // The image, decoded, as PNG - with its soft mask as alpha, or (a
