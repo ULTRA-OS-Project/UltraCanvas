@@ -285,6 +285,7 @@
     "few": "Устанавливает полную версию на {n} дня",
     "many": "Устанавливает полную версию на {n} дней"
   },
+  "It could not be added to the application menu: {0}": "Не удалось добавить его в меню приложений: {0}",
   "It crashes": "Вылетает",
   "It does not work as described": "Работает не так, как описано",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Его лицензия, как и прежде, хранится на этом компьютере. Учётная запись пока не переносит её на другой компьютер.",

@@ -602,7 +602,6 @@
   "The description is too long - at most {0} characters.": "설명이 너무 깁니다 - 최대 {0}자입니다.",
   "the file": "파일",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "파일을 읽거나 완전히 업로드할 수 없습니다. 파일이 아직 있는지 확인한 다음 다시 보내세요.",
-  "The folder could not be opened: {0}": "폴더를 열 수 없습니다: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "돋보기는 영역을 드래그하는 동안 표시됩니다. 창은 클릭 한 번으로 선택되며, 이때 돋보기는 표시되지 않습니다.",
   "The group is called {0} now.": "이제 그룹 이름은 {0}입니다.",
   "The group needs a name.": "그룹에는 이름이 필요합니다.",

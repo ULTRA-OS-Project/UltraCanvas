@@ -275,6 +275,7 @@
   "Installs the full app for {n} day": {
     "other": "{n}일 동안 전체 기능 앱으로 설치합니다"
   },
+  "It could not be added to the application menu: {0}": "애플리케이션 메뉴에 추가하지 못했습니다: {0}",
   "It crashes": "충돌이 발생함",
   "It does not work as described": "설명대로 작동하지 않음",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "이 앱의 라이선스는 전과 같이 이 컴퓨터에 보관됩니다. 아직은 계정을 통해 다른 컴퓨터로 옮겨지지 않습니다.",

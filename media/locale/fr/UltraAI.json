@@ -243,7 +243,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Activé : un service sans fournisseur local utilise le premier fournisseur cloud configuré, à la place du simulateur. Les services cloud envoient votre saisie par Internet et peuvent la facturer.",
   "Open a section on the left and choose the page to set:": "Ouvrez une section à gauche et choisissez la page à régler :",
   "Open colibri's chat": "Ouvrir le chat de colibri",
-  "Open folder": "Ouvrir le dossier",
   "or": "ou",
   "Pick a model and install it.": "Choisissez un modèle et installez-le.",
   "Pick a provider first.": "Choisissez d'abord un fournisseur.",

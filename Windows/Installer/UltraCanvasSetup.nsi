@@ -54,6 +54,7 @@
 ;   UC_REMOVE     the generated list of what to remove (Delete / RMDir lines)
 ;   UC_LICENSE    the licence text shown before installing
 ;   UC_ICON       optional: the installer's icon (.ico)
+; Version: 0.6.1 - an update takes away the Start-menu entry Texter, now UltraTexter
 ; Version: 0.6.0 - every program running from the folder is closed before the
 ;                  files are copied or removed, not only UltraDesktop: a
 ;                  second install no longer stops at "Error opening file for
@@ -164,7 +165,10 @@ Section "${PRODUCT}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   ; The Start menu: the folder, one entry per application.
+  ; Texter was listed under its program's name before its desktop entry named
+  ; it UltraTexter: an update takes the old one away.
   CreateDirectory "$SMPROGRAMS\${PRODUCT}"
+  Delete "$SMPROGRAMS\${PRODUCT}\Texter.lnk"
   !include "${UC_SHORTCUTS}"
 
   ; Apps & features.

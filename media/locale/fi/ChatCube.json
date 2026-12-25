@@ -607,7 +607,6 @@
   "The description is too long - at most {0} characters.": "Kuvaus on liian pitkä - enintään {0} merkkiä.",
   "the file": "tiedosto",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "Tiedostoa ei voitu lukea tai lähettää kokonaan. Tarkista, että se on yhä tallessa, ja lähetä se uudelleen.",
-  "The folder could not be opened: {0}": "Kansiota ei voitu avata: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "Suurennuslasi näkyy, kun vedät aluetta; ikkuna valitaan napsauttamalla, ilman suurennuslasia.",
   "The group is called {0} now.": "Ryhmän nimi on nyt {0}.",
   "The group needs a name.": "Ryhmä tarvitsee nimen.",

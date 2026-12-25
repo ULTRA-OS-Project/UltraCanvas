@@ -627,7 +627,6 @@
   "The description is too long - at most {0} characters.": "الوصف طويل جدًا - {0} حرف على الأكثر.",
   "the file": "الملف",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "تعذّرت قراءة الملف أو رفعه بالكامل. تحقق من أنه ما زال موجودًا وأرسله مرة أخرى.",
-  "The folder could not be opened: {0}": "تعذّر فتح المجلد: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "تظهر العدسة أثناء سحب منطقة؛ أما النافذة فتُؤخذ بنقرة، من دون العدسة.",
   "The group is called {0} now.": "أصبح اسم المجموعة {0} الآن.",
   "The group needs a name.": "تحتاج المجموعة إلى اسم.",

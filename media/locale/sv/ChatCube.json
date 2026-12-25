@@ -607,7 +607,6 @@
   "The description is too long - at most {0} characters.": "Beskrivningen är för lång - högst {0} tecken.",
   "the file": "filen",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "Filen kunde inte läsas eller laddas upp helt. Kontrollera att den fortfarande finns och skicka den igen.",
-  "The folder could not be opened: {0}": "Det gick inte att öppna mappen: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "Förstoringsglaset visas medan du drar ett område; ett fönster väljs med ett klick, utan förstoringsglaset.",
   "The group is called {0} now.": "Gruppen heter nu {0}.",
   "The group needs a name.": "Gruppen behöver ett namn.",

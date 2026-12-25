@@ -280,6 +280,7 @@
     "one": "Tam uygulamayı {n} günlüğüne yükler",
     "other": "Tam uygulamayı {n} günlüğüne yükler"
   },
+  "It could not be added to the application menu: {0}": "Uygulama menüsüne eklenemedi: {0}",
   "It crashes": "Çöküyor",
   "It does not work as described": "Anlatıldığı gibi çalışmıyor",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Lisansı, eskisi gibi bu makinede tutulur. Hesap onu henüz başka bir makineye taşımaz.",

@@ -519,7 +519,6 @@
   "The feed could not be read: {0}": "无法读取订阅源：{0}",
   "The feed has no headlines.": "订阅源中没有新闻标题。",
   "The feed's address (RSS or Atom)": "订阅源的地址（RSS 或 Atom）",
-  "The folder could not be opened: {0}": "无法打开文件夹：{0}",
   "The hardware page lists every device": "硬件页面会列出所有设备",
   "The key could not be written to the vault.": "无法将密钥写入密钥保险库。",
   "The key vault could not be opened: {0}": "无法打开密钥保险库：{0}",

@@ -12,6 +12,7 @@
   <form method="post" action="{% url 'account:keep' %}">{% csrf_token %}<button class="btn btn-primary">Keep my account</button></form>
   {% else %}
   <p>Either way, every service this account is signed in to is signed out, and what you bought keeps working on the machines it is on. Orders and receipts are kept for the years the law asks; they are not part of the account.</p>
+  {% if stored %}<p><b>Your files in the cloud storage ({{ stored|filesizeformat }}) are deleted with the account.</b> Until then you can fetch them if you choose to delete it, or after reactivating it if you close it.</p>{% endif %}
   <form method="post" class="mt-4" onsubmit="return confirm('Are you sure?')">
     {% csrf_token %}{% include "_form.html" %}
     <button class="btn btn-danger">Go on</button>

@@ -968,6 +968,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # ExtractText: the words in a file (documents, PDF, spreadsheets,
         # pictures through text recognition, recordings through speech to text).
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderText.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderConvert.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSupportedFormats.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaCodecRegistry.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasNewDocumentDialog.cpp
@@ -5110,8 +5111,10 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
     set(_ultraim_direct_dir ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/UltraIM/direct)
     add_library(UltraIMDirectCore STATIC
         ${_ultraim_direct_dir}/DirectCrypto.cpp
+        ${_ultraim_direct_dir}/DirectDevices.cpp
         ${_ultraim_direct_dir}/DirectGroups.cpp
         ${_ultraim_direct_dir}/DirectKeys.cpp
+        ${_ultraim_direct_dir}/DirectOwnDevices.cpp
         ${_ultraim_direct_dir}/DirectPeople.cpp
         ${_ultraim_direct_dir}/DirectRatchet.cpp
         ${_ultraim_direct_dir}/DirectRoster.cpp

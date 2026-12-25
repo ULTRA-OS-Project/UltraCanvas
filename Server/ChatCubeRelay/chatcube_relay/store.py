@@ -16,7 +16,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from . import roster
+from . import devices, roster
 from .migrations import migrate
 
 
@@ -426,6 +426,66 @@ class Store:
                 "WHERE uid NOT IN (SELECT blocked FROM blocks WHERE owner=?)",
                 (user_id, user_id, user_id, user_id)).fetchall()
         return [r["uid"] for r in rows]
+
+    # ---- the devices of an ID (devices.py) -------------------------------------
+
+    def device_state(self, user_id: str) -> devices.State:
+        """Where the user's device list stands; an empty state for none."""
+        with self._lock:
+            user = self._db.execute("SELECT device_seq, device_head FROM users WHERE user_id=?",
+                                    (user_id,)).fetchone()
+            rows = self._db.execute("SELECT device, public_key, main, removed_at FROM devices WHERE user_id=? "
+                                    "ORDER BY rowid", (user_id,)).fetchall()
+        if not user or not user["device_seq"]:
+            return devices.State()
+        present = {r["device"]: r["public_key"] for r in rows if r["removed_at"] is None}
+        main = next((r["device"] for r in rows if r["main"] and r["removed_at"] is None), "")
+        return devices.State(user["device_seq"], user["device_head"], main, present,
+                             [r["device"] for r in rows if r["removed_at"] is not None])
+
+    def write_device_entry(self, user_id: str, entry: dict, state: devices.State) -> None:
+        """A checked entry into the user's device list, and the devices as
+        they are after it."""
+        now = int(time.time())
+        with self._lock:
+            self._db.execute("BEGIN")
+            try:
+                self._db.execute("INSERT INTO device_log(user_id, seq, entry) VALUES (?,?,?)",
+                                 (user_id, entry["seq"], json.dumps(entry, separators=(",", ":"))))
+                self._db.executemany(
+                    "INSERT OR IGNORE INTO devices(user_id, device, public_key, added_at) VALUES (?,?,?,?)",
+                    [(user_id, device, key, now) for device, key in state.devices.items()])
+                self._db.execute("UPDATE devices SET main=(device=?) WHERE user_id=?", (state.main, user_id))
+                self._db.executemany(
+                    "UPDATE devices SET removed_at=COALESCE(removed_at, ?), main=0 WHERE user_id=? AND device=?",
+                    [(now, user_id, device) for device in state.removed])
+                self._db.execute("UPDATE users SET device_seq=?, device_head=? WHERE user_id=?",
+                                 (state.seq, state.head, user_id))
+                self._db.execute("COMMIT")
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def device_log(self, user_id: str, since: int = 0, limit: int = 500) -> list[dict]:
+        """The entries after number `since`, oldest first."""
+        with self._lock:
+            rows = self._db.execute("SELECT entry FROM device_log WHERE user_id=? AND seq>? ORDER BY seq LIMIT ?",
+                                    (user_id, since, limit)).fetchall()
+        return [json.loads(r["entry"]) for r in rows]
+
+    def device_entry(self, user_id: str, action: str, device: str) -> dict | None:
+        """The entry that did `action` to `device`."""
+        for entry in reversed(self.device_log(user_id, 0, 10 ** 6)):
+            if entry["action"] == action and entry["device"] == device:
+                return entry
+        return None
+
+    def share_a_group(self, one: str, other: str) -> bool:
+        """Whether the two are members of one group, private or public."""
+        with self._lock:
+            return self._db.execute(
+                "SELECT 1 FROM group_members a JOIN group_members b ON a.group_id = b.group_id "
+                "WHERE a.user_id=? AND b.user_id=? LIMIT 1", (one, other)).fetchone() is not None
 
     # ---- prekeys ---------------------------------------------------------------
 

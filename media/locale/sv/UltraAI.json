@@ -243,7 +243,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "På: en tjänst utan lokal leverantör använder den första konfigurerade molnleverantören i stället för testdubbeln. Molntjänster skickar din inmatning över internet och kan ta betalt för den.",
   "Open a section on the left and choose the page to set:": "Öppna ett avsnitt till vänster och välj sidan att ställa in:",
   "Open colibri's chat": "Öppna colibris chatt",
-  "Open folder": "Öppna mapp",
   "or": "eller",
   "Pick a model and install it.": "Välj en modell och installera den.",
   "Pick a provider first.": "Välj först en leverantör.",

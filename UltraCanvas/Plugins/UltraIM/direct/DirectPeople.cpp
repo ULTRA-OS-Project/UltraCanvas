@@ -9,10 +9,11 @@
 // is told, so that it stops the same things sooner (relay 1.8), but its word
 // lets nobody in - except the first time, on a device that knows nobody yet.
 //
+// Version: 0.2.1 - NoteRelay: whether the relay keeps device lists (relay 1.10)
 // Version: 0.2.0 - FetchSecurityCode, SetContactVerified
 // Version: 0.1.1 - blocked: the copies the relay took go too
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -139,6 +140,7 @@ UltraIMConversation DirectProvider::MakeRequest(const std::string& userId) {
 void DirectProvider::NoteRelay(const JSONValue& login, const std::string& url) {
     const bool knows = login["requests"].GetBoolean(false);
     relayKnowsRequests_ = knows;
+    relayKnowsDevices_ = login["devices"].GetBoolean(false);
     // Groups were signed with this relay once: it does not lose that, and one
     // that says so would put people into new groups on its own again.
     if (knows) store_.SetSetting("relay_signs", url);

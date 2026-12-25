@@ -79,10 +79,24 @@ name: Build result
 # minutes in the same hour: GitHub dropped the queued job ("not acquired by
 # a runner"), the run ended "failure" and the pull request read red with
 # nothing of it wrong. When every job of a failed run that did not succeed
-# is such a dropped job, this re-runs the failed jobs (up to attempt 3) and
-# leaves the status pending; the new attempt sets it when it ends. A job
-# that ran and failed, timed out or was cancelled after it started keeps
-# the run red, as before.
+# is such a dropped job, this re-runs the failed jobs and leaves the status
+# pending; the new attempt sets it when it ends. A job that ran and failed,
+# timed out or was cancelled after it started keeps the run red, as before.
+#
+# The re-runs are spaced out (RERUN_WAITS, minutes after each drop). Until
+# 2026-12-24 every one came at once and the third attempt was the last, so a
+# shortage of an hour used them all up: that day the macOS job of pull
+# request #1628 was dropped five times, twice after a re-run by hand, and
+# #1635, #1636 and #1638 ran out of attempts the same way. Now the first
+# drop is still repeated at once - more than half of those got a machine -
+# and a later one waits: the status reads pending with the time of the next
+# try, and the job ends, so no runner is held for the wait. The step after
+# it, "Re-run builds that have waited", starts what is due - of every
+# commit, not only this event's - with scripts/rerun_dropped_builds.py,
+# which says what it leaves alone and why. It runs after each Build run that
+# ends (every 11 minutes in the median, and each one may have freed a
+# machine) and once an hour for a quiet time. The hourly timer alone would
+# not do: GitHub starts this repository's timers up to several hours late.
 #
 # Make "Build result" a required status check of main's branch protection
 # (Settings > Branches): then a pull request cannot be merged until a Build
@@ -97,11 +111,27 @@ on:
   workflow_run:
     workflows: [Build]
     types: [requested, completed]
+  # For the builds that wait to be tried again while no Build run ends.
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Say which waiting builds would be re-run, re-run nothing"
+        type: boolean
+        default: false
 
 permissions:
-  actions: write   # read the run's jobs; re-run jobs GitHub never started
-  checks: read     # a cancelled job's annotations: was it superseded?
+  actions: write        # read the run's jobs; re-run jobs GitHub never started
+  checks: read          # a cancelled job's annotations: was it superseded?
+  contents: read        # the script that re-runs, from the default branch
+  pull-requests: read   # is a waiting build's commit still a pull request's head?
   statuses: write
+
+env:
+  # Minutes to wait after the first drop of a run's jobs, the second, ...
+  # One attempt more than there are entries is the most a run gets.
+  RERUN_WAITS: "0 20 40 60 120"
 
 concurrency:
   # The events of one Build run (its requested, its completed, a re-run's)
@@ -115,7 +145,8 @@ concurrency:
   # for a runner (the account's concurrent jobs taken by the build legs -
   # every runner label queued alike), and "Build result" of pull request
   # #1439 read pending long after its Build run had succeeded.
-  group: build-result-${{ github.event.workflow_run.id }}
+  # The timer and a dispatch have no run and take the event's name.
+  group: build-result-${{ github.event.workflow_run.id || github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -127,13 +158,17 @@ jobs:
     # picked its rows (build.yml's one-row inputs, `macos-intel` and the
     # rest) builds only those, and is left out the same way: build.yml names
     # such a run "Build - <rows>", and a dispatch is otherwise named "Build".
+    # The timer's and a dispatch's own run has no Build run to report: it
+    # only does the last step.
     if: >-
-      github.event.workflow_run.event != 'schedule' &&
-      !(github.event.workflow_run.event == 'workflow_dispatch' && startsWith(github.event.workflow_run.display_title, 'Build - '))
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event != 'schedule' &&
+       !(github.event.workflow_run.event == 'workflow_dispatch' && startsWith(github.event.workflow_run.display_title, 'Build - ')))
     runs-on: ubuntu-22.04   # the pool the build legs use (see build.yml)
     timeout-minutes: 5      # seconds of API calls; a hung call must not hold the run's next event
     steps:
       - name: Set "Build result" on the commit
+        if: github.event_name == 'workflow_run'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -236,13 +271,12 @@ jobs:
 
             # A failed run whose only unsuccessful jobs are ones GitHub dropped
             # before they started (cancelled, no runner, no step): re-run them
-            # instead of reporting the run (see the head of this file). Jobs of
-            # two runs of the commit can get here at once; GitHub refuses to
-            # re-run a run that is already running again, and the job it
-            # refused reads the run again - and, if the run has not moved,
-            # reports it as it ended.
-            if [ "$conclusion" = "failure" ] && [ "$jobs" -gt 0 ] && [ "$attempt" -lt 3 ] \
-               && [ -z "$rerun_refused" ]; then
+            # instead of reporting the run, at once or when RERUN_WAITS says
+            # (see the head of this file). Jobs of two runs of the commit can
+            # get here at once; GitHub refuses to re-run a run that is already
+            # running again, and the job it refused reads the run again - and,
+            # if the run has not moved, reports it as it ended.
+            if [ "$conclusion" = "failure" ] && [ "$jobs" -gt 0 ] && [ -z "$rerun_refused" ]; then
               read -r unsuccessful dropped names < <(gh api --paginate \
                 "repos/$REPO/actions/runs/$newest_id/attempts/$attempt/jobs?per_page=100" \
                 --jq '.jobs[]' | jq -rs '
@@ -253,8 +287,22 @@ jobs:
                                       and ((.steps // []) | length) == 0) ] as $dropped
                   | "\($bad | length) \($dropped | length) \([$dropped[].name] | join(", ") | gsub(" "; "_"))"')
               if [ "$unsuccessful" -gt 0 ] && [ "$unsuccessful" = "$dropped" ]; then
+                local waits most wait
+                read -r -a waits <<<"$RERUN_WAITS"
+                most=$((${#waits[@]} + 1))
+                if [ "$attempt" -ge "$most" ]; then
+                  set_status failure "GitHub never started ${names//_/ } in $attempt attempts - re-run it"
+                  return 0
+                fi
+                wait=${waits[attempt - 1]}
+                if [ "$wait" -gt 0 ]; then
+                  # scripts/rerun_dropped_builds.py reads this text (WAITING):
+                  # the names last, where a long list is cut.
+                  set_status pending "Attempt $attempt of $most got no machine - next try after $(date -u -d "+$wait minutes" +%H:%M) UTC: ${names//_/ }"
+                  return 0
+                fi
                 if gh api -X POST "repos/$REPO/actions/runs/$newest_id/rerun-failed-jobs" > /dev/null; then
-                  set_status pending "GitHub never started ${names//_/ } - re-running it (attempt $((attempt + 1)))"
+                  set_status pending "GitHub never started ${names//_/ } - re-running it (attempt $((attempt + 1)) of $most)"
                   rerun_done=1
                 else
                   echo "GitHub refused to re-run run $newest_id: reading it again."
@@ -308,3 +356,17 @@ jobs:
             if [ -n "$rerun_done" ]; then break; fi
             if [ -z "$again" ]; then last=$now; fi
           done
+
+      # Not on "requested": a run that starts frees no machine. Not skipped
+      # when the step above failed: the other commits' builds still wait.
+      - uses: actions/checkout@v5
+        if: ${{ !cancelled() && github.event.action != 'requested' }}
+        with:
+          sparse-checkout: scripts/rerun_dropped_builds.py
+          sparse-checkout-cone-mode: false
+      - name: Re-run builds that have waited
+        if: ${{ !cancelled() && github.event.action != 'requested' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python3 scripts/rerun_dropped_builds.py --repo "${{ github.repository }}" --waits "$RERUN_WAITS" $DRY_RUN

@@ -10,8 +10,9 @@
 // window's title still says the number where the application puts it
 // there). The number belongs to the application, not to one window - as
 // the Dock's on macOS - so any of its windows sets it. Not a public header.
+// Version: 1.1.0 - SessionBusAvailable
 // Version: 1.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -34,6 +35,9 @@ namespace LinuxLauncherEntry {
     // DBUS_SESSION_BUS_ADDRESS and no $XDG_RUNTIME_DIR/bus) it does nothing -
     // GIO would otherwise try to start one.
     void SetCount(const std::string& appName, int count);
+
+    // Whether there is a session bus to ask, without starting one.
+    bool SessionBusAvailable();
 
 } // namespace LinuxLauncherEntry
 } // namespace UltraCanvas

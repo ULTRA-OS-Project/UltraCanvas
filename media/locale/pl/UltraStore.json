@@ -285,6 +285,7 @@
     "few": "Instaluje pełną wersję aplikacji na {n} dni",
     "many": "Instaluje pełną wersję aplikacji na {n} dni"
   },
+  "It could not be added to the application menu: {0}": "Nie udało się dodać jej do menu aplikacji: {0}",
   "It crashes": "Ulega awarii",
   "It does not work as described": "Nie działa tak, jak opisano",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Jej licencja jest przechowywana na tym komputerze, tak jak dotąd. Konto nie przenosi jej jeszcze na inny komputer.",

@@ -523,7 +523,6 @@
   "The feed could not be read: {0}": "Akış okunamadı: {0}",
   "The feed has no headlines.": "Akışta başlık yok.",
   "The feed's address (RSS or Atom)": "Akışın adresi (RSS veya Atom)",
-  "The folder could not be opened: {0}": "Klasör açılamadı: {0}",
   "The hardware page lists every device": "Donanım sayfası tüm aygıtları listeler",
   "The key could not be written to the vault.": "Anahtar kasaya yazılamadı.",
   "The key vault could not be opened: {0}": "Anahtar kasası açılamadı: {0}",

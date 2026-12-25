@@ -285,6 +285,7 @@
     "few": "Nainstaluje plnou verzi aplikace na {n} dny",
     "other": "Nainstaluje plnou verzi aplikace na {n} dní"
   },
+  "It could not be added to the application menu: {0}": "Nepodařilo se ji přidat do nabídky aplikací: {0}",
   "It crashes": "Padá",
   "It does not work as described": "Nefunguje podle popisu",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Její licence se uchovává v tomto počítači, stejně jako dosud. Do jiného počítače ji účet zatím nepřenese.",

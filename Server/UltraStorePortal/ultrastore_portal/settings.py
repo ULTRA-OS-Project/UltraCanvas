@@ -1,6 +1,8 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
+Version: 0.24.0 - the object storage behind the cloud storage: STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION,
+                  STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY
 Version: 0.23.0 - PAYMENT_PROVIDER=stripe and its settings
 Version: 0.22.0 - the app storage (cloud storage; its settings are the operator's, in the database)
 Version: 0.20.0 - the template library portal_pictures (web/pictures.py); MAX_PICTURE_WIDTH, MAX_PICTURE_HEIGHT
@@ -352,6 +354,25 @@ LICENCE_SEED = env("LICENCE_SEED")
 GRACE_DAYS = int(env("GRACE_DAYS", "7"))
 RESTRICTED_SECRET = env("RESTRICTED_SECRET") or ("development-only-link-secret" if (DEBUG or RUNNING_TESTS) else "")
 RESTRICTED_TTL = int(env("RESTRICTED_TTL", "600"))
+# The object storage the accounts' files are kept in (storage/objects.py):
+# a bucket behind the S3 API. For Cloudflare R2 the endpoint is
+# https://<account id>.eu.r2.cloudflarestorage.com for a bucket that is held
+# in the European Union (without ".eu" for one that is not), the region is
+# "auto", and the key is an R2 API token for this one bucket with the right
+# to read and write objects. Until the four are set there is no cloud
+# storage, and none is offered.
+STORAGE_ENDPOINT = env("STORAGE_ENDPOINT").rstrip("/")
+STORAGE_BUCKET = env("STORAGE_BUCKET")
+STORAGE_REGION = env("STORAGE_REGION", "auto")
+STORAGE_ACCESS_KEY_ID = env("STORAGE_ACCESS_KEY_ID")
+STORAGE_SECRET_ACCESS_KEY = env("STORAGE_SECRET_ACCESS_KEY")
+if STORAGE_ENDPOINT:
+    _storage = urlsplit(STORAGE_ENDPOINT)
+    if _storage.path or _storage.query or not _storage.netloc or "@" in _storage.netloc:
+        raise ImproperlyConfigured("ULTRASTORE_PORTAL_STORAGE_ENDPOINT is an address alone (https://<account id>.eu.r2.cloudflarestorage.com), "
+                                   "without the bucket: that is ULTRASTORE_PORTAL_STORAGE_BUCKET")
+    if _storage.scheme != "https" and not (_storage.scheme == "http" and _storage.hostname == "127.0.0.1" and (DEBUG or RUNNING_TESTS)):
+        raise ImproperlyConfigured("ULTRASTORE_PORTAL_STORAGE_ENDPOINT begins with https://")
 # The store's fee: the percentage of what a buyer pays that the store keeps;
 # the rest is the publisher's share (billing/split.py). Written on each
 # payment when the money moves, so changing it here changes later sales only.

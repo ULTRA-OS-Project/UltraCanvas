@@ -2,6 +2,7 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.12.0 - the cloud storage's files: v1/storage/list, folder, upload, finish, cancel, download, move, delete
 Version: 0.11.0 - v1/stripe/webhook
 Version: 0.10.0 - cloud storage: storage/, operator storage/, v1/storage, v1/storage/plans
 Version: 0.9.0 - ULTRA OS News: news/ (the pages, feed.atom, v1/posts, v1/categories, the team's v1/admin/),
@@ -246,6 +247,14 @@ api_patterns = ([
     path("skrill/recurring", buying.skrill_recurring, name="skrill_recurring"),
     path("storage", storage_api.mine, name="storage"),
     path("storage/plans", storage_api.plans, name="storage_plans"),
+    path("storage/list", storage_api.listing, name="storage_list"),
+    path("storage/folder", storage_api.folder, name="storage_folder"),
+    path("storage/upload", storage_api.upload, name="storage_upload"),
+    path("storage/finish", storage_api.finish, name="storage_finish"),
+    path("storage/cancel", storage_api.cancel, name="storage_cancel"),
+    path("storage/download", storage_api.download, name="storage_download"),
+    path("storage/move", storage_api.move, name="storage_move"),
+    path("storage/delete", storage_api.delete, name="storage_delete"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
     path("promote/decide", ads.decide, name="promote_decide"),
     path("promote/events", ads.events, name="promote_events"),

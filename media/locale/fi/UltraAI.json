@@ -243,7 +243,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Päällä: palvelu, jolla ei ole paikallista palveluntarjoajaa, käyttää testikorvikkeen sijaan ensimmäistä käyttöön otettua pilvipalveluntarjoajaa. Pilvipalvelut lähettävät syötteesi internetin kautta ja voivat veloittaa siitä.",
   "Open a section on the left and choose the page to set:": "Avaa osio vasemmalta ja valitse asetettava sivu:",
   "Open colibri's chat": "Avaa colibrin keskustelu",
-  "Open folder": "Avaa kansio",
   "or": "tai",
   "Pick a model and install it.": "Valitse malli ja asenna se.",
   "Pick a provider first.": "Valitse ensin palveluntarjoaja.",

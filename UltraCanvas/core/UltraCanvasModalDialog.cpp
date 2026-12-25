@@ -1,6 +1,7 @@
 // core/UltraCanvasModalDialog.cpp
 // Implementation of cross-platform modal dialog system - Window-based
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.14.0 - the file dialog's path has UltraCanvas' right-click menu: Open folder, Copy path
 // Version: 3.13.0 - the file dialog hands the picture's pixels (FileDialogConfig::picturePixels) to the
 //                  save settings it opens, for their preview
 // Version: 3.12.1 - ShowModal finds the window it opens over with FindActiveWindow (the same
@@ -29,7 +30,7 @@
 // Version: 3.9.1 - a dialog without a parent is not placed by the tooltip's window
 // Version: 3.9.0 - ModalDialogStyle::FromTheme, ApplyTheme
 // Version: 3.8.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModalDialog.h"
@@ -3255,8 +3256,12 @@ namespace UltraCanvas {
         // The whole path on hover, which a collapsed strip does not show.
         pathBreadcrumb->SetTooltip(currentDirectory);
         if (currentDirectory.empty()) return;
+        FolderBreadcrumbOptions options;
+        options.folderMenu = [strip = pathBreadcrumb.get()](const std::string& folder) {
+            return FolderPathMenu(folder, strip);
+        };
         BuildFolderBreadcrumb(pathBreadcrumb.get(), currentDirectory,
-                              [this](const std::string& folder) { GoToDirectory(folder, true); });
+                              [this](const std::string& folder) { GoToDirectory(folder, true); }, options);
     }
 
     void UltraCanvasFileDialog::ShowDrivesMenu() {

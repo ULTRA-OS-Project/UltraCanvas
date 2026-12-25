@@ -1,4 +1,5 @@
 // UltraCloud/ui/UltraCloudAccountDialog.cpp
+// Version: 0.10.3 - the ULTRA OS Cloud among the providers
 // Version: 0.10.2 - "Use as the default cloud account" wraps instead of being cut in a longer language
 // Version: 0.10.1 - the colours are the theme's (UiStyle 0.3.0): the form is dark under a dark
 //                  look, so its dropdowns, fields and the checkbox's label read on it
@@ -24,7 +25,7 @@
 // Version: 0.7.1 - a private key row for SFTP
 // Version: 0.7.0 - the shared_ptr form: the sign-in thread holds the service
 //                  until it ends
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCloudAccountDialog.h"
 #include "UltraCloudUiStyle.h"
@@ -82,7 +83,7 @@ struct FormRow {
 // in-process demo last.
 std::vector<std::shared_ptr<ICloudProvider>> OrderedProviders() {
     std::vector<std::shared_ptr<ICloudProvider>> out;
-    for (const char* id : {"nextcloud", "dropbox", "onedrive", "googledrive", "webdav"})
+    for (const char* id : {"nextcloud", "dropbox", "onedrive", "googledrive", "ultraos", "webdav"})
         if (auto p = GetProvider(id)) out.push_back(p);
     for (const auto& p : ListProviders()) {
         bool seen = false;

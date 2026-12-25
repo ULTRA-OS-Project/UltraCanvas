@@ -607,7 +607,6 @@
   "The description is too long - at most {0} characters.": "De beschrijving is te lang - maximaal {0} tekens.",
   "the file": "het bestand",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "Het bestand kon niet volledig worden gelezen of geüpload. Controleer of het er nog is en verzend het opnieuw.",
-  "The folder could not be opened: {0}": "De map kan niet worden geopend: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "Het vergrootglas verschijnt terwijl u een gebied sleept; een venster kiest u met een klik, zonder het vergrootglas.",
   "The group is called {0} now.": "De groep heet nu {0}.",
   "The group needs a name.": "De groep heeft een naam nodig.",

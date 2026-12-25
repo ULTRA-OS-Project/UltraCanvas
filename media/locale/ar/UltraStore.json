@@ -300,6 +300,7 @@
     "many": "يثبّت التطبيق الكامل لمدة {n} يومًا",
     "other": "يثبّت التطبيق الكامل لمدة {n} يوم"
   },
+  "It could not be added to the application menu: {0}": "تعذّرت إضافة التطبيق إلى قائمة التطبيقات: {0}",
   "It crashes": "ينهار",
   "It does not work as described": "لا يعمل كما هو موصوف",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "يُحفظ ترخيص التطبيق على هذا الجهاز كما في السابق، ولا ينقله الحساب إلى جهاز آخر بعد.",
