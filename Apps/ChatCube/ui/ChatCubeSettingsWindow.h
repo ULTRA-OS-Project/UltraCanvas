@@ -33,6 +33,7 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.1.8 - Networks > Devices: the ID's devices, and one more linked
 // Version: 0.1.7 - Messages > Blocked people
 // Version: 0.1.6 - Messages > Last online: whether others see when the owner was last online
 // Version: 0.1.5 - Handling > Video previews
@@ -41,12 +42,15 @@
 // Version: 0.1.2 - General > Startup: manually, or when the computer starts
 // Version: 0.1.1 - the look applies at once too
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "ChatCubeSettings.h"
 
+#include "UltraIM/UltraIMTypes.h"
+
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -72,6 +76,16 @@ public:
         std::string id;
         std::string name;
     };
+    // One of the ID's devices on the Devices page.
+    struct Device {
+        std::string id;
+        std::string name;               // what the owner calls it ("" : no name yet)
+        bool        isMain = false;
+        bool        isThisDevice = false;
+        bool        isOnline = false;
+        int64_t     addedMs = 0;
+        int64_t     lastOnlineMs = 0;
+    };
     // What the window needs from the main one.
     struct Hooks {
         std::function<void()> applied;                              // after every change
@@ -88,6 +102,20 @@ public:
         std::function<void(std::function<void(const std::string& error, std::vector<Person> people)> show)> blocked;
         // `done` with "" when they are not blocked any more, else why not.
         std::function<void(const std::string& id, std::function<void(const std::string& error)> done)> unblock;
+        // Networks > Devices. The ID's devices, handed to `show` (with why
+        // they cannot be listed) together with what protects signing in here
+        // - asked for again before a device is linked.
+        std::function<void(std::function<void(const std::string& error, std::vector<Device> devices,
+                                              UltraIMSignInProtection protection)> show)> devices;
+        std::function<void(const std::string& deviceId, const std::string& name,
+                           std::function<void(const std::string& error)> done)> renameDevice;
+        // A new device's pairing joined with its code; `done` with "" when the
+        // two are talking (the steps then come through DeviceLinkChanged).
+        std::function<void(const std::string& code, const std::string& password, const std::string& otpCode,
+                           std::function<void(const std::string& error)> done)> joinDeviceLink;
+        // The owner's answer to what a step asks: link it, or not.
+        std::function<void(bool yes, std::function<void(const std::string& error)> done)> confirmDeviceLink;
+        std::function<UltraIMDeviceLink()> deviceLink;      // where a pairing stands
     };
 
     ChatCubeSettingsWindow(Settings& settings, std::string version, std::string dataFolder, Hooks hooks);
@@ -102,6 +130,10 @@ public:
     // The Accounts page read again - a network signed in or out. Nothing
     // while the window is closed.
     void RefreshAccounts();
+    // The Devices page read again - a device linked, or named.
+    void RefreshDevices();
+    // A device being linked from here came a step further.
+    void DeviceLinkChanged(const UltraIMDeviceLink& link);
 
     struct State;
 

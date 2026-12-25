@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.9 - an account on several devices: UltraIM_FetchDevices, _RenameDevice, _StartDeviceLink,
+//                  _JoinDeviceLink, _ConfirmDeviceLink, _CancelDeviceLink, _GetDeviceLink
 // Version: 0.1.21 - UltraIM_FetchSecurityCode, UltraIM_SetContactVerified
 // Version: 0.1.20 - UltraIM_CanShareScreen, _SetCallScreenShare, _SendCallScreenFrame: the screen in a call
 // Version: 0.1.19 - UltraIM_Report: a chat or its messages reported to the network's moderators, in steps
@@ -25,7 +27,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -369,6 +371,36 @@ void UltraIM_StartRecovery(const std::string& providerId, const std::string& ser
                            UltraIMRecoveryChallengeCallback onResult);
 void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecoveryAnswer& answer,
                             UltraIMResultCallback onResult);
+
+// ---- The account's devices ----------------------------------------------------
+// For a provider whose UltraIMProviderInfo::deviceLinking is set (ChatCube
+// Direct). UltraIM_FetchDevices lists the devices the account is on - the
+// main one first; UltraIM_RenameDevice says what the owner calls one.
+//
+// A device is linked in a pairing (UltraIMDeviceLink says the steps):
+// UltraIM_StartDeviceLink on the new device, which has no account yet -
+// `server` as for UltraIM_SignIn, `deviceName` what the owner may call it -
+// answers its pairing code and what its QR code says; UltraIM_JoinDeviceLink
+// on the account's main device takes that code (typed, or the QR code's
+// text), and first the password and code that protect sign-in, where there
+// are any (NeedsInput says which is missing, AuthFailed that one is wrong).
+// From then on each step is a DeviceLinkChange event - UltraIM_GetDeviceLink
+// says where the pairing stands - and UltraIM_ConfirmDeviceLink is the
+// owner's answer where a step asks (Compare, Approve); false, like
+// UltraIM_CancelDeviceLink, ends the pairing. When the new device's pairing
+// is Done the account is on it, and UltraIM_SignIn signs in. A DevicesChange
+// event says that the list changed - with the id of a device that was just
+// linked, so that the owner is told on every device.
+void UltraIM_FetchDevices(const std::string& providerId, UltraIMDevicesCallback onResult);
+void UltraIM_RenameDevice(const std::string& providerId, const std::string& deviceId, const std::string& name,
+                          UltraIMResultCallback onResult);
+void UltraIM_StartDeviceLink(const std::string& providerId, const std::string& server, const std::string& deviceName,
+                             UltraIMDeviceLinkCallback onResult);
+void UltraIM_JoinDeviceLink(const std::string& providerId, const UltraIMDeviceLinkRequest& request,
+                            UltraIMDeviceLinkCallback onResult);
+void UltraIM_ConfirmDeviceLink(const std::string& providerId, bool confirmed, UltraIMResultCallback onResult);
+void UltraIM_CancelDeviceLink(const std::string& providerId);
+UltraIMDeviceLink UltraIM_GetDeviceLink(const std::string& providerId);
 
 // ---- When the owner was last online ----------------------------------------------
 // Whether the account's service tells others when the owner was last online

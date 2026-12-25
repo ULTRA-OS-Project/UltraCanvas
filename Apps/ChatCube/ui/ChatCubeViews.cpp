@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.40 - the lines about a contact's devices (linked, removed, main device changed, list rewritten)
 // Version: 0.2.39 - long plain words cut too, with "Show the whole message", not only Markdown
 // Version: 0.2.38 - words written in Markdown drawn formatted (FormattedLayout, PaintMarkdownBlocks: a quote's
 //                   bar, a code block's shade); too tall ones cut, with "Show the whole message" under them
@@ -74,7 +75,7 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
@@ -317,6 +318,12 @@ std::string NoticeText(const UltraIMMessage& m) {
         case UltraIMNotice::MemberListConflict:
             return Tr("The server's member list of this group is not the one its members signed. Your messages go only "
                       "to the members shown here.");
+        case UltraIMNotice::DeviceLinked: return TrF("{0} linked a new device", name(0));
+        case UltraIMNotice::DeviceRemoved: return TrF("{0} removed a device", name(0));
+        case UltraIMNotice::MainDeviceChanged: return TrF("The main device of {0} changed", name(0));
+        case UltraIMNotice::DeviceListConflict:
+            return TrF("The list of the devices of {0} was rewritten, which only somebody with their ChatCube ID's "
+                       "key can do. This ChatCube keeps to the list it knew.", name(0));
         case UltraIMNotice::Other: break;
     }
     return m.text;

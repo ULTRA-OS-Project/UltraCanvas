@@ -78,6 +78,26 @@ and UltraRTC include no UltraCanvas UI header.
   the two devices - the envelope names both (`fd`, `td`). The ID's key
   registers the ID and signs the list. Not yet a device's: signalling for
   links and calls, the local network's handshake, a group's member list.
+- **Linking a device** (`DirectLinking.h`, relay 1.12): the new device and
+  the ID's main device meet in a pairing the relay carries and cannot read.
+  The new device commits to an X25519 key (`SHA-256("chatcube-link-commit-v1\n"
+  key nonce)`), the main device answers with its key, the new one reveals;
+  the key for the rest is `HKDF-SHA256(X25519, salt = SHA-256("chatcube-link-v1\n"
+  commit keys nonces), "chatcube-link-key-v1")`, one half for each direction,
+  and both show six digits of `SHA-256("chatcube-link-number-v1\n" that
+  salt)`. Somebody in between has to fix both of its keys before it knows
+  either of theirs, so the numbers differ (one chance in a million): the
+  owner compares them, and each device asks. A QR code needs none - it
+  carries sixteen bytes of the commitment and a secret, which the main device
+  proves it read (`HMAC-SHA256(secret, "chatcube-link-qr-v1\n" commit key
+  nonce)`). The new device then says its device key and signs
+  `"chatcube-link-device-v1\n" salt \n key` with it; the main device writes
+  the `add` entry and hands over the ID's public key and list. A linked device
+  never holds the ID's key.
+- **What the owner writes is on all their devices**: a copy for each of the
+  owner's other devices, sealed like any other, its body wrapped
+  (`{"type": "own", "peer", "body"}`). A device takes such a copy from a
+  device on its own ID's list alone, as its owner's words and nobody else's.
 - **User id** = lowercase hex of the first 16 bytes of SHA-256 of the public
   key, shown grouped (`3f2a 9c01 …`) so two people can compare it.
 - **Key agreement** uses the X25519 form of a key (`UltraCrypt_SignaturePublicKeyToKeyExchange` /

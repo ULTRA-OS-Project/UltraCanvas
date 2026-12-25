@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.25 - ABI 20: an account on several devices (HasDeviceLinking, FetchDevices, RenameDevice,
+//                   StartDeviceLink, JoinDeviceLink, ConfirmDeviceLink, CancelDeviceLink, GetDeviceLink)
 // Version: 0.1.24 - ABI 19: FetchSecurityCode, SetContactVerified (the security code two people compare)
 // Version: 0.1.23 - ABI 18 also: sharing the screen in a call (CanShareScreen, SetCallScreenShare,
 //                   SendCallScreenFrame; UltraIMEvent::isScreenShare)
@@ -32,7 +34,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -410,6 +412,41 @@ public:
         if (onResult) onResult(Unsupported("account recovery"));
     }
 
+    // ---- The account's devices ----------------------------------------------------
+    // (HasDeviceLinking.) FetchDevices lists the devices the account is on;
+    // RenameDevice says what the owner calls one. A device is linked in a
+    // pairing (UltraIMDeviceLink): StartDeviceLink on the new device, which
+    // has no account yet - `server` as for SignIn, `deviceName` what the
+    // owner may call it; JoinDeviceLink on the account's main device, with
+    // the new device's code. Both answer the pairing as it stands; every
+    // later step is a DeviceLinkChange event and GetDeviceLink, and
+    // ConfirmDeviceLink is the owner's answer where a step asks for one
+    // (false ends the pairing, as CancelDeviceLink does). When the new
+    // device's pairing is Done the account is on it, and SignIn signs in.
+    virtual bool HasDeviceLinking() const { return false; }
+    virtual void FetchDevices(UltraIMDevicesCallback onResult) {
+        if (onResult) onResult(Unsupported("several devices"), {});
+    }
+    virtual void RenameDevice(const std::string& deviceId, const std::string& name, UltraIMResultCallback onResult) {
+        (void)deviceId; (void)name;
+        if (onResult) onResult(Unsupported("several devices"));
+    }
+    virtual void StartDeviceLink(const std::string& server, const std::string& deviceName,
+                                 UltraIMDeviceLinkCallback onResult) {
+        (void)server; (void)deviceName;
+        if (onResult) onResult(Unsupported("linking a device"), UltraIMDeviceLink());
+    }
+    virtual void JoinDeviceLink(const UltraIMDeviceLinkRequest& request, UltraIMDeviceLinkCallback onResult) {
+        (void)request;
+        if (onResult) onResult(Unsupported("linking a device"), UltraIMDeviceLink());
+    }
+    virtual void ConfirmDeviceLink(bool confirmed, UltraIMResultCallback onResult) {
+        (void)confirmed;
+        if (onResult) onResult(Unsupported("linking a device"));
+    }
+    virtual void CancelDeviceLink() {}
+    virtual UltraIMDeviceLink GetDeviceLink() const { return UltraIMDeviceLink(); }
+
     // ---- Searching the history ---------------------------------------------------
     // (SearchMessages capability.) The messages matching search, newest
     // first, a page at a time (UltraIMMessageSearch, UltraIMSearchPage). Each
@@ -609,9 +646,15 @@ protected:
 // UltraIMEvent::isScreenShare).
 // Version 19 (2026-12): the security code (FetchSecurityCode,
 // SetContactVerified, UltraIMSecurityCode, UltraIMConversation::isVerified).
+// Version 20 (2026-12): an account on several devices (HasDeviceLinking,
+// FetchDevices, RenameDevice, StartDeviceLink, JoinDeviceLink,
+// ConfirmDeviceLink, CancelDeviceLink, GetDeviceLink; UltraIMDevice,
+// UltraIMDeviceLink, UltraIMDeviceLinkRequest; the DeviceLinkChange and
+// DevicesChange events, UltraIMEvent::deviceLink; the notices about a
+// contact's devices; UltraIMProviderInfo::deviceLinking).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 19;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 20;
 
 struct UltraIMPluginHost {
     int abiVersion;

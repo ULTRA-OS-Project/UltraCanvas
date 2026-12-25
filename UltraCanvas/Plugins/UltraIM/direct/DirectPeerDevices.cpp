@@ -17,6 +17,7 @@
 // words for it; such a list has no entries (its number is 0) and is begun
 // from the first entry once the whole of it can be read.
 //
+// Version: 0.2.0 - a line in the chat when a contact's devices change; a list that was rewritten is said
 // Version: 0.1.0
 // Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
@@ -60,9 +61,35 @@ DeviceListState DirectProvider::DevicesOf(const std::string& userId) {
 }
 
 void DirectProvider::KeepDevices(const std::string& userId, const DeviceListState& state) {
+    const DeviceListState before = DevicesOf(userId);
     store_.SetSetting(SettingOf(userId), UltraCanvas::JSON::Serialize(state.ToJson()));
-    std::lock_guard<std::mutex> lock(devicesMutex_);
-    peerDevices_[userId] = state;
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        peerDevices_[userId] = state;
+    }
+    bool added = false, removed = false;
+    for (const ListedDevice& device : state.devices) added = added || !before.Has(device.id);
+    for (const ListedDevice& device : before.devices) removed = removed || !state.Has(device.id);
+    if (added) {
+        // A device new to us: the relay is asked for its keys, whatever it
+        // said of this person a moment ago.
+        std::lock_guard<std::mutex> lock(mutex_);
+        prekeyAsks_.erase(userId);
+    }
+    // One quiet line in their chat, so that a device nobody expected is
+    // noticed - of a list that was followed before, not of one first read.
+    if (before.seq == 0 || state.seq <= before.seq) return;
+    UltraIMConversation chat;
+    if (!IsAccepted(userId) || !store_.GetConversation(userId, chat)) return;
+    std::vector<Notice> notices;
+    const std::string id = "devices-" + std::to_string(state.seq);
+    const bool mainChanged = !before.mainDevice.empty() && state.mainDevice != before.mainDevice;
+    if (mainChanged) notices.push_back({UltraIMNotice::MainDeviceChanged, {userId}, id + "-main"});
+    // (A main device that was replaced is out, and its successor new: that
+    // is the one line above, not two more.)
+    else if (added) notices.push_back({UltraIMNotice::DeviceLinked, {userId}, id + "-linked"});
+    else if (removed) notices.push_back({UltraIMNotice::DeviceRemoved, {userId}, id + "-removed"});
+    AddNotices(userId, notices);
 }
 
 std::vector<std::string> DirectProvider::AddressesOf(const std::string& userId) {
@@ -168,8 +195,13 @@ void DirectProvider::TakeDevices(const std::string& userId, const JSONValue& sho
     // reading, and what came before it - which does - is kept.
     const int64_t before = list.seq;
     std::string error;
-    FollowDeviceList(userId, idKey, entries, list, error);
+    const DeviceListStep step = FollowDeviceList(userId, idKey, entries, list, error);
     if (list.seq > before) KeepDevices(userId, list);
+    // Another list than the one followed so far: not taken, and said - only
+    // somebody with their ID's key can have written it.
+    UltraIMConversation chat;
+    if (step == DeviceListStep::Forked && IsAccepted(userId) && store_.GetConversation(userId, chat))
+        AddNotices(userId, {{UltraIMNotice::DeviceListConflict, {userId}, "devices-fork-" + std::to_string(before)}});
 }
 
 } // namespace UltraIMDirect

@@ -24,6 +24,9 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.7.0 - an account on several devices: a device is linked (StartDeviceLink, JoinDeviceLink,
+//                  ConfirmDeviceLink; FetchDevices, RenameDevice), a linked device knows its ID's public key
+//                  alone (IsLinkedDevice), and what the owner writes goes to their other devices
 // Version: 0.6.0 - everything is a device's: this device signs in with its own key, publishes its own prekeys,
 //                  and a copy is sealed for each device of its recipient, in a session between the two devices
 //                  (addresses, DirectDevices.h; others' lists: DirectPeerDevices.cpp). The ID's key signs the
@@ -88,6 +91,7 @@
 #include "DirectCrypto.h"
 #include "DirectDevices.h"
 #include "DirectLan.h"
+#include "DirectLinking.h"
 #include "DirectLinks.h"
 #include "DirectRelayClient.h"
 #include "DirectSessions.h"
@@ -119,6 +123,7 @@ struct ProviderTimings {
     int     tickMs = 250;
     int     lanDiscoveryMs = 4000;      // how often the local network is browsed (0: never)
     int64_t lanAddTimeoutMs = 10000;    // adding someone nearby waits this long for the handshake
+    int64_t linkPollMs = 1000;          // how often a pairing asks the relay for the other side's frames
 };
 
 class DirectProvider : public IUltraIMProviderPlugin {
@@ -284,6 +289,26 @@ public:
     UltraIMResult SendCallScreenFrame(const std::string& callId, const uint8_t* rgba, int width,
                                       int height) override;
 
+    // ---- the account's devices (DirectLinkDevices.cpp) ---------------------------
+    // The devices on the ID's signed list, with what the relay tells their
+    // owner of each: its name, since when, when it was last connected.
+    bool HasDeviceLinking() const override { return true; }
+    void FetchDevices(UltraIMDevicesCallback onResult) override;
+    void RenameDevice(const std::string& deviceId, const std::string& name, UltraIMResultCallback onResult) override;
+    // Linking a device (DirectLinking.h): StartDeviceLink on a ChatCube that
+    // has no ID, JoinDeviceLink on the ID's main device. The new device ends
+    // with the ID's public key and its place on the ID's list - never with
+    // the ID's key - and signs in with its own.
+    void StartDeviceLink(const std::string& server, const std::string& deviceName,
+                         UltraIMDeviceLinkCallback onResult) override;
+    void JoinDeviceLink(const UltraIMDeviceLinkRequest& request, UltraIMDeviceLinkCallback onResult) override;
+    void ConfirmDeviceLink(bool confirmed, UltraIMResultCallback onResult) override;
+    void CancelDeviceLink() override;
+    UltraIMDeviceLink GetDeviceLink() const override;
+    // A linked device: it knows whose it is and does not hold the ID's key.
+    // What is signed with that key is the main device's to do.
+    bool IsLinkedDevice() const { return identity_.IsKnown() && !identity_.IsValid(); }
+
     // ---- this device among the owner's (DirectDevices.h) ---------------------
     // This device's id ("" before the first sign-in), and the owner's device
     // list as this device follows it: begun here, or read from the relay.
@@ -375,6 +400,7 @@ private:
     bool IsAccepted(const std::string& userId) const;
     // Contact: from now on, and their request, if there is one, answered.
     void AcceptLocally(const std::string& userId);
+    void TellOwnDevicesAccepted(const std::string& userId);
     // Their conversation as a request; empty when too many wait already.
     UltraIMConversation MakeRequest(const std::string& userId);
     // A row for someone known only by their connection on the local network.
@@ -513,6 +539,46 @@ private:
     // This device's certificate, from the owner's list ("" : not on it).
     std::string OwnCert();
 
+    // ---- linking a device (DirectLinkDevices.cpp) ----------------------------------
+    // One pairing at a time, as the new device or as the main one.
+    struct Linking {
+        bool        active = false;
+        bool        asNew = false;
+        std::string linkId;
+        std::string token;                      // the new device's, for the relay
+        NewDeviceLink  fresh;
+        MainDeviceLink main;
+        std::vector<std::string> toSend;        // frames the relay does not have yet
+        int64_t     read = 0;                   // how many of the other side's frames were taken
+        bool        busy = false;               // a request is on its way
+        int64_t     askedMs = 0;
+        bool        approved = false;           // main device: the owner said to link
+        bool        granting = false;           // main device: the entry is on its way to the relay
+        bool        granted = false;            // main device: the grant is sealed
+        int         grantTries = 0;
+        int64_t     grantAfterMs = 0;
+        bool        finishing = false;          // new device: the grant is being stored
+        UltraIMDeviceLink shown;
+    };
+    // One pass of the pairing, on the worker thread: what waits is sent, the
+    // other side's frames are asked for.
+    void TendLinking(int64_t nowMs);
+    void OnLinkAnswer(const RelayResponse& r, bool sent);
+    // What the two sides came to since the last look: told, and acted on.
+    void AdvanceLink();
+    void FailLink(const std::string& why);
+    void TellLink(const UltraIMDeviceLink& shown);
+    void CloseLink(const std::string& linkId, const std::string& token);
+    void JoinDeviceLinkNow(const UltraIMDeviceLinkRequest& request, UltraIMDeviceLinkCallback onResult);
+    // Main device: the new device written into the ID's list, and told.
+    void GrantLink();
+    // New device: whose it is now, kept - the ID's public key, the relay.
+    void FinishLinkHere(const LinkGrant& grant);
+    // The owner's list moved on: who listens is told, and of a device that is new.
+    void NoteOwnDevicesChanged(const DeviceListState& before, const DeviceListState& after);
+    // This device's name, told to the relay when it does not have it.
+    void SendDeviceName();
+
     // ---- others' devices (DirectPeerDevices.cpp) ----------------------------------
     // The addresses a copy for `userId` is sealed for: one for each of their
     // devices; none while their list is not known.
@@ -628,6 +694,19 @@ private:
     // ---- outgoing ---------------------------------------------------------------
     void QueueBody(const std::string& conversation, const std::vector<std::string>& recipients,
                    const std::string& clientId, const std::string& bodyJson, int64_t timestampMs, bool wake = true);
+    // ---- the owner's other devices ---------------------------------------------
+    // What the owner writes here goes to their other devices too, wrapped -
+    // {"type": "own", "peer": whom it was for, "body": {...}} - so that each
+    // files it as its owner's own message in that chat. `peer` is the other
+    // person of a 1:1 chat, and empty in a group (the conversation says which).
+    std::vector<std::string> OwnOtherDevices();
+    void QueueOwnCopies(const std::string& conversation, const std::string& peer, const std::string& clientId,
+                        const std::string& bodyJson, int64_t timestampMs);
+    // What another device of the owner sealed for this one.
+    void HandleOwnBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // The chat here that what arrived belongs to.
+    std::string ChatOf(const Envelope& envelope) const;
+    void ApplyEarlyReceipt(UltraIMMessage& message);
     void SendReceipt(const std::string& to, const std::vector<std::string>& ids, const char* status);
     void Pump();                     // one pass over the outbox
     void PostToRelay(const std::vector<OutboxEntry>& copies);
@@ -665,9 +744,18 @@ private:
     DeviceListState ownDevices_;
     std::vector<DeviceEntry> ownEntries_;       // as they were signed, from the first
     // What an approved recovery gave this computer to become the ID's main
-    // device with: the token for it, and the list it is to continue.
+    // device with: the token for it, and the list it is to continue. (The
+    // list also when this device was linked a moment ago.)
     std::string     mainToken_;
     std::vector<DeviceEntry> recoveredEntries_;
+    // A device being linked (linkMutex_), and the new device's own client -
+    // it has no session yet.
+    mutable std::mutex linkMutex_;
+    Linking         linking_;
+    std::shared_ptr<RelayClient> linkRelay_;
+    // Something from a device of the owner's that the list here did not name
+    // yet waits at the relay: fetched again once the list was read.
+    std::atomic<bool> queueAfterDevices_{false};
     // Others' lists as this device follows them, and when the relay was
     // last asked for each.
     struct DevicesAsk {
@@ -746,6 +834,10 @@ private:
     std::set<std::string>          pictureRefused_;
     std::set<std::string>          pictureAsked_;
     std::map<std::string, int64_t> pictureRequestedMs_;
+    // (mutex_) What was confirmed before it was here - a message the owner
+    // wrote on another device, whose copy for this one was still on its way:
+    // "message|chat" -> how far it got.
+    std::map<std::string, UltraIMDeliveryStatus> earlyReceipts_;
     // Sessions (mutex_): our prekeys as published - for whoever is nearby -
     // and the id of those the relay has; when it was asked for someone's;
     // whose messages could not be read; the parts of files cut once more.

@@ -129,6 +129,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.59 - linking this device to an ID on another one (ToggleLinkForm, LinkThisDevice, OnDeviceLink)
 // Version: 0.3.58 - callNoMicrophone_, callNoSpeaker_: a device that would not open, said in the call bar
 // Version: 0.3.57 - SetCallFullWindow: the other side's picture across the whole window; BeginScreenShare
 //                   with the window picked, which the share follows
@@ -271,7 +272,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -430,6 +431,16 @@ private:
     // to it was opened and approved - signed in. While it waits, the relay is
     // asked every few seconds (PollRecovery).
     void ToggleRecoveryForm();
+    // "Link this device to my ChatCube ID": this device's name, then the
+    // pairing code and its QR code for the ID's main device - and, after a
+    // typed code, the number both show. Each step comes as a
+    // DeviceLinkChange event (OnDeviceLink); once it is Done, signed in.
+    void ToggleLinkForm();
+    void LinkThisDevice();
+    void OnDeviceLink(const UltraIMDeviceLink& link);
+    // The ID's devices changed; `newDeviceId`: one that was just linked - said
+    // on every device.
+    void OnDevicesChanged(const std::string& newDeviceId);
     void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
     void Recover();
     void PollRecovery();
@@ -1110,6 +1121,16 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recoverToggle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> recoverAddress_;
     bool        recovering_ = false;
+    // Linking this device to an ID that is on another one, instead of
+    // making or recovering one.
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    linkToggle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> linkName_;          // what the owner calls this device
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> linkBox_;           // the code, its QR code, the hint
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     linkCode_;          // the pairing code, then the number
+    std::shared_ptr<UltraCanvas::UltraCanvasQRCode>    linkQr_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     linkHint_;
+    bool               linkingDevice_ = false;
+    UltraIMDeviceLink  deviceLink_;        // where the pairing stands
     // Making an ID: 0 - the name (Next); 1 - recovery, network and protection
     // (Create my ChatCube ID, Back).
     int signUpStep_ = 0;

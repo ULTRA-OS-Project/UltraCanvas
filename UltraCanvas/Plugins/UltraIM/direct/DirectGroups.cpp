@@ -10,8 +10,10 @@
 // before there were logs gets one from the first ChatCube that can write it;
 // until then every change the relay makes is said in the chat.
 //
+// Version: 0.1.1 - a linked device signs no entry of a group's list: it says so (MainDeviceOnly); the notices
+//                  about a contact's devices
 // Version: 0.1.0 (the code was DirectProvider.cpp's until its 0.2.0)
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -337,6 +339,7 @@ void DirectProvider::PostRosterEntry(const std::string& conversationId, const st
                                      const std::string& subject, UltraIMConversationCallback onResult, int triesLeft) {
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay) return onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in"), {});
+    if (IsLinkedDevice()) return onResult(MainDeviceOnly(), {});
     const std::string groupId = RelayGroupId(conversationId);
     StoredRoster roster;
     store_.GetRoster(conversationId, roster);
@@ -361,6 +364,7 @@ void DirectProvider::PostRosterEntry(const std::string& conversationId, const st
 void DirectProvider::AdoptGroup(const std::string& conversationId, const std::vector<std::string>& members,
                                 const std::string& owner, bool isPublic) {
     std::shared_ptr<RelayClient> relay = Relay();
+    if (IsLinkedDevice()) return;               // signed with the ID's key: the main device does it
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!relay || !adopting_.insert(conversationId).second) return;
@@ -500,6 +504,13 @@ void DirectProvider::AddNotices(const std::string& conversationId, const std::ve
                     m.text = "The server's member list of this group is not the one its members signed. Your messages "
                              "go only to the members shown here.";
                     break;
+                case UltraIMNotice::DeviceLinked: m.text = first + " linked a new device"; break;
+                case UltraIMNotice::DeviceRemoved: m.text = first + " removed a device"; break;
+                case UltraIMNotice::MainDeviceChanged: m.text = first + "'s main device changed"; break;
+                case UltraIMNotice::DeviceListConflict:
+                    m.text = "The list of " + first + "'s devices was rewritten, which only somebody with their "
+                             "ChatCube ID's key can do. This ChatCube keeps to the list it knew.";
+                    break;
                 case UltraIMNotice::Other: break;
             }
             if (!store_.AddMessage(m)) continue;        // said before
@@ -548,6 +559,10 @@ void DirectProvider::CreateGroup(const std::string& title, const std::vector<std
         const std::string nonce = NewRosterNonce();
         const std::string groupId = SignedGroupId(identity_.userId, nonce);
         RosterEntry entry;
+        if (IsLinkedDevice()) {
+            onResult(MainDeviceOnly(), {});
+            return;
+        }
         if (nonce.empty() || !MakeRosterEntry(identity_, groupId, RosterState(), "create", Joined(everyone), nonce,
                                               NowMs(), entry)) {
             onResult(UltraIMResult::Error(UltraIMResultCode::PluginError, "The group could not be signed"), {});
@@ -847,6 +862,7 @@ void DirectProvider::BlockMemberNow(const std::string& conversationId, const std
     };
     if (isSigned && (in(conversation.memberIds) || in(roster.unconfirmed))) {
         RosterEntry entry;
+        if (IsLinkedDevice()) return onResult(MainDeviceOnly());
         if (!MakeRosterEntry(identity_, groupId, StateOf(roster), "remove", id, std::string(), NowMs(), entry))
             return onResult(UltraIMResult::Error(UltraIMResultCode::PluginError, "The change could not be signed"));
         body.Set("entry", entry.ToJson());

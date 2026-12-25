@@ -302,6 +302,16 @@ ALTER TABLE messages_by_device RENAME TO messages;
 CREATE INDEX IF NOT EXISTS messages_by_recipient ON messages(recipient, device, id)""")
 
 
+def _v11_device_names(db: sqlite3.Connection) -> None:
+    # What the owner sees of each device (GET /v1/devices): the name they
+    # gave it, and when it was last connected. Nobody else is shown either.
+    columns = _columns(db, "devices")
+    if "name" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN name TEXT NOT NULL DEFAULT ''")
+    if "last_seen" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
@@ -314,6 +324,7 @@ MIGRATIONS: list[Migration] = [
     Migration(8, "the keys others begin a session with (relay 1.9)", _v8_prekeys),
     Migration(9, "the devices of an ID, in a list the ID signs (relay 1.10)", _v9_device_lists),
     Migration(10, "sign-ins, the queue and the keys for new sessions per device (relay 1.11)", _v10_per_device),
+    Migration(11, "a device's name and when it was last online, for its owner (relay 1.12)", _v11_device_names),
 ]
 LATEST = MIGRATIONS[-1].version
 

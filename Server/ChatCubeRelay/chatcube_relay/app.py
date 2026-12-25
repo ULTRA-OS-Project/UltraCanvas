@@ -85,6 +85,9 @@ class Hub:
     def is_online(self, user_id: str) -> bool:
         return user_id in self._sockets
 
+    def is_device_online(self, user_id: str, device: str) -> bool:
+        return device in self._sockets.get(user_id, {})
+
     @staticmethod
     async def _send(sockets, frame: dict[str, Any]) -> bool:
         sent = False
@@ -260,6 +263,57 @@ class DeviceEntryBody(BaseModel):
     main_token: str | None = Field(default=None, max_length=128)
 
 
+class DeviceNameBody(BaseModel):
+    name: str = Field(max_length=40)
+
+
+# A pairing code (README: "Linking a device"): eight characters a person
+# reads off one screen and types into another - none that look alike.
+LINK_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+LINK_CODE_LENGTH = 8
+LINK_FRAMES = 16                 # from each side of one pairing
+LINK_FRAME_BYTES = 64 * 1024
+
+
+def new_link_code() -> str:
+    return "".join(secrets.choice(LINK_ALPHABET) for _ in range(LINK_CODE_LENGTH))
+
+
+def link_code_of(typed: str) -> str:
+    """A code as it was typed: with or without the dash, in any case."""
+    return "".join(c for c in typed.upper() if c in LINK_ALPHABET)
+
+
+@dataclass
+class Pairing:
+    """A new device and an ID's main device, talking before the new one can
+    sign in. The relay carries their frames and reads none of them."""
+    code: str
+    token_digest: str               # of the token the new device holds
+    expires: float
+    user_id: str = ""               # the ID whose main device joined
+    device: str = ""
+    from_new: list[str] = None      # type: ignore[assignment]
+    from_main: list[str] = None     # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        self.from_new = []
+        self.from_main = []
+
+
+class LinkJoinBody(BaseModel):
+    code: str | None = Field(default=None, max_length=32)
+    link_id: str | None = Field(default=None, max_length=64)
+
+
+class LinkFrameBody(BaseModel):
+    # The new device proves itself with the token it was given; the main
+    # device is signed in.
+    token: str | None = Field(default=None, max_length=128)
+    frame: str | None = Field(default=None, max_length=LINK_FRAME_BYTES)
+    after: int = Field(default=0, ge=0)
+
+
 class BlockMemberBody(BaseModel):
     """What takes the blocked member out, in a group with a signed list."""
     entry: dict[str, Any] | None = None
@@ -326,6 +380,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         raise ValueError("CHATCUBE_RELAY_RECOVERY_KEY must be 32 bytes, base64 (openssl rand -base64 32)")
     hub = Hub()
     challenges: dict[str, tuple[str, float]] = {}     # nonce -> (user_id, expiry)
+    pairings: dict[str, Pairing] = {}                 # link id -> a device being linked
     # (user, public group) -> the messages posted there in the last minute, as
     # (time, message id): what public_posts_per_minute counts.
     public_posts: dict[tuple[str, str], list[tuple[float, str]]] = {}
@@ -810,9 +865,127 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         with them. Anybody else learns of the main device alone."""
         return owner == reader or lets_in(owner, reader) or store.share_a_group(owner, reader)
 
+    def own_devices_json(user_id: str, state: devices.State, since: int = 0) -> dict[str, Any]:
+        """The list as anybody who may read it gets it, and - for its owner
+        alone - what each device is called, since when it is there, and when
+        it was last connected."""
+        shown = devices_json(store.get_user(user_id), state, since)
+        shown["devices"] = [dict(d, online=hub.is_device_online(user_id, d["device"]))
+                            for d in store.own_devices(user_id)]
+        return shown
+
     @app.get("/v1/devices")
     async def get_own_devices(since: int = 0, user_id: str = Depends(current_user)):
-        return devices_json(store.get_user(user_id), store.device_state(user_id), since)
+        return own_devices_json(user_id, store.device_state(user_id), since)
+
+    @app.put("/v1/devices/{device}")
+    async def name_device(device: str, body: DeviceNameBody, session: Session = Depends(current_session)):
+        """What the owner calls a device ("Phone"). A device names itself;
+        the main device names any. The name is the owner's alone."""
+        if device != session.device and not is_main(session):
+            raise error(403, "forbidden", "Only the main device names another device")
+        name = " ".join(body.name.split())
+        if not store.name_device(session.user_id, device, name):
+            raise error(404, "unknown_device", "This device is not on the ID's list of devices")
+        state = store.device_state(session.user_id)
+        await hub.send(session.user_id, {"type": "devices.update", "user_id": session.user_id, "seq": state.seq})
+        return own_devices_json(session.user_id, state, state.seq)
+
+    # ---- linking a device ------------------------------------------------------
+    # A new device has no ID yet, so it cannot sign in: it opens a pairing
+    # here, and the main device of the ID it is to belong to joins it - by the
+    # code the new device shows, typed or read from a QR code. The two then
+    # agree on a key and talk through here in frames the relay cannot read
+    # (the client's DirectLinking.h); whether they are the two they think is
+    # theirs to check - by the number both screens show, or the QR code. The
+    # relay only makes sure a pairing is short-lived, joined once, and joined
+    # by a main device. It is kept in memory: one that a restart loses is
+    # started again.
+
+    def open_pairing(link_id: str) -> Pairing:
+        now = time.time()
+        for known, pairing in list(pairings.items()):
+            if pairing.expires < now:
+                del pairings[known]
+        pairing = pairings.get(link_id)
+        if not pairing:
+            raise error(404, "unknown_link", "This pairing has ended - start again on the new device")
+        return pairing
+
+    def pairing_side(pairing: Pairing, token: str | None, authorization: str) -> bool:
+        """Which side asks: True for the new device, False for the main one."""
+        if token is not None:
+            if not hmac.compare_digest(pairing.token_digest, hash_token(token)):
+                raise error(401, "unauthorized", "This is not the device that started the pairing")
+            return True
+        session = session_of(authorization)
+        if not session or (session.user_id, session.device) != (pairing.user_id, pairing.device):
+            raise error(401, "unauthorized", "This is not the device that joined the pairing")
+        return False
+
+    @app.post("/v1/link")
+    async def link_start(request: Request):
+        client = request.client.host if request.client else "?"
+        if rate_limited(("link-from:" + client, settings.link_starts_per_client)):
+            raise error(429, "too_many_links", "Too many devices were linked from here - try again in an hour")
+        now = time.time()
+        for known, pairing in list(pairings.items()):
+            if pairing.expires < now:
+                del pairings[known]
+        taken = {pairing.code for pairing in pairings.values()}
+        code = new_link_code()
+        while code in taken:
+            code = new_link_code()
+        link_id = secrets.token_urlsafe(18)
+        token = secrets.token_urlsafe(32)
+        pairings[link_id] = Pairing(code, hash_token(token), now + settings.link_ttl_seconds)
+        return {"link_id": link_id, "code": code, "token": token, "expires_in": settings.link_ttl_seconds}
+
+    @app.post("/v1/link/join")
+    async def link_join(body: LinkJoinBody, session: Session = Depends(current_session)):
+        # Only the main device adds a device, so only it joins a pairing.
+        if not is_main(session):
+            raise error(403, "not_main", "A device is linked from the ID's main device")
+        # A code is short: whoever guesses at them is stopped early.
+        if rate_limited((f"link-join:{session.user_id}", settings.link_joins_per_hour)):
+            raise error(429, "too_many_links", "Too many pairing codes were tried - try again in an hour")
+        now = time.time()
+        code = link_code_of(body.code or "")
+        found = None
+        for link_id, pairing in pairings.items():
+            if pairing.expires < now:
+                continue
+            if (body.link_id and hmac.compare_digest(link_id, body.link_id)) or (code and pairing.code == code):
+                found = (link_id, pairing)
+        if not found:
+            raise error(404, "unknown_link", "No device shows this code just now - check it, or start again there")
+        link_id, pairing = found
+        if pairing.user_id and (pairing.user_id, pairing.device) != (session.user_id, session.device):
+            raise error(409, "conflict", "Another device joined this pairing already - start again")
+        pairing.user_id, pairing.device = session.user_id, session.device
+        return {"link_id": link_id, "expires_in": int(pairing.expires - now)}
+
+    @app.post("/v1/link/{link_id}")
+    async def link_frames(link_id: str, body: LinkFrameBody, authorization: str = Header(default="")):
+        """One call both ways: `frame` is left for the other side, and what
+        the other side left after number `after` is answered."""
+        pairing = open_pairing(link_id)
+        new_device = pairing_side(pairing, body.token, authorization)
+        mine, theirs = (pairing.from_new, pairing.from_main) if new_device else (pairing.from_main, pairing.from_new)
+        if body.frame is not None:
+            if len(mine) >= LINK_FRAMES:
+                raise error(400, "too_many_frames", "This pairing has carried all it may - start again")
+            mine.append(body.frame)
+        return {"frames": theirs[body.after:], "next": len(theirs), "joined": bool(pairing.user_id),
+                "expires_in": max(0, int(pairing.expires - time.time()))}
+
+    @app.post("/v1/link/{link_id}/close")
+    async def link_close(link_id: str, body: LinkFrameBody, authorization: str = Header(default="")):
+        pairing = pairings.get(link_id)
+        if pairing:
+            pairing_side(pairing, body.token, authorization)
+            del pairings[link_id]
+        return {"status": "ok"}
 
     @app.post("/v1/devices")
     async def post_device_entry(body: DeviceEntryBody, authorization: str = Header(default="")):
@@ -857,7 +1030,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         frame = {"type": "devices.update", "user_id": user_id, "seq": after.seq}
         for watcher in {user_id, *store.watchers(user_id)}:
             await hub.send(watcher, frame)
-        return devices_json(user, after, state.seq)
+        return devices_json(user, after, state.seq)       # (no names: this answer is not only the owner's)
 
     @app.get("/v1/users/{other}/devices")
     async def get_devices(other: str, since: int = 0, user_id: str = Depends(current_user)):
@@ -1231,7 +1404,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         counts nothing that is not sent."""
         direct: dict[str, set[str]] = {}
         for m in messages:
-            if not m.conversation.startswith(GROUP_PREFIX):
+            # (A copy for the writer's own other devices is nobody's request.)
+            if not m.conversation.startswith(GROUP_PREFIX) and m.to != user_id:
                 direct.setdefault(m.to, set()).add(m.message_id)
         waiting = {to: ids for to, ids in direct.items() if not lets_in(to, user_id)}
         if not waiting:
@@ -1364,6 +1538,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             return
         user_id, device = session.user_id, session.device
         await ws.accept()
+        store.note_device_seen(user_id, device)
         if hub.add(user_id, device, ws):
             # Kept now too: should this relay stop without a goodbye, the
             # time is from this connection, not from the one before.
@@ -1399,6 +1574,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         except Exception:
             pass
         finally:
+            store.note_device_seen(user_id, device)
             if hub.remove(user_id, device, ws):
                 await push_presence(user_id, False, store.note_seen(user_id))
 

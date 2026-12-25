@@ -466,6 +466,30 @@ computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
 both.
 
+**One account on several devices.** A provider whose
+`UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
+account's devices - `UltraIM_FetchDevices(provider, cb)`: an `UltraIMDevice`
+each, the main one first, with its name, whether it is this device, whether
+it is online and when it was last - and lets the owner name one
+(`UltraIM_RenameDevice`). One more is linked in a *pairing*
+(`UltraIMDeviceLink`): `UltraIM_StartDeviceLink(provider, server, deviceName,
+cb)` on the new device, which has no account yet, answers a pairing code and
+the text of a QR code to show; `UltraIM_JoinDeviceLink(provider, {code,
+password, otpCode}, cb)` on the account's main device takes that code - typed,
+or the QR code's text - after what protects sign-in there (`NeedsInput` says
+what is missing, `AuthFailed` that it is wrong). From then on each step is a
+`DeviceLinkChange` event (`UltraIMEvent::deviceLink`, and
+`UltraIM_GetDeviceLink`): `Compare` - both devices show `number`, and the
+owner says on each whether it is the same - or, after a QR code, `Approve`
+on the main device alone; `UltraIM_ConfirmDeviceLink(provider, true, cb)`
+is the owner's yes, `false` or `UltraIM_CancelDeviceLink` ends the pairing.
+`Done` on the new device means the account is on it and `UltraIM_SignIn`
+signs in; `Failed` carries why. A `DevicesChange` event says the list
+changed, with the id of a device that was just linked in `contactId` - an
+application tells its owner on every device. In a 1:1 chat a line says when
+the other person's devices change (`UltraIMNotice::DeviceLinked`,
+`DeviceRemoved`, `MainDeviceChanged`, `DeviceListConflict`).
+
 **Online, and when last.** A contact and a 1:1 conversation carry the other
 person's `presence` and `lastSeenMs`, when they were last online in
 milliseconds since the Unix epoch; a `PresenceChange` event brings both. It
@@ -679,9 +703,41 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     `<user>/<device>` (`DeviceAddress`); an envelope names both devices
     (`fd`, `td`), which are sealed in with the rest of it. A direct link
     reaches the main device; a copy for another device goes through the relay.
+  - *Linking a device* (`DirectLinking.h`, `DirectLinkDevices.cpp`; relay
+    1.12.0): the new device opens a pairing at the relay with nobody signed
+    in and shows its code and a QR code; the main device joins with either.
+    In frames the relay carries and cannot read, the new device commits to a
+    key before it sees the other's and reveals it after, the two agree on a
+    key (X25519, HKDF over everything said), and both show six digits of it
+    all - somebody in between cannot make the two the same, so the owner
+    compares them, and each device asks. A QR code needs no number: it
+    carries the beginning of the new device's commitment and a secret the
+    main device proves it read. Then the new device says its key, with a
+    proof that it holds it; the main device signs it into the ID's list
+    (`add`), tells the relay, and hands over the grant: the ID's public key,
+    its name, the relay, the list - never the ID's key. The new device
+    checks that the list is that ID's own and names it, keeps it (the vault
+    item `linked`), and signs in with its device key.
+  - *A linked device* (`IsLinkedDevice`) holds no ID key, so what is signed
+    with it is the main device's to do, and the linked one says so: making a
+    group and changing its members, account recovery, linking another
+    device. It opens no direct link, takes no part on the local network and
+    makes no calls - all of that reaches it through the relay, until those
+    signatures move to device keys.
+  - *The owner's own devices* get a copy of what the owner writes -
+    `{"type": "own", "peer": whom it was for, "body": {...}}`, sealed for
+    each as for anybody (`QueueOwnCopies`, `HandleOwnBody`) - and file it as
+    their owner's own message: texts, files and their parts, edits, what was
+    taken back, and whom the owner let in (`accept`). Each confirms its copy
+    (`own-receipt`). A confirmation from the other person that arrives
+    before the copy is kept until it does. Somebody who is not let in is
+    shown the main device alone, so that device passes their words on
+    (`via: main`), and only it may: a linked device cannot put words into
+    anybody else's mouth.
   - Still the ID's own until the next phase: signalling for links and calls,
-    the local network's handshake, and a group's member list. No second
-    device can be linked yet.
+    the local network's handshake, and a group's member list. Not yet between
+    devices: what was read, what was deleted for oneself, blocks, the
+    owner's picture, the earlier history.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is

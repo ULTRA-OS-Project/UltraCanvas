@@ -108,6 +108,24 @@ instead.
    phone's authenticator app from across the desk, or type the key shown
    beside it - proven with the first code it shows.
 
+   **On a second device.** Your ChatCube ID can be used on several devices.
+   On the new one, choose *Link this device to my ChatCube ID* under the
+   sign-in card, give it a name ("Phone") and it shows a pairing code - and
+   the same as a QR code. On the device your ID is on (your *main device*),
+   open *Settings > Networks > Devices*, type the code and choose *Link a
+   device* (your password or authenticator code is asked first, when sign-in
+   is protected). Both devices then show a six-digit number: if it is the
+   same on both, say so on both, and the new device signs in as you. If it
+   is not the same, say no - somebody may be between the two.
+   The new device receives your messages from then on, not the earlier
+   ones, and what you write on one device is on the others as yours. Each
+   device has a key of its own; your ID's key stays on the main device, the
+   only one that links another. For now a linked device makes no calls and
+   no groups, and does not change a group's members. Your contacts see one
+   line in their chat with you when you link a device; the name you gave it
+   they never see. *Settings > Networks > Devices* lists your devices on
+   each of them. A device cannot be removed yet - link only devices you keep.
+
    **Getting your ID back.** Your relay confirms the e-mail address by the
    link it e-mails there (under the field in Edit profile: *Check* once you
    have opened it, *Send again* for a new one) and, if it can send SMS, the
