@@ -781,7 +781,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         store.put_link(main_token, "main", user_id, contacts.email, settings.recovery_ttl_seconds)
         return {"user_id": user_id, "secret_key": base64.b64encode(secret).decode(),
                 "display_name": user.display_name, "email": contacts.email, "phone": contacts.phone,
-                "main_token": main_token}
+                "main_token": main_token, "devices": devices_json(user, store.device_state(user_id))}
 
     @app.get("/v1/users/{other}")
     async def get_user(other: str, user_id: str = Depends(current_user)):

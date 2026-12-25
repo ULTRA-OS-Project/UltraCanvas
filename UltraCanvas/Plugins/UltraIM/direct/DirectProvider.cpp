@@ -1,5 +1,8 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.5.0 - the device signs in, not the ID; copies are kept and sealed by device (an outbox row's
+//                  recipient is an address); an envelope is for this device, from a device on its sender's
+//                  list; what was sealed before devices is asked for again
 // Version: 0.4.0 - this device's own key, made at the first sign-in and kept in the vault (EnsureDeviceKey); the
 //                  owner's device list read and tended at sign-in (DirectOwnDevices.cpp)
 // Version: 0.3.1 - sharing the screen in a call: CanShareScreen, SetCallScreenShare, SendCallScreenFrame
@@ -33,7 +36,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -226,10 +229,9 @@ UltraIMResult DirectProvider::Initialize(const UltraIMConfig& config, UltraIMEve
     links_.onMessage = [this](const std::string& peer, const std::string& text) { OnLinkMessage(peer, text); };
     links_.onClosed = [this](const std::string& peer) {
         std::lock_guard<std::mutex> lock(mutex_);
+        // (A copy is kept by "<message>|<user>/<device>".)
         for (auto& entry : attempts_) {
-            if (entry.first.size() > peer.size() &&
-                entry.first.compare(entry.first.size() - peer.size(), peer.size(), peer) == 0)
-                entry.second.linkSentMs = 0;
+            if (entry.first.find("|" + peer + "/") != std::string::npos) entry.second.linkSentMs = 0;
         }
     };
 
@@ -433,6 +435,12 @@ bool DirectProvider::OpenContent(std::string& error) {
         error = "Cannot open the message store: " + error;
         return false;
     }
+    // Sessions are between devices now (DirectSessions.h): those this record
+    // has from before were between two IDs, and open nothing any more.
+    if (store_.GetSetting("sessions") != "devices") {
+        store_.DropSessions();
+        store_.SetSetting("sessions", "devices");
+    }
     // Parts of files whose message never came.
     store_.RemoveOrphanParts(NowMs() - kOrphanPartsKeptMs);
     // The pictures first: they leave the media folder for one of their own.
@@ -613,6 +621,10 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         return;
     }
     LoadOwnDevices();
+    // The ID's list of devices: taken from a recovery that brought the ID
+    // here, or begun with this device when the ID has none.
+    AdoptRecoveredDevices();
+    BeginOwnDevices();
     if (authStep_ != UltraIMAuthStep::Idle) {
         {
             std::lock_guard<std::mutex> lock(accountMutex_);
@@ -642,8 +654,6 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         }
     }
     if (relayUrl.empty()) {
-        // No relay to ask whether the ID has devices elsewhere: this one's list.
-        BeginOwnDevices();
         SetState(UltraIMConnectionState::Connected);
         finish(UltraIMResult::Ok());
         Wake();
@@ -688,32 +698,11 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         SetState(UltraIMConnectionState::Error, result.message);
         finish(result);
     };
+    // The ID is registered with its own key; who signs in is this device,
+    // with the device's (LoginToRelay, DirectOwnDevices.cpp).
     relay->Request("POST", "/v1/register", &reg, [this, relay, finish, fail](const RelayResponse& r) {
         if (!r.Ok()) return fail(r);
-        JSONValue challenge = JSONValue::MakeObject();
-        challenge.Set("user_id", JSONValue(identity_.userId));
-        relay->Request("POST", "/v1/login/challenge", &challenge,
-                       [this, relay, finish, fail](const RelayResponse& c) {
-            if (!c.Ok()) return fail(c);
-            const std::string nonce = c.body["nonce"].GetString();
-            JSONValue login = JSONValue::MakeObject();
-            login.Set("user_id", JSONValue(identity_.userId));
-            login.Set("nonce", JSONValue(nonce));
-            login.Set("signature", JSONValue(Sign(identity_, LoginMessage(nonce))));
-            // Whoever adds this ID waits until its owner lets them in (relay 1.8).
-            login.Set("requests", JSONValue(true));
-            relay->Request("POST", "/v1/login", &login, [this, relay, finish, fail](const RelayResponse& l) {
-                if (!l.Ok()) return fail(l);
-                relay->SetToken(l.body["token"].GetString());
-                // Where the relay settled: https:// for a bare host, the
-                // target of a redirect - so the next start goes straight there.
-                start_.Set("relay_url", relay->GetBaseUrl());
-                NoteRelay(l.body, relay->GetBaseUrl());
-                SetState(UltraIMConnectionState::Connected);
-                finish(UltraIMResult::Ok());
-                AfterLogin();
-            });
-        });
+        LoginToRelay(relay, finish, false);
     });
 }
 
@@ -1020,6 +1009,15 @@ void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIM
             codeAccepted_ = true;
         }
         SaveProfile();
+        // The ID's list of devices as it stands, and what lets this computer
+        // write itself there as the main device at its sign-in (EnrollDevice).
+        {
+            std::lock_guard<std::mutex> lock(devicesMutex_);
+            mainToken_ = r.body["main_token"].GetString();
+            recoveredEntries_.clear();
+            for (const auto& entry : r.body["devices"]["entries"].GetElements())
+                recoveredEntries_.push_back(DeviceEntry::FromJson(entry));
+        }
         displayName_ = r.body["display_name"].GetString();
         start_.Set("display_name", displayName_);
         start_.Set("relay_url", relay->GetBaseUrl());
@@ -1304,8 +1302,12 @@ void DirectProvider::SignOut() {
         tendedMs_ = 0;
         unanswered.swap(pendingAdds_);
     }
-    keyRing_.Clear();
     sessions_.Forget();
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        peerDevices_.clear();
+        devicesAsks_.clear();
+    }
     // The state first, then the answers, outside the lock: a caller told
     // "Signed out" reads Disconnected, and may call back into the provider.
     SetState(UltraIMConnectionState::Disconnected);
@@ -1410,13 +1412,13 @@ void DirectProvider::OnLanFrame(const std::string& peerId, const JSONValue& fram
         return;
     }
     if (frame["t"].GetString() == "prekeys") {
-        std::vector<uint8_t> key;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            const auto it = lanKeys_.find(peerId);
-            if (it != lanKeys_.end()) key = it->second.first;
-        }
-        sessions_.TakePrekeys(peerId, key, frame["b"]);
+        // The device at the other end, by its certificate - the connection
+        // proved the ID's key, the certificate is that key's word for the
+        // device's - and the keys to begin a session with it.
+        const std::vector<uint8_t> deviceKey = FromBase64(frame["dk"].GetString());
+        if (LearnDevice(peerId, deviceKey, frame["cert"].GetString()))
+            sessions_.TakePrekeys(DeviceAddress(peerId, DeviceIdFor(deviceKey)), deviceKey, frame["b"]);
+        Wake();
         return;
     }
     // A call, or a direct link, which tells our address: contacts only.
@@ -1743,7 +1745,15 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
         event.presence = presence;
         event.lastSeenMs = EffectiveLastSeen(from);
         Emit(event);
-        if (presence == UltraIMPresence::Online) Wake();
+        if (presence == UltraIMPresence::Online) {
+            // Back online: what waits for keys of theirs asks for them anew -
+            // a device publishes its own when it signs in.
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                prekeyAsks_.erase(from);
+            }
+            Wake();
+        }
     } else if (type == "signal") {
         const std::string from = frame["from"].GetString();
         const std::string kind = frame["kind"].GetString();
@@ -1775,6 +1785,12 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
         Emit(event);
     } else if (type == "group.update") {
         UpsertGroup(frame["group"]);
+    } else if (type == "devices.update") {
+        // Somebody's list of devices changed: the owner's own, or one this
+        // device seals for.
+        const std::string user = frame["user_id"].GetString();
+        if (user == identity_.userId) TendOwnDevices();
+        else if (frame["seq"].GetInteger(0) > DevicesOf(user).seq) RefreshDevices(user, nullptr, true);
     } else if (type == "contact.added") {
         OnContactAdded(frame["contact"]);
     } else if (type == "contact.accepted") {
@@ -1799,11 +1815,13 @@ void DirectProvider::OnLinkMessage(const std::string& peerId, const std::string&
         ack.Set("id", JSONValue(env["id"].GetString()));
         links_.Send(peerId, UltraCanvas::JSON::Serialize(ack));
     } else if (t == "ack") {
+        // From the device the link reaches: their main one.
         const std::string id = frame["id"].GetString();
-        store_.RemoveOutbox(id, peerId);
-        {
+        for (const std::string& address : AddressesOf(peerId)) {
+            if (!IsMainDeviceOf(address)) continue;
+            store_.RemoveOutbox(id, address);
             std::lock_guard<std::mutex> lock(mutex_);
-            attempts_.erase(AttemptKey(id, peerId));
+            attempts_.erase(AttemptKey(id, address));
         }
         NotePartLeft(id);
         NotePictureLeft(id, peerId);
@@ -1820,7 +1838,7 @@ void DirectProvider::OnLinkMessage(const std::string& peerId, const std::string&
 }
 
 bool DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink,
-                                     bool groupRead) {
+                                     bool groupRead, bool devicesRead) {
     auto acknowledge = [this, relayId]() {
         std::shared_ptr<RelayClient> relay = Relay();
         if (relayId <= 0 || !relay) return;
@@ -1845,10 +1863,41 @@ bool DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t re
     }
     const std::vector<uint8_t> key = KeyOf(envelope.from);
     if (key.empty()) {
-        FetchUser(envelope.from, [this, envelopeJson, relayId, overLink, groupRead, acknowledge](bool known) {
-            if (known) ProcessEnvelope(envelopeJson, relayId, overLink, groupRead);
+        FetchUser(envelope.from, [this, envelopeJson, relayId, overLink, groupRead, devicesRead,
+                                  acknowledge](bool known) {
+            if (known) ProcessEnvelope(envelopeJson, relayId, overLink, groupRead, devicesRead);
             else acknowledge();
         });
+        return true;
+    }
+    // Sealed before there were devices (or with the two IDs' one key, before
+    // there were sessions): nothing here opens that any more. Somebody we
+    // answer is asked for it again, and seals it for this device then.
+    if (envelope.version != 2 || envelope.toDevice.empty() || envelope.fromDevice.empty()) {
+        if (IsHeard(envelope.from)) {
+            NoteUnreadable(envelope, relayId);
+            return false;
+        }
+        acknowledge();
+        return true;
+    }
+    // For another device of the owner's: not this one's to read.
+    if (envelope.toDevice != GetDeviceId()) {
+        acknowledge();
+        return true;
+    }
+    // The device it comes from has to be one of its sender's - by their
+    // list, read again once when it does not name it: the message may have
+    // been faster than the news of a new device.
+    const std::vector<uint8_t> deviceKey = DeviceKeyOf(DeviceAddress(envelope.from, envelope.fromDevice));
+    if (deviceKey.empty()) {
+        if (devicesRead || !Relay()) {
+            acknowledge();
+            return true;
+        }
+        RefreshDevices(envelope.from, [this, envelopeJson, relayId, overLink, groupRead]() {
+            ProcessEnvelope(envelopeJson, relayId, overLink, groupRead, true);
+        }, true);
         return true;
     }
     // A group not here yet, or a member who is not on our list of it: the
@@ -1859,31 +1908,27 @@ bool DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t re
             acknowledge();
             return true;
         }
-        RefreshGroup(envelope.conversation, [this, envelopeJson, relayId, overLink](bool answered) {
+        RefreshGroup(envelope.conversation, [this, envelopeJson, relayId, overLink, devicesRead](bool answered) {
             // Out of reach: the relay keeps the message for the next time.
-            if (answered) ProcessEnvelope(envelopeJson, relayId, overLink, true);
+            if (answered) ProcessEnvelope(envelopeJson, relayId, overLink, true, devicesRead);
         });
         return true;
     }
-    std::string bodyText, error;
-    if (envelope.version == 2) {
-        const Sessions::Opened opened = sessions_.Open(identity_, key, envelope, NowMs(), bodyText);
-        if (opened == Sessions::Opened::No && IsHeard(envelope.from)) {
-            NoteUnreadable(envelope, relayId);
-            return false;
-        }
-        if (opened != Sessions::Opened::Yes) {
-            acknowledge();
-            return true;
-        }
-    } else if (!keyRing_.Open(identity_, key, envelope, bodyText, error)) {
+    std::string bodyText;
+    const Sessions::Opened opened =
+        sessions_.Open(device_, identity_.userId, deviceKey, envelope, NowMs(), bodyText);
+    if (opened == Sessions::Opened::No && IsHeard(envelope.from)) {
+        NoteUnreadable(envelope, relayId);
+        return false;
+    }
+    if (opened != Sessions::Opened::Yes) {
         acknowledge();
         return true;
     }
     UltraCanvas::JSONParseResult parsed;
     JSONValue body = UltraCanvas::JSON::Parse(bodyText, &parsed);
     if (parsed.success && body.IsObject()) HandleBody(envelope, body);
-    if (envelope.version == 2) sessions_.Done(envelope);
+    sessions_.Done(envelope);
     acknowledge();
     return true;
 }
@@ -1896,9 +1941,6 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
         HandleResend(envelope, body);
         return;
     }
-    if (envelope.version == 1 && body["pk"].IsObject() &&
-        store_.GetContactState(envelope.from) != ContactState::Blocked)
-        sessions_.TakePrekeys(envelope.from, KeyOf(envelope.from), body["pk"]);
     // Someone the owner has not let in, or a group they were put into by one.
     if (IsRequest(envelope)) {
         HandleRequestBody(envelope, body);
@@ -1913,7 +1955,8 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
                                                  ? UltraIMDeliveryStatus::Read
                                                  : UltraIMDeliveryStatus::Delivered;
         for (const auto& id : body["ids"].GetElements()) {
-            store_.RemoveOutbox(id.GetString(), envelope.from);     // kept until now, should it be needed again
+            // Kept until now, should this device of theirs need it again.
+            store_.RemoveOutbox(id.GetString(), DeviceAddress(envelope.from, envelope.fromDevice));
             MarkDelivered(envelope.from, id.GetString(), status);
         }
         return;
@@ -3265,14 +3308,22 @@ bool DirectProvider::IsLinkOpen(const std::string& userId) {
 void DirectProvider::QueueBody(const std::string& conversation, const std::vector<std::string>& recipients,
                                const std::string& clientId, const std::string& bodyJson, int64_t timestampMs,
                                bool wake) {
+    // A copy for each device of each recipient (an address names one device
+    // already). Somebody whose devices are not known yet gets one row under
+    // their user id, which the pump turns into their devices' once it knows.
     for (const auto& recipient : recipients) {
-        OutboxEntry entry;
-        entry.clientId = clientId;
-        entry.conversation = conversation;
-        entry.recipient = recipient;
-        entry.body = bodyJson;
-        entry.timestampMs = timestampMs;
-        store_.AddOutbox(entry);
+        std::vector<std::string> addresses;
+        if (DeviceOfAddress(recipient).empty()) addresses = AddressesOf(recipient);
+        if (addresses.empty()) addresses.push_back(recipient);
+        for (const std::string& address : addresses) {
+            OutboxEntry entry;
+            entry.clientId = clientId;
+            entry.conversation = conversation;
+            entry.recipient = address;
+            entry.body = bodyJson;
+            entry.timestampMs = timestampMs;
+            store_.AddOutbox(entry);
+        }
     }
     if (wake) Wake();
 }
@@ -3316,13 +3367,14 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
         Envelope envelope;
         if (!SealCopy(copy, envelope)) continue;
         JSONValue m = JSONValue::MakeObject();
-        m.Set("to", JSONValue(copy.recipient));
+        m.Set("to", JSONValue(UserOfAddress(copy.recipient)));
+        m.Set("device", JSONValue(DeviceOfAddress(copy.recipient)));
         m.Set("message_id", JSONValue(copy.clientId));
         m.Set("conversation", JSONValue(copy.conversation));
         m.Set("envelope", JSONValue(envelope.ToJson()));
         list.Append(m);
         sealed.push_back(copy);
-        kept.push_back(envelope.version == 2 && IsKeptUntilArrived(copy));
+        kept.push_back(IsKeptUntilArrived(copy));
     }
     if (sealed.empty()) return;
     {
@@ -3342,7 +3394,8 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
         int splitTo = 0;
         if (!r.Ok() && !retry && sealed.size() > 1 && !IsGroupId(sealed.front().conversation)) {
             bool oneRecipient = true;
-            for (const auto& copy : sealed) oneRecipient = oneRecipient && copy.recipient == sealed.front().recipient;
+            for (const auto& copy : sealed)
+                oneRecipient = oneRecipient && UserOfAddress(copy.recipient) == UserOfAddress(sealed.front().recipient);
             if (!oneRecipient) splitTo = 1;
             else if (r.status == 413) splitTo = 2;
         }
@@ -3366,17 +3419,34 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
             return;
         }
         if (!r.Ok() && retry) return;      // stays in the outbox for the next pass
+        // A device that left its owner's list meanwhile: the relay kept
+        // nothing for it, and nothing is kept for it here.
+        std::set<std::string> gone;
+        for (const auto& taken : r.body["accepted"].GetElements()) {
+            if (taken["gone"].GetBoolean(false))
+                gone.insert(DeviceAddress(taken["to"].GetString(), taken["device"].GetString()));
+        }
         for (size_t i = 0; i < sealed.size(); ++i) {
-            if (r.Ok() && kept[i]) store_.SettleOutbox(sealed[i].clientId, sealed[i].recipient, NowMs());
+            if (r.Ok() && kept[i] && gone.count(sealed[i].recipient) == 0)
+                store_.SettleOutbox(sealed[i].clientId, sealed[i].recipient, NowMs());
             else store_.RemoveOutbox(sealed[i].clientId, sealed[i].recipient);
         }
         if (r.Ok()) sentOverRelay_ += static_cast<int>(sealed.size());
+        // Somebody's list of devices is further than the one their copies
+        // were sealed by: it is read again.
+        std::set<std::string> asked;
+        for (const auto& copy : sealed) {
+            const std::string user = UserOfAddress(copy.recipient);
+            if (r.Ok() && asked.insert(user).second &&
+                (gone.count(copy.recipient) != 0 || r.body["devices"][user].GetInteger(0) > DevicesOf(user).seq))
+                RefreshDevices(user, nullptr, true);
+        }
         for (const auto& copy : sealed) {
             if (r.Ok()) {
                 NotePartLeft(copy.clientId);
-                NotePictureLeft(copy.clientId, copy.recipient);
+                NotePictureLeft(copy.clientId, UserOfAddress(copy.recipient));
             } else {
-                NotePictureRefused(copy.clientId, copy.recipient);
+                NotePictureRefused(copy.clientId, UserOfAddress(copy.recipient));
             }
         }
         // One mark per message (a group's copies share the client id; a
@@ -3384,7 +3454,7 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
         std::set<std::string> marked;
         for (const auto& copy : sealed) {
             if (!marked.insert(copy.clientId).second) continue;
-            const std::string local = IsGroupId(copy.conversation) ? copy.conversation : copy.recipient;
+            const std::string local = IsGroupId(copy.conversation) ? copy.conversation : UserOfAddress(copy.recipient);
             MarkDelivered(local, copy.clientId, r.Ok() ? UltraIMDeliveryStatus::Sent : UltraIMDeliveryStatus::Failed,
                           r.Ok() ? std::string() : r.error);
         }
@@ -3420,8 +3490,26 @@ void DirectProvider::Pump() {
     // or one by one.
     std::map<std::string, std::vector<OutboxEntry>> splitCopies;
     for (const auto& entry : store_.Outbox()) {
-        if (KeyOf(entry.recipient).empty()) {
-            FetchUser(entry.recipient, [this](bool known) { if (known) Wake(); });
+        const std::string user = UserOfAddress(entry.recipient);
+        if (KeyOf(user).empty()) {
+            FetchUser(user, [this](bool known) { if (known) Wake(); });
+            continue;
+        }
+        // For somebody whose devices were not known when it was written: a
+        // copy for each of them now, or their list is asked for.
+        if (DeviceOfAddress(entry.recipient).empty()) {
+            const std::vector<std::string> addresses = AddressesOf(user);
+            if (addresses.empty()) {
+                RefreshDevices(user);
+                continue;
+            }
+            store_.RemoveOutbox(entry.clientId, entry.recipient);
+            for (const std::string& address : addresses) {
+                OutboxEntry copy = entry;
+                copy.recipient = address;
+                store_.AddOutbox(copy);
+            }
+            Wake();
             continue;
         }
         Attempt attempt;
@@ -3438,7 +3526,10 @@ void DirectProvider::Pump() {
             continue;
         }
 
-        if (links_.IsOpen(entry.recipient)) {
+        // A direct link reaches their main device; a copy for another of
+        // their devices goes through the relay.
+        const bool reachable = IsMainDeviceOf(entry.recipient);
+        if (reachable && links_.IsOpen(user)) {
             if ((attempt.linkSentMs == 0 || now - attempt.linkSentMs > timings_.linkAckTimeoutMs) &&
                 sealingFor(entry.recipient) == Sealing::Now) {
                 Envelope envelope;
@@ -3447,7 +3538,7 @@ void DirectProvider::Pump() {
                     JSONValue frame = JSONValue::MakeObject();
                     frame.Set("t", JSONValue("env"));
                     frame.Set("env", UltraCanvas::JSON::Parse(envelope.ToJson(), &parsed));
-                    if (links_.Send(entry.recipient, UltraCanvas::JSON::Serialize(frame))) {
+                    if (links_.Send(user, UltraCanvas::JSON::Serialize(frame))) {
                         ++sentOverLink_;
                         std::lock_guard<std::mutex> lock(mutex_);
                         attempts_[AttemptKey(entry.clientId, entry.recipient)].linkSentMs = now;
@@ -3457,13 +3548,13 @@ void DirectProvider::Pump() {
             continue;
         }
 
-        const bool online = EffectivePresence(entry.recipient) == UltraIMPresence::Online && IsAccepted(entry.recipient);
-        if (online) links_.Ensure(entry.recipient);
+        const bool online = reachable && EffectivePresence(user) == UltraIMPresence::Online && IsAccepted(user);
+        if (online) links_.Ensure(user);
         // Without a relay a message waits in the outbox until the link is up.
         if (relay && (!online || now - entry.timestampMs > timings_.relayFallbackMs) &&
             sealingFor(entry.recipient) == Sealing::Now) {
             if (attempt.relaySplit == 0) relayCopies.push_back(entry);
-            else if (attempt.relaySplit == 1) splitCopies[entry.recipient].push_back(entry);
+            else if (attempt.relaySplit == 1) splitCopies[user].push_back(entry);
             else splitCopies[AttemptKey(entry.clientId, entry.recipient)].push_back(entry);
         }
     }

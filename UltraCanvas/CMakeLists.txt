@@ -5115,6 +5115,7 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
         ${_ultraim_direct_dir}/DirectGroups.cpp
         ${_ultraim_direct_dir}/DirectKeys.cpp
         ${_ultraim_direct_dir}/DirectOwnDevices.cpp
+        ${_ultraim_direct_dir}/DirectPeerDevices.cpp
         ${_ultraim_direct_dir}/DirectPeople.cpp
         ${_ultraim_direct_dir}/DirectRatchet.cpp
         ${_ultraim_direct_dir}/DirectRoster.cpp

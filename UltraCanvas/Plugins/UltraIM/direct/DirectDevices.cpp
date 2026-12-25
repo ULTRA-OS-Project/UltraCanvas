@@ -1,7 +1,8 @@
 // Plugins/UltraIM/direct/DirectDevices.cpp
 // ChatCube Direct - the devices of a ChatCube ID, in a list the ID signs (see DirectDevices.h)
+// Version: 0.2.0 - a device's address
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectDevices.h"
@@ -41,6 +42,19 @@ DeviceEntry Following(const DeviceListState& state, const std::string& action, c
 std::string DeviceIdFor(const std::vector<uint8_t>& signPublic) {
     if (signPublic.size() != 32) return std::string();
     return UserIdFor(signPublic).substr(0, 16);
+}
+
+std::string DeviceAddress(const std::string& userId, const std::string& deviceId) {
+    return deviceId.empty() ? userId : userId + "/" + deviceId;
+}
+
+std::string UserOfAddress(const std::string& address) {
+    return address.substr(0, address.find('/'));
+}
+
+std::string DeviceOfAddress(const std::string& address) {
+    const size_t slash = address.find('/');
+    return slash == std::string::npos ? std::string() : address.substr(slash + 1);
 }
 
 std::string DeviceCertMessage(const std::string& userId, const std::string& keyBase64) {

@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.4.1 - an outbox row's recipient is a device's address ("<user>/<device>"): DropDirectOutbox and
+//                  HasOutbox take a person's rows by any of their devices; DropSessions
 // Version: 0.4.0 - schema 8: contacts.verified_ms; a conversation says whether its person was verified
 // Version: 0.3.0 - schema 7: prekeys, sessions, message keys, sent copies; PRAGMA secure_delete
 // Version: 0.2.0 - the file encrypted; StartFile; schema 6: contacts' states, requests, the parts by sender,
@@ -9,7 +11,7 @@
 // Version: 0.1.2 - RemoveMessage, IsReadReported, NoteDeleted / IsDeleted; schema 4: the deleted table
 // Version: 0.1.1 - Search; schema 3: the links table (message ids only) and messages by type
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectStore.h"
@@ -1062,17 +1064,20 @@ bool Store::SendAgain(const std::string& clientId, const std::string& recipient)
         {clientId, recipient}));
 }
 
-void Store::DropDirectOutbox(const std::string& recipient) {
+void Store::DropDirectOutbox(const std::string& userId) {
     std::lock_guard<std::mutex> lock(mutex_);
-    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE recipient=? AND conv=?", {recipient, kDirectConversation});
+    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE (recipient=? OR substr(recipient, 1, ?)=?) AND conv=?",
+                 {userId, static_cast<int64_t>(userId.size() + 1), userId + "/", kDirectConversation});
 }
 
-bool Store::HasOutbox(const std::string& idPrefix, const std::string& recipient) {
+bool Store::HasOutbox(const std::string& idPrefix, const std::string& userId) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
     return UltraDb_Query(connection_,
-                         "SELECT 1 FROM outbox WHERE sent_ms=0 AND recipient=? AND substr(client_id, 1, ?)=? LIMIT 1",
-                         {recipient, static_cast<int64_t>(idPrefix.size()), idPrefix}, rows) &&
+                         "SELECT 1 FROM outbox WHERE sent_ms=0 AND (recipient=? OR substr(recipient, 1, ?)=?) AND "
+                         "substr(client_id, 1, ?)=? LIMIT 1",
+                         {userId, static_cast<int64_t>(userId.size() + 1), userId + "/",
+                          static_cast<int64_t>(idPrefix.size()), idPrefix}, rows) &&
            !rows.Empty();
 }
 
@@ -1222,6 +1227,13 @@ void Store::EraseMessageKey(const std::string& peer, const std::string& session,
     UltraDb_Exec(connection_,
                  "UPDATE message_keys SET key=?, nonce=? WHERE peer=? AND session=? AND chain=? AND number=?",
                  {UltraDbValue(std::vector<uint8_t>()), nonce, peer, session, chain, static_cast<int64_t>(number)});
+}
+
+void Store::DropSessions() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (const char* table : {"prekeys", "peers", "sessions", "message_keys"})
+        UltraDb_Exec(connection_, std::string("DELETE FROM ") + table);
+    UltraDb_Exec(connection_, "PRAGMA wal_checkpoint(TRUNCATE)");
 }
 
 void Store::PurgeSessions(int64_t beforeMs, int64_t groupBeforeMs) {

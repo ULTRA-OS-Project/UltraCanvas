@@ -648,9 +648,9 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     says so.
     Somebody who only asks to be let in is not answered, here neither: what
     they wrote for a record that is lost is gone.
-  - *One device at a time*: a session belongs to one device. With the same
-    identity on two, only the one the session is with reads a message at
-    once; the other asks for it.
+  - *Between devices*: a session is between two devices, each with a key of
+    its own (*Devices* below), and a message is sealed once for every device
+    of its recipient. Nothing is sealed under the two IDs' keys.
 - **Devices** (`DirectDevices.h`, `DirectOwnDevices.cpp`; the design:
   `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`): the first step
   towards one ID on several devices. Every device has a key of its own, made
@@ -663,8 +663,25 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   at each start) and in step with the relay's copy (relay 1.10.0): what the relay has more of is checked and taken, what the device
   has more of is handed over, and an entry the ID's key did not sign is not
   followed. `GetDeviceId()` and `GetOwnDevices()` on the provider say where
-  it stands. Nothing is sealed for a device yet, and signing in is still the
-  ID's: linking a second device comes with the next steps.
+  it stands.
+  - *Everything is a device's* (relay 1.11.0): the device signs in with its
+    own key (`LoginToRelay`), publishes its own prekeys, and the ID's key
+    registers the ID and signs the list - a computer that only has the ID's
+    key is not one of its devices and is told so, unless a recovery its
+    owner approved makes it the main device (`EnrollDevice`).
+  - *Others' devices* (`DirectPeerDevices.cpp`): the list of everyone a copy
+    is sealed for is read from the relay, followed by the same rules and
+    kept (the setting `devices:<user>`); of someone who has not let the
+    owner in, and of a ChatCube on the local network, one device is known by
+    its certificate. A device the relay names and the ID did not sign for
+    gets no copy.
+  - *Addresses*: the outbox, the sessions and what is on its way are kept by
+    `<user>/<device>` (`DeviceAddress`); an envelope names both devices
+    (`fd`, `td`), which are sealed in with the rest of it. A direct link
+    reaches the main device; a copy for another device goes through the relay.
+  - Still the ID's own until the next phase: signalling for links and calls,
+    the local network's handshake, and a group's member list. No second
+    device can be linked yet.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is

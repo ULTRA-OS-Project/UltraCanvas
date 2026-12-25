@@ -5,13 +5,17 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.2.0 - everything is a device's: the ID's key alone signs nobody in; a device the relay made up -
+//                  in a list, or shown to a stranger as the main device - gets no copy
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
 
 #include "DirectDevices.h"
+#include "DirectRatchet.h"
+#include "DirectShared.h"
 
 #include <initializer_list>
 #include <utility>
@@ -388,8 +392,9 @@ bool ListSettled(Person& p, int64_t seq) {
 
 // A ChatCube started on the folder `base`/`name` - again, when it ran
 // already: with the relay, or ("") with none; `create` makes the ID.
+// `why`: what it said when it did not sign in - which then is no surprise.
 bool Start(Person& p, const std::string& name, const fs::path& base, const std::string& relayUrl,
-           bool create = false) {
+           bool create = false, std::string* why = nullptr) {
     if (p.provider) p.provider->Shutdown();
     p.provider = std::make_unique<DirectProvider>(name);
     p.provider->SetTimings(Quick());
@@ -402,12 +407,11 @@ bool Start(Person& p, const std::string& name, const fs::path& base, const std::
     login.displayName = name;
     login.createAccount = create;
     UltraIMResult r;
-    if (!WaitResult([&](UltraIMResultCallback cb) { p.provider->SignIn(login, cb); }, r) || !r) {
-        std::fprintf(stderr, "  %s did not start: %s\n", name.c_str(), r.message.c_str());
-        return false;
-    }
+    const bool answered = WaitResult([&](UltraIMResultCallback cb) { p.provider->SignIn(login, cb); }, r);
     p.id = p.provider->GetLocalUserId();
-    return p.id.size() == 32;
+    if (why) *why = r.message;
+    else if (!answered || !r) std::fprintf(stderr, "  %s did not start: %s\n", name.c_str(), r.message.c_str());
+    return answered && r && p.id.size() == 32;
 }
 
 UltraVault::DeviceKeyVault VaultOf(const fs::path& home, const std::string& name) {
@@ -489,11 +493,12 @@ void TestTheListBeginsAtSignIn(const std::string& relayUrl, const fs::path& base
     alice.provider->Shutdown();
 }
 
-// The ID's key comes to another computer. It gets a device key of its own
-// there and reads the ID's list from the relay: the main device is the first
-// computer still, and this one is not on the list - it has written nothing.
-void TestAnotherComputerReadsTheList(const std::string& relayUrl, const fs::path& base) {
-    std::printf("  the ID on another computer reads the list and leaves it as it is\n");
+// The ID's key comes to another computer - copied there, with no recovery its
+// owner approved. That computer has a device key of its own, which is not on
+// the ID's list: it does not sign in, and the list stays as it is. Having the
+// ID's key is not enough to be one of the ID's devices.
+void TestTheIdsKeyAloneSignsNobodyIn(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  the ID's key on another computer signs nobody in\n");
     Person first;
     CHECK(first.Join("DevBob", relayUrl, base, Quick()));
     CHECK(ListSettled(first, 1));
@@ -505,23 +510,38 @@ void TestAnotherComputerReadsTheList(const std::string& relayUrl, const fs::path
     const fs::path elsewhere = base / "elsewhere";
     CHECK(CarryIdentity(HomeOf(base, "DevBob"), HomeOf(elsewhere, "DevBob"), "DevBob"));
     Person second;
-    CHECK(Start(second, "DevBob", elsewhere, relayUrl));
-    CHECK(second.id == first.id);
-    const std::string secondDevice = second.provider->GetDeviceId();
-    CHECK(secondDevice.size() == 16 && secondDevice != firstDevice);
-    CHECK(ListSettled(second, 1));
-    const DeviceListState read = second.provider->GetOwnDevices();
-    CHECK(read.head == list.head && read.mainDevice == firstDevice && !read.Has(secondDevice));
-    Nap(500);
+    std::string why;
+    CHECK(!Start(second, "DevBob", elsewhere, relayUrl, false, &why));
+    CHECK(second.id == first.id && second.provider->GetDeviceId() != firstDevice);
+    CHECK(why.find("main device is another computer") != std::string::npos);
+    CHECK(second.provider->GetConnectionState() != UltraIMConnectionState::Connected);
     CHECK(RelayCount(base, first.id) == "1" && RelayHead(base, first.id) == list.head);
-    // What it read is kept: there again at the next start, before the relay answers.
+    CHECK(RelayText(base, "SELECT COUNT(*) AS x FROM sessions WHERE user_id='" + first.id + "' AND device<>'" +
+                              firstDevice + "'") == "0");
     second.provider->Shutdown();
-    const std::vector<DeviceEntry> kept = KeptList(HomeOf(elsewhere, "DevBob"), "DevBob");
-    CHECK(kept.size() == 1 && kept.front().Hash(first.id) == list.head);
+
+    // Nor does a list it began on its own, with no relay in reach, change
+    // that: the relay has the ID's list, and this device is not on it.
+    const fs::path offline = base / "offline";
+    CHECK(CarryIdentity(HomeOf(base, "DevBob"), HomeOf(offline, "DevBob"), "DevBob"));
+    Person third;
+    CHECK(Start(third, "DevBob", offline, ""));
+    const DeviceListState own = third.provider->GetOwnDevices();
+    CHECK(own.seq == 1 && own.mainDevice == third.provider->GetDeviceId() && own.head != list.head);
+    CHECK(!Start(third, "DevBob", offline, relayUrl, false, &why));
+    CHECK(why.find("main device is another computer") != std::string::npos);
+    CHECK(RelayCount(base, first.id) == "1" && RelayHead(base, first.id) == list.head);
+    third.provider->Shutdown();
+
+    // The first computer is the ID's device as before.
+    CHECK(Start(first, "DevBob", base, relayUrl));
+    CHECK(first.provider->GetDeviceId() == firstDevice && first.provider->GetOwnDevices().head == list.head);
+    first.provider->Shutdown();
 }
 
 // A ChatCube that began on the local network alone has a list already when
-// it first meets a relay: the relay gets that one.
+// it first meets a relay: the relay gets that one - its first entry with
+// nobody signed in, for nobody could be.
 void TestAListBegunWithNoRelayGoesThere(const std::string& relayUrl, const fs::path& base) {
     std::printf("  a list begun with no relay goes to the relay\n");
     Person carol;
@@ -533,32 +553,6 @@ void TestAListBegunWithNoRelayGoesThere(const std::string& relayUrl, const fs::p
     CHECK(WaitUntil([&]() { return RelayHead(base, carol.id) == begun.head; }));
     CHECK(RelayCount(base, carol.id) == "1" && carol.provider->GetOwnDevices().head == begun.head);
     carol.provider->Shutdown();
-}
-
-// Two beginnings: one computer began the ID's list at the relay, another
-// began its own with no relay in reach. The relay's stands - it is the one
-// the owner's other devices and contacts follow.
-void TestTheRelaysListStands(const std::string& relayUrl, const fs::path& base) {
-    std::printf("  of two beginnings, the relay's list stands\n");
-    Person first;
-    CHECK(first.Join("DevDan", relayUrl, base, Quick()));
-    CHECK(ListSettled(first, 1));
-    const DeviceListState list = first.provider->GetOwnDevices();
-    CHECK(WaitUntil([&]() { return RelayHead(base, first.id) == list.head; }));
-    first.provider->Shutdown();
-
-    const fs::path elsewhere = base / "offline";
-    CHECK(CarryIdentity(HomeOf(base, "DevDan"), HomeOf(elsewhere, "DevDan"), "DevDan"));
-    Person second;
-    CHECK(Start(second, "DevDan", elsewhere, ""));
-    const DeviceListState own = second.provider->GetOwnDevices();
-    CHECK(own.seq == 1 && own.mainDevice == second.provider->GetDeviceId() && own.head != list.head);
-    CHECK(Start(second, "DevDan", elsewhere, relayUrl));
-    CHECK(WaitUntil([&]() { return second.provider->GetOwnDevices().head == list.head; }));
-    CHECK(second.provider->GetOwnDevices().mainDevice == list.mainDevice);
-    Nap(500);
-    CHECK(RelayCount(base, first.id) == "1" && RelayHead(base, first.id) == list.head);
-    second.provider->Shutdown();
 }
 
 // What this device has more of than the relay - a relay brought back from an
@@ -594,13 +588,14 @@ void TestWhatTheRelayLacksIsHandedOver(const std::string& relayUrl, const fs::pa
 }
 
 // Whoever runs the relay - or breaks into it - writes a device of their own
-// into somebody's list. Nobody signed it with the ID's key, so the ChatCube
-// that reads the list does not follow it: the device is not on its list.
+// into somebody's list, to be sent a copy of what is written to them. Nobody
+// signed it with the ID's key: the owner's ChatCube does not follow it, and
+// whoever writes to the owner seals nothing for it.
 void TestTheRelayCannotGiveAnIdADevice(const std::string& relayUrl, const fs::path& base) {
-    std::printf("  a device the relay made up is not followed\n");
-    Person frank;
-    CHECK(frank.Join("DevFrank", relayUrl, base, Quick()));
-    CHECK(ListSettled(frank, 1));
+    std::printf("  a device the relay made up is not followed, and gets no copy\n");
+    Person frank, gina;
+    CHECK(frank.Join("DevFrank", relayUrl, base, Quick()) && gina.Join("DevGina", relayUrl, base, Quick()));
+    CHECK(ListSettled(frank, 1) && Befriend(frank, gina));
     const DeviceListState honest = frank.provider->GetOwnDevices();
     CHECK(WaitUntil([&]() { return RelayHead(base, frank.id) == honest.head; }));
     frank.provider->Shutdown();
@@ -620,7 +615,28 @@ void TestTheRelayCannotGiveAnIdADevice(const std::string& relayUrl, const fs::pa
                    frank.id + "'"}));
     CHECK(RelayCount(base, frank.id) == "2");
 
+    // Gina writes to Frank. The relay shows her two devices of his; hers
+    // is a ChatCube, which follows what his ID signed and no more.
+    const std::string spyDevice = DeviceIdFor(spy.signPublic);
+    CHECK(Say(gina, frank.id, "for Frank alone"));
+    CHECK(WaitUntil([&]() {
+        return RelayText(base, "SELECT COUNT(*) AS x FROM messages WHERE recipient='" + frank.id + "' AND device='" +
+                                   frank.provider->GetDeviceId() + "'") != "0";
+    }));
+    const DeviceListState seen = gina.provider->DevicesOf(frank.id);
+    CHECK(seen.seq == 1 && seen.head == honest.head && seen.Has(frank.provider->GetDeviceId()) && !seen.Has(spyDevice));
+    CHECK(RelayText(base, "SELECT COUNT(*) AS x FROM messages WHERE recipient='" + frank.id + "' AND device='" +
+                              spyDevice + "'") == "0");
+    CHECK(RelayText(base, "SELECT COUNT(*) AS x FROM messages WHERE recipient='" + frank.id + "'") == "1");
+
     CHECK(Start(frank, "DevFrank", base, relayUrl));
+    // And what was written to him reaches him.
+    CHECK(WaitUntil([&]() {
+        for (const UltraIMMessage& m : History(frank, gina.id)) {
+            if (m.text == "for Frank alone") return true;
+        }
+        return false;
+    }));
     Nap(1500);                              // the relay's list was read by now
     const DeviceListState after = frank.provider->GetOwnDevices();
     CHECK(after.seq == 1 && after.head == honest.head && !after.Has(DeviceIdFor(spy.signPublic)));
@@ -640,11 +656,58 @@ void TestTheRelayCannotGiveAnIdADevice(const std::string& relayUrl, const fs::pa
                "DELETE FROM devices WHERE device='" + DeviceIdFor(spy.signPublic) + "'",
                "UPDATE users SET device_seq=1, device_head='" + honest.head + "' WHERE user_id='" + frank.id + "'"}));
     CHECK(Start(frank, "DevFrank", base, relayUrl));
-    CHECK(WaitUntil([&]() { return frank.provider->GetOwnDevices().seq == 1; }));
     const DeviceListState again = frank.provider->GetOwnDevices();
-    CHECK(again.head == honest.head && !again.Has(DeviceIdFor(spy.signPublic)));
+    CHECK(again.seq == 1 && again.head == honest.head && !again.Has(DeviceIdFor(spy.signPublic)));
     frank.provider->Shutdown();
+    gina.provider->Shutdown();
     CHECK(KeptList(HomeOf(base, "DevFrank"), "DevFrank").size() == 1);
+}
+
+// Somebody who has not been let in is shown one device of the person they
+// write to: the main one, by its certificate. A relay that shows a device of
+// its own instead - a real key, a certificate it signed itself, keys to begin
+// a session with - is not believed: nothing is sealed for that device.
+void TestAStrangerIsShownNoFalseMainDevice(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a false main device, shown to a stranger, gets no copy\n");
+    Person ivy, hank;
+    CHECK(ivy.Join("DevIvy", relayUrl, base, Quick()) && hank.Join("DevHank", relayUrl, base, Quick()));
+    CHECK(ListSettled(ivy, 1));
+    const DeviceListState honest = ivy.provider->GetOwnDevices();
+    CHECK(WaitUntil([&]() { return RelayHead(base, ivy.id) == honest.head; }));
+    CHECK(WaitUntil([&]() {
+        return RelayText(base, "SELECT COUNT(*) AS x FROM prekeys WHERE user_id='" + ivy.id + "'") == "1";
+    }));
+    ivy.provider->Shutdown();
+
+    const Identity relaysOwn = NewKey(), spy = NewKey();
+    const std::string spyDevice = DeviceIdFor(spy.signPublic);
+    DeviceEntry forged;
+    PrekeyBundle bundle;
+    PrekeySecret secret;
+    std::string error;
+    CHECK(MakeDeviceEntry(relaysOwn, DeviceListState(), "main", spy.signPublic, kNow, forged));
+    forged.cert = Sign(relaysOwn, DeviceCertMessage(ivy.id, Base64(spy.signPublic)));
+    CHECK(CreatePrekeys(spy, NowMs(), bundle, secret, error) && bundle.IsFrom(spy.signPublic));
+    const std::string entry = UltraCanvas::JSON::Serialize(forged.ToJson());
+    const std::string keys = UltraCanvas::JSON::Serialize(bundle.ToJson());
+    CHECK(entry.find('\'') == std::string::npos && keys.find('\'') == std::string::npos);
+    CHECK(Sql(base / "relay.sqlite3",
+              {"UPDATE device_log SET entry='" + entry + "' WHERE seq=1 AND user_id='" + ivy.id + "'",
+               "UPDATE devices SET device='" + spyDevice + "', public_key='" + Base64(spy.signPublic) +
+                   "' WHERE user_id='" + ivy.id + "'",
+               "DELETE FROM prekeys WHERE user_id='" + ivy.id + "'",
+               "INSERT INTO prekeys(user_id, device, prekeys, updated_at) VALUES('" + ivy.id + "','" + spyDevice +
+                   "','" + keys + "',1)"}));
+
+    // Hank knows Ivy's ID and writes to her: she has not let him in, so the
+    // relay shows him her main device alone - its own, here.
+    UltraIMConversation chat;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { hank.provider->AddContact(ivy.id, cb); }, chat));
+    Say(hank, ivy.id, "is this Ivy?");
+    Nap(4000);
+    CHECK(RelayText(base, "SELECT COUNT(*) AS x FROM messages WHERE recipient='" + ivy.id + "'") == "0");
+    CHECK(!hank.provider->DevicesOf(ivy.id).Has(spyDevice));
+    hank.provider->Shutdown();
 }
 
 #endif
@@ -682,11 +745,11 @@ int main(int argc, char** argv) {
         if (relay.Start(base)) {
             CHECK(UltraRtc_Initialize());
             TestTheListBeginsAtSignIn(relay.url, base);
-            TestAnotherComputerReadsTheList(relay.url, base);
+            TestTheIdsKeyAloneSignsNobodyIn(relay.url, base);
             TestAListBegunWithNoRelayGoesThere(relay.url, base);
-            TestTheRelaysListStands(relay.url, base);
             TestWhatTheRelayLacksIsHandedOver(relay.url, base);
             TestTheRelayCannotGiveAnIdADevice(relay.url, base);
+            TestAStrangerIsShownNoFalseMainDevice(relay.url, base);
             UltraRtc_Shutdown();
             relay.Stop();
         } else {

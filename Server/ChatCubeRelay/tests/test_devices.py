@@ -410,6 +410,9 @@ def test_a_device_off_the_list_is_out_at_once(client):
     assert r.status_code == 403 and r.json()["error"] == "unknown_device"
     store = client.app.state.store
     assert store.prekeys([alice.user_id]) == {} and store.pending(alice.user_id, phone.id, False, 0) == []
+    # Should keys of a device that is out be there all the same, nobody is handed them.
+    store.set_prekeys(alice.user_id, phone.id, "{}")
+    assert store.prekeys([alice.user_id]) == {}
     # A copy still sent for it is not kept, and the sender is told.
     r = client.post("/v1/messages", headers=bob.auth, json={"messages": [dict(copy, message_id="m-2")]}).json()
     assert r["accepted"] == [{"to": alice.user_id, "device": phone.id, "message_id": "m-2", "id": None, "gone": True}]

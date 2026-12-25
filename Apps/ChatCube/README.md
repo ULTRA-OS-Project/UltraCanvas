@@ -689,8 +689,9 @@ Every message between two ChatCubes has a key of its own, thrown away once the
 message was read - made with X25519 and ML-KEM-768, which a quantum computer is
 not known to break. So whoever recorded your encrypted messages and gets hold of
 your key or your computer later does not open them; what they do find there is
-the history you keep (above). With somebody whose ChatCube is older the messages
-are encrypted as before, and the protection starts by itself once both have it.
+the history you keep (above). Each message is sealed for one device, by the
+device that writes it: your ID's key signs the list of your devices and no
+message, and ChatCube and its server (relay 1.11) are updated together.
 How it works and where it ends: `Docs/Research/ChatCubeDirectPlan.md`, section 4.
 
 `ChatCube --minimized` starts with the window minimized, so messages

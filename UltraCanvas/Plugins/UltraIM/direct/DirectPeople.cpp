@@ -9,11 +9,12 @@
 // is told, so that it stops the same things sooner (relay 1.8), but its word
 // lets nobody in - except the first time, on a device that knows nobody yet.
 //
+// Version: 0.2.2 - FetchSecurityCode: forward secrecy once any device of theirs is known
 // Version: 0.2.1 - NoteRelay: whether the relay keeps device lists (relay 1.10)
 // Version: 0.2.0 - FetchSecurityCode, SetContactVerified
 // Version: 0.1.1 - blocked: the copies the relay took go too
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -451,7 +452,9 @@ void DirectProvider::FetchSecurityCode(const std::string& contactId, UltraIMSecu
         return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "The key of this person is not known yet"), {});
     code.verifiedMs = store_.VerifiedMs(contactId);
     code.isVerified = code.verifiedMs > 0;
-    code.hasForwardSecrecy = sessions_.KnowsSessions(contactId);
+    // Every message is sealed in a session between two devices: once any
+    // device of theirs is known, there is no other way to write to them.
+    code.hasForwardSecrecy = !AddressesOf(contactId).empty();
     onResult(UltraIMResult::Ok(), code);
 }
 

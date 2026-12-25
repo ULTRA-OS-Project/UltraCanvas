@@ -24,6 +24,10 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.6.0 - everything is a device's: this device signs in with its own key, publishes its own prekeys,
+//                  and a copy is sealed for each device of its recipient, in a session between the two devices
+//                  (addresses, DirectDevices.h; others' lists: DirectPeerDevices.cpp). The ID's key signs the
+//                  list of devices; nothing is sealed under the two IDs' one key any more. DevicesOf
 // Version: 0.5.0 - this device has a key of its own, beside the ID's, and the ID's devices are a list the ID signs
 //                  (DirectDevices.h): begun at the first sign-in with this device as its main one, kept in the
 //                  record and in step with the relay's copy (relay 1.10; DirectOwnDevices.cpp). GetDeviceId,
@@ -76,7 +80,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -285,6 +289,9 @@ public:
     // list as this device follows it: begun here, or read from the relay.
     std::string GetDeviceId() const;
     DeviceListState GetOwnDevices() const;
+    // Somebody's device list as this device follows it (DirectPeerDevices.cpp):
+    // whom their copies are sealed for. The owner's own for the owner.
+    DeviceListState DevicesOf(const std::string& userId);
 
     // ---- for tests ----------------------------------------------------------
     void SetTimings(const ProviderTimings& timings) { timings_ = timings; }
@@ -478,7 +485,9 @@ private:
     // envelopeJson from a channel (relayId 0) or the relay queue.
     // `groupRead`: its group was read again for it already. False when no key
     // here opens it: it is not acknowledged, so it comes again.
-    bool ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink, bool groupRead = false);
+    // `devicesRead`: its sender's device list was read again for it already.
+    bool ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink, bool groupRead = false,
+                         bool devicesRead = false);
     void HandleBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
 
     // ---- the owner's devices (DirectOwnDevices.cpp) --------------------------------
@@ -493,6 +502,32 @@ private:
     void PostOwnEntries(int64_t afterSeq, bool again);
     // The list - where it stands, and all its entries - into the record.
     void KeepOwnDevices(const DeviceListState& state, const std::vector<DeviceEntry>& entries);
+    // This device signs in, with its own key; `enrolled`: it was written
+    // into the ID's list for that a moment ago.
+    void LoginToRelay(RelayClient* relay, std::function<void(const UltraIMResult&)> finish, bool enrolled);
+    // Written into the ID's list at the relay, where that is this device's
+    // to do; then signed in.
+    void EnrollDevice(RelayClient* relay, std::function<void(const UltraIMResult&)> finish);
+    // The ID's list as a recovery showed it, taken once the record is open.
+    void AdoptRecoveredDevices();
+    // This device's certificate, from the owner's list ("" : not on it).
+    std::string OwnCert();
+
+    // ---- others' devices (DirectPeerDevices.cpp) ----------------------------------
+    // The addresses a copy for `userId` is sealed for: one for each of their
+    // devices; none while their list is not known.
+    std::vector<std::string> AddressesOf(const std::string& userId);
+    // The key of the device at `address`, empty when their list does not name it.
+    std::vector<uint8_t> DeviceKeyOf(const std::string& address);
+    // Whether `address` is the device a direct link to its owner reaches.
+    bool IsMainDeviceOf(const std::string& address);
+    // One device known by its certificate - the ID's signature over its key.
+    bool LearnDevice(const std::string& userId, const std::vector<uint8_t>& deviceKey, const std::string& cert);
+    void KeepDevices(const std::string& userId, const DeviceListState& state);
+    // Their list read from the relay - not again within moments, unless
+    // `now` - and `onDone` told, whatever came of it.
+    void RefreshDevices(const std::string& userId, std::function<void()> onDone = nullptr, bool now = false);
+    void TakeDevices(const std::string& userId, const UltraCanvas::JSONValue& shown);
 
     // ---- sessions with forward secrecy (DirectKeys.cpp) ----------------------------
     void PublishPrekeys();
@@ -629,6 +664,19 @@ private:
     mutable std::mutex devicesMutex_;
     DeviceListState ownDevices_;
     std::vector<DeviceEntry> ownEntries_;       // as they were signed, from the first
+    // What an approved recovery gave this computer to become the ID's main
+    // device with: the token for it, and the list it is to continue.
+    std::string     mainToken_;
+    std::vector<DeviceEntry> recoveredEntries_;
+    // Others' lists as this device follows them, and when the relay was
+    // last asked for each.
+    struct DevicesAsk {
+        int64_t askedMs = 0;
+        int64_t answeredMs = 0;
+        std::vector<std::function<void()>> waiting;     // told with the answer that is on its way
+    };
+    std::map<std::string, DeviceListState> peerDevices_;
+    std::map<std::string, DevicesAsk>      devicesAsks_;
     std::string     displayName_;
     // The account (accountMutex_): what was read from the vault, the
     // password it was opened with ("" : the device key), the authenticator's
@@ -644,7 +692,6 @@ private:
     std::string     authHint_;
     std::atomic<UltraIMAuthStep> authStep_{UltraIMAuthStep::Idle};
     std::vector<std::function<void()>> jobs_;   // under mutex_
-    KeyRing         keyRing_;                   // those without sessions
     Sessions        sessions_{store_};
     LinkManager     links_;
     CallManager     calls_;
