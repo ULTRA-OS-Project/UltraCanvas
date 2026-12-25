@@ -85,10 +85,9 @@ UltraCanvas/
 ├── UltraCanvas/
 │   ├── include/          # Public header declarations
 │   ├── core/             # Platform-independent implementations
-│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend)
+│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend); also what CMake picks on a BSD
 │   ├── OS/MSWindows/     # Windows-specific code (Win32, Direct2D)
 │   ├── OS/MacOS/         # macOS-specific code (Cocoa, Core Graphics)
-│   ├── OS/BSD/           # BSD-specific code
 │   ├── OS/WASM/          # WebAssembly browser support
 │   └── Plugins/          # Extensible plugin modules
 ├── 3rdparty/             # Vendored dependencies
@@ -872,7 +871,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
-  ArtCreator, UltraVideo, AnchorPoint). See
+  ArtCreator, UltraVideo, AnchorPoint). While it listens, scripts of other
+  applications can control the application once its user has allowed it
+  (`UltraCanvasScriptBridge.h`, §14; `SetScriptable(false)` keeps them out). See
   `Docs/UltraCanvas/UltraCanvasSingleInstance.md`.
 
 - **UltraCanvasArchiveRun** (`UltraCanvasArchiveRun.h`) — "Extract and
@@ -3305,7 +3306,9 @@ publishing new mail as `mail.message` and notifying of it on screen
 centre as one element (`UltraCanvasMessageCenter`, target `UltraMessageCenter`,
 `UltraCanvas/include/Plugins/UltraMessage/`: sections, sources, filters,
 search, detail and actions on the feed; `Docs/UltraCanvas/UltraCanvasMessageCenter.md`,
-a DemoApp page). Tests in `Tests/UltraMessage` (41 cases, in-tree and
+a DemoApp page), and the permissions of one application to control another
+(`UltraMsg_CheckPermission` / `GrantPermission` / `ListPermissions` /
+`RevokePermission`, kept in the journal). Tests in `Tests/UltraMessage` (56 cases, in-tree and
 standalone, the adapter and presenter ones on a private D-Bus session; 11 for
 the message centre and the toasts in-tree). Not yet: the `AddFdWatch` event-loop path (a reader
 thread serves every endpoint), an FTS5 index (text search is a LIKE),
@@ -3339,8 +3342,8 @@ UltraScript elements must comply with the following rules:
 - Crossing a process boundary — `tell application "X"` aimed at another
   application, cross-application recording, message triggers, schedules —
   goes through **UltraMessage** (§13) and nothing else; UltraScript links
-  UltraMessage, never the reverse, and registers its `ui.*` verbs as
-  ordinary commands on an ordinary endpoint (specification §17)
+  UltraMessage, never the reverse, and answers its `script.*` verbs on an
+  ordinary endpoint (specification §17)
 - Acting on another application requires the user's consent, held in
   UltraMessage's consent store; acting inside the script's own process does
   not
@@ -3364,13 +3367,14 @@ UltraScript elements must comply with the following rules:
 - `UltraScriptStandardLibrary` — built-in functions, `RegisterCommand`
 - The Script Editor application (`Apps/ScriptEditor/`)
 
-**Proposed Surface (Phase 3 — cross-application, on UltraMessage):**
-- The `ui.list` / `ui.get` / `ui.set` / `ui.invoke` verbs and object paths
-- Executor routing of `tell` blocks to other processes, with launch
+**Phase 3 — cross-application, on UltraMessage:**
+- Done: `application("X")` / `tell application "X"` with launch and the user's
+  permission, over the `script.*` verbs; every application's windows, elements
+  and menus as objects
 - Cross-application recording via `app.command.echo`
 - `on message <topic>` handlers and scheduled scripts
 
-**Implementation status:** scripting inside one application. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
+**Implementation status:** scripting inside one application, and of others from it. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
 `UltraScriptValue`, `UltraScriptParser` (all three syntaxes, and which one a
 script is in), `UltraScriptWriter` (a script written in another syntax),
 `UltraScriptClassOf<T>` /
@@ -3378,12 +3382,20 @@ script is in), `UltraScriptWriter` (a script written in another syntax),
 reference and dictionary XML), `UltraScriptExecutor` with limits on time,
 depth, text and output, the standard library, and `UltraScriptRecorder` (what
 a person does as a script: the application says what each action came to, not
-the event dispatcher). **ArtCreator** is the first
+the event dispatcher), `UltraScriptApplications` (`application()`, and what an
+application gives scripts of others), `UltraScriptInterface` (the windows,
+elements and menus of any application) and `UltraScriptExchange` (objects over
+JSON). The transport, `UltraCanvasScriptBridge`, comes with
+`ultracanvas_single_instance()` into every application with one copy per user.
+**ArtCreator** is the first
 application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
 class and method names differ from the proposed surface above where
 `Docs/Modules/UltraScript/README.md` says so. Not yet: the
-shared Script Editor application, and all of Phase 3. Tests:
-`Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`, `Tests/ArtCreatorScriptTest.cpp`.
+shared Script Editor application, recording across applications, message
+handlers and schedules. Tests:
+`Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`,
+`Tests/UltraScriptExchangeTest.cpp`, `Tests/UltraScriptApplicationsTest.cpp`,
+`Tests/ArtCreatorScriptTest.cpp`.
 
 ### **15. NetworkMonitor**
 
@@ -6283,7 +6295,7 @@ point lines, is in [GettingStarted.md](GettingStarted.md).
 | Desktop platforms | **Windows** (Win32 + Cairo), **Linux** (X11 + Cairo, with GLX / EGL for GL), **macOS** (Cocoa + Cairo, Objective-C++). CI builds all three on x86-64 **and** ARM64 (`macos-15`, `macos-15-intel`, `ubuntu-22.04`, `ubuntu-22.04-arm`, `windows-latest`, `windows-11-arm`) |
 | Browser | **WebAssembly** (Emscripten) backend, *experimental*. It runs in Chromium using the same Cairo/Pango pipeline, and the whole demo app builds as a web page |
 | Mobile | **Android** backend: window, lifecycle, EGL/GLES, clipboard, IME, multi-touch gestures, SAF files. CI compiles it, but it has **not yet run on a device** because APK packaging is still open. No iOS |
-| Others | BSD backend (X11). ULTRA OS is the native target platform |
+| Others | A BSD gets the Linux backend (X11), untested. ULTRA OS is the native target platform |
 | Rendering | One `IRenderContext` on Cairo, shared by every platform. Lines, shapes, paths, Bézier curves, linear / radial / conic gradients, compositing modes, clipping, transforms, nearest-neighbour or smooth image scaling, HiDPI device scale, dirty-rect composition, double buffering. `UltraCanvasGLSurface` embeds raw OpenGL |
 | Text | Pango + HarfBuzz + FreeType shaping: full Unicode, bidirectional text and complex scripts, rich styled text, IME and multi-byte input |
 | Layout | A **CSS-style layout engine** with Flex (direction, wrap, grow/shrink/basis, justify/align, gap, order), Grid (explicit and auto placement, `px`/`%`/`fr`/`auto`/`min-content`/`max-content`/`fit-content` tracks) and Block. It runs a two-phase Measure → Arrange pass, plus a form-grid helper for "caption: control" rows that still fit when the captions are translated |
@@ -9116,8 +9128,9 @@ and keep all existing path-based code working; `SetResourcesDir()`
 > wholesale in 2026-08 by a real Emscripten backend that reuses the Cairo
 > render context, is wired into `UltraCanvas/CMakeLists.txt`, and runs in a
 > browser - see `UltraCanvas/OS/WASM/README.md` and
-> `Docs/UltraCanvas/UltraCanvasWebAssembly.md`. The BSD paragraph still
-> applies. The process lessons that follow were drawn from the old state
+> `Docs/UltraCanvas/UltraCanvasWebAssembly.md`. `OS/BSD/` was removed in
+> 2026-12, as item 4 below suggests: nothing built it, and CMake picks
+> `OS/Linux/` on a BSD. The process lessons that follow were drawn from the old state
 > and remain valid.
 
 Both in-tree "ports" were non-building code drops at the time; neither was a
@@ -9772,10 +9785,9 @@ UltraCanvas/
 ├── UltraCanvas/
 │   ├── include/          # Public header declarations
 │   ├── core/             # Platform-independent implementations
-│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend)
+│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend); also what CMake picks on a BSD
 │   ├── OS/MSWindows/     # Windows-specific code (Win32, Direct2D)
 │   ├── OS/MacOS/         # macOS-specific code (Cocoa, Core Graphics)
-│   ├── OS/BSD/           # BSD-specific code
 │   ├── OS/WASM/          # WebAssembly browser support
 │   └── Plugins/          # Extensible plugin modules
 ├── 3rdparty/             # Vendored dependencies
@@ -79341,18 +79353,41 @@ not saved, so the flag is for an application that holds nothing of its own.
 | `SetOnYield(onYield)` | What this copy does on its UI thread when a newer start takes over; by default `RequestExit()`. It must end the process: the newer start waits fifteen seconds for the lock. |
 | `TookOver()` | True when `Claim()` answered `First` because an older copy gave way or was ended. |
 | `CompareVersions(a, b)` | Negative when `a` is older than `b`, 0 when the same, positive when newer - part by part as numbers (`"0.1.10"` after `"0.1.9"`; a missing part is 0, letters after a part's digits are ignored). |
+| `SetScriptable(scriptable)` | Before `Listen()`: whether UltraScripts of other applications may control this one, once its user has allowed it (see *Scripts*); on by default. |
 | `Close()` | Stops listening. The lock stays until the object goes, so no second copy slips in while this one shuts down. |
 | `BringToFront()` | Restores and raises the first window that is not a dialog, or the open dialog, which keeps what is typed in it. A window on another virtual desktop (workspace) is brought to the one in view, where the start that asked for it was made - with its window, when a dialog is what comes forward (`UltraCanvasWindowBase::MoveToCurrentDesktop`, which `RaiseAndFocus` calls; X11 - elsewhere the system decides whether the window comes over or the desktop changes). |
 | `RunAlreadyRunningAlert(app, displayName)` | *"<displayName> is already running."*, then runs the event loop until it is dismissed. Returns `EXIT_SUCCESS`. When this process's `Claim()` answered `AlreadyRunning`, the alert also says why the running copy's window did not come by itself: the bus's own reason when the bus could not be joined ("It could not be asked to come forward: ..." - a bus folder that is not this user's alone, a path too long for a socket), or "It did not answer when asked to come forward." when the copy is on the bus and silent. All of it in the application's language (`Tr`, the standard set): `Claim()` loads the language before it asks the bus, since the bus words its reason when it refuses. |
 | `HandOffMessage(displayName, note)` | The one line a start says on the terminal about the copy already running, without the line end, in the person's language: `HandOffNote::Running` ("... is already running."), `BroughtForward` ("...: brought it forward.", the default), `RequestTaken` ("...: handed the request to it.") or `OpeningHere` ("... but did not answer: opening a window here."). For the applications that are started from a terminal or by the desktop with `--background`; it loads the language itself when the start has no application yet. |
+
+## Scripts
+
+While it listens, an application can be controlled by the scripts of others,
+and its own scripts can control others:
+
+```js
+const viewer = application("UltraViewer");
+viewer.open("/home/me/photo.jpg");
+viewer.window().choose("View", "Zoom In");
+```
+
+`UltraCanvasScriptBridge` (`UltraCanvasScriptBridge.h`) does that on the same
+endpoint; `Listen()` starts it, `Close()` ends it. The application asks its
+user once for each application that wants to control it. Its windows, buttons
+and menus are what a script finds; for `ListenOpen` applications also
+`open(path)`. What else an application offers it says with
+`UltraScriptApplications::SetVisitor` - see
+[UltraScript](../Modules/UltraScript/README.md#other-applications).
+
+An application whose windows show secrets keeps scripts out with
+`SetScriptable(false)`: UltraPassword and UltraAuthenticator do.
 
 ## Why it is compiled into the application
 
 The hand-off needs UltraMessage, a separate module the core library does not
 link. `ultracanvas_single_instance(<target>)`
 (`cmake/UltraCanvasSingleInstance.cmake`) therefore compiles
-`core/AppEntry/UltraCanvasSingleInstance.cpp` into the executable and links
-UltraMessage where the build has it. Without UltraMessage the lock still stops
+`core/AppEntry/UltraCanvasSingleInstance.cpp`, and `UltraCanvasScriptBridge.cpp`
+with it, into the executable and links UltraMessage where the build has it. Without UltraMessage the lock still stops
 a second copy, and `Claim()` answers `AlreadyRunning` rather than `HandedOff`.
 
 ## Who uses it
@@ -108350,7 +108385,7 @@ UltraCanvas/OS/<Platform>/             Platform backends, flat, picked up by
 ```
 
 Everything is in `namespace UltraCanvas`. Platform directories are
-`Linux`, `MSWindows`, `MacOS`, `Android`, `WASM`, `BSD` — the names the rest
+`Linux`, `MSWindows`, `MacOS`, `Android`, `WASM` — the names the rest
 of the tree already uses.
 
 The foundation layer depends on nothing but the standard library, so
@@ -117795,6 +117830,20 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   - *One device at a time*: a session belongs to one device. With the same
     identity on two, only the one the session is with reads a message at
     once; the other asks for it.
+- **Devices** (`DirectDevices.h`, `DirectOwnDevices.cpp`; the design:
+  `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`): the first step
+  towards one ID on several devices. Every device has a key of its own, made
+  at its first sign-in and kept in the vault beside the ID's (`device`), and
+  which devices belong to an ID is a list the ID signs - a log like a group's
+  member list (`main`, `add`, `remove`, `leave`; `MakeDeviceEntry`,
+  `ApplyDeviceEntry`, `FollowDeviceList`). A ChatCube begins its ID's list
+  with itself as the main device, keeps it in its record (the setting
+  `own_devices`: every entry as it was signed, followed again from the first
+  at each start) and in step with the relay's copy (relay 1.10.0): what the relay has more of is checked and taken, what the device
+  has more of is handed over, and an entry the ID's key did not sign is not
+  followed. `GetDeviceId()` and `GetOwnDevices()` on the provider say where
+  it stands. Nothing is sealed for a device yet, and signing in is still the
+  ID's: linking a second device comes with the next steps.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -117964,6 +118013,11 @@ replayed), and the files on the disk.
 both sides beginning at once, a record lost or brought back; a thief with
 both devices and everything that ever passed the relay, who opens none of it;
 a relay without prekeys.
+`Tests/UltraIM/DirectDeviceTests.cpp`: an ID's device list - only the ID adds
+a device (not another ID, not a device, not the relay), a device taken out
+stays out, a list is only ever continued; and against the relay: begun at
+sign-in, read on another computer, a list begun with no relay, two
+beginnings, a relay that lacks entries, a relay that made a device up.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local
@@ -119111,9 +119165,9 @@ applications' notifications on screen (`freedesktop-presenter`,
 (`UltraCanvasNotificationToastHost`, in the ULTRA OS desktop), UltraMail
 publishing to the feed and notifying of new mail, and the
 `UltraCanvasMessageCenter` element. The rest of Phases 2–4 is in the proposal.
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-10-05
+**Last Modified:** 2026-12-23
 
 UltraMessage is the message channel of the ULTRA OS stack: one API through
 which applications send structured messages to each other, receive what other
@@ -119159,9 +119213,10 @@ language** (UltraScript is a separate module, §14, and a client of this one).
 | UltraMail → `mail.message`, and its new-mail notification | `Apps/UltraMail/engine/UltraMailFeedPublisher.{h,cpp}`, `Apps/UltraMail/engine/UltraMailNewMail.{h,cpp}` |
 | `ultramsg` command line | `Apps/UltraMessageCli/main.cpp` |
 | One copy per application: the single-instance hand-off (`<appId>.show`, request / reply, endpoint `<appId>.instance`) that UltraMail, UltraClipboard and the other single-window apps use | `UltraCanvas/include/UltraCanvasSingleInstance.h`, `UltraCanvas/core/AppEntry/UltraCanvasSingleInstance.cpp` (compiled into each app by `ultracanvas_single_instance()`) |
+| Scripts of one application controlling another (`app.command.invoke` with the `script.*` verbs, [UltraScript](../UltraScript/README.md#other-applications)), on the same endpoint | `UltraCanvas/include/UltraCanvasScriptBridge.h`, `UltraCanvas/core/AppEntry/UltraCanvasScriptBridge.cpp` |
 | `UltraCanvasMessageCenter` element (target `UltraMessageCenter`) | `UltraCanvas/include/Plugins/UltraMessage/UltraCanvasMessageCenter.h`, `UltraCanvas/Plugins/UltraMessage/UltraCanvasMessageCenter.cpp` |
 | `UltraCanvasNotificationToast` element and `UltraCanvasNotificationToastHost` (target `UltraMessageCenter`): notifications on screen where nothing else draws them | `UltraCanvas/include/Plugins/UltraMessage/UltraCanvasNotificationToast.h`, `UltraCanvas/Plugins/UltraMessage/UltraCanvasNotificationToast.cpp` |
-| Tests (41 cases; the adapter and presenter ones on a private D-Bus session, the presenters' shared half on every platform; 11 more for the message centre and the toasts in-tree) | `Tests/UltraMessage/` |
+| Tests (56 cases; the adapter and presenter ones on a private D-Bus session, the presenters' shared half on every platform; 11 more for the message centre and the toasts in-tree) | `Tests/UltraMessage/` |
 
 Library target `UltraMessage` (`libultramessage.a`), built whenever
 UltraDatabase is (`ULTRACANVAS_ENABLE_ULTRAMESSAGE`, on by default). It links
@@ -119371,7 +119426,7 @@ own under a vendor prefix (`com.example.myapp.*`). Their names are in
 | `system.notification.action` / `.dismissed`, `feed.read` / `feed.dismissed` | no | feed ↔ adapter signalling |
 | `app.lifecycle.started` / `.stopping` | no | published by the broker for every endpoint |
 | `app.open.request` | no | `paths[]` / `urls[]`, `activate` — single-instance hand-off |
-| `app.command.list` / `.invoke` / `.echo` | no | the Phase 3 command surface; the topics exist, the consent and manifests do not yet |
+| `app.command.list` / `.invoke` / `.echo` | no | the Phase 3 command surface. `.invoke` carries the `script.*` verbs of UltraScript, for a caller with a [permission](#310-permissions); command manifests and the echo do not exist yet |
 | `file.changed`, `clipboard.changed` | no | |
 
 ### 3.6 Adapters
@@ -119643,6 +119698,41 @@ application under `Apps/` that posts a notification without registering an
 activator; sample traffic posted `Silent` says so with
 `// notification-activator-exempt: <why>`.
 
+### 3.10 Permissions
+
+Whether one application may control another is the user's to say, once, and
+kept in the journal. The application that is to be controlled asks its user
+and says what the answer was; the broker says who is asking - the caller's
+application and the program file the operating system reports for it - so
+neither can speak for itself.
+
+```cpp
+#include "UltraMessage/UltraMessage.h"
+
+// In the application that is asked to do something, about the sender.
+bool MayControl(UltraMsgHandle endpoint, const UltraMsgMessage& request, bool userSaysYes) {
+    const std::string& caller = request.envelope.from.instanceId;
+    bool allowed = false;
+    UltraMsgPermission who;                                     // whom to ask about: name, program file
+    UltraMsg_CheckPermission(endpoint, caller, allowed, who);
+    if (allowed) return true;
+    return userSaysYes && UltraMsg_GrantPermission(endpoint, caller);
+}
+```
+
+- A permission is for the target that granted it, one caller and that
+  caller's program file: another program that calls itself the same is asked
+  about anew. An application is known by its id without the `.instance` of
+  the single-instance endpoint.
+- `UltraMsg_ListPermissions` and `UltraMsg_RevokePermission(endpoint, caller,
+  target)` show and take back; `ultramsg permissions` does both.
+- Without a journal nothing is kept: `CheckPermission` says no, and
+  `GrantPermission` fails.
+- The broker does not stop anything: the target checks before it acts, as
+  `UltraCanvasScriptBridge` does. All of it is between programs of one user,
+  who could do each other harm in other ways; it keeps a person informed
+  and mistakes out, not malware.
+
 ## 4. The C++ layer
 
 `UltraMessage::Endpoint` (`Connect`, `Subscribe`, `Post`, `PostRecorded`,
@@ -119667,6 +119757,7 @@ ultramsg tail [pattern] [--json]        follow the bus
 ultramsg query [--topic <pattern>] [--unread] [--text <s>] [--service <s>] [--limit <n>] [--json]
 ultramsg conversations | endpoints | info
 ultramsg adapters [enable <name> | disable <name>]     the broker's adapters, their state, the switch
+ultramsg permissions [revoke <caller> <target>]        which application may control which
 ultramsg mark-read <id>... | dismiss <id>... | delete <id>...
 ultramsg export <path> [--topic <pattern>]
 ```
@@ -119741,7 +119832,7 @@ in-tree build uses.
 - **Icon-theme names** in a notification's icon: the toast host draws an icon
   only when the notification names a file.
 - **Commands** (Phase 3: `RegisterCommand` / `ListCommands` / `Invoke`,
-  manifests, consent) — the `app.command.*` topics are reserved for them.
+  manifests) — the `app.command.*` topics are reserved for them; permissions and the `script.*` verbs of UltraScript are there.
 
 ==============================================================================
 FILE: Docs/Modules/UltraNet/ApiStatus.md
@@ -120196,7 +120287,7 @@ libcurl was built against on each platform:
 
 UltraNet never calls TLS-library APIs directly, so swapping the backend
 is purely a libcurl build option. There is no separate ULTRA OS platform
-backend (`UltraCanvas/OS/` holds Linux, Android, BSD, Windows, macOS and
+backend (`UltraCanvas/OS/` holds Linux, Android, iOS, Windows, macOS and
 WASM), so ULTRA OS inherits the Linux row above; a native backend remains
 planned (see the status table below).
 
@@ -121335,19 +121426,21 @@ FILE: Docs/Modules/UltraScript/README.md
 the Modern, Natural and Classic syntaxes, their executor, the standard library, the objects an
 application shows a script and the dictionary of them. ArtCreator is the
 first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
-A recorder writes scripts of what a person does. Not yet: scripts that reach
-another application, and a script editor all applications share.
-**Version:** 1.2.0
+A recorder writes scripts of what a person does. A script controls other
+applications, too, once their user has allowed it. Not yet: a script editor
+all applications share.
+**Version:** 1.3.0
 **Last Modified:** 2026-12-23
 
 An application describes its objects - their properties and commands, typed -
 and runs scripts on them. A script can do what the application offers and
-nothing else: there is no way from the language to files, the network, other
-programs or native code.
+nothing else: there is no way from the language to files, the network or
+native code, and to other applications only through
+[`application()`](#other-applications).
 
 - Headers: `UltraCanvas/include/UltraScript/`
 - Implementation: `UltraCanvas/core/UltraScript/`, part of the shared core
-- Test: `Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
+- Test: `Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`, `Tests/UltraScriptExchangeTest.cpp`; across applications, `Tests/UltraScriptApplicationsTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
 
 | Header | |
 |---|---|
@@ -121357,6 +121450,10 @@ programs or native code.
 | `UltraScriptObject.h` | `IUltraScriptable`, `UltraScriptClassOf<T>`, `UltraScriptEnvironment`, the dictionary |
 | `UltraScriptExecutor.h` | `UltraScriptExecutor`, `UltraScriptLimits` |
 | `UltraScriptRecorder.h` | `UltraScriptRecorder`: what a person does, as a script |
+| `UltraScriptApplications.h` | `UltraScriptApplications`: `application()` in a script, and what an application gives the scripts of others |
+| `UltraScriptInterface.h` | the windows, elements and menus of any application, as objects |
+| `UltraScriptExchange.h` | objects of one program in a script of another, as JSON; no transport |
+| `UltraCanvasScriptBridge.h` | the transport: UltraMessage, with the permission. Not in the core library |
 
 ## Giving an application scripts
 
@@ -121459,6 +121556,117 @@ In Natural and Classic only the objects a script meets decide what a word
 means - `clear selection of document` is `clearSelection()` when the document
 has that. So the writer needs the environment the script runs in, and says
 with the line when something has no words in the other syntax.
+
+## Other applications
+
+```js
+const paint = application("UltraPaint");
+paint.window().choose("Image", "Scale Image...");
+const dialog = paint.window("Scale Image");
+dialog.field("Width").value = 800;
+dialog.button("Scale").click();
+```
+
+```applescript
+tell application "UltraPaint"
+    tell window "Scale Image"
+        set value of field "Width" to 800
+        click button "Scale"
+    end tell
+end tell
+```
+
+**Every application can be controlled** that runs one copy per user
+(`ultracanvas_single_instance()` in CMake,
+[`UltraCanvasSingleInstance`](../../UltraCanvas/UltraCanvasSingleInstance.md)):
+nothing has to be written for it. A script finds in it
+
+| | |
+|---|---|
+| the application | `name`, `windows`, `window(title)`, `activate()`, `open(path)` |
+| a window | `title`, `open`, `elements`, `element(name)`, `button(name)`, `checkbox(name)`, `field(name)`, `dropdown(name)`, `slider(name)`, `showTab(title)`, `choose(menu, entry)`, `entries(menu)`, `activate()`, `close()` |
+| an element | `name`, `id`, `kind`, `value`, `on`, `choices`, `enabled`, `visible`, `bounds`, `elements`, `click()` |
+
+- Elements go by the name a screen reader says, which is their text, by the
+  label in front of a field, or by their identifier; menu entries by their label or command id. The
+  second of each is the same in every language of the application. An icon
+  button without a text needs `SetAccessibleName()` - for blind people as
+  much as for scripts.
+- It is what a person could do: what is hidden, switched off or behind an open
+  dialog is refused, and a password can be filled in but not read. Dialogs of
+  the operating system - a file dialog - are not reached; `open(path)` opens a
+  file instead.
+- A click does its work once the script goes on, so a dialog it opens is
+  there for the next line.
+- `SetScriptable(false)` before `Listen()` keeps scripts out of an
+  application.
+
+**It asks first.** The first time, the application to be controlled asks its
+user, in a window of its own, whether the other one may. The answer *Yes* is
+kept by the message broker for that program file; *No* is not, so the next
+script asks again. ArtCreator lists what has been allowed, with a button to
+take it back (*Script > Script Permissions*), and so does
+`ultramsg permissions`.
+
+### An application that runs scripts
+
+`application()` is added to the environment, and before the script the
+applications it names are made ready: started, with the user's leave, and
+asked.
+
+```cpp
+#include "UltraScript/UltraScriptApplications.h"
+#include "UltraScript/UltraScriptExecutor.h"
+
+using namespace UltraCanvas;
+
+void RunWithOthers(const std::string& script) {
+    UltraScriptApplications::Prepare(UltraScriptApplications::NamedIn(script),
+        [](const std::string& waitingFor) { ShowLine(waitingFor); },
+        [script](const std::string& refusal) {                  // on the UI thread; at once when nothing is named
+            if (!refusal.empty()) { ShowLine(refusal); return; }
+            UltraScriptEnvironment names;                       // ... and the application's own
+            UltraScriptApplications others("Lamps");
+            others.AddTo(names);
+            UltraScriptResult result = UltraScriptExecutor(names).Execute(script);
+            others.End(result);                                 // before its own work is kept
+            if (!result.success) ShowLine(result.ErrorText());
+        });
+}
+```
+
+`Prepare` finds names written out, `application("X")`; one put together while
+the script runs works only when that application is running and has allowed it
+before. `End` tells the others whether the script succeeded, and makes it fail
+when one of them has gone meanwhile.
+
+### An application with objects of its own
+
+What its scripts find, scripts of others find too, once it says so:
+
+```cpp
+#include "UltraScript/UltraScriptApplications.h"
+
+using namespace UltraCanvas;
+
+void ServeOthers() {
+    UltraScriptApplications::SetVisitor([](UltraScriptVisit& visit) {
+        visit.names->SetGlobal("lamp", UltraScriptValue(std::shared_ptr<IUltraScriptable>(std::make_shared<LampObject>())), "The desk lamp.");
+        visit.begin = [] { return std::string(); };             // the first use of it; a reason refuses
+        visit.end = [](bool keep) { ShowLine(keep ? "kept" : "taken back"); };
+    });
+}
+```
+
+Its globals become properties of the application, its functions commands, and
+what a global called `app` can do is said of the application itself. Between
+`begin` and `end` the application does nothing else: its window waits for the
+script's next line as for one of its own, so a script is one undo step there
+too, and one that fails leaves nothing behind. For that reason its windows
+and menus cannot be used in the same script after that - before it, they can.
+
+An application that is a program without a window, or has its own way to ask,
+starts `UltraCanvasScriptBridge` itself on its UltraMessage endpoint.
 
 ## Recording what a person does
 
@@ -121566,8 +121774,7 @@ log "sum " & total & ", sorted " & sort(list)
 - What a function sets is its own, unless it says `global x`.
 - The language's words are the same in capitals: `If ... Then`. Names are
   not. A name that is such a word is written `|end|`.
-- `try`, `considering`, `whose` and references to other applications are not
-  part of it.
+- `try`, `considering` and `whose` are not part of it.
 
 ## Where it differs from the specification
 
@@ -121581,6 +121788,9 @@ log "sum " & total & ", sorted " & sort(list)
 - The recorder writes what an action came to, told by the application after
   it, instead of events caught on their way to the elements: a script of
   clicks would only fit the window it was recorded in.
+- Other applications answer `script.*` verbs about objects they have handed
+  out, not `ui.*` verbs about paths (specification §17.3 says why). Recording
+  across applications, `on message` handlers and schedules are not there.
 - Colours are written `#RRGGBB`, or `#RRGGBBAA` when they are not solid.
 
 ==============================================================================
@@ -128173,9 +128383,10 @@ which reads like JavaScript - or like English sentences: see
   selection and the unsaved-changes mark are as they were before it.
 - **It ends.** A script is stopped after 30 seconds, and after 200,000 new
   shapes; ArtCreator does not respond to the mouse while one runs.
-- **It reaches the drawing and nothing else**: no files, no other programs,
-  no network. A script from a stranger can spoil the drawing shown, which
-  Undo repairs.
+- **It reaches the drawing, and other applications you have allowed**: no
+  files, no network. A script from a stranger can spoil the drawing shown,
+  which Undo repairs. One that names another application is worth reading
+  before you say Yes: see [Other applications](#other-applications).
 
 ## Recording a script
 
@@ -128323,6 +128534,42 @@ end tell
 - A name that is a word of the language is written `|end|`.
 
 *Reference* shows every word in the syntax chosen.
+
+## Other applications
+
+A script can control the other UltraCanvas applications on your computer:
+open a file, choose from a menu, fill in a dialog and press its buttons.
+
+```javascript
+// The picture made smaller in UltraPaint.
+const paint = application("UltraPaint");
+paint.open("/home/me/photo.png");
+paint.window().choose("Image", "Scale Image...");
+const dialog = paint.window("Scale Image");
+dialog.field("Width").value = 800;
+dialog.button("Scale").click();
+```
+
+- **You are asked first.** The other application asks, once, whether
+  ArtCreator may control it. *Script > Script Permissions* lists what you have
+  allowed and takes it back. One that is not running is started, after asking
+  you.
+- Buttons, fields and menu entries go by the text you see. `window()` is the
+  window or dialog in front, `window("Scale Image")` the one of that title.
+  *Reference* lists what an application, a window and an element can do. In
+  another language of the application they have other names; their ids -
+  `element.id` - are the same in all.
+- A dialog of the operating system, like the one to choose a file, cannot be
+  filled in. Use `open(path)`.
+- Undo in ArtCreator takes back what the script did to the drawing. What it
+  did in another application is undone there.
+
+It works the other way round as well: a script that runs in another
+application finds `application("ArtCreator").document` with everything below,
+and works on the drawing of the window you used last. That is one undo step,
+and taken back when the script fails.
+
+In the browser and on phones there is no other application to reach.
 
 ## The objects
 
@@ -128951,7 +129198,9 @@ way, and `UltraDesktop --screenshot <file>` saves to the file you name.
 
 ### 4.6 Notes on the wallpaper
 
-The notes button (🗒) shows and hides your sticky notes.
+The notes button (🗒) shows and hides your sticky notes. The notes, the
+Sticker board and the widget board show one at a time: opening one closes the
+one that was open.
 
 - **+** in the corner adds a note. Type straight into it.
 - Drag a note by its top bar; **◐** gives it the next of six paper colours;
@@ -129855,6 +130104,11 @@ stands for all UltraFiler windows.
   `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
   the clipboard button turns to the bar's crossed-out glyph while recording
   is paused.
+  The three toggles show one at a time: opening one closes the one that was
+  open, also when it opens from a menu, the weather panel or a file dropped on
+  the wallpaper (`PutAwayOtherBoards`), and a click on the open one closes it.
+  The other three are applications with windows of their own and leave the
+  boards as they are.
   The tools are ordered by how often they are used (`toolOrder` `"use"`, the
   default): a click on one counts as a use (a toggle when it opens its
   board, not when it closes it), and a tool moves up past the one above it
@@ -130388,7 +130642,9 @@ UOS-Settings is followed within a second.
 - **Notes** (the note button below it): free sticky notes over the
   wallpaper. *+* in the corner adds one; each note is edited in place,
   dragged by its top bar, cycled through six paper colours and closed with
-  ×. Notes come back where they were.
+  ×. Notes come back where they were. Between the notes the wallpaper is as
+  it is without them: its right-click menu, files dropped on it, the desktop
+  icons (`UltraDesktopStickerboard::Contains`).
 
 ### Notifications
 
@@ -130785,6 +131041,28 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/one-board-at-a-time.md
+==============================================================================
+
+- **The Sticker board, the notes and the widget board show one at a time.** A
+  click on one of their buttons opened it and left the others open too, one
+  covering the other with both buttons pressed. Opening one now closes the one
+  that was open, and its button comes up - also when it is opened from a
+  right-click menu, the weather panel or by dropping a file on the wallpaper.
+  Nothing on the boards is lost; a click on their button shows them again.
+- With bars on several screens, the notes button is pressed on all of them
+  while the notes show, as the other two already were.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/wallpaper-under-the-notes.md
+==============================================================================
+
+- **The wallpaper answers while the notes show.** With *Notes on the wallpaper*
+  on, a right click on the wallpaper opened no menu, a file dropped on it went
+  nowhere, and the desktop icons could not be clicked: the notes took
+  everything over the whole wallpaper, not only where a note is.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

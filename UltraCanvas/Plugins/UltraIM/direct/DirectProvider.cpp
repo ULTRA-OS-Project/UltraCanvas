@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.4.0 - this device's own key, made at the first sign-in and kept in the vault (EnsureDeviceKey); the
+//                  owner's device list read and tended at sign-in (DirectOwnDevices.cpp)
 // Version: 0.3.1 - sharing the screen in a call: CanShareScreen, SetCallScreenShare, SendCallScreenFrame
 // Version: 0.3.0 - messages sealed in sessions with forward secrecy (DirectSessions.h, DirectKeys.cpp); what the
 //                  relay took kept until its arrival is confirmed; PartBody
@@ -302,9 +304,10 @@ bool DirectProvider::WithVault(const std::function<void(UltraVault::DeviceKeyVau
 }
 
 DirectProvider::VaultOpen DirectProvider::OpenVault(const std::string& password, std::string& error) {
-    std::string secret, totp, profile, storeKey;
+    std::string secret, totp, profile, storeKey, deviceSecret;
     auto read = [&](UltraVault::DeviceKeyVault& v) {
         v.Retrieve("identity", secret);
+        v.Retrieve("device", deviceSecret);
         v.Retrieve("totp", totp);
         v.Retrieve("profile", profile);
         v.Retrieve("store-key", storeKey);
@@ -334,6 +337,15 @@ DirectProvider::VaultOpen DirectProvider::OpenVault(const std::string& password,
     UltraCryptSecureBuffer buffer = SecretFromText(secret);
     Wipe(secret);
     if (!IdentityFromSecret(buffer, identity_, error)) return VaultOpen::Failed;
+    // This device's own key; none yet in a vault from before there was one
+    // (EnsureDeviceKey makes it).
+    device_ = Identity();
+    if (!deviceSecret.empty()) {
+        std::string ignored;
+        UltraCryptSecureBuffer deviceBuffer = SecretFromText(deviceSecret);
+        Wipe(deviceSecret);
+        if (!IdentityFromSecret(deviceBuffer, device_, ignored)) device_ = Identity();
+    }
     std::lock_guard<std::mutex> lock(accountMutex_);
     vaultPassword_ = behindPassword ? password : std::string();
     totpSecret_ = totp.empty() ? UltraCryptSecureBuffer() : SecretFromText(totp);
@@ -360,6 +372,26 @@ bool DirectProvider::SaveIdentity() {
     std::string wipe = secret;
     Wipe(wipe);
     return stored;
+}
+
+// Made once and kept: a key that was not kept would be another device at the
+// next start. The vault gives it back before it is used.
+bool DirectProvider::EnsureDeviceKey(std::string& error) {
+    if (device_.IsValid()) return true;
+    Identity made;
+    if (!CreateIdentity(made, error)) return false;
+    std::string text = SecretToText(made.signSecret), kept;
+    WithVault([&](UltraVault::DeviceKeyVault& v) { v.Store("device", text); });
+    WithVault([&](UltraVault::DeviceKeyVault& v) { v.Retrieve("device", kept); });
+    const bool same = kept == text;
+    Wipe(text);
+    Wipe(kept);
+    if (!same) {
+        error = "This device's key could not be stored in the key vault";
+        return false;
+    }
+    device_ = std::move(made);
+    return true;
 }
 
 // The database's key: 32 random bytes in the vault, made once - the first
@@ -576,10 +608,11 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         start_.Set("totp_last_step", std::to_string(step));
     }
     // The password was right, and the code: the chats open.
-    if (!OpenContent(error)) {
+    if (!OpenContent(error) || !EnsureDeviceKey(error)) {
         finish(UltraIMResult::Error(UltraIMResultCode::PluginError, error));
         return;
     }
+    LoadOwnDevices();
     if (authStep_ != UltraIMAuthStep::Idle) {
         {
             std::lock_guard<std::mutex> lock(accountMutex_);
@@ -609,6 +642,8 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         }
     }
     if (relayUrl.empty()) {
+        // No relay to ask whether the ID has devices elsewhere: this one's list.
+        BeginOwnDevices();
         SetState(UltraIMConnectionState::Connected);
         finish(UltraIMResult::Ok());
         Wake();
@@ -686,6 +721,7 @@ void DirectProvider::AfterLogin() {
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay) return;
     PublishPrekeys();
+    TendOwnDevices();
     RefreshContacts();
     RefreshGroups();
     relay->Request("GET", "/v1/turn-credentials", nullptr, [this](const RelayResponse& r) {

@@ -1,3 +1,17 @@
+#### 2026-12-25 *0.4.55*
+- **The Sticker board, the notes and the widget board show one at a time.** A
+  click on one of their buttons opened it and left the others open too, one
+  covering the other with both buttons pressed. Opening one now closes the one
+  that was open, and its button comes up - also when it is opened from a
+  right-click menu, the weather panel or by dropping a file on the wallpaper.
+  Nothing on the boards is lost; a click on their button shows them again.
+- With bars on several screens, the notes button is pressed on all of them
+  while the notes show, as the other two already were.
+- **The wallpaper answers while the notes show.** With *Notes on the wallpaper*
+  on, a right click on the wallpaper opened no menu, a file dropped on it went
+  nowhere, and the desktop icons could not be clicked: the notes took
+  everything over the whole wallpaper, not only where a note is.
+
 #### 2026-12-24 *0.4.54*
 - **Paste onto the Sticker board.** Ctrl+V (Cmd+V, Shift+Insert) on the board
   asks for the category: "Select the category you want to paste the content

@@ -230,6 +230,9 @@ public:
     // Alt+Tab (+1) and Alt+Shift+Tab (-1): the overview of the open windows
     // opens on the next one (the last one), or an open one moves on.
     void SwitchWindows(int step);
+    // The organiser's boards - the notes, the Sticker board, the widget board
+    // (ToggleWidgetBoard) - show one at a time: opening one puts the others
+    // away (PutAwayOtherBoards), whatever opened it.
     void ToggleStickerboard(bool visible);
     void ToggleCategoryBoard(bool visible);
     // The Sticker board's window: over the work area, below the application
@@ -440,6 +443,8 @@ private:
     // A toggle of the organiser ("widgets", "categoryboard", "stickerboard")
     // on every screen.
     void SetToolPressed(const std::string& id, bool pressed);
+    // The boards other than `shown` (its toggle's id) hidden, their toggles up.
+    void PutAwayOtherBoards(const std::string& shown);
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWorkArea();
     // The installed applications, read once and again every five minutes:
     // the pins, the running apps' entries and the clipboard panel's targets.

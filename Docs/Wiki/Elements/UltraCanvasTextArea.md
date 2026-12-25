@@ -62,6 +62,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `SetAccessibleValueText` | `bool SetAccessibleValueText(const std::string& text) override` | Replaces the whole text as typing over all of it would: one undo step, and the callbacks fire. |
 | `SetBounds` | `void SetBounds(const Rect2Df& b) override` | Override SetBounds to trigger layout recalculation on resize |
 | `SetText` | `void SetText(const std::string& text, bool runNotifications = true)` | Text manipulation - now UTF-8 aware |
 | `InsertText` | `void InsertText(const std::string& text)` |  |

@@ -5,6 +5,8 @@
 // Version: 0.23.1 - a globe as the background is shown whole on black (LoadWallpaper, WallpaperFitItems)
 // Version: 0.23.0 - the Earth from space as the background (liveWallpaper_), kept up to date; the
 //                  background whole, filling the screen or stretched to it (wallpaperFit)
+// Version: 0.22.2 - the Sticker board, the notes and the widget board show one at a time (PutAwayOtherBoards);
+//                  a press on the wallpaper between the desktop icons gives the icons the keys
 // Version: 0.22.1 - the paste key on the Sticker board's window is the board's (HandlePasteKey)
 // Version: 0.22.0 - no upload and download icons, panel-layout traffic row or traffic panel
 // Version: 0.21.0 - each taskbar with its own screen's applications (DesktopSettings::appsShown);
@@ -2007,6 +2009,7 @@ void UltraDesktopWindow::ToggleWidgetBoard(bool visible) {
     if (visible) {
         widgetScreen_ = at_;   // on the screen it was asked for on
         ShowWidgetBoard();
+        PutAwayOtherBoards("widgets");
     } else if (widgetWindow_) {
         widgetWindow_->Hide();
     }
@@ -2758,12 +2761,16 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildWorkArea() {
             DropFiles(event.droppedFiles, at);
             return true;
         }
-        // A left press between the desktop icons: a rubber band selects them
-        // (with Ctrl, adds to the selection); a plain click clears it.
-        if (event.button == UCMouseButton::Left && event.type == UCEventType::MouseDown && desktopIcons_ &&
-            at_ == main_ && desktopIcons_->IsVisible()) {
-            desktopIcons_->BeginRubberBand(event.pointer, event.ctrl);
-            return true;
+        // A press between the desktop icons: the keys are the icons' from here
+        // on (and a name being changed is done). A left one starts a rubber
+        // band that selects them (with Ctrl, adds to the selection); a plain
+        // click clears it.
+        if (event.type == UCEventType::MouseDown && desktopIcons_ && at_ == main_ && desktopIcons_->IsVisible()) {
+            if (!desktopIcons_->IsFocused()) desktopIcons_->SetFocus(true);
+            if (event.button == UCMouseButton::Left) {
+                desktopIcons_->BeginRubberBand(event.pointer, event.ctrl);
+                return true;
+            }
         }
         if (event.button != UCMouseButton::Right) return false;
         if (event.type == UCEventType::MouseDown) {
@@ -2916,10 +2923,7 @@ void UltraDesktopWindow::ShowDesktopMenu(int windowX, int windowY) {
     }
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Notes on the wallpaper"), settings_.stickerboardVisible,
-                                               [this](bool on) {
-        ToggleStickerboard(on);
-        SetToolPressed("stickerboard", on);
-    }));
+                                               [this](bool on) { ToggleStickerboard(on); }));
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Widget board"), widgetWindow_ && settings_.widgets.boardVisible,
                                                [this](bool on) { ToggleWidgetBoard(on); }));
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Weather beside the clock"), settings_.widgets.weatherOnBar,
@@ -3552,7 +3556,27 @@ void UltraDesktopWindow::ToggleStickerboard(bool visible) {
         if (main_->workArea) main_->workArea->InvalidateLayout();
         if (main_->window) main_->window->RequestRedraw();
     }
+    if (visible) PutAwayOtherBoards("stickerboard");
+    SetToolPressed("stickerboard", visible);
     SaveSettings();
+}
+
+// Asked once the board `shown` is up: the wallpaper does not show through in
+// between, and hiding the board that had the focus moves it nowhere else. The
+// two with a window are hidden here and not through their Toggle..., which
+// would bring one that is open on another virtual desktop to this one instead.
+void UltraDesktopWindow::PutAwayOtherBoards(const std::string& shown) {
+    if (shown != "categoryboard" && settings_.categoryBoard.visible) {
+        settings_.categoryBoard.visible = false;
+        if (boardWindow_) boardWindow_->Hide();
+        SetToolPressed("categoryboard", false);
+    }
+    if (shown != "widgets" && settings_.widgets.boardVisible) {
+        settings_.widgets.boardVisible = false;
+        if (widgetWindow_) widgetWindow_->Hide();
+        SetToolPressed("widgets", false);
+    }
+    if (shown != "stickerboard" && settings_.stickerboardVisible) ToggleStickerboard(false);
 }
 
 void UltraDesktopWindow::ToggleCategoryBoard(bool visible) {
@@ -3567,6 +3591,7 @@ void UltraDesktopWindow::ToggleCategoryBoard(bool visible) {
     if (visible) {
         boardScreen_ = at_;   // on the screen it was asked for on
         ShowCategoryBoard();
+        PutAwayOtherBoards("categoryboard");
     } else if (boardWindow_) {
         boardWindow_->Hide();
     }

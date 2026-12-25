@@ -24,9 +24,10 @@ which reads like JavaScript - or like English sentences: see
   selection and the unsaved-changes mark are as they were before it.
 - **It ends.** A script is stopped after 30 seconds, and after 200,000 new
   shapes; ArtCreator does not respond to the mouse while one runs.
-- **It reaches the drawing and nothing else**: no files, no other programs,
-  no network. A script from a stranger can spoil the drawing shown, which
-  Undo repairs.
+- **It reaches the drawing, and other applications you have allowed**: no
+  files, no network. A script from a stranger can spoil the drawing shown,
+  which Undo repairs. One that names another application is worth reading
+  before you say Yes: see [Other applications](#other-applications).
 
 ## Recording a script
 
@@ -174,6 +175,42 @@ end tell
 - A name that is a word of the language is written `|end|`.
 
 *Reference* shows every word in the syntax chosen.
+
+## Other applications
+
+A script can control the other UltraCanvas applications on your computer:
+open a file, choose from a menu, fill in a dialog and press its buttons.
+
+```javascript
+// The picture made smaller in UltraPaint.
+const paint = application("UltraPaint");
+paint.open("/home/me/photo.png");
+paint.window().choose("Image", "Scale Image...");
+const dialog = paint.window("Scale Image");
+dialog.field("Width").value = 800;
+dialog.button("Scale").click();
+```
+
+- **You are asked first.** The other application asks, once, whether
+  ArtCreator may control it. *Script > Script Permissions* lists what you have
+  allowed and takes it back. One that is not running is started, after asking
+  you.
+- Buttons, fields and menu entries go by the text you see. `window()` is the
+  window or dialog in front, `window("Scale Image")` the one of that title.
+  *Reference* lists what an application, a window and an element can do. In
+  another language of the application they have other names; their ids -
+  `element.id` - are the same in all.
+- A dialog of the operating system, like the one to choose a file, cannot be
+  filled in. Use `open(path)`.
+- Undo in ArtCreator takes back what the script did to the drawing. What it
+  did in another application is undone there.
+
+It works the other way round as well: a script that runs in another
+application finds `application("ArtCreator").document` with everything below,
+and works on the drawing of the window you used last. That is one undo step,
+and taken back when the script fails.
+
+In the browser and on phones there is no other application to reach.
 
 ## The objects
 

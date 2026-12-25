@@ -183,6 +183,7 @@ using TypeRef = UltraScriptTypeRef;
 // Nothing is placed or grows further out than this, in points (350 metres):
 // what draws a line walks along it, and a dashed one a light year long would
 // never be done.
+constexpr const char* kArtCreator = "ArtCreator";
 constexpr double kFarthest = 1'000'000.0;
 // As many shapes as one script draws, those in groups counted too: a loop
 // without an end would fill the memory before its time is up.
@@ -1355,51 +1356,84 @@ void ArtCreatorScriptHost::Describe(UltraScriptEnvironment& names, const std::sh
     unit("px", "Pixels, 96 to the inch, in points.", 0.75);
 }
 
-UltraScriptResult ArtCreatorScriptHost::Run(ArtCreatorWindow& window, const std::string& script, const std::function<void(const std::string&)>& log) {
-    UltraScriptResult refused;
-    refused.errorType = "RuntimeError";
-    // Read before anything is touched: a script with a slip in it changes
-    // nothing, not even what is being typed on the page.
-    const UltraScriptProgram program = UltraScriptParser::Parse(script, UltraScriptParser::SyntaxOf(script));
-    if (!program.success) return UltraScriptExecutor(UltraScriptEnvironment()).Execute(program);
-    if (window.scriptRunning) { refused.errorMessage = "Another script is running"; return refused; }
-    if (window.recorder) { refused.errorMessage = "A script is being recorded: stop the recording first"; return refused; }
-    if (!window.document || !window.canvas || window.activeDrawing < 0) { refused.errorMessage = "There is no drawing to work on"; return refused; }
+std::string ArtCreatorScriptHost::RefusalNow(ArtCreatorWindow& window) {
+    if (window.scriptRunning) return "Another script is running";
+    if (window.recorder) return "A script is being recorded: stop the recording first";
+    if (!window.document || !window.canvas || window.activeDrawing < 0) return "There is no drawing to work on";
     window.CommitTextEdit();
     // What a tool holds - a path the pen is at - goes into the drawing first,
     // as when another page is shown: a script that fails must not take it along.
     if (auto* tool = window.ActiveTool()) tool->Deactivate(window.toolContext);
     window.SelectTool(window.activeTool);
-    if (window.history->IsEditing()) { refused.errorMessage = "Finish the change that is being made to the drawing first"; return refused; }
+    return window.history->IsEditing() ? "Finish the change that is being made to the drawing first" : std::string();
+}
+
+UltraScriptResult ArtCreatorScriptHost::Run(ArtCreatorWindow& window, const std::string& script, const std::function<void(const std::string&)>& log) {
+    // Read before anything is touched: a script with a slip in it changes
+    // nothing, not even what is being typed on the page.
+    const UltraScriptProgram program = UltraScriptParser::Parse(script, UltraScriptParser::SyntaxOf(script));
+    if (!program.success) return UltraScriptExecutor(UltraScriptEnvironment()).Execute(program);
+    UltraScriptResult refused;
+    refused.errorType = "RuntimeError";
+    refused.errorMessage = RefusalNow(window);
+    if (!refused.errorMessage.empty()) return refused;
 
     auto session = std::make_shared<Session>();
     session->Begin(window);
     window.scriptRunning = true;
     UltraScriptEnvironment names;
     Describe(names, session);
+    UltraScriptApplications others(kArtCreator);
+    others.AddTo(names);
     UltraScriptExecutor executor(names);
     executor.onLog = log;
-    const UltraScriptResult result = executor.Execute(program);
+    UltraScriptResult result = executor.Execute(program);
+    others.End(result);                 // before the drawing: one that is gone makes the script fail here too
     session->Finish(result.success);
     return result;
 }
 
-UltraScriptWritten ArtCreatorScriptHost::Translate(const std::string& script, UltraScriptSyntax from, UltraScriptSyntax to) {
+void ArtCreatorScriptHost::ServeOthers() {
+    UltraScriptApplications::SetVisitor([](UltraScriptVisit& visit) {
+        const auto session = std::make_shared<Session>();
+        Describe(*visit.names, session);
+        visit.begin = [session]() -> std::string {
+            ArtCreatorWindow* window = ArtCreatorWindow::LastFocusedWindow();
+            if (!window && !ArtCreatorWindow::OpenWindows().empty()) window = ArtCreatorWindow::OpenWindows().back().get();
+            if (!window) return "There is no drawing to work on";
+            const std::string refusal = RefusalNow(*window);
+            if (!refusal.empty()) return refusal;
+            session->Begin(*window);
+            window->scriptRunning = true;
+            return std::string();
+        };
+        visit.end = [session](bool keep) { session->Finish(keep); };
+    });
+}
+
+// What a script can say, without one running.
+struct ArtCreatorScriptHost::Words {
     UltraScriptEnvironment names;
-    Describe(names, nullptr);
-    return UltraScriptWriter::Translate(script, from, to, names);
+    UltraScriptApplications others{ kArtCreator };
+    Words() {
+        Describe(names, nullptr);
+        others.AddTo(names);
+    }
+};
+
+UltraScriptWritten ArtCreatorScriptHost::Translate(const std::string& script, UltraScriptSyntax from, UltraScriptSyntax to) {
+    const Words words;
+    return UltraScriptWriter::Translate(script, from, to, words.names);
 }
 
 std::string ArtCreatorScriptHost::ReferenceText(UltraScriptSyntax syntax) {
-    UltraScriptEnvironment names;
-    Describe(names, nullptr);
-    return names.DictionaryText(syntax);
+    const Words words;
+    return words.names.DictionaryText(syntax);
 }
 
 std::string ArtCreatorScriptHost::DictionaryXml() {
-    UltraScriptEnvironment names;
-    Describe(names, nullptr);
-    return names.DictionaryXml("ArtCreator");
+    const Words words;
+    return words.names.DictionaryXml(kArtCreator);
 }
 
 // ===========================================================================
@@ -1410,10 +1444,23 @@ UltraScriptResult ArtCreatorWindow::RunScript(const std::string& script, const s
     return ArtCreatorScriptHost::Run(*this, script, log);
 }
 
+void ArtCreatorWindow::RunScriptWhenReady(const std::string& script, const std::function<void(const std::string&)>& log,
+                                          const std::function<void(const std::string&)>& progress, const std::function<void(const UltraScriptResult&)>& done) {
+    UltraScriptApplications::Prepare(UltraScriptApplications::NamedIn(script), progress, [this, script, log, done](const std::string& refusal) {
+        // The window may have gone while another application was asked.
+        const auto& windows = OpenWindows();
+        if (std::none_of(windows.begin(), windows.end(), [this](const auto& w) { return w.get() == this; })) return;
+        UltraScriptResult result;
+        if (refusal.empty()) result = RunScript(script, log);
+        else { result.errorType = "RuntimeError"; result.errorMessage = refusal; }
+        done(result);
+    });
+}
+
 void ArtCreatorWindow::CmdScriptEditor() {
     if (scriptWindow) { scriptWindow->RaiseAndFocus(); return; }
     auto dialog = std::make_shared<ArtCreatorScriptWindow>();
-    dialog->onRun = [this](const std::string& script, const std::function<void(const std::string&)>& log) { return RunScript(script, log); };
+    dialog->onRun = [this](const std::string& script, const auto& log, const auto& progress, const auto& done) { RunScriptWhenReady(script, log, progress, done); };
     dialog->onWindowClosed = [this]() {
         if (scriptWindow) scriptWindow->SaveDraft();
         scriptWindow.reset();
@@ -1477,16 +1524,20 @@ void ArtCreatorWindow::EndRecordingOf(const DrawingTab* tab) {
 void ArtCreatorWindow::CmdRunScriptFile() {
     ArtCreatorScriptWindow::ChooseScript(window.get(), [this](const std::string& path, const std::string& script) {
         const std::string name = path.substr(path.find_last_of("/\\") + 1);
-        std::string lines;
-        size_t count = 0;
-        const UltraScriptResult result = RunScript(script, [&lines, &count](const std::string& line) {
-            if (++count <= 20) lines += (lines.empty() ? "" : "\n") + line;
-            else if (count == 21) lines += "\n...";
+        struct Written { std::string lines; size_t count = 0; };
+        const auto written = std::make_shared<Written>();
+        RunScriptWhenReady(script, [written](const std::string& line) {
+            if (++written->count <= 20) written->lines += (written->lines.empty() ? "" : "\n") + line;
+            else if (written->count == 21) written->lines += "\n...";
+        }, [this](const std::string& waiting) { if (statusHint) statusHint->SetText(waiting); },
+        [this, written, name](const UltraScriptResult& result) {
+            if (!result.success) UltraCanvasDialogManager::ShowError(result.ErrorText(), name, nullptr, window.get());
+            else if (!written->lines.empty()) UltraCanvasDialogManager::ShowInformation(written->lines, name, nullptr, window.get());
+            if (statusHint) statusHint->SetText(result.success ? TrF("Ran {0}", name) : std::string());
         });
-        if (!result.success) UltraCanvasDialogManager::ShowError(result.ErrorText(), name, nullptr, window.get());
-        else if (!lines.empty()) UltraCanvasDialogManager::ShowInformation(lines, name, nullptr, window.get());
-        else if (statusHint) statusHint->SetText(TrF("Ran {0}", name));
     });
 }
+
+void ArtCreatorWindow::CmdScriptPermissions() { ShowDialog(std::make_shared<ArtCreatorScriptPermissionsWindow>()); }
 
 } // namespace UltraCanvas
