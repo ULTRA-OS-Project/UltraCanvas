@@ -688,7 +688,7 @@ Phase 2 comes in steps too:
 | Step | | |
 |---|---|---|
 | 2a | What the owner does to a chat, on all their devices: read, deleted for oneself, a chat deleted, somebody blocked (`state`, §6.5) | done |
-| 2b | Signalling, direct links and the local network per device (§8): a linked device links directly and is found at home | |
+| 2b | Signalling and direct links per device (§8): a link is between two devices, a linked device links directly - done. The local network per device - a linked device found at home, the owner's own devices linked to each other - is its second half | first half done |
 | 2c | Calls ring on every device; the first to answer takes the call, the others stop (`elsewhere`); the call's line in the chat on all of them | |
 | 2d | Groups made and changed from any device: an entry signed by the device that makes it (§9) | |
 | 2e | The emergency logout confirmed by an authenticator's code (M9) | |
@@ -716,6 +716,21 @@ Step 2a, as built, and where it differs from §6.5:
   blocks; neither alone unblocks a device that has not heard.
 - Not in 2a: the **call's line** in the chat (with calls, step 2c), and the
   owner's **picture** on a linked device.
+
+Step 2b, first half, as built, and where it differs from §8:
+
+- **The relay is as it was.** It hands a signal to every device of the
+  person it is for and names the sender's ID only; which device sent it and
+  which is to take it are in the payload (`fd`, `td`), under the sending
+  device's signature (`"chatcube-signal-v2"`). No relay to update for it.
+- **A link is begun when there is something to send**, as before, and now
+  for each device of the other person. Their being online says that one of
+  their devices is: a device that does not answer is left alone for a
+  minute, unless its owner comes online meanwhile.
+- **Not between the owner's own devices yet**: the relay refuses a signal
+  to oneself. They find each other on the local network (second half).
+- **A call** is still set up with the other person's main device, and not
+  taken from a linked one (step 2c).
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact

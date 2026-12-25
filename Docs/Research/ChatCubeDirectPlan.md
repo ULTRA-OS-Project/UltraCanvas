@@ -76,8 +76,10 @@ and UltraRTC include no UltraCanvas UI header.
   (`"chatcube-login-v2\n" nonce \n device`), publishes its own prekeys, and a
   message is sealed for each device of its recipient, in a session between
   the two devices - the envelope names both (`fd`, `td`). The ID's key
-  registers the ID and signs the list. Not yet a device's: signalling for
-  links and calls, the local network's handshake, a group's member list.
+  registers the ID and signs the list. Signalling for links is a device's
+  too (`"chatcube-signal-v2"`, naming both devices; a link is between two
+  devices). Not yet a device's: the local network's handshake, a group's
+  member list; a call is set up with the other person's main device.
 - **A device that is out, and the spare key** (`DirectDevicesOut.cpp`,
   `DirectSpareKey.h`; relay 1.13 for the logout): the main device takes a
   device off the list (`remove`, with `erase` to have it delete its chats),
@@ -202,8 +204,9 @@ and UltraRTC include no UltraCanvas UI header.
   the key the ID's device list names for it and issues a session token for
   that device. No password exists.
 - **P2P links are bound to the identity.** The DTLS fingerprint in every SDP
-  offer/answer is signed with the identity key inside the signalling message,
-  so the relay cannot sit in the middle of a call or a data channel.
+  offer/answer is signed inside the signalling message - by the key of the
+  device that sends it, which the ID's signed list names - so the relay
+  cannot sit in the middle of a call or a data channel.
 
 ### Framework additions this needs
 

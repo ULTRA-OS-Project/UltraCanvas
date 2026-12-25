@@ -29,8 +29,10 @@ what two peers cannot do for themselves over the internet:
 It **cannot read a message.** Every message is end-to-end encrypted by the
 clients (X25519 + XChaCha20-Poly1305, `Docs/Research/ChatCubeDirectPlan.md`
 §4); the relay stores and forwards the envelope as an opaque string, and
-signalling payloads are signed by the sender's identity key so the relay
-cannot insert itself into a call. When both people are online, 1:1 messages
+signalling payloads are signed by the sending device's key - which the ID's
+signed list names - so the relay cannot insert itself into a call or a link
+(it hands a signal to every device of the person it is for; the payload
+names the one that is to take it). When both people are online, 1:1 messages
 do not pass through it at all — they travel on a WebRTC data channel between
 the two devices. On a local network ChatCube works without it.
 

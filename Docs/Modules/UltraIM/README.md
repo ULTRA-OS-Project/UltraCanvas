@@ -743,9 +743,25 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   - *A linked device* (`IsLinkedDevice`) holds no ID key, so what is signed
     with it is the main device's to do, and the linked one says so: making a
     group and changing its members, account recovery, linking another
-    device. It opens no direct link, takes no part on the local network and
-    makes no calls - all of that reaches it through the relay, until those
-    signatures move to device keys.
+    device. It links directly with the devices of the owner's contacts, as
+    the main device does (below); it takes no part on the local network yet
+    and makes no calls.
+  - *A direct link is between two devices* (`LinkManager`, keyed by the
+    device's address). Signalling is a device's own: signed with its key
+    over `"chatcube-signal-v2\n" from \n fromDevice \n to \n toDevice \n
+    session \n kind \n data`, with `fd` and `td` beside the signature
+    (`SendSignal`). The relay hands a signal to every device of the person
+    it is for; a device takes it when it names that device, comes from
+    somebody the owner let in, and is signed with the key their list has for
+    the device it names (`TakeSignal` - one taken off the list has none).
+    A copy for a device goes over the link with that device, and through
+    the relay while there is none. A link is begun when there is something
+    to send and the person is online; a device a link did not open to, or
+    whose link ended, is left alone for `linkRetryMs` (a minute), unless its
+    owner comes online meanwhile - so the device of theirs that is switched
+    off is not offered a link for every message. Not between the owner's
+    own devices yet (the relay carries no signalling to oneself), and a
+    call is still set up with the other person's main device.
   - *The owner's own devices* get a copy of what the owner writes -
     `{"type": "own", "peer": whom it was for, "body": {...}}`, sealed for
     each as for anybody (`QueueOwnCopies`, `HandleOwnBody`) - and file it as
@@ -804,10 +820,8 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     the key's hash is the ID, writes a `main` entry that names this device's
     own key, keeps the ID's key as a main device does and begins its session
     anew as one: the same device to everybody, now the main one.
-  - Still the ID's own until the next phase: signalling for links and calls,
-    the local network's handshake, and a group's member list. Not yet between
-    devices: what was read, what was deleted for oneself, blocks, the
-    owner's picture, the earlier history.
+  - Still the ID's own: the local network's handshake, and a group's member
+    list. Not yet between devices: the owner's picture, the earlier history.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
