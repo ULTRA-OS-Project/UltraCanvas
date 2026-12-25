@@ -127,6 +127,7 @@ default, nothing leaves the network.
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process | `ULTRAAI_ADAPTER_LLAMACPP` (OFF — vendors the engine) |
 | `moonshine` | `ITextToSpeech` | local, in-process (Moonshine Voice: Kokoro and Piper voices, no GPL phonemiser) | `ULTRAAI_ADAPTER_MOONSHINE` (OFF — fetches its prebuilt library) |
+| `marian` | `ITranslator` | local, in-process — small translation models (Firefox's) on UltraAI's own engine; a prototype for German, English and Russian | `ULTRAAI_ADAPTER_MARIAN` (OFF — prototype) |
 | *text-LLM translator* | `ITranslator` through any `ITextLLM` above, under that provider's id (`anthropic`, `openai`, `qwen`, `llama-cpp`, …) | wherever the LLM runs | always built (`UltraAITextLLMTranslator.h`) |
 
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,
@@ -201,6 +202,7 @@ UltraAI/
 │   ├── qwen/                      # Qwen on a local OpenAI-compatible server
 │   ├── colibri/                   # A local colibri server: its setup, its state, start / stop, install (ITextLLM)
 │   ├── comfyui/                   # Local ComfyUI image + video generation
+│   ├── marian/                    # Offline translation with small models (ITranslator; prototype, opt-in)
 │   └── llamacpp/                  # Local llama.cpp inference (ITextLLM + IEmbeddings; opt-in)
 ├── tests/                         # cassert-based unit tests
 ├── Docs/
@@ -303,6 +305,9 @@ cmake -S UltraAI -B build \
 * [`../Docs/Modules/UltraAI/LocalRuntime.md`](LocalRuntime.md) —
   the local runtime as built: the gallery and catalogue formats, storage,
   settings, the engine's command line, the `local` provider, testing.
+* [`../Docs/Modules/UltraAI/OfflineTranslation.md`](OfflineTranslation.md) —
+  offline translation with small models (the `marian` prototype): how to try
+  it, and what it translates well and what not.
 * [`../Docs/Research/UltraAILocalRuntimeDesignProposal.md`](../../Research/UltraAILocalRuntimeDesignProposal.md) —
   the design it follows: why separate processes, why a gallery of our own,
   the phases still to come (UI, speech, images, the supervisor process).

@@ -1,0 +1,447 @@
+// UltraAI/tests/test_marian_adapter.cpp
+// The offline translator. Most of it runs on a made-up model of a few hundred
+// numbers that this file writes: its words mean nothing, but every step from
+// the files to a translation is taken. The checks on Mozilla's real models
+// run when ULTRAAI_TEST_MARIAN_MODELS names a folder that
+// scripts/fetch_translation_models.py filled; else that part says SKIP.
+//
+// Uses plain asserts so the test suite has no third-party dependency.
+
+#include "UltraAI.h"
+#include "UltraAIMarianTranslator.h"
+
+#include "MarianInt8Kernel.h"
+#include "MarianMessageText.h"
+#include "MarianModelFile.h"
+#include "MarianNetwork.h"
+#include "MarianVocabulary.h"
+
+#include "../../UltraCanvas/include/UltraCanvasPathUtf8.h"
+
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <random>
+#include <string>
+#include <vector>
+
+using namespace UltraAI;
+using namespace UltraAI::Marian;
+namespace fs = std::filesystem;
+
+namespace {
+
+#define EXPECT_TRUE(cond) do { \
+    if (!(cond)) { std::cerr << "FAIL: " #cond " at " << __FILE__ << ":" \
+                  << __LINE__ << std::endl; std::abort(); } \
+} while (0)
+
+void ExpectText(const std::string& got, const std::string& want, int line) {
+    if (got == want) return;
+    std::cerr << "FAIL at line " << line << "\n  got  [" << got << "]\n  want [" << want << "]" << std::endl;
+    std::abort();
+}
+#define EXPECT_TEXT(got, want) ExpectText((got), (want), __LINE__)
+
+// ===== The made-up model =====
+
+constexpr size_t kWidth = 8, kWide = 16;
+
+template <typename T> void Put(std::vector<char>& out, T value) {
+    const char* at = reinterpret_cast<const char*>(&value);
+    out.insert(out.end(), at, at + sizeof(T));
+}
+
+struct MadeUpModel {
+    struct Item { std::string name; uint64_t type; std::vector<int32_t> shape; std::vector<char> data; };
+    std::vector<Item> items;
+    std::mt19937 random{7};
+
+    // Not std::uniform_*_distribution: each library has its own.
+    int Whole(int lowest, int highest) {
+        return lowest + static_cast<int>(random() % static_cast<unsigned>(highest - lowest + 1));
+    }
+    void Floats(const std::string& name, size_t count, float around, float spread) {
+        Item item{name, 0x404, {1, static_cast<int32_t>(count)}, {}};
+        for (size_t i = 0; i < count; ++i) {
+            Put(item.data, around + spread * static_cast<float>(Whole(-100, 100)) / 100.0f);
+        }
+        items.push_back(std::move(item));
+    }
+    void Matrix(const std::string& name, size_t inputs, size_t outputs) {
+        Item item{name, 0x4101, {static_cast<int32_t>(inputs), static_cast<int32_t>(outputs)}, {}};
+        for (size_t i = 0; i < inputs * outputs; ++i) item.data.push_back(static_cast<char>(Whole(-127, 127)));
+        Put(item.data, 100.0f);
+        items.push_back(std::move(item));
+        if (name != "Wemb") Floats(name + "_QuantMultA", 1, 20.0f, 0.0f);
+    }
+    void Attention(const std::string& p) {
+        for (const char* part : {"q", "k", "v", "o"}) {
+            Matrix(p + "_W" + part, kWidth, kWidth);
+            Floats(p + "_b" + part, kWidth, 0.0f, 0.1f);
+        }
+        Normalisation(p + "_Wo");
+    }
+    void FeedForward(const std::string& p) {
+        Matrix(p + "_W1", kWidth, kWide);
+        Floats(p + "_b1", kWide, 0.0f, 0.1f);
+        Matrix(p + "_W2", kWide, kWidth);
+        Floats(p + "_b2", kWidth, 0.0f, 0.1f);
+        Normalisation(p + "_ffn");
+    }
+    void Normalisation(const std::string& p) {
+        Floats(p + "_ln_scale", kWidth, 1.0f, 0.1f);
+        Floats(p + "_ln_bias", kWidth, 0.0f, 0.1f);
+    }
+
+    std::vector<char> Bytes() const {
+        std::vector<char> out;
+        Put<uint64_t>(out, 1);
+        Put<uint64_t>(out, items.size());
+        for (const Item& i : items) {
+            Put<uint64_t>(out, i.name.size() + 1);
+            Put<uint64_t>(out, i.type);
+            Put<uint64_t>(out, i.shape.size());
+            Put<uint64_t>(out, i.data.size());
+        }
+        for (const Item& i : items) out.insert(out.end(), i.name.c_str(), i.name.c_str() + i.name.size() + 1);
+        for (const Item& i : items) for (int32_t s : i.shape) Put(out, s);
+        Put<uint64_t>(out, 5);
+        out.insert(out.end(), 5, '\0');
+        for (const Item& i : items) out.insert(out.end(), i.data.begin(), i.data.end());
+        return out;
+    }
+};
+
+std::vector<char> MakeModel(size_t vocabulary, const std::string& cell = "ssru") {
+    MadeUpModel m;
+    const std::string config =
+        "dec-cell: " + cell + "\ndec-depth: 1\ndim-emb: 8\ndim-vocabs:\n  - 9\nenc-depth: 1\n"
+        "tied-embeddings-all: true\ntransformer-decoder-autoreg: rnn\ntransformer-dim-ffn: 16\n"
+        "transformer-ffn-activation: relu\ntransformer-ffn-depth: 2\ntransformer-heads: 2\n"
+        "transformer-no-projection: false\ntransformer-postprocess: dan\n"
+        "transformer-postprocess-top: \"\"\ntransformer-preprocess: \"\"\n"
+        "transformer-rnn-projection: false\ntransformer-tied-layers:\n  []\n"
+        "transformer-train-position-embeddings: false\ntype: transformer\n";
+    // The list is written on the key's own line in real files.
+    std::string fixed = config;
+    fixed.replace(fixed.find("layers:\n  []"), 12, "layers: []");
+    m.items.push_back({"special:model.yml", 0x101, {static_cast<int32_t>(fixed.size() + 1)},
+                       std::vector<char>(fixed.c_str(), fixed.c_str() + fixed.size() + 1)});
+    m.Matrix("Wemb", vocabulary, kWidth);
+    m.Floats("none_QuantMultA", 1, 20.0f, 0.0f);
+    m.Floats("decoder_ff_logit_out_b", vocabulary, 0.0f, 0.5f);
+    m.Attention("encoder_l1_self");
+    m.FeedForward("encoder_l1_ffn");
+    m.Matrix("decoder_l1_rnn_W", kWidth, kWidth);
+    m.Matrix("decoder_l1_rnn_Wf", kWidth, kWidth);
+    m.Floats("decoder_l1_rnn_bf", kWidth, 0.0f, 0.1f);
+    m.Normalisation("decoder_l1_rnn_ffn");
+    m.Attention("decoder_l1_context");
+    m.FeedForward("decoder_l1_ffn");
+    return m.Bytes();
+}
+
+void PutField(std::vector<char>& out, int field, const std::vector<char>& bytes) {
+    EXPECT_TRUE(bytes.size() < 128);
+    out.push_back(static_cast<char>(field << 3 | 2));
+    out.push_back(static_cast<char>(bytes.size()));
+    out.insert(out.end(), bytes.begin(), bytes.end());
+}
+
+// kinds: 1 a word, 2 unknown, 3 control, 4 a signal, 6 one byte
+std::vector<char> MakeVocabulary(char modelType = 1) {
+    const struct { const char* text; float score; char kind; } pieces[] = {
+        {"</s>", 0, 3}, {"<unk>", 0, 2}, {"__start__", 0, 4}, {"<0xF0>", 0, 6}, {"<0x9F>", 0, 6},
+        {"\xE2\x96\x81", -2, 1}, {"\xE2\x96\x81" "ab", -3, 1}, {"\xE2\x96\x81" "a", -2, 1},
+        {"b", -2, 1}, {"bc", -4, 1}, {"c", -3, 1}, {"\xC3\xBC", -3, 1}};
+    std::vector<char> out;
+    for (const auto& p : pieces) {
+        std::vector<char> piece;
+        PutField(piece, 1, std::vector<char>(p.text, p.text + std::strlen(p.text)));
+        piece.push_back(2 << 3 | 5);
+        Put(piece, p.score);
+        piece.push_back(3 << 3 | 0);
+        piece.push_back(p.kind);
+        PutField(out, 1, piece);
+    }
+    PutField(out, 2, {3 << 3 | 0, modelType});
+    return out;
+}
+constexpr size_t kVocabularySize = 12;
+
+void WriteFile(const fs::path& path, const std::vector<char>& bytes) {
+    fs::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+}
+
+TranslateResponse Translate(ITranslator& translator, const std::string& source, const std::string& target,
+                            const std::string& text) {
+    TranslateRequest request;
+    request.sourceLanguage = source;
+    request.targetLanguage = target;
+    request.texts = {text};
+    return translator.Translate(request);
+}
+
+// ===== The parts =====
+
+void TestKernel() {
+    std::mt19937 random(1);
+    for (size_t length : {1, 15, 16, 17, 31, 32, 33, 384, 512, 1536}) {
+        for (size_t rows : {1, 3, 4, 5, 9}) {
+            for (bool extreme : {false, true}) {
+                std::vector<int8_t> vector(length), matrix(length * rows);
+                const auto value = [&](int highest) {
+                    return static_cast<int8_t>(extreme ? highest : static_cast<int>(random() % 255) - 127);
+                };
+                for (int8_t& v : vector) v = value(-127);
+                for (int8_t& v : matrix) v = value(127);
+                std::vector<int32_t> plain(rows), fast(rows);
+                DotRowsPortable(vector.data(), matrix.data(), length, rows, plain.data());
+                FastestDotRows()(vector.data(), matrix.data(), length, rows, fast.data());
+                EXPECT_TRUE(plain == fast);
+                if (extreme) EXPECT_TRUE(plain[0] == -127 * 127 * static_cast<int32_t>(length));
+            }
+        }
+    }
+    std::cout << "kernel: " << FastestDotRowsName() << " agrees with the plain one" << std::endl;
+}
+
+void TestVocabulary() {
+    std::string error;
+    Vocabulary v;
+    EXPECT_TRUE(v.Parse(MakeVocabulary(), error));
+    EXPECT_TRUE(v.Size() == kVocabularySize && v.EndOfSentence() == 0);
+    using Ids = std::vector<int32_t>;
+    EXPECT_TRUE(v.Encode("abc") == Ids({7, 9}));            // a + bc and ab + c tie; SentencePiece takes this
+    EXPECT_TRUE(v.Encode("  ab   ab ") == Ids({6, 6}));     // spaces at the ends and runs of them
+    EXPECT_TRUE(v.Encode("").empty() && v.Encode("  ").empty());
+    EXPECT_TRUE(v.Encode("a\xF0\x9F\x98\x82") == Ids({7, 3, 4, 1}));    // bytes; one <unk> for the rest
+    // A signal in a message is letters, and never printed.
+    for (int32_t id : v.Encode("__start__")) EXPECT_TRUE(id != 2);
+    EXPECT_TEXT(v.Decode({2, 6, 7, 8, 11, 0}), "ab ab\xC3\xBC");
+    EXPECT_TRUE(v.StartsWord(6) && !v.StartsWord(8) && !v.IsText(1) && !v.IsText(2) && !v.IsText(99));
+
+    EXPECT_TRUE(!v.Parse(MakeVocabulary(2), error) && error.find("unigram") != std::string::npos);
+    const std::vector<char> whole = MakeVocabulary();
+    for (size_t length = 0; length < whole.size(); ++length) {      // never past the end
+        v.Parse(std::vector<char>(whole.begin(), whole.begin() + static_cast<long>(length)), error);
+    }
+}
+
+void TestNetwork() {
+    const std::vector<char> whole = MakeModel(kVocabularySize);
+    std::string error;
+    ModelFile file;
+    Network network;
+    if (!file.Parse(whole, error) || !network.Build(file, error)) {
+        std::cerr << "FAIL: " << error << std::endl;
+        std::abort();
+    }
+    EXPECT_TRUE(file.ConfigValue("dim-emb") == "8" && file.ConfigValue("transformer-preprocess").empty());
+    EXPECT_TRUE(network.VocabularySize() == kVocabularySize);
+    network.ForbidPieces({1, 2});
+    const Network::Output out = network.Translate({6, 7, 0}, 0, 20);
+    EXPECT_TRUE(out.ids.size() <= 20 && out.averageLogProbability <= 0.0);
+    for (int32_t id : out.ids) EXPECT_TRUE(id > 2 && id < static_cast<int32_t>(kVocabularySize));
+    EXPECT_TRUE(network.Translate({6, 7, 0}, 0, 20).ids == out.ids);
+    EXPECT_TRUE(network.Translate({6, 99, 0}, 0, 20).ids.empty());      // not a piece
+
+    // A download that stopped anywhere is an error.
+    for (size_t length = 0; length < whole.size(); length += length < 4000 ? 1 : 7) {
+        ModelFile part;
+        EXPECT_TRUE(!part.Parse(std::vector<char>(whole.begin(), whole.begin() + static_cast<long>(length)), error));
+        EXPECT_TRUE(!error.empty());
+    }
+    // So is one with any byte of its tables changed, or it is still sound.
+    for (size_t at = 0; at < 6000; ++at) {
+        std::vector<char> damaged = whole;
+        damaged[at] = static_cast<char>(damaged[at] ^ 0x81);
+        ModelFile changed;
+        Network n;
+        if (changed.Parse(std::move(damaged), error)) n.Build(changed, error);
+    }
+    ModelFile other;
+    EXPECT_TRUE(other.Parse(MakeModel(kVocabularySize, "gru"), error));
+    EXPECT_TRUE(!network.Build(other, error) && error.find("dec-cell") != std::string::npos);
+}
+
+std::string Sentences(const std::string& text, const std::string& language) {
+    std::string shown, joined;
+    for (const MessagePart& p : SplitSentences(text, language)) {
+        joined += p.text;
+        if (p.translate) shown += "[" + p.text + "]";
+    }
+    EXPECT_TEXT(joined, text);
+    return shown;
+}
+
+void TestSentences() {
+    EXPECT_TEXT(Sentences("Are you coming? I miss you.", "en"), "[Are you coming?][I miss you.]");
+    EXPECT_TEXT(Sentences("  Hallo!\n\nWie gehts  \r\nGut", "de"), "[Hallo!][Wie gehts][Gut]");
+    EXPECT_TEXT(Sentences("hallo! wie gehts", "de"), "[hallo!][wie gehts]");
+    EXPECT_TEXT(Sentences("Na ja... mal sehen. ok", "de"), "[Na ja... mal sehen. ok]");
+    EXPECT_TEXT(Sentences("Am 3. Mai um 9 Uhr. Passt das?", "de"), "[Am 3. Mai um 9 Uhr.][Passt das?]");
+    EXPECT_TEXT(Sentences("I was born in 1990. You?", "en"), "[I was born in 1990.][You?]");
+    EXPECT_TEXT(Sentences("Nimm z.B. Brot, bzw. Dr. Meyer fragen. Danke!", "de"),
+                "[Nimm z.B. Brot, bzw. Dr. Meyer fragen.][Danke!]");
+    EXPECT_TEXT(Sentences("Mr. Smith is here. Say hi!", "en"), "[Mr. Smith is here.][Say hi!]");
+    EXPECT_TEXT(Sentences("1. Milch\n2. Brot", "de"), "[1. Milch][2. Brot]");
+    EXPECT_TEXT(Sentences("Kostet 3.50 Euro. Ok", "de"), "[Kostet 3.50 Euro.][Ok]");
+    EXPECT_TEXT(Sentences("\"Wirklich?\" fragte er. (Ja!) Gut", "de"), "[\"Wirklich?\" fragte er.][(Ja!)][Gut]");
+    // Привет! Ты где? Живу на ул. Ленина.
+    EXPECT_TEXT(Sentences("\u041F\u0440\u0438\u0432\u0435\u0442! \u0422\u044B \u0433\u0434\u0435? "
+                          "\u0416\u0438\u0432\u0443 \u043D\u0430 \u0443\u043B. \u041B\u0435\u043D\u0438\u043D\u0430.", "ru"),
+                "[\u041F\u0440\u0438\u0432\u0435\u0442!][\u0422\u044B \u0433\u0434\u0435?]"
+                "[\u0416\u0438\u0432\u0443 \u043D\u0430 \u0443\u043B. \u041B\u0435\u043D\u0438\u043D\u0430.]");
+    EXPECT_TEXT(Sentences("See https://a.de/x?y=1. It works", "en"), "[See https://a.de/x?y=1.][It works]");
+    EXPECT_TEXT(Sentences("...\n12:30\n\xF0\x9F\x98\x82", "en"), "");
+    EXPECT_TEXT(Sentences("", "en"), "");
+    EXPECT_TEXT(Sentences("bad \xFF\xE2 bytes", "en"), "[bad \xFF\xE2 bytes]");
+}
+
+void TestProtected() {
+    const auto kept = [](const std::string& text) {
+        std::string shown, joined;
+        for (const MessagePart& p : SplitProtected(text)) {
+            joined += p.text;
+            if (!p.translate) shown += "[" + p.text + "]";
+        }
+        EXPECT_TEXT(joined, text);
+        return shown;
+    };
+    EXPECT_TEXT(kept("see https://a.de/x?b=1, ok"), "[https://a.de/x?b=1]");
+    EXPECT_TEXT(kept("mail anna@web.de or @bob #party"), "[anna@web.de][@bob][#party]");
+    EXPECT_TEXT(kept("I \u2764\uFE0F you \U0001F602\U0001F602"), "[\u2764\uFE0F][\U0001F602\U0001F602]");
+    EXPECT_TEXT(kept("run `make -j` now, 5 @ 3 # 2"), "[`make -j`]");
+
+    // A translator that shouts, and one that cannot copy a link.
+    int calls = 0;
+    const auto shout = [&](const std::string& text) {
+        ++calls;
+        std::string out = text;
+        for (char& c : out) if (c >= 'a' && c <= 'z' && text.find("https") == std::string::npos) c = static_cast<char>(c - 32);
+        return out;
+    };
+    EXPECT_TEXT(TranslateAroundProtected("\U0001F389 well done \U0001F389", shout), "\U0001F389 WELL DONE \U0001F389");
+    EXPECT_TEXT(TranslateAroundProtected("\U0001F389", shout), "\U0001F389");
+    EXPECT_TRUE(calls == 1);
+    EXPECT_TEXT(TranslateAroundProtected("see https://a.de/x now", shout), "see https://a.de/x now");
+    EXPECT_TRUE(calls == 2);
+    const auto mangle = [](const std::string& text) {
+        std::string out = text;
+        for (char& c : out) if (c == 'e') c = 'E';
+        return out;
+    };
+    EXPECT_TEXT(TranslateAroundProtected("see https://e.de/x here", mangle), "sEE https://e.de/x hErE");
+}
+
+void TestTranslator() {
+    const fs::path folder = fs::temp_directory_path() / "ultraai_marian_test";
+    std::error_code ec;
+    fs::remove_all(folder, ec);
+    const std::string root = UltraCanvas::PathToUtf8(folder);
+    for (const char* direction : {"de-en", "en-ru"}) {
+        WriteFile(folder / direction / "model.bin", MakeModel(kVocabularySize));
+        WriteFile(folder / direction / "vocab.spm", MakeVocabulary());
+    }
+    fs::create_directories(folder / "ru-en");       // no files in it
+    EXPECT_TRUE(ListMarianModels(root).size() == 2);
+    EXPECT_TRUE(ListMarianModels(root + "/nowhere").empty());
+
+    Error error;
+    TranslatorConfig config;
+    config.providerOptions["modelRoot"] = root;
+    const std::unique_ptr<ITranslator> translator = CreateMarianTranslator(config, &error);
+    EXPECT_TRUE(translator && error.IsOk());
+    const TranslatorProviderCapabilities caps = translator->GetCapabilities();
+    EXPECT_TRUE(caps.providerId == "marian" && caps.models.size() == 1);
+    EXPECT_TRUE(caps.models[0].runsLocally && caps.models[0].pairs.size() == 3);     // de-ru through English
+
+    TranslateResponse r = Translate(*translator, "de-AT", "RU", "ab\n\n\U0001F602");
+    EXPECT_TRUE(r.error.IsOk() && r.results.size() == 1);
+    const std::string& text = r.results[0].text;
+    EXPECT_TRUE(text.size() >= 6 && text.substr(text.size() - 6) == "\n\n\U0001F602");
+    EXPECT_TRUE(r.results[0].detectedSourceLanguage == "de");
+    EXPECT_TRUE(r.results[0].confidence >= 0.0 && r.results[0].confidence <= 1.0);
+    EXPECT_TEXT(Translate(*translator, "en", "en-US", "ab c").results.at(0).text, "ab c");
+
+    r = Translate(*translator, "ru", "de", "ab");
+    EXPECT_TRUE(r.error.code == ErrorCode::ModelNotFound && r.error.providerCode == "ru-en");
+    EXPECT_TRUE(Translate(*translator, "", "en", "ab").error.code == ErrorCode::InvalidRequest);
+    EXPECT_TRUE(Translate(*translator, "de", "../x", "ab").error.code == ErrorCode::InvalidRequest);
+    TranslateRequest many;
+    many.sourceLanguage = "de";
+    many.targetLanguage = "en";
+    many.texts = {"ab", "ab c", "\xC3\xBC"};
+    auto first = translator->TranslateAsync(many);
+    auto second = translator->TranslateAsync(many);
+    const TranslateResponse a = first.get(), b = second.get();
+    EXPECT_TRUE(a.results.size() == 3 && b.results.size() == 3);
+    for (size_t i = 0; i < 3; ++i) EXPECT_TEXT(a.results[i].text, b.results[i].text);
+
+    // A model with another's vocabulary.
+    WriteFile(folder / "ru-en" / "model.bin", MakeModel(kVocabularySize + 1));
+    WriteFile(folder / "ru-en" / "vocab.spm", MakeVocabulary());
+    EXPECT_TRUE(Translate(*translator, "ru", "en", "ab").error.code == ErrorCode::ProviderError);
+    fs::remove_all(folder, ec);
+
+#ifdef ULTRAAI_TEST_MARIAN_REGISTERED
+    config.providerId = "marian";
+    EXPECT_TRUE(CreateTranslator(config, &error) != nullptr);
+#endif
+}
+
+void TestRealModels(const std::string& root) {
+    // The numbers the SentencePiece library gives for these.
+    Vocabulary v;
+    std::string error;
+    EXPECT_TRUE(v.Read(root + "/de-en/vocab.spm", error));
+    using Ids = std::vector<int32_t>;
+    EXPECT_TRUE(v.Encode("Ich \u2764\uFE0F dich") == Ids({401, 271, 233, 164, 171, 246, 191, 150, 794}));
+    EXPECT_TRUE(v.Encode("lol ok\u2026  \u201EHallo\u201C \u00BD") ==
+                Ids({3039, 1179, 15714, 394, 389, 612, 21593, 471, 382, 233, 136, 139, 474}));
+
+    TranslatorConfig config;
+    config.providerOptions["modelRoot"] = root;
+    const std::unique_ptr<ITranslator> translator = CreateMarianTranslator(config);
+    EXPECT_TRUE(translator != nullptr);
+    const auto translate = [&](const char* from, const char* to, const std::string& text) {
+        const TranslateResponse r = Translate(*translator, from, to, text);
+        if (!r.error.IsOk()) { std::cerr << "FAIL: " << r.error.message << std::endl; std::abort(); }
+        return r.results.at(0).text;
+    };
+    EXPECT_TEXT(translate("de", "en", "Kommst du heute Abend? Alles Gute zum Geburtstag! \U0001F389"),
+                "Are you coming tonight? Happy birthday! \U0001F389");
+    EXPECT_TEXT(translate("en", "de", "My phone is broken, I'll call you tomorrow."),
+                "Mein Handy ist kaputt, ich rufe dich morgen an.");
+    // С днем рождения!
+    EXPECT_TEXT(translate("de", "ru", "Alles Gute zum Geburtstag!"),
+                "\u0421 \u0434\u043D\u0435\u043C \u0440\u043E\u0436\u0434\u0435\u043D\u0438\u044F!");
+    // Ты придёшь сегодня вечером?
+    EXPECT_TEXT(translate("ru", "de", "\u0422\u044B \u043F\u0440\u0438\u0434\u0451\u0448\u044C "
+                          "\u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0432\u0435\u0447\u0435\u0440\u043E\u043C?"),
+                "Kommst du heute Abend?");
+    std::cout << "real models: translated" << std::endl;
+}
+
+} // namespace
+
+int main() {
+    TestKernel();
+    TestVocabulary();
+    TestNetwork();
+    TestSentences();
+    TestProtected();
+    TestTranslator();
+    const std::string models = UltraCanvas::GetEnvUtf8("ULTRAAI_TEST_MARIAN_MODELS");
+    if (models.empty()) {
+        std::cout << "SKIP: the checks on real models (ULTRAAI_TEST_MARIAN_MODELS is not set)" << std::endl;
+    } else {
+        TestRealModels(models);
+    }
+    std::cout << "test_marian_adapter: all checks passed" << std::endl;
+    return 0;
+}

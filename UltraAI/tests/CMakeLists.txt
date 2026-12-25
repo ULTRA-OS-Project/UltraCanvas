@@ -154,6 +154,30 @@ if(TARGET UltraAI_AdapterMoonshine)
     endif()
 endif()
 
+# The offline translator. It needs no library and no download, so its test is
+# built whether or not ULTRAAI_ADAPTER_MARIAN puts the adapter into
+# UltraAI_Core: that way every platform's CI compiles and runs it. The checks
+# on real models need the folder scripts/fetch_translation_models.py filled,
+# named by ULTRAAI_TEST_MARIAN_MODELS in the test's environment; without it
+# they say SKIP.
+if(NOT TARGET UltraAI_AdapterMarian)
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../adapters/marian"
+                     "${CMAKE_CURRENT_BINARY_DIR}/adapter-marian" EXCLUDE_FROM_ALL)
+endif()
+add_executable(ultraai_test_marian_adapter test_marian_adapter.cpp)
+target_link_libraries(ultraai_test_marian_adapter PRIVATE UltraAI_Core UltraAI_AdapterMarian)
+target_include_directories(ultraai_test_marian_adapter PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../adapters/marian/src")
+target_compile_features(ultraai_test_marian_adapter PRIVATE cxx_std_20)
+if(ULTRAAI_ADAPTER_MARIAN)
+    target_compile_definitions(ultraai_test_marian_adapter PRIVATE ULTRAAI_TEST_MARIAN_REGISTERED=1)
+endif()
+add_test(NAME ultraai.marian_adapter COMMAND ultraai_test_marian_adapter)
+# Standard input translated line by line: a way to try the models.
+add_executable(ultraai_marian_translate marian_translate.cpp)
+target_link_libraries(ultraai_marian_translate PRIVATE UltraAI_AdapterMarian)
+target_compile_features(ultraai_marian_translate PRIVATE cxx_std_20)
+
 if(TARGET UltraAI_AdapterAnthropic)
     add_executable(ultraai_test_anthropic_adapter test_anthropic_adapter.cpp)
     target_link_libraries(ultraai_test_anthropic_adapter PRIVATE

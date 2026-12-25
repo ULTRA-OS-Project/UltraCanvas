@@ -254,6 +254,22 @@ speaks only the reviewed ones (`Docs/Modules/UltraAI/Adapters.md`,
 
 ---
 
+## Firefox Translations models
+
+- **Used by:** the UltraAI offline translator
+  (`ULTRAAI_ADAPTER_MARIAN`, off by default), as data it reads.
+- **Website:** https://github.com/mozilla/translations
+- **Upstream:** Mozilla's published model files, fetched by
+  `scripts/fetch_translation_models.py` and checked against the SHA-256
+  recorded there; not vendored in this repository and not in any package.
+- **License:** Mozilla Public License 2.0.
+
+The engine that reads them (`UltraAI/adapters/marian/`) is this project's own
+code. An application that ships or mirrors the models passes the licence on
+with them.
+
+---
+
 ## llama.cpp (+ ggml)
 
 - **Used by:** the UltraAI local inference adapter

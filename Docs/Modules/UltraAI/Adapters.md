@@ -40,6 +40,7 @@ and friends report what this build actually has.
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
 | `moonshine` | `ITextToSpeech` | local, in-process |
+| `marian` | `ITranslator` (prototype: [`OfflineTranslation.md`](OfflineTranslation.md)) | local, in-process |
 | *text-LLM translator* | `ITranslator` through any of the `ITextLLM` providers above, under the same id | wherever that LLM runs |
 
 ---
@@ -844,6 +845,8 @@ under a text-LLM provider's id replaces the LLM-backed one for that id.
 * [`../../Research/ComfyUIIntegrationResearch.md`](../../Research/ComfyUIIntegrationResearch.md)
   — why these adapters are shaped the way they are, and the licensing
   boundary against ComfyUI.
+* [`OfflineTranslation.md`](OfflineTranslation.md) — the `marian` provider: a
+  prototype of offline translation with small models, and how good it is.
 * [`LocalRuntime.md`](LocalRuntime.md) — the local runtime behind the
   `local` provider: engines and models downloaded on demand and run as
   supervised processes, so nothing has to be installed;

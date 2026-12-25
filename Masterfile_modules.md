@@ -2167,7 +2167,11 @@ the price; `Docs/Modules/UltraAI/Batches.md`. Speech on this computer
 `InstallMoonshineVoice`, `ReviewedMoonshineVoices` /
 `IsReviewedMoonshineVoice`, `DefaultMoonshineVoice`) serves
 `ITextToSpeech` through Moonshine Voice in-process, with Kokoro voices and
-the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. The local runtime
+the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. Offline
+translation with small models (`UltraAIMarianTranslator.h`, opt-in
+`ULTRAAI_ADAPTER_MARIAN`, provider `marian`: `CreateMarianTranslator`,
+`ListMarianModels`) is a prototype for German, English and Russian;
+`Docs/Modules/UltraAI/OfflineTranslation.md`. The local runtime
 (`UltraAILocalRuntime.h`, `UltraAI/runtime/`: `LocalRuntime::Instance()`,
 `ListModels` / `ListEngines` / `Recommend` / `Fit`, `InstallModel` /
 `InstallEngine` / `Cancel` / `RemoveModel`, `AddModelFile` /
