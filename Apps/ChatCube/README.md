@@ -421,6 +421,11 @@ instead.
    yours. A file deleted for everyone is removed from the other person's
    ChatCube as well; a copy they saved elsewhere is theirs. Matrix deletes
    for everyone only; Telegram has both.
+   Each day of a chat starts with its **date**, centred between the
+   messages. While that line is scrolled out of sight, the date of the
+   messages at the top floats at the top centre of the chat instead, over
+   them, until the next day's line comes up and pushes it out.
+
    Hovering over a message shows the most used of these as small icons
    standing on its top right corner, over its edge but not its words (under
    it when there is no room above): Reply, Forward, Edit, Copy, Delete and -
