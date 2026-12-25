@@ -24,6 +24,10 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.8.0 - a device taken out, and the way back from a lost main device: RemoveDevice, LeaveDevice,
+//                  LogOutDevice, LetDeviceBackIn (DirectDevicesOut.cpp); the spare key - MakeSpareKey,
+//                  GiveSpareKey, BecomeMainDevice, DeleteSpareKey (DirectSpareKey.h, DirectSpareDevices.cpp).
+//                  A device that is off its ID's list learns so, and the ID is on it no more
 // Version: 0.7.0 - an account on several devices: a device is linked (StartDeviceLink, JoinDeviceLink,
 //                  ConfirmDeviceLink; FetchDevices, RenameDevice), a linked device knows its ID's public key
 //                  alone (IsLinkedDevice), and what the owner writes goes to their other devices
@@ -124,6 +128,7 @@ struct ProviderTimings {
     int     lanDiscoveryMs = 4000;      // how often the local network is browsed (0: never)
     int64_t lanAddTimeoutMs = 10000;    // adding someone nearby waits this long for the handshake
     int64_t linkPollMs = 1000;          // how often a pairing asks the relay for the other side's frames
+    int64_t sessionCheckMs = 30000;     // how often a device without its connection asks whether it is let in
 };
 
 class DirectProvider : public IUltraIMProviderPlugin {
@@ -308,6 +313,18 @@ public:
     // A linked device: it knows whose it is and does not hold the ID's key.
     // What is signed with that key is the main device's to do.
     bool IsLinkedDevice() const { return identity_.IsKnown() && !identity_.IsValid(); }
+    // A device taken out (DirectDevicesOut.cpp), and the spare key
+    // (DirectSpareDevices.cpp).
+    UltraIMDeviceSafety GetDeviceSafety() const override;
+    void RemoveDevice(const std::string& deviceId, bool eraseHistory, UltraIMResultCallback onResult) override;
+    void LeaveDevice(bool eraseHistory, UltraIMResultCallback onResult) override;
+    void LogOutDevice(const std::string& deviceId, UltraIMResultCallback onResult) override;
+    void LetDeviceBackIn(const std::string& deviceId, UltraIMResultCallback onResult) override;
+    void AskBackIn(UltraIMResultCallback onResult) override;
+    void MakeSpareKey(const std::string& deviceId, UltraIMSpareKeyCallback onResult) override;
+    void GiveSpareKey(const std::string& typedPassphrase, UltraIMResultCallback onResult) override;
+    void BecomeMainDevice(const std::string& passphrase, UltraIMResultCallback onResult) override;
+    void DeleteSpareKey(UltraIMResultCallback onResult) override;
 
     // ---- this device among the owner's (DirectDevices.h) ---------------------
     // This device's id ("" before the first sign-in), and the owner's device
@@ -579,6 +596,46 @@ private:
     // This device's name, told to the relay when it does not have it.
     void SendDeviceName();
 
+    // ---- a device taken out (DirectDevicesOut.cpp) ---------------------------------
+    // One entry into the ID's list at the relay: `make` signs it over the
+    // list as this device has it - read again, and signed again, when the
+    // list moved on meanwhile.
+    using MakeEntry = std::function<bool(const DeviceListState& list, DeviceEntry& entry, std::string& error)>;
+    void WriteOwnEntry(MakeEntry make, int tries, std::function<void(const UltraIMResult&)> finish);
+    // A device that is off a list: no session with it, nothing waiting for it.
+    void ForgetDevice(const std::string& address);
+    // The devices the relay says nobody seals for just now - logged out by
+    // their owner. The relay's word, and so only ever a reason to send less.
+    void NoteSkipped(const std::string& userId, const UltraCanvas::JSONValue& list);
+    bool IsSkipped(const std::string& userId, const std::string& deviceId) const;
+    // Whether this device is still let in: asked when its connection to the
+    // relay ended or does not come back (TendSession), and signed in again
+    // when its sign-in is what ended.
+    void TendSession(int64_t nowMs);
+    void CheckSession();
+    void RenewSession(RelayClient* relay);
+    // The relay says this device is off its ID's list, and shows the list.
+    // True when the ID's key says so too - `why` is then a sentence for the
+    // owner, `erase` whether the chats here go as well.
+    bool WasTakenOut(const UltraCanvas::JSONValue& shown, bool& erase, std::string& why);
+    // The ID is on this device no more: its keys out of the vault, its
+    // sessions gone, the chats too when `erase`, and a spare key unless
+    // `keepSpare`. Then `done`, and an AccountGone event. (On the worker
+    // thread: the relay's client is stopped, which its own callbacks cannot
+    // do.)
+    void ForgetIdentityHere(bool erase, bool keepSpare, const std::string& why,
+                            std::function<void()> done = nullptr);
+    void ForgetIdentityNow(bool erase, bool keepSpare);
+    // The chats, their files and their key, deleted.
+    void EraseContent();
+
+    // ---- the spare key (DirectSpareDevices.cpp) ------------------------------------
+    // What another device of the owner said about a spare key.
+    bool HandleSpareBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    void TellDevices(const std::string& note = std::string());
+    // The ID's key is here now: this device is the main one.
+    void BecomeMainWith(Identity id, std::function<void(const UltraIMResult&)> finish);
+
     // ---- others' devices (DirectPeerDevices.cpp) ----------------------------------
     // The addresses a copy for `userId` is sealed for: one for each of their
     // devices; none while their list is not known.
@@ -748,6 +805,24 @@ private:
     // list also when this device was linked a moment ago.)
     std::string     mainToken_;
     std::vector<DeviceEntry> recoveredEntries_;
+    // Whom the relay says nobody seals for just now (devicesMutex_): a
+    // person's id - the owner's own too - and their devices.
+    std::map<std::string, std::set<std::string>> skipped_;
+    // Whether the relay offers to log a device out, and where it sends the
+    // link that confirms it (accountMutex_).
+    std::atomic<bool> logoutOffered_{false};
+    std::string     logoutAddress_;
+    std::atomic<bool> checkingSession_{false};
+    // Logged out while it ran: it goes on asking, and is connected again by
+    // itself once its main device let it back in.
+    std::atomic<bool> loggedOutHere_{false};
+    std::atomic<int64_t> sessionCheckedMs_{0};
+    // The spare key (accountMutex_): what this device keeps of one, as its
+    // vault has it; and on the main device the passphrase drawn for one that
+    // is not made yet, and for which device.
+    std::string     spareCopy_;
+    std::vector<std::string> spareWords_;
+    std::string     spareFor_;
     // A device being linked (linkMutex_), and the new device's own client -
     // it has no session yet.
     mutable std::mutex linkMutex_;

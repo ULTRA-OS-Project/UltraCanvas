@@ -21,7 +21,10 @@
 #include "DirectRatchet.h"
 #include "DirectSessions.h"
 #include "DirectShared.h"
+#include "DirectSpareKey.h"
 
+#include <cctype>
+#include <chrono>
 #include <functional>
 #include <initializer_list>
 #include <utility>
@@ -796,6 +799,168 @@ void TestWhatIsSealedIsBound() {
 }
 
 #if !defined(_WIN32)
+
+// ============================================================================
+// THE SPARE KEY (DirectSpareKey.h)
+// ============================================================================
+
+std::string Joined(const std::vector<std::string>& words, const char* between = " ") {
+    std::string out;
+    for (const std::string& word : words) out += (out.empty() ? "" : between) + word;
+    return out;
+}
+
+// The words a passphrase is drawn from, and what somebody types back.
+void TestAPassphraseIsSixWordsOfTheList() {
+    std::printf("  a spare key's passphrase: six words of a fixed list\n");
+    // 7776 words - five dice - each once, in order, lower case.
+    CHECK(std::string(SpareWord(0)) == "abacus" && std::string(SpareWord(kSpareWordCount - 1)) == "zoom");
+    CHECK(std::string(SpareWord(kSpareWordCount)).empty());
+    bool ordered = true, plain = true;
+    for (size_t i = 0; i < kSpareWordCount; ++i) {
+        const std::string word = SpareWord(i);
+        if (i + 1 < kSpareWordCount) ordered = ordered && word < SpareWord(i + 1);
+        plain = plain && word.size() >= 3 && word.size() <= 9;
+        for (const char c : word) plain = plain && ((c >= 'a' && c <= 'z') || c == '-');
+        if (SpareWordIndex(word) != static_cast<int>(i)) ordered = false;
+    }
+    CHECK(ordered && plain);
+    CHECK(SpareWordIndex("abacuss") == -1 && SpareWordIndex("") == -1 && SpareWordIndex("Abacus") == -1);
+
+    // Drawn: six of them, and not the same six twice (one chance in 7776^6).
+    std::vector<std::string> one, two;
+    CHECK(DrawSpareWords(one) && DrawSpareWords(two));
+    CHECK(one.size() == kSpareWords && two.size() == kSpareWords && one != two);
+    for (const std::string& word : one) CHECK(SpareWordIndex(word) >= 0);
+    // Evenly. A number of sixteen bits taken by its remainder would favour
+    // the list's first 3328 words (65536 = 8 * 7776 + 3328) by an eighth:
+    // of 240000 words 109700 would be among them, not 102700. Six times
+    // the spread either way is allowed; and the last words turn up too.
+    constexpr int kFavoured = 65536 % static_cast<int>(kSpareWordCount);
+    int first = 0, last = 0;
+    bool drew = true;
+    for (int i = 0; i < 40000; ++i) {
+        std::vector<std::string> words;
+        drew = drew && DrawSpareWords(words) && words.size() == kSpareWords;
+        for (const std::string& word : words) {
+            const int at = SpareWordIndex(word);
+            if (at < kFavoured) ++first;
+            if (at >= static_cast<int>(kSpareWordCount) - 972) ++last;
+        }
+    }
+    CHECK(drew);
+    CHECK(first > 102716 - 1500 && first < 102716 + 1500);      // 240000 * 3328 / 7776
+    CHECK(last > 30000 - 1000 && last < 30000 + 1000);          // 240000 * 972 / 7776
+
+    // Typed back: any case, any spacing, commas - the same words.
+    std::vector<std::string> read;
+    std::string problem;
+    CHECK(ReadSpareWords(Joined(one), read, problem) && read == one && problem.empty());
+    std::string shouted = Joined(one, ",  \n");
+    for (char& c : shouted) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    CHECK(ReadSpareWords("  " + shouted + " \t", read, problem) && read == one);
+    CHECK(SparePassphrase(read) == Joined(one));
+    // One too few, one too many; a word that is none - named, so that it is found.
+    std::vector<std::string> five(one.begin(), one.begin() + 5);
+    CHECK(!ReadSpareWords(Joined(five), read, problem) && problem.find("5 were typed") != std::string::npos);
+    CHECK(!ReadSpareWords(Joined(one) + " zoom", read, problem) && problem.find("7 were typed") != std::string::npos);
+    CHECK(!ReadSpareWords("", read, problem) && !problem.empty());
+    CHECK(!ReadSpareWords(Joined(five) + " abacuss", read, problem) && problem.find("\"abacuss\"") != std::string::npos);
+}
+
+// The ID's key under the passphrase: opened by it, on the device it was made
+// for, and by nothing else.
+void TestASpareKeyOpensWithItsWordsOnItsDevice() {
+    std::printf("  a spare key opens with its passphrase, on its device\n");
+    Owner alice, mallory;
+    const Identity phone = NewKey(), tablet = NewKey();
+    const std::string phoneId = IdOf(phone), tabletId = IdOf(tablet);
+    std::vector<std::string> words, other;
+    CHECK(DrawSpareWords(words) && DrawSpareWords(other));
+    std::string copy, error;
+    CHECK(SealSpareKey(alice.id, phoneId, words, 1234, copy, error));
+    // What it says of itself; and nothing of the key or the words.
+    SpareKeyNote note;
+    CHECK(ReadSpareKeyNote(copy, note) && note.userId == alice.id.userId && note.deviceId == phoneId &&
+          note.madeMs == 1234);
+    CHECK(copy.find(Base64(alice.id.signPublic)) == std::string::npos);
+    for (const std::string& word : words) CHECK(copy.find("\"" + word + "\"") == std::string::npos);
+    // Two copies of one key under one passphrase are not the same bytes (a new salt each).
+    std::string again;
+    CHECK(SealSpareKey(alice.id, phoneId, words, 1234, again, error) && again != copy);
+
+    Identity opened;
+    CHECK(OpenSpareKey(copy, alice.id.userId, phoneId, words, opened) == SpareKeyOpened::Yes);
+    CHECK(opened.IsValid() && opened.userId == alice.id.userId && opened.signPublic == alice.id.signPublic);
+    // It is the key: what it signs, the ID's public key bears out.
+    CHECK(Verify(alice.id.signPublic, "signed with the spare", Sign(opened, "signed with the spare")));
+
+    // Other words; the same words in another order; five of them.
+    CHECK(OpenSpareKey(copy, alice.id.userId, phoneId, other, opened) == SpareKeyOpened::WrongWords);
+    CHECK(!opened.IsKnown());
+    std::vector<std::string> swapped = words;
+    std::swap(swapped[0], swapped[5]);
+    if (swapped != words) CHECK(OpenSpareKey(copy, alice.id.userId, phoneId, swapped, opened) == SpareKeyOpened::WrongWords);
+    CHECK(OpenSpareKey(copy, alice.id.userId, phoneId, std::vector<std::string>(words.begin(), words.end() - 1),
+                       opened) == SpareKeyOpened::WrongWords);
+    // On another device, or as another ID's: not this copy.
+    CHECK(OpenSpareKey(copy, alice.id.userId, tabletId, words, opened) == SpareKeyOpened::NotThis);
+    CHECK(OpenSpareKey(copy, mallory.id.userId, phoneId, words, opened) == SpareKeyOpened::NotThis);
+    CHECK(OpenSpareKey("", alice.id.userId, phoneId, words, opened) == SpareKeyOpened::NotThis);
+    CHECK(OpenSpareKey("{}", alice.id.userId, phoneId, words, opened) == SpareKeyOpened::NotThis);
+
+    // What a copy says of itself is not what it is: made for the phone and
+    // rewritten to say "the tablet", it does not open on the tablet - with
+    // the right words.
+    UltraCanvas::JSONParseResult parsed;
+    JSONValue json = UltraCanvas::JSON::Parse(copy, &parsed);
+    CHECK(parsed.success);
+    JSONValue moved = json;
+    moved.Set("device", JSONValue(tabletId));
+    CHECK(OpenSpareKey(UltraCanvas::JSON::Serialize(moved), alice.id.userId, tabletId, words, opened) ==
+          SpareKeyOpened::WrongWords);
+    // One bit of the ciphertext changed.
+    std::vector<uint8_t> bytes = FromBase64(json["c"].GetString());
+    bytes[bytes.size() / 2] ^= 1;
+    JSONValue altered = json;
+    altered.Set("c", JSONValue(Base64(bytes)));
+    CHECK(OpenSpareKey(UltraCanvas::JSON::Serialize(altered), alice.id.userId, phoneId, words, opened) ==
+          SpareKeyOpened::WrongWords);
+    CHECK(!opened.IsKnown());
+
+    // Somebody else's key, passed off as Alice's - made honestly in every
+    // other way, with words its maker knows: it opens, and is not her key.
+    Identity passedOff;
+    CHECK(IdentityFromSecret(mallory.id.signSecret, passedOff, error));
+    passedOff.userId = alice.id.userId;
+    std::string forged;
+    CHECK(SealSpareKey(passedOff, phoneId, other, 1, forged, error));
+    CHECK(OpenSpareKey(forged, alice.id.userId, phoneId, other, opened) == SpareKeyOpened::NotThis);
+    CHECK(!opened.IsKnown());
+
+    // A copy that asks for more work than one of ours ever does is not tried at all.
+    JSONValue costly = json, kdf = json["kdf"];
+    kdf.Set("mem", JSONValue(static_cast<int64_t>(64) * 1024 * 1024));      // 64 GiB
+    costly.Set("kdf", kdf);
+    const auto before = std::chrono::steady_clock::now();
+    CHECK(OpenSpareKey(UltraCanvas::JSON::Serialize(costly), alice.id.userId, phoneId, words, opened) ==
+          SpareKeyOpened::NotThis);
+    CHECK(std::chrono::steady_clock::now() - before < std::chrono::milliseconds(50));
+    kdf = json["kdf"];
+    kdf.Set("ops", JSONValue(static_cast<int64_t>(1000000)));
+    costly.Set("kdf", kdf);
+    CHECK(OpenSpareKey(UltraCanvas::JSON::Serialize(costly), alice.id.userId, phoneId, words, opened) ==
+          SpareKeyOpened::NotThis);
+    // And the cost a copy of ours has is no less than the key vault's.
+    CHECK(json["kdf"]["mem"].GetInteger(0) >= 64 * 1024 && json["kdf"]["ops"].GetInteger(0) >= 3);
+
+    // Without the ID's key there is nothing to copy.
+    Identity publicOnly;
+    publicOnly.signPublic = alice.id.signPublic;
+    publicOnly.userId = alice.id.userId;
+    CHECK(!SealSpareKey(publicOnly, phoneId, words, 1, forged, error) && forged.empty());
+}
+
 // ============================================================================
 // WITH A RELAY
 // ============================================================================
@@ -1148,6 +1313,7 @@ void TestAStrangerIsShownNoFalseMainDevice(const std::string& relayUrl, const fs
 ProviderTimings LinkTimings() {
     ProviderTimings t = Quick();
     t.linkPollMs = 100;
+    t.sessionCheckMs = 400;
     return t;
 }
 
@@ -1819,6 +1985,613 @@ void TestThreeDevicesOfOneId(const std::string& relayUrl, const fs::path& base) 
 
 } // namespace
 
+
+// ============================================================================
+// A DEVICE TAKEN OUT (DirectDevicesOut.cpp)
+// ============================================================================
+
+bool WaitGone(Person& p, std::string* why = nullptr, int seconds = 30) {
+    UltraIMEvent gone;
+    const bool told = p.events.WaitFor([](const UltraIMEvent& e) { return e.type == UltraIMEventType::AccountGone; },
+                                       &gone, seconds);
+    if (why) *why = gone.errorText;
+    return told;
+}
+
+bool VaultHolds(const fs::path& home, const std::string& name, const char* item) {
+    std::string kept;
+    VaultOf(home, name).Use([&](UltraVault::DeviceKeyVault& v) { v.Retrieve(item, kept); });
+    return !kept.empty();
+}
+
+bool HasNotice(Person& p, const std::string& chat, UltraIMNotice notice) {
+    for (const UltraIMMessage& m : History(p, chat)) {
+        if (m.type == UltraIMMessageType::SystemEvent && m.notice == notice) return true;
+    }
+    return false;
+}
+
+UltraIMResult Removed(Person& main, const std::string& device, bool erase) {
+    UltraIMResult r;
+    WaitResult([&](UltraIMResultCallback cb) { main.provider->RemoveDevice(device, erase, cb); }, r);
+    return r;
+}
+
+// How many copies wait at the relay for one device of somebody.
+std::string Waiting(const fs::path& base, const std::string& user, const std::string& device) {
+    return RelayText(base, "SELECT COUNT(*) AS x FROM messages WHERE recipient='" + user + "' AND device='" + device +
+                               "'");
+}
+
+// The main device removes a linked one: it is off the ID's list, nobody
+// seals for it, and the device itself - running, connected - learns so and
+// is no device of the ID any more. Its chats stay, and are there again when
+// the same ID is linked to it again.
+void TestADeviceIsRemovedAndCanComeBack(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a device is removed on the main device, and learns so\n");
+    Person alice, bob, laptop;
+    CHECK(alice.Join("OutAlice", relayUrl, base, LinkTimings()) && bob.Join("OutBob", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, laptop, "OutAliceLaptop", base, relayUrl));
+    const fs::path home = HomeOf(base, "OutAliceLaptop");
+    const std::string laptopDevice = laptop.provider->GetDeviceId(), mainDevice = alice.provider->GetDeviceId();
+    CHECK(Say(bob, alice.id, "while the laptop is hers"));
+    CHECK(WaitUntil([&]() { return Has(laptop, bob.id, "while the laptop is hers"); }));
+    CHECK(WaitUntil([&]() { return bob.provider->DevicesOf(alice.id).devices.size() == 2; }));
+
+    // Who may: the main device, and not about itself; a linked device removes nobody.
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { laptop.provider->RemoveDevice(mainDevice, false, cb); }, r) &&
+          r.code == UltraIMResultCode::PermissionDenied);
+    CHECK(Removed(alice, mainDevice, false).code == UltraIMResultCode::InvalidArgument);
+    CHECK(!Removed(alice, "0123456789abcdef", false));
+    CHECK(alice.provider->GetOwnDevices().seq == 2 && laptop.provider->GetOwnDevices().devices.size() == 2);
+
+    laptop.events.Clear();
+    CHECK(Removed(alice, laptopDevice, false));
+    // On the list, signed by the ID: the laptop is out and stays out.
+    const DeviceListState list = alice.provider->GetOwnDevices();
+    CHECK(list.seq == 3 && list.devices.size() == 1 && !list.Has(laptopDevice) && list.WasRemoved(laptopDevice));
+    CHECK(DevicesOfOwner(alice).size() == 1);
+    // The laptop is told at once - its connection ended, it asked why - and
+    // believes it because the list says so.
+    std::string why;
+    CHECK(WaitGone(laptop, &why) && why.find("removed") != std::string::npos && why.find("deleted") == std::string::npos);
+    CHECK(laptop.provider->GetLocalUserId().empty() && !laptop.provider->HasStoredSession());
+    CHECK(laptop.provider->GetConnectionState() == UltraIMConnectionState::Disconnected);
+    CHECK(!VaultHolds(home, "OutAliceLaptop", "linked") && !VaultHolds(home, "OutAliceLaptop", "device"));
+    // Not asked to erase: the chats are kept on it.
+    CHECK(fs::exists(home / "direct.sqlite3") && VaultHolds(home, "OutAliceLaptop", "store-key"));
+
+    // Bob's ChatCube follows her list: one device, a line in the chat, and
+    // what he writes is sealed for that one alone.
+    CHECK(WaitUntil([&]() { return bob.provider->DevicesOf(alice.id).devices.size() == 1; }));
+    CHECK(WaitUntil([&]() { return HasNotice(bob, alice.id, UltraIMNotice::DeviceRemoved); }));
+    CHECK(Say(bob, alice.id, "after the laptop went"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "after the laptop went"); }));
+    CHECK(Say(alice, bob.id, "and from me"));
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "and from me"); }));
+    Nap(500);
+    CHECK(Waiting(base, alice.id, laptopDevice) == "0");
+    // With the key it had, it is let in no more: by hand, as somebody who took it would.
+    CHECK(RelayText(base, "SELECT COUNT(*) AS x FROM sessions WHERE user_id='" + alice.id + "' AND device='" +
+                              laptopDevice + "'") == "0");
+
+    // The same computer, linked again: another device to everybody (a new
+    // key), and its owner's chats are still on it.
+    CHECK(LinkByCode(alice, laptop, "OutAliceLaptop", base, relayUrl));
+    CHECK(laptop.id == alice.id && laptop.provider->GetDeviceId() != laptopDevice);
+    CHECK(alice.provider->GetOwnDevices().seq == 4 && alice.provider->GetOwnDevices().devices.size() == 2);
+    CHECK(Has(laptop, bob.id, "while the laptop is hers") && !Has(laptop, bob.id, "after the laptop went"));
+    CHECK(Say(bob, alice.id, "back on the laptop"));
+    CHECK(WaitUntil([&]() { return Has(laptop, bob.id, "back on the laptop"); }));
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    laptop.provider->Shutdown();
+}
+
+// "Erase": the device deletes its chats as well. And chats that were kept
+// are their ID's - another ID that comes to the computer does not get them.
+void TestARemovedDeviceDeletesItsChatsWhenAsked(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a removed device deletes its chats when asked; kept chats are their ID's alone\n");
+    Person alice, bob, carol, phone, tablet;
+    CHECK(alice.Join("EraseAlice", relayUrl, base, LinkTimings()) && bob.Join("EraseBob", relayUrl, base, Quick()) &&
+          carol.Join("EraseCarol", relayUrl, base, LinkTimings()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1) && ListSettled(carol, 1));
+    CHECK(LinkByCode(alice, phone, "ErasePhone", base, relayUrl));
+    CHECK(LinkByCode(alice, tablet, "EraseTablet", base, relayUrl));
+    CHECK(Say(bob, alice.id, "kept until it is erased"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "kept until it is erased") &&
+                                   Has(tablet, bob.id, "kept until it is erased"); }));
+    const fs::path phoneHome = HomeOf(base, "ErasePhone"), tabletHome = HomeOf(base, "EraseTablet");
+    CHECK(fs::exists(phoneHome / "direct.sqlite3"));
+
+    // The phone was offline when it was removed: it learns at its next start.
+    const std::string phoneDevice = phone.provider->GetDeviceId();
+    phone.provider->Shutdown();
+    CHECK(Removed(alice, phoneDevice, true));
+    std::string why;
+    phone.events.Clear();
+    CHECK(!Start(phone, "ErasePhone", base, std::string(), false, &why));
+    CHECK(why.find("deleted") != std::string::npos);
+    CHECK(WaitGone(phone) && phone.provider->GetLocalUserId().empty());
+    CHECK(!fs::exists(phoneHome / "direct.sqlite3") && !fs::exists(phoneHome / "media"));
+    CHECK(!VaultHolds(phoneHome, "ErasePhone", "store-key") && !VaultHolds(phoneHome, "ErasePhone", "linked"));
+    // A start after that: a ChatCube with no ID.
+    CHECK(!Start(phone, "ErasePhone", base, std::string(), false, &why) && !phone.provider->HasStoredSession());
+
+    // The tablet is removed without it, keeps Alice's chats - and is then
+    // linked to Carol's ID: hers begin empty.
+    tablet.events.Clear();
+    CHECK(Removed(alice, tablet.provider->GetDeviceId(), false) && WaitGone(tablet));
+    CHECK(fs::exists(tabletHome / "direct.sqlite3"));
+    CHECK(LinkByCode(carol, tablet, "EraseTablet", base, relayUrl));
+    CHECK(tablet.id == carol.id && History(tablet, bob.id).empty());
+    CHECK(ChatOf(tablet, bob.id).conversationId.empty());
+
+    for (Person* p : {&alice, &bob, &carol, &phone, &tablet}) p->provider->Shutdown();
+}
+
+// "Sign out of this device": a linked device takes itself off the list,
+// with its own key - the main device need not be there.
+void TestADeviceSignsItselfOutOfItsId(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a linked device signs itself out\n");
+    Person alice, bob, phone;
+    CHECK(alice.Join("LeaveAlice", relayUrl, base, LinkTimings()) && bob.Join("LeaveBob", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "LeavePhone", base, relayUrl));
+    const fs::path home = HomeOf(base, "LeavePhone");
+    const std::string phoneDevice = phone.provider->GetDeviceId();
+    CHECK(WaitUntil([&]() { return bob.provider->DevicesOf(alice.id).devices.size() == 2; }));
+    // The main device does not sign out: it holds the ID's key.
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LeaveDevice(false, cb); }, r) && !r);
+    CHECK(alice.provider->GetOwnDevices().seq == 2);
+
+    // The main device is away: the phone needs nobody's leave.
+    alice.provider->Shutdown();
+    phone.events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LeaveDevice(true, cb); }, r) && r);
+    std::string why;
+    CHECK(WaitGone(phone, &why) && why.find("signed this device out") != std::string::npos);
+    CHECK(phone.provider->GetLocalUserId().empty() && !phone.provider->HasStoredSession());
+    CHECK(!VaultHolds(home, "LeavePhone", "linked") && !fs::exists(home / "direct.sqlite3"));
+    // The entry is the device's own - "leave", signed with its key - and the ID's list has it.
+    CHECK(RelayCount(base, alice.id) == "3");
+    CHECK(RelayText(base, "SELECT entry AS x FROM device_log WHERE user_id='" + alice.id + "' AND seq=3")
+              .find("\"action\":\"leave\"") != std::string::npos);
+    CHECK(WaitUntil([&]() { return bob.provider->DevicesOf(alice.id).devices.size() == 1; }));
+    CHECK(WaitUntil([&]() { return HasNotice(bob, alice.id, UltraIMNotice::DeviceRemoved); }));
+    // The main device, back, takes the list as it is now.
+    CHECK(alice.Back() && ListSettled(alice, 3));
+    CHECK(alice.provider->GetOwnDevices().devices.size() == 1 && alice.provider->GetOwnDevices().WasRemoved(phoneDevice));
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    phone.provider->Shutdown();
+}
+
+// A relay can lock a device out. It cannot make one forget its ID, or
+// delete its chats: that takes the ID's own word, which a relay cannot write.
+void TestARelayAloneMakesNoDeviceForget(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a relay that says \"removed\" without the ID's word is not believed\n");
+    Person alice, bob, phone;
+    CHECK(alice.Join("LieAlice", relayUrl, base, LinkTimings()) && bob.Join("LieBob", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "LiePhone", base, relayUrl));
+    const fs::path home = HomeOf(base, "LiePhone");
+    const std::string phoneDevice = phone.provider->GetDeviceId();
+    CHECK(Say(bob, alice.id, "what the phone keeps"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "what the phone keeps"); }));
+
+    // The relay's own record says the phone was taken out, and ends its
+    // sign-in - with no entry of the ID that says so.
+    const auto lie = [&]() {
+        return Sql(base / "relay.sqlite3",
+                   {"UPDATE devices SET removed_at=1 WHERE user_id='" + alice.id + "' AND device='" + phoneDevice + "'",
+                    "DELETE FROM sessions WHERE user_id='" + alice.id + "' AND device='" + phoneDevice + "'"});
+    };
+    // While it runs: its connection is ended (a restart of the relay would do that too).
+    phone.events.Clear();
+    CHECK(lie());
+    phone.provider->Shutdown();
+    std::string why;
+    CHECK(!Start(phone, "LiePhone", base, std::string(), false, &why));
+    CHECK(why.find("cannot show that your ID said so") != std::string::npos);
+    // Nothing was forgotten: the ID is still on the device, and its chats.
+    CHECK(phone.provider->GetLocalUserId() == alice.id);
+    CHECK(VaultHolds(home, "LiePhone", "linked") && VaultHolds(home, "LiePhone", "device"));
+    CHECK(fs::exists(home / "direct.sqlite3"));
+    CHECK(!phone.events.Any([](const UltraIMEvent& e) { return e.type == UltraIMEventType::AccountGone; }));
+    // The relay says the truth again: the phone is back, with what it had.
+    CHECK(Sql(base / "relay.sqlite3", {"UPDATE devices SET removed_at=NULL WHERE user_id='" + alice.id +
+                                       "' AND device='" + phoneDevice + "'"}));
+    CHECK(Start(phone, "LiePhone", base, std::string()));
+    CHECK(phone.provider->GetDeviceId() == phoneDevice && Has(phone, bob.id, "what the phone keeps"));
+
+    // A list that is somebody else's - signed, but not by Alice's ID - or
+    // that ends before the removal: the same.
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    phone.provider->Shutdown();
+}
+
+// ============================================================================
+// LOGGED OUT AT THE RELAY
+// ============================================================================
+
+// Somebody whose e-mail address the relay has confirmed.
+bool JoinWithEmail(Person& p, const std::string& name, const std::string& email, const std::string& relayUrl,
+                   const fs::path& base) {
+    p.provider = std::make_unique<DirectProvider>(name);
+    p.provider->SetTimings(LinkTimings());
+    UltraIMConfig config;
+    config.dataDirectory = UltraCanvas::PathToUtf8(base / name);
+    if (!p.provider->Initialize(config, p.events.Sink())) return false;
+    p.login.loginType = UltraIMLoginType::KeyPair;
+    p.login.server = relayUrl;
+    p.login.displayName = name;
+    p.login.createAccount = true;
+    p.login.email = email;
+    UltraIMResult r;
+    if (!WaitResult([&](UltraIMResultCallback cb) { p.provider->SignIn(p.login, cb); }, r) || !r) return false;
+    p.id = p.provider->GetLocalUserId();
+    p.login.createAccount = false;
+    p.login.server.clear();
+    p.login.email.clear();
+    const std::string link = OutboxLink(base / "outbox.jsonl", email, 1);
+    return link.find("/confirm-email?token=") != std::string::npos && OpenLink(link) == 200;
+}
+
+UltraIMDevice DeviceOf(Person& owner, const std::string& device) {
+    for (const UltraIMDevice& d : DevicesOfOwner(owner)) {
+        if (d.deviceId == device) return d;
+    }
+    return UltraIMDevice();
+}
+
+// Any device has another one logged out at once - here the linked device
+// the main one, which may be the one that was stolen. Nothing happens before
+// the owner confirmed it by the link e-mailed to them; then the device is
+// let in no more and nobody seals for it; and the main device lets a device
+// back in.
+void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a device is logged out from another one, confirmed by e-mail, and let back in\n");
+    const fs::path outbox = base / "outbox.jsonl";
+    Person alice, bob, phone;
+    CHECK(JoinWithEmail(alice, "LogoutAlice", "logout-alice@example.org", relayUrl, base));
+    CHECK(bob.Join("LogoutBob", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "LogoutPhone", base, relayUrl));
+    const std::string mainDevice = alice.provider->GetDeviceId(), phoneDevice = phone.provider->GetDeviceId();
+    CHECK(WaitUntil([&]() { return bob.provider->DevicesOf(alice.id).devices.size() == 2; }));
+    // What each device can do (the list fetched: the relay says whether it offers logouts).
+    CHECK(DevicesOfOwner(alice).size() == 2 && DevicesOfOwner(phone).size() == 2);
+    const UltraIMDeviceSafety onMain = alice.provider->GetDeviceSafety(), onPhone = phone.provider->GetDeviceSafety();
+    CHECK(onMain.isMainDevice && !onMain.isLinkedDevice && onPhone.isLinkedDevice && !onPhone.isMainDevice);
+    CHECK(onMain.canLogOutDevices && onPhone.canLogOutDevices);
+    CHECK(onPhone.logOutAddress == "logout-alice@example.org");
+    // Bob gave no address: his relay cannot confirm anything with him.
+    CHECK(DevicesOfOwner(bob).size() == 1 && !bob.provider->GetDeviceSafety().canLogOutDevices);
+
+    // Not itself; not a device that is not hers.
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(phoneDevice, cb); }, r) && !r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice("0123456789abcdef", cb); }, r) && !r);
+
+    // The phone asks for the main device to be logged out.
+    alice.events.Clear();
+    phone.events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LogOutDevice(mainDevice, cb); }, r) && r);
+    const std::string link = OutboxLink(outbox, "logout-alice@example.org", 2);
+    CHECK(link.find("/logout-device?token=") != std::string::npos);
+    // Asked, and the link opened (a mail scanner does that): nothing is logged out.
+    std::string page;
+    CHECK(OpenLink(link, &page) == 200 && page.find("Log this device out?") != std::string::npos);
+    Nap(500);
+    CHECK(alice.provider->GetConnectionState() == UltraIMConnectionState::Connected);
+    CHECK(!DeviceOf(phone, mainDevice).isLoggedOut);
+    CHECK(Say(bob, alice.id, "before the logout"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "before the logout") && Has(phone, bob.id, "before the logout"); }));
+    // (The phone has written to the main device before: a copy for it would
+    // go out at once, in the session the two have.)
+    CHECK(Say(phone, bob.id, "from the phone, before"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "from the phone, before") && Has(bob, alice.id, "from the phone, before"); }));
+    CHECK(!alice.provider->GetDeviceSafety().isLoggedOutHere);
+
+    // The owner confirms on the relay's page.
+    CHECK(SendLinkForm(relayUrl + "/logout-device", link) == 200);
+    // The main device is out - and says why. It forgets nothing: it is on
+    // the ID's list still, and its owner may let it back in.
+    CHECK(alice.events.WaitFor([](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConnectionStateChange && e.connectionState == UltraIMConnectionState::Error &&
+               e.errorText.find("logged out") != std::string::npos;
+    }));
+    CHECK(alice.provider->GetLocalUserId() == alice.id);
+    CHECK(!alice.events.Any([](const UltraIMEvent& e) { return e.type == UltraIMEventType::AccountGone; }));
+    // The phone is told, and shows it.
+    CHECK(phone.events.WaitFor([](const UltraIMEvent& e) { return e.type == UltraIMEventType::DevicesChange; }));
+    CHECK(WaitUntil([&]() { return DeviceOf(phone, mainDevice).isLoggedOut; }));
+    const UltraIMDevice shown = DeviceOf(phone, mainDevice);
+    CHECK(shown.isMain && shown.loggedOutMs > 0 && !DeviceOf(phone, phoneDevice).isLoggedOut);
+    // The owner got a notice of it.
+    CHECK(OutboxLink(outbox, "logout-alice@example.org", 3).empty());      // (a notice has no link)
+    // Nobody seals for it now: what Bob writes, and what she writes on the
+    // phone, waits for no main device.
+    Nap(500);
+    const std::string before = Waiting(base, alice.id, mainDevice);
+    CHECK(Say(bob, alice.id, "while it is logged out"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "while it is logged out"); }));
+    CHECK(Say(phone, bob.id, "from the phone meanwhile"));
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "from the phone meanwhile"); }));
+    Nap(1500);
+    CHECK(Waiting(base, alice.id, mainDevice) == before);
+    // Signing in again does not help it.
+    alice.provider->SignOut();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->SignIn(alice.login, cb); }, r) && !r);
+    CHECK(r.message.find("logged out") != std::string::npos && alice.provider->GetLocalUserId() == alice.id);
+
+    // A linked device lets nobody back in - and the main device, which
+    // would, is the one that is out. It asks itself, and comes back with the
+    // confirmation that sent it away.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->LetDeviceBackIn(mainDevice, cb); }, r) &&
+          r.code == UltraIMResultCode::PermissionDenied);
+    CHECK(alice.provider->GetDeviceSafety().isLoggedOutHere && DeviceOf(alice, mainDevice).isLoggedOut);
+    CHECK(!phone.provider->GetDeviceSafety().isLoggedOutHere);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->AskBackIn(cb); }, r) && !r);    // it is not out
+    alice.events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AskBackIn(cb); }, r) && r);
+    const std::string back = OutboxLink(outbox, "logout-alice@example.org", 4);
+    CHECK(back.find("/let-device-in?token=") != std::string::npos);
+    // Asked, and the link opened: still out.
+    CHECK(OpenLink(back, &page) == 200 && page.find("Let this device back in?") != std::string::npos);
+    Nap(1200);
+    CHECK(alice.provider->GetDeviceSafety().isLoggedOutHere);
+    CHECK(alice.provider->GetConnectionState() == UltraIMConnectionState::Error);
+    // Confirmed: it is connected again by itself, and is a device like before.
+    CHECK(SendLinkForm(relayUrl + "/let-device-in", back) == 200);
+    CHECK(alice.events.WaitFor([](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConnectionStateChange &&
+               e.connectionState == UltraIMConnectionState::Connected;
+    }));
+    CHECK(!alice.provider->GetDeviceSafety().isLoggedOutHere);
+    CHECK(WaitUntil([&]() { return !DeviceOf(alice, mainDevice).isLoggedOut && !DeviceOf(phone, mainDevice).isLoggedOut; }));
+    CHECK(Say(bob, alice.id, "the main device is back"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "the main device is back"); }));
+
+    // Now the main device has the phone logged out, and lets it back in:
+    // the phone, running all the while, is connected again by itself.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LogOutDevice(phoneDevice, cb); }, r) && r);
+    const std::string second = OutboxLink(outbox, "logout-alice@example.org", 5);
+    CHECK(second.find("/logout-device?token=") != std::string::npos && second != link);
+    phone.events.Clear();
+    CHECK(SendLinkForm(relayUrl + "/logout-device", second) == 200);
+    CHECK(SendLinkForm(relayUrl + "/logout-device", second) == 410);         // once
+    CHECK(phone.events.WaitFor([](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConnectionStateChange && e.connectionState == UltraIMConnectionState::Error;
+    }));
+    CHECK(WaitUntil([&]() { return DeviceOf(alice, phoneDevice).isLoggedOut; }));
+    // (Once Bob's ChatCube has heard of it too: what it sealed a moment
+    // before waits at the relay, and is the phone's when it is let back in.)
+    Nap(800);
+    CHECK(Say(bob, alice.id, "the phone misses this"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "the phone misses this"); }));
+    phone.events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LetDeviceBackIn(phoneDevice, cb); }, r) && r);
+    CHECK(!DeviceOf(alice, phoneDevice).isLoggedOut);
+    CHECK(phone.events.WaitFor([](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConnectionStateChange &&
+               e.connectionState == UltraIMConnectionState::Connected;
+    }));
+    CHECK(Say(bob, alice.id, "the phone is back"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "the phone is back"); }));
+    CHECK(!Has(phone, bob.id, "the phone misses this"));
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    phone.provider->Shutdown();
+}
+
+// ============================================================================
+// THE SPARE KEY, AND A NEW MAIN DEVICE
+// ============================================================================
+
+bool SpareWords(Person& main, const std::string& device, std::vector<std::string>& words, UltraIMResult* result = nullptr) {
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool done = false, ok = false;
+    main.provider->MakeSpareKey(device, [&](const UltraIMResult& r, const std::vector<std::string>& drawn) {
+        std::lock_guard<std::mutex> lock(mutex);
+        words = drawn;
+        ok = r.success;
+        if (result) *result = r;
+        done = true;
+        cv.notify_all();
+    });
+    std::unique_lock<std::mutex> lock(mutex);
+    cv.wait_for(lock, std::chrono::seconds(10), [&]() { return done; });
+    return ok;
+}
+
+// The main device is lost. The phone keeps a spare key; with its passphrase
+// the phone becomes the main device: the same ID, the same chats, and to
+// everybody the device it was. The computer that was main is out.
+void TestASpareKeyMakesALinkedDeviceTheMainOne(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a spare key: the main device is lost, and a linked device becomes the main one\n");
+    Person alice, bob, phone, tablet;
+    CHECK(alice.Join("SpareAlice", relayUrl, base, LinkTimings()) && bob.Join("SpareBob", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "SparePhone", base, relayUrl));
+    const fs::path phoneHome = HomeOf(base, "SparePhone"), mainHome = HomeOf(base, "SpareAlice");
+    const std::string mainDevice = alice.provider->GetDeviceId(), phoneDevice = phone.provider->GetDeviceId();
+    CHECK(Say(bob, alice.id, "before anything is lost"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "before anything is lost"); }));
+
+    // Made on the main device, for a linked one - not for itself, not by a linked one.
+    std::vector<std::string> words, second, none;
+    UltraIMResult r;
+    CHECK(!SpareWords(phone, mainDevice, none, &r) && r.code == UltraIMResultCode::PermissionDenied && none.empty());
+    CHECK(!SpareWords(alice, mainDevice, none) && !SpareWords(alice, "0123456789abcdef", none));
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->GiveSpareKey("a b c d e f", cb); }, r) && !r);
+    CHECK(SpareWords(alice, phoneDevice, words) && words.size() == kSpareWords);
+    // Typed back - or nothing is made: a passphrase nobody wrote down opens nothing.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->GiveSpareKey(Joined(words) + "x", cb); }, r) &&
+          r.code == UltraIMResultCode::AuthFailed);
+    std::vector<std::string> wrongOrder = words;
+    std::swap(wrongOrder[1], wrongOrder[2]);
+    if (wrongOrder != words) {
+        CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->GiveSpareKey(Joined(wrongOrder), cb); }, r) &&
+              r.code == UltraIMResultCode::AuthFailed);
+    }
+    CHECK(!phone.provider->GetDeviceSafety().keepsSpareKey && alice.provider->GetDeviceSafety().spareKeyPendingId.empty());
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->GiveSpareKey(Joined(words, ", "), cb); }, r) && r);
+    // The phone keeps it, and the main device knows which device does.
+    CHECK(WaitUntil([&]() { return phone.provider->GetDeviceSafety().keepsSpareKey; }));
+    CHECK(WaitUntil([&]() { return alice.provider->GetDeviceSafety().spareKeyDeviceId == phoneDevice; }));
+    CHECK(alice.provider->GetDeviceSafety().spareKeyPendingId.empty() && !alice.provider->GetDeviceSafety().keepsSpareKey);
+    CHECK(DeviceOf(alice, phoneDevice).keepsSpareKey && !DeviceOf(alice, mainDevice).keepsSpareKey);
+    CHECK(DeviceOf(phone, phoneDevice).keepsSpareKey && VaultHolds(phoneHome, "SparePhone", "spare"));
+    // The words given once cannot be given again.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->GiveSpareKey(Joined(words), cb); }, r) && !r);
+
+    // A second one is not taken on the main device's word: whoever holds
+    // that device would swap the owner's copy for one they know the words of.
+    alice.events.Clear();
+    CHECK(SpareWords(alice, phoneDevice, second) && second != words);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->GiveSpareKey(Joined(second), cb); }, r) && r);
+    CHECK(alice.events.WaitFor([](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::DevicesChange && e.errorText.find("keeps a spare key already") != std::string::npos;
+    }));
+    CHECK(alice.provider->GetDeviceSafety().spareKeyPendingId.empty());
+    CHECK(alice.provider->GetDeviceSafety().spareKeyDeviceId == phoneDevice);
+
+    // What a linked device cannot do before: link another device.
+    CHECK(phone.provider->IsLinkedDevice());
+
+    // The main device is gone - broken, or stolen and switched off.
+    alice.provider->Shutdown();
+    // Not with other words - the second passphrase among them - and nothing changes.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->BecomeMainDevice(Joined(second), cb); }, r) &&
+          r.code == UltraIMResultCode::AuthFailed);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->BecomeMainDevice("five words are not six ok", cb); },
+                     r) && r.code == UltraIMResultCode::AuthFailed);
+    CHECK(phone.provider->IsLinkedDevice() && phone.provider->GetOwnDevices().mainDevice == mainDevice);
+    CHECK(RelayCount(base, alice.id) == "2");
+
+    // With the words that were written down.
+    bob.events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->BecomeMainDevice(Joined(words), cb); }, r, 60) && r);
+    CHECK(!phone.provider->IsLinkedDevice() && phone.provider->GetLocalUserId() == alice.id);
+    CHECK(phone.provider->GetDeviceId() == phoneDevice);            // the device it was
+    const DeviceListState list = phone.provider->GetOwnDevices();
+    CHECK(list.seq == 3 && list.mainDevice == phoneDevice && list.devices.size() == 1 && list.WasRemoved(mainDevice));
+    const UltraIMDeviceSafety now = phone.provider->GetDeviceSafety();
+    CHECK(now.isMainDevice && !now.isLinkedDevice && !now.keepsSpareKey);
+    // The ID's key is in its vault, as a main device keeps it - the very key.
+    CHECK(VaultHolds(phoneHome, "SparePhone", "identity") && !VaultHolds(phoneHome, "SparePhone", "linked") &&
+          !VaultHolds(phoneHome, "SparePhone", "spare"));
+    CHECK(Base64(IdentityOf(phoneHome, "SparePhone").signPublic) == Base64(IdentityOf(mainHome, "SpareAlice").signPublic));
+    CHECK(WaitUntil([&]() { return phone.provider->GetConnectionState() == UltraIMConnectionState::Connected; }));
+    // Its chats are its own still, and Bob goes on in the session he had with it.
+    CHECK(Has(phone, bob.id, "before anything is lost"));
+    CHECK(WaitUntil([&]() { return bob.provider->DevicesOf(alice.id).mainDevice == phoneDevice; }));
+    CHECK(bob.provider->DevicesOf(alice.id).devices.size() == 1);
+    CHECK(WaitUntil([&]() { return HasNotice(bob, alice.id, UltraIMNotice::MainDeviceChanged); }));
+    CHECK(Say(bob, alice.id, "to the new main device"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "to the new main device"); }));
+    CHECK(Say(phone, bob.id, "from the new main device"));
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "from the new main device"); }));
+    // And it does what only a main device does: it links another device.
+    CHECK(LinkByCode(phone, tablet, "SpareTablet", base, relayUrl));
+    CHECK(tablet.id == alice.id && phone.provider->GetOwnDevices().devices.size() == 2);
+
+    // The computer that was main turns up again: it is told, and is no
+    // device of the ID any more - the ID's key it held is gone from it.
+    alice.events.Clear();
+    std::string why;
+    CHECK(!Start(alice, "SpareAlice", base, std::string(), false, &why));
+    CHECK(why.find("new main device") != std::string::npos);
+    CHECK(WaitGone(alice) && alice.provider->GetLocalUserId().empty());
+    CHECK(!VaultHolds(mainHome, "SpareAlice", "identity") && !VaultHolds(mainHome, "SpareAlice", "device"));
+    CHECK(fs::exists(mainHome / "direct.sqlite3"));         // its chats stay: nobody asked it to erase
+
+    for (Person* p : {&alice, &bob, &phone, &tablet}) p->provider->Shutdown();
+}
+
+// Who may say what about a spare key. A linked device is no main device: a
+// copy from one is not kept. And the owner, at the device, deletes the copy
+// - then the main device knows, and a new one is taken.
+void TestASpareKeyComesFromTheMainDeviceAndGoesAtItsOwn(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a spare key is taken from the main device alone, and deleted at the device that keeps it\n");
+    Person alice, phone;
+    CHECK(alice.Join("KeepAlice", relayUrl, base, LinkTimings()) && ListSettled(alice, 1));
+    CHECK(LinkByCode(alice, phone, "KeepPhone", base, relayUrl));
+    RogueDevice rogue;
+    CHECK(rogue.LinkTo(alice, relayUrl));
+    CHECK(WaitUntil([&]() { return phone.provider->GetOwnDevices().seq == 3; }));
+    const std::string phoneDevice = phone.provider->GetDeviceId(), mainDevice = alice.provider->GetDeviceId();
+
+    // A copy made by a device that is not the main one - of a key of its
+    // own making, with words it knows: were it kept, the owner would later
+    // "become the main device" with somebody else's key. Not kept.
+    std::vector<std::string> theirs, words;
+    CHECK(DrawSpareWords(theirs));
+    Identity passedOff = NewKey();
+    passedOff.userId = alice.id;
+    std::string forged, error;
+    CHECK(SealSpareKey(passedOff, phoneDevice, theirs, NowMs(), forged, error));
+    JSONValue spare = JSONValue::MakeObject();
+    spare.Set("type", JSONValue("spare"));
+    spare.Set("copy", JSONValue(forged));
+    CHECK(rogue.Send(phoneDevice, spare) == 200);
+    // And "the phone keeps it", "the phone deleted it", said to the main
+    // device by a device that is not the phone.
+    JSONValue kept = JSONValue::MakeObject();
+    kept.Set("type", JSONValue("spare-kept"));
+    kept.Set("kept", JSONValue(true));
+    CHECK(rogue.Send(mainDevice, kept) == 200);
+    // The last of it has arrived when this has.
+    CHECK(rogue.Send(phoneDevice, RogueDevice::Own(alice.id, RogueDevice::Text("ignored"))) == 200);
+    Nap(1500);
+    CHECK(!phone.provider->GetDeviceSafety().keepsSpareKey);
+    CHECK(alice.provider->GetDeviceSafety().spareKeyDeviceId.empty());
+
+    // The real one, from the main device.
+    UltraIMResult r;
+    CHECK(SpareWords(alice, phoneDevice, words));
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->GiveSpareKey(Joined(words), cb); }, r) && r);
+    CHECK(WaitUntil([&]() { return alice.provider->GetDeviceSafety().spareKeyDeviceId == phoneDevice; }));
+    // "Deleted", said by another device: the main device still counts on the phone's.
+    JSONValue gone = JSONValue::MakeObject();
+    gone.Set("type", JSONValue("spare-gone"));
+    CHECK(rogue.Send(mainDevice, gone) == 200);
+    Nap(1000);
+    CHECK(alice.provider->GetDeviceSafety().spareKeyDeviceId == phoneDevice);
+    // The main device keeps none and deletes none; the phone deletes its own.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->DeleteSpareKey(cb); }, r) && !r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->BecomeMainDevice(Joined(words), cb); }, r) && !r);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->DeleteSpareKey(cb); }, r) && r);
+    CHECK(!phone.provider->GetDeviceSafety().keepsSpareKey &&
+          !VaultHolds(HomeOf(base, "KeepPhone"), "KeepPhone", "spare"));
+    CHECK(WaitUntil([&]() { return alice.provider->GetDeviceSafety().spareKeyDeviceId.empty(); }));
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->BecomeMainDevice(Joined(words), cb); }, r) && !r);
+    // And now a new one is taken.
+    std::vector<std::string> fresh;
+    CHECK(SpareWords(alice, phoneDevice, fresh));
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->GiveSpareKey(Joined(fresh), cb); }, r) && r);
+    CHECK(WaitUntil([&]() { return phone.provider->GetDeviceSafety().keepsSpareKey; }));
+    // Removing the device that keeps it: the main device counts on none.
+    CHECK(WaitUntil([&]() { return alice.provider->GetDeviceSafety().spareKeyDeviceId == phoneDevice; }));
+    CHECK(Removed(alice, phoneDevice, true) && alice.provider->GetDeviceSafety().spareKeyDeviceId.empty());
+    // ("Erase" leaves the copy on the device: the main device that asks may be the one in the wrong hands.)
+    CHECK(WaitGone(phone) && VaultHolds(HomeOf(base, "KeepPhone"), "KeepPhone", "spare"));
+    CHECK(!fs::exists(HomeOf(base, "KeepPhone") / "direct.sqlite3"));
+
+    alice.provider->Shutdown();
+    phone.provider->Shutdown();
+}
+
 int main(int argc, char** argv) {
     const auto wanted = [&](const std::string& part) {
         for (int i = 1; i < argc; ++i) {
@@ -1847,12 +2620,15 @@ int main(int argc, char** argv) {
         TestANewDeviceProvesTheKeyItWantsLinked();
         TestAGrantIsTheIdsOwnListWithThisDeviceOnIt();
         TestWhatIsSealedIsBound();
+        TestAPassphraseIsSixWordsOfTheList();
+        TestASpareKeyOpensWithItsWordsOnItsDevice();
     }
 #if defined(_WIN32)
     std::printf("DirectDeviceTests: end-to-end part skipped on Windows\n");
 #else
     // (The parts with a relay, each by its name, for running one alone.)
-    const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue"};
+    const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
+                                                "out", "logout", "spare"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
     if (anyWithRelay) {
@@ -1874,6 +2650,17 @@ int main(int argc, char** argv) {
             if (wanted("ask")) TestARequestReachesEveryDevice(relay.url, base);
             if (wanted("three")) TestThreeDevicesOfOneId(relay.url, base);
             if (wanted("rogue")) TestALinkedDeviceSpeaksForItsOwnerOnly(relay.url, base);
+            if (wanted("out")) {
+                TestADeviceIsRemovedAndCanComeBack(relay.url, base);
+                TestARemovedDeviceDeletesItsChatsWhenAsked(relay.url, base);
+                TestADeviceSignsItselfOutOfItsId(relay.url, base);
+                TestARelayAloneMakesNoDeviceForget(relay.url, base);
+            }
+            if (wanted("logout")) TestADeviceIsLoggedOutFromAnother(relay.url, base);
+            if (wanted("spare")) {
+                TestASpareKeyMakesALinkedDeviceTheMainOne(relay.url, base);
+                TestASpareKeyComesFromTheMainDeviceAndGoesAtItsOwn(relay.url, base);
+            }
             UltraRtc_Shutdown();
             relay.Stop();
         } else {

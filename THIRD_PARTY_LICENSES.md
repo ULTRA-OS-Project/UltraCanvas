@@ -20,6 +20,22 @@ its own license; the full license texts ship alongside the respective files.
 
 ---
 
+## EFF Large Wordlist for Passphrases (the words of a spare key)
+
+- **Used by:** ChatCube Direct
+  (`UltraCanvas/Plugins/UltraIM/direct/DirectWordList.cpp`): the 7776 words
+  the passphrase of a spare key is drawn from (`DirectSpareKey.h`).
+- **Upstream:** https://www.eff.org/dice - "EFF's New Wordlists for Random
+  Passphrases", Electronic Frontier Foundation, 2016 (the long list,
+  `eff_large_wordlist.txt`).
+- **Vendored:** the words alone, in the list's order, as a table in that
+  source file; the dice numbers beside them are left out.
+- **License:** Creative Commons Attribution 3.0 United States (CC BY 3.0 US)
+  - https://creativecommons.org/licenses/by/3.0/us/ - Copyright Electronic
+  Frontier Foundation.
+
+---
+
 ## Brotli (the .br copies of a site's files)
 
 - **Used by:** UltraSite (`UltraSite/core/UltraSiteAssets.cpp`), for the

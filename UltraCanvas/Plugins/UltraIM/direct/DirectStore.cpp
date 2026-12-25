@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.4.3 - DropDevice, DropOutbox
 // Version: 0.4.2 - CountKeptOutbox
 // Version: 0.4.1 - an outbox row's recipient is a device's address ("<user>/<device>"): DropDirectOutbox and
 //                  HasOutbox take a person's rows by any of their devices; DropSessions
@@ -1246,6 +1247,19 @@ void Store::DropSessions() {
     for (const char* table : {"prekeys", "peers", "sessions", "message_keys"})
         UltraDb_Exec(connection_, std::string("DELETE FROM ") + table);
     UltraDb_Exec(connection_, "PRAGMA wal_checkpoint(TRUNCATE)");
+}
+
+void Store::DropDevice(const std::string& address) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "DELETE FROM peers WHERE user_id=?", {address});
+    UltraDb_Exec(connection_, "DELETE FROM sessions WHERE peer=?", {address});
+    UltraDb_Exec(connection_, "DELETE FROM message_keys WHERE peer=?", {address});
+    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE recipient=?", {address});
+}
+
+void Store::DropOutbox() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "DELETE FROM outbox");
 }
 
 void Store::PurgeSessions(int64_t beforeMs, int64_t groupBeforeMs) {

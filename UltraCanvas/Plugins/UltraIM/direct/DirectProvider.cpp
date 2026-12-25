@@ -1,5 +1,8 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.7.0 - a device that is out: asked for when the connection ends (CheckSession), not sealed for when
+//                  its owner had it logged out (IsSkipped); the record knows whose chats it holds (OpenContent);
+//                  the spare key read from the vault
 // Version: 0.6.0 - a linked device: opened from the vault's "linked", signed in without registering, and with
 //                  no local network, links or calls; what the owner writes goes to their other devices (own
 //                  copies: QueueOwnCopies, HandleOwnBody); a confirmation that comes before its message
@@ -322,8 +325,9 @@ bool DirectProvider::WithVault(const std::function<void(UltraVault::DeviceKeyVau
 }
 
 DirectProvider::VaultOpen DirectProvider::OpenVault(const std::string& password, std::string& error) {
-    std::string secret, totp, profile, storeKey, deviceSecret, linked;
+    std::string secret, totp, profile, storeKey, deviceSecret, linked, spare;
     auto read = [&](UltraVault::DeviceKeyVault& v) {
+        v.Retrieve("spare", spare);
         v.Retrieve("identity", secret);
         v.Retrieve("linked", linked);
         v.Retrieve("device", deviceSecret);
@@ -381,6 +385,7 @@ DirectProvider::VaultOpen DirectProvider::OpenVault(const std::string& password,
         if (!IdentityFromSecret(deviceBuffer, device_, ignored)) device_ = Identity();
     }
     std::lock_guard<std::mutex> lock(accountMutex_);
+    spareCopy_ = spare;
     vaultPassword_ = behindPassword ? password : std::string();
     totpSecret_ = totp.empty() ? UltraCryptSecureBuffer() : SecretFromText(totp);
     Wipe(totp);
@@ -467,6 +472,15 @@ bool DirectProvider::OpenContent(std::string& error) {
         error = "Cannot open the message store: " + error;
         return false;
     }
+    // Whose chats these are. A device that left its ID keeps them, should
+    // the ID come back to it (DirectDevicesOut.cpp) - another ID that comes
+    // instead begins with none: they are not its to read.
+    const std::string owner = store_.GetSetting("owner");
+    if (!owner.empty() && owner != identity_.userId) {
+        EraseContent();
+        return OpenContent(error);
+    }
+    if (owner.empty()) store_.SetSetting("owner", identity_.userId);
     // Sessions are between devices now (DirectSessions.h): those this record
     // has from before were between two IDs, and open nothing any more.
     if (store_.GetSetting("sessions") != "devices") {
@@ -720,6 +734,9 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     };
     relay->onSocketClose = [this]() {
         if (state_ == UltraIMConnectionState::Connected) SetState(UltraIMConnectionState::Reconnecting);
+        // The relay ends the connection of a device that is out - taken off
+        // its ID's list, or logged out: asked, so that it is known at once.
+        CheckSession();
     };
     SetState(UltraIMConnectionState::Connecting);
 
@@ -1354,6 +1371,8 @@ void DirectProvider::SignOut() {
         unanswered.swap(pendingAdds_);
     }
     sessions_.Forget();
+    loggedOutHere_ = false;
+    checkingSession_ = false;
     {
         std::lock_guard<std::mutex> lock(devicesMutex_);
         peerDevices_.clear();
@@ -1843,8 +1862,15 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
         // Somebody's list of devices changed: the owner's own, or one this
         // device seals for.
         const std::string user = frame["user_id"].GetString();
+        // Who of them is skipped just now - logged out by their owner - is
+        // in the frame itself (relay 1.13): that changes without the list.
+        NoteSkipped(user, frame["skip"]);
         if (user == identity_.userId) TendOwnDevices();
         else if (frame["seq"].GetInteger(0) > DevicesOf(user).seq) RefreshDevices(user, nullptr, true);
+    } else if (type == "device.logged_out") {
+        // One of the owner's devices was logged out from another: said on
+        // every device that is left (the list that follows says which).
+        TellDevices();
     } else if (type == "contact.added") {
         OnContactAdded(frame["contact"]);
     } else if (type == "contact.accepted") {
@@ -2147,7 +2173,8 @@ std::vector<std::string> DirectProvider::OwnOtherDevices() {
     std::vector<std::string> out;
     const std::string mine = GetDeviceId();
     for (const ListedDevice& device : GetOwnDevices().devices) {
-        if (device.id != mine) out.push_back(DeviceAddress(identity_.userId, device.id));
+        if (device.id != mine && !IsSkipped(identity_.userId, device.id))
+            out.push_back(DeviceAddress(identity_.userId, device.id));
     }
     return out;
 }
@@ -2192,6 +2219,8 @@ void DirectProvider::HandleOwnBody(const Envelope& envelope, const JSONValue& bo
         for (const auto& id : body["ids"].GetElements()) store_.RemoveOutbox(id.GetString(), sender);
         return;
     }
+    // The spare key, between the main device and the one that keeps it.
+    if (HandleSpareBody(envelope, body)) return;
     if (type != "own" || !body["body"].IsObject()) return;
     Envelope inner = envelope;
     inner.ownCopy = true;
@@ -3825,6 +3854,7 @@ void DirectProvider::WorkerLoop() {
         for (auto& job : jobs) job();
         jobs.clear();
         TendLinking(NowMs());
+        TendSession(NowMs());
         Pump();
     }
 }
