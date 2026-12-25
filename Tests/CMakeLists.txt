@@ -2019,8 +2019,9 @@ message(STATUS "    Test registered: ChatCubeMarkdownTest")
 # A reply's quote in ChatCube and the message it answers
 # (Apps/ChatCube/ui/ChatCubeViews.cpp, MessageListModel): found among those
 # shown, or kept for its quote when it is older; older history put before what
-# is shown; what stands for a message without words. The sources beside the
-# model are what its delegate paints with. Opens no window.
+# is shown; what stands for a message without words; the date floating at the
+# top of the messages. The sources beside the model are what its delegate
+# paints with. Opens no window.
 if(TARGET ChatCube)
     message(STATUS "  Building ChatCubeQuoteTest...")
     set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
