@@ -1,3 +1,48 @@
+#### 2026-12-25 *0.9.766*
+- **CI: a Windows row whose MSYS2 has no package keys makes them again.** MSYS2
+  makes its keyring the first time it starts, and nothing noticed when that
+  failed: the row then stopped at "key ... is unknown" five times over, before
+  a line was compiled. `scripts/ci-msys2-keyring.sh` looks at the keyring
+  before the first download and makes a new one when it is not whole.
+- **UltraCanvasLabel: text that shrinks to fit.** `LabelStyle::minFontSize` /
+  `SetMinFontSize`: a single line too wide for its box is drawn smaller, down
+  to this size, before it is cut with an ellipsis; `GetShownFontSize` says the
+  size drawn.
+- **UltraCanvasLabel: a size set by hand re-wraps the text.** After `SetSize`,
+  `SetWidth` or `SetBounds` a label kept the line breaks of its old width until
+  something else about it changed.
+- **UltraNet finds a website's icon** (`UltraNet/UltraNetSiteIcon.h`):
+  `UltraNet_FetchSiteIcon` reads a site's page for the best icon it names and
+  falls back to `/favicon.ico`. It was part of UltraMail's sender badges, which
+  use it from here now, as UltraDesktop's news cards do.
+- **UltraCanvasButton: a wrapped text and an automatic height.** With
+  `SetWrap(TextWrap::WrapWord)` and `size.height` set to `Auto` a button is as
+  tall as the lines its text takes; it had the height of one line and cut the
+  others off.
+- **UltraCanvasCard: a tile behind the icon** (`CardStyle::iconBackgroundColor`,
+  `iconPadding`, `iconCornerRadius`), for a logo that would not be seen on the
+  card's own colour.
+- **UltraIM: an account on several devices** (plug-in interface 20).
+  `UltraIM_FetchDevices`, `UltraIM_RenameDevice`, `UltraIM_StartDeviceLink`,
+  `UltraIM_JoinDeviceLink`, `UltraIM_ConfirmDeviceLink`,
+  `UltraIM_CancelDeviceLink`, `UltraIM_GetDeviceLink`; `UltraIMDevice`,
+  `UltraIMDeviceLink`, `UltraIMDeviceLinkRequest`; the `DeviceLinkChange` and
+  `DevicesChange` events; `UltraIMProviderInfo::deviceLinking`; the notices
+  `DeviceLinked`, `DeviceRemoved`, `MainDeviceChanged`, `DeviceListConflict`.
+  A provider module has to be rebuilt.
+- **ChatCube Direct: a device is linked** (step 1c of
+  `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`). The pairing
+  (`DirectLinking.h`: a commitment, X25519, a six-digit number to compare or
+  a QR code's proof, sealed frames), carried through the relay
+  (`DirectLinkDevices.cpp`); a linked device knows its ID's public key alone
+  (`IsLinkedDevice`) and says so where the ID's key is needed; what the owner
+  writes goes to their other devices (`own` bodies, each confirmed), whom they
+  let in too, and a stranger's first words are passed on by the main device.
+- **ChatCube relay 1.12.0:** `POST /v1/link`, `/v1/link/join`,
+  `/v1/link/{id}`, `/v1/link/{id}/close` - a pairing for linking a device;
+  `GET /v1/devices` tells the owner each device's name and when it was last
+  connected, `PUT /v1/devices/{device}` names one. Database schema 11.
+
 #### 2026-12-25 *0.9.765*
 - **The MSIX guide says what `MSIX_IDENTITY_NAME` really is: the first part of
   the identity name.** `package-win-msix.sh` adds `.<package name>` to it, but
