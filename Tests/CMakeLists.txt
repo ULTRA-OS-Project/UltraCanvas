@@ -2427,6 +2427,7 @@ if(TARGET UltraCanvas)
     add_executable(UltraScriptTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptTest.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptSyntaxTest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptExchangeTest.cpp
     )
     target_include_directories(UltraScriptTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(UltraScriptTest PRIVATE cxx_std_20)
@@ -2439,6 +2440,30 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraScriptTest")
 else()
     message(STATUS "  UltraScriptTest skipped (UltraCanvas target not present)")
+endif()
+
+# Scripts that control another application, over a private message bus: the
+# permission, a real window's elements and menus, and what an application adds
+# (UltraCanvasScriptBridge.h, UltraScript/UltraScriptInterface.h). Runs under
+# Xvfb, skips without a display or without UltraMessage.
+if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
+    message(STATUS "  Building UltraScriptApplicationsTest...")
+    add_executable(UltraScriptApplicationsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptApplicationsTest.cpp
+    )
+    ultracanvas_single_instance(UltraScriptApplicationsTest)
+    target_include_directories(UltraScriptApplicationsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(UltraScriptApplicationsTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraScriptApplicationsTest PRIVATE UltraCanvas)
+    set_target_properties(UltraScriptApplicationsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraScriptApplicationsTest COMMAND UltraScriptApplicationsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(UltraScriptApplicationsTest PROPERTIES TIMEOUT 180)
+    message(STATUS "    Test registered: UltraScriptApplicationsTest")
+else()
+    message(STATUS "  UltraScriptApplicationsTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== ARTCREATOR SCRIPT TEST =====

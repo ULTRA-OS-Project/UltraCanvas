@@ -1015,6 +1015,9 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptLibrary.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptExecutor.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptRecorder.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptExchange.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptInterface.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptApplications.cpp
 
         # eBook foundation: chapter-oriented engine interface + ZIP/DEFLATE
         # container access (format engines register themselves here).

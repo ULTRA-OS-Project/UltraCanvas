@@ -1,5 +1,6 @@
 // include/UltraCanvasDropdown.h
 // Interactive dropdown/combobox component with icon support and multi-selection
+// Version: 1.11.0 - 2026-12-23 - SetAccessibleValueText: assistive technology and scripts choose an item
 // Version: 1.10.0 - 2026-12-22 - a text the button has no room for ends in "…" instead of being cut
 //                  through a letter: a button given less than its items need (a narrow toolbar)
 // Version: 1.9.0 - 2026-12-15 - an item's picture from memory (DropdownItem::picture) in a box as
@@ -241,6 +242,9 @@ namespace UltraCanvas {
         // SetAccessibleName() - usually after the label beside it.
         AccessibleRole GetAccessibleRole() const override { return AccessibleRole::ComboBox; }
         std::string GetAccessibleValueText() const override { return GetDisplayText(); }
+        // Chooses the item of this text, as a click on it would; false when
+        // there is none that can be chosen.
+        bool SetAccessibleValueText(const std::string& text) override;
 
         // ===== CALLBACKS =====
         std::function<void(int, const DropdownItem&)> onSelectionChanged;
