@@ -1433,16 +1433,16 @@ private:
     // before, with "Clear recent locations". Each entry's tooltip is the
     // path it opens (a recent one's: what its variables expand to).
     std::vector<MenuItemData> BuildOpenLocationItems();
-    // Shows `path` in the active tab: a folder is opened, a file is shown
-    // selected in its folder (OpenHistoryEntry).
+    // Shows `path` in a new tab, leaving the active one where it is: a folder
+    // is opened, a file is shown selected in its folder (ShowFileSelected).
     void OpenLocation(const std::string& path);
     // Enter location… (also Ctrl+L): asks for a location, pre-filled with
     // the last one typed, and opens it (OpenTypedLocation).
     void PromptForLocation();
     // A location as typed: %VAR% / $VAR / ~ expanded, a relative one taken
-    // from the active tab's folder. Opens it and remembers it in the recent
-    // list; a location that does not exist is reported with what it expanded
-    // to, and is not remembered.
+    // from the active tab's folder. Opens it in a new tab - a remote drive's
+    // address too - and remembers it in the recent list; a location that does
+    // not exist is reported with what it expanded to, and is not remembered.
     void OpenTypedLocation(const std::string& typed);
 
     // ===== SETTINGS =====

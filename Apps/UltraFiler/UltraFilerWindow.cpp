@@ -26,7 +26,8 @@
 // UltraCanvas folders (crash dumps, settings, cache) and the system's
 // (application data, temporary files, logs, startup, ...), then "Enter
 // location…" (Ctrl+L), which opens a typed path with its %VAR% / $VAR / ~
-// expanded (UltraFilerLocations) - then "Set folder icon" / "Remove folder icon", then Pin / Unpin
+// expanded (UltraFilerLocations), each in a tab of its own - then "Set folder
+// icon" / "Remove folder icon", then Pin / Unpin
 // submenus whose "To Treeview" / "To Favorites" flags follow the current
 // selection. Folder icons: the main user folders carry one of their own
 // (media/icons), and any folder can be given a picture through "Set folder
@@ -65,6 +66,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.68.0 - Extras > Open location opens every location in a new tab; the active tab
+//                  stays on its folder (OpenLocation)
 // Version: 1.67.0 - a file handed over (command line, a later start) is selected in its folder
 // Version: 1.66.0 - right-click on a path bar (the window's, the split view's, a remote drive's):
 //                  Open folder, Open in new tab, Copy path (PathBarFolderMenu)
@@ -3096,7 +3099,13 @@ void UltraFilerWindow::OpenLocation(const std::string& path) {
     if (path.empty()) return;
     std::error_code ec;
     const bool isFolder = fs::is_directory(PathFromUtf8(path), ec) && !ec;
-    OpenHistoryEntry(path, isFolder);
+    const std::string folder = isFolder ? path
+                                        : PathToUtf8(PathFromUtf8(path).parent_path());
+    if (folder.empty()) return;
+    // Always a new tab: these folders are looked into beside the work in the
+    // active tab, which keeps its folder.
+    AddNewTab(folder, true);
+    if (!isFolder) ShowFileSelected(path);
 }
 
 void UltraFilerWindow::PromptForLocation() {
@@ -3133,7 +3142,7 @@ void UltraFilerWindow::OpenTypedLocation(const std::string& typed) {
         RememberFilerLocation(settings.recentLocations, entry,
                               UltraFilerSettings::kMaxRecentLocations);
         settings.Save();
-        NavigateTo(expanded);
+        AddNewTab(expanded, true);
         return;
     }
 
