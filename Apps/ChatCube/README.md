@@ -124,7 +124,45 @@ instead.
    no groups, and does not change a group's members. Your contacts see one
    line in their chat with you when you link a device; the name you gave it
    they never see. *Settings > Networks > Devices* lists your devices on
-   each of them. A device cannot be removed yet - link only devices you keep.
+   each of them, and *Manage* beside a device is what you can do about it
+   from the device you are at.
+
+   **Taking a device out.** On the main device, *Manage > Remove* takes a
+   linked device off your ID: it receives nothing more, and is told so the
+   moment it connects - it is then a ChatCube with no ID, and can be linked
+   again. You are asked whether it should delete its chats too (a device in
+   somebody else's hands will not; what was on it stays readable to them,
+   nothing written afterwards is). On a linked device, *Manage > Sign out of
+   this device* does the same from there, and needs no main device.
+
+   **A device that is lost or stolen.** Away from your main device - or when
+   the main device is the one that is gone - *Manage > Log out now* on any
+   of your devices has another one logged out at your relay at once. You
+   confirm it by a link the relay e-mails to your ID's address (give and
+   confirm one in *Edit profile*; without it a device can only be removed
+   on the main device); nothing is logged out before you open the link and
+   press its button. The device is then let in no more and is sent nothing.
+   Your main device lets it back in (*Manage > Let it back in*) or removes
+   it for good; a main device that was logged out by mistake asks to be let
+   back in itself (*Manage > Ask to be let back in*), which you confirm the
+   same way.
+
+   **If the main device is lost: the spare key.** Your ID's key is on the
+   main device alone, so losing that device would lose the ID. Give one
+   linked device a spare key while you have both: on the main device,
+   *Manage > Keep a spare key on it* beside it. ChatCube draws a
+   passphrase of six words, shows them once - write them down on paper, and
+   keep the paper away from that device - and has you type them back. The
+   linked device then keeps a copy of your ID's key that only those six
+   words open; it cannot open it itself. Should the main device be lost,
+   *Manage > Make this the main device* on that device asks for the six
+   words and makes it the main device: the same ID, the same chats, and the
+   device that was main is no device of your ID any more (should it turn up
+   again, it is told so and can be linked like a new one). One device keeps
+   the spare key; to move it, delete it there first (*Manage > Delete the
+   spare key*). Whoever has that device **and** the six words has your ID -
+   which is why ChatCube draws the words and takes none of your own.
+   Recovery by your relay (below) is the other way back; both can be on.
 
    **Getting your ID back.** Your relay confirms the e-mail address by the
    link it e-mails there (under the field in Edit profile: *Check* once you

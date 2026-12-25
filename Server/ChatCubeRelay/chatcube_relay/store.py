@@ -272,7 +272,7 @@ class Store:
     # ---- links e-mailed: confirming the address, approving a recovery ---------------
 
     def put_link(self, token: str, purpose: str, user_id: str, email: str, ttl: int,
-                 recovery_id: str | None = None) -> None:
+                 recovery_id: str | None = None, detail: str = "") -> None:
         """A link's token, kept as its SHA-256 only. A new confirmation link
         replaces the ones before it for that user."""
         with self._lock:
@@ -280,15 +280,15 @@ class Store:
             if purpose == "confirm":
                 self._db.execute("DELETE FROM links WHERE user_id=? AND purpose='confirm'", (user_id,))
             self._db.execute(
-                "INSERT INTO links(token_digest, purpose, user_id, email, recovery_id, expires_at) "
-                "VALUES (?,?,?,?,?,?)", (hash_token(token), purpose, user_id, email, recovery_id, now + ttl))
+                "INSERT INTO links(token_digest, purpose, user_id, email, recovery_id, detail, expires_at) "
+                "VALUES (?,?,?,?,?,?,?)", (hash_token(token), purpose, user_id, email, recovery_id, detail, now + ttl))
 
     def find_link(self, token: str, purpose: str) -> dict | None:
         """The link behind `token` while it can still be used: not expired,
         not used. None otherwise."""
         with self._lock:
             row = self._db.execute(
-                "SELECT user_id, email, recovery_id, expires_at, used_at FROM links "
+                "SELECT user_id, email, recovery_id, detail, expires_at, used_at FROM links "
                 "WHERE token_digest=? AND purpose=?", (hash_token(token), purpose)).fetchone()
         if not row or row["used_at"] is not None or row["expires_at"] < time.time():
             return None
@@ -481,10 +481,52 @@ class Store:
         one first, then in the order they were added."""
         with self._lock:
             rows = self._db.execute(
-                "SELECT device, name, main, added_at, last_seen FROM devices WHERE user_id=? AND removed_at IS NULL "
-                "ORDER BY main DESC, rowid", (user_id,)).fetchall()
+                "SELECT device, name, main, added_at, last_seen, logged_out_at, logged_out_by FROM devices "
+                "WHERE user_id=? AND removed_at IS NULL ORDER BY main DESC, rowid", (user_id,)).fetchall()
         return [{"device": r["device"], "name": r["name"], "main": bool(r["main"]), "added_at": r["added_at"],
-                 "last_seen": r["last_seen"]} for r in rows]
+                 "last_seen": r["last_seen"], "logged_out_at": r["logged_out_at"] or 0,
+                 "logged_out_by": r["logged_out_by"]} for r in rows]
+
+    def removed_device_key(self, user_id: str, device: str) -> str | None:
+        """The key of a device that was on the user's list and is not any more."""
+        with self._lock:
+            row = self._db.execute("SELECT public_key FROM devices WHERE user_id=? AND device=? AND "
+                                   "removed_at IS NOT NULL", (user_id, device)).fetchone()
+        return row["public_key"] if row else None
+
+    # ---- the emergency logout ---------------------------------------------------
+    # A device its owner had logged out is on the list still - only the ID's
+    # main device takes one off it - but the relay lets it in no more.
+
+    def log_device_out(self, user_id: str, device: str, by: str) -> bool:
+        """True when the device was on the list and not logged out yet. Its sign-ins end."""
+        with self._lock:
+            cur = self._db.execute(
+                "UPDATE devices SET logged_out_at=?, logged_out_by=? WHERE user_id=? AND device=? AND "
+                "removed_at IS NULL AND logged_out_at IS NULL", (int(time.time()), by, user_id, device))
+            if cur.rowcount:
+                self._db.execute("DELETE FROM sessions WHERE user_id=? AND device=?", (user_id, device))
+        return cur.rowcount > 0
+
+    def let_device_in(self, user_id: str, device: str) -> bool:
+        with self._lock:
+            cur = self._db.execute(
+                "UPDATE devices SET logged_out_at=NULL, logged_out_by='' WHERE user_id=? AND device=? AND "
+                "removed_at IS NULL AND logged_out_at IS NOT NULL", (user_id, device))
+        return cur.rowcount > 0
+
+    def logged_out(self, user_id: str) -> list[str]:
+        """The devices on the user's list that are logged out."""
+        with self._lock:
+            rows = self._db.execute("SELECT device FROM devices WHERE user_id=? AND removed_at IS NULL AND "
+                                    "logged_out_at IS NOT NULL ORDER BY rowid", (user_id,)).fetchall()
+        return [r["device"] for r in rows]
+
+    def device_name(self, user_id: str, device: str) -> str:
+        with self._lock:
+            row = self._db.execute("SELECT name FROM devices WHERE user_id=? AND device=?",
+                                   (user_id, device)).fetchone()
+        return row["name"] if row else ""
 
     def name_device(self, user_id: str, device: str, name: str) -> bool:
         with self._lock:

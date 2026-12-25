@@ -1,5 +1,7 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.20 - UltraIM_GetDeviceSafety, _RemoveDevice, _LeaveDevice, _LogOutDevice, _LetDeviceBackIn,
+//                   _AskBackIn, _MakeSpareKey, _GiveSpareKey, _BecomeMainDevice, _DeleteSpareKey
 // Version: 0.1.19 - UltraIM_FetchDevices, _RenameDevice, _StartDeviceLink, _JoinDeviceLink, _ConfirmDeviceLink,
 //                   _CancelDeviceLink, _GetDeviceLink; UltraIMProviderInfo::deviceLinking
 // Version: 0.1.18 - UltraIM_FetchSecurityCode, UltraIM_SetContactVerified
@@ -1549,6 +1551,74 @@ void UltraIM_CancelDeviceLink(const std::string& providerId) {
 UltraIMDeviceLink UltraIM_GetDeviceLink(const std::string& providerId) {
     ProviderPtr provider = FindProvider(providerId);
     return provider ? provider->GetDeviceLink() : UltraIMDeviceLink();
+}
+
+UltraIMDeviceSafety UltraIM_GetDeviceSafety(const std::string& providerId) {
+    ProviderPtr provider = FindProvider(providerId);
+    return provider ? provider->GetDeviceSafety() : UltraIMDeviceSafety();
+}
+
+void UltraIM_RemoveDevice(const std::string& providerId, const std::string& deviceId, bool eraseHistory,
+                          UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.RemoveDevice(deviceId, eraseHistory, std::move(cb));
+    });
+}
+
+void UltraIM_LeaveDevice(const std::string& providerId, bool eraseHistory, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.LeaveDevice(eraseHistory, std::move(cb));
+    });
+}
+
+void UltraIM_LogOutDevice(const std::string& providerId, const std::string& deviceId, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.LogOutDevice(deviceId, std::move(cb));
+    });
+}
+
+void UltraIM_LetDeviceBackIn(const std::string& providerId, const std::string& deviceId,
+                             UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.LetDeviceBackIn(deviceId, std::move(cb));
+    });
+}
+
+void UltraIM_AskBackIn(const std::string& providerId, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.AskBackIn(std::move(cb));
+    });
+}
+
+void UltraIM_MakeSpareKey(const std::string& providerId, const std::string& deviceId,
+                          UltraIMSpareKeyCallback onResult) {
+    auto callback = Redispatch<UltraIMResult, std::vector<std::string>>(std::move(onResult));
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider) {
+        if (callback) callback(NotFound(providerId), {});
+        return;
+    }
+    provider->MakeSpareKey(deviceId, callback ? callback : [](const UltraIMResult&, const std::vector<std::string>&) {});
+}
+
+void UltraIM_GiveSpareKey(const std::string& providerId, const std::string& typedPassphrase,
+                          UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.GiveSpareKey(typedPassphrase, std::move(cb));
+    });
+}
+
+void UltraIM_BecomeMainDevice(const std::string& providerId, const std::string& passphrase,
+                              UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.BecomeMainDevice(passphrase, std::move(cb));
+    });
+}
+
+void UltraIM_DeleteSpareKey(const std::string& providerId, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.DeleteSpareKey(std::move(cb));
+    });
 }
 
 // ============================================================================

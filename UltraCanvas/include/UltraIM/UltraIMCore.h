@@ -1,5 +1,8 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.10 - a device removed, signed out or logged out, and the spare key: UltraIM_GetDeviceSafety,
+//                   _RemoveDevice, _LeaveDevice, _LogOutDevice, _LetDeviceBackIn, _AskBackIn, _MakeSpareKey,
+//                   _GiveSpareKey, _BecomeMainDevice, _DeleteSpareKey
 // Version: 0.1.9 - an account on several devices: UltraIM_FetchDevices, _RenameDevice, _StartDeviceLink,
 //                  _JoinDeviceLink, _ConfirmDeviceLink, _CancelDeviceLink, _GetDeviceLink
 // Version: 0.1.21 - UltraIM_FetchSecurityCode, UltraIM_SetContactVerified
@@ -401,6 +404,77 @@ void UltraIM_JoinDeviceLink(const std::string& providerId, const UltraIMDeviceLi
 void UltraIM_ConfirmDeviceLink(const std::string& providerId, bool confirmed, UltraIMResultCallback onResult);
 void UltraIM_CancelDeviceLink(const std::string& providerId);
 UltraIMDeviceLink UltraIM_GetDeviceLink(const std::string& providerId);
+
+// Taking a device out. UltraIM_GetDeviceSafety says what this device can do.
+//   UltraIM_RemoveDevice     on the main device: the device is off the
+//                            account's list - it is sent nothing more, and
+//                            is told so when it next connects. With
+//                            `eraseHistory` it then deletes its chats (a
+//                            device in somebody else's hands will not: what
+//                            was on it stays readable to them; nothing
+//                            written afterwards is).
+//   UltraIM_LeaveDevice      on a linked device: it signs itself out of the
+//                            account, and the account is on it no more (an
+//                            AccountGone event). `eraseHistory` deletes the
+//                            chats kept there.
+//   UltraIM_LogOutDevice     on any device, about another one - the main
+//                            device included: the service lets that device
+//                            in no more, at once. Removing needs the main
+//                            device, which may be at home, or be the one
+//                            that was stolen. The owner confirms it - by a
+//                            link e-mailed to the account's address
+//                            (UltraIMDeviceSafety::logOutAddress); Ok says
+//                            the link was sent, and nothing is logged out
+//                            before it is used. A DevicesChange event follows.
+//   UltraIM_LetDeviceBackIn  on the main device: undoes a logout.
+//   UltraIM_AskBackIn        on a main device that was itself logged out
+//                            (UltraIMDeviceSafety::isLoggedOutHere) - by
+//                            mistake, say: nobody is there to let it back
+//                            in, so it asks, and the owner confirms it as
+//                            they confirmed the logout. Ok says the link
+//                            was sent; the device is connected again by
+//                            itself once they did.
+// What makes a logout final is the list: the main device removes the device,
+// or - when it was the main device - another becomes the main one.
+UltraIMDeviceSafety UltraIM_GetDeviceSafety(const std::string& providerId);
+void UltraIM_RemoveDevice(const std::string& providerId, const std::string& deviceId, bool eraseHistory,
+                          UltraIMResultCallback onResult);
+void UltraIM_LeaveDevice(const std::string& providerId, bool eraseHistory, UltraIMResultCallback onResult);
+void UltraIM_LogOutDevice(const std::string& providerId, const std::string& deviceId, UltraIMResultCallback onResult);
+void UltraIM_LetDeviceBackIn(const std::string& providerId, const std::string& deviceId,
+                             UltraIMResultCallback onResult);
+void UltraIM_AskBackIn(const std::string& providerId, UltraIMResultCallback onResult);
+
+// The spare key: so that a lost main device does not cost the account, one
+// linked device keeps a copy of the account's key that only a passphrase
+// opens. The passphrase is six random words the provider draws - it takes
+// none of the owner's making, because whoever holds that device can try
+// passphrases against the copy for as long as they like.
+//   UltraIM_MakeSpareKey      on the main device, for the linked device
+//                             `deviceId`: answers the words, to show once
+//                             and have written down. Nothing is made yet.
+//   UltraIM_GiveSpareKey      the words typed back: the copy is made and
+//                             sent to that device. AuthFailed when they are
+//                             not the words shown (the message says which
+//                             word is none of the list's). A DevicesChange
+//                             event when the device has it - or has not
+//                             taken it (errorText): a device that keeps one
+//                             already replaces it only when its owner
+//                             deleted the old one there.
+//   UltraIM_BecomeMainDevice  on the device that keeps it
+//                             (UltraIMDeviceSafety::keepsSpareKey): opens
+//                             the copy with the passphrase and makes this
+//                             device the account's main one. The device that
+//                             was main is out. AuthFailed for a passphrase
+//                             that does not open it.
+//   UltraIM_DeleteSpareKey    on the device that keeps it: forgets the copy.
+void UltraIM_MakeSpareKey(const std::string& providerId, const std::string& deviceId,
+                          UltraIMSpareKeyCallback onResult);
+void UltraIM_GiveSpareKey(const std::string& providerId, const std::string& typedPassphrase,
+                          UltraIMResultCallback onResult);
+void UltraIM_BecomeMainDevice(const std::string& providerId, const std::string& passphrase,
+                              UltraIMResultCallback onResult);
+void UltraIM_DeleteSpareKey(const std::string& providerId, UltraIMResultCallback onResult);
 
 // ---- When the owner was last online ----------------------------------------------
 // Whether the account's service tells others when the owner was last online

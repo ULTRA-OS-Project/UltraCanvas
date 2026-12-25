@@ -132,6 +132,8 @@
 // Version: 0.3.61 - copying several messages: Copy chooses messages as Forward does (StartCopying), and the
 //                   bar's Copy puts their words on the clipboard (CopyChosenMessages); the choosing is one
 //                   mechanism for both (Choosing, StartChoosing, EndChoosing, ToggleChoice, UpdateChoosingBar)
+// Version: 0.3.60 - a device taken out, and the spare key: Settings > Networks > Devices gets its hooks; the ID
+//                   gone from this device (OnAccountGone)
 // Version: 0.3.59 - linking this device to an ID on another one (ToggleLinkForm, LinkThisDevice, OnDeviceLink)
 // Version: 0.3.58 - callNoMicrophone_, callNoSpeaker_: a device that would not open, said in the call bar
 // Version: 0.3.57 - SetCallFullWindow: the other side's picture across the whole window; BeginScreenShare
@@ -443,7 +445,10 @@ private:
     void OnDeviceLink(const UltraIMDeviceLink& link);
     // The ID's devices changed; `newDeviceId`: one that was just linked - said
     // on every device.
-    void OnDevicesChanged(const std::string& newDeviceId);
+    // `note`: something to tell the owner with it ("" nothing).
+    void OnDevicesChanged(const std::string& newDeviceId, const std::string& note);
+    // The ChatCube ID is on this device no more: the first page again.
+    void OnAccountGone(const std::string& why);
     void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
     void Recover();
     void PollRecovery();

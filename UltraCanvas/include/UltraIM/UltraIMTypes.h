@@ -1,5 +1,8 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.26 - a device removed, signed out or logged out, and the spare key: UltraIMDevice::isLoggedOut,
+//                   loggedOutMs and keepsSpareKey; UltraIMDeviceSafety; UltraIMSpareKeyCallback; the AccountGone
+//                   event
 // Version: 0.1.25 - an account on several devices: UltraIMDevice, UltraIMDeviceLink, UltraIMDeviceLinkRequest,
 //                   the DeviceLinkChange and DevicesChange events, the notices about a contact's devices,
 //                   UltraIMProviderInfo::deviceLinking
@@ -476,6 +479,39 @@ struct UltraIMDevice {
     bool        isOnline = false;
     int64_t     addedMs = 0;        // since when it is one of the account's devices (0: not known)
     int64_t     lastOnlineMs = 0;   // when it was last connected (0: never, or not known)
+    // Its owner had it logged out (UltraIM_LogOutDevice): it is let in no
+    // more and is sent nothing, until the main device lets it back in or
+    // removes it.
+    bool        isLoggedOut = false;
+    int64_t     loggedOutMs = 0;
+    // It keeps the spare copy of the account's key (UltraIM_MakeSpareKey), as
+    // far as this device knows: the main device of the one it gave it to,
+    // a device of itself.
+    bool        keepsSpareKey = false;
+};
+
+// What this device can do about the account's devices, as it stands
+// (UltraIM_GetDeviceSafety). The account's key is on its main device alone:
+// that one removes a device, lets one back in and makes the spare key; a
+// linked device signs itself out. Any of them has another one logged out at
+// once - which the service confirms with the owner, by a link e-mailed to the
+// account's address - where the service offers that.
+struct UltraIMDeviceSafety {
+    bool        isMainDevice = false;
+    bool        isLinkedDevice = false;
+    bool        canLogOutDevices = false;
+    std::string logOutAddress;          // where the confirming link goes ("" when it cannot)
+    // This device itself was logged out from another one: it is let in no
+    // more, and keeps what it has. A linked device is let back in on the
+    // main device; the main device asks for it itself (UltraIM_AskBackIn).
+    bool        isLoggedOutHere = false;
+    // The spare key: a copy of the account's key that only a passphrase
+    // opens, kept by one linked device, which becomes the main device with
+    // it (UltraIM_BecomeMainDevice) should the main device be lost.
+    bool        keepsSpareKey = false;  // this device keeps it
+    int64_t     spareKeyMadeMs = 0;
+    std::string spareKeyDeviceId;       // main device: the device that keeps it ("" none)
+    std::string spareKeyPendingId;      // main device: the device one is on its way to ("" none)
 };
 
 // Linking a device to the account: begun on the new device
@@ -684,8 +720,13 @@ enum class UltraIMEventType {
                             // (theirs coming in); it ends with the message's own events
                             // (MessageDelivered, or MessageUpdate with the attachment here)
     DeviceLinkChange,       // deviceLink: a device being linked came a step further
-    DevicesChange           // the account's devices changed (one linked, removed, renamed): fetch them
-                            // again; contactId names a device that was just linked ("" otherwise)
+    DevicesChange,          // the account's devices changed (one linked, removed, renamed, logged out):
+                            // fetch them again; contactId names a device that was just linked ("" otherwise);
+                            // errorText, when not empty, is something to tell the owner (a spare key the
+                            // other device did not take)
+    AccountGone             // the account is on this device no more: it was removed on the main device,
+                            // replaced as the main device, or signed itself out. errorText says which, as
+                            // a sentence; the application is back at its first page
 };
 
 struct UltraIMEvent {
@@ -823,6 +864,9 @@ using UltraIMDevicesCallback      = std::function<void(const UltraIMResult& resu
                                                        const std::vector<UltraIMDevice>& devices)>;
 using UltraIMDeviceLinkCallback   = std::function<void(const UltraIMResult& result,
                                                        const UltraIMDeviceLink& link)>;
+// The words of a spare key's passphrase, to show once (UltraIM_MakeSpareKey).
+using UltraIMSpareKeyCallback     = std::function<void(const UltraIMResult& result,
+                                                       const std::vector<std::string>& words)>;
 using UltraIMAccountProfileCallback = std::function<void(const UltraIMResult& result,
                                                          const UltraIMAccountProfile& profile)>;
 // Credentials a provider's service keeps for another provider (the ChatCube

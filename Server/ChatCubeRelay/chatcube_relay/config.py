@@ -29,6 +29,10 @@ class Settings:
     # open, how many one network address may open in an hour - as recovery
     # starts, many people can share one - and how many a signed-in ID may
     # try to join (a pairing code is short).
+    # The emergency logout (README: "Logging a device out"): how long the link
+    # e-mailed for one works, and how many an ID may ask for in an hour.
+    logout_link_ttl_seconds: int = 30 * 60
+    logouts_per_hour: int = 5
     link_ttl_seconds: int = 600
     link_starts_per_client: int = 30
     link_joins_per_hour: int = 30

@@ -1376,50 +1376,8 @@ std::string OutboxCode(const fs::path& outbox, const std::string& channel, const
     return std::string();
 }
 
-// The last link the relay e-mailed to `to` (the outbox's JSON line, its
-// text), at most `seconds` waiting for the `count`th message.
-std::string OutboxLink(const fs::path& outbox, const std::string& to, int count, int seconds = 10) {
-    for (int waited = 0; waited < seconds * 10; ++waited) {
-        std::ifstream in(outbox);
-        std::string line, last;
-        int found = 0;
-        while (std::getline(in, line)) {
-            if (line.find("\"channel\": \"email\"") == std::string::npos) continue;
-            if (line.find("\"to\": \"" + to + "\"") == std::string::npos) continue;
-            ++found;
-            last = line;
-        }
-        if (found >= count) {
-            const size_t start = last.find("http");
-            if (start == std::string::npos) return std::string();
-            size_t end = start;
-            while (end < last.size() && last[end] != '\\' && last[end] != '"' && last[end] != ' ') ++end;
-            return last.substr(start, end - start);
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-    return std::string();
-}
-
-// A link opened in a browser: its page (GET), and the page's form sent (POST).
-int OpenLink(const std::string& link, std::string* page = nullptr) {
-    UltraNetResponse response;
-    UltraNetHttpOptions options;
-    options.timeoutMs = 5000;
-    UltraNet_HttpGet(link, response, options);          // a 410 is an answer too
-    if (page) *page = response.GetBodyAsString();
-    return response.statusCode;
-}
-
 int ApproveRecovery(const std::string& relayUrl, const std::string& link) {
-    const size_t at = link.find("token=");
-    if (at == std::string::npos) return 0;
-    const std::string form = link.substr(at);        // token_urlsafe: nothing to escape
-    UltraNetResponse response;
-    UltraNetHttpOptions options;
-    options.timeoutMs = 5000;
-    UltraNet_HttpPost(relayUrl + "/recover", std::vector<uint8_t>(form.begin(), form.end()), response, options);
-    return response.statusCode;
+    return SendLinkForm(relayUrl + "/recover", link);
 }
 
 // Confirming the e-mail (the link the relay e-mails) and the phone (the code

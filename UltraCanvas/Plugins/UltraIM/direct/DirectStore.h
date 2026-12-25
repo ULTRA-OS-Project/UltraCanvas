@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.4.3 - DropDevice, DropOutbox: a device that left its ID's list; a device that left its ID
 // Version: 0.4.2 - CountKeptOutbox
 // Version: 0.4.1 - an outbox row is for one device (its recipient an address); DropSessions
 // Version: 0.4.0 - SetVerified, VerifiedMs: whose security code was compared (schema 8)
@@ -312,6 +313,11 @@ public:
     // Every session, every key of a message and this device's own prekeys:
     // those from before sessions were between devices open nothing any more.
     void DropSessions();
+    // A device that is off its ID's list: the sessions with it, its keys,
+    // and what waited to go to it.
+    void DropDevice(const std::string& address);
+    // Everything that waits to go out (this device left its ID).
+    void DropOutbox();
 
 private:
     std::string connection_;

@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectSessions.h
 // ChatCube Direct - which session a message goes out in, and what is kept of
 // the sessions (DirectRatchet.h) in the device's record
+// Version: 0.2.1 - ForgetPeer: a device that left its ID's list
 // Version: 0.2.0 - a session is between two devices (DirectDevices.h), not two people: each is with a device's
 //                  address, begun from the devices' own keys; Seal and Open name the people beside them
 // Version: 0.1.0
@@ -80,6 +81,8 @@ public:
 
     void Purge(int64_t nowMs);
     void Forget();                                      // signed out
+    // A device that is off its ID's list: no session with it any more.
+    void ForgetPeer(const std::string& address);
 
 private:
     StoredPeer& Peer(const std::string& address);       // under mutex_

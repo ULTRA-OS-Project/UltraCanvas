@@ -5118,6 +5118,10 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
         ${_ultraim_direct_dir}/DirectDevices.cpp
         ${_ultraim_direct_dir}/DirectLinking.cpp
         ${_ultraim_direct_dir}/DirectLinkDevices.cpp
+        ${_ultraim_direct_dir}/DirectDevicesOut.cpp
+        ${_ultraim_direct_dir}/DirectSpareKey.cpp
+        ${_ultraim_direct_dir}/DirectSpareDevices.cpp
+        ${_ultraim_direct_dir}/DirectWordList.cpp
         ${_ultraim_direct_dir}/DirectGroups.cpp
         ${_ultraim_direct_dir}/DirectKeys.cpp
         ${_ultraim_direct_dir}/DirectOwnDevices.cpp

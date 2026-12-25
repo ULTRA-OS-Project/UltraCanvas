@@ -4,6 +4,9 @@
 //                   a click - and the bar in the field's place has Copy, which puts the words of them all on
 //                   the clipboard: several each with its time and who wrote it. Where Settings > Handling >
 //                   Copy messages says so; otherwise it copies the one message at once
+// Version: 0.3.62 - a device taken out and the spare key: the hooks of Settings > Networks > Devices; the ID
+//                   gone from this device - removed, replaced as the main device, signed out - back to the
+//                   first page (OnAccountGone)
 // Version: 0.3.61 - "Link this device to my ChatCube ID" on the sign-in card: its name, the pairing code and
 //                   its QR code, the number both devices show; every device says when one is linked
 // Version: 0.3.60 - "verified" over the chat with someone whose security code was compared
@@ -3056,8 +3059,36 @@ void ChatCubeWindow::OnDeviceLink(const UltraIMDeviceLink& link) {
     UpdateSignInForm();
 }
 
-void ChatCubeWindow::OnDevicesChanged(const std::string& newDeviceId) {
+// The ChatCube ID is on this device no more - removed on the main device,
+// replaced as the main device, or signed out here: back to the first page,
+// with what happened said.
+void ChatCubeWindow::OnAccountGone(const std::string& why) {
+    if (settingsWindow_) settingsWindow_->Close();
+    std::vector<std::string> gone;
+    for (const UltraIMConversation& c : conversations_->Conversations()) {
+        if (c.providerId == providerId_) gone.push_back(c.conversationId);
+    }
+    for (const std::string& id : gone) conversations_->Remove(id);
+    if (activeProvider_ == providerId_ && !activeConversation_.empty()) CloseConversationView();
+    for (const std::string& id : gone) DropDraft(id);
+    StopRecoveryPolling();
+    hasIdentity_ = false;
+    linkingDevice_ = false;
+    recovering_ = false;
+    recoveryId_.clear();
+    signUpStep_ = 0;
+    deviceLink_ = UltraIMDeviceLink();
+    UpdateSignInForm();
+    SetSignInStatus(why);
+    ShowSignInPage();
+    if (conversationList_) conversationList_->RequestRedraw();
+    UltraCanvasAlert::Info(why, TrC("account", "Devices"), nullptr, window_.get());
+}
+
+void ChatCubeWindow::OnDevicesChanged(const std::string& newDeviceId, const std::string& note) {
     if (settingsWindow_) settingsWindow_->RefreshDevices();
+    // Something the owner is to know - a spare key the other device did not take.
+    if (!note.empty()) UltraCanvasAlert::Warning(note, TrC("account", "Devices"), nullptr, window_.get());
     if (newDeviceId.empty()) return;
     // (Not on the device it was just linked from: its owner is looking at
     // the page that says so.)
@@ -9212,7 +9243,8 @@ void ChatCubeWindow::OpenSettings() {
             UltraIM_FetchDevices(providerId_, [this, show](const UltraIMResult& r, const std::vector<UltraIMDevice>& all) {
                 std::vector<ChatCubeSettingsWindow::Device> devices;
                 for (const UltraIMDevice& d : all)
-                    devices.push_back({d.deviceId, d.name, d.isMain, d.isThisDevice, d.isOnline, d.addedMs, d.lastOnlineMs});
+                    devices.push_back({d.deviceId, d.name, d.isMain, d.isThisDevice, d.isOnline, d.addedMs,
+                                       d.lastOnlineMs, d.isLoggedOut, d.keepsSpareKey});
                 show(r ? std::string() : r.message, std::move(devices), UltraIM_GetSignInProtection(providerId_));
             });
         };
@@ -9236,6 +9268,44 @@ void ChatCubeWindow::OpenSettings() {
                                       [done](const UltraIMResult& r) { done(r ? std::string() : r.message); });
         };
         hooks.deviceLink = [this]() { return UltraIM_GetDeviceLink(providerId_); };
+        // A device taken out, and the spare key.
+        const auto told = [](std::function<void(const std::string&)> done) {
+            return [done](const UltraIMResult& r) { done(r ? std::string() : r.message); };
+        };
+        hooks.deviceSafety = [this]() { return UltraIM_GetDeviceSafety(providerId_); };
+        hooks.removeDevice = [this, told](const std::string& deviceId, bool erase,
+                                          std::function<void(const std::string&)> done) {
+            UltraIM_RemoveDevice(providerId_, deviceId, erase, told(done));
+        };
+        hooks.leaveDevice = [this, told](bool erase, std::function<void(const std::string&)> done) {
+            UltraIM_LeaveDevice(providerId_, erase, told(done));
+        };
+        hooks.logOutDevice = [this, told](const std::string& deviceId, std::function<void(const std::string&)> done) {
+            UltraIM_LogOutDevice(providerId_, deviceId, told(done));
+        };
+        hooks.letDeviceBackIn = [this, told](const std::string& deviceId,
+                                             std::function<void(const std::string&)> done) {
+            UltraIM_LetDeviceBackIn(providerId_, deviceId, told(done));
+        };
+        hooks.askBackIn = [this, told](std::function<void(const std::string&)> done) {
+            UltraIM_AskBackIn(providerId_, told(done));
+        };
+        hooks.makeSpareKey = [this](const std::string& deviceId,
+                                    std::function<void(const std::string&, std::vector<std::string>)> done) {
+            UltraIM_MakeSpareKey(providerId_, deviceId,
+                                 [done](const UltraIMResult& r, const std::vector<std::string>& words) {
+                done(r ? std::string() : r.message, words);
+            });
+        };
+        hooks.giveSpareKey = [this, told](const std::string& typed, std::function<void(const std::string&)> done) {
+            UltraIM_GiveSpareKey(providerId_, typed, told(done));
+        };
+        hooks.becomeMainDevice = [this, told](const std::string& typed, std::function<void(const std::string&)> done) {
+            UltraIM_BecomeMainDevice(providerId_, typed, told(done));
+        };
+        hooks.deleteSpareKey = [this, told](std::function<void(const std::string&)> done) {
+            UltraIM_DeleteSpareKey(providerId_, told(done));
+        };
         settingsWindow_ = std::make_unique<ChatCubeSettingsWindow>(settings_, version_, dataFolder_, std::move(hooks));
     }
     settingsWindow_->Show(window_.get());
@@ -9617,7 +9687,10 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             if (e.providerId == providerId_) OnDeviceLink(e.deviceLink);
             break;
         case UltraIMEventType::DevicesChange:
-            if (e.providerId == providerId_) OnDevicesChanged(e.contactId);
+            if (e.providerId == providerId_) OnDevicesChanged(e.contactId, e.errorText);
+            break;
+        case UltraIMEventType::AccountGone:
+            if (e.providerId == providerId_) OnAccountGone(e.errorText);
             break;
         case UltraIMEventType::AuthStepChange:
             if (telegram) UpdateTelegramForm();

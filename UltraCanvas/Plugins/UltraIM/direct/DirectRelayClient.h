@@ -1,7 +1,8 @@
 // Plugins/UltraIM/direct/DirectRelayClient.h
 // ChatCube Direct - the relay's REST API and its WebSocket, over UltraNet
+// Version: 0.1.2 - ReconnectNow
 // Version: 0.1.1 - an address without a scheme is https://; a redirect is followed with its body
-// Last Modified: 2026-10-22
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -56,6 +57,9 @@ public:
     std::function<void()> onSocketOpen;
     std::function<void()> onSocketClose;
 
+    // The next try to connect the socket is made now, not when its wait is
+    // over: something changed that lets it succeed (a new sign-in).
+    void ReconnectNow();
     // Connects and keeps the socket up (reconnecting with backoff) until Stop.
     void StartSocket();
     bool SendFrame(const UltraCanvas::JSONValue& frame);
