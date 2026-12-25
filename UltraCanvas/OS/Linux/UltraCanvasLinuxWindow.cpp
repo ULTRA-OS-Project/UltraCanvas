@@ -4,6 +4,8 @@
 //                   the window (InvalidateWindowNative), and what comes to light is copied from it (Expose).
 //                   No backing store is asked for any more: the X server's own copy did not reach the
 //                   screen while a screen saver window was up, any program's, and the window froze
+// Version: 1.15.1 - Hide withdraws the window (XWithdrawWindow): one hidden on another virtual desktop,
+//                   where the window manager had unmapped it already, came back with that desktop
 // Version: 1.15.0 - SetBadgeCount: the number on the application's icon in the panel or dock
 //                   (com.canonical.Unity.LauncherEntry, UltraCanvasLinuxLauncherEntry.cpp)
 // Version: 1.14.0 - RequestAttention: the ICCCM urgency hint, and _NET_WM_STATE_DEMANDS_ATTENTION
@@ -1149,7 +1151,12 @@ namespace UltraCanvas {
             _windowVisible = false;
             return;
         }
-        XUnmapWindow(application->GetDisplay(), xWindow);
+        // Withdrawn, not only unmapped: the window manager has unmapped a
+        // window on another virtual desktop (or a minimized one) itself, so
+        // unmapping it again tells the manager nothing, and it keeps the
+        // window and maps it again with its desktop. XWithdrawWindow also
+        // sends the UnmapNotify the ICCCM asks for (section 4.1.4).
+        XWithdrawWindow(application->GetDisplay(), xWindow, application->GetScreen());
         XFlush(application->GetDisplay());
 
         _windowVisible = false;

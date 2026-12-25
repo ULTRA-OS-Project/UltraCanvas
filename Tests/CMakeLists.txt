@@ -8353,8 +8353,9 @@ endif()
 # ===== WINDOW CURRENT DESKTOP TEST =====
 # A window asked to come forward (RaiseAndFocus) asks first to be moved to
 # the virtual desktop in view, with the window it belongs to, and says where
-# it is (IsOnCurrentDesktop, MoveToCurrentDesktop). The test plays the window
-# manager on a display without one. Skips without DISPLAY.
+# it is (IsOnCurrentDesktop, MoveToCurrentDesktop); one hidden on another
+# desktop is gone from it (Hide). The test plays the window manager on a
+# display without one. Skips without DISPLAY.
 if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
     message(STATUS "  Building WindowCurrentDesktopTest...")
     add_executable(WindowCurrentDesktopTest
