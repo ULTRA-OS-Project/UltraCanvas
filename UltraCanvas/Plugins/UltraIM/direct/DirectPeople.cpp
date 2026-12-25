@@ -9,6 +9,8 @@
 // is told, so that it stops the same things sooner (relay 1.8), but its word
 // lets nobody in - except the first time, on a device that knows nobody yet.
 //
+// Version: 0.3.1 - a block, and its end, are told to the owner's other devices (BlockLocally,
+//                  TellOwnDevicesBlocked)
 // Version: 0.3.0 - whom the owner lets in is told to their other devices (TellOwnDevicesAccepted); a
 //                  stranger's words are passed on by the main device
 // Version: 0.2.2 - FetchSecurityCode: forward secrecy once any device of theirs is known
@@ -427,27 +429,35 @@ void DirectProvider::BlockContact(const std::string& contactId, UltraIMResultCal
     FetchUser(contactId, [this, contactId, onResult](bool known) {
         if (!known || !EnsureContactRow(contactId))
             return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "Nobody has this ChatCube ID"));
-        store_.SetContactState(contactId, ContactState::Blocked);
-        ForgetNames();
-        links_.Close(contactId);
-        std::set<std::string> wanted;
-        for (const auto& c : store_.ListContacts(ContactState::Accepted)) wanted.insert(c.userId);
-        lan_.SetWanted(wanted);
-        // What still waits to go to them alone is not sent any more.
-        store_.DropDirectOutbox(contactId);
-        if (store_.RemoveConversation(contactId)) EmitRemoved(contactId);
-        // Told to the relay now, or at the next sign-in (RefreshContacts).
+        BlockLocally(contactId);
+        // Told to the relay now, or at the next sign-in (RefreshContacts) -
+        // and to the owner's other devices, sealed.
         std::shared_ptr<RelayClient> relay = Relay();
         if (relay && relayKnowsRequests_)
             relay->Request("PUT", "/v1/blocks/" + contactId, nullptr, [](const RelayResponse&) {});
+        TellOwnDevicesBlocked(contactId, true);
         onResult(UltraIMResult::Ok());
     });
+}
+
+void DirectProvider::BlockLocally(const std::string& contactId) {
+    if (!EnsureContactRow(contactId)) return;
+    store_.SetContactState(contactId, ContactState::Blocked);
+    ForgetNames();
+    links_.Close(contactId);
+    std::set<std::string> wanted;
+    for (const auto& c : store_.ListContacts(ContactState::Accepted)) wanted.insert(c.userId);
+    lan_.SetWanted(wanted);
+    // What still waits to go to them alone is not sent any more.
+    store_.DropDirectOutbox(contactId);
+    if (store_.RemoveConversation(contactId)) EmitRemoved(contactId);
 }
 
 void DirectProvider::UnblockContact(const std::string& contactId, UltraIMResultCallback onResult) {
     if (store_.GetContactState(contactId) != ContactState::Blocked) return onResult(UltraIMResult::Ok());
     const auto unblock = [this, contactId, onResult]() {
         store_.SetContactState(contactId, ContactState::Known);
+        TellOwnDevicesBlocked(contactId, false);
         onResult(UltraIMResult::Ok());
     };
     std::shared_ptr<RelayClient> relay = Relay();

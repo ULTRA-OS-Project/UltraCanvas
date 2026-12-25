@@ -2,6 +2,7 @@
 // ChatCube Direct - the provider's side of the sessions with forward secrecy:
 // the owner's prekeys published, the others' asked for, which key a copy is
 // sealed with, and what could not be read asked for again
+// Version: 0.2.2 - what the owner did on one device ("state") is kept for their others until they confirm it
 // Version: 0.2.1 - a copy for the owner's own device is kept until that device confirms it; a device whose
 //                  keys are not there yet is asked about again soon
 // Version: 0.2.0 - prekeys and sessions are a device's: published with this device's key, asked for by person
@@ -197,7 +198,7 @@ bool DirectProvider::IsKeptUntilArrived(const OutboxEntry& copy) {
     // (A copy for the owner's other device - a message, or whom they let
     // in: until that device confirms it.)
     return type == "text" || type == "file" || type == "edit" || type == "delete" || type == "resend" ||
-           type == "own";
+           type == "own" || type == "state";
 }
 
 // ============================================================================

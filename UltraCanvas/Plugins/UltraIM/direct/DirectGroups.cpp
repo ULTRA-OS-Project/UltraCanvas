@@ -10,6 +10,8 @@
 // before there were logs gets one from the first ChatCube that can write it;
 // until then every change the relay makes is said in the chat.
 //
+// Version: 0.1.2 - a chat with one person that is deleted is deleted on the owner's other devices too
+//                  (LeaveConversation, TellOwnDevicesGone)
 // Version: 0.1.1 - a linked device signs no entry of a group's list: it says so (MainDeviceOnly); the notices
 //                  about a contact's devices
 // Version: 0.1.0 (the code was DirectProvider.cpp's until its 0.2.0)
@@ -708,11 +710,15 @@ void DirectProvider::RemoveGroupMember(const std::string& conversationId, const 
 
 void DirectProvider::LeaveConversation(const std::string& conversationId, UltraIMResultCallback onResult) {
     if (!IsGroupId(conversationId)) {
-        // A 1:1 conversation is this device's alone: deleted here, the
-        // contact kept (a new message from them starts it again). A request
-        // is turned down with it: they may ask again.
+        // A 1:1 conversation is its owner's alone: deleted here and on
+        // their other devices, the contact kept (a new message from them
+        // starts it again). A request is turned down with it: they may ask
+        // again.
+        UltraIMConversation was;
+        store_.GetConversation(conversationId, was);
         if (!store_.RemoveConversation(conversationId))
             return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "No such conversation"));
+        TellOwnDevicesGone(conversationId, was.lastMessageTimeMs);
         if (!IsAccepted(conversationId)) {
             store_.SetContactState(conversationId, ContactState::Known);
             if (std::shared_ptr<RelayClient> relay = Relay())

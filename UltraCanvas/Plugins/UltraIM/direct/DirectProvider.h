@@ -24,6 +24,9 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.9.0 - what the owner did on one device holds on their others: a chat read, a message deleted for
+//                  oneself, a chat deleted, somebody blocked (TellOwnDevices, HandleStateBody -
+//                  DirectOwnState.cpp)
 // Version: 0.8.0 - a device taken out, and the way back from a lost main device: RemoveDevice, LeaveDevice,
 //                  LogOutDevice, LetDeviceBackIn (DirectDevicesOut.cpp); the spare key - MakeSpareKey,
 //                  GiveSpareKey, BecomeMainDevice, DeleteSpareKey (DirectSpareKey.h, DirectSpareDevices.cpp).
@@ -761,6 +764,26 @@ private:
                         const std::string& bodyJson, int64_t timestampMs);
     // What another device of the owner sealed for this one.
     void HandleOwnBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // Tells that device it has it, so that it is not kept for it any longer.
+    void ConfirmOwnBody(const Envelope& envelope);
+
+    // ---- what the owner did, on all their devices (DirectOwnState.cpp) ----------
+    // {"type": "state", "<what>": {...}}, sealed for each other device of the
+    // owner's and kept until it confirms: a chat read ("read"), a message
+    // deleted for oneself ("deleted"), a chat with one person deleted
+    // ("gone"), somebody blocked or let out of it ("block").
+    void TellOwnDevices(const char* what, const UltraCanvas::JSONValue& said);
+    void TellOwnDevicesRead(const std::string& conversationId);
+    void TellOwnDevicesDeleted(const std::string& conversationId, const std::string& messageId,
+                               const std::string& senderId);
+    void TellOwnDevicesGone(const std::string& conversationId, int64_t upToMs);
+    void TellOwnDevicesBlocked(const std::string& userId, bool blocked);
+    void HandleStateBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // The chat such a body names ("": none).
+    std::string StateChat(const UltraCanvas::JSONValue& said) const;
+    // Somebody blocked, as far as this device goes: no chat, no link, nothing
+    // more sent to them. The relay is told by the device it was said on.
+    void BlockLocally(const std::string& contactId);
     // The chat here that what arrived belongs to.
     std::string ChatOf(const Envelope& envelope) const;
     void ApplyEarlyReceipt(UltraIMMessage& message);

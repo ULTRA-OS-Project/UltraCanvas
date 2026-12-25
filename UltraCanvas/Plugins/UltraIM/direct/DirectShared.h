@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectShared.h
 // ChatCube Direct - the small helpers the provider's source files share
 // (DirectProvider.cpp, DirectPeople.cpp, DirectGroups.cpp, DirectKeys.cpp)
+// Version: 0.1.4 - ReadMarkWithin: how far a read mark from another device may reach
 // Version: 0.1.3 - kOwnDevicesSetting
 // Version: 0.1.2 - MainDeviceOnly
 // Version: 0.1.1 - AttemptKey; RelayLacksIt knows a relay's plain 404
@@ -28,6 +29,15 @@ inline constexpr const char* kOwnDevicesSetting = "own_devices";
 inline int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
                std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+// A chat read on another of the owner's devices "up to" the time a message
+// was sent: no further than a little past this device's now - a mark far
+// ahead would read what is yet to be written.
+constexpr int64_t kReadMarkSlackMs = 5 * 60 * 1000;
+inline int64_t ReadMarkWithin(int64_t saidMs, int64_t nowMs) {
+    if (saidMs <= 0) return 0;
+    return saidMs < nowMs + kReadMarkSlackMs ? saidMs : nowMs + kReadMarkSlackMs;
 }
 
 inline bool IsGroupId(const std::string& id) {

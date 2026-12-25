@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.7.1 - a chat read here, and a message deleted for oneself, are told to the owner's other devices
+//                  (MarkRead, DeleteMessage); what they did comes back as "state" (HandleOwnBody)
 // Version: 0.7.0 - a device that is out: asked for when the connection ends (CheckSession), not sealed for when
 //                  its owner had it logged out (IsSkipped); the record knows whose chats it holds (OpenContent);
 //                  the spare key read from the vault
@@ -2221,6 +2223,13 @@ void DirectProvider::HandleOwnBody(const Envelope& envelope, const JSONValue& bo
     }
     // The spare key, between the main device and the one that keeps it.
     if (HandleSpareBody(envelope, body)) return;
+    // What the owner did there: read a chat, deleted something for
+    // themselves, blocked somebody (DirectOwnState.cpp).
+    if (type == "state") {
+        HandleStateBody(envelope, body);
+        ConfirmOwnBody(envelope);
+        return;
+    }
     if (type != "own" || !body["body"].IsObject()) return;
     Envelope inner = envelope;
     inner.ownCopy = true;
@@ -2250,15 +2259,17 @@ void DirectProvider::HandleOwnBody(const Envelope& envelope, const JSONValue& bo
         HandleBody(inner, body["body"]);
     }
     // Confirmed, as a message is - a file's parts are not (they are cut again).
-    if (envelope.id.rfind("c-", 0) != 0) {
-        JSONValue receipt = JSONValue::MakeObject();
-        receipt.Set("type", JSONValue("own-receipt"));
-        JSONValue ids = JSONValue::MakeArray();
-        ids.Append(JSONValue(envelope.id));
-        receipt.Set("ids", ids);
-        QueueBody(kDirectConversation, {sender}, "o-" + UltraIM_NewClientMessageId(),
-                  UltraCanvas::JSON::Serialize(receipt), NowMs());
-    }
+    if (envelope.id.rfind("c-", 0) != 0) ConfirmOwnBody(envelope);
+}
+
+void DirectProvider::ConfirmOwnBody(const Envelope& envelope) {
+    JSONValue receipt = JSONValue::MakeObject();
+    receipt.Set("type", JSONValue("own-receipt"));
+    JSONValue ids = JSONValue::MakeArray();
+    ids.Append(JSONValue(envelope.id));
+    receipt.Set("ids", ids);
+    QueueBody(kDirectConversation, {DeviceAddress(envelope.from, envelope.fromDevice)},
+              "o-" + UltraIM_NewClientMessageId(), UltraCanvas::JSON::Serialize(receipt), NowMs());
 }
 
 // ============================================================================
@@ -3283,7 +3294,9 @@ UltraIMResult DirectProvider::DeleteMessage(const std::string& conversationId, c
     if (!store_.GetConversation(conversationId, conversation) || !store_.FindMessage(conversationId, messageId, message))
         return UltraIMResult::Error(UltraIMResultCode::NotFound, "No such message");
     if (scope == UltraIMDeleteScope::ForMe) {
-        RemoveLocally(conversationId, messageId);
+        // For the owner, so on all their devices - and nobody else hears of it.
+        if (RemoveLocally(conversationId, messageId))
+            TellOwnDevicesDeleted(conversationId, messageId, message.senderId);
         return UltraIMResult::Ok();
     }
     if (!identity_.IsKnown() || state_ == UltraIMConnectionState::Disconnected)
@@ -3455,6 +3468,10 @@ UltraIMResult DirectProvider::MarkRead(const std::string& conversationId, const 
         conversation.isRequest ? std::vector<std::string>() : store_.UnreadIncoming(conversationId);
     store_.ClearUnread(conversationId);
     if (!conversation.isGroup && !ids.empty()) SendReceipt(conversationId, ids, "read");
+    // Read here is read on the owner's other devices - told when there was
+    // something to read, not at every look at the chat.
+    if (!conversation.isRequest && (!ids.empty() || conversation.unreadCount > 0))
+        TellOwnDevicesRead(conversationId);
     UltraIMEvent updated;
     updated.type = UltraIMEventType::ConversationUpdate;
     updated.providerId = providerId_;
