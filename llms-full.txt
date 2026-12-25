@@ -11387,9 +11387,11 @@ option decides whether the PDF page carries the artwork at all:
 | **On** | A normal PDF page that draws the artwork, *plus* the private `AIPrivateData` streams Illustrator edits from | Any PDF engine |
 | **Off** | A valid PDF whose page content stream draws **nothing** — the artwork exists only in `AIPrivateData` | The private data has to be read |
 
-Both samples under `media/vector/AI/` are the second kind (CorelDRAW exports;
-several other applications write them too). Their page content stream is 47
-bytes that set a transform and a graphics state and draw nothing, so a PDF
+Both samples under `media/vector/AI/` are the second kind: `turtle.ai` is a
+CorelDRAW export (several other applications write such files too), and
+`lighthouse.ai` is written the same way by `media/vector/make_samples.py`.
+Their page content stream is a few dozen bytes that set a transform and draw
+nothing, so a PDF
 viewer correctly renders a blank page — which is what UltraCanvas, and the
 online `.ai` viewers this was checked against, used to show.
 
@@ -11422,8 +11424,8 @@ render of such a file needs checking:
   the private data into the same `VectorDocument` and draw it with
   `VectorRenderer`.
 - **Why the samples look faint:** they are line art for cutting and plotting
-  — outlines only, no fills, 0.26 pt (`turtle.ai`) and 0.51 pt
-  (`mandalorian-star-wars.ai`) wide. `VectorRenderer` never draws a stroke
+  — outlines only, no fills, 0.26 pt (`turtle.ai`) and 0.7 to
+  1.8 pt (`lighthouse.ai`) wide. `VectorRenderer` never draws a stroke
   thinner than `VectorRenderOptions::MinStrokePixels` (one device pixel by
   default), so they stay visible zoomed out, but they are meant to be thin.
   A drawing of strokes alone like these keeps such hairlines solid; in
@@ -11558,7 +11560,7 @@ fallback route, not the private-data one.
 | File | Notes |
 |---|---|
 | `turtle.ai` | 319 KB, `%PDF-1.5`, empty page, 868 stroked paths in the private data |
-| `mandalorian-star-wars.ai` | 74 KB, `%PDF-1.5`, empty page, 72 stroked paths in the private data |
+| `lighthouse.ai` | 12 KB, `%PDF-1.5`, empty page, 120 stroked paths on three layers in the private data; written by `media/vector/make_samples.py` |
 
 ## See also
 
@@ -62342,7 +62344,10 @@ the package did not have. So:
 - the package of one application makes each companion that is an application
   of the suite (`scripts/companion_programs.txt`) one of its own
   applications too, hidden from the Start menu (`AppListEntry="none"`), with
-  its activator declared as above;
+  its activator declared as above. The package for the Microsoft Store
+  (`--mode store`) does not: Partner Center refuses a hidden application, so
+  there the companion runs as a plain process under the application's ID, as
+  described above;
 - `UltraCanvasDesktopShell::LaunchProgram`, from a package, starts a program
   the manifest makes an application of as that application
   (`IApplicationActivationManager`, the arguments passed on), so it runs
@@ -104755,7 +104760,7 @@ work as for the suite. What differs:
 | | The suite | `--app Texter` |
 |---|---|---|
 | Files | everything in `dist/` | `Texter.exe`, `UltraFeedback.exe` and what they load (below) |
-| Start menu | one entry for each application | one entry, **UltraTexter** (UltraFeedback is an application of the package without one) |
+| Start menu | one entry for each application | one entry, **UltraTexter** (UltraFeedback is an application of the package without one; in the Store package only a file) |
 | Version | the framework's (`Docs/UltraCanvas/CHANGELOG.md`) | the application's own (`Docs/Texter/CHANGELOG.md`): 1.94 becomes 1.94.0.0 |
 | Identity | `ULTRAOSDevelopment.UltraCanvas`, or the suite product's from Partner Center | `ULTRAOSDevelopment.UltraTexter`, or the UltraTexter product's from Partner Center |
 | Package name | UltraCanvas | UltraTexter (`MSIX_DISPLAY_NAME` for another) |
@@ -104773,7 +104778,9 @@ UltraStore:
   (`AppListEntry="none"`) and with its toast activator, and UltraTexter
   starts it as that application, under its own AppUserModelID - see *From
   the MSIX package* in
-  [UltraCanvasNotificationActivation](UltraCanvasNotificationActivation.md);
+  [UltraCanvasNotificationActivation](UltraCanvasNotificationActivation.md).
+  The `--mode store` package is the exception: there it is only a file (see
+  *"Specifies a headless app"* below);
 - the DLLs the import tables of these reach inside `dist/`, and theirs in turn
   (`scripts/pe_imports.py`);
 - every plug-in family under `Plugins/` except UltraIM, which is ChatCube's,
@@ -104783,7 +104790,10 @@ UltraStore:
   coders and their configuration), with the DLLs they import;
 - `Resources/media/`: `fonts`, `icons`, `appicon`, `lib`, `locale`, `emoji`,
   `microtex` and `docs` (`APP_MEDIA` in the script). The demo's samples,
-  videos and 3D scenes stay out, and so does `Resources/Docs`;
+  videos and 3D scenes stay out, and so does `Resources/Docs`. The demo's own
+  package (`--app UltraCanvasDemo`) has what its pages show: the complete
+  `Resources/media/`, `Resources/Docs/` and `Resources/DemoApp/` (*View
+  Source*) - `APP_RESOURCES` in the script;
 - `cacert.pem` and `UltraCanvas-Package.ini`.
 
 The other programs are not in it. An application that starts another program
@@ -104846,6 +104856,25 @@ Partner Center account, not to the product, so `MSIX_PUBLISHER` and
    UltraTexter's own: it does not rise when only the framework changed. To
    resubmit such a build, set `MSIX_VERSION` to a higher `x.y.z`, for example
    `MSIX_VERSION=1.94.1` after 1.94.
+
+### "Specifies a headless app"
+
+Partner Center refuses an upload with *Package acceptance validation error:
+The package file ... specifies a headless app. You don't have permission to
+create a headless app* when **any** `<Application>` in the manifest has
+`AppListEntry="none"`, also one beside an application with a Start menu entry.
+The message reads as if the attribute were missing. It is the attribute that
+has to go, unless Microsoft has given the product the *HeadlessAppBypass*
+waiver.
+
+A package of one application (`--app`) had such an entry: UltraFeedback, the
+companion beside the program. So `--mode store` (`make_msix_layout.py
+--store`) declares only the application itself. `UltraFeedback.exe` is still
+in the package, and *Report a problem* starts it as a plain process. What that
+costs: its notifications are headed with the application's name, and a click
+on one after UltraFeedback has quit does not start it again. The `test` and
+`signed` packages, which do not go through Partner Center, keep the hidden
+application.
 
 ## What changes inside a package
 
