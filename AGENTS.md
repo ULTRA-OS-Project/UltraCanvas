@@ -31,7 +31,10 @@ before adding cross-module code.
   UI; the per-component docs below only help once you know the name.
 - `Docs/UltraCanvasShowcaseCatalogue.md` — every element, chart, diagram,
   infographic, widget and tool the DemoApp shows, by name, with its variants
-  and the counts per category.
+  and the counts per category. **Generated** from
+  `Apps/DemoApp/UltraCanvasDemo.cpp`: after adding, renaming or removing a demo
+  page, run `python3 scripts/generate_showcase_catalogue.py` and commit the
+  page; CI runs it with `--check`.
 - `Docs/UltraCanvas/` — ~100 per-component/per-subsystem docs with buildable
   C++ examples. Naming: `UltraCanvas<Component>.md` or
   `UltraCanvas<Component>Examples.md` (e.g. `UltraCanvasButtonExamples.md`,

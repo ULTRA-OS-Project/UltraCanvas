@@ -7,14 +7,15 @@ of them, look it up in the element catalogue,
 [`UltraCanvas/UltraCanvasUIElements.md`](UltraCanvas/UltraCanvasUIElements.md),
 which is the authoritative list for programming.
 
-The list follows the DemoApp's component tree
-(`Apps/DemoApp/UltraCanvasDemo.cpp`): one entry per page with its
-description, then the variants the page shows. Pages that are commented out
-there (PlantUML, Mermaid, an infographics overview) are left out. Every page
-listed is marked fully implemented in the demo; OCR and the Vectorizer show
-a partial page when the build has no plugin for them.
+One entry per page of the DemoApp's component tree
+(`Apps/DemoApp/UltraCanvasDemo.cpp`), with its description and then the
+variants the page shows. Pages commented out there are left out; a page
+registered twice, for a build with a plugin and one without, is listed
+once.
 
-**Last checked against the source:** 2026-12-23.
+**Generated** by `scripts/generate_showcase_catalogue.py` from the DemoApp's
+source - do not edit it by hand. After adding, renaming or removing a demo
+page, run the script and commit this file; CI runs it with `--check`.
 
 ## Contents
 
@@ -92,7 +93,7 @@ Larger elements with an engine of their own.
 
 ## Charts
 
-Data charts. The first two pages are not chart types: *Chart Engine* shows how to write a new chart type, *Chart Engine Comparison* compares it with other chart engines.
+Data charts. The *Chart Engine* pages are not chart types: one shows how to write a new chart type on the shared engine, the other compares it with the charts it replaces.
 
 1. **Chart Engine**: The shared chart engine on one minimal bar chart: projections, axis scales (linear / log / symlog), grid, limiters, legend, label plan, tooltips and animation, all switchable live.
 2. **Chart Engine Comparison**: Every chart ported to the chart engine next to the legacy chart it replaces, on the same data: line, area, cumulative flow, scatter, bubble, waterfall, diverging, population, dumbbell, Mekko, financial, heatmap, radar, radial bar, pie and polar.
