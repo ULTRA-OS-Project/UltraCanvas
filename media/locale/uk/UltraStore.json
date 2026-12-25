@@ -285,6 +285,7 @@
     "few": "Встановлює повну версію на {n} дні",
     "many": "Встановлює повну версію на {n} днів"
   },
+  "It could not be added to the application menu: {0}": "Не вдалося додати його до меню застосунків: {0}",
   "It crashes": "Вона аварійно завершується",
   "It does not work as described": "Вона працює не так, як описано",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Його ліцензія, як і раніше, зберігається на цьому комп’ютері. Обліковий запис поки що не переносить її на інший комп’ютер.",

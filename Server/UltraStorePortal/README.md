@@ -42,9 +42,10 @@ project that is, in one place, what a store like Google Play is in two:
   update, a security notice, an event), written by the operator's staff and
   read on the web, as an Atom feed and by the desktop's *ULTRA OS News*
   widget (*ULTRA OS News*);
-- **cloud storage** - how much an account may keep online: a free amount
-  for everybody and larger ones sold by the month or the year, all of them
-  the operator's to set (*Cloud storage*).
+- **cloud storage** - the files an account keeps online, in an object
+  storage behind the portal (Cloudflare R2 first), and how much of it: a
+  free amount for everybody and larger ones sold by the month or the year,
+  all of them the operator's to set (*Cloud storage*).
 
 It has replaced the store's small services - `Server/UltraStoreAccount`
 (removed from the repository 2026-12-02), `Server/UltraStoreMarket` and
@@ -74,8 +75,9 @@ staff*); 0.20.0 publishes the pictures as WebP and AVIF at the sizes the
 pages show them, with a detail view (*The pictures*); 0.21.0 is ULTRA OS
 News, the posts the desktop's widget shows (*ULTRA OS News*); 0.22.0 sells
 cloud storage (*Cloud storage*); 0.23.0 sells through a payment provider
-that can be changed, Stripe first (*Payment providers*); *What comes next*
-names the rest.
+that can be changed, Stripe first (*Payment providers*); 0.24.0 keeps the
+files of the cloud storage, in Cloudflare R2 or any storage like it
+(*Cloud storage*, *The files*); *What comes next* names the rest.
 
 ## Decisions
 
@@ -118,7 +120,7 @@ names the rest.
 | `/v1/…` | the JSON service (below) |
 | `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
 | `/news/`, `/news/<slug>/`, `/news/feed.atom`, `/news/v1/posts` | ULTRA OS News: the posts, one post, the Atom feed and the JSON service the desktop's widget reads; `/operator/news/` where the staff write them (*ULTRA OS News*) |
-| `/storage/`, `/storage/<GB>/monthly/`, `.../yearly/` | cloud storage: the free amount, the offers and what the account pays for; buying one. Not there until there is an offer. `/operator/storage/` where they are set (*Cloud storage*) |
+| `/storage/`, `/storage/<GB>/monthly/`, `.../yearly/` | cloud storage: the free amount, how much of it is used, the offers and what the account pays for; buying one. Not there until a storage is connected. `/operator/storage/` where they are set (*Cloud storage*) |
 | `/v1/packages/<sha256>.<format>` | the packages of published releases, served by nginx |
 | `/v1/restricted/<sha256>.<format>?md5=&expires=` | a paid app's package, served by nginx to a signed link only |
 | `/media/…`, `/static/…` | pictures and the stylesheet, served by nginx |
@@ -139,8 +141,9 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/products` | the shops' live products: `shop=` (`market`, `trade`, `video`, `music`, `books`; required), `kind=`, `genre=`, `q=`, `price_min=`, `price_max=`, `rating=`, `sort=` (the shop's sorts), `page=`, `per_page=` → `{count, page, pages, filters, results: [product]}`; a product is `{id, shop, kind, name, summary, creator, genre, publisher, cover, pricing, rating, sold, views, published, featured, url}` plus `deal`, `goods` (stock, condition, delivery, returns, sku), `offer` (unit, min_order, lead_time_days, samples, origin_country, tiers) or `media` (duration, pages, isbn, language, narrator, series, licence, explicit, sample, companion, chapters, tracks) by its kind |
 | `GET /v1/products/<id>` | one product |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
-| `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
-| `GET /v1/storage` | what one account may keep, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, free_bytes, url, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
+| `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
+| `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
+| `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
 | `POST /v1/reports` | `{target_kind: app\|release\|merchant, target, kind, text, reporter?}` → 201 `{id, secret, state}`: the native store's *Report a problem* (`Apps/UltraStore/core/Report.cpp`; the catalog's `market_url` is the root) |
@@ -700,7 +703,8 @@ What keeps it honest:
 `name`; `email` adds `email` and `email_verified`; `offline_access` adds a
 refresh token; `recovery_keys` lets the service keep and remove the
 person's recovery keys (*Recovery keys*; a client must be registered for
-it). The identity token carries them too, with `iss`, `aud`,
+it); `cloud_storage` lets it read, store and delete the person's files
+(*Cloud storage*; registered for it likewise). The identity token carries them too, with `iss`, `aud`,
 `exp`, `iat`, `auth_time`, `nonce`, `sid` (the sign-in) and `at_hash`, signed
 RS256.
 
@@ -797,7 +801,7 @@ the application's file (`identity/recovery.py`, `api/recovery.py`;
 client, `ultraaccount`, made by the migration that brings the tables
 (`identity/migrations/0002_recovery_keys.py`): public, PKCE, the return
 address `http://127.0.0.1/callback`, the scopes `openid profile email
-offline_access recovery_keys`, and ours (`trusted`) - shown the consent page
+offline_access recovery_keys cloud_storage`, and ours (`trusted`) - shown the consent page
 every time all the same, being on the person's machine. The UltraAccount
 application (`Apps/UltraAccount`) signs in with it in the browser and keeps
 the session the other applications use.
@@ -849,7 +853,7 @@ different things, and one end:
 |---|---|---|---|
 | **Closed** | *Close the account* on `/account/leave/`, with the password | Signed out everywhere, every service's access ended, nothing signs in to it. Kept whole for `ULTRASTORE_PORTAL_ACCOUNT_CLOSED_DAYS` (**365**) | Signing in with the right password in that time shows *This account is closed* with **Reactivate my account**; it is then as it was left, and the services need signing in again. A forgotten password can still be reset |
 | **Deleting** | *Delete the account* on the same page, with the password | It stays usable for `ULTRASTORE_PORTAL_ACCOUNT_DELETION_GRACE_DAYS` (**90**); the account's page says the day it goes | **Keep my account** on the account's page takes the request back |
-| **Erased** | nothing: the end of both, when the days are over | The row stays under its id with the address replaced (`erased-<id>@erased.invalid`, so the address is free again), the name and the password gone, every grant, token, sign-in and consent removed, the memberships removed, and the audit rows it acted in naming `account <id>` in place of the address | None. The same person signing up again is somebody new |
+| **Erased** | nothing: the end of both, when the days are over | The row stays under its id with the address replaced (`erased-<id>@erased.invalid`, so the address is free again), the name and the password gone, every grant, token, sign-in and consent removed, everything it kept in the cloud storage deleted, the memberships removed, and the audit rows it acted in naming `account <id>` in place of the address | None. The same person signing up again is somebody new |
 
 A mail goes out when an account is closed and when a deletion is asked for,
 with the day and the way back - which is also how the owner learns of it if
@@ -1547,10 +1551,14 @@ signed-out bearer 401, a role without `news.post` 403.
 
 ## Cloud storage
 
-How much an account may keep online, and paying for more (0.22.0,
-`storage/`). The portal decides and sells the **amount**; the files are kept
-by whichever service `UltraCloud` connects an application to, which is also
-the one that knows how much is used (`CloudService::GetUsage`).
+How much an account may keep online and paying for more (0.22.0), and the
+files themselves (0.24.0), `storage/`. The portal decides and sells the
+**amount**, keeps the **tree** - folders, names, sizes - and holds everyone
+to the limit; the **bytes** lie in a bucket of an object storage,
+Cloudflare R2 first, and go between it and the application without passing
+the portal.
+
+### The amounts
 
 **The variables**, on `/operator/storage/` (an admin's to change, every
 change in the audit log):
@@ -1561,12 +1569,12 @@ change in the audit log):
 | Currency | of every offer; EUR until it is set |
 | The offers | each a size in gigabytes with a price a month, a price a year, or both, and offered or not. **None is seeded** |
 
-- **Nothing shows before the first offer.** Until then there is no
-  `/storage/` page, no line on the account's page, and
-  `GET /v1/storage/plans` lists none - so an application has nothing to
-  sell while there is no storage behind it. The same holds while the store
-  cannot sell (*Buying*), and an offer no larger than the free amount is
-  left out.
+- **Nothing shows before there is a storage** (*Connecting Cloudflare R2*,
+  below): no `/storage/` page, no line on the account's page, and
+  `GET /v1/storage/plans` says `connected: false` and lists no offer - so
+  nobody pays for what is not there. Without a store that can sell
+  (*Buying*) every account has its free amount and no offer is shown; an
+  offer no larger than the free amount is left out.
 - **An offer is the whole amount, not a top-up.** 100 GB are 100 GB, the
   free ones included. An account's limit is the free amount or the largest
   amount it has paid for, whichever is more.
@@ -1583,20 +1591,109 @@ change in the audit log):
   and its amount stays until its period ends. If the provider does not
   accept the cancellation, the order carries a note, the log a warning, and
   the buyer's page says that two amounts are being paid for.
-- **Nothing is deleted when a limit shrinks.** New files are refused until
-  there is room; that is the storage service's part, given the limit.
+- **Nothing is deleted when a limit shrinks.** What is there can be
+  fetched, moved and deleted; new files are refused until there is room.
 - **The money is the store's**: the whole net, with no publisher's share and
   no payout, and no affiliate earns on it. Every storage order names one row
   of the App table, of the kind `storage`, that is made for the first order
   and is in no list, no catalog and no other checkout.
 
-**Not built:** the limit handed to the storage service. An application reads
-it with the account's token (`GET /v1/storage`) and can hold itself to it;
-that alone stops nobody who writes their own client. The provider's side -
-making an account's space there and setting its quota when an order is paid
-or runs out - waits for the storage provider to be connected, and is where
-the limit becomes binding. A discount for the time left on the plan before,
-and one amount for one person decided by the operator, are not there either.
+A discount for the time left on the plan before, and one amount for one
+person decided by the operator, are not there.
+
+### The files
+
+An application asks with the token of a sign-in that was granted the scope
+`cloud_storage` (*One sign-in for every service*); the token of a service a
+person merely signed in to reads how much there is and none of it. A path is
+`/Photos/2026/a.jpg`, `/` the top. All are a `POST` with a JSON body, so that
+no name of a person's file stands in a web server's log:
+
+| | |
+|---|---|
+| `/v1/storage/list` | `{path, after?}` → `{folder: true, items: [{name, folder, size, modified}], next}`: a folder's content, a thousand at a time; `next` is the `after` of the next page, null at the end. Of a file: `folder: false` and the file |
+| `/v1/storage/folder` | `{path}` → `{item, created}`; one that is there already is the answer too |
+| `/v1/storage/upload` | `{path, size, modified?}` → `{upload, method, url, headers, expires_in}`: room for a file of this size, and the link to store it. `modified` is the file's own date (`2026-12-23T10:00:00Z`), which it keeps; without one it is the day it was stored |
+| `/v1/storage/finish` | `{upload}` → `{item}`: the file is there, in the place of one that had the name before. Asked twice it answers the same |
+| `/v1/storage/cancel` | `{upload}` → `{cancelled}`: the room is free again |
+| `/v1/storage/download` | `{path}` → `{method, url, headers, expires_in, size, modified}`: the link to fetch it |
+| `/v1/storage/move` | `{from, to}` → `{item}`: another name, another folder, or both; never over something that is there |
+| `/v1/storage/delete` | `{path}` → `{deleted}`: a file, or a folder with everything in it |
+
+The request the link is for is the application's own, to the storage, with
+the method and exactly the headers named - and **without the account's
+token**, which is not the storage's to see.
+
+What an application acts on: `storage_full` (507, with `used_bytes`,
+`limit_bytes`, `needed_bytes` and `url`, the page to get more),
+`too_large` (413, `most_bytes`), `not_uploaded` (409: the file has not
+arrived), `upload_ended` (409: another upload to the same place took over, or
+a day went by), `not_found`, `exists`, `is_a_folder`, `not_a_folder`,
+`folder_gone`, `bad_name`, `insufficient_scope` (403: sign in again),
+`unverified` (403), `not_connected` (503), `storage_unreachable` (502: try
+again), `too_many_requests` (429).
+
+- **The limit is binding.** Nobody gets a link for more than fits, an upload
+  counts from the moment its link is handed out, and a link is for one
+  object of exactly the size agreed, once, for fifteen minutes to begin
+  with it. What was stored is measured before it becomes a file.
+- **The bucket's key never leaves the server**, and an object's name in the
+  bucket is chance: neither whose it is nor what it is called stands there.
+- **One file has less than 5 GB**, what the storage takes in one request;
+  an account at most 200,000 files and folders.
+- **Deleted is deleted**: the object goes with the file, and with the
+  account when that is erased (*Leaving an account*).
+- **Not encrypted end to end.** The storage encrypts what it keeps, and the
+  way there is TLS; but whoever runs the portal can read a file. An
+  application that promises more encrypts it before storing it - the portal
+  never looks into one. No page of the staff shows a file's name.
+- **An application in a browser** needs the bucket to allow its origin
+  (CORS, set at the storage) beside this service; the desktop's do not.
+
+### Connecting Cloudflare R2
+
+1. In Cloudflare's dashboard, *R2 Object Storage*, make a bucket for the
+   accounts' files and nothing else. Its **jurisdiction** - the European
+   Union - is chosen here and cannot be changed later. No public address, no
+   custom domain: the files are reached through links alone.
+2. Make an **API token** for it: *Object Read & Write*, for this bucket only.
+   It shows an access key ID, a secret access key and the address of the S3
+   API - for a bucket of the European Union the one with `.eu.` in it.
+3. Set them where the portal's other secrets are
+   (`deploy/ultrastore-portal.env.example`), and start it again:
+
+   ```
+   ULTRASTORE_PORTAL_STORAGE_ENDPOINT=https://<account id>.eu.r2.cloudflarestorage.com
+   ULTRASTORE_PORTAL_STORAGE_BUCKET=<the bucket>
+   ULTRASTORE_PORTAL_STORAGE_ACCESS_KEY_ID=
+   ULTRASTORE_PORTAL_STORAGE_SECRET_ACCESS_KEY=
+   ```
+4. **Try it:** `ultrastore-portal storage check` stores, fetches and deletes
+   a small object and attempts what a link must not allow - a longer file, a
+   second one, the bucket without a link. It says what is wrong, or that all
+   of it holds.
+5. A daily timer for `ultrastore-portal storage maintain`: it ends uploads
+   nobody finished and deletes what the storage did not answer for.
+6. The free amount and the offers on `/operator/storage/`.
+
+`ultrastore-portal storage compare` holds the bucket beside the portal's own
+books: files whose object is missing, and objects nobody knows. It deletes
+those only with `--delete-unknown`: a portal set up on another one's bucket
+knows none of them. **The database is what says which object is whose file:**
+back it up, or the bucket's content cannot be told apart.
+
+**Another storage** with the S3 API (AWS, a provider in Europe, MinIO on
+one's own server) is other settings, `ULTRASTORE_PORTAL_STORAGE_REGION` among
+them where it has regions - once the objects have been copied to it under
+the same names. Nothing in the code is Cloudflare's own.
+
+**Verified** against a storage on the same machine (`tests/s3_stand_in.py`,
+which reckons every signature by itself and was itself tried with Amazon's
+own library), and the signature against the examples Amazon publishes.
+**Not yet against Cloudflare**: that is what step 4 is for.
+
+**Not built:** files of 5 GB and more (in parts), links to share a file with
+others, older versions of a file, a page to see one's files in the browser.
 
 ## The operator's staff
 
@@ -1813,8 +1910,9 @@ ultrastore_portal/
                    recurring API), dummy.py (the test provider)
   news/            ULTRA OS News: models.py (Post: draft, scheduled, live, ended), services.py (the JSON card,
                    the Atom feed, the ETag, publish and withdraw - audited)
-  storage/         cloud storage: models.py (StoragePlan, StoragePurchase), services.py (the variables, an account's limit,
-                   buying, what follows a payment)
+  storage/         cloud storage: models.py (StoragePlan, StoragePurchase; StoredItem, StoredContent), services.py (the
+                   variables, an account's limit, buying, what follows a payment), files.py (the tree, uploads, the limit
+                   held, what is deleted), objects.py (the bucket: signed links and requests of the S3 API)
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
                    services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
                    products.json, reply_texts.json, mail_texts.json
@@ -1887,9 +1985,10 @@ In the order the store needs it:
 11. **Translations** of listings (the catalog carries a text per language;
    the portal stores the one the publisher wrote) and of the portal's own
    pages.
-12. **Cloud storage behind the amounts** (*Cloud storage*): an account's
-   space at the storage provider made and its quota set when an order is
-   paid, is renewed or runs out.
+12. **Cloud storage, what is left** (*Cloud storage*): the run against the
+   real bucket (`ultrastore-portal storage check`); files of 5 GB and more,
+   links to share a file - with a way to report and stop one - and a page
+   for a person's files.
 13. Discount and affiliate codes (a `code` sent with a checkout is kept on
    the order and takes nothing off), strikes and notices to publishers, a
    hash chain over the audit log, statistics for publishers.

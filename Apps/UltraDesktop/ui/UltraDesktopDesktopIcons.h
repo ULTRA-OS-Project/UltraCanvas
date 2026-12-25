@@ -86,9 +86,10 @@ public:
 
     bool OnEvent(const UltraCanvas::UCEvent& event) override;
     bool AcceptsFocus() const override { return IsVisible(); }
-    // The layer answers only where an icon is, or while a drag or a rubber
-    // band is under way. Presses that still reach it between the icons are
-    // the wallpaper's: a rubber band, the desktop's menu, a drop.
+    // The layer answers only where an icon or the field of a name being
+    // changed is, or while a drag or a rubber band is under way. Between the
+    // icons the wallpaper is pressed (UltraDesktopWindow::BuildWorkArea): a
+    // rubber band, the desktop's menu, a drop.
     bool Contains(const UltraCanvas::Point2Df& point) override;
 
 private:
@@ -144,7 +145,6 @@ private:
     std::set<std::string> bandBase_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> band_;
     bool rightPressPending_ = false;
-    bool rightOnGround_ = false;
     // The rename under way: the icon's name and the field over its label.
     std::string renaming_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> renameField_;   // a right press on the wallpaper between the icons

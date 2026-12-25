@@ -44,6 +44,8 @@
 //
 //   instance.TakeOverOlderCopies(ULTRANOTIFICATIONS_VERSION, true);
 //   const auto start = instance.Claim();   // First when it took over
+// Version: 1.9.0 - scripts of other applications can control this one, with its
+//                  user's leave (UltraCanvasScriptBridge.h, SetScriptable)
 // Version: 1.8.0 - TakeOverOlderCopies / SetOnYield / CompareVersions: a newer
 //                  build takes over from an older copy instead of raising it
 // Version: 1.7.0 - HandOffMessage: the terminal's line about the running copy, translated
@@ -65,6 +67,7 @@
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasInstanceLock.h"
+#include "UltraCanvasScriptBridge.h"
 #include "DataFormats/UltraCanvasJSON.h"
 
 #include <atomic>
@@ -163,6 +166,11 @@ namespace UltraCanvas {
         static JSONValue MakeOpenRequest(const std::vector<std::string>& paths);
         // The paths of such a request; empty when it carries none.
         static std::vector<std::string> RequestPaths(const JSONValue& request);
+        // While it listens, UltraScripts of other applications can control
+        // this one once its user has allowed it, and its own scripts others
+        // (UltraCanvasScriptBridge.h). Call with false before Listen() for an
+        // application no script should reach.
+        void SetScriptable(bool scriptable) { scriptable_ = scriptable; }
         // Stops listening and leaves the bus; no handler runs after it
         // returns. The lock is kept until the object goes, so no second copy
         // slips in while this one shuts down.
@@ -246,6 +254,11 @@ namespace UltraCanvas {
         std::shared_ptr<std::atomic<bool>> live_;
         // What Listen() was given, kept for rejoining the bus.
         std::shared_ptr<Handler> handler_;
+        // Scripts of other applications (UltraCanvasScriptBridge.h), from
+        // Listen() to Close(), and what ListenOpen() was given for them.
+        std::shared_ptr<UltraCanvasScriptBridge> scripts_;
+        std::shared_ptr<OpenHandler> open_;
+        bool scriptable_ = true;
         std::mutex busMutex_;                 // endpoint_, subscription_ once listening
         std::thread watch_;
         std::mutex watchMutex_;

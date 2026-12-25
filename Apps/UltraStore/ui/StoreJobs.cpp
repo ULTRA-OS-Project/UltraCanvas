@@ -3,6 +3,7 @@
 // and posts progress and the outcome to the UI thread; the Downloads panel
 // shows the queue. The engine and the client are touched by the worker only
 // while a job runs and by the UI thread only while none does.
+// Version: 0.6.0 - the installed apps in the application menu (ApplicationMenu.h)
 // Version: 0.5.4 - the cancelled purchase names no payment service: the portal chooses it
 // Version: 0.5.3 - a checkout carries the account's access token when the store is signed in and the payment
 //                  service is the account's own (CheckoutToken): the order is then the account's
@@ -159,6 +160,11 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
         return !cancelRunning_;
     };
 
+    // An app the application menu did not get is installed all the same.
+    auto menuNote = [](const InstallOutcome& o) {
+        return o.menuError.empty() ? std::string() : ". " + TrF("It could not be added to the application menu: {0}", o.menuError);
+    };
+
     switch (job.kind) {
         case JobKind::Refresh: {
             if (!client_) return fail(Error{ErrorCode::Internal, Tr("No catalog client")});
@@ -168,6 +174,7 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
             result.catalog = std::make_shared<const Catalog>(fetched.Value());
             result.state = client_->State();
             result.message = TrF("Catalog updated: {0}, sequence {1}, from {2}", TrN("{n} app", "{n} apps", static_cast<long long>(fetched.Value().apps.size())), fetched.Value().sequence, result.state.fetchedFrom);
+            engine_->AddMissingMenuEntries(fetched.Value());
             // The licences follow: a subscription renewed gets its new token,
             // a licence refunded or charged back goes.
             if (const auto bought = engine_->Registry().Licences(); bought && !bought.Value().empty() && !fetched.Value().paymentUrl.empty()) {
@@ -205,6 +212,7 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
             const InstallOutcome& o = outcome.Value();
             if (o.installed.empty()) result.message = TrF("{0} was already installed", nameOf(job.appId));
             else result.message = TrF("Installed {0} ({1} downloaded)", nameOf(job.appId) + (o.plan.steps.empty() ? "" : " " + o.plan.steps.back().release->version), FormatBytes(o.bytesDownloaded));
+            result.message += menuNote(o);
             return result;
         }
         case JobKind::Update: {
@@ -216,6 +224,7 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
             if (o.installed.empty()) result.message = TrF("{0} is up to date", nameOf(job.appId));
             else if (o.plan.steps.empty()) result.message = TrF("Updated {0}", nameOf(job.appId));
             else result.message = TrF("Updated {0} to {1}", nameOf(job.appId), o.plan.steps.back().release->version);
+            result.message += menuNote(o);
             return result;
         }
         case JobKind::UpdateAll: {

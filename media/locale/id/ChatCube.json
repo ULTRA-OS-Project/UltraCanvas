@@ -602,7 +602,6 @@
   "The description is too long - at most {0} characters.": "Deskripsi terlalu panjang - paling banyak {0} karakter.",
   "the file": "berkas",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "File tidak dapat dibaca atau diunggah sepenuhnya. Pastikan file masih ada, lalu kirim lagi.",
-  "The folder could not be opened: {0}": "Folder tidak dapat dibuka: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "Kaca pembesar tampil saat Anda menyeret area; jendela diambil dengan sekali klik, tanpa kaca pembesar.",
   "The group is called {0} now.": "Grup sekarang bernama {0}.",
   "The group needs a name.": "Grup memerlukan nama.",

@@ -22,11 +22,10 @@
 # merge that brings another doc's rewritten block from main stays valid.
 Docs/UltraCanvas/AndroidPortInvestigation.md::prose names `ALooper_pollOnce(`, which no header declares
 # signature Docs/UltraCanvas/AndroidPortInvestigation.md: 49cfc05388a378b1abe44237c39f43a9f4d6d3b0ebf205bb003a068250b33b3a
-Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md::prose names `ConvertFile(`, which no header declares
 Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md::prose names `ListEntries(`, which no header declares
 Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md::prose names `OpenRead(`, which no header declares
 Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md::prose names `OpenWrite(`, which no header declares
-# signature Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md: c051d253f360b4aa47a7bc75667bd5be803db4b42684722be66587c68d00740c
+# signature Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md: 9ce73f7277e54bcac5397b8e7bca76f9cd86cf10377d6dc696b2de6bad556d64
 Docs/UltraCanvas/SVGRenderingOptimizationPlan.md::prose names `RenderRegion(`, which no header declares
 # signature Docs/UltraCanvas/SVGRenderingOptimizationPlan.md: 9d19a1511271d35c613db99246da79596240f54721289e81e2a6b22cb7a76bc3
 Docs/UltraCanvas/UltraCanvasAdjacencyMatrixViewProposal.md::'AdjacencyPriority::Avoid' does not exist (no member named 'Avoid' in 'AdjacencyPriority')

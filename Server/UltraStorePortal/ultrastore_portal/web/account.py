@@ -4,6 +4,7 @@ With two hosts (identity/hosts.py) these pages are the account's own, at
 its address; what they link to and send people on to in the store is named
 by its whole address then.
 
+Version: 0.24.0 - and how much of it is used; leaving says that the files go too
 Version: 0.22.0 - the profile says how much cloud storage the account has
 Version: 0.12.0 - the second factor: a sign-in with the password of an account
                   that has one goes on to its code (signin_code), also when a
@@ -384,11 +385,13 @@ def profile(request):
         messages.success(request, "Saved.")
         return redirect("account:profile")
     from ..affiliates import services as affiliates
+    from ..storage import files, objects
     from ..storage import services as storage
     from ..storage.models import size_text
     paid = storage.purchases(request.user)
     return render(request, "account/profile.html", {
-        "storage_url": hosts.store_url("storage:home") if paid or storage.offers() else "", "storage_limit": size_text(storage.limit_gigabytes(paid)),
+        "storage_url": hosts.store_url("storage:home") if paid or objects.connected() else "", "storage_limit": size_text(storage.limit_gigabytes(paid)),
+        "storage_used": files.usage(request.user).used,
         "form": form, "console_url": hosts.store_url("console:home"), "services": provider.services_of(request.user),
         "two_factor": two_factor.is_on(request.user),
         "recovery_keys": recovery.keys_of(request.user), "others": [entry["user"] for entry in sessions.accounts(request) if not entry["current"]],
@@ -469,7 +472,10 @@ def leave(request):
             closure.request_deletion(user)
             messages.success(request, f"The account will be deleted on {date_format(user.erase_after, 'j F Y')}. Until then you can keep it, from this page.")
             return redirect("account:profile")
-    return render(request, "account/leave.html", {"form": form, "refused": refused, "state": user.state, "erase_after": user.erase_after})
+    from ..storage import files
+
+    return render(request, "account/leave.html", {"form": form, "refused": refused, "state": user.state, "erase_after": user.erase_after,
+                                                  "stored": files.usage(user).used})
 
 
 @login_required

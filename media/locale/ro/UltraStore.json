@@ -285,6 +285,7 @@
     "few": "Instalează aplicația completă pentru {n} zile",
     "other": "Instalează aplicația completă pentru {n} de zile"
   },
+  "It could not be added to the application menu: {0}": "Nu a putut fi adăugată în meniul de aplicații: {0}",
   "It crashes": "Se blochează",
   "It does not work as described": "Nu funcționează așa cum este descris",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Licența ei este păstrată pe acest dispozitiv, ca până acum. Contul nu o transferă încă pe alt dispozitiv.",

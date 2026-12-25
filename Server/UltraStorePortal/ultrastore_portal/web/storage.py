@@ -2,6 +2,7 @@
 have more (/storage/), buying one, and the operator's page where the free
 amount and the offers are set (/operator/storage/).
 
+Version: 0.2.0 - how much is used; the page is there as soon as there is a storage
 Version: 0.1.0
 """
 
@@ -18,7 +19,7 @@ from django.views.decorators.cache import never_cache
 
 from ..billing import services as billing
 from ..billing import tax
-from ..storage import services
+from ..storage import files, objects, services
 from ..storage.models import RENEWED, StoragePlan, StoragePurchase, size_text
 from .utils import operator_required, too_many
 
@@ -41,15 +42,17 @@ class CountryForm(forms.Form):
 @never_cache
 def home(request):
     """The free amount and the offers, for everybody; and what the account
-    has, for who is signed in. No page until there is something on it."""
+    has, for who is signed in. No page until there is a storage."""
     offers = services.offers()
     mine = services.purchases(request.user) if request.user.is_authenticated else []
-    if not offers and not mine:
+    if not objects.connected() and not mine:
         raise Http404
     have = {(p.gigabytes, p.order.cycle) for p in mine if p.lasts and p.renews}
     rows = [{"plan": plan, "prices": [{"pricing": pricing, "price": plan.price(pricing), "yours": (plan.gigabytes, cycle) in have}
                                       for pricing, cycle in billing.CYCLES.items()]} for plan in offers]
+    usage = files.usage(request.user) if request.user.is_authenticated else None
     return render(request, "storage/home.html", {
+        "usage": usage, "percent": min(100, round(100 * usage.used / usage.limit)) if usage and usage.limit else 0,
         "offers": rows, "mine": mine, "currency": services.setting("currency"), "free": size_text(services.free_gigabytes()),
         "limit": size_text(services.limit_gigabytes(mine)), "renewed": sum(p.renews for p in mine)})
 
@@ -106,4 +109,5 @@ def operator_storage(request):
     offered = {plan.pk for plan in services.offers()}
     return render(request, "operator/storage.html", {
         "free_gb": services.setting("free_gb"), "currency": services.setting("currency"), "missing": billing.missing_settings(),
+        "unconnected": objects.missing_settings(), "kept": files.totals(),
         "plans": [{"plan": plan, "offered": plan.pk in offered, "paying": paying.get(plan.gigabytes, 0)} for plan in StoragePlan.objects.all()]})

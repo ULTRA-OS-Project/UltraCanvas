@@ -602,7 +602,6 @@
   "The description is too long - at most {0} characters.": "描述太長 - 最多 {0} 個字元。",
   "the file": "檔案",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "無法完整讀取或上傳檔案。請確認檔案仍然存在，然後再傳送一次。",
-  "The folder could not be opened: {0}": "無法開啟資料夾：{0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "拖曳出區域時會顯示放大鏡；視窗只需按一下即可選取，此時不顯示放大鏡。",
   "The group is called {0} now.": "群組現在名為 {0}。",
   "The group needs a name.": "群組需要一個名稱。",

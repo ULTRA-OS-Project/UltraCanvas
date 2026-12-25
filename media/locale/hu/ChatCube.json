@@ -607,7 +607,6 @@
   "The description is too long - at most {0} characters.": "A leírás túl hosszú - legfeljebb {0} karakter.",
   "the file": "a fájl",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "A fájlt nem sikerült teljesen beolvasni vagy feltölteni. Ellenőrizze, hogy még megvan-e, és küldje el újra.",
-  "The folder could not be opened: {0}": "Nem sikerült megnyitni a mappát: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "A nagyító terület húzásakor látható; ablak egy kattintással választható ki, nagyító nélkül.",
   "The group is called {0} now.": "A csoport neve mostantól: {0}.",
   "The group needs a name.": "A csoportnak név kell.",

@@ -13,10 +13,10 @@ Every file a user opens or saves: the dialogs, the readers and writers of every 
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasFileDialog](../../UltraCanvas/UltraCanvasFileDialog.md)
+- [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
 - [UltraCanvasOfficeEncryption](../../UltraCanvas/UltraCanvasOfficeEncryption.md)
 - [UltraCanvasPresentationPptx](../../UltraCanvas/UltraCanvasPresentationPptx.md)
 - [UltraCanvasSystemDialogs](../../UltraCanvas/UltraCanvasSystemDialogs.md)
-- [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
 - [UltraCanvasPresentationOdp](../../UltraCanvas/UltraCanvasPresentationOdp.md)
 
 ## Callbacks
@@ -59,6 +59,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `AddOfficeTemplateSaveTypes` | `static void AddOfficeTemplateSaveTypes(FileDialogOptions& opts, OfficeDocumentKind kind)` | The Save dialog's types for "Save as template": the template types of `kind` this build writes, each under its name - .ott and .dotx, .ots and .xltx, or .potx and .otp. |
 | `AddImageSaveTypes` | `static void AddImageSaveTypes(FileDialogOptions& opts)` | A Save dialog's file types for a picture: every bitmap type this build writes, each with its name, PNG first. An application's Save / Export of a picture offers these - plus its own project type, if it has one - never a list of its own. |
 | `AddVectorDocumentSaveTypes` | `static void AddVectorDocumentSaveTypes(FileDialogOptions& opts, const VectorStorage::VectorDocument& document, bool withBitmaps = true)` | The Save dialog's file types for a drawing: every vector writer this build has, then - `withBitmaps` - every bitmap type it writes, each with its name, and the drawing's size (SetDrawingSize), so a bitmap type's Settings offer any size. Hand SaveFileDialog's path and size to the SaveVectorDocument above. |
+| `AddConversionSaveTypes` | `static void AddConversionSaveTypes(FileDialogOptions& opts, const std::string& sourcePath)` | GetConversionExtensions as a Save dialog's file types, each under its name, the file's own type first. |
 | `SetImageTextRecognizer` | `static void SetImageTextRecognizer(ImageTextRecognizer recognizer)` | Installs (or, with nullptr, removes) the hook. |
 | `SetSpeechTranscriber` | `static void SetSpeechTranscriber(SpeechTranscriber transcriber)` |  |
 | `AddLoadTypes` | `static void AddLoadTypes(FileDialogOptions& opts, const std::string& label, std::initializer_list<MediaFormatCategory> categories)` | One Open filter, `label`, holding every extension this build reads in `categories` (aliases too), e.g. "Video, pictures and sound" for {Video, Bitmap, Audio}. Adds nothing when it reads none. |
@@ -87,6 +88,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `CanSaveVectorPages` | `static bool CanSaveVectorPages(const std::string& extensionOrPath)` |  |
 | `GetVectorDocumentPixelSize` | `static Size2Di GetVectorDocumentPixelSize(const VectorStorage::VectorDocument& document)` | The pixel size a drawing's page starts at as a bitmap: the page (its view box, else its Size) at 96 DPI - the model is in points. |
 | `CanSaveImage` | `static bool CanSaveImage(const std::string& extensionOrPath)` | A bitmap format this build writes (GetSupportedFormats: canSave). |
+| `GetConversionExtensions` | `static std::vector<std::string> GetConversionExtensions(const std::string& sourcePath)` | Lowercase, undotted, the file's own type first. Goes by the name; only a .ucd (whose header says what it holds) and a file of a type this build does not know (is it text?) are looked into. |
+| `CanConvertFile` | `static bool CanConvertFile(const std::string& sourcePath, const std::string& targetExtensionOrPath)` | Whether ConvertFile writes `targetExtensionOrPath` from this file. |
+| `CanSaveWithPassword` | `static bool CanSaveWithPassword(const std::string& extensionOrPath)` | Whether a file of this type can be saved with a password by the calls here: .docx, .xlsx, .pptx and their kin, and .ucd. |
 | `GetImageTextRecognizer` | `static ImageTextRecognizer GetImageTextRecognizer()` | The recognizer installed now (empty when none): one installed after it can keep it as its fallback - UltraAI's (RegisterUltraAITextRecognition) hands a picture to Tesseract when no AI provider reads text. |
 | `GetSpeechTranscriber` | `static SpeechTranscriber GetSpeechTranscriber()` | ... and the speech transcriber installed now, for the same use: UltraAI's (RegisterUltraAISpeechTranscription) keeps it as its fallback when no UltraAI provider transcribes. |
 | `HasImageTextRecognizer` | `static bool HasImageTextRecognizer()` |  |
@@ -129,6 +133,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SaveVectorDocument` | `static bool SaveVectorDocument(const VectorStorage::VectorDocument& document, const std::string& filePath, const FileSaveImageSize& size, std::string& outError, std::vector<std::string>* notes = nullptr)` | SaveVectorDocument writes a bitmap type too (CanSaveImage: PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI, ICO ... - whatever this build writes): the page is drawn at the size asked for - a drawing has no pixel size of its own, so it is sharp at any - and written with the format's save settings; a format without … |
 | `DrawingPixels` | `static FileSavePixelSource DrawingPixels(std::shared_ptr<const VectorStorage::VectorDocument> document)` | `document` as the save settings' preview wants it (FileDialogOptions:: SetPicturePixels, FileSavePicture::pixels): its page drawn at the size asked for, exactly as SaveVectorDocument draws it. |
 | `PicturePixels` | `static FileSavePixelSource PicturePixels(std::shared_ptr<UCImage> picture)` | The same for a picture: its pixels at its own size. |
+| `ConvertFile` | `static bool ConvertFile(const std::string& sourcePath, const std::string& targetPath, std::string& outError, const std::string& password = std::string())` | On the UI thread, but for a sound or a video, which may also be converted on a thread of its own (a long film takes minutes: use ConvertVideoFile, which reports its progress). |
+| `SaveSpreadsheet` | `static bool SaveSpreadsheet(UltraCanvasSpreadsheet& workbook, const std::string& filePath, std::string& outError, const std::string& password = std::string())` | A workbook as it is in `workbook` - its unsaved edits included - written as any type AddConversionSaveTypes offers a spreadsheet: what SaveToFile writes, and .pdf (the active sheet, cut into pages by its print settings). `password` protects an .xlsx or .xltx; any other type with one is refused. |
 | `ExtractText` | `static TextExtractionResult ExtractText(const std::string& filePath, const std::string& password = std::string())` | Reads the text (see above). `password` opens a password-protected .docx, .pptx, .xlsx or PDF. A file with no words in it gives an empty text and no error. |
 | `WhyNoTextExtraction` | `static std::string WhyNoTextExtraction(const std::string& filePath)` | Why CanExtractText is false, in a sentence for the user ("Speech to text is not available ..."); "" when it is true. |
 | `RegisterSaveFormat` | `static void RegisterSaveFormat(const FileSaveFormat& format)` | The formats: the bitmap formats the image writer takes options for are built in; a plugin or an application adds its own (or replaces a built-in one: same first extension) with RegisterSaveFormat. |

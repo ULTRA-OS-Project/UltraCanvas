@@ -243,7 +243,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Activat: un servei sense proveïdor local utilitza el primer proveïdor al núvol configurat, en lloc del doble de prova. Els serveis al núvol envien el que introduïu per Internet i poden cobrar-ho.",
   "Open a section on the left and choose the page to set:": "Obriu una secció a l'esquerra i trieu la pàgina que voleu configurar:",
   "Open colibri's chat": "Obre el xat de colibri",
-  "Open folder": "Obre la carpeta",
   "or": "o",
   "Pick a model and install it.": "Trieu un model i instal·leu-lo.",
   "Pick a provider first.": "Trieu primer un proveïdor.",

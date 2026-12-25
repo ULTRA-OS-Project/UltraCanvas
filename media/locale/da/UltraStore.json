@@ -280,6 +280,7 @@
     "one": "Installerer den fulde app i {n} dag",
     "other": "Installerer den fulde app i {n} dage"
   },
+  "It could not be added to the application menu: {0}": "Den kunne ikke føjes til programmenuen: {0}",
   "It crashes": "Det går ned",
   "It does not work as described": "Det virker ikke som beskrevet",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Licensen gemmes på denne maskine som hidtil. Kontoen overfører den endnu ikke til en anden maskine.",

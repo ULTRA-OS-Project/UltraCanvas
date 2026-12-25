@@ -2427,6 +2427,7 @@ if(TARGET UltraCanvas)
     add_executable(UltraScriptTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptTest.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptSyntaxTest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptExchangeTest.cpp
     )
     target_include_directories(UltraScriptTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(UltraScriptTest PRIVATE cxx_std_20)
@@ -2439,6 +2440,30 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraScriptTest")
 else()
     message(STATUS "  UltraScriptTest skipped (UltraCanvas target not present)")
+endif()
+
+# Scripts that control another application, over a private message bus: the
+# permission, a real window's elements and menus, and what an application adds
+# (UltraCanvasScriptBridge.h, UltraScript/UltraScriptInterface.h). Runs under
+# Xvfb, skips without a display or without UltraMessage.
+if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
+    message(STATUS "  Building UltraScriptApplicationsTest...")
+    add_executable(UltraScriptApplicationsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptApplicationsTest.cpp
+    )
+    ultracanvas_single_instance(UltraScriptApplicationsTest)
+    target_include_directories(UltraScriptApplicationsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(UltraScriptApplicationsTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraScriptApplicationsTest PRIVATE UltraCanvas)
+    set_target_properties(UltraScriptApplicationsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraScriptApplicationsTest COMMAND UltraScriptApplicationsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(UltraScriptApplicationsTest PROPERTIES TIMEOUT 180)
+    message(STATUS "    Test registered: UltraScriptApplicationsTest")
+else()
+    message(STATUS "  UltraScriptApplicationsTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== ARTCREATOR SCRIPT TEST =====
@@ -8093,6 +8118,27 @@ else()
     message(STATUS "  ClipboardTargetsTest skipped (UltraCanvas target not present, or not X11)")
 endif()
 
+# ===== LAUNCH AT LOGIN TEST =====
+# The startup entry a program writes on Linux and the BSDs, also after an
+# update replaced the program's file while it runs. Needs no display.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+    message(STATUS "  Building LaunchAtLoginTest...")
+    add_executable(LaunchAtLoginTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/LaunchAtLoginTest.cpp
+    )
+    target_include_directories(LaunchAtLoginTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(LaunchAtLoginTest PRIVATE cxx_std_20)
+    target_link_libraries(LaunchAtLoginTest PRIVATE UltraCanvas)
+    set_target_properties(LaunchAtLoginTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME LaunchAtLoginTest COMMAND LaunchAtLoginTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: LaunchAtLoginTest")
+else()
+    message(STATUS "  LaunchAtLoginTest skipped (UltraCanvas target not present, or no XDG autostart)")
+endif()
+
 # ===== EXIT DURING WARM-UP TEST =====
 # A program that starts the application and returns at once exits cleanly:
 # no thread of the framework is still loading libraries into the exit. Run
@@ -8283,8 +8329,9 @@ endif()
 # ===== WINDOW CURRENT DESKTOP TEST =====
 # A window asked to come forward (RaiseAndFocus) asks first to be moved to
 # the virtual desktop in view, with the window it belongs to, and says where
-# it is (IsOnCurrentDesktop, MoveToCurrentDesktop). The test plays the window
-# manager on a display without one. Skips without DISPLAY.
+# it is (IsOnCurrentDesktop, MoveToCurrentDesktop); one hidden on another
+# desktop is gone from it (Hide). The test plays the window manager on a
+# display without one. Skips without DISPLAY.
 if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
     message(STATUS "  Building WindowCurrentDesktopTest...")
     add_executable(WindowCurrentDesktopTest
@@ -8518,6 +8565,8 @@ if(TARGET UltraCanvas)
     # The launcher this repository ships, checked with the same reader.
     target_compile_definitions(DesktopEntryTest PRIVATE
         ULTRAPAINT_DESKTOP_FILE="${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaint.desktop"
+        ULTRAFILER_DESKTOP_FILE="${ULTRACANVAS_ROOT}/Apps/UltraFiler/UltraFiler.desktop"
+        ANCHORPOINT_CLI_DESKTOP_FILE="${ULTRACANVAS_ROOT}/Apps/AnchorPoint/anchorpoint-cli.desktop"
     )
     set_target_properties(DesktopEntryTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -10405,6 +10454,25 @@ else()
     message(STATUS "  MediaViewerPhoneLayoutTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# The path bar's right-click menu: Open folder, in the file manager.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerPathMenuTest...")
+    add_executable(MediaViewerPathMenuTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerPathMenuTest.cpp
+    )
+    target_include_directories(MediaViewerPathMenuTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerPathMenuTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerPathMenuTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerPathMenuTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerPathMenuTest COMMAND MediaViewerPathMenuTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerPathMenuTest")
+else()
+    message(STATUS "  MediaViewerPathMenuTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
 # MediaViewerWordDocumentTest - a .odt / .docx / .doc opens in the document
 # view as its pages; a password-protected .odt waits for Unlock. Xvfb. Uses
 # UltraCanvasMediaViewer's classes: only with MediaViewer compiled into the
@@ -10530,6 +10598,36 @@ if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "    Test registered: MediaViewerSaveTest")
 else()
     message(STATUS "  MediaViewerSaveTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# ===== FILE LOADER: A FILE SAVED AS A SIMILAR TYPE =====
+# AddConversionSaveTypes / ConvertFile: what each kind of file is offered in a
+# Save dialog, and each type written and read back - documents, pages, text,
+# decks, sheets, e-books, 3D models, layered images. With every format plugin
+# this build has, as an application registers them. Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FileLoaderConvertTest...")
+    add_executable(FileLoaderConvertTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/FileLoaderConvertTest.cpp
+    )
+    target_include_directories(FileLoaderConvertTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(FileLoaderConvertTest PRIVATE cxx_std_20)
+    if(TARGET UltraCanvasAllFormats)
+        target_link_libraries(FileLoaderConvertTest PRIVATE
+            ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+    endif()
+    target_link_libraries(FileLoaderConvertTest PRIVATE UltraCanvas)
+    target_compile_definitions(FileLoaderConvertTest PRIVATE
+        UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media"
+        UC_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    set_target_properties(FileLoaderConvertTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME FileLoaderConvertTest COMMAND FileLoaderConvertTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: FileLoaderConvertTest")
+else()
+    message(STATUS "  FileLoaderConvertTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== NODE DIAGRAM: NO OVERLAPS, CARD NODES =====

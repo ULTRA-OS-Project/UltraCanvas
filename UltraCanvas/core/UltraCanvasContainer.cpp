@@ -2,6 +2,8 @@
 // Container with scrollbars and child management. Child storage lives on
 // CSSLayout::Element (via UltraCanvasUIElement); we iterate it through
 // Children() and static_pointer_cast each element to UltraCanvasUIElement.
+// Version: 4.11.1 - FindElementAtPoint asks a child's Contains, not only its rectangle: a layer that
+//                   answers in places, a separator or a spacer lets the rest through
 // Version: 4.11.0 - ForgetDestroyedWindow: the children and the two scrollbars
 // Version: 4.10.0 - a finger's drag scrolls it (CanScrollByTouch / ScrollByTouch), along the
 //                   axes the wheel scrolls; a drag that starts on its scrollbar is the bar's
@@ -20,7 +22,7 @@
 //                 scrolled text, slivers below it); FinishArrange
 // Version: 4.3.0 - clipChildren = false draws children unclipped (overflow: visible)
 // Version: 4.2.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -566,6 +568,15 @@ namespace UltraCanvas {
             Rect2Di childBounds = child->GetBounds();
 
             if (childBounds.Contains(contentPoint)) {
+                // An element says with Contains, in its own coordinates, where
+                // in its rectangle it answers: a layer over other elements only
+                // where it has something, a decoration nowhere. The rest is
+                // what lies under it.
+                if (!child->Contains(Point2Df(static_cast<float>(contentPoint.x - childBounds.x),
+                                              static_cast<float>(contentPoint.y - childBounds.y)))) {
+                    continue;
+                }
+
                 // The *click point* must fall inside the visible (scrollbar-free)
                 // portion of the child — not merely intersect it. Otherwise clicks
                 // in the scrollbar-overlapped strip would be claimed by the child.

@@ -17,11 +17,12 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.3.0 - a press where a layer does not answer (Contains) goes to what lies under it
 // Version: 1.2.0 - a button's onDoubleClick takes the double-click instead of a second press
 // Version: 1.1.0 - a button whose handler rebuilds the list it sits in stays alive
 //                  until it has handled the press
 // Version: 1.0.0
-// Last Modified: 2026-10-11
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
@@ -31,6 +32,7 @@
 #include "UltraCanvasFilerWidget.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasSeparator.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasWindow.h"
 
@@ -116,6 +118,18 @@ std::shared_ptr<UltraCanvasContainer> Card(const std::string& id, float x, float
     });
     return card;
 }
+
+// A layer over other elements that answers only in its left half, as
+// UltraDesktop's notes and desktop icons answer only where one of them is.
+class HalfLayer : public UltraCanvasContainer {
+public:
+    HalfLayer(const std::string& id, float x, float y, float w, float h) : UltraCanvasContainer(id, x, y, w, h) {}
+    bool Contains(const Point2Df& point) override {
+        lastAsked = point;
+        return UltraCanvasContainer::Contains(point) && point.x < GetWidth() / 2;
+    }
+    Point2Df lastAsked{-1, -1};
+};
 
 void Frame(const std::shared_ptr<UltraCanvasWindow>& window,
            const std::shared_ptr<UltraCanvasUIElement>& root) {
@@ -370,6 +384,46 @@ int main() {
          doubleClicks == 1 && toggles == 1 && named->IsPressed());
     Press(app, window, *named, UCEventType::MouseDoubleClick, UCMouseButton::Middle);
     TEST("a middle double-click is not a double-click on the button", doubleClicks == 1);
+
+    // ----- A layer that answers only in places -----
+    // UltraDesktop's notes lie over the whole wallpaper and answer only where
+    // a note is; a right click between them was still handed to the notes, and
+    // the wallpaper's menu never opened.
+    int stagePresses = 0, groundPresses = 0, layerPresses = 0;
+    auto stage = Card("stage", 0, 0, 640, 420, stagePresses);
+    outer->AddChild(stage);
+    auto ground = Card("ground", 40, 30, 400, 200, groundPresses);
+    stage->AddChild(ground);
+    auto layer = std::make_shared<HalfLayer>("layer", 40, 30, 400, 200);
+    layer->SetEventCallback([&layerPresses](const UCEvent& e) {
+        if (e.type != UCEventType::MouseDown) return false;
+        ++layerPresses;
+        return true;
+    });
+    stage->AddChild(layer);
+    auto onLayer = CreateContainer("onLayer", 20, 80, 100, 40);
+    layer->AddChild(onLayer);
+    auto offLayer = CreateContainer("offLayer", 280, 80, 100, 40);
+    layer->AddChild(offLayer);
+    Frame(window, outer);
+    Press(app, window, *onLayer);
+    TEST("a press where the layer answers is the layer's",
+         layerPresses == 1 && groundPresses == 0 && Count("onLayer") == 1);
+    Press(app, window, *offLayer, UCEventType::MouseDown, UCMouseButton::Right);
+    TEST("a press where it does not goes to what lies under it",
+         layerPresses == 1 && groundPresses == 1 && Count("ground") == 1 && Count("layer") == 0);
+    TEST("the layer is asked in its own coordinates",
+         layer->lastAsked.x == 330.0f && layer->lastAsked.y == 100.0f);
+
+    // A separator answers nowhere: what it lies on takes the press.
+    auto line = std::make_shared<UltraCanvasSeparator>(true, 6, 60);
+    ground->AddChild(line);
+    layer->SetVisible(false);
+    Frame(window, outer);
+    groundPresses = 0;
+    Press(app, window, *line);
+    TEST("a press on a separator is handed to what it lies on",
+         groundPresses == 1 && Count("separator") == 0 && Count("ground") == 1);
 
     std::cerr << std::endl << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
     return failCount == 0 ? 0 : 1;

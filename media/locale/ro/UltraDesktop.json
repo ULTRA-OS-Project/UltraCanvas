@@ -527,7 +527,6 @@
   "The feed could not be read: {0}": "Fluxul nu a putut fi citit: {0}",
   "The feed has no headlines.": "Fluxul nu are titluri.",
   "The feed's address (RSS or Atom)": "Adresa fluxului (RSS sau Atom)",
-  "The folder could not be opened: {0}": "Dosarul nu a putut fi deschis: {0}",
   "The hardware page lists every device": "Pagina Hardware listează toate dispozitivele",
   "The key could not be written to the vault.": "Cheia nu a putut fi scrisă în seif.",
   "The key vault could not be opened: {0}": "Seiful de chei nu a putut fi deschis: {0}",

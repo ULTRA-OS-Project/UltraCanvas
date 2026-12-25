@@ -604,13 +604,7 @@ private:
         return Value(v);
     }
 
-    // "string "abc"", "Shape "Sun"", "null".
-    static std::string Described(const Value& v) {
-        if (v.IsNull() || v.IsObject()) return v.ToText();
-        std::string text = v.ToText();
-        if (UltraScriptTextLength(text) > 40) text = UltraScriptTextPart(text, 0, 40) + "...";
-        return v.IsList() ? "the list " + text : v.IsString() ? "the text \"" + text + "\"" : v.TypeName() + " " + text;
-    }
+    static std::string Described(const Value& v) { return UltraScriptDescribe(v); }
 
     // ----- behind the dot -----
     Value NoMember(const Node& n, const Value& object, const std::vector<std::string>& known, const std::string& name) {
@@ -735,28 +729,10 @@ private:
 
     // Checks the arguments against what is declared and converts them.
     bool Prepare(const Node& n, const std::string& name, const std::vector<UltraScriptParameter>& parameters, bool anyNumber, std::vector<Value>& arguments) {
-        const size_t required = static_cast<size_t>(std::count_if(parameters.begin(), parameters.end(), [](const auto& p) { return !p.optional; }));
-        if (arguments.size() < required || (!anyNumber && arguments.size() > parameters.size())) {
-            const std::string signature = UltraScriptSignature(name, parameters, anyNumber);
-            std::string need;
-            if (parameters.empty()) need = "takes no values";
-            else if (required == parameters.size() && !anyNumber) need = "takes " + std::to_string(required) + (required == 1 ? " value" : " values");
-            else if (arguments.size() < required) need = "takes at least " + std::to_string(required) + (required == 1 ? " value" : " values");
-            else need = "takes at most " + std::to_string(parameters.size()) + (parameters.size() == 1 ? " value" : " values");
-            Fail(n, signature + " " + need + ", not " + std::to_string(arguments.size()), "TypeError");
-            return false;
-        }
-        for (size_t i = 0; i < arguments.size(); ++i) {
-            const UltraScriptParameter& p = parameters[std::min(i, parameters.size() - 1)];
-            if (p.optional && arguments[i].IsNull()) continue;
-            Value converted;
-            if (!p.type.Accept(arguments[i], converted)) {
-                Fail(n, p.name + " of " + UltraScriptSignature(name, parameters, anyNumber) + " must be " + p.type.Describe() + ", not " + Described(arguments[i]), "TypeError");
-                return false;
-            }
-            arguments[i] = std::move(converted);
-        }
-        return true;
+        std::string error;
+        if (UltraScriptAcceptArguments(name, parameters, anyNumber, arguments, error)) return true;
+        Fail(n, error, "TypeError");
+        return false;
     }
 
     bool Arguments(const Node& n, size_t from, std::vector<Value>& out) {

@@ -16,7 +16,8 @@ Two ways to leave, because they mean different things:
 still names something, with the address replaced (and free again), the name
 and the password gone, every grant, token, sign-in and consent removed, the
 second factor removed, the
-recovery keys applications left with it removed, the memberships removed, the name taken off what it wrote on the
+recovery keys applications left with it removed, everything it kept in the
+cloud storage deleted, the memberships removed, the name taken off what it wrote on the
 feedback board, and the audit rows it acted in naming "account <id>"
 in place of the address. Orders are not the account's (a purchase is
 reached by its order's secret) and stay as the law asks.
@@ -30,6 +31,7 @@ cancelled first.
 `maintain()` erases what is due; a daily timer runs it
 (`ultrastore-portal accounts maintain`).
 
+Version: 0.24.0 - what an account keeps in the cloud storage goes with it
 Version: 0.22.0 - a storage subscription is cancelled before its account goes
 Version: 0.8.0
 """
@@ -164,6 +166,7 @@ def erase(user) -> User:
     from ..feedback import services as feedback
     from ..identity import recovery
     from ..identity.models import Consent, Grant, SignIn
+    from ..storage import files
     from ..store.models import AuditEntry, PublisherMember
     from ..store.services import audit
 
@@ -180,6 +183,7 @@ def erase(user) -> User:
     _affiliates().account_erased(user)
     storage = _storage()
     storage.end_renewals(storage.renewed_for(user), "the account was erased")
+    files.erase(user)                             # what it kept in the cloud storage
     feedback.account_erased(user)                 # what they wrote stays, without their name
     AuditEntry.objects.filter(actor=user).update(actor_name=f"account {user.pk}")
     user.email = f"erased-{user.pk}@erased.invalid"

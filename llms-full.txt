@@ -85,10 +85,9 @@ UltraCanvas/
 ├── UltraCanvas/
 │   ├── include/          # Public header declarations
 │   ├── core/             # Platform-independent implementations
-│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend)
+│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend); also what CMake picks on a BSD
 │   ├── OS/MSWindows/     # Windows-specific code (Win32, Direct2D)
 │   ├── OS/MacOS/         # macOS-specific code (Cocoa, Core Graphics)
-│   ├── OS/BSD/           # BSD-specific code
 │   ├── OS/WASM/          # WebAssembly browser support
 │   └── Plugins/          # Extensible plugin modules
 ├── 3rdparty/             # Vendored dependencies
@@ -669,7 +668,10 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `OpenWithDefaultApplication` / `OpenWithApplication` /
     `OpenWithApplicationPath` — detached launches (default handler /
     enumerated app / user-picked executable; on Linux/BSD that path may also
-    be a `.desktop` file, whose own command is what then runs).
+    be a `.desktop` file, whose own command is what then runs). A folder
+    opens in the file manager; `CanOpenFolders` says whether there is one.
+  - `ShowInFileManager` — a file's folder in the file manager, the file
+    selected ("Show in folder").
   - `RunsCodeWhenOpened` — whether opening a file of this name would run
     code (a program, script, installer, shortcut, disk image), by name
     alone: what a mail attachment or a preview must never open. UltraMail,
@@ -869,7 +871,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
-  ArtCreator, UltraVideo, AnchorPoint). See
+  ArtCreator, UltraVideo, AnchorPoint). While it listens, scripts of other
+  applications can control the application once its user has allowed it
+  (`UltraCanvasScriptBridge.h`, §14; `SetScriptable(false)` keeps them out). See
   `Docs/UltraCanvas/UltraCanvasSingleInstance.md`.
 
 - **UltraCanvasArchiveRun** (`UltraCanvasArchiveRun.h`) — "Extract and
@@ -2464,6 +2468,18 @@ core has no video encoder: an application with VideoFX links
 The media viewer's Save as converts a video it plays with it, on a worker
 thread behind a progress ring with Cancel, and offers none without a converter.
 
+A file of any kind saved as itself or as a similar type - *Save as* with a
+converter in it: `AddConversionSaveTypes(opts, source)` for the dialog's types,
+`ConvertFile(source, target, error, password)` to write the one chosen
+(`GetConversionExtensions`, `CanConvertFile`; `core/UltraCanvasFileLoaderConvert.cpp`).
+A document, web page, text or e-book as .odt, .docx, .pdf, .html, .md or .txt;
+a deck as .pptx, .odp or .pdf; a PDF as its text; a workbook as .ods, .xlsx,
+.csv, .tsv or .pdf (`SaveSpreadsheet` for one that is open); a 3D model as any
+type `WritableModelExtensions()` lists (`ConvertModelFile`,
+`UltraCanvasModelPreview.h`); pictures, drawings, sounds and videos through the
+calls above. The same type is copied as it is. `CanSaveWithPassword` says which
+types keep a protected file's password. The media viewer's Save as is these calls.
+
 The words in a file, as plain text: `UltraCanvasFileLoader::ExtractText(path,
 password)` (`TextExtractionResult`: text, `TextExtractionMethod`, error) reads
 documents and decks (`LoadTextDocument`), PDFs (page text; a scan by text
@@ -3290,7 +3306,9 @@ publishing new mail as `mail.message` and notifying of it on screen
 centre as one element (`UltraCanvasMessageCenter`, target `UltraMessageCenter`,
 `UltraCanvas/include/Plugins/UltraMessage/`: sections, sources, filters,
 search, detail and actions on the feed; `Docs/UltraCanvas/UltraCanvasMessageCenter.md`,
-a DemoApp page). Tests in `Tests/UltraMessage` (41 cases, in-tree and
+a DemoApp page), and the permissions of one application to control another
+(`UltraMsg_CheckPermission` / `GrantPermission` / `ListPermissions` /
+`RevokePermission`, kept in the journal). Tests in `Tests/UltraMessage` (56 cases, in-tree and
 standalone, the adapter and presenter ones on a private D-Bus session; 11 for
 the message centre and the toasts in-tree). Not yet: the `AddFdWatch` event-loop path (a reader
 thread serves every endpoint), an FTS5 index (text search is a LIKE),
@@ -3324,8 +3342,8 @@ UltraScript elements must comply with the following rules:
 - Crossing a process boundary — `tell application "X"` aimed at another
   application, cross-application recording, message triggers, schedules —
   goes through **UltraMessage** (§13) and nothing else; UltraScript links
-  UltraMessage, never the reverse, and registers its `ui.*` verbs as
-  ordinary commands on an ordinary endpoint (specification §17)
+  UltraMessage, never the reverse, and answers its `script.*` verbs on an
+  ordinary endpoint (specification §17)
 - Acting on another application requires the user's consent, held in
   UltraMessage's consent store; acting inside the script's own process does
   not
@@ -3349,13 +3367,14 @@ UltraScript elements must comply with the following rules:
 - `UltraScriptStandardLibrary` — built-in functions, `RegisterCommand`
 - The Script Editor application (`Apps/ScriptEditor/`)
 
-**Proposed Surface (Phase 3 — cross-application, on UltraMessage):**
-- The `ui.list` / `ui.get` / `ui.set` / `ui.invoke` verbs and object paths
-- Executor routing of `tell` blocks to other processes, with launch
+**Phase 3 — cross-application, on UltraMessage:**
+- Done: `application("X")` / `tell application "X"` with launch and the user's
+  permission, over the `script.*` verbs; every application's windows, elements
+  and menus as objects
 - Cross-application recording via `app.command.echo`
 - `on message <topic>` handlers and scheduled scripts
 
-**Implementation status:** scripting inside one application. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
+**Implementation status:** scripting inside one application, and of others from it. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
 `UltraScriptValue`, `UltraScriptParser` (all three syntaxes, and which one a
 script is in), `UltraScriptWriter` (a script written in another syntax),
 `UltraScriptClassOf<T>` /
@@ -3363,12 +3382,20 @@ script is in), `UltraScriptWriter` (a script written in another syntax),
 reference and dictionary XML), `UltraScriptExecutor` with limits on time,
 depth, text and output, the standard library, and `UltraScriptRecorder` (what
 a person does as a script: the application says what each action came to, not
-the event dispatcher). **ArtCreator** is the first
+the event dispatcher), `UltraScriptApplications` (`application()`, and what an
+application gives scripts of others), `UltraScriptInterface` (the windows,
+elements and menus of any application) and `UltraScriptExchange` (objects over
+JSON). The transport, `UltraCanvasScriptBridge`, comes with
+`ultracanvas_single_instance()` into every application with one copy per user.
+**ArtCreator** is the first
 application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
 class and method names differ from the proposed surface above where
 `Docs/Modules/UltraScript/README.md` says so. Not yet: the
-shared Script Editor application, and all of Phase 3. Tests:
-`Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`, `Tests/ArtCreatorScriptTest.cpp`.
+shared Script Editor application, recording across applications, message
+handlers and schedules. Tests:
+`Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`,
+`Tests/UltraScriptExchangeTest.cpp`, `Tests/UltraScriptApplicationsTest.cpp`,
+`Tests/ArtCreatorScriptTest.cpp`.
 
 ### **15. NetworkMonitor**
 
@@ -6006,7 +6033,10 @@ How you drive the assistant matters as much as what it knows.
 
 `./package-linux.sh` builds a portable tree with every application and a
 shared `lib/` holding the dependent `.so` files, paid for once; `appimage/`
-builds a single-application AppImage.
+builds a single-application AppImage. In the unpacked tree, `./add-to-menu.sh`
+puts the applications into the desktop's menu and `./add-to-menu.sh --remove`
+takes them out. An application needs a desktop entry for that
+(`Apps/<App>/<App>.desktop`); the packager refuses one without.
 
 </details>
 
@@ -6265,7 +6295,7 @@ point lines, is in [GettingStarted.md](GettingStarted.md).
 | Desktop platforms | **Windows** (Win32 + Cairo), **Linux** (X11 + Cairo, with GLX / EGL for GL), **macOS** (Cocoa + Cairo, Objective-C++). CI builds all three on x86-64 **and** ARM64 (`macos-15`, `macos-15-intel`, `ubuntu-22.04`, `ubuntu-22.04-arm`, `windows-latest`, `windows-11-arm`) |
 | Browser | **WebAssembly** (Emscripten) backend, *experimental*. It runs in Chromium using the same Cairo/Pango pipeline, and the whole demo app builds as a web page |
 | Mobile | **Android** backend: window, lifecycle, EGL/GLES, clipboard, IME, multi-touch gestures, SAF files. CI compiles it, but it has **not yet run on a device** because APK packaging is still open. No iOS |
-| Others | BSD backend (X11). ULTRA OS is the native target platform |
+| Others | A BSD gets the Linux backend (X11), untested. ULTRA OS is the native target platform |
 | Rendering | One `IRenderContext` on Cairo, shared by every platform. Lines, shapes, paths, Bézier curves, linear / radial / conic gradients, compositing modes, clipping, transforms, nearest-neighbour or smooth image scaling, HiDPI device scale, dirty-rect composition, double buffering. `UltraCanvasGLSurface` embeds raw OpenGL |
 | Text | Pango + HarfBuzz + FreeType shaping: full Unicode, bidirectional text and complex scripts, rich styled text, IME and multi-byte input |
 | Layout | A **CSS-style layout engine** with Flex (direction, wrap, grow/shrink/basis, justify/align, gap, order), Grid (explicit and auto placement, `px`/`%`/`fr`/`auto`/`min-content`/`max-content`/`fit-content` tracks) and Block. It runs a two-phase Measure → Arrange pass, plus a form-grid helper for "caption: control" rows that still fit when the captions are translated |
@@ -7468,10 +7498,14 @@ description and attached files, the most urgent first.
 - Ordered by the latest start (planned end minus estimated time), overdue
   tasks first.
 - Files attached as to a mail, copied with the task and shown as
-  thumbnails.
-- A reminder before the latest start and an alarm at the planned end, as
-  desktop notifications and in the window; `--background` keeps them
-  running without the window.
+  thumbnails: chosen, dropped on a task, or pasted with Ctrl+V - a copied
+  picture as well.
+- A daily check that warns of overdue tasks and tasks to start until they
+  are done, also when the computer starts, wakes up or is unlocked.
+- Any number of reminders and alarms a task - before or at the latest start,
+  before, at or after the planned end, or on a date - as desktop
+  notifications and in the window; `--background` keeps them running without
+  the window.
 
 **Built on:** UltraMessage (notifications), FileLoader (the file dialogs).
 **Version:** 0.1.0 (2026-11-17).
@@ -9094,8 +9128,9 @@ and keep all existing path-based code working; `SetResourcesDir()`
 > wholesale in 2026-08 by a real Emscripten backend that reuses the Cairo
 > render context, is wired into `UltraCanvas/CMakeLists.txt`, and runs in a
 > browser - see `UltraCanvas/OS/WASM/README.md` and
-> `Docs/UltraCanvas/UltraCanvasWebAssembly.md`. The BSD paragraph still
-> applies. The process lessons that follow were drawn from the old state
+> `Docs/UltraCanvas/UltraCanvasWebAssembly.md`. `OS/BSD/` was removed in
+> 2026-12, as item 4 below suggests: nothing built it, and CMake picks
+> `OS/Linux/` on a BSD. The process lessons that follow were drawn from the old state
 > and remain valid.
 
 Both in-tree "ports" were non-building code drops at the time; neither was a
@@ -9750,10 +9785,9 @@ UltraCanvas/
 ├── UltraCanvas/
 │   ├── include/          # Public header declarations
 │   ├── core/             # Platform-independent implementations
-│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend)
+│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend); also what CMake picks on a BSD
 │   ├── OS/MSWindows/     # Windows-specific code (Win32, Direct2D)
 │   ├── OS/MacOS/         # macOS-specific code (Cocoa, Core Graphics)
-│   ├── OS/BSD/           # BSD-specific code
 │   ├── OS/WASM/          # WebAssembly browser support
 │   └── Plugins/          # Extensible plugin modules
 ├── 3rdparty/             # Vendored dependencies
@@ -17271,6 +17305,7 @@ struct BreadcrumbItem {
     std::function<bool()> dropdownAvailableProvider;  // "is there anything in it?" probe
     bool sortDropdownItems = false;                   // sort entries by label (case-insensitive)
     std::function<void()> onClick;
+    std::function<std::vector<MenuItemData>()> contextMenuProvider;   // right-click menu; empty: none
     void* userData    = nullptr;
 
     // Static helpers
@@ -17342,7 +17377,15 @@ struct FolderBreadcrumbOptions {
     // the UI thread, so answer from names already read (ReadVolumeName, off
     // the UI thread), never by asking the disk.
     std::function<std::string(const std::string& root)> driveLabel;
+    // The right-click menu of a node, given the folder a click on it goes to.
+    // Unset: no menu. A "Computer" node with an onComputerClick has none.
+    std::function<std::vector<MenuItemData>(const std::string& folder)> folderMenu;
 };
+
+// The ready-made right-click menu of a folder: Open folder, Copy path. With
+// `selectedFile`, a file in it, Open folder shows that file selected.
+std::vector<MenuItemData> FolderPathMenu(const std::string& folder, UltraCanvasBreadcrumb* crumb,
+                                         const std::string& selectedFile = {});
 
 // Rebuilds `crumb` as the path of `folderPath`: an optional "Computer" node, the
 // drive / root node, then one node per folder — the path separator is never a
@@ -17386,6 +17429,21 @@ options.driveLabel = [&volumeNames](const std::string& root) {
     auto it = volumeNames.find(root);
     return it != volumeNames.end() ? it->second : std::string();
 };
+BuildFolderBreadcrumb(crumb, path, onNavigate, options);
+```
+
+`folderMenu` gives every node a right-click menu for its folder; beside the
+nodes, and on the `...` of a collapsed path, it is the folder shown.
+`FolderPathMenu` is that menu ready made, as the media viewer and the file
+dialog have it: *Open folder*, in the system's file manager (left out where
+there is none: the browser, Android, iOS), and *Copy path*. The media viewer
+passes the file it shows, so the file manager opens with it selected. A file manager
+gives its own instead - UltraFiler's *Open folder* opens the folder in its
+window, with *Open in new tab* beside it.
+
+```cpp
+FolderBreadcrumbOptions options;
+options.folderMenu = [crumb](const std::string& folder) { return FolderPathMenu(folder, crumb); };
 BuildFolderBreadcrumb(crumb, path, onNavigate, options);
 ```
 
@@ -28776,7 +28834,9 @@ std::vector<std::string> argv =
 ```
 
 `Exec=` is tokenized the way the specification says (double quotes group, a
-backslash escapes inside them) and its field codes are expanded: `%f`, `%F`,
+backslash escapes inside them - under the format's own escapes, which
+`ReadDesktopEntry` undoes in every value, so a dollar in quotes is `\\$` in
+the file) and its field codes are expanded: `%f`, `%F`,
 `%u` and `%U` are replaced by the files, `%i`, `%c`, `%k` and unknown codes
 are dropped, `%%` is a literal percent, and an entry with no file code at all
 gets the files appended. The result is ready for `exec()`; launching it —
@@ -34546,6 +34606,23 @@ struct FileAssociationApp {
   never sees the exit code of what it started. Files are grouped by the
   application that will open them, so a mixed selection still opens one window
   per application.
+  A **folder** opens in the file manager. On Linux/BSD that is the default the
+  user or the desktop set for `inode/directory`, else an installed program of
+  the category `FileManager`, else UltraFiler where it is installed beside the
+  program or on the PATH (a portable package registers nothing until its
+  `add-to-menu.sh` is run), else whatever
+  `xdg-open` answers with: image viewers and editors register for folders too, and a folder called
+  `Holiday.jpg` is still a folder.
+- `CanOpenFolders()` — whether this platform has a file manager to hand a
+  folder to: false in the browser, on Android and on iOS, where an *Open
+  folder* entry should not be offered.
+- `ShowInFileManager(path, outError)` — opens the folder a file or a folder
+  lies in with it selected ("Show in folder"): Explorer on Windows, Finder on
+  macOS. On Linux/BSD UltraFiler is given the file where it is the file
+  manager (see above); every other one is asked over D-Bus
+  (`org.freedesktop.FileManager1`, which Files, Dolphin, Nemo, Caja and Thunar
+  answer), and without an answer the folder opens with nothing selected. When
+  the file is gone, its folder opens. Not where `CanOpenFolders()` is false.
 - `OpenWithApplication(app, paths, outError)` — launch a specific enumerated
   application.
 - `OpenWithApplicationPath(applicationPath, paths, outError)` — launch an
@@ -34664,6 +34741,10 @@ code.
 
 ## Version
 
+- 1.5.0 (2026-12-24): `CanOpenFolders`; on Linux/BSD a folder opens in the
+  file manager, whatever its name ends in and whichever other program
+  registers for folders. With no program registered and no `xdg-open`, a
+  default open fails with a reason instead of doing nothing.
 - 1.4.1 (2026-10-30): `RunsCodeWhenOpened` is header-only
   (`UltraCanvasRunsCodeWhenOpened.h`), for UltraMail's threat scanner.
 - 1.4.0 (2026-10-30): `RunsCodeWhenOpened` - files a mail reader or a preview
@@ -34717,8 +34798,9 @@ every platform:
 
 - the folder shown as a breadcrumb, as in UltraFiler (a leading **Computer**
   whose drop-down lists the drives, then one segment per folder: a click
-  opens it, its drop-down lists the folders inside; the whole path on
-  hover), after a **Home** button (the user's home folder), a **Computer**
+  opens it, its drop-down lists the folders inside, a right-click offers
+  *Open folder* - in the system's file manager - and *Copy path*; the whole
+  path on hover), after a **Home** button (the user's home folder), a **Computer**
   button (a drop-down of every drive and mounted volume) and an **Up**
   button, and with six view buttons (Details, List and four icon sizes);
 - a folder tree (the folders pinned in UltraFiler's tree - see
@@ -51400,7 +51482,7 @@ what will really happen at the next sign-in.
 | `id` | The entry's name: the `.desktop` file's, the registry value's, the LaunchAgent's label. Reverse-DNS by convention; letters, digits, `.`, `-` and `_` only (anything else is refused). |
 | `displayName` | The program's name, where the desktop lists the entries. |
 | `comment`, `iconName` | The Linux entry's `Comment=` and `Icon=` (optional). |
-| `executable` | The program to start (UTF-8). Empty: this program - inside an AppImage the AppImage (`$APPIMAGE`, since the mounted copy is gone once it ends), inside a macOS `.app` bundle the bundle. |
+| `executable` | The program to start (UTF-8). Empty: this program - inside an AppImage the AppImage (`$APPIMAGE`, since the mounted copy is gone once it ends), inside a macOS `.app` bundle the bundle. A program an update replaced while it runs (Linux, BSD) is named by its path, where the update is. |
 | `arguments` | Its arguments, each passed as one argument whatever it holds (spaces, quotes, `%`). |
 
 ## Backends
@@ -55538,8 +55620,8 @@ A comprehensive, self-contained media viewer widget
 (`include/UltraCanvasMediaViewer.h`, `core/UltraCanvasMediaViewer.cpp`).
 One widget displays every media kind the framework knows, chooses the right
 display view automatically from the file kind, and brings its own chrome: a
-folder breadcrumb, one compact toolbar (open / print / navigation / slideshow /
-transitions, then zoom / rotate / mirror / adjust / curves / save), an image
+folder breadcrumb, one compact toolbar (open / save as / print / navigation /
+slideshow / transitions, then zoom / rotate / mirror / adjust / curves), an image
 adjustments panel and a bottom info bar with a Details panel.
 
 The toolbar is **flat, small (16 px) icons with tooltips**, not captions, so
@@ -55552,6 +55634,7 @@ caption, with the key where there is one:
 | Group | Icon | Tooltip |
 |---|---|---|
 | Browse | `folder-open` | Open a file or folder |
+| Browse | `save` | Save as… (Ctrl+S) - every kind of file, as itself or as a similar type; greyed where there is nothing to save, see [Saving any other file](#saving-any-other-file) |
 | Browse | `print` | Print (Ctrl+P) - greyed where the file on show does not print, see [Printing](#printing) |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
 | Browse | `slideshow` (toggle; `slideshow-pause` while it plays) | Start the slideshow (Space); Pause the slideshow (Space) while it plays |
@@ -55564,9 +55647,8 @@ caption, with the key where there is one:
 | View | `mirror-h`, `mirror-v` | Mirror horizontally, Mirror vertically |
 | Edit | `settings-sliders` (toggle) | Adjustments: gamma, brightness, colour, sharpen |
 | Edit | `curves` | Curves |
-| Edit | `save` | Save as… |
 
-The browse group is always there (Print greyed where it does not apply); the view and edit groups only as far as the
+The browse group is always there (*Save as* and Print greyed where they do not apply); the view and edit groups only as far as the
 file on show takes them - see
 [Tools per kind of file](#tools-per-kind-of-file). *Details* is not on the
 toolbar: its button sits at the right end of the info bar.
@@ -55782,27 +55864,29 @@ if (tools.colour) { /* the adjustments panel and Curves apply */ }
 | Bitmap image (JPEG, PNG, WebP, HEIC, …) | yes | yes | yes | yes |
 | Drawing on the image surface (SVG, an EPS the pipeline rasterizes, a vector file's embedded preview) | yes | yes | — | yes (as a drawing; turned or mirrored, as a bitmap) |
 | Drawing in the vector view (DXF, DWG, EMF, an SVG where the pipeline has no SVG loader, …) | yes | — | — | yes (as a drawing) |
-| `*.ucd` layered image or preview thumbnail | yes | — | — | — |
-| PDF, e-book | yes | — | — | — |
+| `*.ucd` layered image or preview thumbnail | yes | — | — | yes (a layered image as `.ucd`, `.ucraster` or any bitmap type) |
+| PDF | yes | — | — | yes (as itself, or its text) |
+| Word-processing document, presentation, e-book | yes | — | — | yes (as another document type) |
 | Audio the player opens | — | — | — | yes (any audio type this build encodes) |
 | Video the player opens | — | — | — | yes, where a converter is registered (any type `ConvertVideoFile` writes - VideoFX's) |
-| Text, spreadsheet, font, 3D model, nothing loaded | — | — | — | — |
+| Text, web page, e-mail, spreadsheet, font, 3D model | — | — | — | yes (as itself or a [similar type](#saving-any-other-file)) |
+| A file that did not open, one waiting for *Unlock*, nothing loaded | — | — | — | — |
 
 *Unlock* (`tools.unlock`) is there only while the shown file is
 password-protected and not unlocked yet - see *Password-protected files*.
 *Repair* (`tools.repair`) is there only while the shown video is damaged in a
 way a repair can put right - see *A damaged video*.
-*Print* (`tools.print`) is the one tool that is greyed rather than hidden:
-it stays next to *Open*, enabled for a bitmap image, a drawing, a PDF, a
-word-processing document and a presentation - see [Printing](#printing).
+*Save as* (`tools.save`) and *Print* (`tools.print`) are greyed rather than
+hidden: they stay next to *Open*. *Save as* is enabled for every file that
+opened, *Print* for a bitmap image, a drawing, a PDF, a word-processing
+document and a presentation - see [Printing](#printing).
 Separators follow the groups, so none is left standing alone. Text,
 spreadsheet, font, 3D, video and audio views carry their own controls (the
 players' transport bar, the model's orbit and dolly), so the toolbar is down to
-the browse group for them - and *Save as* for a recording or a video;
-*Details* stays in the info bar for every kind. The framework core has no
-video encoder, so a video's *Save as* is there only where the application
-registered a converter - VideoFX's, on FFmpeg (`VideoFX_RegisterWithFileLoader`,
-as UltraViewer does); a build without one offers a video no *Save as* at all.
+the browse group for them; *Details* stays in the info bar for every kind. The
+framework core has no video encoder, so a video's *Save as* is enabled only
+where the application registered a converter - VideoFX's, on FFmpeg
+(`VideoFX_RegisterWithFileLoader`, as UltraViewer does).
 
 A drawing's pixels are only a rendering of it at the size it is shown, so it
 takes no gamma, colour or curve: the adjustments carry from one bitmap to the
@@ -56461,7 +56545,8 @@ an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
 FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
 where the viewer shows its own toolbar the right click opens its menu instead)
-(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen; the widget claims the window keyboard
+(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen,
+Ctrl+S *Save as* and Ctrl+P *Print* (where the viewer shows its own toolbar); the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.
 
@@ -56500,8 +56585,17 @@ A **right-click** on the display opens the viewer's menu
 |---|---|
 | Previous (Left), Next (Right) | browse; greyed with one file |
 | Start the slideshow / Pause the slideshow (Space) | `ToggleSlideshow` |
+| Save as… (Ctrl+S) | `ShowSaveDialog`; greyed where there is nothing to save |
 | Display > Full screen (F11) | ticked while full screen; `SetFullScreen` |
 | Display > Zoom In (+), Zoom Out (-), Fit | where the file on show zooms |
+
+A right-click on the **path bar** opens a menu with *Open folder* and *Copy
+path*: the node under the pointer opens in the system's file manager
+(Explorer, Finder, the desktop's own or UltraFiler on Linux), or its path goes
+to the clipboard; beside the nodes it is the folder on show, and the file
+being viewed is selected in it (`FileAssociations::ShowInFileManager`). A folder that
+cannot be opened says why. In the browser, on Android and on iOS, which have
+no file manager to ask, the menu is *Copy path* alone.
 
 The document view (PDF, slides, word-processing documents), the spreadsheet
 and the text views keep the right-click menus of their own, and a host that
@@ -56696,7 +56790,7 @@ rate. The framework core has no video encoder: a type is written by the
 converter its registration carries (`MediaCodecRegistration::convertVideo`),
 and an application that has VideoFX registers VideoFX's at start-up - every
 container its FFmpeg writes (MP4, MOV, Matroska, WebM, AVI as the encoders
-allow). Without one a video has no *Save as*, rather than one that fails.
+allow). Without one a video's *Save as* is greyed, rather than one that fails.
 (`AddSaveTypes(opts, MediaFormatCategory::Video)` is not the list here: it
 holds every container the build writes, a camera recording's too - on Linux
 the GStreamer muxers - which a file need not be convertible to.)
@@ -56720,6 +56814,45 @@ shows how far it has got, and *Cancel* stops it. The file is written beside
 the chosen one and put in its place only when complete, so a stopped or failed
 save leaves no half file and keeps the one it was to replace; the info bar
 then says *Not saved: <name>*, and a failure says why in a message.
+
+### Saving any other file
+
+Everything else on show is saved as itself or as a **similar type** - the
+file converter in the Save dialog. The types come from
+`UltraCanvasFileLoader::AddConversionSaveTypes` for the file, its own first,
+and `UltraCanvasFileLoader::ConvertFile` writes the one chosen
+([what becomes what](../Modules/FileLoader/README.md#a-file-of-any-kind-saved-as-a-similar-type)):
+
+| Shown | Save as offers |
+|---|---|
+| Word-processing document (odt, docx, doc, tex, …), web page, text, source code, e-book | its own type, `.odt`, `.docx`, `.pdf`, `.html`, `.md`, `.txt` |
+| Presentation | its own type, `.pptx`, `.odp`, `.pdf`; its outline as `.html`, `.md`, `.txt` |
+| PDF | `.pdf`, and the text in it as `.txt` |
+| Spreadsheet | its own type, `.ods`, `.xlsx`; the sheet on show as `.csv`, `.tsv`, `.pdf` |
+| 3D model | its own type, and every model type the build writes (`.stl`, `.obj`, `.ply`, `.3ds`, `.step`, …) |
+| Layered image (`.ucd`) | `.ucd`, `.ucraster`, and every bitmap type, flattened |
+| E-mail, saved web page (`.mht`), font, any other `.ucd` | its own type: a copy |
+
+- The same type as the file on show is the file copied byte for byte. A
+  spreadsheet changed in the viewer is the exception: it is saved as it is on
+  show, its changes included.
+- A password-protected file that was unlocked keeps its password in a type
+  that can carry one (`UltraCanvasFileLoader::CanSaveWithPassword`: `.docx`,
+  `.xlsx`, `.pptx`, `.ucd`). Any other type would lie open to anyone, so the
+  viewer asks before it writes one.
+- The info bar says *Saved: <name>*; a file that could not be written says
+  why in a message.
+
+*Save as* is on the toolbar beside *Open*, in the right-click menu and in the
+phone layout's menu, and on **Ctrl+S** (**Cmd+S** on a Mac) while the viewer
+shows its own toolbar. A host with its own menu calls it:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasMediaViewer> viewer; -->
+```cpp
+if (viewer->GetAvailableTools().save) viewer->ShowSaveDialog();
+```
+
+### The adjustment controls
 
 Each slider is **continuous over its whole range** and carries its live value in
 its caption (`Gamma  1.37`), so an edit can be read off and repeated. The
@@ -59282,6 +59415,11 @@ Code that only needs "turn this path into a mesh" should use the core seam
 plugin — the plugin links against core — so the seam is how the Filer's
 thumbnails and the media viewer reach these readers, and it degrades to
 STL-only when the plugin is not built.
+
+The seam writes too: `ConvertModelFile(source, target, error)` saves a model as
+another format from file to file, so names, materials and hierarchy go across
+as far as the target holds them, and `WritableModelExtensions()` lists the
+types. `UltraCanvasFileLoader::ConvertFile` is built on it.
 
 ## Warnings
 
@@ -79215,18 +79353,41 @@ not saved, so the flag is for an application that holds nothing of its own.
 | `SetOnYield(onYield)` | What this copy does on its UI thread when a newer start takes over; by default `RequestExit()`. It must end the process: the newer start waits fifteen seconds for the lock. |
 | `TookOver()` | True when `Claim()` answered `First` because an older copy gave way or was ended. |
 | `CompareVersions(a, b)` | Negative when `a` is older than `b`, 0 when the same, positive when newer - part by part as numbers (`"0.1.10"` after `"0.1.9"`; a missing part is 0, letters after a part's digits are ignored). |
+| `SetScriptable(scriptable)` | Before `Listen()`: whether UltraScripts of other applications may control this one, once its user has allowed it (see *Scripts*); on by default. |
 | `Close()` | Stops listening. The lock stays until the object goes, so no second copy slips in while this one shuts down. |
 | `BringToFront()` | Restores and raises the first window that is not a dialog, or the open dialog, which keeps what is typed in it. A window on another virtual desktop (workspace) is brought to the one in view, where the start that asked for it was made - with its window, when a dialog is what comes forward (`UltraCanvasWindowBase::MoveToCurrentDesktop`, which `RaiseAndFocus` calls; X11 - elsewhere the system decides whether the window comes over or the desktop changes). |
 | `RunAlreadyRunningAlert(app, displayName)` | *"<displayName> is already running."*, then runs the event loop until it is dismissed. Returns `EXIT_SUCCESS`. When this process's `Claim()` answered `AlreadyRunning`, the alert also says why the running copy's window did not come by itself: the bus's own reason when the bus could not be joined ("It could not be asked to come forward: ..." - a bus folder that is not this user's alone, a path too long for a socket), or "It did not answer when asked to come forward." when the copy is on the bus and silent. All of it in the application's language (`Tr`, the standard set): `Claim()` loads the language before it asks the bus, since the bus words its reason when it refuses. |
 | `HandOffMessage(displayName, note)` | The one line a start says on the terminal about the copy already running, without the line end, in the person's language: `HandOffNote::Running` ("... is already running."), `BroughtForward` ("...: brought it forward.", the default), `RequestTaken` ("...: handed the request to it.") or `OpeningHere` ("... but did not answer: opening a window here."). For the applications that are started from a terminal or by the desktop with `--background`; it loads the language itself when the start has no application yet. |
+
+## Scripts
+
+While it listens, an application can be controlled by the scripts of others,
+and its own scripts can control others:
+
+```js
+const viewer = application("UltraViewer");
+viewer.open("/home/me/photo.jpg");
+viewer.window().choose("View", "Zoom In");
+```
+
+`UltraCanvasScriptBridge` (`UltraCanvasScriptBridge.h`) does that on the same
+endpoint; `Listen()` starts it, `Close()` ends it. The application asks its
+user once for each application that wants to control it. Its windows, buttons
+and menus are what a script finds; for `ListenOpen` applications also
+`open(path)`. What else an application offers it says with
+`UltraScriptApplications::SetVisitor` - see
+[UltraScript](../Modules/UltraScript/README.md#other-applications).
+
+An application whose windows show secrets keeps scripts out with
+`SetScriptable(false)`: UltraPassword and UltraAuthenticator do.
 
 ## Why it is compiled into the application
 
 The hand-off needs UltraMessage, a separate module the core library does not
 link. `ultracanvas_single_instance(<target>)`
 (`cmake/UltraCanvasSingleInstance.cmake`) therefore compiles
-`core/AppEntry/UltraCanvasSingleInstance.cpp` into the executable and links
-UltraMessage where the build has it. Without UltraMessage the lock still stops
+`core/AppEntry/UltraCanvasSingleInstance.cpp`, and `UltraCanvasScriptBridge.cpp`
+with it, into the executable and links UltraMessage where the build has it. Without UltraMessage the lock still stops
 a second copy, and `Claim()` answers `AlreadyRunning` rather than `HandedOff`.
 
 ## Who uses it
@@ -87270,15 +87431,18 @@ With `--watch` running, a film in a browser or a player must show as
   saver (`XScreenSaverSuspend`: SDL games, older players) is told to nobody
   by the server, but it shows: the saver's timeout passes and the saver is
   still off. `IsIdleInhibited` reads that. For it to be readable before a
-  screen would dim, `ServeIdleInhibition` makes the caller the X screen
-  saver: a 1x1 window off the screen stands in for the blanking, and the
-  saver's timeout is 20 seconds - so the X server no longer blanks the
-  screen by itself while the caller runs. `StopServingIdleInhibition` puts
-  the user's timeout back; it is kept in a property on the root window
-  meanwhile (`_ULTRACANVAS_SCREEN_SAVER_BEFORE`), so a caller that dies
-  leaves the next one able to. Where another program is the saver already
-  (a locker such as xss-lock) nothing is taken, and its timeout is read the
-  same way. Without `libXss.so.1`, or with the saver switched off
+  screen would dim, `ServeIdleInhibition` sets the X screen saver to a
+  timeout of 20 seconds and to show nothing (no blanking, no exposures) - so
+  the X server no longer blanks the screen by itself while the caller runs.
+  There is no saver window: while one is up, wherever it is, the server draws
+  nothing of 32-bit windows such as UltraCanvas's, and they stand still until
+  the next input. `StopServingIdleInhibition` puts the user's settings back;
+  they are kept in a property on the root window meanwhile
+  (`_ULTRACANVAS_SCREEN_SAVER_BEFORE`), so a caller that dies leaves the next
+  one able to. Where another program is the saver already (a locker such as
+  xss-lock) nothing is taken, and its timeout is read the same way; one that
+  becomes the saver later gets the user's settings back at the next
+  `GetIdleSeconds`. Without `libXss.so.1`, or with the saver switched off
   (`xset s off`) and not taken, a suspension is not seen. A program that
   suspends the saver while the person is already away is seen with the
   next input, not before.
@@ -104142,8 +104306,8 @@ Two more points:
   - a program with a desktop entry (`Apps/*/*.desktop`) is one, under the
     entry's `Name=`, with its `Comment=` as the description and its `Icon=`
     from `media/appicon/`;
-  - a GUI program without a desktop entry (Texter, UltraCanvasDemo,
-    UltraFiler) is one under its own name, with the icon CMake embeds in it;
+  - a GUI program without a desktop entry is one under its own name, with
+    the icon CMake embeds in it;
   - a console program without a desktop entry (`ultramsg`, `videofx`) is a
     command-line tool and is not one, and neither is UltraCanvasShellGuard.
 
@@ -107244,6 +107408,7 @@ FILE: Docs/Modules/FileLoader/README.md
   - [Editable Vector Documents](#editable-vector-documents)
   - [Save Settings](#save-settings)
   - [A Drawing Saved as a Bitmap](#a-drawing-saved-as-a-bitmap)
+  - [A File of Any Kind Saved as a Similar Type](#a-file-of-any-kind-saved-as-a-similar-type)
   - [A Video Saved in Another Type](#a-video-saved-in-another-type)
   - [A Damaged Video Repaired](#a-damaged-video-repaired)
   - [Transparent Decompression](#transparent-decompression)
@@ -107577,6 +107742,57 @@ it: libvips' HEIF loader takes both file endings wherever libheif is, but
 libheif decodes a HEIC only with its HEVC plug-in (libde265) and an AVIF only
 with an AV1 one (aomdec, dav1d). The build asks libheif when its headers are
 installed; without them, the inventory goes by the loader's file endings.
+
+### A File of Any Kind Saved as a Similar Type
+
+*Save as* for a file whatever it is: `AddConversionSaveTypes(opts, source)`
+gives the Save dialog the types this file can be saved as, its own first, and
+`ConvertFile(source, target, error, password)` reads the file and writes the
+one its new name ends in. A program that shows files of every kind - the media
+viewer does it this way - needs no list of its own:
+
+<!-- doc-check: void ShowError(const std::string& message); -->
+```cpp
+const std::string source = "report.docx";
+FileDialogOptions save;
+save.SetDefaultFileName("report.docx").SetDefaultExtension("docx").SetSaveSettingsButton(false);
+UltraCanvasFileLoader::AddConversionSaveTypes(save, source);   // DOCX, ODT, PDF, HTML, Markdown, text
+UltraCanvasFileLoader::SaveFileDialog(save, [source](DialogResult r, const std::string& target) {
+    std::string error;
+    if (r == DialogResult::OK && !UltraCanvasFileLoader::ConvertFile(source, target, error))
+        ShowError(error);
+});
+```
+
+| Source | Similar types |
+|---|---|
+| Word-processing document, web page, plain text, Markdown, source code, e-book | `.odt`, `.docx`, `.pdf`, `.html`, `.md`, `.txt` |
+| Presentation | `.pptx`, `.odp`, `.pdf`; its outline as `.html`, `.md`, `.txt` |
+| PDF | `.txt` - the words in it (`ExtractText`) |
+| Spreadsheet | `.ods`, `.xlsx`, `.csv`, `.tsv`, `.pdf` (the last three: the active sheet) |
+| 3D model | every type `WritableModelExtensions()` lists: `.stl`, with the Models plugin `.obj`, `.ply`, `.3ds`, `.step`, `.dae`, … |
+| Picture | every bitmap type (`AddImageSaveTypes`) |
+| Layered image (`.ucd`, `.ucraster`) | the layered types; every bitmap type, flattened |
+| Drawing | every vector and bitmap type (`SaveVectorDocument`) |
+| Sound, video | what `ConvertAudioFile` / `ConvertVideoFile` write |
+| Anything else (a font, an e-mail) | none: only the copy |
+
+- The file's own type is always there, even one that is only read (`.doc`,
+  `.xls`): it is the file copied byte for byte, never written again.
+- Source code, a log or JSON goes into a document as a listing, its lines and
+  columns kept, and as `.txt` it is the same text; a `.txt` is taken as it
+  is, not as Markdown. A web page takes the pictures beside it along, but
+  fetches nothing from the network, and only a file that is a picture goes in.
+- `password` opens a protected source. A type that can carry a password
+  (`CanSaveWithPassword`: `.docx`, `.xlsx`, `.pptx` and kin, `.ucd`) is
+  written with the same one; any other is written open, so ask first.
+- `GetConversionExtensions(source)` is the list itself and
+  `CanConvertFile(source, "pdf")` one question of it.
+- A workbook that is open, with changes its file does not have, goes through
+  `SaveSpreadsheet(workbook, path, error, password)`: the same types.
+
+It runs on the UI thread. For a long video call `ConvertVideoFile` on a thread
+of its own, which reports how far it has got.
 
 ### A Video Saved in Another Type
 
@@ -108169,7 +108385,7 @@ UltraCanvas/OS/<Platform>/             Platform backends, flat, picked up by
 ```
 
 Everything is in `namespace UltraCanvas`. Platform directories are
-`Linux`, `MSWindows`, `MacOS`, `Android`, `WASM`, `BSD` — the names the rest
+`Linux`, `MSWindows`, `MacOS`, `Android`, `WASM` — the names the rest
 of the tree already uses.
 
 The foundation layer depends on nothing but the standard library, so
@@ -113953,7 +114169,9 @@ same default.
 > (browse, upload, delete and rename; links only through a public
 > web-folder URL),
 > **Dropbox**, **OneDrive** and **Google Drive** (OAuth2 + PKCE through the
-> system browser, tokens refreshed automatically), **FTP / FTPS / SFTP**
+> system browser, tokens refreshed automatically), the **ULTRA OS Cloud**
+> (the storage of an ULTRA OS account: browse, upload, download, delete and
+> rename; no share links yet), **FTP / FTPS / SFTP**
 > (browse, upload, download, delete and rename, so a file manager can carry
 > a server as a drive; SFTP with a password or a private key; no share
 > links)
@@ -113995,6 +114213,7 @@ What already existed and stays where it is:
 | Dropbox | `files/upload` up to 150 MB, an upload session (`upload_session/start` → `append_v2` → `finish`) in 8 MiB chunks above | `sharing/create_shared_link_with_settings` (password + expiry on paid plans); an existing link is reused | OAuth2 + PKCE, offline access | `https://www.dropbox.com/scl/fi/…` |
 | OneDrive | Graph `PUT …:/content` up to 4 MB, an upload session in 10 MiB chunks above | Graph `createLink` (anonymous view; password + expiry on personal accounts) | OAuth2 + PKCE, `offline_access` | `https://1drv.ms/…` |
 | Google Drive | multipart `files.create` (or a media update when the name exists) up to 5 MB, a resumable upload in 8 MiB chunks above | `permissions.create` (anyone with the link) + the file's `webViewLink`; no password / expiry | OAuth2 + PKCE, `access_type=offline` | `https://drive.google.com/file/d/<id>/view` |
+| ULTRA OS Cloud | a link of the store portal's for this one file, then `PUT` to the object storage behind it, up to just under 5 GB | — (not built yet) | the account's own sign-in, OAuth2 + PKCE | not possible yet |
 | FTP / FTPS / SFTP | `UltraNet_FtpUpload`, missing folders created on the way | — (no FTP request mints a link) | user + password (`CURLOPT_USERNAME` / `CURLOPT_PASSWORD`); on `sftp://` a private key too (`Credentials::privateKeyFile`, the password as its passphrase); implicit TLS on `ftps://`, explicit on `ftpes://` | not possible from an app |
 | iCloud Drive | — | Finder / share sheet only | — | not possible from an app |
 | Demo (in memory) | in process | in process | — | `https://demo.ultra-os.local/s/<n>` |
@@ -114004,7 +114223,9 @@ What already existed and stays where it is:
 `CloudService::GetUsage(accountId, usage)` asks the service how much the
 account holds and how much it may, as a `StorageUsage`: `usedBytes`,
 `limitBytes`, `unlimited`, and `FreeBytes()` for what is left. A number the
-service does not give is `StorageUsage::kUnknown`, never 0.
+service does not give is `StorageUsage::kUnknown`, never 0. `moreUrl` is the
+service's page to get more storage, to be opened in the browser; empty when it
+names none.
 
 | Provider | Asked with |
 |---|---|
@@ -114012,6 +114233,7 @@ service does not give is `StorageUsage::kUnknown`, never 0.
 | Dropbox | `users/get_space_usage`; in a team, the member's own limit or the space the team shares |
 | OneDrive | the drive's `quota` |
 | Google Drive | `about.storageQuota` (Drive, Gmail and Photos together) |
+| ULTRA OS Cloud | `GET /v1/storage` of the store portal; `moreUrl` is the page to get more |
 | Demo (in memory) | the sum of its files, against `MemoryProvider::SetLimit` |
 | FTP / FTPS / SFTP | `Unsupported`: there is no such request |
 
@@ -114045,7 +114267,8 @@ one of its own.
           │     └── OAuthProviderBase               sign-in + refresh over UltraNet OAuth2
           │           ├── DropboxProvider           Dropbox API v2
           │           ├── OneDriveProvider          Microsoft Graph
-          │           └── GoogleDriveProvider       Drive API v3 (paths resolved to ids)
+          │           ├── GoogleDriveProvider       Drive API v3 (paths resolved to ids)
+          │           └── UltraOsProvider           the store portal's /v1/storage + links
           ├── FtpProvider                           FTP / FTPS / SFTP over UltraNet FTP
           └── MemoryProvider                        in-process fake
 ```
@@ -114123,6 +114346,36 @@ files.content.read files.content.write sharing.read sharing.write`
 (`token_access_type=offline`); OneDrive `Files.ReadWrite User.Read
 offline_access`; Google `https://www.googleapis.com/auth/drive`
 (`access_type=offline`, `prompt=consent`).
+
+### The ULTRA OS Cloud
+
+The storage every ULTRA OS account has (`UltraOsProvider`, id `ultraos`):
+some of it free, more by the month or the year. The store portal keeps the
+folders, the names and the limit; the files lie in an object storage behind
+it (Cloudflare R2), and the service is described in
+`Server/UltraStorePortal/README.md`, *Cloud storage*.
+
+- **Signing in** opens the account's own page (`https://account.ultraos.eu`)
+  as the public client `ultraaccount`, which is built in: there is no secret
+  and no sign-in service in between. The scope `cloud_storage` is what lets
+  the token ask for files.
+- **An upload** asks the portal for room, sends the file straight from the
+  disk to the link it gets, and tells the portal that it is there; only then
+  it is a file. One that does not get through is cancelled, so that its room
+  is free again at once.
+- **The account's token goes to the portal alone**, never to the object
+  storage: its links are signed for one file and a few minutes. A link that
+  does not begin with `https://` is not followed.
+- **Not encrypted by the provider.** An application that promises that only
+  the person can read a file encrypts it before `Upload`.
+- `ULTRACLOUD_ULTRAOS_ACCOUNT_URL` and `ULTRACLOUD_ULTRAOS_STORE_URL` name
+  another installation, both the same address when its account has no host of
+  its own. Without a storage connected there, adding the account says so.
+
+To try it without an account anywhere, run the portal with the storage
+stand-in behind it (`Server/UltraStorePortal/tests/s3_stand_in.py`); the last
+test of `Tests/UltraCloud/test_ultraos.cpp` runs against it when
+`ULTRACLOUD_TEST_ULTRAOS_URL` and `ULTRACLOUD_TEST_ULTRAOS_TOKEN` are set.
 
 ### Provider plug-ins
 
@@ -114277,6 +114530,7 @@ service that cannot keep a date, or refuses, leaves the transfer a success.
 | WebDAV, Nextcloud | modified and created - `X-OC-Mtime` / `X-OC-CTime`, which Nextcloud and ownCloud keep; other WebDAV servers have no way and ignore them | modified - `Last-Modified` |
 | Dropbox | modified - `client_modified` (Dropbox keeps no creation date) | modified - `client_modified` of `Dropbox-API-Result` |
 | Google Drive | modified and created - `modifiedTime` / `createdTime` in the metadata (a replaced file: modified, in a metadata update after the bytes) | modified and created - the file's metadata |
+| ULTRA OS Cloud | modified - `modified` in the request for room | modified - in the answer with the link |
 | OneDrive | modified and created - `fileSystemInfo` (with the upload session's item, or an update of the item after a simple upload) | modified and created - the item's `fileSystemInfo` |
 | Memory (demo) | modified and created | modified and created |
 
@@ -114463,6 +114717,7 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | `UltraCloudDropbox.h` | `DropboxProvider`, `DropboxPath` |
 | `UltraCloudOneDrive.h` | `OneDriveProvider`, `OneDriveItemUrl` |
 | `UltraCloudGoogleDrive.h` | `GoogleDriveProvider` (+ `ResolveId`), `GoogleDriveChildQuery` |
+| `UltraCloudUltraOs.h` | `UltraOsProvider`: the storage of an ULTRA OS account, through the store portal and its links |
 | `UltraCloudAccounts.h` | `AccountStore` (Open, Upsert, Remove, Get, List, SetDefault, GetDefault; the uploads' records: `AddPendingUpload`, `RemovePendingUpload`, `ListPendingUploads`, `SetUploadsDirect`, `UploadsDirect`), `MakeAccountId` |
 | `UltraCloudUploads.h` | Uploads to a server that writes them as they arrive: `UploadPartName`, `UploadNameOfPart`, `UploadSetAsideName`, `IsAnonymousFtpLogin`, `InPlaceOps` / `InPlace` / `PutUploadInPlace`, `PendingUpload`, `IsLeftByPendingUpload`, `kPendingUploadMaxAgeSeconds`, `kPendingCleanupTriesPerRun`; a complete upload whose rename was cut off: `IsCompletePart`, `CompletePartReplaces`, `kCompleteUploadReplacesSeconds`, `UploadKeptName`, `AtName` / `CompletePart` / `PlaceCompletePart` |
 | `UltraCloudSecrets.h` | `ISecretStore`, `VaultSecretStore`, `MemorySecretStore`, `MigrateLegacyFileSecrets` (carries the obfuscated per-account files of earlier builds into a store once) |
@@ -117575,6 +117830,20 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   - *One device at a time*: a session belongs to one device. With the same
     identity on two, only the one the session is with reads a message at
     once; the other asks for it.
+- **Devices** (`DirectDevices.h`, `DirectOwnDevices.cpp`; the design:
+  `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`): the first step
+  towards one ID on several devices. Every device has a key of its own, made
+  at its first sign-in and kept in the vault beside the ID's (`device`), and
+  which devices belong to an ID is a list the ID signs - a log like a group's
+  member list (`main`, `add`, `remove`, `leave`; `MakeDeviceEntry`,
+  `ApplyDeviceEntry`, `FollowDeviceList`). A ChatCube begins its ID's list
+  with itself as the main device, keeps it in its record (the setting
+  `own_devices`: every entry as it was signed, followed again from the first
+  at each start) and in step with the relay's copy (relay 1.10.0): what the relay has more of is checked and taken, what the device
+  has more of is handed over, and an entry the ID's key did not sign is not
+  followed. `GetDeviceId()` and `GetOwnDevices()` on the provider say where
+  it stands. Nothing is sealed for a device yet, and signing in is still the
+  ID's: linking a second device comes with the next steps.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -117744,6 +118013,11 @@ replayed), and the files on the disk.
 both sides beginning at once, a record lost or brought back; a thief with
 both devices and everything that ever passed the relay, who opens none of it;
 a relay without prekeys.
+`Tests/UltraIM/DirectDeviceTests.cpp`: an ID's device list - only the ID adds
+a device (not another ID, not a device, not the relay), a device taken out
+stays out, a list is only ever continued; and against the relay: begun at
+sign-in, read on another computer, a list begun with no relay, two
+beginnings, a relay that lacks entries, a relay that made a device up.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local
@@ -118891,9 +119165,9 @@ applications' notifications on screen (`freedesktop-presenter`,
 (`UltraCanvasNotificationToastHost`, in the ULTRA OS desktop), UltraMail
 publishing to the feed and notifying of new mail, and the
 `UltraCanvasMessageCenter` element. The rest of Phases 2–4 is in the proposal.
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-10-05
+**Last Modified:** 2026-12-23
 
 UltraMessage is the message channel of the ULTRA OS stack: one API through
 which applications send structured messages to each other, receive what other
@@ -118939,9 +119213,10 @@ language** (UltraScript is a separate module, §14, and a client of this one).
 | UltraMail → `mail.message`, and its new-mail notification | `Apps/UltraMail/engine/UltraMailFeedPublisher.{h,cpp}`, `Apps/UltraMail/engine/UltraMailNewMail.{h,cpp}` |
 | `ultramsg` command line | `Apps/UltraMessageCli/main.cpp` |
 | One copy per application: the single-instance hand-off (`<appId>.show`, request / reply, endpoint `<appId>.instance`) that UltraMail, UltraClipboard and the other single-window apps use | `UltraCanvas/include/UltraCanvasSingleInstance.h`, `UltraCanvas/core/AppEntry/UltraCanvasSingleInstance.cpp` (compiled into each app by `ultracanvas_single_instance()`) |
+| Scripts of one application controlling another (`app.command.invoke` with the `script.*` verbs, [UltraScript](../UltraScript/README.md#other-applications)), on the same endpoint | `UltraCanvas/include/UltraCanvasScriptBridge.h`, `UltraCanvas/core/AppEntry/UltraCanvasScriptBridge.cpp` |
 | `UltraCanvasMessageCenter` element (target `UltraMessageCenter`) | `UltraCanvas/include/Plugins/UltraMessage/UltraCanvasMessageCenter.h`, `UltraCanvas/Plugins/UltraMessage/UltraCanvasMessageCenter.cpp` |
 | `UltraCanvasNotificationToast` element and `UltraCanvasNotificationToastHost` (target `UltraMessageCenter`): notifications on screen where nothing else draws them | `UltraCanvas/include/Plugins/UltraMessage/UltraCanvasNotificationToast.h`, `UltraCanvas/Plugins/UltraMessage/UltraCanvasNotificationToast.cpp` |
-| Tests (41 cases; the adapter and presenter ones on a private D-Bus session, the presenters' shared half on every platform; 11 more for the message centre and the toasts in-tree) | `Tests/UltraMessage/` |
+| Tests (56 cases; the adapter and presenter ones on a private D-Bus session, the presenters' shared half on every platform; 11 more for the message centre and the toasts in-tree) | `Tests/UltraMessage/` |
 
 Library target `UltraMessage` (`libultramessage.a`), built whenever
 UltraDatabase is (`ULTRACANVAS_ENABLE_ULTRAMESSAGE`, on by default). It links
@@ -119151,7 +119426,7 @@ own under a vendor prefix (`com.example.myapp.*`). Their names are in
 | `system.notification.action` / `.dismissed`, `feed.read` / `feed.dismissed` | no | feed ↔ adapter signalling |
 | `app.lifecycle.started` / `.stopping` | no | published by the broker for every endpoint |
 | `app.open.request` | no | `paths[]` / `urls[]`, `activate` — single-instance hand-off |
-| `app.command.list` / `.invoke` / `.echo` | no | the Phase 3 command surface; the topics exist, the consent and manifests do not yet |
+| `app.command.list` / `.invoke` / `.echo` | no | the Phase 3 command surface. `.invoke` carries the `script.*` verbs of UltraScript, for a caller with a [permission](#310-permissions); command manifests and the echo do not exist yet |
 | `file.changed`, `clipboard.changed` | no | |
 
 ### 3.6 Adapters
@@ -119423,6 +119698,41 @@ application under `Apps/` that posts a notification without registering an
 activator; sample traffic posted `Silent` says so with
 `// notification-activator-exempt: <why>`.
 
+### 3.10 Permissions
+
+Whether one application may control another is the user's to say, once, and
+kept in the journal. The application that is to be controlled asks its user
+and says what the answer was; the broker says who is asking - the caller's
+application and the program file the operating system reports for it - so
+neither can speak for itself.
+
+```cpp
+#include "UltraMessage/UltraMessage.h"
+
+// In the application that is asked to do something, about the sender.
+bool MayControl(UltraMsgHandle endpoint, const UltraMsgMessage& request, bool userSaysYes) {
+    const std::string& caller = request.envelope.from.instanceId;
+    bool allowed = false;
+    UltraMsgPermission who;                                     // whom to ask about: name, program file
+    UltraMsg_CheckPermission(endpoint, caller, allowed, who);
+    if (allowed) return true;
+    return userSaysYes && UltraMsg_GrantPermission(endpoint, caller);
+}
+```
+
+- A permission is for the target that granted it, one caller and that
+  caller's program file: another program that calls itself the same is asked
+  about anew. An application is known by its id without the `.instance` of
+  the single-instance endpoint.
+- `UltraMsg_ListPermissions` and `UltraMsg_RevokePermission(endpoint, caller,
+  target)` show and take back; `ultramsg permissions` does both.
+- Without a journal nothing is kept: `CheckPermission` says no, and
+  `GrantPermission` fails.
+- The broker does not stop anything: the target checks before it acts, as
+  `UltraCanvasScriptBridge` does. All of it is between programs of one user,
+  who could do each other harm in other ways; it keeps a person informed
+  and mistakes out, not malware.
+
 ## 4. The C++ layer
 
 `UltraMessage::Endpoint` (`Connect`, `Subscribe`, `Post`, `PostRecorded`,
@@ -119447,6 +119757,7 @@ ultramsg tail [pattern] [--json]        follow the bus
 ultramsg query [--topic <pattern>] [--unread] [--text <s>] [--service <s>] [--limit <n>] [--json]
 ultramsg conversations | endpoints | info
 ultramsg adapters [enable <name> | disable <name>]     the broker's adapters, their state, the switch
+ultramsg permissions [revoke <caller> <target>]        which application may control which
 ultramsg mark-read <id>... | dismiss <id>... | delete <id>...
 ultramsg export <path> [--topic <pattern>]
 ```
@@ -119521,7 +119832,7 @@ in-tree build uses.
 - **Icon-theme names** in a notification's icon: the toast host draws an icon
   only when the notification names a file.
 - **Commands** (Phase 3: `RegisterCommand` / `ListCommands` / `Invoke`,
-  manifests, consent) — the `app.command.*` topics are reserved for them.
+  manifests) — the `app.command.*` topics are reserved for them; permissions and the `script.*` verbs of UltraScript are there.
 
 ==============================================================================
 FILE: Docs/Modules/UltraNet/ApiStatus.md
@@ -119976,7 +120287,7 @@ libcurl was built against on each platform:
 
 UltraNet never calls TLS-library APIs directly, so swapping the backend
 is purely a libcurl build option. There is no separate ULTRA OS platform
-backend (`UltraCanvas/OS/` holds Linux, Android, BSD, Windows, macOS and
+backend (`UltraCanvas/OS/` holds Linux, Android, iOS, Windows, macOS and
 WASM), so ULTRA OS inherits the Linux row above; a native backend remains
 planned (see the status table below).
 
@@ -121115,19 +121426,21 @@ FILE: Docs/Modules/UltraScript/README.md
 the Modern, Natural and Classic syntaxes, their executor, the standard library, the objects an
 application shows a script and the dictionary of them. ArtCreator is the
 first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
-A recorder writes scripts of what a person does. Not yet: scripts that reach
-another application, and a script editor all applications share.
-**Version:** 1.2.0
+A recorder writes scripts of what a person does. A script controls other
+applications, too, once their user has allowed it. Not yet: a script editor
+all applications share.
+**Version:** 1.3.0
 **Last Modified:** 2026-12-23
 
 An application describes its objects - their properties and commands, typed -
 and runs scripts on them. A script can do what the application offers and
-nothing else: there is no way from the language to files, the network, other
-programs or native code.
+nothing else: there is no way from the language to files, the network or
+native code, and to other applications only through
+[`application()`](#other-applications).
 
 - Headers: `UltraCanvas/include/UltraScript/`
 - Implementation: `UltraCanvas/core/UltraScript/`, part of the shared core
-- Test: `Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
+- Test: `Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`, `Tests/UltraScriptExchangeTest.cpp`; across applications, `Tests/UltraScriptApplicationsTest.cpp`; in an application, `Tests/ArtCreatorScriptTest.cpp`
 
 | Header | |
 |---|---|
@@ -121137,6 +121450,10 @@ programs or native code.
 | `UltraScriptObject.h` | `IUltraScriptable`, `UltraScriptClassOf<T>`, `UltraScriptEnvironment`, the dictionary |
 | `UltraScriptExecutor.h` | `UltraScriptExecutor`, `UltraScriptLimits` |
 | `UltraScriptRecorder.h` | `UltraScriptRecorder`: what a person does, as a script |
+| `UltraScriptApplications.h` | `UltraScriptApplications`: `application()` in a script, and what an application gives the scripts of others |
+| `UltraScriptInterface.h` | the windows, elements and menus of any application, as objects |
+| `UltraScriptExchange.h` | objects of one program in a script of another, as JSON; no transport |
+| `UltraCanvasScriptBridge.h` | the transport: UltraMessage, with the permission. Not in the core library |
 
 ## Giving an application scripts
 
@@ -121239,6 +121556,117 @@ In Natural and Classic only the objects a script meets decide what a word
 means - `clear selection of document` is `clearSelection()` when the document
 has that. So the writer needs the environment the script runs in, and says
 with the line when something has no words in the other syntax.
+
+## Other applications
+
+```js
+const paint = application("UltraPaint");
+paint.window().choose("Image", "Scale Image...");
+const dialog = paint.window("Scale Image");
+dialog.field("Width").value = 800;
+dialog.button("Scale").click();
+```
+
+```applescript
+tell application "UltraPaint"
+    tell window "Scale Image"
+        set value of field "Width" to 800
+        click button "Scale"
+    end tell
+end tell
+```
+
+**Every application can be controlled** that runs one copy per user
+(`ultracanvas_single_instance()` in CMake,
+[`UltraCanvasSingleInstance`](../../UltraCanvas/UltraCanvasSingleInstance.md)):
+nothing has to be written for it. A script finds in it
+
+| | |
+|---|---|
+| the application | `name`, `windows`, `window(title)`, `activate()`, `open(path)` |
+| a window | `title`, `open`, `elements`, `element(name)`, `button(name)`, `checkbox(name)`, `field(name)`, `dropdown(name)`, `slider(name)`, `showTab(title)`, `choose(menu, entry)`, `entries(menu)`, `activate()`, `close()` |
+| an element | `name`, `id`, `kind`, `value`, `on`, `choices`, `enabled`, `visible`, `bounds`, `elements`, `click()` |
+
+- Elements go by the name a screen reader says, which is their text, by the
+  label in front of a field, or by their identifier; menu entries by their label or command id. The
+  second of each is the same in every language of the application. An icon
+  button without a text needs `SetAccessibleName()` - for blind people as
+  much as for scripts.
+- It is what a person could do: what is hidden, switched off or behind an open
+  dialog is refused, and a password can be filled in but not read. Dialogs of
+  the operating system - a file dialog - are not reached; `open(path)` opens a
+  file instead.
+- A click does its work once the script goes on, so a dialog it opens is
+  there for the next line.
+- `SetScriptable(false)` before `Listen()` keeps scripts out of an
+  application.
+
+**It asks first.** The first time, the application to be controlled asks its
+user, in a window of its own, whether the other one may. The answer *Yes* is
+kept by the message broker for that program file; *No* is not, so the next
+script asks again. ArtCreator lists what has been allowed, with a button to
+take it back (*Script > Script Permissions*), and so does
+`ultramsg permissions`.
+
+### An application that runs scripts
+
+`application()` is added to the environment, and before the script the
+applications it names are made ready: started, with the user's leave, and
+asked.
+
+```cpp
+#include "UltraScript/UltraScriptApplications.h"
+#include "UltraScript/UltraScriptExecutor.h"
+
+using namespace UltraCanvas;
+
+void RunWithOthers(const std::string& script) {
+    UltraScriptApplications::Prepare(UltraScriptApplications::NamedIn(script),
+        [](const std::string& waitingFor) { ShowLine(waitingFor); },
+        [script](const std::string& refusal) {                  // on the UI thread; at once when nothing is named
+            if (!refusal.empty()) { ShowLine(refusal); return; }
+            UltraScriptEnvironment names;                       // ... and the application's own
+            UltraScriptApplications others("Lamps");
+            others.AddTo(names);
+            UltraScriptResult result = UltraScriptExecutor(names).Execute(script);
+            others.End(result);                                 // before its own work is kept
+            if (!result.success) ShowLine(result.ErrorText());
+        });
+}
+```
+
+`Prepare` finds names written out, `application("X")`; one put together while
+the script runs works only when that application is running and has allowed it
+before. `End` tells the others whether the script succeeded, and makes it fail
+when one of them has gone meanwhile.
+
+### An application with objects of its own
+
+What its scripts find, scripts of others find too, once it says so:
+
+```cpp
+#include "UltraScript/UltraScriptApplications.h"
+
+using namespace UltraCanvas;
+
+void ServeOthers() {
+    UltraScriptApplications::SetVisitor([](UltraScriptVisit& visit) {
+        visit.names->SetGlobal("lamp", UltraScriptValue(std::shared_ptr<IUltraScriptable>(std::make_shared<LampObject>())), "The desk lamp.");
+        visit.begin = [] { return std::string(); };             // the first use of it; a reason refuses
+        visit.end = [](bool keep) { ShowLine(keep ? "kept" : "taken back"); };
+    });
+}
+```
+
+Its globals become properties of the application, its functions commands, and
+what a global called `app` can do is said of the application itself. Between
+`begin` and `end` the application does nothing else: its window waits for the
+script's next line as for one of its own, so a script is one undo step there
+too, and one that fails leaves nothing behind. For that reason its windows
+and menus cannot be used in the same script after that - before it, they can.
+
+An application that is a program without a window, or has its own way to ask,
+starts `UltraCanvasScriptBridge` itself on its UltraMessage endpoint.
 
 ## Recording what a person does
 
@@ -121346,8 +121774,7 @@ log "sum " & total & ", sorted " & sort(list)
 - What a function sets is its own, unless it says `global x`.
 - The language's words are the same in capitals: `If ... Then`. Names are
   not. A name that is such a word is written `|end|`.
-- `try`, `considering`, `whose` and references to other applications are not
-  part of it.
+- `try`, `considering` and `whose` are not part of it.
 
 ## Where it differs from the specification
 
@@ -121361,6 +121788,9 @@ log "sum " & total & ", sorted " & sort(list)
 - The recorder writes what an action came to, told by the application after
   it, instead of events caught on their way to the elements: a script of
   clicks would only fit the window it was recorded in.
+- Other applications answer `script.*` verbs about objects they have handed
+  out, not `ui.*` verbs about paths (specification §17.3 says why). Recording
+  across applications, `on message` handlers and schedules are not there.
 - Colours are written `#RRGGBB`, or `#RRGGBBAA` when they are not solid.
 
 ==============================================================================
@@ -125920,6 +126350,14 @@ honestly and ultimately solved by ULTRA OS's per-app isolation and a
 secure-window compositor hint, for which this app is an ideal first customer.
 
 ==============================================================================
+FILE: Docs/UltraAuthenticator/changelog.d/no-scripts.md
+==============================================================================
+
+- **Scripts of other applications stay out.** UltraScripts can control the
+  UltraCanvas applications whose user allows it; UltraAuthenticator, whose window shows
+  secrets, does not ask and does not answer them.
+
+==============================================================================
 FILE: Docs/UltraAccount/README.md
 ==============================================================================
 
@@ -126683,6 +127121,14 @@ framework is built. `-DBUILD_TESTS=ON` adds `UltraPasswordTests`, which checks
 the model, the payload round trip, the vault file and its exports, wrong
 passwords and tampering, the unlock back-off, CSV in and out (Chrome and
 Bitwarden layouts included) and the generator.
+
+==============================================================================
+FILE: Docs/UltraPassword/changelog.d/no-scripts.md
+==============================================================================
+
+- **Scripts of other applications stay out.** UltraScripts can control the
+  UltraCanvas applications whose user allows it; UltraPassword, whose window shows
+  secrets, does not ask and does not answer them.
 
 ==============================================================================
 FILE: Docs/UltraClipboard/README.md
@@ -127574,8 +128020,9 @@ FILE: Docs/UltraToDo/README.md
 The task list of ULTRA OS. A round **+** at the top left writes a task; below
 it every task is a panel with round corners and a pastel border, the most urgent first.
 A task can have a planned end, an estimate of the time it takes, a
-description, files attached to it as to a mail (shown as thumbnails), a
-reminder before it has to be started and an alarm at its planned end.
+description, files attached to it as to a mail (shown as thumbnails), and any
+number of reminders and alarms, each at a time of its own. Once a day, and when the computer starts, it warns of the tasks that are overdue or
+have to be started, until they are marked done.
 
 ## Contents
 
@@ -127605,6 +128052,7 @@ says what it does.
 | *Reopen* (in the history) | moves the task back to the list of tasks to do |
 | A panel's mark (top right) | how urgent it is: *Overdue by 2 h*, *Start now*, *Start in 30 min*, *No date*; *Done* in the history |
 | Paper clip (*Attach*) | adds documents, pictures or any other file to the task (open tasks) |
+| Ctrl+V, or files dropped on the window | attaches the picture or the files to the task under the pointer; beside the panels it opens a new task with them (see [Attachments](#attachments)) |
 | Pencil (*Edit*) | everything about the task, in the task dialog (open tasks) |
 | Bin (*Delete*) | deletes the task and the files attached to it, after asking |
 
@@ -127627,9 +128075,12 @@ read.
 
 The task dialog has the title, the description, the planned end (a day, and
 a time of day if it has one; a day alone means the end of that day), the
-estimated time (days, hours, minutes), the reminder, the alarm and the
-attachments. The line under the fields says what they come to: the planned
-end, the time needed, the latest start and when the reminder comes.
+estimated time (days, hours, minutes), the
+[reminders and alarms](#reminders-and-alarms) and the attachments - with a
+thumbnail each, added with *Attach files*, *Paste* or by dropping them on the
+dialog. The lines under the reminders say what it all comes to: the planned
+end, the time needed, the latest start and when the next reminders and alarms
+come.
 
 ## How urgent a task is
 
@@ -127673,6 +128124,13 @@ The choice is kept in `<data>/UltraToDo/settings.json`, with the display
 under supervision is kept, but means nothing under Simple: the task shows,
 and is reminded, as one not started.
 
+Below it, the **daily check**:
+
+| Choice | What it does |
+|---|---|
+| *Warn of overdue tasks and tasks to start* (on by default) | the warning described under [Daily check](#daily-check) (`"dailyCheck"`) |
+| *Start UltraToDo with the computer* | adds UltraToDo to the programs the computer starts as you sign in, in the background. The entry is the computer's own (`~/.config/autostart` on Linux, the `Run` list on Windows, a login item on macOS), so removing it there switches it off here too |
+
 ## Blinking
 
 With task supervision two things blink, so an urgent task is seen from across the room:
@@ -127684,27 +128142,72 @@ With task supervision two things blink, so an urgent task is seen from across th
 
 Where the desktop asks for reduced motion both are drawn steady instead.
 
+## Daily check
+
+UltraToDo warns of every open task that is **overdue** and every one that
+**has to be started by the end of today** (its latest start is today or has
+passed; under supervision, not one already started). The warning is a desktop
+notification, a line above the list, and - with the window open - a dialog
+that waits to be answered. It names the tasks, the most urgent first, and
+comes back every day until they are marked *Done* (or get a later planned
+end).
+
+| When | It warns |
+|---|---|
+| the program runs into a new day | at 8:00, not at midnight |
+| the computer starts and you sign in | every time, a few seconds after signing in - with *Start UltraToDo with the computer* |
+| you start UltraToDo yourself | the first time that day; after that the list shows the same |
+| the computer wakes up, or is unlocked | when the last check was at least an hour ago |
+
+A task the warning names gets no second notification for a reminder or an
+alarm that is due at the same moment. Started with the computer, UltraToDo
+has no window: when the desktop has no notification service to show the
+warning, the window opens with it.
+
+The first time a task with a planned end is saved, UltraToDo asks once
+whether to start with the computer. The answer can be changed in the
+[settings](#settings), where the daily check can be switched off as well.
+
 ## Reminders and alarms
 
-- A task already started (*Start*) gets no reminder to start; its alarm
-  still comes.
-- **Reminder**: from two days before the latest start to the latest start
-  itself (*No reminder*, *At the latest start*, 5 / 15 / 30 min, 1 / 2 h,
-  1 / 2 days before).
-- **Alarm**: at the planned end, while the task is still open.
+**Add reminder or alarm** in the task dialog adds a row; a task can have as
+many as it needs, and the bin at the end of a row takes it off again. A row
+says:
+
+| Part | Choices |
+|---|---|
+| what comes | a *Reminder*, which is shown and goes again, or an *Alarm*, which also opens a dialog that stays until it is answered |
+| how much time | 1 to 999 minutes, hours, days or weeks |
+| when | *before the latest start*, *at the latest start*, *before the planned end*, *at the planned end*, *after the planned end*, or *on a date* - a day and a time of its own |
+
+So a task can say two weeks ahead that it is coming, the day before that it
+has to be started, ring at its planned end and once more an hour after it. A
+new task is given its first reminder, 15 minutes before the latest start,
+together with its planned end; take it off if it is not wanted.
+
+- A task without a planned end can only be reminded of *on a date*. The rows
+  counted from its start or end stay, and come once it has one.
+- A date that has passed is not taken: the dialog says so and stays open.
+- A task already started (*Start*) gets none of those before or at the latest
+  start; the others still come. A finished task gets none.
+- Once the planned end has passed, a reminder of the time before it is not
+  given any more; an alarm, and what is set after the end or on a date, is.
+
+A task's panel names the next two and how many follow.
 
 Every 15 seconds UltraToDo looks for one that is due. It is put on the
 desktop as a notification (a `system.notification` on UltraMessage - the
 desktop's notification service shows it), and in the window as a line above
 the list; an alarm also opens a dialog that waits to be answered. A click on
 the notification brings the window forward with the task marked. Each one
-is given once: a reminder and an alarm that were both missed while the
-program was not running come as the alarm alone. A task whose planned end,
-estimate or reminder changes is reminded of again.
+is given once. Several of a task's that were missed while the program was not
+running come as one: the latest alarm, or else the latest reminder. When the
+planned end, the estimate or a row is changed, the ones that have a new time
+still to come are given at it.
 
-The reminders run while UltraToDo runs. Start it with `--background` (for
-example with the desktop) to have them without the window: closing the
-window then hides it, and *Quit* ends the program.
+The reminders run while UltraToDo runs. With *Start UltraToDo with the
+computer* in the settings (or started with `--background`) they come without
+the window: closing the window then hides it, and *Quit* ends the program.
 
 ## Attachments
 
@@ -127716,24 +128219,48 @@ first lines (the pictures UltraFiler makes), else the type's icon - and a
 click opens it in the program the system opens it with. Thumbnails are made
 on worker threads, so a large file never holds the window up.
 
+A picture or files get to a task in four ways:
+
+- **choosing** them: the paper clip on the panel, *Attach files* in the task
+  dialog;
+- **pasting in the task dialog**: Ctrl+V, Shift+Insert or *Paste*. Files
+  copied in a file manager are attached; a copied picture - a screenshot, one
+  from a web page or a paint program - becomes a file named
+  *Pasted image 2026-12-23 14-05-12.png*. Copied text is pasted into the
+  field that has the focus, as always; *Paste* takes the picture even where
+  the clipboard holds text as well;
+- **pasting in the list**: Ctrl+V attaches to the task under the pointer, and
+  beside the panels opens a new task with the files attached;
+- **dropping** files on a task's panel, beside the panels (a new task) or on
+  the task dialog.
+
+A copied picture is kept in the format the other program copied it in (PNG or
+JPEG as a rule, else WebP or GIF); a bitmap or a TIFF is written as PNG. Files
+of any kind can be attached. A folder cannot; the files in it can. The
+history's finished tasks take no files.
+
 ## Where the tasks are kept
 
 ```
 <data>/UltraToDo/tasks.json                    every task
 <data>/UltraToDo/attachments/<task id>/<file>  the files attached to one
+<data>/UltraToDo/settings.json                 the settings
+<data>/UltraToDo/pasted/                       pasted pictures until their task is saved
 ```
 
 `<data>` is the user's application data folder: `~/.local/share` (or
 `$XDG_DATA_HOME`) on Linux, `%APPDATA%` on Windows,
 `~/Library/Application Support` on macOS. The task file is written beside
 itself and renamed into place, so a write that fails leaves the list as it
-was.
+was. It also holds when the daily check last ran (`"lastCheck"`). A task's
+reminders and alarms are its `"signals"`; a file from before there could be
+several is read as it was, one reminder and one alarm a task.
 
 ## Command line
 
 ```
 UltraToDo                the window
-UltraToDo --background   no window: the reminders and alarms run
+UltraToDo --background   no window: the daily check, the reminders and alarms run
 UltraToDo --version
 ```
 
@@ -127742,11 +128269,11 @@ One copy runs per user: a second start brings the running one forward.
 ## Building
 
 Built with the framework (`BUILD_ULTRATODO`, on by default); the
-notifications need the UltraMessage module, without which reminders and
-alarms are shown in the window alone. The task model and the store
+notifications need the UltraMessage module, without which warnings, reminders
+and alarms are shown in the window alone. The task model and the store
 (`Apps/UltraToDo/core`, library `UltraToDoCore`) have no UI;
 `Tests/UltraToDoTests.cpp` (with `BUILD_TESTS`) checks the order, the
-reminders and the store.
+reminders, the daily check and the store.
 
 ==============================================================================
 FILE: Docs/UltraPaint/FeatureGapAnalysis.md
@@ -127872,9 +128399,10 @@ which reads like JavaScript - or like English sentences: see
   selection and the unsaved-changes mark are as they were before it.
 - **It ends.** A script is stopped after 30 seconds, and after 200,000 new
   shapes; ArtCreator does not respond to the mouse while one runs.
-- **It reaches the drawing and nothing else**: no files, no other programs,
-  no network. A script from a stranger can spoil the drawing shown, which
-  Undo repairs.
+- **It reaches the drawing, and other applications you have allowed**: no
+  files, no network. A script from a stranger can spoil the drawing shown,
+  which Undo repairs. One that names another application is worth reading
+  before you say Yes: see [Other applications](#other-applications).
 
 ## Recording a script
 
@@ -128023,6 +128551,42 @@ end tell
 
 *Reference* shows every word in the syntax chosen.
 
+## Other applications
+
+A script can control the other UltraCanvas applications on your computer:
+open a file, choose from a menu, fill in a dialog and press its buttons.
+
+```javascript
+// The picture made smaller in UltraPaint.
+const paint = application("UltraPaint");
+paint.open("/home/me/photo.png");
+paint.window().choose("Image", "Scale Image...");
+const dialog = paint.window("Scale Image");
+dialog.field("Width").value = 800;
+dialog.button("Scale").click();
+```
+
+- **You are asked first.** The other application asks, once, whether
+  ArtCreator may control it. *Script > Script Permissions* lists what you have
+  allowed and takes it back. One that is not running is started, after asking
+  you.
+- Buttons, fields and menu entries go by the text you see. `window()` is the
+  window or dialog in front, `window("Scale Image")` the one of that title.
+  *Reference* lists what an application, a window and an element can do. In
+  another language of the application they have other names; their ids -
+  `element.id` - are the same in all.
+- A dialog of the operating system, like the one to choose a file, cannot be
+  filled in. Use `open(path)`.
+- Undo in ArtCreator takes back what the script did to the drawing. What it
+  did in another application is undone there.
+
+It works the other way round as well: a script that runs in another
+application finds `application("ArtCreator").document` with everything below,
+and works on the drawing of the window you used last. That is one undo step,
+and taken back when the script fails.
+
+In the browser and on phones there is no other application to reach.
+
 ## The objects
 
 Lengths are in points, 72 to the inch; `mm(10)`, `cm(1)`, `inch(1)` and
@@ -128108,6 +128672,20 @@ or undo are refused, with the reason.
 
 `"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
 alpha of 0 to 255, `hsl(32, 100, 50)`.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/script-applications.md
+==============================================================================
+
+- **Scripts that control other applications** (`Docs/ArtCreator/Scripting.md`,
+  *Other applications*). `application("UltraPaint")` opens files, chooses from
+  menus, fills in dialogs and presses buttons in any UltraCanvas application
+  that runs one copy at a time. One that is not running is started, after
+  asking; and each asks, once, whether ArtCreator may control it. *Script >
+  Script Permissions* lists what has been allowed and takes it back.
+- **Scripts of other applications draw in ArtCreator**, too, once you allow it:
+  they find the same `document` as a script of its own, in the window used
+  last. One undo step, and nothing left behind when the script fails.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -130486,29 +131064,6 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/stickerboard-paste-and-card-dialog.md
-==============================================================================
-
-- **Paste onto the Sticker board.** Ctrl+V (Cmd+V, Shift+Insert) on the board
-  asks for the category: "Select the category you want to paste the content
-  to.", small previews of the content - the first page of a PDF or a Word
-  document, a spreadsheet's cells, a deck's first slide, a picture, the first
-  lines of a text - and the categories as buttons that look like their headers
-  on the board. *+ Add category* there puts it into a new one. *Paste here* on
-  a category's right-click menu pastes without the question.
-  - Copied files become cards. A copied picture is kept as a file of the
-    board's own and goes to the trash with its card. A text becomes a note, its
-    first line the title.
-- **"+ Add card" opens a dialog** with a title, a text, a priority, a due date,
-  a person and tags - and files: drag them onto the marked area, choose them
-  with **Add file**, or paste them. Pasting works anywhere in the dialog, for
-  files, pictures and text. Several files become a card each.
-- **Edit** on a card's right-click menu opens the same dialog; a double-click on
-  a note does too. A file's card can now have a title and a text of its own.
-- A note shows the first lines of its text on its card.
-- A document's page on a card is as large as a PDF's, not smaller.
-
-==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
 ==============================================================================
 
@@ -132716,24 +133271,6 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/filter-dates-in-a-narrow-list.md
-==============================================================================
-
-- **The filter panel's date fields show the whole date.** With the message
-  list at its narrowest the end of a date was cut off. The two fields have the
-  row to themselves there, and *Clear* is under them; in a wider list all
-  three stay in one row. The hints that were too long for the fields (Catalan,
-  Dutch, Greek, Indonesian, Portuguese, Spanish, Turkish) are shorter.
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/message-list-title.md
-==============================================================================
-
-- **The message list's title ends in "…" where it does not fit.** In a narrow
-  list "Inbox — 81 messages, 17 unread" was cut off in the middle of a word,
-  most of all in the longer languages. Pointing at it shows all of it.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md

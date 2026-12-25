@@ -6,8 +6,9 @@ every platform:
 
 - the folder shown as a breadcrumb, as in UltraFiler (a leading **Computer**
   whose drop-down lists the drives, then one segment per folder: a click
-  opens it, its drop-down lists the folders inside; the whole path on
-  hover), after a **Home** button (the user's home folder), a **Computer**
+  opens it, its drop-down lists the folders inside, a right-click offers
+  *Open folder* - in the system's file manager - and *Copy path*; the whole
+  path on hover), after a **Home** button (the user's home folder), a **Computer**
   button (a drop-down of every drive and mounted volume) and an **Up**
   button, and with six view buttons (Details, List and four icon sizes);
 - a folder tree (the folders pinned in UltraFiler's tree - see

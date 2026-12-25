@@ -1,3 +1,149 @@
+#### 2026-12-25 *0.9.760*
+- **UltraScript controls other applications** (`Docs/Modules/UltraScript/README.md`,
+  *Other applications*): `application("UltraPaint")` in a script, and `tell
+  application "UltraPaint"` in the Natural and Classic syntaxes. Every
+  application with one copy per user (`ultracanvas_single_instance()`) can be
+  controlled without a change to it - its windows, buttons, fields, menus and
+  `open(path)` -, over UltraMessage, and **asks its user first**, once for each
+  application that wants to.
+  - An application gives scripts of others what its own find with
+    `UltraScriptApplications::SetVisitor`; such a script is one piece of work
+    there as well, kept or taken back as a whole.
+  - `UltraScriptInterface.h` stands on what elements tell assistive
+    technology, so an icon button with `SetAccessibleName()` can be scripted;
+    a field without a name goes by the label in front of it.
+    `UltraCanvasSingleInstance::SetScriptable(false)` keeps scripts out.
+- **UltraMessage keeps which application may control which**:
+  `UltraMsg_CheckPermission`, `UltraMsg_GrantPermission`,
+  `UltraMsg_ListPermissions`, `UltraMsg_RevokePermission`, and
+  `ultramsg permissions`. A permission is for one program file of the caller,
+  as the operating system reports it.
+- **A drop-down list, tabs and a text area take a value from assistive
+  technology** (`SetAccessibleValueText`): an item or a tab by its text, a
+  whole text as one undo step.
+
+#### 2026-12-25 *0.9.759*
+- **Removed: `UltraCanvas/OS/BSD/`.** The folder was never part of any build and
+  could not have been: its application source was missing, and its window
+  source included a header that no longer exists. Nothing changes for a BSD:
+  CMake picks the X11 backend in `OS/Linux/` there, as before.
+
+#### 2026-12-25 *0.9.758*
+- **CI: a build job GitHub had no machine for is tried up to six times, over
+  hours.** `build-result.yml` repeated such a job at once, twice, and then
+  left the pull request red with nothing of it wrong: on 2026-12-24 one
+  shortage of macOS machines used up every attempt of four pull requests. A
+  repeated job gets a machine about every second time, however long it
+  waited, so there are more attempts now, and they are spread: the first
+  repeat at once, the others 20, 40, 60 and 120 minutes after the drop before
+  them. Meanwhile "Build result" is pending and says when the next try is; no
+  runner is held for the wait. The new `scripts/rerun_dropped_builds.py`
+  starts what is due whenever a Build run ends, and once an hour. It leaves
+  alone a job that ran and failed, a commit that is no longer the head of an
+  open pull request, and a branch with another build going, which the re-run
+  would cancel.
+- **UltraIM, ChatCube Direct: every device has a key of its own, and an ID's
+  devices are a list the ID signs** (`DirectDevices.h`, `DirectOwnDevices.cpp`;
+  the design: `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`). A log like
+  a group's member list - `main`, `add`, `remove`, `leave` - begun at sign-in
+  with this device as the main one, kept in the record and in step with the
+  relay's copy. `DirectProvider::GetDeviceId`, `GetOwnDevices`. The
+  plug-in interface is unchanged; nothing is sealed for a device yet.
+- **ChatCube relay 1.10.0:** `GET` / `POST /v1/devices`,
+  `GET /v1/users/{id}/devices`, the `devices.update` push,
+  `CHATCUBE_RELAY_MAX_DEVICES`; database schema 9.
+
+#### 2026-12-25 *0.9.757*
+- **The portable Linux package can put its programs into the application menu.**
+  Run `./add-to-menu.sh` in the unpacked folder once: every program then has its
+  entry and icon in the menu, for you alone, and `./add-to-menu.sh --remove`
+  takes them out. Run it again after moving the folder or unpacking a newer
+  version. Programs already in the menu from elsewhere are left alone.
+  - `package-linux.sh` refuses to package a program without a desktop entry;
+    the demo (UltraCanvasDemo) has one now.
+  - `scripts/package-store-app.sh` puts the application's desktop entry into its
+    Linux package, for UltraStore's menu entry.
+- **Desktop entries with escaped characters are read correctly**
+  (`ReadDesktopEntry`): a program in a folder with a `$` or a quote in its name
+  starts, and so does AnchorPoint Receive, whose command is a line of shell.
+- **The path bars of the media viewer and the file dialogs have a right-click
+  menu: *Open folder* and *Copy path*.** *Open folder* opens the folder under
+  the pointer in the system's file manager; beside the nodes, both are for the
+  folder on show. In the media viewer the file being viewed is selected there.
+  - `BreadcrumbItem::contextMenuProvider` gives any breadcrumb item a
+    right-click menu, `FolderBreadcrumbOptions::folderMenu` every node of a
+    folder path, and `FolderPathMenu` is that menu ready made.
+  - `FileAssociations::ShowInFileManager()` opens the folder of a file with the
+    file selected: in Explorer, in Finder, and on Linux in UltraFiler or, over
+    D-Bus, in the desktop's own file manager.
+  - `FileAssociations::CanOpenFolders()` says whether the platform has a file
+    manager to open a folder in.
+- **On Linux a folder opens in the file manager.** `OpenWithDefaultApplication`
+  went by the folder's name, so one called `Holiday.jpg` opened in the picture
+  viewer. It takes the default set for folders, then an installed file manager,
+  then UltraFiler beside the program, then `xdg-open`; not just any program
+  that registers for folders. Where no program and no `xdg-open` is installed,
+  opening says so instead of doing nothing.
+- **The media viewer saves every kind of file, and converts it.** *Save as*
+  existed only for pictures, drawings, sounds and videos, as an icon at the far
+  end of the toolbar that a narrow window scrolled out of sight. A document, a
+  web page, a text file, a presentation, a PDF, a spreadsheet, an e-book, a 3D
+  model or a `.ucd` had no way to be saved at all.
+  - It now sits beside *Open* and *Print* for every file (greyed where there is
+    nothing to save), in the right-click menu and the phone menu, and on Ctrl+S.
+  - Its dialog offers the file's own type and the similar ones: a document, web
+    page, text or e-book as ODT, DOCX, PDF, HTML, Markdown or text; a
+    presentation as PPTX, ODP or PDF; a spreadsheet as ODS, XLSX, CSV, TSV or
+    PDF; a PDF as its text; a 3D model or a layered image as any other of its
+    kind.
+  - The same type is the file copied as it is; a sheet changed in the viewer is
+    saved with its changes; a protected file is not saved open without asking.
+  - `UltraCanvasMediaViewer::ShowSaveDialog()` is public.
+- **`UltraCanvasFileLoader` converts files.** `AddConversionSaveTypes(opts,
+  source)` gives a Save dialog the types a file can be saved as, and
+  `ConvertFile(source, target, error, password)` writes the one chosen, whatever
+  kind of file it is; also `GetConversionExtensions`, `CanConvertFile`,
+  `SaveSpreadsheet` and `CanSaveWithPassword`. 3D models go through
+  `ConvertModelFile` and `WritableModelExtensions` (`UltraCanvasModelPreview.h`),
+  which the Models plugin fills in.
+
+#### 2026-12-25 *0.9.756*
+- **UltraCanvasSystemPower: windows no longer stand still on a computer left
+  alone.** On X11, `ServeIdleInhibition` put a 1x1 screen saver window up
+  after 20 seconds without input, and while one is up the X server draws
+  nothing of 32-bit windows: UltraDesktop's clock, widgets and background
+  stopped until the mouse moved. The saver's state is now read without a
+  window, and a locker started later gets the user's own timeout back.
+
+#### 2026-12-24 *0.9.755*
+- **UltraCloud: uploading a file to get a link to it is refused before the
+  upload where the service has no links** (`CloudService::UploadAndShare`
+  against `ProviderCapabilities::shareLinks`: FTP and SFTP, the ULTRA OS
+  Cloud). It used to upload the file and fail then, leaving it there.
+- **UltraCloud speaks the ULTRA OS Cloud** (`UltraOsProvider`, id `ultraos`):
+  the storage of a person's ULTRA OS account, offered beside Dropbox,
+  Nextcloud and the others wherever an application adds a cloud account. It
+  signs in on the account's own page in the browser, stores and fetches files
+  of up to just under 5 GB straight from and to the disk, keeps their dates,
+  makes, renames and deletes folders, and says how full the account is;
+  `StorageUsage::moreUrl` is the page to get more. Links to share a file are
+  not there yet. It needs a store portal of 0.24.0 with a storage connected
+  (`Server/UltraStorePortal/README.md`, *Cloud storage*).
+
+#### 2026-12-24 *0.9.754*
+- **A program updated while it runs still starts with the computer (Linux).**
+  `SetLaunchAtLogin` wrote the program's path as the system names a replaced
+  file, "`<path> (deleted)`", so nothing was started at the next sign-in. It
+  names the path, where the update is; an entry already written that way reads
+  as off, so it can be switched on again. The location service is told the
+  program's right name in the same case.
+- **WebP, TIFF and GIF pictures are read from the clipboard on X11.**
+  `UltraCanvasClipboard::GetImage` asked for PNG, JPEG and bitmaps only, so a
+  picture another program offers in one of the other three could not be pasted
+  in any application. Of several formats the best is taken, PNG first.
+- **On Wayland `GetImage` names a picture's format by its MIME type**
+  (`image/png`, not `png`), as on every other platform.
+
 #### 2026-12-24 *0.9.753*
 - **The hints of the date, range and time pickers are translated.** An empty
   `UltraCanvasDatePicker` said "Select a date", an empty

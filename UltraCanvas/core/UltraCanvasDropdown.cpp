@@ -365,6 +365,16 @@ namespace UltraCanvas {
 
     // ===== SELECTION MANAGEMENT =====
 
+    bool UltraCanvasDropdown::SetAccessibleValueText(const std::string& text) {
+        if (IsDisabled() || multiSelectEnabled) return false;
+        for (size_t i = 0; i < items.size(); ++i) {
+            if (items[i].text != text || items[i].separator || !items[i].enabled) continue;
+            SetSelectedIndex(static_cast<int>(i));
+            return true;
+        }
+        return false;
+    }
+
     void UltraCanvasDropdown::SetSelectedIndex(int index, bool runNotifications) {
         if (multiSelectEnabled) {
             return;

@@ -4,10 +4,11 @@
 // heard from every program for a taskbar to draw (UltraCanvasLauncherCounts,
 // UltraCanvasDesktopShell.h). The listener runs a GMainContext of its own on
 // a thread of its own; the counts it keeps are read under a mutex.
+// Version: 1.1.1 - SessionBusAvailable for the other Linux backends
 // Version: 1.1.0 - UltraCanvasLauncherCounts: the Update signals of every program, kept by
 //                  desktop entry; a program's number goes with its connection to the bus
 // Version: 1.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #include "UltraCanvasLinuxLauncherEntry.h"
 #include "UltraCanvasDesktopShell.h"
@@ -203,9 +204,9 @@ namespace LinuxLauncherEntry {
 
     std::string LowerText(const std::string& text) { return Lower(text); }
 
-    bool SessionBusAvailable() { return HaveSessionBus(); }
-
     } // namespace
+
+    bool SessionBusAvailable() { return HaveSessionBus(); }
 
 } // namespace LinuxLauncherEntry
 

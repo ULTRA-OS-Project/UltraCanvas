@@ -40,6 +40,7 @@
 //
 // --root is the store's folder; without it UltraCanvasLocalDataFolderRoot()/UltraStore.
 //
+// Version: 0.9.0 - update puts apps installed earlier into the application menu; install says when it could not
 // Version: 0.8.1 - the program is UltraStore in the usage and --version (was ultrastore)
 // Version: 0.8.0 - account: signup, verify, signin, signout, me, devices, licences, notices, sync
 // Version: 0.7.0 - report, reports: a problem to the marketplace service, the outcomes
@@ -406,6 +407,7 @@ void PrintOutcome(const InstallOutcome& outcome) {
     }
     if (outcome.installed.empty()) std::printf("nothing to do\n");
     else std::printf("downloaded %s\n", FormatBytes(outcome.bytesDownloaded).c_str());
+    if (!outcome.menuError.empty()) std::fprintf(stderr, "ultrastore: not in the application menu: %s\n", outcome.menuError.c_str());
 }
 
 int CmdInstall(const std::vector<std::string>& args) {
@@ -431,6 +433,7 @@ int CmdUpdate(const std::vector<std::string>& args) {
     if (const auto r = engine.Open(); !r) return Fail(r.error);
     engine.SetUrlSigner(LicensedUrlSigner(engine.Registry(), catalog.paymentUrl));
     const PlatformInfo platform = PlatformInfo::Detect();
+    engine.AddMissingMenuEntries(catalog);
     if (pos.size() >= 3) {
         const auto outcome = engine.Update(catalog, pos[2], platform, Option(args, "--channel"), ConsoleCallbacks());
         if (!outcome) { std::fprintf(stderr, "\n"); return Fail(outcome.error); }

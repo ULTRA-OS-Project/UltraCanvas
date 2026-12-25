@@ -607,7 +607,6 @@
   "The description is too long - at most {0} characters.": "La descripció és massa llarga: com a màxim {0} caràcters.",
   "the file": "el fitxer",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "No s'ha pogut llegir o pujar el fitxer completament. Comproveu que encara hi sigui i torneu-lo a enviar.",
-  "The folder could not be opened: {0}": "No s'ha pogut obrir la carpeta: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "La lupa es mostra mentre arrossegueu una àrea; una finestra s'agafa amb un clic, sense la lupa.",
   "The group is called {0} now.": "Ara el grup es diu {0}.",
   "The group needs a name.": "El grup necessita un nom.",

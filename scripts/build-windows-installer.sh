@@ -183,9 +183,8 @@ fi
 # starts the .exe.
 # UltraDesktop's entry says NoDisplay - a Linux session starts the desktop -
 # but on Windows the Start menu is where one starts it to try it. A GUI
-# program with no entry (Texter, UltraCanvasDemo) is listed under its own
-# name; a console program with none (ultramsg, videofx) is a command-line
-# tool and is not.
+# program with no entry is listed under its own name; a console program with
+# none (ultramsg, videofx) is a command-line tool and is not.
 # Not applications: UltraCanvasShellGuard is what the sign-in starts when
 # UltraDesktop runs instead of Explorer - started from the Start menu it
 # would only start UltraDesktop.

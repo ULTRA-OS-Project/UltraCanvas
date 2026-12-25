@@ -1,3 +1,23 @@
+#### 2026-12-25 *0.1.51*
+- **On Linux an installed app is in the application menu**, with its icon, and is
+  offered under *Open with* for the files it reads. Apps installed before get
+  their entry when the store next refreshes its catalog. Removing an app takes
+  its entry out; an entry you changed or deleted yourself is left that way.
+
+#### 2026-12-24 *0.1.50*
+- **The cloud storage keeps files** (portal 0.24.0). An account's folders and
+  files are held in an object storage behind the store - Cloudflare R2 first,
+  or any other with the S3 API, by changing the settings - and an application
+  stores and fetches them through links for one file each. The storage's own
+  key never leaves the server.
+- **The amount an account has is binding**: a file that does not fit is refused
+  before it is sent, uploads on their way count, and nothing is deleted when an
+  amount runs out. The storage page and the account's page say how much is
+  used, and the page for closing an account says that its files go with it.
+- **Nothing is sold before there is a storage**: the offers show once one is
+  connected and `ultrastore-portal storage check` can be asked whether it does
+  what it must.
+
 #### 2026-12-24 *0.1.49*
 - **The store can change its payment service.** It sells through Stripe now;
   Skrill stays available, and a subscription bought through the one before

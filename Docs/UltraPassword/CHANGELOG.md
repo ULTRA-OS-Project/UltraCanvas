@@ -1,3 +1,8 @@
+#### 2026-12-25 *0.1.9*
+- **Scripts of other applications stay out.** UltraScripts can control the
+  UltraCanvas applications whose user allows it; UltraPassword, whose window shows
+  secrets, does not ask and does not answer them.
+
 #### 2026-12-12 *0.1.8*
 - **A theme of its own: System, Light or Dark.** A Theme button in the toolbar opens the choice. System follows the desktop, Light and Dark hold for UltraPassword alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

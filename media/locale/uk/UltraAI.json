@@ -245,7 +245,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Увімкнено: служба без локального постачальника використовує першого налаштованого хмарного постачальника замість тестової заглушки. Хмарні служби надсилають ваші дані через інтернет і можуть брати за це плату.",
   "Open a section on the left and choose the page to set:": "Відкрийте розділ ліворуч і виберіть сторінку для налаштування:",
   "Open colibri's chat": "Відкрити чат colibri",
-  "Open folder": "Відкрити папку",
   "or": "або",
   "Pick a model and install it.": "Виберіть модель і встановіть її.",
   "Pick a provider first.": "Спершу виберіть постачальника.",

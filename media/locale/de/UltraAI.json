@@ -243,7 +243,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Ein: Ein Dienst ohne lokalen Anbieter verwendet den ersten eingerichteten Cloud-Anbieter statt des Testersatzes. Cloud-Dienste senden Ihre Eingaben über das Internet und können dafür Kosten verursachen.",
   "Open a section on the left and choose the page to set:": "Öffnen Sie links einen Bereich und wählen Sie die Seite, die Sie einstellen möchten:",
   "Open colibri's chat": "Chat von colibri öffnen",
-  "Open folder": "Ordner öffnen",
   "or": "oder",
   "Pick a model and install it.": "Wählen Sie ein Modell und installieren Sie es.",
   "Pick a provider first.": "Wählen Sie zuerst einen Anbieter.",
