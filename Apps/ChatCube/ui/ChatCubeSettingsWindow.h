@@ -33,6 +33,8 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.1.9 - Networks > Devices: a device's own menu - rename, remove, sign out, log out, let back in,
+//                  the spare key
 // Version: 0.1.8 - Networks > Devices: the ID's devices, and one more linked
 // Version: 0.1.7 - Messages > Blocked people
 // Version: 0.1.6 - Messages > Last online: whether others see when the owner was last online
@@ -85,6 +87,8 @@ public:
         bool        isOnline = false;
         int64_t     addedMs = 0;
         int64_t     lastOnlineMs = 0;
+        bool        isLoggedOut = false;    // let in no more, until the main device lets it back in
+        bool        keepsSpareKey = false;
     };
     // What the window needs from the main one.
     struct Hooks {
@@ -116,6 +120,28 @@ public:
         // The owner's answer to what a step asks: link it, or not.
         std::function<void(bool yes, std::function<void(const std::string& error)> done)> confirmDeviceLink;
         std::function<UltraIMDeviceLink()> deviceLink;      // where a pairing stands
+        // What this device can do about the others, as it stands.
+        std::function<UltraIMDeviceSafety()> deviceSafety;
+        // A device taken out: removed on the main device, this (linked)
+        // device signed out, another one logged out at the relay - asked for,
+        // and done once the owner confirmed by e-mail - or let back in.
+        // `done` with "" when it worked, else why not.
+        std::function<void(const std::string& deviceId, bool eraseHistory,
+                           std::function<void(const std::string& error)> done)> removeDevice;
+        std::function<void(bool eraseHistory, std::function<void(const std::string& error)> done)> leaveDevice;
+        std::function<void(const std::string& deviceId, std::function<void(const std::string& error)> done)>
+            logOutDevice, letDeviceBackIn;
+        // On a main device that was logged out: asks to be let back in.
+        std::function<void(std::function<void(const std::string& error)> done)> askBackIn;
+        // The spare key: its passphrase drawn for a device (`done` with the
+        // words), the words typed back, and - on the device that keeps it -
+        // used to make that device the main one, or deleted.
+        std::function<void(const std::string& deviceId,
+                           std::function<void(const std::string& error, std::vector<std::string> words)> done)>
+            makeSpareKey;
+        std::function<void(const std::string& typed, std::function<void(const std::string& error)> done)>
+            giveSpareKey, becomeMainDevice;
+        std::function<void(std::function<void(const std::string& error)> done)> deleteSpareKey;
     };
 
     ChatCubeSettingsWindow(Settings& settings, std::string version, std::string dataFolder, Hooks hooks);
