@@ -69,7 +69,13 @@ void DirectProvider::KeepDevices(const std::string& userId, const DeviceListStat
     }
     bool added = false, removed = false;
     for (const ListedDevice& device : state.devices) added = added || !before.Has(device.id);
-    for (const ListedDevice& device : before.devices) removed = removed || !state.Has(device.id);
+    for (const ListedDevice& device : before.devices) {
+        if (state.Has(device.id)) continue;
+        removed = true;
+        // Off their list: nothing is sealed for it any more, and no session
+        // with it is kept - on the list's word, which their ID signed.
+        ForgetDevice(DeviceAddress(userId, device.id));
+    }
     if (added) {
         // A device new to us: the relay is asked for its keys, whatever it
         // said of this person a moment ago.
@@ -94,7 +100,11 @@ void DirectProvider::KeepDevices(const std::string& userId, const DeviceListStat
 
 std::vector<std::string> DirectProvider::AddressesOf(const std::string& userId) {
     std::vector<std::string> out;
-    for (const ListedDevice& device : DevicesOf(userId).devices) out.push_back(DeviceAddress(userId, device.id));
+    for (const ListedDevice& device : DevicesOf(userId).devices) {
+        // Not for a device its owner had logged out (the relay says which):
+        // it is let in no more, and reads nothing that is not sent.
+        if (!IsSkipped(userId, device.id)) out.push_back(DeviceAddress(userId, device.id));
+    }
     return out;
 }
 
@@ -176,6 +186,7 @@ void DirectProvider::RefreshDevices(const std::string& userId, std::function<voi
 void DirectProvider::TakeDevices(const std::string& userId, const JSONValue& shown) {
     const std::vector<uint8_t> idKey = KeyOf(userId);
     if (idKey.empty() || shown["user_id"].GetString() != userId) return;
+    NoteSkipped(userId, shown["skip"]);
     if (!shown["entries"].IsArray()) {
         // Not let in: the main device alone, by its certificate.
         const JSONValue& main = shown["main"];

@@ -490,6 +490,28 @@ application tells its owner on every device. In a 1:1 chat a line says when
 the other person's devices change (`UltraIMNotice::DeviceLinked`,
 `DeviceRemoved`, `MainDeviceChanged`, `DeviceListConflict`).
 
+**A device taken out, and the spare key.** `UltraIM_GetDeviceSafety(provider)`
+says what the device at hand can do (`UltraIMDeviceSafety`: main or linked,
+whether a device can be logged out from here and to which address the
+confirmation goes, whether this device keeps the spare key).
+
+| | on | |
+|---|---|---|
+| `UltraIM_RemoveDevice(provider, device, eraseHistory, cb)` | the main device | the device is off the account: sent nothing more, and told so when it connects. `eraseHistory` asks it to delete its chats |
+| `UltraIM_LeaveDevice(provider, eraseHistory, cb)` | a linked device | it signs itself out. The account is then on it no more - an `AccountGone` event, `errorText` saying why |
+| `UltraIM_LogOutDevice(provider, device, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then |
+| `UltraIM_LetDeviceBackIn(provider, device, cb)` | the main device | undoes a logout |
+| `UltraIM_AskBackIn(provider, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) |
+| `UltraIM_MakeSpareKey(provider, device, cb)` | the main device | draws the passphrase of a spare key for a linked device: six words, answered once, to show and have written down |
+| `UltraIM_GiveSpareKey(provider, typed, cb)` | the main device | the words typed back: only then is the copy made and sent. `AuthFailed` says what is wrong with what was typed |
+| `UltraIM_BecomeMainDevice(provider, passphrase, cb)` | the device that keeps it | opens the copy and makes this device the account's main one; the device that was main is out |
+| `UltraIM_DeleteSpareKey(provider, cb)` | the device that keeps it | forgets the copy |
+
+An `AccountGone` event also comes to a device that was removed, or replaced
+as the main device, when it learns so: the application is back at its first
+page. A `DevicesChange` event with an `errorText` carries something to tell
+the owner (a spare key the other device did not take).
+
 **Online, and when last.** A contact and a 1:1 conversation carry the other
 person's `presence` and `lastSeenMs`, when they were last online in
 milliseconds since the Unix epoch; a `PresenceChange` event brings both. It
@@ -734,6 +756,37 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     shown the main device alone, so that device passes their words on
     (`via: main`), and only it may: a linked device cannot put words into
     anybody else's mouth.
+  - *A device that is out* (`DirectDevicesOut.cpp`; relay 1.13.0 for the
+    logout). `RemoveDevice` on the main device writes `remove` into the
+    list, `LeaveDevice` on a linked one `leave`, signed with its own key
+    (`WriteOwnEntry`: signed over the list as it stands, read again and
+    signed again when it moved meanwhile). Everybody forgets their sessions
+    with a device that left a list they follow (`ForgetDevice`). The device
+    itself learns from the relay - at its sign-in, or when its connection
+    ends and it asks why (`CheckSession`, `RenewSession`) - and believes it
+    as far as the list bears it out (`WasTakenOut`): then the ID is on it no
+    more (`ForgetIdentityHere`: the vault's `identity`, `linked`, `device`,
+    its sessions, and the chats when the entry said `erase`). The record
+    notes whose chats it holds (the setting `owner`): kept, they are there
+    again for the same ID and deleted before another one opens them.
+    `LogOutDevice` asks the relay to let another device in no more; the
+    relay names such devices (`skip`), and nothing is sealed for them
+    (`IsSkipped`) - the relay's word, and so only ever a reason to send
+    less. A device that was logged out keeps everything and goes on asking,
+    so that it is connected again by itself once it is let back in.
+  - *The spare key* (`DirectSpareKey.h`, `DirectSpareDevices.cpp`,
+    `DirectWordList.cpp`): six words drawn evenly from the EFF's long list
+    of 7776 - about 77 bits; ChatCube draws them and takes none of the
+    owner's making, since the copy can be tried against at leisure. The
+    ID's 64-byte key under Argon2id (64 MiB, 3 passes) and
+    XChaCha20-Poly1305, bound to the ID and to the device that keeps it.
+    `MakeSpareKey` draws, `GiveSpareKey` takes the words typed back and only
+    then seals the copy for that one device (`{"type": "spare"}`); the
+    device keeps it in its vault (`spare`), from its ID's main device alone
+    and only when it keeps none. `BecomeMainDevice` opens it, checks that
+    the key's hash is the ID, writes a `main` entry that names this device's
+    own key, keeps the ID's key as a main device does and begins its session
+    anew as one: the same device to everybody, now the main one.
   - Still the ID's own until the next phase: signalling for links and calls,
     the local network's handshake, and a group's member list. Not yet between
     devices: what was read, what was deleted for oneself, blocks, the

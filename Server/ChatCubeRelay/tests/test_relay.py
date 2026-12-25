@@ -905,7 +905,7 @@ def test_recovery_by_the_e_mailed_link_hands_the_key_back(recovering):
     # The computer it replaced is out, though it has the ID's key still: its
     # session ended, and it signs in no more.
     assert recovering.get("/v1/contacts", headers=erin.auth).status_code == 401
-    assert erin.try_login().json()["error"] == "unknown_device"
+    assert erin.try_login().json()["error"] == "device_removed"
     # Once: the token does not write a second main device.
     again = erin.elsewhere()
     again.devices = new.devices

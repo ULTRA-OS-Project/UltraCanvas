@@ -107,7 +107,16 @@ void DirectProvider::FetchDevices(UltraIMDevicesCallback onResult) {
             device.name = start_.Get("device_name");
             device.isOnline = HasRelaySession();
         }
+        device.isLoggedOut = IsSkipped(identity_.userId, listed.id) || (device.isThisDevice && loggedOutHere_);
         devices.push_back(device);
+    }
+    // Which of them keeps the spare key, as far as this device knows: itself,
+    // or - on the main device - the one it gave it to.
+    const UltraIMDeviceSafety safety = GetDeviceSafety();
+    for (UltraIMDevice& device : devices) {
+        device.keepsSpareKey = device.isThisDevice ? safety.keepsSpareKey
+                                                   : (!safety.spareKeyDeviceId.empty() &&
+                                                      device.deviceId == safety.spareKeyDeviceId);
     }
     std::stable_sort(devices.begin(), devices.end(),
                      [](const UltraIMDevice& a, const UltraIMDevice& b) { return a.isMain && !b.isMain; });
@@ -117,8 +126,15 @@ void DirectProvider::FetchDevices(UltraIMDevicesCallback onResult) {
         return;
     }
     relay->Request("GET", "/v1/devices?since=" + std::to_string(list.seq), nullptr,
-                   [onResult, devices](const RelayResponse& r) mutable {
+                   [this, onResult, devices](const RelayResponse& r) mutable {
         if (r.Ok()) {
+            // Whether a device can be logged out from here, and where the
+            // link that confirms it goes (relay 1.13).
+            if (r.body["logout_available"].IsBoolean()) {
+                std::lock_guard<std::mutex> lock(accountMutex_);
+                logoutOffered_ = r.body["logout_available"].GetBoolean(false);
+                logoutAddress_ = r.body["logout_address"].GetString();
+            }
             for (const auto& told : r.body["devices"].GetElements()) {
                 const std::string id = told["device"].GetString();
                 for (UltraIMDevice& device : devices) {
@@ -127,6 +143,8 @@ void DirectProvider::FetchDevices(UltraIMDevicesCallback onResult) {
                     device.addedMs = told["added_at"].GetInteger(0) * 1000;
                     device.lastOnlineMs = told["last_seen"].GetInteger(0) * 1000;
                     device.isOnline = device.isOnline || told["online"].GetBoolean(false);
+                    device.loggedOutMs = told["logged_out_at"].GetInteger(0) * 1000;
+                    device.isLoggedOut = device.loggedOutMs != 0;
                 }
             }
         }

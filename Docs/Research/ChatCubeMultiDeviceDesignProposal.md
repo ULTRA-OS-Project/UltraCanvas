@@ -2,12 +2,14 @@
 
 **Date:** 2026-12-24
 **Status:** All ten decisions (M1 to M10) were taken on 2026-12-24 (§15).
-Of phase 1, three of four steps are implemented (§14): every device has a
-key of its own and the device list of §4.2 exists (relay 1.10); everything
-is a device's - signing in, prekeys, sessions, the relay's queue, the
-envelope's `fd` and `td` (relay 1.11); and a device is linked and chats -
-the pairing of §5, copies to the owner's own devices, *Settings > Networks >
-Devices* (relay 1.12). A device cannot be removed yet: that is the next step.
+Phase 1 is implemented, in its four steps (§14): every device has a key of
+its own and the device list of §4.2 exists (relay 1.10); everything is a
+device's - signing in, prekeys, sessions, the relay's queue, the envelope's
+`fd` and `td` (relay 1.11); a device is linked and chats - the pairing of
+§5, copies to the owner's own devices, *Settings > Networks > Devices*
+(relay 1.12); and a device is removed, signs itself out or is logged out,
+and a linked device becomes the main one with the spare key (§11; relay
+1.13). What of §11 waits for a later phase is listed in §14.
 **Builds on:** [`ChatCubeDirectPlan.md`](ChatCubeDirectPlan.md) (identity,
 relay, groups) and on the sessions with forward secrecy of
 [pull request 1634](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1634)
@@ -633,7 +635,7 @@ Phase 1 comes in steps, each a pull request that leaves ChatCube working:
 | 1a | The device key and the signed device list: the rules, each ChatCube's own list begun and kept in step with the relay's, the relay's calls for it | done |
 | 1b | Signing in, prekeys, sessions and the relay's queue per device; the envelope's `fd` and `td`; a copy for each device of the recipient, by their list; the relay takes only a ChatCube that knows devices; a recovered ID becomes the main device (the first part of §11.4). The ID's key still signs what phase 2 moves to devices: signalling, the local network's handshake, a group's entries | done |
 | 1c | Linking a device (pairing code and number; the QR code shown, and taken as text), copies to the owner's own other devices, a stranger's words passed on by the main device, *Settings > Networks > Devices* | done |
-| 1d | Removing a device, the emergency logout by e-mail, the spare key, a new main device | next |
+| 1d | Removing a device and signing one out; a device that is out learns so, by the list; the emergency logout by e-mail, and the way back from it; the spare key; a linked device that becomes the main one | done |
 
 Left out of step 1c, said plainly: the main device's **camera** does not read
 the QR code yet (the page takes the pairing code; the QR code's text is
@@ -641,6 +643,43 @@ understood, so a scanner only has to hand it over); a pairing over the
 **local network** with no relay (§5); and, between the owner's devices, what
 the table of §6.5 calls `state` - read marks, deletions for oneself, blocks -
 and the owner's picture, which come with phase 2.
+
+Step 1d, as built, and where it differs from §11:
+
+- **The way out is believed by the list, not the relay** (§11.1). A device
+  that is off the list is told so by the relay (`device_removed`, with the
+  list) once it proved its key; it forgets the ID - and deletes its chats
+  for `erase` - only when that list continues its own under the ID's key
+  and takes it off. A relay can lock a device out; it cannot make one
+  forget.
+- **Chats that are kept are their ID's.** A device that left without
+  `erase` keeps them, and has them again when it is linked to the same ID;
+  another ID that comes to the computer begins with none.
+- **A logged-out main device asks itself to be let back in** (§11.2, "a
+  mistake"): `POST /v1/devices/back-in`, proving its key as at a sign-in,
+  and the same e-mailed confirmation - whose page says not to confirm for a
+  device that is lost.
+- **The spare key** (§11.3) as proposed, with two things made firmer: a
+  device takes a spare key from its ID's main device only, and replaces one
+  it keeps only after its owner deleted it at the device.
+- **A device that was removed cannot use a spare key it still keeps.** The
+  list's rule that a device taken out stays out holds for a `main` entry
+  too, so that device would need a new key and the confirmation of §11.2
+  to deliver the entry with nobody signed in. Until then the spare key
+  works on a device that is still on the list - which is the case it is
+  for: the main device lost, broken, or stolen and logged out. A removal
+  leaves the copy in the device's vault, so that nothing is lost for when
+  this comes.
+
+Left out of step 1d, said plainly: the logout confirmed by an
+**authenticator's code** instead of the e-mailed link (M9's second half,
+with phase 2); the logout from the relay's page **with no device at hand**
+(phase 4); the spare key **tried from time to time** so that a forgotten
+passphrase is noticed (§11.3, "looking after it"); *Recover my ChatCube ID*
+on a device that is **already linked** (§11.4 - recovery still wants a
+computer with no ID); the main device **handed over while it works**
+(phase 4); and what a device that was logged out **missed** meanwhile - it
+catches up once history travels between devices (phase 3).
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact

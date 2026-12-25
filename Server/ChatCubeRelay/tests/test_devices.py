@@ -407,7 +407,9 @@ def test_a_device_off_the_list_is_out_at_once(client):
     nonce = client.post("/v1/login/challenge", json={"user_id": alice.user_id}).json()["nonce"]
     r = client.post("/v1/login", json={"user_id": alice.user_id, "device": phone.id, "nonce": nonce,
                                        "signature": phone.sign(login_message(nonce, phone.id))})
-    assert r.status_code == 403 and r.json()["error"] == "unknown_device"
+    # It is told so, with the list that says it (it showed that it is that device).
+    assert r.status_code == 403 and r.json()["error"] == "device_removed"
+    assert r.json()["devices"]["seq"] == 3 and r.json()["devices"]["entries"][-1]["action"] == "remove"
     store = client.app.state.store
     assert store.prekeys([alice.user_id]) == {} and store.pending(alice.user_id, phone.id, False, 0) == []
     # Should keys of a device that is out be there all the same, nobody is handed them.
@@ -568,7 +570,7 @@ def test_the_others_are_told_when_a_list_changes(client):
         assert own.receive_json()["type"] == "hello"
         assert stranger.receive_json()["type"] == "hello"
         assert alice.put("add", Device()).status_code == 200
-        update = {"type": "devices.update", "user_id": alice.user_id, "seq": 2}
+        update = {"type": "devices.update", "user_id": alice.user_id, "seq": 2, "skip": []}
         assert theirs.receive_json() == update
         assert own.receive_json() == update
         # Nobody else: the next thing a stranger hears is its own ping answered.

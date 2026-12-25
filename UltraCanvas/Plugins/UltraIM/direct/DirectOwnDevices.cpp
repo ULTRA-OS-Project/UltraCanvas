@@ -44,7 +44,6 @@ using UltraCanvas::JSONValue;
 namespace {
 
 // The setting the owner's list is kept in: {"entries": [...]}, each as it was signed.
-constexpr const char* kOwnDevices = "own_devices";
 
 constexpr const char* kElsewhere =
     "This ChatCube ID's main device is another computer. Use \"Recover my ChatCube ID\" here to make this "
@@ -94,8 +93,31 @@ void DirectProvider::LoginToRelay(RelayClient* relay, std::function<void(const U
         // Whoever adds this ID waits until its owner lets them in (relay 1.8).
         login.Set("requests", JSONValue(true));
         relay->Request("POST", "/v1/login", &login, [this, relay, finish, fail, enrolled](const RelayResponse& l) {
-            if (l.status == 403 && l.body["error"].GetString() == "unknown_device" && !enrolled)
-                return EnrollDevice(relay, finish);
+            const std::string refused = l.body["error"].GetString();
+            if (l.status == 403 && refused == "unknown_device" && !enrolled) return EnrollDevice(relay, finish);
+            if (l.status == 403 && refused == "device_removed") {
+                // Off the ID's list (relay 1.13 says so, and shows the list):
+                // believed as far as the ID's key signed it, and then the ID
+                // is on this device no more (DirectDevicesOut.cpp).
+                bool erase = false;
+                std::string why;
+                if (!WasTakenOut(l.body["devices"], erase, why)) return fail(l, why);
+                ForgetIdentityHere(erase, true, why, [finish, why]() {
+                    finish(UltraIMResult::Error(UltraIMResultCode::AuthFailed, why));
+                });
+                return;
+            }
+            if (l.status == 403 && refused == "logged_out") {
+                // Not let in, and nothing forgotten: it goes on asking
+                // (TendSession), and is in again once it is let back in.
+                loggedOutHere_ = true;
+                return fail(l, IsLinkedDevice()
+                                   ? "This device was logged out from another of your devices. Your main device lets "
+                                     "it back in - Settings > Networks > Devices there."
+                                   : "This device was logged out from another of your devices. To let it back in, "
+                                     "ask in Settings > Networks > Devices here - you confirm it by a link that is "
+                                     "e-mailed to you.");
+            }
             if (l.status == 401) {
                 // A relay from before devices takes the signature for the
                 // ID's own, and refuses it: said as what it is.
@@ -200,7 +222,7 @@ DeviceListState DirectProvider::GetOwnDevices() const {
 void DirectProvider::LoadOwnDevices() {
     DeviceListState state;
     std::vector<DeviceEntry> entries;
-    const std::string kept = store_.GetSetting(kOwnDevices);
+    const std::string kept = store_.GetSetting(kOwnDevicesSetting);
     if (!kept.empty()) {
         UltraCanvas::JSONParseResult parsed;
         const JSONValue json = UltraCanvas::JSON::Parse(kept, &parsed);
@@ -230,7 +252,7 @@ void DirectProvider::KeepOwnDevices(const DeviceListState& state, const std::vec
     for (const DeviceEntry& entry : entries) list.Append(entry.ToJson());
     JSONValue kept = JSONValue::MakeObject();
     kept.Set("entries", list);
-    store_.SetSetting(kOwnDevices, UltraCanvas::JSON::Serialize(kept));
+    store_.SetSetting(kOwnDevicesSetting, UltraCanvas::JSON::Serialize(kept));
     DeviceListState before;
     {
         std::lock_guard<std::mutex> lock(devicesMutex_);
@@ -241,6 +263,17 @@ void DirectProvider::KeepOwnDevices(const DeviceListState& state, const std::vec
     NoteOwnDevicesChanged(before, state);
     bool added = false;
     for (const ListedDevice& device : state.devices) added = added || !before.Has(device.id);
+    for (const ListedDevice& device : before.devices) {
+        if (state.Has(device.id)) continue;
+        // Off the list: no session with it, nothing waiting for it - and it
+        // keeps no spare key any more as far as this device is concerned.
+        ForgetDevice(DeviceAddress(identity_.userId, device.id));
+        for (const char* mark : {"spare_device", "spare_pending"}) {
+            if (start_.Get(mark) == device.id) start_.Set(mark, std::string());
+        }
+    }
+    // This device itself, by the list: the relay says the rest (CheckSession).
+    if (before.Has(GetDeviceId()) && !state.Has(GetDeviceId())) CheckSession();
     if (added) {
         // The relay is asked for a new device's keys, and for what waits
         // there from it (ProcessEnvelope).
@@ -276,6 +309,12 @@ void DirectProvider::TendOwnDevices(bool again) {
                 BeginOwnDevices();
             }
             return;
+        }
+        NoteSkipped(identity_.userId, r.body["skip"]);
+        if (r.body["logout_available"].IsBoolean()) {
+            std::lock_guard<std::mutex> lock(accountMutex_);
+            logoutOffered_ = r.body["logout_available"].GetBoolean(false);
+            logoutAddress_ = r.body["logout_address"].GetString();
         }
         std::vector<DeviceEntry> shown;
         for (const auto& entry : r.body["entries"].GetElements()) shown.push_back(DeviceEntry::FromJson(entry));

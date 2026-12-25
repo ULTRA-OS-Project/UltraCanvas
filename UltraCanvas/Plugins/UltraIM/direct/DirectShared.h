@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectShared.h
 // ChatCube Direct - the small helpers the provider's source files share
 // (DirectProvider.cpp, DirectPeople.cpp, DirectGroups.cpp, DirectKeys.cpp)
+// Version: 0.1.3 - kOwnDevicesSetting
 // Version: 0.1.2 - MainDeviceOnly
 // Version: 0.1.1 - AttemptKey; RelayLacksIt knows a relay's plain 404
 // Version: 0.1.0
@@ -21,6 +22,8 @@ namespace UltraIMDirect {
 
 inline constexpr const char* kDirectConversation = "dm";   // the envelope's conversation for 1:1
 inline constexpr const char* kGroupPrefix = "group:";
+// Where the record keeps the owner's own list of devices (its entries, as signed).
+inline constexpr const char* kOwnDevicesSetting = "own_devices";
 
 inline int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(

@@ -3,9 +3,10 @@
 // provider to wait for, a relay of their own on this computer
 // (Server/ChatCubeRelay, started with the python3 it finds), people signed in
 // at it. One test program includes it once.
+// Version: 0.2.1 - OutboxLink, OpenLink, SendLinkForm: the links the relay e-mails, from DirectProviderTests.cpp
 // Version: 0.2.0 - Sql, SqlText, Say, Befriend, ChatOf, History, Quick: from DirectSecurityTests.cpp
 // Version: 0.1.0 - from DirectProviderTests.cpp, for DirectSecurityTests.cpp too
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -355,6 +356,54 @@ struct Relay {
         }
     }
 };
+
+// The last link the relay e-mailed to `to` (the outbox's JSON line, its
+// text), at most `seconds` waiting for the `count`th message.
+inline std::string OutboxLink(const fs::path& outbox, const std::string& to, int count, int seconds = 10) {
+    for (int waited = 0; waited < seconds * 10; ++waited) {
+        std::ifstream in(outbox);
+        std::string line, last;
+        int found = 0;
+        while (std::getline(in, line)) {
+            if (line.find("\"channel\": \"email\"") == std::string::npos) continue;
+            if (line.find("\"to\": \"" + to + "\"") == std::string::npos) continue;
+            ++found;
+            last = line;
+        }
+        if (found >= count) {
+            const size_t start = last.find("http");
+            if (start == std::string::npos) return std::string();
+            size_t end = start;
+            while (end < last.size() && last[end] != '\\' && last[end] != '"' && last[end] != ' ') ++end;
+            return last.substr(start, end - start);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return std::string();
+}
+
+// A link opened in a browser: its page (GET), and the page's form sent (POST).
+inline int OpenLink(const std::string& link, std::string* page = nullptr) {
+    UltraNetResponse response;
+    UltraNetHttpOptions options;
+    options.timeoutMs = 5000;
+    UltraNet_HttpGet(link, response, options);          // a 410 is an answer too
+    if (page) *page = response.GetBodyAsString();
+    return response.statusCode;
+}
+
+// The button of such a page pressed: the link's token sent to `action` as the
+// page's form does.
+inline int SendLinkForm(const std::string& action, const std::string& link) {
+    const size_t at = link.find("token=");
+    if (at == std::string::npos) return 0;
+    const std::string form = link.substr(at);        // token_urlsafe: nothing to escape
+    UltraNetResponse response;
+    UltraNetHttpOptions options;
+    options.timeoutMs = 5000;
+    UltraNet_HttpPost(action, std::vector<uint8_t>(form.begin(), form.end()), response, options);
+    return response.statusCode;
+}
 
 inline bool WaitUntil(const std::function<bool()>& condition, int seconds = 20) {
     const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);

@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectSessions.cpp
 // ChatCube Direct - which session a message goes out in, and what is kept
+// Version: 0.2.1 - ForgetPeer
 // Version: 0.2.0 - sessions between devices, by the other device's address
 // Version: 0.1.0
 // Last Modified: 2026-12-25
@@ -283,6 +284,12 @@ void Sessions::Purge(int64_t nowMs) {
 void Sessions::Forget() {
     std::lock_guard<std::mutex> lock(mutex_);
     peers_.clear();
+}
+
+void Sessions::ForgetPeer(const std::string& address) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    peers_.erase(address);
+    store_.DropDevice(address);
 }
 
 } // namespace UltraIMDirect

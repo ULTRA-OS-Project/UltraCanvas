@@ -22,6 +22,9 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.13.0 - Networks > Devices: each device has a menu - rename, remove, sign out of this device, log
+//                   out now, let back in, keep a spare key, make this the main device; this device's name is
+//                   asked for in a dialog
 // Version: 0.12.0 - Networks > Devices: the devices of the ChatCube ID, this device's name, and one more
 //                   linked by its pairing code and the number both show
 // Version: 0.12.0 - Messages > Formatting: messages written in Markdown shown formatted, or as written
@@ -75,6 +78,8 @@
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasLaunchAtLogin.h"     // General > Startup
+#include "UltraCanvasMenu.h"              // a device's actions
+#include "UltraCanvasModalDialog.h"       // a name, a passphrase typed
 #include "UltraCanvasProxySettingsDialog.h"   // the shared Proxy page
 #include "UltraCanvasRadio.h"
 #include "UltraCanvasScreenAreaPicker.h"      // the magnification glass's limits
@@ -227,14 +232,14 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     // device" on the main device, with what the pairing asks of the owner
     std::shared_ptr<UltraCanvasContainer> devicesBox;
     std::shared_ptr<UltraCanvasContainer> linkBox;
-    std::shared_ptr<UltraCanvasTextInput> linkCodeInput, linkPasswordInput, linkOtpInput, deviceNameInput;
+    std::shared_ptr<UltraCanvasTextInput> linkCodeInput, linkPasswordInput, linkOtpInput;
+    std::shared_ptr<UltraCanvasMenu>      deviceMenu;       // what can be done about one device
     std::shared_ptr<UltraCanvasLabel>     linkStatus, linkNumber, linkQuestion, linkOnlyMain;
     std::shared_ptr<UltraCanvasContainer> linkAskBox;
     // What gives way while a pairing asks its question: the page has room
     // for the list and the question, not for everything at once.
     std::vector<std::shared_ptr<UltraCanvasUIElement>> linkGivesWay;
     UltraIMSignInProtection               linkProtection = UltraIMSignInProtection::DeviceKey;
-    std::string                           ownDeviceId;
     // Networks > Local network
     std::shared_ptr<UltraCanvasSwitch> showNearbySwitch;
     // Networks > Relay
@@ -1203,6 +1208,284 @@ std::shared_ptr<UltraCanvasContainer> BuildAccountsPage(State* d) {
 // typed here; the two then show a number the owner compares, and each asks.
 
 void ShowLinkStep(State* d, const UltraIMDeviceLink& link);
+void FillDevices(State* d);
+
+using DeviceRow = ChatCubeSettingsWindow::Device;
+
+std::string DeviceTitle() { return TrC("account", "Devices"); }
+
+std::string NameOf(const DeviceRow& device) {
+    if (!device.name.empty()) return device.name;
+    return device.isMain ? Tr("Main device") : Tr("Linked device");
+}
+
+// What came of something asked of the provider: said when it failed, and the
+// list read again either way.
+std::function<void(const std::string&)> AfterDeviceAction(State* d, std::function<void()> then = nullptr) {
+    return [d, then](const std::string& why) {
+        if (d->closed) return;
+        if (!why.empty()) UltraCanvasAlert::Error(why, DeviceTitle(), nullptr, d->window.get());
+        else if (then) then();
+        FillDevices(d);
+    };
+}
+
+// A question with a heading, answered yes or no.
+void AskDevice(State* d, const std::string& heading, const std::string& message, std::function<void(bool)> answer) {
+    AlertOptions ask;
+    ask.severity = AlertSeverity::Question;
+    ask.title = DeviceTitle();
+    ask.heading = heading;
+    ask.message = message;
+    ask.buttons = DialogButtons::YesNo;
+    ask.defaultButton = DialogButton::No;
+    ask.parent = d->window.get();
+    ask.onResult = [d, answer](DialogResult r) {
+        if (!d->closed) answer(r == DialogResult::Yes);
+    };
+    UltraCanvasAlert::Show(ask);
+}
+
+void TypeForDevice(State* d, const std::string& prompt, const std::string& value, int maxLength,
+                   std::function<void(const std::string&)> typed) {
+    InputDialogConfig input;
+    input.title = DeviceTitle();
+    input.inputLabel = prompt;
+    input.defaultValue = value;
+    input.maxLength = maxLength;
+    input.width = 460;
+    UltraCanvasDialogManager::ShowInputDialog(input, [d, typed](DialogResult r, const std::string& text) {
+        if (!d->closed && r == DialogResult::OK) typed(text);
+    }, d->window.get());
+}
+
+void RenameDevice(State* d, const DeviceRow& device) {
+    if (!d->hooks->renameDevice) return;
+    const std::string id = device.id;
+    TypeForDevice(d, Tr("The name of this device, as you see it in this list:"), device.name, 40,
+                  [d, id](const std::string& name) {
+        d->hooks->renameDevice(id, name, [d](const std::string& why) {
+            if (d->closed) return;
+            if (!why.empty())
+                UltraCanvasAlert::Error(TrF("The name could not be saved: {0}", why), DeviceTitle(), nullptr,
+                                        d->window.get());
+            FillDevices(d);
+        });
+    });
+}
+
+// Removed on the main device - and whether the device is to delete its chats too.
+void RemoveDevice(State* d, const DeviceRow& device) {
+    if (!d->hooks->removeDevice) return;
+    const std::string id = device.id, name = NameOf(device);
+    std::string what = Tr("It receives nothing more, and cannot come back with the key it has - to use it again, "
+                          "link it again. What is on it now stays readable to whoever holds it.");
+    if (device.keepsSpareKey)
+        what += " " + Tr("It keeps your spare key: give another device one afterwards.");
+    AskDevice(d, TrF("Remove \"{0}\" from your ChatCube ID?", name), what, [d, id, name](bool yes) {
+        if (!yes) return;
+        AskDevice(d, TrF("Should \"{0}\" also delete the chats kept on it?", name),
+                  Tr("It does so the next time it connects; a device in somebody else's hands will not. Either "
+                     "way it is removed now."),
+                  [d, id](bool erase) { d->hooks->removeDevice(id, erase, AfterDeviceAction(d)); });
+    });
+}
+
+void SignOutOfThisDevice(State* d, bool keepsSpareKey) {
+    if (!d->hooks->leaveDevice) return;
+    std::string what = Tr("It receives nothing more. To use it again, link it again from your main device.");
+    if (keepsSpareKey) what += " " + Tr("The spare key kept on this device is deleted with it.");
+    AskDevice(d, Tr("Sign this device out of your ChatCube ID?"), what, [d](bool yes) {
+        if (!yes) return;
+        AskDevice(d, Tr("Also delete the chats kept on this device?"),
+                  Tr("Kept, they are there again when this device is linked to your ChatCube ID again. Either "
+                     "way it is signed out now."),
+                  [d](bool erase) {
+            // (Signed out, the window's owner closes it: the ID is gone from here.)
+            d->hooks->leaveDevice(erase, [d](const std::string& why) {
+                if (!d->closed && !why.empty())
+                    UltraCanvasAlert::Error(why, DeviceTitle(), nullptr, d->window.get());
+            });
+        });
+    });
+}
+
+// Logged out at the relay, at once - which the owner confirms by e-mail.
+void LogOutDevice(State* d, const DeviceRow& device, const UltraIMDeviceSafety& safety) {
+    if (!d->hooks->logOutDevice) return;
+    const std::string id = device.id, name = NameOf(device), address = safety.logOutAddress;
+    AskDevice(d, TrF("Log \"{0}\" out now?", name),
+              device.isMain
+                  ? Tr("Do this when your main device is lost or stolen. It is let in no more and is sent nothing; a "
+                       "device that keeps a spare key can then take its place. You confirm it by a link that is "
+                       "e-mailed to you - nothing is logged out before.")
+                  : Tr("Do this when the device is lost or stolen. It is let in no more and is sent nothing, until "
+                       "your main device lets it back in or removes it. You confirm it by a link that is e-mailed "
+                       "to you - nothing is logged out before."),
+              [d, id, name, address](bool yes) {
+        if (!yes) return;
+        d->hooks->logOutDevice(id, AfterDeviceAction(d, [d, name, address]() {
+            UltraCanvasAlert::Info(
+                address.empty() ? TrF("A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out "
+                                      "at once then.", name)
+                                : TrF("A link was e-mailed to {1}. Open it and confirm there: \"{0}\" is logged out "
+                                      "at once then.", name, address),
+                DeviceTitle(), nullptr, d->window.get());
+        }));
+    });
+}
+
+// The words typed back - again while they are not the ones shown.
+void TypeSpareKeyBack(State* d, const std::string& name) {
+    TypeForDevice(d, Tr("Type the six words you wrote down, in their order:"), std::string(), 200,
+                  [d, name](const std::string& typed) {
+        d->hooks->giveSpareKey(typed, [d, name](const std::string& why) {
+            if (d->closed) return;
+            if (!why.empty()) {
+                UltraCanvasAlert::Error(why, DeviceTitle(), [d, name](DialogResult) {
+                    if (!d->closed) TypeSpareKeyBack(d, name);
+                }, d->window.get());
+                return;
+            }
+            UltraCanvasAlert::Info(TrF("The spare key is on its way to \"{0}\", which keeps it from the moment it is "
+                                       "online. Keep the six words on paper, and not with that device.", name),
+                                   DeviceTitle(), nullptr, d->window.get());
+            FillDevices(d);
+        });
+    });
+}
+
+void KeepSpareKeyOn(State* d, const DeviceRow& device) {
+    if (!d->hooks->makeSpareKey || !d->hooks->giveSpareKey) return;
+    const std::string id = device.id, name = NameOf(device);
+    AskDevice(d, TrF("Keep a spare key on \"{0}\"?", name),
+              TrF("Should this main device be lost, \"{0}\" becomes the main device with the spare key - a copy of "
+                  "your ChatCube ID's key that only a passphrase opens. ChatCube draws the passphrase: six words, "
+                  "shown once. Write them down on paper and keep them away from \"{0}\" - whoever has both has "
+                  "your ChatCube ID.", name),
+              [d, id, name](bool yes) {
+        if (!yes) return;
+        d->hooks->makeSpareKey(id, [d, name](const std::string& why, std::vector<std::string> words) {
+            if (d->closed) return;
+            if (!why.empty()) return UltraCanvasAlert::Error(why, DeviceTitle(), nullptr, d->window.get());
+            std::string shown;
+            int place = 0;
+            for (const std::string& word : words)
+                shown += (shown.empty() ? "" : "    ") + std::to_string(++place) + ". " + word;
+            AlertOptions show;
+            show.severity = AlertSeverity::Info;
+            show.showIcon = false;
+            show.title = DeviceTitle();
+            show.heading = shown;
+            show.message = Tr("Write these six words down now, in this order. They are not shown again and are kept "
+                              "nowhere - next you type them back.");
+            show.parent = d->window.get();
+            show.onResult = [d, name](DialogResult) {
+                if (!d->closed) TypeSpareKeyBack(d, name);
+            };
+            UltraCanvasAlert::Show(show);
+        });
+    });
+}
+
+void TypeSpareKeyToBecomeMain(State* d) {
+    TypeForDevice(d, Tr("The six words of the spare key:"), std::string(), 200, [d](const std::string& typed) {
+        d->hooks->becomeMainDevice(typed, [d](const std::string& why) {
+            if (d->closed) return;
+            if (!why.empty()) {
+                UltraCanvasAlert::Error(why, DeviceTitle(), [d](DialogResult) {
+                    if (!d->closed) TypeSpareKeyToBecomeMain(d);
+                }, d->window.get());
+                return;
+            }
+            UltraCanvasAlert::Info(Tr("This device is now the main device of your ChatCube ID. Give another device "
+                                      "a spare key soon - the one used here is gone."),
+                                   DeviceTitle(), nullptr, d->window.get());
+            FillDevices(d);
+        });
+    });
+}
+
+void MakeThisTheMainDevice(State* d) {
+    if (!d->hooks->becomeMainDevice) return;
+    AskDevice(d, Tr("Make this the main device of your ChatCube ID?"),
+              Tr("Do this when your main device is lost or broken. The device that is the main one now is a "
+                 "device of your ChatCube ID no more. You need the six words of the spare key."),
+              [d](bool yes) {
+        if (yes) TypeSpareKeyToBecomeMain(d);
+    });
+}
+
+void DeleteSpareKeyHere(State* d) {
+    if (!d->hooks->deleteSpareKey) return;
+    AskDevice(d, Tr("Delete the spare key kept on this device?"),
+              Tr("Without it this device cannot become the main device, should your main device be lost."),
+              [d](bool yes) {
+        if (yes) d->hooks->deleteSpareKey(AfterDeviceAction(d));
+    });
+}
+
+// What can be done about one device, from this one.
+void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety& safety,
+                    UltraCanvasUIElement& button) {
+    if (!d->window) return;
+    if (d->deviceMenu) d->deviceMenu->CloseMenu();
+    d->deviceMenu = std::make_shared<UltraCanvasMenu>("cc-set-device-menu", 0, 0, 280, 0);
+    d->deviceMenu->SetMenuType(MenuType::PopupMenu);
+    // (After the menu has gone: a dialog opened from inside its click would
+    // open under it.)
+    const auto item = [d](const std::string& text, std::function<void()> act) {
+        d->deviceMenu->AddItem(MenuItemData::Action(text, [d, act]() {
+            if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
+                app->PostToUIThread([d, act]() {
+                    if (!d->closed) act();
+                });
+            }
+        }));
+    };
+    if (device.isThisDevice) {
+        // Logged out from another device: the main device asks for its way
+        // back itself (a linked one is let back in on the main device).
+        if (safety.isLoggedOutHere && safety.isMainDevice && d->hooks->askBackIn) {
+            item(Tr("Ask to be let back in\xE2\x80\xA6"), [d, safety]() {
+                const std::string address = safety.logOutAddress;
+                d->hooks->askBackIn(AfterDeviceAction(d, [d, address]() {
+                    UltraCanvasAlert::Info(
+                        Tr("A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this "
+                           "device is let back in then, and connects by itself."),
+                        DeviceTitle(), nullptr, d->window.get());
+                }));
+            });
+        }
+        item(Tr("Rename\xE2\x80\xA6"), [d, device]() { RenameDevice(d, device); });
+        if (safety.isLinkedDevice) {
+            const bool keeps = safety.keepsSpareKey;
+            if (keeps) {
+                item(Tr("Make this the main device\xE2\x80\xA6"), [d]() { MakeThisTheMainDevice(d); });
+                item(Tr("Delete the spare key\xE2\x80\xA6"), [d]() { DeleteSpareKeyHere(d); });
+            }
+            item(Tr("Sign out of this device\xE2\x80\xA6"), [d, keeps]() { SignOutOfThisDevice(d, keeps); });
+        }
+    } else {
+        if (device.isLoggedOut && safety.isMainDevice && d->hooks->letDeviceBackIn) {
+            item(Tr("Let it back in"), [d, device]() { d->hooks->letDeviceBackIn(device.id, AfterDeviceAction(d)); });
+        } else if (!device.isLoggedOut) {
+            item(Tr("Log out now\xE2\x80\xA6"), [d, device, safety]() { LogOutDevice(d, device, safety); });
+        }
+        if (safety.isMainDevice) {
+            // One device keeps the spare key: to move it, it is deleted there first.
+            if (safety.spareKeyDeviceId.empty() && safety.spareKeyPendingId.empty())
+                item(Tr("Keep a spare key on it\xE2\x80\xA6"), [d, device]() { KeepSpareKeyOn(d, device); });
+            item(Tr("Remove\xE2\x80\xA6"), [d, device]() { RemoveDevice(d, device); });
+        }
+    }
+    PopupElementSettings settings;
+    settings.popupOwner = button.weak_from_this();
+    const Rect2Df at = button.GetBoundsInWindow();
+    d->deviceMenu->OpenMenuAnchored(Rect2Di(static_cast<int>(at.x), static_cast<int>(at.y), static_cast<int>(at.width),
+                                            static_cast<int>(at.height)),
+                                    *d->window, settings, 2, MenuAnchorAlign::Right);
+}
 
 void FillDevices(State* d) {
     if (!d->devicesBox || !d->hooks->devices) return;
@@ -1215,12 +1498,15 @@ void FillDevices(State* d) {
                                              error.empty() ? Tr("This ChatCube ID has no device list yet.") : error,
                                              kTextWidth, kTextFontSize, &Look::inkMuted));
         }
+        // (Asked after the list: the list's answer says what the relay offers.)
+        const UltraIMDeviceSafety safety = d->hooks->deviceSafety ? d->hooks->deviceSafety() : UltraIMDeviceSafety();
+        constexpr int kManageWidth = 116;       // "Manage" is longer in other languages
         bool onMain = false;
         int n = 0;
         for (const ChatCubeSettingsWindow::Device& device : devices) {
             const std::string id = "cc-set-device-" + std::to_string(n++);
             auto block = std::make_shared<UltraCanvasContainer>(id);
-            block->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+            block->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
             block->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
             block->size.width = CSSLayout::Dimension::Px(kTextWidth);
             OnLook(block, [](UltraCanvasContainer& c) {
@@ -1228,25 +1514,36 @@ void FillDevices(State* d) {
                 c.SetBorders(1.0f, L().line, 8.0f);
             });
             block->SetPadding(8, 12, 8, 12);
+            const int textWidth = kTextWidth - 26 - kManageWidth - 8;
+            auto texts = std::make_shared<UltraCanvasContainer>(id + "-texts");
+            texts->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+            texts->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+            texts->size.width = CSSLayout::Dimension::Px(textWidth);
             const std::string kind = device.isMain ? Tr("Main device") : Tr("Linked device");
             auto name = MakeLabel(id + "-name", device.name.empty() ? kind : device.name, 11.0f);
             name->SetFontWeight(FontWeight::Bold);
-            block->AddChild(name);
+            texts->AddChild(name);
             // What it is, whether it is this one, and when it was there.
             std::string about = kind;
             if (device.isThisDevice) about += " \xC2\xB7 " + Tr("this device");
-            if (device.isOnline) about += " \xC2\xB7 " + Tr("online now");
+            if (device.isLoggedOut) about += " \xC2\xB7 " + Tr("locked out");
+            else if (device.isOnline) about += " \xC2\xB7 " + Tr("online now");
             else if (device.lastOnlineMs > 0)
                 about += " \xC2\xB7 " + TrF("last online {0}, {1}", FormatDate(device.lastOnlineMs),
                                            FormatTime(device.lastOnlineMs));
             if (!device.isMain && device.addedMs > 0) about += " \xC2\xB7 " + TrF("linked {0}", FormatDate(device.addedMs));
-            block->AddChild(MakeText(id + "-about", about, kTextWidth - 26, kTextFontSize, &Look::inkMuted));
+            if (device.keepsSpareKey) about += " \xC2\xB7 " + Tr("keeps the spare key");
+            else if (safety.isMainDevice && !safety.spareKeyPendingId.empty() && safety.spareKeyPendingId == device.id)
+                about += " \xC2\xB7 " + Tr("a spare key is on its way");
+            texts->AddChild(MakeText(id + "-about", about, textWidth, kTextFontSize, &Look::inkMuted));
+            block->AddChild(texts);
+            // What can be done about it, from this device.
+            auto manage = MakeButton(id + "-manage", Tr("Manage"), kManageWidth, nullptr);
+            UltraCanvasButton* raw = manage.get();
+            manage->onClick = [d, device, safety, raw]() { OpenDeviceMenu(d, device, safety, *raw); };
+            block->AddChild(manage);
             d->devicesBox->AddChild(block);
-            if (device.isThisDevice) {
-                onMain = device.isMain;
-                d->ownDeviceId = device.id;
-                if (d->deviceNameInput && !d->deviceNameInput->IsFocused()) d->deviceNameInput->SetText(device.name);
-            }
+            if (device.isThisDevice) onMain = device.isMain;
         }
         // A device is linked from the main one - and what protects signing
         // in here is asked for again first.
@@ -1339,26 +1636,7 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
     d->devicesBox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     parts.body->AddChild(d->devicesBox);
 
-    // What the owner calls this device.
-    auto nameCaption = MakeText("cc-set-device-name-caption", Tr("The name of this device, as you see it in this list:"));
-    nameCaption->SetMargin(10, 0, 0, 0);
-    parts.body->AddChild(nameCaption);
-    auto nameRow = MakeButtonRow("cc-set-device-name-row");
-    d->deviceNameInput = MakeTextField("cc-set-device-name", Tr("Phone, Laptop, Desk\xE2\x80\xA6"), 300);
-    d->deviceNameInput->SetMaxLength(40);
-    nameRow->AddChild(d->deviceNameInput);
-    nameRow->AddChild(MakeButton("cc-set-device-rename", Tr("Save the name"), 140, [d]() {
-        if (!d->hooks->renameDevice || d->ownDeviceId.empty()) return;
-        d->hooks->renameDevice(d->ownDeviceId, d->deviceNameInput->GetText(), [d](const std::string& why) {
-            if (d->closed) return;
-            if (!why.empty())
-                UltraCanvasAlert::Error(TrF("The name could not be saved: {0}", why), TrC("account", "Devices"), nullptr,
-                                        d->window.get());
-            FillDevices(d);
-        });
-    }));
-    parts.body->AddChild(nameRow);
-    d->linkGivesWay = {nameCaption, nameRow};
+    d->linkGivesWay.clear();
 
     // Linking one more, on the main device.
     d->linkOnlyMain = MakeText("cc-set-link-only-main",
@@ -1419,14 +1697,14 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
     parts.body->AddChild(d->linkBox);
 
     AddNote(parts, "cc-set-devices-note1",
-            Tr("Every device has a key of its own. Your ChatCube ID's key stays on the main device, which is the "
-               "only one that links another. A linked device receives your messages from the moment it is linked - "
-               "not the earlier ones."));
+            Tr("Your ChatCube ID's key stays on the main device, which links and removes the others. Every device "
+               "has a key of its own."));
     AddNote(parts, "cc-set-devices-note2",
-            Tr("For now a linked device makes no calls and changes no group's members: that is done on the main "
-               "device. And a device cannot be removed yet - link only devices you keep."));
+            Tr("A linked device receives your messages from when it is linked. For now it makes no calls and "
+               "changes no group's members."));
     AddNote(parts, "cc-set-devices-note3",
-            Tr("Your contacts see in their chat with you that you linked a device, never how you named it."));
+            Tr("If the main device is lost, a linked device that keeps a spare key takes its place. Any device has "
+               "another logged out at once."));
     return parts.page;
 }
 
