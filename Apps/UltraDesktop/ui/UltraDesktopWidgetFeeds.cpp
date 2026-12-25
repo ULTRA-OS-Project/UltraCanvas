@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.14.0 - the European Central Bank's daily rates
 // Version: 0.13.0 - a currency's day against the close in New York, and each past rate on the day it closed
 // Version: 0.12.0 - Europe and Africa as a globe, from straight above it; a news feed's logo, found by
 //                  UltraNet and kept in the cache folder
@@ -690,6 +691,7 @@ StockQuote ParseStockChart(const std::string& json, const std::string& symbol) {
             quote.closeDays.push_back(day);
         }
     }
+    if (!quote.closeDays.empty()) quote.day = quote.closeDays.back();
     // The previous close: the close before the last one in the chart, which
     // is today's (or the last trading day's) - the meta's chartPreviousClose
     // is the close before the whole month.
@@ -704,7 +706,7 @@ StockQuote ParseStockChart(const std::string& json, const std::string& symbol) {
     if ((instrument == "FUTURE" || instrument == "CURRENCY") && settled.IsNumber() && settled.GetNumber(0) > -100) {
         quote.previousClose = quote.price / (1.0 + settled.GetNumber(0) / 100.0);
         if (instrument == "CURRENCY" && dated && !quote.closeDays.empty()) {
-            DateCurrencyCloses(quote, quote.closeDays.back());
+            DateCurrencyCloses(quote, quote.day);
         }
     }
     if (quote.price <= 0 && quote.closes.empty()) {
@@ -1322,6 +1324,46 @@ Co2Report ParseCo2(const std::string& text) {
     return report;
 }
 
+// ===== OFFICIAL EXCHANGE RATES =====
+
+bool OfficialRates::Covers(const std::string& code) const {
+    return ok && !days.empty() && days.rbegin()->second.count(code) > 0;
+}
+
+OfficialRates ParseEcbRates(const std::string& xml) {
+    // <Cube><Cube time="2026-12-24"><Cube currency="USD" rate="1.0703"/>...</Cube>...
+    // A day's element comes before its rates; attributes in either quotes.
+    auto attribute = [](const std::string& tag, const std::string& name) {
+        const size_t at = tag.find(" " + name + "=");
+        if (at == std::string::npos) return std::string();
+        const size_t from = at + name.size() + 2;
+        const size_t end = from < tag.size() ? tag.find(tag[from], from + 1) : std::string::npos;
+        return end == std::string::npos ? std::string() : tag.substr(from + 1, end - from - 1);
+    };
+    OfficialRates rates;
+    std::string day;
+    for (size_t at = xml.find("<Cube"); at != std::string::npos; at = xml.find("<Cube", at + 1)) {
+        const size_t end = xml.find('>', at);
+        if (end == std::string::npos) break;
+        const std::string tag = xml.substr(at, end - at);
+        if (const std::string time = attribute(tag, "time"); !time.empty()) {
+            day = MomentSeconds(time) >= 0 ? time.substr(0, 10) : std::string();
+        }
+        const std::string code = attribute(tag, "currency"), figure = attribute(tag, "rate");
+        double rate = 0;
+        const char* last = figure.data() + figure.size();
+        if (day.empty() || code.size() != 3 || figure.empty() ||
+            ParseFloatClassic(figure.data(), last, rate) != last || !(rate > 0)) {   // "N/A": not set that day
+            continue;
+        }
+        rates.days[day][code] = rate;
+        rates.days[day]["EUR"] = 1;
+    }
+    rates.ok = !rates.days.empty();
+    if (!rates.ok) rates.error = Tr("The service's answer could not be read");
+    return rates;
+}
+
 // ===== FETCHING =====
 
 namespace {
@@ -1539,6 +1581,17 @@ Co2Report FetchCo2() {
         return report;
     }
     return ParseCo2(body);
+}
+
+OfficialRates FetchEcbRates() {
+    std::string error;
+    const std::string body = FetchBody(kEcbRatesUrl, error);
+    if (!error.empty()) {
+        OfficialRates rates;
+        rates.error = error;
+        return rates;
+    }
+    return ParseEcbRates(body);
 }
 
 AirQualityReport FetchAirQuality(double latitude, double longitude) {

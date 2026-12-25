@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 // The weather's shared pieces. See the header.
+// Version: 0.8.1 - as many decimals beside a graph's lines as tell them apart
 // Version: 0.8.0 - a picture of the Earth, with the space around a globe black (EarthImage)
 // Version: 0.7.0 - a text too long for its place is drawn smaller, not cut
 // Version: 0.6.0 - a graph over years, lines with gaps; a graph of many days answers for the day
@@ -119,9 +120,19 @@ public:
         // The labels in the person's number format. A whole level needs no
         // decimals beside the line unless the levels lie close together.
         const bool close = highest - lowest < 10;
-        axes.At(0).formatter = [close](double value) {
+        // And as many decimals as tell the lines apart: a dirham moves
+        // between 3.6725 and 3.6735 to the dollar, a yen is 0.0058 euros. The
+        // lines are 1, 2 or 5 of a power of ten apart; the engine settles
+        // where only after this, so a copy of the axis is asked.
+        ChartAxis settled = axes.At(0);
+        settled.Finalize();
+        const std::vector<ChartTick> lineTicks = settled.GenerateTicks(targetTickCount);
+        const double apart = lineTicks.size() < 2 ? 1 : std::fabs(lineTicks[1].value - lineTicks[0].value);
+        const int decimals =
+                apart > 0 ? std::clamp(static_cast<int>(std::ceil(-std::log10(apart) - 1e-6)), 2, 10) : 2;
+        axes.At(0).formatter = [close, decimals](double value) {
             const bool whole = std::fabs(value - std::round(value)) < 1e-6;
-            return UltraLocalisation::FormatNumber(value, whole && !close ? 0 : 2);
+            return UltraLocalisation::FormatNumber(value, whole && !close ? 0 : decimals);
         };
         axes.At(1).tickValues = named;
     }

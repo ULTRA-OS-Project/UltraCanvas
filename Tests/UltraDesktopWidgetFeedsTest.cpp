@@ -14,7 +14,7 @@
 // the commodities, the times and addresses of the pictures of the Earth,
 // and NOAA's CO2 file; exchange rates - the days Yahoo's rows are of, the rate
 // between two currencies from both against the dollar, past days that do
-// not fit, an amount as it is typed.
+// not fit, the European Central Bank's past days, an amount as it is typed.
 // Version: 1.11.0 - exchange rates, the "currencies" card across a save
 // Version: 1.10.0 - Europe and Africa as a globe; the site of a news feed, how a news card shows its headlines
 // Version: 1.9.0 - a round Earth is shown whole as the background, with black space
@@ -543,6 +543,50 @@ void TestCurrencies() {
     const CurrencyRate riyal = RateBetween("EUR", "SAR", &eur, &sar);
     Check(riyal.quote.ok && Near(riyal.quote.price, 1.0704 * 3.7516) && riyal.quote.closes.empty() && riyal.quote.closesDoubtful,
           "no past days for a rate where one has none that fit");
+
+    // The European Central Bank's file: the newest day first, holidays left out.
+    const OfficialRates ecb = ParseEcbRates(R"(<?xml version="1.0" encoding="UTF-8"?>
+<gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
+<gesmes:subject>Reference rates</gesmes:subject><gesmes:Sender><gesmes:name>European Central Bank</gesmes:name></gesmes:Sender>
+<Cube><Cube time="2026-12-24"><Cube currency="USD" rate="1.0700"/><Cube currency="JPY" rate="173.34"/><Cube currency="IDR" rate="19688"/></Cube>
+<Cube time='2026-12-23'><Cube currency='USD' rate='1.0680'/><Cube currency='JPY' rate='172.80'/><Cube currency='IDR' rate='N/A'/></Cube>
+<Cube time="2026-11-25"><Cube currency="USD" rate="1.0960"/><Cube currency="JPY" rate="175.36"/><Cube currency="RUB" rate="99.5"/></Cube>
+<Cube time="2026-11-24"><Cube currency="USD" rate="1.1"/><Cube currency="JPY" rate="176"/></Cube></Cube></gesmes:Envelope>)");
+    Check(ecb.ok && ecb.days.size() == 4 && Near(ecb.days.at("2026-12-23").at("USD"), 1.068) &&
+                  Near(ecb.days.at("2026-12-23").at("EUR"), 1) && ecb.days.at("2026-12-23").count("IDR") == 0,
+          "the central bank's days: every rate against the euro, none where none was set");
+    Check(ecb.Covers("IDR") && ecb.Covers("EUR") && !ecb.Covers("SAR") && !ecb.Covers("RUB"),
+          "it covers what its newest day has");
+    Check(!ParseEcbRates("<html>busy</html>").ok && !ParseEcbRates("").ok && !ParseEcbRates("<Cube time=").ok &&
+                  !OfficialRates().Covers("EUR"),
+          "an answer that is no such file");
+    const CurrencyRate past = RateBetween("EUR", "USD", &eur, nullptr, &ecb);
+    Check(past.official && past.quote.closeDays == Days({"2026-11-25", "2026-12-23", "2026-12-24", "2026-12-25"}) &&
+                  Near(past.quote.closes[1], 1.068) && Near(past.quote.closes[3], 1.0704) &&
+                  Near(past.quote.changePercent, 0.0428),
+          "a month of the central bank's days, then the running price; the day's change stays");
+    const CurrencyRate pastYen = RateBetween("EUR", "JPY", &eur, &jpy, &ecb);
+    Check(pastYen.official && Near(pastYen.quote.closes[0], 175.36) && Near(pastYen.quote.closes[2], 173.34),
+          "between two it covers: its own figures");
+    const CurrencyRate mixed = RateBetween("EUR", "BRL", &eur, &brl, &ecb);
+    Check(mixed.official && mixed.quote.closeDays == Days({"2026-12-23", "2026-12-24", "2026-12-25"}),
+          "with one it does not cover: over the days both have");
+    const CurrencyRate stillNone = RateBetween("EUR", "SAR", &eur, &sar, &ecb);
+    Check(stillNone.quote.closesDoubtful && stillNone.quote.closes.empty(), "and none where that one's days do not fit");
+    StockQuote doubtful = idr;
+    doubtful.closes.clear();
+    doubtful.closeDays.clear();
+    doubtful.closesDoubtful = true;
+    const CurrencyRate saved = RateBetween("USD", "IDR", nullptr, &doubtful, &ecb);
+    Check(saved.official && !saved.quote.closesDoubtful && saved.quote.closes.size() == 2 && Near(saved.quote.closes[0], 19688 / 1.07),
+          "a currency whose own past days do not fit has the central bank's");
+    StockQuote january = eur;
+    january.day = "2027-01-04";
+    Check(RateBetween("EUR", "USD", &january, nullptr, &ecb).quote.closeDays == Days({"2026-12-23", "2026-12-24", "2027-01-04"}),
+          "a month back over the new year");
+    january.day = "2027-06-01";
+    Check(!RateBetween("EUR", "USD", &january, nullptr, &ecb).official, "days long past are not used");
+
     Check(!RateBetween("EUR", "JPY", &eur, nullptr).have && !RateBetween("USD", "JPY", nullptr, nullptr).have,
           "no rate before both were read");
     const StockQuote none = ParseStockChart(R"({"chart":{"result":null,"error":{"description":"No data found"}}})", "XXX=X");

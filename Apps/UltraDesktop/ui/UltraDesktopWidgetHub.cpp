@@ -1,6 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
-// Version: 0.9.0 - currencies
+// Version: 0.9.0 - currencies, and the European Central Bank's daily rates
 // Version: 0.8.0 - the logo of each news feed's website, asked for once
 // Version: 0.7.0 - commodities, the pictures of the Earth and the CO2 level
 // Version: 0.6.0 - stock indexes
@@ -32,7 +32,7 @@ constexpr auto kRetryAfter = std::chrono::minutes(2);
 // Tick runs four times a second; what is due is looked at once a second.
 constexpr auto kCheckEvery = std::chrono::seconds(1);
 // What its service brings once a day - a daily picture of the Earth, the CO2
-// level - at an hour of its own: a few looks a day find it soon enough.
+// level, a central bank's rates - at an hour of its own: a few looks a day find it soon enough.
 constexpr auto kDailyEvery = std::chrono::hours(3);
 } // namespace
 
@@ -138,11 +138,13 @@ void UltraDesktopWidgetHub::Tick() {
     bool airShown = false;
     bool systemShown = false;
     bool co2Shown = false;
+    bool pastRatesShown = false;
     std::set<std::string> earthViews;
     std::set<std::string> feeds;
     std::set<std::string> ultraFeeds;
     std::map<std::string, bool> symbols;   // true: wanted with its past closes (an index, a commodity, a currency)
     for (const DesktopWidget& card : w.board) {
+        if (card.kind == "currencies" && card.display == "graphs") pastRatesShown = true;
         if (card.kind == "weather") weatherShown = true;
         else if (card.kind == "air") airShown = true;
         else if (card.kind == "system" || card.kind == "memory") systemShown = true;
@@ -270,6 +272,18 @@ void UltraDesktopWidgetHub::Tick() {
             Notify();
         });
     }
+    if (pastRatesShown &&
+        Due(ecbRates_.have, ecbRates_.data.ok, ecbRates_.inFlight, ecbRates_.fetched, kDailyEvery)) {
+        ecbRates_.inFlight = true;
+        work_.Run<OfficialRates>([]() { return FetchEcbRates(); }, [this](OfficialRates rates) {
+            ecbRates_.inFlight = false;
+            if (rates.ok || !ecbRates_.data.ok) ecbRates_.data = std::move(rates);
+            else ecbRates_.data.error = rates.error;
+            ecbRates_.have = true;
+            ecbRates_.fetched = std::chrono::steady_clock::now();
+            Notify();
+        });
+    }
     // Another source or key (UOS-Settings): every price is asked for again.
     if (w.stocksSource != quoteSource_ || w.stocksKeyStamp != quoteKeyStamp_) {
         quoteSource_ = w.stocksSource;
@@ -368,6 +382,8 @@ const EarthPicture* UltraDesktopWidgetHub::Earth(const std::string& view) const 
     const auto it = earth_.find(view);
     return it != earth_.end() && it->second.have ? &it->second.data : nullptr;
 }
+
+const OfficialRates* UltraDesktopWidgetHub::EcbRates() const { return ecbRates_.have ? &ecbRates_.data : nullptr; }
 
 const Co2Report* UltraDesktopWidgetHub::Co2() const { return co2_.have ? &co2_.data : nullptr; }
 

@@ -1756,7 +1756,9 @@ void UltraDesktopWidgetBoard::FillCurrencies(const DesktopWidget& widget, CardVi
     }
     auto [tiles, width] = MarketTiles(id + ".Tiles", view.inner);
     int index = 0;
+    bool official = false;
     for (const std::string& code : others) {
+        if (const CurrencyRate rate = RateOf(base, code); rate.official && rate.quote.closes.size() >= 2) official = true;
         tiles->AddChild(CurrencyTile(id + ".Currency" + std::to_string(index++), widget, code, width, graphs));
     }
     view.data->AddChild(tiles);
@@ -1764,6 +1766,17 @@ void UltraDesktopWidgetBoard::FillCurrencies(const DesktopWidget& widget, CardVi
                        PanelColors().muted);
     credit->SetTooltip(Tr("The rate banks trade at. Your bank or card uses a rate of its own and may charge a fee."));
     view.data->AddChild(credit);
+    if (graphs && official) {
+        auto past = Line(id + ".PastSource", Tr("Past days: European Central Bank"), view.inner, 16, 8.0f,
+                         PanelColors().muted);
+        past->SetTooltip(Tr("The reference rates it sets each working day, for about thirty currencies. "
+                            "The past days of the others are Yahoo Finance's."));
+        view.data->AddChild(past);
+    }
+}
+
+CurrencyRate UltraDesktopWidgetBoard::RateOf(const std::string& base, const std::string& code) const {
+    return RateBetween(base, code, hub_.Quote(CurrencySymbol(base)), hub_.Quote(CurrencySymbol(code)), hub_.EcbRates());
 }
 
 std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::CurrencyTile(const std::string& id,
@@ -1772,7 +1785,7 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::CurrencyTile(cons
                                                                             bool graph) const {
     const PanelPalette& colors = PanelColors();
     const std::string base = BaseOf(widget);
-    const CurrencyRate rate = RateBetween(base, code, hub_.Quote(CurrencySymbol(base)), hub_.Quote(CurrencySymbol(code)));
+    const CurrencyRate rate = RateOf(base, code);
     const StockQuote& quote = rate.quote;
     const bool ok = rate.have && quote.ok;
     // The amount in this currency; of one, the rate with all its places.

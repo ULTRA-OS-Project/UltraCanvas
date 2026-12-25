@@ -79,6 +79,7 @@ namespace UltraCanvas {
 
 namespace UltraDesktop {
 
+struct CurrencyRate;
 struct DesktopSettings;
 struct DesktopWidget;
 struct StockQuote;
@@ -149,6 +150,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> IndexTile(const std::string& id, const std::string& symbol,
                                                                  float width, bool graph) const;
     // One currency: what the card's amount is in it, the rate and its change of the day.
+    CurrencyRate RateOf(const std::string& base, const std::string& code) const;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> CurrencyTile(const std::string& id, const DesktopWidget& widget,
                                                                     const std::string& code, float width,
                                                                     bool graph) const;

@@ -10,6 +10,9 @@
 // in won), some without their past days or with wrong ones, and a small one
 // rounded to nothing (a yen is "0.0058" euros, a dong "0.0000"); and cards for
 // different currencies share what was read.
+//
+// The past days are the European Central Bank's (OfficialRates) for the
+// currencies it sets a rate for, and Yahoo's for the others.
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -46,13 +49,15 @@ std::string CurrencySymbol(const std::string& code);
 // How much of `to` one `from` is, with the day's change and the past days,
 // from the quotes of both against the dollar (nullptr: not read yet; the
 // dollar's own is not looked at). `have` is false while one is missing; a quote with an
-// error makes the rate's.
+// error makes the rate's. With `official` a currency it covers has the days of
+// the month before the quote's from there, and the quote's price as the last.
 struct CurrencyRate {
     bool have = false;
+    bool official = false;     // past days of the quote's are the official ones, of one currency at least
     StockQuote quote;          // price: the rate; symbol, currency: `to`
 };
 CurrencyRate RateBetween(const std::string& from, const std::string& to, const StockQuote* fromQuote,
-                         const StockQuote* toQuote);
+                         const StockQuote* toQuote, const OfficialRates* official = nullptr);
 
 // An amount as a person types it: "250", "1.234,50", "0,5"; false for a text
 // that is none, one below zero or one past WidgetSettings::kMaxAmount.

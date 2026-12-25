@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <utility>
 
@@ -161,14 +163,45 @@ bool QuotedInDollars(const std::string& code) {
     return code == "EUR" || code == "GBP" || code == "AUD" || code == "NZD";
 }
 
-// How many of a currency a dollar was on each day.
-std::map<std::string, double> DaysForADollar(const std::string& code, const StockQuote& quote) {
-    std::map<std::string, double> days;
-    for (size_t i = 0; i < std::min(quote.closes.size(), quote.closeDays.size()); ++i) {
-        const double close = quote.closes[i];
-        if (close > 0) days[quote.closeDays[i]] = QuotedInDollars(code) ? 1 / close : close;
+// "2026-12-25" -> "2026-11-25". Only to compare days with: there may be no such day.
+std::string MonthBefore(const std::string& isoDay) {
+    int year = std::atoi(isoDay.substr(0, 4).c_str()), month = std::atoi(isoDay.substr(5, 2).c_str()) - 1;
+    if (month < 1) {
+        month = 12;
+        --year;
     }
-    return days;
+    char text[32];
+    std::snprintf(text, sizeof(text), "%04d-%02d", year, month);
+    return text + isoDay.substr(7);
+}
+
+// How many of a currency a dollar was on each day.
+struct PastDays {
+    std::map<std::string, double> days;
+    bool official = false;
+    bool doubtful = false;
+};
+
+PastDays DaysForADollar(const std::string& code, const StockQuote& quote, const OfficialRates* official) {
+    PastDays past;
+    auto forADollar = [&code](double rate) { return QuotedInDollars(code) ? 1 / rate : rate; };
+    if (official && official->Covers(code) && quote.day.size() == 10) {
+        for (auto day = official->days.lower_bound(MonthBefore(quote.day));
+             day != official->days.end() && day->first < quote.day; ++day) {
+            const auto one = day->second.find(code), dollar = day->second.find("USD");
+            if (one != day->second.end() && dollar != day->second.end()) past.days[day->first] = one->second / dollar->second;
+        }
+        past.official = !past.days.empty();
+    }
+    if (past.official) {
+        past.days[quote.day] = forADollar(quote.price);
+        return past;
+    }
+    past.doubtful = quote.closesDoubtful;
+    for (size_t i = 0; i < std::min(quote.closes.size(), quote.closeDays.size()); ++i) {
+        if (quote.closes[i] > 0) past.days[quote.closeDays[i]] = forADollar(quote.closes[i]);
+    }
+    return past;
 }
 
 } // namespace
@@ -179,7 +212,7 @@ std::string CurrencySymbol(const std::string& code) {
 }
 
 CurrencyRate RateBetween(const std::string& from, const std::string& to, const StockQuote* fromQuote,
-                         const StockQuote* toQuote) {
+                         const StockQuote* toQuote, const OfficialRates* official) {
     // The dollar against itself: one, on any day.
     StockQuote dollar;
     dollar.ok = true;
@@ -220,8 +253,10 @@ CurrencyRate RateBetween(const std::string& from, const std::string& to, const S
     quote.change = quote.price - quote.previousClose;
 
     // The days both have: a currency's holiday leaves its row out.
-    quote.closesDoubtful = fromQuote->closesDoubtful || toQuote->closesDoubtful;
-    const std::map<std::string, double> fromDays = DaysForADollar(from, *fromQuote), toDays = DaysForADollar(to, *toQuote);
+    const PastDays fromPast = DaysForADollar(from, *fromQuote, official), toPast = DaysForADollar(to, *toQuote, official);
+    const std::map<std::string, double>&fromDays = fromPast.days, &toDays = toPast.days;
+    quote.closesDoubtful = fromPast.doubtful || toPast.doubtful;
+    rate.official = fromPast.official || toPast.official;
     for (const auto& [date, one] : from == "USD" ? toDays : fromDays) {
         const auto a = fromDays.find(date), b = toDays.find(date);
         if ((from != "USD" && a == fromDays.end()) || (to != "USD" && b == toDays.end())) continue;
