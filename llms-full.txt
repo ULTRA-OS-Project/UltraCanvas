@@ -85,10 +85,9 @@ UltraCanvas/
 ├── UltraCanvas/
 │   ├── include/          # Public header declarations
 │   ├── core/             # Platform-independent implementations
-│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend)
+│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend); also what CMake picks on a BSD
 │   ├── OS/MSWindows/     # Windows-specific code (Win32, Direct2D)
 │   ├── OS/MacOS/         # macOS-specific code (Cocoa, Core Graphics)
-│   ├── OS/BSD/           # BSD-specific code
 │   ├── OS/WASM/          # WebAssembly browser support
 │   └── Plugins/          # Extensible plugin modules
 ├── 3rdparty/             # Vendored dependencies
@@ -6283,7 +6282,7 @@ point lines, is in [GettingStarted.md](GettingStarted.md).
 | Desktop platforms | **Windows** (Win32 + Cairo), **Linux** (X11 + Cairo, with GLX / EGL for GL), **macOS** (Cocoa + Cairo, Objective-C++). CI builds all three on x86-64 **and** ARM64 (`macos-15`, `macos-15-intel`, `ubuntu-22.04`, `ubuntu-22.04-arm`, `windows-latest`, `windows-11-arm`) |
 | Browser | **WebAssembly** (Emscripten) backend, *experimental*. It runs in Chromium using the same Cairo/Pango pipeline, and the whole demo app builds as a web page |
 | Mobile | **Android** backend: window, lifecycle, EGL/GLES, clipboard, IME, multi-touch gestures, SAF files. CI compiles it, but it has **not yet run on a device** because APK packaging is still open. No iOS |
-| Others | BSD backend (X11). ULTRA OS is the native target platform |
+| Others | A BSD gets the Linux backend (X11), untested. ULTRA OS is the native target platform |
 | Rendering | One `IRenderContext` on Cairo, shared by every platform. Lines, shapes, paths, Bézier curves, linear / radial / conic gradients, compositing modes, clipping, transforms, nearest-neighbour or smooth image scaling, HiDPI device scale, dirty-rect composition, double buffering. `UltraCanvasGLSurface` embeds raw OpenGL |
 | Text | Pango + HarfBuzz + FreeType shaping: full Unicode, bidirectional text and complex scripts, rich styled text, IME and multi-byte input |
 | Layout | A **CSS-style layout engine** with Flex (direction, wrap, grow/shrink/basis, justify/align, gap, order), Grid (explicit and auto placement, `px`/`%`/`fr`/`auto`/`min-content`/`max-content`/`fit-content` tracks) and Block. It runs a two-phase Measure → Arrange pass, plus a form-grid helper for "caption: control" rows that still fit when the captions are translated |
@@ -9116,8 +9115,9 @@ and keep all existing path-based code working; `SetResourcesDir()`
 > wholesale in 2026-08 by a real Emscripten backend that reuses the Cairo
 > render context, is wired into `UltraCanvas/CMakeLists.txt`, and runs in a
 > browser - see `UltraCanvas/OS/WASM/README.md` and
-> `Docs/UltraCanvas/UltraCanvasWebAssembly.md`. The BSD paragraph still
-> applies. The process lessons that follow were drawn from the old state
+> `Docs/UltraCanvas/UltraCanvasWebAssembly.md`. `OS/BSD/` was removed in
+> 2026-12, as item 4 below suggests: nothing built it, and CMake picks
+> `OS/Linux/` on a BSD. The process lessons that follow were drawn from the old state
 > and remain valid.
 
 Both in-tree "ports" were non-building code drops at the time; neither was a
@@ -9772,10 +9772,9 @@ UltraCanvas/
 ├── UltraCanvas/
 │   ├── include/          # Public header declarations
 │   ├── core/             # Platform-independent implementations
-│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend)
+│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend); also what CMake picks on a BSD
 │   ├── OS/MSWindows/     # Windows-specific code (Win32, Direct2D)
 │   ├── OS/MacOS/         # macOS-specific code (Cocoa, Core Graphics)
-│   ├── OS/BSD/           # BSD-specific code
 │   ├── OS/WASM/          # WebAssembly browser support
 │   └── Plugins/          # Extensible plugin modules
 ├── 3rdparty/             # Vendored dependencies
@@ -108350,7 +108349,7 @@ UltraCanvas/OS/<Platform>/             Platform backends, flat, picked up by
 ```
 
 Everything is in `namespace UltraCanvas`. Platform directories are
-`Linux`, `MSWindows`, `MacOS`, `Android`, `WASM`, `BSD` — the names the rest
+`Linux`, `MSWindows`, `MacOS`, `Android`, `WASM` — the names the rest
 of the tree already uses.
 
 The foundation layer depends on nothing but the standard library, so
@@ -117795,6 +117794,20 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   - *One device at a time*: a session belongs to one device. With the same
     identity on two, only the one the session is with reads a message at
     once; the other asks for it.
+- **Devices** (`DirectDevices.h`, `DirectOwnDevices.cpp`; the design:
+  `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`): the first step
+  towards one ID on several devices. Every device has a key of its own, made
+  at its first sign-in and kept in the vault beside the ID's (`device`), and
+  which devices belong to an ID is a list the ID signs - a log like a group's
+  member list (`main`, `add`, `remove`, `leave`; `MakeDeviceEntry`,
+  `ApplyDeviceEntry`, `FollowDeviceList`). A ChatCube begins its ID's list
+  with itself as the main device, keeps it in its record (the setting
+  `own_devices`: every entry as it was signed, followed again from the first
+  at each start) and in step with the relay's copy (relay 1.10.0): what the relay has more of is checked and taken, what the device
+  has more of is handed over, and an entry the ID's key did not sign is not
+  followed. `GetDeviceId()` and `GetOwnDevices()` on the provider say where
+  it stands. Nothing is sealed for a device yet, and signing in is still the
+  ID's: linking a second device comes with the next steps.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -117964,6 +117977,11 @@ replayed), and the files on the disk.
 both sides beginning at once, a record lost or brought back; a thief with
 both devices and everything that ever passed the relay, who opens none of it;
 a relay without prekeys.
+`Tests/UltraIM/DirectDeviceTests.cpp`: an ID's device list - only the ID adds
+a device (not another ID, not a device, not the relay), a device taken out
+stays out, a list is only ever continued; and against the relay: begun at
+sign-in, read on another computer, a list begun with no relay, two
+beginnings, a relay that lacks entries, a relay that made a device up.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local
@@ -120196,7 +120214,7 @@ libcurl was built against on each platform:
 
 UltraNet never calls TLS-library APIs directly, so swapping the backend
 is purely a libcurl build option. There is no separate ULTRA OS platform
-backend (`UltraCanvas/OS/` holds Linux, Android, BSD, Windows, macOS and
+backend (`UltraCanvas/OS/` holds Linux, Android, iOS, Windows, macOS and
 WASM), so ULTRA OS inherits the Linux row above; a native backend remains
 planned (see the status table below).
 
