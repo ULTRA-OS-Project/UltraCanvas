@@ -422,7 +422,11 @@ def copy_dist(dist: str, layout: str) -> None:
 #     AppUserModelID, and its toast activator is declared with it - started
 #     as a plain process it ran under the application that started it, its
 #     toasts headed with that one's name, and a click on one after it quit
-#     reached no activator.
+#     reached no activator. Not in the package for the Microsoft Store
+#     (--store): Partner Center refuses any <Application> with
+#     AppListEntry="none", beside a visible one too ("specifies a headless
+#     app"), unless Microsoft gave the product the HeadlessAppBypass waiver.
+#     There a companion is only a file, and starts as that plain process.
 # Not the other programs: an application that starts another one of the suite
 # (UltraDesktop its applications, UOS-Settings the tools) does not find it in
 # a package of its own.
@@ -701,6 +705,10 @@ def main() -> None:
                         help="declare the restricted capability allowElevation, so UltraFiler's "
                              "'Delete as administrator' works from the package (the Store grants "
                              "it only on request)")
+    parser.add_argument("--store", action="store_true",
+                        help="the package goes to the Microsoft Store, which refuses an "
+                             "application hidden from the Start menu: with --app, a companion "
+                             "(UltraFeedback) is only a file of the package, not an application")
     parser.add_argument("--unsigned-test", action="store_true",
                         help=f"add {UNSIGNED_PUBLISHER_OID} to the Publisher, so Windows 11 "
                              "installs the unsigned package with Add-AppxPackage -AllowUnsigned")
@@ -737,7 +745,8 @@ def main() -> None:
                  "(a GUI program, or one with a desktop entry)")
         if args.app_display_name:
             apps[0].display_name = args.app_display_name
-        add_companions(apps, everything, companion_programs(args.app))
+        if not args.store:
+            add_companions(apps, everything, companion_programs(args.app))
     elif args.app_display_name:
         fail("--app-display-name names the application of --app")
     for app in apps:

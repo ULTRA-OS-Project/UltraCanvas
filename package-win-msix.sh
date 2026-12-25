@@ -228,6 +228,7 @@ LAYOUT_ARGS=(
     --publisher-display-name "$PUBLISHER_DISPLAY_NAME"
 )
 [ "$MODE" = test ] && LAYOUT_ARGS+=(--unsigned-test)
+[ "$MODE" = store ] && LAYOUT_ARGS+=(--store)
 if [ -n "$APP" ]; then
     # One name for the package and its Start menu entry: the one the Store
     # lists the product under.
