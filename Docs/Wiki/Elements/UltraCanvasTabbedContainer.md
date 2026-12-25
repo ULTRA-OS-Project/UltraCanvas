@@ -69,6 +69,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `SetAccessibleValueText` | `bool SetAccessibleValueText(const std::string& title) override` | Shows the tab of this title, as a click on it would. |
 | `SetTabHeight` | `void SetTabHeight(int th)` |  |
 | `SetTabMinWidth` | `void SetTabMinWidth(int w)` |  |
 | `SetTabMaxWidth` | `void SetTabMaxWidth(int w)` |  |

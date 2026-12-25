@@ -1209,6 +1209,63 @@ UltraMsgResult UltraMsg_GetAdapterState(UltraMsgHandle handle, const std::string
 }
 
 // ===========================================================================
+// Permissions
+// ===========================================================================
+
+namespace {
+
+UltraMsgResult AskPermission(UltraMsgHandle handle, const char* op, const std::string& callerInstance,
+                             bool& allowed, UltraMsgPermission& out) {
+    allowed = false;
+    EndpointPtr endpoint = FindEndpoint(handle);
+    if (!endpoint) return NotConnected();
+    JSONValue args = JSONValue::MakeObject();
+    args.Set("instance", callerInstance);
+    UltraMsgResult result;
+    const JSONValue reply = Control(endpoint, op, std::move(args), result);
+    if (!result) return result;
+    out = PermissionFromJson(Obj(reply, "permission"));
+    allowed = JsonBool(reply, "allowed");
+    return result;
+}
+
+} // namespace
+
+UltraMsgResult UltraMsg_CheckPermission(UltraMsgHandle endpoint, const std::string& callerInstance,
+                                        bool& allowed, UltraMsgPermission& out) {
+    return AskPermission(endpoint, Op::PermissionsCheck, callerInstance, allowed, out);
+}
+
+UltraMsgResult UltraMsg_GrantPermission(UltraMsgHandle endpoint, const std::string& callerInstance) {
+    bool allowed = false;
+    UltraMsgPermission granted;
+    return AskPermission(endpoint, Op::PermissionsGrant, callerInstance, allowed, granted);
+}
+
+UltraMsgResult UltraMsg_ListPermissions(UltraMsgHandle handle, std::vector<UltraMsgPermission>& out) {
+    out.clear();
+    EndpointPtr endpoint = FindEndpoint(handle);
+    if (!endpoint) return NotConnected();
+    UltraMsgResult result;
+    const JSONValue reply = Control(endpoint, Op::PermissionsList, JSONValue::MakeObject(), result);
+    if (!result) return result;
+    for (const JSONValue& item : Obj(reply, "permissions").GetElements()) out.push_back(PermissionFromJson(item));
+    return UltraMsgResult::Ok();
+}
+
+UltraMsgResult UltraMsg_RevokePermission(UltraMsgHandle handle, const std::string& caller,
+                                         const std::string& target) {
+    EndpointPtr endpoint = FindEndpoint(handle);
+    if (!endpoint) return NotConnected();
+    JSONValue args = JSONValue::MakeObject();
+    args.Set("caller", caller);
+    args.Set("target", target);
+    UltraMsgResult result;
+    Control(endpoint, Op::PermissionsRevoke, std::move(args), result);
+    return result;
+}
+
+// ===========================================================================
 // Journal
 // ===========================================================================
 

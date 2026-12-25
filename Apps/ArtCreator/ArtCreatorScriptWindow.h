@@ -28,8 +28,11 @@ class ArtCreatorScriptWindow : public UltraCanvasWindow {
 public:
     ArtCreatorScriptWindow();
 
-    // Runs the script on the drawing, passing on each line it writes.
-    std::function<UltraScriptResult(const std::string& script, const std::function<void(const std::string&)>& log)> onRun;
+    // Runs the script on the drawing, passing on each line it writes, and
+    // hands over the result: at once, or - for a script that controls other
+    // applications - when these are ready. `progress` says what is waited for.
+    using Say = std::function<void(const std::string&)>;
+    std::function<void(const std::string& script, const Say& log, const Say& progress, const std::function<void(const UltraScriptResult&)>& done)> onRun;
 
     void Run();
     // Keeps what is in the editor for the next time it opens.
@@ -61,6 +64,7 @@ private:
     // The list and the colours of the words for this syntax.
     void ShowSyntax(UltraScriptSyntax now);
     void ShowError(const std::string& message, int line);
+    void ShowResult(const UltraScriptResult& result, std::string lines);
 
     std::shared_ptr<UltraCanvasTextArea> code;
     std::shared_ptr<UltraCanvasTextArea> output;
@@ -69,6 +73,18 @@ private:
     std::string filePath;           // of the script open; empty for one never saved
     std::string savedText;          // as it is there
     std::shared_ptr<UltraCanvasWindow> referenceWindow;
+    std::shared_ptr<bool> here = std::make_shared<bool>();      // gone with the window: a result may come later
+};
+
+// Script > Script Permissions: which application may control which, and a
+// button to take it back.
+class ArtCreatorScriptPermissionsWindow : public UltraCanvasWindow {
+public:
+    ArtCreatorScriptPermissionsWindow();
+
+private:
+    void Fill();
+    std::shared_ptr<UltraCanvasContainer> list;
 };
 
 } // namespace UltraCanvas

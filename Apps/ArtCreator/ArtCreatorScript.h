@@ -6,9 +6,12 @@
 //
 // A script is one undo step. One that fails leaves nothing behind: the
 // drawing, its pages, the selection and the unsaved-changes mark are as they
-// were. It reaches the drawing shown and the commands of the menus that ask
-// nothing; not files, not other programs, not the network
-// (Docs/ArtCreator/Scripting.md).
+// were. It reaches the drawing shown, the commands of the menus that ask
+// nothing, and other applications that have allowed it (application()); not
+// files, not the network (Docs/ArtCreator/Scripting.md). A script of another
+// application finds the same names here (ServeOthers).
+// Version: 1.2.0 - other applications: application() in scripts, and scripts of others on the
+//                  drawing of the window used last
 // Version: 1.1.0 - gradients, shadow, feather, dashes, arrowheads and line shapes, a path's data,
 //                  underline, alignment and spacing of a text; document.plainStyle; what the
 //                  recorder (ArtCreatorScriptRecorder.h) shares: ArtScriptWords
@@ -19,6 +22,7 @@
 
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "UltraCanvasCommandRegistry.h"
+#include "UltraScript/UltraScriptApplications.h"
 #include "UltraScript/UltraScriptExecutor.h"
 #include "UltraScript/UltraScriptWriter.h"
 
@@ -69,6 +73,10 @@ public:
     static UltraScriptResult Run(ArtCreatorWindow& window, const std::string& script,
                                  const std::function<void(const std::string&)>& log);
 
+    // From now on scripts of other applications find `document` and what
+    // `app` can do here too. Call once, at the start.
+    static void ServeOthers();
+
     // Everything a script can say, to read, and as the dictionary's XML.
     static std::string ReferenceText(UltraScriptSyntax syntax = UltraScriptSyntax::Modern);
     static std::string DictionaryXml();
@@ -86,6 +94,9 @@ private:
     struct LayerObject;
     struct ShapeObject;
     static void Describe(UltraScriptEnvironment& names, const std::shared_ptr<Session>& session);
+    // Makes the window ready for a script; else why it cannot have one now.
+    static std::string RefusalNow(ArtCreatorWindow& window);
+    struct Words;
 };
 
 } // namespace UltraCanvas

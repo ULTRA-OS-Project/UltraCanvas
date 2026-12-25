@@ -1,3 +1,95 @@
+#### 2026-12-25 *0.9.762*
+- **UltraIM, ChatCube Direct: everything is a device's** (step 1b of
+  `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`). The device signs in
+  with its own key (`LoginToRelay`, `EnrollDevice`), publishes its own prekeys,
+  and a copy is sealed for each device of its recipient, in a session between
+  the two devices: the outbox and the sessions are kept by a device's address
+  (`DeviceAddress`), an envelope names both devices (`fd`, `td`), and others'
+  device lists are read, followed and kept (`DirectPeerDevices.cpp`,
+  `DirectProvider::DevicesOf`). Nothing is sealed under the two IDs' one key
+  any more; an envelope from before is asked for again. The ID's key still
+  signs signalling, the local network's handshake and a group's entries. The
+  plug-in interface is unchanged.
+- **ChatCube relay 1.11.0:** `POST /v1/login` takes a device and its signature
+  (426 `upgrade_required` without one); the queue and the keys for new
+  sessions are per device; `POST /v1/devices` takes a list's first entry, and
+  a new main device after a recovery (`main_token`), with nobody signed in; a
+  device off the list is out at once. Database schema 10.
+
+#### 2026-12-25 *0.9.761*
+- **A press where an element does not answer goes to what lies under it.** An
+  element says with `Contains` where in its rectangle it answers, but the hit
+  test (`FindElementAtPoint`) looked at the rectangle alone: a transparent
+  layer took every press over the elements it lay on, and UltraDesktop's notes
+  kept the right click from the wallpaper. It now asks `Contains` too, in the
+  element's own coordinates.
+  - `UltraCanvasSeparator`, `UltraCanvasSpacer`, `UltraCanvasWaveSeparator` and
+    `UltraCanvasStrokePreview`, which answer nowhere, are now passed over as
+    their headers say: a press on one is handed straight to what it lies on.
+  - Every other element answers in its whole rectangle, as before.
+- **Linux: a window hidden while it is on another virtual desktop stays
+  hidden.** `Hide()` only unmapped the window. The window manager had already
+  done that when its desktop was left, so it learned nothing, kept the window,
+  and showed it again - black, as nothing painted it - when the person went
+  back to that desktop. The same held for a window hidden while minimized.
+  `Hide()` now withdraws the window (`XWithdrawWindow`), which the window
+  manager is told of. `WindowCurrentDesktopTest` covers it.
+
+#### 2026-12-25 *0.9.760*
+- **UltraScript controls other applications** (`Docs/Modules/UltraScript/README.md`,
+  *Other applications*): `application("UltraPaint")` in a script, and `tell
+  application "UltraPaint"` in the Natural and Classic syntaxes. Every
+  application with one copy per user (`ultracanvas_single_instance()`) can be
+  controlled without a change to it - its windows, buttons, fields, menus and
+  `open(path)` -, over UltraMessage, and **asks its user first**, once for each
+  application that wants to.
+  - An application gives scripts of others what its own find with
+    `UltraScriptApplications::SetVisitor`; such a script is one piece of work
+    there as well, kept or taken back as a whole.
+  - `UltraScriptInterface.h` stands on what elements tell assistive
+    technology, so an icon button with `SetAccessibleName()` can be scripted;
+    a field without a name goes by the label in front of it.
+    `UltraCanvasSingleInstance::SetScriptable(false)` keeps scripts out.
+- **UltraMessage keeps which application may control which**:
+  `UltraMsg_CheckPermission`, `UltraMsg_GrantPermission`,
+  `UltraMsg_ListPermissions`, `UltraMsg_RevokePermission`, and
+  `ultramsg permissions`. A permission is for one program file of the caller,
+  as the operating system reports it.
+- **A drop-down list, tabs and a text area take a value from assistive
+  technology** (`SetAccessibleValueText`): an item or a tab by its text, a
+  whole text as one undo step.
+
+#### 2026-12-25 *0.9.759*
+- **Removed: `UltraCanvas/OS/BSD/`.** The folder was never part of any build and
+  could not have been: its application source was missing, and its window
+  source included a header that no longer exists. Nothing changes for a BSD:
+  CMake picks the X11 backend in `OS/Linux/` there, as before.
+
+#### 2026-12-25 *0.9.758*
+- **CI: a build job GitHub had no machine for is tried up to six times, over
+  hours.** `build-result.yml` repeated such a job at once, twice, and then
+  left the pull request red with nothing of it wrong: on 2026-12-24 one
+  shortage of macOS machines used up every attempt of four pull requests. A
+  repeated job gets a machine about every second time, however long it
+  waited, so there are more attempts now, and they are spread: the first
+  repeat at once, the others 20, 40, 60 and 120 minutes after the drop before
+  them. Meanwhile "Build result" is pending and says when the next try is; no
+  runner is held for the wait. The new `scripts/rerun_dropped_builds.py`
+  starts what is due whenever a Build run ends, and once an hour. It leaves
+  alone a job that ran and failed, a commit that is no longer the head of an
+  open pull request, and a branch with another build going, which the re-run
+  would cancel.
+- **UltraIM, ChatCube Direct: every device has a key of its own, and an ID's
+  devices are a list the ID signs** (`DirectDevices.h`, `DirectOwnDevices.cpp`;
+  the design: `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`). A log like
+  a group's member list - `main`, `add`, `remove`, `leave` - begun at sign-in
+  with this device as the main one, kept in the record and in step with the
+  relay's copy. `DirectProvider::GetDeviceId`, `GetOwnDevices`. The
+  plug-in interface is unchanged; nothing is sealed for a device yet.
+- **ChatCube relay 1.10.0:** `GET` / `POST /v1/devices`,
+  `GET /v1/users/{id}/devices`, the `devices.update` push,
+  `CHATCUBE_RELAY_MAX_DEVICES`; database schema 9.
+
 #### 2026-12-25 *0.9.757*
 - **The portable Linux package can put its programs into the application menu.**
   Run `./add-to-menu.sh` in the unpacked folder once: every program then has its
