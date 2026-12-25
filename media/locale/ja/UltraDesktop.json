@@ -660,6 +660,7 @@
   "The news could not be read: {0}": "ニュースを読み込めませんでした: {0}",
   "The news feed could not be read": "ニュースフィードを読み込めませんでした",
   "The output's volume": "出力の音量",
+  "The past rates given do not fit today's: no graph is drawn.": "提供された過去のレートが今日のレートと合わないため、グラフは表示しません。",
   "The picture on the clipboard could not be kept.": "クリップボードの画像を保存できませんでした。",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "{0} の PIN (多くの場合 0000 または 1234 - マニュアルを参照):",
   "The price and the day's change, or the last month as a graph too": "価格と当日の変動、または過去 1 か月のグラフも表示",

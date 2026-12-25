@@ -668,6 +668,7 @@
   "The news could not be read: {0}": "Zprávy se nepodařilo načíst: {0}",
   "The news feed could not be read": "Kanál zpráv se nepodařilo přečíst",
   "The output's volume": "Hlasitost výstupu",
+  "The past rates given do not fit today's: no graph is drawn.": "Dodané minulé kurzy neodpovídají dnešnímu: graf se nezobrazí.",
   "The picture on the clipboard could not be kept.": "Obrázek ze schránky se nepodařilo uložit.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "PIN zařízení {0} (často 0000 nebo 1234 – viz jeho příručka):",
   "The price and the day's change, or the last month as a graph too": "Cena a denní změna, nebo i poslední měsíc jako graf",

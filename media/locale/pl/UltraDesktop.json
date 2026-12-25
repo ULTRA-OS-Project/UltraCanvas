@@ -668,6 +668,7 @@
   "The news could not be read: {0}": "Nie udało się wczytać wiadomości: {0}",
   "The news feed could not be read": "Nie można odczytać kanału wiadomości",
   "The output's volume": "Głośność wyjścia",
+  "The past rates given do not fit today's: no graph is drawn.": "Otrzymane wcześniejsze kursy nie pasują do dzisiejszego: wykres nie jest rysowany.",
   "The picture on the clipboard could not be kept.": "Nie udało się zapisać obrazu ze schowka.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "Kod PIN - {0} (często 0000 lub 1234 - zobacz instrukcję obsługi):",
   "The price and the day's change, or the last month as a graph too": "Cena i zmiana dzienna albo także ostatni miesiąc na wykresie",

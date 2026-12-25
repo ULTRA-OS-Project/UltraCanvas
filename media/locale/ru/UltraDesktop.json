@@ -668,6 +668,7 @@
   "The news could not be read: {0}": "Не удалось прочитать новости: {0}",
   "The news feed could not be read": "Не удалось прочитать ленту новостей",
   "The output's volume": "Громкость выхода",
+  "The past rates given do not fit today's: no graph is drawn.": "Полученные прошлые курсы не согласуются с сегодняшним: график не строится.",
   "The picture on the clipboard could not be kept.": "Не удалось сохранить изображение из буфера обмена.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "PIN-код {0} (часто 0000 или 1234 — см. руководство):",
   "The price and the day's change, or the last month as a graph too": "Цена и изменение за день или ещё и график за последний месяц",

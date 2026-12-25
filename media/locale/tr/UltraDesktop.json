@@ -664,6 +664,7 @@
   "The news could not be read: {0}": "Haberler okunamadı: {0}",
   "The news feed could not be read": "Haber akışı okunamadı",
   "The output's volume": "Çıkışın ses düzeyi",
+  "The past rates given do not fit today's: no graph is drawn.": "Verilen geçmiş kurlar bugünküyle uyuşmuyor: grafik çizilmez.",
   "The picture on the clipboard could not be kept.": "Panodaki resim kaydedilemedi.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "{0} aygıtının PIN'i (çoğunlukla 0000 veya 1234 - kılavuzuna bakın):",
   "The price and the day's change, or the last month as a graph too": "Fiyat ve günlük değişim ya da ek olarak son bir ayın grafiği",

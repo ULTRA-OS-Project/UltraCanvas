@@ -235,6 +235,7 @@ struct StockQuote {
     double changePercent = 0;  // change / previousClose * 100
     std::vector<double> closes;   // the daily closes, oldest first (Yahoo only)
     std::vector<std::string> closeDays;   // each close's day at the exchange, "2026-12-04"; empty: not given
+    bool closesDoubtful = false;   // a currency's past days did not fit today's rate: none are given
     std::string source;        // where the price came from: "yahoo" | "finnhub"
 
     // The price against the first of the closes, in percent: the last month's

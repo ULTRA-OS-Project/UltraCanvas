@@ -664,6 +664,7 @@
   "The news could not be read: {0}": "A híreket nem sikerült beolvasni: {0}",
   "The news feed could not be read": "A hírcsatornát nem sikerült beolvasni",
   "The output's volume": "A kimenet hangereje",
+  "The past rates given do not fit today's: no graph is drawn.": "A kapott korábbi árfolyamok nem illeszkednek a maihoz: nem készül grafikon.",
   "The picture on the clipboard could not be kept.": "A vágólapon lévő képet nem sikerült menteni.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "A(z) {0} PIN-kódja (gyakran 0000 vagy 1234 – lásd a kézikönyvét):",
   "The price and the day's change, or the last month as a graph too": "Az ár és a napi változás, vagy mellette az elmúlt hónap grafikonként",

@@ -664,6 +664,7 @@
   "The news could not be read: {0}": "समाचार पढ़े नहीं जा सके: {0}",
   "The news feed could not be read": "समाचार फ़ीड पढ़ी नहीं जा सकी",
   "The output's volume": "आउटपुट का वॉल्यूम",
+  "The past rates given do not fit today's: no graph is drawn.": "दी गई पिछली दरें आज की दर से मेल नहीं खातीं: ग्राफ़ नहीं बनाया गया।",
   "The picture on the clipboard could not be kept.": "क्लिपबोर्ड का चित्र सहेजा नहीं जा सका।",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "{0} का PIN (अक्सर 0000 या 1234 - इसकी पुस्तिका देखें):",
   "The price and the day's change, or the last month as a graph too": "भाव और आज का बदलाव, या साथ में पिछला महीना ग्राफ़ के रूप में",

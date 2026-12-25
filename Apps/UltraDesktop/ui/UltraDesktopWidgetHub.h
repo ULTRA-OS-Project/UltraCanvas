@@ -16,7 +16,7 @@
 // few seconds while a system or a memory card is on the board - and keeps a
 // short history of the processor's load and of what the memory is used for,
 // for the cards' graphs.
-// Version: 0.9.0 - currencies, each against the euro
+// Version: 0.9.0 - currencies, each against the dollar
 // Version: 0.8.0 - the logo of each news feed's website (NewsLogo)
 // Version: 0.7.0 - commodities, the pictures of the Earth (Earth) and the CO2 level (Co2), asked
 //                  for every few hours

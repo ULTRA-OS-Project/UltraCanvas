@@ -766,9 +766,11 @@ UOS-Settings is followed within a second.
   amount and its currency, and what it is in each of the others, reckoned as it
   is typed; the first card's currency is the region's, `CurrencyOfLocale`;
   **Currencies** ticks them by region or takes any code. Each currency is read
-  against the euro and the rate between two others reckoned from both,
+  against the US dollar and the rate between two others reckoned from both,
   `RateBetween`: Yahoo Finance lacks some pairs, has others without their past
-  days, and rounds a small one to nothing), the Earth (one of
+  days or with wrong ones, and rounds a small one to nothing. Past days that do not
+  fit the days around them are left out, and a currency whose past does not fit
+  today's rate has no graph, `StockQuote::closesDoubtful`), the Earth (one of
   nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
   the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as

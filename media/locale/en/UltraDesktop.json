@@ -760,6 +760,7 @@
   "The news could not be read: {0}": "The news could not be read: {0}",
   "The news feed could not be read": "The news feed could not be read",
   "The output's volume": "The output's volume",
+  "The past rates given do not fit today's: no graph is drawn.": "The past rates given do not fit today's: no graph is drawn.",
   "The picture on the clipboard could not be kept.": "The picture on the clipboard could not be kept.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "The PIN of {0} (often 0000 or 1234 - see its manual):",
   "The price and the day's change, or the last month as a graph too": "The price and the day's change, or the last month as a graph too",

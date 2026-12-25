@@ -4,11 +4,12 @@
 // and an amount of one in another. No window and no network in here: the rates
 // are read as share prices are (UltraDesktopWidgetFeeds.h), by CurrencySymbol.
 //
-// Every currency is read against the euro ("EURUSD=X") and the rate between
-// two others is reckoned from their two. Yahoo Finance has many pairs, but not
-// every one (no Czech koruna in won), some without their past days, and a
-// small one rounded to nothing (a yen is "0.0058" euros, a dong "0.0000"); and
-// cards for different currencies share what was read.
+// Every currency is read against the US dollar, which each is traded against
+// ("JPY=X": yen for a dollar), and the rate between two others is reckoned from
+// their two. Yahoo Finance has many pairs, but not every one (no Czech koruna
+// in won), some without their past days or with wrong ones, and a small one
+// rounded to nothing (a yen is "0.0058" euros, a dong "0.0000"); and cards for
+// different currencies share what was read.
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -37,13 +38,14 @@ std::vector<std::string> ParseCurrencyCodes(const std::string& text, size_t max 
 // "USD" for one not known.
 std::string CurrencyOfLocale(const std::string& tag);
 
-// The symbol a currency's rate against the euro is read by, "EURUSD=X";
-// "" for the euro itself, which needs none.
+// The symbol a currency's rate against the dollar is read by: "JPY=X", or
+// "EURUSD=X" for the four the market quotes the other way round, dollars for
+// one of them. "" for the dollar itself, which needs none.
 std::string CurrencySymbol(const std::string& code);
 
 // How much of `to` one `from` is, with the day's change and the past days,
-// from the quotes of both against the euro (nullptr: not read yet; the euro's
-// own is not looked at). `have` is false while one is missing; a quote with an
+// from the quotes of both against the dollar (nullptr: not read yet; the
+// dollar's own is not looked at). `have` is false while one is missing; a quote with an
 // error makes the rate's.
 struct CurrencyRate {
     bool have = false;

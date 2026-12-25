@@ -598,8 +598,33 @@ void DateCurrencyCloses(StockQuote& quote, const std::string& today) {
     }
     add(WorkingDayBefore(today), quote.previousClose);
     add(today, quote.price);
-    quote.closes = std::move(closes);
-    quote.closeDays = std::move(days);
+
+    // For many smaller currencies some of the rows come from another source
+    // that is about 3 % off (a Saudi riyal, held at 3.75 to the dollar, was
+    // 3.64 for weeks): a day away from the middle of the days around it is
+    // left out, and when what is left still has a step no currency makes in
+    // a day, the past is not given at all. The last two are Yahoo's own.
+    constexpr double kOffItsNeighbours = 0.02, kTooLargeAStep = 0.03;
+    quote.closes.clear();
+    quote.closeDays.clear();
+    for (size_t i = 0; i < closes.size(); ++i) {
+        const auto from = closes.begin() + static_cast<std::ptrdiff_t>(i < 2 ? 0 : i - 2);
+        const auto to = closes.begin() + static_cast<std::ptrdiff_t>(std::min(i + 3, closes.size()));
+        std::vector<double> around(from, to);
+        std::sort(around.begin(), around.end());
+        const size_t half = around.size() / 2;
+        const double middle = around.size() % 2 ? around[half] : (around[half - 1] + around[half]) / 2;
+        if (i + 2 < closes.size() && std::fabs(closes[i] / middle - 1) > kOffItsNeighbours) continue;
+        quote.closes.push_back(closes[i]);
+        quote.closeDays.push_back(days[i]);
+    }
+    for (size_t i = 1; i < quote.closes.size(); ++i) {
+        if (std::fabs(quote.closes[i] / quote.closes[i - 1] - 1) <= kTooLargeAStep) continue;
+        quote.closesDoubtful = true;
+        quote.closes.clear();
+        quote.closeDays.clear();
+        break;
+    }
 }
 
 } // namespace

@@ -668,6 +668,7 @@
   "The news could not be read: {0}": "Știrile nu au putut fi citite: {0}",
   "The news feed could not be read": "Fluxul de știri nu a putut fi citit",
   "The output's volume": "Volumul ieșirii",
+  "The past rates given do not fit today's: no graph is drawn.": "Cursurile anterioare primite nu se potrivesc cu cel de azi: nu se desenează niciun grafic.",
   "The picture on the clipboard could not be kept.": "Imaginea din clipboard nu a putut fi salvată.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "PIN-ul pentru {0} (adesea 0000 sau 1234 - consultați manualul):",
   "The price and the day's change, or the last month as a graph too": "Prețul și variația zilei sau și ultima lună ca grafic",

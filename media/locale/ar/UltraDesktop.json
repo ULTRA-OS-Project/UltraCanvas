@@ -680,6 +680,7 @@
   "The news could not be read: {0}": "تعذّرت قراءة الأخبار: {0}",
   "The news feed could not be read": "تعذرت قراءة موجز الأخبار",
   "The output's volume": "مستوى صوت الإخراج",
+  "The past rates given do not fit today's: no graph is drawn.": "أسعار الأيام الماضية المقدَّمة لا تتوافق مع سعر اليوم: لا يُعرض رسم بياني.",
   "The picture on the clipboard could not be kept.": "تعذّر حفظ الصورة الموجودة في الحافظة.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "رمز PIN لـ {0} (غالبًا 0000 أو 1234 - راجع دليله):",
   "The price and the day's change, or the last month as a graph too": "السعر وتغيّر اليوم، أو مع رسم بياني للشهر الماضي أيضًا",

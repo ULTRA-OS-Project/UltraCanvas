@@ -592,7 +592,9 @@ button, **Close** or Escape close it. The cards:
   - **To convert from another currency,** choose it with the button beside the
     field. The one you had until then takes its place among the others.
   - **Values** shows the rate and its change since the day before, **Graphs** the
-    last month under each currency as well.
+    last month under each currency as well. For some smaller currencies the past
+    rates the service gives are wrong; the card then says so instead of drawing
+    them.
   - **Currencies** opens a list by region to tick the ones to show; **Other
     currencies...** in it takes any other by its three-letter code (`KWD, BHD`), and
     is also where you put them in another order.

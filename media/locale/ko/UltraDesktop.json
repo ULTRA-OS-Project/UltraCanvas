@@ -660,6 +660,7 @@
   "The news could not be read: {0}": "뉴스를 읽을 수 없습니다: {0}",
   "The news feed could not be read": "뉴스 피드를 읽을 수 없습니다",
   "The output's volume": "출력 볼륨",
+  "The past rates given do not fit today's: no graph is drawn.": "제공된 과거 환율이 오늘 환율과 맞지 않아 그래프를 표시하지 않습니다.",
   "The picture on the clipboard could not be kept.": "클립보드의 그림을 저장할 수 없습니다.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "{0}의 PIN(보통 0000 또는 1234 - 설명서 참조):",
   "The price and the day's change, or the last month as a graph too": "가격과 당일 등락, 또는 최근 한 달 그래프까지 표시",

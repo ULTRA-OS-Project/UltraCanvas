@@ -664,6 +664,7 @@
   "The news could not be read: {0}": "No s'han pogut llegir les notícies: {0}",
   "The news feed could not be read": "No s'ha pogut llegir el canal de notícies",
   "The output's volume": "El volum de la sortida",
+  "The past rates given do not fit today's: no graph is drawn.": "Els canvis passats rebuts no concorden amb el d'avui: no es dibuixa cap gràfic.",
   "The picture on the clipboard could not be kept.": "No s'ha pogut desar la imatge del porta-retalls.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "El PIN de {0} (sovint 0000 o 1234 - vegeu-ne el manual):",
   "The price and the day's change, or the last month as a graph too": "El preu i la variació del dia, o també l'últim mes en un gràfic",

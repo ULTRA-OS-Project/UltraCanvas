@@ -154,16 +154,38 @@ std::string CurrencyOfLocale(const std::string& tag) {
     return found != languages.end() ? found->second : "USD";
 }
 
-std::string CurrencySymbol(const std::string& code) { return code == "EUR" ? std::string() : "EUR" + code + "=X"; }
+namespace {
+
+// Quoted in dollars for one of it; every other currency as so many for a dollar.
+bool QuotedInDollars(const std::string& code) {
+    return code == "EUR" || code == "GBP" || code == "AUD" || code == "NZD";
+}
+
+// How many of a currency a dollar was on each day.
+std::map<std::string, double> DaysForADollar(const std::string& code, const StockQuote& quote) {
+    std::map<std::string, double> days;
+    for (size_t i = 0; i < std::min(quote.closes.size(), quote.closeDays.size()); ++i) {
+        const double close = quote.closes[i];
+        if (close > 0) days[quote.closeDays[i]] = QuotedInDollars(code) ? 1 / close : close;
+    }
+    return days;
+}
+
+} // namespace
+
+std::string CurrencySymbol(const std::string& code) {
+    if (code == "USD") return {};
+    return QuotedInDollars(code) ? code + "USD=X" : code + "=X";
+}
 
 CurrencyRate RateBetween(const std::string& from, const std::string& to, const StockQuote* fromQuote,
                          const StockQuote* toQuote) {
-    // The euro against itself: one, on any day.
-    StockQuote euro;
-    euro.ok = true;
-    euro.price = 1;
-    if (from == "EUR") fromQuote = &euro;
-    if (to == "EUR") toQuote = &euro;
+    // The dollar against itself: one, on any day.
+    StockQuote dollar;
+    dollar.ok = true;
+    dollar.price = 1;
+    if (from == "USD") fromQuote = &dollar;
+    if (to == "USD") toQuote = &dollar;
 
     CurrencyRate rate;
     if (!fromQuote || !toQuote) return rate;
@@ -182,28 +204,29 @@ CurrencyRate RateBetween(const std::string& from, const std::string& to, const S
         quote.price = 1;
         return rate;
     }
-    quote.price = toQuote->price / fromQuote->price;
-    const double before = (1 + toQuote->changePercent / 100) / (1 + fromQuote->changePercent / 100);
-    quote.changePercent = (before - 1) * 100;
-    quote.previousClose = quote.price / before;
+    // Multiplied where a quote is the other way round, so that the euro in
+    // dollars is what was read, to the last figure.
+    quote.price = 1;
+    double day = 1;   // the rate against the one of the last close
+    auto times = [&](const StockQuote& one, bool over) {
+        const double change = 1 + one.changePercent / 100;
+        quote.price = over ? quote.price / one.price : quote.price * one.price;
+        day = over ? day / change : day * change;
+    };
+    times(*fromQuote, !QuotedInDollars(from));
+    times(*toQuote, QuotedInDollars(to));
+    quote.changePercent = (day - 1) * 100;
+    quote.previousClose = quote.price / day;
     quote.change = quote.price - quote.previousClose;
 
     // The days both have: a currency's holiday leaves its row out.
-    if (from == "EUR" || to == "EUR") {
-        const StockQuote& other = from == "EUR" ? *toQuote : *fromQuote;
-        quote.closeDays = other.closeDays;
-        for (double close : other.closes) quote.closes.push_back(from == "EUR" ? close : close > 0 ? 1 / close : 0);
-        return rate;
-    }
-    std::map<std::string, double> of;
-    for (size_t i = 0; i < std::min(fromQuote->closes.size(), fromQuote->closeDays.size()); ++i) {
-        if (fromQuote->closes[i] > 0) of[fromQuote->closeDays[i]] = fromQuote->closes[i];
-    }
-    for (size_t i = 0; i < std::min(toQuote->closes.size(), toQuote->closeDays.size()); ++i) {
-        const auto close = of.find(toQuote->closeDays[i]);
-        if (close == of.end()) continue;
-        quote.closeDays.push_back(toQuote->closeDays[i]);
-        quote.closes.push_back(toQuote->closes[i] / close->second);
+    quote.closesDoubtful = fromQuote->closesDoubtful || toQuote->closesDoubtful;
+    const std::map<std::string, double> fromDays = DaysForADollar(from, *fromQuote), toDays = DaysForADollar(to, *toQuote);
+    for (const auto& [date, one] : from == "USD" ? toDays : fromDays) {
+        const auto a = fromDays.find(date), b = toDays.find(date);
+        if ((from != "USD" && a == fromDays.end()) || (to != "USD" && b == toDays.end())) continue;
+        quote.closeDays.push_back(date);
+        quote.closes.push_back((to == "USD" ? 1 : b->second) / (from == "USD" ? 1 : a->second));
     }
     return rate;
 }

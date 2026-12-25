@@ -664,6 +664,7 @@
   "The news could not be read: {0}": "Uutisia ei voitu lukea: {0}",
   "The news feed could not be read": "Uutissyötettä ei voitu lukea",
   "The output's volume": "Lähdön äänenvoimakkuus",
+  "The past rates given do not fit today's: no graph is drawn.": "Saadut aiemmat kurssit eivät sovi yhteen tämän päivän kurssin kanssa: käyrää ei piirretä.",
   "The picture on the clipboard could not be kept.": "Leikepöydän kuvaa ei voitu tallentaa.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "Laitteen {0} PIN (usein 0000 tai 1234 – katso sen käyttöohje):",
   "The price and the day's change, or the last month as a graph too": "Hinta ja päivän muutos, tai lisäksi viime kuukausi käyränä",

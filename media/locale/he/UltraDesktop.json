@@ -672,6 +672,7 @@
   "The news could not be read: {0}": "לא ניתן היה לקרוא את החדשות: {0}",
   "The news feed could not be read": "לא ניתן היה לקרוא את פיד החדשות",
   "The output's volume": "עוצמת הקול של הפלט",
+  "The past rates given do not fit today's: no graph is drawn.": "שערי העבר שנמסרו אינם מתאימים לשער של היום: לא מצויר גרף.",
   "The picture on the clipboard could not be kept.": "לא ניתן היה לשמור את התמונה שבלוח.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "ה-PIN של {0} (לרוב 0000 או 1234 – ראו במדריך שלו):",
   "The price and the day's change, or the last month as a graph too": "המחיר והשינוי היומי, או גם החודש האחרון כגרף",

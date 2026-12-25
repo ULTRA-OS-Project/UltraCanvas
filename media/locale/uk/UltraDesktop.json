@@ -668,6 +668,7 @@
   "The news could not be read: {0}": "Не вдалося прочитати новини: {0}",
   "The news feed could not be read": "Не вдалося прочитати стрічку новин",
   "The output's volume": "Гучність виходу",
+  "The past rates given do not fit today's: no graph is drawn.": "Отримані минулі курси не узгоджуються із сьогоднішнім: графік не будується.",
   "The picture on the clipboard could not be kept.": "Не вдалося зберегти зображення з буфера обміну.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "PIN пристрою {0} (часто 0000 або 1234 - див. його інструкцію):",
   "The price and the day's change, or the last month as a graph too": "Ціна та зміна за день або ще й графік за останній місяць",

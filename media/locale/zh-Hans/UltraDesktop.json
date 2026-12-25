@@ -660,6 +660,7 @@
   "The news could not be read: {0}": "无法读取新闻：{0}",
   "The news feed could not be read": "无法读取新闻订阅源",
   "The output's volume": "输出音量",
+  "The past rates given do not fit today's: no graph is drawn.": "提供的历史汇率与今日汇率不符：不绘制图形。",
   "The picture on the clipboard could not be kept.": "无法保存剪贴板中的图片。",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "{0} 的 PIN（通常为 0000 或 1234 - 请参阅其说明书）：",
   "The price and the day's change, or the last month as a graph too": "价格和当日涨跌，或同时以图形显示最近一个月",

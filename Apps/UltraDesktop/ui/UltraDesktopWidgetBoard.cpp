@@ -1818,7 +1818,10 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::CurrencyTile(cons
             tile->AddChild(BuildIndexGraph(id + ".Graph", quote, base + "/" + code, inner,
                                            std::clamp(std::round(inner * 0.3f), 88.0f, 150.0f), colors.row, places));
         } else {
-            tile->AddChild(Note(id + ".NoGraph", Tr("No past closes were given to draw a graph from."), inner));
+            tile->AddChild(Note(id + ".NoGraph",
+                                quote.closesDoubtful ? Tr("The past rates given do not fit today's: no graph is drawn.")
+                                                     : Tr("No past closes were given to draw a graph from."),
+                                inner));
         }
     }
     return tile;

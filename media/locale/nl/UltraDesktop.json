@@ -664,6 +664,7 @@
   "The news could not be read: {0}": "Het nieuws kon niet worden gelezen: {0}",
   "The news feed could not be read": "De nieuwsfeed kan niet worden gelezen",
   "The output's volume": "Het volume van de uitvoer",
+  "The past rates given do not fit today's: no graph is drawn.": "De geleverde eerdere koersen passen niet bij die van vandaag: er wordt geen grafiek getekend.",
   "The picture on the clipboard could not be kept.": "De afbeelding op het klembord kon niet worden bewaard.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "De PIN van {0} (vaak 0000 of 1234 - zie de handleiding):",
   "The price and the day's change, or the last month as a graph too": "De prijs en de dagverandering, of ook de afgelopen maand als grafiek",

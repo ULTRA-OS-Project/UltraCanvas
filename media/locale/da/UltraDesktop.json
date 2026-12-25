@@ -664,6 +664,7 @@
   "The news could not be read: {0}": "Nyhederne kunne ikke læses: {0}",
   "The news feed could not be read": "Nyhedsfeedet kunne ikke læses",
   "The output's volume": "Udgangens lydstyrke",
+  "The past rates given do not fit today's: no graph is drawn.": "De leverede tidligere kurser passer ikke til dagens: Der tegnes ingen graf.",
   "The picture on the clipboard could not be kept.": "Billedet i udklipsholderen kunne ikke gemmes.",
   "The PIN of {0} (often 0000 or 1234 - see its manual):": "PIN-koden til {0} (ofte 0000 eller 1234 – se dens vejledning):",
   "The price and the day's change, or the last month as a graph too": "Prisen og dagens ændring, eller også den seneste måned som graf",
