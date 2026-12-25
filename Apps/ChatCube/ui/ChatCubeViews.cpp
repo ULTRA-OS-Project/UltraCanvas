@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.41 - CopiedText
 // Version: 0.2.40 - the lines about a contact's devices (linked, removed, main device changed, list rewritten)
 // Version: 0.2.39 - long plain words cut too, with "Show the whole message", not only Markdown
 // Version: 0.2.38 - words written in Markdown drawn formatted (FormattedLayout, PaintMarkdownBlocks: a quote's
@@ -427,6 +428,27 @@ std::string FormatTime(int64_t timestampMs) {
         return tm.tm_hour < 12 ? TrF("{0} AM", buffer) : TrF("{0} PM", buffer);
     }
     return buffer;
+}
+
+std::string CopiedText(const std::vector<CopiedMessage>& messages) {
+    std::vector<const CopiedMessage*> worded;
+    for (const CopiedMessage& m : messages)
+        if (!m.text.empty()) worded.push_back(&m);
+    if (worded.empty()) return std::string();
+    if (worded.size() == 1) return worded.front()->text;
+    bool oneDay = true;
+    for (const CopiedMessage* m : worded)
+        oneDay = oneDay && FormatDate(m->timestampMs) == FormatDate(worded.front()->timestampMs);
+    std::string out;
+    for (const CopiedMessage* m : worded) {
+        std::string when = FormatTime(m->timestampMs);
+        if (!oneDay && !when.empty()) when = FormatDate(m->timestampMs) + ", " + when;
+        if (!out.empty()) out += "\n";
+        if (!when.empty()) out += "[" + when + "] ";
+        if (!m->sender.empty()) out += m->sender + ": ";
+        out += m->text;
+    }
+    return out;
 }
 
 std::string FormatDate(int64_t timestampMs) {
