@@ -111,6 +111,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasHardwareInfo.h"
 #include "UltraCanvasSystemPower.h"
 
 #include <algorithm>
@@ -2666,6 +2667,12 @@ int main(int argc, char** argv) {
                       std::to_string(devices.bytesSent) + " sent)");
         } else {
             std::printf("  (no network here: its totals are not checked)\n");
+        }
+        for (const NetworkAdapterTraffic& adapter : UltraCanvasHardwareInfo::ListNetworkTraffic()) {
+            if (!adapter.hardware && adapter.bytesReceived == 0 && adapter.bytesSent == 0) continue;
+            std::printf("  (network adapter \"%s\": %s, %llu bytes received, %llu sent)\n", adapter.name.c_str(),
+                        adapter.hardware ? "hardware" : "over another", static_cast<unsigned long long>(adapter.bytesReceived),
+                        static_cast<unsigned long long>(adapter.bytesSent));
         }
     }
 #endif

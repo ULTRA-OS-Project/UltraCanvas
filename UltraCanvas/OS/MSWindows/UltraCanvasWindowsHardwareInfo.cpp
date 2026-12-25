@@ -4,6 +4,7 @@
 // table (GetSystemFirmwareTable), the processor topology API, storage IOCTLs,
 // IP Helper, WLAN, SetupAPI and the Bluetooth API. Anything a header may be too
 // old to declare is guarded with __has_include and degrades to a warning.
+// Version: 0.4.0 - ReadNetworkTraffic: every adapter's totals, and which of them are hardware
 // Version: 0.3.1 - Network: the bytes each adapter received and sent (they were always 0), read
 //                  again by RefreshSensors with its link
 // Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, from GetPerformanceInfo
@@ -15,7 +16,7 @@
 //                  case aside (none was found, every adapter read as not joined); joined
 //                  from the enumeration's state when the details are refused
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 // The storage temperature IOCTL and the processor-group topology API are gated
@@ -1369,6 +1370,27 @@ bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
     total = ticks(kernelTime) + ticks(userTime);
     busy = total >= idle ? total - idle : 0;
     return total > 0;
+}
+
+void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out) {
+    // Every interface, not GetAdaptersAddresses' list: a network card bound to
+    // a Hyper-V switch or a team has no address and is missing there, while
+    // the virtual adapter that has the address is no hardware.
+    MIB_IF_TABLE2* rows = nullptr;
+    if (::GetIfTable2(&rows) != NO_ERROR || !rows) return;
+    for (ULONG index = 0; index < rows->NumEntries; ++index) {
+        const MIB_IF_ROW2& row = rows->Table[index];
+        // A filter (a firewall's, the packet scheduler's) is listed as an
+        // interface of its own with its adapter's bytes.
+        if (row.Type == IF_TYPE_SOFTWARE_LOOPBACK || row.InterfaceAndOperStatusFlags.FilterInterface) continue;
+        NetworkAdapterTraffic adapter;
+        adapter.name = WideToUtf8(row.Alias);
+        adapter.hardware = row.InterfaceAndOperStatusFlags.HardwareInterface;
+        adapter.bytesReceived = row.InOctets;
+        adapter.bytesSent = row.OutOctets;
+        out.push_back(std::move(adapter));
+    }
+    ::FreeMibTable(rows);
 }
 
 void RefreshSensors(HardwareSnapshot& snapshot) {
