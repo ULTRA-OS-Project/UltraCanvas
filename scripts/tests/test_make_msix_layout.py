@@ -12,10 +12,12 @@ gives the application. The PE images are test_pe_imports.py's. Run with
     python3 -m unittest discover -s scripts/tests -v
 """
 import contextlib
+import glob
 import importlib.util
 import io
 import os
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -137,6 +139,46 @@ class CopyApp(unittest.TestCase):
             self.assertIn("im.dll", found)
             self.assertIn("chat.dll", found)
             self.assertNotIn("Texter.exe", found)
+
+    def demo_dist(self, root):
+        dist = make_dist(root)
+        write(os.path.join(dist, "UltraCanvasDemo.exe"), program(["libUltraCanvas.dll"]))
+        write(os.path.join(dist, "Resources", "media", "sample.pdf"))
+        write(os.path.join(dist, "Resources", "DemoApp", "UltraCanvasDemo.cpp"))
+        write(os.path.join(dist, "Resources", "Docs", "UltraCanvas", "UltraCanvasButton.md"))
+        write(os.path.join(dist, "Resources", "Docs", "Research", "Proposal.md"))
+        return dist
+
+    def test_the_demo_keeps_what_its_pages_show(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = self.demo_dist(root)
+            target = os.path.join(root, "layout")
+            layout.copy_app(dist, target, "UltraCanvasDemo", [])
+            # The complete media/, Docs/ and DemoApp/.
+            self.assertEqual(files(os.path.join(target, "Resources")),
+                             files(os.path.join(dist, "Resources")))
+
+    def test_a_demo_without_its_pages_files_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = self.demo_dist(root)
+            shutil.rmtree(os.path.join(dist, "Resources", "DemoApp"))
+            with self.assertRaises(SystemExit):
+                layout.copy_app(dist, os.path.join(root, "layout"), "UltraCanvasDemo", [])
+
+    def test_every_file_the_demo_names_is_in_its_package(self):
+        # The paths under Resources/ as string literals in the demo's sources;
+        # those that are a file or folder of the repository (the others are
+        # prose, or a file that is missing on purpose).
+        named = set()
+        for source in glob.glob(os.path.join(layout.REPO_ROOT, "Apps", "DemoApp", "*.[ch]*")):
+            with open(source, encoding="utf-8") as f:
+                named |= set(re.findall(r'"((?:media|Docs|DemoApp)/[^"\n]+)"', f.read()))
+        existing = {path for path in named if os.path.exists(os.path.join(
+            layout.REPO_ROOT, "Apps" if path.startswith("DemoApp/") else "", path))}
+        self.assertGreater(len(existing), 300)
+        carried = layout.APP_RESOURCES["UltraCanvasDemo"]
+        self.assertEqual([], sorted(path for path in existing if not any(
+            path == entry or path.startswith(entry + "/") for entry in carried)))
 
     def test_replaces_an_old_layout(self):
         with tempfile.TemporaryDirectory() as root:

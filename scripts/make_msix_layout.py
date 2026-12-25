@@ -409,7 +409,8 @@ def copy_dist(dist: str, layout: str) -> None:
 #     table names - the LaTeX module, libvips' loaders, libheif's codecs,
 #     ImageMagick's coders and their configuration - with theirs;
 #   - the media the framework and the application read (APP_MEDIA), not the
-#     demo's samples, videos and 3D scenes;
+#     demo's samples, videos and 3D scenes - but for the demo itself, which
+#     shows them, with its documentation and source pages (APP_RESOURCES);
 #   - cacert.pem (HTTPS) and UltraCanvas-Package.ini (which build this is).
 #   - the companions (scripts/companion_programs.txt): the programs of the
 #     suite every application starts by name, beside its .exe where
@@ -437,6 +438,16 @@ def copy_dist(dist: str, layout: str) -> None:
 # the MicroTeX fonts of the LaTeX module, and media/docs (the logos the About
 # windows show).
 APP_MEDIA = ["fonts", "icons", "appicon", "lib", "locale", "emoji", "microtex", "docs"]
+
+# What an application reads under Resources/ beyond APP_MEDIA, by the
+# program's name: folders, copied whole. The demo's pages show the samples
+# under media/, the documentation under Docs/ and the page's own source
+# ("View Source"); without these its package opened to empty pages.
+# test_make_msix_layout.py holds this list against the paths the demo's
+# sources name.
+APP_RESOURCES = {
+    "UltraCanvasDemo": ["media", "Docs", "DemoApp"],
+}
 
 # A plug-in family only its own application loads, by the program's name:
 # ChatCube's network providers and TDLib, some tens of megabytes.
@@ -494,7 +505,15 @@ def copy_app(dist: str, layout: str, exe: str, companions: List[str]) -> int:
     for name in APP_FILES:
         if os.path.isfile(os.path.join(dist, name)):
             shutil.copy2(os.path.join(dist, name), os.path.join(layout, name))
+    resources = APP_RESOURCES.get(exe, [])
+    for name in resources:
+        source = os.path.join(dist, "Resources", name)
+        if not os.path.isdir(source):
+            fail(f"{source} is not there, which {exe} shows - run package-win.sh again")
+        shutil.copytree(source, os.path.join(layout, "Resources", name))
     for name in APP_MEDIA:
+        if "media" in resources:
+            break   # copied whole above
         source = os.path.join(dist, "Resources", "media", name)
         if os.path.isdir(source):
             shutil.copytree(source, os.path.join(layout, "Resources", "media", name))

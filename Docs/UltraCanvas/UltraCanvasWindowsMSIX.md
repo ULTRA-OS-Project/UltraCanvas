@@ -142,7 +142,10 @@ UltraStore:
   coders and their configuration), with the DLLs they import;
 - `Resources/media/`: `fonts`, `icons`, `appicon`, `lib`, `locale`, `emoji`,
   `microtex` and `docs` (`APP_MEDIA` in the script). The demo's samples,
-  videos and 3D scenes stay out, and so does `Resources/Docs`;
+  videos and 3D scenes stay out, and so does `Resources/Docs`. The demo's own
+  package (`--app UltraCanvasDemo`) has what its pages show: the complete
+  `Resources/media/`, `Resources/Docs/` and `Resources/DemoApp/` (*View
+  Source*) - `APP_RESOURCES` in the script;
 - `cacert.pem` and `UltraCanvas-Package.ini`.
 
 The other programs are not in it. An application that starts another program
