@@ -476,6 +476,28 @@ class Store:
                 self._db.execute("ROLLBACK")
                 raise
 
+    def own_devices(self, user_id: str) -> list[dict]:
+        """The devices on the user's list as their owner sees them: the main
+        one first, then in the order they were added."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT device, name, main, added_at, last_seen FROM devices WHERE user_id=? AND removed_at IS NULL "
+                "ORDER BY main DESC, rowid", (user_id,)).fetchall()
+        return [{"device": r["device"], "name": r["name"], "main": bool(r["main"]), "added_at": r["added_at"],
+                 "last_seen": r["last_seen"]} for r in rows]
+
+    def name_device(self, user_id: str, device: str, name: str) -> bool:
+        with self._lock:
+            cur = self._db.execute("UPDATE devices SET name=? WHERE user_id=? AND device=? AND removed_at IS NULL",
+                                   (name, user_id, device))
+        return cur.rowcount > 0
+
+    def note_device_seen(self, user_id: str, device: str) -> None:
+        """The device is connected, or was until now."""
+        with self._lock:
+            self._db.execute("UPDATE devices SET last_seen=? WHERE user_id=? AND device=?",
+                             (int(time.time()), user_id, device))
+
     def device_log(self, user_id: str, since: int = 0, limit: int = 500) -> list[dict]:
         """The entries after number `since`, oldest first."""
         with self._lock:

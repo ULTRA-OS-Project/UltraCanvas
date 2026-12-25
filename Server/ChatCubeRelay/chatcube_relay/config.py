@@ -25,6 +25,13 @@ class Settings:
     # The devices one ID may link beside its main one (devices.py): every
     # message is sealed once for each device, so not without bound.
     max_devices: int = 5
+    # Linking a device (README: "Linking a device"): how long a pairing is
+    # open, how many one network address may open in an hour - as recovery
+    # starts, many people can share one - and how many a signed-in ID may
+    # try to join (a pairing code is short).
+    link_ttl_seconds: int = 600
+    link_starts_per_client: int = 30
+    link_joins_per_hour: int = 30
     # A public group, found and joined by anyone: bigger, but each message is
     # still sealed for every member (one copy each), so not without bound -
     # never more than max_batch, the copies one request carries.
@@ -98,6 +105,8 @@ class Settings:
         s.max_public_group_members = min(
             int(os.environ.get("CHATCUBE_RELAY_MAX_PUBLIC_GROUP_MEMBERS", s.max_public_group_members)), s.max_batch)
         s.max_devices = min(int(os.environ.get("CHATCUBE_RELAY_MAX_DEVICES", s.max_devices)), 63)
+        s.link_starts_per_client = int(os.environ.get("CHATCUBE_RELAY_LINK_STARTS_PER_CLIENT",
+                                                      s.link_starts_per_client))
         s.public_posts_per_minute = int(os.environ.get("CHATCUBE_RELAY_PUBLIC_POSTS_PER_MINUTE",
                                                        s.public_posts_per_minute))
         s.messages_before_accepted = int(os.environ.get("CHATCUBE_RELAY_MESSAGES_BEFORE_ACCEPTED",
