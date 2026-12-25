@@ -126,8 +126,9 @@ std::shared_ptr<VectorDocument> ImportString(const std::string& data,
 
 // ===== THE SHIPPED SAMPLES =====
 
-// Both are CorelDRAW exports with an empty PDF page and all of their line art
-// in the private data, which is exactly the case that used to come up blank.
+// A CorelDRAW export and one written by media/vector/make_samples.py, both with
+// an empty PDF page and all of their line art in the private data, which is
+// exactly the case that used to come up blank.
 void TestPrivateDataSamples() {
     struct Sample {
         const char* file;
@@ -137,7 +138,7 @@ void TestPrivateDataSamples() {
     };
     const Sample samples[] = {
             {"turtle.ai", 612.0, 792.0, 800},
-            {"mandalorian-star-wars.ai", 595.0, 842.0, 70},
+            {"lighthouse.ai", 595.0, 842.0, 120},
     };
 
     for (const Sample& sample : samples) {

@@ -73,8 +73,8 @@ on:
       - 'UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp'
       - 'UltraCanvas/include/UltraCanvasVirtualFSBridge.h'
       - 'UltraCanvas/include/UltraCanvasPathUtf8.h'
-      - 'media/vector/AI/mandalorian-star-wars.ai'    # seeds beside the corpus
-      - 'media/vector/DWG/Audi-Q5-DWGFree.com_.dwg'
+      - 'media/vector/AI/lighthouse.ai'    # seeds beside the corpus
+      - 'media/3D/DWG/bagno_3d_1.dwg'
       # The readers of the library (the `readers` job).
       - 'UltraCanvas/Plugins/Vector/CDR/**'
       - 'UltraCanvas/Plugins/Vector/XAR/**'
@@ -114,19 +114,19 @@ jobs:
           - target: CSS
             corpus: css
             max_len: 16384
-          # `sample`: a drawing under media/vector that is a seed too, and
+          # `sample`: a drawing under media/ that is a seed too, and
           # too large to keep a second copy of in the corpus.
           - target: AiReader
             corpus: ai
             max_len: 131072
-            sample: media/vector/AI/mandalorian-star-wars.ai
+            sample: media/vector/AI/lighthouse.ai
           - target: DxfReader
             corpus: dxf
             max_len: 65536
           - target: DwgReader
             corpus: dwg
-            max_len: 262144
-            sample: media/vector/DWG/Audi-Q5-DWGFree.com_.dwg
+            max_len: 1048576
+            sample: media/3D/DWG/bagno_3d_1.dwg
           - target: EmfReader
             corpus: emf
             max_len: 65536

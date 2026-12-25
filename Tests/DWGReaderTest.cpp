@@ -744,6 +744,35 @@ void TestFixture() {
     Check(doc->Size.width > doc->Size.height, "page is landscape like the source");
 }
 
+// The demo's bicycle, written by media/vector/make_samples.py: a block of the
+// drawing's own, inserted twice, and the entity types the fixture above has
+// none of.
+void TestBicycleSample() {
+    std::printf("== the shipped bicycle.dwg (R2000, a block inserted twice)\n");
+    const std::string data = ReadFile(std::string(DWG_SAMPLES_DIR) + "/bicycle.dwg");
+    Check(!data.empty(), "the sample is there");
+    if (data.empty()) return;
+    std::vector<std::string> warnings;
+    VectorConverter::ConversionOptions options;
+    options.WarningCallback = [&](const std::string& w) { warnings.push_back(w); };
+
+    auto hist = EntityHistogram(VectorConverter::DWGConverter::DecodeToDxf(data, options));
+    Check(hist["INSERT"] == 2, "both wheels are INSERTs");
+    Check(hist["LINE"] == 106, "106 LINEs outside the block (" + std::to_string(hist["LINE"]) + ")");
+    Check(hist["CIRCLE"] == 7, "7 CIRCLEs outside the block (" + std::to_string(hist["CIRCLE"]) + ")");
+    Check(hist["ARC"] == 3, "3 ARCs");
+    Check(hist["LWPOLYLINE"] == 6, "6 LWPOLYLINEs (" + std::to_string(hist["LWPOLYLINE"]) + ")");
+
+    auto doc = VectorConverter::DWGConverter().ImportFromString(data, options);
+    Check(doc != nullptr, "the sample imports");
+    if (!doc) return;
+    for (const auto& w : warnings) std::printf("      warning: %s\n", w.c_str());
+    Check(warnings.empty(), "without a warning");
+    // 122 entities of the drawing, and the wheel's 39 twice.
+    Check(Drawables(*doc).size() == 122 + 2 * 39,
+          "the wheel is drawn twice (" + std::to_string(Drawables(*doc).size()) + " drawables)");
+}
+
 // A drawing does not always arrive named .dwg: AutoCAD writes the same
 // database to .dwt (template), .dws (drawing standards) and .sv$ (automatic
 // save), and copies it verbatim to .bak. The extension dispatch must reach
@@ -966,6 +995,7 @@ int main(int argc, char** argv) {
     TestPenWidthIgnoresBlockScale();
     TestBlockReferenceBudget();
     TestFixture();
+    TestBicycleSample();
     TestDrawingFamily();
 #if !defined(_WIN32) && !defined(_WIN64)
     TestExternalConverter();
