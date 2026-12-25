@@ -4,6 +4,7 @@
 # (ULTRAAI_ADAPTER_MARIAN) while it is a prototype.
 
 add_library(UltraAI_AdapterMarian STATIC
+    src/MarianClockTimes.cpp
     src/MarianInt8Kernel.cpp
     src/MarianMessageText.cpp
     src/MarianModelFile.cpp

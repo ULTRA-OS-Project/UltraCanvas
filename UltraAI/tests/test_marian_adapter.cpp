@@ -10,6 +10,7 @@
 #include "UltraAI.h"
 #include "UltraAIMarianTranslator.h"
 
+#include "MarianClockTimes.h"
 #include "MarianInt8Kernel.h"
 #include "MarianMessageText.h"
 #include "MarianModelFile.h"
@@ -338,6 +339,60 @@ void TestProtected() {
     EXPECT_TEXT(TranslateAroundProtected("see https://e.de/x here", mangle), "sEE https://e.de/x hErE");
 }
 
+void TestClockTimes() {
+    const auto german = [](const char* text) { return WriteClockTimes(text, "de"); };
+    EXPECT_TEXT(german("Um halb acht?"), "Um 7:30?");
+    EXPECT_TEXT(german("halb 1, HALB ZEHN"), "12:30, 9:30");
+    EXPECT_TEXT(german("viertel vor acht, Viertel nach 7"), "7:45, 7:15");
+    EXPECT_TEXT(german("um dreiviertel acht, um viertel acht"), "um 7:45, um 7:15");
+    EXPECT_TEXT(german("f\u00FCnf vor halb zehn, zehn nach halb 7"), "9:25, 6:40");
+    EXPECT_TEXT(german("zwanzig vor sechs, zwei Minuten nach eins"), "5:40, 1:02");
+    EXPECT_TEXT(german("heute Abend um 8 Uhr. Um 7.45 Uhr!"), "heute Abend um 8:00. Um 7:45!");
+    EXPECT_TEXT(german("acht Uhr drei\u00DFig, 19 Uhr 05, 19 Uhr"), "8:30, 19:05, 19 Uhr");
+    EXPECT_TEXT(german("um 8 Uhr zehn Br\u00F6tchen"), "um 8:00 zehn Br\u00F6tchen");
+    EXPECT_TEXT(german("von 8 bis 17 Uhr, zwischen 8 und 10 Uhr, 10-14 Uhr"),
+                "von 8:00 bis 17:00, zwischen 8:00 und 10:00, 10:00-14:00");
+    EXPECT_TEXT(german("Um eins, Bus kommt halb drei"), "Um 1:00, Bus kommt um 2:30");
+    for (const char* same : {"Ich bin halb tot, ein Viertel acht Leute", "f\u00FCnf nach zehn Tagen",
+                             "halb zwei Liter", "3:10 vor 8 Spielen", "um eins reicher", "8,30 Euro",
+                             "Wie viel Uhr ist es?", "2-Uhr-Position", "https://a.de/halb-acht @halb acht",
+                             "um 14:30", "halb", "vor", "zehn vor", "8 Uhr", ""}) {
+        EXPECT_TEXT(german(same), std::string(same) == "8 Uhr" ? "8:00" : same);
+    }
+
+    const auto english = [](const char* text) { return WriteClockTimes(text, "en"); };
+    EXPECT_TEXT(english("At half past seven, at half seven, half-past 9"), "At 7:30, at 7:30, 9:30");
+    EXPECT_TEXT(english("a quarter to one, quarter past 12"), "12:45, 12:15");
+    EXPECT_TEXT(english("ten past eight, twenty-five to six, it's ten to nine"),
+                "8:10, twenty-five to six, it's 8:50");
+    EXPECT_TEXT(english("2:30 pm, 7pm, 7.30PM, 12 pm, 12:15 am, 6 am"), "14:30, 19:00, 19:30, 12:00, 0:15, 6:00");
+    EXPECT_TEXT(english("half past six p.m."), "18:30.");
+    EXPECT_TEXT(english("8 p.m. on Friday, 8 p.m. Friday, 8 p.m."), "20:00 on Friday, 20:00 Friday, 20:00.");
+    EXPECT_TEXT(english("At 8 p.m. We wait"), "At 20:00. We wait");
+    EXPECT_TEXT(english("2-4 pm, 10 to 2 pm, between 3 and 5 pm, 7 or 8 pm"),
+                "14:00-16:00, 10:00 to 14:00, between 15:00 and 17:00, 19:00 or 20:00");
+    for (const char* same : {"five to six people", "a quarter to one of them", "we won five to two",
+                             "I am 7", "half seven", "at 7:45", "13 or 14", "5 to 10 minutes late"}) {
+        EXPECT_TEXT(english(same), same);
+    }
+
+    const auto russian = [](const char* text) { return WriteClockTimes(text, "ru"); };
+    EXPECT_TEXT(russian("в полвосьмого, в пол девятого, Полпервого"), "в 7:30, в 8:30, 12:30");
+    EXPECT_TEXT(russian("в половине третьего, к половине пятого"), "в 2:30, к 4:30");
+    EXPECT_TEXT(russian("в половине четвёртого дня"), "в 15:30");
+    EXPECT_TEXT(russian("Без четверти восемь. Буду без двадцати пяти час"), "7:45. Буду в 12:35");
+    EXPECT_TEXT(russian("в четверть восьмого, десять минут девятого"), "в 7:15, 8:10");
+    EXPECT_TEXT(russian("Приходи в 7. Завтра в час, в 1:30 дня"), "Приходи в 7:00. Завтра в 1:00, в 13:30");
+    for (const char* same : {"пол второго этажа", "в половине второго тайма", "съел половину второго пирога",
+                             "100 км в час", "в 7 классе", "без пяти минут тридцать", "через 2 дня",
+                             "сбрасывает к 1.", "завтра в час пик", "Без тебя"}) {
+        EXPECT_TEXT(russian(same), same);
+    }
+
+    EXPECT_TEXT(WriteClockTimes("halb acht", "fr"), "halb acht");
+    EXPECT_TEXT(german("\xFF halb \xC3 acht \xE2\x82"), "\xFF halb \xC3 acht \xE2\x82");
+}
+
 void TestTranslator() {
     const fs::path folder = fs::temp_directory_path() / "ultraai_marian_test";
     std::error_code ec;
@@ -424,6 +479,12 @@ void TestRealModels(const std::string& root) {
     EXPECT_TEXT(translate("ru", "de", "\u0422\u044B \u043F\u0440\u0438\u0434\u0451\u0448\u044C "
                           "\u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0432\u0435\u0447\u0435\u0440\u043E\u043C?"),
                 "Kommst du heute Abend?");
+    EXPECT_TEXT(translate("de", "en", "Ich komme um halb drei."), "I'm coming at 2:30.");
+    // Встретимся ли мы в 7:30?
+    EXPECT_TEXT(translate("de", "ru", "Treffen wir uns um halb acht?"),
+                "\u0412\u0441\u0442\u0440\u0435\u0442\u0438\u043C\u0441\u044F \u043B\u0438 \u043C\u044B \u0432 7:30?");
+    EXPECT_TEXT(translate("en", "de", "Can we move the meeting to 2:30 pm tomorrow?"),
+                "K\u00F6nnen wir das Treffen morgen auf 14:30 Uhr verschieben?");
     std::cout << "real models: translated" << std::endl;
 }
 
@@ -435,6 +496,7 @@ int main() {
     TestNetwork();
     TestSentences();
     TestProtected();
+    TestClockTimes();
     TestTranslator();
     const std::string models = UltraCanvas::GetEnvUtf8("ULTRAAI_TEST_MARIAN_MODELS");
     if (models.empty()) {

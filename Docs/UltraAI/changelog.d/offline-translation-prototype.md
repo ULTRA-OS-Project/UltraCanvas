@@ -4,9 +4,13 @@
   direction, about 20 ms a message: no chat model, no server, no account. The
   engine is UltraAI's own and links no library; German to Russian goes through
   English. Links, mentions and emoji in a message stay as they are.
-  - Ordinary sentences come out well; clock times in words ("halb drei"),
-    slang and set phrases often do not.
+  - Clock times are written in digits before a model reads them ("halb drei",
+    "half past two" and "в половине третьего" are 2:30, "2:30 pm" is 14:30),
+    because the models get them wrong by an hour otherwise.
+  - Ordinary sentences come out well; slang and set phrases often do not.
     `Docs/Modules/UltraAI/OfflineTranslation.md` has the measurements.
+  - Nothing is turned on or downloaded without the user asking for it; the same
+    page has the rule for applications.
   - `scripts/fetch_translation_models.py` fetches the models, and
     `ultraai_marian_translate` translates standard input with them. No
     application uses the provider yet.

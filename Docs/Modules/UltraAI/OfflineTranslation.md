@@ -15,12 +15,15 @@ chat, answer or follow instructions.
 ## Contents
 
 - [Trying it](#trying-it)
+- [Only on request](#only-on-request)
 - [Using it from code](#using-it-from-code)
 - [The models](#the-models)
 - [Speed and size](#speed-and-size)
 - [What it does well and what not](#what-it-does-well-and-what-not)
+- [Clock times](#clock-times)
 - [How a message is translated](#how-a-message-is-translated)
 - [How it was checked](#how-it-was-checked)
+- [Another language](#another-language)
 - [Not there yet](#not-there-yet)
 
 ## Trying it
@@ -34,6 +37,24 @@ echo "Kommst du heute Abend?" | build-ultraai/tests/ultraai_marian_translate ~/t
 
 The tool reads one message a line. `--details` adds the time each took and
 how sure the model was.
+
+## Only on request
+
+Translation is something a person turns on, never something that comes along.
+For every application that offers it:
+
+- **It is off until the user turns it on.** No setting, update or arriving
+  message turns it on for them.
+- **A model is downloaded only when the user asks for that language**, and the
+  application says before that how large it is (65 MB for German and English).
+  Nothing is fetched at the start, in the background or "to be ready".
+- **What was downloaded can be deleted again** in the same place.
+
+The provider keeps its side of this: it is not in a build that does not ask
+for it, is never chosen by default, downloads nothing by itself, and reads a
+model from the disk only at the first translation that needs it. A model that
+is not there is an error (`ErrorCode::ModelNotFound`), which is the moment to
+ask the user.
 
 ## Using it from code
 
@@ -74,6 +95,7 @@ Translations models, made by the Bergamot project's method, under the Mozilla
 Public License 2.0. Every model goes to or from English, so German to Russian
 is German to English to Russian. Mozilla has both directions for 55
 languages; only the four directions below were tried.
+[Another language](#another-language) says what a further one takes.
 
 | Direction | Files | Firefox's record version |
 |---|---|---|
@@ -106,34 +128,57 @@ and gave the same text, but an emulator says nothing about speed.
 
 76 chat messages written for the purpose - slang, no punctuation, emoji,
 links, clock times - the German ones translated into both languages. The AI
-assistant that built this read the 108 translations; no native speaker has yet. *Wrong* means that the meaning is lost or changed; clumsy but
-clear counts as usable.
+assistant that built this read the 108 translations; no native speaker has
+yet. *Wrong* means that the meaning is lost or changed; clumsy but clear counts
+as usable.
 
 | Direction | Messages | Usable | Wrong |
 |---|---|---|---|
-| German to English | 32 | 25 | 7 |
-| English to German | 24 | 21 | 3 |
+| German to English | 32 | 27 | 5 |
+| English to German | 24 | 22 | 2 |
 | Russian to German | 20 | 18 | 2 |
-| German to Russian | 32 | 20 | 12 |
+| German to Russian | 32 | 22 | 10 |
 
 Ordinary sentences come out well: "Kannst du auf dem Rückweg noch Milch und
 Brot mitbringen?" is "Can you bring some milk and bread on the way back?".
-Links, addresses, mentions and emoji always arrive unchanged. What goes wrong:
+Links, addresses, mentions and emoji always arrive unchanged, and
+[clock times](#clock-times) come out right. What goes wrong:
 
 | Kind | Example |
 |---|---|
-| **Clock times in words** | "halb drei" (2:30) becomes "half past three"; "viertel vor acht" (7:45) becomes "quarter past eight". In digits, "um 14:30 Uhr", they are right. |
-| **am and pm into German** | "2:30 pm" becomes "2:30 Uhr", which is at night |
 | **Rude by mistake** | "Willst du mich verarschen?" (are you kidding me?) becomes a sexual question in Russian |
 | **Who does it** | "Ich stehe im Stau, komme ca. 15 Minuten später" becomes "come in 15 minutes" in Russian |
 | **Slang and set phrases** | "Hast du Bock auf Kino" becomes "Do you have a rush for cinema"; "Gute Besserung" becomes "Good improvement" |
 | **du and Sie** | English has one "you", so German comes out as "Sie" where friends say "du", and a German "du" often reaches Russian as "вы" |
 
-The confidence does not tell these apart: the wrong clock times have 0.77 and
-0.85. Only garbled text is low ("bin gleich da" 0.37).
+The confidence does not tell these apart: the wrong "come in 15 minutes" has
+0.83. Only garbled text is low ("bin gleich da" 0.37).
 
 So for a chat it can say what a message is about, and it must never replace
 the original: show the translation under it, marked as one.
+
+## Clock times
+
+The models get times wrong as soon as they are not plain digits: "halb drei"
+(2:30) came out as "half past three", "heute Abend um 8 Uhr" as "tonight at
+8 a.m.", "2:30 pm" as "2:30 Uhr", which is at night. Written `2:30` or `14:30`
+every time tried came out right, so `WriteClockTimes` (`MarianClockTimes`)
+writes them that way before a model reads the sentence:
+
+| Language | Read as a time |
+|---|---|
+| German | halb acht, viertel vor / nach acht, viertel acht, dreiviertel acht, zehn vor acht, fünf nach halb sieben, um eins, 8 Uhr, acht Uhr dreißig, von 8 bis 10 Uhr |
+| English | half past seven, (at) half seven, quarter to eight, ten past eight, 5 minutes to nine, 2:30 pm, 7pm, 2-4 pm, from 10 to 2 pm |
+| Russian | полвосьмого, в половине восьмого, четверть восьмого, десять минут девятого, без четверти восемь, без двадцати шесть, в 7, завтра в час, в половине второго дня (13:30) |
+
+- A time that does not say which half of the day it means does not say so in
+  the translation either: "halb acht" is 7:30, not 19:30.
+- For German and Russian readers "7 pm" is 19:00. English keeps what the
+  message had: "14:30 Uhr" is 14:30 there, not 2:30 p.m.
+- What only looks like a time stays: "fünf nach zehn Tagen", "five to six
+  people", "пол второго этажа" (the floor of the second storey), "100 км в час".
+- Not read: hours in words by themselves ("um acht", "at seven"), which the
+  models translate correctly, and times of day such as "noon".
 
 ## How a message is translated
 
@@ -144,14 +189,16 @@ the original: show the translation under it, marked as one.
    kept out of it. One in the middle of a sentence is shown to the model; when
    the translation does not repeat it exactly, the text on either side is
    translated by itself.
-3. The sentence becomes numbers with the model's own vocabulary
+3. Clock times are written in digits (`MarianClockTimes`) - before the first
+   step, and in the English that the second model of German to Russian reads.
+4. The sentence becomes numbers with the model's own vocabulary
    (`MarianVocabulary`, the SentencePiece format).
-4. The network (`MarianNetwork`) reads the sentence and writes the translation
+5. The network (`MarianNetwork`) reads the sentence and writes the translation
    piece by piece: a transformer with 8-bit integer weights and a small
    recurrent decoder. `MarianInt8Kernel` has the integer product for AVX2, for
    ARM and in plain C++.
 
-The engine is about 2000 lines of C++ in `UltraAI/adapters/marian/` and links
+The engine is about 2600 lines of C++ in `UltraAI/adapters/marian/` and links
 no library. It was written for this module because Mozilla archived the
 original (bergamot-translator) in November 2026, and it brings all of the
 Marian training toolkit along. It reads the shape these models have and
@@ -165,19 +212,38 @@ refuses any other by name.
 - **The network** against a second version written in Python with ordinary
   floating-point numbers: 51 of 60 sentences the same to the letter, the other
   9 with another word of the same meaning ("bill", "invoice"), as rounding the
-  weights to 8 bits does. The wrong clock times are in both: they are the
+  weights to 8 bits does. The wrong clock times were in both: they are the
   models', not the engine's. It was not compared with Mozilla's own engine.
+- **The clock times** on 60 chat sentences written, with the time each one
+  means, after the rules were: right in all 120 translations into the other two
+  languages. Of 30 more that only look like times, two were taken for one; both
+  rules were corrected. Of the 327000 lines of this repository's documentation
+  and German, Russian and English interface texts six are changed besides this
+  page's own: five real times, and "bei 2 Uhr" for a place on a circle.
 - **`ultraai_test_marian_adapter`**, which needs no download: the parts, and a
   made-up model with every length of truncated file and thousands of damaged
   ones. It ran clean under the address and undefined-behaviour checkers. With
   `ULTRAAI_TEST_MARIAN_MODELS` naming the models' folder it translates with
   the real ones too.
 
+## Another language
+
+A language is two models, to and from English; every pair of languages goes
+through English. The format is the same, so the engine should read them as they
+are. Spanish, Portuguese and French are 65 MB each for both directions (record
+versions 2.0 and 2.1) and were not tried. Each needs:
+
+1. its files and their SHA-256 in `scripts/fetch_translation_models.py`;
+2. its abbreviations in `MarianMessageText`, for where a sentence ends;
+3. its clock times, one function in `MarianClockTimes`: "las siete y media",
+   "sete e meia", "sept heures et demie";
+4. the test of this page: chat messages read by somebody who speaks it, and
+   times with the answer written down first.
+
 ## Not there yet
 
-- Clock times written as digits before the model sees them, and "pm" into
-  the 24-hour clock.
 - Finding out a message's language. `DetectLanguage` answers an error.
 - "du" or "Sie": `TranslateRequest::formality` is not looked at.
-- Fetching the models from the application, and a mirror to fetch from.
+- Fetching the models from the application when the user asks for them
+  ([Only on request](#only-on-request)), and a mirror to fetch from.
 - A reading of the table above by native speakers of German and Russian.

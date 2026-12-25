@@ -5,6 +5,7 @@
 
 #include "UltraAIMarianTranslator.h"
 
+#include "MarianClockTimes.h"
 #include "MarianMessageText.h"
 #include "MarianModelFile.h"
 #include "MarianNetwork.h"
@@ -70,8 +71,9 @@ bool HasModel(const std::string& root, const std::string& source, const std::str
 // One direction, loaded.
 class Direction {
 public:
-    static std::shared_ptr<Direction> Load(const fs::path& folder, std::string& error) {
+    static std::shared_ptr<Direction> Load(const fs::path& folder, const std::string& source, std::string& error) {
         auto direction = std::make_shared<Direction>();
+        direction->source_ = source;
         ModelFile file;
         if (!direction->vocabulary_.Read(UltraCanvas::PathToUtf8(folder / kVocabularyFileName), error) ||
             !file.Read(UltraCanvas::PathToUtf8(folder / kModelFileName), error) ||
@@ -96,7 +98,7 @@ public:
 
     // `confidence` is lowered to this sentence's when that is lower.
     std::string Translate(const std::string& sentence, double& confidence) const {
-        const std::vector<int32_t> ids = vocabulary_.Encode(sentence);
+        const std::vector<int32_t> ids = vocabulary_.Encode(WriteClockTimes(sentence, source_));
         std::string result;
         for (size_t start = 0; start < ids.size();) {
             size_t end = std::min(ids.size(), start + kLongestSentence);
@@ -120,6 +122,7 @@ public:
     }
 
 private:
+    std::string source_;            // the language it translates from
     Vocabulary vocabulary_;
     Network network_;
 };
@@ -201,7 +204,7 @@ private:
                                      const std::vector<std::shared_ptr<Direction>>& route,
                                      double& confidence) {
         std::string result;
-        for (const MessagePart& part : SplitSentences(text, source)) {
+        for (const MessagePart& part : SplitSentences(WriteClockTimes(text, source), source)) {
             if (!part.translate) {
                 result += part.text;
                 continue;
@@ -239,7 +242,7 @@ private:
             std::shared_ptr<Direction>& direction = loaded_[from + "-" + to];
             if (!direction) {
                 std::string why;
-                direction = Direction::Load(ModelFolder(root_, from, to), why);
+                direction = Direction::Load(ModelFolder(root_, from, to), from, why);
                 if (!direction) {
                     error = MakeError(ErrorCode::ProviderError,
                                       "The offline translation model cannot be used: " + why);
