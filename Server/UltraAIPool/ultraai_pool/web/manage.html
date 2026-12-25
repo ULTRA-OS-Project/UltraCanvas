@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultra AI Pool: Management</title>
+<link rel="stylesheet" href="/static/pool.css">
+<script type="module" src="/static/manage.js"></script>
+</head>
+<body>
+<header>
+  <a class="name" href="/">Ultra AI Pool</a>
+  <button id="leave" hidden>Sign out</button>
+</header>
+<main>
+  <h1>Management</h1>
+  <section id="enter">
+    <p class="soft">For the pool's administrator, and for the person who looks after a university or school.</p>
+    <form id="token-form">
+      <div class="fields"><label class="wide">Management token<input id="token" type="password" class="key" autocomplete="off" required></label></div>
+      <p class="row"><button class="main">Sign in</button><span class="bad" id="token-error" role="alert"></span></p>
+    </form>
+  </section>
+  <p id="said" role="status"></p>
+  <div id="page"></div>
+</main>
+</body>
+</html>
