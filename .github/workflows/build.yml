@@ -3531,7 +3531,8 @@ jobs:
       # PowerShell with Add-AppxPackage -AllowUnsigned, so a pull request can
       # be tried as a packaged app. A release build also builds the Store
       # package once the repository holds Partner Center's identity in its
-      # Actions variables (MSIX_IDENTITY_NAME, MSIX_PUBLISHER,
+      # Actions variables (MSIX_IDENTITY_NAME - without the .UltraCanvas at
+      # its end, which the script adds -, MSIX_PUBLISHER,
       # MSIX_PUBLISHER_DISPLAY_NAME - not secrets, Partner Center shows them
       # on the app's Product identity page). That one is uploaded to Partner
       # Center unsigned and the Store signs it, so no certificate is needed.
@@ -3552,7 +3553,8 @@ jobs:
       # cut out of the same dist/. The test package on every run, as above. A
       # release build also builds the Store package once the repository holds
       # that product's identity name in MSIX_TEXTER_IDENTITY_NAME (Partner
-      # Center > UltraTexter > Product identity); the publisher and its
+      # Center > UltraTexter > Product identity, without the .UltraTexter at
+      # its end, which the script adds); the publisher and its
       # display name are the account's, the same as the suite's.
       - name: Package UltraTexter as an MSIX of its own (Windows)
         if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
