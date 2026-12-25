@@ -243,7 +243,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Til: en tjeneste uden lokal udbyder bruger den første skyudbyder, der er sat op, i stedet for testerstatningen. Skytjenester sender dit input over internettet og kan koste penge.",
   "Open a section on the left and choose the page to set:": "Åbn et afsnit til venstre, og vælg den side, der skal indstilles:",
   "Open colibri's chat": "Åbn colibris chat",
-  "Open folder": "Åbn mappe",
   "or": "eller",
   "Pick a model and install it.": "Vælg en model, og installér den.",
   "Pick a provider first.": "Vælg først en udbyder.",

@@ -561,7 +561,10 @@ How you drive the assistant matters as much as what it knows.
 
 `./package-linux.sh` builds a portable tree with every application and a
 shared `lib/` holding the dependent `.so` files, paid for once; `appimage/`
-builds a single-application AppImage.
+builds a single-application AppImage. In the unpacked tree, `./add-to-menu.sh`
+puts the applications into the desktop's menu and `./add-to-menu.sh --remove`
+takes them out. An application needs a desktop entry for that
+(`Apps/<App>/<App>.desktop`); the packager refuses one without.
 
 </details>
 

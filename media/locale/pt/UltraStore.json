@@ -280,6 +280,7 @@
     "one": "Instala a aplicação completa durante {n} dia",
     "other": "Instala a aplicação completa durante {n} dias"
   },
+  "It could not be added to the application menu: {0}": "Não foi possível adicioná-la ao menu de aplicações: {0}",
   "It crashes": "Falha",
   "It does not work as described": "Não funciona como descrito",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "A sua licença fica guardada neste computador, como antes. A conta ainda não a leva para outro computador.",

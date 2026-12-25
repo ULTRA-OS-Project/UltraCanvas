@@ -612,6 +612,8 @@ the store elsewhere. Per user, never elevated:
   downloads/                         partial and complete packages, resumed by Range
   apps/<id>/<version>/               one folder per installed app version
   apps/<id>/current -> <version>     what the launcher starts (a junction on Windows)
+  apps/<id>/launch                   Linux: the app started from the menu (below)
+  apps/<id>/<name>.desktop, .png     Linux: its menu entry as the store wrote it, its icon
   components/<id>/<version>/         runtimes and libraries, side by side
   registry.sqlite                    IInstallRegistry on UltraDatabase
 ```
@@ -636,6 +638,38 @@ registry row, move `current`, delete the download. An update is an install
 of the new version followed by a `current` move, the older app versions
 removed and the components only they needed collected. Nothing is ever
 written where a failure would leave a half-installed folder in place.
+
+### The application menu (Linux)
+
+An installed app is in the desktop's application menu (`ApplicationMenu.h`;
+Linux and the BSDs, not yet Windows and macOS): the store writes a desktop
+entry to `~/.local/share/applications`, so the app is found, pinned to a panel
+and offered under *Open with* for the types it reads. Which program opens a
+type stays the desktop's choice.
+
+- **The entry is the package's own**, from `share/applications/` beside the
+  app's entry point or above it - the one whose `Exec=` starts the entry
+  point - with its names, types and actions as they are; the program, the icon
+  and the working folder are made this machine's. A package without one gets
+  an entry from the catalog: its name, summary and category. The icon is looked
+  for in `share/icons/hicolor` and `share/media/appicon`, of the package and
+  then of the runtime it stands on.
+- **It starts `apps/<id>/launch`**, a script with the runtime layer of
+  `PlanLaunch` on the library path, rewritten by every install and update. The
+  entry itself stays the same from one version to the next.
+- **It is named as the package names it** (`UltraMail.desktop`, which the
+  desktops match windows by), or `<id>.desktop` when the system or another
+  program has an entry of that name already: that one is neither overwritten
+  nor hidden.
+- **An entry the person changed or deleted stays so**: it differs from the
+  store's copy in `apps/<id>/`, and no update touches it. *Remove* takes the
+  entry out.
+- **Apps installed by an earlier store**, which wrote no entries, get theirs when the catalog
+  is refreshed, or with `UltraStore update`.
+- **A menu that cannot be written fails no install**: the store says so and
+  starts the app itself (`InstallOutcome::menuError`).
+- **A store under another root (`--root`) writes no entries**: only the one in
+  the data folder is this desktop's.
 
 ## The admin backend (`Apps/UltraStoreAdmin`)
 
@@ -1038,6 +1072,11 @@ ultrastoreadmin release add org.ultraos.ultramail <version> --depends org.ultrao
 ultrastoreadmin package add org.ultraos.ultramail <version> dist-store/org.ultraos.ultramail-<version>-linux-x86_64.tar.xz \
     --os linux --arch x86_64 --entry UltraMail/UltraMail --variant glibc-<x.y>
 ```
+
+On Linux the package takes the app's desktop entry along (`Apps/<App>/*.desktop`,
+which `package-linux.sh` puts into the suite's `share/applications/`), into
+`<App>/share/applications/`: the store makes the menu entry of it (*The
+application menu*, above).
 
 The packages reach the store through the portal: the publisher uploads them
 with the release on the portal's pages, and the operator's review releases

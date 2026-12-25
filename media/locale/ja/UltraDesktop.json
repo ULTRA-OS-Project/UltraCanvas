@@ -519,7 +519,6 @@
   "The feed could not be read: {0}": "フィードを読み込めませんでした: {0}",
   "The feed has no headlines.": "フィードに見出しがありません。",
   "The feed's address (RSS or Atom)": "フィードのアドレス (RSS または Atom)",
-  "The folder could not be opened: {0}": "フォルダーを開けませんでした: {0}",
   "The hardware page lists every device": "ハードウェアのページにすべてのデバイスが一覧表示されます",
   "The key could not be written to the vault.": "キーを保管庫に書き込めませんでした。",
   "The key vault could not be opened: {0}": "キーの保管庫を開けませんでした: {0}",

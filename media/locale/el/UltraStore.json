@@ -280,6 +280,7 @@
     "one": "Εγκαθιστά την πλήρη εφαρμογή για {n} ημέρα",
     "other": "Εγκαθιστά την πλήρη εφαρμογή για {n} ημέρες"
   },
+  "It could not be added to the application menu: {0}": "Δεν ήταν δυνατή η προσθήκη της στο μενού εφαρμογών: {0}",
   "It crashes": "Καταρρέει",
   "It does not work as described": "Δεν λειτουργεί όπως περιγράφεται",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Η άδεια χρήσης της φυλάσσεται σε αυτόν τον υπολογιστή, όπως πριν. Ο λογαριασμός δεν τη μεταφέρει ακόμη σε άλλον υπολογιστή.",

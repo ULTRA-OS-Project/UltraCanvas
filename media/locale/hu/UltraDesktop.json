@@ -523,7 +523,6 @@
   "The feed could not be read: {0}": "A hírcsatornát nem sikerült beolvasni: {0}",
   "The feed has no headlines.": "A hírcsatornában nincsenek hírek.",
   "The feed's address (RSS or Atom)": "A hírcsatorna címe (RSS vagy Atom)",
-  "The folder could not be opened: {0}": "Nem sikerült megnyitni a mappát: {0}",
   "The hardware page lists every device": "A hardver oldal minden eszközt felsorol",
   "The key could not be written to the vault.": "A kulcsot nem sikerült a kulcstárba írni.",
   "The key vault could not be opened: {0}": "A kulcstárat nem sikerült megnyitni: {0}",

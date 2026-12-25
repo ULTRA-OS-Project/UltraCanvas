@@ -275,6 +275,7 @@
   "Installs the full app for {n} day": {
     "other": "ติดตั้งแอปเต็มรูปแบบเป็นเวลา {n} วัน"
   },
+  "It could not be added to the application menu: {0}": "ไม่สามารถเพิ่มแอปลงในเมนูแอปพลิเคชันได้: {0}",
   "It crashes": "แครช",
   "It does not work as described": "ไม่ทำงานตามที่อธิบาย",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "ใบอนุญาตของแอปนี้ยังเก็บไว้บนเครื่องนี้เหมือนเดิม บัญชียังไม่ได้นำใบอนุญาตไปยังเครื่องอื่น",

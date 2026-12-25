@@ -275,6 +275,7 @@
   "Installs the full app for {n} day": {
     "other": "{n} 日間、フル機能のアプリとしてインストールします"
   },
+  "It could not be added to the application menu: {0}": "アプリケーションメニューに追加できませんでした: {0}",
   "It crashes": "クラッシュする",
   "It does not work as described": "説明どおりに動作しない",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "そのライセンスはこれまでどおりこのマシンに保存されます。アカウントによって別のマシンへ引き継ぐことは、まだできません。",

@@ -280,6 +280,7 @@
     "one": "Installeert de volledige app voor {n} dag",
     "other": "Installeert de volledige app voor {n} dagen"
   },
+  "It could not be added to the application menu: {0}": "De app kon niet aan het toepassingenmenu worden toegevoegd: {0}",
   "It crashes": "Het crasht",
   "It does not work as described": "Het werkt niet zoals beschreven",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "De licentie blijft zoals voorheen op dit apparaat bewaard. Het account brengt die nog niet over naar een ander apparaat.",

@@ -280,6 +280,7 @@
     "one": "A teljes alkalmazást telepíti {n} napra",
     "other": "A teljes alkalmazást telepíti {n} napra"
   },
+  "It could not be added to the application menu: {0}": "Nem sikerült felvenni az alkalmazásmenübe: {0}",
   "It crashes": "Összeomlik",
   "It does not work as described": "Nem úgy működik, ahogy le van írva",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "A licence ezen a gépen marad, ahogy eddig. A fiók egyelőre nem viszi át másik gépre.",

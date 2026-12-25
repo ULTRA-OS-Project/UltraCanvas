@@ -617,7 +617,6 @@
   "The description is too long - at most {0} characters.": "התיאור ארוך מדי - עד {0} תווים.",
   "the file": "הקובץ",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "לא ניתן היה לקרוא או להעלות את הקובץ במלואו. יש לבדוק שהוא עדיין קיים ולשלוח אותו שוב.",
-  "The folder could not be opened: {0}": "לא ניתן היה לפתוח את התיקייה: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "הזכוכית המגדלת מוצגת בזמן גרירת אזור; חלון נבחר בלחיצה, בלי הזכוכית המגדלת.",
   "The group is called {0} now.": "שם הקבוצה הוא עכשיו {0}.",
   "The group needs a name.": "לקבוצה נדרש שם.",

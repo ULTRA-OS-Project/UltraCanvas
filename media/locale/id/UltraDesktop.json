@@ -519,7 +519,6 @@
   "The feed could not be read: {0}": "Umpan tidak dapat dibaca: {0}",
   "The feed has no headlines.": "Umpan ini tidak berisi berita utama.",
   "The feed's address (RSS or Atom)": "Alamat umpan (RSS atau Atom)",
-  "The folder could not be opened: {0}": "Folder tidak dapat dibuka: {0}",
   "The hardware page lists every device": "Halaman perangkat keras mendaftar semua perangkat",
   "The key could not be written to the vault.": "Kunci tidak dapat ditulis ke brankas.",
   "The key vault could not be opened: {0}": "Brankas kunci tidak dapat dibuka: {0}",

@@ -241,7 +241,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "开启：没有本地提供商的服务会使用第一个已设置的云提供商，而不是测试替身。云服务会通过互联网发送您的输入，并可能收费。",
   "Open a section on the left and choose the page to set:": "请打开左侧的某个分区，然后选择要设置的页面：",
   "Open colibri's chat": "打开 colibri 的聊天页面",
-  "Open folder": "打开文件夹",
   "or": "或",
   "Pick a model and install it.": "选择一个模型并安装。",
   "Pick a provider first.": "请先选择提供商。",

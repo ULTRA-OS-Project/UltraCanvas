@@ -519,7 +519,6 @@
   "The feed could not be read: {0}": "Không thể đọc nguồn tin: {0}",
   "The feed has no headlines.": "Nguồn tin không có tiêu đề nào.",
   "The feed's address (RSS or Atom)": "Địa chỉ của nguồn tin (RSS hoặc Atom)",
-  "The folder could not be opened: {0}": "Không thể mở thư mục: {0}",
   "The hardware page lists every device": "Trang phần cứng liệt kê mọi thiết bị",
   "The key could not be written to the vault.": "Không thể ghi khóa vào kho khóa.",
   "The key vault could not be opened: {0}": "Không thể mở kho khóa: {0}",

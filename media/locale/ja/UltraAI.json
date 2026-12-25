@@ -241,7 +241,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "オン: ローカルのプロバイダーがないサービスは、テスト用の代替ではなく、設定済みの最初のクラウドプロバイダーを使います。クラウドサービスは入力内容をインターネット経由で送信し、料金が発生することがあります。",
   "Open a section on the left and choose the page to set:": "左のセクションを開いて、設定するページを選んでください:",
   "Open colibri's chat": "colibri のチャットを開く",
-  "Open folder": "フォルダーを開く",
   "or": "または",
   "Pick a model and install it.": "モデルを選んでインストールしてください。",
   "Pick a provider first.": "先にプロバイダーを選んでください。",
