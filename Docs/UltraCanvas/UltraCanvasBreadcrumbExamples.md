@@ -98,6 +98,7 @@ struct BreadcrumbItem {
     std::function<bool()> dropdownAvailableProvider;  // "is there anything in it?" probe
     bool sortDropdownItems = false;                   // sort entries by label (case-insensitive)
     std::function<void()> onClick;
+    std::function<std::vector<MenuItemData>()> contextMenuProvider;   // right-click menu; empty: none
     void* userData    = nullptr;
 
     // Static helpers
@@ -169,7 +170,15 @@ struct FolderBreadcrumbOptions {
     // the UI thread, so answer from names already read (ReadVolumeName, off
     // the UI thread), never by asking the disk.
     std::function<std::string(const std::string& root)> driveLabel;
+    // The right-click menu of a node, given the folder a click on it goes to.
+    // Unset: no menu. A "Computer" node with an onComputerClick has none.
+    std::function<std::vector<MenuItemData>(const std::string& folder)> folderMenu;
 };
+
+// The ready-made right-click menu of a folder: Open folder, Copy path. With
+// `selectedFile`, a file in it, Open folder shows that file selected.
+std::vector<MenuItemData> FolderPathMenu(const std::string& folder, UltraCanvasBreadcrumb* crumb,
+                                         const std::string& selectedFile = {});
 
 // Rebuilds `crumb` as the path of `folderPath`: an optional "Computer" node, the
 // drive / root node, then one node per folder — the path separator is never a
@@ -213,6 +222,21 @@ options.driveLabel = [&volumeNames](const std::string& root) {
     auto it = volumeNames.find(root);
     return it != volumeNames.end() ? it->second : std::string();
 };
+BuildFolderBreadcrumb(crumb, path, onNavigate, options);
+```
+
+`folderMenu` gives every node a right-click menu for its folder; beside the
+nodes, and on the `...` of a collapsed path, it is the folder shown.
+`FolderPathMenu` is that menu ready made, as the media viewer and the file
+dialog have it: *Open folder*, in the system's file manager (left out where
+there is none: the browser, Android, iOS), and *Copy path*. The media viewer
+passes the file it shows, so the file manager opens with it selected. A file manager
+gives its own instead - UltraFiler's *Open folder* opens the folder in its
+window, with *Open in new tab* beside it.
+
+```cpp
+FolderBreadcrumbOptions options;
+options.folderMenu = [crumb](const std::string& folder) { return FolderPathMenu(folder, crumb); };
 BuildFolderBreadcrumb(crumb, path, onNavigate, options);
 ```
 

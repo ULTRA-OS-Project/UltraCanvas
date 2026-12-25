@@ -300,6 +300,9 @@ int main() {
         for (size_t i = 0; i < menu->GetItems().size(); ++i)
             if (menu->GetItems()[i].label == "Start the slideshow") slideshow = static_cast<int>(i);
         Check(slideshow >= 0, "with the slide show in it");
+        bool saveAs = false;
+        for (const MenuItemData& item : menu->GetItems()) saveAs = saveAs || item.label == "Save as\xE2\x80\xA6";
+        Check(saveAs, "and Save as");
         if (slideshow >= 0) menu->GetItems()[slideshow].onClick();
         menu->CloseMenu();
         b.Frame();

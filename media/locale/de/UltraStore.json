@@ -280,6 +280,7 @@
     "one": "Installiert die Vollversion für {n} Tag",
     "other": "Installiert die Vollversion für {n} Tage"
   },
+  "It could not be added to the application menu: {0}": "Sie konnte nicht in das Anwendungsmenü aufgenommen werden: {0}",
   "It crashes": "Sie stürzt ab",
   "It does not work as described": "Sie funktioniert nicht wie beschrieben",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Die Lizenz bleibt wie bisher auf diesem Gerät gespeichert. Auf ein anderes Gerät überträgt das Konto sie noch nicht.",

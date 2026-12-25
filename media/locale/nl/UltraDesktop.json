@@ -601,7 +601,6 @@
   "The feed could not be read: {0}": "De feed kan niet worden gelezen: {0}",
   "The feed has no headlines.": "De feed bevat geen nieuwskoppen.",
   "The feed's address (RSS or Atom)": "Het adres van de feed (RSS of Atom)",
-  "The folder could not be opened: {0}": "De map kan niet worden geopend: {0}",
   "The hardware page lists every device": "De hardwarepagina vermeldt elk apparaat",
   "The key could not be written to the vault.": "De sleutel kan niet naar de kluis worden geschreven.",
   "The key vault could not be opened: {0}": "De sleutelkluis kan niet worden geopend: {0}",

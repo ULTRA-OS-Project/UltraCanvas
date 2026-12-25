@@ -87,7 +87,6 @@
   "The file could not be written.": "파일을 쓸 수 없습니다.",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "파일 이름은 Screen recording <날짜> <시간>입니다. 아직 소리는 녹음되지 않으며, 포인터는 화면에 나타나지 않습니다.",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "파일 이름은 Screenshot <날짜> <시간>이며, 파일 형식 페이지에서 선택한 형식으로 저장됩니다. 기본 폴더는 Pictures 폴더의 Screenshots이며, 처음 필요할 때 만들어집니다.",
-  "The folder could not be opened: {0}": "폴더를 열 수 없습니다: {0}",
   "The folder {0} could not be created: {1}": "폴더 {0}을(를) 만들 수 없습니다: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "돋보기는 사각형을 선택하는 동안, 그리고 모양이 창일 때 영역을 드래그하는 동안 표시됩니다. 드래그 중인 사각형도 돋보기에 그려지므로 어떤 픽셀이 포함되는지 볼 수 있습니다.",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "\"다른 형식\" 아래 목록에는 이 빌드가 쓸 수 있는 다른 모든 이미지 형식이 있습니다. 형식의 설정(품질, 압축)은 프레임워크의 저장 대화 상자가 사용하는 설정으로, 다른 애플리케이션과 공유됩니다. 형식과 관계없이 클립보드에는 항상 PNG가 들어갑니다.",

@@ -607,7 +607,6 @@
   "The description is too long - at most {0} characters.": "La description est trop longue - {0} caractères au maximum.",
   "the file": "le fichier",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "Le fichier n'a pas pu être lu ou envoyé entièrement. Vérifiez qu'il existe toujours et renvoyez-le.",
-  "The folder could not be opened: {0}": "Impossible d'ouvrir le dossier : {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "La loupe s'affiche pendant que vous faites glisser une zone ; une fenêtre se prend d'un clic, sans la loupe.",
   "The group is called {0} now.": "Le groupe s'appelle désormais {0}.",
   "The group needs a name.": "Le groupe a besoin d'un nom.",

@@ -607,7 +607,6 @@
   "The description is too long - at most {0} characters.": "Açıklama çok uzun - en fazla {0} karakter.",
   "the file": "dosya",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "Dosya okunamadı veya tamamen karşıya yüklenemedi. Hâlâ yerinde olup olmadığını denetleyin ve yeniden gönderin.",
-  "The folder could not be opened: {0}": "Klasör açılamadı: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "Büyüteç, bir alan sürüklerken görünür; pencere ise büyüteç olmadan tek tıklamayla seçilir.",
   "The group is called {0} now.": "Grubun adı artık {0}.",
   "The group needs a name.": "Grubun bir adı olmalı.",

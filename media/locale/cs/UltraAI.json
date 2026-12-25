@@ -245,7 +245,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Zapnuto: služba bez místního poskytovatele použije prvního nastaveného cloudového poskytovatele místo testovací náhrady. Cloudové služby posílají váš vstup přes internet a mohou si za to účtovat.",
   "Open a section on the left and choose the page to set:": "Otevřete vlevo sekci a zvolte stránku k nastavení:",
   "Open colibri's chat": "Otevřít chat colibri",
-  "Open folder": "Otevřít složku",
   "or": "nebo",
   "Pick a model and install it.": "Vyberte model a nainstalujte jej.",
   "Pick a provider first.": "Nejprve zvolte poskytovatele.",

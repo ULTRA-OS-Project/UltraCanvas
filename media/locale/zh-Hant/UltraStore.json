@@ -275,6 +275,7 @@
   "Installs the full app for {n} day": {
     "other": "安裝完整版應用程式，可使用 {n} 天"
   },
+  "It could not be added to the application menu: {0}": "無法將其加入應用程式選單：{0}",
   "It crashes": "會當機",
   "It does not work as described": "與描述不符",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "其授權和以前一樣保存在此電腦上。帳號目前還無法將它帶到其他電腦。",

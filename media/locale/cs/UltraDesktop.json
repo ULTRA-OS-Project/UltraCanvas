@@ -605,7 +605,6 @@
   "The feed could not be read: {0}": "Kanál se nepodařilo načíst: {0}",
   "The feed has no headlines.": "Kanál neobsahuje žádné titulky.",
   "The feed's address (RSS or Atom)": "Adresa kanálu (RSS nebo Atom)",
-  "The folder could not be opened: {0}": "Složku nelze otevřít: {0}",
   "The hardware page lists every device": "Stránka hardwaru uvádí všechna zařízení",
   "The key could not be written to the vault.": "Klíč se nepodařilo zapsat do trezoru.",
   "The key vault could not be opened: {0}": "Trezor klíčů se nepodařilo otevřít: {0}",

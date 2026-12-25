@@ -4,8 +4,8 @@ A comprehensive, self-contained media viewer widget
 (`include/UltraCanvasMediaViewer.h`, `core/UltraCanvasMediaViewer.cpp`).
 One widget displays every media kind the framework knows, chooses the right
 display view automatically from the file kind, and brings its own chrome: a
-folder breadcrumb, one compact toolbar (open / print / navigation / slideshow /
-transitions, then zoom / rotate / mirror / adjust / curves / save), an image
+folder breadcrumb, one compact toolbar (open / save as / print / navigation /
+slideshow / transitions, then zoom / rotate / mirror / adjust / curves), an image
 adjustments panel and a bottom info bar with a Details panel.
 
 The toolbar is **flat, small (16 px) icons with tooltips**, not captions, so
@@ -18,6 +18,7 @@ caption, with the key where there is one:
 | Group | Icon | Tooltip |
 |---|---|---|
 | Browse | `folder-open` | Open a file or folder |
+| Browse | `save` | Save as… (Ctrl+S) - every kind of file, as itself or as a similar type; greyed where there is nothing to save, see [Saving any other file](#saving-any-other-file) |
 | Browse | `print` | Print (Ctrl+P) - greyed where the file on show does not print, see [Printing](#printing) |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
 | Browse | `slideshow` (toggle; `slideshow-pause` while it plays) | Start the slideshow (Space); Pause the slideshow (Space) while it plays |
@@ -30,9 +31,8 @@ caption, with the key where there is one:
 | View | `mirror-h`, `mirror-v` | Mirror horizontally, Mirror vertically |
 | Edit | `settings-sliders` (toggle) | Adjustments: gamma, brightness, colour, sharpen |
 | Edit | `curves` | Curves |
-| Edit | `save` | Save as… |
 
-The browse group is always there (Print greyed where it does not apply); the view and edit groups only as far as the
+The browse group is always there (*Save as* and Print greyed where they do not apply); the view and edit groups only as far as the
 file on show takes them - see
 [Tools per kind of file](#tools-per-kind-of-file). *Details* is not on the
 toolbar: its button sits at the right end of the info bar.
@@ -248,27 +248,29 @@ if (tools.colour) { /* the adjustments panel and Curves apply */ }
 | Bitmap image (JPEG, PNG, WebP, HEIC, …) | yes | yes | yes | yes |
 | Drawing on the image surface (SVG, an EPS the pipeline rasterizes, a vector file's embedded preview) | yes | yes | — | yes (as a drawing; turned or mirrored, as a bitmap) |
 | Drawing in the vector view (DXF, DWG, EMF, an SVG where the pipeline has no SVG loader, …) | yes | — | — | yes (as a drawing) |
-| `*.ucd` layered image or preview thumbnail | yes | — | — | — |
-| PDF, e-book | yes | — | — | — |
+| `*.ucd` layered image or preview thumbnail | yes | — | — | yes (a layered image as `.ucd`, `.ucraster` or any bitmap type) |
+| PDF | yes | — | — | yes (as itself, or its text) |
+| Word-processing document, presentation, e-book | yes | — | — | yes (as another document type) |
 | Audio the player opens | — | — | — | yes (any audio type this build encodes) |
 | Video the player opens | — | — | — | yes, where a converter is registered (any type `ConvertVideoFile` writes - VideoFX's) |
-| Text, spreadsheet, font, 3D model, nothing loaded | — | — | — | — |
+| Text, web page, e-mail, spreadsheet, font, 3D model | — | — | — | yes (as itself or a [similar type](#saving-any-other-file)) |
+| A file that did not open, one waiting for *Unlock*, nothing loaded | — | — | — | — |
 
 *Unlock* (`tools.unlock`) is there only while the shown file is
 password-protected and not unlocked yet - see *Password-protected files*.
 *Repair* (`tools.repair`) is there only while the shown video is damaged in a
 way a repair can put right - see *A damaged video*.
-*Print* (`tools.print`) is the one tool that is greyed rather than hidden:
-it stays next to *Open*, enabled for a bitmap image, a drawing, a PDF, a
-word-processing document and a presentation - see [Printing](#printing).
+*Save as* (`tools.save`) and *Print* (`tools.print`) are greyed rather than
+hidden: they stay next to *Open*. *Save as* is enabled for every file that
+opened, *Print* for a bitmap image, a drawing, a PDF, a word-processing
+document and a presentation - see [Printing](#printing).
 Separators follow the groups, so none is left standing alone. Text,
 spreadsheet, font, 3D, video and audio views carry their own controls (the
 players' transport bar, the model's orbit and dolly), so the toolbar is down to
-the browse group for them - and *Save as* for a recording or a video;
-*Details* stays in the info bar for every kind. The framework core has no
-video encoder, so a video's *Save as* is there only where the application
-registered a converter - VideoFX's, on FFmpeg (`VideoFX_RegisterWithFileLoader`,
-as UltraViewer does); a build without one offers a video no *Save as* at all.
+the browse group for them; *Details* stays in the info bar for every kind. The
+framework core has no video encoder, so a video's *Save as* is enabled only
+where the application registered a converter - VideoFX's, on FFmpeg
+(`VideoFX_RegisterWithFileLoader`, as UltraViewer does).
 
 A drawing's pixels are only a rendering of it at the size it is shown, so it
 takes no gamma, colour or curve: the adjustments carry from one bitmap to the
@@ -927,7 +929,8 @@ an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
 FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
 where the viewer shows its own toolbar the right click opens its menu instead)
-(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen; the widget claims the window keyboard
+(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen,
+Ctrl+S *Save as* and Ctrl+P *Print* (where the viewer shows its own toolbar); the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.
 
@@ -966,8 +969,17 @@ A **right-click** on the display opens the viewer's menu
 |---|---|
 | Previous (Left), Next (Right) | browse; greyed with one file |
 | Start the slideshow / Pause the slideshow (Space) | `ToggleSlideshow` |
+| Save as… (Ctrl+S) | `ShowSaveDialog`; greyed where there is nothing to save |
 | Display > Full screen (F11) | ticked while full screen; `SetFullScreen` |
 | Display > Zoom In (+), Zoom Out (-), Fit | where the file on show zooms |
+
+A right-click on the **path bar** opens a menu with *Open folder* and *Copy
+path*: the node under the pointer opens in the system's file manager
+(Explorer, Finder, the desktop's own or UltraFiler on Linux), or its path goes
+to the clipboard; beside the nodes it is the folder on show, and the file
+being viewed is selected in it (`FileAssociations::ShowInFileManager`). A folder that
+cannot be opened says why. In the browser, on Android and on iOS, which have
+no file manager to ask, the menu is *Copy path* alone.
 
 The document view (PDF, slides, word-processing documents), the spreadsheet
 and the text views keep the right-click menus of their own, and a host that
@@ -1162,7 +1174,7 @@ rate. The framework core has no video encoder: a type is written by the
 converter its registration carries (`MediaCodecRegistration::convertVideo`),
 and an application that has VideoFX registers VideoFX's at start-up - every
 container its FFmpeg writes (MP4, MOV, Matroska, WebM, AVI as the encoders
-allow). Without one a video has no *Save as*, rather than one that fails.
+allow). Without one a video's *Save as* is greyed, rather than one that fails.
 (`AddSaveTypes(opts, MediaFormatCategory::Video)` is not the list here: it
 holds every container the build writes, a camera recording's too - on Linux
 the GStreamer muxers - which a file need not be convertible to.)
@@ -1186,6 +1198,45 @@ shows how far it has got, and *Cancel* stops it. The file is written beside
 the chosen one and put in its place only when complete, so a stopped or failed
 save leaves no half file and keeps the one it was to replace; the info bar
 then says *Not saved: <name>*, and a failure says why in a message.
+
+### Saving any other file
+
+Everything else on show is saved as itself or as a **similar type** - the
+file converter in the Save dialog. The types come from
+`UltraCanvasFileLoader::AddConversionSaveTypes` for the file, its own first,
+and `UltraCanvasFileLoader::ConvertFile` writes the one chosen
+([what becomes what](../Modules/FileLoader/README.md#a-file-of-any-kind-saved-as-a-similar-type)):
+
+| Shown | Save as offers |
+|---|---|
+| Word-processing document (odt, docx, doc, tex, …), web page, text, source code, e-book | its own type, `.odt`, `.docx`, `.pdf`, `.html`, `.md`, `.txt` |
+| Presentation | its own type, `.pptx`, `.odp`, `.pdf`; its outline as `.html`, `.md`, `.txt` |
+| PDF | `.pdf`, and the text in it as `.txt` |
+| Spreadsheet | its own type, `.ods`, `.xlsx`; the sheet on show as `.csv`, `.tsv`, `.pdf` |
+| 3D model | its own type, and every model type the build writes (`.stl`, `.obj`, `.ply`, `.3ds`, `.step`, …) |
+| Layered image (`.ucd`) | `.ucd`, `.ucraster`, and every bitmap type, flattened |
+| E-mail, saved web page (`.mht`), font, any other `.ucd` | its own type: a copy |
+
+- The same type as the file on show is the file copied byte for byte. A
+  spreadsheet changed in the viewer is the exception: it is saved as it is on
+  show, its changes included.
+- A password-protected file that was unlocked keeps its password in a type
+  that can carry one (`UltraCanvasFileLoader::CanSaveWithPassword`: `.docx`,
+  `.xlsx`, `.pptx`, `.ucd`). Any other type would lie open to anyone, so the
+  viewer asks before it writes one.
+- The info bar says *Saved: <name>*; a file that could not be written says
+  why in a message.
+
+*Save as* is on the toolbar beside *Open*, in the right-click menu and in the
+phone layout's menu, and on **Ctrl+S** (**Cmd+S** on a Mac) while the viewer
+shows its own toolbar. A host with its own menu calls it:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasMediaViewer> viewer; -->
+```cpp
+if (viewer->GetAvailableTools().save) viewer->ShowSaveDialog();
+```
+
+### The adjustment controls
 
 Each slider is **continuous over its whole range** and carries its live value in
 its caption (`Gamma  1.37`), so an edit can be read off and repeated. The

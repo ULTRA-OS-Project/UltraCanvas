@@ -617,7 +617,6 @@
   "The description is too long - at most {0} characters.": "Опис задовгий - не більше {0} символів.",
   "the file": "файл",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "Не вдалося повністю прочитати або вивантажити файл. Перевірте, чи він досі на місці, і надішліть його ще раз.",
-  "The folder could not be opened: {0}": "Не вдалося відкрити папку: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "Лупа показується під час перетягування області; вікно вибирається клацанням, без лупи.",
   "The group is called {0} now.": "Тепер група називається {0}.",
   "The group needs a name.": "Групі потрібна назва.",

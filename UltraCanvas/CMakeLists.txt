@@ -968,6 +968,7 @@ set(ULTRACANVAS_CORE_SOURCES
         # ExtractText: the words in a file (documents, PDF, spreadsheets,
         # pictures through text recognition, recordings through speech to text).
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderText.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderConvert.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSupportedFormats.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaCodecRegistry.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasNewDocumentDialog.cpp

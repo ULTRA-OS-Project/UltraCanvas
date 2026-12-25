@@ -601,7 +601,6 @@
   "The feed could not be read: {0}": "Δεν ήταν δυνατή η ανάγνωση της ροής: {0}",
   "The feed has no headlines.": "Η ροή δεν έχει τίτλους ειδήσεων.",
   "The feed's address (RSS or Atom)": "Η διεύθυνση της ροής (RSS ή Atom)",
-  "The folder could not be opened: {0}": "Δεν ήταν δυνατό το άνοιγμα του φακέλου: {0}",
   "The hardware page lists every device": "Η σελίδα υλικού εμφανίζει όλες τις συσκευές",
   "The key could not be written to the vault.": "Δεν ήταν δυνατή η εγγραφή του κλειδιού στο θησαυροφυλάκιο.",
   "The key vault could not be opened: {0}": "Δεν ήταν δυνατό το άνοιγμα του θησαυροφυλακίου κλειδιών: {0}",

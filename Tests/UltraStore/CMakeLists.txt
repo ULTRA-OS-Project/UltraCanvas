@@ -14,6 +14,7 @@ add_executable(UltraStoreCoreTests
     test_client.cpp
     test_registry.cpp
     test_installer.cpp
+    test_menu.cpp
     test_engine.cpp
     test_query.cpp
     test_assets.cpp

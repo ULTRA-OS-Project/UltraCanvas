@@ -601,7 +601,6 @@
   "The feed could not be read: {0}": "Syötettä ei voitu lukea: {0}",
   "The feed has no headlines.": "Syötteessä ei ole otsikoita.",
   "The feed's address (RSS or Atom)": "Syötteen osoite (RSS tai Atom)",
-  "The folder could not be opened: {0}": "Kansiota ei voitu avata: {0}",
   "The hardware page lists every device": "Laitteisto-sivu luettelee kaikki laitteet",
   "The key could not be written to the vault.": "Avainta ei voitu kirjoittaa holviin.",
   "The key vault could not be opened: {0}": "Avainholvia ei voitu avata: {0}",

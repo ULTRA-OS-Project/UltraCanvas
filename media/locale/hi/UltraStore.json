@@ -280,6 +280,7 @@
     "one": "पूर्ण ऐप को {n} दिन के लिए इंस्टॉल करता है",
     "other": "पूर्ण ऐप को {n} दिनों के लिए इंस्टॉल करता है"
   },
+  "It could not be added to the application menu: {0}": "इसे एप्लिकेशन मेनू में नहीं जोड़ा जा सका: {0}",
   "It crashes": "यह क्रैश होता है",
   "It does not work as described": "यह वर्णन के अनुसार काम नहीं करता",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "ऐप का लाइसेंस पहले की तरह इसी मशीन पर रखा जाता है। खाता अभी इसे किसी दूसरी मशीन पर नहीं ले जाता।",

@@ -280,6 +280,7 @@
     "one": "Instal·la l'aplicació completa durant {n} dia",
     "other": "Instal·la l'aplicació completa durant {n} dies"
   },
+  "It could not be added to the application menu: {0}": "No s'ha pogut afegir al menú d'aplicacions: {0}",
   "It crashes": "Es bloqueja",
   "It does not work as described": "No funciona com es descriu",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "La seva llicència es conserva en aquest ordinador, com abans. El compte encara no la porta a un altre ordinador.",

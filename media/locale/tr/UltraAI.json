@@ -243,7 +243,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Açık: yerel sağlayıcısı olmayan bir hizmet, test yedeği yerine kurulu ilk bulut sağlayıcısını kullanır. Bulut hizmetleri girdinizi internet üzerinden gönderir ve bunun için ücret alabilir.",
   "Open a section on the left and choose the page to set:": "Soldaki bir bölümü açın ve ayarlanacak sayfayı seçin:",
   "Open colibri's chat": "colibri sohbetini aç",
-  "Open folder": "Klasörü aç",
   "or": "veya",
   "Pick a model and install it.": "Bir model seçin ve yükleyin.",
   "Pick a provider first.": "Önce bir sağlayıcı seçin.",

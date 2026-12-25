@@ -601,7 +601,6 @@
   "The feed could not be read: {0}": "Feedet kunne ikke hentes: {0}",
   "The feed has no headlines.": "Feedet har ingen overskrifter.",
   "The feed's address (RSS or Atom)": "Feedets adresse (RSS eller Atom)",
-  "The folder could not be opened: {0}": "Mappen kunne ikke åbnes: {0}",
   "The hardware page lists every device": "Hardwaresiden viser alle enheder",
   "The key could not be written to the vault.": "Nøglen kunne ikke skrives til nøgleboksen.",
   "The key vault could not be opened: {0}": "Nøgleboksen kunne ikke åbnes: {0}",

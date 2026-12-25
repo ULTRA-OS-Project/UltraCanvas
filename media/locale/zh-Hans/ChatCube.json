@@ -602,7 +602,6 @@
   "The description is too long - at most {0} characters.": "描述太长 - 最多 {0} 个字符。",
   "the file": "文件",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "无法完整读取或上传该文件。请检查文件是否仍然存在，然后重新发送。",
-  "The folder could not be opened: {0}": "无法打开文件夹：{0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "拖出区域时会显示放大镜；窗口只需单击即可选取，此时不显示放大镜。",
   "The group is called {0} now.": "群组现在名为 {0}。",
   "The group needs a name.": "群组需要一个名称。",

@@ -87,7 +87,6 @@
   "The file could not be written.": "ファイルを書き込めませんでした。",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "ファイル名は Screen recording <日付> <時刻> になります。音声はまだ録音されず、ポインターも映像には含まれません。",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "ファイル名は Screenshot <日付> <時刻> で、形式は「ファイル形式」ページで選んだものになります。デフォルトのフォルダーは Pictures フォルダー内の Screenshots で、初めて必要になったときに作成されます。",
-  "The folder could not be opened: {0}": "フォルダーを開けませんでした: {0}",
   "The folder {0} could not be created: {1}": "フォルダー {0} を作成できませんでした: {1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "拡大鏡は、長方形を選んでいる間と、形状が「ウィンドウ」のときに範囲をドラッグしている間に表示されます。ドラッグ中の長方形も拡大鏡に描かれるので、どのピクセルが含まれるかがわかります。",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "「その他の形式」の一覧には、このビルドが書き出せる他のすべての画像形式が含まれます。形式の設定 (品質、圧縮) はフレームワークの保存ダイアログが使用するもので、他のアプリケーションと共有されます。形式にかかわらず、クリップボードには常に PNG が送られます。",

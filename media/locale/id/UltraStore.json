@@ -275,6 +275,7 @@
   "Installs the full app for {n} day": {
     "other": "Menginstal aplikasi lengkap selama {n} hari"
   },
+  "It could not be added to the application menu: {0}": "Aplikasi tidak dapat ditambahkan ke menu aplikasi: {0}",
   "It crashes": "Mogok",
   "It does not work as described": "Tidak bekerja seperti yang dijelaskan",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Lisensinya disimpan di mesin ini, seperti sebelumnya. Akun belum memindahkannya ke mesin lain.",

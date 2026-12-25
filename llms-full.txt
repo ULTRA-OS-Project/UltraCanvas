@@ -669,7 +669,10 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `OpenWithDefaultApplication` / `OpenWithApplication` /
     `OpenWithApplicationPath` — detached launches (default handler /
     enumerated app / user-picked executable; on Linux/BSD that path may also
-    be a `.desktop` file, whose own command is what then runs).
+    be a `.desktop` file, whose own command is what then runs). A folder
+    opens in the file manager; `CanOpenFolders` says whether there is one.
+  - `ShowInFileManager` — a file's folder in the file manager, the file
+    selected ("Show in folder").
   - `RunsCodeWhenOpened` — whether opening a file of this name would run
     code (a program, script, installer, shortcut, disk image), by name
     alone: what a mail attachment or a preview must never open. UltraMail,
@@ -2463,6 +2466,18 @@ core has no video encoder: an application with VideoFX links
 (`VideoFX/ultracanvas/VideoFXUltraCanvasFormats.h`), as UltraViewer does.
 The media viewer's Save as converts a video it plays with it, on a worker
 thread behind a progress ring with Cancel, and offers none without a converter.
+
+A file of any kind saved as itself or as a similar type - *Save as* with a
+converter in it: `AddConversionSaveTypes(opts, source)` for the dialog's types,
+`ConvertFile(source, target, error, password)` to write the one chosen
+(`GetConversionExtensions`, `CanConvertFile`; `core/UltraCanvasFileLoaderConvert.cpp`).
+A document, web page, text or e-book as .odt, .docx, .pdf, .html, .md or .txt;
+a deck as .pptx, .odp or .pdf; a PDF as its text; a workbook as .ods, .xlsx,
+.csv, .tsv or .pdf (`SaveSpreadsheet` for one that is open); a 3D model as any
+type `WritableModelExtensions()` lists (`ConvertModelFile`,
+`UltraCanvasModelPreview.h`); pictures, drawings, sounds and videos through the
+calls above. The same type is copied as it is. `CanSaveWithPassword` says which
+types keep a protected file's password. The media viewer's Save as is these calls.
 
 The words in a file, as plain text: `UltraCanvasFileLoader::ExtractText(path,
 password)` (`TextExtractionResult`: text, `TextExtractionMethod`, error) reads
@@ -6006,7 +6021,10 @@ How you drive the assistant matters as much as what it knows.
 
 `./package-linux.sh` builds a portable tree with every application and a
 shared `lib/` holding the dependent `.so` files, paid for once; `appimage/`
-builds a single-application AppImage.
+builds a single-application AppImage. In the unpacked tree, `./add-to-menu.sh`
+puts the applications into the desktop's menu and `./add-to-menu.sh --remove`
+takes them out. An application needs a desktop entry for that
+(`Apps/<App>/<App>.desktop`); the packager refuses one without.
 
 </details>
 
@@ -17275,6 +17293,7 @@ struct BreadcrumbItem {
     std::function<bool()> dropdownAvailableProvider;  // "is there anything in it?" probe
     bool sortDropdownItems = false;                   // sort entries by label (case-insensitive)
     std::function<void()> onClick;
+    std::function<std::vector<MenuItemData>()> contextMenuProvider;   // right-click menu; empty: none
     void* userData    = nullptr;
 
     // Static helpers
@@ -17346,7 +17365,15 @@ struct FolderBreadcrumbOptions {
     // the UI thread, so answer from names already read (ReadVolumeName, off
     // the UI thread), never by asking the disk.
     std::function<std::string(const std::string& root)> driveLabel;
+    // The right-click menu of a node, given the folder a click on it goes to.
+    // Unset: no menu. A "Computer" node with an onComputerClick has none.
+    std::function<std::vector<MenuItemData>(const std::string& folder)> folderMenu;
 };
+
+// The ready-made right-click menu of a folder: Open folder, Copy path. With
+// `selectedFile`, a file in it, Open folder shows that file selected.
+std::vector<MenuItemData> FolderPathMenu(const std::string& folder, UltraCanvasBreadcrumb* crumb,
+                                         const std::string& selectedFile = {});
 
 // Rebuilds `crumb` as the path of `folderPath`: an optional "Computer" node, the
 // drive / root node, then one node per folder — the path separator is never a
@@ -17390,6 +17417,21 @@ options.driveLabel = [&volumeNames](const std::string& root) {
     auto it = volumeNames.find(root);
     return it != volumeNames.end() ? it->second : std::string();
 };
+BuildFolderBreadcrumb(crumb, path, onNavigate, options);
+```
+
+`folderMenu` gives every node a right-click menu for its folder; beside the
+nodes, and on the `...` of a collapsed path, it is the folder shown.
+`FolderPathMenu` is that menu ready made, as the media viewer and the file
+dialog have it: *Open folder*, in the system's file manager (left out where
+there is none: the browser, Android, iOS), and *Copy path*. The media viewer
+passes the file it shows, so the file manager opens with it selected. A file manager
+gives its own instead - UltraFiler's *Open folder* opens the folder in its
+window, with *Open in new tab* beside it.
+
+```cpp
+FolderBreadcrumbOptions options;
+options.folderMenu = [crumb](const std::string& folder) { return FolderPathMenu(folder, crumb); };
 BuildFolderBreadcrumb(crumb, path, onNavigate, options);
 ```
 
@@ -28780,7 +28822,9 @@ std::vector<std::string> argv =
 ```
 
 `Exec=` is tokenized the way the specification says (double quotes group, a
-backslash escapes inside them) and its field codes are expanded: `%f`, `%F`,
+backslash escapes inside them - under the format's own escapes, which
+`ReadDesktopEntry` undoes in every value, so a dollar in quotes is `\\$` in
+the file) and its field codes are expanded: `%f`, `%F`,
 `%u` and `%U` are replaced by the files, `%i`, `%c`, `%k` and unknown codes
 are dropped, `%%` is a literal percent, and an entry with no file code at all
 gets the files appended. The result is ready for `exec()`; launching it —
@@ -34550,6 +34594,23 @@ struct FileAssociationApp {
   never sees the exit code of what it started. Files are grouped by the
   application that will open them, so a mixed selection still opens one window
   per application.
+  A **folder** opens in the file manager. On Linux/BSD that is the default the
+  user or the desktop set for `inode/directory`, else an installed program of
+  the category `FileManager`, else UltraFiler where it is installed beside the
+  program or on the PATH (a portable package registers nothing until its
+  `add-to-menu.sh` is run), else whatever
+  `xdg-open` answers with: image viewers and editors register for folders too, and a folder called
+  `Holiday.jpg` is still a folder.
+- `CanOpenFolders()` — whether this platform has a file manager to hand a
+  folder to: false in the browser, on Android and on iOS, where an *Open
+  folder* entry should not be offered.
+- `ShowInFileManager(path, outError)` — opens the folder a file or a folder
+  lies in with it selected ("Show in folder"): Explorer on Windows, Finder on
+  macOS. On Linux/BSD UltraFiler is given the file where it is the file
+  manager (see above); every other one is asked over D-Bus
+  (`org.freedesktop.FileManager1`, which Files, Dolphin, Nemo, Caja and Thunar
+  answer), and without an answer the folder opens with nothing selected. When
+  the file is gone, its folder opens. Not where `CanOpenFolders()` is false.
 - `OpenWithApplication(app, paths, outError)` — launch a specific enumerated
   application.
 - `OpenWithApplicationPath(applicationPath, paths, outError)` — launch an
@@ -34668,6 +34729,10 @@ code.
 
 ## Version
 
+- 1.5.0 (2026-12-24): `CanOpenFolders`; on Linux/BSD a folder opens in the
+  file manager, whatever its name ends in and whichever other program
+  registers for folders. With no program registered and no `xdg-open`, a
+  default open fails with a reason instead of doing nothing.
 - 1.4.1 (2026-10-30): `RunsCodeWhenOpened` is header-only
   (`UltraCanvasRunsCodeWhenOpened.h`), for UltraMail's threat scanner.
 - 1.4.0 (2026-10-30): `RunsCodeWhenOpened` - files a mail reader or a preview
@@ -34721,8 +34786,9 @@ every platform:
 
 - the folder shown as a breadcrumb, as in UltraFiler (a leading **Computer**
   whose drop-down lists the drives, then one segment per folder: a click
-  opens it, its drop-down lists the folders inside; the whole path on
-  hover), after a **Home** button (the user's home folder), a **Computer**
+  opens it, its drop-down lists the folders inside, a right-click offers
+  *Open folder* - in the system's file manager - and *Copy path*; the whole
+  path on hover), after a **Home** button (the user's home folder), a **Computer**
   button (a drop-down of every drive and mounted volume) and an **Up**
   button, and with six view buttons (Details, List and four icon sizes);
 - a folder tree (the folders pinned in UltraFiler's tree - see
@@ -55542,8 +55608,8 @@ A comprehensive, self-contained media viewer widget
 (`include/UltraCanvasMediaViewer.h`, `core/UltraCanvasMediaViewer.cpp`).
 One widget displays every media kind the framework knows, chooses the right
 display view automatically from the file kind, and brings its own chrome: a
-folder breadcrumb, one compact toolbar (open / print / navigation / slideshow /
-transitions, then zoom / rotate / mirror / adjust / curves / save), an image
+folder breadcrumb, one compact toolbar (open / save as / print / navigation /
+slideshow / transitions, then zoom / rotate / mirror / adjust / curves), an image
 adjustments panel and a bottom info bar with a Details panel.
 
 The toolbar is **flat, small (16 px) icons with tooltips**, not captions, so
@@ -55556,6 +55622,7 @@ caption, with the key where there is one:
 | Group | Icon | Tooltip |
 |---|---|---|
 | Browse | `folder-open` | Open a file or folder |
+| Browse | `save` | Save as… (Ctrl+S) - every kind of file, as itself or as a similar type; greyed where there is nothing to save, see [Saving any other file](#saving-any-other-file) |
 | Browse | `print` | Print (Ctrl+P) - greyed where the file on show does not print, see [Printing](#printing) |
 | Browse | `angle-left`, `angle-right` | Previous file (Left), Next file (Right) |
 | Browse | `slideshow` (toggle; `slideshow-pause` while it plays) | Start the slideshow (Space); Pause the slideshow (Space) while it plays |
@@ -55568,9 +55635,8 @@ caption, with the key where there is one:
 | View | `mirror-h`, `mirror-v` | Mirror horizontally, Mirror vertically |
 | Edit | `settings-sliders` (toggle) | Adjustments: gamma, brightness, colour, sharpen |
 | Edit | `curves` | Curves |
-| Edit | `save` | Save as… |
 
-The browse group is always there (Print greyed where it does not apply); the view and edit groups only as far as the
+The browse group is always there (*Save as* and Print greyed where they do not apply); the view and edit groups only as far as the
 file on show takes them - see
 [Tools per kind of file](#tools-per-kind-of-file). *Details* is not on the
 toolbar: its button sits at the right end of the info bar.
@@ -55786,27 +55852,29 @@ if (tools.colour) { /* the adjustments panel and Curves apply */ }
 | Bitmap image (JPEG, PNG, WebP, HEIC, …) | yes | yes | yes | yes |
 | Drawing on the image surface (SVG, an EPS the pipeline rasterizes, a vector file's embedded preview) | yes | yes | — | yes (as a drawing; turned or mirrored, as a bitmap) |
 | Drawing in the vector view (DXF, DWG, EMF, an SVG where the pipeline has no SVG loader, …) | yes | — | — | yes (as a drawing) |
-| `*.ucd` layered image or preview thumbnail | yes | — | — | — |
-| PDF, e-book | yes | — | — | — |
+| `*.ucd` layered image or preview thumbnail | yes | — | — | yes (a layered image as `.ucd`, `.ucraster` or any bitmap type) |
+| PDF | yes | — | — | yes (as itself, or its text) |
+| Word-processing document, presentation, e-book | yes | — | — | yes (as another document type) |
 | Audio the player opens | — | — | — | yes (any audio type this build encodes) |
 | Video the player opens | — | — | — | yes, where a converter is registered (any type `ConvertVideoFile` writes - VideoFX's) |
-| Text, spreadsheet, font, 3D model, nothing loaded | — | — | — | — |
+| Text, web page, e-mail, spreadsheet, font, 3D model | — | — | — | yes (as itself or a [similar type](#saving-any-other-file)) |
+| A file that did not open, one waiting for *Unlock*, nothing loaded | — | — | — | — |
 
 *Unlock* (`tools.unlock`) is there only while the shown file is
 password-protected and not unlocked yet - see *Password-protected files*.
 *Repair* (`tools.repair`) is there only while the shown video is damaged in a
 way a repair can put right - see *A damaged video*.
-*Print* (`tools.print`) is the one tool that is greyed rather than hidden:
-it stays next to *Open*, enabled for a bitmap image, a drawing, a PDF, a
-word-processing document and a presentation - see [Printing](#printing).
+*Save as* (`tools.save`) and *Print* (`tools.print`) are greyed rather than
+hidden: they stay next to *Open*. *Save as* is enabled for every file that
+opened, *Print* for a bitmap image, a drawing, a PDF, a word-processing
+document and a presentation - see [Printing](#printing).
 Separators follow the groups, so none is left standing alone. Text,
 spreadsheet, font, 3D, video and audio views carry their own controls (the
 players' transport bar, the model's orbit and dolly), so the toolbar is down to
-the browse group for them - and *Save as* for a recording or a video;
-*Details* stays in the info bar for every kind. The framework core has no
-video encoder, so a video's *Save as* is there only where the application
-registered a converter - VideoFX's, on FFmpeg (`VideoFX_RegisterWithFileLoader`,
-as UltraViewer does); a build without one offers a video no *Save as* at all.
+the browse group for them; *Details* stays in the info bar for every kind. The
+framework core has no video encoder, so a video's *Save as* is enabled only
+where the application registered a converter - VideoFX's, on FFmpeg
+(`VideoFX_RegisterWithFileLoader`, as UltraViewer does).
 
 A drawing's pixels are only a rendering of it at the size it is shown, so it
 takes no gamma, colour or curve: the adjustments carry from one bitmap to the
@@ -56465,7 +56533,8 @@ an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
 FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
 where the viewer shows its own toolbar the right click opens its menu instead)
-(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen; the widget claims the window keyboard
+(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen,
+Ctrl+S *Save as* and Ctrl+P *Print* (where the viewer shows its own toolbar); the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.
 
@@ -56504,8 +56573,17 @@ A **right-click** on the display opens the viewer's menu
 |---|---|
 | Previous (Left), Next (Right) | browse; greyed with one file |
 | Start the slideshow / Pause the slideshow (Space) | `ToggleSlideshow` |
+| Save as… (Ctrl+S) | `ShowSaveDialog`; greyed where there is nothing to save |
 | Display > Full screen (F11) | ticked while full screen; `SetFullScreen` |
 | Display > Zoom In (+), Zoom Out (-), Fit | where the file on show zooms |
+
+A right-click on the **path bar** opens a menu with *Open folder* and *Copy
+path*: the node under the pointer opens in the system's file manager
+(Explorer, Finder, the desktop's own or UltraFiler on Linux), or its path goes
+to the clipboard; beside the nodes it is the folder on show, and the file
+being viewed is selected in it (`FileAssociations::ShowInFileManager`). A folder that
+cannot be opened says why. In the browser, on Android and on iOS, which have
+no file manager to ask, the menu is *Copy path* alone.
 
 The document view (PDF, slides, word-processing documents), the spreadsheet
 and the text views keep the right-click menus of their own, and a host that
@@ -56700,7 +56778,7 @@ rate. The framework core has no video encoder: a type is written by the
 converter its registration carries (`MediaCodecRegistration::convertVideo`),
 and an application that has VideoFX registers VideoFX's at start-up - every
 container its FFmpeg writes (MP4, MOV, Matroska, WebM, AVI as the encoders
-allow). Without one a video has no *Save as*, rather than one that fails.
+allow). Without one a video's *Save as* is greyed, rather than one that fails.
 (`AddSaveTypes(opts, MediaFormatCategory::Video)` is not the list here: it
 holds every container the build writes, a camera recording's too - on Linux
 the GStreamer muxers - which a file need not be convertible to.)
@@ -56724,6 +56802,45 @@ shows how far it has got, and *Cancel* stops it. The file is written beside
 the chosen one and put in its place only when complete, so a stopped or failed
 save leaves no half file and keeps the one it was to replace; the info bar
 then says *Not saved: <name>*, and a failure says why in a message.
+
+### Saving any other file
+
+Everything else on show is saved as itself or as a **similar type** - the
+file converter in the Save dialog. The types come from
+`UltraCanvasFileLoader::AddConversionSaveTypes` for the file, its own first,
+and `UltraCanvasFileLoader::ConvertFile` writes the one chosen
+([what becomes what](../Modules/FileLoader/README.md#a-file-of-any-kind-saved-as-a-similar-type)):
+
+| Shown | Save as offers |
+|---|---|
+| Word-processing document (odt, docx, doc, tex, …), web page, text, source code, e-book | its own type, `.odt`, `.docx`, `.pdf`, `.html`, `.md`, `.txt` |
+| Presentation | its own type, `.pptx`, `.odp`, `.pdf`; its outline as `.html`, `.md`, `.txt` |
+| PDF | `.pdf`, and the text in it as `.txt` |
+| Spreadsheet | its own type, `.ods`, `.xlsx`; the sheet on show as `.csv`, `.tsv`, `.pdf` |
+| 3D model | its own type, and every model type the build writes (`.stl`, `.obj`, `.ply`, `.3ds`, `.step`, …) |
+| Layered image (`.ucd`) | `.ucd`, `.ucraster`, and every bitmap type, flattened |
+| E-mail, saved web page (`.mht`), font, any other `.ucd` | its own type: a copy |
+
+- The same type as the file on show is the file copied byte for byte. A
+  spreadsheet changed in the viewer is the exception: it is saved as it is on
+  show, its changes included.
+- A password-protected file that was unlocked keeps its password in a type
+  that can carry one (`UltraCanvasFileLoader::CanSaveWithPassword`: `.docx`,
+  `.xlsx`, `.pptx`, `.ucd`). Any other type would lie open to anyone, so the
+  viewer asks before it writes one.
+- The info bar says *Saved: <name>*; a file that could not be written says
+  why in a message.
+
+*Save as* is on the toolbar beside *Open*, in the right-click menu and in the
+phone layout's menu, and on **Ctrl+S** (**Cmd+S** on a Mac) while the viewer
+shows its own toolbar. A host with its own menu calls it:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasMediaViewer> viewer; -->
+```cpp
+if (viewer->GetAvailableTools().save) viewer->ShowSaveDialog();
+```
+
+### The adjustment controls
 
 Each slider is **continuous over its whole range** and carries its live value in
 its caption (`Gamma  1.37`), so an edit can be read off and repeated. The
@@ -59286,6 +59403,11 @@ Code that only needs "turn this path into a mesh" should use the core seam
 plugin — the plugin links against core — so the seam is how the Filer's
 thumbnails and the media viewer reach these readers, and it degrades to
 STL-only when the plugin is not built.
+
+The seam writes too: `ConvertModelFile(source, target, error)` saves a model as
+another format from file to file, so names, materials and hierarchy go across
+as far as the target holds them, and `WritableModelExtensions()` lists the
+types. `UltraCanvasFileLoader::ConvertFile` is built on it.
 
 ## Warnings
 
@@ -87274,15 +87396,18 @@ With `--watch` running, a film in a browser or a player must show as
   saver (`XScreenSaverSuspend`: SDL games, older players) is told to nobody
   by the server, but it shows: the saver's timeout passes and the saver is
   still off. `IsIdleInhibited` reads that. For it to be readable before a
-  screen would dim, `ServeIdleInhibition` makes the caller the X screen
-  saver: a 1x1 window off the screen stands in for the blanking, and the
-  saver's timeout is 20 seconds - so the X server no longer blanks the
-  screen by itself while the caller runs. `StopServingIdleInhibition` puts
-  the user's timeout back; it is kept in a property on the root window
-  meanwhile (`_ULTRACANVAS_SCREEN_SAVER_BEFORE`), so a caller that dies
-  leaves the next one able to. Where another program is the saver already
-  (a locker such as xss-lock) nothing is taken, and its timeout is read the
-  same way. Without `libXss.so.1`, or with the saver switched off
+  screen would dim, `ServeIdleInhibition` sets the X screen saver to a
+  timeout of 20 seconds and to show nothing (no blanking, no exposures) - so
+  the X server no longer blanks the screen by itself while the caller runs.
+  There is no saver window: while one is up, wherever it is, the server draws
+  nothing of 32-bit windows such as UltraCanvas's, and they stand still until
+  the next input. `StopServingIdleInhibition` puts the user's settings back;
+  they are kept in a property on the root window meanwhile
+  (`_ULTRACANVAS_SCREEN_SAVER_BEFORE`), so a caller that dies leaves the next
+  one able to. Where another program is the saver already (a locker such as
+  xss-lock) nothing is taken, and its timeout is read the same way; one that
+  becomes the saver later gets the user's settings back at the next
+  `GetIdleSeconds`. Without `libXss.so.1`, or with the saver switched off
   (`xset s off`) and not taken, a suspension is not seen. A program that
   suspends the saver while the person is already away is seen with the
   next input, not before.
@@ -104146,8 +104271,8 @@ Two more points:
   - a program with a desktop entry (`Apps/*/*.desktop`) is one, under the
     entry's `Name=`, with its `Comment=` as the description and its `Icon=`
     from `media/appicon/`;
-  - a GUI program without a desktop entry (Texter, UltraCanvasDemo,
-    UltraFiler) is one under its own name, with the icon CMake embeds in it;
+  - a GUI program without a desktop entry is one under its own name, with
+    the icon CMake embeds in it;
   - a console program without a desktop entry (`ultramsg`, `videofx`) is a
     command-line tool and is not one, and neither is UltraCanvasShellGuard.
 
@@ -107248,6 +107373,7 @@ FILE: Docs/Modules/FileLoader/README.md
   - [Editable Vector Documents](#editable-vector-documents)
   - [Save Settings](#save-settings)
   - [A Drawing Saved as a Bitmap](#a-drawing-saved-as-a-bitmap)
+  - [A File of Any Kind Saved as a Similar Type](#a-file-of-any-kind-saved-as-a-similar-type)
   - [A Video Saved in Another Type](#a-video-saved-in-another-type)
   - [A Damaged Video Repaired](#a-damaged-video-repaired)
   - [Transparent Decompression](#transparent-decompression)
@@ -107581,6 +107707,57 @@ it: libvips' HEIF loader takes both file endings wherever libheif is, but
 libheif decodes a HEIC only with its HEVC plug-in (libde265) and an AVIF only
 with an AV1 one (aomdec, dav1d). The build asks libheif when its headers are
 installed; without them, the inventory goes by the loader's file endings.
+
+### A File of Any Kind Saved as a Similar Type
+
+*Save as* for a file whatever it is: `AddConversionSaveTypes(opts, source)`
+gives the Save dialog the types this file can be saved as, its own first, and
+`ConvertFile(source, target, error, password)` reads the file and writes the
+one its new name ends in. A program that shows files of every kind - the media
+viewer does it this way - needs no list of its own:
+
+<!-- doc-check: void ShowError(const std::string& message); -->
+```cpp
+const std::string source = "report.docx";
+FileDialogOptions save;
+save.SetDefaultFileName("report.docx").SetDefaultExtension("docx").SetSaveSettingsButton(false);
+UltraCanvasFileLoader::AddConversionSaveTypes(save, source);   // DOCX, ODT, PDF, HTML, Markdown, text
+UltraCanvasFileLoader::SaveFileDialog(save, [source](DialogResult r, const std::string& target) {
+    std::string error;
+    if (r == DialogResult::OK && !UltraCanvasFileLoader::ConvertFile(source, target, error))
+        ShowError(error);
+});
+```
+
+| Source | Similar types |
+|---|---|
+| Word-processing document, web page, plain text, Markdown, source code, e-book | `.odt`, `.docx`, `.pdf`, `.html`, `.md`, `.txt` |
+| Presentation | `.pptx`, `.odp`, `.pdf`; its outline as `.html`, `.md`, `.txt` |
+| PDF | `.txt` - the words in it (`ExtractText`) |
+| Spreadsheet | `.ods`, `.xlsx`, `.csv`, `.tsv`, `.pdf` (the last three: the active sheet) |
+| 3D model | every type `WritableModelExtensions()` lists: `.stl`, with the Models plugin `.obj`, `.ply`, `.3ds`, `.step`, `.dae`, … |
+| Picture | every bitmap type (`AddImageSaveTypes`) |
+| Layered image (`.ucd`, `.ucraster`) | the layered types; every bitmap type, flattened |
+| Drawing | every vector and bitmap type (`SaveVectorDocument`) |
+| Sound, video | what `ConvertAudioFile` / `ConvertVideoFile` write |
+| Anything else (a font, an e-mail) | none: only the copy |
+
+- The file's own type is always there, even one that is only read (`.doc`,
+  `.xls`): it is the file copied byte for byte, never written again.
+- Source code, a log or JSON goes into a document as a listing, its lines and
+  columns kept, and as `.txt` it is the same text; a `.txt` is taken as it
+  is, not as Markdown. A web page takes the pictures beside it along, but
+  fetches nothing from the network, and only a file that is a picture goes in.
+- `password` opens a protected source. A type that can carry a password
+  (`CanSaveWithPassword`: `.docx`, `.xlsx`, `.pptx` and kin, `.ucd`) is
+  written with the same one; any other is written open, so ask first.
+- `GetConversionExtensions(source)` is the list itself and
+  `CanConvertFile(source, "pdf")` one question of it.
+- A workbook that is open, with changes its file does not have, goes through
+  `SaveSpreadsheet(workbook, path, error, password)`: the same types.
+
+It runs on the UI thread. For a long video call `ConvertVideoFile` on a thread
+of its own, which reports how far it has got.
 
 ### A Video Saved in Another Type
 
@@ -113957,7 +114134,9 @@ same default.
 > (browse, upload, delete and rename; links only through a public
 > web-folder URL),
 > **Dropbox**, **OneDrive** and **Google Drive** (OAuth2 + PKCE through the
-> system browser, tokens refreshed automatically), **FTP / FTPS / SFTP**
+> system browser, tokens refreshed automatically), the **ULTRA OS Cloud**
+> (the storage of an ULTRA OS account: browse, upload, download, delete and
+> rename; no share links yet), **FTP / FTPS / SFTP**
 > (browse, upload, download, delete and rename, so a file manager can carry
 > a server as a drive; SFTP with a password or a private key; no share
 > links)
@@ -113999,6 +114178,7 @@ What already existed and stays where it is:
 | Dropbox | `files/upload` up to 150 MB, an upload session (`upload_session/start` → `append_v2` → `finish`) in 8 MiB chunks above | `sharing/create_shared_link_with_settings` (password + expiry on paid plans); an existing link is reused | OAuth2 + PKCE, offline access | `https://www.dropbox.com/scl/fi/…` |
 | OneDrive | Graph `PUT …:/content` up to 4 MB, an upload session in 10 MiB chunks above | Graph `createLink` (anonymous view; password + expiry on personal accounts) | OAuth2 + PKCE, `offline_access` | `https://1drv.ms/…` |
 | Google Drive | multipart `files.create` (or a media update when the name exists) up to 5 MB, a resumable upload in 8 MiB chunks above | `permissions.create` (anyone with the link) + the file's `webViewLink`; no password / expiry | OAuth2 + PKCE, `access_type=offline` | `https://drive.google.com/file/d/<id>/view` |
+| ULTRA OS Cloud | a link of the store portal's for this one file, then `PUT` to the object storage behind it, up to just under 5 GB | — (not built yet) | the account's own sign-in, OAuth2 + PKCE | not possible yet |
 | FTP / FTPS / SFTP | `UltraNet_FtpUpload`, missing folders created on the way | — (no FTP request mints a link) | user + password (`CURLOPT_USERNAME` / `CURLOPT_PASSWORD`); on `sftp://` a private key too (`Credentials::privateKeyFile`, the password as its passphrase); implicit TLS on `ftps://`, explicit on `ftpes://` | not possible from an app |
 | iCloud Drive | — | Finder / share sheet only | — | not possible from an app |
 | Demo (in memory) | in process | in process | — | `https://demo.ultra-os.local/s/<n>` |
@@ -114008,7 +114188,9 @@ What already existed and stays where it is:
 `CloudService::GetUsage(accountId, usage)` asks the service how much the
 account holds and how much it may, as a `StorageUsage`: `usedBytes`,
 `limitBytes`, `unlimited`, and `FreeBytes()` for what is left. A number the
-service does not give is `StorageUsage::kUnknown`, never 0.
+service does not give is `StorageUsage::kUnknown`, never 0. `moreUrl` is the
+service's page to get more storage, to be opened in the browser; empty when it
+names none.
 
 | Provider | Asked with |
 |---|---|
@@ -114016,6 +114198,7 @@ service does not give is `StorageUsage::kUnknown`, never 0.
 | Dropbox | `users/get_space_usage`; in a team, the member's own limit or the space the team shares |
 | OneDrive | the drive's `quota` |
 | Google Drive | `about.storageQuota` (Drive, Gmail and Photos together) |
+| ULTRA OS Cloud | `GET /v1/storage` of the store portal; `moreUrl` is the page to get more |
 | Demo (in memory) | the sum of its files, against `MemoryProvider::SetLimit` |
 | FTP / FTPS / SFTP | `Unsupported`: there is no such request |
 
@@ -114049,7 +114232,8 @@ one of its own.
           │     └── OAuthProviderBase               sign-in + refresh over UltraNet OAuth2
           │           ├── DropboxProvider           Dropbox API v2
           │           ├── OneDriveProvider          Microsoft Graph
-          │           └── GoogleDriveProvider       Drive API v3 (paths resolved to ids)
+          │           ├── GoogleDriveProvider       Drive API v3 (paths resolved to ids)
+          │           └── UltraOsProvider           the store portal's /v1/storage + links
           ├── FtpProvider                           FTP / FTPS / SFTP over UltraNet FTP
           └── MemoryProvider                        in-process fake
 ```
@@ -114127,6 +114311,36 @@ files.content.read files.content.write sharing.read sharing.write`
 (`token_access_type=offline`); OneDrive `Files.ReadWrite User.Read
 offline_access`; Google `https://www.googleapis.com/auth/drive`
 (`access_type=offline`, `prompt=consent`).
+
+### The ULTRA OS Cloud
+
+The storage every ULTRA OS account has (`UltraOsProvider`, id `ultraos`):
+some of it free, more by the month or the year. The store portal keeps the
+folders, the names and the limit; the files lie in an object storage behind
+it (Cloudflare R2), and the service is described in
+`Server/UltraStorePortal/README.md`, *Cloud storage*.
+
+- **Signing in** opens the account's own page (`https://account.ultraos.eu`)
+  as the public client `ultraaccount`, which is built in: there is no secret
+  and no sign-in service in between. The scope `cloud_storage` is what lets
+  the token ask for files.
+- **An upload** asks the portal for room, sends the file straight from the
+  disk to the link it gets, and tells the portal that it is there; only then
+  it is a file. One that does not get through is cancelled, so that its room
+  is free again at once.
+- **The account's token goes to the portal alone**, never to the object
+  storage: its links are signed for one file and a few minutes. A link that
+  does not begin with `https://` is not followed.
+- **Not encrypted by the provider.** An application that promises that only
+  the person can read a file encrypts it before `Upload`.
+- `ULTRACLOUD_ULTRAOS_ACCOUNT_URL` and `ULTRACLOUD_ULTRAOS_STORE_URL` name
+  another installation, both the same address when its account has no host of
+  its own. Without a storage connected there, adding the account says so.
+
+To try it without an account anywhere, run the portal with the storage
+stand-in behind it (`Server/UltraStorePortal/tests/s3_stand_in.py`); the last
+test of `Tests/UltraCloud/test_ultraos.cpp` runs against it when
+`ULTRACLOUD_TEST_ULTRAOS_URL` and `ULTRACLOUD_TEST_ULTRAOS_TOKEN` are set.
 
 ### Provider plug-ins
 
@@ -114281,6 +114495,7 @@ service that cannot keep a date, or refuses, leaves the transfer a success.
 | WebDAV, Nextcloud | modified and created - `X-OC-Mtime` / `X-OC-CTime`, which Nextcloud and ownCloud keep; other WebDAV servers have no way and ignore them | modified - `Last-Modified` |
 | Dropbox | modified - `client_modified` (Dropbox keeps no creation date) | modified - `client_modified` of `Dropbox-API-Result` |
 | Google Drive | modified and created - `modifiedTime` / `createdTime` in the metadata (a replaced file: modified, in a metadata update after the bytes) | modified and created - the file's metadata |
+| ULTRA OS Cloud | modified - `modified` in the request for room | modified - in the answer with the link |
 | OneDrive | modified and created - `fileSystemInfo` (with the upload session's item, or an update of the item after a simple upload) | modified and created - the item's `fileSystemInfo` |
 | Memory (demo) | modified and created | modified and created |
 
@@ -114467,6 +114682,7 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | `UltraCloudDropbox.h` | `DropboxProvider`, `DropboxPath` |
 | `UltraCloudOneDrive.h` | `OneDriveProvider`, `OneDriveItemUrl` |
 | `UltraCloudGoogleDrive.h` | `GoogleDriveProvider` (+ `ResolveId`), `GoogleDriveChildQuery` |
+| `UltraCloudUltraOs.h` | `UltraOsProvider`: the storage of an ULTRA OS account, through the store portal and its links |
 | `UltraCloudAccounts.h` | `AccountStore` (Open, Upsert, Remove, Get, List, SetDefault, GetDefault; the uploads' records: `AddPendingUpload`, `RemovePendingUpload`, `ListPendingUploads`, `SetUploadsDirect`, `UploadsDirect`), `MakeAccountId` |
 | `UltraCloudUploads.h` | Uploads to a server that writes them as they arrive: `UploadPartName`, `UploadNameOfPart`, `UploadSetAsideName`, `IsAnonymousFtpLogin`, `InPlaceOps` / `InPlace` / `PutUploadInPlace`, `PendingUpload`, `IsLeftByPendingUpload`, `kPendingUploadMaxAgeSeconds`, `kPendingCleanupTriesPerRun`; a complete upload whose rename was cut off: `IsCompletePart`, `CompletePartReplaces`, `kCompleteUploadReplacesSeconds`, `UploadKeptName`, `AtName` / `CompletePart` / `PlaceCompletePart` |
 | `UltraCloudSecrets.h` | `ISecretStore`, `VaultSecretStore`, `MemorySecretStore`, `MigrateLegacyFileSecrets` (carries the obfuscated per-account files of earlier builds into a store once) |
@@ -127832,47 +128048,6 @@ and alarms are shown in the window alone. The task model and the store
 (`Apps/UltraToDo/core`, library `UltraToDoCore`) have no UI;
 `Tests/UltraToDoTests.cpp` (with `BUILD_TESTS`) checks the order, the
 reminders, the daily check and the store.
-
-==============================================================================
-FILE: Docs/UltraToDo/changelog.d/paste-and-daily-check.md
-==============================================================================
-
-- **Pictures and files can be pasted into a task, and dropped on it.** In the
-  task dialog Ctrl+V, Shift+Insert or the new *Paste* button attach files
-  copied in a file manager or a copied picture (a screenshot becomes
-  *Pasted image 2026-12-23 14-05-12.png*); copied text still goes to the
-  field with the focus. In the list Ctrl+V attaches to the task under the
-  pointer. Files can be dropped on a task's panel or on the dialog; pasted or
-  dropped beside the panels they open a new task with them attached. The
-  dialog shows its attachments with thumbnails, in a list that scrolls.
-- **A daily check warns until a task is done.** Once a day UltraToDo names the
-  tasks that are overdue or have to be started by the end of the day - as a
-  desktop notification, a line above the list and a dialog - and again the
-  next day, until they are marked done. It also checks when the computer
-  starts, wakes up or is unlocked. On by default; the settings switch it off.
-- **UltraToDo can start with the computer**, in the background: *Start
-  UltraToDo with the computer* in the settings, asked once after the first
-  task with a planned end is saved.
-- **A reminder or a warning is no longer missed where the desktop shows no
-  notifications:** with the window hidden and no notification service, the
-  window opens with it.
-
-==============================================================================
-FILE: Docs/UltraToDo/changelog.d/reminders-and-alarms.md
-==============================================================================
-
-- **A task can have any number of reminders and alarms.** *Add reminder or
-  alarm* in the task dialog adds one: a reminder or an alarm, some minutes,
-  hours, days or weeks before the latest start or before or after the planned
-  end, at one of them, or on a date - which a task without a planned end can
-  have as well. The panel names the next two. The reminder and the alarm a task
-  already has are kept.
-- **A new task's first reminder comes with its planned end** (15 minutes before
-  the latest start), instead of being set on a task that has none.
-- **The texts of *To do* and *History* are shown in full in every language**,
-  with their counts, and so are the captions in the task dialog, which were cut
-  off in Greek, Polish, Russian and others. The window is at least 620 px wide, so *Quit* is always
-  in it.
 
 ==============================================================================
 FILE: Docs/UltraPaint/FeatureGapAnalysis.md

@@ -1127,6 +1127,12 @@ int main() {
                 TEST("The path is a breadcrumb, as in UltraFiler, ending in that folder",
                      crumb && crumb->GetItemCount() >= 2 &&
                      crumb->GetItem(static_cast<int>(crumb->GetItemCount()) - 1)->text == "Dropped elsewhere");
+                std::vector<MenuItemData> menu;
+                if (crumb && crumb->GetItemCount())
+                    if (const auto& items = crumb->GetItem(static_cast<int>(crumb->GetItemCount()) - 1)->contextMenuProvider)
+                        menu = items();
+                TEST("... with Open folder and Copy path on a right-click",
+                     menu.size() == 2 && menu[0].label == "Open folder" && menu[1].label == "Copy path");
             }
             run.dialog->CloseDialog(DialogResult::Cancel);
 

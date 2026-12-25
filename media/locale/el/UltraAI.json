@@ -243,7 +243,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Ενεργό: μια υπηρεσία χωρίς τοπικό πάροχο χρησιμοποιεί τον πρώτο ρυθμισμένο πάροχο cloud αντί για το δοκιμαστικό υποκατάστατο. Οι υπηρεσίες cloud στέλνουν την είσοδό σας μέσω διαδικτύου και ενδέχεται να χρεώνουν.",
   "Open a section on the left and choose the page to set:": "Ανοίξτε μια ενότητα αριστερά και επιλέξτε τη σελίδα που θέλετε να ρυθμίσετε:",
   "Open colibri's chat": "Άνοιγμα της συνομιλίας του colibri",
-  "Open folder": "Άνοιγμα φακέλου",
   "or": "ή",
   "Pick a model and install it.": "Επιλέξτε ένα μοντέλο και εγκαταστήστε το.",
   "Pick a provider first.": "Επιλέξτε πρώτα πάροχο.",

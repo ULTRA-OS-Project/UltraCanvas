@@ -612,7 +612,6 @@
   "The description is too long - at most {0} characters.": "Descrierea este prea lungă - cel mult {0} caractere.",
   "the file": "fișierul",
   "The file could not be read or uploaded completely. Check that it is still there and send it again.": "Fișierul nu a putut fi citit sau încărcat complet. Verificați dacă mai există și trimiteți-l din nou.",
-  "The folder could not be opened: {0}": "Dosarul nu a putut fi deschis: {0}",
   "The glass shows while you drag an area; a window is taken with a click, without it.": "Lupa apare în timp ce trageți o zonă; o fereastră se alege cu un clic, fără lupă.",
   "The group is called {0} now.": "Grupul se numește acum {0}.",
   "The group needs a name.": "Grupul are nevoie de un nume.",
