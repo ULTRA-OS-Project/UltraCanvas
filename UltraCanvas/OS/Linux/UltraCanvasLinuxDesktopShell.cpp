@@ -24,6 +24,7 @@
 // The monitor keeps a second connection with PropertyChangeMask on the root
 // window and sleeps in poll() on it and on a wake pipe, so Stop() returns
 // promptly and nothing spins.
+// Version: 1.7.1 - ListScreens gives each monitor its RandR name
 // Version: 1.7.0 - GetPointerPosition (XQueryPointer on the root window)
 // Version: 1.6.3 - CaptureWindowImage: the window's rectangle of the screen
 // Version: 1.6.2 - KillProcess moved to UltraCanvasLinuxDesktopShellSession.cpp,
@@ -533,6 +534,12 @@ std::vector<DesktopScreenInfo> ListScreens() {
         screen.width = monitors[i].width;
         screen.height = monitors[i].height;
         screen.primary = monitors[i].primary != 0;
+        if (monitors[i].name != 0) {
+            if (char* name = XGetAtomName(d, monitors[i].name)) {
+                screen.name = name;   // "HDMI-1"
+                XFree(name);
+            }
+        }
         if (screen.width > 0 && screen.height > 0) screens.push_back(screen);
     }
     if (monitors) XRRFreeMonitors(monitors);

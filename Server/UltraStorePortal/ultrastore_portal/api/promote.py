@@ -21,11 +21,9 @@ from __future__ import annotations
 import json
 
 from django.conf import settings
-from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from ..billing import services as billing
 from ..promote import decide as chooser
 from ..promote import services
 from ..promote.models import Campaign, Placement
@@ -113,15 +111,3 @@ def library(request):
         "first_shown": row["first"].isoformat(), "last_shown": row["last"].isoformat(), "running": row["running"],
         "places": [place.key for place in row["places"]], "shown_for": row["shown_for"],
     } for row in services.library()]})
-
-
-@csrf_exempt
-@require_POST
-def skrill_status(request):
-    if settings.PAYMENT_PROVIDER != "skrill":
-        return error(404, "not_configured", "Skrill is not the store's payment provider")
-    try:
-        services.topup_report({key: str(value) for key, value in request.POST.items()})
-    except billing.BillingError as refused:
-        return error(refused.status, refused.code, refused.description)
-    return HttpResponse("OK", content_type="text/plain")

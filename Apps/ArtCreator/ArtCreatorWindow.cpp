@@ -3,6 +3,16 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.27.0 - a recording follows the drawing and shows in the status bar; Undo of a colour
+//                  dragged in the picker or on the ramp gives back the looks from before the drag; all
+//                  a script did is undone in one, and a page step is on its list before the pages
+//                  change (the steps made on the page were lost while it was out)
+// Version: 1.26.0 - one undo list per drawing: adding, deleting (no longer asked first), moving and
+//                  renaming a page are undone and redone with the edits, in the order made, the
+//                  page concerned shown; a page is dragged to its place in the Pages card
+// Version: 1.25.0 - RefreshDrawing; while a script runs, what shows the drawing waits for its end
+// Version: 1.24.0 - Export's settings after the system's save window are FileLoader's own step
+//                  (UltraCanvasFileLoader::SaveFileDialog), no longer this window's
 // Version: 1.23.0 - Export's settings show a preview of the file, the drawing drawn at the size chosen
 // Version: 1.22.0 - SetLineWidth: one way to change the line width, for every tool's width field and the
 //                  Line width commands; it reaches the selection as it is typed, and leaves the line's
@@ -87,11 +97,12 @@
 //                 and edit commands (was the black Texter set), and an icon on
 //                 most menu items
 // Version: 1.3.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
 #include "ArtCreatorPictureEffects.h"
+#include "ArtCreatorScriptRecorder.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCheckbox.h"
@@ -355,6 +366,7 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     toolContext.choosePicture = [this](std::function<void(const ArtPicture&)> done) { ChoosePicture(std::move(done)); };
     toolContext.lockAspectRatio = lockAspectRatio;
     toolContext.iconPath = [this](const std::string& file) { return IconPath(file); };
+    toolContext.runCommand = [this](const std::string& id) { RunCommand(id); };
     toolContext.setLineWidth = [this](float width, bool merge) { SetLineWidth(width, merge); };
     toolContext.lengthUnit = [this](double& pointsPerUnit, std::string& symbol) { TransformUnit(pointsPerUnit, symbol); };
     toolContext.setRotationHandleStyle = [this](VectorRotationHandleStyle style) {
@@ -719,7 +731,8 @@ void ArtCreatorWindow::UpdateTabTitle(int index) {
 
 bool ArtCreatorWindow::ActiveTabIsPristine() const {
     return activeDrawing >= 0 && document && documentPath.empty() && !modified && PageCount() == 1 &&
-           history && !history->CanUndo() && !history->CanRedo();
+           history && !history->CanUndo() && !history->CanRedo() &&
+           drawings[activeDrawing]->undoSteps.empty() && drawings[activeDrawing]->redoSteps.empty();
 }
 
 void ArtCreatorWindow::RequestCloseTab(int index) {
@@ -743,6 +756,7 @@ void ArtCreatorWindow::RemoveDrawingTab(int index) {
         UpdateTitle();
         return;
     }
+    EndRecordingOf(drawings[index].get());
     const bool wasActive = index == activeDrawing;
     if (wasActive) {
         CommitTextEdit();
@@ -761,6 +775,8 @@ void ArtCreatorWindow::RemoveDrawingTab(int index) {
     tabStrip->RemoveTab(index);
     closingTab = false;
     for (auto& page : gone->pageList) if (page && page->history) page->history->onChanged = nullptr;
+    gone->undoSteps.clear();
+    gone->redoSteps.clear();
     const int last = static_cast<int>(drawings.size()) - 1;
     if (wasActive) SwitchToTab(std::clamp(tabStrip->GetActiveTab(), 0, last));
     else if (tabStrip->GetActiveTab() != activeDrawing) tabStrip->SetActiveTab(activeDrawing);
@@ -1466,10 +1482,10 @@ void ArtCreatorWindow::BuildRightPanel() {
 
     // Flat icon buttons, as UltraPaint's and the Selector's Arrange / Align bars.
     ArtOptionWidgets::AddIconBar(*layersPanel, "ac-layer-buttons", {
-        { IconPath("layer-add.svg"), Tr("New layer"), [this]() { CmdLayerAdd(); } },
-        { IconPath("layer-delete.svg"), Tr("Delete layer"), [this]() { CmdLayerDelete(); } },
-        { IconPath("layer-up.svg"), Tr("Move up"), [this]() { CmdLayerMove(1); } },
-        { IconPath("layer-down.svg"), Tr("Move down"), [this]() { CmdLayerMove(-1); } },
+        { IconPath("layer-add.svg"), Tr("New layer"), [this]() { RunCommand("layer.new"); } },
+        { IconPath("layer-delete.svg"), Tr("Delete layer"), [this]() { RunCommand("layer.delete"); } },
+        { IconPath("layer-up.svg"), Tr("Move up"), [this]() { RunCommand("layer.up"); } },
+        { IconPath("layer-down.svg"), Tr("Move down"), [this]() { RunCommand("layer.down"); } },
     });
 
     layerRows = std::make_shared<UltraCanvasContainer>("ac-layer-rows", 0, 0, 0, 0);
@@ -1514,6 +1530,18 @@ void ArtCreatorWindow::BuildStatusBar() {
         statusBar->AddChild(l);
         return l;
     };
+    // Shown while a script is recorded, in front of everything else.
+    statusRecording = mk("ac-st-recording", 160, false);
+    statusRecording->SetTextColor(Color(190, 20, 20, 255));
+    statusRecording->SetVisible(false);
+    stopRecording = std::make_shared<UltraCanvasButton>("ac-st-stop", 0, 0, 140, kStatusHeight - 4, Tr("Stop Recording"));
+    ButtonStyle stopStyle = stopRecording->GetStyle();
+    stopStyle.fontSize = 11.0f;
+    stopRecording->SetStyle(stopStyle);
+    stopRecording->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    stopRecording->onClick = [this]() { RunCommand("script.stop-recording"); };
+    stopRecording->SetVisible(false);
+    statusBar->AddChild(stopRecording);
     statusPos = mk("ac-st-pos", 150, false);
     statusZoom = mk("ac-st-zoom", 70, false);
     statusPage = mk("ac-st-page", 110, false);   // "Page 3 of 12"
@@ -1596,7 +1624,10 @@ void ArtCreatorWindow::SetPages(std::vector<std::shared_ptr<VectorDocument>> doc
     DropTextEdit();
     if (activeDrawing < 0 || docs.empty()) return;
     DrawingTab& d = *drawings[activeDrawing];
+    EndRecordingOf(&d);
     for (auto& page : d.pageList) if (page && page->history) page->history->onChanged = nullptr;
+    d.undoSteps.clear();
+    d.redoSteps.clear();
     d.pageList.clear();
     for (auto& doc : docs) {
         if (!doc) continue;
@@ -1764,6 +1795,12 @@ void ArtCreatorWindow::OnDocumentChanged() {
     if (!history || history->LastChange() != VectorHistory::Change::Cancel) modified = true;
     if (selection && document) selection->Rebind(*document);
     if (activeLayerIndex >= static_cast<int>(document->Layers.size())) activeLayerIndex = std::max(0, static_cast<int>(document->Layers.size()) - 1);
+    beforePreview.clear();
+    if (recorder) recorder->DocumentChanged();
+    if (!scriptRunning) RefreshDrawing();
+}
+
+void ArtCreatorWindow::RefreshDrawing() {
     canvas->Refresh();
     RebuildLayerPanel();
     RefreshCommandStates();
@@ -1776,6 +1813,7 @@ void ArtCreatorWindow::OnDocumentChanged() {
 }
 
 void ArtCreatorWindow::OnSelectionChanged() {
+    if (scriptRunning) return;
     SyncColourPanelFromSelection();
     SyncLinePanelFromSelection();
     RefreshTransformBar();
@@ -1933,36 +1971,18 @@ void ArtCreatorWindow::CmdExport() {
     opts.SetPicturePixels(UltraCanvasFileLoader::DrawingPixels(document));   // the Settings' preview
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
-    // The framework's save window has those Settings; the system's (which
-    // this program uses) has none, so they are asked for after it.
-    const bool settingsAfter = UltraCanvasDialogManager::GetUseNativeDialogs();
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this, settingsAfter](DialogResult r, const std::string& path,
-                                                                      const FileSaveImageSize& size) {
-        // The dialog hands back the name with the chosen type's extension.
-        if (r != DialogResult::OK || path.empty() || !document) return;
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path,
+                                                       const FileSaveImageSize& size) {
+        // The dialog hands back the name with the chosen type's extension,
+        // and with Cancel the one whose settings were given up.
+        if (r != DialogResult::OK) {
+            if (!path.empty() && statusHint) statusHint->SetText(TrF("{0} was not exported", FileNameOf(path)));
+            return;
+        }
+        if (path.empty() || !document) return;
         FileSaveImageSize at = size;
         if (iconSize > 0 && at.IsOriginal()) { at.width = iconSize; at.height = IconRasterHeight(); }
-        if (!settingsAfter || !UltraCanvasFileLoader::CanSaveImage(path)) { SaveToPath(path, at, true); return; }
-        // A bitmap type: its size - the page's to begin with, an icon's its
-        // own - and the format's settings (quality, compression), in
-        // FileLoader's window; Cancel there writes nothing.
-        FileSavePicture picture;
-        const Size2Di page = iconSize > 0 ? Size2Di(iconSize, IconRasterHeight())
-                                          : UltraCanvasFileLoader::GetVectorDocumentPixelSize(*document);
-        picture.width = page.width;
-        picture.height = page.height;
-        picture.drawing = true;
-        picture.pixels = UltraCanvasFileLoader::DrawingPixels(document);   // shown as the file will be
-        UltraCanvasFileLoader::ShowSaveSettingsDialog(path, picture, at, window.get(),
-            [this, path, picture](DialogResult closed, const FileSaveImageSize& chosen) {
-                if (closed != DialogResult::OK) {
-                    if (statusHint) statusHint->SetText(TrF("{0} was not exported", FileNameOf(path)));
-                    return;
-                }
-                FileSaveImageSize exportAt = chosen;
-                if (exportAt.IsOriginal()) { exportAt.width = picture.width; exportAt.height = picture.height; }
-                SaveToPath(path, exportAt, true);
-            });
+        SaveToPath(path, at, true);
     });
 }
 
@@ -2011,8 +2031,8 @@ void ArtCreatorWindow::CmdAbout() {
 // EDIT COMMANDS
 // ===========================================================================
 
-void ArtCreatorWindow::CmdUndo() { CommitTextEdit(); history->Undo(); }
-void ArtCreatorWindow::CmdRedo() { CommitTextEdit(); history->Redo(); }
+void ArtCreatorWindow::CmdUndo() { CommitTextEdit(); UndoStep(); }
+void ArtCreatorWindow::CmdRedo() { CommitTextEdit(); RedoStep(); }
 
 void ArtCreatorWindow::CmdCopy() {
     clipboard.clear();
@@ -2766,12 +2786,21 @@ void ArtCreatorWindow::CmdMirror(bool horizontal) {
     Reselect(ids);
 }
 
-void ArtCreatorWindow::CmdAlign(AlignMode mode, bool toPage) {
-    if (selection->Empty() || (!toPage && selection->Count() < 2) || !document) return;
+void ArtCreatorWindow::CmdAlign(AlignMode mode) {
+    if (selection->Count() < 2 || !document) return;
     auto ids = selection->Ids();
-    std::optional<Rect2Dd> ref;
-    if (toPage) ref = Rect2Dd(0, 0, document->Size.width, document->Size.height);
-    history->Record(Tr("Align"), [&]() { AlignElements(selection->Elements(), mode, ref); });
+    history->Record(Tr("Align"), [&]() { AlignElements(selection->Elements(), mode); });
+    Reselect(ids);
+}
+
+void ArtCreatorWindow::CmdCentreOnPage() {
+    if (selection->Empty() || !document) return;
+    auto ids = selection->Ids();
+    const Rect2Dd page(0, 0, document->Size.width, document->Size.height);
+    history->Record(Tr("Centre on Page"), [&]() {
+        AlignElements(selection->Elements(), AlignMode::HorizontalCenter, page);
+        AlignElements(selection->Elements(), AlignMode::VerticalCenter, page);
+    });
     Reselect(ids);
 }
 
@@ -3223,6 +3252,28 @@ void ArtCreatorWindow::SyncColourPanelFromSelection() {
     syncingColours = false;
 }
 
+void ArtCreatorWindow::KeepLooksBeforePreview() {
+    for (const auto& e : selection->Elements()) {
+        if (!e || beforePreview.count(e->Id)) continue;
+        LooksBefore& looks = beforePreview[e->Id];
+        looks.style = e->Style;
+        if (const auto* t = dynamic_cast<VectorText*>(e.get()))
+            for (const auto& span : t->Spans) looks.words.push_back(span.Style.FillColor);
+    }
+}
+
+void ArtCreatorWindow::RestoreLooksBeforePreview() {
+    const auto kept = std::move(beforePreview);
+    beforePreview.clear();
+    for (const auto& [id, looks] : kept) {
+        const auto e = document->FindElementById(id);
+        if (!e) continue;
+        e->Style = looks.style;
+        if (auto* t = dynamic_cast<VectorText*>(e.get()))
+            for (size_t i = 0; i < t->Spans.size() && i < looks.words.size(); ++i) t->Spans[i].Style.FillColor = looks.words[i];
+    }
+}
+
 void ArtCreatorWindow::ApplyFillColour(const Color& c, bool commit) {
     if (syncingColours) return;
     // While a text is typed, the colour is the text's: it goes into the
@@ -3270,8 +3321,8 @@ void ArtCreatorWindow::ApplyFillColour(const Color& c, bool commit) {
                     for (auto& span : t->Spans) span.Style.FillColor.reset();
         }
     };
-    if (commit) { history->Record(Tr("Fill Colour"), apply, true); Reselect(ids); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Fill Colour"), apply, true); Reselect(ids); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
     if (commit) { syncingColours = true; SyncColourPanelFromSelection(); syncingColours = false; }
 }
 
@@ -3285,8 +3336,8 @@ void ArtCreatorWindow::ApplyLineColour(const Color& c, bool commit) {
             e->Style.Stroke->Fill = c;
         }
     };
-    if (commit) { history->Record(Tr("Line Colour"), apply, true); Reselect(ids); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Line Colour"), apply, true); Reselect(ids); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
 }
 
 void ArtCreatorWindow::ApplyRamp(bool commit) {
@@ -3309,8 +3360,8 @@ void ArtCreatorWindow::ApplyRamp(bool commit) {
         lg.Stops = ramp->GetStops();
         el->Style.Fill = GradientData{lg};
     };
-    if (commit) { history->Record(Tr("Gradient"), apply, true); Reselect({id}); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Gradient"), apply, true); Reselect({id}); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
 }
 
 // ===========================================================================
@@ -4461,8 +4512,14 @@ std::unique_ptr<ArtDrawingPage> ArtCreatorWindow::MakePage(std::shared_ptr<Vecto
     page->document = std::move(doc);
     // A page's notifications reach the window only while it is the one
     // edited; the others catch up when they are shown.
+    // Its edits go on the drawing's undo list too, in the order made.
     VectorHistory* h = page->history.get();
-    h->onChanged = [this, h]() { if (h == history) OnDocumentChanged(); };
+    ArtDrawingPage* self = page.get();
+    // A page not shown can change too (a script edits any page).
+    h->onChanged = [this, h, self]() {
+        if (h->LastChange() == VectorHistory::Change::Edit) NoteEdit(self, h->LastEditJoined());
+        if (h == history) OnDocumentChanged();
+    };
     VectorSelection* sel = page->selection.get();
     sel->AddListener([this, sel]() { if (sel == selection.get()) OnSelectionChanged(); });
     return page;
@@ -4523,6 +4580,7 @@ void ArtCreatorWindow::ShowPage(int index) {
     for (int i = 0; i < static_cast<int>(thumbnails.size()); ++i)
         if (thumbnails[i]) thumbnails[i]->SetActive(i == index);
     ScrollPageIntoView(index);
+    if (recorder) recorder->PageShown();
     RebuildLayerPanel();
     OnSelectionChanged();
     RefreshIconPreview();
@@ -4576,8 +4634,8 @@ void ArtCreatorWindow::BuildPageManager() {
         row->AddChild(b);
         ++inRow;
     };
-    button("ac-page-new", Tr("New page"), Tr("A new empty page after this one, the same size"), [this]() { CmdPageNew(); });
-    button("ac-page-duplicate", Tr("Duplicate"), Tr("A copy of this page after it"), [this]() { CmdPageDuplicate(); });
+    button("ac-page-new", Tr("New page"), Tr("A new empty page after this one, the same size"), [this]() { RunCommand("page.new"); });
+    button("ac-page-duplicate", Tr("Duplicate"), Tr("A copy of this page after it"), [this]() { RunCommand("page.duplicate"); });
     button("ac-page-delete", Tr("Delete"), Tr("Delete this page"), [this]() { CmdPageDelete(); });
     button("ac-page-help", Tr("Help..."), Tr("About pages"), [this]() { CmdPagesHelp(); });
 
@@ -4616,8 +4674,10 @@ void ArtCreatorWindow::RebuildPageManager() {
         thumb->SetCaptionColor(look.roles.ink);
         thumb->SetPage(page->document, i + 1);
         thumb->SetActive(i == ActivePageIndex());
-        thumb->onPick = [this, i]() { ShowPage(i); };
+        thumb->onPick = [this, i]() { CommitTextEdit(); ShowPage(i); };
         thumb->onRename = [this, i]() { CmdPageRename(i); };
+        thumb->onDrag = [this, i](const Point2Di& at) { OnPageDrag(i, at); };
+        thumb->onDrop = [this, i](const Point2Di& at) { OnPageDrop(i, at); };
         thumb->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         row->AddChild(thumb);
         thumbnails.push_back(thumb);
@@ -4656,6 +4716,214 @@ void ArtCreatorWindow::RefreshActiveThumbnail() {
     if (i >= 0 && i < static_cast<int>(thumbnails.size()) && thumbnails[i]) thumbnails[i]->Invalidate();
 }
 
+// ----- the drawing's undo list -----
+
+ArtCreatorScriptRecorder* ArtCreatorWindow::ActiveRecorder() const {
+    return recorder && activeDrawing >= 0 && recorder->Records(drawings[activeDrawing].get()) ? recorder.get() : nullptr;
+}
+
+int ArtCreatorWindow::IndexOfPage(const ArtDrawingPage* page) const {
+    if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size()) || !page) return -1;
+    const auto& pages = drawings[activeDrawing]->pageList;
+    for (size_t i = 0; i < pages.size(); ++i)
+        if (pages[i].get() == page) return static_cast<int>(i);
+    return -1;
+}
+
+void ArtCreatorWindow::NoteEdit(ArtDrawingPage* page, bool joined) {
+    // On the list of the drawing the page is in, shown or not.
+    DrawingTab* owner = nullptr;
+    for (const auto& tab : drawings) {
+        if (!tab) continue;
+        for (const auto& p : tab->pageList)
+            if (p.get() == page) { owner = tab.get(); break; }
+        if (owner) break;
+    }
+    if (!owner) return;
+    DrawingTab& d = *owner;
+    // Something new was done: what was undone is gone (pages an undone
+    // New page held with it).
+    d.redoSteps.clear();
+    if (joined) return;   // the page's history grew its last step, not a new one
+    ArtPageStep step;
+    step.kind = ArtPageStep::Kind::Edit;
+    step.page = page;
+    step.id = ++lastStepId;
+    d.undoSteps.push_back(std::move(step));
+}
+
+ArtPageStep* ArtCreatorWindow::NextUndoStep() {
+    if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size())) return nullptr;
+    auto& steps = drawings[activeDrawing]->undoSteps;
+    while (!steps.empty()) {
+        ArtPageStep& s = steps.back();
+        if (s.kind != ArtPageStep::Kind::Edit) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->CanUndo()) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->IsGrouping()) return nullptr;   // not now: a script is at it
+        steps.pop_back();   // the page's history let it go
+    }
+    return nullptr;
+}
+
+ArtPageStep* ArtCreatorWindow::NextRedoStep() {
+    if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size())) return nullptr;
+    auto& steps = drawings[activeDrawing]->redoSteps;
+    while (!steps.empty()) {
+        ArtPageStep& s = steps.back();
+        if (s.kind != ArtPageStep::Kind::Edit) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->CanRedo()) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->IsGrouping()) return nullptr;
+        steps.pop_back();
+    }
+    return nullptr;
+}
+
+std::string ArtCreatorWindow::StepLabel(const ArtPageStep& step, bool undo) const {
+    if (step.script != 0) return Tr("Run Script");
+    if (step.kind != ArtPageStep::Kind::Edit) return step.label;
+    if (!step.page || !step.page->history) return std::string();
+    return undo ? step.page->history->UndoLabel() : step.page->history->RedoLabel();
+}
+
+void ArtCreatorWindow::UndoStep() {
+    if (scriptRunning || (history && history->IsEditing())) return;     // a script's changes are one step once it is done
+    ArtPageStep* next = NextUndoStep();
+    if (!next) return;
+    DrawingTab& d = *drawings[activeDrawing];
+    const int script = next->script;
+    std::string label = StepLabel(*next, true);
+    do {        // all that one script did
+        ArtPageStep step = std::move(d.undoSteps.back());
+        d.undoSteps.pop_back();
+        if (step.kind == ArtPageStep::Kind::Edit) {
+            // On the page it was made on, shown first.
+            ShowPage(IndexOfPage(step.page));
+            step.page->history->Undo();
+            d.redoSteps.push_back(std::move(step));
+        } else {
+            // On the list first: the menus ask for the next step while the
+            // pages change, and must find this one before those of its page.
+            d.redoSteps.push_back(std::move(step));
+            ApplyPageStep(d.redoSteps.back(), false);
+        }
+        if (auto* r = ActiveRecorder()) r->StepUndone(d.redoSteps.back(), label);
+        label.clear();
+        next = NextUndoStep();
+    } while (script != 0 && next && next->script == script);
+    RefreshCommandStates();
+}
+
+void ArtCreatorWindow::RedoStep() {
+    if (scriptRunning || (history && history->IsEditing())) return;     // a script's changes are one step once it is done
+    ArtPageStep* next = NextRedoStep();
+    if (!next) return;
+    DrawingTab& d = *drawings[activeDrawing];
+    const int script = next->script;
+    do {
+        ArtPageStep step = std::move(d.redoSteps.back());
+        d.redoSteps.pop_back();
+        if (step.kind == ArtPageStep::Kind::Edit) {
+            ShowPage(IndexOfPage(step.page));
+            step.page->history->Redo();
+            d.undoSteps.push_back(std::move(step));
+        } else {
+            d.undoSteps.push_back(std::move(step));
+            ApplyPageStep(d.undoSteps.back(), true);
+        }
+        if (auto* r = ActiveRecorder()) r->StepRedone(d.undoSteps.back());
+        next = NextRedoStep();
+    } while (script != 0 && next && next->script == script);
+    RefreshCommandStates();
+}
+
+void ArtCreatorWindow::DoPageStep(ArtPageStep step) {
+    CommitTextEdit();       // a step of its own, before this one
+    if (activeDrawing < 0 || (history && history->IsEditing())) return;
+    DrawingTab& d = *drawings[activeDrawing];
+    d.redoSteps.clear();
+    step.id = ++lastStepId;
+    d.undoSteps.push_back(std::move(step));
+    ApplyPageStep(d.undoSteps.back(), true);
+    if (auto* r = ActiveRecorder()) r->PageStepDone(d.undoSteps.back());
+    RefreshCommandStates();
+}
+
+void ArtCreatorWindow::MovePage(int from, int to) {
+    auto& pages = Pages();
+    const int n = static_cast<int>(pages.size());
+    if (from < 0 || from >= n || to < 0 || to >= n || from == to) return;
+    std::unique_ptr<ArtDrawingPage> page = std::move(pages[from]);
+    pages.erase(pages.begin() + from);
+    pages.insert(pages.begin() + to, std::move(page));
+}
+
+void ArtCreatorWindow::ApplyPageStep(ArtPageStep& step, bool forward) {
+    if (activeDrawing < 0) return;
+    DrawingTab& d = *drawings[activeDrawing];
+    StoreActivePage();
+    ArtDrawingPage* shown = d.activePage >= 0 && d.activePage < PageCount() ? d.pageList[d.activePage].get() : nullptr;
+    auto& pages = d.pageList;
+    // Insert forward and Delete back put the held page in; the others take it out.
+    const bool putIn = (step.kind == ArtPageStep::Kind::Insert) == forward;
+    switch (step.kind) {
+        case ArtPageStep::Kind::Insert:
+        case ArtPageStep::Kind::Delete: {
+            if (putIn) {
+                if (!step.held) return;
+                ArtDrawingPage* page = step.held.get();
+                const int at = std::clamp(step.index, 0, static_cast<int>(pages.size()));
+                pages.insert(pages.begin() + at, std::move(step.held));
+                AfterPagesChanged(page);
+            } else {
+                if (step.index < 0 || step.index >= static_cast<int>(pages.size()) || pages.size() <= 1) return;
+                step.held = std::move(pages[step.index]);
+                pages.erase(pages.begin() + step.index);
+                // The page that took its place shows, if it was the one shown.
+                ArtDrawingPage* next = shown == step.held.get()
+                    ? pages[std::clamp(step.index, 0, static_cast<int>(pages.size()) - 1)].get() : shown;
+                AfterPagesChanged(next);
+            }
+            break;
+        }
+        case ArtPageStep::Kind::Move:
+            if (forward) MovePage(step.index, step.to);
+            else MovePage(step.to, step.index);
+            AfterPagesChanged(step.page);
+            break;
+        case ArtPageStep::Kind::Rename:
+            if (step.page && step.page->document)
+                SetPageName(*step.page->document, forward ? step.after : step.before);
+            AfterPagesChanged(step.page);
+            break;
+        case ArtPageStep::Kind::Edit:
+            break;
+    }
+}
+
+void ArtCreatorWindow::AfterPagesChanged(ArtDrawingPage* show) {
+    DrawingTab& d = *drawings[activeDrawing];
+    modified = true;
+    int index = IndexOfPage(show);
+    if (index < 0) index = std::clamp(d.activePage, 0, PageCount() - 1);
+    if (show && show->document == document) {
+        // The page edited stays; only its place (or name) changed.
+        d.activePage = index;
+        RebuildPageManager();
+        RefreshCommandStates();
+        UpdateTitle();
+        UpdateStatus();
+        return;
+    }
+    // Another page is edited: the window lets go of the one it had (which
+    // may have left the list) and binds this one.
+    d.activePage = -1;
+    document.reset();
+    RebuildPageManager();
+    ShowPage(index);
+}
+
+// ----- the page commands -----
+
 void ArtCreatorWindow::CmdPageNew() {
     if (!document) return;
     // As big as the page shown, with one empty layer.
@@ -4665,71 +4933,51 @@ void ArtCreatorWindow::CmdPageNew() {
                    ? document->ViewBox : Rect2Dd{0, 0, document->Size.width, document->Size.height};
     doc->AddLayer(Tr("Layer 1"));
     EnsureIds(*doc);
-    const int at = ActivePageIndex() + 1;
-    Pages().insert(Pages().begin() + at, MakePage(doc));
-    modified = true;
-    RebuildPageManager();
-    ShowPage(at);
+    ArtPageStep step;
+    step.kind = ArtPageStep::Kind::Insert;
+    step.index = ActivePageIndex() + 1;
+    step.held = MakePage(doc);
+    step.label = Tr("New Page");
+    DoPageStep(std::move(step));
 }
 
 void ArtCreatorWindow::CmdPageDuplicate() {
     if (!document) return;
     auto doc = document->Clone();
     if (!doc) return;
-    const int at = ActivePageIndex() + 1;
-    Pages().insert(Pages().begin() + at, MakePage(doc));
-    modified = true;
-    RebuildPageManager();
-    ShowPage(at);
+    ArtPageStep step;
+    step.kind = ArtPageStep::Kind::Insert;
+    step.index = ActivePageIndex() + 1;
+    step.held = MakePage(doc);
+    step.label = Tr("Duplicate Page");
+    DoPageStep(std::move(step));
 }
 
 void ArtCreatorWindow::CmdPageDelete() {
+    // At once: Undo brings the page back, with what was on it and its own
+    // undo history.
     if (PageCount() <= 1) {
         if (statusHint) statusHint->SetText(Tr("A drawing keeps at least one page"));
         return;
     }
-    ArtDrawingPage* target = Pages()[ActivePageIndex()].get();
-    DrawingTab* tab = drawings[activeDrawing].get();
-    ConfirmDiscard(TrF("Delete page {0} and everything on it? This cannot be undone.", ActivePageIndex() + 1),
-                   [this, target, tab]() {
-        // The drawing and its pages may have changed while the question was open.
-        if (activeDrawing < 0 || drawings[activeDrawing].get() != tab || PageCount() <= 1) return;
-        auto& pages = Pages();
-        auto it = std::find_if(pages.begin(), pages.end(), [target](const auto& p) { return p.get() == target; });
-        if (it == pages.end()) return;
-        const int index = static_cast<int>(it - pages.begin());
-        const bool shown = index == ActivePageIndex();
-        if (shown) {
-            CommitTextEdit();
-            if (auto* t = ActiveTool()) t->Deactivate(toolContext);
-        }
-        (*it)->history->onChanged = nullptr;
-        // The window lets go of the page's parts before they go.
-        std::unique_ptr<ArtDrawingPage> gone = std::move(*it);
-        pages.erase(it);
-        DrawingTab& d = *drawings[activeDrawing];
-        if (d.activePage > index) --d.activePage;
-        const int next = std::clamp(shown ? index : d.activePage, 0, static_cast<int>(pages.size()) - 1);
-        d.activePage = -1;   // so ShowPage binds the page it is given
-        document.reset();
-        modified = true;
-        RebuildPageManager();
-        ShowPage(next);
-    });
+    ArtPageStep step;
+    step.kind = ArtPageStep::Kind::Delete;
+    step.index = ActivePageIndex();
+    step.label = Tr("Delete Page");
+    DoPageStep(std::move(step));
 }
 
 void ArtCreatorWindow::CmdPageMove(int direction) {
     const int from = ActivePageIndex();
     const int to = from + direction;
     if (to < 0 || to >= PageCount()) return;
-    std::swap(Pages()[from], Pages()[to]);
-    drawings[activeDrawing]->activePage = to;
-    modified = true;
-    RebuildPageManager();
-    RefreshCommandStates();
-    UpdateTitle();
-    ScrollPageIntoView(to);
-    UpdateStatus();
+    ArtPageStep step;
+    step.kind = ArtPageStep::Kind::Move;
+    step.page = Pages()[from].get();
+    step.index = from;
+    step.to = to;
+    step.label = Tr("Move Page");
+    DoPageStep(std::move(step));
 }
 
 void ArtCreatorWindow::CmdPageStep(int direction) {
@@ -4738,17 +4986,94 @@ void ArtCreatorWindow::CmdPageStep(int direction) {
 
 void ArtCreatorWindow::CmdPageRename(int index) {
     if (index < 0 || index >= PageCount()) return;
-    std::shared_ptr<VectorDocument> doc = Pages()[index]->document;
+    ArtDrawingPage* page = Pages()[index].get();
+    std::shared_ptr<VectorDocument> doc = page->document;
     if (!doc) return;
+    DrawingTab* tab = drawings[activeDrawing].get();
     UltraCanvasDialogManager::ShowInputDialog(TrF("Name of page {0}:", index + 1), Tr("Rename Page"), PageName(*doc),
-                                             InputType::Text, [this, doc](DialogResult r, const std::string& name) {
+                                             InputType::Text, [this, doc, page, tab](DialogResult r, const std::string& name) {
         if (r != DialogResult::OK) return;
+        // The drawing and its pages may have changed while the question was open.
+        if (activeDrawing < 0 || drawings[activeDrawing].get() != tab || IndexOfPage(page) < 0) return;
         if (name == PageName(*doc)) return;
-        SetPageName(*doc, name);
-        modified = true;
-        for (const auto& thumb : thumbnails) if (thumb) thumb->Invalidate();
-        UpdateTitle();
+        ArtPageStep step;
+        step.kind = ArtPageStep::Kind::Rename;
+        step.page = page;
+        step.before = PageName(*doc);
+        step.after = name;
+        step.label = Tr("Rename Page");
+        DoPageStep(std::move(step));
     }, window.get());
+}
+
+// ----- dragging a page in the Pages card -----
+
+int ArtCreatorWindow::PageDropSlot(const Point2Di& at) const {
+    // The thumbnail nearest the pointer; before it in the left half, after
+    // it in the right. A slot is a place between pages: 0 before the first,
+    // n after the last.
+    int best = -1;
+    float bestDistance = 0;
+    for (int i = 0; i < static_cast<int>(thumbnails.size()); ++i) {
+        if (!thumbnails[i]) continue;
+        const Point2Df p = thumbnails[i]->GetPositionInWindow();
+        const float w = thumbnails[i]->GetWidth(), h = thumbnails[i]->GetHeight();
+        const float dx = std::max({p.x - at.x, 0.0f, at.x - (p.x + w)});
+        const float dy = std::max({p.y - at.y, 0.0f, at.y - (p.y + h)});
+        // Rows first: a page level with the pointer beats one nearer above.
+        const float distance = dy * 4 + dx;
+        if (best < 0 || distance < bestDistance) { best = i; bestDistance = distance; }
+    }
+    if (best < 0) return -1;
+    const Point2Df p = thumbnails[best]->GetPositionInWindow();
+    return at.x < p.x + thumbnails[best]->GetWidth() / 2 ? best : best + 1;
+}
+
+void ArtCreatorWindow::OnPageDrag(int from, const Point2Di& at) {
+    const int slot = PageDropSlot(at);
+    const int n = static_cast<int>(thumbnails.size());
+    // No mark where the page would not move.
+    const bool still = slot == from || slot == from + 1;
+    for (int i = 0; i < n; ++i) {
+        if (!thumbnails[i]) continue;
+        ArtPageThumbnail::DropMark mark = ArtPageThumbnail::DropMark::Off;
+        if (!still && slot == i) mark = ArtPageThumbnail::DropMark::Before;
+        else if (!still && slot == n && i == n - 1) mark = ArtPageThumbnail::DropMark::After;
+        thumbnails[i]->SetDropMark(mark);
+    }
+    // Near the panel's top or bottom edge, the panel scrolls on.
+    if (rightPanel) {
+        const float top = rightPanel->GetPositionInWindow().y;
+        const int view = rightPanel->GetContentArea().height;
+        const int scroll = rightPanel->GetVerticalScrollPosition();
+        constexpr float edge = 24;
+        if (at.y < top + edge) rightPanel->ScrollToVertical(std::max(0, scroll - 12));
+        else if (view > 0 && at.y > top + view - edge) rightPanel->ScrollToVertical(scroll + 12);
+    }
+}
+
+void ArtCreatorWindow::OnPageDrop(int from, const Point2Di& at) {
+    for (const auto& thumb : thumbnails) if (thumb) thumb->SetDropMark(ArtPageThumbnail::DropMark::Off);
+    const int slot = PageDropSlot(at);
+    if (slot < 0 || from < 0 || from >= PageCount()) return;
+    const int to = slot > from ? slot - 1 : slot;
+    if (to == from) return;
+    // After the thumbnail that was let go has finished with the release: the
+    // move builds the column again.
+    ArtDrawingPage* page = Pages()[from].get();
+    DrawingTab* tab = drawings[activeDrawing].get();
+    if (auto* app = UltraCanvasApplication::GetInstance()) {
+        app->StartTimer(1, false, [this, page, tab, from, to](TimerId) {
+            if (activeDrawing < 0 || drawings[activeDrawing].get() != tab || IndexOfPage(page) != from) return;
+            ArtPageStep step;
+            step.kind = ArtPageStep::Kind::Move;
+            step.page = page;
+            step.index = from;
+            step.to = to;
+            step.label = Tr("Move Page");
+            DoPageStep(std::move(step));
+        });
+    }
 }
 
 void ArtCreatorWindow::CmdPagesHelp() {
@@ -4756,7 +5081,8 @@ void ArtCreatorWindow::CmdPagesHelp() {
         Tr("A drawing can have several pages, each with its own size, layers and undo history.\n\n"
            "New page adds an empty page after the one shown, the same size. Duplicate adds a copy of it. "
            "Delete removes it (a drawing keeps at least one page). Click a page to edit it, double-click "
-           "it to give it a name; the Page menu also moves pages up and down.\n\n"
+           "it to give it a name, drag it to put it in another place; the Page menu also moves pages up "
+           "and down. Undo takes back a page added, deleted, moved or renamed, as it does an edit.\n\n"
            "XAR and PDF keep every page. Opening a multi-page XAR or PDF, or a word-processing document "
            "(DOCX, ODT, DOC), gives a page for each of its pages. Other formats keep one page: saving "
            "to them saves the page shown, as a copy. Export as a picture draws the page shown."),

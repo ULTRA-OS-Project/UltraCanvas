@@ -1,7 +1,7 @@
 # UltraScript - Specification and Implementation Guide
 
-**Document Version:** 1.1.0  
-**Last Modified:** 2026-09-17  
+**Document Version:** 1.2.0  
+**Last Modified:** 2026-12-23  
 **Author:** UltraCanvas Framework  
 **Status:** Master Specification
 
@@ -65,6 +65,20 @@
 | Object Model | Application-specific | Unified UltraCanvas model |
 | Performance | Interpreted | Compiled + Interpreted options |
 | IDE | Script Editor | UltraCanvas Script Editor |
+
+### 1.4 What is implemented
+
+Scripting inside one application, first in ArtCreator: the Modern, Natural
+and Classic syntaxes (§4.1-§4.3) and a writer that turns a script of one into
+another, the type system and standard library (§4.4, §4.5) without `delay` and
+`beep`, the executor (§3.2.3) without stepping and breakpoints, and the
+dictionary (§6). The API is the one of
+[`Docs/Modules/UltraScript/README.md`](../Modules/UltraScript/README.md),
+which says where it differs from §7 and why. The recorder (§5) records what
+an action came to, as the application tells it, not events; ArtCreator has it
+as *Script > Record Script*. The
+shared Script Editor and cross-application scripting (§17) are not
+implemented.
 
 ---
 
@@ -1664,6 +1678,9 @@ launch()                    - Launch app
 
 ## 15. Version History
 
+**Version 1.2.0 (2026-12-23)**
+- New §1.4: what is implemented, and where its API is described
+
 **Version 1.1.0 (2026-09-17)**
 - New §17: cross-application scripting on UltraMessage — the `ui.*` verbs,
   executor routing of `tell` blocks aimed at another process, one dictionary
@@ -1737,53 +1754,55 @@ drive the application. One description of what an application can do, four
 consumers: the Script Editor's dictionary browser, the channel, D-Bus
 introspection and macOS.
 
-### 17.3 The `ui.*` verbs: the object model over the channel
+### 17.3 The `script.*` verbs: the object model over the channel
 
-Every application that links UltraScript registers four generic commands on
-its UltraMessage endpoint at start-up, implemented by `UltraScriptExecutor`:
+*Implemented* (`UltraScriptExchange.h`, `UltraCanvasScriptBridge.h`). Every
+application with a single instance answers these on its UltraMessage endpoint,
+as the `verb` of an `app.command.invoke` request:
 
-| Verb | Arguments | Reply |
+| Verb | Arguments | Result |
 |---|---|---|
-| `ui.list` | `path` (object path), `class?` | The matching children as `{class, name, index}` |
-| `ui.get` | `path`, `property` | The value |
-| `ui.set` | `path`, `property`, `value` | ok / error |
-| `ui.invoke` | `path`, `command`, `args[]` | The command's result |
+| `script.ask` | - | `{allowed}`, once the user has decided |
+| `script.begin` | - | `{session, root}`: the application as an object; refused with `NotAllowed` or `Busy` |
+| `script.get` | `session`, `object`, `property` | `{value, classes?, log?}` |
+| `script.set` | `session`, `object`, `property`, `value` | the same |
+| `script.run` | `session`, `object`, `command`, `arguments[]` | the same |
+| `script.same` | `session`, `object`, `other` | whether two objects are one |
+| `script.end` | `session`, `keep` | - ; the application keeps the script's work, or takes it back |
 
-An **object path** is this specification's object reference serialised as a
-JSON array from the application down. `button "OK" of window "Main"` is
+An object crosses as a **number** the application gives it, with the
+description of its class the first time: the script's side makes an object
+of the same class of it, so its errors, types and conversions are those of a
+script in the application itself. Numbers the script has let go of are
+returned with the next request (`release`). Other values are JSON; a colour, a
+point, a rectangle and an object are objects with one tagged member.
 
-```json
-[{"class":"Window","name":"Main"},{"class":"Button","name":"OK"}]
-```
-
-and an index reference carries `"index"` instead of `"name"`. Values cross
-as `JSONValue` (UltraCanvasJSON) with §4.4's types mapped one to one:
-`string`, `integer`, `real`, `boolean` natively; `color`, `point`, `rect`
-through the existing `JSON::FromColor` / `FromPoint` / `FromRect` helpers;
-`list` as an array; an object reference as a path. `UltraScriptValue` gains
-`ToJSON()` / `FromJSON()` for this.
-
-The channel does not know what these verbs mean; they are entries in the
-application's dictionary like any other, under a `UltraScript Suite`.
+An earlier draft of this chapter had `ui.list` / `ui.get` / `ui.set` /
+`ui.invoke` about object *paths* (`[{"class":"Window","name":"Main"}, ...]`).
+Paths cannot say what a command returned - the circle just drawn has no name
+yet -, change their meaning when something is renamed or moved, and resolve
+from the top for each property. A number is the object, as a variable of the
+script is.
 
 ### 17.4 Executor routing of `tell` blocks
 
-When `UltraScriptExecutor` resolves `tell application "UltraViewer"` (or a
-Modern-style `application("UltraViewer")` chain) and that is not the running
-process, it does not fail:
+*Implemented* (`UltraScriptApplications.h`). `application("X")` is a function
+of the environment, and `tell application "X"` a `tell` to what it returns:
 
-1. Resolve the name to an app id through `UltraMsg_ResolveApp`; if the
-   application is installed but not running, launch it with
-   `UltraMsg_Invoke`'s `launch` option and wait for its
-   `app.lifecycle.started`.
-2. Send each statement inside the block as an `app.command.invoke` request
-   carrying the matching `ui.*` verb — or the application's own verb when the
-   statement names one from its application suite — and wait for the reply
-   within the script's timeout (default 30 s, `set timeout` to change).
-3. Map an error reply onto `UltraScriptResult` with `errorType`
-   `"RemoteError"`, the remote message, and the local line number.
-4. Nested `tell` blocks re-target per level; a `tell` to the running
-   application short-circuits to the in-process path of §8.
+1. Before the script, the names written out in it are looked up among the
+   endpoints on the bus, by display name, application id or its last part. One
+   that does not run is started after asking the user; each is asked for its
+   permission (`script.ask`). The application stays usable meanwhile.
+2. The first `application("X")` of a run begins a session (`script.begin`);
+   each property and command is one request, answered on the other
+   application's UI thread.
+3. An error reply is an ordinary error of the script: the remote message and
+   the local line.
+4. A name that is the running application's own is that application, in
+   process.
+5. At the end every session is told whether the script succeeded
+   (`script.end`). An application that works with what it has open waits for
+   the next request in between, so the script is one undo step there.
 
 Remote scripting (§13.1, Phase 2) is the same routing with a broker reached
 over UltraNet instead of the local socket, and needs nothing further from
@@ -1803,7 +1822,9 @@ acting inside its own process needs no consent. A script driving *another*
 application goes through UltraMessage's consent store, once per caller and
 target pair, which is also where the user revokes it. The broker verifies
 the caller's executable, so consent granted to the Script Editor does not
-extend to a process merely claiming its name.
+extend to a process merely claiming its name. *Implemented* as
+`UltraMsg_CheckPermission` / `GrantPermission` / `ListPermissions` /
+`RevokePermission`; the common command registry is not.
 
 ### 17.6 Recording across applications
 
@@ -1867,9 +1888,9 @@ exist in the codebase under those names. Event dispatch lives in
 per-widget callbacks (`onValueChanged`, `onSelectionChanged`). The recorder
 therefore needs either a `NotifyScriptableChange` call from the elements
 that fire such callbacks or a value-change hook on `UltraCanvasUIElement`.
-The `ui.get` / `ui.set` verbs of §17.3 rely on the same property plumbing
-(§8.4), so the two should be designed together before Phase 1 of this
-specification is implemented.
+The windows and elements a script of another application finds
+(`UltraScriptInterface.h`) read and set them through the accessibility
+properties every element has, not through properties of their own.
 
 ### 17.9 Mapping
 
@@ -1878,7 +1899,7 @@ specification is implemented.
 | Apple Event (class, id, parameters, reply) | Statement in a `tell` block, executed in-process | `app.command.invoke` request with `verb`, `args`, and a reply |
 | Scripting dictionary (`sdef`) | The dictionary (§6), generated from element metadata | The same file, indexed per app; `UltraMsg_ListCommands` |
 | `tell application "X"` | Resolved to the current application | Routed to `org.example.x`, launching if needed (§17.4) |
-| Object specifier (`button "OK" of window "Main"`) | Element resolved by name and class | Object path in a `ui.*` verb (§17.3) |
+| Object specifier (`button "OK" of window "Main"`) | Element resolved by name and class | An object's number in a `script.*` verb (§17.3) |
 | Automation consent | §12.6 | Consent store, per caller and target (§17.5) |
 | Folder actions / `on idle` | `delay()` | `on message` handlers and schedules (§17.7) |
 | `osascript` | The Script Editor | The `ultramsg` CLI |

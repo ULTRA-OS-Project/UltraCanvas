@@ -1,5 +1,11 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.24 - UltraIMSecurityCode; UltraIMConversation::isVerified
+// Version: 0.1.23 - UltraIMEvent::isScreenShare: a call's pictures are the other side's screen
+// Version: 0.1.22 - reporting a chat or its messages to the network's moderators: UltraIMReportOption,
+//                   UltraIMReportStep, UltraIMReportState, UltraIMReportCallback; UltraIMProviderInfo::reporting
+// Version: 0.1.21 - contact requests: UltraIMConversation::isRequest, UltraIMProviderInfo::contactRequests;
+//                   UltraIMNotice, UltraIMMessage::notice, noticeNames: what a SystemEvent says
 // Version: 0.1.20 - lastSeenMs on UltraIMContact, UltraIMConversation and UltraIMEvent: when someone was last
 //                   online; UltraIMAccountProfile::lastSeenSupported, lastSeenShared: whether others see the owner's
 // Version: 0.1.19 - UltraIMMessage::ownReactions, UltraIMReactionsCallback; the Reactions capability is
@@ -30,7 +36,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -88,6 +94,20 @@ struct UltraIMReplyContext {
     std::string textSnippet;        // First ~80 characters of the original
 };
 
+// What a SystemEvent message says, for an application that puts it in its own
+// words and language; `text` holds the sentence in English all the same. The
+// people are in UltraIMMessage::noticeNames: who did it, then whom it is about.
+enum class UltraIMNotice {
+    Other,              // only `text` says it
+    MemberAdded,        // {who, whom}
+    MemberJoined,       // {who}
+    MemberAppeared,     // {who}: in the group now, and the server does not say who added them
+    MemberLeft,         // {who}
+    MemberRemoved,      // {who, whom}
+    MemberUnconfirmed,  // {whom}: the server lists them, no member has signed for them - they are sent nothing
+    MemberListConflict  // {}: the server's member list is not the one the members signed
+};
+
 struct UltraIMMessage {
     std::string messageId;          // Provider-assigned id (the client id until confirmed)
     std::string clientMessageId;    // Id the sender generated; matches an optimistic row
@@ -110,6 +130,10 @@ struct UltraIMMessage {
 
     std::vector<std::pair<std::string, int>> reactions; // emoji -> count
     std::vector<std::string> ownReactions;  // the emoji of `reactions` this account gave
+
+    // A SystemEvent's meaning.
+    UltraIMNotice            notice = UltraIMNotice::Other;
+    std::vector<std::string> noticeNames;
 };
 
 // ============================================================================
@@ -233,6 +257,26 @@ struct UltraIMConversation {
     bool            isPublic = false;
     // What the group is about, in a few lines ("" = none; UltraIM_SetGroupDescription).
     std::string     description;
+    // Someone the owner has not let in yet wrote, or put them in this group:
+    // to be accepted (UltraIM_AcceptRequest), left (UltraIM_LeaveConversation)
+    // or blocked (UltraIM_BlockContact). Until then nothing can be written in it.
+    bool            isRequest = false;
+    // The owner compared the security code with the other person of a 1:1
+    // conversation, and it was the same (UltraIM_SetContactVerified).
+    bool            isVerified = false;
+};
+
+// What two people compare - face to face, in a call - to be sure that they
+// write to each other and to nobody in between (UltraIM_FetchSecurityCode).
+struct UltraIMSecurityCode {
+    // Digits in groups to read out, the same on both people's screens.
+    std::vector<std::string> groups;
+    bool    isVerified = false;         // the owner said that they matched
+    int64_t verifiedMs = 0;             // when
+    // Every message has a key of its own that is thrown away, so a key stolen
+    // later opens no old ones. False: the other side's program is older, or
+    // nothing was written yet.
+    bool    hasForwardSecrecy = false;
 };
 
 // A public group as the directory lists it (UltraIM_FetchPublicGroups).
@@ -469,6 +513,36 @@ struct UltraIMProviderInfo {
     // ("Send it by SMS instead"); "" when the service offers none. Asked for
     // with UltraIM_ResendAuthCode.
     std::string             authResendHint;
+    // Whoever is not a contact asks first (UltraIMConversation::isRequest),
+    // and people can be blocked (UltraIM_BlockContact).
+    bool                    contactRequests = false;
+    // A chat, or messages in it, can be reported to the network's
+    // moderators (UltraIM_Report).
+    bool                    reporting = false;
+};
+
+// Reporting a chat, or some of its messages, to the network's moderators
+// (UltraIM_Report). The network leads, a step at a time: each answer says
+// what it needs next, and the next call brings it - the reason chosen, a
+// few words - until it says Done.
+//   Done            the report is made.
+//   ChooseOption    one of `options` to be chosen (`title` asks which); the
+//                   next call carries its id. An option may lead to more.
+//   AddText         a few words about it, with `optionId` (`textOptional`:
+//                   none may be given).
+//   ChooseMessages  the chat cannot be reported as a whole for this: the
+//                   messages are to be named (a report from a message).
+struct UltraIMReportOption {
+    std::string id;         // the network's own (opaque), handed back as it is
+    std::string text;       // in the account's language, as the network words it
+};
+enum class UltraIMReportStep { Done, ChooseOption, AddText, ChooseMessages };
+struct UltraIMReportState {
+    UltraIMReportStep step = UltraIMReportStep::Done;
+    std::string title;
+    std::vector<UltraIMReportOption> options;
+    std::string optionId;
+    bool textOptional = false;
 };
 
 // How a picture handed to SendImage may be treated on its way.
@@ -533,7 +607,8 @@ enum class UltraIMEventType {
     AuthStepChange,         // authStep, errorText (the hint): SignIn wants that next
     CallReceive,            // callId, contactId, isVideo
     CallStateChange,        // callId, callState, errorText
-    CallMediaChange,        // callId, isVideo: the other side turned its camera on or off
+    CallMediaChange,        // callId, isVideo: the other side turned its camera on or off;
+                            // isScreenShare: what it sends is its screen (on) or not (off)
     NearbyChange,           // the people on the local network changed: fetch them again
     TransferProgress        // message (its clientMessageId, conversationId): a file on its way -
                             // transferredBytes of totalBytes, isUpload (ours going out) or not
@@ -555,6 +630,9 @@ struct UltraIMEvent {
     bool                    isTyping = false;
     std::string             callId;
     bool                    isVideo = false;
+    // CallMediaChange: the pictures are the other side's screen, not its
+    // camera (UltraIM_SetCallScreenShare) - shown whole, not mirrored.
+    bool                    isScreenShare = false;
     UltraIMCallState        callState = UltraIMCallState::Ringing;
     UltraIMAuthStep         authStep = UltraIMAuthStep::Idle;
     std::string             errorText;
@@ -628,6 +706,8 @@ using UltraIMConversationsCallback = std::function<void(const UltraIMResult& res
                                                         const std::vector<UltraIMConversation>& conversations)>;
 using UltraIMConversationCallback = std::function<void(const UltraIMResult& result,
                                                        const UltraIMConversation& conversation)>;
+using UltraIMSecurityCodeCallback = std::function<void(const UltraIMResult& result,
+                                                       const UltraIMSecurityCode& code)>;
 using UltraIMPublicGroupsCallback = std::function<void(const UltraIMResult& result,
                                                        const std::vector<UltraIMPublicGroup>& groups)>;
 using UltraIMContactsCallback     = std::function<void(const UltraIMResult& result,
@@ -645,6 +725,8 @@ using UltraIMFetchPage            = std::function<void(const std::string& conver
 // (the ones it puts first are the ones used most).
 using UltraIMReactionsCallback    = std::function<void(const UltraIMResult& result,
                                                        const std::vector<std::string>& emoji)>;
+using UltraIMReportCallback       = std::function<void(const UltraIMResult& result,
+                                                       const UltraIMReportState& state)>;
 using UltraIMStickerPacksCallback = std::function<void(const UltraIMResult& result,
                                                        const std::vector<UltraIMStickerPack>& packs)>;
 using UltraIMKeyExportCallback    = std::function<void(const UltraIMResult& result, const std::string& data)>;

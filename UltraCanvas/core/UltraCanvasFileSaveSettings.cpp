@@ -3,6 +3,9 @@
 // (SaveSettings.conf) and the image writer's options made from them. See
 // UltraCanvasFileSaveSettings.h. The dialog that edits them is in
 // UltraCanvasFileSaveSettingsDialog.cpp.
+// Version: 1.4.0 - Keep transparency for every format that can hold it: JPEG 2000, BMP (off until it is
+//                  asked for), Windows icon, QOI, TGA, OpenEXR, Photoshop, SGI and Farbfeld too, as the
+//                  image export dialog has it
 // Version: 1.3.0 - settings another one switches off (UnusedWhen: Quality when Lossless is on,
 //                  WebP's Transparency quality without transparency too); the writer's options from
 //                  settings that are not stored yet
@@ -10,7 +13,7 @@
 //                  (SettingTextsForCatalogue); the dialog shows them in the reader's language
 // Version: 1.2.0 - SetImageExportOptions: the image writer's options stored back
 // Version: 1.1.0 - bitmap formats, and the image writer's options at a chosen size
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileSaveSettings.h"
@@ -198,14 +201,16 @@ namespace UltraCanvas {
 // ===== THE BUILT-IN FORMATS =====
 // The bitmap formats the image writer (ExportVImage) takes options for, with
 // only the settings it actually honours: a setting that changes nothing would
-// tell the user something untrue. BMP, ICO, QOI, HDR, FITS and Farbfeld are
-// written without options and so have no settings.
+// tell the user something untrue. HDR and FITS are written without options
+// and so have no settings. Every format that holds an alpha channel has Keep
+// transparency: the writer lays the picture on white without it, whatever the
+// format.
 
     namespace {
         using Spec = FileSaveSettingSpec;
 
-        Spec TransparencySetting() {
-            return Spec::Toggle("transparency", "Keep transparency", true,
+        Spec TransparencySetting(bool keep = true) {
+            return Spec::Toggle("transparency", "Keep transparency", keep,
                                 "Write the alpha channel. Off: transparent areas become opaque.");
         }
 
@@ -306,14 +311,16 @@ namespace UltraCanvas {
                 Spec::Number("quality", "Quality", 0, 100, 75,
                              "Higher keeps more detail and makes a bigger file. Unused when lossless.")
                         .UnusedWhen("lossless", "true"),
-                Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly.")}});
+                Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly."),
+                TransparencySetting()}});
 
             formats.push_back({"Netpbm", {"ppm", "pgm", "pbm", "pfm"}, {
                 Spec::Toggle("binary", "Binary", true,
                              "Off writes the numbers as text: much bigger, but readable.")}});
 
             formats.push_back({"TGA", {"tga"}, {
-                Spec::Toggle("rle", "RLE compression", true, "Run-length encoding, lossless.")}});
+                Spec::Toggle("rle", "RLE compression", true, "Run-length encoding, lossless."),
+                TransparencySetting()}});
 
             formats.push_back({"PCX", {"pcx"}, {
                 Spec::Toggle("rle", "RLE compression", true, "Run-length encoding, lossless.")}});
@@ -325,7 +332,8 @@ namespace UltraCanvas {
                         {"zip", "ZIP"},
                         {"piz", "PIZ"},
                         {"pxr24", "PXR24 (lossy)"},
-                        {"b44", "B44 (lossy)"}}, "zip")}});
+                        {"b44", "B44 (lossy)"}}, "zip"),
+                TransparencySetting()}});
 
             const std::vector<FileSaveChoice> cineonDepths = {
                     {"8", "8 bits"}, {"10", "10 bits"}, {"12", "12 bits"}, {"16", "16 bits"}};
@@ -335,19 +343,24 @@ namespace UltraCanvas {
                 Spec::Choice("bitDepth", "Bit depth", cineonDepths, "10")}});
 
             formats.push_back({"Photoshop", {"psd"}, {
-                Spec::Toggle("compressed", "RLE compression", true, "Run-length encoding, lossless.")}});
+                Spec::Toggle("compressed", "RLE compression", true, "Run-length encoding, lossless."),
+                TransparencySetting()}});
 
             formats.push_back({"SGI", {"sgi"}, {
-                Spec::Toggle("rle", "RLE compression", false, "Run-length encoding, lossless.")}});
+                Spec::Toggle("rle", "RLE compression", false, "Run-length encoding, lossless."),
+                TransparencySetting()}});
+
+            // Off until it is asked for: most programs do not know a BMP with
+            // an alpha channel and show its see-through parts black.
+            formats.push_back({"BMP", {"bmp"}, {TransparencySetting(false)}});
+            formats.push_back({"Windows icon", {"ico"}, {TransparencySetting()}});
+            formats.push_back({"QOI", {"qoi"}, {TransparencySetting()}});
+            formats.push_back({"Farbfeld", {"ff"}, {TransparencySetting()}});
 
             // Written without options, but still pictures: their settings
             // dialog is the Size row alone.
-            formats.push_back({"BMP", {"bmp"}, {}});
-            formats.push_back({"Windows icon", {"ico"}, {}});
-            formats.push_back({"QOI", {"qoi"}, {}});
             formats.push_back({"Radiance HDR", {"hdr"}, {}});
             formats.push_back({"FITS", {"fits", "fit"}, {}});
-            formats.push_back({"Farbfeld", {"ff"}, {}});
 
             for (FileSaveFormat& format : formats) format.bitmap = true;
             return formats;
@@ -820,6 +833,19 @@ namespace UltraCanvas {
                 s.format = "sgi";
                 s.SetBool("rle", opts.sgi.rleCompression);
                 break;
+            // Their transparency alone, below.
+            case UCImageSaveFormat::BMP:
+                s.format = "bmp";
+                break;
+            case UCImageSaveFormat::ICO:
+                s.format = "ico";
+                break;
+            case UCImageSaveFormat::QOI:
+                s.format = "qoi";
+                break;
+            case UCImageSaveFormat::FARBFELD:
+                s.format = "ff";
+                break;
             default:
                 return false;   // written without options: nothing to keep
         }
@@ -857,7 +883,7 @@ namespace UltraCanvas {
 
         UCImageSave::ImageExportOptions opts;
         opts.format = imageFormat;
-        // Every value has a fallback: a format without settings (BMP), or one
+        // Every value has a fallback: a format without settings (HDR), or one
         // re-registered with other keys, keeps the writer's defaults.
         opts.preserveTransparency = s.GetBool("transparency", opts.preserveTransparency);
         switch (imageFormat) {

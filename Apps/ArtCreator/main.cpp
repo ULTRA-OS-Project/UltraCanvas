@@ -21,6 +21,7 @@
 #include "UltraCanvasSingleInstance.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasDebug.h"
+#include "ArtCreatorScript.h"
 #include "ArtCreatorWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #ifdef ULTRACANVAS_HAS_VECTOR_PLUGIN
@@ -172,6 +173,10 @@ int main(int argc, char* argv[]) {
         // Open and Save say so.
         RegisterVectorFormatsPlugin();
 #endif
+
+        // What scripts of other applications find here, once listening has
+        // begun and the user has allowed it.
+        ArtCreatorScriptHost::ServeOthers();
 
         // Listening starts before the command line's files are opened: a
         // file that cannot be read shows a native error dialog that holds the

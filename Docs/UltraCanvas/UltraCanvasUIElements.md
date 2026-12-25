@@ -22,6 +22,10 @@ dialog painted its own name field, so the name could only be appended to and
 backspaced at the end, and it stopped answering the keyboard entirely as soon as
 another element took the focus. It is an `UltraCanvasTextInput` child now.
 
+To see every element, chart and diagram the DemoApp shows by name, with the
+variants of each, see the showcase catalogue,
+[`UltraCanvasShowcaseCatalogue.md`](../UltraCanvasShowcaseCatalogue.md).
+
 The **header** column is authoritative — it is checked by the compiler, unlike a
 doc file name. For the prose on a given element, use
 `grep -l <Class> Docs/UltraCanvas/*.md` or search `llms.txt`.

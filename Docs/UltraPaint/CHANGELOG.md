@@ -1,3 +1,12 @@
+#### 2026-12-24 *0.2.56*
+- **Export and Save as show the settings and a preview after the system's save
+  window.** *Export with Options* had an export window of its own, without a
+  preview; it now opens the same window as every other program - quality,
+  compression, transparency, size, and what the file will look like - and *Save
+  as* opens it too when a picture type is chosen. Cancel there writes nothing.
+  - The old window's *Preserve metadata*, *Multi-page* and colour depth for TIFF
+    and TGA are gone: none of them changed the file.
+
 #### 2026-12-23 *0.2.55*
 - **Save as shows what the file will look like.** The dialog's *Settings* have a
   preview: a square part of the picture, enlarged, as the file will show it;

@@ -95,6 +95,45 @@ UltraIM_AddGroupMembers("direct", groupId, {"3f2a9c01..."},
 UltraIM_LeaveConversation("direct", groupId, [](const UltraIMResult&) {});
 ```
 
+Contact requests: on a network where whoever is new asks first
+(`UltraIMProviderInfo::contactRequests` - ChatCube Direct), a conversation
+with someone the user has not let in has `isRequest` set. Show it as one -
+who asks, *Accept*, *Delete*, *Block* - and offer no field to write in: the
+provider refuses a message, a reaction or a call there (`PermissionDenied`),
+and sends the other side nothing, not even that the message was read.
+
+```cpp
+UltraIM_AcceptRequest("direct", conversationId, onResult);      // a chat, or the invitation to a group
+UltraIM_BlockContact("direct", contactId, onResult);            // the chat goes, nothing of theirs arrives
+UltraIM_FetchBlockedContacts("direct", [](const UltraIMResult&, const std::vector<UltraIMContact>& people) {});
+UltraIM_UnblockContact("direct", contactId, onResult);          // they may ask again
+```
+
+Deleting a request is `UltraIM_LeaveConversation`; adding the person by
+their id (`UltraIM_AddContact`) accepts it. `ConversationUpdate` follows an
+acceptance, `ConversationRemove` a block.
+
+The security code: what the user and one person compare, face to face or in a
+video call, to know that they have each other's key and nobody is in between.
+Both see the same digits (`UltraIMSecurityCode::groups`). Show it beside who
+the person is, never as something to send in the same chat - somebody in
+between would change it. Once the user says that it matched, the provider
+keeps that on this device: `UltraIMConversation::isVerified` is set and a
+`ConversationUpdate` follows. ChatCube Direct answers it; a network without one
+says `CapabilityMissing`.
+
+```cpp
+UltraIM_FetchSecurityCode("direct", contactId, [](const UltraIMResult& r, const UltraIMSecurityCode& code) {
+    if (r) { /* code.groups: "48780", "28718", ...; code.isVerified, code.hasForwardSecrecy */ }
+});
+UltraIM_SetContactVerified("direct", contactId, true, onResult);    // false takes it back
+```
+
+Lines about a group's members arrive as `SystemEvent` messages. Their `text`
+is English; `notice` and `noticeNames` say the same thing for an application
+that shows it in the reader's language (`UltraIMNotice`: added, joined, left,
+removed, and the two that warn of a member list the members did not sign).
+
 Calls: ask `UltraIM_CanCall(provider, conversation, video)` before offering
 the buttons — ChatCube Direct offers 1:1 voice and video calls while its
 relay socket or a local connection to the contact is up, not group calls yet. `UltraIM_StartCall` gives the call id;
@@ -116,6 +155,19 @@ clear them (`nullptr`) before the tiles go. `UltraIM_AcceptCall(..., video)`
 says whether our camera goes on; `UltraIM_SetCallCamera` turns it off and on
 during the call, and the other side gets `CallMediaChange` (`isVideo` = the
 camera is on), so it can show a caption instead of a frozen picture.
+
+Sharing the screen: `UltraIM_CanShareScreen(provider, callId)` says whether
+the call can carry it - a video call, or a voice call whose other side can
+show a screen (ChatCube Direct: both said so in the invite and the accept,
+and the voice call got a video track for it). `UltraIM_SetCallScreenShare(
+provider, callId, true, width, height)` starts it - the size of the area
+shared, which the provider sends as sharp as its network allows (ChatCube
+Direct: fitted into 1920 x 1080, ten pictures a second, the bit rate after
+the size) - and stops the camera meanwhile; the application then hands
+every picture to `UltraIM_SendCallScreenFrame` from its capture thread
+(RGBA, any size), and `false` ends it, the camera coming back if it was on.
+The other side gets `CallMediaChange` with `isScreenShare` (and `isVideo`):
+show the picture whole, not mirrored, and large enough to read.
 
 A sign-in that takes more than one round (Telegram: the phone number, the
 code Telegram sends, the two-step password, a name for a new account)
@@ -206,6 +258,33 @@ UltraIM_FetchReactionChoices("telegram", message.conversationId, message.message
 The new counts come as a `MessageUpdate` event, as when somebody else reacts.
 A messenger that allows one reaction per person puts a new one in place of
 the last by itself.
+
+**Reporting to the moderators.** A provider whose `UltraIMProviderInfo::reporting`
+is true (Telegram, so far) takes a report of a chat, or of messages in it,
+with `UltraIM_Report`. The network leads, a step at a time. The first call
+names no reason, and each answer (`UltraIMReportState`) says what the next
+call must bring, until it says `Done`:
+
+- `ChooseOption`: one of `options`, in the network's own words (`title`
+  asks which).
+- `AddText`: a few words with `optionId`, or none when `textOptional`.
+- `ChooseMessages`: this reason is about messages, so report one of them
+  instead of the chat.
+
+```cpp
+void ReportStep(const std::string& chat, const std::vector<std::string>& messages,
+                const std::string& option = "", const std::string& text = "") {
+    UltraIM_Report("telegram", chat, messages, option, text,
+                   [chat, messages](const UltraIMResult& result, const UltraIMReportState& state) {
+        if (!result) return;                            // result.message says why
+        if (state.step == UltraIMReportStep::ChooseOption && !state.options.empty())
+            ReportStep(chat, messages, state.options.front().id);  // offer them all; one chosen
+        else if (state.step == UltraIMReportStep::AddText)
+            ReportStep(chat, messages, state.optionId, "Pretends to be my bank");
+        // Done: made; ChooseMessages: report a message instead
+    });
+}
+```
 
 **Searching the history.** `UltraIM_SearchMessages(provider, search, cb)`
 finds messages by their words, or everything of one kind - the
@@ -551,9 +630,51 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   lists them. `RemoveGroupMember` alone only takes someone out. A newcomer sees what
   is written after they join. On an older relay the three answer
   `CapabilityMissing` ("needs ChatCube relay 1.5 or later").
+- **Encryption** (`DirectRatchet.h`, `DirectSessions.h`, `DirectKeys.cpp`;
+  the protocol: `Docs/Research/ChatCubeDirectPlan.md` §4): every message is
+  sealed with a key of its own that both sides throw away once it is used, so
+  a stolen device or identity key does not open what was recorded before. The
+  keys come from X25519 and ML-KEM-768 together, so a later quantum computer
+  does not open it either. The private keys are in the record (schema 7:
+  `prekeys`, `peers`, `sessions`, `message_keys`), which is encrypted and
+  overwrites what it deletes. The public keys to begin a session with are at
+  the relay (1.9.0), sent over the local network's connection, and inside a
+  message to somebody whose ChatCube or relay is older.
+  - *What cannot be read* - this device's record was lost, or an old copy of
+    it brought back - is asked for again by itself (a `resend` body), and the
+    sender's ChatCube sends it once more, a file's parts read anew from the
+    file. So a copy of what the relay took stays in the outbox until the other
+    side says it arrived, for at most 35 days; seven in a group, where nobody
+    says so.
+    Somebody who only asks to be let in is not answered, here neither: what
+    they wrote for a record that is lost is gone.
+  - *One device at a time*: a session belongs to one device. With the same
+    identity on two, only the one the session is with reads a message at
+    once; the other asks for it.
+- **Devices** (`DirectDevices.h`, `DirectOwnDevices.cpp`; the design:
+  `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`): the first step
+  towards one ID on several devices. Every device has a key of its own, made
+  at its first sign-in and kept in the vault beside the ID's (`device`), and
+  which devices belong to an ID is a list the ID signs - a log like a group's
+  member list (`main`, `add`, `remove`, `leave`; `MakeDeviceEntry`,
+  `ApplyDeviceEntry`, `FollowDeviceList`). A ChatCube begins its ID's list
+  with itself as the main device, keeps it in its record (the setting
+  `own_devices`: every entry as it was signed, followed again from the first
+  at each start) and in step with the relay's copy (relay 1.10.0): what the relay has more of is checked and taken, what the device
+  has more of is handed over, and an entry the ID's key did not sign is not
+  followed. `GetDeviceId()` and `GetOwnDevices()` on the provider say where
+  it stands. Nothing is sealed for a device yet, and signing in is still the
+  ID's: linking a second device comes with the next steps.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
-  `FetchMessages` answers from it; nothing waits for the network.
+  `FetchMessages` answers from it; nothing waits for the network. The file is
+  encrypted (`UltraDatabaseEncryption.h`) with a random key kept in the
+  identity's vault, so it opens at the sign-in - with a password set, not
+  without it; one from before is encrypted at the first sign-in. What is
+  needed earlier (the relay's address, whether the local network is on) is in
+  `direct.json` beside it. The folder and its files are the user's alone
+  (0700, 0600). Not encrypted: the pictures and files that arrived, in
+  `media` and `pictures`.
 - **Deleting** (`DeleteMessage`, `GetDeleteChoices`): anyone deletes any
   message for themselves. For everyone, its sender deletes a text until
   the other person has read it, a picture, video or file at any time, and
@@ -573,7 +694,9 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   video's or file's caption, at any time (a text never to nothing - that
   is a delete). The record keeps the new words and marks the message
   edited (`isEdited`; schema 5); the others are told with an `edit` body on
-  the message's path, and take it only from the message's own sender.
+  the message's path, and take it only from the message's own sender - and
+  only when it is newer than the last one, so an old edit sent again changes
+  nothing.
   `MessageUpdate` follows on both sides.
 - **Replies:** `replyToMessageId` rides in the body as `reply_to`; the
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record
@@ -584,9 +707,26 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   who see that, unless they turned it off (`share_last_seen` in
   `PUT /v1/profile`) - it then keeps none. The provider holds the time in
   memory only, and drops it with the first record that has none.
-- **Contacts:** adding someone puts us in their list too (relay 1.4.0
-  `contact.added`, or a `contact` frame on the local network), so their
-  chat appears before our first message.
+- **Contacts and requests** (`DirectPeople.cpp`): adding someone puts us in
+  their list too (relay 1.4.0 `contact.added`, or a `contact` frame on the
+  local network), so their chat appears before our first message - as a
+  request there: only what a device's owner does makes a contact, never what
+  the relay or the other side says. Until it is accepted a request keeps at
+  most ten messages (a file only by its name), opens no link and rings no
+  call, and no receipt, picture or typing goes back. At most a hundred
+  requests wait at a time. The first contact list a device reads from its
+  relay - after an update, on a computer an ID was recovered to - is taken as
+  the user's own. A name another contact has is shown with the beginning of
+  the ID.
+- **A group's members** (`DirectGroups.cpp`, `DirectRoster.h`) are those its
+  signed log names (relay 1.8.0): each change signed by whoever made it and
+  chained to the one before, checked from the first entry. A message is
+  sealed for these alone. Somebody the relay lists without an entry is sent
+  nothing, their messages are not shown, and the chat says so once
+  (`UltraIMNotice::MemberUnconfirmed`; `MemberListConflict` when the relay's
+  list and the log do not fit at all). A group from before is given its log
+  by the first member whose ChatCube can write one; until then, whoever
+  appears in it is announced (`MemberAppeared`).
 - **Progress:** a file's parts are counted as they leave (the relay took
   them, or the link acknowledged them) and as they arrive, and reported as
   `TransferProgress` at each percent.
@@ -666,7 +806,9 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   over the link when it is up, else through the relay's queue, so a file
   reaches someone offline, and a group (a copy per member), with nothing
   added to the relay. The other side keeps the parts in its store until all
-  are here, puts the file together under the cache directory, and says so
+  are here, each by who sent it - only the file's own sender's count, in the
+  size and number the file was announced with - puts the file together, and
+  says so
   with `MessageUpdate`; `DownloadAttachment` answers from disk, or once the
   last part is here. Files up to 64 MiB; our own row points at the file
   sent. A voice note (`SendVoiceNote`) is such a file of kind `audio`; its
@@ -684,6 +826,19 @@ identity, a group with a picture to it, a video call - pictures across, the came
 hung up - and voice calls: declined, answered with audio both ways, muted,
 hung up, and a call to a contact who is offline). It needs a `python3` with the relay's packages on `PATH`
 and skips without one, unless `ULTRAIM_TEST_RELAY_REQUIRED` is set (CI).
+`Tests/UltraIM/DirectSecurityTests.cpp` is the other side of it: a stranger
+with a client of its own, a member who sends parts of another's file, a relay
+whose database is changed behind its back (a member nobody added, an edit
+replayed), and the files on the disk.
+`Tests/UltraIM/DirectSessionTests.cpp`: the sessions - messages out of order,
+both sides beginning at once, a record lost or brought back; a thief with
+both devices and everything that ever passed the relay, who opens none of it;
+a relay without prekeys.
+`Tests/UltraIM/DirectDeviceTests.cpp`: an ID's device list - only the ID adds
+a device (not another ID, not a device, not the relay), a device taken out
+stays out, a list is only ever continued; and against the relay: begun at
+sign-in, read on another computer, a list begun with no relay, two
+beginnings, a relay that lacks entries, a relay that made a device up.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local
@@ -922,6 +1077,14 @@ process.
   its creator, with everyone counted in `UltraIMConversation::memberCount`;
   the page is asked for again when someone joins or leaves. A channel lists
   none (its subscribers are not members to manage).
+- **Bans:** `BlockGroupMember` is Telegram's ban (`banChatMember` for good,
+  what they wrote kept): the member is out and cannot come back by an invite
+  link or on their own until unbanned. `UnblockGroupMember` sets their
+  status to left, which takes them off the list without putting them back.
+  `FetchBlockedMembers` lists a supergroup's banned (`getSupergroupMembers`
+  with `supergroupMembersFilterBanned`, the first 200). A basic group keeps no
+  such list, since a ban there is a removal, so its list is empty. All three
+  are an administrator's right: `PermissionDenied` to anyone else.
 - **Voice notes:** `SendVoiceNote` sends Telegram's own voice message
   (`inputMessageVoiceNote`, the length in whole seconds) for an Ogg Opus
   recording - the only kind its apps play as one; any other recording goes
@@ -951,6 +1114,14 @@ process.
   taken back. `FetchReactionChoices` lists `getMessageAvailableReactions`:
   its top, recent and popular emoji, each once, without the custom ones and
   those that take Premium.
+- **Reports:** `Report` is `reportChat`, with the chat's id, the reported
+  messages (none for the chat as a whole), the option chosen and the text.
+  Telegram answers with what it needs next:
+  - `reportChatResultOptionRequired`: the reasons, in the account's language.
+    The ids are Telegram's own (base64) and are handed back as they came.
+  - `reportChatResultTextRequired`: some words, which may be optional.
+  - `reportChatResultMessagesRequired`: the messages are needed.
+  - `reportChatResultOk`: the report is made.
 - **Search:** one chat at a time, by Telegram's own search
   (`searchChatMessages`, with its filters for photos, videos, documents and
   links): the whole history, without downloading it, and matched as

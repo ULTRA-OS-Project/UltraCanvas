@@ -31,6 +31,7 @@ visually frames a set of related child elements under a caption. It extends
 layout, and scrolling machinery while adding a titled frame and optional
 interactive behaviour.
 
+**Version:** 1.8.0 - a title too long for the box ends in "…", with the whole of it as the tooltip
 **Version:** 1.7.0 - a tool panel's header: the "…" button, a chip, the header as a focus stop, dragging by the header
 **Header:** `include/UltraCanvasGroupBox.h`
 **Namespace:** `UltraCanvas`
@@ -42,6 +43,10 @@ interactive behaviour.
   in the top border), `Header` (caption strip + separator above the content) and
   `Flat` (no border, just a caption strip over an optional fill).
 - **Title Alignment**: `Left`, `Center`, `Right`.
+- **A title longer than the box** ends in "…" before the frame or the first
+  button at its right, and the whole of it is the tooltip under the pointer
+  (a tooltip set on the box with `SetTooltip` goes first). `GetTitle()` is
+  always the whole title, `GetShownTitle()` what was last drawn of it.
 - **Full Visual Styling**: border colour/width, corner radius, background fill,
   caption font/colour, header background and separator, content padding — all via
   `GroupBoxVisualStyle`.
@@ -100,6 +105,7 @@ auto gb = CreateGroupBox("settings", 20, 20, 300, 160, "Settings");
 
 ```cpp
 void SetTitle(const std::string& title);
+const std::string& GetShownTitle() const;                  // as last drawn: "…" at the end of a cut one
 void SetTitleAlignment(GroupBoxTitleAlignment alignment);   // Left / Center / Right
 void SetFrameStyle(GroupBoxFrameStyle style);               // Framed / Header / Flat
 

@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Cachelagret katalog, løbenummer {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Cachelagret katalog, løbenummer {0}, hentet {1} fra {2}",
   "Cancelled before it started": "Annulleret, før det startede",
-  "Cancelled; nothing was charged unless Skrill says so": "Annulleret; intet blev trukket, medmindre Skrill siger andet",
+  "Cancelled; nothing was charged unless the payment service says so": "Annulleret; intet blev trukket, medmindre betalingstjenesten siger andet",
   "Cancelling…": "Annullerer…",
   "cannot place {0}": "kan ikke placere {0}",
   "Cannot read {0}": "Kan ikke læse {0}",
@@ -280,6 +280,7 @@
     "one": "Installerer den fulde app i {n} dag",
     "other": "Installerer den fulde app i {n} dage"
   },
+  "It could not be added to the application menu: {0}": "Den kunne ikke føjes til programmenuen: {0}",
   "It crashes": "Det går ned",
   "It does not work as described": "Det virker ikke som beskrevet",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Licensen gemmes på denne maskine som hidtil. Kontoen overfører den endnu ikke til en anden maskine.",

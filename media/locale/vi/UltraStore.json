@@ -138,7 +138,7 @@
   "Cached catalog, sequence {0}": "Danh sách ứng dụng đã lưu đệm, số thứ tự {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Danh sách ứng dụng đã lưu đệm, số thứ tự {0}, tải lúc {1} từ {2}",
   "Cancelled before it started": "Đã hủy trước khi bắt đầu",
-  "Cancelled; nothing was charged unless Skrill says so": "Đã hủy; không có khoản phí nào trừ khi Skrill thông báo khác",
+  "Cancelled; nothing was charged unless the payment service says so": "Đã hủy; không có khoản phí nào trừ khi dịch vụ thanh toán thông báo khác",
   "Cancelling…": "Đang hủy…",
   "cannot place {0}": "không thể đặt {0}",
   "Cannot read {0}": "Không thể đọc {0}",
@@ -275,6 +275,7 @@
   "Installs the full app for {n} day": {
     "other": "Cài ứng dụng đầy đủ trong {n} ngày"
   },
+  "It could not be added to the application menu: {0}": "Không thể thêm ứng dụng vào menu ứng dụng: {0}",
   "It crashes": "Bị treo",
   "It does not work as described": "Không hoạt động như mô tả",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Giấy phép của ứng dụng được lưu trên máy này như trước. Tài khoản chưa mang giấy phép sang máy khác.",

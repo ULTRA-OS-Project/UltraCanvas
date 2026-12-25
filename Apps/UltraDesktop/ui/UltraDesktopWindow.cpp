@@ -2,6 +2,16 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.22.2 - the Sticker board, the notes and the widget board show one at a time (PutAwayOtherBoards);
+//                  a press on the wallpaper between the desktop icons gives the icons the keys
+// Version: 0.22.1 - the paste key on the Sticker board's window is the board's (HandlePasteKey)
+// Version: 0.22.0 - no upload and download icons, panel-layout traffic row or traffic panel
+// Version: 0.21.0 - each taskbar with its own screen's applications (DesktopSettings::appsShown);
+//                  a window dragged to another screen takes its button along
+// Version: 0.20.0 - bars on every screen: each screen's own layout, its taskbar and toolbar shown or not
+//                  and on any edge (DesktopSettings::BarsOn); what the bars show is put on every
+//                  screen's, what a click opens opens on that screen; the running applications
+//                  ordered by last use (DesktopSettings::appOrder)
 // Version: 0.19.1 - ProgramNumber's matching in UltraDesktopProgramNumbers (tested); UltraNotifications'
 //                  notice is not a button's number - the bell has it
 // Version: 0.19.0 - a program's desktop notice counts as its number too (ChatCube, UltraMail: on every
@@ -99,7 +109,7 @@
 // Version: 0.5.2 - the screenshot button opens UltraSnip: a click snips an area, the
 //                  right click offers a window, the screen and a recording;
 //                  Super+Shift+S from any window; TakeScreenshot stays the fallback
-// Version: 0.5.1 - the desktop on the primary monitor (area_), the others
+// Version: 0.5.1 - the desktop on the primary monitor (area), the others
 //                  covered on X11 too; panels and toasts placed from it; a
 //                  primary that moves is followed (FollowPrimaryScreen)
 // Version: 0.5.0 - the clock (BuildClock, UpdateClock, the clock panel);
@@ -123,6 +133,7 @@
 
 #include "UltraDesktopWindow.h"
 #include "UltraDesktopProgramNumbers.h"
+#include "UltraDesktopAppOrder.h"
 #include "UltraDesktopAppStarter.h"
 #include "UltraDesktopCategoryBoard.h"
 #include "UltraDesktopClipboardPanel.h"
@@ -132,7 +143,6 @@
 #include "UltraDesktopStickerboard.h"
 #include "UltraDesktopTasksWindow.h"
 #include "UltraDesktopVolumePanel.h"
-#include "UltraDesktopTrafficPanel.h"
 #include "UltraDesktopTrayPanel.h"
 #include "UltraDesktopWifiPanel.h"
 #include "UltraDesktopBluetoothPanel.h"
@@ -184,6 +194,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <set>
 #include <cstring>
 #include <sstream>
@@ -201,7 +212,7 @@ namespace {
 
 // ===== THE LOOK =====
 constexpr int   kBarThickness   = 52;   // the taskbar's width (height when horizontal)
-constexpr int   kInfoPanelWidth = 48;   // the right bar: icons only, labels are tooltips
+constexpr int   kInfoPanelWidth = 48;   // the upright toolbar: icons only, labels are tooltips
 constexpr int   kBarButton      = 40;   // one item's box
 constexpr int   kBarIcon        = 24;
 // A virtual desktop's number: as wide as an item across the bar, shorter
@@ -232,7 +243,7 @@ constexpr int   kInfoButtonCompact = 30;
 constexpr int   kInfoIconCompact   = 18;
 // The services that fold first, least used first. Webcam and microphone
 // come late: their red dot says a device is on, and that must stay seen.
-const char* const kInfoFoldOrder[] = {"keyboard", "vpn", "usb", "upload", "tasks", "download", "lan",
+const char* const kInfoFoldOrder[] = {"keyboard", "vpn", "usb", "tasks", "lan",
                                       "mail", "chat", "notifications", "battery", "bluetooth", "webcam", "mic", "speaker", "wifi"};
 constexpr int   kClockHeight    = 68;   // the face (48) over the date line
 constexpr int   kClockFaceBox   = 66;   // the gauge's box: its face lands at the top, 48 px across
@@ -243,7 +254,7 @@ const char* const kDefaultWallpaper  = "media/images/desktop/ULTRA OS A.avif";
 const char* const kFallbackWallpaper = "media/images/landscape.jpg";
 // The "dock" layout (DesktopSettings::layout): a strip along the top, as
 // thick as a horizontal taskbar, and a dock floating over the wallpaper's foot.
-constexpr int   kStripHeight    = kBarThickness;
+constexpr int   kStripHeight    = kBarThickness;   // a lying toolbar's in the "bars" layout too
 constexpr int   kDockHeight     = 64;
 constexpr int   kDockButton     = 48;
 constexpr int   kDockIcon       = 32;
@@ -268,7 +279,6 @@ constexpr int   kScreenshotTicks = 12;  // the "saved" marker stays 3 s
 constexpr int   kDevicePollSeconds = 2;
 constexpr unsigned kStartupProgramsDelayMs = 3000;   // "start with the desktop", after the desktop
 constexpr unsigned kAppListPreloadDelayMs = 5000;    // the Apps window's list, read ahead
-constexpr uint64_t kActivityBytesPerPoll = 4096;   // below this a link is idle
 
 const Color kMarkerOn      (220, 30, 30, 255);   // red: a device is on
 const Color kMarkerActive  (240, 200, 0, 255);   // yellow: activity
@@ -285,6 +295,12 @@ constexpr int   kDesktopIconTicks = 8;   // the Desktop folder looked at every 2
 // both the button and them (time to cross the gap between the two).
 constexpr unsigned kPreviewOpenMs = 400;
 constexpr unsigned kPreviewCloseMs = 450;
+// The running applications ordered by last use change places once the
+// pointer has been off their buttons this long.
+constexpr int   kRunningSettleMs = 800;
+// Each taskbar with its own screen's applications: how often the windows'
+// places are looked at, as a window being moved tells nobody.
+constexpr int   kWindowCheckMs = 1000;
 
 std::string LowerAscii(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(),
@@ -482,7 +498,7 @@ const BarPalette& UltraDesktopWindow::Bars() const {
 
 // ===== LIFETIME =====
 
-UltraDesktopWindow::UltraDesktopWindow() = default;
+UltraDesktopWindow::UltraDesktopWindow() : main_(std::make_shared<DeskScreen>()), at_(main_) {}
 
 UltraDesktopWindow::~UltraDesktopWindow() {
     if (lookHandler_ != 0) UltraCanvasTheme::RemoveChangeHandler(lookHandler_);
@@ -520,7 +536,6 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     if (widgetHub_ && widgetListener_) widgetHub_->RemoveListener(widgetListener_);
     widgetHub_.reset();
     volumePanel_.reset();
-    trafficPanel_.reset();
     wifiPanel_.reset();
     if (boardWindow_) {
         boardWindow_->onWindowClosed = nullptr;
@@ -534,6 +549,71 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     if (uiTimer_ != 0) {
         if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(uiTimer_);
     }
+}
+
+// ===== THE SCREENS =====
+
+// `at_` is another screen until the scope ends.
+class UltraDesktopWindow::ScreenScope {
+public:
+    ScreenScope(UltraDesktopWindow& desktop, std::shared_ptr<DeskScreen> screen)
+        : desktop_(desktop), before_(std::move(desktop.at_)) {
+        desktop_.at_ = std::move(screen);
+    }
+    ~ScreenScope() { desktop_.at_ = std::move(before_); }
+    ScreenScope(const ScreenScope&) = delete;
+    ScreenScope& operator=(const ScreenScope&) = delete;
+
+private:
+    UltraDesktopWindow& desktop_;
+    std::shared_ptr<DeskScreen> before_;
+};
+
+void UltraDesktopWindow::ForEachScreen(const std::function<void()>& work) {
+    // A copy: the work may be what makes a screen go.
+    std::vector<std::shared_ptr<DeskScreen>> screens = others_;
+    screens.insert(screens.begin(), main_);
+    for (const auto& screen : screens) {
+        if (!screen->window) continue;
+        const ScreenScope here(*this, screen);
+        work();
+    }
+}
+
+std::function<void()> UltraDesktopWindow::OnThisScreen(std::function<void()> work) {
+    return [this, screen = std::weak_ptr<DeskScreen>(at_), work = std::move(work)]() {
+        at_ = ScreenOf(screen);
+        work();
+    };
+}
+
+std::shared_ptr<UltraDesktopWindow::DeskScreen> UltraDesktopWindow::ScreenOf(
+        const std::weak_ptr<DeskScreen>& screen) const {
+    const std::shared_ptr<DeskScreen> there = screen.lock();
+    return there && there->window ? there : main_;
+}
+
+void UltraDesktopWindow::UseToolbarScreen() {
+    if (at_->info) return;
+    if (main_->info) {
+        at_ = main_;
+        return;
+    }
+    for (const auto& screen : others_) {
+        if (screen->info) {
+            at_ = screen;
+            return;
+        }
+    }
+}
+
+void UltraDesktopWindow::ChangeBars(const std::string& screen, const std::function<void(ScreenBars&)>& change) {
+    ScreenBars bars = settings_.BarsOn(screen);
+    const ScreenBars before = bars;
+    change(bars);
+    if (bars == before) return;
+    settings_.SetBarsOn(bars);
+    ApplySettings();
 }
 
 bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const TaskbarEdge* edgeOverride) {
@@ -568,15 +648,16 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
     }
     iconsDir_ = NormalizePath(GetResourcesDir() + "media/icons/desktop/");
 
-    // Several monitors: the primary carries the bars, and the others get
-    // wallpaper windows (CoverOtherScreens). One window across the whole
+    // Several monitors: this window is the primary's, and the others get
+    // windows of their own (CoverOtherScreens). One window across the whole
     // X11 root put the bars on the far edges of the two monitors, and into
     // the dead area where the shorter one ended. One monitor, or a platform
     // that tells none apart: the screen as it is.
     bool oneOfSeveral = false;
-    area_ = DesktopAreaNow(oneOfSeveral);
-    window_ = CreateDesktopWindow(area_, oneOfSeveral);
-    if (!window_) return false;
+    main_->area = DesktopAreaNow(oneOfSeveral);
+    main_->window = CreateDesktopWindow(main_->area, oneOfSeveral);
+    if (!main_->window) return false;
+    AttachScreen(main_);
 
     // The widgets' data, before the bars that show the weather.
     widgetHub_ = std::make_unique<UltraDesktopWidgetHub>(settings_);
@@ -622,7 +703,7 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
 }
 
 void UltraDesktopWindow::Show() {
-    if (window_) window_->Show();
+    if (main_->window) main_->window->Show();
 }
 
 // ===== CONSTRUCTION =====
@@ -687,38 +768,16 @@ void UltraDesktopWindow::LoadWallpaper(UltraCanvasImageElement& wallpaper) const
     if (path != fallback) wallpaper.LoadFromFile(fallback);
 }
 
+// The bars of every screen, from the settings as they are now.
 void UltraDesktopWindow::BuildLayout() {
-    if (root_) {
-        window_->RemoveChild(root_);
-        root_.reset();
-    }
     HidePreviews();
-    runningGroups_.clear();
-    runningTitles_.clear();
-    // The tray icons live on the info panel, which is built anew.
-    trayIcons_.clear();
-    trayTooltips_.clear();
+    hoveredGroup_.clear();   // its button goes
     trayMenus_.clear();
-    if (trayPanel_ && trayPanel_->IsOpen()) trayPanel_->Close();   // its button goes with the panel
+    ClosePanels(false);
     if (trayHost_.IsRunning()) trayDirty_.store(true);
-    running_.reset();
-    organiser_.reset();
-    desktopBar_.reset();
-    info_.reset();
-    infoRows_.reset();
-    dock_.reset();
-    dockLeft_ = -1.0f;
-    dockRunningWidth_ = -1.0f;
-    clock_.reset();
-    clockTime_.reset();
-    clockDate_.reset();
-    clockStamp_.clear();
-    weatherItem_.reset();
-    weatherIcon_.reset();
-    weatherTemperature_.reset();
-    weatherStamp_.clear();
     windowsDirty_.store(true);
     haveLastActivity_ = false;
+    desktopCount_ = std::clamp(DesiredDesktopCount(), 1, 9);
 
     // The pins, against what is installed now.
     pinnedEntries_.clear();
@@ -736,16 +795,45 @@ void UltraDesktopWindow::BuildLayout() {
 #ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
     if (toasts_) toasts_->SetStyle(ToastStyle());   // the toasts with them, also the ones on screen
 #endif
-    if (clockPanel_ && clockPanel_->IsOpen()) clockPanel_->Close();
-    if (volumePanel_ && volumePanel_->IsOpen()) volumePanel_->Close();
-    if (trafficPanel_ && trafficPanel_->IsOpen()) trafficPanel_->Close();
-    if (wifiPanel_ && wifiPanel_->IsOpen()) wifiPanel_->Close();
-    if (weatherPanel_ && weatherPanel_->IsOpen()) weatherPanel_->Close();
     // The board takes the theme of the bars, the place and the units.
     if (widgetBoard_) widgetBoard_->Sync();
 
-    root_ = CreateContainer("Desktop", 0, 0, 0, 0);
-    root_->SetBackgroundColor(Bars().inset);
+    ForEachScreen([this]() { BuildScreen(); });
+    PlaceNotifications();
+}
+
+// The panels that hang on an item of the bars close when the bars are built
+// anew. A pairing, a device's panel and the clipboard stay then, and close
+// only when the screen they are on goes.
+void UltraDesktopWindow::ClosePanels(bool all) {
+    if (trayPanel_ && trayPanel_->IsOpen()) trayPanel_->Close();
+    if (clockPanel_ && clockPanel_->IsOpen()) clockPanel_->Close();
+    if (volumePanel_ && volumePanel_->IsOpen()) volumePanel_->Close();
+    if (wifiPanel_ && wifiPanel_->IsOpen()) wifiPanel_->Close();
+    if (weatherPanel_ && weatherPanel_->IsOpen()) weatherPanel_->Close();
+    if (!all) return;
+    if (bluetoothPanel_ && bluetoothPanel_->IsOpen()) bluetoothPanel_->Close();
+    if (clipboardPanel_ && clipboardPanel_->IsOpen()) clipboardPanel_->Close();
+    for (const auto& [device, panel] : devicePanels_) {
+        if (panel && panel->IsOpen()) panel->Close();
+    }
+}
+
+// The bars and the wallpaper of the screen in use.
+void UltraDesktopWindow::BuildScreen() {
+    if (at_->root) at_->window->RemoveChild(at_->root);
+    {
+        // Everything of the last build goes; the screen itself stays.
+        DeskScreen fresh;
+        fresh.key = at_->key;
+        fresh.window = at_->window;
+        fresh.area = at_->area;
+        fresh.bars = settings_.BarsOn(at_->key);
+        *at_ = std::move(fresh);
+    }
+
+    at_->root = CreateContainer("Desktop", 0, 0, 0, 0);
+    at_->root->SetBackgroundColor(Bars().inset);
 
     if (DockLayout()) BuildDockLayout();
     else if (PanelLayout()) BuildPanelLayout();
@@ -754,135 +842,113 @@ void UltraDesktopWindow::BuildLayout() {
     // The root is sized to the window explicitly (a percentage would resolve
     // against nothing: the window's children are laid out from their own
     // size) and follows every resize.
-    window_->AddChild(root_);
+    at_->window->AddChild(at_->root);
     int width = 0, height = 0;
-    window_->GetWindowSize(width, height);
+    at_->window->GetWindowSize(width, height);
     LayoutForSize(static_cast<float>(width), static_cast<float>(height));
-    window_->onWindowResize = [this](int w, int h) {
+    at_->window->onWindowResize = [this, screen = std::weak_ptr<DeskScreen>(at_)](int w, int h) {
+        const std::shared_ptr<DeskScreen> resized = screen.lock();
+        if (!resized) return;
+        const ScreenScope here(*this, resized);
         LayoutForSize(static_cast<float>(w), static_cast<float>(h));
     };
     ReserveBarEdges();
-    PlaceNotifications();
 }
 
 // ===== THE LAYOUTS =====
 
 bool UltraDesktopWindow::DockLayout() const {
-    return settings_.layout == "dock";
+    return at_->bars.layout == "dock";
 }
 
 bool UltraDesktopWindow::PanelLayout() const {
-    return settings_.layout == "panel";
+    return at_->bars.layout == "panel";
 }
 
-// "bars": the taskbar on its edge and the right bar.
+// "bars": the taskbar and the toolbar, each on its edge. A lying bar runs
+// the screen's whole width, an upright one between the lying ones; on the
+// same edge the taskbar is the outer one.
+//   [lying bars at the top]
+//   [upright bars | work area | upright bars]
+//   [lying bars at the bottom]
 void UltraDesktopWindow::BuildBarsLayout() {
-    const TaskbarEdge edge = settings_.taskbarEdge;
-    auto taskbar  = BuildTaskbar(edge == TaskbarEdge::Left);
-    auto rightBar = BuildRightBar();
-    workArea_ = BuildWorkArea();
+    const ScreenBars& bars = at_->bars;
+    std::shared_ptr<UltraCanvasContainer> taskbar, toolbar;
+    if (bars.taskbar) taskbar = BuildTaskbar(IsVerticalEdge(bars.taskbarEdge));
+    if (bars.toolbar) toolbar = IsVerticalEdge(bars.toolbarEdge) ? BuildToolbar() : BuildStrip(false, false);
+    at_->workArea = BuildWorkArea();
+    at_->workArea->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
 
-    if (edge == TaskbarEdge::Left) {
-        // [taskbar] [work area] [right bar]
-        root_->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-        workArea_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f)
-                             .SetFlexBasis(CSSLayout::Dimension::Px(0));
-        root_->AddChild(taskbar);
-        root_->AddChild(workArea_);
-        root_->AddChild(rightBar);
-    } else {
-        // [top taskbar] / [work area | right bar] / [bottom taskbar]
-        root_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-        auto middle = CreateContainer("Middle", 0, 0, 0, 0);
-        middle->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-        middle->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f)
-                          .SetFlexBasis(CSSLayout::Dimension::Px(0));
-        workArea_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f)
-                             .SetFlexBasis(CSSLayout::Dimension::Px(0));
-        middle->AddChild(workArea_);
-        middle->AddChild(rightBar);
-        if (edge == TaskbarEdge::Top) root_->AddChild(taskbar);
-        root_->AddChild(middle);
-        if (edge == TaskbarEdge::Bottom) root_->AddChild(taskbar);
-    }
+    const auto add = [](const std::shared_ptr<UltraCanvasContainer>& to,
+                        const std::shared_ptr<UltraCanvasContainer>& bar, TaskbarEdge lies, TaskbarEdge edge) {
+        if (bar && lies == edge) to->AddChild(bar);
+    };
+    auto middle = CreateContainer("Middle", 0, 0, 0, 0);
+    middle->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    middle->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    add(middle, taskbar, bars.taskbarEdge, TaskbarEdge::Left);
+    add(middle, toolbar, bars.toolbarEdge, TaskbarEdge::Left);
+    middle->AddChild(at_->workArea);
+    add(middle, toolbar, bars.toolbarEdge, TaskbarEdge::Right);
+    add(middle, taskbar, bars.taskbarEdge, TaskbarEdge::Right);
+
+    at_->root->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    add(at_->root, taskbar, bars.taskbarEdge, TaskbarEdge::Top);
+    add(at_->root, toolbar, bars.toolbarEdge, TaskbarEdge::Top);
+    at_->root->AddChild(middle);
+    add(at_->root, toolbar, bars.toolbarEdge, TaskbarEdge::Bottom);
+    add(at_->root, taskbar, bars.taskbarEdge, TaskbarEdge::Bottom);
 }
 
-// "dock": a strip along the top with the ULTRA OS settings, the organiser,
-// the info panel and the clock; the Applications button, the running
-// applications and the pins on a dock floating over the wallpaper's foot.
+// "dock": a strip along the top (the toolbar) with the ULTRA OS settings, the
+// organiser, the info panel and the clock; the Applications button, the
+// running applications and the pins on a dock (the taskbar) floating over the
+// wallpaper's foot. Without the dock the strip has the Applications button.
 void UltraDesktopWindow::BuildDockLayout() {
-    root_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-
-    auto strip = CreateContainer("Strip", 0, 0, 0, 0);
-    strip->SetBackgroundColor(Bars().bar);
-    strip->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kStripHeight));
-    strip->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    strip->layoutItem.SetFlexShrink(0.0f);
-
-    // The logo fills its button, so the wave after it keeps its distance:
-    // no tuck on this side.
-    strip->AddChild(BuildSystemGroup(false, false));
-    auto wave1 = CreateWaveSeparator("Strip.Wave1", false, Bars().bar, Bars().inset, kWaveLength);
-    wave1->SetFlipped(true);
-    strip->AddChild(wave1);
-
-    organiser_ = BuildOrganiserGroup(false, false);
-    strip->AddChild(organiser_);
-    auto wave2 = CreateWaveSeparator("Strip.Wave2", false, Bars().inset, Bars().bar, kWaveLength);
-    TuckAgainstWave(organiser_, wave2, false, true);
-    strip->AddChild(wave2);
-
-    // The info panel takes what is left and keeps to the right, beside the
-    // clock; what does not fit folds into its chevron's menu.
-    info_ = BuildInfoGroup(false, false);
-    info_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    strip->AddChild(info_);
-    if (settings_.widgets.weatherOnBar) strip->AddChild(BuildWeatherItem(true));
-    strip->AddChild(BuildFlatClock(false));
-    ApplySpeaker();
-
-    workArea_ = BuildWorkArea();
-    workArea_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    root_->AddChild(strip);
-    root_->AddChild(workArea_);
+    at_->root->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    if (at_->bars.toolbar) at_->root->AddChild(BuildStrip(true, !at_->bars.taskbar));
+    at_->workArea = BuildWorkArea();
+    at_->workArea->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    at_->root->AddChild(at_->workArea);
+    if (!at_->bars.taskbar) return;
 
     // The dock: out of the work area's flow, over the wallpaper and the
     // notes, kDockMargin above the foot; PlaceDock centres it. Its two ends
     // are the dock's own rounded ground, the running applications the band
     // carved in between the waves.
-    dock_ = CreateContainer("Dock", 0, 0, 0, 0);
-    dock_->SetBackgroundColor(Bars().bar);
-    dock_->SetBorderRadius(kDockRadius);
-    dock_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kDockHeight));
-    dock_->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    if (!dock_->layoutItem.position) dock_->layoutItem.position = CSSLayout::Position();
-    dock_->layoutItem.position->left = CSSLayout::Dimension::Px(0);
-    dock_->layoutItem.position->bottom = CSSLayout::Dimension::Px(kDockMargin);
-    dock_->layoutItem.SetPositionType(CSSLayout::PositionType::AbsoluteUI);
+    at_->dock = CreateContainer("Dock", 0, 0, 0, 0);
+    at_->dock->SetBackgroundColor(Bars().bar);
+    at_->dock->SetBorderRadius(kDockRadius);
+    at_->dock->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kDockHeight));
+    at_->dock->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    if (!at_->dock->layoutItem.position) at_->dock->layoutItem.position = CSSLayout::Position();
+    at_->dock->layoutItem.position->left = CSSLayout::Dimension::Px(0);
+    at_->dock->layoutItem.position->bottom = CSSLayout::Dimension::Px(kDockMargin);
+    at_->dock->layoutItem.SetPositionType(CSSLayout::PositionType::AbsoluteUI);
 
     const float reach = static_cast<float>(kDockButton - kDockIcon) / 2.0f - kWaveGap;
     auto apps = MakeGroup("Dock.Apps", false, false, true);
     AddBarButton(apps, "apps", Tr("Applications"), IconPath("apps.svg"), [this]() { OpenAppStarter(); });
     SizeGroupItems(apps, kDockButton, kDockIcon);
-    dock_->AddChild(apps);
+    at_->dock->AddChild(apps);
     auto wave3 = CreateWaveSeparator("Dock.Wave1", false, Bars().bar, Bars().inset, kWaveLength);
     wave3->SetFlipped(true);
     TuckAgainstWave(apps, wave3, false, true, reach, kDockPadEnds, kDockPadSides);
-    dock_->AddChild(wave3);
+    at_->dock->AddChild(wave3);
 
-    running_ = BuildRunningGroup(false);
-    running_->SetPadding(kDockPadEnds, kDockPadSides);
-    running_->layoutItem.SetFlexShrink(0.0f);
-    dock_->AddChild(running_);
+    at_->running = BuildRunningGroup(false);
+    at_->running->SetPadding(kDockPadEnds, kDockPadSides);
+    at_->running->layoutItem.SetFlexShrink(0.0f);
+    at_->dock->AddChild(at_->running);
     auto wave4 = CreateWaveSeparator("Dock.Wave2", false, Bars().inset, Bars().bar, kWaveLength);
-    dock_->AddChild(wave4);
+    at_->dock->AddChild(wave4);
 
     auto pinned = BuildPinnedGroup(false, true);
     SizeGroupItems(pinned, kDockButton, kDockIcon);
     TuckAgainstWave(pinned, wave4, false, false, reach, kDockPadEnds, kDockPadSides);
-    dock_->AddChild(pinned);
-    dockPinnedCount_ = pinned->GetItemCount();
-    workArea_->AddChild(dock_);
+    at_->dock->AddChild(pinned);
+    at_->dockPinnedCount = pinned->GetItemCount();
+    at_->workArea->AddChild(at_->dock);
     PlaceDock();
 }
 
@@ -892,8 +958,8 @@ void UltraDesktopWindow::BuildDockLayout() {
 // would be wider than the screen gives its running band what is left, and
 // the band scrolls (FitRunningButtons moves the buttons together first).
 void UltraDesktopWindow::PlaceDock() {
-    if (!dock_ || !workArea_ || !running_) return;
-    const float room = workArea_->GetWidth();
+    if (!at_->dock || !at_->workArea || !at_->running) return;
+    const float room = at_->workArea->GetWidth();
     if (room <= 0) return;   // not laid out yet
     const float reach = static_cast<float>(kDockButton - kDockIcon) / 2.0f - kWaveGap;
     const auto items = [](int count) {
@@ -901,31 +967,75 @@ void UltraDesktopWindow::PlaceDock() {
     };
     // [side|Applications] wave [side|running|side] wave [pins|side], each
     // wave tucked `reach` over the button next to it.
-    const float ends = kDockPadSides + items(1) + items(dockPinnedCount_) + kDockPadSides;
+    const float ends = kDockPadSides + items(1) + items(at_->dockPinnedCount) + kDockPadSides;
     const float waves = 2.0f * (kWaveLength - reach);
-    float running = 2.0f * kDockPadSides + items(running_->GetItemCount());
+    float running = 2.0f * kDockPadSides + items(at_->running->GetItemCount());
     const float most = room - 2.0f * kDockMargin - ends - waves;
     const bool capped = running > most;
     if (capped) running = std::max(most, static_cast<float>(kDockButton));
     const float wanted = capped ? running : -1.0f;
-    if (wanted != dockRunningWidth_) {
-        dockRunningWidth_ = wanted;
-        if (capped) running_->SetElementSize(CSSLayout::Dimension::Px(running), CSSLayout::Dimension::Auto());
-        else running_->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
+    if (wanted != at_->dockRunningWidth) {
+        at_->dockRunningWidth = wanted;
+        if (capped) at_->running->SetElementSize(CSSLayout::Dimension::Px(running), CSSLayout::Dimension::Auto());
+        else at_->running->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
     }
     const float left = std::max(0.0f, std::floor((room - (ends + waves + running)) / 2.0f));
-    if (left == dockLeft_ && wanted == dockRunningWidth_) return;
-    dockLeft_ = left;
-    dock_->layoutItem.position->left = CSSLayout::Dimension::Px(left);
-    workArea_->InvalidateLayout();
-    workArea_->RequestRedraw();
+    if (left == at_->dockLeft && wanted == at_->dockRunningWidth) return;
+    at_->dockLeft = left;
+    at_->dock->layoutItem.position->left = CSSLayout::Dimension::Px(left);
+    at_->workArea->InvalidateLayout();
+    at_->workArea->RequestRedraw();
 }
 
-// "panel": one panel on the left that says what the bars' icons only show -
+// The toolbar lying along the top or the bottom edge: the organiser, the info
+// panel, the weather and the clock at its right end.
+std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildStrip(bool withSystem, bool withApps) {
+    auto strip = CreateContainer("Strip", 0, 0, 0, 0);
+    strip->SetBackgroundColor(Bars().bar);
+    strip->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kStripHeight));
+    strip->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    strip->layoutItem.SetFlexShrink(0.0f);
+
+    if (withSystem) {
+        auto system = BuildSystemGroup(false, withApps);
+        strip->AddChild(system);
+        auto wave1 = CreateWaveSeparator("Strip.Wave1", false, Bars().bar, Bars().inset, kWaveLength);
+        wave1->SetFlipped(true);
+        // The logo fills its button, so the wave after it keeps its distance:
+        // no tuck on this side. After the Applications button there is one.
+        if (withApps) TuckAgainstWave(system, wave1, false, true);
+        strip->AddChild(wave1);
+    }
+
+    at_->organiser = BuildOrganiserGroup(false, false);
+    strip->AddChild(at_->organiser);
+    auto wave2 = CreateWaveSeparator("Strip.Wave2", false, Bars().inset, Bars().bar, kWaveLength);
+    TuckAgainstWave(at_->organiser, wave2, false, true);
+    strip->AddChild(wave2);
+
+    // The info panel takes what is left and keeps to the right, beside the
+    // clock; what does not fit folds into its chevron's menu.
+    at_->info = BuildInfoGroup(false, false);
+    at_->info->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    strip->AddChild(at_->info);
+    if (settings_.widgets.weatherOnBar) strip->AddChild(BuildWeatherItem(true));
+    strip->AddChild(BuildFlatClock(false));
+    ApplySpeakerHere();
+    return strip;
+}
+
+// "panel": one panel on the side that says what the bars' icons only show -
 // the running applications as rows with their windows' titles, the main
 // services (Wi-Fi, Bluetooth, loudspeaker, battery) with their values.
 void UltraDesktopWindow::BuildPanelLayout() {
-    root_->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    at_->root->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    // One panel with both: there while either of the two is on.
+    if (at_->bars.Empty()) {
+        at_->workArea = BuildWorkArea();
+        at_->workArea->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+        at_->root->AddChild(at_->workArea);
+        return;
+    }
 
     auto panel = CreateContainer("Panel", 0, 0, 0, 0);
     panel->SetBackgroundColor(Bars().bar);
@@ -984,35 +1094,35 @@ void UltraDesktopWindow::BuildPanelLayout() {
 
     // The organiser: the desktops in a row of their own, the tools under them.
     auto desktops = block("Panel.Desktops", Tr("Desktops"));
-    organiser_ = BuildOrganiserGroup(false, true);
-    organiser_->SetPadding(0);
-    if (desktopBar_) {
-        desktopBar_->SetPadding(0);
+    at_->organiser = BuildOrganiserGroup(false, true);
+    at_->organiser->SetPadding(0);
+    if (at_->desktopBar) {
+        at_->desktopBar->SetPadding(0);
         const int count = std::max(1, desktopCount_);
         const float width = std::floor((kPanelRowWidth - (count - 1) * kBarSpacing) / count);
-        for (const auto& item : desktopBar_->GetItems()) {
+        for (const auto& item : at_->desktopBar->GetItems()) {
             if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(item)) {
                 button->SetElementSize(Size2Df(width, static_cast<float>(kPanelRowHeight)));
             }
         }
-        desktops->AddChild(desktopBar_);
+        desktops->AddChild(at_->desktopBar);
     }
-    desktops->AddChild(organiser_);
+    desktops->AddChild(at_->organiser);
     panel->AddChild(desktops);
 
     // The running applications: rows, taking what the panel has left.
     auto runningBlock = block("Panel.Running", Tr("Running"));
     runningBlock->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    running_ = BuildRunningGroup(true);
-    running_->SetPadding(0);
+    at_->running = BuildRunningGroup(true);
+    at_->running->SetPadding(0);
     {
-        ToolbarAppearance look = running_->GetAppearance();
+        ToolbarAppearance look = at_->running->GetAppearance();
         look.itemSpacing = 2.0f;
         look.centerIcons = false;
-        running_->SetAppearance(look);
+        at_->running->SetAppearance(look);
     }
-    running_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    runningBlock->AddChild(running_);
+    at_->running->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    runningBlock->AddChild(at_->running);
     panel->AddChild(runningBlock);
 
     // The pins.
@@ -1031,21 +1141,23 @@ void UltraDesktopWindow::BuildPanelLayout() {
 
     // The services: the main ones as rows that say their value, the others
     // as icons, the least used folded into the chevron's menu.
-    info_ = BuildInfoGroup(false, true);
-    info_->SetPadding(0);
-    info_->layoutItem.SetFlexShrink(0.0f);
-    if (infoRows_) {
-        infoRows_->SetPadding(0);
-        infoRows_->layoutItem.SetFlexShrink(0.0f);
-        panel->AddChild(infoRows_);
+    at_->info = BuildInfoGroup(false, true);
+    at_->info->SetPadding(0);
+    at_->info->layoutItem.SetFlexShrink(0.0f);
+    if (at_->infoRows) {
+        at_->infoRows->SetPadding(0);
+        at_->infoRows->layoutItem.SetFlexShrink(0.0f);
+        panel->AddChild(at_->infoRows);
     }
-    panel->AddChild(info_);
-    ApplySpeaker();
+    panel->AddChild(at_->info);
+    ApplySpeakerHere();
 
-    workArea_ = BuildWorkArea();
-    workArea_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    root_->AddChild(panel);
-    root_->AddChild(workArea_);
+    at_->workArea = BuildWorkArea();
+    at_->workArea->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    const bool onTheRight = at_->bars.taskbarEdge == TaskbarEdge::Right;
+    if (!onTheRight) at_->root->AddChild(panel);
+    at_->root->AddChild(at_->workArea);
+    if (onTheRight) at_->root->AddChild(panel);
 }
 
 // A row of the panel layout: the icon, then the words, from the left.
@@ -1073,8 +1185,8 @@ void UltraDesktopWindow::SizeGroupItems(const std::shared_ptr<UltraCanvasToolbar
 
 // The info panel's rows say what the bars' tooltips say: "Wi-Fi: HomeNet".
 void UltraDesktopWindow::SyncInfoRows() {
-    if (!infoRows_) return;
-    for (const auto& item : infoRows_->GetItems()) {
+    if (!at_->infoRows) return;
+    for (const auto& item : at_->infoRows->GetItems()) {
         auto button = std::dynamic_pointer_cast<UltraCanvasButton>(item);
         if (!button) continue;
         const std::string words = ShortenWords(button->GetTooltip(), kPanelLabelBytes);
@@ -1085,8 +1197,8 @@ void UltraDesktopWindow::SyncInfoRows() {
 // The toolbar an info item is on: the rows of the panel layout for the
 // services it spells out, else the info panel itself.
 UltraCanvasToolbar* UltraDesktopWindow::InfoBar(const std::string& id) const {
-    if (infoRows_ && infoRows_->GetItemIndex(id) >= 0) return infoRows_.get();
-    return info_.get();
+    if (at_->infoRows && at_->infoRows->GetItemIndex(id) >= 0) return at_->infoRows.get();
+    return at_->info.get();
 }
 
 std::shared_ptr<UltraCanvasUIElement> UltraDesktopWindow::InfoWidget(const std::string& id) const {
@@ -1094,57 +1206,97 @@ std::shared_ptr<UltraCanvasUIElement> UltraDesktopWindow::InfoWidget(const std::
     return bar ? bar->GetWidget(id) : nullptr;
 }
 
+TaskbarEdge UltraDesktopWindow::ToolbarSide() const {
+    if (DockLayout()) return TaskbarEdge::Top;
+    if (PanelLayout()) return at_->bars.taskbarEdge == TaskbarEdge::Right ? TaskbarEdge::Right : TaskbarEdge::Left;
+    return at_->bars.toolbarEdge;
+}
+
+int UltraDesktopWindow::ToolbarMenuX(int windowX, int width) const {
+    return ToolbarSide() == TaskbarEdge::Left ? windowX : windowX - width;
+}
+
 // A panel of the bars opens beside the item it belongs to, on the side the
-// layout has room on: left of the right bar, under the top strip, right of
-// the panel. `lift`: how far above the item its top goes, beside a bar.
-void UltraDesktopWindow::OpenBeside(UltraDesktopPopupPanel& panel, const Rect2Df& anchor, float lift) {
-    if (!window_) return;
-    panel.SetScreenArea(area_.x, area_.y, area_.width, area_.height);
-    panel.SetParentWindow(window_.get());
-    if (DockLayout()) {
-        panel.Open(ScreenX(anchor.x + anchor.width), ScreenY(anchor.y + anchor.height + 8));
-    } else if (PanelLayout()) {
-        panel.Open(ScreenX(static_cast<float>(kPanelWidth) + 10) + window_->LogicalToPhysical(panel.Width()),
-                   ScreenY(anchor.y - lift));
-    } else {
-        panel.Open(ScreenX(anchor.x - 10), ScreenY(anchor.y - lift));
+// bar has room on: beside an upright bar, under one along the top, above one
+// along the bottom. `lift`: how far above the item its top goes, beside a
+// bar. With no item to go by, in the work area's upper right corner.
+Point2Di UltraDesktopWindow::CornerBeside(const Rect2Df& anchor, float lift, int width, int height) const {
+    constexpr float kGap = 10;
+    if (anchor.width <= 0 || anchor.height <= 0) {
+        const Rect2Df room = at_->workArea ? at_->workArea->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
+        return Point2Di(ScreenX(room.x + room.width - kGap), ScreenY(room.y + kGap));
     }
+    const auto physical = [this](int logical) { return at_->window->LogicalToPhysical(logical); };
+    switch (ToolbarSide()) {
+        case TaskbarEdge::Top:
+            return Point2Di(ScreenX(anchor.x + anchor.width), ScreenY(anchor.y + anchor.height + 8));
+        case TaskbarEdge::Bottom:
+            return Point2Di(ScreenX(anchor.x + anchor.width), ScreenY(anchor.y - 8) - physical(height));
+        case TaskbarEdge::Left: {
+            // The panel layout's items lie in rows: right of the panel.
+            const float edge = PanelLayout() ? static_cast<float>(kPanelWidth) : anchor.x + anchor.width;
+            return Point2Di(ScreenX(edge + kGap) + physical(width), ScreenY(anchor.y - lift));
+        }
+        case TaskbarEdge::Right:
+        default: {
+            const float edge = PanelLayout() && at_->root ? at_->root->GetWidth() - kPanelWidth : anchor.x;
+            return Point2Di(ScreenX(edge - kGap), ScreenY(anchor.y - lift));
+        }
+    }
+}
+
+void UltraDesktopWindow::OpenBeside(UltraDesktopPopupPanel& panel, const Rect2Df& anchor, float lift) {
+    if (!at_->window) return;
+    panel.SetScreenArea(at_->area.x, at_->area.y, at_->area.width, at_->area.height);
+    panel.SetParentWindow(at_->window.get());
+    const Point2Di corner = CornerBeside(anchor, lift, panel.Width(), panel.Height());
+    panel.Open(corner.x, corner.y);
+}
+
+UltraDesktopWindow::EdgeRoom UltraDesktopWindow::RoomOfBars(const ScreenBars& bars) {
+    EdgeRoom room;
+    if (bars.layout == "dock") {
+        // The strip above, the dock and its margins below.
+        if (bars.toolbar) room.top = kStripHeight;
+        if (bars.taskbar) room.bottom = kDockHeight + 2 * kDockMargin;
+        return room;
+    }
+    const auto lies = [&room](TaskbarEdge edge, int upright, int lying) {
+        switch (edge) {
+            case TaskbarEdge::Left:   room.left += upright; break;
+            case TaskbarEdge::Right:  room.right += upright; break;
+            case TaskbarEdge::Top:    room.top += lying; break;
+            case TaskbarEdge::Bottom: room.bottom += lying; break;
+        }
+    };
+    if (bars.layout == "panel") {
+        if (!bars.Empty()) {
+            lies(bars.taskbarEdge == TaskbarEdge::Right ? TaskbarEdge::Right : TaskbarEdge::Left, kPanelWidth, 0);
+        }
+        return room;
+    }
+    if (bars.taskbar) lies(bars.taskbarEdge, kBarThickness, kBarThickness);
+    if (bars.toolbar) lies(bars.toolbarEdge, kInfoPanelWidth, kStripHeight);
+    return room;
 }
 
 void UltraDesktopWindow::ReserveBarEdges() {
-    if (!window_) return;
-    // The taskbar's edge and the right bar, in the physical pixels the window
-    // manager measures in. Through the module, so the desktop never touches
-    // the window system itself.
-    const auto physical = [this](int logical) { return window_->LogicalToPhysical(logical); };
-    const uint64_t id = NativeHandleId(window_->GetNativeHandle());
-    if (DockLayout()) {
-        // The strip above, the dock and its margins below.
-        UltraCanvasDesktopShell::ReserveScreenEdges(id, 0, 0, physical(kStripHeight),
-                                                    physical(kDockHeight + 2 * kDockMargin));
-        return;
-    }
-    if (PanelLayout()) {
-        UltraCanvasDesktopShell::ReserveScreenEdges(id, physical(kPanelWidth), 0, 0, 0);
-        return;
-    }
-    const int taskbar = physical(kBarThickness);
-    const int right = physical(kInfoPanelWidth);
-    const TaskbarEdge edge = settings_.taskbarEdge;
-    UltraCanvasDesktopShell::ReserveScreenEdges(
-            id,
-            edge == TaskbarEdge::Left ? taskbar : 0,
-            right,
-            edge == TaskbarEdge::Top ? taskbar : 0,
-            edge == TaskbarEdge::Bottom ? taskbar : 0);
+    if (!at_->window) return;
+    // The bars' room in the physical pixels the window manager measures in.
+    // Through the module, so the desktop never touches the window system
+    // itself.
+    const auto physical = [this](int logical) { return at_->window->LogicalToPhysical(logical); };
+    const EdgeRoom room = RoomOfBars(at_->bars);
+    UltraCanvasDesktopShell::ReserveScreenEdges(NativeHandleId(at_->window->GetNativeHandle()), physical(room.left),
+                                                physical(room.right), physical(room.top), physical(room.bottom));
 }
 
 void UltraDesktopWindow::LayoutForSize(float width, float height) {
-    if (!root_ || !window_) return;
-    root_->SetElementAbsolutePosition(Point2Df(0, 0));
-    root_->SetElementSize(Size2Df(std::max(1.0f, width), std::max(1.0f, height)));
-    root_->InvalidateLayout();
-    window_->AddDirtyRectangle(Rect2Di(0, 0, static_cast<int>(width), static_cast<int>(height)));
+    if (!at_->root || !at_->window) return;
+    at_->root->SetElementAbsolutePosition(Point2Df(0, 0));
+    at_->root->SetElementSize(Size2Df(std::max(1.0f, width), std::max(1.0f, height)));
+    at_->root->InvalidateLayout();
+    at_->window->AddDirtyRectangle(Rect2Di(0, 0, static_cast<int>(width), static_cast<int>(height)));
 }
 
 std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::MakeGroup(const std::string& id, bool vertical,
@@ -1282,11 +1434,13 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildSystemGroup(bool ve
     return system;
 }
 
-// Fills the bar it is in, scrolls when full, drag to reorder.
+// Fills the bar it is in, scrolls when full; dragged into another order
+// where the order is the person's (DesktopSettings::appOrder).
 std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildRunningGroup(bool vertical) {
     auto running = MakeGroup("Taskbar.Running", vertical, true);
     running->SetOverflowMode(ToolbarOverflowMode::Scroll);
-    running->EnableItemReordering(true);
+    running->EnableItemReordering(settings_.appOrder == "manual");
+    running->onItemReordered = [this](int, int) { NoteRunningDragged(); };
     return running;
 }
 
@@ -1311,11 +1465,11 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildPinnedGroup(bool ve
         // On the release, as a running application's button.
         filer->SetToggleOnRelease(true);
         filer->onContextMenu = [this](int x, int y) { ShowFilerMenu(x, y); };
-        pinnedBar_ = pinned;
+        at_->pinnedBar = pinned;
     } else {
         AddBarButton(pinned, "filer", "UltraFiler", IconPath("ultrafiler.svg"),
                      [this]() { OpenFiler(); });
-        pinnedBar_.reset();
+        at_->pinnedBar.reset();
     }
     // The user's own pins, in the order they were pinned, with the
     // applications' icons in their own colours.
@@ -1332,7 +1486,7 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildPinnedGroup(bool ve
             if (!UltraCanvasDesktopShell::LaunchApplication(launched, {}, &error)) {
                 debugOutput << "UltraDesktop: could not start " << launched.name << ": " << error << std::endl;
                 UltraCanvasAlert::Error(TrF("Could not start {0}: {1}", launched.name, error), "UltraDesktop", nullptr,
-                                        window_.get());
+                                        at_->window.get());
                 return;
             }
             NoteAppStarted(launched);
@@ -1345,8 +1499,8 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildPinnedGroup(bool ve
         button->onContextMenu = [this, launched](int x, int y) { ShowPinnedMenu(launched, x, y); };
     }
     // Their badges come with the next look at the windows (UpdatePinnedBadges).
-    pinsBar_ = pinned;
-    pinBadges_.clear();
+    at_->pinsBar = pinned;
+    at_->pinBadges.clear();
     return pinned;
 }
 
@@ -1375,9 +1529,9 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildTaskbar(bool vert
     bar->AddChild(wave1);
 
     // 2. Running apps.
-    running_ = BuildRunningGroup(vertical);
-    running_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    bar->AddChild(running_);
+    at_->running = BuildRunningGroup(vertical);
+    at_->running->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    bar->AddChild(at_->running);
 
     auto wave2 = CreateWaveSeparator("Taskbar.Wave2", vertical, Bars().inset, Bars().bar, kWaveLength);
     bar->AddChild(wave2);
@@ -1392,8 +1546,8 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildTaskbar(bool vert
 // ===== THE CLOCK =====
 
 std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildClock() {
-    // White on black (black on white in the light theme), at the top of the
-    // right bar, in the display type the person chose on its right-click
+    // White on black (black on white in the light theme), at the top of an
+    // upright toolbar, in the display type the person chose on its right-click
     // menu (DesktopSettings::clockStyle).
     const std::string& style = settings_.clockStyle;
     const bool analog = style == "analog" || style == "analog-date";
@@ -1434,54 +1588,52 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildClock() {
         // The gauge element's analog clock, which ticks on a timer of its
         // own: its face at the top of its box, the value zone below empty -
         // the date goes there.
-        clock_ = CreateGaugeDiagramElement("ClockFace", 0, 0, static_cast<float>(kInfoPanelWidth),
+        at_->clock = CreateGaugeDiagramElement("ClockFace", 0, 0, static_cast<float>(kInfoPanelWidth),
                                            static_cast<float>(kClockFaceBox));
-        clock_->SetMode(GaugeMode::AnalogClock);
-        clock_->SetShowLabels(false);
-        clock_->SetBackgroundColor(Bars().clockBack);
-        clock_->SetClockHandColor(Bars().clockInk);
-        clock_->SetClockTickColor(Bars().clockTicks);
-        place(*clock_, 0, static_cast<float>(kClockFaceBox));
-        clock_->SetEventCallback(onClick);
-        clock->AddChild(clock_);
+        at_->clock->SetMode(GaugeMode::AnalogClock);
+        at_->clock->SetShowLabels(false);
+        at_->clock->SetBackgroundColor(Bars().clockBack);
+        at_->clock->SetClockHandColor(Bars().clockInk);
+        at_->clock->SetClockTickColor(Bars().clockTicks);
+        place(*at_->clock, 0, static_cast<float>(kClockFaceBox));
+        at_->clock->SetEventCallback(onClick);
+        clock->AddChild(at_->clock);
         dateTop = 50;
     } else {
         const bool seconds = style == "digital-seconds";
-        clockTime_ = CreateLabel("ClockTime", 0, 0, static_cast<float>(kInfoPanelWidth),
+        at_->clockTime = CreateLabel("ClockTime", 0, 0, static_cast<float>(kInfoPanelWidth),
                                  static_cast<float>(kDigitalClockHeight), TimeNow(seconds));
         // As large as fits the bar's 48 px: "21:50" at 13 px bold,
         // "21:50:33" at 9.5.
-        clockTime_->SetFontSize(seconds ? 9.5f : 13.0f);
-        clockTime_->SetFontWeight(FontWeight::Bold);
-        clockTime_->SetPadding(0);
-        clockTime_->SetTextColor(Bars().clockInk);
-        clockTime_->SetAlignment(TextAlignment::Center);
-        place(*clockTime_, 0, static_cast<float>(kDigitalClockHeight));
-        clockTime_->SetEventCallback(onClick);
-        clock->AddChild(clockTime_);
+        at_->clockTime->SetFontSize(seconds ? 9.5f : 13.0f);
+        at_->clockTime->SetFontWeight(FontWeight::Bold);
+        at_->clockTime->SetPadding(0);
+        at_->clockTime->SetTextColor(Bars().clockInk);
+        at_->clockTime->SetAlignment(TextAlignment::Center);
+        place(*at_->clockTime, 0, static_cast<float>(kDigitalClockHeight));
+        at_->clockTime->SetEventCallback(onClick);
+        clock->AddChild(at_->clockTime);
         dateTop = static_cast<float>(kDigitalClockHeight) - 4;
     }
 
     if (withDate) {
-        clockDate_ = CreateLabel("ClockDate", 0, 0, static_cast<float>(kInfoPanelWidth), 16, TodayShort());
-        clockDate_->SetFontSize(9.0f);
-        clockDate_->SetPadding(0);
-        clockDate_->SetTextColor(Bars().clockInk);
-        clockDate_->SetAlignment(TextAlignment::Center);
-        place(*clockDate_, dateTop, 16);
-        clockDate_->SetEventCallback(onClick);
-        clock->AddChild(clockDate_);
+        at_->clockDate = CreateLabel("ClockDate", 0, 0, static_cast<float>(kInfoPanelWidth), 16, TodayShort());
+        at_->clockDate->SetFontSize(9.0f);
+        at_->clockDate->SetPadding(0);
+        at_->clockDate->SetTextColor(Bars().clockInk);
+        at_->clockDate->SetAlignment(TextAlignment::Center);
+        place(*at_->clockDate, dateTop, 16);
+        at_->clockDate->SetEventCallback(onClick);
+        clock->AddChild(at_->clockDate);
     }
-    clockStamp_.clear();
-    UpdateClock();
+    at_->clockStamp.clear();
+    UpdateClockHere();
     return clock;
 }
 
-// The words change once a minute (the digital clock with seconds once a
-// second); the analog face redraws itself every second.
-// The clock of the dock and panel layouts: the time over the date, white on
-// black, in a box at the strip's end or in the panel's head. The analog
-// styles show here as the digital ones (the face needs the right bar's box).
+// The clock of a strip and of the panel layout: the time over the date, white
+// on black, in a box at the strip's end or in the panel's head. The analog
+// styles show here as the digital ones (the face needs an upright bar's box).
 std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildFlatClock(bool inPanel) {
     const std::string& style = settings_.clockStyle;
     const bool seconds = style == "digital-seconds";
@@ -1511,50 +1663,56 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildFlatClock(bool in
         }
         return false;
     };
-    clockTime_ = CreateLabel("ClockTime", 0, 0, width, 20, TimeNow(seconds));
-    clockTime_->SetFontSize(seconds ? 13.0f : 15.0f);
-    clockTime_->SetFontWeight(FontWeight::Bold);
-    clockTime_->SetPadding(0);
-    clockTime_->SetTextColor(Bars().clockInk);
-    clockTime_->SetAlignment(TextAlignment::Center);
-    clockTime_->SetEventCallback(onClick);
-    clockTime_->layoutItem.SetFlexShrink(0.0f);
-    clock->AddChild(clockTime_);
+    at_->clockTime = CreateLabel("ClockTime", 0, 0, width, 20, TimeNow(seconds));
+    at_->clockTime->SetFontSize(seconds ? 13.0f : 15.0f);
+    at_->clockTime->SetFontWeight(FontWeight::Bold);
+    at_->clockTime->SetPadding(0);
+    at_->clockTime->SetTextColor(Bars().clockInk);
+    at_->clockTime->SetAlignment(TextAlignment::Center);
+    at_->clockTime->SetEventCallback(onClick);
+    at_->clockTime->layoutItem.SetFlexShrink(0.0f);
+    clock->AddChild(at_->clockTime);
     if (withDate) {
-        clockDate_ = CreateLabel("ClockDate", 0, 0, width, 14, TodayShort());
-        clockDate_->SetFontSize(9.5f);
-        clockDate_->SetPadding(0);
-        clockDate_->SetTextColor(Bars().clockInk);
-        clockDate_->SetAlignment(TextAlignment::Center);
-        clockDate_->SetEventCallback(onClick);
-        clockDate_->layoutItem.SetFlexShrink(0.0f);
-        clock->AddChild(clockDate_);
+        at_->clockDate = CreateLabel("ClockDate", 0, 0, width, 14, TodayShort());
+        at_->clockDate->SetFontSize(9.5f);
+        at_->clockDate->SetPadding(0);
+        at_->clockDate->SetTextColor(Bars().clockInk);
+        at_->clockDate->SetAlignment(TextAlignment::Center);
+        at_->clockDate->SetEventCallback(onClick);
+        at_->clockDate->layoutItem.SetFlexShrink(0.0f);
+        clock->AddChild(at_->clockDate);
     }
-    clockStamp_.clear();
-    UpdateClock();
+    at_->clockStamp.clear();
+    UpdateClockHere();
     return clock;
 }
 
+// The words change once a minute (the digital clock with seconds once a
+// second); the analog face redraws itself every second.
 void UltraDesktopWindow::UpdateClock() {
-    if (!clock_ && !clockTime_) return;
+    ForEachScreen([this]() { UpdateClockHere(); });
+}
+
+void UltraDesktopWindow::UpdateClockHere() {
+    if (!at_->clock && !at_->clockTime) return;
     const bool seconds = settings_.clockStyle == "digital-seconds";
     const std::string stamp = TimeNow(seconds);
-    if (stamp == clockStamp_) return;
-    clockStamp_ = stamp;
+    if (stamp == at_->clockStamp) return;
+    at_->clockStamp = stamp;
     const std::string words = TodayInWords() + ", " + TimeNow();
-    if (clock_) clock_->SetTooltip(words);
-    if (clockTime_) {
-        clockTime_->SetText(stamp);
-        clockTime_->SetTooltip(words);
+    if (at_->clock) at_->clock->SetTooltip(words);
+    if (at_->clockTime) {
+        at_->clockTime->SetText(stamp);
+        at_->clockTime->SetTooltip(words);
     }
-    if (clockDate_) {
-        clockDate_->SetTooltip(words);
-        clockDate_->SetText(TodayShort());
+    if (at_->clockDate) {
+        at_->clockDate->SetTooltip(words);
+        at_->clockDate->SetText(TodayShort());
     }
 }
 
 void UltraDesktopWindow::ShowClockMenu(int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     struct Choice {
         const char* style;
         std::string label;
@@ -1581,13 +1739,13 @@ void UltraDesktopWindow::ShowClockMenu(int windowX, int windowY) {
         }));
     }
     popupMenu_->AddItem(MenuItemData::Separator());
-    popupMenu_->AddItem(MenuItemData::Action(Tr("Calendar and clock..."), [this]() { OpenClockPanel(); }));
+    popupMenu_->AddItem(MenuItemData::Action(Tr("Calendar and clock..."), OnThisScreen([this]() { OpenClockPanel(); })));
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *at_->window, settings);
 }
 
 void UltraDesktopWindow::ShowBatteryMenu(int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("BatteryMenu", 0, 0, 240, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
     popupMenu_->AddItem(InfoItemHeader("battery"));
@@ -1595,13 +1753,14 @@ void UltraDesktopWindow::ShowBatteryMenu(int windowX, int windowY) {
         SetBatteryPercentShown(on);
     }));
     popupMenu_->AddItem(MenuItemData::Separator());
-    popupMenu_->AddItem(MenuItemData::Action(Tr("Battery details..."), [this]() { OpenDevicePanel("battery"); }));
+    popupMenu_->AddItem(MenuItemData::Action(Tr("Battery details..."),
+                                             OnThisScreen([this]() { OpenDevicePanel("battery"); })));
     // The two warning levels are UOS-Settings' (Desktop).
     popupMenu_->AddItem(MenuItemData::Action(Tr("Battery warnings..."), [this]() { OpenSystemSettings("desktop"); }));
     popupMenu_->AddItem(MenuItemData::Separator());
     AddInfoBarItems(*popupMenu_);
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX - 250, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(ToolbarMenuX(windowX, 250), windowY), *at_->window, settings);
 }
 
 void UltraDesktopWindow::SetBatteryPercentShown(bool shown) {
@@ -1609,22 +1768,28 @@ void UltraDesktopWindow::SetBatteryPercentShown(bool shown) {
     settings_.batteryPercent = shown;
     SaveSettings();
     // At once, from the level last read, rather than at the next reading.
-    if (haveLastActivity_) ApplyBattery(lastActivity_);
-    else if (info_ && !shown) InfoBar("battery")->ClearItemBadge("battery");
+    if (haveLastActivity_) {
+        ApplyBattery(lastActivity_);
+    } else if (!shown) {
+        ForEachScreen([this]() {
+            if (at_->info) InfoBar("battery")->ClearItemBadge("battery");
+        });
+    }
 }
 
 void UltraDesktopWindow::OpenClockPanel() {
-    if (!window_) return;
+    if (!at_->window) return;
     if (!clockPanel_) clockPanel_ = std::make_shared<UltraDesktopClockPanel>();
     if (clockPanel_->IsOpen()) {
         clockPanel_->Close();
         return;
     }
-    // Beside the right bar, level with the clock at its top; under the
-    // strip's clock; beside the panel's.
-    UltraCanvasUIElement* face = clock_ ? static_cast<UltraCanvasUIElement*>(clock_.get())
-                                        : static_cast<UltraCanvasUIElement*>(clockTime_.get());
-    if (face && !clock_ && face->GetParentContainer() && (DockLayout() || PanelLayout())) {
+    // Beside an upright toolbar, level with the clock at its top; under or
+    // above the strip's clock; beside the panel's.
+    UltraCanvasUIElement* face = at_->clock ? static_cast<UltraCanvasUIElement*>(at_->clock.get())
+                                        : static_cast<UltraCanvasUIElement*>(at_->clockTime.get());
+    if (face && !at_->clock && face->GetParentContainer() &&
+        (DockLayout() || PanelLayout() || !IsVerticalEdge(ToolbarSide()))) {
         face = face->GetParentContainer();   // the whole box, not the time's line
     }
     const Rect2Df bounds = face ? face->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
@@ -1633,9 +1798,9 @@ void UltraDesktopWindow::OpenClockPanel() {
 
 // ===== THE WIDGETS =====
 
-// The weather beside the clock: on the right bar under the clock, its
-// picture over the temperature in the clock's colours; on the dock's strip
-// and in the panel's head before the clock, side by side.
+// The weather beside the clock: on an upright toolbar under the clock, its
+// picture over the temperature in the clock's colours; on a strip and in the
+// panel's head before the clock, side by side.
 std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildWeatherItem(bool flat) {
     const bool inPanel = flat && PanelLayout();
     const float width = flat ? (inPanel ? 58.0f : 70.0f) : static_cast<float>(kInfoPanelWidth);
@@ -1664,33 +1829,37 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildWeatherItem(bool 
         return false;
     };
     const float iconSize = flat ? 26.0f : 24.0f;
-    weatherIcon_ = CreateImageElement("WeatherIcon", iconSize, iconSize);
-    weatherIcon_->SetElementSize(Size2Df(iconSize, iconSize));
-    weatherIcon_->SetFitMode(ImageFitMode::Contain);
-    weatherIcon_->layoutItem.SetFlexShrink(0.0f);
-    weatherIcon_->SetEventCallback(onClick);
-    item->AddChild(weatherIcon_);
+    at_->weatherIcon = CreateImageElement("WeatherIcon", iconSize, iconSize);
+    at_->weatherIcon->SetElementSize(Size2Df(iconSize, iconSize));
+    at_->weatherIcon->SetFitMode(ImageFitMode::Contain);
+    at_->weatherIcon->layoutItem.SetFlexShrink(0.0f);
+    at_->weatherIcon->SetEventCallback(onClick);
+    item->AddChild(at_->weatherIcon);
     const float textWidth = flat ? width - iconSize - 4 : static_cast<float>(kInfoPanelWidth);
-    weatherTemperature_ = CreateLabel("WeatherTemperature", 0, 0, textWidth, 16, "");
-    weatherTemperature_->SetFontSize(flat ? 11.0f : 10.0f);
-    weatherTemperature_->SetFontWeight(FontWeight::Bold);
-    weatherTemperature_->SetPadding(0);
-    weatherTemperature_->SetTextColor(Bars().clockInk);
-    weatherTemperature_->SetAlignment(TextAlignment::Center);
-    weatherTemperature_->layoutItem.SetFlexShrink(0.0f);
-    weatherTemperature_->SetEventCallback(onClick);
-    item->AddChild(weatherTemperature_);
+    at_->weatherTemperature = CreateLabel("WeatherTemperature", 0, 0, textWidth, 16, "");
+    at_->weatherTemperature->SetFontSize(flat ? 11.0f : 10.0f);
+    at_->weatherTemperature->SetFontWeight(FontWeight::Bold);
+    at_->weatherTemperature->SetPadding(0);
+    at_->weatherTemperature->SetTextColor(Bars().clockInk);
+    at_->weatherTemperature->SetAlignment(TextAlignment::Center);
+    at_->weatherTemperature->layoutItem.SetFlexShrink(0.0f);
+    at_->weatherTemperature->SetEventCallback(onClick);
+    item->AddChild(at_->weatherTemperature);
     item->SetEventCallback(onClick);
-    weatherItem_ = item;
-    weatherStamp_.clear();
-    UpdateWeatherItem();
+    at_->weatherItem = item;
+    at_->weatherStamp.clear();
+    UpdateWeatherItemHere();
     return item;
 }
 
 // The picture, the temperature and the tooltip from the hub's last answer;
 // changed only when one of them changes.
 void UltraDesktopWindow::UpdateWeatherItem() {
-    if (!weatherItem_ || !weatherIcon_ || !weatherTemperature_) return;
+    ForEachScreen([this]() { UpdateWeatherItemHere(); });
+}
+
+void UltraDesktopWindow::UpdateWeatherItemHere() {
+    if (!at_->weatherItem || !at_->weatherIcon || !at_->weatherTemperature) return;
     const WidgetSettings& widgets = settings_.widgets;
     const WeatherReport* report = widgetHub_ ? widgetHub_->Weather() : nullptr;
     std::string icon = WeatherIconPath(-1, true);
@@ -1710,22 +1879,23 @@ void UltraDesktopWindow::UpdateWeatherItem() {
               (report->temperatureUnit.size() > 2 ? report->temperatureUnit.substr(2) : std::string());
     }
     const std::string stamp = icon + "|" + text + "|" + tip;
-    if (stamp == weatherStamp_) return;
-    weatherStamp_ = stamp;
-    weatherIcon_->LoadFromFile(icon);
-    weatherTemperature_->SetText(text);
-    weatherItem_->SetTooltip(tip);
-    weatherIcon_->SetTooltip(tip);
-    weatherTemperature_->SetTooltip(tip);
-    if (window_) window_->RequestRedraw();
+    if (stamp == at_->weatherStamp) return;
+    at_->weatherStamp = stamp;
+    at_->weatherIcon->LoadFromFile(icon);
+    at_->weatherTemperature->SetText(text);
+    at_->weatherItem->SetTooltip(tip);
+    at_->weatherIcon->SetTooltip(tip);
+    at_->weatherTemperature->SetTooltip(tip);
+    if (at_->window) at_->window->RequestRedraw();
 }
 
 void UltraDesktopWindow::ShowWeatherMenu(int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("WeatherMenu", 0, 0, 240, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
     popupMenu_->AddItem(MenuItemData::Header(Tr("Weather")));
-    popupMenu_->AddItem(MenuItemData::Action(Tr("Weather and forecast..."), [this]() { OpenWeatherPanel(); }));
+    popupMenu_->AddItem(MenuItemData::Action(Tr("Weather and forecast..."),
+                                             OnThisScreen([this]() { OpenWeatherPanel(); })));
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Widget board"), widgetWindow_ && settings_.widgets.boardVisible,
                                                [this](bool on) { ToggleWidgetBoard(on); }));
     popupMenu_->AddItem(MenuItemData::Separator());
@@ -1739,11 +1909,11 @@ void UltraDesktopWindow::ShowWeatherMenu(int windowX, int windowY) {
     popupMenu_->AddItem(MenuItemData::Action(Tr("Widget settings..."),
                                              [this]() { OpenSystemSettings(kWidgetSettingsPage); }));
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *at_->window, settings);
 }
 
 void UltraDesktopWindow::OpenWeatherPanel() {
-    if (!window_ || !widgetHub_) return;
+    if (!at_->window || !widgetHub_) return;
     if (!weatherPanel_) {
         WeatherPanelHooks hooks;
         hooks.setPlace = [this](const WeatherPlace& place) { SetWeatherPlace(place); };
@@ -1756,11 +1926,13 @@ void UltraDesktopWindow::OpenWeatherPanel() {
         weatherPanel_->Close();
         return;
     }
-    // Beside the weather item; without one (taken off the bar), beside the clock.
-    UltraCanvasUIElement* anchor = weatherItem_.get();
+    // Beside the weather item; without one (taken off the bar), beside the
+    // clock. The widget board asks for it too, on a screen with neither.
+    UseToolbarScreen();
+    UltraCanvasUIElement* anchor = at_->weatherItem.get();
     if (!anchor) {
-        anchor = clock_ ? static_cast<UltraCanvasUIElement*>(clock_.get())
-                        : static_cast<UltraCanvasUIElement*>(clockTime_.get());
+        anchor = at_->clock ? static_cast<UltraCanvasUIElement*>(at_->clock.get())
+                        : static_cast<UltraCanvasUIElement*>(at_->clockTime.get());
     }
     const Rect2Df bounds = anchor ? anchor->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
     OpenBeside(*weatherPanel_, bounds, 0);
@@ -1799,11 +1971,13 @@ void UltraDesktopWindow::SetWeatherOnBar(bool shown) {
     }
 }
 
-void UltraDesktopWindow::SetWidgetsButtonPressed(bool pressed) {
-    if (!organiser_) return;
-    if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget("widgets"))) {
-        toggle->SetPressed(pressed);
-    }
+void UltraDesktopWindow::SetToolPressed(const std::string& id, bool pressed) {
+    ForEachScreen([this, &id, pressed]() {
+        if (!at_->organiser) return;
+        if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(at_->organiser->GetWidget(id))) {
+            toggle->SetPressed(pressed);
+        }
+    });
 }
 
 void UltraDesktopWindow::ToggleWidgetBoard(bool visible) {
@@ -1813,21 +1987,27 @@ void UltraDesktopWindow::ToggleWidgetBoard(bool visible) {
         visible = true;
     }
     settings_.widgets.boardVisible = visible;
-    if (visible) ShowWidgetBoard();
-    else if (widgetWindow_) widgetWindow_->Hide();
-    SetWidgetsButtonPressed(visible);
+    if (visible) {
+        widgetScreen_ = at_;   // on the screen it was asked for on
+        ShowWidgetBoard();
+        PutAwayOtherBoards("widgets");
+    } else if (widgetWindow_) {
+        widgetWindow_->Hide();
+    }
+    SetToolPressed("widgets", visible);
     SaveSettings();
 }
 
 // The board fills the work area - the space between the bars - in a
 // borderless window of its own, over the applications until it is closed.
 void UltraDesktopWindow::ShowWidgetBoard() {
-    if (!window_ || !workArea_ || !widgetHub_) return;
+    const std::shared_ptr<UltraCanvasContainer> workArea = ScreenOf(widgetScreen_)->workArea;
+    if (!workArea || !widgetHub_) return;
     if (!widgetWindow_) {
         WindowConfig config;
         config.title = Tr("Widgets");
         config.type = WindowType::Borderless;
-        const Rect2Df bounds = workArea_->GetBoundsInWindow();
+        const Rect2Df bounds = workArea->GetBoundsInWindow();
         config.width = std::max(400, static_cast<int>(bounds.width));
         config.height = std::max(300, static_cast<int>(bounds.height));
         config.resizable = false;
@@ -1844,7 +2024,7 @@ void UltraDesktopWindow::ShowWidgetBoard() {
         hooks.close = [this]() { ToggleWidgetBoard(false); };
         hooks.choosePlace = [this]() { OpenWeatherPanel(); };
         hooks.openSettings = [this]() { OpenSystemSettings(kWidgetSettingsPage); };
-        hooks.traffic = [this]() { return traffic_.Latest(); };
+        hooks.traffic = [this]() { return traffic_; };
         widgetBoard_ = std::make_shared<UltraDesktopWidgetBoard>("WidgetBoard", settings_, *widgetHub_, std::move(hooks));
         widgetWindow_->AddChild(widgetBoard_);
         auto fit = [board = widgetBoard_.get(), win = widgetWindow_.get()](int w, int h) {
@@ -1862,7 +2042,7 @@ void UltraDesktopWindow::ShowWidgetBoard() {
             widgetBoard_.reset();
             widgetWindow_.reset();
             settings_.widgets.boardVisible = false;
-            SetWidgetsButtonPressed(false);
+            SetToolPressed("widgets", false);
         };
     }
     PlaceWidgetBoard();
@@ -1873,8 +2053,9 @@ void UltraDesktopWindow::ShowWidgetBoard() {
 
 // Over the work area, in screen pixels; again whenever the bars move.
 void UltraDesktopWindow::PlaceWidgetBoard() {
-    if (!widgetWindow_ || !workArea_) return;
-    const Rect2Df bounds = workArea_->GetBoundsInWindow();
+    const ScreenScope here(*this, ScreenOf(widgetScreen_));
+    if (!widgetWindow_ || !at_->workArea) return;
+    const Rect2Df bounds = at_->workArea->GetBoundsInWindow();
     if (bounds.width < 10 || bounds.height < 10) return;
     const Rect2Di wanted(ScreenX(bounds.x), ScreenY(bounds.y), static_cast<int>(bounds.width),
                          static_cast<int>(bounds.height));
@@ -1890,7 +2071,7 @@ void UltraDesktopWindow::PlaceWidgetBoard() {
 // ===== THE LOUDSPEAKER =====
 
 void UltraDesktopWindow::OpenVolumePanel() {
-    if (!window_ || !info_) return;
+    if (!at_->window || !at_->info) return;
     if (!volumePanel_) {
         volumePanel_ = std::make_shared<UltraDesktopVolumePanel>([this]() { ReadSpeaker(); });
     }
@@ -1901,59 +2082,6 @@ void UltraDesktopWindow::OpenVolumePanel() {
     auto speaker = InfoWidget("speaker");
     const Rect2Df bounds = speaker ? speaker->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
     OpenBeside(*volumePanel_, bounds, 60);
-}
-
-// ===== THE NETWORK TRAFFIC =====
-
-void UltraDesktopWindow::ApplyTrafficIcons() {
-    if (!info_) return;
-    const bool colours = settings_.trafficIconColors;
-    const Color down(kTrafficDownRgb[0], kTrafficDownRgb[1], kTrafficDownRgb[2]);
-    const Color up(kTrafficUpRgb[0], kTrafficUpRgb[1], kTrafficUpRgb[2]);
-    // `tint`: the icon's colour (the mask's), the bars' own when idle.
-    const auto show = [this, colours](const char* id, bool active, const Color& tint) {
-        UltraCanvasToolbar* bar = InfoBar(id);
-        if (!bar) return;
-        if (active && !colours) bar->SetItemBadgeDot(id, kMarkerActive);
-        else bar->ClearItemBadge(id);
-        auto button = std::dynamic_pointer_cast<UltraCanvasButton>(bar->GetWidget(id));
-        if (!button) return;
-        const Color ink = active && colours ? tint : Bars().ink;
-        ButtonStyle style = button->GetStyle();
-        if (style.normalTextColor == ink) return;
-        style.normalTextColor = ink;
-        style.hoverTextColor = ink;
-        style.pressedTextColor = ink;
-        button->SetStyle(style);
-        button->RequestRedraw();
-    };
-    show("download", downloading_, down);
-    show("upload", uploading_, up);
-    // The panel layout's one row: blue while anything comes in, else orange
-    // while something goes out.
-    if (infoRows_) show("traffic", downloading_ || uploading_, downloading_ ? down : up);
-}
-
-void UltraDesktopWindow::OpenTrafficPanel(const std::string& item) {
-    if (!window_ || !info_) return;
-    if (!trafficPanel_) {
-        trafficPanel_ = std::make_shared<UltraDesktopTrafficPanel>(
-            [this]() -> const TrafficHistory& { return traffic_; }, settings_.trafficMinutes,
-            [this](int minutes) {
-                // Kept for the next opening; nothing on the bars changes.
-                if (settings_.trafficMinutes == minutes) return;
-                settings_.trafficMinutes = minutes;
-                SaveSettings();
-            },
-            []() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
-    }
-    if (trafficPanel_->IsOpen()) {
-        trafficPanel_->Close();
-        return;
-    }
-    auto icon = InfoWidget(item);
-    const Rect2Df bounds = icon ? icon->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
-    OpenBeside(*trafficPanel_, bounds, 150);
 }
 
 // ===== THE PROGRAMS THAT START WITH THE DESKTOP =====
@@ -2200,7 +2328,7 @@ DevicePanelContent ReadBatteryPanel(const DesktopDeviceActivity& activity, Ultra
 } // namespace
 
 void UltraDesktopWindow::OpenWifiPanel() {
-    if (!window_ || !info_) return;
+    if (!at_->window || !at_->info) return;
     if (!wifiPanel_) {
         wifiPanel_ = std::make_shared<UltraDesktopWifiPanel>(
             nullptr, []() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
@@ -2222,7 +2350,7 @@ void UltraDesktopWindow::EnsureBluetoothPanel() {
 }
 
 void UltraDesktopWindow::OpenBluetoothPanel() {
-    if (!window_ || !info_) return;
+    if (!at_->window || !at_->info) return;
     EnsureBluetoothPanel();
     if (bluetoothPanel_->IsOpen()) {
         bluetoothPanel_->Close();
@@ -2232,14 +2360,18 @@ void UltraDesktopWindow::OpenBluetoothPanel() {
 }
 
 void UltraDesktopWindow::ShowBluetoothPanel() {
-    if (!window_ || !info_ || !bluetoothPanel_ || bluetoothPanel_->IsOpen()) return;
+    // A phone that starts pairing asks without a click on the bars.
+    UseToolbarScreen();
+    if (!at_->window || !bluetoothPanel_ || bluetoothPanel_->IsOpen()) return;
     const Rect2Df bounds =
         InfoWidget("bluetooth") ? InfoWidget("bluetooth")->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
     OpenBeside(*bluetoothPanel_, bounds, 200);
 }
 
 void UltraDesktopWindow::OpenDevicePanel(const std::string& device) {
-    if (!window_ || !info_) return;
+    // Also a battery warning's button, which is on no bar.
+    UseToolbarScreen();
+    if (!at_->window) return;
     auto& panel = devicePanels_[device];
     if (panel && panel->IsOpen()) {
         panel->Close();
@@ -2299,7 +2431,11 @@ void UltraDesktopWindow::ReadSpeaker() {
 // The speaker icon: red while muted (on top of the yellow for playing), the
 // volume in the words. Playing or not is the device poll's.
 void UltraDesktopWindow::ApplySpeaker() {
-    if (!info_) return;
+    ForEachScreen([this]() { ApplySpeakerHere(); });
+}
+
+void UltraDesktopWindow::ApplySpeakerHere() {
+    if (!at_->info) return;
     const bool playing = haveLastActivity_ && lastActivity_.speakerPlaying;
     std::string words;
     if (!(haveSpeaker_ && speaker_.available)) {
@@ -2329,7 +2465,7 @@ void UltraDesktopWindow::LockScreen() {
     if (UltraCanvasDesktopShell::LockSession(&error)) return;
     debugOutput << "UltraDesktop: the screen was not locked: " << error << std::endl;
     UltraCanvasDialogManager::ShowWarning(Tr("The screen could not be locked.") + "\n\n" + error, "UltraDesktop", nullptr,
-                                          window_.get());
+                                          at_->window.get());
 }
 
 // ===== PINNED APPLICATIONS =====
@@ -2364,7 +2500,7 @@ const std::vector<UCDesktopEntry>& UltraDesktopWindow::Applications() {
 }
 
 void UltraDesktopWindow::ShowPinnedMenu(const UCDesktopEntry& entry, int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("PinnedMenu", 0, 0, 220, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
     popupMenu_->AddItem(MenuItemData::Header(Shorten(entry.name, 40)));
@@ -2372,26 +2508,25 @@ void UltraDesktopWindow::ShowPinnedMenu(const UCDesktopEntry& entry, int windowX
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Action(Tr("Unpin from taskbar"), [this, entry]() { SetPinned(entry, false); }));
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *at_->window, settings);
 }
 
 // The desktop organiser: the virtual desktops, then the board, the notes,
 // the clipboard, the screenshot and the task list.
 std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool vertical, bool desktopsApart) {
     // The desktop organiser: virtual desktops, then the board, clipboard, screenshot.
-    organiser_ = MakeGroup("Organiser", vertical, true);
+    at_->organiser = MakeGroup("Organiser", vertical, true);
     {
-        ToolbarAppearance close = organiser_->GetAppearance();
+        ToolbarAppearance close = at_->organiser->GetAppearance();
         close.itemSpacing = kOrganiserSpacing;
-        organiser_->SetAppearance(close);
+        at_->organiser->SetAppearance(close);
     }
     // The desktops lead the organiser, or have a row of their own (the
-    // panel layout): RefreshDesktops looks for them on desktopBar_.
-    desktopBar_ = desktopsApart ? MakeGroup("Organiser.Desktops", false, true) : organiser_;
-    desktopCount_ = std::clamp(DesiredDesktopCount(), 1, 9);
+    // panel layout): RefreshDesktops looks for them on desktopBar.
+    at_->desktopBar = desktopsApart ? MakeGroup("Organiser.Desktops", false, true) : at_->organiser;
     for (int i = 0; i < desktopCount_; ++i) {
         const std::string id = "desktop" + std::to_string(i + 1);
-        auto button = AddBarToggle(desktopBar_, id,
+        auto button = AddBarToggle(at_->desktopBar, id,
                                    i == 0 ? Tr("Desktop 1: the wallpaper (a click while on it shows the wallpaper)")
                                           : TrF("Desktop {0}", i + 1),
                                    "", std::to_string(i + 1), [this, i](bool) { OnDesktopButton(i); });
@@ -2407,33 +2542,33 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
             button->SetElementSize(vertical ? Size2Df(across, along) : Size2Df(along, across));
         }
     }
-    if (!desktopsApart) organiser_->AddSeparator();
+    if (!desktopsApart) at_->organiser->AddSeparator();
     // The tools show the applications' own icons in their colours, as the
     // pins and the running applications do (media/appicon/).
     // The pinboard is the Sticker board; the free-form notes keep a note
     // of their own.
     // A toggle counts as a use when it opens its board, not when it closes it.
-    AddBarToggle(organiser_, "categoryboard", Tr("Sticker board: drop files into categories"),
+    AddBarToggle(at_->organiser, "categoryboard", Tr("Sticker board: drop files into categories"),
                  AppIconPath("UltraStickerboard.svg"), "", [this](bool on) {
                      if (on) NoteToolUsed("categoryboard");
                      ToggleCategoryBoard(on);
                  })
             ->SetUseIconAsMask(false);
-    AddBarToggle(organiser_, "stickerboard", Tr("Notes on the wallpaper"), AppIconPath("UltraNotes.svg"), "",
+    AddBarToggle(at_->organiser, "stickerboard", Tr("Notes on the wallpaper"), AppIconPath("UltraNotes.svg"), "",
                  [this](bool on) {
                      if (on) NoteToolUsed("stickerboard");
                      ToggleStickerboard(on);
                  })
             ->SetUseIconAsMask(false);
-    AddBarToggle(organiser_, "widgets", Tr("Widgets: the weather, news and share prices on a page of their own"),
+    AddBarToggle(at_->organiser, "widgets", Tr("Widgets: the weather, news and share prices on a page of their own"),
                  AppIconPath("UltraWidgets.svg"), "", [this](bool on) {
                      if (on) NoteToolUsed("widgets");
                      ToggleWidgetBoard(on);
                  })
             ->SetUseIconAsMask(false);
-    auto clipboard = AddBarButton(organiser_, "clipboard", Tr("UltraClipboard: the clipboard history (Super+V: the quick panel)"),
+    auto clipboard = AddBarButton(at_->organiser, "clipboard", Tr("UltraClipboard: the clipboard history (Super+V: the quick panel)"),
                                   AppIconPath("UltraClipboard.svg"), nullptr);
-    clipboardButton_ = clipboard.get();
+    at_->clipboardButton = clipboard.get();
     clipboard->onClick = [this, button = clipboard.get()]() {
         NoteToolUsed("clipboard");
         // The whole history is UltraClipboard's: the button opens it. The
@@ -2453,10 +2588,10 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
     clipboard->onContextMenu = [this](int windowX, int windowY) {
         if (history_) ShowClipboardButtonMenu(windowX, windowY);
     };
-    UpdateClipboardButton();
+    UpdateClipboardButtonHere();
     // A click snips an area in UltraSnip; the right click offers the other
     // shapes, a recording and the plain whole-screen capture.
-    auto screenshot = AddBarButton(organiser_, "screenshot",
+    auto screenshot = AddBarButton(at_->organiser, "screenshot",
                                    Tr("Snip: a picture or a video of the screen (Super+Shift+S)"),
                                    AppIconPath("UltraSnip.svg"), [this]() {
                                        NoteToolUsed("screenshot");
@@ -2464,7 +2599,7 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
                                    });
     screenshot->SetUseIconAsMask(false);
     screenshot->onContextMenu = [this](int windowX, int windowY) { ShowScreenshotMenu(windowX, windowY); };
-    AddBarButton(organiser_, "todo", Tr("UltraToDo: the task list, with reminders and alarms"),
+    AddBarButton(at_->organiser, "todo", Tr("UltraToDo: the task list, with reminders and alarms"),
                  AppIconPath("UltraToDo.svg"), [this]() {
                      NoteToolUsed("todo");
                      OpenToDo();
@@ -2472,44 +2607,44 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
             ->SetUseIconAsMask(false);
     toolHovered_ = false;
     for (const std::string& id : OrganiserTools()) {
-        WatchToolHover(std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget(id)));
+        WatchToolHover(std::dynamic_pointer_cast<UltraCanvasButton>(at_->organiser->GetWidget(id)));
     }
-    ArrangeTools();
-    return organiser_;
+    ArrangeToolsHere();
+    return at_->organiser;
 }
 
 std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vertical, bool rowsApart) {
     // The info panel, anchored to the bottom by the stretch at its top.
-    info_ = MakeGroup("InfoPanel", vertical, false, rowsApart);
+    at_->info = MakeGroup("InfoPanel", vertical, false, rowsApart);
     // The panel layout spells the main services out on rows of their own.
     if (rowsApart) {
-        infoRows_ = MakeGroup("InfoPanel.Rows", true, false, true);
-        ToolbarAppearance rows = infoRows_->GetAppearance();
+        at_->infoRows = MakeGroup("InfoPanel.Rows", true, false, true);
+        ToolbarAppearance rows = at_->infoRows->GetAppearance();
         rows.itemSpacing = 2.0f;
         rows.centerIcons = false;
-        infoRows_->SetAppearance(rows);
+        at_->infoRows->SetAppearance(rows);
     }
     // Fourteen services and the tray icons do not fit under the organiser
     // on a short screen even at the compact size: what is left over goes
     // into the chevron's menu at the foot of the bar, and FitInfoPanel
     // sees to it that the least-used services are the ones that go.
-    info_->SetOverflowMode(ToolbarOverflowMode::Menu);
-    infoFolded_.clear();
-    styledChevron_ = nullptr;
+    at_->info->SetOverflowMode(ToolbarOverflowMode::Menu);
+    at_->infoFolded.clear();
+    at_->styledChevron = nullptr;
     // Tighter than the taskbar's items, still a 36 px target (30 px on a
     // short screen).
-    ToolbarAppearance tight = info_->GetAppearance();
+    ToolbarAppearance tight = at_->info->GetAppearance();
     tight.itemSpacing = 2.0f;
-    info_->SetAppearance(tight);
-    info_->SetPadding(4, 4);
-    if (!rowsApart) info_->AddStretch(1.0f);   // anchored to the bar's end
+    at_->info->SetAppearance(tight);
+    at_->info->SetPadding(4, 4);
+    if (!rowsApart) at_->info->AddStretch(1.0f);   // anchored to the bar's end
     // Only the icons not switched off (UOS-Settings > Desktop > Info bar).
     const auto add = [this](const char* id, const std::string& tooltip, const char* icon,
                             std::function<void()> onClick) -> std::shared_ptr<UltraCanvasButton> {
         if (!settings_.ShowsInfoItem(id)) return nullptr;
         const std::string name = id;
-        const bool row = infoRows_ && (name == "wifi" || name == "bluetooth" || name == "speaker" || name == "battery");
-        return AddBarButton(row ? infoRows_ : info_, id, tooltip, IconPath(icon), std::move(onClick));
+        const bool row = at_->infoRows && (name == "wifi" || name == "bluetooth" || name == "speaker" || name == "battery");
+        return AddBarButton(row ? at_->infoRows : at_->info, id, tooltip, IconPath(icon), std::move(onClick));
     };
     add("mail", Tr("Email"), "mail.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraMail"); });
     // Only where ChatCube is installed; a second start brings the running
@@ -2519,17 +2654,6 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vert
     }
     add("notifications", Tr("Notifications"), "notifications.svg",
         [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNotifications"); });
-    if (infoRows_) {
-        // The panel layout says the two rates on one row ("traffic"), in
-        // place of the two icons; hidden only when both of them are.
-        if (settings_.ShowsInfoItem("upload") || settings_.ShowsInfoItem("download")) {
-            AddBarButton(infoRows_, "traffic", Tr("Network traffic"), IconPath("download.svg"),
-                         [this]() { OpenTrafficPanel("traffic"); });
-        }
-    } else {
-        add("upload", Tr("Upload"), "upload.svg", [this]() { OpenTrafficPanel("upload"); });
-        add("download", Tr("Download"), "download.svg", [this]() { OpenTrafficPanel("download"); });
-    }
     add("lan", Tr("Internet / LAN"), "lan.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
     add("vpn", "VPN", "vpn.svg", [this]() { UltraCanvasDesktopShell::LaunchProgram("UltraNetMonitor"); });
     add("bluetooth", "Bluetooth", "bluetooth.svg", [this]() { OpenBluetoothPanel(); });
@@ -2543,14 +2667,14 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vert
         battery->onContextMenu = [this](int windowX, int windowY) { ShowBatteryMenu(windowX, windowY); };
     }
     add("tasks", Tr("Task Manager"), "tasks.svg", [this]() { OpenTasks(); });
-    for (const auto& item : info_->GetItems()) {
+    for (const auto& item : at_->info->GetItems()) {
         if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(item)) {
             button->SetElementSize(Size2Df(static_cast<float>(InfoButtonSize()), static_cast<float>(InfoButtonSize())));
             button->SetIconSize(InfoIconSize(), InfoIconSize());
         }
     }
-    if (infoRows_) {
-        for (const auto& item : infoRows_->GetItems()) {
+    if (at_->infoRows) {
+        for (const auto& item : at_->infoRows->GetItems()) {
             if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(item)) {
                 button->SetIconSize(kInfoIcon, kInfoIcon);
                 StyleRowButton(button, static_cast<float>(kPanelInner));
@@ -2558,10 +2682,11 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vert
         }
         SyncInfoRows();
     }
-    return info_;
+    return at_->info;
 }
 
-std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildRightBar() {
+// The toolbar upright, on the right or the left edge.
+std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildToolbar() {
     auto bar = CreateContainer("RightBar", 0, 0, 0, 0);
     bar->SetBackgroundColor(Bars().bar);
     bar->SetElementSize(CSSLayout::Dimension::Px(kInfoPanelWidth), CSSLayout::Dimension::Auto());
@@ -2579,14 +2704,14 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildRightBar() {
     // icon; the info panel below is anchored to the bar's foot, so the
     // space on that side is its own stretch.
     auto wave = CreateWaveSeparator("RightBar.Wave", true, Bars().inset, Bars().bar, kWaveLength);
-    TuckAgainstWave(organiser_, wave, true, true);
+    TuckAgainstWave(at_->organiser, wave, true, true);
     bar->AddChild(wave);
 
     // The info panel, anchored to the bottom by the stretch at its top.
     BuildInfoGroup(true, false);
-    info_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    bar->AddChild(info_);
-    ApplySpeaker();
+    at_->info->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    bar->AddChild(at_->info);
+    ApplySpeakerHere();
     return bar;
 }
 
@@ -2597,26 +2722,37 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildWorkArea() {
 
     // The wallpaper fills the area; application windows float above the
     // desktop window itself, so nothing else lives here but the board.
-    wallpaper_ = std::make_shared<UltraCanvasImageElement>("Wallpaper", 0, 0, 0, 0);
-    wallpaper_->SetFitMode(ImageFitMode::Cover);
-    LoadWallpaper(*wallpaper_);
+    at_->wallpaper = std::make_shared<UltraCanvasImageElement>("Wallpaper", 0, 0, 0, 0);
+    at_->wallpaper->SetFitMode(ImageFitMode::Cover);
+    LoadWallpaper(*at_->wallpaper);
     // A right click on the wallpaper: the desktop's menu, on the release, so
     // the menu does not take that release as a pick.
-    wallpaper_->SetEventCallback([this, pending = false](const UCEvent& event) mutable {
+    at_->wallpaper->SetEventCallback([this, pending = false](const UCEvent& event) mutable {
         // Files dropped on the wallpaper: the Sticker board or the Desktop
         // folder, as the desktop's menu says (DropFiles).
         if (event.type == UCEventType::DragEnter || event.type == UCEventType::DragOver) return true;
         if (event.type == UCEventType::Drop) {
             if (event.droppedFiles.empty()) return false;
-            DropFiles(event.droppedFiles, event.pointer);
+            Point2Df at = event.pointer;
+            if (at_ != main_ && main_->workArea) {
+                // The desktop icons are the main screen's, which may be the
+                // smaller one: no icon beyond its edge.
+                at.x = std::min(at.x, std::max(0.0f, main_->workArea->GetWidth() - 120.0f));
+                at.y = std::min(at.y, std::max(0.0f, main_->workArea->GetHeight() - 120.0f));
+            }
+            DropFiles(event.droppedFiles, at);
             return true;
         }
-        // A left press between the desktop icons: a rubber band selects them
-        // (with Ctrl, adds to the selection); a plain click clears it.
-        if (event.button == UCMouseButton::Left && event.type == UCEventType::MouseDown && desktopIcons_ &&
-            desktopIcons_->IsVisible()) {
-            desktopIcons_->BeginRubberBand(event.pointer, event.ctrl);
-            return true;
+        // A press between the desktop icons: the keys are the icons' from here
+        // on (and a name being changed is done). A left one starts a rubber
+        // band that selects them (with Ctrl, adds to the selection); a plain
+        // click clears it.
+        if (event.type == UCEventType::MouseDown && desktopIcons_ && at_ == main_ && desktopIcons_->IsVisible()) {
+            if (!desktopIcons_->IsFocused()) desktopIcons_->SetFocus(true);
+            if (event.button == UCMouseButton::Left) {
+                desktopIcons_->BeginRubberBand(event.pointer, event.ctrl);
+                return true;
+            }
         }
         if (event.button != UCMouseButton::Right) return false;
         if (event.type == UCEventType::MouseDown) {
@@ -2630,9 +2766,24 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildWorkArea() {
         }
         return false;
     });
-    wallpaper_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    wallpaper_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    area->AddChild(wallpaper_);
+    at_->wallpaper->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    at_->wallpaper->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    area->AddChild(at_->wallpaper);
+
+    // The boards' toggles, as they are now.
+    if (at_->organiser) {
+        const auto press = [this](const char* id, bool pressed) {
+            if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(at_->organiser->GetWidget(id))) {
+                toggle->SetPressed(pressed);
+            }
+        };
+        press("stickerboard", settings_.stickerboardVisible);
+        press("categoryboard", boardWindow_ && settings_.categoryBoard.visible);
+        press("widgets", widgetWindow_ && settings_.widgets.boardVisible && widgetWindow_->IsWindowVisible());
+    }
+    // The desktop icons and the notes are the main screen's; the others show
+    // the wallpaper alone.
+    if (at_ != main_) return area;
 
     // The desktop icons lie over the wallpaper, under the notes, pinned to
     // every edge of the area; they show while dropped files go to the
@@ -2663,17 +2814,6 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildWorkArea() {
 
     // The Sticker board is a window of its own over this area (see
     // ShowCategoryBoard): only the pinboard button shows it.
-    if (organiser_) {
-        if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget("stickerboard"))) {
-            toggle->SetPressed(settings_.stickerboardVisible);
-        }
-        if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget("categoryboard"))) {
-            toggle->SetPressed(boardWindow_ && settings_.categoryBoard.visible);
-        }
-        if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget("widgets"))) {
-            toggle->SetPressed(widgetWindow_ && settings_.widgets.boardVisible && widgetWindow_->IsWindowVisible());
-        }
-    }
     return area;
 }
 
@@ -2689,32 +2829,36 @@ std::vector<MenuItemData> UltraDesktopWindow::TaskbarEdgeItems() {
         {TaskbarEdge::Left, Tr("Taskbar on the left")},
         {TaskbarEdge::Top, Tr("Taskbar at the top")},
         {TaskbarEdge::Bottom, Tr("Taskbar at the bottom")},
+        {TaskbarEdge::Right, Tr("Taskbar on the right")},
     };
+    const std::string screen = at_->key;
     std::vector<MenuItemData> items;
     for (const Choice& choice : kChoices) {
         const TaskbarEdge edge = choice.edge;
-        items.push_back(MenuItemData::Radio(choice.label, 2, settings_.taskbarEdge == edge,
-                                            [this, edge]() { SetTaskbarEdge(edge); }));
+        items.push_back(MenuItemData::Radio(choice.label, 2, at_->bars.taskbarEdge == edge,
+                                            [this, screen, edge]() { SetTaskbarEdge(screen, edge); }));
     }
     return items;
 }
 
 // The desktop's layouts (DesktopSettings::Layouts), as UOS-Settings offers
-// them with their pictures.
+// them with their pictures: the choice is this screen's. None is marked on a
+// screen that shows no bars.
 std::vector<MenuItemData> UltraDesktopWindow::LayoutItems() {
     std::vector<MenuItemData> items;
+    const std::string screen = at_->key;
     for (const DesktopLayoutChoice& choice : DesktopSettings::Layouts()) {
         const std::string id = choice.id;
-        items.push_back(MenuItemData::Radio(DesktopLayoutLabel(choice), 5, settings_.layout == id,
-                                            [this, id]() { SetLayout(id); }));
+        items.push_back(MenuItemData::Radio(DesktopLayoutLabel(choice), 5,
+                                            !at_->bars.Empty() && at_->bars.layout == id,
+                                            [this, screen, id]() { SetLayout(screen, id); }));
     }
     return items;
 }
 
-void UltraDesktopWindow::SetLayout(const std::string& layout) {
-    if (!DesktopSettings::IsLayout(layout) || settings_.layout == layout) return;
-    settings_.layout = layout;
-    ApplySettings();
+void UltraDesktopWindow::SetLayout(const std::string& screen, const std::string& layout) {
+    if (!DesktopSettings::IsLayout(layout)) return;
+    ChangeBars(screen, [&layout](ScreenBars& bars) { bars.ChooseLayout(layout); });
 }
 
 std::vector<MenuItemData> UltraDesktopWindow::ThemeItems() {
@@ -2729,7 +2873,7 @@ std::vector<MenuItemData> UltraDesktopWindow::ThemeItems() {
 }
 
 void UltraDesktopWindow::ShowDesktopMenu(int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("DesktopMenu", 0, 0, 260, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
     popupMenu_->AddItem(MenuItemData::Action(Tr("Change wallpaper..."), [this]() { ChooseWallpaper(); }));
@@ -2739,7 +2883,7 @@ void UltraDesktopWindow::ShowDesktopMenu(int windowX, int windowY) {
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Theme"), ThemeItems()));
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Desktop layout"), LayoutItems()));
     // The taskbar has an edge to choose only in the layout that has one.
-    if (!DockLayout() && !PanelLayout()) {
+    if (!DockLayout() && !PanelLayout() && at_->bars.taskbar) {
         popupMenu_->AddItem(MenuItemData::Submenu(Tr("Taskbar position"), TaskbarEdgeItems()));
     }
     {
@@ -2757,14 +2901,7 @@ void UltraDesktopWindow::ShowDesktopMenu(int windowX, int windowY) {
     }
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Notes on the wallpaper"), settings_.stickerboardVisible,
-                                               [this](bool on) {
-        ToggleStickerboard(on);
-        if (organiser_) {
-            if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget("stickerboard"))) {
-                toggle->SetPressed(on);
-            }
-        }
-    }));
+                                               [this](bool on) { ToggleStickerboard(on); }));
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Widget board"), widgetWindow_ && settings_.widgets.boardVisible,
                                                [this](bool on) { ToggleWidgetBoard(on); }));
     popupMenu_->AddItem(MenuItemData::Checkbox(Tr("Weather beside the clock"), settings_.widgets.weatherOnBar,
@@ -2780,14 +2917,14 @@ void UltraDesktopWindow::ShowDesktopMenu(int windowX, int windowY) {
     }
     popupMenu_->AddItem(MenuItemData::Action(Tr("Desktop settings..."), [this]() { OpenSystemSettings(); }));
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *at_->window, settings);
 }
 
 void UltraDesktopWindow::ShowBarMenu(int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("BarMenu", 0, 0, 240, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
-    if (!DockLayout() && !PanelLayout()) {
+    if (!DockLayout() && !PanelLayout() && at_->bars.taskbar) {
         popupMenu_->AddItem(MenuItemData::Header(Tr("Taskbar")));
         for (MenuItemData& item : TaskbarEdgeItems()) popupMenu_->AddItem(item);
         popupMenu_->AddItem(MenuItemData::Separator());
@@ -2796,7 +2933,7 @@ void UltraDesktopWindow::ShowBarMenu(int windowX, int windowY) {
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Theme"), ThemeItems()));
     popupMenu_->AddItem(MenuItemData::Action(Tr("Desktop settings..."), [this]() { OpenSystemSettings(); }));
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *at_->window, settings);
 }
 
 // A right click on a bar's group: the item's own menu when it has one (a
@@ -2814,13 +2951,13 @@ void UltraDesktopWindow::InstallBarMenu(const std::shared_ptr<UltraCanvasToolbar
                 return;
             }
         }
-        if (bar == info_.get() || bar == infoRows_.get()) ShowInfoBarMenu(at.x, at.y, itemId);
+        if (bar == at_->info.get() || bar == at_->infoRows.get()) ShowInfoBarMenu(at.x, at.y, itemId);
         else ShowBarMenu(at.x, at.y);
     });
 }
 
 void UltraDesktopWindow::ShowInfoBarMenu(int windowX, int windowY, const std::string& itemId) {
-    if (!window_) return;
+    if (!at_->window) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("InfoBarMenu", 0, 0, 240, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
     popupMenu_->AddItem(InfoItemHeader(itemId));
@@ -2829,7 +2966,7 @@ void UltraDesktopWindow::ShowInfoBarMenu(int windowX, int windowY, const std::st
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Theme"), ThemeItems()));
     popupMenu_->AddItem(MenuItemData::Action(Tr("Desktop settings..."), [this]() { OpenSystemSettings(); }));
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX - 250, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(ToolbarMenuX(windowX, 250), windowY), *at_->window, settings);
 }
 
 MenuItemData UltraDesktopWindow::InfoItemHeader(const std::string& itemId) {
@@ -2861,9 +2998,9 @@ void UltraDesktopWindow::SetDropTarget(const std::string& target) {
     if (desktopIcons_) {
         desktopIcons_->SetVisible(target == "desktop");
         if (target == "desktop") desktopIcons_->Refresh(true);
-        if (workArea_) workArea_->InvalidateLayout();
+        if (main_->workArea) main_->workArea->InvalidateLayout();
     }
-    if (window_) window_->RequestRedraw();
+    if (main_->window) main_->window->RequestRedraw();
 }
 
 void UltraDesktopWindow::NoteIconDragStart() {
@@ -2878,8 +3015,9 @@ void UltraDesktopWindow::NoteIconDragStart() {
     }
 }
 
-bool UltraDesktopWindow::PointOverOtherWindow(const Point2Di& windowPoint) const {
+bool UltraDesktopWindow::PointOverOtherWindow(const Point2Di& windowPoint) {
     if (otherWindowRects_.empty()) return false;
+    const ScreenScope here(*this, main_);   // the icons are the main screen's
     const int x = ScreenX(static_cast<float>(windowPoint.x));
     const int y = ScreenY(static_cast<float>(windowPoint.y));
     for (const Rect2Di& rect : otherWindowRects_) {
@@ -2894,7 +3032,7 @@ void UltraDesktopWindow::DropFiles(const std::vector<std::string>& files, const 
         std::string error;
         if (!desktopIcons_->TakeFiles(files, at, error)) {
             UltraCanvasAlert::Error(TrF("Not every file could be put on the desktop: {0}", error), "UltraDesktop",
-                                    nullptr, window_.get());
+                                    nullptr, at_->window.get());
         }
         return;
     }
@@ -2908,10 +3046,8 @@ void UltraDesktopWindow::DropFiles(const std::vector<std::string>& files, const 
     }
 }
 
-void UltraDesktopWindow::SetTaskbarEdge(TaskbarEdge edge) {
-    if (settings_.taskbarEdge == edge) return;
-    settings_.taskbarEdge = edge;
-    ApplySettings();
+void UltraDesktopWindow::SetTaskbarEdge(const std::string& screen, TaskbarEdge edge) {
+    ChangeBars(screen, [edge](ScreenBars& bars) { bars.taskbarEdge = edge; });
 }
 
 void UltraDesktopWindow::SetTheme(const std::string& look) {
@@ -2936,7 +3072,7 @@ void UltraDesktopWindow::FollowLook() {
     if (theme == settings_.theme) return;
     settings_.theme = theme;
     SaveSettings();
-    if (!window_) return;
+    if (!main_->window) return;
     BuildLayout();
     RefreshDesktops();
 }
@@ -2944,7 +3080,7 @@ void UltraDesktopWindow::FollowLook() {
 void UltraDesktopWindow::ChooseWallpaper() {
     FileDialogOptions options;
     options.title = Tr("Choose a wallpaper");
-    options.parentWindow = window_.get();
+    options.parentWindow = at_->window.get();
     const std::string current = WallpaperPath();
     if (!current.empty()) options.initialDirectory = PathToUtf8(PathFromUtf8(current).parent_path());
     UltraCanvasFileLoader::AddLoadTypes(options, Tr("Pictures"), {MediaFormatCategory::Bitmap});
@@ -2957,11 +3093,10 @@ void UltraDesktopWindow::ChooseWallpaper() {
 void UltraDesktopWindow::SetWallpaper(const std::string& path) {
     settings_.wallpaper = path;
     SaveSettings();
-    if (wallpaper_) LoadWallpaper(*wallpaper_);
-    for (const auto& wallpaper : screenWallpapers_) {
-        if (wallpaper) LoadWallpaper(*wallpaper);
-    }
-    if (window_) window_->RequestRedraw();
+    ForEachScreen([this]() {
+        if (at_->wallpaper) LoadWallpaper(*at_->wallpaper);
+        at_->window->RequestRedraw();
+    });
 }
 
 void UltraDesktopWindow::OpenDisplaySettings() {
@@ -2969,7 +3104,7 @@ void UltraDesktopWindow::OpenDisplaySettings() {
     if (UltraCanvasDesktopShell::OpenDisplaySettings(&error)) return;
     debugOutput << "UltraDesktop: display settings: " << error << std::endl;
     UltraCanvasAlert::Error(TrF("The display settings could not be opened: {0}", error), "UltraDesktop", nullptr,
-                            window_.get());
+                            at_->window.get());
 }
 
 // ===== WHAT THE BARS DO =====
@@ -2984,7 +3119,7 @@ void UltraDesktopWindow::OpenSystemSettings(const std::string& page) {
             Tr("UOS-Settings, the ULTRA OS settings application, could not be started. "
                "It holds the desktop's settings too: install it beside UltraDesktop or "
                "on the PATH.") + "\n\n" + error,
-            Tr("ULTRA OS settings"), nullptr, window_.get());
+            Tr("ULTRA OS settings"), nullptr, at_->window.get());
 }
 
 void UltraDesktopWindow::OpenAppStarter() {
@@ -3063,7 +3198,7 @@ void UltraDesktopWindow::OpenAppStarter() {
         SaveSettings();
     };
     appStarter_ = std::make_shared<UltraDesktopAppStarter>(std::move(hooks));
-    appStarter_->Open(window_.get());
+    appStarter_->Open(at_->window.get());
 }
 
 void UltraDesktopWindow::NoteAppStarted(const UCDesktopEntry& entry) {
@@ -3077,7 +3212,7 @@ void UltraDesktopWindow::OpenTasks() {
         return;
     }
     tasks_ = std::make_shared<UltraDesktopTasksWindow>();
-    tasks_->Open(window_.get());
+    tasks_->Open(at_->window.get());
 }
 
 void UltraDesktopWindow::OpenRamDisc() {
@@ -3115,7 +3250,7 @@ void UltraDesktopWindow::OnFilerToggled(bool on) {
     // Several windows: the click does not pick one, the menu does. The
     // button keeps showing whether one of them has the focus.
     UpdateFilerButton();
-    auto bar = pinnedBar_.lock();
+    auto bar = at_->pinnedBar.lock();
     auto button = bar ? bar->GetWidget("filer") : nullptr;
     if (!button) return;
     const Rect2Df bounds = button->GetBoundsInWindow();
@@ -3123,7 +3258,11 @@ void UltraDesktopWindow::OnFilerToggled(bool on) {
 }
 
 void UltraDesktopWindow::UpdateFilerButton() {
-    auto bar = pinnedBar_.lock();
+    ForEachScreen([this]() { UpdateFilerButtonHere(); });
+}
+
+void UltraDesktopWindow::UpdateFilerButtonHere() {
+    auto bar = at_->pinnedBar.lock();
     if (!bar) return;
     auto button = std::dynamic_pointer_cast<UltraCanvasButton>(bar->GetWidget("filer"));
     if (!button) return;
@@ -3147,7 +3286,7 @@ void UltraDesktopWindow::UpdateFilerButton() {
 }
 
 void UltraDesktopWindow::ShowFilerMenu(int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     HidePreviews();
     std::vector<uint64_t> ids;
     for (const RunningWindow& w : filerWindows_) ids.push_back(w.id);
@@ -3173,7 +3312,7 @@ void UltraDesktopWindow::ShowFilerMenu(int windowX, int windowY) {
                 }));
     }
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *at_->window, settings);
 }
 
 void UltraDesktopWindow::OpenFiler(const std::string& path) {
@@ -3198,14 +3337,14 @@ void UltraDesktopWindow::OpenSnip(const std::vector<std::string>& arguments) {
     }
     if (UltraCanvasDesktopShell::LaunchProgram("UltraSnip", arguments, &error)) return;
     debugOutput << "UltraDesktop: UltraSnip could not be started: " << error << std::endl;
-    UltraCanvasAlert::Error(TrF("UltraSnip could not be started: {0}", error), Tr("Screenshot"), nullptr, window_.get());
+    UltraCanvasAlert::Error(TrF("UltraSnip could not be started: {0}", error), Tr("Screenshot"), nullptr, at_->window.get());
 }
 
 void UltraDesktopWindow::OpenToDo() {
     std::string error;
     if (UltraCanvasDesktopShell::LaunchProgram("UltraToDo", {}, &error)) return;
     debugOutput << "UltraDesktop: UltraToDo could not be started: " << error << std::endl;
-    UltraCanvasAlert::Error(TrF("UltraToDo could not be started: {0}", error), Tr("Tasks"), nullptr, window_.get());
+    UltraCanvasAlert::Error(TrF("UltraToDo could not be started: {0}", error), Tr("Tasks"), nullptr, at_->window.get());
 }
 
 void UltraDesktopWindow::SetToolAppsOnTaskbar(bool shown) {
@@ -3222,22 +3361,26 @@ void UltraDesktopWindow::NoteToolUsed(const std::string& id) {
     if (settings_.OrderTools(OrganiserTools()) != before) toolsPending_ = true;
 }
 
-// The tools follow the desktops and the separator in organiser_: they are
+// The tools follow the desktops and the separator in organiser: they are
 // put in DesktopSettings::OrderTools' order in the places they hold.
 void UltraDesktopWindow::ArrangeTools() {
     toolsPending_ = false;
-    if (!organiser_) return;
+    ForEachScreen([this]() { ArrangeToolsHere(); });
+}
+
+void UltraDesktopWindow::ArrangeToolsHere() {
+    if (!at_->organiser) return;
     int first = -1;
     for (const std::string& id : OrganiserTools()) {
-        const int at = organiser_->GetItemIndex(id);
+        const int at = at_->organiser->GetItemIndex(id);
         if (at >= 0 && (first < 0 || at < first)) first = at;
     }
     if (first < 0) return;
     int to = first;
     for (const std::string& id : settings_.OrderTools(OrganiserTools())) {
-        const int from = organiser_->GetItemIndex(id);
+        const int from = at_->organiser->GetItemIndex(id);
         if (from < 0) continue;
-        if (from != to) organiser_->MoveItem(from, to);
+        if (from != to) at_->organiser->MoveItem(from, to);
         ++to;
     }
 }
@@ -3259,7 +3402,7 @@ void UltraDesktopWindow::SetToolOrder(const std::string& order) {
 }
 
 void UltraDesktopWindow::ShowScreenshotMenu(int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("ScreenshotButtonMenu", 0, 0, 260, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
     popupMenu_->AddItem(MenuItemData::Header(Tr("Snip")));
@@ -3274,33 +3417,52 @@ void UltraDesktopWindow::ShowScreenshotMenu(int windowX, int windowY) {
     popupMenu_->AddItem(MenuItemData::Action(Tr("Screenshot now, to Pictures"), [this]() { TakeScreenshot(); }));
     popupMenu_->AddItem(MenuItemData::Action(Tr("Open UltraSnip"), [this]() { OpenSnip({}); }));
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX - 270, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(ToolbarMenuX(windowX, 270), windowY), *at_->window, settings);
 }
 
 void UltraDesktopWindow::TakeScreenshot() {
     const std::string path = UltraCanvasDesktopShell::DefaultScreenshotPath();
     std::string error;
-    auto screenshot = organiser_ ? std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget("screenshot")) : nullptr;
-    if (UltraCanvasDesktopShell::CaptureScreen(path, &error)) {
-        if (organiser_) organiser_->SetItemBadgeDot("screenshot", kMarkerSaved);
-        if (screenshot) screenshot->SetTooltip(TrF("Saved {0}", path));
-        screenshotBadgeTicks_ = kScreenshotTicks;
-    } else {
-        debugOutput << "UltraDesktop: screenshot failed: " << error << std::endl;
-        if (organiser_) organiser_->SetItemBadgeDot("screenshot", kMarkerOn);
-        if (screenshot) screenshot->SetTooltip(TrF("Screenshot failed: {0}", error));
-        screenshotBadgeTicks_ = kScreenshotTicks;
-    }
+    const bool taken = UltraCanvasDesktopShell::CaptureScreen(path, &error);
+    if (!taken) debugOutput << "UltraDesktop: screenshot failed: " << error << std::endl;
+    ForEachScreen([this, taken, &path, &error]() {
+        if (!at_->organiser) return;
+        at_->organiser->SetItemBadgeDot("screenshot", taken ? kMarkerSaved : kMarkerOn);
+        if (auto button = at_->organiser->GetWidget("screenshot")) {
+            button->SetTooltip(taken ? TrF("Saved {0}", path) : TrF("Screenshot failed: {0}", error));
+        }
+    });
+    screenshotBadgeTicks_ = kScreenshotTicks;
 }
 
 void UltraDesktopWindow::ToggleStickerboard(bool visible) {
     settings_.stickerboardVisible = visible;
     if (stickerboard_) {
         stickerboard_->SetVisible(visible);
-        if (workArea_) workArea_->InvalidateLayout();
-        window_->RequestRedraw();
+        if (main_->workArea) main_->workArea->InvalidateLayout();
+        if (main_->window) main_->window->RequestRedraw();
     }
+    if (visible) PutAwayOtherBoards("stickerboard");
+    SetToolPressed("stickerboard", visible);
     SaveSettings();
+}
+
+// Asked once the board `shown` is up: the wallpaper does not show through in
+// between, and hiding the board that had the focus moves it nowhere else. The
+// two with a window are hidden here and not through their Toggle..., which
+// would bring one that is open on another virtual desktop to this one instead.
+void UltraDesktopWindow::PutAwayOtherBoards(const std::string& shown) {
+    if (shown != "categoryboard" && settings_.categoryBoard.visible) {
+        settings_.categoryBoard.visible = false;
+        if (boardWindow_) boardWindow_->Hide();
+        SetToolPressed("categoryboard", false);
+    }
+    if (shown != "widgets" && settings_.widgets.boardVisible) {
+        settings_.widgets.boardVisible = false;
+        if (widgetWindow_) widgetWindow_->Hide();
+        SetToolPressed("widgets", false);
+    }
+    if (shown != "stickerboard" && settings_.stickerboardVisible) ToggleStickerboard(false);
 }
 
 void UltraDesktopWindow::ToggleCategoryBoard(bool visible) {
@@ -3312,13 +3474,14 @@ void UltraDesktopWindow::ToggleCategoryBoard(bool visible) {
         visible = true;
     }
     settings_.categoryBoard.visible = visible;
-    if (visible) ShowCategoryBoard();
-    else if (boardWindow_) boardWindow_->Hide();
-    if (organiser_) {
-        if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget("categoryboard"))) {
-            toggle->SetPressed(visible);
-        }
+    if (visible) {
+        boardScreen_ = at_;   // on the screen it was asked for on
+        ShowCategoryBoard();
+        PutAwayOtherBoards("categoryboard");
+    } else if (boardWindow_) {
+        boardWindow_->Hide();
     }
+    SetToolPressed("categoryboard", visible);
     SaveSettings();
 }
 
@@ -3341,12 +3504,13 @@ void UltraDesktopWindow::ShowCategoryBoard() {
 // beforehand when "Start with the desktop" names the Sticker board, so the
 // click shows it with its thumbnails already made.
 void UltraDesktopWindow::PrepareCategoryBoard() {
-    if (!window_ || !workArea_) return;
+    const std::shared_ptr<UltraCanvasContainer> workArea = ScreenOf(boardScreen_)->workArea;
+    if (!workArea) return;
     if (!boardWindow_) {
         WindowConfig config;
         config.title = Tr("Sticker board");
         config.type = WindowType::Borderless;
-        const Rect2Df bounds = workArea_->GetBoundsInWindow();
+        const Rect2Df bounds = workArea->GetBoundsInWindow();
         config.width = std::max(400, static_cast<int>(bounds.width));
         config.height = std::max(300, static_cast<int>(bounds.height));
         config.resizable = false;
@@ -3361,6 +3525,13 @@ void UltraDesktopWindow::PrepareCategoryBoard() {
         categoryBoard_ = std::make_shared<UltraDesktopCategoryBoard>("CategoryBoard", this);
         categoryBoard_->LoadFrom(settings_);
         boardWindow_->AddChild(categoryBoard_);
+        // Ctrl+V anywhere on the board's window is the board's, whatever in
+        // it has the focus (its display-style list, say).
+        boardWindow_->InstallEventFilter("CategoryBoard.Paste",
+                                         [board = categoryBoard_.get()](const UCEvent& event) {
+                                             return board->HandlePasteKey(event);
+                                         },
+                                         {UCEventType::KeyDown});
         auto fit = [board = categoryBoard_.get(), win = boardWindow_.get()](int w, int h) {
             board->SetElementAbsolutePosition(Point2Df(0, 0));
             board->SetElementSize(Size2Df(static_cast<float>(std::max(1, w)), static_cast<float>(std::max(1, h))));
@@ -3377,11 +3548,7 @@ void UltraDesktopWindow::PrepareCategoryBoard() {
             categoryBoard_.reset();
             boardWindow_.reset();
             settings_.categoryBoard.visible = false;
-            if (organiser_) {
-                if (auto toggle = std::dynamic_pointer_cast<UltraCanvasButton>(organiser_->GetWidget("categoryboard"))) {
-                    toggle->SetPressed(false);
-                }
-            }
+            SetToolPressed("categoryboard", false);
         };
         PlaceCategoryBoard();
     }
@@ -3390,8 +3557,9 @@ void UltraDesktopWindow::PrepareCategoryBoard() {
 // Over the work area, in screen pixels; again whenever the bars move (a
 // monitor change, the taskbar's edge) - the UI timer asks.
 void UltraDesktopWindow::PlaceCategoryBoard() {
-    if (!boardWindow_ || !workArea_) return;
-    const Rect2Df bounds = workArea_->GetBoundsInWindow();
+    const ScreenScope here(*this, ScreenOf(boardScreen_));
+    if (!boardWindow_ || !at_->workArea) return;
+    const Rect2Df bounds = at_->workArea->GetBoundsInWindow();
     if (bounds.width < 10 || bounds.height < 10) return;
     const Rect2Di wanted(ScreenX(bounds.x), ScreenY(bounds.y), static_cast<int>(bounds.width),
                          static_cast<int>(bounds.height));
@@ -3459,11 +3627,8 @@ void UltraDesktopWindow::ApplySettings() {
     BuildLayout();
     requestedDesktops_ = 0;
     RefreshDesktops();
-    PlaceNotifications();   // the taskbar may have moved
-    // The other screens show the same picture.
-    for (const auto& wallpaper : screenWallpapers_) {
-        if (wallpaper) LoadWallpaper(*wallpaper);
-    }
+    // Beside Explorer, a screen has a window of its own only while it has bars.
+    CoverOtherScreens();
 }
 
 // ===== NOTIFICATIONS =====
@@ -3491,32 +3656,23 @@ void UltraDesktopWindow::StartNotifications() {
 void UltraDesktopWindow::PlaceNotifications() {
 #ifdef ULTRADESKTOP_HAVE_NOTIFICATIONS
     if (!toasts_) return;
-    // Top right of the desktop's own monitor, beside the right bar, and
-    // below the taskbar when it runs along the top. The toasts measure from
-    // the whole screen's edges, so the monitors beyond the desktop's are
-    // part of the margins.
-    const TaskbarEdge edge = settings_.taskbarEdge;
+    // Top right of the main screen, clear of its bars. The toasts measure
+    // from the whole screen's edges, so the monitors beyond the desktop's
+    // are part of the margins.
     int screenW = 0, screenH = 0;
     UltraCanvasDesktopShell::GetScreenSize(screenW, screenH);
-    const auto logical = [this](int physical) { return window_ ? window_->PhysicalToLogical(physical) : physical; };
-    const int beyondLeft = logical(std::max(0, area_.x));
-    const int beyondTop = logical(std::max(0, area_.y));
-    const int beyondRight = logical(std::max(0, screenW - (area_.x + area_.width)));
-    const int beyondBottom = logical(std::max(0, screenH - (area_.y + area_.height)));
+    const DesktopScreenInfo& area = main_->area;
+    const auto logical = [this](int physical) {
+        return main_->window ? main_->window->PhysicalToLogical(physical) : physical;
+    };
+    const int beyondLeft = logical(std::max(0, area.x));
+    const int beyondTop = logical(std::max(0, area.y));
+    const int beyondRight = logical(std::max(0, screenW - (area.x + area.width)));
+    const int beyondBottom = logical(std::max(0, screenH - (area.y + area.height)));
+    const EdgeRoom room = RoomOfBars(settings_.MainBars());
     toasts_->SetCorner(NotificationToastCorner::TopRight);
-    if (DockLayout()) {
-        toasts_->SetScreenMargins(beyondLeft, beyondTop + kStripHeight, beyondRight,
-                                  beyondBottom + kDockHeight + 2 * kDockMargin);
-        return;
-    }
-    if (PanelLayout()) {
-        toasts_->SetScreenMargins(beyondLeft + kPanelWidth, beyondTop, beyondRight, beyondBottom);
-        return;
-    }
-    toasts_->SetScreenMargins(beyondLeft + (edge == TaskbarEdge::Left ? kBarThickness : 0),
-                              beyondTop + (edge == TaskbarEdge::Top ? kBarThickness : 0),
-                              beyondRight + kInfoPanelWidth,
-                              beyondBottom + (edge == TaskbarEdge::Bottom ? kBarThickness : 0));
+    toasts_->SetScreenMargins(beyondLeft + room.left, beyondTop + room.top, beyondRight + room.right,
+                              beyondBottom + room.bottom);
 #endif
 }
 
@@ -3584,8 +3740,8 @@ void UltraDesktopWindow::CheckSettingsFile() {
     const bool weatherOnBarChanged = written.widgets.weatherOnBar != settings_.widgets.weatherOnBar;
     settings_.widgets.weatherOnBar = written.widgets.weatherOnBar;
     const bool changed = weatherOnBarChanged ||
-                         written.taskbarEdge != settings_.taskbarEdge ||
-                         written.layout != settings_.layout ||
+                         written.MainBars() != settings_.MainBars() ||
+                         written.screens != settings_.screens ||
                          written.wallpaper != settings_.wallpaper ||
                          written.ramDiscPath != settings_.ramDiscPath ||
                          written.filerProgram != settings_.filerProgram ||
@@ -3597,6 +3753,7 @@ void UltraDesktopWindow::CheckSettingsFile() {
         settings_.toolAppsOnTaskbar = written.toolAppsOnTaskbar;
         windowsDirty_.store(true);
     }
+    TakeAppOrder(written);
     // The tools' order: by use or fixed. The counts are this process's.
     if (written.toolOrder != settings_.toolOrder) {
         settings_.toolOrder = written.toolOrder;
@@ -3619,10 +3776,6 @@ void UltraDesktopWindow::CheckSettingsFile() {
     settings_.idleDimMinutes = written.idleDimMinutes;
     settings_.idleSuspendBatteryMinutes = written.idleSuspendBatteryMinutes;
     settings_.idleSuspendMainsMinutes = written.idleSuspendMainsMinutes;
-    if (written.trafficIconColors != settings_.trafficIconColors) {
-        settings_.trafficIconColors = written.trafficIconColors;
-        ApplyTrafficIcons();
-    }
     // The Apps window (UOS-Settings > Launcher > Display): how it shows the
     // groups, when a category is split, how many applications Recent shows
     // and whether the icons stand on a plate. An open window is built again
@@ -3650,14 +3803,9 @@ void UltraDesktopWindow::CheckSettingsFile() {
         settings_.appsCardHeadingSize = written.appsCardHeadingSize;
         if (appStarter_) appStarter_->SetCardLook(settings_.appsCardStyle, settings_.appsCardHeadingSize);
     }
-    // The traffic graph's span: the panel takes it, open or at its next opening.
-    if (written.trafficMinutes != settings_.trafficMinutes) {
-        settings_.trafficMinutes = written.trafficMinutes;
-        if (trafficPanel_) trafficPanel_->SetSpan(written.trafficMinutes);
-    }
     if (!changed) return;
-    settings_.taskbarEdge = written.taskbarEdge;
-    settings_.layout = written.layout;
+    settings_.SetBarsOn(written.MainBars());
+    settings_.screens = written.screens;
     settings_.wallpaper = written.wallpaper;
     settings_.ramDiscPath = written.ramDiscPath;
     settings_.filerProgram = written.filerProgram;
@@ -3674,7 +3822,7 @@ void UltraDesktopWindow::CheckSettingsFile() {
 // ===== THE INFO PANEL ON A SHORT SCREEN =====
 
 bool UltraDesktopWindow::CompactInfoPanel() const {
-    return area_.height > 0 && area_.height < kCompactScreenHeight;
+    return at_->area.height > 0 && at_->area.height < kCompactScreenHeight;
 }
 
 int UltraDesktopWindow::InfoButtonSize() const {
@@ -3691,39 +3839,41 @@ int UltraDesktopWindow::InfoIconSize() const {
 // and is done once the menu holds exactly them. A bar that no longer
 // overflows (a taller screen) keeps the order until the bars are built again.
 void UltraDesktopWindow::FitInfoPanel() {
-    if (!info_) return;
+    if (!at_->info) return;
     // The chevron is the toolbar's own button: dress it like the bar's.
-    if (auto chevron = info_->GetOverflowButton(); chevron && chevron.get() != styledChevron_) {
-        styledChevron_ = chevron.get();
+    if (auto chevron = at_->info->GetOverflowButton(); chevron && chevron.get() != at_->styledChevron) {
+        at_->styledChevron = chevron.get();
         StyleBarButton(chevron);
         chevron->SetElementSize(Size2Df(static_cast<float>(InfoButtonSize()), static_cast<float>(InfoButtonSize())));
         chevron->SetIconSize(InfoIconSize(), InfoIconSize());
         chevron->SetTooltip(Tr("More"));
     }
-    const std::vector<std::string> overflow = info_->GetOverflowItemIds();
+    const std::vector<std::string> overflow = at_->info->GetOverflowItemIds();
     if (overflow.empty()) return;
     std::set<std::string> wanted;
     for (const char* id : kInfoFoldOrder) {
         if (wanted.size() >= overflow.size()) break;
-        if (info_->GetItemIndex(id) >= 0) wanted.insert(id);
+        if (at_->info->GetItemIndex(id) >= 0) wanted.insert(id);
     }
-    if (std::set<std::string>(overflow.begin(), overflow.end()) == wanted || wanted == infoFolded_) return;
-    infoFolded_ = wanted;
-    const std::vector<std::string> order = info_->GetItemOrder();
+    if (std::set<std::string>(overflow.begin(), overflow.end()) == wanted || wanted == at_->infoFolded) return;
+    at_->infoFolded = wanted;
+    const std::vector<std::string> order = at_->info->GetItemOrder();
     const int last = static_cast<int>(order.size()) - 1;
     for (const std::string& id : order) {
         if (wanted.count(id) == 0) continue;
-        const int from = info_->GetItemIndex(id);
-        if (from >= 0 && from != last) info_->MoveItem(from, last);
+        const int from = at_->info->GetItemIndex(id);
+        if (from >= 0 && from != last) at_->info->MoveItem(from, last);
     }
-    info_->InvalidateLayout();
-    info_->RequestRedraw();
+    at_->info->InvalidateLayout();
+    at_->info->RequestRedraw();
 }
 
 void UltraDesktopWindow::OnTimer() {
     WatchIdle();
     CheckSettingsFile();
     CheckDesktopSwitch();
+    // Applications used since the pointer went onto their buttons.
+    if (runningPending_) ArrangeRunning();
     // A tool that has moved up in the order changes place once the pointer
     // has been off the tools for a moment, never under it.
     if (toolsPending_ && !toolHovered_ &&
@@ -3739,19 +3889,25 @@ void UltraDesktopWindow::OnTimer() {
             CoverOtherScreens();
         }
     }
+    CheckWindowScreens();
     if (windowsDirty_.exchange(false)) {
         RefreshDesktops();
         RefreshWindows();
     }
     if (trayDirty_.exchange(false)) RefreshTray();
     if (countsDirty_.exchange(false)) {
-        for (auto& [key, group] : runningGroups_) UpdateRunningBadge(group);
+        ForEachScreen([this]() {
+            for (auto& [key, group] : at_->runningGroups) UpdateRunningBadge(group);
+        });
         UpdatePinnedBadges();
     }
-    FitRunningButtons();   // also after a resize, or the pins taking more room
-    FitInfoPanel();
-    PlaceDock();
-    SyncInfoRows();
+    ForEachScreen([this]() {
+        FitRunningButtons();   // also after a resize, or the pins taking more room
+        if (at_->showLastUsed) ShowLastUsed();
+        FitInfoPanel();
+        PlaceDock();
+        SyncInfoRows();
+    });
     if (boardWindow_ && settings_.categoryBoard.visible) PlaceCategoryBoard();
     if (widgetWindow_ && settings_.widgets.boardVisible) PlaceWidgetBoard();
     if (widgetHub_) widgetHub_->Tick();
@@ -3798,8 +3954,10 @@ void UltraDesktopWindow::OnTimer() {
         UltraCanvasDesktopShell::KeepMinimizedWindowsHidden();
     }
 
-    if (screenshotBadgeTicks_ > 0 && --screenshotBadgeTicks_ == 0 && organiser_) {
-        organiser_->ClearItemBadge("screenshot");
+    if (screenshotBadgeTicks_ > 0 && --screenshotBadgeTicks_ == 0) {
+        ForEachScreen([this]() {
+            if (at_->organiser) at_->organiser->ClearItemBadge("screenshot");
+        });
     }
 
     CheckClipboardHistory();
@@ -3808,26 +3966,29 @@ void UltraDesktopWindow::OnTimer() {
 void UltraDesktopWindow::RefreshDesktops() {
     // The window manager added or removed a desktop (a keyboard shortcut,
     // another pager, its own settings): the organiser follows it.
-    if (std::clamp(DesiredDesktopCount(), 1, 9) != desktopCount_ && organiser_) {
+    if (std::clamp(DesiredDesktopCount(), 1, 9) != desktopCount_ && main_->window) {
         BuildLayout();
     }
     const int current = UltraCanvasDesktopShell::GetCurrentVirtualDesktop();
     if (current >= 0) currentDesktop_ = current;
-    if (!desktopBar_) return;
+    ForEachScreen([this]() { RefreshDesktopsHere(); });
+}
+
+void UltraDesktopWindow::RefreshDesktopsHere() {
+    if (!at_->desktopBar) return;
     for (int i = 0; i < desktopCount_; ++i) {
         auto button = std::dynamic_pointer_cast<UltraCanvasButton>(
-                desktopBar_->GetWidget("desktop" + std::to_string(i + 1)));
+                at_->desktopBar->GetWidget("desktop" + std::to_string(i + 1)));
         if (button) button->SetPressed(i == currentDesktop_);
     }
 }
 
 void UltraDesktopWindow::RefreshWindows() {
-    if (!running_) return;
     const std::vector<DesktopWindowInfo> windows = UltraCanvasDesktopShell::ListWindows();
 
     // The windows the bar shows, by application, in ListWindows' order.
     std::vector<std::string> order;
-    std::map<std::string, std::vector<const DesktopWindowInfo*>> wanted;
+    WindowsByApplication wanted;
     std::vector<RunningWindow> filer;
     const bool filerPinned = FilerIsUltraFiler();
     runningTitles_.clear();
@@ -3862,26 +4023,121 @@ void UltraDesktopWindow::RefreshWindows() {
     }
     filerWindows_ = std::move(filer);
     UpdateFilerButton();
+    // Windows that are gone leave the order of use.
+    recentWindows_.erase(std::remove_if(recentWindows_.begin(), recentWindows_.end(),
+                                        [&windows](uint64_t id) {
+                                            return std::none_of(windows.begin(), windows.end(),
+                                                                [id](const DesktopWindowInfo& w) { return w.id == id; });
+                                        }),
+                         recentWindows_.end());
+    // The bars' own order: the applications that are gone leave it, new ones
+    // join at its end.
+    runningOrder_.erase(std::remove_if(runningOrder_.begin(), runningOrder_.end(),
+                                       [&wanted](const std::string& key) { return wanted.count(key) == 0; }),
+                        runningOrder_.end());
+    for (const std::string& key : order) {
+        if (std::find(runningOrder_.begin(), runningOrder_.end(), key) == runningOrder_.end())
+            runningOrder_.push_back(key);
+    }
+    if (!hoveredGroup_.empty() && wanted.count(hoveredGroup_) == 0) hoveredGroup_.clear();
 
+    const std::map<uint64_t, size_t> before = std::move(windowScreens_);
+    windowScreens_.clear();
+    const std::vector<TaskbarScreen> screens = TaskbarScreens();
+    if (screens.empty()) {
+        ForEachScreen([this, &wanted]() { ShowRunning(wanted); });
+    } else {
+        // Each taskbar with the windows on its own screen; an application
+        // with windows on two screens has a button on both. A window whose
+        // place nobody tells (every one of them on Wayland) is on all the
+        // taskbars; one that is just closing stays where it was.
+        std::vector<WindowsByApplication> onScreen(screens.size());
+        for (const auto& [key, members] : wanted) {
+            for (const DesktopWindowInfo* w : members) {
+                int x = 0, y = 0, width = 0, height = 0;
+                size_t screen = 0;
+                if (UltraCanvasDesktopShell::GetWindowBounds(w->id, x, y, width, height)) {
+                    screen = TaskbarOfWindow(x, y, width, height, screens);
+                } else if (const auto was = before.find(w->id); was != before.end() && was->second < screens.size()) {
+                    screen = was->second;
+                } else {
+                    for (WindowsByApplication& shown : onScreen) shown[key].push_back(w);
+                    continue;
+                }
+                windowScreens_[w->id] = screen;
+                onScreen[screen][key].push_back(w);
+            }
+        }
+        size_t next = 0;
+        ForEachScreen([this, &onScreen, &next]() {
+            if (next < onScreen.size()) ShowRunning(onScreen[next]);
+            ++next;
+        });
+    }
+    // By last use, or - an application that came to this screen from another
+    // has joined at the end - as it was dragged.
+    ArrangeRunning();
+    // A program that came or went changes which button carries its number.
+    UpdatePinnedBadges();
+}
+
+std::vector<TaskbarScreen> UltraDesktopWindow::TaskbarScreens() const {
+    std::vector<TaskbarScreen> screens;
+    if (settings_.appsShown != "screen") return screens;
+    // As ForEachScreen goes through them.
+    const auto add = [&screens](const DeskScreen& screen) {
+        if (!screen.window) return;
+        screens.push_back({screen.area.x, screen.area.y, screen.area.width, screen.area.height,
+                           screen.running != nullptr});
+    };
+    add(*main_);
+    for (const auto& screen : others_) add(*screen);
+    const auto bars = std::count_if(screens.begin(), screens.end(), [](const TaskbarScreen& s) { return s.taskbar; });
+    if (bars < 2) screens.clear();
+    return screens;
+}
+
+void UltraDesktopWindow::CheckWindowScreens() {
+    if (windowScreens_.empty()) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (now < nextWindowCheck_) return;
+    nextWindowCheck_ = now + std::chrono::milliseconds(kWindowCheckMs);
+    const std::vector<TaskbarScreen> screens = TaskbarScreens();
+    for (const auto& [id, screen] : windowScreens_) {
+        int x = 0, y = 0, width = 0, height = 0;
+        if (!UltraCanvasDesktopShell::GetWindowBounds(id, x, y, width, height)) continue;
+        if (!screens.empty() && TaskbarOfWindow(x, y, width, height, screens) == screen) continue;
+        windowsDirty_.store(true);
+        return;
+    }
+}
+
+// The windows by application, on the taskbar of the screen in use.
+void UltraDesktopWindow::ShowRunning(const WindowsByApplication& wanted) {
+    if (!at_->running) return;
     // Applications whose last window went leave the bar.
-    for (auto it = runningGroups_.begin(); it != runningGroups_.end();) {
+    for (auto it = at_->runningGroups.begin(); it != at_->runningGroups.end();) {
         if (wanted.count(it->first) == 0) {
-            running_->RemoveItem(it->second.itemId);
+            // Gone, or gone to another screen: the pointer is on it no more.
+            if (previews_ && previews_->IsOpenFor(it->first) && previewScreen_.lock() == at_) HidePreviews();
             if (hoveredGroup_ == it->first) hoveredGroup_.clear();
-            it = runningGroups_.erase(it);
+            at_->running->RemoveItem(it->second.itemId);
+            it = at_->runningGroups.erase(it);
         } else {
             ++it;
         }
     }
 
-    // New applications join at the end; the others keep their place (the
-    // person may have dragged them) and only update.
-    for (const std::string& key : order) {
-        const std::vector<const DesktopWindowInfo*>& members = wanted[key];
+    // New applications join at the end; the others keep their place and
+    // only update. (ArrangeRunning orders them by use.)
+    for (const std::string& key : runningOrder_) {
+        const auto found = wanted.find(key);
+        if (found == wanted.end()) continue;   // on another screen's taskbar
+        const std::vector<const DesktopWindowInfo*>& members = found->second;
         const DesktopWindowInfo& first = *members.front();
-        auto existing = runningGroups_.find(key);
-        const bool added = existing == runningGroups_.end();
-        RunningGroup& group = runningGroups_[key];
+        auto existing = at_->runningGroups.find(key);
+        const bool added = existing == at_->runningGroups.end();
+        RunningGroup& group = at_->runningGroups[key];
         std::vector<RunningWindow> now;
         bool active = false;
         for (const DesktopWindowInfo* w : members) {
@@ -3904,7 +4160,7 @@ void UltraDesktopWindow::RefreshWindows() {
                 std::transform(group.letter.begin(), group.letter.end(), group.letter.begin(),
                                [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
             }
-            button = AddBarToggle(running_, group.itemId, first.title, iconFile,
+            button = AddBarToggle(at_->running, group.itemId, first.title, iconFile,
                                   iconFile.empty() ? group.letter : std::string(),
                                   [this, key](bool on) { OnRunningToggled(key, on); });
             // On the release, as Windows' own taskbar does: the window it
@@ -3917,8 +4173,8 @@ void UltraDesktopWindow::RefreshWindows() {
             button->SetUseIconAsMask(iconFile.empty());
             button->onContextMenu = [this, key](int x, int y) {
                 HidePreviews();
-                auto it = runningGroups_.find(key);
-                if (it == runningGroups_.end()) return;
+                auto it = at_->runningGroups.find(key);
+                if (it == at_->runningGroups.end()) return;
                 if (it->second.windows.size() == 1) ShowWindowMenu(it->second.windows.front().id, x, y);
                 else ShowGroupMenu(key, x, y);
             };
@@ -3932,7 +4188,7 @@ void UltraDesktopWindow::RefreshWindows() {
                 button->SetIconSize(kDockIcon, kDockIcon);
             }
         } else {
-            button = std::dynamic_pointer_cast<UltraCanvasButton>(running_->GetWidget(group.itemId));
+            button = std::dynamic_pointer_cast<UltraCanvasButton>(at_->running->GetWidget(group.itemId));
             // An icon that is found after the button was made (a Store
             // application's, resolved a moment later) replaces the letter,
             // and the letter comes back if it goes.
@@ -3958,7 +4214,7 @@ void UltraDesktopWindow::RefreshWindows() {
             });
         }
         // An open strip of pictures whose windows changed is out of date.
-        if (previews_ && previews_->IsOpenFor(key)) {
+        if (previews_ && previews_->IsOpenFor(key) && previewScreen_.lock() == at_) {
             std::vector<uint64_t> ids;
             for (const RunningWindow& w : now) ids.push_back(w.id);
             if (ids != previews_->WindowIds()) HidePreviews();
@@ -3983,26 +4239,125 @@ void UltraDesktopWindow::RefreshWindows() {
         }
         button->SetPressed(active);
     }
-    // A program that came or went changes which button carries its number.
-    UpdatePinnedBadges();
     PlaceDock();
     FitRunningButtons();
-    running_->InvalidateLayout();
-    running_->RequestRedraw();
+    at_->running->InvalidateLayout();
+    at_->running->RequestRedraw();
+}
+
+// ===== THE RUNNING APPLICATIONS' ORDER =====
+
+bool UltraDesktopWindow::RunningInUse() const {
+    return !hoveredGroup_.empty() || (previews_ && previews_->IsOpen()) ||
+           std::chrono::steady_clock::now() - runningLeft_ < std::chrono::milliseconds(kRunningSettleMs);
+}
+
+void UltraDesktopWindow::ArrangeRunning() {
+    runningPending_ = settings_.appOrder == "automatic" && RunningInUse();
+    if (runningPending_) return;
+    ForEachScreen([this]() { ArrangeRunningHere(); });
+}
+
+void UltraDesktopWindow::ArrangeRunningHere() {
+    if (!at_->running) return;
+    std::vector<std::string> keys = runningOrder_;
+    if (settings_.appOrder == "automatic") {
+        std::vector<RunningApp> apps;
+        for (const std::string& key : runningOrder_) {
+            const auto group = at_->runningGroups.find(key);
+            if (group == at_->runningGroups.end()) continue;
+            RunningApp app;
+            app.key = key;
+            for (const RunningWindow& w : group->second.windows) app.windows.push_back(w.id);
+            apps.push_back(std::move(app));
+        }
+        const bool vertical = at_->running->GetOrientation() == ToolbarOrientation::Vertical;
+        keys = OrderByLastUse(apps, recentWindows_, settings_.LastUsedFirst(vertical));
+    }
+    arrangingRunning_ = true;
+    int to = 0;
+    bool moved = false;
+    for (const std::string& key : keys) {
+        const auto group = at_->runningGroups.find(key);
+        const int from = group == at_->runningGroups.end() ? -1 : at_->running->GetItemIndex(group->second.itemId);
+        if (from < 0) continue;
+        if (from != to) moved = at_->running->MoveItem(from, to) || moved;
+        ++to;
+    }
+    arrangingRunning_ = false;
+    if (moved && settings_.appOrder == "automatic") at_->showLastUsed = true;
+}
+
+// On the timer after the move, when the bar has been laid out with it.
+void UltraDesktopWindow::ShowLastUsed() {
+    at_->showLastUsed = false;
+    if (!at_->running) return;
+    const bool vertical = at_->running->GetOrientation() == ToolbarOrientation::Vertical;
+    const int to = settings_.LastUsedFirst(vertical) ? 0 : std::numeric_limits<int>::max() / 2;   // the far end
+    if (vertical) at_->running->ScrollToVertical(to);
+    else at_->running->ScrollToHorizontal(to);
+}
+
+void UltraDesktopWindow::NoteRunningDragged() {
+    if (arrangingRunning_) return;
+    KeepShownOrder();
+    ArrangeRunning();
+}
+
+void UltraDesktopWindow::KeepShownOrder() {
+    if (!at_->running) return;
+    std::map<std::string, std::string> keyOf;
+    for (const auto& [key, group] : at_->runningGroups) keyOf[group.itemId] = key;
+    std::vector<std::string> shown;
+    for (const std::string& itemId : at_->running->GetItemOrder()) {
+        const auto key = keyOf.find(itemId);
+        if (key != keyOf.end()) shown.push_back(key->second);
+    }
+    runningOrder_ = MergeShownOrder(std::move(runningOrder_), shown);
+}
+
+void UltraDesktopWindow::TakeAppOrder(const DesktopSettings& written) {
+    if (written.appsShown != settings_.appsShown) {
+        settings_.appsShown = written.appsShown;
+        windowsDirty_.store(true);   // the buttons, at this round of the timer
+    }
+    if (written.appOrder == settings_.appOrder && written.appOrderVertical == settings_.appOrderVertical &&
+        written.appOrderHorizontal == settings_.appOrderHorizontal) {
+        return;
+    }
+    const bool manual = written.appOrder == "manual";
+    if (manual && settings_.appOrder != "manual") {
+        // From here on the person's own: it starts as the bars show it now.
+        // Every bar shows the same applications: the main one's order. Each
+        // its own: every bar's.
+        if (windowScreens_.empty()) {
+            const ScreenScope here(*this, main_);
+            KeepShownOrder();
+        } else {
+            ForEachScreen([this]() { KeepShownOrder(); });
+        }
+    }
+    settings_.appOrder = written.appOrder;
+    settings_.appOrderVertical = written.appOrderVertical;
+    settings_.appOrderHorizontal = written.appOrderHorizontal;
+    ForEachScreen([this, manual]() {
+        if (at_->running) at_->running->EnableItemReordering(manual);
+    });
+    ArrangeRunning();
 }
 
 void UltraDesktopWindow::FitRunningButtons() {
     // The panel's rows keep their size and scroll; the dock's buttons keep
     // theirs, PlaceDock giving the band what the screen has.
-    if (!running_ || PanelLayout() || DockLayout()) return;
-    const bool vertical = running_->GetOrientation() == ToolbarOrientation::Vertical;
+    if (!at_->running || PanelLayout() || DockLayout()) return;
+    const bool vertical = at_->running->GetOrientation() == ToolbarOrientation::Vertical;
     // The group's own length does not follow its items (it grows into what
     // the bar leaves over and scrolls past that), so there is no see-saw
     // between the two densities. MakeGroup's padding: 6 at each end of a
     // vertical group, 4 of a horizontal one.
-    const float room = (vertical ? running_->GetHeight() : running_->GetWidth()) - (vertical ? 12.0f : 8.0f);
+    const float room = (vertical ? at_->running->GetHeight() : at_->running->GetWidth()) - (vertical ? 12.0f : 8.0f);
     if (room <= 0) return;   // not laid out yet
-    const std::vector<std::shared_ptr<UltraCanvasUIElement>> items = running_->GetItems();
+    const std::vector<std::shared_ptr<UltraCanvasUIElement>> items = at_->running->GetItems();
     const float count = static_cast<float>(items.size());
     const auto length = [count](float box, float gap) {
         return count > 0 ? count * box + (count - 1) * gap : 0.0f;
@@ -4015,11 +4370,11 @@ void UltraDesktopWindow::FitRunningButtons() {
         density = length(kBarButton, kRunningSpacingTight) > room ? 2 : 1;
     const int box = density == 2 ? kRunningButtonTight : kBarButton;
     bool changed = false;
-    if (density != runningDensity_) {
-        runningDensity_ = density;
-        ToolbarAppearance look = running_->GetAppearance();
+    if (density != at_->runningDensity) {
+        at_->runningDensity = density;
+        ToolbarAppearance look = at_->running->GetAppearance();
         look.itemSpacing = density == 0 ? kBarSpacing : kRunningSpacingTight;
-        running_->SetAppearance(look);
+        at_->running->SetAppearance(look);
         changed = true;
     }
     // Every button, not only on a change: one just added comes at the
@@ -4033,13 +4388,13 @@ void UltraDesktopWindow::FitRunningButtons() {
         changed = true;
     }
     if (!changed) return;
-    running_->InvalidateLayout();
-    running_->RequestRedraw();
+    at_->running->InvalidateLayout();
+    at_->running->RequestRedraw();
 }
 
 void UltraDesktopWindow::OnRunningToggled(const std::string& key, bool on) {
-    auto it = runningGroups_.find(key);
-    if (it == runningGroups_.end()) return;
+    auto it = at_->runningGroups.find(key);
+    if (it == at_->runningGroups.end()) return;
     const RunningGroup& group = it->second;
     if (group.windows.size() == 1) {
         HidePreviews();
@@ -4050,7 +4405,7 @@ void UltraDesktopWindow::OnRunningToggled(const std::string& key, bool on) {
     }
     // Several windows: the click does not pick one, the pictures do. The
     // button keeps showing whether one of them has the focus.
-    if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(running_->GetWidget(group.itemId))) {
+    if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(at_->running->GetWidget(group.itemId))) {
         button->SetPressed(group.active);
     }
     if (previews_ && previews_->IsOpenFor(key)) {
@@ -4069,8 +4424,10 @@ void UltraDesktopWindow::HoverRunning(const std::string& key) {
         app->StopTimer(previewCloseTimer_);
         previewCloseTimer_ = 0;
     }
-    auto it = runningGroups_.find(key);
-    const bool several = it != runningGroups_.end() && it->second.windows.size() > 1;
+    // The pictures beside another screen's bar are not this button's.
+    if (previews_ && previews_->IsOpen() && previewScreen_.lock() != at_) HidePreviews();
+    auto it = at_->runningGroups.find(key);
+    const bool several = it != at_->runningGroups.end() && it->second.windows.size() > 1;
     if (previews_ && previews_->IsOpen()) {
         // Along the bar from one application to the next: the pictures
         // follow at once.
@@ -4081,14 +4438,16 @@ void UltraDesktopWindow::HoverRunning(const std::string& key) {
     }
     if (!several) return;
     if (previewOpenTimer_) app->StopTimer(previewOpenTimer_);
-    previewOpenTimer_ = app->StartTimer(kPreviewOpenMs, false, [this, key](TimerId) {
+    previewOpenTimer_ = app->StartTimer(kPreviewOpenMs, false, [this, key, screen = std::weak_ptr<DeskScreen>(at_)](TimerId) {
         previewOpenTimer_ = 0;
+        const ScreenScope here(*this, ScreenOf(screen));
         if (hoveredGroup_ == key) ShowPreviews(key);
     });
 }
 
 void UltraDesktopWindow::UnhoverRunning(const std::string& key) {
     if (hoveredGroup_ == key) hoveredGroup_.clear();
+    runningLeft_ = std::chrono::steady_clock::now();
     auto* app = UltraCanvasApplication::GetInstance();
     if (app && previewOpenTimer_) {
         app->StopTimer(previewOpenTimer_);
@@ -4124,11 +4483,11 @@ void UltraDesktopWindow::HidePreviews() {
 }
 
 void UltraDesktopWindow::ShowPreviews(const std::string& key) {
-    if (!window_ || !running_) return;
-    auto it = runningGroups_.find(key);
-    if (it == runningGroups_.end()) return;
+    if (!at_->window || !at_->running) return;
+    auto it = at_->runningGroups.find(key);
+    if (it == at_->runningGroups.end()) return;
     const RunningGroup& group = it->second;
-    auto button = running_->GetWidget(group.itemId);
+    auto button = at_->running->GetWidget(group.itemId);
     if (!button) return;
     if (!previews_) {
         previews_ = std::make_shared<UltraDesktopWindowPreviews>();
@@ -4163,20 +4522,26 @@ void UltraDesktopWindow::ShowPreviews(const std::string& key) {
     const int top = ScreenY(bounds.y);
     const int right = ScreenX(bounds.x + bounds.width);
     const int bottom = ScreenY(bounds.y + bounds.height);
-    PreviewSide side = PreviewSide::Right;
-    if (DockLayout()) side = PreviewSide::Up;
-    else if (PanelLayout()) side = PreviewSide::Right;
-    else if (settings_.taskbarEdge == TaskbarEdge::Top) side = PreviewSide::Down;
-    else if (settings_.taskbarEdge == TaskbarEdge::Bottom) side = PreviewSide::Up;
-    const float scale = window_->LogicalToPhysical(1000) / 1000.0f;
-    previews_->Show(key, items, left, top, right - left, bottom - top, side, area_.x, area_.y, area_.width,
-                    area_.height, scale);
+    PreviewSide side = PreviewSide::Up;   // the dock's
+    if (!DockLayout()) {
+        switch (at_->bars.taskbarEdge) {
+            case TaskbarEdge::Right:  side = PreviewSide::Left; break;
+            case TaskbarEdge::Top:    side = PanelLayout() ? PreviewSide::Right : PreviewSide::Down; break;
+            case TaskbarEdge::Bottom: side = PanelLayout() ? PreviewSide::Right : PreviewSide::Up; break;
+            case TaskbarEdge::Left:
+            default:                  side = PreviewSide::Right; break;
+        }
+    }
+    previewScreen_ = at_;
+    const float scale = at_->window->LogicalToPhysical(1000) / 1000.0f;
+    previews_->Show(key, items, left, top, right - left, bottom - top, side, at_->area.x, at_->area.y, at_->area.width,
+                    at_->area.height, scale);
 }
 
 void UltraDesktopWindow::ShowGroupMenu(const std::string& key, int windowX, int windowY) {
-    if (!window_) return;
-    auto it = runningGroups_.find(key);
-    if (it == runningGroups_.end()) return;
+    if (!at_->window) return;
+    auto it = at_->runningGroups.find(key);
+    if (it == at_->runningGroups.end()) return;
     const RunningGroup& group = it->second;
     std::vector<uint64_t> ids;
     for (const RunningWindow& w : group.windows) ids.push_back(w.id);
@@ -4210,11 +4575,11 @@ void UltraDesktopWindow::ShowGroupMenu(const std::string& key, int windowX, int 
         windowsDirty_.store(true);
     }));
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *at_->window, settings);
 }
 
 void UltraDesktopWindow::UpdateBatteryIcon(const DesktopDeviceActivity& now) {
-    auto button = info_ ? std::dynamic_pointer_cast<UltraCanvasButton>(InfoWidget("battery")) : nullptr;
+    auto button = at_->info ? std::dynamic_pointer_cast<UltraCanvasButton>(InfoWidget("battery")) : nullptr;
     if (!button) return;
     const bool known = now.batteryPresent && now.batteryPercent >= 0;
     const int percent = known ? std::clamp(now.batteryPercent, 0, 100) : 0;
@@ -4235,8 +4600,8 @@ void UltraDesktopWindow::UpdateBatteryIcon(const DesktopDeviceActivity& now) {
     std::ostringstream key;
     key << static_cast<const void*>(button.get()) << ':' << known << ':' << size << ':' << pixels
         << ':' << charging << ':' << low << ':' << full << ':' << ink;
-    if (key.str() == batteryIconKey_) return;
-    batteryIconKey_ = key.str();
+    if (key.str() == at_->batteryIconKey) return;
+    at_->batteryIconKey = key.str();
     if (!known) {
         // No battery, or its level unread: the bar's own glyph, as before.
         button->SetIcon(IconPath("battery.svg"));
@@ -4314,7 +4679,7 @@ void UltraDesktopWindow::ShowBatteryWarning(BatteryWarning warning, const Deskto
     }
 #endif
     // No toasts in this build, or none shown: a dialog says it.
-    UltraCanvasAlert::Warning(summary + "\n\n" + advice, Tr("Battery"), nullptr, window_.get());
+    UltraCanvasAlert::Warning(summary + "\n\n" + advice, Tr("Battery"), nullptr, at_->window.get());
 }
 
 void UltraDesktopWindow::HideBatteryWarnings() {
@@ -4416,7 +4781,11 @@ void UltraDesktopWindow::RestoreScreen() {
 }
 
 void UltraDesktopWindow::ApplyBattery(const DesktopDeviceActivity& now) {
-    if (!info_) return;
+    ForEachScreen([this, &now]() { ApplyBatteryHere(now); });
+}
+
+void UltraDesktopWindow::ApplyBatteryHere(const DesktopDeviceActivity& now) {
+    if (!at_->info) return;
     UpdateBatteryIcon(now);
     auto button = std::dynamic_pointer_cast<UltraCanvasButton>(InfoWidget("battery"));
     if (now.batteryPresent && now.batteryPercent >= 0) {
@@ -4439,7 +4808,17 @@ void UltraDesktopWindow::ApplyBattery(const DesktopDeviceActivity& now) {
 
 void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
                                              const DesktopDeviceActivity& before, bool haveBefore) {
-    if (!info_) return;
+    if (haveBefore) {
+        // The widget board's system monitor reads it.
+        const uint64_t received = now.bytesReceived - std::min(now.bytesReceived, before.bytesReceived);
+        const uint64_t sent = now.bytesSent - std::min(now.bytesSent, before.bytesSent);
+        traffic_ = {static_cast<double>(received) / kDevicePollSeconds, static_cast<double>(sent) / kDevicePollSeconds};
+    }
+    ForEachScreen([this, &now]() { ShowDeviceActivity(now); });
+}
+
+void UltraDesktopWindow::ShowDeviceActivity(const DesktopDeviceActivity& now) {
+    if (!at_->info) return;
     const auto marker = [this](const char* id, bool on, const Color& color) {
         if (on) InfoBar(id)->SetItemBadgeDot(id, color);
         else InfoBar(id)->ClearItemBadge(id);
@@ -4460,27 +4839,6 @@ void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
             : now.bluetoothPowered ? TrF("Bluetooth: on, {0} connected", now.bluetoothConnectedDevices)
                                    : Tr("Bluetooth: off"));
 
-    // Yellow: activity. (The speaker's marker and words are ApplySpeaker's,
-    // which adds the volume.)
-    const bool downloading = haveBefore && now.bytesReceived > before.bytesReceived + kActivityBytesPerPoll;
-    const bool uploading = haveBefore && now.bytesSent > before.bytesSent + kActivityBytesPerPoll;
-    downloading_ = downloading;
-    uploading_ = uploading;
-    ApplyTrafficIcons();
-    if (haveBefore) {
-        const uint64_t down = (now.bytesReceived - std::min(now.bytesReceived, before.bytesReceived)) / kDevicePollSeconds;
-        const uint64_t up = (now.bytesSent - std::min(now.bytesSent, before.bytesSent)) / kDevicePollSeconds;
-        tooltip("download", TrF("Download: {0}/s", FormatFileSize(static_cast<size_t>(down))));
-        tooltip("upload", TrF("Upload: {0}/s", FormatFileSize(static_cast<size_t>(up))));
-        // The panel layout's row: both rates, which SyncInfoRows writes on it.
-        tooltip("traffic", TrF("↓ {0}/s   ↑ {1}/s", FormatFileSize(static_cast<size_t>(down)),
-                               FormatFileSize(static_cast<size_t>(up))));
-        traffic_.Add({std::chrono::steady_clock::now(), static_cast<double>(down), static_cast<double>(up),
-                      now.bytesReceived - std::min(now.bytesReceived, before.bytesReceived),
-                      now.bytesSent - std::min(now.bytesSent, before.bytesSent)});
-        if (trafficPanel_) trafficPanel_->Refresh();
-    }
-
     // Links: a red marker means the link is down, none means fine; Wi-Fi
     // shows green while it is joined, so a glance tells it from "off".
     marker("lan", !now.lanConnected && !now.wifiConnected && !now.internetInterfaceUp, kMarkerOn);
@@ -4497,17 +4855,17 @@ void UltraDesktopWindow::ApplyDeviceActivity(const DesktopDeviceActivity& now,
     tooltip("vpn", now.vpnConnected ? Tr("VPN: connected") : Tr("VPN: off"));
 
     // Counts.
-    if (now.usbDeviceCount > 0) info_->SetItemBadgeCount("usb", now.usbDeviceCount, kMarkerCount);
-    else info_->ClearItemBadge("usb");
+    if (now.usbDeviceCount > 0) at_->info->SetItemBadgeCount("usb", now.usbDeviceCount, kMarkerCount);
+    else at_->info->ClearItemBadge("usb");
     tooltip("usb", TrN("USB: {n} device", "USB: {n} devices", static_cast<long long>(now.usbDeviceCount)));
 
-    ApplyBattery(now);
+    ApplyBatteryHere(now);
 
     if (!now.keyboardLayout.empty()) {
         std::string layout = now.keyboardLayout;
         std::transform(layout.begin(), layout.end(), layout.begin(),
                        [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-        info_->SetItemBadge("keyboard", Shorten(layout, 3), kMarkerCount);   // "DEU" grows inward (MakeGroup)
+        at_->info->SetItemBadge("keyboard", Shorten(layout, 3), kMarkerCount);   // "DEU" grows inward (MakeGroup)
         tooltip("keyboard", TrF("Keyboard layout: {0}", layout));
     }
 }
@@ -4519,42 +4877,49 @@ void UltraDesktopWindow::ApplyNotices() {
     std::map<std::string, int> notices = ProgramNotices(UltraCanvasDesktopShell::ReadNotices());
     if (notices != programNotices_) {
         programNotices_ = std::move(notices);
-        for (auto& [key, group] : runningGroups_) UpdateRunningBadge(group);
+        ForEachScreen([this]() {
+            for (auto& [key, group] : at_->runningGroups) UpdateRunningBadge(group);
+        });
         UpdatePinnedBadges();
     }
-    if (!info_) return;
     const DesktopNotice mail = UltraCanvasDesktopShell::ReadNotice("UltraMail");
+    const DesktopNotice chat = UltraCanvasDesktopShell::ReadNotice("ChatCube");
+    const DesktopNotice notifications = UltraCanvasDesktopShell::ReadNotice("UltraNotifications");
+    ForEachScreen([this, &mail, &chat, &notifications]() { ApplyNoticesHere(mail, chat, notifications); });
+}
+
+void UltraDesktopWindow::ApplyNoticesHere(const DesktopNotice& mail, const DesktopNotice& chat,
+                                          const DesktopNotice& notifications) {
+    if (!at_->info) return;
     if (mail.updatedUnixSeconds > 0 && mail.count > 0) {
-        info_->SetItemBadgeCount("mail", mail.count, kMarkerCount);
+        at_->info->SetItemBadgeCount("mail", mail.count, kMarkerCount);
     } else {
-        info_->ClearItemBadge("mail");
+        at_->info->ClearItemBadge("mail");
     }
-    if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(info_->GetWidget("mail"))) {
+    if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(at_->info->GetWidget("mail"))) {
         if (mail.updatedUnixSeconds == 0) button->SetTooltip(Tr("Email"));
         else if (!mail.text.empty()) button->SetTooltip(TrF("Email: {0}", mail.text));
         else button->SetTooltip(TrN("Email: {n} unread", "Email: {n} unread", static_cast<long long>(mail.count)));
     }
     // ChatCube publishes its unread messages while it runs (also when only
     // its tray icon is left), and takes the count back when it closes.
-    const DesktopNotice chat = UltraCanvasDesktopShell::ReadNotice("ChatCube");
     if (chat.updatedUnixSeconds > 0 && chat.count > 0) {
-        info_->SetItemBadgeCount("chat", chat.count, kMarkerCount);
+        at_->info->SetItemBadgeCount("chat", chat.count, kMarkerCount);
     } else {
-        info_->ClearItemBadge("chat");
+        at_->info->ClearItemBadge("chat");
     }
-    if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(info_->GetWidget("chat"))) {
+    if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(at_->info->GetWidget("chat"))) {
         button->SetTooltip(chat.updatedUnixSeconds > 0 && chat.count > 0 ? TrF("Chat - unread: {0}", chat.count)
                                                                         : Tr("Chat"));
     }
     // UltraNotifications publishes its unread count while it runs (in the
     // background when "Start with the desktop" names it).
-    const DesktopNotice notifications = UltraCanvasDesktopShell::ReadNotice("UltraNotifications");
     if (notifications.updatedUnixSeconds > 0 && notifications.count > 0) {
-        info_->SetItemBadgeCount("notifications", notifications.count, kMarkerCount);
+        at_->info->SetItemBadgeCount("notifications", notifications.count, kMarkerCount);
     } else {
-        info_->ClearItemBadge("notifications");
+        at_->info->ClearItemBadge("notifications");
     }
-    if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(info_->GetWidget("notifications"))) {
+    if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(at_->info->GetWidget("notifications"))) {
         button->SetTooltip(notifications.updatedUnixSeconds > 0 && !notifications.text.empty()
                                ? TrF("Notifications: {0}", notifications.text)
                                : Tr("Notifications"));
@@ -4605,7 +4970,7 @@ void UltraDesktopWindow::StopDevicePoll() {
 // ===== MENUS =====
 
 void UltraDesktopWindow::ShowWindowMenu(uint64_t windowId, int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("WindowMenu", 0, 0, 220, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
     auto title = runningTitles_.find(windowId);
@@ -4643,16 +5008,18 @@ void UltraDesktopWindow::ShowWindowMenu(uint64_t windowId, int windowX, int wind
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Action(Tr("Close window"), [windowId]() { UltraCanvasDesktopShell::CloseWindow(windowId); }));
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *at_->window, settings);
 }
 
 void UltraDesktopWindow::ShowSettingsButtonMenu(int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("SettingsButtonMenu", 0, 0, 300, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
     popupMenu_->AddItem(MenuItemData::Header("UltraDesktop"));
     popupMenu_->AddItem(MenuItemData::Action(Tr("ULTRA OS settings"), [this]() { OpenSystemSettings(); }));
-    popupMenu_->AddItem(MenuItemData::Submenu(Tr("Taskbar position"), TaskbarEdgeItems()));
+    if (!DockLayout() && !PanelLayout() && at_->bars.taskbar) {
+        popupMenu_->AddItem(MenuItemData::Submenu(Tr("Taskbar position"), TaskbarEdgeItems()));
+    }
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Theme"), ThemeItems()));
     // The programs that start with the desktop, in the background.
     std::vector<MenuItemData> startup;
@@ -4685,7 +5052,7 @@ void UltraDesktopWindow::ShowSettingsButtonMenu(int windowX, int windowY) {
             // 10, where Settings and the other Store apps need Explorer):
             // said where the switch would be, not left out without a word.
             popupMenu_->AddItem(MenuItemData::Action(Tr("Use instead of Explorer..."), [this, why]() {
-                UltraCanvasDialogManager::ShowInformation(why, "UltraDesktop", nullptr, window_.get());
+                UltraCanvasDialogManager::ShowInformation(why, "UltraDesktop", nullptr, at_->window.get());
             }));
         }
         if (mode == DesktopReplacement::Instead) {
@@ -4709,7 +5076,7 @@ void UltraDesktopWindow::ShowSettingsButtonMenu(int windowX, int windowY) {
         // always a trial run, with no title bar to close.
         popupMenu_->AddItem(MenuItemData::Separator());
         popupMenu_->AddItem(MenuItemData::Action(Tr("Use as the Windows desktop..."), [this, why]() {
-            UltraCanvasDialogManager::ShowInformation(why, "UltraDesktop", nullptr, window_.get());
+            UltraCanvasDialogManager::ShowInformation(why, "UltraDesktop", nullptr, at_->window.get());
         }));
         popupMenu_->AddItem(MenuItemData::Action(Tr("Close UltraDesktop"), []() {
             if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->RequestExit();
@@ -4730,7 +5097,7 @@ void UltraDesktopWindow::ShowSettingsButtonMenu(int windowX, int windowY) {
         popupMenu_->AddItem(MenuItemData::Action(Tr("Shut down..."), [this]() { ConfirmEndSession(SessionEnd::ShutDown); }));
     }
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *at_->window, settings);
 }
 
 // ===== EVERY SCREEN =====
@@ -4773,12 +5140,13 @@ std::shared_ptr<UltraCanvasWindow> UltraDesktopWindow::CreateDesktopWindow(const
 // primary's place: a desktop window cannot be moved to another monitor in
 // place, so a new one is made there, the bars built into it, and the old one
 // closed - the new one first, so the application never sees itself without
-// a window. The panels and the toasts follow through area_.
+// a window. The panels and the toasts follow through area.
 void UltraDesktopWindow::FollowPrimaryScreen() {
+    const ScreenScope here(*this, main_);
     bool oneOfSeveral = false;
     const DesktopScreenInfo area = DesktopAreaNow(oneOfSeveral);
     if (area.width <= 0 || area.height <= 0) return;
-    if (area.x == area_.x && area.y == area_.y && area.width == area_.width && area.height == area_.height) return;
+    if (area.x == at_->area.x && area.y == at_->area.y && area.width == at_->area.width && area.height == at_->area.height) return;
     if (!UltraCanvasDesktopShell::IsAvailable()) {
         // Without a backend (macOS) the desktop is an ordinary window on
         // the system's own desktop: it stays where the person put it, and a
@@ -4787,7 +5155,7 @@ void UltraDesktopWindow::FollowPrimaryScreen() {
         // panels' and previews' bounds, the toasts' corner - and the bars
         // are built anew only when the info panel changes its form.
         const bool wasCompact = CompactInfoPanel();
-        area_ = area;
+        at_->area = area;
         if (CompactInfoPanel() != wasCompact) {
             BuildLayout();
             RefreshDesktops();
@@ -4802,17 +5170,18 @@ void UltraDesktopWindow::FollowPrimaryScreen() {
     }
     debugOutput << "UltraDesktop: the primary monitor is now " << area.width << "x" << area.height << " at "
                 << area.x << "," << area.y << "; moving the desktop there" << std::endl;
-    auto old = window_;
+    auto old = at_->window;
     // The old window's tree goes with it; the bars are built anew for the
-    // new one (BuildLayout removes root_ from window_, which is the new one
+    // new one (BuildLayout removes root from window, which is the new one
     // by then, so it is taken off the old one here).
-    if (old && root_) old->RemoveChild(root_);
-    root_.reset();
-    window_ = fresh;
-    area_ = area;
+    if (old && at_->root) old->RemoveChild(at_->root);
+    at_->root.reset();
+    at_->window = fresh;
+    at_->area = area;
+    AttachScreen(main_);
     BuildLayout();
     RefreshDesktops();
-    window_->Show();
+    at_->window->Show();
     PlaceNotifications();
     if (old) {
         old->onWindowResize = nullptr;
@@ -4821,18 +5190,29 @@ void UltraDesktopWindow::FollowPrimaryScreen() {
 }
 
 int UltraDesktopWindow::ScreenX(float logicalX) const {
-    return area_.x + (window_ ? window_->LogicalToPhysical(static_cast<int>(logicalX)) : static_cast<int>(logicalX));
+    return at_->area.x + (at_->window ? at_->window->LogicalToPhysical(static_cast<int>(logicalX)) : static_cast<int>(logicalX));
 }
 
 int UltraDesktopWindow::ScreenY(float logicalY) const {
-    return area_.y + (window_ ? window_->LogicalToPhysical(static_cast<int>(logicalY)) : static_cast<int>(logicalY));
+    return at_->area.y + (at_->window ? at_->window->LogicalToPhysical(static_cast<int>(logicalY)) : static_cast<int>(logicalY));
+}
+
+void UltraDesktopWindow::AttachScreen(const std::shared_ptr<DeskScreen>& screen) {
+    // Seen before the element under the pointer gets the event, and passed on.
+    screen->window->InstallEventFilter("desktop-screen", [this, noted = std::weak_ptr<DeskScreen>(screen)](const UCEvent&) {
+        const std::shared_ptr<DeskScreen> there = noted.lock();
+        if (there && there->window) at_ = there;
+        return false;
+    }, {UCEventType::MouseDown, UCEventType::MouseUp, UCEventType::MouseDoubleClick, UCEventType::MouseEnter,
+        UCEventType::MouseLeave, UCEventType::MouseWheel, UCEventType::TouchStart, UCEventType::TouchEnd,
+        UCEventType::DragEnter, UCEventType::DragOver, UCEventType::Drop, UCEventType::KeyDown});
 }
 
 void UltraDesktopWindow::CoverOtherScreens() {
-    // The monitors outside what the desktop window covers (area_). Beside
-    // Explorer, Explorer's desktop shows on them, with its icons; as the
-    // shell on Windows, and on X11, where the session has no other desktop,
-    // each gets a wallpaper window.
+    // The monitors outside what the main screen's window covers. Beside
+    // Explorer, Explorer's desktop shows on them, with its icons, unless
+    // they are given bars; as the shell on Windows, and on X11, where the
+    // session has no other desktop, each gets a window with the wallpaper.
     const bool systemCovers = UltraCanvasDesktopShell::CanReplaceSystemDesktop() &&
                               UltraCanvasDesktopShell::IsSystemDesktopRunning();
     // Without a backend (macOS) the desktop is an ordinary window on the
@@ -4840,62 +5220,75 @@ void UltraDesktopWindow::CoverOtherScreens() {
     // WindowType::Desktop is an ordinary window there too, and would open
     // as one more window, not as a monitor's wallpaper.
     const bool ownDesktop = UltraCanvasDesktopShell::IsAvailable();
-    std::vector<DesktopScreenInfo> others;
-    if (!systemCovers && ownDesktop) {
-        for (const DesktopScreenInfo& screen : UltraCanvasDesktopShell::ListScreens()) {
-            const bool inside = screen.x >= area_.x && screen.y >= area_.y &&
-                                screen.x + screen.width <= area_.x + area_.width &&
-                                screen.y + screen.height <= area_.y + area_.height;
-            if (!inside) others.push_back(screen);
+    const DesktopScreenInfo& main = main_->area;
+    std::vector<std::shared_ptr<DeskScreen>> wanted;
+    std::vector<std::shared_ptr<DeskScreen>> added;
+    if (ownDesktop) {
+        for (const DesktopScreenInfo& area : UltraCanvasDesktopShell::ListScreens()) {
+            const bool inside = area.x >= main.x && area.y >= main.y && area.x + area.width <= main.x + main.width &&
+                                area.y + area.height <= main.y + main.height;
+            if (inside) continue;
+            const std::string key = DesktopScreenKey(area.name, area.x, area.y, area.width, area.height);
+            if (systemCovers && settings_.BarsOn(key).Empty()) continue;
+            const auto known = std::find_if(others_.begin(), others_.end(), [&](const auto& screen) {
+                return screen->key == key && screen->area == area;
+            });
+            if (known != others_.end()) {
+                wanted.push_back(*known);
+                continue;
+            }
+            auto screen = std::make_shared<DeskScreen>();
+            screen->key = key;
+            screen->area = area;
+            wanted.push_back(screen);
+            added.push_back(screen);
         }
     }
-    const bool changed = others != otherScreens_;
-    if (changed) {
-        for (const auto& window : screenWindows_) {
-            if (window && window->IsCreated()) window->Close();
-        }
-        otherScreens_ = others;
-        screenWindows_.assign(others.size(), nullptr);
-        screenWallpapers_.assign(others.size(), nullptr);
+    std::vector<std::shared_ptr<DeskScreen>> gone;
+    for (const auto& screen : others_) {
+        if (std::find(wanted.begin(), wanted.end(), screen) == wanted.end()) gone.push_back(screen);
     }
+    others_ = wanted;
+    for (const auto& screen : gone) CloseScreen(screen);
     // A window closed since (Alt+F4) opens again, as does one that would not
     // open the last time - the others stay as they are.
-    for (size_t i = 0; i < otherScreens_.size(); ++i) {
-        if (screenWindows_[i] && screenWindows_[i]->IsCreated()) continue;
-        OpenScreenWindow(i, changed);
+    for (const auto& screen : others_) {
+        if (screen->window && screen->window->IsCreated()) continue;
+        OpenScreen(screen, std::find(added.begin(), added.end(), screen) != added.end());
     }
 }
 
-void UltraDesktopWindow::OpenScreenWindow(size_t index, bool report) {
-    const DesktopScreenInfo& screen = otherScreens_[index];
-    WindowConfig config;
-    config.title = std::string("UltraDesktop ") + ULTRADESKTOP_VERSION;
-    config.type = WindowType::Desktop;
-    config.desktopArea = Rect2Di(screen.x, screen.y, screen.width, screen.height);
-    config.backgroundColor = Bars().inset;
-    auto window = CreateWindow(config);
-    if (!window) {
+void UltraDesktopWindow::CloseScreen(const std::shared_ptr<DeskScreen>& screen) {
+    if (at_ == screen) at_ = main_;
+    HidePreviews();
+    ClosePanels(true);   // one of them may be this window's
+    const std::shared_ptr<UltraCanvasWindow> window = std::move(screen->window);
+    screen->window.reset();
+    if (!window) return;
+    window->onWindowResize = nullptr;
+    if (window->IsCreated()) window->Close();
+}
+
+void UltraDesktopWindow::OpenScreen(const std::shared_ptr<DeskScreen>& screen, bool report) {
+    screen->root.reset();   // a window that was closed took it along
+    screen->window = CreateDesktopWindow(screen->area, true);
+    if (!screen->window) {
         // Tried again at every check; said once.
         if (report) {
-            debugOutput << "UltraDesktop: no window for the screen at " << screen.x << "," << screen.y << std::endl;
+            debugOutput << "UltraDesktop: no window for the screen at " << screen->area.x << "," << screen->area.y
+                        << std::endl;
         }
         return;
     }
-    auto wallpaper = std::make_shared<UltraCanvasImageElement>("ScreenWallpaper" + std::to_string(index), 0, 0, 0, 0);
-    wallpaper->SetFitMode(ImageFitMode::Cover);
-    LoadWallpaper(*wallpaper);
-    int width = 0, height = 0;
-    window->GetWindowSize(width, height);
-    wallpaper->SetElementAbsolutePosition(Point2Df(0, 0));
-    wallpaper->SetElementSize(Size2Df(static_cast<float>(std::max(1, width)), static_cast<float>(std::max(1, height))));
-    window->AddChild(wallpaper);
-    UltraCanvasImageElement* picture = wallpaper.get();
-    window->onWindowResize = [picture](int w, int h) {
-        picture->SetElementSize(Size2Df(static_cast<float>(std::max(1, w)), static_cast<float>(std::max(1, h))));
-    };
-    window->Show();
-    screenWindows_[index] = window;
-    screenWallpapers_[index] = wallpaper;
+    AttachScreen(screen);
+    const ScreenScope here(*this, screen);
+    BuildScreen();
+    RefreshDesktopsHere();
+    at_->window->Show();
+    // What its bars show, at the timer's next round.
+    windowsDirty_.store(true);
+    if (trayHost_.IsRunning()) trayDirty_.store(true);
+    if (haveLastActivity_) ShowDeviceActivity(lastActivity_);
 }
 
 // ===== IN PLACE OF THE SYSTEM'S DESKTOP =====
@@ -4911,13 +5304,13 @@ void UltraDesktopWindow::UseAsSystemDesktop(DesktopReplacement how) {
                     Tr("From the next sign-in UltraDesktop is the desktop, and Explorer does not start: sign out and "
                        "in again to see it.\n\nShould UltraDesktop ever fail to start, Explorer starts in its place "
                        "for that session. \"Switch back to the Windows desktop\", here or in UOS-Settings, undoes it."),
-                    "UltraDesktop", nullptr, window_.get());
+                    "UltraDesktop", nullptr, at_->window.get());
         }
         return;
     }
     debugOutput << "UltraDesktop: not the desktop at sign-in: " << error << std::endl;
     UltraCanvasDialogManager::ShowWarning(Tr("UltraDesktop could not take the place of the Windows desktop.") + "\n\n" + error,
-                                          "UltraDesktop", nullptr, window_.get());
+                                          "UltraDesktop", nullptr, at_->window.get());
 }
 
 void UltraDesktopWindow::SwitchBackToSystemDesktop() {
@@ -4925,7 +5318,7 @@ void UltraDesktopWindow::SwitchBackToSystemDesktop() {
     if (!UltraCanvasDesktopShell::RestoreSystemDesktop(&error)) {
         debugOutput << "UltraDesktop: the Windows desktop not restored: " << error << std::endl;
         UltraCanvasDialogManager::ShowWarning(Tr("The Windows desktop could not be restored.") + "\n\n" + error,
-                                              "UltraDesktop", nullptr, window_.get());
+                                              "UltraDesktop", nullptr, at_->window.get());
         return;
     }
     // Explorer's taskbar is back - or, as the shell, the guard starts
@@ -4943,8 +5336,8 @@ void UltraDesktopWindow::ConfirmEndSession(SessionEnd how) {
         std::string error;
         if (UltraCanvasDesktopShell::EndSession(how, &error)) return;
         UltraCanvasDialogManager::ShowWarning(Tr("The session did not end.") + "\n\n" + error, "UltraDesktop", nullptr,
-                                              window_.get());
-    }, window_.get());
+                                              at_->window.get());
+    }, at_->window.get());
 }
 
 // ===== THE NUMBERS PROGRAMS PUT ON THEIR ICONS =====
@@ -4957,7 +5350,7 @@ void UltraDesktopWindow::StartLauncherCounts() {
 }
 
 void UltraDesktopWindow::UpdateRunningBadge(RunningGroup& group) {
-    if (!running_) return;
+    if (!at_->running) return;
     const int fromProgram = ProgramNumber(&group.identity, nullptr);
     const int windows = static_cast<int>(group.windows.size());
     const bool isProgram = fromProgram > 0;
@@ -4966,21 +5359,25 @@ void UltraDesktopWindow::UpdateRunningBadge(RunningGroup& group) {
     group.badge = badge;
     group.badgeIsProgram = isProgram;
     if (badge <= 0) {
-        running_->ClearItemBadge(group.itemId);
+        at_->running->ClearItemBadge(group.itemId);
         return;
     }
     // Red asks to be read (a message waits); grey only counts windows.
-    if (auto b = running_->SetItemBadgeCount(group.itemId, badge)) {
+    if (auto b = at_->running->SetItemBadgeCount(group.itemId, badge)) {
         b->SetVariant(isProgram ? BadgeVariant::Danger : BadgeVariant::Neutral);
     }
 }
 
 void UltraDesktopWindow::UpdatePinnedBadges() {
-    auto bar = pinsBar_.lock();
+    ForEachScreen([this]() { UpdatePinnedBadgesHere(); });
+}
+
+void UltraDesktopWindow::UpdatePinnedBadgesHere() {
+    auto bar = at_->pinsBar.lock();
     if (!bar) return;
     // A pinned program that runs has its number on the running button.
     std::set<std::string> running;
-    for (const auto& [key, group] : runningGroups_) {
+    for (const auto& [key, group] : at_->runningGroups) {
         if (const UCDesktopEntry* entry = UltraCanvasDesktopShell::MatchApplication(group.identity, Applications())) {
             running.insert(PinKey(*entry));
         }
@@ -4989,9 +5386,9 @@ void UltraDesktopWindow::UpdatePinnedBadges() {
         const std::string key = PinKey(entry);
         const std::string itemId = "pin:" + key;
         const int number = running.count(key) ? 0 : ProgramNumber(nullptr, &entry);
-        auto shown = pinBadges_.find(itemId);
-        if (shown != pinBadges_.end() && shown->second == number) continue;
-        pinBadges_[itemId] = number;
+        auto shown = at_->pinBadges.find(itemId);
+        if (shown != at_->pinBadges.end() && shown->second == number) continue;
+        at_->pinBadges[itemId] = number;
         if (number <= 0) {
             bar->ClearItemBadge(itemId);
         } else if (auto b = bar->SetItemBadgeCount(itemId, number)) {
@@ -5028,7 +5425,10 @@ void UltraDesktopWindow::StartDesktopShortcuts() {
     std::string error;
     const bool apps = appsShortcut_.Start("Super", [this]() {
         if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
-            app->PostToUIThread([this]() { OpenAppStarter(); });
+            app->PostToUIThread([this]() {
+                at_ = main_;
+                OpenAppStarter();
+            });
         }
     }, &error);
     if (!apps) debugOutput << "UltraDesktop: the Super key does not open the applications: " << error << std::endl;
@@ -5077,7 +5477,8 @@ void UltraDesktopWindow::StartSnipShortcut() {
 }
 
 void UltraDesktopWindow::SwitchWindows(int step) {
-    if (!window_) return;
+    at_ = main_;   // the overview is the main screen's
+    if (!at_->window) return;
     if (switcher_ && switcher_->IsOpen()) {
         switcher_->Step(step);
         return;
@@ -5092,13 +5493,6 @@ void UltraDesktopWindow::SwitchWindows(int step) {
         if (currentDesktop_ >= 0 && w.virtualDesktop >= 0 && w.virtualDesktop != currentDesktop_) continue;
         shown.push_back(&w);
     }
-    // Windows that are gone leave the order.
-    recentWindows_.erase(std::remove_if(recentWindows_.begin(), recentWindows_.end(),
-                                        [&windows](uint64_t id) {
-                                            return std::none_of(windows.begin(), windows.end(),
-                                                                [id](const DesktopWindowInfo& w) { return w.id == id; });
-                                        }),
-                         recentWindows_.end());
     const auto rank = [this](uint64_t id) {
         const auto it = std::find(recentWindows_.begin(), recentWindows_.end(), id);
         return it == recentWindows_.end() ? recentWindows_.size() : static_cast<size_t>(it - recentWindows_.begin());
@@ -5135,12 +5529,12 @@ void UltraDesktopWindow::SwitchWindows(int step) {
     // the one used longest ago.
     const int count = static_cast<int>(items.size());
     const int selected = count < 2 ? 0 : (step > 0 ? 1 : count - 1);
-    const float scale = window_->LogicalToPhysical(1000) / 1000.0f;
-    switcher_->Show(items, selected, area_.x, area_.y, area_.width, area_.height, scale);
+    const float scale = at_->window->LogicalToPhysical(1000) / 1000.0f;
+    switcher_->Show(items, selected, at_->area.x, at_->area.y, at_->area.width, at_->area.height, scale);
 }
 
 void UltraDesktopWindow::RefreshTray() {
-    if (!info_ || !trayHost_.IsRunning()) return;
+    if (!trayHost_.IsRunning()) return;
     // Switched off in the settings: none, and any shown go.
     trayList_ = settings_.ShowsInfoItem("tray") ? trayHost_.ListIcons() : std::vector<DesktopTrayIcon>();
     // On the bar: only the programs the person put there (the tray panel's
@@ -5151,18 +5545,32 @@ void UltraDesktopWindow::RefreshTray() {
         if (settings_.TrayIconOnBar(DesktopSettings::TrayProgram(icon.appClass, icon.tooltip))) icons.push_back(icon);
     }
     const bool others = icons.size() < trayList_.size();
-    std::set<std::string> wanted;
-    for (const DesktopTrayIcon& icon : icons) wanted.insert(kTrayPrefix + icon.id);
     // Every icon's menu, also of those behind the button.
     trayMenus_.clear();
     for (const DesktopTrayIcon& icon : trayList_) trayMenus_[kTrayPrefix + icon.id] = icon.menu;
+    ForEachScreen([this, &icons, others]() { RefreshTrayHere(icons, others); });
+    // A balloon, also of a program whose icon is behind the button.
+    for (const DesktopTrayIcon& icon : trayList_) {
+        if (icon.balloonSerial != 0 && trayBalloons_[icon.id] != icon.balloonSerial) {
+            trayBalloons_[icon.id] = icon.balloonSerial;
+            ShowTrayBalloon(icon);
+        }
+    }
+    if (trayPanel_ && trayPanel_->IsOpen()) trayPanel_->Refresh();
+}
+
+// `icons` are the ones with a place on the bar; `others`: there are more.
+void UltraDesktopWindow::RefreshTrayHere(const std::vector<DesktopTrayIcon>& icons, bool others) {
+    if (!at_->info) return;
+    std::set<std::string> wanted;
+    for (const DesktopTrayIcon& icon : icons) wanted.insert(kTrayPrefix + icon.id);
 
     // Gone icons leave the panel.
-    for (auto it = trayIcons_.begin(); it != trayIcons_.end();) {
+    for (auto it = at_->trayIcons.begin(); it != at_->trayIcons.end();) {
         if (wanted.count(it->first) == 0) {
-            info_->RemoveItem(it->first);
-            trayTooltips_.erase(it->first);
-            it = trayIcons_.erase(it);
+            at_->info->RemoveItem(it->first);
+            at_->trayTooltips.erase(it->first);
+            it = at_->trayIcons.erase(it);
         } else {
             ++it;
         }
@@ -5174,7 +5582,7 @@ void UltraDesktopWindow::RefreshTray() {
     const auto firstService = [this]() {
         int first = -1;
         for (const InfoItem& item : DesktopSettings::InfoItems()) {
-            const int at = info_->GetItemIndex(item.id);
+            const int at = at_->info->GetItemIndex(item.id);
             if (at >= 0 && (first < 0 || at < first)) first = at;
         }
         return first;
@@ -5182,28 +5590,28 @@ void UltraDesktopWindow::RefreshTray() {
 
     // The button to the others: there while there are any, and the first of
     // the tray's part.
-    if (others && info_->GetItemIndex(kTrayOther) < 0) {
-        auto other = info_->AddButton(kTrayOther, "", IconPath("other.svg"), [this]() { OpenTrayPanel(); });
+    if (others && at_->info->GetItemIndex(kTrayOther) < 0) {
+        auto other = at_->info->AddButton(kTrayOther, "", IconPath("other.svg"), [this]() { OpenTrayPanel(); });
         StyleBarButton(other);
         other->SetElementSize(Size2Df(static_cast<float>(InfoButtonSize()), static_cast<float>(InfoButtonSize())));
         other->SetIconSize(InfoIconSize(), InfoIconSize());
         other->SetTooltip(Tr("Other programs' tray icons"));
         int to = firstService();
-        for (const auto& [shownId, file] : trayIcons_) {
-            const int at = info_->GetItemIndex(shownId);
+        for (const auto& [shownId, file] : at_->trayIcons) {
+            const int at = at_->info->GetItemIndex(shownId);
             if (at >= 0 && (to < 0 || at < to)) to = at;
         }
-        const int from = info_->GetItemIndex(kTrayOther);
-        if (to >= 0 && from > to) info_->MoveItem(from, to);
-    } else if (!others && info_->GetItemIndex(kTrayOther) >= 0) {
-        info_->RemoveItem(kTrayOther);
+        const int from = at_->info->GetItemIndex(kTrayOther);
+        if (to >= 0 && from > to) at_->info->MoveItem(from, to);
+    } else if (!others && at_->info->GetItemIndex(kTrayOther) >= 0) {
+        at_->info->RemoveItem(kTrayOther);
     }
 
     for (const DesktopTrayIcon& icon : icons) {
         const std::string itemId = kTrayPrefix + icon.id;
         std::shared_ptr<UltraCanvasButton> button;
-        auto known = trayIcons_.find(itemId);
-        if (known == trayIcons_.end()) {
+        auto known = at_->trayIcons.find(itemId);
+        if (known == at_->trayIcons.end()) {
             // A program without a picture still gets a button: its initial.
             std::string text;
             if (icon.iconFile.empty() && !icon.appClass.empty()) {
@@ -5212,8 +5620,10 @@ void UltraDesktopWindow::RefreshTray() {
                                [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
             }
             const std::string id = icon.id;
-            button = info_->AddButton(itemId, text, icon.iconFile, [this, id, itemId]() {
-                if (info_) info_->ClearItemBadge(itemId);   // the balloon was seen
+            button = at_->info->AddButton(itemId, text, icon.iconFile, [this, id, itemId]() {
+                ForEachScreen([this, &itemId]() {
+                    if (at_->info) at_->info->ClearItemBadge(itemId);   // the balloon was seen
+                });
                 trayHost_.Click(id, TrayClick::Left);
             });
             StyleBarButton(button);
@@ -5231,12 +5641,12 @@ void UltraDesktopWindow::RefreshTray() {
                 else trayHost_.Click(id, TrayClick::Right);
             };
             // Above the services, in the order the programs added them.
-            const int from = info_->GetItemIndex(itemId);
+            const int from = at_->info->GetItemIndex(itemId);
             const int to = firstService();
-            if (to >= 0 && from > to) info_->MoveItem(from, to);
-            trayIcons_[itemId] = icon.iconFile;
+            if (to >= 0 && from > to) at_->info->MoveItem(from, to);
+            at_->trayIcons[itemId] = icon.iconFile;
         } else {
-            button = std::dynamic_pointer_cast<UltraCanvasButton>(info_->GetWidget(itemId));
+            button = std::dynamic_pointer_cast<UltraCanvasButton>(at_->info->GetWidget(itemId));
             if (button && known->second != icon.iconFile) {
                 // The picture came (or went) after the button was made: the
                 // initial stands in only while there is none. It used to stay
@@ -5254,25 +5664,17 @@ void UltraDesktopWindow::RefreshTray() {
         }
         if (!button) continue;
         const std::string tooltip = icon.tooltip.empty() ? icon.appClass : icon.tooltip;
-        if (trayTooltips_[itemId] != tooltip) {
-            trayTooltips_[itemId] = tooltip;
+        if (at_->trayTooltips[itemId] != tooltip) {
+            at_->trayTooltips[itemId] = tooltip;
             button->SetTooltip(tooltip);
         }
     }
-    // A balloon, also of a program whose icon is behind the button.
-    for (const DesktopTrayIcon& icon : trayList_) {
-        if (icon.balloonSerial != 0 && trayBalloons_[icon.id] != icon.balloonSerial) {
-            trayBalloons_[icon.id] = icon.balloonSerial;
-            ShowTrayBalloon(icon);
-        }
-    }
-    info_->InvalidateLayout();
-    info_->RequestRedraw();
-    if (trayPanel_ && trayPanel_->IsOpen()) trayPanel_->Refresh();
+    at_->info->InvalidateLayout();
+    at_->info->RequestRedraw();
 }
 
 void UltraDesktopWindow::OpenTrayPanel() {
-    if (!window_ || !info_) return;
+    if (!at_->window || !at_->info) return;
     if (!trayPanel_) {
         TrayPanelHooks hooks;
         hooks.list = [this]() {
@@ -5314,7 +5716,7 @@ void UltraDesktopWindow::OpenTrayPanel() {
         trayPanel_->Close();
         return;
     }
-    info_->ClearItemBadge(kTrayOther);   // a balloon's marker: the icons are looked at now
+    at_->info->ClearItemBadge(kTrayOther);   // a balloon's marker: the icons are looked at now
     const Rect2Df bounds = InfoWidget(kTrayOther) ? InfoWidget(kTrayOther)->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
     OpenBeside(*trayPanel_, bounds, 160);
 }
@@ -5349,7 +5751,7 @@ std::vector<MenuItemData> TrayMenuItems(const std::vector<DesktopTrayMenuItem>& 
 } // namespace
 
 void UltraDesktopWindow::ShowTrayMenu(const std::string& iconId, const std::string& itemId, int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     const auto menu = trayMenus_.find(itemId);
     if (menu == trayMenus_.end() || menu->second.empty()) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("TrayMenu", 0, 0, 240, 0);
@@ -5361,7 +5763,7 @@ void UltraDesktopWindow::ShowTrayMenu(const std::string& iconId, const std::stri
         popupMenu_->AddItem(std::move(item));
     }
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX - 250, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(ToolbarMenuX(windowX, 250), windowY), *at_->window, settings);
 }
 
 void UltraDesktopWindow::ShowTrayBalloon(const DesktopTrayIcon& icon) {
@@ -5385,19 +5787,21 @@ void UltraDesktopWindow::ShowTrayBalloon(const DesktopTrayIcon& icon) {
 #endif
     // No toasts: a yellow marker on the icon, the words in its tooltip
     // until it is clicked.
-    if (!info_) return;
     const std::string itemId = kTrayPrefix + icon.id;
-    if (info_->GetItemIndex(itemId) < 0) {
-        // Its icon is behind the "Other" button: the marker is on that.
-        if (info_->GetItemIndex(kTrayOther) >= 0) info_->SetItemBadgeDot(kTrayOther, kMarkerActive);
-        return;
-    }
-    info_->SetItemBadgeDot(itemId, kMarkerActive);
-    if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(info_->GetWidget(itemId))) {
-        const std::string text = title + (icon.balloonText.empty() ? "" : ": " + icon.balloonText);
-        trayTooltips_[itemId] = text;
-        button->SetTooltip(text);
-    }
+    const std::string text = title + (icon.balloonText.empty() ? "" : ": " + icon.balloonText);
+    ForEachScreen([this, &itemId, &text]() {
+        if (!at_->info) return;
+        if (at_->info->GetItemIndex(itemId) < 0) {
+            // Its icon is behind the "Other" button: the marker is on that.
+            if (at_->info->GetItemIndex(kTrayOther) >= 0) at_->info->SetItemBadgeDot(kTrayOther, kMarkerActive);
+            return;
+        }
+        at_->info->SetItemBadgeDot(itemId, kMarkerActive);
+        if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(at_->info->GetWidget(itemId))) {
+            at_->trayTooltips[itemId] = text;
+            button->SetTooltip(text);
+        }
+    });
 }
 
 void UltraDesktopWindow::CheckDesktopSwitch() {
@@ -5413,7 +5817,7 @@ void UltraDesktopWindow::CheckDesktopSwitch() {
 }
 
 void UltraDesktopWindow::ShowClipboardMenu(int windowX, int windowY) {
-    if (!window_) return;
+    if (!at_->window) return;
     auto* clipboard = GetClipboard();
     popupMenu_ = std::make_shared<UltraCanvasMenu>("ClipboardMenu", 0, 0, 320, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
@@ -5449,7 +5853,7 @@ void UltraDesktopWindow::ShowClipboardMenu(int windowX, int windowY) {
         }));
     }
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(windowX, windowY), *at_->window, settings);
 }
 
 // ===== CLIPBOARD HISTORY =====
@@ -5520,7 +5924,10 @@ void UltraDesktopWindow::StartClipboardHistory() {
     std::string error;
     const bool started = clipboardShortcut_.Start("Super+V", [this]() {
         if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
-            app->PostToUIThread([this]() { ToggleClipboardPanel(false); });
+            app->PostToUIThread([this]() {
+                at_ = main_;
+                ToggleClipboardPanel(false);
+            });
         }
     }, &error);
     if (!started) debugOutput << "UltraDesktop: Super+V does not open the clipboard: " << error << std::endl;
@@ -5551,7 +5958,7 @@ void UltraDesktopWindow::CheckClipboardHistory() {
 }
 
 void UltraDesktopWindow::ToggleClipboardPanel(bool besideButton) {
-    if (!clipboardPanel_ || !window_) return;
+    if (!clipboardPanel_ || !at_->window) return;
     if (clipboardPanel_->IsOpen()) {
         clipboardPanel_->Close();
         return;
@@ -5573,21 +5980,12 @@ void UltraDesktopWindow::ToggleClipboardPanel(bool besideButton) {
         target = PasteTargetFor(*pasteWindow, Applications());
     }
     // On the desktop's own monitor: beside the button, or centred for Super+V.
-    clipboardPanel_->SetScreenArea(area_.x, area_.y, area_.width, area_.height);
-    clipboardPanel_->SetParentWindow(window_.get());
-    if (besideButton && clipboardButton_) {
-        const Rect2Df bounds = clipboardButton_->GetBoundsInWindow();
-        if (DockLayout()) {
-            clipboardPanel_->Open(ScreenX(bounds.x + bounds.width), ScreenY(bounds.y + bounds.height + 8),
-                                  std::move(target));
-        } else if (PanelLayout()) {
-            // Right of the panel: Open takes the top-right corner.
-            clipboardPanel_->Open(ScreenX(static_cast<float>(kPanelWidth) + 10) +
-                                          window_->LogicalToPhysical(clipboardPanel_->Width()),
-                                  ScreenY(bounds.y - 8), std::move(target));
-        } else {
-            clipboardPanel_->Open(ScreenX(bounds.x - 10), ScreenY(bounds.y - 8), std::move(target));
-        }
+    clipboardPanel_->SetScreenArea(at_->area.x, at_->area.y, at_->area.width, at_->area.height);
+    clipboardPanel_->SetParentWindow(at_->window.get());
+    if (besideButton && at_->clipboardButton) {
+        const Point2Di corner = CornerBeside(at_->clipboardButton->GetBoundsInWindow(), 8, clipboardPanel_->Width(),
+                                             clipboardPanel_->Height());
+        clipboardPanel_->Open(corner.x, corner.y, std::move(target));
     } else {
         clipboardPanel_->Open(-1, -1, std::move(target));
     }
@@ -5599,7 +5997,7 @@ void UltraDesktopWindow::CopyHistoryEntry(int64_t entryId) {
     std::vector<ClipboardFormat> formats;
     if (!history_->ReadFormats(entryId, formats) || !RestoreToClipboard(*clipboard, formats)) {
         UltraCanvasAlert::Error(Tr("This copy can no longer be read from the clipboard history."), Tr("Clipboard"),
-                                nullptr, window_.get());
+                                nullptr, at_->window.get());
         return;
     }
     history_->MarkUsed(entryId);
@@ -5608,7 +6006,7 @@ void UltraDesktopWindow::CopyHistoryEntry(int64_t entryId) {
 void UltraDesktopWindow::OpenClipboardApplication(const std::vector<std::string>& arguments) {
     std::string error;
     if (UltraCanvasDesktopShell::LaunchProgram("UltraClipboard", arguments, &error)) return;
-    UltraCanvasAlert::Error(TrF("UltraClipboard could not be started: {0}", error), Tr("Clipboard"), nullptr, window_.get());
+    UltraCanvasAlert::Error(TrF("UltraClipboard could not be started: {0}", error), Tr("Clipboard"), nullptr, at_->window.get());
 }
 
 void UltraDesktopWindow::SetClipboardRecording(bool on) {
@@ -5625,23 +6023,28 @@ void UltraDesktopWindow::SetClipboardRecording(bool on) {
 // UltraClipboard's own icon in its colours while the history records; while
 // recording is paused the bar's crossed-out glyph, in the bar's ink, says it.
 void UltraDesktopWindow::UpdateClipboardButton() {
-    if (!clipboardButton_) return;
-    clipboardButton_->SetIcon(clipboardPaused_ ? IconPath("clipboard-paused.svg")
+    ForEachScreen([this]() { UpdateClipboardButtonHere(); });
+}
+
+void UltraDesktopWindow::UpdateClipboardButtonHere() {
+    if (!at_->clipboardButton) return;
+    at_->clipboardButton->SetIcon(clipboardPaused_ ? IconPath("clipboard-paused.svg")
                                                : AppIconPath("UltraClipboard.svg"));
-    clipboardButton_->SetUseIconAsMask(clipboardPaused_);
-    clipboardButton_->SetTooltip(clipboardPaused_
+    at_->clipboardButton->SetUseIconAsMask(clipboardPaused_);
+    at_->clipboardButton->SetTooltip(clipboardPaused_
             ? Tr("UltraClipboard: the clipboard history - recording is paused (Super+V: the quick panel)")
             : Tr("UltraClipboard: the clipboard history (Super+V: the quick panel)"));
 }
 
 void UltraDesktopWindow::ShowClipboardButtonMenu(int windowX, int windowY) {
-    if (!window_ || !history_) return;
+    if (!at_->window || !history_) return;
     popupMenu_ = std::make_shared<UltraCanvasMenu>("ClipboardButtonMenu", 0, 0, 240, 0);
     popupMenu_->SetMenuType(MenuType::PopupMenu);
     popupMenu_->AddItem(MenuItemData::Header(Tr("Clipboard history")));
     popupMenu_->AddItem(MenuItemData::Action(clipboardPaused_ ? Tr("Resume recording") : Tr("Pause recording"),
                                              [this]() { SetClipboardRecording(clipboardPaused_); }));
-    popupMenu_->AddItem(MenuItemData::Action(Tr("Quick panel (Super+V)"), [this]() { ToggleClipboardPanel(true); }));
+    popupMenu_->AddItem(MenuItemData::Action(Tr("Quick panel (Super+V)"),
+                                             OnThisScreen([this]() { ToggleClipboardPanel(true); })));
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Action(Tr("Clear history\xE2\x80\xA6"), [this]() {
         UltraCanvasAlert::Confirm(Tr("Remove every entry from the clipboard history? Pinned entries stay."),
@@ -5649,10 +6052,10 @@ void UltraDesktopWindow::ShowClipboardButtonMenu(int windowX, int windowY) {
                                       if (!yes || !history_) return;
                                       history_->Clear(false);
                                       if (clipboardPanel_) clipboardPanel_->Refresh();
-                                  }, window_.get());
+                                  }, at_->window.get());
     }));
     PopupElementSettings settings;
-    popupMenu_->OpenMenu(Point2Di(windowX - 250, windowY), *window_, settings);
+    popupMenu_->OpenMenu(Point2Di(ToolbarMenuX(windowX, 250), windowY), *at_->window, settings);
 }
 
 } // namespace UltraDesktop

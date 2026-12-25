@@ -29,6 +29,9 @@ before adding cross-module code.
 - `Docs/UltraCanvas/UltraCanvasUIElements.md` — **the UI element catalogue:
   what exists, and which element to use for what.** Start here when building
   UI; the per-component docs below only help once you know the name.
+- `Docs/UltraCanvasShowcaseCatalogue.md` — every element, chart, diagram,
+  infographic, widget and tool the DemoApp shows, by name, with its variants
+  and the counts per category.
 - `Docs/UltraCanvas/` — ~100 per-component/per-subsystem docs with buildable
   C++ examples. Naming: `UltraCanvas<Component>.md` or
   `UltraCanvas<Component>Examples.md` (e.g. `UltraCanvasButtonExamples.md`,
@@ -475,9 +478,12 @@ its kind, and closed pull requests' caches, after each build. Two rules for a
 new cache: a key that grows with every run ends in the run id, so the prune
 recognises it; and no leg's `restore-keys` prefix may be the start of another
 leg's key. `vcpkg-macos-15-` once matched `vcpkg-macos-15-intel-...`, and the
-arm64 leg restored x86_64 libraries and rebuilt them all; name a leg by its
+arm64 leg restored x86_64 libraries and rebuilt them all, and
+`apt-debs-ubuntu-22.04-` matched `apt-debs-ubuntu-22.04-arm-...`, so the
+x86_64 leg fetched every package from a slow mirror; name a leg by its
 runner and its architecture (`vcpkg-${{ matrix.os }}-${{ matrix.arch_label }}-`).
-`scripts/check_cache_keys.py` enforces the first rule in CI (`source-checks.yml`):
+`scripts/check_cache_keys.py` enforces both in CI (`source-checks.yml`): a
+`restore-keys` prefix that ends at `${{ matrix.os }}` is a finding;
 a key ending in a commit hash or carrying `github.run_number` is never
 pruned, the combined `actions/cache` with a run-numbered key saves on every
 run of every branch (restore on every run, save on `main` alone), and a
@@ -865,7 +871,9 @@ suite package and never in its place (*One application on its own* in
 entry in the MSIX under the installer's rule, read from the same sources:
 its desktop entry (`Apps/<App>/<App>.desktop`: `Name=`, `Comment=`, `Icon=`)
 or, without one, a GUI-subsystem `.exe`. So a new app needs nothing added for
-the MSIX. Inside the package, the app's folder is read-only, it starts in
+the MSIX. The Linux package's `add-to-menu.sh` and UltraStore's menu entries
+come from the same desktop entry: `package-linux.sh` refuses an app without one
+(a command line goes in its `NO_MENU_ENTRY`). Inside the package, the app's folder is read-only, it starts in
 System32 rather than its own folder, and its registry writes stay inside the
 package. Read *What changes inside a package* in
 `Docs/UltraCanvas/UltraCanvasWindowsMSIX.md` before an app writes next to its
@@ -1315,13 +1323,22 @@ now" must find it without reading the report.
    finished and nothing follows, write `None — <what was delivered> is
    complete.` Never leave the block out because the answer is "nothing": an
    explicit "none" is the difference between finished and forgotten.
-2. **`## Other recommendations`** — defects and smells found *outside* the
+3. **`## Other recommendations`** — defects and smells found *outside* the
    change you were asked to make: a bug in another module, a stale document, a
    test asserting something untrue, a dependency that no longer resolves.
    One bullet each, naming the file or module, what is wrong, and why it was
    not fixed here. Write `None.` when a session turned up nothing.
 
-Two rules about the second block, because it is the one that goes wrong:
+**A question or an offer to the user lives inside these blocks, never in a
+paragraph of its own after them.** The user reads the blocks as the list of
+what is open; a suggestion repeated as a loose sentence under them reads as a
+second, separate list. An offer to do something outside the task ("Should I
+fix the Profile window's placement too?") is the bullet in `## Other
+recommendations` that names that defect, ending in the question; a decision
+the next step waits on is the `## Next Task` line. Nothing stands between the
+last block and the closing line.
+
+Two rules about the third block, because it is the one that goes wrong:
 
 - **Finding something is not permission to fix it.** Out-of-scope repairs
   belong in this block, not in the diff — unless the user asks for them, or
@@ -1594,7 +1611,17 @@ For assistants:
    write from the run itself - the newest Build run of the head commit that
    was not cancelled concluded `success`, and the rows the pull request
    builds ran for minutes - and say in the report that the status was still
-   pending. Before re-running a cancelled Build run, look for a newer run of the
+   pending. *Pending* with "Attempt 2 of 6 got no machine - next try after
+   18:30 UTC: build (macos-15, Release)" is a job GitHub dropped because it
+   had no machine for it: no code ran, so there is nothing to fix, and it is
+   repeated without you - the first drop at once, the later ones after 20,
+   40, 60 and 120 minutes (`RERUN_WAITS` in `build-result.yml`;
+   `scripts/rerun_dropped_builds.py` starts them when a Build run ends, or on
+   an hourly timer). *Red* with "GitHub never started ... in 6 attempts" is
+   the end of that: re-run the failed jobs by hand, or say that the row was
+   not built. A release build is not covered (GitHub sends no event for a run
+   the changelog fold dispatched) and is re-run by hand.
+   Before re-running a cancelled Build run, look for a newer run of the
    same commit still going (`actions/workflows/build.yml/runs?head_sha=`,
    and the pull request's checks): a re-run joins the branch's concurrency
    group and cancels it. (#1243 changed Windows and macOS file naming without the label: its

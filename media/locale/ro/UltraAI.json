@@ -245,7 +245,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "Activat: un serviciu fără furnizor local folosește primul furnizor cloud configurat, în loc de dublura de test. Serviciile cloud trimit datele dvs. prin internet și pot fi taxate.",
   "Open a section on the left and choose the page to set:": "Deschideți o secțiune din stânga și alegeți pagina de setat:",
   "Open colibri's chat": "Deschidere chat colibri",
-  "Open folder": "Deschidere dosar",
   "or": "sau",
   "Pick a model and install it.": "Alegeți un model și instalați-l.",
   "Pick a provider first.": "Alegeți mai întâi un furnizor.",

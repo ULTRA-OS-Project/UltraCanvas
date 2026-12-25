@@ -1,5 +1,9 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.29.0 - SetAccessibleValueText: assistive technology and scripts replace the text
+// Version: 3.28.0 - error and warning markers show: a wavy line, a bar beside the line number, the
+//                  message as a tooltip (GetMarkerMessageAt, TextAreaStyle::errorMarkerColor /
+//                  warningMarkerColor)
 // Version: 3.27.0 - a misspelled word is corrected once it has been typed (SetAutoCorrectEnabled, with
 //                 UltraCanvasSpellChecker's SpellAutoCorrectOptions); F7 opens the suggestions at a
 //                 misspelled word (OpenSpellSuggestions), the context-menu key and Shift+F10 the
@@ -323,6 +327,10 @@ namespace UltraCanvas {
         // Placeholder hint shown when the document is empty
         Color placeholderColor = Color(150, 150, 150, 255);
 
+        // The wavy line and the gutter bar of AddErrorMarker / AddWarningMarker
+        Color errorMarkerColor = Color(220, 38, 38, 255);
+        Color warningMarkerColor = Color(234, 138, 0, 255);
+
         // Marks drawn over spaces, tabs and line ends (SetShowHiddenCharacters)
         Color hiddenCharacterColor = Color(150, 150, 150, 200);
 
@@ -593,6 +601,9 @@ namespace UltraCanvas {
         // are not text.
         AccessibleRole GetAccessibleRole() const override { return AccessibleRole::TextArea; }
         std::string GetAccessibleName() const override;
+        // Replaces the whole text as typing over all of it would: one undo
+        // step, and the callbacks fire.
+        bool SetAccessibleValueText(const std::string& text) override;
         IAccessibleText* GetAccessibleTextInterface() override;
 
         // An input method's composition is shown in the caret's line,
@@ -987,10 +998,17 @@ namespace UltraCanvas {
         void PreviousBookmark();
         void ClearAllBookmarks();
 
-        // Error markers
+        // Error markers: what a compiler or a script says about a line (the
+        // first is 0). The line's text gets a wavy line under it, its number a
+        // bar beside it, and the message shows as a tooltip while the pointer
+        // is on the line. A marker stays at its line number whatever is typed;
+        // clear them when the text they speak of changes.
         void AddErrorMarker(int lineIndex, const std::string& message);
         void AddWarningMarker(int lineIndex, const std::string& message);
         void ClearMarkers();
+        // The messages for the line at a point of the element, one under the
+        // other; empty where no marked line is.
+        std::string GetMarkerMessageAt(int x, int y);
 
         // ===== CHARACTER RANGE GEOMETRY =====
         // Maps a byte range of the document to the on-screen rectangles covering
@@ -1687,6 +1705,12 @@ namespace UltraCanvas {
             std::string message;
         };
         std::vector<Marker> markers;
+        void DrawMarkerUnderlines(IRenderContext* ctx);
+        void DrawMarkerBar(IRenderContext* ctx, int lineIndex, const Rect2Dd& gutterLineRect);
+        // The marker a line shows: an error before a warning; null without one.
+        const Marker* MarkerOfLine(int lineIndex) const;
+        void UpdateMarkerTooltip(const UCEvent& event);
+        bool markerTooltipShown = false;            // UpdateMarkerTooltip's, to hide only its own
 
     public:
         // Markdown interaction callbacks

@@ -8,7 +8,10 @@ changelog and its build file. The modules themselves are summarised in
 
 Every application versions itself: the first line of its changelog,
 `Docs/<App>/CHANGELOG.md`, is its version. The versions below are those
-first lines as of 2026-10-18.
+first lines as of 2026-10-18; for the applications added on 2026-12-23
+(UltraSnip, FontFinder, UltraCharMap, UltraAccount, SmartHomeCenter, MobilePC,
+UltraFeedback, the three internal admin tools, UltraDBAdmin and
+ultralocalisation-draft) as of that day, with the date beside each.
 
 ---
 
@@ -21,11 +24,15 @@ first lines as of 2026-10-18.
 | [ArtCreator](#artcreator) | Vector drawing editor (Xara Designer / ArtWorks class) | 0.7.3 | VectorEdit, Vector plugin |
 | [UltraVideo](#ultravideo) | Video editor with timeline and one-button export | 0.7.0 | VideoFX |
 | [UltraViewer](#ultraviewer) | Universal media viewer | 1.0.7 | MediaViewer |
+| [UltraSnip](#ultrasnip) | Screenshots and screen recordings | 0.1.19 | DesktopShell, VideoFX |
+| [UltraAlbum](#ultraalbum) | Photo and video album for phones, by day, month and year | 0.1.0 | PhotoLibrary, Album, MediaViewer |
 | **Documents and files** | | | |
 | [UltraOffice](#ultraoffice) | Documents, spreadsheets and presentations in one window | 0.1.0 | RichTextEdit, Spreadsheet, SlideEdit, FileLoader |
 | [Texter](#texter) | Text, code and word-processing editor | 1.67 | TextArea, RichTextEdit, FileLoader |
 | [UltraFiler](#ultrafiler) | Windows Explorer-style file manager | 1.75.0 | FilerWidget, VirtualFS, UltraCloud |
 | [AnchorPoint](#anchorpoint) | Peer-to-peer file transfer | 0.2.4 | UltraCrypt |
+| [FontFinder](#fontfinder) | Openly licensed fonts to try and install | 0.1.4 | UltraNet, UltraCrypt |
+| [UltraCharMap](#ultracharmap) | Every character of a font, to insert or copy | 0.1.2 | core |
 | **Web and publishing** | | | |
 | [UltraWeb](#ultraweb) | Browser for web pages and WebAssembly apps | 0.8.3 | HTMLReader, WasmHost, UltraNet |
 | [UltraPress](#ultrapress) | Website and shop builder (WordPress class) | 0.8.2 | UltraCloud, UltraNet |
@@ -37,18 +44,28 @@ first lines as of 2026-10-18.
 | **Security** | | | |
 | [UltraPassword](#ultrapassword) | Password vault | 0.1.4 | UltraCrypt |
 | [UltraAuthenticator](#ultraauthenticator) | TOTP / HOTP two-factor codes | 0.2.8 | UltraCrypt |
+| [UltraAccount](#ultraaccount) | The one ULTRA OS account: purchases, recovery, cloud and AI services | 0.2.2 | UltraNet |
 | **AI** | | | |
 | [UltraAIApp](#ultraaiapp) | Dashboard for the UltraAI services | 0.1.15 | UltraAI |
 | [UltraClaude](#ultraclaude) | Desktop chat with Claude on a Pro / Max subscription | 0.4.2 | core |
 | **Business** | | | |
 | [UltraFIBU](#ultrafibu) | German double-entry bookkeeping | 0.24.5 | UltraDatabase, UltraCrypt |
+| **Home** | | | |
+| [SmartHomeCenter](#smarthomecenter) | Every room and device of the home in one window | 0.1.4 | SmartHome |
+| [MobilePC](#mobilepc) | An Android phone as a desktop computer on a TV or monitor | 0.1.7 | Android back end, UltraDesktop |
 | **Desktop and system** | | | |
 | [UltraDesktop](#ultradesktop) | The ULTRA OS desktop | 0.4.1 | DesktopShell, ClipboardHistory, UltraMessage |
 | [UltraStore](#ultrastore) | The app store: the window, a signed catalog, per-user installs, updates | 0.1.2 | UltraNet, UltraCrypt, UltraDatabase |
 | [UltraStoreAdmin](#ultrastoreadmin) | The store's admin backend: apps and settings, packages, the signing key, translations, the signed catalog | 0.1.0 | UltraStore core, UltraDatabase, UltraCrypt, UltraAI |
+| [UltraFeedback Admin](#ultrafeedback-admin) | The team's side of UltraFeedback (internal) | 0.1.3 | UltraFeedback core |
+| [UltraNewsAdmin](#ultranewsadmin) | Writes ULTRA OS News (internal) | 0.1.0 | UltraAccount core |
+| [UltraAI ServerAdmin](#ultraai-serveradmin) | Which models an UltraAI model server offers (internal) | 0.1.4 | UltraNet, UltraCrypt |
 | [UOS-Settings](#uos-settings) | System settings | 0.5.0 | core |
 | [UOS-Localisation](#uos-localisation) | The translation editor: every set of an application's texts in one grid | 0.1.0 | core, UltraLocalisation |
 | [UltraClipboard](#ultraclipboard) | Clipboard history | 0.1.5 | ClipboardHistory |
+| [UltraNotifications](#ultranotifications) | Every notification after its pop-up has gone | 0.1.6 | UltraMessage |
+| [UltraToDo](#ultratodo) | Task list, the most urgent first | 0.1.4 | UltraMessage, FileLoader |
+| [UltraFeedback](#ultrafeedback) | Error reports, wishes and proposals to the ULTRA OS team | 0.1.5 | UltraAccount core |
 | [UltraCleaner](#ultracleaner) | Removes caches, temporary files and leftovers | 0.66 | core |
 | [UltraNetMonitor](#ultranetmonitor) | Which process holds which network connection | 0.17 | NetworkMonitor |
 | [DeviceExplorer](#deviceexplorer) | Printers, scanners and cameras | 0.2.2 | IODeviceManager |
@@ -59,6 +76,8 @@ first lines as of 2026-10-18.
 | [UltraCanvasStart](#ultracanvasstart) | Sets a computer up for UltraCanvas development | 0.4.3 | core |
 | [DemoApp](#demoapp) | Showcase of every element, chart and format | 0.9.337 (framework) | everything |
 | [CoderBox](#coderbox) | Programming environment: C, C++ and Pascal, build, run and debug (own repository) | 0.0.2 | core, GDB |
+| [UltraDBAdmin](#ultradbadmin) | Database browser and SQL console (phpMyAdmin class), also in a browser | 0.17 | UltraDatabase, UltraVault |
+| [ultralocalisation-draft](#ultralocalisation-draft) | Drafts a language's translation catalogue with UltraAI | 1.0.0 (no changelog) | UltraLocalisation, UltraAI |
 | [CSSLayoutTests](#csslayouttests) | Tests for the CSS layout engine | no changelog | CSSLayout |
 
 ---
@@ -100,6 +119,8 @@ reuse.
   blend, mould.
 - Rulers, guides, grid and snapping. Arrange, group, align and layers.
 - Icon mode: pixel grid, snapping to pixels, a preview, export at icon sizes.
+- Scripts in UltraScript: an editor, one undo step per script
+  (`Docs/ArtCreator/Scripting.md`).
 - Opens SVG, XAR, EMF, WMF, DXF and DWG. Saves XAR (native), SVG, DXF, EMF
   and WMF. Exports PDF, AI, EPS, CDR and bitmaps at any size.
 
@@ -155,6 +176,22 @@ elements.
 rendering is planned for the UCD v2 engine.
 
 ---
+
+### UltraSnip
+
+**Purpose:** screenshots and screen recordings, what the Snipping Tool is on
+Windows.
+
+**Capabilities:**
+- A picture or a video of an area you drag out, a window you click, or the
+  whole screen.
+- Started from the screenshot button on UltraDesktop's right bar or with
+  `Super+Shift+S` in any window.
+- A picture goes to the clipboard and the Pictures folder; a video is
+  written to the Videos folder while it is recorded.
+
+**Built on:** DesktopShell (the screen capture), VideoFX (the recording).
+**Version:** 0.1.19 (2026-12-16).
 
 ## Documents and files
 
@@ -243,6 +280,35 @@ punching, a relay, end-to-end encryption, pairing codes) is planned for
 milestone 3.
 
 ---
+
+### FontFinder
+
+**Purpose:** openly licensed fonts that are not installed yet, to try with
+your own words and install with one click.
+
+**Capabilities:**
+- Only fonts under the SIL Open Font License, Apache 2.0 or the Ubuntu Font
+  Licence, from the ULTRA OS font mirror (a copy of Google Fonts).
+- Previews in your own text, fonts that go well together, side-by-side
+  comparison.
+- The font list is signed and every downloaded file is checked against it.
+
+**Built on:** UltraNet, UltraCrypt; the font mirror server
+(`Server/FontMirror`).
+**Version:** 0.1.4 (2026-12-16).
+
+### UltraCharMap
+
+**Purpose:** the character map: every character of any font, installed or
+not, to put into a text or on the clipboard.
+
+**Capabilities:**
+- Accented letters, currency signs, arrows, mathematical signs, dingbat
+  symbols and emoji.
+- Finding a character by name, with what is known about it shown beside it.
+
+**Built on:** core.
+**Version:** 0.1.2 (2026-12-16).
 
 ## Web and publishing
 
@@ -434,6 +500,22 @@ master password.
 
 ---
 
+### UltraAccount
+
+**Purpose:** the one account a person has across ULTRA OS: the store's
+purchases, UltraAuthenticator's recovery from a forgotten master password,
+and next cloud storage and the paid AI services.
+
+**Capabilities:**
+- A small window to sign up, sign in and manage the profile.
+- `UltraAccountCore`, the client every application that needs the account
+  links.
+- Kept by the UltraStore portal, an OpenID Connect provider
+  (`https://account.ultraos.eu`).
+
+**Built on:** UltraNet; the UltraStore portal.
+**Version:** 0.2.2 (2026-12-12).
+
 ## AI
 
 ### UltraAIApp
@@ -504,6 +586,39 @@ file for manual upload; the ERiC library is not included.
 
 ---
 
+## Home
+
+### SmartHomeCenter
+
+**Purpose:** the home control window: every room and device, the scenes, the
+power drawn and what happened, in one window.
+
+**Capabilities:**
+- The same view whatever radio the SmartHome module drives: Matter, Thread,
+  Zigbee, Z-Wave or KNX.
+- Rooms, devices, scenes, power use and a history of events.
+- With no radio enabled it opens a simulated demo home (30 devices in 8
+  rooms) and says so.
+
+**Built on:** SmartHome (`SmartHomeAPI`, SmartHomeUI).
+**Version:** 0.1.4 (2026-12-17).
+
+### MobilePC
+
+**Purpose:** turns an Android phone or tablet into a desktop computer on a TV
+or monitor.
+
+**Capabilities:**
+- Shows UltraDesktop at full size on the screen and runs the UltraCanvas
+  desktop applications in windows on it.
+- The phone becomes the control pad: a touchpad and a keyboard. A Bluetooth
+  or USB mouse and keyboard work too.
+- One Android app carrying the desktop and the applications it starts.
+
+**Built on:** the Android back end's desktop mode, EmbeddedWindowManager,
+HostedApps, UltraDesktop.
+**Version:** 0.1.7 (2026-12-16).
+
 ## Desktop and system
 
 ### UltraStore
@@ -572,8 +687,37 @@ the commands when given one.
   `Docs/UltraStoreAdmin/README.md`.
 - The payment service it reported sales from (`Server/UltraStorePay`) was
   removed 2026-12-04: the UltraStore portal (`Server/UltraStorePortal`)
-  sells - Skrill Quick Checkout, the status report verified, the licence
+  sells - Stripe or Skrill Quick Checkout, the signed report verified, the licence
   and the receipt, the signed download URLs - and keeps its own sales.
+
+### UltraFeedback Admin
+
+**Purpose:** the team's side of UltraFeedback: what people sent is looked
+at, assigned, answered, merged and moved through its statuses. An internal
+tool, never in a public package.
+
+**Built on:** UltraFeedback core; the UltraStore portal's feedback service.
+**Version:** 0.1.3 (2026-12-16).
+
+### UltraNewsAdmin
+
+**Purpose:** where the team writes ULTRA OS News: releases, updates, security
+notices, events. Published posts appear in UltraDesktop's *ULTRA OS News*
+widget, on the store's news page and in its Atom feed. An internal tool.
+
+**Built on:** UltraAccount core; the UltraStore portal.
+**Version:** 0.1.0 (2026-12-16).
+
+### UltraAI ServerAdmin
+
+**Purpose:** the super administrator's tool for an UltraAI model server:
+which AI models clients may install, the files behind them, which models
+are offered for which topic, and who may change it. A window and the same
+operations on the command line. An internal tool.
+
+**Built on:** UltraNet, UltraCrypt; the UltraAI model server
+(`Server/UltraAIModelServer`).
+**Version:** 0.1.4 (2026-12-12).
 
 ### UltraDesktop
 
@@ -684,10 +828,14 @@ description and attached files, the most urgent first.
 - Ordered by the latest start (planned end minus estimated time), overdue
   tasks first.
 - Files attached as to a mail, copied with the task and shown as
-  thumbnails.
-- A reminder before the latest start and an alarm at the planned end, as
-  desktop notifications and in the window; `--background` keeps them
-  running without the window.
+  thumbnails: chosen, dropped on a task, or pasted with Ctrl+V - a copied
+  picture as well.
+- A daily check that warns of overdue tasks and tasks to start until they
+  are done, also when the computer starts, wakes up or is unlocked.
+- Any number of reminders and alarms a task - before or at the latest start,
+  before, at or after the planned end, or on a date - as desktop
+  notifications and in the window; `--background` keeps them running without
+  the window.
 
 **Built on:** UltraMessage (notifications), FileLoader (the file dialogs).
 **Version:** 0.1.0 (2026-11-17).
@@ -730,6 +878,20 @@ behind, and shows the exact paths before it deletes anything.
 **Built on:** its own headless engine, the UltraCanvas core for image
 decoding.
 **Version:** 0.66 (2026-10-17).
+
+### UltraFeedback
+
+**Purpose:** where a person tells the ULTRA OS project something: an error,
+a feature wish, an app or service proposal, or a programming task to ask
+about.
+
+**Capabilities:**
+- The public board and roadmap, readable without signing in.
+- Sending, voting, following and commenting with an ULTRA OS account.
+- `UltraFeedbackCore`, the client of the store portal's feedback service.
+
+**Built on:** UltraAccount core; the UltraStore portal (`/feedback/`).
+**Version:** 0.1.5 (2026-12-16).
 
 ### UltraNetMonitor
 
@@ -888,3 +1050,35 @@ and auto tracks, spans), invalidation and caching, and intrinsic sizing.
 
 **Built on:** CSSLayout.
 **Version:** no changelog (source header 1.4.0).
+
+### UltraDBAdmin
+
+**Purpose:** browse and query databases in the spirit of phpMyAdmin, as a
+desktop application and, compiled to WebAssembly, in a browser.
+
+**Capabilities:**
+- SQLite, PostgreSQL, MySQL / MariaDB and Microsoft SQL Server, and the
+  documents of MongoDB servers.
+- A SQL console; editing rows and table structure; importing rows and SQL
+  files; exporting tables, results and whole schemas.
+- Create, copy, rename, empty and drop objects; a schema's relations as an
+  ER diagram, its triggers and routines; the server's sessions and settings.
+
+**Built on:** UltraDatabase, UltraVault.
+**Version:** 0.17 (2026-12-15).
+
+### ultralocalisation-draft
+
+**Purpose:** a command-line tool that drafts a translation catalogue with
+UltraAI (`Apps/UltraLocalisationDraft`).
+
+**Capabilities:**
+- Translates every entry of an English catalogue that the target language
+  lacks, through any text-LLM or translation provider UltraAI has.
+- Marks the result as a draft until a person reviews it; keeps plural forms
+  and placeholders intact, and leaves out a translation that lost one.
+- `scripts/translate_catalogue.py` runs it over every set of a language; the
+  localisation editor's drafting button is the same step.
+
+**Built on:** UltraLocalisation, UltraAI.
+**Version:** 1.0.0 (source header; no changelog).

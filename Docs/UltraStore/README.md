@@ -207,11 +207,13 @@ publisher's page.
 
 ### Payment
 
-Decided: the provider is **Paysafe, with Skrill Quick Checkout** as the
-checkout. The buyer pays on Skrill's hosted page (cards, Skrill wallet,
-the local methods Quick Checkout offers), the store never sees a card
-number, and Skrill's server-to-server status report is what is trusted,
-not the browser's return.
+Decided 2026-12-23: the payment provider is a setting of the portal, behind
+one interface. It is **Stripe** now; **Skrill Quick Checkout** (Paysafe), the
+first choice, is kept beside it (the portal's README, *Payment providers*).
+The buyer pays on the provider's hosted page, the store never sees a card
+number, and the provider's signed server-to-server report is what is
+trusted, not the browser's return. The store's client knows no provider: it
+opens the order's `checkout_url` and asks the portal how the order stands.
 
 > **2026-12-04: the payment service this section was built on,
 > `Server/UltraStorePay`, is removed from the repository.** The UltraStore
@@ -229,8 +231,8 @@ catalog - and does the purchase:
 | Step | Who | What |
 |---|---|---|
 | 1 | the store | `POST /v1/checkout {app, code, country, ref, via}`: an order priced from the same signed catalog the stores read, with the code in force applied the way the store showed it (*Affiliates and codes*), the buyer's country, which decides the VAT in the price (below), and the affiliate links followed (`ref`, `via`: *Links* under *Affiliates and codes*) |
-| 2 | the store | opens the order's `checkout_url` in the browser: the Quick Checkout form, submitted to `pay.skrill.com` with the order as `transaction_id` |
-| 3 | Skrill | posts the status report to the service, signed with the secret word (`md5sig`); the service checks the signature, the amount and the currency; status 2 pays the order, issues the licence and numbers the receipt - a repeat changes nothing, a forgery is refused |
+| 2 | the store | opens the order's `checkout_url` in the browser: the service sends it on to the provider's payment page, with the order as the reference |
+| 3 | the provider | reports the payment to the service, signed; the service checks the signature, the amount and the currency, pays the order, issues the licence and numbers the receipt - a repeat changes nothing, a forgery is refused |
 | 4 | the store | polls the order with its secret until it is paid, keeps the licence, and fetches the paid app's package through a signed URL that lives ten minutes (`restricted/`, *Where the server is reached*) |
 | 5 | the admin backend | fetches the sales (`GET /v1/sales?since=`) and records each in its ledger with the partners' credits, one level up and no further; fetches the refunds and chargebacks (`GET /v1/reversals?since=`) and takes the credits back in proportion, so its Finance page's net and what a partner is owed are right |
 
@@ -307,24 +309,26 @@ subscription's day; `--sync <catalog.json>` asks the service about each
 first).
 
 **Subscriptions.** An app priced `monthly` or `yearly` is bought the same
-way, through Quick Checkout's recurring billing: the first payment is the
+way, through the provider's recurring billing: the first payment is the
 price after the code, then the list price every month or year, until the
 buyer cancels. The licence carries the day it is valid until
 (`valid_until`: the paid period plus the service's grace days, during
-which Skrill retries a failed renewal), each renewal re-issues it with a
+which the provider retries a failed renewal), each renewal re-issues it with a
 later day, and the store takes the new token when it refreshes the
 catalog (the engine's `SyncLicences`, after every catalog fetch; `UltraStore
 licences --sync <catalog.json>` by hand). An app checks the day after
 verifying its file, `Licence::ValidOn` with today's date. `UltraStore
 unsubscribe <catalog.json> <app-id>` ends a subscription (the service
-tells Skrill); the licence lasts until the paid period ends. The window's
+tells the provider); the licence lasts until the paid period ends. The window's
 side of a subscription - the day on the details page, a *Cancel
 subscription* button - is still to come.
 
 **Refunds and chargebacks.** The operator refunds a payment through the
-service (`POST /v1/orders/{order}/refund`, the admin token; Skrill's
-refund API), whole or in part; a chargeback reaches the service from
-Skrill. Either takes the licence back when everything paid is reversed: the
+portal (the order's page), whole or in part, through the provider it was
+paid with; a chargeback reaches the portal from the provider. Either takes
+the licence back when everything paid, or a subscription's running period,
+is reversed, and with the licence goes the subscription: its recurring
+payment is ended at the provider, so nobody without a licence is charged. The
 service no longer hands the licence out or signs the app's downloads, and
 the store, at its next catalog refresh, removes the licence from the
 registry and the licence file from the app's folder (`SyncLicences`).
@@ -608,6 +612,8 @@ the store elsewhere. Per user, never elevated:
   downloads/                         partial and complete packages, resumed by Range
   apps/<id>/<version>/               one folder per installed app version
   apps/<id>/current -> <version>     what the launcher starts (a junction on Windows)
+  apps/<id>/launch                   Linux: the app started from the menu (below)
+  apps/<id>/<name>.desktop, .png     Linux: its menu entry as the store wrote it, its icon
   components/<id>/<version>/         runtimes and libraries, side by side
   registry.sqlite                    IInstallRegistry on UltraDatabase
 ```
@@ -632,6 +638,38 @@ registry row, move `current`, delete the download. An update is an install
 of the new version followed by a `current` move, the older app versions
 removed and the components only they needed collected. Nothing is ever
 written where a failure would leave a half-installed folder in place.
+
+### The application menu (Linux)
+
+An installed app is in the desktop's application menu (`ApplicationMenu.h`;
+Linux and the BSDs, not yet Windows and macOS): the store writes a desktop
+entry to `~/.local/share/applications`, so the app is found, pinned to a panel
+and offered under *Open with* for the types it reads. Which program opens a
+type stays the desktop's choice.
+
+- **The entry is the package's own**, from `share/applications/` beside the
+  app's entry point or above it - the one whose `Exec=` starts the entry
+  point - with its names, types and actions as they are; the program, the icon
+  and the working folder are made this machine's. A package without one gets
+  an entry from the catalog: its name, summary and category. The icon is looked
+  for in `share/icons/hicolor` and `share/media/appicon`, of the package and
+  then of the runtime it stands on.
+- **It starts `apps/<id>/launch`**, a script with the runtime layer of
+  `PlanLaunch` on the library path, rewritten by every install and update. The
+  entry itself stays the same from one version to the next.
+- **It is named as the package names it** (`UltraMail.desktop`, which the
+  desktops match windows by), or `<id>.desktop` when the system or another
+  program has an entry of that name already: that one is neither overwritten
+  nor hidden.
+- **An entry the person changed or deleted stays so**: it differs from the
+  store's copy in `apps/<id>/`, and no update touches it. *Remove* takes the
+  entry out.
+- **Apps installed by an earlier store**, which wrote no entries, get theirs when the catalog
+  is refreshed, or with `UltraStore update`.
+- **A menu that cannot be written fails no install**: the store says so and
+  starts the app itself (`InstallOutcome::menuError`).
+- **A store under another root (`--root`) writes no entries**: only the one in
+  the data folder is this desktop's.
 
 ## The admin backend (`Apps/UltraStoreAdmin`)
 
@@ -1035,6 +1073,11 @@ ultrastoreadmin package add org.ultraos.ultramail <version> dist-store/org.ultra
     --os linux --arch x86_64 --entry UltraMail/UltraMail --variant glibc-<x.y>
 ```
 
+On Linux the package takes the app's desktop entry along (`Apps/<App>/*.desktop`,
+which `package-linux.sh` puts into the suite's `share/applications/`), into
+`<App>/share/applications/`: the store makes the menu entry of it (*The
+application menu*, above).
+
 The packages reach the store through the portal: the publisher uploads them
 with the release on the portal's pages, and the operator's review releases
 them (the portal's README, *From an account to the store*).
@@ -1078,7 +1121,8 @@ Windows also out of the one CI uploads, unpacked and named with `--source`.
    affiliate codes in the catalog, QR codes and links, two-tier partners in
    the admin backend with the sales ledger and the report. Built; superseded
    as the design by UltraAffiliates (the note at the head of that section).
-7. **Payment** (*Payment*): Paysafe with Skrill Quick Checkout. The
+7. **Payment** (*Payment*): Stripe, or Paysafe with Skrill Quick Checkout -
+   a setting of the portal. The
    payment service (`Server/UltraStorePay`, removed 2026-12-04 - the
    portal sells now): the checkout, the status
    report, the licence, the receipt, the signed URLs for `restricted/`, the
@@ -1091,9 +1135,9 @@ Windows also out of the one CI uploads, unpacked and named with `--source`.
    `ReadLicenceFile`, `UltraStore licence`), the open order resumed at
    the next start. Subscriptions (monthly and yearly apps through
    recurring billing, the licence valid until a day, renewed and synced),
-   refunds through Skrill's API and chargebacks, both taking the licence
-   back; `UltraStore licences --sync`, `unsubscribe`. Next: a run against
-   the Skrill sandbox once the credentials are in the environment; the
+   refunds through the provider's API and chargebacks, both taking the
+   licence back; `UltraStore licences --sync`, `unsubscribe`. Next: a run in
+   Stripe's test mode once the keys are in the environment; the
    window's side of a subscription. The admin's `sale sync` went with the
    payment service (2026-12-04): the portal keeps the sales.
 8. **The operator tier** (*The operator tier*): first built as a

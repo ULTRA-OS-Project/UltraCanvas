@@ -37,6 +37,8 @@
 #            <App>/lib/              what the loader resolves inside the suite's lib/
 #            <App>/share/media/      the media the framework loads (MEDIA below)
 #            <App>/share/<App>/      the application's own data, where the suite has it
+#            <App>/share/applications/  its desktop entry, which the store puts into the
+#                                    application menu (ApplicationMenu.h), made its own machine's
 #            The runtime: lib/, bin/Plugins/, share/media/, etc/ at the top.
 #   Windows  dist/ (package-win.sh)                ->  dist-store/<id>-<v>-windows-<arch>.zip
 #            <App>/<App>.exe and .com, UltraFeedback.exe (COMPANIONS below), the
@@ -102,6 +104,7 @@
 #   ARCH=<label>      the architecture label (default as the suite packagers
 #                     derive it: x86_64 or arm64)
 #
+# Version: 1.4.0 - Linux: the application's desktop entry, for the menu
 # Version: 1.3.0 - --installer: the Windows installer of the application on
 #                  its own, from the same folder as the archive
 # Version: 1.2.0 - the companions (UltraFeedback) beside the application
@@ -606,6 +609,15 @@ if [ "$OS" = "linux" ]; then
             cp -R "$SOURCE/share/$own" "$PKG/share/$own"
             echo "  The application's own data: share/$own"
         done < <(own_data_folder "$SOURCE/share")
+        # Its icon is in share/media/appicon, the runtime's or its own.
+        MENU_ENTRY="$(grep -lxF "TryExec=$APP" "$SOURCE"/share/applications/*.desktop 2>/dev/null | head -1 || true)"
+        if [ -n "$MENU_ENTRY" ]; then
+            mkdir -p "$PKG/share/applications"
+            cp "$MENU_ENTRY" "$PKG/share/applications/"
+            echo "  Its desktop entry: share/applications/$(basename "$MENU_ENTRY")"
+        else
+            echo "  Warning: no desktop entry for $APP in $SOURCE/share/applications - the store makes one from the catalog"
+        fi
         CHECK_PATH="$PKG/lib${EXCLUDE:+:$EXCLUDE/lib}"
         ENTRY="$APP/$APP"
         RUN=("$PKG/$APP")

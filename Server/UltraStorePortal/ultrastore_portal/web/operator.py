@@ -3,6 +3,7 @@ releases in review, the decision on each, the reports, the catalog and the
 audit log. Staff only: every operator reads them, and what one may change
 is the role's (accounts/roles.py).
 
+Version: 0.11.0 - an order's recurring payment that is still to be ended; a refund sent twice is made once
 Version: 0.10.0 - the roles: a decision, a publish, a suspension, a report, money each ask for theirs
 Version: 0.9.0 - tax (the rates, a quarter's figures) and the payouts
 Version: 0.7.0 - an order's payments with their split
@@ -19,13 +20,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 import datetime as dt
+import secrets
 
 from django.utils import timezone
 
-from ..billing import payouts, tax
+from ..billing import payouts, providers, tax
 from ..billing import services as billing
 from ..billing.models import Order, Payout, VatRate
-from ..store import catalog, services
+from ..store import catalog, constants, services
 from ..store.models import App, AuditEntry, Package, Publisher, Release, Report
 from ..store.packages import package_path
 from .forms import DecisionForm, ReportDecisionForm, VatRateForm
@@ -46,6 +48,7 @@ def home(request):
         },
         "recent": AuditEntry.objects.all()[:12],
         "selling_missing": billing.missing_settings(),
+        "still_charged": Order.objects.filter(recurring_end_due=True).order_by("revoked_at"),
     })
 
 
@@ -105,7 +108,7 @@ def package(request, pk: int):
 
 @operator_required
 def apps(request):
-    return render(request, "operator/apps.html", {"apps": App.objects.select_related("publisher").prefetch_related("releases").order_by("name")})
+    return render(request, "operator/apps.html", {"apps": App.objects.exclude(kind=constants.STORAGE).select_related("publisher").prefetch_related("releases").order_by("name")})
 
 
 @require_POST
@@ -163,14 +166,20 @@ def order(request, pk: int):
     if request.method == "POST":
         revoke = {"yes": True, "no": False}.get(request.POST.get("revoke", ""))
         try:
-            billing.refund(subject, request.user, amount=request.POST.get("amount", "").strip(), revoke=revoke, note=request.POST.get("note", "").strip())
-            messages.success(request, "The refund is made.")
+            if request.POST.get("action") == "end_recurring":
+                billing.end_due(request.user, order=subject)
+                messages.success(request, "The recurring payment is ended.")
+            else:
+                billing.refund(subject, request.user, amount=request.POST.get("amount", "").strip(), revoke=revoke,
+                               note=request.POST.get("note", "").strip(), once=request.POST.get("once", "")[:32])
+                messages.success(request, "The refund is made.")
             return redirect("operator:order", pk)
         except billing.BillingError as refused:
             messages.error(request, refused.description)
     subject.refresh_from_db()
-    paid = billing.paid_total(subject)
-    return render(request, "operator/order.html", {"order": subject, "payments": subject.payments.all(), "left": paid - subject.refunded,
+    provider = providers.get(subject.provider)
+    return render(request, "operator/order.html", {"order": subject, "payments": subject.payments.all(), "left": billing.refundable(subject)[1],
+                                                   "provider": provider.name if provider else subject.provider, "once": secrets.token_hex(8),
                                                    "history": AuditEntry.objects.filter(target_kind="order", target=subject.public_id)[:30]})
 
 

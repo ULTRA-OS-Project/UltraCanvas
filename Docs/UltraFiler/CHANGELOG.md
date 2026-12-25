@@ -1,3 +1,24 @@
+#### 2026-12-25 *1.107.57*
+- **UltraFiler has a desktop entry on Linux.** `UltraFiler.desktop`, installed
+  by `make install` with its icon, puts it in the application menu and
+  registers it as a file manager, so a desktop and the *Open folder* of the
+  other UltraCanvas applications can open folders in it. Another default file
+  manager stays the default until it is changed.
+- **A right-click on a path bar opens a menu**: *Open folder*, *Open in new
+  tab* and *Copy path*, for the folder under the pointer or, beside the
+  segments, the one shown. The split view's two path bars and a remote drive's
+  have it too.
+- **A file on the command line opens its folder with the file selected**
+  (`UltraFiler photo.jpg`), in the running UltraFiler too. *Open folder* in the
+  other UltraCanvas applications uses it to show the file you were viewing.
+- **Several folders on the command line open in a tab each**; only the last one
+  was opened.
+
+#### 2026-12-24 *1.107.56*
+- **An upload to a cloud drive that has no room left says so** - "The cloud
+  storage is full - delete files there or get more storage" - instead of a
+  general server error or, on Google Drive, a refused sign-in.
+
 #### 2026-12-22 *1.107.55*
 - **The History view has the preview pane.** A file selected on its **Files**
   page is shown beside the list, as in the folder display, and so is the

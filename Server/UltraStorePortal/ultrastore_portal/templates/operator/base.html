@@ -16,6 +16,7 @@
           <a class="nav-link{% if name == 'tax' %} active{% endif %}" href="{% url 'operator:tax' %}">Tax</a>
           {% if affiliates_on %}<a class="nav-link{% if name == 'affiliates' or name == 'affiliate' or name == 'affiliate_payouts' or name == 'affiliate_payout' %} active{% endif %}" href="{% url 'operator:affiliates' %}">Affiliates</a>{% endif %}
           <a class="nav-link{% if name == 'promote' %} active{% endif %}" href="{% url 'operator:promote' %}">Advertising</a>
+          <a class="nav-link{% if name == 'storage' %} active{% endif %}" href="{% url 'operator:storage' %}">Cloud storage</a>
           <a class="nav-link{% if name == 'news' or name == 'news_new' or name == 'news_edit' %} active{% endif %}" href="{% url 'operator:news' %}">ULTRA OS News</a>
           <a class="nav-link{% if name == 'audit' %} active{% endif %}" href="{% url 'operator:audit' %}">Audit log</a>
           <div class="sub">Records</div>

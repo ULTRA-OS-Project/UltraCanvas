@@ -1,6 +1,10 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
+Version: 0.24.0 - the object storage behind the cloud storage: STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION,
+                  STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY
+Version: 0.23.0 - PAYMENT_PROVIDER=stripe and its settings
+Version: 0.22.0 - the app storage (cloud storage; its settings are the operator's, in the database)
 Version: 0.20.0 - the template library portal_pictures (web/pictures.py); MAX_PICTURE_WIDTH, MAX_PICTURE_HEIGHT
 Version: 0.19.0 - the team's applications sign in at the portal (OPERATOR_SESSION_HOURS); FEEDBACK_OPERATOR_SESSION_SECRET went
 Version: 0.18.0 - the feedback board (FEEDBACK_STAFF_TOKEN, FEEDBACK_MAX_ATTACHMENT_MB, FEEDBACK_MAX_ATTACHMENTS,
@@ -145,6 +149,7 @@ INSTALLED_APPS = [
     "ultrastore_portal.shops",
     "ultrastore_portal.feedback",
     "ultrastore_portal.news",
+    "ultrastore_portal.storage",
 ]
 
 MIDDLEWARE = [
@@ -311,15 +316,25 @@ def _under_root(name: str) -> str:
 CATALOG_URL = BASE_URL + "/v1"
 MARKET_URL = BASE_URL
 
-# Buying (billing/services.py). The provider: "skrill" (Skrill Quick
-# Checkout, Paysafe), "test" (a button in the provider's place - a
-# developer's machine and the tests only), or empty: the store sells
-# nothing, shows the prices and names no payment service in the catalog.
+# Buying (billing/services.py). The provider the store sells through:
+# "stripe", "skrill" (Skrill Quick Checkout, Paysafe), "test" (a button in
+# the provider's place - a developer's machine and the tests only), or empty:
+# the store sells nothing, shows the prices and names no payment service in
+# the catalog. An order keeps the provider it was paid through: the settings
+# of one the store sold through before stay while its subscriptions run.
 PAYMENT_PROVIDER = env("PAYMENT_PROVIDER").lower()
-if PAYMENT_PROVIDER not in ("", "skrill", "test"):
-    raise ImproperlyConfigured(f"ULTRASTORE_PORTAL_PAYMENT_PROVIDER is skrill, test or empty: {PAYMENT_PROVIDER}")
+if PAYMENT_PROVIDER not in ("", "stripe", "skrill", "test"):
+    raise ImproperlyConfigured(f"ULTRASTORE_PORTAL_PAYMENT_PROVIDER is stripe, skrill, test or empty: {PAYMENT_PROVIDER}")
 if PAYMENT_PROVIDER == "test" and not (DEBUG or RUNNING_TESTS):
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_PAYMENT_PROVIDER=test sells for nothing: it runs only with ULTRASTORE_PORTAL_DEBUG=1")
+# The Stripe account: the secret key - a restricted key is better, with the
+# rights README.md names - and the signing secret of the webhook endpoint
+# <root>/v1/stripe/webhook (whsec_...).
+STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY")
+STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET")
+STRIPE_API_URL = env("STRIPE_API_URL", "https://api.stripe.com")
+if STRIPE_SECRET_KEY and not STRIPE_SECRET_KEY.startswith(("sk_", "rk_")):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_STRIPE_SECRET_KEY is not a secret key: it begins with sk_ or rk_")
 # The Skrill merchant account: where the money goes, the secret word the
 # status reports are signed with, the merchant id, and the API password for
 # refunds and for ending a recurring payment (the merchant portal, Developer
@@ -339,6 +354,25 @@ LICENCE_SEED = env("LICENCE_SEED")
 GRACE_DAYS = int(env("GRACE_DAYS", "7"))
 RESTRICTED_SECRET = env("RESTRICTED_SECRET") or ("development-only-link-secret" if (DEBUG or RUNNING_TESTS) else "")
 RESTRICTED_TTL = int(env("RESTRICTED_TTL", "600"))
+# The object storage the accounts' files are kept in (storage/objects.py):
+# a bucket behind the S3 API. For Cloudflare R2 the endpoint is
+# https://<account id>.eu.r2.cloudflarestorage.com for a bucket that is held
+# in the European Union (without ".eu" for one that is not), the region is
+# "auto", and the key is an R2 API token for this one bucket with the right
+# to read and write objects. Until the four are set there is no cloud
+# storage, and none is offered.
+STORAGE_ENDPOINT = env("STORAGE_ENDPOINT").rstrip("/")
+STORAGE_BUCKET = env("STORAGE_BUCKET")
+STORAGE_REGION = env("STORAGE_REGION", "auto")
+STORAGE_ACCESS_KEY_ID = env("STORAGE_ACCESS_KEY_ID")
+STORAGE_SECRET_ACCESS_KEY = env("STORAGE_SECRET_ACCESS_KEY")
+if STORAGE_ENDPOINT:
+    _storage = urlsplit(STORAGE_ENDPOINT)
+    if _storage.path or _storage.query or not _storage.netloc or "@" in _storage.netloc:
+        raise ImproperlyConfigured("ULTRASTORE_PORTAL_STORAGE_ENDPOINT is an address alone (https://<account id>.eu.r2.cloudflarestorage.com), "
+                                   "without the bucket: that is ULTRASTORE_PORTAL_STORAGE_BUCKET")
+    if _storage.scheme != "https" and not (_storage.scheme == "http" and _storage.hostname == "127.0.0.1" and (DEBUG or RUNNING_TESTS)):
+        raise ImproperlyConfigured("ULTRASTORE_PORTAL_STORAGE_ENDPOINT begins with https://")
 # The store's fee: the percentage of what a buyer pays that the store keeps;
 # the rest is the publisher's share (billing/split.py). Written on each
 # payment when the money moves, so changing it here changes later sales only.

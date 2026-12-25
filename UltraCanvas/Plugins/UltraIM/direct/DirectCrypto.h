@@ -1,7 +1,9 @@
 // Plugins/UltraIM/direct/DirectCrypto.h
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
+// Version: 0.2.1 - SecurityCode
+// Version: 0.2.0 - the envelope of a session with forward secrecy (v 2, DirectRatchet.h); SealWith, OpenWith
 // Version: 0.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -51,13 +53,36 @@ std::string SignalMessage(const std::string& from, const std::string& to, const 
 // the other side's fresh nonce, then who signs and for whom.
 std::string LanAuthMessage(const std::string& nonceBase64, const std::string& signer, const std::string& verifier);
 
+// What two people read to each other: sixty digits in twelve groups, thirty
+// from each one's public key, the smaller id first - so both see the same.
+// Somebody in between has another key, and so another number; to find a key
+// whose thirty digits are the same takes 2^99 tries of 5200 hashes each.
+std::vector<std::string> SecurityCode(const std::vector<uint8_t>& onePublic, const std::vector<uint8_t>& otherPublic);
+
 // ============================================================================
 // ENVELOPE
 // The same on every path (data channel, local network, relay). Everything
 // but `ct` is the header, authenticated as associated data; `ct` is the
 // XChaCha20-Poly1305 encryption of the body JSON under a key only the two
-// parties can derive.
+// parties can derive: in version 2 one of the message's own, from the session
+// `ratchet` names (DirectRatchet.h), in version 1 - ChatCubes from before
+// there were sessions - the one key the two always have (KeyRing).
 // ============================================================================
+
+// Which key of which session a version 2 envelope is sealed with.
+struct RatchetHeader {
+    std::string session;        // both sides compute the same id
+    std::string ratchetKey;     // the sending chain's X25519 key, base64: names the chain
+    uint32_t    number = 0;     // the message's place in the chain
+    uint32_t    previous = 0;   // how many the sender's chain before this one had
+    std::string offer;          // an ML-KEM-768 key the answering chain is to use, base64 ("": none)
+    std::string answer;         // the ciphertext for the key the other side offered, base64 ("": none)
+    // How the session began, until the other side has answered: which of the
+    // recipient's prekeys, the X25519 key made for it, the ML-KEM ciphertext.
+    std::string prekeyId;
+    std::string ephemeral;
+    std::string ciphertext;
+};
 
 struct Envelope {
     int         version = 1;
@@ -68,12 +93,18 @@ struct Envelope {
     int64_t     timestampMs = 0;
     std::string nonce;          // base64
     std::string ciphertext;     // base64
+    RatchetHeader ratchet;      // version 2
 
     std::string ToJson() const;
     static bool FromJson(const std::string& json, Envelope& out);
 };
 
-// Message keys, cached per peer: HKDF-SHA256 of the X25519 secret, salted
+// The body into `envelope` (its nonce and ciphertext) and out of it, under a
+// message key; the rest of the envelope is authenticated with it.
+bool SealWith(const UltraCryptSecureBuffer& key, const std::string& body, Envelope& envelope);
+bool OpenWith(const UltraCryptSecureBuffer& key, const Envelope& envelope, std::string& body);
+
+// Version 1's message keys, cached per peer: HKDF-SHA256 of the X25519 secret, salted
 // with both user ids in order, so the key is bound to the pair.
 class KeyRing {
 public:

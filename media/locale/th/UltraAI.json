@@ -241,7 +241,6 @@
   "On: a service with no local provider uses the first cloud provider that is set up, instead of the test double. Cloud services send your input over the internet and may charge for it.": "เปิด: บริการที่ไม่มีผู้ให้บริการในเครื่องจะใช้ผู้ให้บริการคลาวด์รายแรกที่ตั้งค่าไว้แทนตัวจำลองทดสอบ บริการคลาวด์ส่งข้อมูลที่คุณป้อนผ่านอินเทอร์เน็ตและอาจมีค่าใช้จ่าย",
   "Open a section on the left and choose the page to set:": "เปิดส่วนทางซ้ายแล้วเลือกหน้าที่จะตั้งค่า:",
   "Open colibri's chat": "เปิดแชตของ colibri",
-  "Open folder": "เปิดโฟลเดอร์",
   "or": "หรือ",
   "Pick a model and install it.": "เลือกโมเดลแล้วติดตั้ง",
   "Pick a provider first.": "โปรดเลือกผู้ให้บริการก่อน",

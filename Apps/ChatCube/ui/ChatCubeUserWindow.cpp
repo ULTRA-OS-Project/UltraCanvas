@@ -1,7 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeUserWindow.cpp
 // Who the open chat is with - see the header.
+// Version: 0.2.0 - the security code
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeUserWindow.h"
@@ -16,6 +17,7 @@
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasWindow.h"
+#include "UltraIM/UltraIMCore.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 using namespace UltraCanvas;
@@ -26,6 +28,8 @@ namespace {
 
 constexpr int kWindowWidth = 380;
 constexpr int kWindowHeight = 400;
+constexpr int kWindowHeightWithCode = 680;     // ChatCube's own contacts: the security code too
+constexpr int kCodeGroupsPerLine = 4;
 constexpr int kContentWidth = 328;              // fits a phone's window too
 constexpr int kCardPadding = 16;
 constexpr int kFieldWidth = kContentWidth - 2 * kCardPadding;
@@ -58,7 +62,12 @@ std::shared_ptr<UltraCanvasContainer> Field(const std::string& id, const std::sh
 } // namespace
 
 ChatCubeUserWindow::~ChatCubeUserWindow() {
+    *alive_ = false;
     Close();
+}
+
+std::string ChatCubeUserWindow::Address() const {
+    return chat_.directContactId.empty() ? chat_.conversationId : chat_.directContactId;
 }
 
 void ChatCubeUserWindow::Close() {
@@ -79,23 +88,31 @@ bool ChatCubeUserWindow::IsOpenFor(const std::string& conversationId) const {
 void ChatCubeUserWindow::Show(UltraCanvasWindowBase* host, const UltraIMConversation& chat, bool direct) {
     chat_ = chat;
     direct_ = direct;
+    code_ = UltraIMSecurityCode();
     if (!window_ || closed_) {
         Close();
         Build(host);
         if (!window_) return;
         Fill();
+        FetchCode();
         window_->Show();
         return;
     }
     status_->SetText("");
     Fill();
+    FetchCode();
     window_->RaiseAndFocus();
 }
 
 void ChatCubeUserWindow::Update(const UltraIMConversation& chat) {
     if (!IsOpenFor(chat.conversationId)) return;
+    // No code yet: their key may just have come.
+    const bool ask = code_.groups.empty() || code_.isVerified != chat.isVerified;
+    const std::string provider = chat_.providerId;
     chat_ = chat;
+    if (chat_.providerId.empty()) chat_.providerId = provider;
     Fill();
+    if (ask) FetchCode();
 }
 
 void ChatCubeUserWindow::Removed(const std::string& conversationId) {
@@ -106,7 +123,7 @@ void ChatCubeUserWindow::Build(UltraCanvasWindowBase* host) {
     WindowConfig wc;
     wc.title = "ChatCube";          // the person's name, once filled
     wc.width = kWindowWidth;
-    wc.height = kWindowHeight;
+    wc.height = direct_ ? kWindowHeightWithCode : kWindowHeight;
     wc.resizable = true;
     wc.type = WindowType::Dialog;
     wc.backgroundColor = L().ground;
@@ -200,6 +217,7 @@ void ChatCubeUserWindow::Build(UltraCanvasWindowBase* host) {
                            lastSeen_);
     card->AddChild(lastSeenField_);
     page->AddChild(card);
+    page->AddChild(BuildCode());
 
     // ---- what Copy did, and Close, at the foot -----------------------------------
     auto spacer = std::make_shared<UltraCanvasContainer>("cc-user-spacer");
@@ -225,9 +243,100 @@ void ChatCubeUserWindow::Build(UltraCanvasWindowBase* host) {
     });
 }
 
+std::shared_ptr<UltraCanvasContainer> ChatCubeUserWindow::BuildCode() {
+    codeCard_ = std::make_shared<UltraCanvasContainer>("cc-user-code-card");
+    codeCard_->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    codeCard_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    codeCard_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kContentWidth));
+    codeCard_->SetPadding(14, kCardPadding, 14, kCardPadding);
+    codeCard_->SetMargin(6, 0, 8, 0);
+    OnLook(codeCard_, [](UltraCanvasContainer& c) {
+        c.SetBackgroundColor(L().panel);
+        c.SetBorders(1.0f, L().line, 14.0f);
+    });
+    codeCard_->AddChild(MakeLabel("cc-user-code-caption", Tr("Security code"), 9.0f, &Look::inkMuted));
+    codeDigits_ = MakeLabel("cc-user-code", "", 14.0f);
+    codeDigits_->SetFontWeight(FontWeight::Bold);
+    codeDigits_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth));
+    codeCard_->AddChild(codeDigits_);
+
+    codeMark_ = MakeRow("cc-user-code-mark", 6);
+    auto tick = std::make_shared<UltraCanvasImageElement>("cc-user-code-tick", 0, 0, 16, 16);
+    tick->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    tick->size.width = CSSLayout::Dimension::Px(16);
+    tick->size.height = CSSLayout::Dimension::Px(16);
+    tick->LoadFromFile(IconPath("check"));
+    OnLook(tick, [](UltraCanvasImageElement& e) { e.SetMaskColor(L().accent); });
+    codeMark_->AddChild(tick);
+    codeMarkText_ = MakeLabel("cc-user-code-mark-text", "", kTextFont);
+    codeMark_->AddChild(codeMarkText_);
+    codeCard_->AddChild(codeMark_);
+
+    const auto paragraph = [this](const std::string& id) {
+        auto label = MakeLabel(id, "", 9.0f, &Look::inkMuted);
+        label->SetWrap(TextWrap::WrapWord);
+        label->size.width = CSSLayout::Dimension::Px(static_cast<float>(kFieldWidth));
+        codeCard_->AddChild(label);
+        return label;
+    };
+    codeText_ = paragraph("cc-user-code-text");
+    codeSecrecy_ = paragraph("cc-user-code-secrecy");
+    codeMatch_ = MakeButton("cc-user-code-match", Tr("We both see this code"), kFieldWidth, true);
+    codeMatch_->SetOnClick([this]() { SetVerified(true); });
+    codeCard_->AddChild(codeMatch_);
+    codeUndo_ = MakeButton("cc-user-code-undo", Tr("Undo"), 110);
+    codeUndo_->SetOnClick([this]() { SetVerified(false); });
+    codeCard_->AddChild(codeUndo_);
+    codeCard_->SetVisible(false);
+    return codeCard_;
+}
+
+void ChatCubeUserWindow::FetchCode() {
+    if (!direct_) return;
+    const std::string id = chat_.conversationId;
+    UltraIM_FetchSecurityCode(chat_.providerId, Address(),
+                              [this, alive = alive_, id](const UltraIMResult& r, const UltraIMSecurityCode& code) {
+        if (!*alive || !IsOpenFor(id)) return;
+        code_ = r ? code : UltraIMSecurityCode();
+        FillCode();
+    });
+}
+
+void ChatCubeUserWindow::FillCode() {
+    if (!window_) return;
+    codeCard_->SetVisible(!code_.groups.empty());
+    std::string digits;
+    for (size_t i = 0; i < code_.groups.size(); ++i) {
+        if (i > 0) digits += i % kCodeGroupsPerLine == 0 ? "\n" : "   ";
+        digits += code_.groups[i];
+    }
+    codeDigits_->SetText(digits);
+    codeMark_->SetVisible(code_.isVerified);
+    codeMarkText_->SetText(TrF("Compared on {0}", FormatDate(code_.verifiedMs)));
+    codeText_->SetText(code_.isVerified
+        ? TrF("What you write here reaches {0} and nobody in between.", chat_.title)
+        : TrF("Read it to each other, face to face or in a video call - not in this chat. If {0} sees the same code "
+              "here, what you write reaches them and nobody in between.", chat_.title));
+    codeSecrecy_->SetText(Tr("Every message has a key of its own: a key stolen later does not open old messages."));
+    codeSecrecy_->SetVisible(code_.hasForwardSecrecy);
+    codeMatch_->SetVisible(!code_.isVerified);
+    codeUndo_->SetVisible(code_.isVerified);
+    window_->RequestRedraw();
+}
+
+void ChatCubeUserWindow::SetVerified(bool verified) {
+    const std::string id = chat_.conversationId;
+    UltraIM_SetContactVerified(chat_.providerId, Address(), verified,
+                               [this, alive = alive_, id](const UltraIMResult& r) {
+        if (!*alive || !IsOpenFor(id)) return;
+        status_->SetText(r ? std::string() : r.message);
+        FetchCode();
+    });
+}
+
 void ChatCubeUserWindow::Fill() {
     if (!window_) return;
-    const std::string address = chat_.directContactId.empty() ? chat_.conversationId : chat_.directContactId;
+    const std::string address = Address();
     window_->SetWindowTitle(TrF("{0} - ChatCube", chat_.title));
     bool photo = false;
     if (!chat_.avatarPath.empty()) {
@@ -251,6 +360,7 @@ void ChatCubeUserWindow::Fill() {
     lastSeen_->SetText(LastOnlineText(chat_.presence, chat_.lastSeenMs));
     // A network that says nothing of who is online says nothing of when either.
     lastSeenField_->SetVisible(!presence.empty() || chat_.lastSeenMs > 0);
+    FillCode();
     ApplyColours();
     window_->RequestRedraw();
 }
@@ -264,8 +374,7 @@ void ChatCubeUserWindow::ApplyColours() {
 }
 
 void ChatCubeUserWindow::CopyId() {
-    const std::string address = chat_.directContactId.empty() ? chat_.conversationId : chat_.directContactId;
-    if (SetClipboardText(address)) status_->SetText(Tr("Copied"));
+    if (SetClipboardText(Address())) status_->SetText(Tr("Copied"));
     if (window_) window_->RequestRedraw();
 }
 

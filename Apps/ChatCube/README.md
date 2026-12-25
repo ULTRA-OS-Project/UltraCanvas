@@ -132,7 +132,24 @@ instead.
    theirs into *Contact's ChatCube ID* and press **Add**. People on your
    network are listed under *On this network* - **Add** takes them over
    without typing anything. The person you add is told: your chat appears in
-   their list at once (or at their next sign-in), before you write.
+   their list at once (or at their next sign-in), before you write - as a
+   request they answer.
+   **Someone new writes to you.** Knowing your ID lets a person ask, no
+   more. Their chat says *Wants to chat with you*, and where the message
+   field would be are their name, their ID and three buttons: **Accept**,
+   **Delete** and **Block**. Until you accept they do not see whether you
+   are online or when you last were, that you read what they wrote, or your
+   picture; they cannot
+   call you or learn your computer's address on the internet, and of what
+   they send, ten short messages are kept (a file only by its name). Being
+   put into a group by somebody who is no contact of yours asks in the same
+   way. When a name is one another contact already has, the beginning of the
+   ID stands beside it. Writing to someone first, or adding their ID, is an
+   acceptance too.
+   **Block** - there, or in any ChatCube chat's right-click menu - deletes
+   the chat on this computer and lets nothing of theirs reach you. They are
+   not told. *Settings > Messages > Blocked people* lists them, each with
+   **Unblock**; after that they have to ask again.
 4. **Group** (beside *Add messenger*) opens the new group's form over the
    chat list: a name, the **Members** to tick - everyone you have a chat
    with on a network that makes groups, with the network beside each name
@@ -149,6 +166,14 @@ instead.
    end-to-end encrypted either way. A public group holds up to 256 people,
    and someone you take out of it cannot join again by themselves. Needs a
    relay of version 1.5.0 or later.
+   **Who is in a group is signed by its members.** The chat says who added,
+   removed or left; your messages are encrypted for the members the group's
+   own signed list names, and for nobody else. When the server lists someone
+   no member added, the chat says that too, and they are sent nothing. This
+   needs a relay of version 1.8.0 or later and a ChatCube that signs:
+   someone with an older one still reads and writes in the group but cannot
+   change its members. On an older relay, a person who appears in a group is
+   at least announced in the chat.
    **Add messenger**, beside *Group*, connects another network. Its menu
    lists, with logo and name, the messengers that are not connected yet -
    Matrix, Telegram, Mastodon, Mattermost, Zulip, Signal, XMPP, IRC, those
@@ -323,7 +348,14 @@ instead.
    back in the field to change; Enter keeps the change, Escape gives it up, and the
    bubble says *edited* on both sides. **Copy text** copies its words. A
    picture, a video or a file has **Open** and **Save as** (a copy where you say, fetched first when it
-   is not on this computer yet). **Delete for me** removes a message from
+   is not on this computer yet). A picture also has **Copy picture**, which puts
+   the picture itself on the clipboard to paste into another program, and
+   **Edit in UltraPaint**, which opens a copy of it in UltraPaint - the picture
+   in the chat stays as it came. Saved in UltraPaint (Save, not Save as), the
+   copy is offered back: it waits over the message field of its chat - the
+   one open, or the chat when you next open it - and **Send** shares it, its
+   x leaves it out; saved again, the newer picture takes its place.
+   **Delete for me** removes a message from
    your side only; **Delete for everyone** removes it from the other side
    too and asks first, since it cannot be taken back. The menu offers what
    the chat's messenger allows for that message. In a ChatCube chat you can
@@ -337,6 +369,28 @@ instead.
    standing on its top right corner, over its edge but not its words (under
    it when there is no room above): Reply, Forward, Edit, Copy, Delete and -
    on a picture, a video, a song or a file - Download, which is *Save as*.
+   On a picture, Copy copies the picture; its words are *Copy text* in the menu.
+
+   A message written in **Markdown** - pasted from a document, a note or an
+   assistant's answer - shows formatted: headings, **bold**, *italic* and
+   ~~struck~~ words, lists (with ☐ / ☑ for a task list), quotes with a bar
+   at their left, `code` and fenced code blocks in the fixed-width font on a
+   shade, pipe tables with their columns lined up, and `[label](url)` links
+   (which open http and https addresses only). What counts as Markdown: a
+   heading, a fenced block, a table, a quote, `**bold**`, `` `code` ``,
+   `~~struck~~`, a link or a list of two items or more - a lone `*word*` or
+   `_word_`, snake_case names and `2*3` stay as they were written. A
+   message taller than the chat should give one - formatted or plain - is
+   cut, and ends with **Show the whole message**, which opens it in a window
+   of its own: all of it, scrolled there, with **Copy** (and **Save as
+   Markdown…** for a formatted one). Such a message's menu has **Show the whole message** and
+   **Save as Markdown…** (a `.md` file of its words as they were written,
+   named after its first heading); **Copy text** copies it as it was
+   written, marks and all, so it pastes as Markdown elsewhere. *Messages >
+   Formatting* in the Settings turns it off: every message then shows as it
+   was written. It is how ChatCube shows the words - what the network
+   carries is the text with its marks, so another messenger shows them as
+   they came.
 
    **Forward** (in the menu and among those icons) chooses messages to send
    on to other chats: a box appears beside every message, the one you asked
@@ -371,6 +425,14 @@ instead.
    (more with Premium), so a new one takes the place of your last. ⭐ is
    Telegram's paid reaction, bought with Telegram Stars: a click on it spends
    nothing and says so - give it in the Telegram app.
+
+   **Report…** in a chat's menu, or in the menu of someone else's message,
+   sends it to the network's moderators (Telegram, so far). The network asks
+   the questions: first the reason, from its own list in your language, then
+   sometimes a few words. Some reasons are about messages rather than the
+   whole chat. Choosing one of those from the chat's menu says so, and
+   **Report…** on the message itself does it. The status line says when the
+   report has gone, and when you cancel, that nothing was reported.
 
    A web address in a message (`https://…`, `http://…`, or one that starts
    with `www.`) is shown as a link - in the accent colour, underlined - and a
@@ -440,7 +502,35 @@ instead.
    *Camera off* (video) and *Hang up* during it, with its duration. A video
    call shows the other person large and you, mirrored, small; when one of
    you turns the camera off the other sees "camera off" instead of a frozen
-   picture.
+   picture. A microphone or speaker that cannot be opened is said in the bar
+   (*No microphone: you are not heard*), the call going on. A video call to a
+   ChatCube that cannot show video (its FFmpeg has no VP8) goes on as a voice
+   call, both sides told so. A call that never connects (after 20 seconds:
+   *The call could not connect*) between two different networks usually
+   needs a TURN server, which the relay hands out when its deployment sets
+   one (`CHATCUBE_RELAY_TURN_URLS`, `Server/ChatCubeRelay/README.md`); the
+   message says so when the relay gave none, and the relay's `/healthz`
+   says whether it has one. Signed in on several ChatCubes, all of them
+   ring; the one that answers or declines stops the others.
+   **Share screen** in the bar - once the call is answered - shows the other
+   person your screen: a menu asks what, **The whole screen** (with several
+   monitors, each by its number and size) or **A window or an area…**, which
+   hides ChatCube and opens the screenshot's picker (click a window, drag an
+   area, Enter for the whole screen, Escape to give up). About ten pictures
+   a second go out, at up to 1920 × 1080 and sharper than a camera's, so
+   text can be read; your camera, if it was on, waits meanwhile. Your own
+   small picture shows what goes out, the bar says *Sharing your screen*, and
+   **Stop sharing** ends it (so does hanging up). A window picked is
+   followed: moved or resized, what goes out moves with it (looked up every
+   second; closed, the share ends), and on X11 what lies over it is shared
+   too. The other person's screen takes most of the window, under the bar's
+   *... is sharing the screen*; a double-click on it shows it across the
+   whole window, the chat out of the way, until another double-click or
+   Escape - for small text, and for a camera's picture too. It works in a
+   voice call too, with someone whose ChatCube can show a screen; with an
+   older ChatCube, in a video call only (it shows your screen where your
+   camera was). Where the screen cannot be captured (Android, the browser)
+   there is no button.
 
 8. **A right-click on a chat** in the list opens its menu, and leaves the
    open chat as it is. Every chat: *Open*, *Mark as read* / *Mark as
@@ -449,7 +539,8 @@ instead.
    a bell crossed out and its count in grey, and announces nothing - see
    *New messages* below). A person: *Voice call*, *Video call*,
    *Copy ChatCube ID* (*Copy address* on the other networks), *Add to
-   group* and *Delete chat* - the chat and its messages go from this
+   group*, *Block* (ChatCube: see *Someone new writes to you* above) and
+   *Delete chat* - the chat and its messages go from this
    computer; they keep theirs. A group: *Members*, each with *Send a
    message*, *Copy ID* and, for the group's owner, *Remove from group*;
    *Group settings…*, *Add members*, *Rename group*, *Make public* /
@@ -461,7 +552,9 @@ instead.
    **Remove** and **Block** - the members in a list that scrolls, with a
    search over it that finds them by name. Someone removed may come back (*Join*, or a
    member adds them); someone blocked is taken out and kept out until the
-   owner unblocks them in the editor's *Blocked* list. In a private group
+   owner unblocks them in the editor's *Blocked* list. *Block* is offered
+   for ChatCube groups and for Telegram groups, where it is Telegram's ban
+   (the *Blocked* list there is a supergroup's banned members). In a private group
    any member changes the name and description; in a public one, the owner. What the chat's network
    cannot do is not offered, and what it refuses the account (in most
    Telegram groups only administrators rename or take people out) says so
@@ -477,6 +570,16 @@ instead.
    known, or not shared* for someone who hides it, who has not been online
    since the relay was updated, or whose network does not say. It follows
    them while it is open.
+
+   For a ChatCube contact the window also has a **security code**: 60 digits
+   made of both people's keys. Read it to each other, face to face or in a
+   video call; when both of you see the same one, what you write reaches this
+   person and nobody in between. *We both see this code* keeps that on this
+   computer with the day, and the chat says *verified* beside online or
+   offline; *Undo* takes it back. Do not send the code in the chat it is
+   about. The window also says when every message between you has a key of its
+   own, so that a key stolen later does not open old messages (*Building and
+   running*).
 
 9. **Settings** - the gear beside the copy button at the top of the sidebar
    - opens a window laid out as UltraFiler's: the sections on the left, the
@@ -504,6 +607,8 @@ instead.
    "(3) ChatCube" - everywhere). Nothing is announced during a call (one
    ringing too) - the count goes up quietly - nor for a muted chat, whose
    messages are not counted on the taskbar or in the title either.
+   *Messages > Formatting*: whether messages written in Markdown show
+   formatted (on) or as they were written.
    *Messages > Last online*: whether others see when you were last online.
    The relay keeps this choice, not `settings.json`: it is your ChatCube ID's,
    on every device. Off, the relay deletes the time it kept and keeps none;
@@ -570,7 +675,23 @@ try the Telegram side without Telegram, point
 answers. `CHATCUBE_PLUGIN_DIR` points it elsewhere.
 Its data - the identity's key vault, contacts, history - is in the per-user
 data folder (`~/.local/share/ChatCube`, `%APPDATA%\ChatCube`,
-`~/Library/Application Support/ChatCube`).
+`~/Library/Application Support/ChatCube`), readable by you alone. ChatCube's
+own contacts and messages (`direct/direct.sqlite3`) are encrypted with a key
+that is in the vault: with a password or an authenticator set, they open
+only once you are signed in. A history from an earlier version is encrypted
+at the first sign-in. The pictures and files you received (`direct/media`)
+are not encrypted, so that other programs can open them. What of it protects
+you from what: without a password, someone who can read all of the folder
+can also open the vault - set one (*Edit profile*) on a computer others can
+get at.
+
+Every message between two ChatCubes has a key of its own, thrown away once the
+message was read - made with X25519 and ML-KEM-768, which a quantum computer is
+not known to break. So whoever recorded your encrypted messages and gets hold of
+your key or your computer later does not open them; what they do find there is
+the history you keep (above). With somebody whose ChatCube is older the messages
+are encrypted as before, and the protection starts by itself once both have it.
+How it works and where it ends: `Docs/Research/ChatCubeDirectPlan.md`, section 4.
 
 `ChatCube --minimized` starts with the window minimized, so messages
 arrive in the background - what *Settings > General > Startup* puts in the
@@ -615,7 +736,9 @@ build/chatcube-peer --data /tmp/bob --add <your ChatCube ID> --echo 600
 build/chatcube-peer --data /tmp/bob --picture bob.jpg --echo 600
 ```
 
-Then add Bob's ID in ChatCube and write to him.
+Then add Bob's ID in ChatCube and write to him. He accepts whoever asks;
+with `--no-accept` he leaves them waiting. Added by him first, he is the one
+who asks: *Accept* is where the message field would be.
 
 ### Screenshots without a display
 
@@ -640,7 +763,10 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `main.cpp` | start-up: UltraNet, UltraRTC, UltraIM with the UI-thread dispatcher, provider modules |
 | `ui/ChatCubeWindow.*` | the window: sign-in page (a new ID, or the password and code a protected one asks for), sidebar, conversation pane, UltraIM events |
 | `ui/ChatCubeGroupWindow.*` | Group settings: the name and description, public or private, the members and those blocked |
-| `ui/ChatCubeUserWindow.*` | who a chat is with: the picture, name, ID, online or not, last online |
+| `ui/ChatCubeUserWindow.*` | who a chat is with: the picture, name, ID, online or not, last online, the security code to compare |
+| `ui/ChatCubeMessageWindow.*` | a message whole, in a window of its own: formatted when it is Markdown, Copy, Save as Markdown |
+| `ui/ChatCubeScreenShare.*` | the screen shared in a call: an area captured about ten times a second on its own thread and sent |
+| `ui/ChatCubeMarkdown.*` | a message written in Markdown read into its words and their styles (the bubbles draw them) |
 | `ui/ChatCubeForwardWindow.*` | Forward: the network, then the chats to send the chosen messages to, and the words to go with them |
 | `ui/ChatCubeProfileWindow.*` | Edit profile: the name, e-mail and phone, and how signing in is protected (the UltraAuthenticator QR code) |
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |

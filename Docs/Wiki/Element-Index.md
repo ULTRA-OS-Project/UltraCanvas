@@ -89,7 +89,7 @@ All 220 element classes, A-Z, with their group and header.
 | [`UltraCanvasExportPreview`](Elements/UltraCanvasExportPreview.md) | [Layout and structure](Groups/Layout-and-structure.md) | `UltraCanvas/include/UltraCanvasExportPreview.h` | 2 own, 8 inherited |
 | [`UltraCanvasFileDialog`](Elements/UltraCanvasFileDialog.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasModalDialog.h` | 3 own, 4 inherited |
 | [`UltraCanvasFileDragIcon`](Elements/UltraCanvasFileDragIcon.md) | [Pickers, dialogs and feedback](Groups/Pickers-dialogs-and-feedback.md) | `UltraCanvas/include/UltraCanvasFileDragIcon.h` | 5 own, 5 inherited |
-| [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasFileLoader.h` | 15 own, 0 inherited |
+| [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasFileLoader.h` | 16 own, 0 inherited |
 | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | [Navigation and data views](Groups/Navigation-and-data-views.md) | `UltraCanvas/include/UltraCanvasFilerWidget.h` | 51 own, 8 inherited |
 | [`UltraCanvasFinancialChartElement`](Elements/UltraCanvasFinancialChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasFinancialChart.h` | 0 own, 6 inherited |
 | [`UltraCanvasFishboneDiagram`](Elements/UltraCanvasFishboneDiagram.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasFishboneDiagram.h` | 5 own, 6 inherited |
@@ -112,7 +112,7 @@ All 220 element classes, A-Z, with their group and header.
 | [`UltraCanvasImageElement`](Elements/UltraCanvasImageElement.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasImageElement.h` | 7 own, 5 inherited |
 | [`UltraCanvasInputDialog`](Elements/UltraCanvasInputDialog.md) | [Application, windows and dialogs](Groups/Application-Windows-And-Dialogs.md) | `UltraCanvas/include/UltraCanvasModalDialog.h` | 0 own, 4 inherited |
 | [`UltraCanvasJitterPlotElement`](Elements/UltraCanvasJitterPlotElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasJitterPlotElement.h` | 0 own, 6 inherited |
-| [`UltraCanvasKanbanBoardElement`](Elements/UltraCanvasKanbanBoardElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasKanbanBoard.h` | 15 own, 6 inherited |
+| [`UltraCanvasKanbanBoardElement`](Elements/UltraCanvasKanbanBoardElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasKanbanBoard.h` | 17 own, 6 inherited |
 | [`UltraCanvasLabel`](Elements/UltraCanvasLabel.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasLabel.h` | 6 own, 5 inherited |
 | [`UltraCanvasLabeledToggleBase`](Elements/UltraCanvasLabeledToggleBase.md) | [Base classes and other elements](Groups/Base-And-Other-Elements.md) | `UltraCanvas/include/UltraCanvasLabeledToggleBase.h` | 4 own, 5 inherited |
 | [`UltraCanvasLaTeXView`](Elements/UltraCanvasLaTeXView.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/Plugins/LaTeX/UltraCanvasLaTeXView.h` | 0 own, 5 inherited |

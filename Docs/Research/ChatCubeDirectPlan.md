@@ -59,8 +59,20 @@ and UltraRTC include no UltraCanvas UI header.
 ## 4. Identity and encryption (D5)
 
 - **One identity key pair per account**, Ed25519, generated on the device
-  with `UltraCrypt_GenerateSignatureKeyPair`. The secret key never leaves the
-  device; it is stored in UltraVault under `com.cloverleaf.chatcube.identity`.
+  with `UltraCrypt_GenerateSignatureKeyPair` and stored in the provider's key
+  vault (UltraVault, `identity`). It leaves that computer in two ways only,
+  both the owner's doing: the data folder copied, and account recovery, which
+  lets the relay keep a copy (*Account recovery* in the relay's README).
+- **A key per device, and a list of the ID's devices** (`DirectDevices.h`;
+  [`ChatCubeMultiDeviceDesignProposal.md`](ChatCubeMultiDeviceDesignProposal.md)):
+  every device makes an Ed25519 key of its own at its first sign-in (the
+  vault's `device`), and which devices belong to an ID is a log the ID signs,
+  each entry chained to the one before: `"chatcube-device-v1\n" user \n seq
+  \n prev \n action \n device \n key \n at \n note`. `main` (the installation
+  that holds the ID's key), `add` and `remove` are signed with the ID's key,
+  `leave` with the device's own; a device taken out is never listed again.
+  The relay keeps the list (1.10) and cannot add to it. So far it is the list
+  alone: messages are still sealed for the ID, and one device reads them.
 - **User id** = lowercase hex of the first 16 bytes of SHA-256 of the public
   key, shown grouped (`3f2a 9c01 …`) so two people can compare it.
 - **Key agreement** uses the X25519 form of the same key (`UltraCrypt_SignaturePublicKeyToKeyExchange` /
@@ -68,18 +80,81 @@ and UltraRTC include no UltraCanvas UI header.
   pair both signs and encrypts.
 - **Message envelope** (the same on every path — data channel, LAN, relay):
   ```json
-  { "v": 1, "id": "<uuid, the clientMessageId>", "from": "<userId>",
+  { "v": 2, "id": "<uuid, the clientMessageId>", "from": "<userId>",
     "to": "<userId>", "conv": "<conversationId>", "ts": 1760000000000,
+    "h": { "s": "<session>", "d": "<X25519 key>", "n": 4, "p": 7,
+           "k": "<ML-KEM key offered>", "c": "<ML-KEM ciphertext>",
+           "i": { "p": "<prekey id>", "e": "<X25519 key>", "c": "<ML-KEM ciphertext>" } },
     "nonce": "<base64>", "ct": "<base64 ciphertext>" }
   ```
   `ct` is XChaCha20-Poly1305 over the JSON body (`type`, `text`,
-  attachment metadata, reply id), keyed by
-  `HKDF-SHA256(X25519(mySecret, theirPublic), "chatcube-msg-v1")`, with the
-  envelope header (`v id from to conv ts`) as associated data, so nothing
-  in the header can be altered unnoticed.
+  attachment metadata, reply id) under a key of this one message, with
+  everything else in the envelope as associated data, so nothing in it can be
+  altered unnoticed. `k`, `c` and `i` are there only when they are needed.
+- **A key for every message, thrown away after it** (*forward secrecy*,
+  `DirectRatchet.h`): whoever recorded the envelopes and later gets an
+  identity key, or the whole device, does not open what was read before.
+  - *The start*, after Signal's PQXDH: everyone leaves a **prekey bundle** at
+    the relay (`PUT /v1/prekeys`) - an X25519 and an ML-KEM-768 key, signed
+    with the identity, renewed every week. Whoever writes first derives the
+    session's root key from three X25519 agreements and an ML-KEM secret:
+    `HKDF-SHA256(DH(myId, theirPrekey) | DH(e, theirId) | DH(e, theirPrekey) |
+    KEM, salt = SHA-256(both ids and keys, the bundle, e, the ciphertext))`.
+    The other side need not be there.
+  - *The turns*, the Double Ratchet: when the direction changes, the sender
+    makes a new X25519 key and mixes what it agrees on into the root key;
+    at the start and then about once a day an ML-KEM secret as well. So a
+    session somebody looked into closes again behind them.
+  - *The messages*: within a turn, a chain of HMAC-SHA256 that only runs
+    forward. A message that overtakes others leaves their keys behind until
+    they come.
+- **A quantum computer** breaks X25519, not (as far as anybody knows)
+  ML-KEM-768 (FIPS 203, `UltraCrypt_KemEncapsulate`); every session has both,
+  and both would have to fall. Not covered: the *signatures* are Ed25519, so
+  somebody who has such a computer **while** two people talk could pose as
+  one of them. What was recorded before stays shut.
+- **ChatCubes and relays from before** (envelope `"v": 1`, one fixed key for
+  the two: `HKDF-SHA256(X25519(mySecret, theirPublic), "chatcube-msg-v1")`)
+  are written to as they always were. Such a message brings the writer's
+  prekeys along inside (`pk`), so a new ChatCube's answer begins a session
+  though the relay knows no prekeys, or keeps them back. Once someone was
+  seen to have sessions, nothing goes to them without one.
+- **Nothing gets lost for it** (`DirectSessions.h`, `DirectKeys.cpp`): a
+  message this device has no key for - its record was lost, or restored from
+  an old copy - is not acknowledged but asked for again (`resend`), in a new
+  session. For that, a copy of what the relay took stays in the sender's
+  outbox until its arrival is confirmed.
+- **The limits.** What is still on the device can be read by whoever has the
+  device: the history itself, the prekeys' private halves (up to five weeks
+  after they were made - they open a first message nobody has answered yet),
+  the copies of messages whose arrival is not confirmed (35 days; in a group,
+  where nobody confirms, seven) - and with a stolen identity key these copies
+  can be asked for. Calls are protected by DTLS-SRTP, which has forward secrecy
+  but no ML-KEM.
 - **Groups**: the sender encrypts the body once per member (fine for the
   group sizes v1 targets) and posts all copies in one request; the relay
   fans them out without being able to read any.
+- **Who is in a group** is a log its members sign, each entry chained to the
+  one before: `"chatcube-group-v1\n" group \n seq \n prev \n action \n actor
+  \n subject \n at \n note`, Ed25519. The group's id is the hash of its owner
+  and a nonce. The sender encrypts for the members the log names, so the
+  relay cannot add a reader (`DirectRoster.h`, `chatcube_relay/roster.py`).
+- **Whoever is new asks**: until the owner accepts, nothing goes back to them
+  - no receipt, presence, picture, link or call (*UltraIM README*, *Contacts
+  and requests*).
+- **On the disk** the message store is encrypted with a random key kept in
+  the identity's vault.
+- **The security code** is what two people compare to know that nobody is in
+  between: sixty digits, thirty from each one's identity key, the smaller ID's
+  first, so both screens show the same (`SecurityCode`, `DirectCrypto.h`).
+  Thirty digits are `h = SHA-512(h, key)` taken 5201 times, starting with
+  `"chatcube-code-v1\n" id "\n"`, and six times five bytes of it, big-endian,
+  modulo 100000. An ID is already the hash of its key, so the relay cannot put
+  another key under a known ID; what the code rules out is that the ID itself
+  came from somebody else. That it was compared is kept on the device, with the
+  key it was compared for.
+- **Not yet**: hiding a message's size, signatures a quantum computer cannot
+  forge.
 - **Login to the relay** is challenge–response: the relay sends a random
   nonce, the client signs it with its identity key, the relay verifies
   against the registered public key and issues a session token. No password
@@ -136,13 +211,17 @@ POST   /v1/login/challenge     {userId}                            → {nonce}
 POST   /v1/login               {userId, nonce, signature}          → {token, expires}
 POST   /v1/logout
 GET    /v1/users/{userId}      public key + display name (contact discovery)
-GET|PUT|DELETE /v1/contacts[/{userId}]
+PUT    /v1/prekeys             the keys others begin a session with
+POST   /v1/prekeys/query       {ids}                               → theirs
+GET|PUT|DELETE /v1/contacts[/{userId}]     contacts, and who asks to be one
+GET|PUT|DELETE /v1/blocks[/{userId}]
 POST   /v1/messages            [{to, envelope}]   offline 1:1 or group copies
 GET    /v1/messages?since=     the caller's queue
 POST   /v1/messages/ack        {ids}              deletes acknowledged copies
 POST   /v1/groups              {title, members}   → {groupId}
 GET    /v1/groups              the caller's groups
 POST|DELETE /v1/groups/{id}/members[/{userId}]
+GET|POST /v1/groups/{id}/log   the member list the members sign
 GET    /v1/turn-credentials    short-lived coturn credentials
 WS     /v1/ws?token=           frames: presence, typing, signal.offer,
                                signal.answer, signal.ice, signal.hangup,

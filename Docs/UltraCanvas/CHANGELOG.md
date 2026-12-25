@@ -1,3 +1,384 @@
+#### 2026-12-25 *0.9.761*
+- **A press where an element does not answer goes to what lies under it.** An
+  element says with `Contains` where in its rectangle it answers, but the hit
+  test (`FindElementAtPoint`) looked at the rectangle alone: a transparent
+  layer took every press over the elements it lay on, and UltraDesktop's notes
+  kept the right click from the wallpaper. It now asks `Contains` too, in the
+  element's own coordinates.
+  - `UltraCanvasSeparator`, `UltraCanvasSpacer`, `UltraCanvasWaveSeparator` and
+    `UltraCanvasStrokePreview`, which answer nowhere, are now passed over as
+    their headers say: a press on one is handed straight to what it lies on.
+  - Every other element answers in its whole rectangle, as before.
+- **Linux: a window hidden while it is on another virtual desktop stays
+  hidden.** `Hide()` only unmapped the window. The window manager had already
+  done that when its desktop was left, so it learned nothing, kept the window,
+  and showed it again - black, as nothing painted it - when the person went
+  back to that desktop. The same held for a window hidden while minimized.
+  `Hide()` now withdraws the window (`XWithdrawWindow`), which the window
+  manager is told of. `WindowCurrentDesktopTest` covers it.
+
+#### 2026-12-25 *0.9.760*
+- **UltraScript controls other applications** (`Docs/Modules/UltraScript/README.md`,
+  *Other applications*): `application("UltraPaint")` in a script, and `tell
+  application "UltraPaint"` in the Natural and Classic syntaxes. Every
+  application with one copy per user (`ultracanvas_single_instance()`) can be
+  controlled without a change to it - its windows, buttons, fields, menus and
+  `open(path)` -, over UltraMessage, and **asks its user first**, once for each
+  application that wants to.
+  - An application gives scripts of others what its own find with
+    `UltraScriptApplications::SetVisitor`; such a script is one piece of work
+    there as well, kept or taken back as a whole.
+  - `UltraScriptInterface.h` stands on what elements tell assistive
+    technology, so an icon button with `SetAccessibleName()` can be scripted;
+    a field without a name goes by the label in front of it.
+    `UltraCanvasSingleInstance::SetScriptable(false)` keeps scripts out.
+- **UltraMessage keeps which application may control which**:
+  `UltraMsg_CheckPermission`, `UltraMsg_GrantPermission`,
+  `UltraMsg_ListPermissions`, `UltraMsg_RevokePermission`, and
+  `ultramsg permissions`. A permission is for one program file of the caller,
+  as the operating system reports it.
+- **A drop-down list, tabs and a text area take a value from assistive
+  technology** (`SetAccessibleValueText`): an item or a tab by its text, a
+  whole text as one undo step.
+
+#### 2026-12-25 *0.9.759*
+- **Removed: `UltraCanvas/OS/BSD/`.** The folder was never part of any build and
+  could not have been: its application source was missing, and its window
+  source included a header that no longer exists. Nothing changes for a BSD:
+  CMake picks the X11 backend in `OS/Linux/` there, as before.
+
+#### 2026-12-25 *0.9.758*
+- **CI: a build job GitHub had no machine for is tried up to six times, over
+  hours.** `build-result.yml` repeated such a job at once, twice, and then
+  left the pull request red with nothing of it wrong: on 2026-12-24 one
+  shortage of macOS machines used up every attempt of four pull requests. A
+  repeated job gets a machine about every second time, however long it
+  waited, so there are more attempts now, and they are spread: the first
+  repeat at once, the others 20, 40, 60 and 120 minutes after the drop before
+  them. Meanwhile "Build result" is pending and says when the next try is; no
+  runner is held for the wait. The new `scripts/rerun_dropped_builds.py`
+  starts what is due whenever a Build run ends, and once an hour. It leaves
+  alone a job that ran and failed, a commit that is no longer the head of an
+  open pull request, and a branch with another build going, which the re-run
+  would cancel.
+- **UltraIM, ChatCube Direct: every device has a key of its own, and an ID's
+  devices are a list the ID signs** (`DirectDevices.h`, `DirectOwnDevices.cpp`;
+  the design: `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`). A log like
+  a group's member list - `main`, `add`, `remove`, `leave` - begun at sign-in
+  with this device as the main one, kept in the record and in step with the
+  relay's copy. `DirectProvider::GetDeviceId`, `GetOwnDevices`. The
+  plug-in interface is unchanged; nothing is sealed for a device yet.
+- **ChatCube relay 1.10.0:** `GET` / `POST /v1/devices`,
+  `GET /v1/users/{id}/devices`, the `devices.update` push,
+  `CHATCUBE_RELAY_MAX_DEVICES`; database schema 9.
+
+#### 2026-12-25 *0.9.757*
+- **The portable Linux package can put its programs into the application menu.**
+  Run `./add-to-menu.sh` in the unpacked folder once: every program then has its
+  entry and icon in the menu, for you alone, and `./add-to-menu.sh --remove`
+  takes them out. Run it again after moving the folder or unpacking a newer
+  version. Programs already in the menu from elsewhere are left alone.
+  - `package-linux.sh` refuses to package a program without a desktop entry;
+    the demo (UltraCanvasDemo) has one now.
+  - `scripts/package-store-app.sh` puts the application's desktop entry into its
+    Linux package, for UltraStore's menu entry.
+- **Desktop entries with escaped characters are read correctly**
+  (`ReadDesktopEntry`): a program in a folder with a `$` or a quote in its name
+  starts, and so does AnchorPoint Receive, whose command is a line of shell.
+- **The path bars of the media viewer and the file dialogs have a right-click
+  menu: *Open folder* and *Copy path*.** *Open folder* opens the folder under
+  the pointer in the system's file manager; beside the nodes, both are for the
+  folder on show. In the media viewer the file being viewed is selected there.
+  - `BreadcrumbItem::contextMenuProvider` gives any breadcrumb item a
+    right-click menu, `FolderBreadcrumbOptions::folderMenu` every node of a
+    folder path, and `FolderPathMenu` is that menu ready made.
+  - `FileAssociations::ShowInFileManager()` opens the folder of a file with the
+    file selected: in Explorer, in Finder, and on Linux in UltraFiler or, over
+    D-Bus, in the desktop's own file manager.
+  - `FileAssociations::CanOpenFolders()` says whether the platform has a file
+    manager to open a folder in.
+- **On Linux a folder opens in the file manager.** `OpenWithDefaultApplication`
+  went by the folder's name, so one called `Holiday.jpg` opened in the picture
+  viewer. It takes the default set for folders, then an installed file manager,
+  then UltraFiler beside the program, then `xdg-open`; not just any program
+  that registers for folders. Where no program and no `xdg-open` is installed,
+  opening says so instead of doing nothing.
+- **The media viewer saves every kind of file, and converts it.** *Save as*
+  existed only for pictures, drawings, sounds and videos, as an icon at the far
+  end of the toolbar that a narrow window scrolled out of sight. A document, a
+  web page, a text file, a presentation, a PDF, a spreadsheet, an e-book, a 3D
+  model or a `.ucd` had no way to be saved at all.
+  - It now sits beside *Open* and *Print* for every file (greyed where there is
+    nothing to save), in the right-click menu and the phone menu, and on Ctrl+S.
+  - Its dialog offers the file's own type and the similar ones: a document, web
+    page, text or e-book as ODT, DOCX, PDF, HTML, Markdown or text; a
+    presentation as PPTX, ODP or PDF; a spreadsheet as ODS, XLSX, CSV, TSV or
+    PDF; a PDF as its text; a 3D model or a layered image as any other of its
+    kind.
+  - The same type is the file copied as it is; a sheet changed in the viewer is
+    saved with its changes; a protected file is not saved open without asking.
+  - `UltraCanvasMediaViewer::ShowSaveDialog()` is public.
+- **`UltraCanvasFileLoader` converts files.** `AddConversionSaveTypes(opts,
+  source)` gives a Save dialog the types a file can be saved as, and
+  `ConvertFile(source, target, error, password)` writes the one chosen, whatever
+  kind of file it is; also `GetConversionExtensions`, `CanConvertFile`,
+  `SaveSpreadsheet` and `CanSaveWithPassword`. 3D models go through
+  `ConvertModelFile` and `WritableModelExtensions` (`UltraCanvasModelPreview.h`),
+  which the Models plugin fills in.
+
+#### 2026-12-25 *0.9.756*
+- **UltraCanvasSystemPower: windows no longer stand still on a computer left
+  alone.** On X11, `ServeIdleInhibition` put a 1x1 screen saver window up
+  after 20 seconds without input, and while one is up the X server draws
+  nothing of 32-bit windows: UltraDesktop's clock, widgets and background
+  stopped until the mouse moved. The saver's state is now read without a
+  window, and a locker started later gets the user's own timeout back.
+
+#### 2026-12-24 *0.9.755*
+- **UltraCloud: uploading a file to get a link to it is refused before the
+  upload where the service has no links** (`CloudService::UploadAndShare`
+  against `ProviderCapabilities::shareLinks`: FTP and SFTP, the ULTRA OS
+  Cloud). It used to upload the file and fail then, leaving it there.
+- **UltraCloud speaks the ULTRA OS Cloud** (`UltraOsProvider`, id `ultraos`):
+  the storage of a person's ULTRA OS account, offered beside Dropbox,
+  Nextcloud and the others wherever an application adds a cloud account. It
+  signs in on the account's own page in the browser, stores and fetches files
+  of up to just under 5 GB straight from and to the disk, keeps their dates,
+  makes, renames and deletes folders, and says how full the account is;
+  `StorageUsage::moreUrl` is the page to get more. Links to share a file are
+  not there yet. It needs a store portal of 0.24.0 with a storage connected
+  (`Server/UltraStorePortal/README.md`, *Cloud storage*).
+
+#### 2026-12-24 *0.9.754*
+- **A program updated while it runs still starts with the computer (Linux).**
+  `SetLaunchAtLogin` wrote the program's path as the system names a replaced
+  file, "`<path> (deleted)`", so nothing was started at the next sign-in. It
+  names the path, where the update is; an entry already written that way reads
+  as off, so it can be switched on again. The location service is told the
+  program's right name in the same case.
+- **WebP, TIFF and GIF pictures are read from the clipboard on X11.**
+  `UltraCanvasClipboard::GetImage` asked for PNG, JPEG and bitmaps only, so a
+  picture another program offers in one of the other three could not be pasted
+  in any application. Of several formats the best is taken, PNG first.
+- **On Wayland `GetImage` names a picture's format by its MIME type**
+  (`image/png`, not `png`), as on every other platform.
+
+#### 2026-12-24 *0.9.753*
+- **The hints of the date, range and time pickers are translated.** An empty
+  `UltraCanvasDatePicker` said "Select a date", an empty
+  `UltraCanvasTimePicker` "Select time" and an `UltraCanvasDateRangePicker`
+  "Check-in" and "Check-out" in English in every language, unless the
+  application set hints of its own. They are in the person's language now
+  and follow a language switched while the field is there; what
+  `SetPlaceholder` or `SetFieldLabels` set stays as it is.
+- **A time picker shows the hint an application sets.**
+  `UltraCanvasTimePicker::SetPlaceholder` never reached the field, which kept
+  "Select time" whatever was set.
+- **An Arabic or Hebrew hint no longer touches the date picker's button.** It
+  starts at the right, and did so on the line beside the button. It keeps the
+  field's margin from it now, also in the range picker's fields.
+- **A group box's title that is too long ends in "…".** It was cut off in the
+  middle of a letter at the frame, and ran under a close button at its right.
+  It now stops before the frame or the first button, and pointing at it shows
+  the whole title as a tooltip (unless the box has one of its own).
+  `UltraCanvasGroupBox::GetShownTitle` tells what is drawn; `GetTitle` stays
+  the whole title.
+- **Kanban board: an application can bring its own card dialog.** `onAddCard`
+  and `onEditCard` decide what "+ Add card" and a double click on a card do;
+  answering false keeps the built-in editor.
+  - `GetColumnCaption` and `GetColumnButtonStyle` make an `UltraCanvasButton`
+    look like a column's header, for a dialog that asks for a column.
+  - `KanbanCard::link` keeps the file or the address a card stands for beside
+    its description (`SetCardLink`, saved in the JSON).
+  - The paste key works in the built-in editor and in a column's name;
+    `IsTyping` says whether one of them has the keyboard.
+- **`RenderFileThumbnail` gives a text page without empty sides.** A
+  spreadsheet, a Markdown or a plain text file came back as a page in the
+  middle of a box as wide as asked for, so a caller fitting it into another
+  box drew it smaller than a PDF's page.
+
+#### 2026-12-24 *0.9.752*
+- **UltraIM: the security code of two people.** `UltraIM_FetchSecurityCode`
+  (`UltraIMSecurityCode`), `UltraIM_SetContactVerified` and
+  `UltraIMConversation::isVerified`; ChatCube Direct answers them (store schema
+  8). The plug-in interface is version 19: provider modules have to be built
+  again.
+
+#### 2026-12-24 *0.9.751*
+- **Sharing the screen in a call (UltraIM plugin ABI 18, UltraRTC 0.2.0).**
+  `UltraRtc_SetVideoConfig` changes a video track's size, frame rate and bit
+  rate mid-call (a key frame at the new size; the receiver follows);
+  `UltraRtcApiStatus` probes it (41 entries).
+  `UltraIM_CanShareScreen`, `UltraIM_SetCallScreenShare` and
+  `UltraIM_SendCallScreenFrame` share an application's pictures of the
+  screen in a call, the camera paused; the other side gets `CallMediaChange`
+  with `UltraIMEvent::isScreenShare`. ChatCube Direct implements it, in video
+  calls and in voice calls both sides can show a screen in.
+- **UltraIM Telegram: bans.** `BlockGroupMember` bans a member of a Telegram
+  group (`banChatMember`), `UnblockGroupMember` lifts the ban, and
+  `FetchBlockedMembers` lists a supergroup's banned members.
+- **UltraIM: reporting to the moderators (plugin ABI 18).** `UltraIM_Report`
+  sends a chat, or messages in it, to the network's moderators, in the steps
+  the network asks for (`UltraIMReportState`: a reason, some words, the
+  messages). `UltraIMProviderInfo::reporting` says where it works. Telegram
+  implements it with `reportChat`.
+
+#### 2026-12-24 *0.9.750*
+- **macOS packaging: a signature that got no timestamp from Apple is tried
+  again.** Every signature of a release asks Apple's timestamp server, and
+  one "The timestamp service is not available." ended the run: 0.9.738 was
+  not released, with every platform's build and tests green.
+  `package-macos.sh` now signs again up to `SIGN_ATTEMPTS` times (default 8,
+  about six minutes), for the apps, their libraries and the disk images. Any
+  other signing error still ends the run at once.
+
+#### 2026-12-24 *0.9.749*
+- **UltraScript: the Natural and Classic syntaxes** (`Docs/Modules/UltraScript/README.md`),
+  English sentences like AppleScript's beside the Modern one. `UltraScriptParser`
+  reads all three and tells which a text is in; `UltraScriptWriter` writes a
+  script in another, comments included. A class says with `Spoken` and `Making`
+  how sentences are made of its commands. New in the library: `rangeTo`, a range
+  that includes its end.
+- **Syntax highlighting for AppleScript** (`.applescript`).
+
+#### 2026-12-24 *0.9.748*
+- UltraCrypt: key encapsulation with ML-KEM-768 (FIPS 203), which a quantum
+  computer does not break: `UltraCrypt_KemEncapsulate`,
+  `UltraCrypt_KemDecapsulate`, `UltraCrypt_GenerateKemKeyPair` and
+  `UltraCrypt_KemKeyPairFromSeed`, on the vendored mlkem-native in every
+  build. To be used together with X25519, never instead of it.
+- **UltraIM, ChatCube Direct: sessions with forward secrecy, post-quantum.** Every
+  message is sealed with a key of its own from a session (a start after PQXDH, the
+  Double Ratchet, ML-KEM-768 mixed in at the start and daily): envelope version 2,
+  store schema 7, `DirectRatchet`, `DirectSessions`, `DirectKeys`. ChatCubes and
+  relays from before are written to as they were. The plug-in interface is
+  unchanged.
+- **ChatCube relay 1.9.0:** `PUT /v1/prekeys`, `POST /v1/prekeys/query`; database
+  schema 8.
+- **`UltraScriptRecorder`: what a person does in an application, as an
+  UltraScript** (`Docs/Modules/UltraScript/README.md`). The application says
+  what each action came to; the recorder names the objects, writes loops, and
+  follows Undo and Redo. ArtCreator is the first with it.
+- **`VectorHistory::BeforeLastStep` / `AfterLastStep`**: the document before
+  and after the step Undo would take back, to see what was done.
+
+#### 2026-12-24 *0.9.747*
+- **PDF import joins words into lines.** `ImportPDFAsVectorDocument` /
+  `ImportPDFAsVectorPages` made a span per word, pinned where the PDF put it,
+  so a line could not be edited as a sentence - and many PDF writers set
+  every word with a text object of its own. Glyphs now gather into one
+  `VectorText` per line that flows, across text objects too, while the next
+  glyph sits on the line's baseline at its size and angle, not far after it,
+  with nothing drawn in between; a gap the PDF left instead of a space
+  becomes a space, a wider one (a column, a tab) starts a text of its own
+  where the PDF put it, and a run of another font or colour is a span of its
+  own in the line. `VectorPagesTest` checks it on a hand-made PDF.
+- **`VectorHistory::LastEditJoined()`**: whether the edit just reported was
+  joined to the step before (`EndEdit`'s coalesce) rather than made a step of
+  its own, for whoever keeps its own list of the steps (ArtCreator's undo
+  list across a drawing's pages).
+
+#### 2026-12-24 *0.9.746*
+- **The Linux build restores the packages of its own architecture.** The
+  package cache of the x86_64 row was looked up by a name the arm64 row's
+  begins with as well; the row then had arm64 packages, downloaded every
+  package again, and on a slow mirror ran out of its 45 minutes. The cache is
+  named by runner and architecture now, and `scripts/check_cache_keys.py`
+  reports a name that stops at the runner.
+- **`DesktopScreenInfo` has the monitor's `name`** (`HDMI-1`, `DISPLAY2`), on
+  X11, Windows and Wayland, so a program can keep a setting per monitor.
+- **`ReserveScreenEdges` on Windows reserves the edges of the monitor the
+  window is on.** It measured from the primary monitor's edges, so a bar on
+  another monitor reserved room on the wrong one.
+- **The iOS build waits for a server that refuses a download.**
+  `scripts/ios-bootstrap-sysroot.sh` runs vcpkg again, up to four times with a
+  growing wait, when all it lacked were sources that did not download; before,
+  one refused archive ended the run. A library that does not compile still
+  ends it at once.
+- **UltraCloud says how full an account is, and when it is full.**
+  `CloudService::GetUsage` returns a `StorageUsage` - used, limit, no limit -
+  from Nextcloud, WebDAV servers with the RFC 4331 quota properties, Dropbox,
+  OneDrive, Google Drive and the demo provider; FTP answers `Unsupported`. An
+  upload the account has no room for ends as `ResultCode::StorageFull` on every
+  provider, where it used to be a general server error or, on Google Drive, a
+  refused sign-in, and `DescribeResult` names it in every language. A provider
+  adds the call by implementing `IStorageUsageProvider`; plug-ins built without
+  it are unaffected.
+- **UltraIM: contact requests and blocking.** `UltraIMConversation::isRequest`
+  marks a chat with someone the user has not let in (networks with
+  `UltraIMProviderInfo::contactRequests`: ChatCube Direct);
+  `UltraIM_AcceptRequest`, `UltraIM_BlockContact`, `UltraIM_UnblockContact` and
+  `UltraIM_FetchBlockedContacts` answer it.
+  - Lines about a group's members carry what they say in `UltraIMMessage::notice`
+    and `noticeNames`, for an application that shows them in its reader's language.
+  - ChatCube Direct seals a group's messages for the members its signed list
+    names, takes a file's parts from its sender alone, refuses an edit older than
+    the last, and keeps its database encrypted.
+  - The UltraIM plugin interface is ABI 17: provider modules are rebuilt with
+    the application.
+
+#### 2026-12-24 *0.9.745*
+- **`UltraCanvasTextArea` shows its error and warning markers.**
+  `AddErrorMarker` and `AddWarningMarker` kept a line and a message, and
+  nothing ever drew them. The line's text now has a wavy line under it, its
+  number a bar beside it, and the message is a tooltip on both;
+  `GetMarkerMessageAt(x, y)` returns it, and
+  `TextAreaStyle::errorMarkerColor` / `warningMarkerColor` are the colours.
+- **UltraScript, the scripting language, runs inside an application**
+  (`UltraCanvas/include/UltraScript/`, `Docs/Modules/UltraScript/README.md`):
+  the specification's Modern syntax, its executor with limits on time, depth,
+  text and output, a standard library, and the classes an application
+  describes its objects with, which are also the reference and the
+  dictionary. A script can do what the application offers and nothing else.
+  ArtCreator is the first application with it. The recorder, the other two
+  syntaxes and scripts across applications are still to come.
+- **`VectorHistory` makes one undo step of many edits**: `BeginGroup(label)`,
+  `EndGroup()`, `CancelGroup()` to take them all back, and
+  `MarkGroupEdited()` for changes made without `BeginEdit`.
+- **A new or copied vector shape no longer gets the Id of one already in the
+  drawing.** `VectorEdit::GenerateId` counts from 1 in every run of a
+  program, so a drawing saved and opened again held the next Ids already, and
+  selection and undo could go to the wrong shape. `EnsureIds` now moves the
+  count past the Ids of the document it is given, and `ReserveId` does so for
+  a single one.
+
+#### 2026-12-24 *0.9.744*
+- **`UltraCanvasHardwareInfo` says what the memory is used for.**
+  `MemoryInfo::usage` divides the installed memory into applications, the
+  system, the file cache and what is free - four parts that add up to
+  `totalBytes` - from `/proc/meminfo` on Linux, `GetPerformanceInfo` on
+  Windows and `host_statistics64` on macOS; it is empty where there is no
+  native backend. `RefreshSensors` reads it again, and the swap figures with
+  it, which until now kept their first reading on Windows and macOS. The
+  report has a row for each part and the JSON export a `usage` object;
+  `DivideMemory` is the arithmetic on its own.
+
+#### 2026-12-24 *0.9.743*
+- **In the browser a dialog opens in the middle of its window.** A dialog is
+  fitted to its content and then centred, but the browser backend reported the
+  size it had before: a tall one opened too low, and in a small browser window
+  its buttons were below the page. `UltraCanvasWASMWindow::SetWindowSize` now
+  notes the new size at once, as the other platforms do.
+- **`SaveFileDialog` asks for a picture's settings after the system's save window.**
+  The platforms' and the browser's save windows have no *Settings* button, so
+  a program that uses them had no way to choose a quality or a size, and no
+  preview, unless it opened the settings itself. `UltraCanvasFileLoader` now
+  does: when the file has a name of a bitmap type and the caller gave the
+  picture's size (`SetImageSize`, `SetDrawingSize`), the save settings open
+  with the preview. Cancel there cancels the save.
+  - `UltraCanvasFileLoader::AskSaveSettings(options, path, onDone)` is that step
+    alone, for a program that asks for the name its own way.
+- ***Keep transparency* for every format that can hold it.** The save settings
+  had it for PNG, WebP, AVIF, HEIF, GIF, TIFF and JPEG XL. JPEG 2000, BMP,
+  Windows icon, QOI, TGA, OpenEXR, Photoshop, SGI and Farbfeld have it now too:
+  off, the picture is laid on white.
+  In a BMP it is off until it is ticked: most programs show a BMP's
+  see-through parts black. `UCRasterDocument::SaveToFile` keeps a BMP's
+  transparency when it is asked for; it always wrote one on white, whatever
+  the options said.
+- **A PPM or Radiance HDR file of a see-through picture is on white**, not on
+  black, whichever program writes it, as a JPEG is.
+
 #### 2026-12-23 *0.9.742*
 - **Misspelled words can be corrected as they are typed.** At the space, line
   break or punctuation after it a word is replaced when there is no doubt what

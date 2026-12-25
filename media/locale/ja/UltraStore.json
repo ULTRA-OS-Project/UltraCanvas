@@ -138,7 +138,7 @@
   "Cached catalog, sequence {0}": "キャッシュ済みカタログ、シーケンス {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "キャッシュ済みカタログ、シーケンス {0}、{1} に {2} から取得",
   "Cancelled before it started": "開始前にキャンセルされました",
-  "Cancelled; nothing was charged unless Skrill says so": "キャンセルしました。Skrill から別途連絡がない限り、料金は請求されていません",
+  "Cancelled; nothing was charged unless the payment service says so": "キャンセルしました。決済サービスから別途連絡がない限り、料金は請求されていません",
   "Cancelling…": "キャンセル中…",
   "cannot place {0}": "{0} を配置できません",
   "Cannot read {0}": "{0} を読み込めません",
@@ -275,6 +275,7 @@
   "Installs the full app for {n} day": {
     "other": "{n} 日間、フル機能のアプリとしてインストールします"
   },
+  "It could not be added to the application menu: {0}": "アプリケーションメニューに追加できませんでした: {0}",
   "It crashes": "クラッシュする",
   "It does not work as described": "説明どおりに動作しない",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "そのライセンスはこれまでどおりこのマシンに保存されます。アカウントによって別のマシンへ引き継ぐことは、まだできません。",

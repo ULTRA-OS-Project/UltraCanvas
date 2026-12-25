@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "कैश किया गया कैटलॉग, अनुक्रम {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "कैश किया गया कैटलॉग, अनुक्रम {0}, {1} को {2} से प्राप्त",
   "Cancelled before it started": "शुरू होने से पहले रद्द किया गया",
-  "Cancelled; nothing was charged unless Skrill says so": "रद्द किया गया; कोई शुल्क नहीं लिया गया, जब तक Skrill कुछ और न बताए",
+  "Cancelled; nothing was charged unless the payment service says so": "रद्द किया गया; कोई शुल्क नहीं लिया गया, जब तक भुगतान सेवा कुछ और न बताए",
   "Cancelling…": "रद्द किया जा रहा है…",
   "cannot place {0}": "{0} को रखा नहीं जा सका",
   "Cannot read {0}": "{0} पढ़ा नहीं जा सका",
@@ -280,6 +280,7 @@
     "one": "पूर्ण ऐप को {n} दिन के लिए इंस्टॉल करता है",
     "other": "पूर्ण ऐप को {n} दिनों के लिए इंस्टॉल करता है"
   },
+  "It could not be added to the application menu: {0}": "इसे एप्लिकेशन मेनू में नहीं जोड़ा जा सका: {0}",
   "It crashes": "यह क्रैश होता है",
   "It does not work as described": "यह वर्णन के अनुसार काम नहीं करता",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "ऐप का लाइसेंस पहले की तरह इसी मशीन पर रखा जाता है। खाता अभी इसे किसी दूसरी मशीन पर नहीं ले जाता।",

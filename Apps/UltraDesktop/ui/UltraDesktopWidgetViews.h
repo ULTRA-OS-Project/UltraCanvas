@@ -4,7 +4,8 @@
 // (UltraDesktopPanelTheme): the reading now - the picture, the temperature
 // large, the words and the details - and the days ahead, a row each. Also
 // where the weather pictures are and what a day of the forecast is called,
-// and the system monitor's graph of the processor's load.
+// and the graph of a load the system monitor and the memory card draw.
+// Version: 0.3.0 - UsageGraph: several loads, a line each (the memory card)
 // Version: 0.2.0 - UsageGraph: a load of 0..100 over the last readings
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -17,6 +18,7 @@
 #include <deque>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace UltraCanvas {
     class UltraCanvasContainer;
@@ -49,11 +51,18 @@ class UsageGraph : public UltraCanvas::UltraCanvasUIElement {
 public:
     UsageGraph(const std::string& id, float width, float height, size_t capacity);
     void Show(const std::deque<double>& values);
-    void SetLineColor(const UltraCanvas::Color& color);
+    // Several loads on the one scale: a line each, later ones over earlier
+    // ones, and no tint - areas would cover each other.
+    struct Load {
+        std::deque<double> values;
+        UltraCanvas::Color color;
+    };
+    void Show(std::vector<Load> loads);
+    void SetLineColor(const UltraCanvas::Color& color);   // of the one load
     void Render(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Df& dirtyRect) override;
 
 private:
-    std::deque<double> values_;
+    std::vector<Load> loads_;
     size_t capacity_;
     UltraCanvas::Color line_;
 };

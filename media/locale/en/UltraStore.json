@@ -196,7 +196,7 @@
   "Cached catalog, sequence {0}": "Cached catalog, sequence {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Cached catalog, sequence {0}, fetched {1} from {2}",
   "Cancelled before it started": "Cancelled before it started",
-  "Cancelled; nothing was charged unless Skrill says so": "Cancelled; nothing was charged unless Skrill says so",
+  "Cancelled; nothing was charged unless the payment service says so": "Cancelled; nothing was charged unless the payment service says so",
   "Cancelling…": "Cancelling…",
   "cannot place {0}": "cannot place {0}",
   "Cannot read {0}": "Cannot read {0}",
@@ -334,6 +334,7 @@
     "one": "Installs the full app for {n} day",
     "other": "Installs the full app for {n} days"
   },
+  "It could not be added to the application menu: {0}": "It could not be added to the application menu: {0}",
   "It crashes": "It crashes",
   "It does not work as described": "It does not work as described",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.",

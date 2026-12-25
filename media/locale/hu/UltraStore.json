@@ -142,7 +142,7 @@
   "Cached catalog, sequence {0}": "Gyorsítótárazott katalógus, sorszám: {0}",
   "Cached catalog, sequence {0}, fetched {1} from {2}": "Gyorsítótárazott katalógus, sorszám: {0}, letöltve: {1}, forrás: {2}",
   "Cancelled before it started": "Megszakítva az indulás előtt",
-  "Cancelled; nothing was charged unless Skrill says so": "Megszakítva; nem történt terhelés, hacsak a Skrill mást nem jelez",
+  "Cancelled; nothing was charged unless the payment service says so": "Megszakítva; nem történt terhelés, hacsak a fizetési szolgáltatás mást nem jelez",
   "Cancelling…": "Megszakítás…",
   "cannot place {0}": "nem helyezhető el: {0}",
   "Cannot read {0}": "Nem olvasható: {0}",
@@ -280,6 +280,7 @@
     "one": "A teljes alkalmazást telepíti {n} napra",
     "other": "A teljes alkalmazást telepíti {n} napra"
   },
+  "It could not be added to the application menu: {0}": "Nem sikerült felvenni az alkalmazásmenübe: {0}",
   "It crashes": "Összeomlik",
   "It does not work as described": "Nem úgy működik, ahogy le van írva",
   "Its licence is kept on this machine, as before. The account does not bring it to another machine yet.": "A licence ezen a gépen marad, ahogy eddig. A fiók egyelőre nem viszi át másik gépre.",

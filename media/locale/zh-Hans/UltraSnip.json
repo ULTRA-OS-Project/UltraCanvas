@@ -87,7 +87,6 @@
   "The file could not be written.": "无法写入文件。",
   "The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is not in the picture.": "文件名为 Screen recording <日期> <时间>。目前不录制声音，画面中也不包含指针。",
   "The file is named Screenshot <date> <time> in the type chosen on the File type page. The default folder is the Pictures folder's Screenshots, made when it is first needed.": "文件名为 Screenshot <日期> <时间>，格式为“文件格式”页中所选的格式。默认文件夹是 Pictures 文件夹中的 Screenshots，首次需要时创建。",
-  "The folder could not be opened: {0}": "无法打开文件夹：{0}",
   "The folder {0} could not be created: {1}": "无法创建文件夹 {0}：{1}",
   "The glass shows while a rectangle is chosen, and while you drag an area with Window as the shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes.": "选择矩形时，以及在形状为“窗口”时拖出区域的过程中，会显示放大镜。正在拖动的矩形也会画在其中，因此可以看到它包含哪些像素。",
   "The list under \"Another type\" holds every other picture type this build writes. The type's Settings - quality, compression - are the ones the framework's Save dialog uses, shared with the other applications. The clipboard always gets a PNG, whatever the type.": "“其他格式”下的列表包含此版本可写入的所有其他图片格式。格式的设置（质量、压缩）与框架的“保存”对话框所用的相同，并与其他应用程序共享。无论选择何种格式，剪贴板始终获得 PNG。",

@@ -63,6 +63,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `SetAccessibleValueText` | `bool SetAccessibleValueText(const std::string& text) override` | Chooses the item of this text, as a click on it would; false when there is none that can be chosen. |
 | `AddItem` | `void AddItem(const std::string& text)` |  |
 | `AddItem` | `void AddItem(const std::string& text, const std::string& value)` |  |
 | `AddItem` | `void AddItem(const std::string& text, const std::string& value, const std::string& iconPath)` |  |

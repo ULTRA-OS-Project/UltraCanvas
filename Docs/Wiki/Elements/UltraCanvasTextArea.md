@@ -62,6 +62,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `SetAccessibleValueText` | `bool SetAccessibleValueText(const std::string& text) override` | Replaces the whole text as typing over all of it would: one undo step, and the callbacks fire. |
 | `SetBounds` | `void SetBounds(const Rect2Df& b) override` | Override SetBounds to trigger layout recalculation on resize |
 | `SetText` | `void SetText(const std::string& text, bool runNotifications = true)` | Text manipulation - now UTF-8 aware |
 | `InsertText` | `void InsertText(const std::string& text)` |  |
@@ -108,7 +109,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ShowAutoComplete` | `void ShowAutoComplete(const std::vector<std::string>& suggestions)` | Auto-completion: a list of suggestions just under the caret, the first one highlighted. While it is open Up, Down, Page Up and Page Down move in it; Enter or Tab puts the highlighted suggestion in place of the word before the caret (GetAutoCompletePrefix) and closes it, as a click on a suggestion does; Escape closes … |
 | `HideAutoComplete` | `void HideAutoComplete()` |  |
 | `ClearAllBookmarks` | `void ClearAllBookmarks()` |  |
-| `AddErrorMarker` | `void AddErrorMarker(int lineIndex, const std::string& message)` | Error markers |
+| `AddErrorMarker` | `void AddErrorMarker(int lineIndex, const std::string& message)` | Error markers: what a compiler or a script says about a line (the first is 0). The line's text gets a wavy line under it, its number a bar beside it, and the message shows as a tooltip while the pointer is on the line. A marker stays at its line number whatever is typed; clear them when the text they speak of changes. |
 | `AddWarningMarker` | `void AddWarningMarker(int lineIndex, const std::string& message)` |  |
 | `ClearMarkers` | `void ClearMarkers()` |  |
 | `SetSpellCheckEnabled` | `void SetSpellCheckEnabled(bool enabled)` | Checking runs on the shared UltraCanvasSpellChecker worker thread; the element only queues text and drains finished results while rendering. Requires the service to be initialised and enabled as well. |
@@ -183,6 +184,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSystemDefaultLineEnding` | `static LineEndingType GetSystemDefaultLineEnding()` |  |
 | `IsAutoCompleteOpen` | `bool IsAutoCompleteOpen() const` |  |
 | `GetAutoCompletePrefix` | `std::string GetAutoCompletePrefix() const` | The word that ends at the caret - letters, digits, '_' and '$' and any character beyond ASCII - which a suggestion replaces. |
+| `GetMarkerMessageAt` | `std::string GetMarkerMessageAt(int x, int y)` | The messages for the line at a point of the element, one under the other; empty where no marked line is. |
 | `GetCharacterRangeBounds` | `std::vector<Rect2Df> GetCharacterRangeBounds(size_t startByte, size_t byteLength)` | Not spell-check specific: search-result highlighting, inline diff marks, comment anchors and collaborative cursors need the same map. |
 | `IsSpellCheckEnabled` | `bool IsSpellCheckEnabled() const` |  |
 | `GetSpellCheckOptions` | `const SpellCheckOptions& GetSpellCheckOptions() const` |  |
@@ -426,6 +428,8 @@ Text area style structure
 | `cursorColor` | `Color cursorColor` |  |
 | `searchHighlightColor` | `Color searchHighlightColor = Color(255, 200, 0, 110)` | Background of every search match (HighlightMatches); the current match is the selection, painted over it in selectionColor. |
 | `placeholderColor` | `Color placeholderColor = Color(150, 150, 150, 255)` | Placeholder hint shown when the document is empty |
+| `errorMarkerColor` | `Color errorMarkerColor = Color(220, 38, 38, 255)` | The wavy line and the gutter bar of AddErrorMarker / AddWarningMarker |
+| `warningMarkerColor` | `Color warningMarkerColor = Color(234, 138, 0, 255)` |  |
 | `hiddenCharacterColor` | `Color hiddenCharacterColor = Color(150, 150, 150, 200)` | Marks drawn over spaces, tabs and line ends (SetShowHiddenCharacters) |
 | `showLineNumbers` | `bool showLineNumbers` | Line numbers |
 | `lineNumbersColor` | `Color lineNumbersColor` |  |

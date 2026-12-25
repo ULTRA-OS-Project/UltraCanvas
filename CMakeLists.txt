@@ -2344,6 +2344,15 @@ endif()
 #            OUTPUT_NAME "Texter"
 #            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/..
 #    )
+
+    # The desktop entry, with the binary its Exec= / TryExec= name.
+    if(UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+        install(TARGETS Texter RUNTIME DESTINATION bin)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/Apps/Texter/Texter.desktop
+                DESTINATION share/applications)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/Texter.png
+                DESTINATION share/icons/hicolor/256x256/apps)
+    endif()
 endif()
 
 # ===== ULTRAFILER APPLICATION =====
@@ -2526,6 +2535,22 @@ if (BUILD_ULTRAFILER_APP)
             endif()
         endforeach()
         unset(_uc_dir)
+    endif()
+
+    # The freedesktop shortcut: the application menu entry, and what registers
+    # UltraFiler as a file manager, so that a desktop - and the "Open folder"
+    # of the other applications - can open folders in it.
+    if(UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+        # Exec= / TryExec=UltraFiler are resolved against PATH, so the entry is
+        # only true if the binary is installed with it.
+        install(TARGETS UltraFiler RUNTIME DESTINATION bin)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraFiler/UltraFiler.desktop
+                DESTINATION share/applications)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/UltraFiler.png
+                DESTINATION share/icons/hicolor/256x256/apps)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/UltraFiler.svg
+                DESTINATION share/icons/hicolor/scalable/apps)
+        message(STATUS "  UltraFiler desktop entry: share/applications/UltraFiler.desktop")
     endif()
 
     message(STATUS "  UltraFiler executable: UltraFiler")
@@ -2756,6 +2781,9 @@ if (BUILD_ARTCREATOR_APP)
             Apps/ArtCreator/main.cpp
             Apps/ArtCreator/ArtCreatorWindow.cpp
             Apps/ArtCreator/ArtCreatorCommands.cpp
+            Apps/ArtCreator/ArtCreatorScript.cpp
+            Apps/ArtCreator/ArtCreatorScriptRecorder.cpp
+            Apps/ArtCreator/ArtCreatorScriptWindow.cpp
             Apps/ArtCreator/ArtCreatorPages.cpp
             Apps/ArtCreator/ArtCreatorTools.cpp
             Apps/ArtCreator/ArtCreatorDialogs.cpp
