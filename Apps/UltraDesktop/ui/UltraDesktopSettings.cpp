@@ -2,6 +2,13 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.41.0 - how a news card shows its headlines ("short", "full", "summary"); the Earth
+//                  card's "europe-globe"
+// Version: 0.40.0 - wallpaperFit, liveEarth and its interval and resolution; the Earth card's
+//                  "europe-closeup" and "india"
+// Version: 0.39.0 - the Earth card's "europe" and "asia"
+// Version: 0.38.0 - widget kinds "commodities", "earth" and "co2"; display checked against its kind
+// Version: 0.37.0 - a widget kind "indexes" (stock indexes) and how it shows them (display)
 // Version: 0.36.0 - the info bar has no upload and download icons; trafficMinutes, trafficIconColors gone
 // Version: 0.35.0 - appsShown; the "bars" layout is called "Taskbar and toolbar"
 // Version: 0.34.0 - appOrder and its two places; the bars of each screen (screens, toolbarEdge,
@@ -177,6 +184,10 @@ std::string DesktopSettings::ToJson() const {
     root.Set("appOrderVertical", appOrderVertical);
     root.Set("appOrderHorizontal", appOrderHorizontal);
     root.Set("wallpaper", wallpaper);
+    root.Set("wallpaperFit", wallpaperFit);
+    root.Set("liveEarth", liveEarth);
+    root.Set("liveEarthMinutes", liveEarthMinutes);
+    root.Set("liveEarthHighResolution", liveEarthHighResolution);
     root.Set("ramDiscPath", ramDiscPath);
     root.Set("filerProgram", filerProgram);
     root.Set("clockStyle", clockStyle);
@@ -265,6 +276,7 @@ std::string DesktopSettings::ToJson() const {
             for (const std::string& symbol : w.symbols) symbols.Append(JSONValue(symbol));
             card.Set("symbols", std::move(symbols));
         }
+        if (!w.display.empty()) card.Set("display", w.display);
         if (w.IsPlaced()) {
             card.Set("x", static_cast<double>(w.x));
             card.Set("y", static_cast<double>(w.y));
@@ -355,6 +367,13 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     const std::string lying = root.Get("appOrderHorizontal").GetString(loaded.appOrderHorizontal);
     if (IsAppOrderHorizontal(lying)) loaded.appOrderHorizontal = lying;
     loaded.wallpaper = root.Get("wallpaper").GetString();
+    const std::string fit = root.Get("wallpaperFit").GetString(loaded.wallpaperFit);
+    if (IsWallpaperFit(fit)) loaded.wallpaperFit = fit;
+    const std::string earth = root.Get("liveEarth").GetString();
+    if (IsLiveEarth(earth)) loaded.liveEarth = earth;
+    loaded.liveEarthMinutes = std::clamp(
+            static_cast<int>(root.Get("liveEarthMinutes").GetInteger(loaded.liveEarthMinutes)), 10, 7 * 24 * 60);
+    loaded.liveEarthHighResolution = root.Get("liveEarthHighResolution").GetBoolean(loaded.liveEarthHighResolution);
     loaded.ramDiscPath = root.Get("ramDiscPath").GetString(loaded.ramDiscPath);
     // The earlier default opened the tmpfs itself, where UltraFiler's discs
     // are folders: the button now asks UltraFiler for the disc instead.
@@ -481,6 +500,8 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                     const std::string text = symbol.GetString();
                     if (!text.empty()) w.symbols.push_back(text);
                 }
+                const std::string display = card.Get("display").GetString();
+                if (WidgetSettings::IsWidgetDisplay(kind, display)) w.display = display;
                 // A place or size out of reason (a hand-edited file) is dropped.
                 const float x = static_cast<float>(card.Get("x").GetNumber(-1));
                 const float y = static_cast<float>(card.Get("y").GetNumber(-1));
@@ -663,6 +684,26 @@ bool DesktopSettings::IsClockStyle(const std::string& style) {
 
 bool DesktopSettings::IsTheme(const std::string& theme) {
     return theme == "dark" || theme == "light";
+}
+
+bool DesktopSettings::IsWallpaperFit(const std::string& fit) {
+    return fit == "fill" || fit == "whole" || fit == "stretch";
+}
+
+bool DesktopSettings::IsLiveEarth(const std::string& view) {
+    return view.empty() || WidgetSettings::IsWidgetDisplay("earth", view);
+}
+
+std::string LiveEarthEveryWords(int minutes) {
+    switch (minutes) {
+        case 10: return Tr("Every 10 minutes");
+        case 30: return Tr("Every 30 minutes");
+        case 60: return Tr("Every hour");
+        case 180: return Tr("Every 3 hours");
+        case 360: return Tr("Every 6 hours");
+        case 1440: return Tr("Once a day");
+        default: return TrF("Every {0} minutes", minutes);
+    }
 }
 
 bool DesktopSettings::IsDropTarget(const std::string& target) {
@@ -912,7 +953,28 @@ std::string DesktopSettings::NewStickerId() const {
 
 bool WidgetSettings::IsWidgetKind(const std::string& kind) {
     return kind == "weather" || kind == "news" || kind == "stocks" || kind == "clock" || kind == "system" ||
-           kind == "memory" || kind == "air" || kind == "ultranews";
+           kind == "memory" || kind == "air" || kind == "ultranews" || kind == "indexes" ||
+           kind == "commodities" || kind == "earth" || kind == "co2";
+}
+
+bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string& display) {
+    if (kind == "indexes" || kind == "commodities") return display == "values" || display == "graphs";
+    if (kind == "earth") {
+        return display == "sea" || display == "rain" || display == "earth" || display == "americas" ||
+               display == "europe" || display == "europe-globe" || display == "europe-closeup" ||
+               display == "india" || display == "asia";
+    }
+    if (kind == "co2") return display == "history" || display == "recent";
+    if (kind == "news") return display == "short" || display == "full" || display == "summary";
+    return false;
+}
+
+std::string WidgetSettings::DefaultDisplay(const std::string& kind) {
+    if (kind == "indexes" || kind == "commodities") return "values";
+    if (kind == "earth") return "sea";
+    if (kind == "co2") return "history";
+    if (kind == "news") return "short";
+    return {};
 }
 
 bool WidgetSettings::IsStocksSource(const std::string& source) {
@@ -980,6 +1042,7 @@ std::vector<DesktopWidget> WidgetSettings::DefaultBoard() {
     board.push_back({"widget3", "news", "https://feeds.bbci.co.uk/news/world/rss.xml", {}});
     board.push_back({"widget4", "stocks", "", {"AAPL", "MSFT", "NVDA", "SAP.DE", "^GSPC"}});
     board.push_back({"widget5", "ultranews", "", {}});
+    for (DesktopWidget& widget : board) widget.display = DefaultDisplay(widget.kind);
     return board;
 }
 
@@ -996,6 +1059,7 @@ DesktopWidget& WidgetSettings::AddWidget(const std::string& kind) {
     DesktopWidget w;
     w.id = "widget" + std::to_string(n);
     w.kind = kind;
+    w.display = DefaultDisplay(kind);
     board.push_back(std::move(w));
     return board.back();
 }

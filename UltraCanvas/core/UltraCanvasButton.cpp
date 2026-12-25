@@ -1,5 +1,6 @@
 // core/UltraCanvasButton.cpp
 // Interactive button component implementation with secondary icon support
+// Version: 2.18.0 - a wrapped text's height is that of all its lines when the button is given no height
 // Version: 2.17.0 - SetToggleOnRelease: the toggle changes on a release over the button
 // Version: 2.16.0 - Selected: the ink as the label where the accent does not read on the soft fill
 // Version: 2.15.1 - the one-character centring is the shared DrawTextCentredOnInk
@@ -538,7 +539,7 @@ namespace UltraCanvas {
         return changed;
     }
 
-    Size2Df UltraCanvasButton::MeasureOwnContent(std::optional<float> /*definiteContentWidth*/,
+    Size2Df UltraCanvasButton::MeasureOwnContent(std::optional<float> definiteContentWidth,
                                                  const CSSLayout::LayoutContext& /*ctx*/) {
         IRenderContext* rc = GetRenderContext();
         if (!rc) {
@@ -547,10 +548,34 @@ namespace UltraCanvas {
             return Size2Df(0.f, 0.f);
         }
         if (FitWidthToText(rc)) grewDuringLayout = true;
-        // A button doesn't wrap, so the content size is width-independent.
         rc->PushState();
         Size2Df content = MeasureContentSize(rc);
         rc->PopState();
+        // One line, whatever the width - except a wrapped text (ButtonStyle::wrap),
+        // which takes the lines it needs at the width it gets: a button given
+        // no height is as tall as they are, instead of cutting all but the first.
+        const bool textShown = !text.empty() && !(HasIcon() && iconPosition == ButtonIconPosition::Center);
+        if (definiteContentWidth && style.wrap != TextWrap::WrapNone && textShown && !style.splitStyle.enabled) {
+            const bool beside = HasIcon() &&
+                (iconPosition == ButtonIconPosition::Left || iconPosition == ButtonIconPosition::Right);
+            TextLayoutKey key;
+            key.text = text;
+            key.font.fontFamily = style.fontFamily;
+            key.font.fontSize = style.fontSize;
+            key.font.fontWeight = style.fontWeight;
+            key.wrap = style.wrap;
+            key.align = style.textAlign;
+            key.width = std::max(0.f, *definiteContentWidth - (beside ? iconWidth + style.iconSpacing : 0));
+            UltraCanvasTextLayoutCache lines;
+            if (ITextLayout* layout = lines.Get(rc, key)) {
+                float height = std::ceil(static_cast<float>(layout->GetLayoutHeight()));
+                if (HasIcon()) {
+                    height = beside ? std::max(height, static_cast<float>(iconHeight))
+                                    : height + iconHeight + style.iconSpacing;
+                }
+                content.height = height;
+            }
+        }
         return content;
     }
 

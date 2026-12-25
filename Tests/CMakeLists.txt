@@ -1554,8 +1554,9 @@ endif()
 # ===== ULTRADESKTOP WIDGET FEEDS TEST =====
 # What the desktop's widgets read, with no network: Open-Meteo's forecast and
 # place search, RSS 2.0 / RSS 1.0 / Atom feeds through the HTMLReader parser,
-# Yahoo Finance's chart answer and the symbols a person types; the request
-# addresses in a comma-decimal locale; the widget settings across a save;
+# Yahoo Finance's chart answer, the symbols a person types and the stock
+# indexes' closes with their days; the request addresses in a comma-decimal
+# locale; the widget settings across a save;
 # Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for.
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopWidgetFeedsTest...")

@@ -523,7 +523,8 @@ already.
 
 - **The wallpaper** (right click): *Change wallpaper...* (an Open dialog
   with every picture type this build reads, through FileLoader), *Default
-  wallpaper* (when another is set), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
+  wallpaper* (when another or the live Earth is set), *Live Earth* and *Wallpaper
+  size* (below), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
   position* (*on the left*, *at the top*, *at the bottom*), *Drop files*
   (*Drop on sticker board*, *Drop on desktop*; below), *Arrange icons* (with
   the desktop icons), *Notes on the wallpaper*, *Display settings...* and *Desktop settings...* (UOS-Settings).
@@ -539,6 +540,41 @@ already.
   virtual desktop, a service icon): the taskbar's edge, the theme and
   *Desktop settings...*. The ⚙ button's menu has *Taskbar position* and
   *Theme* as submenus.
+
+**The background** is a picture file (`wallpaper`) or the *live Earth*
+(`liveEarth`): the newest picture of one of the Earth widget's nine views,
+fetched again at an interval (*New picture*: every 10 or 30 minutes, every
+hour, every 3 - the default - or 6 hours, once a day).
+`UltraDesktopLiveWallpaper` does it on a worker thread.
+
+- *High resolution* (the default) asks for as many pixels as the largest screen
+  shows of it, at most those of a 4K screen: a few hundred kilobytes on a Full HD
+  screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
+  about a minute, so a smaller one comes first. Without it the picture has half as many pixels each way.
+- Two views are the round Earth in space (`EarthView::globe`), Europe and Africa
+  and Asia and Australia: shown whole whatever *Wallpaper size* says, in the
+  middle of the screen, with black around it. The space in the picture itself,
+  in Himawari's a very dark gray, is made black too (`EarthImage`), so it has no
+  edge. Europe and Africa is asked for as high as the screen, 2160 x 2160 pixels
+  on a 4K one (EUMETView's picture seen from straight above 0° N 0° E,
+  `EarthView::srs` `AUTO:42003`); Asia and Australia comes in one size,
+  601 x 601 pixels, and is soft on a large screen.
+- The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
+  and its facts beside it): it shows at once when the desktop starts, with or
+  without a network, and a new one is looked for only when it is due. A failed
+  try keeps it and is repeated after five minutes. Before the first picture is
+  there, the picture file shows.
+- A line in the bottom right corner names the moment the picture shows and its
+  source; *About the picture...* on the menu has the credit in full. *Look for a
+  new one now* does not wait for the interval.
+- *Change wallpaper...* and *Default wallpaper* end it.
+
+*Wallpaper size* (`wallpaperFit`) is for both kinds: *Fill the screen, edges cut
+off* (the default), *Show the whole picture* (bars where the proportions differ,
+black beside the Earth) and *Stretch to the screen*. To fill a screen the live
+Earth is asked for a landscape of its region (`EarthView::landscape`), so nothing
+is cut off at the top and the bottom. While a round Earth is shown there is
+nothing to choose, and the menu and UOS-Settings gray the choice out.
 
 **Files dropped on the wallpaper** go where `dropFilesOn` says:
 
@@ -714,8 +750,30 @@ UOS-Settings is followed within a second.
   day, pinned ones first, a pinned post's cover small beside its title -
   written by the team on the store portal's operator pages or in ULTRA OS
   News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
-  news feed (RSS or Atom; the headlines open in the browser), stocks (price
-  and the day's change from Yahoo Finance's chart API, delayed), a clock, a
+  news feed (RSS or Atom; the headlines open in the browser; under the logo of
+  its website, found the way UltraMail finds a sender's, `UltraNetSiteIcon.h`,
+  and kept two weeks in the cache folder `site-icons`; the headlines short, whole
+  or whole with their text, chosen with three icons beside the card's buttons;
+  **Add feed** puts another news card beside it), stocks (price
+  and the day's change from Yahoo Finance's chart API, delayed), stock
+  indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
+  *Values*, or with the last month's closes under each as *Graphs*, on the
+  chart engine's line chart; **Indexes** ticks them on a menu by region or
+  takes any symbol; side by side on a card wide enough), commodities (the
+  same card for gold, silver, platinum, copper, oil, gas and crops: futures
+  prices from Yahoo Finance, each with the unit it is for), the Earth (one of
+  nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
+  temperature against normal, in which El Nino shows, a day's rain and snow,
+  the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
+  a map and as a globe,
+  Europe alone with its coastlines, which show under winter's clouds too, and, by
+  daylight, India and the Middle East; Asia and Australia, by daylight, from the
+  Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
+  `EarthViews`), the CO2 in
+  the air (NOAA's worldwide daily figure, its change over one and ten years
+  and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
+  cores up to 1958, measured in the air after it, the newest years from NOAA's
+  daily file - or of the last ten years with and without the seasons), a clock, a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -726,8 +784,9 @@ UOS-Settings is followed within a second.
   `MemoryInfo::usage` of the same reading) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; **Edit** and
-  **Remove** on each card. A card is dragged by its surface (a press no
+  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; on each card a
+  wastebasket that removes it and, where there is something to choose, a button
+  for it. A card is dragged by its surface (a press no
   button, headline or field takes bubbles to the board, which moves the
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
@@ -743,8 +802,12 @@ UOS-Settings is followed within a second.
   same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
   Finance's chart API (no key, undocumented, so it may change or refuse) or
   Finnhub's quote API (documented, with a free key kept in a vault), each
-  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); the card's
-  foot names the source. *Widget settings...* under **Add widget** opens
+  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); stock
+  indexes and commodities are asked of Yahoo Finance first whatever the
+  setting says, as Finnhub's free quotes have neither, and no past closes;
+  the card's foot names the source. NASA's daily pictures and NOAA's figure are new once
+  a day and asked for every three hours at most; a picture is fetched only
+  when its time is newer than the one on the card. *Widget settings...* under **Add widget** opens
   UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
   categories on a Kanban board that fills the whole space between the bars.
@@ -906,6 +969,10 @@ earlier versions kept under `~/.config` is moved on the first start):
   "appOrderVertical": "top",
   "appOrderHorizontal": "right",
   "wallpaper": "",
+  "wallpaperFit": "fill",
+  "liveEarth": "",
+  "liveEarthMinutes": 180,
+  "liveEarthHighResolution": true,
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
   "virtualDesktops": 3,
@@ -933,7 +1000,10 @@ earlier versions kept under `~/.config` is moved on the first start):
                "stocksSource": "yahoo", "stocksKeyStamp": 0,
                "board": [ { "id": "w1", "kind": "clock" }, { "id": "w2", "kind": "weather" },
                           { "id": "w3", "kind": "news", "feed": "https://feeds.bbci.co.uk/news/world/rss.xml" },
-                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] } ] },
+                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
+                          { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
+                          { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
+                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -943,7 +1013,11 @@ An empty wallpaper shows ULTRA OS's own picture, `media/images/desktop/ULTRA OS 
 Each of ULTRA OS's pictures there has a JPEG beside it (`ULTRA OS A.jpg`):
 a build that cannot read AVIF (no libheif - Android's, whose APK carries only
 the JPEGs) shows that, and the framework's `media/images/landscape.jpg` only
-where neither can be read. An
+where neither can be read. `wallpaperFit` is `fill` (the default), `whole` or
+`stretch`. `liveEarth` names a view of the Earth widget (`display` of an `earth`
+card, below) to show in the wallpaper's place, empty for none;
+`liveEarthMinutes`, 10 to 10080, is how often a new picture is looked for, and
+`liveEarthHighResolution` whether it has the screen's own pixels. An
 empty `ramDiscPath` leaves the RAM disc button out; `"ultrafiler"`, the
 default, asks UltraFiler for its RAM disc (with another `filerProgram` the
 button just opens it), and a folder opens that folder. A file holding the
@@ -970,10 +1044,16 @@ search gave it and its coordinates; none until one is chosen), `units`
 `metric` or `imperial`, how often each reading is fetched again
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
-one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
-Yahoo Finance writes them), `clock`, `system` (the system monitor), `memory`
-(what the memory is used for) and `air` (air quality at the weather's
-place). A card dragged to a place of its own has `x` and `y` (pixels from
+one of `weather`, `news` (with its `feed`, and `display` `short`, the default,
+`full` or `summary`), `stocks` (with its `symbols`, as
+Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
+`display` `values`, the default, or `graphs`), `commodities` (the same two),
+`earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
+(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
+(`display` `history`, the default, every year since 1880, or `recent`),
+`clock`, `system` (the system monitor), `memory`
+(what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
+quality at the weather's place). A card dragged to a place of its own has `x` and `y` (pixels from
 the board's top left; without them it follows the others in rows), and one
 sized at its corner `width` and `height` (without them the standard 336 px
 wide, as tall as what it shows). Without `board` the board starts with a clock, the weather, the BBC's world news and five stocks.
