@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.4.2 - CountKeptOutbox
 // Version: 0.4.1 - an outbox row's recipient is a device's address ("<user>/<device>"): DropDirectOutbox and
 //                  HasOutbox take a person's rows by any of their devices; DropSessions
 // Version: 0.4.0 - schema 8: contacts.verified_ms; a conversation says whether its person was verified
@@ -1079,6 +1080,17 @@ bool Store::HasOutbox(const std::string& idPrefix, const std::string& userId) {
                          {userId, static_cast<int64_t>(userId.size() + 1), userId + "/",
                           static_cast<int64_t>(idPrefix.size()), idPrefix}, rows) &&
            !rows.Empty();
+}
+
+int Store::CountKeptOutbox(const std::string& userId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_,
+                       "SELECT COUNT(*) AS n FROM outbox WHERE sent_ms<>0 AND (recipient=? OR substr(recipient, 1, ?)=?)",
+                       {userId, static_cast<int64_t>(userId.size() + 1), userId + "/"}, rows))
+        return 0;
+    for (const auto& row : rows) return static_cast<int>(row["n"].AsInt64());
+    return 0;
 }
 
 std::vector<OutboxEntry> Store::Outbox(const std::string& recipient) {

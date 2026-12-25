@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.4.2 - CountKeptOutbox
 // Version: 0.4.1 - an outbox row is for one device (its recipient an address); DropSessions
 // Version: 0.4.0 - SetVerified, VerifiedMs: whose security code was compared (schema 8)
 // Version: 0.3.0 - what sessions with forward secrecy keep (DirectSessions.h; schema 7): prekeys, sessions, the
@@ -263,6 +264,9 @@ public:
     // Whether a copy whose id starts with `idPrefix` still waits for `userId`
     // (the bodies are not read: a picture's is tens of kilobytes).
     bool HasOutbox(const std::string& idPrefix, const std::string& userId);
+    // How many copies for somebody's devices the relay took and that are
+    // kept until their arrival is confirmed.
+    int CountKeptOutbox(const std::string& userId);
 
     // Every message's file and preview picture passed through `moved`, which
     // answers where a path is now ("" or the same path: where it was); the

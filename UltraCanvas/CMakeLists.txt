@@ -5112,6 +5112,8 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
     add_library(UltraIMDirectCore STATIC
         ${_ultraim_direct_dir}/DirectCrypto.cpp
         ${_ultraim_direct_dir}/DirectDevices.cpp
+        ${_ultraim_direct_dir}/DirectLinking.cpp
+        ${_ultraim_direct_dir}/DirectLinkDevices.cpp
         ${_ultraim_direct_dir}/DirectGroups.cpp
         ${_ultraim_direct_dir}/DirectKeys.cpp
         ${_ultraim_direct_dir}/DirectOwnDevices.cpp

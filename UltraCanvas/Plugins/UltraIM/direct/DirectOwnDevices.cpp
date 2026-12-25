@@ -20,6 +20,8 @@
 // (GetOwnDevices: its id is not among the devices); becoming the main device
 // there is a later step (the proposal's section 11.4).
 //
+// Version: 0.3.0 - a linked device writes nothing into the list, and is told when it is no longer on it; a
+//                  change to the list is told (NoteOwnDevicesChanged)
 // Version: 0.2.0 - this device signs in with its own key (LoginToRelay); one the ID's list does not name is
 //                  written there first where it may be (EnrollDevice): a list's first entry, or a new main
 //                  device after a recovery (AdoptRecoveredDevices)
@@ -122,6 +124,11 @@ void DirectProvider::EnrollDevice(RelayClient* relay, std::function<void(const U
         SetState(UltraIMConnectionState::Error, why);
         finish(UltraIMResult::Error(UltraIMResultCode::AuthFailed, why));
     };
+    // A linked device writes nothing into the ID's list. That the relay does
+    // not know it means it was taken off it.
+    if (IsLinkedDevice())
+        return refuse("This device is no longer one of this ChatCube ID's devices - it was removed on the main "
+                      "device. To use it again, link it again from there.");
     DeviceListState list;
     std::vector<DeviceEntry> entries;
     std::string token;
@@ -224,9 +231,23 @@ void DirectProvider::KeepOwnDevices(const DeviceListState& state, const std::vec
     JSONValue kept = JSONValue::MakeObject();
     kept.Set("entries", list);
     store_.SetSetting(kOwnDevices, UltraCanvas::JSON::Serialize(kept));
-    std::lock_guard<std::mutex> lock(devicesMutex_);
-    ownDevices_ = state;
-    ownEntries_ = entries;
+    DeviceListState before;
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        before = ownDevices_;
+        ownDevices_ = state;
+        ownEntries_ = entries;
+    }
+    NoteOwnDevicesChanged(before, state);
+    bool added = false;
+    for (const ListedDevice& device : state.devices) added = added || !before.Has(device.id);
+    if (added) {
+        // The relay is asked for a new device's keys, and for what waits
+        // there from it (ProcessEnvelope).
+        std::lock_guard<std::mutex> lock(mutex_);
+        prekeyAsks_.erase(identity_.userId);
+    }
+    if (queueAfterDevices_.exchange(false)) FetchQueue();
 }
 
 void DirectProvider::BeginOwnDevices() {
@@ -259,7 +280,9 @@ void DirectProvider::TendOwnDevices(bool again) {
         std::vector<DeviceEntry> shown;
         for (const auto& entry : r.body["entries"].GetElements()) shown.push_back(DeviceEntry::FromJson(entry));
         if (shown.empty()) {
-            // The relay has none: this device's, begun now if need be, goes there.
+            // The relay has none: this device's, begun now if need be, goes
+            // there. (From the device that holds the ID's key: it signs them.)
+            if (IsLinkedDevice()) return;
             BeginOwnDevices();
             PostOwnEntries(0, again);
             return;
@@ -285,7 +308,7 @@ void DirectProvider::TendOwnDevices(bool again) {
             // More than this device has - or another beginning than its own,
             // and then the relay's list stands.
             KeepOwnDevices(theirs, shown);
-        } else if (mine.size() > shown.size()) {
+        } else if (mine.size() > shown.size() && !IsLinkedDevice()) {
             PostOwnEntries(theirs.seq, again);
         }
     });

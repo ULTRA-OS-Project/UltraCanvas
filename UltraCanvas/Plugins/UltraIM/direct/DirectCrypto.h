@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectCrypto.h
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
+// Version: 0.3.1 - Identity::IsKnown (a linked device has its ID's public key alone); Envelope::ownCopy, ownPeer
 // Version: 0.3.0 - an envelope names the two devices it is between (fromDevice, toDevice: "fd", "td"), which
 //                  are authenticated with the rest of it
 // Version: 0.2.1 - SecurityCode
@@ -29,6 +30,9 @@ struct Identity {
     std::string            userId;         // hex of SHA-256(signPublic)[0..16)
 
     bool IsValid() const { return signPublic.size() == 32 && signSecret.GetSize() == 64; }
+    // Whose key it is, with or without the secret half: a linked device knows
+    // its ID's public key and never holds the other (DirectDevices.h).
+    bool IsKnown() const { return signPublic.size() == 32 && !userId.empty(); }
 };
 
 // lowercase hex of the first 16 bytes of SHA-256 of an Ed25519 public key.
@@ -102,6 +106,11 @@ struct Envelope {
     std::string nonce;          // base64
     std::string ciphertext;     // base64
     RatchetHeader ratchet;      // version 2
+    // Never on the wire - what the provider notes once it has opened a copy
+    // of something its owner wrote on another device: that it is one, and (in
+    // a 1:1 chat) whom it was written to.
+    bool        ownCopy = false;
+    std::string ownPeer;
 
     std::string ToJson() const;
     static bool FromJson(const std::string& json, Envelope& out);

@@ -2,6 +2,8 @@
 // ChatCube Direct - the provider's side of the sessions with forward secrecy:
 // the owner's prekeys published, the others' asked for, which key a copy is
 // sealed with, and what could not be read asked for again
+// Version: 0.2.1 - a copy for the owner's own device is kept until that device confirms it; a device whose
+//                  keys are not there yet is asked about again soon
 // Version: 0.2.0 - prekeys and sessions are a device's: published with this device's key, asked for by person
 //                  and taken by device; a copy is sealed for the device it is addressed to, never under the
 //                  two IDs' one key; what could not be read is asked of the device it came from
@@ -27,6 +29,7 @@ namespace {
 
 constexpr int64_t kPrekeysFreshMs = 10 * 60 * 1000;     // an answer of the relay's is good for this long
 constexpr int64_t kPrekeysRetryMs = 10 * 1000;
+constexpr int64_t kPrekeysMissingMs = 15 * 1000;        // while a device's keys are not there at all
 constexpr int64_t kPrekeysPatienceMs = 60 * 1000;       // an answer that never came
 constexpr size_t  kMostAsked = 100;                     // people, in one request
 constexpr int64_t kTendMs = 3600 * 1000;
@@ -157,7 +160,10 @@ DirectProvider::Sealing DirectProvider::SealingFor(const std::string& to, int64_
         std::lock_guard<std::mutex> lock(mutex_);
         PrekeyAsk& a = prekeyAsks_[user];
         if (a.askedMs != 0 && nowMs - a.askedMs < kPrekeysPatienceMs) return Sealing::Asking;
-        if (a.answeredMs == 0 || nowMs - a.answeredMs > kPrekeysFreshMs) {
+        // (A device nothing is known of yet - linked a moment ago, not signed
+        // in since - is asked about again soon: its keys come when it does.)
+        const int64_t fresh = sessions_.HasPrekeys(to) ? kPrekeysFreshMs : kPrekeysMissingMs;
+        if (a.answeredMs == 0 || nowMs - a.answeredMs > fresh) {
             if (nowMs - a.failedMs > kPrekeysRetryMs) {
                 a.askedMs = nowMs;
                 ask.insert(user);
@@ -188,7 +194,10 @@ bool DirectProvider::SealCopy(const OutboxEntry& copy, Envelope& envelope) {
 bool DirectProvider::IsKeptUntilArrived(const OutboxEntry& copy) {
     if (copy.clientId.rfind("c-", 0) == 0) return false;
     const std::string type = TypeOf(copy.body);
-    return type == "text" || type == "file" || type == "edit" || type == "delete" || type == "resend";
+    // (A copy for the owner's other device - a message, or whom they let
+    // in: until that device confirms it.)
+    return type == "text" || type == "file" || type == "edit" || type == "delete" || type == "resend" ||
+           type == "own";
 }
 
 // ============================================================================
@@ -264,7 +273,7 @@ void DirectProvider::AskAgain(int64_t nowMs) {
 void DirectProvider::HandleResend(const Envelope& envelope, const JSONValue& body) {
     // The device that asks is the one that gets it again.
     const std::string to = DeviceAddress(envelope.from, envelope.fromDevice);
-    if (IsGroupId(envelope.conversation) || !IsHeard(envelope.from)) return;
+    if (IsGroupId(envelope.conversation) || !(envelope.from == identity_.userId || IsHeard(envelope.from))) return;
     sessions_.Use(to, envelope.ratchet.session, NowMs());
     size_t count = 0;
     for (const auto& entry : body["ids"].GetElements()) {

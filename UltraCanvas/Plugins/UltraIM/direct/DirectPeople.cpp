@@ -9,6 +9,8 @@
 // is told, so that it stops the same things sooner (relay 1.8), but its word
 // lets nobody in - except the first time, on a device that knows nobody yet.
 //
+// Version: 0.3.0 - whom the owner lets in is told to their other devices (TellOwnDevicesAccepted); a
+//                  stranger's words are passed on by the main device
 // Version: 0.2.2 - FetchSecurityCode: forward secrecy once any device of theirs is known
 // Version: 0.2.1 - NoteRelay: whether the relay keeps device lists (relay 1.10)
 // Version: 0.2.0 - FetchSecurityCode, SetContactVerified
@@ -128,6 +130,14 @@ void DirectProvider::AcceptLocally(const std::string& userId) {
     ForgetNames();
     UltraIMConversation conversation;
     if (store_.GetConversation(userId, conversation) && conversation.isRequest) store_.SetRequest(userId, false);
+}
+
+// Whom the owner lets in, they let in on all their devices - and each takes
+// that from the device it was said on, sealed, not from the relay: a relay's
+// word alone lets nobody in (RefreshContactList).
+void DirectProvider::TellOwnDevicesAccepted(const std::string& userId) {
+    QueueOwnCopies(kDirectConversation, userId, "a-" + UltraIM_NewClientMessageId(), "{\"type\":\"accept\"}",
+                   NowMs());
 }
 
 UltraIMConversation DirectProvider::MakeRequest(const std::string& userId) {
@@ -278,6 +288,9 @@ void DirectProvider::OnContactAdded(const JSONValue& json) {
 void DirectProvider::OnContactAccepted(const JSONValue& json) {
     if (!IsAccepted(json["user_id"].GetString())) return;
     OnContactAdded(json);
+    // Let in: their list of devices can be read whole now, where it was the
+    // main device alone before - from here on, a copy for each.
+    RefreshDevices(json["user_id"].GetString(), nullptr, true);
 }
 
 // ============================================================================
@@ -325,6 +338,21 @@ void DirectProvider::HandleRequestBody(const Envelope& envelope, const JSONValue
     CutText(message.text, kMaxRequestText);
     message.deliveryStatus = UltraIMDeliveryStatus::Delivered;
     if (!store_.AddMessage(message)) return;
+    // Somebody who is not let in is shown the main device alone, so their
+    // few words reach only this one: passed on to the owner's other devices,
+    // where the request is to be seen - and answered - as well.
+    if (!group && type == "text" && GetOwnDevices().mainDevice == GetDeviceId()) {
+        const std::vector<std::string> others = OwnOtherDevices();
+        if (!others.empty()) {
+            JSONValue passed = JSONValue::MakeObject();
+            passed.Set("type", JSONValue("own"));
+            passed.Set("peer", JSONValue(envelope.from));
+            passed.Set("via", JSONValue("main"));
+            passed.Set("body", body);
+            QueueBody(kDirectConversation, others, envelope.id, UltraCanvas::JSON::Serialize(passed),
+                      envelope.timestampMs);
+        }
+    }
 
     UltraIMEvent received;
     received.type = UltraIMEventType::MessageReceive;
@@ -377,6 +405,7 @@ void DirectProvider::AcceptRequest(const std::string& conversationId, UltraIMRes
         return onResult(UltraIMResult::Ok());
     }
     AcceptLocally(conversationId);
+    TellOwnDevicesAccepted(conversationId);
     bool nearby = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -391,7 +420,7 @@ void DirectProvider::AcceptRequest(const std::string& conversationId, UltraIMRes
 }
 
 void DirectProvider::BlockContact(const std::string& contactId, UltraIMResultCallback onResult) {
-    if (!identity_.IsValid())
+    if (!identity_.IsKnown())
         return onResult(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"));
     if (contactId == identity_.userId)
         return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "You cannot block yourself"));
@@ -444,7 +473,7 @@ void DirectProvider::FetchBlockedContacts(UltraIMContactsCallback onResult) {
 }
 
 void DirectProvider::FetchSecurityCode(const std::string& contactId, UltraIMSecurityCodeCallback onResult) {
-    if (!identity_.IsValid())
+    if (!identity_.IsKnown())
         return onResult(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"), {});
     UltraIMSecurityCode code;
     if (contactId != identity_.userId) code.groups = SecurityCode(identity_.signPublic, KeyOf(contactId));
@@ -459,7 +488,7 @@ void DirectProvider::FetchSecurityCode(const std::string& contactId, UltraIMSecu
 }
 
 void DirectProvider::SetContactVerified(const std::string& contactId, bool verified, UltraIMResultCallback onResult) {
-    if (!identity_.IsValid())
+    if (!identity_.IsKnown())
         return onResult(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"));
     if (contactId == identity_.userId || KeyOf(contactId).empty() || !EnsureContactRow(contactId))
         return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "The key of this person is not known yet"));
