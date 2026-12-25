@@ -5,6 +5,8 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.5.0 - a direct link is between two devices, set up by signalling of the devices' own (part
+//                  "links"): a linked device's links, signals forged five ways, the retry back-off
 // Version: 0.4.0 - what the owner does to a chat holds on their other devices: read, deleted for oneself, the
 //                  chat deleted, somebody blocked (part "state"); the read mark in the store
 // Version: 0.3.0 - linking a device: the pairing with somebody in between, a grant that does not hold; two
@@ -20,6 +22,7 @@
 
 #include "DirectDevices.h"
 #include "DirectLinking.h"
+#include "DirectLinks.h"
 #include "DirectRatchet.h"
 #include "DirectSessions.h"
 #include "DirectShared.h"
@@ -1386,6 +1389,7 @@ ProviderTimings LinkTimings() {
     ProviderTimings t = Quick();
     t.linkPollMs = 100;
     t.sessionCheckMs = 400;
+    t.linkAckTimeoutMs = 1500;      // a copy sent over a link and not confirmed is sent again soon
     return t;
 }
 
@@ -1828,7 +1832,113 @@ struct RogueDevice {
     DeviceListState list;
     int number = 0;
 
-    ~RogueDevice() { relay.Stop(); }
+    // Direct links, with signalling of its own making (StartSignalling).
+    LinkManager links;
+    std::mutex mutex;
+    std::map<std::string, int> answers;         // "<a link's session>|<device>" -> signals that device sent back
+    std::vector<std::string> said;              // what came over its links
+    std::string lastSession;
+    // How its signals are signed and addressed - as they should be, or not.
+    struct Forge {
+        const Identity* signer = nullptr;       // another key than this device's own
+        std::string asDevice;                   // "fd": another device than this one
+        std::string signedFor;                  // the device the signature names, when not the one it is sent to
+    } forge;
+
+    ~RogueDevice() {
+        links.CloseAll();
+        relay.Stop();
+    }
+
+    // `to` is a device's address. Signed with this device's key and naming
+    // both devices - unless `forge` says otherwise.
+    void Signal(const std::string& to, const std::string& kind, const std::string& session, const std::string& data) {
+        const std::string toUser = UserOfAddress(to), td = DeviceOfAddress(to);
+        const std::string fd = forge.asDevice.empty() ? IdOf(device) : forge.asDevice;
+        JSONValue payload = JSONValue::MakeObject();
+        payload.Set("d", JSONValue(data));
+        payload.Set("s", JSONValue(Sign(forge.signer ? *forge.signer : device,
+                                        SignalMessage(user, fd, toUser, forge.signedFor.empty() ? td : forge.signedFor,
+                                                      session, kind, data))));
+        payload.Set("fd", JSONValue(fd));
+        payload.Set("td", JSONValue(td));
+        JSONValue frame = JSONValue::MakeObject();
+        frame.Set("type", JSONValue("signal"));
+        frame.Set("to", JSONValue(toUser));
+        frame.Set("kind", JSONValue(kind));
+        frame.Set("session", JSONValue(session));
+        frame.Set("payload", payload);
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            lastSession = session;
+        }
+        relay.SendFrame(frame);
+    }
+    bool StartSignalling() {
+        links.SetLocalUserId(DeviceAddress(user, IdOf(device)));
+        links.sendSignal = [this](const std::string& to, const std::string& kind, const std::string& session,
+                                  const std::string& data) { Signal(to, kind, session, data); };
+        links.onMessage = [this](const std::string&, const std::string& text) {
+            std::lock_guard<std::mutex> lock(mutex);
+            said.push_back(text);
+        };
+        relay.onFrame = [this](const JSONValue& frame) {
+            if (frame["type"].GetString() != "signal") return;
+            const JSONValue& payload = frame["payload"];
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                ++answers[frame["session"].GetString() + "|" + payload["fd"].GetString()];
+            }
+            // (The relay hands a signal to every device of the ID: this one's are its own.)
+            if (payload["td"].GetString() != IdOf(device)) return;
+            links.HandleSignal(DeviceAddress(frame["from"].GetString(), payload["fd"].GetString()),
+                               frame["kind"].GetString(), frame["session"].GetString(), payload["d"].GetString());
+        };
+        relay.StartSocket();
+        return WaitUntil([this]() { return relay.IsSocketOpen(); });
+    }
+    // How many signals came back for the link begun last - from anybody, or from one device.
+    int Answers(const std::string& fromDevice = std::string()) {
+        std::lock_guard<std::mutex> lock(mutex);
+        int n = 0;
+        for (const auto& entry : answers) {
+            if (entry.first.compare(0, lastSession.size() + 1, lastSession + "|") != 0) continue;
+            if (fromDevice.empty() || entry.first.substr(lastSession.size() + 1) == fromDevice) n += entry.second;
+        }
+        return n;
+    }
+    bool Heard(const std::string& part) {
+        std::lock_guard<std::mutex> lock(mutex);
+        for (const std::string& text : said) {
+            if (text.find(part) != std::string::npos) return true;
+        }
+        return false;
+    }
+    // `body`, sealed for the device `toDevice` of somebody else and sent over
+    // the link with it, as a ChatCube sends a copy.
+    bool SayOverLink(const std::string& toUser, const std::string& toDevice, const std::vector<uint8_t>& theirKey,
+                     const JSONValue& body, const std::string& id) {
+        const std::string address = DeviceAddress(toUser, toDevice);
+        if (!sessions.HasSession(address)) {
+            JSONValue ask = JSONValue::MakeObject();
+            JSONValue ids = JSONValue::MakeArray();
+            ids.Append(JSONValue(toUser));
+            ask.Set("ids", ids);
+            const RelayResponse keys = Call(relay, "POST", "/v1/prekeys/query", &ask);
+            if (!sessions.TakePrekeys(address, theirKey, keys.body["prekeys"][toUser][toDevice])) return false;
+        }
+        Envelope e;
+        std::string error;
+        const int64_t now = NowMs();
+        if (!sessions.Seal(device, user, theirKey, address, kDirectConversation, id, now, now,
+                           UltraCanvas::JSON::Serialize(body), e, error))
+            return false;
+        UltraCanvas::JSONParseResult parsed;
+        JSONValue frame = JSONValue::MakeObject();
+        frame.Set("t", JSONValue("env"));
+        frame.Set("env", UltraCanvas::JSON::Parse(e.ToJson(), &parsed));
+        return links.Send(address, UltraCanvas::JSON::Serialize(frame));
+    }
 
     // Linked to the ID of `main`, through the pairing, as any device is.
     bool LinkTo(Person& main, const std::string& url) {
@@ -2920,6 +3030,248 @@ void TestWhatTheOwnerDoesToAChatHoldsOnAllTheirDevices(const std::string& relayU
     eve.provider->Shutdown();
 }
 
+// ============================================================================
+// DIRECT LINKS
+// A link is between two devices - a linked device has its own with each
+// device of a contact - and the signalling that sets one up is the device's:
+// signed with its key, naming the device it is for.
+// ============================================================================
+
+ProviderTimings ImpatientLinks() {
+    ProviderTimings t = LinkTimings();
+    t.linkTimeoutMs = 1500;
+    t.linkRetryMs = 6000;
+    return t;
+}
+
+bool HasTyping(Person& p, const std::string& from) {
+    return p.events.Any([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::TypingChange && e.contactId == from && e.isTyping;
+    });
+}
+
+// Waits until `from` has a link with each of these devices. A link is begun
+// when there is something to send, so it says something now and then.
+bool LinkedTo(Person& from, const std::string& chat, std::initializer_list<std::string> addresses) {
+    for (int round = 0; round < 24; ++round) {
+        if (WaitUntil([&]() {
+                for (const std::string& address : addresses) {
+                    if (!from.provider->IsLinkOpenTo(address)) return false;
+                }
+                return true;
+            }, 3))
+            return true;
+        Say(from, chat, "(is anybody there?)");
+    }
+    return false;
+}
+
+void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a direct link is between two devices, a linked one too, and set up by them alone\n");
+    Person alice, bob, phone, laptop;
+    CHECK(alice.Join("WireAlice", relayUrl, base, LinkTimings()) && bob.Join("WireBob", relayUrl, base, LinkTimings()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1) && ListSettled(bob, 1));
+    CHECK(LinkByCode(alice, phone, "WireAlicePhone", base, relayUrl));
+    CHECK(LinkByCode(bob, laptop, "WireBobLaptop", base, relayUrl));
+    const std::string aDesk = alice.provider->GetDeviceId(), aPhone = phone.provider->GetDeviceId();
+    const std::string bDesk = bob.provider->GetDeviceId(), bLaptop = laptop.provider->GetDeviceId();
+    const std::string toDesk = DeviceAddress(bob.id, bDesk), toLaptop = DeviceAddress(bob.id, bLaptop);
+    const std::string toHerDesk = DeviceAddress(alice.id, aDesk), toHerPhone = DeviceAddress(alice.id, aPhone);
+
+    // (A device just linked reads whom its owner let in before it writes to them.)
+    CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id) && IsContactAt(laptop, alice.id); }));
+    // Everybody writes once: each device then knows the other person's devices.
+    CHECK(Say(alice, bob.id, "from her desk") && Say(phone, bob.id, "from her phone"));
+    CHECK(Say(bob, alice.id, "from his desk") && Say(laptop, alice.id, "from his laptop"));
+    CHECK(WaitUntil([&]() {
+        for (Person* hers : {&alice, &phone}) {
+            if (!Has(*hers, bob.id, "from his desk") || !Has(*hers, bob.id, "from his laptop")) return false;
+        }
+        for (Person* his : {&bob, &laptop}) {
+            if (!Has(*his, alice.id, "from her desk") || !Has(*his, alice.id, "from her phone")) return false;
+        }
+        return true;
+    }, 30));
+
+    // The phone - a linked device - has a link of its own with each of Bob's
+    // devices; and his laptop, linked too, has that link from its end.
+    CHECK(LinkedTo(phone, bob.id, {toDesk, toLaptop}));
+    CHECK(WaitUntil([&]() { return laptop.provider->IsLinkOpenTo(toHerPhone) && bob.provider->IsLinkOpenTo(toHerPhone); }));
+    // What she writes on the phone now goes to each of his devices over its
+    // link - two copies - and both have it.
+    const int overLinks = phone.provider->CountSentOverLink();
+    CHECK(Say(phone, bob.id, "over the links"));
+    CHECK(WaitUntil([&]() {
+        return Has(bob, alice.id, "over the links") && Has(laptop, alice.id, "over the links") &&
+               Has(alice, bob.id, "over the links");
+    }));
+    CHECK(phone.provider->CountSentOverLink() - overLinks >= 2);
+    UltraIMMessage sent;
+    CHECK(WaitUntil([&]() {
+        return Find(phone, bob.id, "over the links", sent) && sent.deliveryStatus == UltraIMDeliveryStatus::Delivered;
+    }));
+    // No link is begun with her own desk: the relay carries no signalling to
+    // oneself, and her own copy goes through it.
+    CHECK(phone.provider->CountLinkAttemptsTo(toHerDesk) == 0 && !phone.provider->IsLinkOpenTo(toHerDesk));
+    // A file: its parts go over the links too, and each is done with when
+    // the device it was for confirms it over the link (nothing else does).
+    const fs::path file = base / "wire-notes.bin";
+    const std::vector<uint8_t> bytes = WritePattern(file, 70 * 1024, 7);
+    UltraIMSendOptions fileOptions;
+    fileOptions.clientMessageId = "wire-file-1";
+    const int beforeFile = phone.provider->CountSentOverLink();
+    CHECK(phone.provider->SendFile(bob.id, UltraCanvas::PathToUtf8(file), fileOptions));
+    for (Person* reader : {&bob, &laptop}) {
+        UltraIMAttachment got;
+        CHECK(WaitUntil([&]() {
+            for (const UltraIMMessage& m : History(*reader, alice.id)) {
+                if (m.clientMessageId == "wire-file-1") return true;
+            }
+            return false;
+        }));
+        CHECK(WaitAttachment([&](UltraIMAttachmentCallback cb) {
+            reader->provider->DownloadAttachment(alice.id, "wire-file-1", cb);
+        }, got, 40));
+    }
+    CHECK(phone.provider->CountSentOverLink() - beforeFile >= 2 * 4);      // the message and three parts, twice
+    // Each copy is done with when its device has confirmed it over the link:
+    // nothing is sent a second time (it would be, every 1.5 seconds).
+    Nap(2000);
+    const int settled = phone.provider->CountSentOverLink();
+    Nap(4000);
+    CHECK(phone.provider->CountSentOverLink() == settled);
+    // And the other way: from his laptop to both of hers.
+    CHECK(LinkedTo(laptop, alice.id, {toHerDesk, toHerPhone}));
+    const int fromLaptop = laptop.provider->CountSentOverLink();
+    CHECK(Say(laptop, alice.id, "back over the links"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "back over the links") && Has(phone, bob.id, "back over the links"); }));
+    CHECK(laptop.provider->CountSentOverLink() - fromLaptop >= 2);
+    // "Is typing" goes over each link, too.
+    bob.events.Clear();
+    laptop.events.Clear();
+    CHECK(phone.provider->SetTyping(bob.id, true));
+    CHECK(WaitUntil([&]() { return HasTyping(bob, alice.id) && HasTyping(laptop, alice.id); }));
+
+    // ---- a third device of hers that signals as it likes -----------------------
+    RogueDevice rogue;
+    CHECK(rogue.LinkTo(alice, relayUrl) && rogue.StartSignalling());
+    const std::string rogueId = IdOf(rogue.device), rogueAddress = DeviceAddress(alice.id, rogueId);
+    CHECK(WaitUntil([&]() {
+        return bob.provider->DevicesOf(alice.id).Has(rogueId) && laptop.provider->DevicesOf(alice.id).Has(rogueId);
+    }));
+    const auto refused = [&](const std::string& to) {
+        rogue.links.Ensure(to);
+        Nap(2500);
+        const bool nothing = !rogue.links.IsOpen(to) && rogue.Answers() == 0;
+        rogue.links.Close(to);
+        return nothing;
+    };
+    // Signed with another key than the device's own.
+    Identity another = NewKey();
+    rogue.forge.signer = &another;
+    CHECK(refused(toLaptop));
+    // In the name of her phone, with this device's key: the phone's link
+    // with the laptop is not taken over by it.
+    rogue.forge = {};
+    rogue.forge.asDevice = aPhone;
+    CHECK(refused(toLaptop));
+    CHECK(laptop.provider->IsLinkOpenTo(toHerPhone));
+    // A device that is on nobody's list, with a key of its own.
+    Identity ghost = NewKey();
+    rogue.forge = {};
+    rogue.forge.signer = &ghost;
+    rogue.forge.asDevice = IdOf(ghost);
+    CHECK(refused(toLaptop));
+    // Sent to the desk, signed for the laptop: a signal is for the device it names.
+    rogue.forge = {};
+    rogue.forge.signedFor = bLaptop;
+    CHECK(refused(toDesk));
+    // A call from a linked device: what would be answered goes to her main device - it does not ring.
+    rogue.forge = {};
+    bob.events.Clear();
+    rogue.Signal(toDesk, "call-invite", "call:" + UltraIM_NewClientMessageId(), "{\"video\":false}");
+    Nap(1500);
+    CHECK(!bob.events.Any([](const UltraIMEvent& e) { return e.type == UltraIMEventType::CallReceive; }));
+
+    // As itself, it links - with the laptop it asked, and with no other
+    // device of his: the desk heard the same signals, which were not for it.
+    rogue.links.Ensure(toLaptop);
+    CHECK(WaitUntil([&]() { return rogue.links.IsOpen(toLaptop); }, 30));
+    CHECK(laptop.provider->IsLinkOpenTo(rogueAddress) && !bob.provider->IsLinkOpenTo(rogueAddress));
+    CHECK(rogue.Answers(bLaptop) > 0 && rogue.Answers(bDesk) == 0);
+    // What it says over the link is taken as hers, and confirmed over the link.
+    CHECK(rogue.SayOverLink(bob.id, bLaptop, bob.provider->GetOwnDevices().KeyOf(bLaptop),
+                            RogueDevice::Text("over a link of the third device"), "wire-1"));
+    UltraIMMessage taken;
+    CHECK(WaitUntil([&]() { return Find(laptop, alice.id, "over a link of the third device", taken); }));
+    CHECK(!taken.isOwn && taken.senderId == alice.id);
+    CHECK(WaitUntil([&]() { return rogue.Heard("\"ack\"") && rogue.Heard("wire-1"); }));
+    CHECK(!Has(bob, alice.id, "over a link of the third device"));     // for the laptop alone
+    // Taken off her list, it has no link any more - whatever it does itself.
+    UltraIMResult removed;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveDevice(rogueId, false, cb); }, removed) && removed);
+    CHECK(WaitUntil([&]() { return !laptop.provider->DevicesOf(alice.id).Has(rogueId); }));
+    CHECK(WaitUntil([&]() { return !laptop.provider->IsLinkOpenTo(rogueAddress); }, 5));
+
+    // ---- a device that does not answer is not asked for every message -----------
+    // Carol's links give up after 1.5 seconds, and a device is not tried
+    // again for 6. Bob's laptop goes away; he stays online at his desk.
+    Person carol;
+    CHECK(carol.Join("WireCarol", relayUrl, base, ImpatientLinks()) && Befriend(carol, bob));
+    CHECK(Say(carol, bob.id, "hello from Carol"));
+    CHECK(WaitUntil([&]() { return Has(bob, carol.id, "hello from Carol") && Has(laptop, carol.id, "hello from Carol"); }, 30));
+    laptop.provider->Shutdown();
+    CHECK(WaitUntil([&]() { return !carol.provider->IsLinkOpenTo(toLaptop); }, 30));
+    Nap(8000);      // whatever was tried at the laptop has been given up, and its time of rest is over
+    const int tried = carol.provider->CountLinkAttemptsTo(toLaptop);
+    CHECK(Say(carol, bob.id, "one try"));
+    CHECK(WaitUntil([&]() { return carol.provider->CountLinkAttemptsTo(toLaptop) == tried + 1; }));
+    Nap(2200);                                                  // that try has been given up
+    CHECK(Say(carol, bob.id, "no second try yet"));
+    CHECK(WaitUntil([&]() { return Has(bob, carol.id, "no second try yet"); }));
+    Nap(1000);
+    CHECK(carol.provider->CountLinkAttemptsTo(toLaptop) == tried + 1);
+    // The copies for the laptop wait at the relay, and are there when it is back.
+    CHECK(Fresh(laptop, "WireBobLaptop", base) && SignInLinked(laptop, "WireBobLaptop"));
+    CHECK(WaitUntil([&]() { return Has(laptop, carol.id, "no second try yet") && Has(laptop, carol.id, "one try"); }, 30));
+
+    // Bob himself away and back: a link to him is tried again at once - for
+    // Alice, whose link with his desk ended a moment ago and who would
+    // otherwise leave it be for a minute.
+    CHECK(LinkedTo(alice, bob.id, {toDesk}));
+    laptop.provider->Shutdown();
+    bob.provider->SignOut();
+    CHECK(WaitUntil([&]() { return !alice.provider->IsLinkOpenTo(toDesk); }, 30));
+    // (What is written while he is away goes to the relay, for when he is back.)
+    CHECK(Say(alice, bob.id, "while he is away"));
+    Nap(300);
+    const int beforeBack = alice.provider->CountLinkAttemptsTo(toDesk);
+    CHECK(bob.Back());
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "while he is away"); }, 30));
+    CHECK(alice.provider->CountLinkAttemptsTo(toDesk) == beforeBack);
+    CHECK(Say(alice, bob.id, "now that he is back"));
+    CHECK(WaitUntil([&]() { return alice.provider->CountLinkAttemptsTo(toDesk) > beforeBack; }, 4));
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "now that he is back"); }, 30));
+
+    // Nothing of what the phone sent waits any more: each copy was confirmed
+    // by the device it was for - over its link, or as a message is.
+    Nap(1500);
+    phone.provider->Shutdown();
+    {
+        Store store;
+        std::string error;
+        const fs::path home = HomeOf(base, "WireAlicePhone");
+        CHECK(store.Open(UltraCanvas::PathToUtf8(home / "direct.sqlite3"), "WireAlicePhone", error,
+                         KeyOfStore(home, "WireAlicePhone")));
+        CHECK(!store.HasOutbox("", bob.id) && store.CountKeptOutbox(bob.id) == 0);
+        CHECK(!store.HasOutbox("c-", bob.id));      // no part of the file either
+        store.Close();
+    }
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    carol.provider->Shutdown();
+}
+
 #endif
 
 } // namespace
@@ -2961,7 +3313,7 @@ int main(int argc, char** argv) {
 #else
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
-                                                "out", "logout", "spare", "state"};
+                                                "out", "logout", "spare", "state", "links"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
     if (anyWithRelay) {
@@ -2995,6 +3347,7 @@ int main(int argc, char** argv) {
                 TestASpareKeyComesFromTheMainDeviceAndGoesAtItsOwn(relay.url, base);
             }
             if (wanted("state")) TestWhatTheOwnerDoesToAChatHoldsOnAllTheirDevices(relay.url, base);
+            if (wanted("links")) TestALinkIsBetweenTwoDevices(relay.url, base);
             UltraRtc_Shutdown();
             relay.Stop();
         } else {

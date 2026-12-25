@@ -444,7 +444,7 @@ void DirectProvider::BlockLocally(const std::string& contactId) {
     if (!EnsureContactRow(contactId)) return;
     store_.SetContactState(contactId, ContactState::Blocked);
     ForgetNames();
-    links_.Close(contactId);
+    CloseLinksOf(contactId);
     std::set<std::string> wanted;
     for (const auto& c : store_.ListContacts(ContactState::Accepted)) wanted.insert(c.userId);
     lan_.SetWanted(wanted);

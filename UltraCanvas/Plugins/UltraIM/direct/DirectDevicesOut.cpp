@@ -299,6 +299,8 @@ void DirectProvider::TellDevices(const std::string& note) {
 
 void DirectProvider::ForgetDevice(const std::string& address) {
     sessions_.ForgetPeer(address);
+    // And a link with it ends: it is its owner's device no more.
+    links_.Close(address);
 }
 
 // ============================================================================

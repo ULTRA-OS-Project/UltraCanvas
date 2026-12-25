@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.10.0 - a direct link is between two devices, and signalling is a device's: signed with its own key,
+//                   naming both devices (SendSignal, TakeSignal); a linked device links directly too
 // Version: 0.9.0 - what the owner did on one device holds on their others: a chat read, a message deleted for
 //                  oneself, a chat deleted, somebody blocked (TellOwnDevices, HandleStateBody -
 //                  DirectOwnState.cpp)
@@ -127,6 +129,7 @@ struct ProviderTimings {
     int64_t linkTimeoutMs = 10000;      // a data channel that is not open by then is abandoned
     int64_t relayFallbackMs = 8000;     // an unconfirmed 1:1 message goes to the relay queue after this
     int64_t linkAckTimeoutMs = 10000;   // a copy sent on a channel and not acknowledged is resent
+    int64_t linkRetryMs = 60000;        // a device a link did not open to is not tried again before this
     int     tickMs = 250;
     int     lanDiscoveryMs = 4000;      // how often the local network is browsed (0: never)
     int64_t lanAddTimeoutMs = 10000;    // adding someone nearby waits this long for the handshake
@@ -343,7 +346,14 @@ public:
     // Whether 1:1 copies have gone over a data channel (true) or the relay.
     int  CountSentOverLink() const { return sentOverLink_.load(); }
     int  CountSentOverRelay() const { return sentOverRelay_.load(); }
-    bool IsLinkOpen(const std::string& userId);
+    bool IsLinkOpen(const std::string& userId);                 // with any device of theirs
+    bool IsLinkOpenTo(const std::string& address) { return links_.IsOpen(address); }
+    // How many links this device began with that device (not those it answered).
+    int  CountLinkAttemptsTo(const std::string& address) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = linkAttempts_.find(address);
+        return it == linkAttempts_.end() ? 0 : it->second;
+    }
     void SetCallTimings(const CallTimings& timings) { calls_.SetTimings(timings); }
     // false: calls do not open the microphone and speaker.
     void SetCallUseDevices(bool useDevices) { calls_.SetUseDevices(useDevices); }
@@ -371,9 +381,27 @@ private:
     void Emit(const UltraIMEvent& event);
     // always: emit the event even when the state does not change.
     void SetState(UltraIMConnectionState state, const std::string& error = std::string(), bool always = false);
-    // Signs a signalling message and sends it through the relay.
+    // Signs a signalling message with this device's key and sends it - over
+    // the local network when they are on it, through the relay otherwise.
+    // `to` is a device's address (a link is between two devices) or a person
+    // (a call, set up between main devices for now): their main device.
     bool SendSignal(const std::string& to, const std::string& kind, const std::string& session,
                     const std::string& data);
+    // A signalling message as it arrived, by either way: taken when it is
+    // for this device, from a device on the list of somebody the owner let
+    // in, and signed with that device's key.
+    void TakeSignal(const std::string& from, const std::string& fromDevice, const std::string& toDevice,
+                    const std::string& kind, const std::string& session, const std::string& data,
+                    const std::string& signature);
+    // The device a person's ID key is on, as far as their list is known ("": not).
+    std::string MainDeviceOf(const std::string& userId);
+    // Whether a link to this device may be tried now: not while one that
+    // did not open, or closed, is still fresh (timings_.linkRetryMs).
+    bool MayTryLink(const std::string& address, int64_t nowMs);
+    // They are there again - at the relay, or on the local network: a link
+    // to any device of theirs is worth another try at once.
+    void RetryLinksOf(const std::string& userId);
+    void CloseLinksOf(const std::string& userId);
     // What opening the identity's vault came to.
     enum class VaultOpen { Opened, Empty, NeedsPassword, WrongPassword, Failed };
     // The vault opened (with `password` when it has one), the identity, the
@@ -889,6 +917,8 @@ private:
 
     mutable std::mutex mutex_;
     std::map<std::string, Attempt> attempts_;           // clientId|recipient
+    std::map<std::string, int64_t> linkFailedMs_;       // a device's address -> when its link last closed
+    std::map<std::string, int> linkAttempts_;           // a device's address -> links begun with it (for tests)
     std::map<std::string, UltraIMPresence> presence_;   // user id -> presence
     std::map<std::string, int64_t> lastSeen_;           // user id -> last online, ms (in memory only)
     std::map<std::string, std::string> groupOwners_;    // group conversation -> its owner's user id

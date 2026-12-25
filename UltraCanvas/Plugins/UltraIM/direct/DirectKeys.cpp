@@ -154,7 +154,7 @@ DirectProvider::Sealing DirectProvider::SealingFor(const std::string& to, int64_
     // The relay is asked at the start of every session: prekeys are renewed,
     // and whoever has a new device has new ones.
     const std::string user = UserOfAddress(to);
-    const bool linked = links_.IsOpen(user);
+    const bool linked = links_.IsOpen(to);
     if (Relay() && relayKnowsPrekeys_ && !HasRelaySession()) {
         if (!linked) return Sealing::Asking;        // what is here has to do for a link
     } else if (Relay() && relayKnowsPrekeys_) {
