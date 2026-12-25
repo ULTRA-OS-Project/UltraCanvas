@@ -3,8 +3,10 @@
 image from the first source that answers, tags it with the local name, goes
 round the list again after a pause when none answered, and fails only when
 every round found none. A stand-in for `docker` plays the registries: it
-fails a pull while the image's name is listed in FAIL_PULLS (one line a
-refusal still owed), and records every call. Run with
+fails a pull once for each time the image's name is listed as owing a
+refusal, and records every call. And what the workflows may not do: take a
+job or service container, or `docker run` an image, from Docker Hub alone.
+Run with
 
     python3 -m unittest discover -s scripts/tests -v
 """
@@ -14,6 +16,8 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+
+import yaml
 
 SCRIPT = Path(__file__).resolve().parent.parent / "ci-pull-image.sh"
 
@@ -112,30 +116,65 @@ class PullImage(unittest.TestCase):
 
 
 class WorkflowsUseIt(unittest.TestCase):
-    """No job hangs on Docker Hub alone: every image the build workflow runs
-    comes through ci-pull-image.sh with more than one source, or from a
-    registry that is not Docker Hub."""
+    """No job hangs on Docker Hub alone: a workflow takes no job container
+    and no service container from it (those are pulled before any step
+    runs, from the one registry named), and every `docker run` names a local
+    tag that came through ci-pull-image.sh, or a registry by its host."""
 
-    def test_build_workflow(self):
-        text = (SCRIPT.parent.parent / ".github" / "workflows" / "build.yml").read_text()
-        self.assertNotRegex(text, r"(?m)^\s*container:\s*ubuntu:",
-                            "a job container pulled straight from Docker Hub")
+    WORKFLOWS = sorted((SCRIPT.parent.parent / ".github" / "workflows").glob("*.yml"))
+
+    @staticmethod
+    def from_docker_hub(image):
+        # "ubuntu:22.04", "library/ubuntu", "bitnami/mysql:8" - no registry
+        # host in front. A host has a dot or a port, or is localhost.
+        first = str(image).split("/", 1)[0]
+        named_host = "/" in str(image) and ("." in first or ":" in first or first == "localhost")
+        return not named_host
+
+    def test_no_job_or_service_container_from_docker_hub(self):
+        self.assertTrue(self.WORKFLOWS)
+        for path in self.WORKFLOWS:
+            jobs = (yaml.safe_load(path.read_text()) or {}).get("jobs") or {}
+            for job_name, job in jobs.items():
+                if not isinstance(job, dict):
+                    continue
+                images = []
+                container = job.get("container")
+                if container:
+                    images.append(container.get("image") if isinstance(container, dict) else container)
+                for service in (job.get("services") or {}).values():
+                    images.append(service.get("image") if isinstance(service, dict) else service)
+                for image in images:
+                    self.assertFalse(self.from_docker_hub(image),
+                                     f"{path.name}, job {job_name}: {image} is pulled from Docker Hub alone, "
+                                     "before any step runs - start it in a step from ci-pull-image.sh's image")
+
+    def test_what_counts_as_docker_hub(self):
+        for image in ("ubuntu:22.04", "mysql", "library/postgres:16", "bitnami/mysql:8.0"):
+            self.assertTrue(self.from_docker_hub(image), image)
+        for image in ("mcr.microsoft.com/mssql/server:2022-latest", "public.ecr.aws/docker/library/ubuntu:22.04",
+                      "ghcr.io/owner/image:1", "localhost:5000/image", "localhost/image"):
+            self.assertFalse(self.from_docker_hub(image), image)
+
+    def test_no_docker_run_of_a_docker_hub_name(self):
         # A `docker run` command (its continuation lines joined) names a
         # local tag, or a registry by host - never a bare Docker Hub name.
-        commands, pending = [], ""
-        for line in text.splitlines():
-            stripped = line.strip()
-            if stripped.startswith("#"):
-                continue
-            pending += " " + stripped.rstrip("\\").strip()
-            if not stripped.endswith("\\"):
-                commands.append(pending.strip())
-                pending = ""
-        runs = [c for c in commands if "docker run" in c]
-        self.assertTrue(runs, "build.yml runs no container any more: this test checks nothing")
-        for command in runs:
-            self.assertNotRegex(command, r"(?<![\w/.-])(mariadb|mongo|ubuntu|mysql|postgres):[\w.-]+",
-                                f"an image pulled straight from Docker Hub: {command}")
+        runs = []
+        for path in self.WORKFLOWS:
+            pending = ""
+            for line in path.read_text().splitlines():
+                stripped = line.strip()
+                if stripped.startswith("#"):
+                    continue
+                pending += " " + stripped.rstrip("\\").strip()
+                if not stripped.endswith("\\"):
+                    if "docker run" in pending:
+                        runs.append((path.name, pending.strip()))
+                    pending = ""
+        self.assertTrue(runs, "no workflow runs a container any more: this test checks nothing")
+        for name, command in runs:
+            self.assertNotRegex(command, r"(?<![\w/.-])(mariadb|mongo|ubuntu|mysql|postgres|redis|debian|alpine):[\w.-]+",
+                                f"{name}: an image pulled straight from Docker Hub: {command}")
 
 if __name__ == "__main__":
     unittest.main()

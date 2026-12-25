@@ -8,3 +8,7 @@
   Docker Hub - and goes round again after a pause when none did; the SDK job
   starts its container from that image in a step, and the database tests'
   MariaDB and MongoDB containers come the same way.
+  The UltraStore portal's tests start their MySQL and PostgreSQL the same
+  way, in a step instead of as `services:`; a test fails any workflow that
+  takes a job container, a service or a `docker run` image from Docker Hub
+  alone.

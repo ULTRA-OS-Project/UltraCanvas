@@ -637,9 +637,11 @@ apart, `--clean` emptying a clone's folder between them. A bare `wget` of
 `llvm.sh` once failed both Linux legs in under a second. A container image
 comes through `scripts/ci-pull-image.sh --as <local name> <image> [<image>
 ...]`: the same image from several registries, the first that answers, then
-`docker run <local name>` - never a job `container:` or a `docker run` of a
-bare Docker Hub name, which hang on one registry (Docker Hub turned the SDK
-job away twice in a minute; Amazon's public registry limits by address too).
+`docker run <local name>` - never a job `container:`, a `services:` entry or
+a `docker run` of a bare Docker Hub name, which hang on one registry (Docker
+Hub turned the SDK job away twice in a minute; Amazon's public registry
+limits by address too). `scripts/tests/test_ci_pull_image.py` fails a
+workflow that does.
 
 **Cloud sessions.** The Claude Code cloud image is a general Ubuntu 24.04
 without most of the libraries CI installs, and CMake leaves a missing optional
