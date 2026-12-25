@@ -761,7 +761,14 @@ UOS-Settings is followed within a second.
   chart engine's line chart; **Indexes** ticks them on a menu by region or
   takes any symbol; side by side on a card wide enough), commodities (the
   same card for gold, silver, platinum, copper, oil, gas and crops: futures
-  prices from Yahoo Finance, each with the unit it is for), the Earth (one of
+  prices from Yahoo Finance, each with the unit it is for), exchange rates (the
+  same card for currencies, *Values* or *Graphs*, with a converter at its top: an
+  amount and its currency, and what it is in each of the others, reckoned as it
+  is typed; the first card's currency is the region's, `CurrencyOfLocale`;
+  **Currencies** ticks them by region or takes any code. Each currency is read
+  against the euro and the rate between two others reckoned from both,
+  `RateBetween`: Yahoo Finance lacks some pairs, has others without their past
+  days, and rounds a small one to nothing), the Earth (one of
   nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
   the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
@@ -803,8 +810,8 @@ UOS-Settings is followed within a second.
   Finance's chart API (no key, undocumented, so it may change or refuse) or
   Finnhub's quote API (documented, with a free key kept in a vault), each
   the other's fallback (`StockSourceOrder`, `FetchStockQuote`); stock
-  indexes and commodities are asked of Yahoo Finance first whatever the
-  setting says, as Finnhub's free quotes have neither, and no past closes;
+  indexes, commodities and exchange rates are asked of Yahoo Finance first whatever
+  the setting says, as Finnhub's free quotes have none of them, and no past closes;
   the card's foot names the source. NASA's daily pictures and NOAA's figure are new once
   a day and asked for every three hours at most; a picture is fetched only
   when its time is newer than the one on the card. *Widget settings...* under **Add widget** opens
@@ -1003,7 +1010,8 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
                           { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
                           { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
-                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" } ] },
+                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" },
+                          { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
 }
@@ -1048,6 +1056,9 @@ one of `weather`, `news` (with its `feed`, and `display` `short`, the default,
 `full` or `summary`), `stocks` (with its `symbols`, as
 Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 `display` `values`, the default, or `graphs`), `commodities` (the same two),
+`currencies` (exchange rates: the `base` currency and the `amount` of it that is
+converted, the others in `symbols`, all by their three-letter codes, and the same
+`display`),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
 (with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),

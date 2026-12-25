@@ -582,6 +582,24 @@ button, **Close** or Escape close it. The cards:
   prices, the ones the markets trade at, in US dollars or US cents; a shop or a
   filling station asks another price. They are delayed and come from Yahoo
   Finance.
+- **Exchange rates** - what your currency is worth in others, and a converter.
+  At first it shows the currency of your region against the US dollar, the euro,
+  the British pound, the Swiss franc, the Japanese yen and the Chinese yuan.
+  - **To convert an amount,** type it in the field at the top: every line shows it
+    in its currency as you type, with the rate it was reckoned with under the name.
+    With 1 in the field, or nothing, the lines show the rates themselves, and
+    under each name the rate the other way round.
+  - **To convert from another currency,** choose it with the button beside the
+    field. The one you had until then takes its place among the others.
+  - **Values** shows the rate and its change since the day before, **Graphs** the
+    last month under each currency as well.
+  - **Currencies** opens a list by region to tick the ones to show; **Other
+    currencies...** in it takes any other by its three-letter code (`KWD, BHD`), and
+    is also where you put them in another order.
+
+  These are the rates banks trade at, delayed, from Yahoo Finance. Your bank or
+  card uses a rate of its own and may charge a fee, so what you pay in the end
+  differs a little.
 - **Earth** - our planet from space. **Pictures** chooses which picture:
   - **Sea temperature against normal** - red where the sea is warmer than usual
     for the time of the year, blue and violet where it is colder. A red band
@@ -665,7 +683,7 @@ settings...** (also on the weather's right-click menu) opens the **Widgets**
 page of the settings: the place, the units, how often everything is read
 again, and where share prices come from. You can have several news or
 stocks cards, each with its own feed or symbols, and several index,
-commodities and Earth cards. The board and its cards are
+commodities, exchange rates and Earth cards. The board and its cards are
 kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** The cards start in rows, as many to a row as

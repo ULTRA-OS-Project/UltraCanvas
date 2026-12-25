@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.39.0 - widget kind "currencies" (DesktopWidget::base, amount)
 // Version: 0.38.0 - DesktopWidget::display of a news card, and the Earth card's "europe-globe"
 // Version: 0.37.0 - wallpaperFit; the live Earth as the background: liveEarth, liveEarthMinutes,
 //                  liveEarthHighResolution
@@ -128,7 +129,8 @@ struct Sticker {
 };
 
 // One card on the widget board. `kind` is "weather", "news", "stocks",
-// "indexes" (stock indexes), "commodities" (metals, energy, crops), "earth"
+// "indexes" (stock indexes), "commodities" (metals, energy, crops),
+// "currencies" (exchange rates, with a converter), "earth"
 // (a picture of the Earth from space), "co2" (carbon dioxide in the air),
 // "clock", "system" (the system monitor), "memory" (what the memory is used
 // for), "air" (air quality at the weather's place) or "ultranews" (ULTRA OS
@@ -140,7 +142,10 @@ struct DesktopWidget {
     std::string id;                    // stable across sessions; the card's element id derives from it
     std::string kind;
     std::string feed;                  // news: the RSS or Atom address; ultranews: another server's, or ""
-    std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"; indexes: "^GSPC"; commodities: "GC=F"
+    std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"; indexes: "^GSPC"; commodities: "GC=F"; currencies: "USD"
+    // currencies: the one the others are worth, "EUR", and how much of it (the converter).
+    std::string base;
+    double amount = 1;
     // Where the card was dragged to on the board, from the board's top-left;
     // negative = not placed by hand: the card follows the others in rows.
     float x = -1;
@@ -149,7 +154,7 @@ struct DesktopWidget {
     // width, and as tall as what it shows.
     float width = 0;
     float height = 0;
-    // indexes and commodities: "values" (the level and the day's change) or
+    // indexes, commodities and currencies: "values" (the level and the day's change) or
     // "graphs" (the last month as a line under each); earth: which picture,
     // "sea", "rain", "earth", "americas", "europe" (with Africa),
     // "europe-globe", "europe-closeup", "india" or "asia"; co2: "history"
@@ -190,6 +195,10 @@ struct WidgetSettings {
     // Whether a card of `kind` can show `display`, and what it shows at first
     // ("" for a kind that has no choice).
     static bool IsWidgetDisplay(const std::string& kind, const std::string& display);
+    // Three capital letters, as every currency's code is (not that there is one),
+    // and the largest amount the converter takes.
+    static bool IsCurrencyCode(const std::string& code);
+    static constexpr double kMaxAmount = 1e12;
     static std::string DefaultDisplay(const std::string& kind);
     static std::vector<DesktopWidget> DefaultBoard();
     bool HasPlace() const { return !placeName.empty(); }

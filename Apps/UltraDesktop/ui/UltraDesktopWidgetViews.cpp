@@ -397,8 +397,8 @@ Color GraphLineColor() { return PanelColors().light ? Color(37, 125, 224) : Colo
 
 std::shared_ptr<UltraCanvasUIElement> BuildIndexGraph(const std::string& id, const StockQuote& quote,
                                                       const std::string& name, float width, float height,
-                                                      const Color& ground) {
-    return BuildDayGraph(id, quote.closeDays, {{name, quote.closes, GraphLineColor()}}, width, height, ground);
+                                                      const Color& ground, int places) {
+    return BuildDayGraph(id, quote.closeDays, {{name, quote.closes, GraphLineColor()}}, width, height, ground, places);
 }
 
 std::shared_ptr<UltraCanvasContainer> BuildColourScale(const std::string& id, const std::vector<Color>& colours,

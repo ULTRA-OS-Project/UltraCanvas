@@ -1,0 +1,239 @@
+// Apps/UltraDesktop/ui/UltraDesktopCurrencies.cpp
+// The exchange rates card's currencies and sums. See the header.
+// Version: 0.1.0
+// Author: UltraCanvas Framework / ULTRA OS
+
+#include "UltraDesktopCurrencies.h"
+#include "UltraDesktopSettings.h"
+
+#include "UltraCanvasMoney.h"    // MoneyDecimals
+#include "UltraLocalisation/UltraLocalisation.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <map>
+#include <utility>
+
+using namespace UltraCanvas;
+
+namespace UltraDesktop {
+
+const std::vector<Currency>& Currencies() {
+    using Region = Currency::Region;
+    static const std::vector<Currency> currencies = {
+            {"USD", Region::Americas},         {"CAD", Region::Americas},
+            {"MXN", Region::Americas},         {"BRL", Region::Americas},
+            {"ARS", Region::Americas},         {"CLP", Region::Americas},
+            {"COP", Region::Americas},
+            {"EUR", Region::Europe},           {"GBP", Region::Europe},
+            {"CHF", Region::Europe},           {"SEK", Region::Europe},
+            {"NOK", Region::Europe},           {"DKK", Region::Europe},
+            {"ISK", Region::Europe},           {"PLN", Region::Europe},
+            {"CZK", Region::Europe},           {"HUF", Region::Europe},
+            {"RON", Region::Europe},           {"UAH", Region::Europe},
+            {"TRY", Region::Europe},           {"RUB", Region::Europe},
+            {"JPY", Region::AsiaPacific},      {"CNY", Region::AsiaPacific},
+            {"HKD", Region::AsiaPacific},      {"TWD", Region::AsiaPacific},
+            {"KRW", Region::AsiaPacific},      {"INR", Region::AsiaPacific},
+            {"PKR", Region::AsiaPacific},      {"SGD", Region::AsiaPacific},
+            {"THB", Region::AsiaPacific},      {"VND", Region::AsiaPacific},
+            {"IDR", Region::AsiaPacific},      {"MYR", Region::AsiaPacific},
+            {"PHP", Region::AsiaPacific},      {"AUD", Region::AsiaPacific},
+            {"NZD", Region::AsiaPacific},
+            {"AED", Region::MiddleEastAfrica}, {"SAR", Region::MiddleEastAfrica},
+            {"ILS", Region::MiddleEastAfrica}, {"EGP", Region::MiddleEastAfrica},
+            {"MAD", Region::MiddleEastAfrica}, {"NGN", Region::MiddleEastAfrica},
+            {"KES", Region::MiddleEastAfrica}, {"ZAR", Region::MiddleEastAfrica},
+    };
+    return currencies;
+}
+
+std::string CurrencyName(const std::string& code) {
+    if (code == "USD") return Tr("US dollar");
+    if (code == "CAD") return Tr("Canadian dollar");
+    if (code == "MXN") return Tr("Mexican peso");
+    if (code == "BRL") return Tr("Brazilian real");
+    if (code == "ARS") return Tr("Argentine peso");
+    if (code == "CLP") return Tr("Chilean peso");
+    if (code == "COP") return Tr("Colombian peso");
+    if (code == "EUR") return Tr("Euro");
+    if (code == "GBP") return Tr("British pound");
+    if (code == "CHF") return Tr("Swiss franc");
+    if (code == "SEK") return Tr("Swedish krona");
+    if (code == "NOK") return Tr("Norwegian krone");
+    if (code == "DKK") return Tr("Danish krone");
+    if (code == "ISK") return Tr("Icelandic króna");
+    if (code == "PLN") return Tr("Polish zloty");
+    if (code == "CZK") return Tr("Czech koruna");
+    if (code == "HUF") return Tr("Hungarian forint");
+    if (code == "RON") return Tr("Romanian leu");
+    if (code == "UAH") return Tr("Ukrainian hryvnia");
+    if (code == "TRY") return Tr("Turkish lira");
+    if (code == "RUB") return Tr("Russian ruble");
+    if (code == "JPY") return Tr("Japanese yen");
+    if (code == "CNY") return Tr("Chinese yuan");
+    if (code == "HKD") return Tr("Hong Kong dollar");
+    if (code == "TWD") return Tr("New Taiwan dollar");
+    if (code == "KRW") return Tr("South Korean won");
+    if (code == "INR") return Tr("Indian rupee");
+    if (code == "PKR") return Tr("Pakistani rupee");
+    if (code == "SGD") return Tr("Singapore dollar");
+    if (code == "THB") return Tr("Thai baht");
+    if (code == "VND") return Tr("Vietnamese dong");
+    if (code == "IDR") return Tr("Indonesian rupiah");
+    if (code == "MYR") return Tr("Malaysian ringgit");
+    if (code == "PHP") return Tr("Philippine peso");
+    if (code == "AUD") return Tr("Australian dollar");
+    if (code == "NZD") return Tr("New Zealand dollar");
+    if (code == "AED") return Tr("UAE dirham");
+    if (code == "SAR") return Tr("Saudi riyal");
+    if (code == "ILS") return Tr("Israeli shekel");
+    if (code == "EGP") return Tr("Egyptian pound");
+    if (code == "MAD") return Tr("Moroccan dirham");
+    if (code == "NGN") return Tr("Nigerian naira");
+    if (code == "KES") return Tr("Kenyan shilling");
+    if (code == "ZAR") return Tr("South African rand");
+    return {};
+}
+
+std::vector<std::string> ParseCurrencyCodes(const std::string& text, size_t max) {
+    std::vector<std::string> codes;
+    // Read as symbols are (capitals, once each), all of them: what is no code takes no place.
+    for (const std::string& word : ParseStockSymbols(text, text.size())) {
+        if (WidgetSettings::IsCurrencyCode(word) && codes.size() < max) codes.push_back(word);
+    }
+    return codes;
+}
+
+std::string CurrencyOfLocale(const std::string& tag) {
+    // The language, then the region: two letters after a "-" or "_", behind a
+    // script of four where there is one ("zh-Hant-TW").
+    std::vector<std::string> parts(1);
+    for (char c : tag) {
+        if (c == '.' || c == '@') break;   // "de_DE.UTF-8", "de_DE@euro"
+        if (c == '-' || c == '_') parts.emplace_back();
+        else parts.back() += c;
+    }
+    std::string region;
+    for (size_t i = 1; i < parts.size() && region.empty(); ++i) {
+        if (parts[i].size() != 2) continue;
+        for (char c : parts[i]) region += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    }
+    std::string language;
+    for (char c : parts[0]) language += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+
+    static const std::map<std::string, std::string> regions = {
+            {"US", "USD"}, {"PR", "USD"}, {"EC", "USD"}, {"SV", "USD"}, {"PA", "USD"}, {"CA", "CAD"}, {"MX", "MXN"},
+            {"BR", "BRL"}, {"AR", "ARS"}, {"CL", "CLP"}, {"CO", "COP"},
+            {"AT", "EUR"}, {"BE", "EUR"}, {"BG", "EUR"}, {"HR", "EUR"}, {"CY", "EUR"}, {"EE", "EUR"}, {"FI", "EUR"},
+            {"FR", "EUR"}, {"DE", "EUR"}, {"GR", "EUR"}, {"IE", "EUR"}, {"IT", "EUR"}, {"LV", "EUR"}, {"LT", "EUR"},
+            {"LU", "EUR"}, {"MT", "EUR"}, {"NL", "EUR"}, {"PT", "EUR"}, {"SK", "EUR"}, {"SI", "EUR"}, {"ES", "EUR"},
+            {"AD", "EUR"}, {"MC", "EUR"}, {"SM", "EUR"}, {"VA", "EUR"}, {"ME", "EUR"}, {"XK", "EUR"},
+            {"GB", "GBP"}, {"CH", "CHF"}, {"LI", "CHF"}, {"SE", "SEK"}, {"NO", "NOK"}, {"DK", "DKK"}, {"GL", "DKK"},
+            {"FO", "DKK"}, {"IS", "ISK"}, {"PL", "PLN"}, {"CZ", "CZK"}, {"HU", "HUF"}, {"RO", "RON"}, {"UA", "UAH"},
+            {"TR", "TRY"}, {"RU", "RUB"},
+            {"JP", "JPY"}, {"CN", "CNY"}, {"HK", "HKD"}, {"TW", "TWD"}, {"KR", "KRW"}, {"IN", "INR"}, {"PK", "PKR"},
+            {"SG", "SGD"}, {"TH", "THB"}, {"VN", "VND"}, {"ID", "IDR"}, {"MY", "MYR"}, {"PH", "PHP"}, {"AU", "AUD"},
+            {"NZ", "NZD"},
+            {"AE", "AED"}, {"SA", "SAR"}, {"IL", "ILS"}, {"EG", "EGP"}, {"MA", "MAD"}, {"NG", "NGN"}, {"KE", "KES"},
+            {"ZA", "ZAR"},
+    };
+    if (const auto found = regions.find(region); found != regions.end()) return found->second;
+    if (!region.empty()) return "USD";
+    static const std::map<std::string, std::string> languages = {
+            {"de", "EUR"}, {"fr", "EUR"}, {"es", "EUR"}, {"it", "EUR"}, {"nl", "EUR"}, {"pt", "EUR"}, {"el", "EUR"},
+            {"fi", "EUR"}, {"ca", "EUR"}, {"et", "EUR"}, {"lv", "EUR"}, {"lt", "EUR"}, {"sk", "EUR"}, {"sl", "EUR"},
+            {"hr", "EUR"}, {"bg", "EUR"}, {"ga", "EUR"},
+            {"sv", "SEK"}, {"nb", "NOK"}, {"nn", "NOK"}, {"no", "NOK"}, {"da", "DKK"}, {"is", "ISK"}, {"pl", "PLN"},
+            {"cs", "CZK"}, {"hu", "HUF"}, {"ro", "RON"}, {"uk", "UAH"}, {"tr", "TRY"}, {"ru", "RUB"}, {"ja", "JPY"},
+            {"zh", "CNY"}, {"ko", "KRW"}, {"hi", "INR"}, {"th", "THB"}, {"vi", "VND"}, {"id", "IDR"}, {"ms", "MYR"},
+            {"he", "ILS"},
+    };
+    const auto found = languages.find(language);
+    return found != languages.end() ? found->second : "USD";
+}
+
+std::string CurrencySymbol(const std::string& code) { return code == "EUR" ? std::string() : "EUR" + code + "=X"; }
+
+CurrencyRate RateBetween(const std::string& from, const std::string& to, const StockQuote* fromQuote,
+                         const StockQuote* toQuote) {
+    // The euro against itself: one, on any day.
+    StockQuote euro;
+    euro.ok = true;
+    euro.price = 1;
+    if (from == "EUR") fromQuote = &euro;
+    if (to == "EUR") toQuote = &euro;
+
+    CurrencyRate rate;
+    if (!fromQuote || !toQuote) return rate;
+    rate.have = true;
+    StockQuote& quote = rate.quote;
+    quote.symbol = quote.currency = to;
+    quote.name = CurrencyName(to);
+    for (const StockQuote* one : {toQuote, fromQuote}) {
+        if (one->ok && one->price > 0) continue;
+        quote.error = one->error.empty() ? Tr("No price for this symbol") : one->error;
+        return rate;
+    }
+    quote.ok = true;
+    quote.source = "yahoo";
+    if (from == to) {
+        quote.price = 1;
+        return rate;
+    }
+    quote.price = toQuote->price / fromQuote->price;
+    const double before = (1 + toQuote->changePercent / 100) / (1 + fromQuote->changePercent / 100);
+    quote.changePercent = (before - 1) * 100;
+    quote.previousClose = quote.price / before;
+    quote.change = quote.price - quote.previousClose;
+
+    // The days both have: a currency's holiday leaves its row out.
+    if (from == "EUR" || to == "EUR") {
+        const StockQuote& other = from == "EUR" ? *toQuote : *fromQuote;
+        quote.closeDays = other.closeDays;
+        for (double close : other.closes) quote.closes.push_back(from == "EUR" ? close : close > 0 ? 1 / close : 0);
+        return rate;
+    }
+    std::map<std::string, double> of;
+    for (size_t i = 0; i < std::min(fromQuote->closes.size(), fromQuote->closeDays.size()); ++i) {
+        if (fromQuote->closes[i] > 0) of[fromQuote->closeDays[i]] = fromQuote->closes[i];
+    }
+    for (size_t i = 0; i < std::min(toQuote->closes.size(), toQuote->closeDays.size()); ++i) {
+        const auto close = of.find(toQuote->closeDays[i]);
+        if (close == of.end()) continue;
+        quote.closeDays.push_back(toQuote->closeDays[i]);
+        quote.closes.push_back(toQuote->closes[i] / close->second);
+    }
+    return rate;
+}
+
+bool ParseAmount(const std::string& text, double& amount) {
+    std::string typed = text;
+    // "12," on the way to "12,5".
+    while (!typed.empty() && std::isspace(static_cast<unsigned char>(typed.back()))) typed.pop_back();
+    if (typed.size() > 1 && (typed.back() == ',' || typed.back() == '.')) typed.pop_back();
+    double value = 0;
+    if (!UltraLocalisation::ParseNumber(typed, value) || !(value >= 0 && value <= WidgetSettings::kMaxAmount)) {
+        return false;
+    }
+    amount = value;
+    return true;
+}
+
+int RatePlaces(double rate) {
+    const double size = std::fabs(rate);
+    if (size >= 100) return 2;
+    if (size >= 0.1 || size <= 0) return 4;
+    return std::min(3 - static_cast<int>(std::floor(std::log10(size))), 10);
+}
+
+int AmountPlaces(const std::string& code, double amount) {
+    const int usual = MoneyDecimals(code);
+    const double size = std::fabs(amount);
+    if (size <= 0 || size >= std::pow(10.0, -usual)) return usual;
+    // Less than the smallest coin: two of its figures, not "0.00".
+    return std::min(1 - static_cast<int>(std::floor(std::log10(size))), 10);
+}
+
+} // namespace UltraDesktop

@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.9.0 - currencies
 // Version: 0.8.0 - the logo of each news feed's website, asked for once
 // Version: 0.7.0 - commodities, the pictures of the Earth and the CO2 level
 // Version: 0.6.0 - stock indexes
@@ -11,6 +12,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWidgetHub.h"
+#include "UltraDesktopCurrencies.h"
 #include "UltraDesktopSettings.h"
 
 #include "UltraCanvasTextUtils.h"   // FormatFixedClassic
@@ -139,7 +141,7 @@ void UltraDesktopWidgetHub::Tick() {
     std::set<std::string> earthViews;
     std::set<std::string> feeds;
     std::set<std::string> ultraFeeds;
-    std::map<std::string, bool> symbols;   // true: wanted with its past closes (an index, a commodity)
+    std::map<std::string, bool> symbols;   // true: wanted with its past closes (an index, a commodity, a currency)
     for (const DesktopWidget& card : w.board) {
         if (card.kind == "weather") weatherShown = true;
         else if (card.kind == "air") airShown = true;
@@ -148,9 +150,7 @@ void UltraDesktopWidgetHub::Tick() {
         else if (card.kind == "ultranews") ultraFeeds.insert(card.feed);
         else if (card.kind == "earth") earthViews.insert(card.display);
         else if (card.kind == "co2") co2Shown = true;
-        else if (card.kind == "stocks" || card.kind == "indexes" || card.kind == "commodities") {
-            for (const std::string& symbol : card.symbols) symbols[symbol] |= card.kind != "stocks";
-        }
+        else for (const std::string& symbol : QuoteSymbols(card)) symbols[symbol] |= card.kind != "stocks";
     }
 
     const std::string key = WeatherKey();
@@ -277,7 +277,7 @@ void UltraDesktopWidgetHub::Tick() {
         ++quoteGeneration_;
     }
     for (const auto& [symbol, withHistory] : symbols) {
-        // An index or a commodity is asked of Yahoo Finance first whatever the
+        // An index, a commodity or a currency is asked of Yahoo Finance first whatever the
         // settings prefer: Finnhub's free quotes have neither, and no past closes.
         const bool history = withHistory || quoteSource_ == "yahoo";
         Slot<StockQuote>& slot = quotes_[symbol];
@@ -307,6 +307,19 @@ void UltraDesktopWidgetHub::Tick() {
         });
     }
     forceAll_ = false;
+}
+
+std::vector<std::string> UltraDesktopWidgetHub::QuoteSymbols(const DesktopWidget& card) {
+    if (card.kind == "stocks" || card.kind == "indexes" || card.kind == "commodities") return card.symbols;
+    std::vector<std::string> symbols;
+    if (card.kind != "currencies") return symbols;
+    auto add = [&symbols](const std::string& code) {
+        const std::string symbol = CurrencySymbol(code);
+        if (!symbol.empty()) symbols.push_back(symbol);
+    };
+    add(card.base.empty() ? "EUR" : card.base);
+    for (const std::string& code : card.symbols) add(code);
+    return symbols;
 }
 
 const WeatherReport* UltraDesktopWidgetHub::Weather() const {

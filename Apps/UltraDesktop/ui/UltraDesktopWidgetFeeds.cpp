@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.13.0 - a currency's day against the close in New York, and each past rate on the day it closed
 // Version: 0.12.0 - Europe and Africa as a globe, from straight above it; a news feed's logo, found by
 //                  UltraNet and kept in the cache folder
 // Version: 0.11.0 - Asia and Australia is a globe: shown whole as a background, asked for in its one size
@@ -563,6 +564,44 @@ std::string IsoDay(long long seconds) {
     return text;
 }
 
+// The working day before an ISO day; "" for a text that is none.
+std::string WorkingDayBefore(const std::string& isoDay) {
+    using namespace std::chrono;
+    if (isoDay.size() != 10) return {};
+    sys_days day = year{std::atoi(isoDay.substr(0, 4).c_str())} /
+                   month{static_cast<unsigned>(std::atoi(isoDay.substr(5, 2).c_str()))} /
+                   std::chrono::day{static_cast<unsigned>(std::atoi(isoDay.substr(8, 2).c_str()))};
+    do day -= days{1};
+    while (weekday{day} == Saturday || weekday{day} == Sunday);
+    return IsoDay(duration_cast<seconds>(day.time_since_epoch()).count());
+}
+
+// Yahoo's row of a day holds a currency's rate as the day began (its opening
+// and its close are the same), which is the working day's before; only the
+// newest row is the running price. So each rate goes to the day it closed,
+// and the last close, which no row has, is the one Yahoo reckons its own
+// change of the day against.
+void DateCurrencyCloses(StockQuote& quote, const std::string& today) {
+    std::vector<double> closes;
+    std::vector<std::string> days;
+    auto add = [&](const std::string& day, double rate) {
+        if (day.empty() || rate <= 0) return;
+        while (!days.empty() && days.back() >= day) {   // Saturday's row and Monday's: both Friday's close
+            days.pop_back();
+            closes.pop_back();
+        }
+        days.push_back(day);
+        closes.push_back(rate);
+    };
+    for (size_t i = 0; i < quote.closes.size(); ++i) {
+        if (quote.closeDays[i] < today) add(WorkingDayBefore(quote.closeDays[i]), quote.closes[i]);
+    }
+    add(WorkingDayBefore(today), quote.previousClose);
+    add(today, quote.price);
+    quote.closes = std::move(closes);
+    quote.closeDays = std::move(days);
+}
+
 } // namespace
 
 double StockQuote::MonthPercent() const {
@@ -634,9 +673,14 @@ StockQuote ParseStockChart(const std::string& json, const std::string& symbol) {
     // A futures price is compared with the last settlement, which is not the
     // day's last trade the closes hold - and those are another contract's
     // after a change to the next one. Yahoo reckons that change itself.
+    // So it does for a currency, against the close in New York.
     const JSONValue& settled = meta.Get("regularMarketChangePercent");
-    if (meta.Get("instrumentType").GetString() == "FUTURE" && settled.IsNumber() && settled.GetNumber(0) > -100) {
+    const std::string instrument = meta.Get("instrumentType").GetString();
+    if ((instrument == "FUTURE" || instrument == "CURRENCY") && settled.IsNumber() && settled.GetNumber(0) > -100) {
         quote.previousClose = quote.price / (1.0 + settled.GetNumber(0) / 100.0);
+        if (instrument == "CURRENCY" && dated && !quote.closeDays.empty()) {
+            DateCurrencyCloses(quote, quote.closeDays.back());
+        }
     }
     if (quote.price <= 0 && quote.closes.empty()) {
         quote.error = Tr("No price for this symbol");

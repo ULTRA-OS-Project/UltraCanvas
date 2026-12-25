@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.42.0 - a widget kind "currencies": the currency the others are worth and an amount of it
 // Version: 0.41.0 - how a news card shows its headlines ("short", "full", "summary"); the Earth
 //                  card's "europe-globe"
 // Version: 0.40.0 - wallpaperFit, liveEarth and its interval and resolution; the Earth card's
@@ -277,6 +278,8 @@ std::string DesktopSettings::ToJson() const {
             card.Set("symbols", std::move(symbols));
         }
         if (!w.display.empty()) card.Set("display", w.display);
+        if (!w.base.empty()) card.Set("base", w.base);
+        if (w.kind == "currencies") card.Set("amount", w.amount);
         if (w.IsPlaced()) {
             card.Set("x", static_cast<double>(w.x));
             card.Set("y", static_cast<double>(w.y));
@@ -502,6 +505,17 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                 }
                 const std::string display = card.Get("display").GetString();
                 if (WidgetSettings::IsWidgetDisplay(kind, display)) w.display = display;
+                if (kind == "currencies") {
+                    const std::string base = card.Get("base").GetString();
+                    if (WidgetSettings::IsCurrencyCode(base)) w.base = base;
+                    w.symbols.erase(std::remove_if(w.symbols.begin(), w.symbols.end(),
+                                                   [](const std::string& code) {
+                                                       return !WidgetSettings::IsCurrencyCode(code);
+                                                   }),
+                                    w.symbols.end());
+                    const double amount = card.Get("amount").GetNumber(1);
+                    if (amount >= 0 && amount <= WidgetSettings::kMaxAmount) w.amount = amount;
+                }
                 // A place or size out of reason (a hand-edited file) is dropped.
                 const float x = static_cast<float>(card.Get("x").GetNumber(-1));
                 const float y = static_cast<float>(card.Get("y").GetNumber(-1));
@@ -954,11 +968,17 @@ std::string DesktopSettings::NewStickerId() const {
 bool WidgetSettings::IsWidgetKind(const std::string& kind) {
     return kind == "weather" || kind == "news" || kind == "stocks" || kind == "clock" || kind == "system" ||
            kind == "memory" || kind == "air" || kind == "ultranews" || kind == "indexes" ||
-           kind == "commodities" || kind == "earth" || kind == "co2";
+           kind == "commodities" || kind == "currencies" || kind == "earth" || kind == "co2";
+}
+
+bool WidgetSettings::IsCurrencyCode(const std::string& code) {
+    return code.size() == 3 && std::all_of(code.begin(), code.end(), [](char c) { return c >= 'A' && c <= 'Z'; });
 }
 
 bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string& display) {
-    if (kind == "indexes" || kind == "commodities") return display == "values" || display == "graphs";
+    if (kind == "indexes" || kind == "commodities" || kind == "currencies") {
+        return display == "values" || display == "graphs";
+    }
     if (kind == "earth") {
         return display == "sea" || display == "rain" || display == "earth" || display == "americas" ||
                display == "europe" || display == "europe-globe" || display == "europe-closeup" ||
@@ -970,7 +990,7 @@ bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string&
 }
 
 std::string WidgetSettings::DefaultDisplay(const std::string& kind) {
-    if (kind == "indexes" || kind == "commodities") return "values";
+    if (kind == "indexes" || kind == "commodities" || kind == "currencies") return "values";
     if (kind == "earth") return "sea";
     if (kind == "co2") return "history";
     if (kind == "news") return "short";

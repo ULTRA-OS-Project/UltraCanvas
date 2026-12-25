@@ -123,7 +123,7 @@ UltraCanvas::Color GraphLineColor();
 // moves by a few percent in a month. Needs two closes.
 std::shared_ptr<UltraCanvas::UltraCanvasUIElement> BuildIndexGraph(const std::string& id, const StockQuote& quote,
                                                                    const std::string& name, float width, float height,
-                                                                   const UltraCanvas::Color& ground);
+                                                                   const UltraCanvas::Color& ground, int places = 2);
 
 // What a map's colours mean: the colours in a row, evenly spaced, and the
 // words for both ends (and the middle, when there are) under them.
