@@ -811,6 +811,13 @@ jobs:
             msys2 -c "grep -q '^DisableDownloadTimeout' /etc/pacman.conf || echo DisableDownloadTimeout >> /etc/pacman.conf"
           }
 
+          # The keys pacman verifies the databases and packages with: made by
+          # the installation's first start, whose failure the action does not
+          # notice, and without them every attempt below fails (#1649's ARM
+          # row, 2026-12-25). Its exit code is not looked at: when three new
+          # keyrings are not whole either, pacman says what it cannot verify.
+          msys2 ./scripts/ci-msys2-keyring.sh
+
           Disable-DownloadTimeout
           Invoke-Pacman 'Synchronize the package databases' 'pacman --noconfirm -Sy'
 
