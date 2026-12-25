@@ -756,6 +756,23 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     shown the main device alone, so that device passes their words on
     (`via: main`), and only it may: a linked device cannot put words into
     anybody else's mouth.
+  - *What the owner does to a chat* holds on their other devices too
+    (`DirectOwnState.cpp`): `{"type": "state", "<what>": {...}}`, sealed
+    for each of them, kept until it confirms (`own-receipt`), and taken
+    from the owner's own devices alone - a body from anybody else is theirs,
+    whatever it calls itself. `read` (`MarkRead`): the chat and the time
+    its newest message was sent; the others count it read up to then
+    (`Store::MarkReadElsewhere`), a message from before the mark that gets
+    there later included, and report nothing to its sender - the device it
+    was read on did. A mark reaches no further than a little past the
+    device's own now (`ReadMarkWithin`), and a request is not read this
+    way. `deleted` (`DeleteMessage` for oneself): the message by its id and
+    its sender; one that is not there yet does not appear when it comes.
+    `gone` (`LeaveConversation` of a chat with one person): deleted there
+    too, unless something newer has come meanwhile - a group is left, and
+    its list says so. `block` (`BlockContact`, `UnblockContact`): at once,
+    and sealed; the relay's list of blocks still reaches a device at its
+    next sign-in.
   - *A device that is out* (`DirectDevicesOut.cpp`; relay 1.13.0 for the
     logout). `RemoveDevice` on the main device writes `remove` into the
     list, `LeaveDevice` on a linked one `leave`, signed with its own key

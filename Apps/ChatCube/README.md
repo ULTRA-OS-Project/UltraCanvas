@@ -118,7 +118,12 @@ instead.
    same on both, say so on both, and the new device signs in as you. If it
    is not the same, say no - somebody may be between the two.
    The new device receives your messages from then on, not the earlier
-   ones, and what you write on one device is on the others as yours. Each
+   ones, and what you write on one device is on the others as yours. What
+   you do to a chat is, too: read on one device, it is read on the others;
+   a message you delete for yourself, a chat you delete and somebody you
+   block are gone or blocked on all of them. Nobody else is told any of
+   that - the person you chat with sees that you read their message, once,
+   as before. Each
    device has a key of its own; your ID's key stays on the main device, the
    only one that links another. For now a linked device makes no calls and
    no groups, and does not change a group's members. Your contacts see one

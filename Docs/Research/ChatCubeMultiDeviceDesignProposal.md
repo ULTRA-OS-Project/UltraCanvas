@@ -10,6 +10,8 @@ device's - signing in, prekeys, sessions, the relay's queue, the envelope's
 (relay 1.12); and a device is removed, signs itself out or is logged out,
 and a linked device becomes the main one with the spare key (§11; relay
 1.13). What of §11 waits for a later phase is listed in §14.
+Phase 2 has begun: its first step, what the owner does to a chat on all
+their devices (§6.5's `state`), is built (§14).
 **Builds on:** [`ChatCubeDirectPlan.md`](ChatCubeDirectPlan.md) (identity,
 relay, groups) and on the sessions with forward secrecy of
 [pull request 1634](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1634)
@@ -680,6 +682,40 @@ on a device that is **already linked** (§11.4 - recovery still wants a
 computer with no ID); the main device **handed over while it works**
 (phase 4); and what a device that was logged out **missed** meanwhile - it
 catches up once history travels between devices (phase 3).
+
+Phase 2 comes in steps too:
+
+| Step | | |
+|---|---|---|
+| 2a | What the owner does to a chat, on all their devices: read, deleted for oneself, a chat deleted, somebody blocked (`state`, §6.5) | done |
+| 2b | Signalling, direct links and the local network per device (§8): a linked device links directly and is found at home | |
+| 2c | Calls ring on every device; the first to answer takes the call, the others stop (`elsewhere`); the call's line in the chat on all of them | |
+| 2d | Groups made and changed from any device: an entry signed by the device that makes it (§9) | |
+| 2e | The emergency logout confirmed by an authenticator's code (M9) | |
+
+Step 2a, as built, and where it differs from §6.5:
+
+- **Read is "up to the newest message that was there"**, by the time that
+  message was sent, not a list of messages: one number, whatever the chat's
+  length. A device keeps the mark, so a message from before it that gets
+  there later comes in as read. The price: a message whose sender's clock
+  is behind, and that reaches one device after the chat was read on
+  another, counts as read there too.
+- **A mark reaches no further than five minutes past the device's own
+  now**: a device whose clock is far ahead cannot read, for the others,
+  what is yet to be written.
+- **The device it was read on tells the sender**; the others report
+  nothing, so the sender hears it once.
+- **A request is not read this way** - it is answered, and whom the owner
+  lets in travels as `own` with `accept` (step 1c).
+- **A deleted chat stays where something newer has come**: what arrived
+  after it was deleted began the chat again on the device it was deleted
+  on, too.
+- **A block is told twice**, on purpose: sealed between the devices, at
+  once, and by the relay's list at a device's next sign-in. Either alone
+  blocks; neither alone unblocks a device that has not heard.
+- Not in 2a: the **call's line** in the chat (with calls, step 2c), and the
+  owner's **picture** on a linked device.
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact
