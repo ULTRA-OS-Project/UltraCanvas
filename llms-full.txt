@@ -126350,14 +126350,6 @@ honestly and ultimately solved by ULTRA OS's per-app isolation and a
 secure-window compositor hint, for which this app is an ideal first customer.
 
 ==============================================================================
-FILE: Docs/UltraAuthenticator/changelog.d/no-scripts.md
-==============================================================================
-
-- **Scripts of other applications stay out.** UltraScripts can control the
-  UltraCanvas applications whose user allows it; UltraAuthenticator, whose window shows
-  secrets, does not ask and does not answer them.
-
-==============================================================================
 FILE: Docs/UltraAccount/README.md
 ==============================================================================
 
@@ -127121,14 +127113,6 @@ framework is built. `-DBUILD_TESTS=ON` adds `UltraPasswordTests`, which checks
 the model, the payload round trip, the vault file and its exports, wrong
 passwords and tampering, the unlock back-off, CSV in and out (Chrome and
 Bitwarden layouts included) and the generator.
-
-==============================================================================
-FILE: Docs/UltraPassword/changelog.d/no-scripts.md
-==============================================================================
-
-- **Scripts of other applications stay out.** UltraScripts can control the
-  UltraCanvas applications whose user allows it; UltraPassword, whose window shows
-  secrets, does not ask and does not answer them.
 
 ==============================================================================
 FILE: Docs/UltraClipboard/README.md
@@ -128674,20 +128658,6 @@ or undo are refused, with the reason.
 alpha of 0 to 255, `hsl(32, 100, 50)`.
 
 ==============================================================================
-FILE: Docs/ArtCreator/changelog.d/script-applications.md
-==============================================================================
-
-- **Scripts that control other applications** (`Docs/ArtCreator/Scripting.md`,
-  *Other applications*). `application("UltraPaint")` opens files, chooses from
-  menus, fills in dialogs and presses buttons in any UltraCanvas application
-  that runs one copy at a time. One that is not running is started, after
-  asking; and each asks, once, whether ArtCreator may control it. *Script >
-  Script Permissions* lists what has been allowed and takes it back.
-- **Scripts of other applications draw in ArtCreator**, too, once you allow it:
-  they find the same `document` as a script of its own, in the window used
-  last. One undo step, and nothing left behind when the script fails.
-
-==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -129228,7 +129198,9 @@ way, and `UltraDesktop --screenshot <file>` saves to the file you name.
 
 ### 4.6 Notes on the wallpaper
 
-The notes button (🗒) shows and hides your sticky notes.
+The notes button (🗒) shows and hides your sticky notes. The notes, the
+Sticker board and the widget board show one at a time: opening one closes the
+one that was open.
 
 - **+** in the corner adds a note. Type straight into it.
 - Drag a note by its top bar; **◐** gives it the next of six paper colours;
@@ -130132,6 +130104,11 @@ stands for all UltraFiler windows.
   `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
   the clipboard button turns to the bar's crossed-out glyph while recording
   is paused.
+  The three toggles show one at a time: opening one closes the one that was
+  open, also when it opens from a menu, the weather panel or a file dropped on
+  the wallpaper (`PutAwayOtherBoards`), and a click on the open one closes it.
+  The other three are applications with windows of their own and leave the
+  boards as they are.
   The tools are ordered by how often they are used (`toolOrder` `"use"`, the
   default): a click on one counts as a use (a toggle when it opens its
   board, not when it closes it), and a tool moves up past the one above it
@@ -130665,7 +130642,9 @@ UOS-Settings is followed within a second.
 - **Notes** (the note button below it): free sticky notes over the
   wallpaper. *+* in the corner adds one; each note is edited in place,
   dragged by its top bar, cycled through six paper colours and closed with
-  ×. Notes come back where they were.
+  ×. Notes come back where they were. Between the notes the wallpaper is as
+  it is without them: its right-click menu, files dropped on it, the desktop
+  icons (`UltraDesktopStickerboard::Contains`).
 
 ### Notifications
 
@@ -131062,6 +131041,28 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/one-board-at-a-time.md
+==============================================================================
+
+- **The Sticker board, the notes and the widget board show one at a time.** A
+  click on one of their buttons opened it and left the others open too, one
+  covering the other with both buttons pressed. Opening one now closes the one
+  that was open, and its button comes up - also when it is opened from a
+  right-click menu, the weather panel or by dropping a file on the wallpaper.
+  Nothing on the boards is lost; a click on their button shows them again.
+- With bars on several screens, the notes button is pressed on all of them
+  while the notes show, as the other two already were.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/wallpaper-under-the-notes.md
+==============================================================================
+
+- **The wallpaper answers while the notes show.** With *Notes on the wallpaper*
+  on, a right click on the wallpaper opened no menu, a file dropped on it went
+  nowhere, and the desktop icons could not be clicked: the notes took
+  everything over the whole wallpaper, not only where a note is.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
