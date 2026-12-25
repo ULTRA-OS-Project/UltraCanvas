@@ -1,3 +1,57 @@
+#### 2026-12-25 *0.9.757*
+- **The portable Linux package can put its programs into the application menu.**
+  Run `./add-to-menu.sh` in the unpacked folder once: every program then has its
+  entry and icon in the menu, for you alone, and `./add-to-menu.sh --remove`
+  takes them out. Run it again after moving the folder or unpacking a newer
+  version. Programs already in the menu from elsewhere are left alone.
+  - `package-linux.sh` refuses to package a program without a desktop entry;
+    the demo (UltraCanvasDemo) has one now.
+  - `scripts/package-store-app.sh` puts the application's desktop entry into its
+    Linux package, for UltraStore's menu entry.
+- **Desktop entries with escaped characters are read correctly**
+  (`ReadDesktopEntry`): a program in a folder with a `$` or a quote in its name
+  starts, and so does AnchorPoint Receive, whose command is a line of shell.
+- **The path bars of the media viewer and the file dialogs have a right-click
+  menu: *Open folder* and *Copy path*.** *Open folder* opens the folder under
+  the pointer in the system's file manager; beside the nodes, both are for the
+  folder on show. In the media viewer the file being viewed is selected there.
+  - `BreadcrumbItem::contextMenuProvider` gives any breadcrumb item a
+    right-click menu, `FolderBreadcrumbOptions::folderMenu` every node of a
+    folder path, and `FolderPathMenu` is that menu ready made.
+  - `FileAssociations::ShowInFileManager()` opens the folder of a file with the
+    file selected: in Explorer, in Finder, and on Linux in UltraFiler or, over
+    D-Bus, in the desktop's own file manager.
+  - `FileAssociations::CanOpenFolders()` says whether the platform has a file
+    manager to open a folder in.
+- **On Linux a folder opens in the file manager.** `OpenWithDefaultApplication`
+  went by the folder's name, so one called `Holiday.jpg` opened in the picture
+  viewer. It takes the default set for folders, then an installed file manager,
+  then UltraFiler beside the program, then `xdg-open`; not just any program
+  that registers for folders. Where no program and no `xdg-open` is installed,
+  opening says so instead of doing nothing.
+- **The media viewer saves every kind of file, and converts it.** *Save as*
+  existed only for pictures, drawings, sounds and videos, as an icon at the far
+  end of the toolbar that a narrow window scrolled out of sight. A document, a
+  web page, a text file, a presentation, a PDF, a spreadsheet, an e-book, a 3D
+  model or a `.ucd` had no way to be saved at all.
+  - It now sits beside *Open* and *Print* for every file (greyed where there is
+    nothing to save), in the right-click menu and the phone menu, and on Ctrl+S.
+  - Its dialog offers the file's own type and the similar ones: a document, web
+    page, text or e-book as ODT, DOCX, PDF, HTML, Markdown or text; a
+    presentation as PPTX, ODP or PDF; a spreadsheet as ODS, XLSX, CSV, TSV or
+    PDF; a PDF as its text; a 3D model or a layered image as any other of its
+    kind.
+  - The same type is the file copied as it is; a sheet changed in the viewer is
+    saved with its changes; a protected file is not saved open without asking.
+  - `UltraCanvasMediaViewer::ShowSaveDialog()` is public.
+- **`UltraCanvasFileLoader` converts files.** `AddConversionSaveTypes(opts,
+  source)` gives a Save dialog the types a file can be saved as, and
+  `ConvertFile(source, target, error, password)` writes the one chosen, whatever
+  kind of file it is; also `GetConversionExtensions`, `CanConvertFile`,
+  `SaveSpreadsheet` and `CanSaveWithPassword`. 3D models go through
+  `ConvertModelFile` and `WritableModelExtensions` (`UltraCanvasModelPreview.h`),
+  which the Models plugin fills in.
+
 #### 2026-12-25 *0.9.756*
 - **UltraCanvasSystemPower: windows no longer stand still on a computer left
   alone.** On X11, `ServeIdleInhibition` put a 1x1 screen saver window up

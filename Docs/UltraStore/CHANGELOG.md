@@ -1,3 +1,9 @@
+#### 2026-12-25 *0.1.51*
+- **On Linux an installed app is in the application menu**, with its icon, and is
+  offered under *Open with* for the files it reads. Apps installed before get
+  their entry when the store next refreshes its catalog. Removing an app takes
+  its entry out; an entry you changed or deleted yourself is left that way.
+
 #### 2026-12-24 *0.1.50*
 - **The cloud storage keeps files** (portal 0.24.0). An account's folders and
   files are held in an object storage behind the store - Cloudflare R2 first,
