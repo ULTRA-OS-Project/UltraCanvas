@@ -10,14 +10,18 @@
 //     message twice and keeps the rows after it, each day with one date line;
 //   - what stands for a message in a quote (MessageGist): its words, else
 //     what it is; on one line, cut between letters (OneLine).
+// And the words of the messages chosen as they go on the clipboard
+// (CopiedText): one message's as they are, several each with its time and
+// who wrote it, the date with the time when they are not all of one day.
 // And how a reaction's emoji is written to be drawn in colour (ColourEmoji).
 // And the chat list (ConversationListModel): a chat that changed goes alone
 // to its place - pinned first, newest first - in the order a sort of every
 // chat gives, through the filters, its row alone redrawn when it stays.
 // Opens no window.
+// Version: 1.2.0 - CopiedText: what several messages chosen are copied as
 // Version: 1.1.0 - the chat list: one chat put in its place by Upsert, against a whole sort
 // Version: 1.0.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "ChatCubeViews.h"
@@ -246,12 +250,50 @@ static void ChatList() {
     TEST("300 changes: the order of a whole sort, rows and all", same);
 }
 
+// What Copy puts on the clipboard for the messages chosen.
+static void CopiedWords() {
+    SetDateTimeStyle(true, DateStyle::DayMonthYear);
+    // Noon on 2026-01-05, a minute apart; the third three days later.
+    const int64_t one = 1767614400000LL, two = one + 60000, later = one + 3 * 86400000LL;
+    TEST("nothing chosen: nothing", CopiedText({}).empty());
+    // One message: its words as they are - no time, no name, nothing added.
+    TEST("one message: its words", CopiedText({{one, "Anna", "Ohne Alkohol bitte"}}) == "Ohne Alkohol bitte");
+    TEST("one message of several lines: as written",
+         CopiedText({{one, "Anna", "first line\nsecond line"}}) == "first line\nsecond line");
+    // Several: in the order given, each with when and who.
+    const std::string day = CopiedText({{one, "Anna", "Warte nicht zulange"}, {two, "Stefan", "ja 15 min"}});
+    TEST("two messages: a line each, time and writer first",
+         day == "[" + FormatTime(one) + "] Anna: Warte nicht zulange\n[" + FormatTime(two) + "] Stefan: ja 15 min");
+    TEST("of one day: no date", day.find(FormatDate(one)) == std::string::npos);
+    // Not all of one day: the date before every time.
+    const std::string days = CopiedText({{one, "Anna", "today"}, {later, "Anna", "three days on"}});
+    TEST("of two days: the date with each time",
+         days == "[" + FormatDate(one) + ", " + FormatTime(one) + "] Anna: today\n[" + FormatDate(later) + ", " +
+                     FormatTime(later) + "] Anna: three days on");
+    // A message without words - a picture with no caption - is left out, and
+    // one left alone is copied as one message is.
+    TEST("a message without words is left out",
+         CopiedText({{one, "Anna", ""}, {two, "Stefan", "only this"}}) == "only this");
+    TEST("three, one without words: the two",
+         CopiedText({{one, "Anna", "a"}, {two, "Stefan", ""}, {two, "Stefan", "b"}}) ==
+             "[" + FormatTime(one) + "] Anna: a\n[" + FormatTime(two) + "] Stefan: b");
+    // Nobody known to have written it, or no time: what is known.
+    TEST("no writer: the time and the words",
+         CopiedText({{one, "", "a"}, {two, "", "b"}}) == "[" + FormatTime(one) + "] a\n[" + FormatTime(two) + "] b");
+    TEST("no time: the writer and the words", CopiedText({{0, "Anna", "a"}, {0, "Bo", "b"}}) == "Anna: a\nBo: b");
+    // The words themselves are never changed: their own line breaks stay.
+    TEST("several lines in one of several",
+         CopiedText({{one, "Anna", "x\ny"}, {two, "Bo", "z"}}) ==
+             "[" + FormatTime(one) + "] Anna: x\ny\n[" + FormatTime(two) + "] Bo: z");
+}
+
 int main() {
     QuotedMessages();
     Colours();
     OlderHistory();
     Gists();
     ChatList();
+    CopiedWords();
     std::cerr << (testCount - failCount) << " of " << testCount << " passed" << std::endl;
     return failCount == 0 ? 0 : 1;
 }

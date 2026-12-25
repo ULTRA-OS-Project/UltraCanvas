@@ -22,6 +22,8 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.14.0 - Handling > Copy messages: whether Copy chooses several messages before it copies - from
+//                   the bar over a message, from its menu
 // Version: 0.13.0 - Networks > Devices: each device has a menu - rename, remove, sign out of this device, log
 //                   out now, let back in, keep a spare key, make this the main device; this device's name is
 //                   asked for in a dialog
@@ -149,6 +151,7 @@ constexpr const char* kPageBlocked     = "messages/blocked";
 constexpr const char* kPageHandling    = "handling";
 constexpr const char* kPageTransfer    = "handling/transfer-images";
 constexpr const char* kPageVideoPreviews = "handling/video-previews";
+constexpr const char* kPageCopyMessages = "handling/copy-messages";
 constexpr const char* kPageNetworks    = "networks";
 constexpr const char* kPageAccounts    = "networks/accounts";
 constexpr const char* kPageLocal       = "networks/local";
@@ -221,6 +224,8 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     std::shared_ptr<UltraCanvasSwitch> sendTypingSwitch, showTypingSwitch;
     // Messages > Formatting
     std::shared_ptr<UltraCanvasSwitch> markdownSwitch;
+    // Handling > Copy messages
+    std::shared_ptr<UltraCanvasSwitch> copyBarSwitch, copyMenuSwitch;
     // Messages > Last online: the relay's to say (FillLastSeen)
     std::shared_ptr<UltraCanvasSwitch> lastSeenSwitch;
     std::shared_ptr<UltraCanvasLabel>  lastSeenStatus;
@@ -912,6 +917,46 @@ std::shared_ptr<UltraCanvasContainer> BuildTypingPage(State* d) {
     AddNote(parts, "cc-set-typing-note2",
             Tr("\"typing\xE2\x80\xA6\" shows under the name in the conversation's header, for a few seconds after "
             "the other side's last key."));
+    return parts.page;
+}
+
+// ===== HANDLING > COPY MESSAGES =====
+// Copy on a message either copies that one message at once, or chooses it
+// and waits for more to be ticked - as Forward does - and copies them
+// together. Which, for each of the two places Copy is in.
+
+std::shared_ptr<UltraCanvasContainer> BuildCopyMessagesPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-copy-messages", Tr("Copy messages"),
+                               Tr("Copy with the option to select several messages - where Copy offers it:"));
+    d->copyBarSwitch = MakeSwitch("cc-set-copy-bar", Tr("The Copy icon in the bar over a message"),
+                                  d->settings->copyChoosesFromBar, [d](bool on) {
+        d->settings->copyChoosesFromBar = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->copyBarSwitch);
+    d->copyMenuSwitch = MakeSwitch("cc-set-copy-menu", Tr("\"Copy text\" in a message's menu"),
+                                   d->settings->copyChoosesFromMenu, [d](bool on) {
+        d->settings->copyChoosesFromMenu = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->copyMenuSwitch);
+    d->resets[kPageCopyMessages] = [d]() {
+        d->settings->copyChoosesFromBar = true;
+        d->settings->copyChoosesFromMenu = true;
+        d->copyBarSwitch->SetChecked(true);
+        d->copyMenuSwitch->SetChecked(true);
+    };
+
+    AddNote(parts, "cc-set-copy-note1",
+            Tr("On, Copy ticks the message and every message gets a box, as for forwarding: click the others you "
+               "want, then Copy where the message field was - or press Enter. Escape or the x ends it with "
+               "nothing copied."));
+    AddNote(parts, "cc-set-copy-note2",
+            Tr("One message is copied as its words. Several are copied in the chat's order, each with its time "
+               "and who wrote it."));
+    AddNote(parts, "cc-set-copy-note3",
+            Tr("Off, Copy copies that one message at once. Part of a message's words selected with the mouse is "
+               "always copied at once, and a picture's Copy copies the picture."));
     return parts.page;
 }
 
@@ -2033,6 +2078,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, "settings", kPageHandling, Tr("Handling"));
     AddTreeNode(d, kPageHandling, kPageTransfer, Tr("Transfer images"));
     AddTreeNode(d, kPageHandling, kPageVideoPreviews, Tr("Video previews"));
+    AddTreeNode(d, kPageHandling, kPageCopyMessages, Tr("Copy messages"));
     AddTreeNode(d, "settings", kPageNetworks, Tr("Networks"));
     AddTreeNode(d, kPageNetworks, kPageAccounts, Tr("Accounts"));
     AddTreeNode(d, kPageNetworks, kPageDevices, TrC("account", "Devices"));
@@ -2065,6 +2111,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageBlocked, BuildBlockedPage(d));
     AddPage(d, kPageTransfer, BuildTransferPage(d));
     AddPage(d, kPageVideoPreviews, BuildVideoPreviewsPage(d));
+    AddPage(d, kPageCopyMessages, BuildCopyMessagesPage(d));
     AddPage(d, kPageAccounts, BuildAccountsPage(d));
     AddPage(d, kPageDevices, BuildDevicesPage(d));
     AddPage(d, kPageLocal, BuildLocalNetworkPage(d));

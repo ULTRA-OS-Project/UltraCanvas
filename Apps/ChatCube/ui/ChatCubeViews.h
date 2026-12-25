@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.33 - CopiedText: the words of the messages chosen, as they go on the clipboard
 // Version: 0.2.32 - SetMarkdown, WholeMessageAt, IsCut: words written in Markdown formatted, too tall ones cut
 // Version: 0.2.31 - ConversationListModel::Before, Shows: the order and the filters, for one chat put in its place
 // Version: 0.2.30 - a line about a group's members (UltraIMNotice) centred, in the reader's language
@@ -58,7 +59,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -125,6 +126,20 @@ const std::string& MessagePicture(const UltraIMMessage& message);
 std::string MessageGist(const UltraIMMessage& message);
 // A text on one line, at most `max` bytes (never cut inside a letter).
 std::string OneLine(std::string text, size_t max);
+// A message chosen to be copied: its words, when it was written and by whom.
+struct CopiedMessage {
+    int64_t     timestampMs = 0;
+    std::string sender;
+    std::string text;
+};
+// The words of the messages chosen as they go on the clipboard, in the order
+// given (the chat's: oldest first). One message: its words, as they are.
+// Several: a line each (or as many as its words have), begun with when it
+// was written and by whom - "[14:05] Anna: the words" - so that a copied
+// stretch of a chat still says who said what. The date stands before the
+// time ("[21.10.2026, 14:05]") when they are not all of one day. A message
+// without words is left out.
+std::string CopiedText(const std::vector<CopiedMessage>& messages);
 // An emoji written so that it is drawn in colour: a heart, a dove or a
 // writing hand sent without its variation selector (as Telegram names its
 // reactions) is a black sign otherwise. To show only: what is sent back is
@@ -308,7 +323,7 @@ public:
     // range selects nothing. The list is not repainted by this.
     void SetTextSelection(const std::string& clientId, int begin, int end);
 
-    // Messages being chosen, to forward them: every message row has a box in
+    // Messages being chosen, to forward or to copy them: every message row has a box in
     // a gutter at its left (the bubbles laid out in the rest), ticked and the
     // row tinted for those in `chosen` (client ids). Off: no gutter. The
     // list is not repainted by this.

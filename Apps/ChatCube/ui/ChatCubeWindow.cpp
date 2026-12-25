@@ -1,5 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.63 - Copy on a message chooses messages the way Forward does - a box beside each, more ticked by
+//                   a click - and the bar in the field's place has Copy, which puts the words of them all on
+//                   the clipboard: several each with its time and who wrote it. Where Settings > Handling >
+//                   Copy messages says so; otherwise it copies the one message at once
 // Version: 0.3.62 - a device taken out and the spare key: the hooks of Settings > Networks > Devices; the ID
 //                   gone from this device - removed, replaced as the main device, signed out - back to the
 //                   first page (OnAccountGone)
@@ -1794,9 +1798,9 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     messageList_->onScrolled = [this](bool atEnd) { OnMessagesScrolled(atEnd); };
     // A click on a picture, or on a file's bubble, opens it.
     messageList_->onCellClicked = [this](int row, int, const Point2Di& posInCell) {
-        // Choosing what to forward: a click ticks the message, or takes the tick away.
-        if (forwarding_) {
-            ToggleForwardChoice(row);
+        // Choosing what to forward or to copy: a click ticks the message, or takes the tick away.
+        if (choosing_ != Choosing::Off) {
+            ToggleChoice(row);
             return;
         }
         const auto& all = messages_->Rows();
@@ -1857,7 +1861,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     // A double click on one of our own messages changes it; on other words
     // it selects the word under it, as in any text.
     messageList_->onCellDoubleClicked = [this](int row, int, const Point2Di& at) {
-        if (forwarding_) return;
+        if (choosing_ != Choosing::Off) return;
         // Its first click was on a reply's quote or a reaction, and the chat
         // may have moved since: the second is not one on the message now under it.
         if (std::chrono::steady_clock::now() - partClicked_ < std::chrono::milliseconds(2 * kDoubleClickWaitMs))
@@ -1872,13 +1876,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         else SelectMessageWord(row, at);
     };
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
-        if (forwarding_) return;
+        if (choosing_ != Choosing::Off) return;
         ShowMessageMenu(row, event.pointerWindow.x, event.pointerWindow.y, event.fromTouch);
     };
     // A message's words: a link opens, a drag selects part of them.
     messageList_->onCellPressed = [this](int row, int, const Point2Di& at, const UCEvent& event) {
-        // Choosing what to forward: the press is a click on the row (onCellClicked).
-        if (forwarding_) return false;
+        // Choosing messages: the press is a click on the row (onCellClicked).
+        if (choosing_ != Choosing::Off) return false;
         return PressMessageText(row, at, event);
     };
     messageList_->onCellDragged = [this](int row, int, const Point2Di& at) { DragMessageText(row, at); };
@@ -1896,10 +1900,17 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     };
     // Ctrl+C (Cmd+C) copies the words selected; Escape lets them go.
     messageList_->onKeyDown = [this](const UCEvent& e) {
-        // Escape ends choosing what to forward.
-        if (forwarding_ && e.type == UCEventType::KeyDown && e.virtualKey == UCKeys::Escape) {
-            EndForwarding();
-            return true;
+        // Escape ends choosing messages; Enter or Ctrl+C (Cmd+C) copies the ones chosen to be copied.
+        if (choosing_ != Choosing::Off && e.type == UCEventType::KeyDown) {
+            if (e.virtualKey == UCKeys::Escape) {
+                EndChoosing();
+                return true;
+            }
+            const bool copyKey = e.virtualKey == UCKeys::C && (e.ctrl || e.meta) && !e.alt && !e.shift;
+            if (choosing_ == Choosing::ToCopy && (copyKey || e.virtualKey == UCKeys::Return)) {
+                CopyChosenMessages();
+                return true;
+            }
         }
         if (e.type != UCEventType::KeyDown || selectedTextId_.empty()) return false;
         if (e.virtualKey == UCKeys::C && (e.ctrl || e.meta) && !e.alt && !e.shift) return CopyMessageSelection();
@@ -2183,13 +2194,13 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     selectBar_->AddChild(selectDone);
     selectBar_->SetVisible(false);
     composer->AddChild(selectBar_);
-    // Choosing messages to forward: in place of the field, x, how many, Forward.
+    // Choosing messages: in place of the field, x, how many, and Forward or Copy.
     forwardBar_ = MakeRow("cc-forward-bar", 8);
     forwardBar_->SetPadding(2, 4, 2, 4);
     forwardBar_->layout.SetFlexAlignItems(CSSLayout::AlignItems::Center);
     auto forwardCancel = MakeIconButton("cc-forward-cancel", "close", "", kIconButton, false, true);
     forwardCancel->SetTooltip(Tr("Stop choosing messages"));
-    forwardCancel->SetOnClick([this]() { EndForwarding(); });
+    forwardCancel->SetOnClick([this]() { EndChoosing(); });
     forwardBar_->AddChild(forwardCancel);
     forwardCount_ = MakeLabel("cc-forward-count", "", 11.0f);
     forwardCount_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -2198,6 +2209,11 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
     forwardGo_->SetTooltip(Tr("Forward the messages chosen to other chats"));
     forwardGo_->SetOnClick([this]() { OpenForwardWindow(); });
     forwardBar_->AddChild(forwardGo_);
+    copyGo_ = MakeIconButton("cc-copy-go", "copy", Tr("Copy"), 120, true, false);
+    copyGo_->SetTooltip(Tr("Copy the words of the messages chosen"));
+    copyGo_->SetOnClick([this]() { CopyChosenMessages(); });
+    copyGo_->SetVisible(false);
+    forwardBar_->AddChild(copyGo_);
     forwardBar_->SetVisible(false);
     composer->AddChild(forwardBar_);
     auto composerRow = std::make_shared<UltraCanvasContainer>("cc-composer-row");
@@ -4015,7 +4031,7 @@ void ChatCubeWindow::AskToBlock(const std::string& conversationId) {
 }
 
 void ChatCubeWindow::CloseConversationView() {
-    EndForwarding();
+    EndChoosing();
     KeepShownMessages();
     FinishVoiceRecording(false);
     CloseVideoRecorder(false);
@@ -5199,7 +5215,7 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
         ClearComposerMode();
         ClearSearch(false);
         EndSelectText();
-        EndForwarding();
+        EndChoosing();
         ClearMessageSelection();
     }
     activeConversation_ = conversationId;
@@ -8048,8 +8064,11 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
         ++entries;
     }
     if (!message.text.empty()) {
+        // Its words - and, where Settings > Handling > Copy messages says so,
+        // those of more messages, ticked like the ones to forward.
         messageMenu_->AddItem(MenuItemData::Action(Tr("Copy text"), MenuIconPath("copy"), [this, message]() {
-            if (SetClipboardText(message.text)) SetStatus(Tr("The text is on the clipboard."));
+            if (settings_.copyChoosesFromMenu) StartCopying(message);
+            else if (SetClipboardText(message.text)) SetStatus(Tr("The text is on the clipboard."));
         }));
         ++entries;
     }
@@ -8289,26 +8308,42 @@ bool ChatCubeWindow::CanForward(const UltraIMMessage& message) const {
     }
 }
 
+bool ChatCubeWindow::CanCopyText(const UltraIMMessage& message) const {
+    return message.type != UltraIMMessageType::SystemEvent && !message.text.empty();
+}
+
 void ChatCubeWindow::StartForwarding(const UltraIMMessage& message) {
-    if (!CanForward(message) || activeConversation_.empty()) return;
+    if (CanForward(message)) StartChoosing(Choosing::ToForward, message);
+}
+
+void ChatCubeWindow::StartCopying(const UltraIMMessage& message) {
+    if (CanCopyText(message)) StartChoosing(Choosing::ToCopy, message);
+}
+
+void ChatCubeWindow::StartChoosing(Choosing what, const UltraIMMessage& message) {
+    if (what == Choosing::Off || activeConversation_.empty()) return;
     // One bar at a time in the field's place.
     EndSelectText();
     ClearMessageSelection();
     FinishVoiceRecording(false);
-    forwarding_ = true;
+    choosing_ = what;
     forwardChosen_ = {message.clientMessageId};
     bubbles_->SetChoosing(true, forwardChosen_);
     messageList_->SetActionBarEnabled(false);
     composerRow_->SetVisible(false);
+    forwardGo_->SetVisible(what == Choosing::ToForward);
+    copyGo_->SetVisible(what == Choosing::ToCopy);
     forwardBar_->SetVisible(true);
-    UpdateForwardBar();
+    UpdateChoosingBar();
+    // The keys go to the chat: Escape ends it, Enter or Ctrl+C copies.
+    messageList_->SetFocus(true);
     messageList_->RequestRedraw();
     if (window_) window_->RequestRedraw();
 }
 
-void ChatCubeWindow::EndForwarding() {
-    if (!forwarding_) return;
-    forwarding_ = false;
+void ChatCubeWindow::EndChoosing() {
+    if (choosing_ == Choosing::Off) return;
+    choosing_ = Choosing::Off;
     forwardChosen_.clear();
     bubbles_->SetChoosing(false);
     messageList_->SetActionBarEnabled(true);
@@ -8318,27 +8353,55 @@ void ChatCubeWindow::EndForwarding() {
     if (window_) window_->RequestRedraw();
 }
 
-void ChatCubeWindow::ToggleForwardChoice(int row) {
+void ChatCubeWindow::ToggleChoice(int row) {
     const auto& rows = messages_->Rows();
     if (row < 0 || row >= static_cast<int>(rows.size()) || rows[static_cast<size_t>(row)].kind != MessageRow::Kind::Message)
         return;
     const UltraIMMessage& m = rows[static_cast<size_t>(row)].message;
-    if (!CanForward(m)) {
-        SetStatus(Tr("This message cannot be forwarded."));
+    if (choosing_ == Choosing::ToCopy ? !CanCopyText(m) : !CanForward(m)) {
+        SetStatus(choosing_ == Choosing::ToCopy ? Tr("This message has no words to copy.")
+                                              : Tr("This message cannot be forwarded."));
         return;
     }
     if (!forwardChosen_.erase(m.clientMessageId)) forwardChosen_.insert(m.clientMessageId);
     bubbles_->SetChoosing(true, forwardChosen_);
-    UpdateForwardBar();
+    UpdateChoosingBar();
     messageList_->RequestRedraw();
 }
 
-void ChatCubeWindow::UpdateForwardBar() {
+void ChatCubeWindow::UpdateChoosingBar() {
     const size_t n = ChosenMessages().size();
     forwardCount_->SetText(n ? TrN("{n} selected", "{n} selected", static_cast<long long>(n))
-                             : Tr("Click the messages to forward"));
+                             : choosing_ == Choosing::ToCopy ? Tr("Click the messages to copy")
+                                                           : Tr("Click the messages to forward"));
     forwardGo_->SetDisabled(n == 0);
+    copyGo_->SetDisabled(n == 0);
     if (window_) window_->RequestRedraw();
+}
+
+std::string ChatCubeWindow::WriterOf(const UltraIMMessage& message) const {
+    if (message.isOwn) return myName_.empty() ? Tr("You") : myName_;
+    if (!message.senderName.empty()) return message.senderName;
+    // A chat with one person: theirs.
+    const UltraIMConversation* chat = conversations_ ? conversations_->Find(message.conversationId) : nullptr;
+    return chat && !chat->isGroup && !chat->title.empty() ? chat->title : message.senderId;
+}
+
+void ChatCubeWindow::CopyChosenMessages() {
+    if (choosing_ != Choosing::ToCopy) return;
+    std::vector<CopiedMessage> copied;
+    for (const UltraIMMessage& m : ChosenMessages())
+        if (CanCopyText(m)) copied.push_back({m.timestampMs, WriterOf(m), m.text});
+    if (copied.empty()) return;
+    if (!SetClipboardText(CopiedText(copied))) {
+        SetStatus(Tr("The text could not be put on the clipboard."));
+        return;
+    }
+    const size_t n = copied.size();
+    EndChoosing();
+    SetStatus(n == 1 ? Tr("The text is on the clipboard.")
+                     : TrN("{n} message is on the clipboard.", "{n} messages are on the clipboard.",
+                           static_cast<long long>(n)));
 }
 
 std::vector<UltraIMMessage> ChatCubeWindow::ChosenMessages() const {
@@ -8404,7 +8467,7 @@ void ChatCubeWindow::OpenForwardWindow() {
     // What goes is what was chosen when the window opened.
     forwardWindow_->onSend = [this, chosen](const std::string& providerId, const std::vector<std::string>& targets,
                                             const std::string& note) {
-        EndForwarding();
+        EndChoosing();
         ForwardMessages(providerId, targets, chosen, note);
     };
     forwardWindow_->Show(window_.get(), std::move(networks), ForwardPreview(chosen));
@@ -8632,7 +8695,12 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
                 CopyPicture(message);
                 return;
             }
-            if (SetClipboardText(message.text)) {
+            // Its words: this message chosen, and more by a click on them -
+            // the bar's Copy puts them on the clipboard (Settings > Handling >
+            // Copy messages). Or at once, as it was.
+            if (settings_.copyChoosesFromBar) {
+                StartCopying(message);
+            } else if (SetClipboardText(message.text)) {
                 messageList_->FlashAction(row, MessageAction::Copy);
                 SetStatus(Tr("The text is on the clipboard."));
             }
