@@ -471,6 +471,10 @@ Linux legs, the Wayland row (`wayland-build.yml`) and both rows of
 row's until it has one) also restore the packages the last run on `main` downloaded
 (`ci-apt.sh cache-in` / `cache-out`, saved on `main` only), so a slow mirror
 serves only what changed.
+The Windows rows run `scripts/ci-msys2-keyring.sh` before their first pacman
+call: MSYS2's first start can fail to make the keyring without anyone
+noticing, and without it every download fails its verification, however often
+it is repeated.
 The repository has 10 GB of Actions cache, and GitHub evicts past that.
 `cache-prune.yml` (`scripts/prune_actions_caches.py`) deletes every
 run-numbered entry (a key ending in `${{ github.run_id }}`) but the newest of
