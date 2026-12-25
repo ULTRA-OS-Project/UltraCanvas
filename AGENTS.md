@@ -1623,7 +1623,11 @@ For assistants:
    repeated without you - the first drop at once, the later ones after 20,
    40, 60 and 120 minutes (`RERUN_WAITS` in `build-result.yml`;
    `scripts/rerun_dropped_builds.py` starts them when a Build run ends, or on
-   an hourly timer). *Red* with "GitHub never started ... in 6 attempts" is
+   an hourly timer). Only the build of a pull request's current head is
+   repeated: a commit a push has replaced is left as it is - its re-run
+   would cancel the new head's build (#1643, 2026-12-24) - so look at the
+   head commit's run, not at the one before it. *Red* with "GitHub never
+   started ... in 6 attempts" is
    the end of that: re-run the failed jobs by hand, or say that the row was
    not built. A release build is not covered (GitHub sends no event for a run
    the changelog fold dispatched) and is re-run by hand.
