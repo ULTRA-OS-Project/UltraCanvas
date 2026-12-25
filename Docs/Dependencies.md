@@ -42,6 +42,7 @@ built by `scripts/macos-deps.sh` - see `MacOS/deps/README.md`. Mirrors the in-ap
   - [AudioFX module](#audiofx-module)
   - [FileLoader module](#fileloader-module)
   - [IODeviceManager module](#iodevicemanager-module)
+  - [OCR module](#ocr-module)
   - [PixelFX module](#pixelfx-module)
   - [Smart Home module](#smart-home-module)
   - [Ultra AI module](#ultra-ai-module)
@@ -49,10 +50,14 @@ built by `scripts/macos-deps.sh` - see `MacOS/deps/README.md`. Mirrors the in-ap
   - [UltraCrypt module](#ultracrypt-module)
   - [UltraMail: signed and encrypted mail](#ultramail-signed-and-encrypted-mail)
   - [UltraDatabase module](#ultradatabase-module)
+  - [UltraIM module](#ultraim-module)
+  - [UltraLocalisation module](#ultralocalisation-module)
   - [Ultra Net module](#ultra-net-module)
+  - [UltraRTC module](#ultrartc-module)
   - [UltraSite module](#ultrasite-module)
   - [UltraVault module](#ultravault-module)
   - [UltraWin module](#ultrawin-module)
+  - [Vectorizer module](#vectorizer-module)
   - [VideoFX module](#videofx-module)
   - [VirtualFS module](#virtualfs-module)
   - [WasmHost module](#wasmhost-module)
@@ -115,6 +120,7 @@ their *License* is likewise marked **—** (OS component).
 | Keychain Services (macOS) | [developer.apple.com](https://developer.apple.com/documentation/security/keychain_services) | — | — |
 | KissFFT | [github.com/mborgerding/kissfft](https://github.com/mborgerding/kissfft) | [github.com/mborgerding/kissfft](https://github.com/mborgerding/kissfft) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | LAME (libmp3lame) | [lame.sourceforge.io](https://lame.sourceforge.io/) | [sourceforge.net/projects/lame](https://sourceforge.net/projects/lame/) | [LGPL 2](https://spdx.org/licenses/LGPL-2.0-or-later.html) |
+| llama.cpp (+ ggml) | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Latin Modern Math | [gust.org.pl](https://www.gust.org.pl/projects/e-foundry/lm-math) | — | [LPPL](https://spdx.org/licenses/LPPL-1.3c.html) |
 | LCMS2 (Little CMS) | [littlecms.com](https://www.littlecms.com/) | [github.com/mm2/Little-CMS](https://github.com/mm2/Little-CMS) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Leptonica | [leptonica.org](http://www.leptonica.org/) | [github.com/DanBloomberg/leptonica](https://github.com/DanBloomberg/leptonica) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
@@ -155,6 +161,8 @@ their *License* is likewise marked **—** (OS component).
 | OpenCV frontal-face Haar cascade (data only, bundled) | [opencv.org](https://opencv.org/) | [github.com/opencv/opencv](https://github.com/opencv/opencv/tree/4.x/data/haarcascades) | Intel License Agreement (BSD 3 style) |
 | OpenGL | [opengl.org](https://www.opengl.org/) | [github.com/KhronosGroup/OpenGL-Registry](https://github.com/KhronosGroup/OpenGL-Registry) | — |
 | OpenJPEG (openjp2) | [openjpeg.org](https://www.openjpeg.org/) | [github.com/uclouvain/openjpeg](https://github.com/uclouvain/openjpeg) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
+| Moonshine Voice (UltraAI local text-to-speech, optional) | [github.com/moonshine-ai/moonshine](https://github.com/moonshine-ai/moonshine) | [github.com/moonshine-ai/moonshine](https://github.com/moonshine-ai/moonshine) | [MIT](https://spdx.org/licenses/MIT.html) |
+| ONNX Runtime (Moonshine Voice; OCR's optional second engine) | [onnxruntime.ai](https://onnxruntime.ai/) | [github.com/microsoft/onnxruntime](https://github.com/microsoft/onnxruntime) | [MIT](https://spdx.org/licenses/MIT.html) |
 | OpenSSL | [openssl.org](https://www.openssl.org/) | [github.com/openssl/openssl](https://github.com/openssl/openssl) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
 | Opus (libopus) | [opus-codec.org](https://opus-codec.org/) | [github.com/xiph/opus](https://github.com/xiph/opus) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | opusfile | [opus-codec.org](https://opus-codec.org/) | [github.com/xiph/opusfile](https://github.com/xiph/opusfile) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
@@ -165,10 +173,12 @@ their *License* is likewise marked **—** (OS component).
 | qrcodegen | [nayuki.io](https://www.nayuki.io/page/qr-code-generator-library) | [github.com/nayuki/QR-Code-generator](https://github.com/nayuki/QR-Code-generator) | [MIT](https://spdx.org/licenses/MIT.html) |
 | QuartzCore | [developer.apple.com](https://developer.apple.com/documentation/quartzcore) | — | — |
 | SANE | [sane-project.org](http://www.sane-project.org/) | [gitlab.com/sane-project/backends](https://gitlab.com/sane-project/backends) | [GPL 2](https://spdx.org/licenses/GPL-2.0-or-later.html) |
+| signal-cli (UltraIM's Signal provider; runtime, not linked) | [github.com/AsamK/signal-cli](https://github.com/AsamK/signal-cli) | [github.com/AsamK/signal-cli](https://github.com/AsamK/signal-cli) | [GPL 3](https://spdx.org/licenses/GPL-3.0-only.html) |
 | SQLite | [sqlite.org](https://www.sqlite.org/) | [github.com/sqlite/sqlite](https://github.com/sqlite/sqlite) | [public domain](https://spdx.org/licenses/blessing.html) |
 | Tesseract | [tesseract-ocr.github.io](https://tesseract-ocr.github.io/) | [github.com/tesseract-ocr/tesseract](https://github.com/tesseract-ocr/tesseract) | [Apache 2](https://spdx.org/licenses/Apache-2.0.html) |
 | TDLib - Telegram Database Library (loaded at run time, not linked; the prebuilt 1.8.69 fetched at configure time by `cmake/UltraCanvasTdlib.cmake`) | [core.telegram.org/tdlib](https://core.telegram.org/tdlib) | [github.com/tdlib/td](https://github.com/tdlib/td) | [BSL 1.0](https://spdx.org/licenses/BSL-1.0.html) |
 | TinyXML2 | [leethomason.github.io/tinyxml2](https://leethomason.github.io/tinyxml2/) | [github.com/leethomason/tinyxml2](https://github.com/leethomason/tinyxml2) | [zlib](https://spdx.org/licenses/Zlib.html) |
+| TweetNaCl (Z-Wave S2's X25519, bundled) | [tweetnacl.cr.yp.to](https://tweetnacl.cr.yp.to/) | [tweetnacl.cr.yp.to](https://tweetnacl.cr.yp.to/software.html) | public domain |
 | TWAIN | [twain.org](https://www.twain.org/) | [github.com/twain](https://github.com/twain) | — |
 | V4L2 (Video4Linux2) | [docs.kernel.org](https://docs.kernel.org/userspace-api/media/v4l/v4l2.html) | [git.linuxtv.org/v4l-utils.git](https://git.linuxtv.org/v4l-utils.git) | — |
 | visioncortex | [visioncortex.org](https://www.visioncortex.org/) | [github.com/visioncortex/visioncortex](https://github.com/visioncortex/visioncortex) | [MIT](https://spdx.org/licenses/MIT.html) |
@@ -329,6 +339,15 @@ reaches DeviceExplorer too: without libudev its tree only changes when the user
 presses **Rescan**. macOS and Windows have no watcher yet, so the same applies
 there whatever is installed.
 
+### OCR module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Text recognition (tier 1, the default engine) | Tesseract 5 (`libtesseract-dev`) with its `tessdata` language files | Tesseract 5 (`brew install tesseract`) | Tesseract 5 (MSYS2 / vcpkg) |
+| Second engine (tier 2, optional) | ONNX Runtime (`OnnxOCREngine`) | the same | the same |
+
+> See `Docs/Modules/OCR/` for the engine choice and the language catalogue.
+
 ### PixelFX module
 
 | Purpose | Linux | macOS | Windows |
@@ -397,6 +416,7 @@ build of this module pulls in no third party at all.
 | Interfaces, registry, mock + shared adapter infrastructure (uses UltraNet / UltraVault siblings) | (core only) | (core only) | (core only) |
 | Anthropic adapter JSON (`ULTRAAI_ADAPTER_ANTHROPIC`, default ON) | vendored nlohmann/json | vendored nlohmann/json | vendored nlohmann/json |
 | Local llama.cpp adapter (`ULTRAAI_ADAPTER_LLAMACPP`, default OFF) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) |
+| Local text-to-speech adapter (`ULTRAAI_ADAPTER_MOONSHINE`, default OFF) | Moonshine Voice with ONNX Runtime (prebuilt archive fetched at configure time, SHA-256 checked) | the same | the same |
 | Local runtime and `local` provider (`ULTRAAI_LOCAL_RUNTIME`, default ON, in-tree only) | llama.cpp `llama-server` (**runtime only** — a release archive downloaded on demand, hash-verified, spawned as a child process; never linked), through UltraNet, UltraCrypt and VirtualFS | same | same |
 
 > The local runtime links nothing new: the engine it runs is a prebuilt
@@ -471,6 +491,20 @@ build of this module pulls in no third party at all.
 > the shared library - CMake asks for it by name and leaves the driver out
 > when only `libmariadb.a` is there (`THIRD_PARTY_LICENSES.md`).
 
+### UltraIM module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Telegram provider | TDLib's libtdjson (downloaded by `cmake/UltraCanvasTdlib.cmake`, loaded at run time, not linked) | the same | the same |
+| Signal provider | signal-cli (**runtime only**, started as a program) | the same | the same |
+| ChatCube Direct, Matrix, Mastodon, Mattermost, Zulip, XMPP, IRC | (core only) - written in-tree over UltraNet | (core only) | (core only) |
+
+### UltraLocalisation module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Translation catalogues (JSON) | yyjson (bundled) | yyjson (bundled) | yyjson (bundled) |
+
 ### Ultra Net module
 
 | Purpose | Linux | macOS | Windows |
@@ -487,6 +521,13 @@ build of this module pulls in no third party at all.
 > core and needs only **nlohmann/json** ([json.nlohmann.me](https://json.nlohmann.me/),
 > [github.com/nlohmann/json](https://github.com/nlohmann/json), MIT), vendored
 > as a single header at `UltraCanvas/third_party/nlohmann/json.hpp`.
+
+### UltraRTC module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| WebRTC: ICE, DTLS, SCTP data channels, SRTP media | libdatachannel with libjuice, usrsctp, libsrtp and plog (vendored under `UltraCanvas/third_party/libdatachannel`, built statically, linked privately) | the same | the same |
+| DTLS | OpenSSL (the module is built only where OpenSSL is found; elsewhere every call reports `Unsupported`) | OpenSSL | OpenSSL |
 
 ### UltraSite module
 
@@ -525,6 +566,15 @@ build of this module pulls in no third party at all.
 > dependency and appears in no package manifest as required. The Stage 2 VM
 > tier will add QEMU/KVM (runtime, child process) and FreeRDP (linked,
 > Apache 2) — tracked when that stage lands.
+
+### Vectorizer module
+
+| Purpose | Linux | macOS | Windows |
+|---|---|---|---|
+| Bitmap-to-SVG tracing | VTracer (Rust, built with Cargo through Corrosion) | the same | the same |
+
+> Building the plugin needs a Rust toolchain (`cargo`); see
+> `Docs/Modules/Vectorizer/README.md` §6.
 
 ### VideoFX module
 
