@@ -436,6 +436,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     def current_user(session: Session = Depends(current_session)) -> str:
         return session.user_id
 
+    async def push_devices(user_id: str, state) -> None:
+        """Tells the owner's devices, and whoever seals for the ID, that its
+        list of devices - or which of them are skipped - changed."""
+        frame = {"type": "devices.update", "user_id": user_id, "seq": state.seq, "skip": store.logged_out(user_id)}
+        for watcher in {user_id, *store.watchers(user_id)}:
+            await hub.send(watcher, frame)
+
     def is_main(session: Session) -> bool:
         """Whether the request comes from the ID's main device."""
         return store.device_state(session.user_id).main == session.device
@@ -509,12 +516,24 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         # (relay 1.11). A ChatCube from before devices names none.
         if not body.device:
             raise error(426, "upgrade_required", "This relay needs a newer ChatCube - update it to sign in")
-        key = decode_b64(store.device_state(user.user_id).devices.get(body.device, ""))
-        if not key:
-            raise error(403, "unknown_device", "This device is not on the ID's list of devices")
+        state = store.device_state(user.user_id)
+        key = decode_b64(state.devices.get(body.device, ""))
         signature = decode_b64(body.signature)
+        if not key:
+            # A device that was on the list and is not any more - taken out,
+            # or replaced as the main device - is told so, with the list that
+            # says it: once it has shown that it is that device.
+            gone = decode_b64(store.removed_device_key(user.user_id, body.device) or "")
+            if gone and signature and verify(gone, login_message(body.nonce, body.device), signature):
+                raise HTTPException(status_code=403, detail={
+                    "error": "device_removed",
+                    "error_description": "This device was taken off the ID's list of devices",
+                    "devices": devices_json(user, state)})
+            raise error(403, "unknown_device", "This device is not on the ID's list of devices")
         if not signature or not verify(key, login_message(body.nonce, body.device), signature):
             raise error(401, "invalid_signature", "The signature does not match the device's key")
+        if body.device in store.logged_out(user.user_id):
+            raise error(403, "logged_out", "This device was logged out from another device of the ID")
         token = secrets.token_urlsafe(32)
         expires = store.add_session(token, user.user_id, body.device, settings.token_ttl_seconds)
         # Once a client of this user asks, it stays so: an older one on another
@@ -600,6 +619,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         c = store.get_contacts(user_id)
         return {**user_json(store.get_user(user_id)), "email": c.email, "phone": c.phone,
                 "email_verified": c.email_verified, "phone_verified": c.phone_verified,
+                "emergency_logout_available": notifier.can_email and c.email_verified,
                 "recovery_available": recovery_offered(), "phone_codes_available": notifier.can_sms,
                 "recovery_enabled": store.get_escrow(user_id) is not None,
                 "share_last_seen": store.shares_last_seen(user_id),
@@ -857,8 +877,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         return {"user_id": user.user_id, "public_key": base64.b64encode(user.public_key).decode(),
                 "seq": state.seq, "head": state.head, "main": state.main,
                 "entries": store.device_log(user.user_id, max(0, since)) if state.seq else [],
-                # The devices nobody seals for just now; none yet.
-                "skip": []}
+                # The devices nobody seals for just now: the ones their
+                # owner had logged out (the relay's word, not the list's).
+                "skip": store.logged_out(user.user_id)}
 
     def may_read_devices(owner: str, reader: str) -> bool:
         """The owner, whoever the owner let in, and whoever shares a group
@@ -872,6 +893,11 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         shown = devices_json(store.get_user(user_id), state, since)
         shown["devices"] = [dict(d, online=hub.is_device_online(user_id, d["device"]))
                             for d in store.own_devices(user_id)]
+        # Whether one of them can be logged out from another (and where the
+        # link that confirms it goes: the owner's own address).
+        contacts = store.get_contacts(user_id)
+        shown["logout_available"] = bool(notifier.can_email and contacts.email_verified)
+        shown["logout_address"] = contacts.email if shown["logout_available"] else ""
         return shown
 
     @app.get("/v1/devices")
@@ -889,6 +915,227 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             raise error(404, "unknown_device", "This device is not on the ID's list of devices")
         state = store.device_state(session.user_id)
         await hub.send(session.user_id, {"type": "devices.update", "user_id": session.user_id, "seq": state.seq})
+        return own_devices_json(session.user_id, state, state.seq)
+
+    # ---- logging a device out ---------------------------------------------------
+    # Taking a device off the list is the main device's to do, and the main
+    # device may be at home - or be the one that was stolen. So any device of
+    # the ID can have another one logged out here at once: the relay lets it
+    # in no more, and says so to whoever seals for the ID. That is the relay's
+    # doing, not a signed entry, and it needs more than a device's word - the
+    # stolen device is a device too: a link e-mailed to the ID's confirmed
+    # address, with a page and a button as recovery has. The main device lets
+    # a device back in; what makes a logout final is the list (a `remove`
+    # entry, or a new main device).
+
+    def logout_link_page(token: str):
+        link = store.find_link(token, "logout") if token else None
+        try:
+            about = json.loads(link["detail"]) if link else {}
+        except ValueError:
+            about = {}
+        if not link or not about.get("device"):
+            return None, HTMLResponse(pages.page(
+                "This link does not work any more",
+                ["It has expired or was used already. Ask again in ChatCube (Settings > Networks > Devices, "
+                 "\"Log out now\") for a new one."], bad=True), status_code=410)
+        return (link, about), None
+
+    def device_label(user_id: str, device: str) -> str:
+        """A device as its owner knows it: by the name they gave it, as their
+        main device, or - with neither - by the beginning of its id."""
+        name = store.device_name(user_id, device)
+        main = store.device_state(user_id).main == device
+        if name:
+            return f'your main device "{name}"' if main else f'your device "{name}"'
+        return "your main device" if main else f"your device {device[:8]}"
+
+    @app.post("/v1/devices/{device}/logout", status_code=202)
+    async def ask_device_logout(device: str, request: Request, session: Session = Depends(current_session)):
+        user_id = session.user_id
+        if device == session.device:
+            raise error(400, "invalid_request", "A device logs another one out, not itself")
+        if device not in store.device_state(user_id).devices:
+            raise error(404, "unknown_device", "This device is not on the ID's list of devices")
+        contacts = store.get_contacts(user_id)
+        if not notifier.can_email or not contacts.email_verified:
+            raise error(503, "not_configured",
+                        "A device is logged out by a link e-mailed to the ID's confirmed address - this ID has "
+                        "none, or this relay sends no e-mail")
+        if rate_limited((f"logout:{user_id}", settings.logouts_per_hour)):
+            raise error(429, "too_many_links", "Too many links were sent - try again in an hour")
+        token = secrets.token_urlsafe(32)
+        store.put_link(token, "logout", user_id, contacts.email, settings.logout_link_ttl_seconds,
+                       detail=json.dumps({"device": device, "by": session.device, "at": int(time.time())}))
+        link = f"{public_base(request)}/logout-device?token={token}"
+        minutes = settings.logout_link_ttl_seconds // 60
+        when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+        what, by = device_label(user_id, device), device_label(user_id, session.device)
+        email = contacts.email
+        send_later(lambda: notifier.send_email(
+            email, "ChatCube: log a device out",
+            f"Someone - you, we hope - asked at {when}, on {by}, to log {what} out of your ChatCube ID.\n\n"
+            f"To log it out, open this link and confirm:\n\n{link}\n\n"
+            f"It works for {minutes} minutes, once. If this was not you, ignore this message - and look at "
+            "your devices in ChatCube (Settings > Networks > Devices): one of them asked."))
+        return {"status": "pending", "expires_in": settings.logout_link_ttl_seconds}
+
+    @app.get("/logout-device", response_class=HTMLResponse)
+    async def logout_page(token: str = ""):
+        # Opening the link only asks: a mail scanner opening it logs nothing out.
+        found, refused = logout_link_page(token)
+        if refused:
+            return refused
+        link, about = found
+        user_id = link["user_id"]
+        asked = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(about.get("at", 0)))
+        return HTMLResponse(pages.page(
+            "Log this device out?",
+            [f"At {asked}, somebody asked on {device_label(user_id, about.get('by', ''))} to log "
+             f"{device_label(user_id, about['device'])} out of your ChatCube ID.",
+             "Logged out, it is let in no more and is sent nothing, until your main device lets it back in "
+             "or removes it. If you did not ask for this, close this page: nothing happens without this "
+             "confirmation."],
+            form=pages.approve_form(token, "logout-device", "Yes - log this device out")))
+
+    @app.post("/logout-device", response_class=HTMLResponse)
+    async def logout_confirm(request: Request):
+        if from_another_site(request):
+            return HTMLResponse(pages.page(
+                "Not confirmed",
+                ["The confirmation did not come from the page the e-mailed link opens. Open the link "
+                 "again and press the button there."], bad=True), status_code=403)
+        form = urllib.parse.parse_qs((await request.body()).decode("utf-8", "replace"))
+        token = (form.get("token") or [""])[0]
+        found, refused = logout_link_page(token)
+        if refused:
+            return refused
+        link, about = found
+        user_id, device, by = link["user_id"], about["device"], about.get("by", "")
+        if not store.use_link(token):
+            return HTMLResponse(pages.page("This link does not work any more",
+                                           ["It was used already."], bad=True), status_code=410)
+        what = device_label(user_id, device)
+        if store.log_device_out(user_id, device, by):
+            await hub.close_device(user_id, device)
+            await hub.send(user_id, {"type": "device.logged_out", "device": device, "by": by})
+            # Whoever seals for the ID is told who is skipped from now on.
+            await push_devices(user_id, store.device_state(user_id))
+            when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+            email = link["email"]
+            send_later(lambda: notifier.send_email(
+                email, "ChatCube: a device was logged out",
+                f"At {when}, {what} was logged out of your ChatCube ID: asked on {device_label(user_id, by)} "
+                "and confirmed through the link e-mailed to you.\n\n"
+                "If the device is lost, remove it on your main device (Settings > Networks > Devices). If "
+                "this was a mistake, your main device lets it back in there."))
+        return HTMLResponse(pages.page(
+            "The device is logged out",
+            [f"{what[0].upper() + what[1:]} is let in no more and is sent nothing from now on.",
+             "If it is lost, remove it on your main device, in Settings > Networks > Devices. You can close "
+             "this page."]))
+
+    # The main device itself, logged out - by mistake, or by somebody with a
+    # linked device and the owner's mailbox: no main device is there to let
+    # it back in, so it asks, and comes back with the same confirmation that
+    # sent it away. It has no sign-in: it shows that it is that device as it
+    # does to sign in, with a challenge it signs.
+    @app.post("/v1/devices/back-in", status_code=202)
+    async def ask_back_in(body: LoginBody, request: Request):
+        entry = challenges.pop(body.nonce, None)
+        if not entry or entry[0] != body.user_id or entry[1] < time.time():
+            raise error(401, "invalid_challenge", "Unknown or expired challenge")
+        user_id, device = body.user_id, body.device or ""
+        state = store.device_state(user_id)
+        key = decode_b64(state.devices.get(device, ""))
+        signature = decode_b64(body.signature)
+        if not key or not signature or not verify(key, login_message(body.nonce, device), signature):
+            raise error(401, "invalid_signature", "The signature does not match the device's key")
+        if device not in store.logged_out(user_id):
+            raise error(409, "conflict", "This device is not logged out")
+        if state.main != device:
+            raise error(403, "not_main", "A linked device is let back in from the ID's main device")
+        contacts = store.get_contacts(user_id)
+        if not notifier.can_email or not contacts.email_verified:
+            raise error(503, "not_configured", "This relay cannot e-mail the ID's owner")
+        if rate_limited((f"logout:{user_id}", settings.logouts_per_hour)):
+            raise error(429, "too_many_links", "Too many links were sent - try again in an hour")
+        token = secrets.token_urlsafe(32)
+        store.put_link(token, "backin", user_id, contacts.email, settings.logout_link_ttl_seconds,
+                       detail=json.dumps({"device": device, "at": int(time.time())}))
+        link = f"{public_base(request)}/let-device-in?token={token}"
+        minutes = settings.logout_link_ttl_seconds // 60
+        when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+        what = device_label(user_id, device)
+        email = contacts.email
+        send_later(lambda: notifier.send_email(
+            email, "ChatCube: let a device back in",
+            f"Someone - you, we hope - asked at {when}, on {what}, to let it back into your ChatCube ID. It was "
+            f"logged out.\n\nTo let it back in, open this link and confirm:\n\n{link}\n\n"
+            f"It works for {minutes} minutes, once. If you logged that device out because it is lost or stolen, "
+            "do NOT confirm: whoever has it asked."))
+        return {"status": "pending", "expires_in": settings.logout_link_ttl_seconds}
+
+    def back_in_link(token: str):
+        link = store.find_link(token, "backin") if token else None
+        try:
+            about = json.loads(link["detail"]) if link else {}
+        except ValueError:
+            about = {}
+        if not link or not about.get("device"):
+            return None, HTMLResponse(pages.page(
+                "This link does not work any more",
+                ["It has expired or was used already. Ask again on the device that was logged out."], bad=True),
+                status_code=410)
+        return (link, about), None
+
+    @app.get("/let-device-in", response_class=HTMLResponse)
+    async def back_in_page(token: str = ""):
+        found, refused = back_in_link(token)
+        if refused:
+            return refused
+        link, about = found
+        return HTMLResponse(pages.page(
+            "Let this device back in?",
+            [f"Somebody asked on {device_label(link['user_id'], about['device'])} to let it back into your "
+             "ChatCube ID. It was logged out.",
+             "If you logged it out because it is lost or stolen, close this page: whoever has it asked, and "
+             "nothing happens without this confirmation."],
+            form=pages.approve_form(token, "let-device-in", "Yes - let this device back in")))
+
+    @app.post("/let-device-in", response_class=HTMLResponse)
+    async def back_in_confirm(request: Request):
+        if from_another_site(request):
+            return HTMLResponse(pages.page(
+                "Not confirmed",
+                ["The confirmation did not come from the page the e-mailed link opens. Open the link "
+                 "again and press the button there."], bad=True), status_code=403)
+        form = urllib.parse.parse_qs((await request.body()).decode("utf-8", "replace"))
+        token = (form.get("token") or [""])[0]
+        found, refused = back_in_link(token)
+        if refused:
+            return refused
+        link, about = found
+        user_id, device = link["user_id"], about["device"]
+        if not store.use_link(token):
+            return HTMLResponse(pages.page("This link does not work any more",
+                                           ["It was used already."], bad=True), status_code=410)
+        what = device_label(user_id, device)
+        if store.let_device_in(user_id, device):
+            await push_devices(user_id, store.device_state(user_id))
+        return HTMLResponse(pages.page(
+            "The device is let back in",
+            [f"{what[0].upper() + what[1:]} signs in again from now on. You can close this page."]))
+
+    @app.delete("/v1/devices/{device}/logout")
+    async def let_device_back_in(device: str, session: Session = Depends(current_session)):
+        # A mistake is the main device's to undo, as a removal is its to make.
+        if not is_main(session):
+            raise error(403, "not_main", "A device is let back in from the ID's main device")
+        if not store.let_device_in(session.user_id, device):
+            raise error(404, "unknown_device", "No such device is logged out")
+        state = store.device_state(session.user_id)
+        await push_devices(session.user_id, state)
         return own_devices_json(session.user_id, state, state.seq)
 
     # ---- linking a device ------------------------------------------------------
@@ -1027,9 +1274,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         for gone in set(state.devices) - set(after.devices):
             store.forget_device(user_id, gone)
             await hub.close_device(user_id, gone)
-        frame = {"type": "devices.update", "user_id": user_id, "seq": after.seq}
-        for watcher in {user_id, *store.watchers(user_id)}:
-            await hub.send(watcher, frame)
+        await push_devices(user_id, after)
         return devices_json(user, after, state.seq)       # (no names: this answer is not only the owner's)
 
     @app.get("/v1/users/{other}/devices")

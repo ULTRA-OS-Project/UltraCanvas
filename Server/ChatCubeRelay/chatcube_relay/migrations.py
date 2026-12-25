@@ -312,6 +312,19 @@ def _v11_device_names(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE devices ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0")
 
 
+def _v12_logouts(db: sqlite3.Connection) -> None:
+    # The emergency logout: a device the relay lets in no more, since when and
+    # asked by which other device. And what a link e-mailed for it is about -
+    # which device, asked by which - beside the links recovery already has.
+    columns = _columns(db, "devices")
+    if "logged_out_at" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN logged_out_at INTEGER")
+    if "logged_out_by" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN logged_out_by TEXT NOT NULL DEFAULT ''")
+    if "detail" not in _columns(db, "links"):
+        db.execute("ALTER TABLE links ADD COLUMN detail TEXT NOT NULL DEFAULT ''")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
@@ -325,6 +338,7 @@ MIGRATIONS: list[Migration] = [
     Migration(9, "the devices of an ID, in a list the ID signs (relay 1.10)", _v9_device_lists),
     Migration(10, "sign-ins, the queue and the keys for new sessions per device (relay 1.11)", _v10_per_device),
     Migration(11, "a device's name and when it was last online, for its owner (relay 1.12)", _v11_device_names),
+    Migration(12, "a device logged out by its owner; what an e-mailed link is about (relay 1.13)", _v12_logouts),
 ]
 LATEST = MIGRATIONS[-1].version
 
