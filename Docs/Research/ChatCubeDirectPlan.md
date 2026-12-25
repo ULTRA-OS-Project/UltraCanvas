@@ -78,8 +78,9 @@ and UltraRTC include no UltraCanvas UI header.
   the two devices - the envelope names both (`fd`, `td`). The ID's key
   registers the ID and signs the list. Signalling for links is a device's
   too (`"chatcube-signal-v2"`, naming both devices; a link is between two
-  devices). Not yet a device's: the local network's handshake, a group's
-  member list; a call is set up with the other person's main device.
+  devices), and so is the local network's handshake (`"chatcube-lan-v2"`:
+  the device's key, the ID's certificate for it). Not yet a device's: a
+  group's member list; a call is set up with the other person's main device.
 - **A device that is out, and the spare key** (`DirectDevicesOut.cpp`,
   `DirectSpareKey.h`; relay 1.13 for the logout): the main device takes a
   device off the list (`remove`, with `erase` to have it delete its chats),
@@ -227,7 +228,7 @@ added to UltraCrypt (not to ChatCube, so the next caller finds it):
 | Both online, data channel open | send on the data channel; nothing reaches the server |
 | Both online, no channel yet | open one (signalling through the relay), queue the message locally until it opens; after 10 s fall back to the relay queue |
 | Recipient offline | `POST /v1/messages` — the relay queues the ciphertext until the recipient acknowledges it |
-| Same local network | found by mDNS (`_chatcube._tcp`, TXT `id=<userId>`); signalling over a direct TCP link to the advertised port; then the same data channel. Works with no relay configured |
+| Same local network | found by mDNS (`_chatcube._tcp`, TXT `id=<userId>`, `dev=<device>`); signalling over a direct TCP link between the two devices to the advertised port; then the same data channel. Works with no relay configured |
 | Group text | always through the relay (store + fan-out) |
 | 1:1 call | WebRTC audio/video between the peers (STUN, TURN only as last resort) |
 | Group call | not in v1 (needs an SFU); `CanCall()` answers no for groups |

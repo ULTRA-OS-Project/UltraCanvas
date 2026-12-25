@@ -125,8 +125,13 @@ instead.
    that - the person you chat with sees that you read their message, once,
    as before. Each
    device has a key of its own; your ID's key stays on the main device, the
-   only one that links another. For now a linked device makes no calls and
-   no groups, and does not change a group's members. Your contacts see one
+   only one that links another. Every device connects directly to the
+   devices of the people you chat with when both are online, and - with
+   *Also find people on this network* ticked when it is linked - takes part
+   on your local network: your own devices then find each other at home
+   and pass what you write between them without the relay. For now a linked
+   device makes no calls and no groups, and does not change a group's
+   members. Your contacts see one
    line in their chat with you when you link a device; the name you gave it
    they never see. *Settings > Networks > Devices* lists your devices on
    each of them, and *Manage* beside a device is what you can do about it

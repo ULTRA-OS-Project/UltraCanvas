@@ -688,7 +688,7 @@ Phase 2 comes in steps too:
 | Step | | |
 |---|---|---|
 | 2a | What the owner does to a chat, on all their devices: read, deleted for oneself, a chat deleted, somebody blocked (`state`, §6.5) | done |
-| 2b | Signalling and direct links per device (§8): a link is between two devices, a linked device links directly - done. The local network per device - a linked device found at home, the owner's own devices linked to each other - is its second half | first half done |
+| 2b | Signalling, direct links and the local network per device (§8): a link is between two devices, a linked device links directly and takes part at home, the owner's own devices link to each other there | done |
 | 2c | Calls ring on every device; the first to answer takes the call, the others stop (`elsewhere`); the call's line in the chat on all of them | |
 | 2d | Groups made and changed from any device: an entry signed by the device that makes it (§9) | |
 | 2e | The emergency logout confirmed by an authenticator's code (M9) | |
@@ -727,10 +727,25 @@ Step 2b, first half, as built, and where it differs from §8:
   for each device of the other person. Their being online says that one of
   their devices is: a device that does not answer is left alone for a
   minute, unless its owner comes online meanwhile.
-- **Not between the owner's own devices yet**: the relay refuses a signal
-  to oneself. They find each other on the local network (second half).
+- **Between the owner's own devices only at home**: the relay refuses a
+  signal to oneself, so they link when the local network carries their
+  signalling, and use the relay otherwise.
 - **A call** is still set up with the other person's main device, and not
   taken from a linked one (step 2c).
+
+Step 2b, second half - the local network - as built:
+
+- **The handshake is the device's** (hello `v` 2): the ID's key, the
+  device's key and the ID's certificate for it; each end signs the other's
+  nonce with its device key over both addresses. A ChatCube from before
+  devices is refused (M8).
+- **A certificate is not the last word.** It says the ID signed for the
+  device once; a device that a followed list has taken out is refused all
+  the same (for a stranger nearby, nobody's list is followed).
+- **The announcement names the device** (`dev=`), and every device of a
+  contact - and of the owner - that is seen is connected to.
+- **Not run here: mDNS itself.** The test machine has no responder; the
+  tests connect by address, which is the same connection from there on.
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact

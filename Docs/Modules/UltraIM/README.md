@@ -743,9 +743,9 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   - *A linked device* (`IsLinkedDevice`) holds no ID key, so what is signed
     with it is the main device's to do, and the linked one says so: making a
     group and changing its members, account recovery, linking another
-    device. It links directly with the devices of the owner's contacts, as
-    the main device does (below); it takes no part on the local network yet
-    and makes no calls.
+    device. It links directly with the devices of the owner's contacts and
+    takes part on the local network, as the main device does (below); it
+    makes no calls.
   - *A direct link is between two devices* (`LinkManager`, keyed by the
     device's address). Signalling is a device's own: signed with its key
     over `"chatcube-signal-v2\n" from \n fromDevice \n to \n toDevice \n
@@ -759,9 +759,11 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     to send and the person is online; a device a link did not open to, or
     whose link ended, is left alone for `linkRetryMs` (a minute), unless its
     owner comes online meanwhile - so the device of theirs that is switched
-    off is not offered a link for every message. Not between the owner's
-    own devices yet (the relay carries no signalling to oneself), and a
-    call is still set up with the other person's main device.
+    off is not offered a link for every message. The owner's own devices
+    link to each other when they are on one local network, which carries
+    their signalling (the relay carries none to oneself): what the owner
+    writes and does on one is then on the other without the relay. A call
+    is still set up with the other person's main device.
   - *The owner's own devices* get a copy of what the owner writes -
     `{"type": "own", "peer": whom it was for, "body": {...}}`, sealed for
     each as for anybody (`QueueOwnCopies`, `HandleOwnBody`) - and file it as
@@ -820,8 +822,8 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     the key's hash is the ID, writes a `main` entry that names this device's
     own key, keeps the ID's key as a main device does and begins its session
     anew as one: the same device to everybody, now the main one.
-  - Still the ID's own: the local network's handshake, and a group's member
-    list. Not yet between devices: the owner's picture, the earlier history.
+  - Still the ID's own: a group's member list. Not yet between devices:
+    the owner's picture, the earlier history.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -910,12 +912,20 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   at all (none given, none remembered) works on the local network only;
   `credentials.localNetwork` adds it next to a relay (both remembered). The
   provider listens on a free TCP port and announces itself over mDNS
-  (`_chatcube._tcp`, TXT `id=` and `name=`; UltraNet's mDNS plug-in), browses
-  for the others, and keeps a connection to every contact it sees there.
-  Both ends of a connection prove their identity - each signs the other's
-  fresh nonce, and the id must be the hash of the key - and it then carries
-  the same signed signalling as the relay socket, so chat links and calls are
-  set up over it unchanged (preferred over the relay when both are there).
+  (`_chatcube._tcp`, TXT `id=`, `dev=` and `name=`; UltraNet's mDNS plug-in),
+  browses for the others, and keeps a connection to every device it sees
+  there of a contact - and of the owner. A connection is between two
+  devices (`DirectLan.h`, hello `v` 2): each shows its ID's key, its own
+  key and the ID's certificate for it, and signs the other's fresh nonce
+  with its own key over both devices' addresses (`"chatcube-lan-v2"`). The
+  id must be the hash of the ID's key and the certificate that key's word
+  for the device; the provider then refuses a device that a list it follows
+  has taken out (`AcceptsLanDevice` - the certificate still holds, the list
+  says more). So a linked device, which holds no ID key, takes part like
+  the main one. The connection carries the same signed signalling as the
+  relay socket, so chat links and calls are set up over it unchanged
+  (preferred over the relay when both are there) - and links between the
+  owner's own devices, which the relay does not set up.
   `UltraIM_FetchNearbyContacts` lists the ChatCubes nearby that are not
   contacts yet (`NearbyChange` when that changes); `AddContact` on one
   connects and finishes once the handshake has proven its key. A contact is
