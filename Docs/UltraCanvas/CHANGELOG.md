@@ -1,3 +1,35 @@
+#### 2026-12-25 *0.9.764*
+- **Three demo drawings that were other companies' designs are replaced by
+  our own.** The AI Artwork page showed a Star Wars figure, and the DWG and
+  DXF page a Star Wars ship and an Audi from a download site. A package that
+  carries `media/`, such as the demo's for the Microsoft Store, published them
+  with it.
+  - In their place: `lighthouse.ai` (line art in Illustrator's private data,
+    behind an empty PDF page), `cable-stayed-bridge.dxf` (LWPOLYLINEs and
+    LINEs, declared in metres) and `bicycle.dwg` (AutoCAD 2000, a wheel block
+    inserted twice). `media/vector/make_samples.py` writes all three.
+  - The fuzzing of the DWG reader takes its compressed R2013 drawing from
+    `media/3D/DWG` now.
+- **UltraCanvasDemo's own MSIX package opened to empty pages.**
+  `package-win-msix.sh --app UltraCanvasDemo` cut the demo down to the media
+  every application reads, leaving out what the demo is there to show.
+  - The package now has the complete `media/` (images, vector drawings, 3D
+    scenes, videos, sounds) and `Docs/` folders and the source files behind
+    *View Source*. The packages of other applications are unchanged.
+  - A test compares the package's list with the paths the demo's sources name,
+    so a page added later cannot be left without its files.
+- **The Microsoft Store refused the package of one application as "a headless
+  app".** `package-win-msix.sh --app <Program> --mode store` declared
+  UltraFeedback, the program behind *Report a problem*, as a second
+  application of the package, hidden from the Start menu
+  (`AppListEntry="none"`). Partner Center refuses any hidden application,
+  beside a visible one too, without a waiver from Microsoft.
+  - The Store package now declares only the application itself.
+    `UltraFeedback.exe` is still in it, and *Report a problem* starts it as a
+    plain process. Its notifications are then headed with the application's
+    name, and a click on one after it has quit does not start it again.
+  - The `test` and `signed` packages are unchanged.
+
 #### 2026-12-25 *0.9.763*
 - **CI no longer hangs on Docker Hub for its container images.** The *Linux
   SDK on a clean Ubuntu 22.04* job took its image as the job's `container:`,
