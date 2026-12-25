@@ -86,12 +86,28 @@ Center's identity in its Actions **variables**:
 
 | Variable | Partner Center, the app's *Product identity* page |
 |---|---|
-| `MSIX_IDENTITY_NAME` | *Package/Identity/Name* |
+| `MSIX_IDENTITY_NAME` | *Package/Identity/Name* **without** its last part, `.UltraCanvas` (see below) |
 | `MSIX_PUBLISHER` | *Package/Identity/Publisher* (`CN=` and a GUID) |
 | `MSIX_PUBLISHER_DISPLAY_NAME` | *Package/Properties/PublisherDisplayName* |
 
 These values are public: they are written into every package. Keep them in
 variables, not secrets.
+
+`MSIX_IDENTITY_NAME` is only the first part of the identity name.
+`package-win-msix.sh` adds a dot and the package's name to it, in every mode:
+
+| Package | Partner Center shows, for example | Set `MSIX_IDENTITY_NAME` to | The package gets |
+|---|---|---|---|
+| the suite | `12345Example.UltraCanvas` | `12345Example` | `12345Example.UltraCanvas` |
+| `--app Texter` | `12345Example.UltraTexter` | `12345Example` | `12345Example.UltraTexter` |
+| `--app UltraCanvasDemo` | `12345Example.UltraCanvasDemo` | `12345Example` | `12345Example.UltraCanvasDemo` |
+
+With the full name in it, the last part is there twice
+(`12345Example.UltraTexter.UltraTexter`), and Partner Center refuses the
+upload because the identity is not the product's. The package's name is the
+one its file name starts with. If Partner Center's name ends in anything else,
+no value of the variable gives the right identity: the name has to be changed
+in the `case` beside Texter's in `package-win-msix.sh`.
 
 ### One application on its own
 
@@ -112,7 +128,7 @@ work as for the suite. What differs:
 | | The suite | `--app Texter` |
 |---|---|---|
 | Files | everything in `dist/` | `Texter.exe`, `UltraFeedback.exe` and what they load (below) |
-| Start menu | one entry for each application | one entry, **UltraTexter** (UltraFeedback is an application of the package without one) |
+| Start menu | one entry for each application | one entry, **UltraTexter** (UltraFeedback is an application of the package without one; in the Store package only a file) |
 | Version | the framework's (`Docs/UltraCanvas/CHANGELOG.md`) | the application's own (`Docs/Texter/CHANGELOG.md`): 1.94 becomes 1.94.0.0 |
 | Identity | `ULTRAOSDevelopment.UltraCanvas`, or the suite product's from Partner Center | `ULTRAOSDevelopment.UltraTexter`, or the UltraTexter product's from Partner Center |
 | Package name | UltraCanvas | UltraTexter (`MSIX_DISPLAY_NAME` for another) |
@@ -130,7 +146,9 @@ UltraStore:
   (`AppListEntry="none"`) and with its toast activator, and UltraTexter
   starts it as that application, under its own AppUserModelID - see *From
   the MSIX package* in
-  [UltraCanvasNotificationActivation](UltraCanvasNotificationActivation.md);
+  [UltraCanvasNotificationActivation](UltraCanvasNotificationActivation.md).
+  The `--mode store` package is the exception: there it is only a file (see
+  *"Specifies a headless app"* below);
 - the DLLs the import tables of these reach inside `dist/`, and theirs in turn
   (`scripts/pe_imports.py`);
 - every plug-in family under `Plugins/` except UltraIM, which is ChatCube's,
@@ -140,7 +158,10 @@ UltraStore:
   coders and their configuration), with the DLLs they import;
 - `Resources/media/`: `fonts`, `icons`, `appicon`, `lib`, `locale`, `emoji`,
   `microtex` and `docs` (`APP_MEDIA` in the script). The demo's samples,
-  videos and 3D scenes stay out, and so does `Resources/Docs`;
+  videos and 3D scenes stay out, and so does `Resources/Docs`. The demo's own
+  package (`--app UltraCanvasDemo`) has what its pages show: the complete
+  `Resources/media/`, `Resources/Docs/` and `Resources/DemoApp/` (*View
+  Source*) - `APP_RESOURCES` in the script;
 - `cacert.pem` and `UltraCanvas-Package.ini`.
 
 The other programs are not in it. An application that starts another program
@@ -153,20 +174,22 @@ installed.
 
 Adding a second application means nothing in the scripts, unless the Store
 is to list it under another name than its program's: that name goes into the
-`case` beside Texter's in `package-win-msix.sh`.
+`case` beside Texter's in `package-win-msix.sh`. It is also the last part of
+the package's identity name.
 
 CI builds UltraTexter's test package on every packaged Windows run, into the
 same `UltraCanvas-Windows-MSIX-<version>-<arch>` artifact. A release build
 also builds its Store package once the repository has the UltraTexter
-product's *Package/Identity/Name* in the Actions variable
-`MSIX_TEXTER_IDENTITY_NAME`. The publisher and its display name belong to the
+product's *Package/Identity/Name*, without the `.UltraTexter` at its end, in
+the Actions variable `MSIX_TEXTER_IDENTITY_NAME`. The publisher and its display name belong to the
 Partner Center account, not to the product, so `MSIX_PUBLISHER` and
 `MSIX_PUBLISHER_DISPLAY_NAME` serve both.
 
 ## Into the Store
 
 1. In Partner Center, create the app and reserve its name. Copy the three
-   identity values above into the repository's Actions variables.
+   identity values above into the repository's Actions variables, the identity
+   name without its last part.
 2. Let a release build run, or run `--mode store` locally. Take
    `UltraCanvas-Windows-<version>-x86_64-store.msix` and the `arm64` one.
 3. In the submission's *Packages* page, upload both. The Store offers each
@@ -183,17 +206,18 @@ Partner Center account, not to the product, so `MSIX_PUBLISHER` and
    Center refuses a package whose name is not one the product has reserved.
    For another name, build with `MSIX_DISPLAY_NAME` set to it.
 2. Open the product's *Product identity* page. Locally, build the package
-   with its three values:
+   with its three values, the identity name without the `.UltraTexter` at its
+   end (the script adds it):
 
    ```bash
-   export MSIX_IDENTITY_NAME="<Package/Identity/Name>"
+   export MSIX_IDENTITY_NAME="<Package/Identity/Name without .UltraTexter>"
    export MSIX_PUBLISHER="<Package/Identity/Publisher>"
    export MSIX_PUBLISHER_DISPLAY_NAME="<Package/Properties/PublisherDisplayName>"
    ./package-win.sh --no-sign
    ./package-win-msix.sh --app Texter --mode store
    ```
 
-   Or put the name into the Actions variable `MSIX_TEXTER_IDENTITY_NAME`
+   Or put the same value into the Actions variable `MSIX_TEXTER_IDENTITY_NAME`
    (the other two are set for the suite already) and take
    `UltraTexter-Windows-<version>-x86_64-store.msix` and the `arm64` one from
    a release build's `UltraCanvas-Windows-MSIX-<version>-<arch>` artifacts.
@@ -203,6 +227,25 @@ Partner Center account, not to the product, so `MSIX_PUBLISHER` and
    UltraTexter's own: it does not rise when only the framework changed. To
    resubmit such a build, set `MSIX_VERSION` to a higher `x.y.z`, for example
    `MSIX_VERSION=1.94.1` after 1.94.
+
+### "Specifies a headless app"
+
+Partner Center refuses an upload with *Package acceptance validation error:
+The package file ... specifies a headless app. You don't have permission to
+create a headless app* when **any** `<Application>` in the manifest has
+`AppListEntry="none"`, also one beside an application with a Start menu entry.
+The message reads as if the attribute were missing. It is the attribute that
+has to go, unless Microsoft has given the product the *HeadlessAppBypass*
+waiver.
+
+A package of one application (`--app`) had such an entry: UltraFeedback, the
+companion beside the program. So `--mode store` (`make_msix_layout.py
+--store`) declares only the application itself. `UltraFeedback.exe` is still
+in the package, and *Report a problem* starts it as a plain process. What that
+costs: its notifications are headed with the application's name, and a click
+on one after UltraFeedback has quit does not start it again. The `test` and
+`signed` packages, which do not go through Partner Center, keep the hidden
+application.
 
 ## What changes inside a package
 

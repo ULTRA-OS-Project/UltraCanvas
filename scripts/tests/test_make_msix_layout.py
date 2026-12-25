@@ -4,20 +4,25 @@ application: its program, the companions beside it (UltraFeedback, behind
 "Report a problem"), the DLLs the import tables reach from them, from the
 plug-ins and from the run-time modules, the media the framework reads - and
 not the other programs, their DLLs, another application's plug-in family or
-the demo's samples. Also the four-part version of a two-part one (Texter's),
-and a manifest with the one Start menu entry under the name the package
+the demo's samples. Also that the Store's package hides no application
+(Partner Center refuses it as headless), the four-part version of a two-part
+one (Texter's), and a manifest with the one Start menu entry under the name the package
 gives the application. The PE images are test_pe_imports.py's. Run with
 
     python3 -m unittest discover -s scripts/tests -v
 """
+import contextlib
+import glob
 import importlib.util
 import io
 import os
 import re
+import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TESTS = Path(__file__).resolve().parent
 
@@ -135,6 +140,46 @@ class CopyApp(unittest.TestCase):
             self.assertIn("chat.dll", found)
             self.assertNotIn("Texter.exe", found)
 
+    def demo_dist(self, root):
+        dist = make_dist(root)
+        write(os.path.join(dist, "UltraCanvasDemo.exe"), program(["libUltraCanvas.dll"]))
+        write(os.path.join(dist, "Resources", "media", "sample.pdf"))
+        write(os.path.join(dist, "Resources", "DemoApp", "UltraCanvasDemo.cpp"))
+        write(os.path.join(dist, "Resources", "Docs", "UltraCanvas", "UltraCanvasButton.md"))
+        write(os.path.join(dist, "Resources", "Docs", "Research", "Proposal.md"))
+        return dist
+
+    def test_the_demo_keeps_what_its_pages_show(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = self.demo_dist(root)
+            target = os.path.join(root, "layout")
+            layout.copy_app(dist, target, "UltraCanvasDemo", [])
+            # The complete media/, Docs/ and DemoApp/.
+            self.assertEqual(files(os.path.join(target, "Resources")),
+                             files(os.path.join(dist, "Resources")))
+
+    def test_a_demo_without_its_pages_files_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = self.demo_dist(root)
+            shutil.rmtree(os.path.join(dist, "Resources", "DemoApp"))
+            with self.assertRaises(SystemExit):
+                layout.copy_app(dist, os.path.join(root, "layout"), "UltraCanvasDemo", [])
+
+    def test_every_file_the_demo_names_is_in_its_package(self):
+        # The paths under Resources/ as string literals in the demo's sources;
+        # those that are a file or folder of the repository (the others are
+        # prose, or a file that is missing on purpose).
+        named = set()
+        for source in glob.glob(os.path.join(layout.REPO_ROOT, "Apps", "DemoApp", "*.[ch]*")):
+            with open(source, encoding="utf-8") as f:
+                named |= set(re.findall(r'"((?:media|Docs|DemoApp)/[^"\n]+)"', f.read()))
+        existing = {path for path in named if os.path.exists(os.path.join(
+            layout.REPO_ROOT, "Apps" if path.startswith("DemoApp/") else "", path))}
+        self.assertGreater(len(existing), 300)
+        carried = layout.APP_RESOURCES["UltraCanvasDemo"]
+        self.assertEqual([], sorted(path for path in existing if not any(
+            path == entry or path.startswith(entry + "/") for entry in carried)))
+
     def test_replaces_an_old_layout(self):
         with tempfile.TemporaryDirectory() as root:
             dist = make_dist(root)
@@ -219,6 +264,49 @@ class Manifest(unittest.TestCase):
             apps = [app for app in everything if app.exe == "Texter"]
             layout.add_companions(apps, everything, ["videofx"])
             self.assertEqual([app.exe for app in apps], ["Texter"])
+
+    def manifest_of(self, root, *extra):
+        """The whole script run with --app Texter: the manifest it wrote and
+        the files in the layout. The logos are not rendered (no ImageMagick)."""
+        dist = make_dist(root)
+        write(os.path.join(dist, "UltraFeedback.exe"), program(["libUltraCanvas.dll"]))
+        target = os.path.join(root, "layout")
+        argv = ["make_msix_layout.py", "--dist", dist, "--layout", target,
+                "--pri-root", os.path.join(root, "pri"),
+                "--pri-config", os.path.join(root, "priconfig.xml"),
+                "--version", "1.94", "--arch", "x64",
+                "--identity-name", "ULTRAOSDevelopment.UltraTexter", "--publisher", "CN=Test",
+                "--publisher-display-name", "Test", "--app", "Texter", *extra]
+
+        def no_logos(magick, icon, assets):
+            os.makedirs(assets, exist_ok=True)
+
+        with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(layout, "find_imagemagick", lambda given: "magick"), \
+                mock.patch.object(layout, "render_package_assets", no_logos), \
+                mock.patch.object(layout, "render_app_assets", no_logos), \
+                contextlib.redirect_stdout(io.StringIO()):
+            layout.main()
+        with open(os.path.join(target, "AppxManifest.xml"), encoding="utf-8") as f:
+            return f.read(), files(target)
+
+    def test_the_store_package_hides_no_application(self):
+        with tempfile.TemporaryDirectory() as root:
+            manifest, carried = self.manifest_of(root, "--store")
+            # One application, in the Start menu: Partner Center refuses any
+            # with AppListEntry="none" ("specifies a headless app").
+            self.assertEqual(re.findall(r'<Application [^>]*Executable="([^"]*)"', manifest), ["Texter.exe"])
+            self.assertNotIn("AppListEntry", manifest)
+            # "Report a problem" still finds its program.
+            self.assertIn("UltraFeedback.exe", carried)
+
+    def test_a_package_outside_the_store_hides_the_companion(self):
+        with tempfile.TemporaryDirectory() as root:
+            manifest, carried = self.manifest_of(root)
+            self.assertEqual(re.findall(r'<Application [^>]*Executable="([^"]*)"', manifest),
+                             ["Texter.exe", "UltraFeedback.exe"])
+            self.assertEqual(manifest.count('AppListEntry="none"'), 1)
+            self.assertIn("UltraFeedback.exe", carried)
 
     def written(self, apps):
         tree = layout.build_manifest(

@@ -24,8 +24,9 @@
 #           For testing only - never distribute it.
 #   store   Not signed, with the identity Partner Center assigned to the app
 #           (Product identity page): MSIX_IDENTITY_NAME, MSIX_PUBLISHER and
-#           MSIX_PUBLISHER_DISPLAY_NAME must be set. Upload this one to
-#           Partner Center; the Store signs it.
+#           MSIX_PUBLISHER_DISPLAY_NAME must be set, the identity name
+#           without its last part (below). Upload this one to Partner
+#           Center; the Store signs it.
 #   signed  Signed with your own code signing certificate, for distribution
 #           outside the Store: MSIX_SIGN_PFX (+ MSIX_SIGN_PASSWORD), or
 #           MSIX_SIGN_THUMBPRINT for a certificate in the Windows certificate
@@ -35,8 +36,11 @@
 #         dist-msix/<Name>-Windows-<version>-<arch>[-test|-store].msix with --app
 #
 # Environment:
-#   MSIX_IDENTITY_NAME           default ULTRAOSDevelopment.UltraCanvas
-#                                (with --app: ULTRAOSDevelopment.<Name>)
+#   MSIX_IDENTITY_NAME           the identity name's first part, default
+#                                ULTRAOSDevelopment. This script adds
+#                                .UltraCanvas to it (with --app: .<Name>), so
+#                                of Partner Center's Package/Identity/Name set
+#                                only what stands before that
 #   MSIX_PUBLISHER               default the subject SignUltraDemo.ps1 uses
 #   MSIX_PUBLISHER_DISPLAY_NAME  default ULTRA OS Development GmbH
 #   MSIX_DISPLAY_NAME            the package's name, and with --app the Start
@@ -99,8 +103,8 @@ if [ -n "$APP" ]; then
         *)                        UC_CHANGELOG="Docs/$APP/CHANGELOG.md" ;;
     esac
     # The name the application has as a product of its own, where it is not
-    # its program's: the package's file name, its default identity, and (below)
-    # its name in the Store and the Start menu.
+    # its program's: the package's file name, the last part of its identity
+    # name, and (below) its name in the Store and the Start menu.
     case "$APP" in
         Texter)
           PACKAGE_NAME="UltraTexter"
@@ -140,10 +144,13 @@ if [ "$MODE" = store ]; then
     for var in MSIX_IDENTITY_NAME MSIX_PUBLISHER MSIX_PUBLISHER_DISPLAY_NAME; do
         if [ -z "${!var:-}" ]; then
             echo "Error: --mode store needs $var - copy it from Partner Center > the app > Product identity" >&2
+            [ "$var" = MSIX_IDENTITY_NAME ] &&
+                echo "       (Package/Identity/Name without the .$PACKAGE_NAME at its end, which this script adds)" >&2
             exit 1
         fi
     done
 fi
+# The variable is the first part only; the package's name is always added.
 IDENTITY_NAME="${MSIX_IDENTITY_NAME:-ULTRAOSDevelopment}.$PACKAGE_NAME"
 PUBLISHER="${MSIX_PUBLISHER:-$DEFAULT_PUBLISHER}"
 PUBLISHER_DISPLAY_NAME="${MSIX_PUBLISHER_DISPLAY_NAME:-ULTRA OS Development GmbH}"
@@ -228,6 +235,7 @@ LAYOUT_ARGS=(
     --publisher-display-name "$PUBLISHER_DISPLAY_NAME"
 )
 [ "$MODE" = test ] && LAYOUT_ARGS+=(--unsigned-test)
+[ "$MODE" = store ] && LAYOUT_ARGS+=(--store)
 if [ -n "$APP" ]; then
     # One name for the package and its Start menu entry: the one the Store
     # lists the product under.

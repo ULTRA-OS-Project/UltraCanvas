@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailApp.cpp
+// Version: 0.14.1 - the sender icons are fetched by UltraNet (UltraNetSiteIcon.h)
 // Version: 0.14.0 - an unsent message is kept in the Drafts folder on this computer when its
 //                   window is closed with Yes (KeepDraft), and opened from there again; the
 //                   compose window's spelling settings are remembered; a new folder of a JMAP
@@ -158,6 +159,7 @@
 #include <UltraNet/UltraNetHttp.h>
 #include <UltraNet/UltraNetPlugins.h>
 #include <UltraNet/UltraNetMime.h>
+#include <UltraNet/UltraNetSiteIcon.h>
 
 #include <algorithm>
 #include <cctype>
@@ -3859,48 +3861,15 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
     }
 }
 
-namespace {
-
-// Icon and page requests look like a browser's: some sites answer anything
-// else with an error page.
-UltraNetHttpOptions SenderIconHttpOptions(int64_t maxBytes) {
-    UltraNetHttpOptions options = UltraNetHttpOptions::Default();
-    options.timeoutMs        = 10000;
-    options.connectTimeoutMs = 5000;
-    options.followRedirects  = true;
-    options.maxReceiveSize   = maxBytes;
-    options.headers.Set("User-Agent", "Mozilla/5.0 (compatible; UltraMail)");
-    return options;
-}
-
-} // namespace
-
 void UltraMailApp::ConfigureSenderIcons() {
     senderIcons_.SetRoot(cacheDir_ + "/sender-icons");
     senderIcons_.SetNetworkEnabled(prefs_.fetchSenderIcons);
     senderIcons_.SetSiteIconsEnabled(prefs_.fetchSiteIcons);
-    // One HTTPS GET, TLS verified (UltraNet's default), with a short timeout,
-    // on the icon cache's own loader threads - never the sync's or the UI's.
-    senderIcons_.SetFetcher([](const std::string& url, std::vector<uint8_t>& out) {
-        UltraNetResponse response;
-        if (!UltraNet_HttpGet(url, response, SenderIconHttpOptions(512 * 1024)))   // an icon
-            return false;
-        if (!response.IsSuccess() || response.body.empty()) return false;
-        out = response.body;
-        return true;
-    });
-    // A website's home page, for its <link rel="icon">: the head is at the
-    // start, so a page cut off at 256 KB still names its icon - what arrived
-    // is used.
-    senderIcons_.SetPageFetcher([](const std::string& url, std::string& html,
-                                   std::string& finalUrl) {
-        UltraNetResponse response;
-        UltraNet_HttpGet(url, response, SenderIconHttpOptions(256 * 1024));
-        if (!response.IsSuccess() || response.body.empty()) return false;
-        html.assign(response.body.begin(), response.body.end());
-        finalUrl = response.finalUrl;
-        return true;
-    });
+    // HTTPS GETs, TLS verified, with a short timeout, on the icon cache's own
+    // loader threads - never the sync's or the UI's.
+    const UltraNetSiteIconFetchers fetchers = UltraNet_SiteIconFetchers("Mozilla/5.0 (compatible; UltraMail)");
+    senderIcons_.SetFetcher(fetchers.image);
+    senderIcons_.SetPageFetcher(fetchers.page);
     // An icon arrived (on a loader thread): the rows and the reading pane
     // waiting for it show it.
     senderIcons_.SetReadyHandler([this](const std::string& key) {

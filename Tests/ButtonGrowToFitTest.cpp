@@ -5,9 +5,12 @@
 // given is now the least the button takes: it grows when its text needs more,
 // returns to the given width when the text gets shorter, and in a flex row
 // that is too narrow it is not shrunk below its text either.
+// A button whose text wraps and that is given no height is as tall as the
+// lines its text takes at the width it gets.
 //
 // Usage: ButtonGrowToFitTest
 // Exit code is the number of failed checks.
+// Version: 1.1.0 - a wrapped text and an automatic height
 // Version: 1.0.0
 // Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
@@ -185,6 +188,38 @@ int main() {
         Check(a->GetWidth() >= a->NeededWidth() - 0.5f, "the first button is not shrunk below its text");
         Check(b->GetWidth() >= b->NeededWidth() - 0.5f, "nor is the second");
         Check(b->GetX() >= a->GetX() + a->GetWidth() - 0.5f, "and they do not overlap");
+    }
+
+    std::printf("\n-- a wrapped text and an automatic height --\n");
+    {
+        auto page = Page();
+        page->layout.SetFlexDirection(FlexDirection::Column);
+        const auto wrapped = [&page](const char* id, const char* text, float width) {
+            auto button = std::make_shared<MeasuredButton>(id, 0, 0, width, 40, text);
+            ButtonStyle style = button->GetStyle();
+            style.wrap = TextWrap::WrapWord;
+            button->SetStyle(style);
+            button->SetGrowToFitText(false);
+            button->size.height = Dimension::Auto();
+            button->layoutItem.SetFlexShrink(0);
+            page->AddChild(button);
+            return button;
+        };
+        auto one = wrapped("one", "Save", 300);
+        auto wide = wrapped("wide", kLong, 180);
+        auto slim = wrapped("slim", kLong, 90);
+        auto fixed = wrapped("fixed", kLong, 90);
+        fixed->size.height = Dimension::Px(40);
+        LayOut(page, 800, 600);
+        std::printf("  (one line %.1f px, at 180 px %.1f px, at 90 px %.1f px)\n", one->GetHeight(), wide->GetHeight(),
+                    slim->GetHeight());
+        const float around = one->GetTotalPaddingVertical() + one->GetTotalBorderVertical();
+        const float line = one->GetHeight() - around;
+        Check(line > 0 && wide->GetHeight() - around > line * 1.7f, "a text of two lines or more makes it taller");
+        Check(slim->GetHeight() - around > (wide->GetHeight() - around) * 1.4f, "and taller still where it is narrower");
+        Check(wide->GetY() >= one->GetY() + one->GetHeight() - 0.5f && slim->GetY() >= wide->GetY() + wide->GetHeight() - 0.5f,
+              "the one below starts under all of its lines");
+        Check(fixed->GetHeight() == 40.f, "a height that is given stays");
     }
 
     std::printf("\n-- grown buttons in a row that takes its content's width --\n");

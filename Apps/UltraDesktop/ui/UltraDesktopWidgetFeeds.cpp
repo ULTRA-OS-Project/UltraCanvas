@@ -1,5 +1,16 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.12.0 - Europe and Africa as a globe, from straight above it; a news feed's logo, found by
+//                  UltraNet and kept in the cache folder
+// Version: 0.11.0 - Asia and Australia is a globe: shown whole as a background, asked for in its one size
+// Version: 0.10.0 - the Earth over Europe alone and over India and the Middle East, with coastlines;
+//                  pictures as large as a screen, which take the services longer
+// Version: 0.9.0 - the Earth's pictures over Europe and Africa (EUMETSAT) and Asia and Australia (JMA)
+// Version: 0.8.0 - the CO2 level of every year since 1880
+// Version: 0.7.0 - commodities, pictures of the Earth from NASA's GIBS, the CO2 level from NOAA
+// Version: 0.6.1 - the day's change over one day when Yahoo has no close for it yet; futures
+//                  against their settlement
+// Version: 0.6.0 - stock indexes: the list the board offers, the closes' days, the month's change
 // Version: 0.5.0 - ULTRA OS News: the pinned posts' covers fetched with the feed
 // Version: 0.4.0 - ULTRA OS News: the store server's JSON (ParseUltraNews, FetchUltraNews)
 // Version: 0.3.0 - air quality from Open-Meteo's air quality API
@@ -12,17 +23,27 @@
 #include "DataFormats/UltraCanvasJSON.h"
 #include "HTMLReader/HTMLDocument.h"
 #include "HTMLReader/HTMLParser.h"
+#include "UltraCanvasDiskCache.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTextUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #ifdef ULTRADESKTOP_HAVE_NET
 #include "UltraNet/UltraNetCore.h"
+#include "UltraNet/UltraNetCookieJar.h"   // SiteOf
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetSiteIcon.h"
 #endif
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
 #include <utility>
 
 using namespace UltraCanvas;
@@ -477,6 +498,18 @@ NewsFeed ParseNewsFeed(const std::string& xml, size_t maxItems) {
     return feed;
 }
 
+std::string NewsSiteHost(const std::string& feedLink, const std::string& feedAddress) {
+    for (const std::string& address : {feedLink, feedAddress}) {
+        const size_t scheme = address.find("://");
+        if (scheme == std::string::npos) continue;
+        std::string host = address.substr(scheme + 3, address.find_first_of("/?#", scheme + 3) - scheme - 3);
+        host.erase(0, host.rfind('@') + 1);   // npos + 1 is 0
+        host = ToLowerCase(host.substr(0, host.find(':')));
+        if (host.find('.') != std::string::npos) return host;
+    }
+    return {};
+}
+
 // ===== ULTRA OS NEWS =====
 
 NewsFeed ParseUltraNews(const std::string& json, size_t maxItems) {
@@ -518,6 +551,25 @@ std::string NewsDay(const std::string& published) {
 
 // ===== SHARE PRICES =====
 
+namespace {
+
+// "2026-12-04" for a moment in seconds since 1970, UTC.
+std::string IsoDay(long long seconds) {
+    using namespace std::chrono;
+    const year_month_day day{floor<days>(sys_seconds{std::chrono::seconds{seconds}})};
+    char text[32];
+    std::snprintf(text, sizeof(text), "%04d-%02u-%02u", static_cast<int>(day.year()),
+                  static_cast<unsigned>(day.month()), static_cast<unsigned>(day.day()));
+    return text;
+}
+
+} // namespace
+
+double StockQuote::MonthPercent() const {
+    if (closes.size() < 2 || closes.front() <= 0) return 0;
+    return (price - closes.front()) / closes.front() * 100.0;
+}
+
 std::string StockChartUrl(const std::string& symbol) {
     return "https://query1.finance.yahoo.com/v8/finance/chart/" + EncodeQueryValue(symbol) +
            "?range=1mo&interval=1d";
@@ -543,15 +595,49 @@ StockQuote ParseStockChart(const std::string& json, const std::string& symbol) {
     quote.name = meta.Get("longName").GetString(meta.Get("shortName").GetString());
     quote.currency = meta.Get("currency").GetString();
     const JSONValue& closes = result.Get("indicators").Get("quote").At(0).Get("close");
-    for (const JSONValue& c : closes.GetElements()) {
-        if (c.IsNumber()) quote.closes.push_back(c.GetNumber());   // null on a day without trading
+    // Each close's moment (the exchange's opening), in the exchange's own time.
+    const JSONValue& moments = result.Get("timestamp");
+    const bool dated = moments.IsArray() && moments.GetSize() == closes.GetSize();
+    const long long zone = static_cast<long long>(meta.Get("gmtoffset").GetNumber(0));
+    for (size_t i = 0; i < closes.GetSize(); ++i) {
+        const JSONValue& c = closes.At(i);
+        if (!c.IsNumber()) continue;   // null on a day without trading
+        const std::string day = dated ? IsoDay(static_cast<long long>(NumberAt(moments, i)) + zone) : std::string();
+        // While an exchange is open its day may come twice, once as the day's
+        // row and once as the live price: the later one is the day's, or the
+        // day would be compared with itself.
+        if (dated && !quote.closeDays.empty() && quote.closeDays.back() == day) {
+            quote.closes.back() = c.GetNumber();
+            continue;
+        }
+        quote.closes.push_back(c.GetNumber());
+        if (dated) quote.closeDays.push_back(day);
     }
     quote.price = meta.Get("regularMarketPrice").GetNumber(quote.closes.empty() ? 0.0 : quote.closes.back());
+    // Yahoo may leave the running day's close empty for hours after an
+    // exchange has closed (Asia's, mostly). The price is that day's then:
+    // without it the last close here is the day before's, and the change
+    // would be reckoned over two days.
+    if (!quote.closeDays.empty() && quote.price > 0 && meta.Get("regularMarketTime").IsNumber()) {
+        const std::string day =
+                IsoDay(static_cast<long long>(meta.Get("regularMarketTime").GetNumber(0)) + zone);
+        if (day > quote.closeDays.back()) {
+            quote.closes.push_back(quote.price);
+            quote.closeDays.push_back(day);
+        }
+    }
     // The previous close: the close before the last one in the chart, which
     // is today's (or the last trading day's) - the meta's chartPreviousClose
     // is the close before the whole month.
     if (quote.closes.size() >= 2) quote.previousClose = quote.closes[quote.closes.size() - 2];
     else quote.previousClose = meta.Get("chartPreviousClose").GetNumber(meta.Get("previousClose").GetNumber(0));
+    // A futures price is compared with the last settlement, which is not the
+    // day's last trade the closes hold - and those are another contract's
+    // after a change to the next one. Yahoo reckons that change itself.
+    const JSONValue& settled = meta.Get("regularMarketChangePercent");
+    if (meta.Get("instrumentType").GetString() == "FUTURE" && settled.IsNumber() && settled.GetNumber(0) > -100) {
+        quote.previousClose = quote.price / (1.0 + settled.GetNumber(0) / 100.0);
+    }
     if (quote.price <= 0 && quote.closes.empty()) {
         quote.error = Tr("No price for this symbol");
         return quote;
@@ -627,6 +713,546 @@ std::vector<std::string> ParseStockSymbols(const std::string& text, size_t max) 
     return symbols;
 }
 
+const std::vector<StockIndex>& StockIndexes() {
+    using Region = StockIndex::Region;
+    static const std::vector<StockIndex> indexes = {
+            {"^GSPC", "S&P 500", Region::Americas},
+            {"^DJI", "Dow Jones", Region::Americas},
+            {"^IXIC", "Nasdaq Composite", Region::Americas},
+            {"^NDX", "Nasdaq 100", Region::Americas},
+            {"^RUT", "Russell 2000", Region::Americas},
+            {"^GSPTSE", "S&P/TSX Composite", Region::Americas},
+            {"^BVSP", "Bovespa", Region::Americas},
+            {"^MXX", "S&P/BMV IPC", Region::Americas},
+            {"^STOXX50E", "Euro Stoxx 50", Region::Europe},
+            {"^GDAXI", "DAX", Region::Europe},
+            {"^FTSE", "FTSE 100", Region::Europe},
+            {"^FCHI", "CAC 40", Region::Europe},
+            {"^SSMI", "SMI", Region::Europe},
+            {"^AEX", "AEX", Region::Europe},
+            {"^IBEX", "IBEX 35", Region::Europe},
+            {"FTSEMIB.MI", "FTSE MIB", Region::Europe},
+            {"^ATX", "ATX", Region::Europe},
+            {"^OMX", "OMX Stockholm 30", Region::Europe},
+            {"^N225", "Nikkei 225", Region::AsiaPacific},
+            {"^HSI", "Hang Seng", Region::AsiaPacific},
+            {"000001.SS", "SSE Composite", Region::AsiaPacific},
+            {"^KS11", "KOSPI", Region::AsiaPacific},
+            {"^TWII", "TAIEX", Region::AsiaPacific},
+            {"^BSESN", "BSE Sensex", Region::AsiaPacific},
+            {"^NSEI", "Nifty 50", Region::AsiaPacific},
+            {"^STI", "Straits Times", Region::AsiaPacific},
+            {"^AXJO", "S&P/ASX 200", Region::AsiaPacific},
+    };
+    return indexes;
+}
+
+const StockIndex* FindStockIndex(const std::string& symbol) {
+    for (const StockIndex& index : StockIndexes()) {
+        if (index.symbol == symbol) return &index;
+    }
+    return nullptr;
+}
+
+// ===== COMMODITIES =====
+
+const std::vector<Commodity>& Commodities() {
+    using Group = Commodity::Group;
+    using Unit = Commodity::Unit;
+    static const std::vector<Commodity> commodities = {
+            {"GC=F", Group::Metals, Unit::TroyOunce},
+            {"SI=F", Group::Metals, Unit::TroyOunce},
+            {"PL=F", Group::Metals, Unit::TroyOunce},
+            {"PA=F", Group::Metals, Unit::TroyOunce},
+            {"HG=F", Group::Metals, Unit::Pound},
+            {"ALI=F", Group::Metals, Unit::Tonne},
+            {"CL=F", Group::Energy, Unit::Barrel},
+            {"BZ=F", Group::Energy, Unit::Barrel},
+            {"NG=F", Group::Energy, Unit::MillionBtu},
+            {"ZW=F", Group::Crops, Unit::CentsPerBushel},
+            {"ZC=F", Group::Crops, Unit::CentsPerBushel},
+            {"ZS=F", Group::Crops, Unit::CentsPerBushel},
+            {"KC=F", Group::Crops, Unit::CentsPerPound},
+            {"SB=F", Group::Crops, Unit::CentsPerPound},
+            {"CT=F", Group::Crops, Unit::CentsPerPound},
+    };
+    return commodities;
+}
+
+const Commodity* FindCommodity(const std::string& symbol) {
+    for (const Commodity& commodity : Commodities()) {
+        if (commodity.symbol == symbol) return &commodity;
+    }
+    return nullptr;
+}
+
+std::string CommodityName(const std::string& symbol) {
+    if (symbol == "GC=F") return Tr("Gold");
+    if (symbol == "SI=F") return Tr("Silver");
+    if (symbol == "PL=F") return Tr("Platinum");
+    if (symbol == "PA=F") return Tr("Palladium");
+    if (symbol == "HG=F") return Tr("Copper");
+    if (symbol == "ALI=F") return Tr("Aluminium");
+    if (symbol == "CL=F") return Tr("Crude oil (WTI)");
+    if (symbol == "BZ=F") return Tr("Crude oil (Brent)");
+    if (symbol == "NG=F") return Tr("Natural gas");
+    if (symbol == "ZW=F") return Tr("Wheat");
+    if (symbol == "ZC=F") return Tr("Corn");
+    if (symbol == "ZS=F") return Tr("Soybeans");
+    if (symbol == "KC=F") return Tr("Coffee");
+    if (symbol == "SB=F") return Tr("Sugar");
+    if (symbol == "CT=F") return Tr("Cotton");
+    return {};
+}
+
+std::string CommodityUnitWords(Commodity::Unit unit) {
+    switch (unit) {
+        case Commodity::Unit::TroyOunce: return Tr("US$ per troy ounce");
+        case Commodity::Unit::Pound: return Tr("US$ per pound");
+        case Commodity::Unit::Tonne: return Tr("US$ per tonne");
+        case Commodity::Unit::Barrel: return Tr("US$ per barrel");
+        case Commodity::Unit::MillionBtu: return Tr("US$ per million BTU");
+        case Commodity::Unit::CentsPerBushel: return Tr("US cents per bushel");
+        case Commodity::Unit::CentsPerPound: return Tr("US cents per pound");
+    }
+    return {};
+}
+
+// ===== THE EARTH =====
+
+namespace {
+
+constexpr long long kDaySeconds = 24 * 60 * 60;
+
+// "2026-12-24T16:00:00Z" for a moment in seconds since 1970, UTC.
+std::string IsoMoment(long long seconds) {
+    const long long inDay = seconds - MomentSeconds(IsoDay(seconds));
+    char text[32];
+    std::snprintf(text, sizeof(text), "T%02d:%02d:%02dZ", static_cast<int>(inDay / 3600),
+                  static_cast<int>(inDay / 60 % 60), static_cast<int>(inDay % 60));
+    return IsoDay(seconds) + text;
+}
+
+} // namespace
+
+long long MomentSeconds(const std::string& iso) {
+    using namespace std::chrono;
+    int y = 0, h = 0, min = 0, sec = 0;
+    unsigned m = 0, d = 0;
+    if (iso.size() == 10) {
+        if (std::sscanf(iso.c_str(), "%4d-%2u-%2u", &y, &m, &d) != 3) return -1;
+    } else if (iso.size() != 20 || iso.back() != 'Z' ||
+               std::sscanf(iso.c_str(), "%4d-%2u-%2uT%2d:%2d:%2d", &y, &m, &d, &h, &min, &sec) != 6) {
+        return -1;
+    }
+    const year_month_day date{year{y}, month{m}, day{d}};
+    if (!date.ok()) return -1;
+    return duration_cast<seconds>(sys_days{date}.time_since_epoch()).count() + h * 3600LL + min * 60LL + sec;
+}
+
+namespace {
+
+const std::string kJmaHimawari = "https://www.data.jma.go.jp/mscweb/data/himawari/";
+
+// The spans of moments, a step apart, a service lists, in its order: GIBS as
+// <Domain>2026-12-21/2026-12-24T15:30:00Z/PT10M,2026-12-24T15:50:00Z/...</Domain>,
+// EUMETView as <Dimension name="time" ...>2024-09-23T00:00:00.000Z/...</Dimension>.
+using MomentSpans = std::vector<std::pair<long long, long long>>;
+
+MomentSpans ListedSpans(const std::string& xml, const std::string& element) {
+    MomentSpans spans;
+    auto moment = [](std::string text) {
+        if (const size_t dot = text.find(".000Z"); dot != std::string::npos) text.replace(dot, 5, "Z");
+        return MomentSeconds(text);
+    };
+    for (size_t at = 0; (at = xml.find("<" + element, at)) != std::string::npos;) {
+        at += element.size() + 1;
+        if (at < xml.size() && xml[at] != '>' && xml[at] != ' ') continue;   // <Domains>
+        const size_t open = xml.find('>', at);
+        const size_t end = xml.find("</" + element + ">", at);
+        if (open == std::string::npos || end == std::string::npos || open > end) break;
+        const std::string list = xml.substr(open + 1, end - open - 1) + ",";
+        for (size_t from = 0, comma; (comma = list.find(',', from)) != std::string::npos; from = comma + 1) {
+            const std::string span = Trimmed(list.substr(from, comma - from));
+            const size_t slash = span.find('/');
+            const long long first = moment(span.substr(0, slash));
+            const long long last = slash == std::string::npos
+                                           ? first
+                                           : moment(span.substr(slash + 1, span.find('/', slash + 1) - slash - 1));
+            if (first >= 0 && last >= first) spans.emplace_back(first, last);
+        }
+        at = end;
+    }
+    return spans;
+}
+
+// The moments on the page of JMA's pictures, each its own span:
+// <option value=1740>17:50 UTC 24 December 2026</option>
+MomentSpans ListedOptions(const std::string& page) {
+    static const std::string kMonths = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    MomentSpans spans;
+    for (size_t at = 0; (at = page.find("<option value=", at)) != std::string::npos; ++at) {
+        const size_t open = page.find('>', at);
+        if (open == std::string::npos) break;
+        int hour = 0, minute = 0, day = 0, year = 0;
+        char month[16] = {};
+        if (std::sscanf(page.c_str() + open + 1, "%2d:%2d UTC %2d %15[A-Za-z] %4d", &hour, &minute, &day, month,
+                        &year) != 5) {
+            continue;
+        }
+        const size_t index = kMonths.find(std::string(month).substr(0, 3));
+        if (index == std::string::npos || index % 3 != 0) continue;
+        char text[32];
+        std::snprintf(text, sizeof(text), "%04d-%02d-%02dT%02d:%02d:00Z", year, static_cast<int>(index / 3) + 1, day,
+                      hour, minute);
+        if (const long long moment = MomentSeconds(text); moment >= 0) spans.emplace_back(moment, moment);
+    }
+    return spans;
+}
+
+} // namespace
+
+const std::vector<EarthView>& EarthViews() {
+    static const std::vector<EarthView> views = {
+            // The sea's surface against the usual for the day of the year: El
+            // Nino is the warm band along the equator west of South America.
+            {"sea", "BlueMarble_ShadedRelief,GHRSST_L4_MUR_Sea_Surface_Temperature_Anomalies,Coastlines_15m",
+             "GHRSST_L4_MUR_Sea_Surface_Temperature_Anomalies", "1km"},
+            // Rain and snow of a day, seen by the GPM satellites, which reach
+            // the oceans no weather radar does.
+            {"rain", "BlueMarble_NextGeneration,IMERG_Precipitation_Rate,Coastlines_15m", "IMERG_Precipitation_Rate",
+             "2km"},
+            {.id = "earth",
+             .layers = "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
+             .timeLayer = "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
+             .tileSet = "250m",
+             .fillsDuringDay = true},
+            // The weather satellite over the equator at 75 degrees west.
+            {.id = "americas",
+             .layers = "GOES-East_ABI_GeoColor",
+             .timeLayer = "GOES-East_ABI_GeoColor",
+             .tileSet = "1km",
+             .area = {-145, -60, -5, 60},
+             .width = 896,
+             .height = 768,
+             .everyMinutes = 10,
+             .landscape = {-151, -28.5, 1, 57}},
+            // Meteosat, at 0 degrees; the lights of the cities show at night.
+            {.id = "europe",
+             .layers = "mtg_fd:rgb_geocolour",
+             .timeLayer = "mtg_fd/rgb_geocolour",
+             .area = {-52, -38, 62, 70},
+             .width = 912,
+             .height = 864,
+             .everyMinutes = 10,
+             .service = EarthView::Service::Eumetsat,
+             .landscape = {-68, -16.75, 72, 62},
+             .product = "Geo Colour"},
+            // The same as the satellite sees it, straight below it: the whole
+            // disc, in metres from its middle, with a little space around it.
+            {.id = "europe-globe",
+             .layers = "mtg_fd:rgb_geocolour",
+             .timeLayer = "mtg_fd/rgb_geocolour",
+             .area = {-6600000, -6600000, 6600000, 6600000},
+             .width = 864,
+             .height = 864,
+             .everyMinutes = 10,
+             .service = EarthView::Service::Eumetsat,
+             .srs = "AUTO:42003,9001,0,0",
+             .product = "Geo Colour",
+             .globe = true},
+            // The same satellite over Europe alone. In winter clouds hide most
+            // of the land, so the coastlines are drawn over them; in degrees
+            // the north would be twice as wide as it is, hence Europe's own
+            // equal-area map, in metres.
+            {.id = "europe-closeup",
+             .layers = "mtg_fd:rgb_geocolour,backgrounds:ne_10m_coastline",
+             .timeLayer = "mtg_fd/rgb_geocolour",
+             .area = {1400000, 1000000, 6600000, 5457000},
+             .width = 1008,
+             .height = 864,
+             .everyMinutes = 10,
+             .service = EarthView::Service::Eumetsat,
+             .srs = "EPSG:3035",
+             .landscape = {-100000, 1200000, 7200000, 5306250},
+             .product = "Geo Colour"},
+            // The Meteosat over the Indian Ocean, at 45.5 degrees east: nothing
+            // at night. From Turkey to Burma all is lit from 6 to 9 o'clock UTC.
+            {.id = "india",
+             .layers = "msg_iodc:rgb_naturalenhncd,backgrounds:ne_10m_coastline",
+             .timeLayer = "msg_iodc/rgb_naturalenhncd",
+             .area = {25, -10, 110, 55},
+             .width = 1008,
+             .height = 772,
+             .everyMinutes = 15,
+             .service = EarthView::Service::Eumetsat,
+             .daylightFrom = 6 * 60,
+             .daylightUntil = 9 * 60,
+             .landscape = {14, -8, 110, 46},
+             .product = "Natural Colour Enhanced"},
+            // Himawari, at 140.7 degrees east: the whole disc in the colours an
+            // eye would see, so nothing at night. East Asia and Australia are
+            // both lit from 0 to 6 o'clock UTC.
+            {.id = "asia",
+             .layers = "trm",
+             .width = 601,
+             .height = 601,
+             .everyMinutes = 10,
+             .service = EarthView::Service::Jma,
+             .daylightUntil = 6 * 60,
+             .globe = true},
+    };
+    return views;
+}
+
+const EarthView* FindEarthView(const std::string& id) {
+    for (const EarthView& view : EarthViews()) {
+        if (view.id == id) return &view;
+    }
+    return nullptr;
+}
+
+std::string EarthViewName(const std::string& id) {
+    if (id == "sea") return Tr("Sea temperature against normal");
+    if (id == "rain") return Tr("Rain and snow");
+    if (id == "earth") return Tr("The whole Earth");
+    if (id == "americas") return Tr("The Americas");
+    if (id == "europe") return Tr("Europe and Africa");
+    if (id == "europe-globe") return Tr("Europe and Africa as a globe");
+    if (id == "europe-closeup") return Tr("Europe");
+    if (id == "india") return Tr("India and the Middle East");
+    if (id == "asia") return Tr("Asia and Australia");
+    return {};
+}
+
+std::string EarthServiceName(EarthView::Service service) {
+    switch (service) {
+        case EarthView::Service::Eumetsat: return "EUMETSAT";
+        // The three names JMA asks for with its true colour pictures.
+        case EarthView::Service::Jma: return "JMA, NOAA/NESDIS, CSU/CIRA";
+        case EarthView::Service::Nasa: break;
+    }
+    return "NASA";
+}
+
+std::string EarthServiceCredit(const EarthView& view, const std::string& time) {
+    // Names and wordings the services ask for, the same in every language.
+    switch (view.service) {
+        case EarthView::Service::Eumetsat:
+            return "EUMETSAT Meteosat product " + time.substr(0, 4) + " (" + view.product + ", EUMETView), CC BY 4.0";
+        case EarthView::Service::Jma:
+            return "Source: Meteorological Satellite Center of JMA website (" + kJmaHimawari +
+                   "). The imagery was developed on the basis of collaboration between the JMA Meteorological "
+                   "Satellite Center and the NOAA/NESDIS/STAR GOES-R Algorithm Working Group imagery team.";
+        case EarthView::Service::Nasa: break;
+    }
+    return "NASA Global Imagery Browse Services (GIBS), Earth Science Data and Information System (ESDIS)";
+}
+
+std::string EarthTimesUrl(const EarthView& view, const std::string& today) {
+    if (view.service == EarthView::Service::Eumetsat) {
+        return "https://view.eumetsat.int/geoserver/" + view.timeLayer +
+               "/ows?service=WMS&version=1.3.0&request=GetCapabilities";
+    }
+    if (view.service == EarthView::Service::Jma) return kJmaHimawari + "sat_img.php?area=fd_";
+    // Back far enough for a layer that has fallen behind by a few days.
+    const long long now = MomentSeconds(today);
+    return "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/" + view.timeLayer + "/default/" + view.tileSet +
+           "/all/" + IsoDay(now - 7 * kDaySeconds) + "--" + IsoDay(now + kDaySeconds) + ".xml";
+}
+
+std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView& view, size_t count) {
+    MomentSpans spans = view.service == EarthView::Service::Jma        ? ListedOptions(xml)
+                        : view.service == EarthView::Service::Eumetsat ? ListedSpans(xml, "Dimension")
+                                                                       : ListedSpans(xml, "Domain");
+    const auto byDaylight = [&view](long long moment) {
+        const int minute = static_cast<int>(moment % kDaySeconds / 60);
+        return view.daylightUntil <= view.daylightFrom ||
+               (minute >= view.daylightFrom && minute <= view.daylightUntil);
+    };
+    std::sort(spans.begin(), spans.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    const long long step = view.everyMinutes > 0 ? view.everyMinutes * 60LL : kDaySeconds;
+    std::vector<std::string> times;
+    bool newest = true;
+    for (const auto& [first, last] : spans) {
+        for (long long moment = last; moment >= first && times.size() < count; moment -= step) {
+            if (newest && view.fillsDuringDay) {
+                newest = false;
+                continue;
+            }
+            newest = false;
+            if (!byDaylight(moment)) continue;
+            times.push_back(view.everyMinutes > 0 ? IsoMoment(moment) : IsoDay(moment));
+        }
+    }
+    return times;
+}
+
+std::string EarthPictureUrl(const EarthView& view, const std::string& time, int scale) {
+    return EarthPictureUrl(view, time, EarthFormat{false, view.width * scale, view.height * scale});
+}
+
+std::string EarthPictureUrl(const EarthView& view, const std::string& time, const EarthFormat& format) {
+    if (view.service == EarthView::Service::Jma) {
+        // A file is named by the time its scan began, ten minutes before the
+        // one it is listed at, and is replaced a day later.
+        const std::string began = IsoMoment(MomentSeconds(time) - view.everyMinutes * 60LL);
+        return kJmaHimawari + "img/fd_/fd__" + view.layers + "_" + began.substr(11, 2) + began.substr(14, 2) + ".jpg";
+    }
+    auto edge = [](double value) { return FormatFixedClassic(value, 4); };
+    const EarthView::Area& area = format.landscape && !view.landscape.Empty() ? view.landscape : view.area;
+    const std::string server = view.service == EarthView::Service::Eumetsat
+                                       ? "https://view.eumetsat.int/geoserver/ows"
+                                       : "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi";
+    return server + "?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1"
+           "&LAYERS=" + view.layers + "&STYLES=&SRS=" + view.srs + "&BBOX=" + edge(area.west) + "," + edge(area.south) +
+           "," + edge(area.east) + "," + edge(area.north) +
+           "&WIDTH=" + std::to_string(format.width > 0 ? format.width : view.width) +
+           "&HEIGHT=" + std::to_string(format.height > 0 ? format.height : view.height) +
+           "&FORMAT=image/jpeg&BGCOLOR=0x000000&TIME=" + time;
+}
+
+std::string EarthWallpaperFit(const EarthView& view, const std::string& fit) {
+    return view.globe ? "whole" : fit;
+}
+
+EarthFormat WallpaperEarthFormat(const EarthView& view, const std::string& chosenFit, int screenWidth,
+                                 int screenHeight, bool highResolution) {
+    const std::string fit = EarthWallpaperFit(view, chosenFit);
+    EarthFormat format;
+    if (view.service == EarthView::Service::Jma) {   // one size, whatever is asked
+        format.width = view.width;
+        format.height = view.height;
+        return format;
+    }
+    const double across = std::max(screenWidth, 1);
+    const double down = std::max(screenHeight, 1);
+    // An upright screen shows more of the view's own, squarer picture.
+    format.landscape = fit == "fill" && !view.landscape.Empty() && across > down;
+    const double shape = format.landscape ? 16.0 / 9.0 : static_cast<double>(view.width) / view.height;
+    // The whole picture fits into the screen; else it covers the screen.
+    double width = fit == "whole" ? std::min(across, down * shape) : std::max(across, down * shape);
+    width = std::min(width, std::sqrt(kWallpaperEarthPixels * shape));
+    if (!highResolution) width /= 2;
+    format.width = std::max(1, static_cast<int>(std::lround(width)));
+    format.height = std::max(1, static_cast<int>(std::lround(width / shape)));
+    return format;
+}
+
+// ===== CARBON DIOXIDE =====
+
+const std::vector<double>& Co2History() {
+    // Years that are over do not change any more, so they need no download.
+    //   1880-1958  M. Meinshausen et al., Historical greenhouse gas
+    //              concentrations for climate modelling (CMIP6), Geosci. Model
+    //              Dev. 10, 2057-2116, 2017, doi:10.5194/gmd-10-2057-2017
+    //              (CC BY 3.0): the worldwide yearly mean.
+    //   1959-1978  NOAA GML, co2_annmean_mlo.txt
+    //   1979-2025  NOAA GML, co2_annmean_gl.txt, of 16 December 2026
+    // Where the first runs on beside NOAA's worldwide means (1979 to 2014) the
+    // two agree within 0.4 ppm.
+    static const std::vector<double> levels = {
+            // Air in ice cores.
+            289.5, 289.7, 290.0, 290.3, 290.5, 290.8, 291.1, 291.4, 291.8, 292.1,   // 1880
+            292.5, 292.8, 293.2, 293.5, 293.8, 294.1, 294.4, 294.6, 295.0, 295.3,   // 1890
+            295.7, 296.0, 296.3, 296.7, 297.0, 297.3, 297.7, 298.1, 298.5, 298.9,   // 1900
+            299.4, 299.8, 300.4, 300.9, 301.4, 301.9, 302.5, 303.0, 303.4, 303.8,   // 1910
+            304.2, 304.6, 304.9, 305.3, 305.6, 305.8, 306.0, 306.2, 306.3, 306.5,   // 1920
+            306.6, 306.8, 307.1, 307.4, 307.8, 308.2, 309.0, 309.8, 310.3, 310.9,   // 1930
+            311.4, 311.8, 312.2, 312.4, 312.4, 312.4, 312.4, 312.5, 312.5, 312.6,   // 1940
+            312.8, 313.0, 313.3, 313.7, 314.1, 314.4, 314.7, 315.0, 315.3,   // 1950
+            // Mauna Loa.
+            315.98,   // 1959
+            316.91, 317.64, 318.45, 318.99, 319.62, 320.04, 321.37, 322.18, 323.05, 324.62,   // 1960
+            325.68, 326.32, 327.46, 329.68, 330.19, 331.13, 332.03, 333.84, 335.41,   // 1970
+            // Worldwide.
+            336.86,   // 1979
+            338.91, 340.11, 340.85, 342.53, 344.07, 345.54, 346.97, 348.68, 351.16, 352.79,   // 1980
+            354.06, 355.40, 356.09, 356.83, 358.33, 360.18, 361.93, 363.04, 365.70, 367.79,   // 1990
+            368.96, 370.57, 372.58, 375.14, 376.94, 378.98, 381.15, 382.90, 385.02, 386.50,   // 2000
+            388.75, 390.62, 392.65, 395.40, 397.34, 399.65, 403.07, 405.22, 407.61, 410.08,   // 2010
+            412.44, 414.70, 417.08, 419.35, 422.79, 425.63,   // 2020
+    };
+    return levels;
+}
+
+Co2Report ParseCo2(const std::string& text) {
+    struct Row {
+        long long moment;
+        double level;
+        double trend;
+    };
+    std::vector<Row> rows;
+    for (size_t from = 0; from < text.size();) {
+        const size_t end = std::min(text.find('\n', from), text.size());
+        const char* at = text.data() + from;
+        const char* last = text.data() + end;
+        from = end + 1;
+        double fields[5];
+        size_t count = 0;
+        while (count < 5) {
+            while (at < last && std::isspace(static_cast<unsigned char>(*at))) ++at;
+            const char* after = at < last ? ParseFloatClassic(at, last, fields[count]) : at;
+            if (after == at) break;
+            at = after;
+            ++count;
+        }
+        // A comment, a line cut short, or a day without a figure (-999.99).
+        if (count < 5 || fields[3] <= 0 || fields[4] <= 0) continue;
+        char day[32];
+        std::snprintf(day, sizeof(day), "%04d-%02d-%02d", static_cast<int>(fields[0]), static_cast<int>(fields[1]),
+                      static_cast<int>(fields[2]));
+        const long long moment = MomentSeconds(day);
+        if (moment >= 0) rows.push_back({moment, fields[3], fields[4]});
+    }
+    Co2Report report;
+    if (rows.empty()) {
+        report.error = Tr("The service's answer could not be read");
+        return report;
+    }
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.moment < b.moment; });
+    report.day = IsoDay(rows.back().moment);
+    report.level = rows.back().level;
+    // The same day so many years earlier; the last one before it within a week
+    // when that day has no row (the 29th of February).
+    auto yearsBefore = [&](int years) {
+        using namespace std::chrono;
+        const year_month_day then{year_month_day{floor<days>(sys_seconds{seconds{rows.back().moment}})} -
+                                  std::chrono::years{years}};
+        const long long wanted =
+                duration_cast<seconds>(sys_days{then.year() / then.month() / 1}.time_since_epoch()).count() +
+                (static_cast<long long>(static_cast<unsigned>(then.day())) - 1) * kDaySeconds;
+        const auto after = std::upper_bound(rows.begin(), rows.end(), wanted,
+                                            [](long long moment, const Row& row) { return moment < row.moment; });
+        if (after == rows.begin() || wanted - std::prev(after)->moment > 7 * kDaySeconds) return 0.0;
+        return std::prev(after)->level;
+    };
+    report.yearBefore = yearsBefore(1);
+    report.decadeBefore = yearsBefore(10);
+    for (size_t i = (rows.size() - 1) % 7; i < rows.size(); i += 7) {
+        report.days.push_back(IsoDay(rows[i].moment));
+        report.levels.push_back(rows[i].level);
+        report.trend.push_back(rows[i].trend);
+    }
+    report.yearLevels = Co2History();
+    for (size_t i = 0; i < report.yearLevels.size(); ++i) report.years.push_back(kCo2FirstYear + static_cast<int>(i));
+    for (size_t i = 0; i < rows.size();) {
+        const std::string first = IsoDay(rows[i].moment);
+        double sum = 0;
+        size_t count = 0;
+        for (; i < rows.size() && IsoDay(rows[i].moment).compare(0, 4, first, 0, 4) == 0; ++i, ++count) {
+            sum += rows[i].trend;
+        }
+        // A year the file begins in the middle of has no mean.
+        const int year = std::atoi(first.c_str());
+        if (year <= report.years.back() || first.compare(5, 2, "01") != 0) continue;
+        report.years.push_back(year);
+        report.yearLevels.push_back(sum / static_cast<double>(count));
+    }
+    report.ok = true;
+    return report;
+}
+
 // ===== FETCHING =====
 
 namespace {
@@ -634,15 +1260,21 @@ namespace {
 // The body of a GET, or "" with `error` set.
 using Headers = std::vector<std::pair<std::string, std::string>>;
 
-std::string FetchBody(const std::string& url, std::string& error, const Headers& headers = {}) {
+// A picture as large as a 4K screen: EUMETSAT's servers draw it for a minute,
+// longer when busy, and it comes to a few megabytes.
+constexpr int kLargePictureTimeoutMs = 240000;
+constexpr int kLargePictureMegabytes = 24;
+
+std::string FetchBody(const std::string& url, std::string& error, const Headers& headers = {}, int timeoutMs = 15000,
+                      int megabytes = 4) {
 #ifdef ULTRADESKTOP_HAVE_NET
     if (!UltraNet_IsInitialized()) UltraNet_Initialize();
     UltraNetHttpRequest request;
     request.url = url;
     request.method = UltraNetHttpMethod::Get;
-    request.options.timeoutMs = 15000;
+    request.options.timeoutMs = timeoutMs;
     request.options.httpsOnlyRedirects = false;   // a feed may well move to http
-    request.options.maxReceiveSize = int64_t(4) << 20;
+    request.options.maxReceiveSize = int64_t(megabytes) << 20;
     // Yahoo answers a request with no browser-like agent with 429.
     request.headers.Set("User-Agent", "Mozilla/5.0 (compatible; UltraDesktop widgets)");
     request.headers.Set("Accept", "application/json, application/rss+xml, application/atom+xml, text/xml, */*");
@@ -673,6 +1305,8 @@ std::string FetchBody(const std::string& url, std::string& error, const Headers&
 #else
     (void)url;
     (void)headers;
+    (void)timeoutMs;
+    (void)megabytes;
     error = Tr("This build has no network support");
     return {};
 #endif
@@ -719,6 +1353,56 @@ NewsFeed FetchNewsFeed(const std::string& url, size_t maxItems) {
     return ParseNewsFeed(body, maxItems);
 }
 
+std::string FetchNewsLogo(const std::string& host) {
+#ifdef ULTRADESKTOP_HAVE_NET
+    namespace fs = std::filesystem;
+    if (!UltraNet_IsSiteHost(host)) return {};
+    const std::string directory = DiskCache::Directory("site-icons");
+    if (directory.empty()) return {};
+    static const std::vector<std::string> kKinds = {"png", "ico", "svg", "jpg", "gif", "webp"};
+    // Never touched when used, so a logo goes two weeks after it was read and
+    // the site's present one comes in its place.
+    static std::once_flag swept;
+    std::call_once(swept, [&directory]() {
+        std::vector<std::string> extensions = {".part"};
+        for (const std::string& kind : kKinds) extensions.push_back("." + kind);
+        DiskCache::Sweep(directory, extensions);
+    });
+    const fs::path folder = PathFromUtf8(directory);
+    std::error_code failed;
+    for (const std::string& kind : kKinds) {
+        const fs::path known = folder / PathFromUtf8(host + "." + kind);
+        if (fs::exists(known, failed)) return PathToUtf8(known);
+    }
+    // The site itself (a blog on a host of its own), then the domain it is on.
+    if (!UltraNet_IsInitialized()) UltraNet_Initialize();
+    const std::string site = UltraNetCookieJar::SiteOf(host);
+    std::vector<std::string> pages;
+    for (const std::string& name : {host, site, "www." + site}) {
+        const std::string page = "https://" + name + "/";
+        if (std::find(pages.begin(), pages.end(), page) == pages.end()) pages.push_back(page);
+    }
+    std::vector<uint8_t> logo;
+    if (!UltraNet_FetchSiteIcon(pages, UltraNet_SiteIconFetchers("Mozilla/5.0 (compatible; UltraDesktop widgets)"),
+                                logo)) {
+        return {};
+    }
+    // Written beside its place and renamed, so a half-written one is never read.
+    const fs::path file = folder / PathFromUtf8(host + "." + UltraNet_ImageExtension(logo));
+    const fs::path part = folder / PathFromUtf8(host + ".part");
+    {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(logo.data()), static_cast<std::streamsize>(logo.size()));
+        if (!out) return {};
+    }
+    fs::rename(part, file, failed);
+    return failed ? std::string() : PathToUtf8(file);
+#else
+    (void)host;
+    return {};
+#endif
+}
+
 NewsFeed FetchUltraNews(const std::string& url, size_t maxItems) {
     std::string error;
     const std::string body = FetchBody(url.empty() ? std::string(kUltraNewsUrl) : url, error);
@@ -738,6 +1422,54 @@ NewsFeed FetchUltraNews(const std::string& url, size_t maxItems) {
         item.imageBytes = FetchBody(item.image, why);   // none on an error: the title alone
     }
     return feed;
+}
+
+EarthPicture FetchEarthPicture(const std::string& viewId, const std::string& known, const EarthFormat& format) {
+    EarthPicture picture;
+    picture.view = viewId;
+    const EarthView* view = FindEarthView(viewId);
+    if (!view) {
+        picture.error = Tr("No picture at the moment");
+        return picture;
+    }
+    using namespace std::chrono;
+    const std::string today =
+            IsoDay(duration_cast<seconds>(system_clock::now().time_since_epoch()).count());
+    const std::string times = FetchBody(EarthTimesUrl(*view, today), picture.error);
+    if (!picture.error.empty()) return picture;
+    // The newest moments are listed a little before their pictures are there:
+    // one of a single colour is a small file, and the one before it is asked for.
+    constexpr size_t kEmptyPicture = 20000;
+    for (const std::string& time : ParseEarthTimes(times, *view, view->everyMinutes > 0 ? 6 : 3)) {
+        picture.time = time;
+        if (time == known) {
+            picture.ok = picture.unchanged = true;
+            return picture;
+        }
+        picture.bytes = FetchBody(EarthPictureUrl(*view, time, format), picture.error, {}, kLargePictureTimeoutMs,
+                                  kLargePictureMegabytes);
+        if (!picture.error.empty()) return picture;
+        // A refusal is an XML text with the status of a success.
+        if (picture.bytes.compare(0, 2, "\xFF\xD8") == 0 && picture.bytes.size() >= kEmptyPicture) {
+            picture.ok = true;
+            return picture;
+        }
+    }
+    picture.bytes.clear();
+    picture.time.clear();
+    picture.error = Tr("No picture at the moment");
+    return picture;
+}
+
+Co2Report FetchCo2() {
+    std::string error;
+    const std::string body = FetchBody(kCo2Url, error);
+    if (!error.empty()) {
+        Co2Report report;
+        report.error = error;
+        return report;
+    }
+    return ParseCo2(body);
 }
 
 AirQualityReport FetchAirQuality(double latitude, double longitude) {

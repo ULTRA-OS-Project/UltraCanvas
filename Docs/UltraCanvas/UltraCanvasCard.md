@@ -25,7 +25,7 @@ buttons laid out as a flex column; the card adds the structure, the states and
 the surface.
 
 **File Location**: `include/UltraCanvasCard.h`
-**Version**: 1.1.0 - `CardStyle::FromTheme`, `ApplyTheme`: the card follows the theme
+**Version**: 1.2.0 - `CardStyle::iconBackgroundColor`: a tile behind the icon; 1.1.0 - `CardStyle::FromTheme`, `ApplyTheme`: the card follows the theme
 **Author**: UltraCanvas Framework
 
 ---
@@ -108,6 +108,21 @@ std::function<void()> onDoubleClick;
 corner radius, the padding and gaps, the icon size and the title / subtitle
 fonts and colours; `CardStyle::Default()` is white on a light border with a
 14 pt bold title.
+
+An icon that would not be seen on the card - a website's dark logo on a dark
+one - gets a rounded tile behind it: `iconBackgroundColor` (transparent, the
+default: no tile), `iconPadding`, the space the tile leaves around the icon, and
+`iconCornerRadius`. The tile takes `iconSize`; the icon is drawn inside it.
+
+```cpp
+auto news = std::make_shared<UltraCanvasCard>("news", 336, 200, "World news", "example.org");
+news->SetIcon("media/icons/ultravideo.svg");
+CardStyle look = news->GetStyle();
+look.iconSize = 28;
+look.iconBackgroundColor = Color(244, 246, 248);
+look.iconPadding = 3;
+news->SetStyle(look);
+```
 
 ## Following the theme
 

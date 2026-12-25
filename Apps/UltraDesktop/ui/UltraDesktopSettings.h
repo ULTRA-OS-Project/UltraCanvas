@@ -5,6 +5,11 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.38.0 - DesktopWidget::display of a news card, and the Earth card's "europe-globe"
+// Version: 0.37.0 - wallpaperFit; the live Earth as the background: liveEarth, liveEarthMinutes,
+//                  liveEarthHighResolution
+// Version: 0.36.0 - widget kinds "commodities", "earth" and "co2"; what a card shows by its kind (DefaultDisplay)
+// Version: 0.35.0 - widget kind "indexes": stock indexes as values or as graphs (DesktopWidget::display)
 // Version: 0.34.0 - trafficMinutes, trafficIconColors removed with the upload and download icons
 // Version: 0.33.0 - appsShown: every running application on every taskbar, or on each its own screen's
 // Version: 0.32.0 - appOrder, appOrderVertical, appOrderHorizontal: the running applications ordered
@@ -123,16 +128,19 @@ struct Sticker {
 };
 
 // One card on the widget board. `kind` is "weather", "news", "stocks",
+// "indexes" (stock indexes), "commodities" (metals, energy, crops), "earth"
+// (a picture of the Earth from space), "co2" (carbon dioxide in the air),
 // "clock", "system" (the system monitor), "memory" (what the memory is used
-// for), "air" (air quality at the weather's place) or "ultranews" (ULTRA OS News, the project's own posts
-// from the store's server); a news card reads `feed`, a stocks card shows
-// `symbols`, an ULTRA OS News card reads `feed` when it names one and
+// for), "air" (air quality at the weather's place) or "ultranews" (ULTRA OS
+// News, the project's own posts from the store's server); a news card reads
+// `feed`, a stocks, an indexes and a commodities card show `symbols`, an
+// ULTRA OS News card reads `feed` when it names one and
 // kUltraNewsUrl when it does not.
 struct DesktopWidget {
     std::string id;                    // stable across sessions; the card's element id derives from it
     std::string kind;
     std::string feed;                  // news: the RSS or Atom address; ultranews: another server's, or ""
-    std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"
+    std::vector<std::string> symbols;  // stocks: "AAPL", "SAP.DE"; indexes: "^GSPC"; commodities: "GC=F"
     // Where the card was dragged to on the board, from the board's top-left;
     // negative = not placed by hand: the card follows the others in rows.
     float x = -1;
@@ -141,6 +149,15 @@ struct DesktopWidget {
     // width, and as tall as what it shows.
     float width = 0;
     float height = 0;
+    // indexes and commodities: "values" (the level and the day's change) or
+    // "graphs" (the last month as a line under each); earth: which picture,
+    // "sea", "rain", "earth", "americas", "europe" (with Africa),
+    // "europe-globe", "europe-closeup", "india" or "asia"; co2: "history"
+    // (every year since 1880) or "recent" (the last years with the seasons);
+    // news: "short" (headlines of at most two lines), "full" (the whole
+    // headline) or "summary" (with the text under it); "" for every other
+    // kind.
+    std::string display;
 
     bool IsPlaced() const { return x >= 0 && y >= 0; }
 };
@@ -170,6 +187,10 @@ struct WidgetSettings {
 
     static bool IsWidgetKind(const std::string& kind);
     static bool IsStocksSource(const std::string& source);
+    // Whether a card of `kind` can show `display`, and what it shows at first
+    // ("" for a kind that has no choice).
+    static bool IsWidgetDisplay(const std::string& kind, const std::string& display);
+    static std::string DefaultDisplay(const std::string& kind);
     static std::vector<DesktopWidget> DefaultBoard();
     bool HasPlace() const { return !placeName.empty(); }
     DesktopWidget* FindWidget(const std::string& id);
@@ -181,6 +202,13 @@ struct WidgetSettings {
 // How often the widgets may read their sources again, in minutes: the
 // choices UOS-Settings offers (the file takes any value from 10 to 240).
 inline constexpr int kWidgetRefreshChoices[] = {10, 15, 30, 60, 120, 240};
+
+// How often the live Earth behind the desktop looks for a new picture, in
+// minutes: the choices the desktop's menu and UOS-Settings offer.
+inline constexpr int kLiveEarthMinutes[] = {10, 30, 60, 180, 360, 1440};
+// One of them in words, translated: "Every 3 hours"; any other number: "Every
+// 45 minutes".
+std::string LiveEarthEveryWords(int minutes);
 
 // The Finnhub key for the stocks widget, kept encrypted in a device-key
 // vault (UltraVault::DeviceKeyVault) in "Widgets" beside the settings file,
@@ -305,6 +333,22 @@ struct DesktopSettings {
     // left end - lying upright (`vertical`) or not.
     bool LastUsedFirst(bool vertical) const;
     std::string wallpaper;              // "" = the framework's default picture
+    // How the background's picture meets the screen: "fill" (it covers the
+    // screen, what is too much is cut off - the default), "whole" (all of it,
+    // with bars where the proportions differ) or "stretch" (all of it, pulled
+    // to the screen's proportions).
+    std::string wallpaperFit = "fill";
+    static bool IsWallpaperFit(const std::string& fit);
+    // A picture of the Earth from space in place of `wallpaper`: which one, as
+    // the Earth card's DesktopWidget::display; "" for none. `wallpaper` shows
+    // until the first is there. liveEarthMinutes: how often a new one is
+    // looked for (kLiveEarthMinutes are the choices offered, the file takes 10
+    // to 10080, a week). In high resolution it has the screen's own pixels,
+    // else half as many each way, a quarter of the download.
+    std::string liveEarth;
+    int liveEarthMinutes = 180;
+    bool liveEarthHighResolution = true;
+    static bool IsLiveEarth(const std::string& view);
     // kRamDiscFromFiler (the default): the button has UltraFiler show its RAM
     // disc, or offer to make one when there is none (`UltraFiler --ram-disc`).
     // A folder: the button opens that folder. "" = no RAM disc button.

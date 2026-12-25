@@ -41,6 +41,7 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.23.0 - the live Earth as the background (liveWallpaper_), how a background fits the screen
 // Version: 0.20.0 - OpenTrafficPanel, ApplyTrafficIcons removed with the upload and download icons;
 //                  traffic_ is the newest rates
 // Version: 0.19.0 - a taskbar shows every running application or its own screen's (appsShown):
@@ -159,6 +160,8 @@ class UltraDesktopWindowSwitcher;
 class UltraDesktopWeatherPanel;
 class UltraDesktopWidgetBoard;
 class UltraDesktopWidgetHub;
+class UltraDesktopLiveWallpaper;
+class UltraDesktopWallpaper;
 struct WeatherPlace;
 struct BarPalette;
 
@@ -408,7 +411,13 @@ private:
     void FollowLook();
     // A picture for the wallpaper, through FileLoader's Open dialog.
     void ChooseWallpaper();
-    void SetWallpaper(const std::string& path);   // "" = the default picture
+    void SetWallpaper(const std::string& path);   // "" = the default picture; ends the live Earth
+    // The settings' background on every screen, as it is now.
+    void ShowWallpaper();
+    std::vector<UltraCanvas::MenuItemData> WallpaperFitItems();
+    // The live Earth: which picture, how often a new one, how large.
+    std::vector<UltraCanvas::MenuItemData> LiveEarthItems();
+    void TickLiveWallpaper();
     void OpenDisplaySettings();
     // The clock at the top of the right bar, white on black: the gauge
     // element's analog clock or the digital time, with or without the date
@@ -469,8 +478,9 @@ private:
     // ULTRA OS's own picture (media/images/desktop/ULTRA OS A.avif), else
     // the framework's landscape.
     static std::string DefaultWallpaperPath();
-    // WallpaperPath into `wallpaper`; the landscape when it cannot be read.
-    void LoadWallpaper(UltraCanvas::UltraCanvasImageElement& wallpaper) const;
+    // The live Earth when it is chosen and there, else WallpaperPath, into
+    // `wallpaper`; the landscape when that cannot be read.
+    void LoadWallpaper(UltraDesktopWallpaper& wallpaper) const;
 
     // ===== LIVE DATA =====
     void OnTimer();
@@ -731,6 +741,7 @@ private:
     // The widgets: one hub of data for the bar's weather, the weather panel
     // and the board.
     std::unique_ptr<UltraDesktopWidgetHub> widgetHub_;
+    std::unique_ptr<UltraDesktopLiveWallpaper> liveWallpaper_;
     int widgetListener_ = 0;
     std::shared_ptr<UltraDesktopWeatherPanel> weatherPanel_;
     std::shared_ptr<UltraDesktopWidgetBoard> widgetBoard_;
@@ -801,7 +812,7 @@ private:
         ScreenBars bars;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> root;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> workArea;
-        std::shared_ptr<UltraCanvas::UltraCanvasImageElement> wallpaper;
+        std::shared_ptr<UltraDesktopWallpaper> wallpaper;
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> running;
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> organiser;
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> info;
