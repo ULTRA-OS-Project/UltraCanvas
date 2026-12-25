@@ -1,4 +1,5 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterModel.cpp
+// Version: 0.5.2 - a door lock reads "Locked" from a text of its own (lock), not the standard set's (de "Gesperrt")
 // Version: 0.5.1 - a smoke or CO sensor at rest reads "Clear" as a state (sensor), a lock's kind is "Door lock":
 //   the standard set's "Clear" and "Lock" are verbs (de "Leeren", "Sperren")
 // Version: 0.5.0 - ReadTypedNumber, for the fields a person types a number into
@@ -227,7 +228,7 @@ DeviceView DescribeDevice(const SmartHomeDeviceInfo& info) {
             const SmartHomeLockState lock = api.GetLockState(id);
             view.icon = lock.Locked ? "" : "unlock";   // an open lock shows open
             view.typeName = Tr("Door lock");
-            view.state = lock.Jammed ? Tr("Jammed") : lock.Locked ? Tr("Locked") : Tr("Unlocked");
+            view.state = lock.Jammed ? Tr("Jammed") : lock.Locked ? TrC("lock", "Locked") : Tr("Unlocked");
             view.active = !lock.Locked;
             view.alert = lock.Jammed;
             view.eventKey = lock.Jammed ? "Jammed" : lock.Locked ? "Locked" : "Unlocked";
