@@ -78,6 +78,20 @@ and UltraRTC include no UltraCanvas UI header.
   the two devices - the envelope names both (`fd`, `td`). The ID's key
   registers the ID and signs the list. Not yet a device's: signalling for
   links and calls, the local network's handshake, a group's member list.
+- **A device that is out, and the spare key** (`DirectDevicesOut.cpp`,
+  `DirectSpareKey.h`; relay 1.13 for the logout): the main device takes a
+  device off the list (`remove`, with `erase` to have it delete its chats),
+  a linked device takes itself off (`leave`). A device that is off the list
+  is told so by the relay and believes the list - which must continue its
+  own under the ID's key - not the relay; then it forgets the ID. Any device
+  has another logged out at the relay at once, confirmed by a link e-mailed
+  to the owner: the relay names it (`skip`) and nobody seals for it; that is
+  the relay's doing and undone by the main device, and made final only by
+  the list. So that a lost main device does not cost the ID, one linked
+  device keeps a copy of the ID's key under a passphrase of six words drawn
+  from the EFF's list of 7776 (Argon2id, XChaCha20-Poly1305, bound to ID and
+  device): with it that device writes a `main` entry naming its own key and
+  is the main device - the one before is out.
 - **Linking a device** (`DirectLinking.h`, relay 1.12): the new device and
   the ID's main device meet in a pairing the relay carries and cannot read.
   The new device commits to an X25519 key (`SHA-256("chatcube-link-commit-v1\n"

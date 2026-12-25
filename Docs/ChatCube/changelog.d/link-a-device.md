@@ -17,6 +17,4 @@
   - Your contacts see one line in their chat with you - *… linked a new
     device* - and every device of yours tells you at once when one is
     linked. What you call a device nobody else sees.
-  - A device cannot be removed yet: link only devices you keep. Removing
-    one, and logging out a lost one, come next.
   - Needs relay 1.12.
