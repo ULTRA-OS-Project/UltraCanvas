@@ -114,7 +114,7 @@ backends attach `nativeSurface` differently:
 
 | Backend | `nativeSurface` | Present step |
 |---|---|---|
-| Linux | `cairo_xlib_surface_create` — draws straight into the X window | no-op (server-side) |
+| Linux | `cairo_xlib_surface_create` on a pixmap of the window's size | `XCopyArea` pixmap → window |
 | Windows | `cairo_image_surface_create(RGB24)` | `SetDIBitsToDevice` blit |
 | macOS | `cairo_quartz_surface_create` | view `drawRect` |
 
