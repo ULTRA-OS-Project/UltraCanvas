@@ -1,5 +1,8 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.10.0 - a call rings on every device of the person called: a signal to a person names no device
+//                   ("*", for calls alone), a call is taken from any device of theirs, and a linked device
+//                   calls (SendSignal, TakeSignal, CanCall)
 // Version: 0.9.0 - the local network is between devices (DirectLan 0.2.0): peers by address, a linked device
 //                  takes part, the owner's own devices link to each other at home (StartLan, OnLanPeerUp,
 //                  OnLanFrame, AcceptsLanDevice; Pump and TakeSignal know the owner's own devices)
@@ -267,45 +270,44 @@ UltraIMResult DirectProvider::Initialize(const UltraIMConfig& config, UltraIMEve
     return UltraIMResult::Ok();
 }
 
-std::string DirectProvider::MainDeviceOf(const std::string& userId) {
-    const DeviceListState list = DevicesOf(userId);
-    if (!list.mainDevice.empty()) return list.mainDevice;
-    // Known by its certificate alone: the one device there is to reach.
-    return list.devices.size() == 1 ? list.devices.front().id : std::string();
-}
+// A signal for every device of a person names none of them: "*".
+static const char* const kEveryDevice = "*";
 
 bool DirectProvider::SendSignal(const std::string& to, const std::string& kind, const std::string& session,
                                 const std::string& data) {
     // Signalling is a device's: signed with its own key, which every device
-    // holds, and naming the device it is for. The relay hands it to all of
-    // that person's devices; the one named takes it (TakeSignal).
+    // holds, and saying whom it is for - one device of theirs (a link, and
+    // what follows in a call once it is with one), or every device of the
+    // person ("*": a call rings on all of them). The relay hands it to all
+    // of that person's devices; those it is for take it (TakeSignal).
     const std::string user = UserOfAddress(to);
-    std::string device = DeviceOfAddress(to);
-    if (device.empty()) device = MainDeviceOf(user);
+    const std::string named = DeviceOfAddress(to);
+    const std::string device = named.empty() ? std::string(kEveryDevice) : named;
     const std::string mine = GetDeviceId();
     if (!identity_.IsKnown() || !device_.IsValid() || mine.empty() || user.empty()) return false;
-    if (device.empty()) {
-        RefreshDevices(user);       // whose devices are not known yet: for the next try
-        return false;
-    }
     const std::string signature = Sign(device_, SignalMessage(identity_.userId, mine, user, device, session, kind, data));
-    // The local network when that device is on it: no server in between.
-    const std::string address = DeviceAddress(user, device);
-    if (lan_.IsConnected(address)) {
-        JSONValue frame = JSONValue::MakeObject();
-        frame.Set("t", JSONValue("signal"));
-        frame.Set("kind", JSONValue(kind));
-        frame.Set("session", JSONValue(session));
-        frame.Set("d", JSONValue(data));
-        frame.Set("s", JSONValue(signature));
-        frame.Set("fd", JSONValue(mine));
-        frame.Set("td", JSONValue(device));
-        if (lan_.Send(address, frame)) return true;
+    // The local network for whichever of those devices is on it: no server
+    // in between.
+    JSONValue lanFrame = JSONValue::MakeObject();
+    lanFrame.Set("t", JSONValue("signal"));
+    lanFrame.Set("kind", JSONValue(kind));
+    lanFrame.Set("session", JSONValue(session));
+    lanFrame.Set("d", JSONValue(data));
+    lanFrame.Set("s", JSONValue(signature));
+    lanFrame.Set("fd", JSONValue(mine));
+    lanFrame.Set("td", JSONValue(device));
+    bool sent = false;
+    if (named.empty()) {
+        // Every device: those nearby this way, and all of them through the
+        // relay as well - one that hears it twice knows the call already.
+        for (const std::string& address : lan_.ConnectedOf(user)) sent = lan_.Send(address, lanFrame) || sent;
+    } else if (lan_.IsConnected(to) && lan_.Send(to, lanFrame)) {
+        return true;
     }
-    // (To another device of the owner's that is the only way: the relay
-    // carries no signalling to oneself, and says so.)
+    // (To another device of the owner's the local network is the only way:
+    // the relay carries no signalling to oneself, and says so.)
     std::shared_ptr<RelayClient> relay = Relay();
-    if (!relay) return false;
+    if (!relay) return sent;
     JSONValue payload = JSONValue::MakeObject();
     payload.Set("d", JSONValue(data));
     payload.Set("s", JSONValue(signature));
@@ -317,7 +319,7 @@ bool DirectProvider::SendSignal(const std::string& to, const std::string& kind, 
     frame.Set("kind", JSONValue(kind));
     frame.Set("session", JSONValue(session));
     frame.Set("payload", payload);
-    return relay->SendFrame(frame);
+    return relay->SendFrame(frame) || sent;
 }
 
 void DirectProvider::Shutdown() {
@@ -1582,7 +1584,11 @@ void DirectProvider::TakeSignal(const std::string& from, const std::string& from
     // anybody else would tell them our address. And for this device: the
     // relay hands a signal to every device of the person it is for.
     const bool own = from == identity_.userId;
-    if ((!own && !IsAccepted(from)) || fromDevice.empty() || toDevice.empty() || toDevice != GetDeviceId()) return;
+    // Every device of a person is meant by a call's signals alone - the
+    // invite, and that it is over or taken: a link is with the device named.
+    const bool forMe = toDevice == GetDeviceId() ||
+                       (toDevice == kEveryDevice && CallManager::IsCallSession(session));
+    if ((!own && !IsAccepted(from)) || fromDevice.empty() || !forMe) return;
     const std::string address = DeviceAddress(from, fromDevice);
     const auto take = [this, from, fromDevice, toDevice, address, kind, session, data, signature]() {
         // Only a device on their list - one that was taken out is not, and
@@ -1593,10 +1599,8 @@ void DirectProvider::TakeSignal(const std::string& from, const std::string& from
         if (!Verify(key, SignalMessage(from, fromDevice, identity_.userId, toDevice, session, kind, data), signature))
             return;
         if (CallManager::IsCallSession(session)) {
-            // A call is set up with their main device, for now: what this
-            // device answers goes there (SendSignal to a person).
-            if (!IsMainDeviceOf(address)) return;
-            calls_.HandleSignal(from, kind, session, data);
+            // A call is with the device that invites, or the first to answer.
+            calls_.HandleSignal(from, kind, session, data, fromDevice);
             return;
         }
         links_.HandleSignal(address, kind, session, data);
@@ -3634,7 +3638,6 @@ bool DirectProvider::CanCall(const std::string& conversationId, bool video) cons
     // 1:1, voice or video, with the relay's socket up (it carries the
     // signalling); group calls come later.
     if (conversationId.empty() || IsGroupId(conversationId)) return false;
-    if (IsLinkedDevice()) return false;         // a call is set up with the ID's key (SendSignal)
     const UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
     if (state_.load() != UltraIMConnectionState::Connected || !caps.audio || (video && !caps.video)) return false;
     // Both have let each other in.
@@ -3642,10 +3645,7 @@ bool DirectProvider::CanCall(const std::string& conversationId, bool video) cons
     if (!store_.GetContact(conversationId, contact) || contact.state != ContactState::Accepted ||
         !contact.theyAccepted)
         return false;
-    // (A call is set up with their main device: that one on the local network.)
-    // (Their list is read from this device's record, and kept in mind: no change that anybody sees.)
-    const std::string theirMain = const_cast<DirectProvider*>(this)->MainDeviceOf(conversationId);
-    if (lan_.IsConnected(DeviceAddress(conversationId, theirMain))) return true;
+    if (lan_.IsUserConnected(conversationId)) return true;
     std::shared_ptr<RelayClient> relay = Relay();
     return relay && relay->IsSocketOpen();
 }

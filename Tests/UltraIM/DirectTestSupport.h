@@ -3,6 +3,7 @@
 // provider to wait for, a relay of their own on this computer
 // (Server/ChatCubeRelay, started with the python3 it finds), people signed in
 // at it. One test program includes it once.
+// Version: 0.2.2 - the test relay lets one client begin more pairings than the 30 an hour of a real one
 // Version: 0.2.1 - OutboxLink, OpenLink, SendLinkForm: the links the relay e-mails, from DirectProviderTests.cpp
 // Version: 0.2.0 - Sql, SqlText, Say, Befriend, ChatOf, History, Quick: from DirectSecurityTests.cpp
 // Version: 0.1.0 - from DirectProviderTests.cpp, for DirectSecurityTests.cpp too
@@ -325,6 +326,9 @@ struct Relay {
                 // Account recovery: its codes go to a file the test reads.
                 setenv("CHATCUBE_RELAY_OUTBOX", UltraCanvas::PathToUtf8(dataDir / "outbox.jsonl").c_str(), 1);
                 setenv("CHATCUBE_RELAY_RECOVERY_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", 1);
+                // Every test's devices pair from this one address: more in a
+                // run than one client may begin in an hour (30).
+                setenv("CHATCUBE_RELAY_LINK_STARTS_PER_CLIENT", "1000", 1);
                 execlp("python3", "python3", "-m", "chatcube_relay", static_cast<char*>(nullptr));
                 _exit(127);
             }

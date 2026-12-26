@@ -5,6 +5,8 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.7.0 - a call rings on every device (part "calls"): the first to answer has it, a linked device
+//                  calls, declined and missed on every device, no other device heard in a call
 // Version: 0.6.0 - the local network between devices (part "home"): the owner's own devices linked at home, two
 //                  linked devices of two people, handshakes made by hand, a device the list took out
 // Version: 0.5.0 - a direct link is between two devices, set up by signalling of the devices' own (part
@@ -1734,7 +1736,8 @@ void TestWhatTheOwnerWritesIsOnAllTheirDevices(const std::string& relayUrl, cons
     UltraIMDeviceLink link;
     CHECK(!WaitLink([&](UltraIMDeviceLinkCallback cb) { phone.provider->JoinDeviceLink(request, cb); }, link, &refused));
     CHECK(refused.code == UltraIMResultCode::PermissionDenied);
-    CHECK(!phone.provider->CanCall(bob.id, false));
+    // (Calling is not among them: a linked device calls - part "calls".)
+    CHECK(phone.provider->CanCall(bob.id, false) == UltraRtc_GetCapabilities().audio);
     UltraIMResult recovery;
     CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->SetRecoveryEnabled(true, cb); }, recovery));
     CHECK(recovery.code == UltraIMResultCode::PermissionDenied);
@@ -3196,12 +3199,7 @@ void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& b
     rogue.forge = {};
     rogue.forge.signedFor = bLaptop;
     CHECK(refused(toDesk));
-    // A call from a linked device: what would be answered goes to her main device - it does not ring.
     rogue.forge = {};
-    bob.events.Clear();
-    rogue.Signal(toDesk, "call-invite", "call:" + UltraIM_NewClientMessageId(), "{\"video\":false}");
-    Nap(1500);
-    CHECK(!bob.events.Any([](const UltraIMEvent& e) { return e.type == UltraIMEventType::CallReceive; }));
 
     // As itself, it links - with the laptop it asked, and with no other
     // device of his: the desk heard the same signals, which were not for it.
@@ -3549,6 +3547,121 @@ void TestDevicesAtHome(const std::string& relayUrl, const fs::path& base) {
     laptop.provider->Shutdown();
 }
 
+// ============================================================================
+// CALLS
+// A call rings on every device of the person called. The first device to
+// answer has it - from then on the call is between two devices - and the
+// others stop ringing. A linked device calls and is called like the main one.
+// ============================================================================
+
+bool Rings(Person& p, const std::string& callId) {
+    return p.events.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallReceive && e.callId == callId;
+    });
+}
+
+// `why`: the reason it gives ("*": any).
+bool CallIs(Person& p, const std::string& callId, UltraIMCallState state, const std::string& why = "*") {
+    return p.events.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallStateChange && e.callId == callId && e.callState == state &&
+               (why == "*" || e.errorText == why);
+    });
+}
+
+bool CallIsOver(Person& p, const std::string& callId) {
+    return p.events.Any([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::CallStateChange && e.callId == callId &&
+               (e.callState == UltraIMCallState::Ended || e.callState == UltraIMCallState::Failed);
+    });
+}
+
+void TestACallRingsOnEveryDevice(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a call rings on every device; the first to answer has it; a linked device calls\n");
+    if (!UltraRtc_GetCapabilities().audio) {
+        std::printf("    SKIP (this build has no audio codec)\n");
+        return;
+    }
+    Person alice, bob, phone, laptop;
+    CHECK(alice.Join("CallAlice", relayUrl, base, LinkTimings()) && bob.Join("CallBob", relayUrl, base, LinkTimings()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1) && ListSettled(bob, 1));
+    CHECK(LinkByCode(alice, phone, "CallAlicePhone", base, relayUrl));
+    CHECK(LinkByCode(bob, laptop, "CallBobLaptop", base, relayUrl));
+    for (Person* p : {&alice, &bob, &phone, &laptop}) p->provider->SetCallUseDevices(false);
+    const std::string bDesk = bob.provider->GetDeviceId(), bLaptop = laptop.provider->GetDeviceId();
+    CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id) && IsContactAt(laptop, alice.id); }));
+    // A third device of hers, which hears what her devices hear and says
+    // what it likes - and one of his.
+    RogueDevice rogue, his;
+    CHECK(rogue.LinkTo(alice, relayUrl) && rogue.StartSignalling());
+    CHECK(his.LinkTo(bob, relayUrl) && his.StartSignalling());
+    CHECK(WaitUntil([&]() {
+        return bob.provider->DevicesOf(alice.id).Has(IdOf(rogue.device)) &&
+               laptop.provider->DevicesOf(alice.id).Has(IdOf(rogue.device)) &&
+               alice.provider->DevicesOf(bob.id).Has(IdOf(his.device));
+    }));
+    const std::string aDesk = alice.provider->GetDeviceId();
+
+    // From her desk: both of his devices ring. His laptop - a linked device
+    // - answers: the call is her desk's and the laptop's, and his desk stops.
+    std::string one;
+    CHECK(alice.provider->CanCall(bob.id, false) && alice.provider->StartCall(bob.id, false, one));
+    CHECK(Rings(bob, one) && Rings(laptop, one));
+    CHECK(laptop.provider->AcceptCall(one, false));
+    CHECK(CallIs(alice, one, UltraIMCallState::Active) && CallIs(laptop, one, UltraIMCallState::Active));
+    CHECK(CallIs(bob, one, UltraIMCallState::Ended, "answered elsewhere"));
+    // Nobody called her: her phone did not ring.
+    CHECK(!phone.events.Any([](const UltraIMEvent& e) { return e.type == UltraIMEventType::CallReceive; }));
+    // The call is with her desk: another device of hers that knows of it
+    // is not heard in it - it cannot hang up for her.
+    rogue.Signal(DeviceAddress(bob.id, bLaptop), "hangup", one, std::string());
+    // And it is with his laptop, which answered: no other device of his is
+    // heard in it either.
+    his.Signal(DeviceAddress(alice.id, aDesk), "hangup", one, std::string());
+    Nap(1500);
+    CHECK(!CallIsOver(laptop, one) && !CallIsOver(alice, one));
+    CHECK(alice.provider->EndCall(one));
+    CHECK(CallIs(laptop, one, UltraIMCallState::Ended));
+
+    // From her phone, a linked device: it calls like any other.
+    std::string two;
+    CHECK(phone.provider->CanCall(bob.id, false) && phone.provider->StartCall(bob.id, false, two));
+    CHECK(Rings(bob, two) && Rings(laptop, two));
+    CHECK(bob.provider->AcceptCall(two, false));
+    CHECK(CallIs(phone, two, UltraIMCallState::Active) && CallIs(bob, two, UltraIMCallState::Active));
+    CHECK(CallIs(laptop, two, UltraIMCallState::Ended, "answered elsewhere"));
+    CHECK(bob.provider->EndCall(two));
+    CHECK(CallIs(phone, two, UltraIMCallState::Ended));
+
+    // Declined on one device: the other stops ringing, and she is told.
+    std::string three;
+    CHECK(alice.provider->StartCall(bob.id, false, three));
+    CHECK(Rings(bob, three) && Rings(laptop, three));
+    CHECK(laptop.provider->EndCall(three));
+    CHECK(CallIs(alice, three, UltraIMCallState::Ended, "declined"));
+    CHECK(CallIs(bob, three, UltraIMCallState::Ended, "declined elsewhere"));
+
+    // Given up while it rings: missed, on both.
+    std::string four;
+    CHECK(alice.provider->StartCall(bob.id, false, four));
+    CHECK(Rings(bob, four) && Rings(laptop, four));
+    CHECK(alice.provider->EndCall(four));
+    CHECK(CallIs(bob, four, UltraIMCallState::Ended, "missed") && CallIs(laptop, four, UltraIMCallState::Ended, "missed"));
+
+    // "Every device" is for a call alone: a link's offer that names no
+    // device is answered by none.
+    const std::string everyDevice = DeviceAddress(bob.id, "*");
+    rogue.links.Ensure(everyDevice);
+    Nap(2500);
+    CHECK(!rogue.links.IsOpen(everyDevice) && rogue.Answers() == 0);
+    rogue.links.Close(everyDevice);
+    (void)bDesk;
+
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+    phone.provider->Shutdown();
+    laptop.provider->Shutdown();
+}
+
 #endif
 
 } // namespace
@@ -3590,7 +3703,7 @@ int main(int argc, char** argv) {
 #else
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
-                                                "out", "logout", "spare", "state", "links", "home"};
+                                                "out", "logout", "spare", "state", "links", "home", "calls"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
     if (anyWithRelay) {
@@ -3626,6 +3739,7 @@ int main(int argc, char** argv) {
             if (wanted("state")) TestWhatTheOwnerDoesToAChatHoldsOnAllTheirDevices(relay.url, base);
             if (wanted("links")) TestALinkIsBetweenTwoDevices(relay.url, base);
             if (wanted("home")) TestDevicesAtHome(relay.url, base);
+            if (wanted("calls")) TestACallRingsOnEveryDevice(relay.url, base);
             UltraRtc_Shutdown();
             relay.Stop();
         } else {

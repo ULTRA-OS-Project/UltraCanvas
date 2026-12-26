@@ -24,6 +24,7 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.12.0 - a call rings on every device of the person called, and a linked device calls
 // Version: 0.11.0 - the local network is between devices: a linked device takes part, the owner's own devices
 //                   connect and link to each other (AcceptsLanDevice, OnLanPeerUp by address)
 // Version: 0.10.0 - a direct link is between two devices, and signalling is a device's: signed with its own key,
@@ -386,8 +387,8 @@ private:
     void SetState(UltraIMConnectionState state, const std::string& error = std::string(), bool always = false);
     // Signs a signalling message with this device's key and sends it - over
     // the local network when they are on it, through the relay otherwise.
-    // `to` is a device's address (a link is between two devices) or a person
-    // (a call, set up between main devices for now): their main device.
+    // `to` is a device's address (a link is between two devices; a call is
+    // with one once it is answered) or a person: every device of theirs.
     bool SendSignal(const std::string& to, const std::string& kind, const std::string& session,
                     const std::string& data);
     // A signalling message as it arrived, by either way: taken when it is
@@ -396,8 +397,6 @@ private:
     void TakeSignal(const std::string& from, const std::string& fromDevice, const std::string& toDevice,
                     const std::string& kind, const std::string& session, const std::string& data,
                     const std::string& signature);
-    // The device a person's ID key is on, as far as their list is known ("": not).
-    std::string MainDeviceOf(const std::string& userId);
     // Whether a link to this device may be tried now: not while one that
     // did not open, or closed, is still fresh (timings_.linkRetryMs).
     bool MayTryLink(const std::string& address, int64_t nowMs);
@@ -682,7 +681,6 @@ private:
     // The key of the device at `address`, empty when their list does not name it.
     std::vector<uint8_t> DeviceKeyOf(const std::string& address);
     // Whether `address` is the device a direct link to its owner reaches.
-    bool IsMainDeviceOf(const std::string& address);
     // One device known by its certificate - the ID's signature over its key.
     bool LearnDevice(const std::string& userId, const std::vector<uint8_t>& deviceKey, const std::string& cert);
     void KeepDevices(const std::string& userId, const DeviceListState& state);
