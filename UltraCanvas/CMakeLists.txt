@@ -823,6 +823,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # desktop that is the only one in its session; backend
         # OS/Linux/UltraCanvasLinuxSystemPower.cpp, by the platform glob.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSystemPower.cpp
+        # A program's own icon in the notification area (tray, menu bar);
+        # backends OS/<Platform>/UltraCanvas*TrayIcon.*, by the platform
+        # glob; this is the shared half and the fallback.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTrayIcon.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBusyIndicator.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorPicker.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorSwatchBar.cpp
