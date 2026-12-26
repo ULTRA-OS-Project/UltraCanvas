@@ -12,7 +12,11 @@
 // widget's shares); ULTRA OS News as the store's server sends it; the stock
 // indexes' closes with their days, and the list of indexes the board offers;
 // the commodities, the times and addresses of the pictures of the Earth,
-// and NOAA's CO2 file.
+// and NOAA's CO2 file; exchange rates - the days Yahoo's rows are of, the rate
+// between two currencies from both against the dollar, past days that do
+// not fit, the past days of central banks, cryptocurrencies, an amount as it
+// is typed.
+// Version: 1.11.0 - exchange rates, the "currencies" card across a save
 // Version: 1.10.0 - Europe and Africa as a globe; the site of a news feed, how a news card shows its headlines
 // Version: 1.9.0 - a round Earth is shown whole as the background, with black space
 // Version: 1.8.0 - the Earth over Europe alone and over India; the pictures and settings of the live background
@@ -26,13 +30,16 @@
 // Version: 1.2.0 - ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
 // Version: 1.1.0 - air quality, the system monitor
 // Version: 1.0.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
+#include "UltraDesktopCurrencies.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopSystemReading.h"
 #include "UltraDesktopTraffic.h"
 #include "UltraDesktopWidgetFeeds.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <clocale>
 #include <cmath>
@@ -42,8 +49,10 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <optional>
 #include <set>
 #include <string>
+#include <vector>
 
 using namespace UltraDesktop;
 
@@ -483,6 +492,244 @@ void TestCommodities() {
     Check(StockChartUrl("GC=F").find("/chart/GC%3DF?") != std::string::npos, "a future's symbol in the address");
 }
 
+// Yahoo's answer for a currency and the dollar: a row for each day given, the last the running price.
+StockQuote DollarRate(const std::string& code, const std::string& moments, const std::string& closes, double price,
+                      double dayPercent, long long marketTime = 1798237740) {
+    return ParseStockChart(R"({"chart":{"result":[{"meta":{"gmtoffset":0,"instrumentType":"CURRENCY","regularMarketPrice":)" +
+                                   std::to_string(price) + R"(,"regularMarketTime":)" + std::to_string(marketTime) +
+                                   R"(,"regularMarketChangePercent":)" + std::to_string(dayPercent) +
+                                   R"(},"timestamp":[)" + moments + R"(],"indicators":{"quote":[{"close":[)" + closes +
+                                   R"(]}]}}],"error":null}})",
+                           CurrencySymbol(code));
+}
+
+void TestCurrencies() {
+    std::cout << "Exchange rates\n";
+    using Days = std::vector<std::string>;
+    // What Yahoo sent on Friday, 25 December 2026: the row of the 24th is the
+    // rate as that day began, the close of the 23rd; the 24th's has no row.
+    const StockQuote eur = DollarRate("EUR", "1797897600,1797984000,1798070400,1798156800",
+                                      "1.07066,1.0703,1.06746,1.07043", 1.0704, 0.0428);
+    Check(eur.ok && Near(eur.changePercent, 0.0428) && std::fabs(eur.previousClose - 1.06994) < 1e-5,
+          "a currency's change is Yahoo's own, against the last close, not over two days");
+    Check(eur.closeDays == Days({"2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25"}),
+          "each past rate on the day it closed, the last close among them");
+    Check(eur.closes.size() == 5 && Near(eur.closes[2], 1.06746) && std::fabs(eur.closes[3] - 1.06994) < 1e-5 &&
+                  Near(eur.closes[4], 1.0704),
+          "and the running price last");
+    // Friday 18, Saturday 19 (a stray row) and Monday 21 December.
+    const StockQuote monday = DollarRate("CHF", "1797552000,1797638400,1797811200", "0.91,0.92,0.93", 0.93, 1.0, 1797850000);
+    Check(monday.closeDays == Days({"2026-12-17", "2026-12-18", "2026-12-21"}) &&
+                  std::fabs(monday.closes[1] - 0.93 / 1.01) < 1e-9,
+          "over a weekend: Monday against Friday, no day at the weekend");
+    // The rupiah of 27 November, from another source, among true days.
+    const std::string week = "1797811200,1797897600,1797984000,1798070400,1798156800";
+    const StockQuote idr = DollarRate("IDR", week, "18214,18243,17708,18350,18425", 18425, 0.1);
+    Check(idr.closes.size() == 5 && idr.closeDays == Days({"2026-12-18", "2026-12-21", "2026-12-23", "2026-12-24", "2026-12-25"}) &&
+                  !idr.closesDoubtful,
+          "a day that does not fit the days around it is left out");
+    // The riyal is held at 3.75; its past days were not.
+    const StockQuote sar = DollarRate("SAR", week, "3.6311,3.6385,3.6385,3.6375,3.7516", 3.7516, 0.01);
+    Check(sar.ok && Near(sar.price, 3.7516) && sar.closes.empty() && sar.closeDays.empty() && sar.closesDoubtful,
+          "a past that does not fit today's rate is not given, the rate is");
+    const StockQuote brl = DollarRate("BRL", week, "5.904,5.822,5.65,5.558,5.567", 5.567, 0.1);
+    Check(brl.closes.size() == 6 && !brl.closesDoubtful, "a currency on the move keeps its days");
+
+    const StockQuote jpy = DollarRate("JPY", "1797897600,1798070400,1798156800", "161.0,161.77,161.8", 161.8, -0.0951);
+    const CurrencyRate direct = RateBetween("EUR", "USD", &eur, nullptr);
+    Check(direct.have && direct.quote.ok && direct.quote.price == eur.price && Near(direct.quote.changePercent, 0.0428) &&
+                  direct.quote.closeDays == eur.closeDays && Near(direct.quote.closes[2], 1.06746),
+          "the euro in dollars: as it was read");
+    const CurrencyRate back = RateBetween("USD", "EUR", nullptr, &eur);
+    Check(back.quote.ok && Near(back.quote.price, 1 / 1.0704) && back.quote.change < 0 && back.quote.closes.size() == 5 &&
+                  Near(back.quote.closes[2], 1 / 1.06746),
+          "the dollar in euros: the other way round, and so its change");
+    const CurrencyRate yen = RateBetween("USD", "JPY", nullptr, &jpy);
+    Check(yen.quote.ok && yen.quote.price == jpy.price && Near(yen.quote.changePercent, -0.0951), "the dollar in yen: as it was read");
+    const CurrencyRate cross = RateBetween("EUR", "JPY", &eur, &jpy);
+    Check(cross.quote.ok && Near(cross.quote.price, 1.0704 * 161.8) &&
+                  Near(cross.quote.changePercent, (1.000428 * (1 - 0.000951) - 1) * 100) &&
+                  Near(cross.quote.previousClose + cross.quote.change, cross.quote.price),
+          "between two others: from both against the dollar");
+    Check(cross.quote.closeDays == Days({"2026-12-21", "2026-12-23", "2026-12-24", "2026-12-25"}) &&
+                  Near(cross.quote.closes[1], 161.77 * 1.06746),
+          "over the days both have");
+    Check(Near(RateBetween("JPY", "IDR", &jpy, &idr).quote.price, 18425 / 161.8), "of two that are both so many for a dollar");
+    const StockQuote gbp = DollarRate("GBP", "1798156800", "1.2796", 1.2796, 0);
+    Check(Near(RateBetween("EUR", "GBP", &eur, &gbp).quote.price, 1.0704 / 1.2796), "and of two in dollars");
+    const CurrencyRate riyal = RateBetween("EUR", "SAR", &eur, &sar);
+    Check(riyal.quote.ok && Near(riyal.quote.price, 1.0704 * 3.7516) && riyal.quote.closes.empty() && riyal.quote.closesDoubtful,
+          "no past days for a rate where one has none that fit");
+
+    // The European Central Bank's file: the newest day first, holidays left out.
+    const OfficialRates ecb = ParseEcbRates(R"(<?xml version="1.0" encoding="UTF-8"?>
+<gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
+<gesmes:subject>Reference rates</gesmes:subject><gesmes:Sender><gesmes:name>European Central Bank</gesmes:name></gesmes:Sender>
+<Cube><Cube time="2026-12-24"><Cube currency="USD" rate="1.0700"/><Cube currency="JPY" rate="173.34"/><Cube currency="IDR" rate="19688"/></Cube>
+<Cube time='2026-12-23'><Cube currency='USD' rate='1.0680'/><Cube currency='JPY' rate='172.80'/><Cube currency='IDR' rate='N/A'/></Cube>
+<Cube time="2026-11-25"><Cube currency="USD" rate="1.0960"/><Cube currency="JPY" rate="175.36"/><Cube currency="RUB" rate="99.5"/></Cube>
+<Cube time="2026-11-24"><Cube currency="USD" rate="1.1"/><Cube currency="JPY" rate="176"/></Cube></Cube></gesmes:Envelope>)");
+    Check(ecb.ok && ecb.days.size() == 4 && Near(ecb.days.at("2026-12-23").at("USD"), 1.068) &&
+                  Near(ecb.days.at("2026-12-23").at("EUR"), 1) && ecb.days.at("2026-12-23").count("IDR") == 0,
+          "the central bank's days: every rate against the euro, none where none was set");
+    Check(ecb.Covers("IDR") && ecb.Covers("EUR") && !ecb.Covers("SAR") && !ecb.Covers("RUB"),
+          "it covers what its newest day has");
+    Check(!ParseEcbRates("<html>busy</html>").ok && !ParseEcbRates("").ok && !ParseEcbRates("<Cube time=").ok &&
+                  !OfficialRates().Covers("EUR"),
+          "an answer that is no such file");
+    const CurrencyRate past = RateBetween("EUR", "USD", &eur, nullptr, {&ecb});
+    Check(past.official == std::set<std::string>({"ecb"}) && past.quote.closeDays == Days({"2026-11-25", "2026-12-23", "2026-12-24", "2026-12-25"}) &&
+                  Near(past.quote.closes[1], 1.068) && Near(past.quote.closes[3], 1.0704) &&
+                  Near(past.quote.changePercent, 0.0428),
+          "a month of the central bank's days, then the running price; the day's change stays");
+    const CurrencyRate pastYen = RateBetween("EUR", "JPY", &eur, &jpy, {&ecb});
+    Check(!pastYen.official.empty() && Near(pastYen.quote.closes[0], 175.36) && Near(pastYen.quote.closes[2], 173.34),
+          "between two it covers: its own figures");
+    const CurrencyRate mixed = RateBetween("EUR", "BRL", &eur, &brl, {&ecb});
+    Check(!mixed.official.empty() && mixed.quote.closeDays == Days({"2026-12-23", "2026-12-24", "2026-12-25"}),
+          "with one it does not cover: over the days both have");
+    const CurrencyRate stillNone = RateBetween("EUR", "SAR", &eur, &sar, {&ecb});
+    Check(stillNone.quote.closesDoubtful && stillNone.quote.closes.empty(), "and none where that one's days do not fit");
+    StockQuote doubtful = idr;
+    doubtful.closes.clear();
+    doubtful.closeDays.clear();
+    doubtful.closesDoubtful = true;
+    const CurrencyRate saved = RateBetween("USD", "IDR", nullptr, &doubtful, {&ecb});
+    Check(!saved.official.empty() && !saved.quote.closesDoubtful && saved.quote.closes.size() == 2 && Near(saved.quote.closes[0], 19688 / 1.07),
+          "a currency whose own past days do not fit has the central bank's");
+    StockQuote january = eur;
+    january.day = "2027-01-04";
+    Check(RateBetween("EUR", "USD", &january, nullptr, {&ecb}).quote.closeDays == Days({"2026-12-23", "2026-12-24", "2027-01-04"}),
+          "a month back over the new year");
+    january.day = "2027-06-01";
+    Check(RateBetween("EUR", "USD", &january, nullptr, {&ecb}).official.empty(), "days long past are not used");
+
+    // Of the other central banks, by frankfurter.dev: a rate for the weekend too.
+    const OfficialRates banks = ParseBankRates(R"([{"date":"2026-12-18","base":"USD","quote":"SAR","rate":3.75},
+{"date":"2026-12-19","base":"USD","quote":"SAR","rate":3.7501},{"date":"2026-12-20","base":"USD","quote":"SAR","rate":3.7502},
+{"date":"2026-12-24","base":"USD","quote":"SAR","rate":3.75},{"date":"2026-12-25","base":"USD","quote":"SAR","rate":0},
+{"date":"soon","base":"USD","quote":"SAR","rate":3.75},{"date":"2026-12-23","base":"EUR","quote":"SAR","rate":4.01}])");
+    Check(banks.ok && banks.source == "frankfurter" && banks.days.size() == 2 && Near(banks.days.at("2026-12-18").at("SAR"), 3.75) &&
+                  banks.Covers("SAR") && !banks.Covers("PKR"),
+          "other central banks' rates: working days alone, nothing that is no rate for a dollar");
+    Check(!ParseBankRates(R"({"status":422,"message":"invalid currency: XXX"})").ok && !ParseBankRates("[]").ok &&
+                  !ParseBankRates("busy").ok,
+          "a code they do not know, and no answer");
+    Check(BankRatesUrl("SAR", "2026-12-26") == "https://api.frankfurter.dev/v2/rates?base=USD&quotes=SAR&from=2026-11-21",
+          "one currency's last month asked for");
+    const CurrencyRate riyalPast = RateBetween("USD", "SAR", nullptr, &sar, {&ecb, nullptr, &banks});
+    Check(riyalPast.official == std::set<std::string>({"frankfurter"}) && !riyalPast.quote.closesDoubtful &&
+                  riyalPast.quote.closeDays == Days({"2026-12-18", "2026-12-24", "2026-12-25"}) &&
+                  Near(riyalPast.quote.closes[0], 3.75) && Near(riyalPast.quote.closes[2], 3.7516),
+          "the riyal, whose own past days do not fit, has theirs");
+    const CurrencyRate euroRiyal = RateBetween("EUR", "SAR", &eur, &sar, {&ecb, nullptr, &banks});
+    Check(euroRiyal.official == std::set<std::string>({"ecb", "frankfurter"}) &&
+                  euroRiyal.quote.closeDays == Days({"2026-12-24", "2026-12-25"}) && Near(euroRiyal.quote.closes[0], 3.75 * 1.07),
+          "each from the first source that has it");
+
+    // A cryptocurrency, on Saturday the 26th: every day a row, the price a day earlier 49184.6.
+    const StockQuote btc = ParseStockChart(R"({"chart":{"result":[{"meta":{"gmtoffset":0,"instrumentType":"CRYPTOCURRENCY",
+"currency":"USD","shortName":"Bitcoin USD","regularMarketPrice":49890,"regularMarketTime":1798244000,"regularMarketChangePercent":1.434},
+"timestamp":[1797984000,1798070400,1798156800,1798243200],"indicators":{"quote":[{"close":[46998.8,49187.5,49700.3,49890]}]}}],
+"error":null}})", CurrencySymbol("BTC"));
+    Check(btc.ok && btc.day == "2026-12-26" && Near(btc.changePercent, 1.434) && Near(btc.previousClose, 49890 / 1.01434) &&
+                  btc.closes.size() == 4 && !btc.closesDoubtful,
+          "a cryptocurrency's change is of the last 24 hours; a day of 4 % is no error");
+    const CurrencyRate inDollars = RateBetween("BTC", "USD", &btc, nullptr);
+    Check(inDollars.quote.price == btc.price && inDollars.quote.closeDays == btc.closeDays && Near(inDollars.quote.changePercent, 1.434),
+          "in dollars: as it was read");
+    const CurrencyRate inEuros = RateBetween("BTC", "EUR", &btc, &eur, {&ecb});
+    Check(Near(inEuros.quote.price, 49890 / 1.0704) && Near(inEuros.quote.changePercent, 1.434) &&
+                  inEuros.quote.closeDays == Days({"2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"}) &&
+                  Near(inEuros.quote.closes[1], 49187.5 / 1.07) && Near(inEuros.quote.closes[2], 49700.3 / 1.0704) &&
+                  Near(inEuros.quote.closes[3], inEuros.quote.price),
+          "in euros on a Saturday: the euro stands at Friday's rate, without Friday's change");
+    const CurrencyRate ofEuros = RateBetween("EUR", "BTC", &eur, &btc, {&ecb});
+    Check(Near(ofEuros.quote.price * inEuros.quote.price, 1) && ofEuros.quote.closeDays == inEuros.quote.closeDays &&
+                  Near(ofEuros.quote.closes[1], 1.07 / 49187.5),
+          "and a euro in it, the other way round");
+    Check(CurrencySymbol("BTC") == "BTC-USD" && CurrencySymbol("SUI") == "SUI20947-USD" && IsCryptocurrency("DOGE") &&
+                  !IsCryptocurrency("EUR") && CurrencyName("DOGE") == "Dogecoin",
+          "its symbol, and its name");
+    Check(AmountPlaces("BTC", 0.0021454) == 7 && AmountPlaces("BTC", 0.000021454) == 8 && AmountPlaces("BTC", 1.5) == 4 &&
+                  AmountPlaces("USDT", 107.12) == 2 && AmountPlaces("BTC", 0) == 2,
+          "an amount of it with five figures, to the eighth decimal");
+
+    Check(!RateBetween("EUR", "JPY", &eur, nullptr).have && !RateBetween("USD", "JPY", nullptr, nullptr).have,
+          "no rate before both were read");
+    const StockQuote none = ParseStockChart(R"({"chart":{"result":null,"error":{"description":"No data found"}}})", "XXX=X");
+    const CurrencyRate wrong = RateBetween("EUR", "XXX", &eur, &none);
+    Check(wrong.have && !wrong.quote.ok && wrong.quote.error == "No data found", "a code there is no currency for");
+    Check(Near(RateBetween("EUR", "EUR", &eur, &eur).quote.price, 1), "a currency in itself is one");
+    Check(CurrencySymbol("JPY") == "JPY=X" && CurrencySymbol("EUR") == "EURUSD=X" && CurrencySymbol("USD").empty(),
+          "the symbol a rate is read by");
+
+    std::set<std::string> codes, names;
+    bool valid = true;
+    for (const Currency& currency : Currencies()) {
+        codes.insert(currency.code);
+        names.insert(CurrencyName(currency.code));
+        valid = valid && WidgetSettings::IsCurrencyCode(currency.code) && !CurrencyName(currency.code).empty();
+    }
+    Check(valid && codes.size() == Currencies().size() && names.size() == codes.size(), "each currency once, with a name");
+    Check(ParseCurrencyCodes(" usd, chf;EUR usd 12 AAPL doge") == Days({"USD", "CHF", "EUR", "DOGE"}), "codes as they are typed");
+
+    Check(CurrencyOfLocale("de-DE") == "EUR" && CurrencyOfLocale("de_CH.UTF-8") == "CHF" &&
+                  CurrencyOfLocale("en_GB") == "GBP" && CurrencyOfLocale("en") == "USD" && CurrencyOfLocale("ja") == "JPY" &&
+                  CurrencyOfLocale("zh-Hant-TW") == "TWD" && CurrencyOfLocale("pt-BR") == "BRL" &&
+                  CurrencyOfLocale("bg-BG") == "EUR" && CurrencyOfLocale("") == "USD",
+          "what is paid with in a region, or where a language is spoken");
+    bool offered = true;
+    for (const char* tag : {"US", "CA", "MX", "BR", "DE", "GB", "CH", "SE", "NO", "DK", "IS", "PL", "CZ", "HU", "RO", "UA",
+                            "TR", "RU", "JP", "CN", "HK", "TW", "KR", "IN", "PK", "SG", "TH", "VN", "ID", "MY", "PH", "AU",
+                            "NZ", "AE", "SA", "IL", "EG", "MA", "NG", "KE", "ZA", "AR", "CL", "CO"}) {
+        offered = offered && codes.count(CurrencyOfLocale(std::string("xx-") + tag)) == 1;
+    }
+    Check(offered, "every region's is one the board offers");
+
+    Check(RatePlaces(1.0704) == 4 && RatePlaces(172.8) == 2 && RatePlaces(27815) == 2 && RatePlaces(0.9342) == 4 &&
+                  RatePlaces(0.005787) == 6 && RatePlaces(0.00003595) == 8 && RatePlaces(0) == 4,
+          "a rate's decimals: four, fewer for a large one, more for a tiny one");
+    Check(AmountPlaces("USD", 267.6) == 2 && AmountPlaces("JPY", 43200) == 0 && AmountPlaces("USD", 0.0058) == 4 &&
+                  AmountPlaces("JPY", 0.17) == 2 && AmountPlaces("KWD", 12) == 3 && AmountPlaces("USD", 0) == 2,
+          "an amount's decimals: the currency's coins, more below the smallest");
+
+    using UltraCanvas::UltraLocalisation;
+    double amount = 7;
+    for (const char* language : {"en", "de"}) {
+        UltraLocalisation::OverrideSystemFormats(UltraLocalisation::LanguageFormats(language));
+        const bool german = std::string(language) == "de";
+        Check(ParseAmount("250", amount) && Near(amount, 250) && ParseAmount(german ? "1.234,50" : "1,234.50", amount) &&
+                      Near(amount, 1234.5) && ParseAmount("0,5", amount) && Near(amount, 0.5) && ParseAmount("0.5", amount) &&
+                      Near(amount, 0.5) && ParseAmount("12.", amount) && Near(amount, 12) && ParseAmount("0", amount),
+              std::string("an amount as it is typed, ") + language);
+    }
+    UltraLocalisation::OverrideSystemFormats(std::nullopt);
+    amount = 7;
+    Check(!ParseAmount("", amount) && !ParseAmount("abc", amount) && !ParseAmount("-5", amount) &&
+                  !ParseAmount("9999999999999", amount) && !ParseAmount(".", amount) && Near(amount, 7),
+          "what is no amount leaves it as it was");
+
+    DesktopSettings settings;
+    settings.widgets.board.clear();
+    DesktopWidget& card = settings.widgets.AddWidget("currencies");
+    Check(card.display == "values" && Near(card.amount, 1), "the card shows values of one at first");
+    card.base = "CHF";
+    card.symbols = {"USD", "DOGE"};
+    card.amount = 1234.56;
+    card.display = "graphs";
+    DesktopSettings loaded;
+    Check(loaded.FromJson(settings.ToJson()) && loaded.widgets.board.size() == 1 &&
+                  loaded.widgets.board[0].kind == "currencies" && loaded.widgets.board[0].base == "CHF" &&
+                  loaded.widgets.board[0].symbols == Days({"USD", "DOGE"}) && Near(loaded.widgets.board[0].amount, 1234.56) &&
+                  loaded.widgets.board[0].display == "graphs",
+          "the currencies, the amount and its currency, across a save");
+    Check(loaded.FromJson(R"({"widgets":{"board":[{"kind":"currencies","base":"euro","symbols":["USD","^GSPC"],"amount":-3}]}})") &&
+                  loaded.widgets.board.size() == 1 && loaded.widgets.board[0].base.empty() &&
+                  loaded.widgets.board[0].symbols == Days({"USD"}) && Near(loaded.widgets.board[0].amount, 1),
+          "what is no currency or no amount is dropped");
+}
+
 void TestEarth() {
     std::cout << "The Earth\n";
     Check(MomentSeconds("1970-01-02") == 86400 && MomentSeconds("2026-12-24T16:00:00Z") == 1798128000,
@@ -854,6 +1101,7 @@ int main() {
     TestStocks();
     TestIndexes();
     TestCommodities();
+    TestCurrencies();
     TestEarth();
     TestLiveEarth();
     TestCo2();
