@@ -1,6 +1,8 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.6.0 - schema 10: by which state of its recipient's list of devices a copy was written
+//                  (OutboxEntry::listSeq), and what that list had more of when it left (NoteLeft, LateCopies)
 // Version: 0.5.1 - OutboxEntry::withheld: a copy held back until the relay has said whether its device is still
 //                  logged out (WithheldUsers, AskedWithheld, Withheld, ReleaseWithheld, DropWithheld)
 // Version: 0.5.0 - the files that go through a storage (cloud_files, schema 9)
@@ -85,6 +87,15 @@ struct OutboxEntry {
     // For a device that is logged out as far as is known here: not sent, but
     // held until the relay has said whether it still is (Store::AskedWithheld).
     bool        withheld = false;
+    // How far the list of the recipient's devices was that this message was
+    // written by: there is a copy for each device of that list. -1: not of
+    // interest, or no longer (Store::NoteLeft).
+    int64_t     listSeq = -1;
+    // Above 0 the row is no copy but a note, and its recipient a user id
+    // alone: when the message left, their list was at this number, and the
+    // devices that came on it after listSeq have no copy yet. Below 0: the
+    // copy has arrived, before anyone said how far the list was (ConfirmOutbox).
+    int64_t     listUpTo = 0;
 };
 
 // ---- what a session with forward secrecy keeps (DirectSessions.h) -----------------
@@ -298,6 +309,10 @@ public:
     // false when it is not kept, or was sent again too often).
     void SettleOutbox(const std::string& clientId, const std::string& recipient, int64_t nowMs);
     bool SendAgain(const std::string& clientId, const std::string& recipient);
+    // Its device has it: gone - or, while nobody has said how far the list
+    // of devices was when it left (NoteLeft), gone with that word. A device
+    // can be quicker to confirm a message than the relay to answer.
+    void ConfirmOutbox(const std::string& clientId, const std::string& recipient);
     // A row's recipient is a device's address, "<user>/<device>"
     // (DirectDevices.h) - or the user id alone while their devices are not
     // known. The two below take a person's rows, for any of their devices.
@@ -310,10 +325,22 @@ public:
     // kept until their arrival is confirmed - all of them, or those whose
     // id starts with `idPrefix`.
     int CountKeptOutbox(const std::string& userId, const std::string& idPrefix = std::string());
-    // Copies held back (OutboxEntry::withheld): for whose devices there are
-    // any; those of one person marked as asked about - whether there were
-    // any - and, with the answer, the marked ones, which are then sent after
-    // all (each on its own) or, a device's together, dropped.
+    // A copy of a message for one of `userId`'s devices has left, or can not
+    // any more, and their list was at `listSeq` then. True when that is
+    // further than the list the message was written by: a note of it is here
+    // now (OutboxEntry::listUpTo), held back like the copies below. The first
+    // word that is `exact` settles it - what they link after a message has
+    // left does not get that message -, one that is not may be behind, and
+    // only counts for the devices it knows of. To be called while the copy's
+    // row is still here.
+    bool NoteLeft(const std::string& clientId, const std::string& userId, int64_t listSeq, bool exact);
+    // The notes about `userId` whose devices are known when their list is at `listSeq`.
+    std::vector<OutboxEntry> LateCopies(const std::string& userId, int64_t listSeq);
+    // Copies held back (OutboxEntry::withheld), and those notes: about whose
+    // devices there are any; those of one person marked as asked about -
+    // whether there were any - and, with the answer, the marked ones, which
+    // are then sent after all (each on its own) or, a device's together,
+    // dropped.
     std::vector<std::string> WithheldUsers();
     bool AskedWithheld(const std::string& userId);
     std::vector<OutboxEntry> Withheld(const std::string& userId);

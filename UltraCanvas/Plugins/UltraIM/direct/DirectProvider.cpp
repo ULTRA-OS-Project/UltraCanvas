@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.11.2 - each copy knows by which list of devices it was written, and what takes it says how far the
+//                  list is (NoteLeftBy): the relay's answer to a post, "devices" in a link's "ack"
 // Version: 0.11.1 - a copy for a device that is logged out as far as is known is held back, not left out (HoldBack:
 //                  QueueBody, QueueForOwnDevices, Pump); OwnCopyOf
 // Version: 0.11.0 - SendMedia looks at a file's size before it reads it, and gives one over 64 MiB to a storage
@@ -1993,6 +1995,7 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
         // Somebody's list of devices changed: the owner's own, or one this
         // device seals for.
         const std::string user = frame["user_id"].GetString();
+        if (notTold_) return;
         // Who of them is skipped just now - logged out by their owner - is
         // in the frame itself (relay 1.13): that changes without the list.
         NoteSkipped(user, frame["skip"]);
@@ -2028,10 +2031,14 @@ void DirectProvider::OnLinkMessage(const std::string& peerAddress, const std::st
         JSONValue ack = JSONValue::MakeObject();
         ack.Set("t", JSONValue("ack"));
         ack.Set("id", JSONValue(env["id"].GetString()));
+        // How far the list of the owner's devices is: whoever wrote by an
+        // older one sends it to those they did not know of (NoteLeftBy).
+        ack.Set("devices", JSONValue(static_cast<int64_t>(GetOwnDevices().seq)));
         links_.Send(peerAddress, UltraCanvas::JSON::Serialize(ack));
     } else if (t == "ack") {
         // From the device the link reaches: its copy has arrived.
         const std::string id = frame["id"].GetString();
+        NoteLeftBy(id, peerId, frame["devices"].GetInteger(-1), DevicesOf(peerId).mainDevice == peerDevice);
         store_.RemoveOutbox(id, peerAddress);
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -2207,7 +2214,7 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
                                                  : UltraIMDeliveryStatus::Delivered;
         for (const auto& id : body["ids"].GetElements()) {
             // Kept until now, should this device of theirs need it again.
-            store_.RemoveOutbox(id.GetString(), DeviceAddress(envelope.from, envelope.fromDevice));
+            store_.ConfirmOutbox(id.GetString(), DeviceAddress(envelope.from, envelope.fromDevice));
             // What the owner wrote on another device can be confirmed here
             // before its copy has arrived: remembered until it does.
             UltraIMMessage known;
@@ -2316,6 +2323,10 @@ std::vector<std::string> DirectProvider::OwnOtherDevices() {
     return out;
 }
 
+bool DirectProvider::HasOwnOthers() {
+    return addingDevice_ || !SkippedAddressesOf(identity_.userId).empty() || !OwnOtherDevices().empty();
+}
+
 std::string DirectProvider::OwnCopyOf(const std::string& peer, const std::string& bodyJson) {
     UltraCanvas::JSONParseResult parsed;
     JSONValue wrapped = JSONValue::MakeObject();
@@ -2327,7 +2338,7 @@ std::string DirectProvider::OwnCopyOf(const std::string& peer, const std::string
 
 void DirectProvider::QueueOwnCopies(const std::string& conversation, const std::string& peer,
                                     const std::string& clientId, const std::string& bodyJson, int64_t timestampMs) {
-    if (SkippedAddressesOf(identity_.userId).empty() && OwnOtherDevices().empty()) return;
+    if (!HasOwnOthers()) return;
     const std::string wrapped = OwnCopyOf(peer, bodyJson);
     if (!wrapped.empty()) QueueForOwnDevices(conversation, clientId, wrapped, timestampMs);
 }
@@ -2336,10 +2347,33 @@ void DirectProvider::QueueForOwnDevices(const std::string& conversation, const s
                                         const std::string& bodyJson, int64_t timestampMs) {
     // (First who is skipped, then who is not: one the relay says is back in
     // between is among both - and gets the second copy, which takes the
-    // first one's place - never among neither.)
-    HoldBack(conversation, SkippedAddressesOf(identity_.userId), clientId, bodyJson, timestampMs);
+    // first one's place - never among neither. How far the list is even
+    // before that: a device that comes on it in between gets a second copy
+    // rather than none.)
+    const bool adding = addingDevice_;
+    const int64_t listSeq = GetOwnDevices().seq;
+    HoldBack(conversation, SkippedAddressesOf(identity_.userId), clientId, bodyJson, timestampMs, listSeq);
     const std::vector<std::string> others = OwnOtherDevices();
-    if (!others.empty()) QueueBody(conversation, others, clientId, bodyJson, timestampMs);
+    if (adding && others.empty()) {
+        // The first other device is being linked here right now, and may be
+        // on the list at the relay already: it gets this too, once the list
+        // here says so. (With others there is a copy to say it: NoteLeftBy.)
+        OutboxEntry note;
+        note.clientId = clientId;
+        note.conversation = conversation;
+        note.recipient = identity_.userId;
+        note.body = bodyJson;
+        note.timestampMs = timestampMs;
+        note.withheld = true;
+        note.listSeq = listSeq;
+        note.listUpTo = listSeq + 1;
+        if (IsKeptUntilArrived(note)) {
+            store_.AddOutbox(note);
+            std::lock_guard<std::mutex> lock(devicesMutex_);
+            withheldAsks_[identity_.userId].wanted = true;
+        }
+    }
+    if (!others.empty()) QueueBody(conversation, others, clientId, bodyJson, timestampMs, true, listSeq);
     else Wake();
 }
 
@@ -2367,7 +2401,7 @@ void DirectProvider::HandleOwnBody(const Envelope& envelope, const JSONValue& bo
     const std::string sender = DeviceAddress(envelope.from, envelope.fromDevice);
     if (type == "own-receipt") {
         // That device has what was kept for it, should it have needed it again.
-        for (const auto& id : body["ids"].GetElements()) store_.RemoveOutbox(id.GetString(), sender);
+        for (const auto& id : body["ids"].GetElements()) store_.ConfirmOutbox(id.GetString(), sender);
         return;
     }
     // The spare key, between the main device and the one that keeps it.
@@ -3780,27 +3814,31 @@ bool DirectProvider::IsLinkOpen(const std::string& userId) {
 
 void DirectProvider::QueueBody(const std::string& conversation, const std::vector<std::string>& recipients,
                                const std::string& clientId, const std::string& bodyJson, int64_t timestampMs,
-                               bool wake) {
+                               bool wake, int64_t listSeq) {
+    OutboxEntry entry;
+    entry.clientId = clientId;
+    entry.conversation = conversation;
+    entry.body = bodyJson;
+    entry.timestampMs = timestampMs;
+    const bool counts = IsKeptUntilArrived(entry);      // a message, or what changes one: NoteLeftBy
     // A copy for each device of each recipient (an address names one device
     // already). Somebody whose devices are not known yet gets one row under
     // their user id, which the pump turns into their devices' once it knows.
     for (const auto& recipient : recipients) {
         std::vector<std::string> addresses, skipped;
+        int64_t by = listSeq;
         if (DeviceOfAddress(recipient).empty()) {
+            by = DevicesOf(recipient).seq;
             skipped = SkippedAddressesOf(recipient);        // first: QueueForOwnDevices
             addresses = AddressesOf(recipient);
         }
         // (All of them logged out: the row under their id waits for one that
         // is not, and is turned into copies then.)
         if (addresses.empty()) addresses.push_back(recipient);
-        else HoldBack(conversation, skipped, clientId, bodyJson, timestampMs);
+        else HoldBack(conversation, skipped, clientId, bodyJson, timestampMs, by);
+        entry.listSeq = counts ? by : -1;
         for (const std::string& address : addresses) {
-            OutboxEntry entry;
-            entry.clientId = clientId;
-            entry.conversation = conversation;
             entry.recipient = address;
-            entry.body = bodyJson;
-            entry.timestampMs = timestampMs;
             store_.AddOutbox(entry);
         }
     }
@@ -3905,6 +3943,21 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
             if (taken["gone"].GetBoolean(false))
                 gone.insert(DeviceAddress(taken["to"].GetString(), taken["device"].GetString()));
         }
+        // How far the list of each recipient's devices was when the relay
+        // took their copies: who was linked by then, and not known here yet,
+        // gets the message too - and one whose copy came too late for the
+        // device it was for goes to the device that took its place.
+        // (While the copies' rows are still here.)
+        std::set<std::string> behind;
+        if (r.Ok()) {
+            std::set<std::string> noted;
+            for (const auto& copy : sealed) {
+                const std::string user = UserOfAddress(copy.recipient);
+                const int64_t listSeq = r.body["devices"][user].GetInteger(-1);
+                if (copy.listSeq < 0 || !noted.insert(AttemptKey(copy.clientId, user)).second) continue;
+                if (NoteLeftBy(copy.clientId, user, listSeq, true)) behind.insert(user);
+            }
+        }
         for (size_t i = 0; i < sealed.size(); ++i) {
             if (r.Ok() && kept[i] && gone.count(sealed[i].recipient) == 0)
                 store_.SettleOutbox(sealed[i].clientId, sealed[i].recipient, NowMs());
@@ -3912,8 +3965,9 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
         }
         if (r.Ok()) sentOverRelay_ += static_cast<int>(sealed.size());
         // Somebody's list of devices is further than the one their copies
-        // were sealed by: it is read again.
-        std::set<std::string> asked;
+        // were sealed by: it is read again. (For a message it is on the way
+        // to devices of theirs: AskAboutWithheld asks.)
+        std::set<std::string> asked = behind;
         for (const auto& copy : sealed) {
             const std::string user = UserOfAddress(copy.recipient);
             if (r.Ok() && asked.insert(user).second &&
@@ -3981,17 +4035,19 @@ void DirectProvider::Pump() {
         // For somebody whose devices were not known when it was written: a
         // copy for each of them now, or their list is asked for.
         if (DeviceOfAddress(entry.recipient).empty()) {
-            const std::vector<std::string> skipped = SkippedAddressesOf(user);      // first: QueueForOwnDevices
+            const int64_t by = DevicesOf(user).seq;         // in this order: QueueForOwnDevices
+            const std::vector<std::string> skipped = SkippedAddressesOf(user);
             const std::vector<std::string> addresses = AddressesOf(user);
             if (addresses.empty()) {
                 RefreshDevices(user);
                 continue;
             }
             store_.RemoveOutbox(entry.clientId, entry.recipient);
-            HoldBack(entry.conversation, skipped, entry.clientId, entry.body, entry.timestampMs);
+            HoldBack(entry.conversation, skipped, entry.clientId, entry.body, entry.timestampMs, by);
             for (const std::string& address : addresses) {
                 OutboxEntry copy = entry;
                 copy.recipient = address;
+                copy.listSeq = IsKeptUntilArrived(entry) ? by : -1;
                 store_.AddOutbox(copy);
             }
             Wake();

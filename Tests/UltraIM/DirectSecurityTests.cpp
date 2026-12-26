@@ -234,6 +234,7 @@ void TestStoreAtRest() {
     CHECK(Sql(file, {"DROP TABLE rosters", "DROP TABLE parts", "DROP TABLE prekeys", "DROP TABLE peers",
                      "DROP TABLE sessions", "DROP TABLE message_keys", "DROP TABLE cloud_files",
                      "ALTER TABLE outbox DROP COLUMN sent_ms",
+                     "ALTER TABLE outbox DROP COLUMN list_seq", "ALTER TABLE outbox DROP COLUMN list_upto",
                      "CREATE TABLE parts(file_id TEXT NOT NULL, seq INTEGER NOT NULL, data TEXT NOT NULL, "
                      "PRIMARY KEY(file_id, seq))",
                      "INSERT INTO parts VALUES('file-1', 0, 'AQID')", "INSERT INTO parts VALUES('nobodys', 0, 'AQID')",

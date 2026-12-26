@@ -5,6 +5,8 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.12.0 - a message written by a list of devices that has moved on (part "late", and the notes about it
+//                  in the store); one for a main device that was replaced (part "spare")
 // Version: 0.11.0 - a message written before it was known that a logged-out device is back (part "back"); part
 //                  "links" waits for the word that somebody is back before it writes to them
 // Version: 0.10.0 - a file too large for the relay, on all the owner's devices
@@ -1126,6 +1128,145 @@ void TestACopyHeldBackIsNeitherSentNorLost() {
     CHECK(store.WithheldUsers().empty() && ids(store.Outbox()) == (Ids{"one>/desk", "one>/phone", "two>/phone"}));
 }
 
+// By which list of devices a message was written, and how far the list was
+// when it left: what came on it in between lacks the message, and is noted.
+void TestAMessageRemembersTheListItWasWrittenBy() {
+    std::printf("  by which list of devices a message was written\n");
+    const fs::path dir = TempDir("late-notes");
+    const std::string path = UltraCanvas::PathToUtf8(dir / "direct.sqlite3");
+    const std::string bob = "0123456789abcdef0123456789abcdef", carol = "fedcba9876543210fedcba9876543210";
+    std::string error;
+    {
+        Store store;
+        CHECK(store.Open(path, "direct", error));
+        const auto add = [&](const std::string& id, const std::string& to, int64_t listSeq) {
+            OutboxEntry e;
+            e.clientId = id;
+            e.conversation = kDirectConversation;
+            e.recipient = to;
+            e.body = "{\"type\":\"text\",\"text\":\"" + id + "\"}";
+            e.timestampMs = 1000;
+            e.listSeq = listSeq;
+            store.AddOutbox(e);
+        };
+        const auto noted = [&](const std::string& id, int64_t from, int64_t upTo) {
+            for (const OutboxEntry& e : store.LateCopies(bob, 100)) {
+                if (e.clientId == id) return e.recipient == bob && e.listSeq == from && e.listUpTo == upTo && e.withheld;
+            }
+            return false;
+        };
+        // Written by the second state of the list, and it left at the second:
+        // whoever is linked later does not get it, whatever is said after.
+        add("same", bob + "/desk", 2);
+        add("same", bob + "/phone", 2);
+        CHECK(!store.NoteLeft("same", bob, 2, true) && !store.NoteLeft("same", bob, 5, true));
+        // It left at the fourth: the third and fourth entry are what it misses.
+        add("behind", bob + "/desk", 2);
+        add("behind", bob + "/phone", 2);
+        add("behind", carol + "/desk", 1);
+        CHECK(store.NoteLeft("behind", bob, 4, true) && noted("behind", 2, 4));
+        // Once: the first exact word is the one that counts - and it was about Bob's devices alone.
+        CHECK(!store.NoteLeft("behind", bob, 6, true) && noted("behind", 2, 4));
+        CHECK(!store.NoteLeft("behind", carol, 1, true) && store.LateCopies(carol, 100).empty());
+        // A word that may be behind counts for what it says, and leaves the rest open.
+        add("hearsay", bob + "/desk", 2);
+        CHECK(!store.NoteLeft("hearsay", bob, 2, false) && store.NoteLeft("hearsay", bob, 3, false) && noted("hearsay", 2, 3));
+        CHECK(store.NoteLeft("hearsay", bob, 4, true) && noted("hearsay", 2, 4));
+        store.RemoveOutbox("hearsay", bob);         // (seen to)
+        CHECK(!store.NoteLeft("hearsay", bob, 5, true));
+        add("hearsay", bob + "/desk", 2);
+        CHECK(store.NoteLeft("hearsay", bob, 3, false));
+        store.RemoveOutbox("hearsay", bob);
+        CHECK(store.NoteLeft("hearsay", bob, 5, true) && noted("hearsay", 3, 5));       // what was seen to, not again
+        // Nothing said, by a relay or a ChatCube from before: still open.
+        add("silent", bob + "/desk", 2);
+        CHECK(!store.NoteLeft("silent", bob, -1, true) && store.NoteLeft("silent", bob, 3, true));
+        // A device known by its certificate is the one a list's first entry names.
+        add("first", bob + "/desk", 0);
+        add("first", carol + "/desk", 0);
+        CHECK(!store.NoteLeft("first", bob, 1, true) && store.NoteLeft("first", carol, 2, true));
+        // Confirmed by its device before anyone said how far the list was:
+        // it stays until somebody does, and is gone then.
+        add("quick", bob + "/desk", 2);
+        store.ConfirmOutbox("quick", bob + "/desk");
+        CHECK(store.HasOutbox("quick", bob) && store.NoteLeft("quick", bob, 3, true) && noted("quick", 2, 3));
+        store.SettleOutbox("quick", bob + "/desk", 2000);
+        store.RemoveOutbox("quick", bob);
+        CHECK(!store.HasOutbox("quick", bob) && store.CountKeptOutbox(bob, "quick") == 0);
+        add("slow", bob + "/desk", 2);
+        CHECK(!store.NoteLeft("slow", bob, 2, true));
+        store.SettleOutbox("slow", bob + "/desk", 2000);
+        CHECK(store.CountKeptOutbox(bob, "slow") == 1);
+        store.ConfirmOutbox("slow", bob + "/desk");
+        CHECK(store.CountKeptOutbox(bob, "slow") == 0 && !store.HasOutbox("slow", bob));
+        // Not a message, or one that is not here.
+        add("other", bob + "/desk", -1);
+        CHECK(!store.NoteLeft("other", bob, 9, true) && !store.NoteLeft("nothing", bob, 9, true));
+
+        // A note is not sent, and is asked about like a copy held back.
+        for (const OutboxEntry& e : store.Outbox()) CHECK(e.recipient != bob && e.recipient != carol && e.listUpTo == 0);
+        CHECK(store.LateCopies(bob, 2).empty() && store.LateCopies(bob, 3).size() == 1 && store.LateCopies(bob, 5).size() == 3);
+        CHECK(store.WithheldUsers().size() == 2 && store.Withheld(bob).empty());
+        CHECK(store.AskedWithheld(bob) && store.Withheld(bob).size() == 3 && store.Withheld(carol).empty());
+        // The message deleted here: the note with it.
+        UltraIMMessage m;
+        m.conversationId = bob;
+        m.clientMessageId = m.messageId = "silent";
+        m.isOwn = true;
+        m.timestampMs = 1000;
+        UltraIMConversation chat;
+        chat.conversationId = chat.directContactId = chat.title = bob;
+        store.UpsertConversation(chat);
+        CHECK(store.AddMessage(m) && store.RemoveMessage(bob, "silent", m) && store.Withheld(bob).size() == 2);
+        // The chat deleted here: what still has to go out goes out - what
+        // was kept until it arrives does not stay.
+        store.SettleOutbox("behind", bob + "/desk", 2000);
+        CHECK(store.CountKeptOutbox(bob) == 1 && store.RemoveConversation(bob));
+        CHECK(store.CountKeptOutbox(bob) == 0 && store.Withheld(bob).size() == 2 && store.HasOutbox("behind", bob));
+        // Arrived, and closed before anyone said how far the list was.
+        add("closed", bob + "/desk", 2);
+        store.ConfirmOutbox("closed", bob + "/desk");
+        store.Close();
+    }
+    // Closed and opened again: still there, and still asked about.
+    {
+        Store store;
+        CHECK(store.Open(path, "direct", error));
+        CHECK(store.WithheldUsers().size() == 2 && store.LateCopies(bob, 100).size() == 2);
+        // What had arrived is not sent once more.
+        CHECK(!store.HasOutbox("closed", bob) && store.HasOutbox("behind", bob));
+        store.PurgeSessions(2000, 2000);
+        CHECK(store.WithheldUsers().empty());
+        store.Close();
+    }
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+}
+
+// Which entry of the list a device came with, kept with it - and what the
+// list looks like that was kept before that was noted.
+void TestADeviceKnowsWithWhichEntryItCame() {
+    std::printf("  with which entry a device came on the list\n");
+    Owner owner;
+    const Identity desk = NewKey(), phone = NewKey(), tablet = NewKey();
+    const auto since = [](const DeviceListState& list, const std::string& id) {
+        for (const ListedDevice& d : list.devices)
+            if (d.id == id) return d.sinceSeq;
+        return static_cast<int64_t>(-1);
+    };
+    CHECK(owner.Main(desk) && owner.Add(phone) && owner.Add(tablet));
+    CHECK(since(owner.state, IdOf(desk)) == 1 && since(owner.state, IdOf(phone)) == 2 &&
+          since(owner.state, IdOf(tablet)) == 3);
+    // The main device from now on, and on the list since it was linked.
+    CHECK(owner.Main(phone) && since(owner.state, IdOf(phone)) == 2);
+    const DeviceListState kept = DeviceListState::FromJson(owner.state.ToJson());
+    CHECK(since(kept, IdOf(phone)) == 2 && since(kept, IdOf(tablet)) == 3);
+    UltraCanvas::JSONParseResult parsed;
+    const DeviceListState older = DeviceListState::FromJson(
+        UltraCanvas::JSON::Parse("{\"seq\":2,\"head\":\"x\",\"main\":\"a\",\"devices\":[{\"device\":\"a\",\"key\":\"k\"}]}", &parsed));
+    CHECK(parsed.success && older.devices.size() == 1 && since(older, "a") == 0);
+}
+
 // A chat read on another of the owner's devices: read here too, up to the
 // message the mark names - what is still on its way to this device included,
 // and nothing written after it.
@@ -1552,6 +1693,14 @@ ProviderTimings LinkTimings() {
     t.linkPollMs = 100;
     t.sessionCheckMs = 400;
     t.linkAckTimeoutMs = 1500;      // a copy sent over a link and not confirmed is sent again soon
+    return t;
+}
+
+// Where a link only has to be there: one that did not open at once is tried
+// again in seconds, not in a minute.
+ProviderTimings SoonLinked() {
+    ProviderTimings t = LinkTimings();
+    t.linkRetryMs = 5000;
     return t;
 }
 
@@ -2366,6 +2515,12 @@ std::string Waiting(const fs::path& base, const std::string& user, const std::st
                                "'");
 }
 
+// The list of `user`'s devices as `who` has it, once it is at `seq`.
+DeviceListState ListOf(Person& who, const std::string& user, int64_t seq) {
+    CHECK(WaitUntil([&]() { return who.provider->DevicesOf(user).seq == seq; }));
+    return who.provider->DevicesOf(user);
+}
+
 // The main device removes a linked one: it is off the ID's list, nobody
 // seals for it, and the device itself - running, connected - learns so and
 // is no device of the ID any more. Its chats stay, and are there again when
@@ -2766,6 +2921,8 @@ void TestASpareKeyMakesALinkedDeviceTheMainOne(const std::string& relayUrl, cons
     Person alice, bob, phone, tablet;
     CHECK(alice.Join("SpareAlice", relayUrl, base, LinkTimings()) && bob.Join("SpareBob", relayUrl, base, Quick()));
     CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(Say(bob, alice.id, "to her first device"));
+    const DeviceListState bobKnew = ListOf(bob, alice.id, 1);
     CHECK(LinkByCode(alice, phone, "SparePhone", base, relayUrl));
     const fs::path phoneHome = HomeOf(base, "SparePhone"), mainHome = HomeOf(base, "SpareAlice");
     const std::string mainDevice = alice.provider->GetDeviceId(), phoneDevice = phone.provider->GetDeviceId();
@@ -2846,6 +3003,13 @@ void TestASpareKeyMakesALinkedDeviceTheMainOne(const std::string& relayUrl, cons
     CHECK(WaitUntil([&]() { return Has(phone, bob.id, "to the new main device"); }));
     CHECK(Say(phone, bob.id, "from the new main device"));
     CHECK(WaitUntil([&]() { return Has(bob, alice.id, "from the new main device"); }));
+    // Bob knows of the lost device alone, and has no session with it: the
+    // relay has no keys of it any more, so he reads the list - and what
+    // waited for that device goes to the one in its place.
+    bob.provider->AssumeDevices(alice.id, bobKnew);
+    CHECK(Say(bob, alice.id, "to the device that was lost"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "to the device that was lost"); }));
+    CHECK(bob.provider->DevicesOf(alice.id).mainDevice == phoneDevice);
     // And it does what only a main device does: it links another device.
     CHECK(LinkByCode(phone, tablet, "SpareTablet", base, relayUrl));
     CHECK(tablet.id == alice.id && phone.provider->GetOwnDevices().devices.size() == 2);
@@ -3512,7 +3676,7 @@ bool HasFile(Person& p, const std::string& chat, const std::string& clientId, co
 void TestADeviceThatIsBackMissesNothing(const std::string& relayUrl, const fs::path& base) {
     std::printf("  written before it was known that a device is back, and there all the same\n");
     Person alice, bob, phone;
-    CHECK(alice.Join("BackAlice", relayUrl, base, LinkTimings()) && bob.Join("BackBob", relayUrl, base, LinkTimings()));
+    CHECK(alice.Join("BackAlice", relayUrl, base, SoonLinked()) && bob.Join("BackBob", relayUrl, base, SoonLinked()));
     CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
     CHECK(LinkByCode(alice, phone, "BackPhone", base, relayUrl));
     const std::string mainDevice = alice.provider->GetDeviceId(), phoneDevice = phone.provider->GetDeviceId();
@@ -3634,6 +3798,185 @@ void TestADeviceThatIsBackMissesNothing(const std::string& relayUrl, const fs::p
     alice.provider->Shutdown();
     bob.provider->Shutdown();
     phone.provider->Shutdown();
+}
+
+// ============================================================================
+// LINKED A MOMENT AGO
+// The relay tells everybody that somebody linked a device, one after the
+// other. Until it has told them, they write by the list they know - and the
+// device that was linked in that moment is to have what they write all the
+// same, and nothing from before it was linked.
+// ============================================================================
+
+int Copies(Person& p, const std::string& chat, const std::string& text) {
+    int copies = 0;
+    for (const UltraIMMessage& m : History(p, chat)) copies += m.text == text ? 1 : 0;
+    return copies;
+}
+
+void TestADeviceLinkedAMomentAgoMissesNothing(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  written before it was known that a device was linked, and there all the same\n");
+    Person alice, bob, phone, tablet;
+    CHECK(alice.Join("LateAlice", relayUrl, base, SoonLinked()) && bob.Join("LateBob", relayUrl, base, SoonLinked()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(Say(bob, alice.id, "before the phone") && Say(alice, bob.id, "hers, before the phone"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "before the phone") && Has(bob, alice.id, "hers, before the phone"); }));
+    // What each of them knows until the relay has told them.
+    const DeviceListState bobKnew = ListOf(bob, alice.id, 1), aliceKnew = alice.provider->GetOwnDevices();
+    // The phone is linked, and the relay's word of it does not reach Bob.
+    bob.provider->AssumeNotTold(true);
+    CHECK(LinkByCode(alice, phone, "LatePhone", base, relayUrl));
+    const std::string mainDevice = alice.provider->GetDeviceId(), phoneDevice = phone.provider->GetDeviceId();
+    CHECK(ListOf(bob, alice.id, 1).devices.size() == 1);
+    CHECK(Say(bob, alice.id, "just as it was linked"));
+    UltraIMMessage there;
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "just as it was linked") &&
+                                   Find(phone, bob.id, "just as it was linked", there); }));
+    CHECK(there.senderId == bob.id && !there.isOwn && ListOf(bob, alice.id, 2).devices.size() == 2);
+    bob.provider->AssumeNotTold(false);
+    // The same again, from here on by the list as it was. A change of the
+    // message, and its deletion.
+    bob.provider->AssumeDevices(alice.id, bobKnew);
+    CHECK(bob.provider->EditMessage(alice.id, there.clientMessageId, "just as it was linked, corrected"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "just as it was linked, corrected") &&
+                                   Has(phone, bob.id, "just as it was linked, corrected"); }));
+    ListOf(bob, alice.id, 2);
+    bob.provider->AssumeDevices(alice.id, bobKnew);
+    CHECK(bob.provider->DeleteMessage(alice.id, there.clientMessageId, UltraIMDeleteScope::ForEveryone));
+    CHECK(WaitUntil([&]() { return !Has(alice, bob.id, "just as it was linked, corrected") &&
+                                   !Has(phone, bob.id, "just as it was linked, corrected"); }));
+    ListOf(bob, alice.id, 2);
+
+    // Over a direct link, which no relay answers: her main device says how
+    // far the list is - to somebody who knew it, and to somebody who knew
+    // that device by its certificate alone, and does not send it there twice.
+    CHECK(LinkedTo(bob, alice.id, {DeviceAddress(alice.id, mainDevice), DeviceAddress(alice.id, phoneDevice)}));
+    DeviceListState byCertificate;
+    byCertificate.devices = {{mainDevice, Base64(bobKnew.KeyOf(mainDevice))}};
+    for (const DeviceListState& knew : {bobKnew, byCertificate}) {
+        const std::string text = knew.seq == 0 ? "over the link, to a certificate" : "over the link";
+        const int overRelay = bob.provider->CountSentOverRelay(), overLink = bob.provider->CountSentOverLink();
+        bob.provider->AssumeDevices(alice.id, knew);
+        CHECK(Say(bob, alice.id, text));
+        CHECK(WaitUntil([&]() { return Has(alice, bob.id, text) && Has(phone, bob.id, text); }));
+        CHECK(ListOf(bob, alice.id, 2).devices.size() == 2);
+        Nap(300);
+        CHECK(bob.provider->CountSentOverRelay() == overRelay && bob.provider->CountSentOverLink() == overLink + 2);
+    }
+    // A file, whose parts are messages of their own.
+    const fs::path file = base / "late-notes.bin";
+    const std::vector<uint8_t> bytes = WritePattern(file, 150 * 1024, 11);
+    UltraIMSendOptions options;
+    options.clientMessageId = "late-file-1";
+    bob.provider->AssumeDevices(alice.id, bobKnew);
+    CHECK(bob.provider->SendFile(alice.id, UltraCanvas::PathToUtf8(file), options));
+    CHECK(HasFile(alice, bob.id, "late-file-1", bytes) && HasFile(phone, bob.id, "late-file-1", bytes));
+    ListOf(bob, alice.id, 2);
+    // A group.
+    UltraIMConversation team;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { bob.provider->CreateGroup("Team", {alice.id}, cb); }, team));
+    CHECK(WaitUntil([&]() { return !ChatOf(phone, team.conversationId).conversationId.empty() &&
+                                   !ChatOf(alice, team.conversationId).conversationId.empty(); }));
+    bob.provider->AssumeDevices(alice.id, bobKnew);
+    CHECK(Say(bob, team.conversationId, "to the team"));
+    CHECK(WaitUntil([&]() { return Has(alice, team.conversationId, "to the team") && Has(phone, team.conversationId, "to the team"); }));
+    ListOf(bob, alice.id, 2);
+
+    // Her main device, while the entry for the phone is on its way to the
+    // relay: what she writes there is on the phone, as hers.
+    alice.provider->AssumeDevices(alice.id, aliceKnew, true);
+    CHECK(Say(alice, bob.id, "hers, while it was being linked"));
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "hers, while it was being linked") &&
+                                   Find(phone, bob.id, "hers, while it was being linked", there); }));
+    CHECK(there.isOwn && ListOf(alice, alice.id, 2).devices.size() == 2);
+    alice.provider->AssumeDevices(alice.id, alice.provider->GetOwnDevices());
+
+    // A third device: neither the phone nor Bob has heard of it.
+    CHECK(Say(phone, bob.id, "hers, before the tablet"));
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "hers, before the tablet") && Has(alice, bob.id, "hers, before the tablet"); }));
+    const DeviceListState bobKnewTwo = ListOf(bob, alice.id, 2), phoneKnew = ListOf(phone, alice.id, 2);
+    CHECK(LinkByCode(alice, tablet, "LateTablet", base, relayUrl));
+    ListOf(bob, alice.id, 3);
+    ListOf(phone, alice.id, 3);
+    phone.provider->AssumeDevices(alice.id, phoneKnew);
+    CHECK(Say(phone, bob.id, "hers, from the phone"));
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "hers, from the phone") && Has(alice, bob.id, "hers, from the phone") &&
+                                   Find(tablet, bob.id, "hers, from the phone", there); }));
+    CHECK(there.isOwn);
+    ListOf(phone, alice.id, 3);
+    options.clientMessageId = "late-file-2";
+    phone.provider->AssumeDevices(alice.id, phoneKnew);
+    CHECK(phone.provider->SendFile(bob.id, UltraCanvas::PathToUtf8(file), options));
+    CHECK(HasFile(bob, alice.id, "late-file-2", bytes) && HasFile(tablet, bob.id, "late-file-2", bytes) &&
+          HasFile(alice, bob.id, "late-file-2", bytes));
+    ListOf(phone, alice.id, 3);
+    phone.provider->AssumeDevices(alice.id, phoneKnew);
+    CHECK(phone.provider->DeleteMessage(bob.id, there.clientMessageId, UltraIMDeleteScope::ForMe));
+    CHECK(WaitUntil([&]() { return !Has(tablet, bob.id, "hers, from the phone") && !Has(alice, bob.id, "hers, from the phone"); }));
+    bob.provider->AssumeDevices(alice.id, bobKnewTwo);
+    CHECK(Say(bob, alice.id, "to all three"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "to all three") && Has(phone, bob.id, "to all three") &&
+                                   Has(tablet, bob.id, "to all three"); }));
+    ListOf(bob, alice.id, 3);
+
+    // Closed before Bob's ChatCube had read the list: at the next start.
+    bob.provider->Shutdown();
+    {
+        Store store;
+        std::string error;
+        const fs::path home = HomeOf(base, "LateBob");
+        CHECK(store.Open(UltraCanvas::PathToUtf8(home / "direct.sqlite3"), "LateBob", error, KeyOfStore(home, "LateBob")));
+        CHECK(store.WithheldUsers().empty());       // nothing is left of the ones before
+        OutboxEntry note;
+        note.clientId = "late-note-1";
+        note.conversation = kDirectConversation;
+        note.recipient = alice.id;
+        note.body = "{\"type\":\"text\",\"text\":\"noted over night\"}";
+        note.timestampMs = NowMs();
+        note.withheld = true;
+        note.listSeq = 2;
+        note.listUpTo = 3;
+        store.AddOutbox(note);
+        store.Close();
+    }
+    CHECK(Start(bob, "LateBob", base, relayUrl));
+    CHECK(WaitUntil([&]() { return Has(tablet, bob.id, "noted over night"); }));
+    CHECK(!Has(alice, bob.id, "noted over night") && !Has(phone, bob.id, "noted over night"));
+
+    // Each once - and nothing on a device from before it was linked.
+    Nap(500);
+    for (const char* text : {"over the link", "over the link, to a certificate", "to all three"})
+        CHECK(Copies(alice, bob.id, text) == 1 && Copies(phone, bob.id, text) == 1);
+    CHECK(Copies(phone, bob.id, "hers, while it was being linked") == 1);
+    CHECK(!Has(phone, bob.id, "before the phone") && !Has(phone, bob.id, "hers, before the phone"));
+    CHECK(History(tablet, bob.id).size() == 3);     // the file, to all three, noted over night
+
+    // A device that is off the list, which Bob has not been told: the relay
+    // does not keep what he seals for it, and he sends that to the one that
+    // came instead. (As if the phone were the only one he knew, so that
+    // nothing but its copy can say so.)
+    UltraIMResult r;
+    bob.provider->AssumeNotTold(true);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->RemoveDevice(phoneDevice, false, cb); }, r) && r);
+    CHECK(WaitGone(phone));
+    DeviceListState onlyThePhone = bobKnewTwo;
+    onlyThePhone.devices.erase(std::remove_if(onlyThePhone.devices.begin(), onlyThePhone.devices.end(),
+                                              [&](const ListedDevice& d) { return d.id != phoneDevice; }),
+                               onlyThePhone.devices.end());
+    bob.provider->AssumeDevices(alice.id, onlyThePhone);
+    CHECK(Say(bob, alice.id, "to a device that is gone"));
+    CHECK(WaitUntil([&]() { return Has(tablet, bob.id, "to a device that is gone"); }));
+    CHECK(ListOf(bob, alice.id, 4).devices.size() == 1);
+    // And one that is off the list by the time Bob reads it: what still
+    // waited for it goes there, too.
+    bob.provider->AssumeNotTold(false);
+    bob.provider->AssumeDevices(alice.id, onlyThePhone);
+    CHECK(Say(bob, alice.id, "waiting for a device that is gone"));
+    bob.provider->ReadDevicesOf(alice.id);
+    CHECK(WaitUntil([&]() { return Has(tablet, bob.id, "waiting for a device that is gone"); }));
+    CHECK(!Has(alice, bob.id, "to a device that is gone") && !Has(alice, bob.id, "waiting for a device that is gone"));
+
+    for (Person* p : {&alice, &bob, &phone, &tablet}) p->provider->Shutdown();
 }
 
 // ============================================================================
@@ -4314,6 +4657,8 @@ int main(int argc, char** argv) {
         TestASpareKeyOpensWithItsWordsOnItsDevice();
         TestAReadMarkFromAnotherDevice();
         TestACopyHeldBackIsNeitherSentNorLost();
+        TestAMessageRemembersTheListItWasWrittenBy();
+        TestADeviceKnowsWithWhichEntryItCame();
         TestAGroupsEntrySignedByADevice();
     }
 #if defined(_WIN32)
@@ -4321,7 +4666,7 @@ int main(int argc, char** argv) {
 #else
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
-                                                "out", "logout", "back", "spare", "state", "links", "home", "calls",
+                                                "out", "logout", "back", "late", "spare", "state", "links", "home", "calls",
                                                 "groups", "code", "files"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
@@ -4352,6 +4697,7 @@ int main(int argc, char** argv) {
             }
             if (wanted("logout")) TestADeviceIsLoggedOutFromAnother(relay.url, base);
             if (wanted("back")) TestADeviceThatIsBackMissesNothing(relay.url, base);
+            if (wanted("late")) TestADeviceLinkedAMomentAgoMissesNothing(relay.url, base);
             if (wanted("spare")) {
                 TestASpareKeyMakesALinkedDeviceTheMainOne(relay.url, base);
                 TestASpareKeyComesFromTheMainDeviceAndGoesAtItsOwn(relay.url, base);

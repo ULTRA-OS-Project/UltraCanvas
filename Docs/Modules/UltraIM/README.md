@@ -853,6 +853,23 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     and over a restart. Receipts and pictures are not held back. A message
     written with no relay in reach is asked about once there is one, when it
     leaves: it is for the devices that are let in then.
+  - *A device linked a moment ago.* The same delay, with a new device: until
+    somebody has been told of it, they write for the devices they know. So
+    each message keeps by which state of the list it was written
+    (`OutboxEntry::listSeq`), and what takes it says how far the list is by
+    then - the relay in its answer (`devices`, since 1.11), and over a direct
+    link, which no relay answers, the device at the other end in its
+    confirmation (`"devices"` in the `ack` frame). When that is further
+    (`NoteLeftBy`), a note stays in the outbox, the list is read, and each
+    device that came on it in between (`ListedDevice::sinceSeq`) gets the
+    message as well, a file's parts cut from the file again (`SendLate`).
+    What had left before a device was linked is not sent to it. This holds
+    for a change and a deletion as for a message, in a group, for the
+    owner's own other devices, and over a restart. A message that was still
+    waiting for a device when that left the list - a main device that was
+    replaced - goes to the one that came instead (`PassOnOutbox`). A
+    ChatCube from before says nothing in its `ack`, and then only the
+    relay's answer counts.
   - *A logout confirmed by an authenticator's code* (relay 1.14.0). The
     confirming link goes to the owner's mailbox, which whoever took a device
     may read on it. So the main device can register an authenticator with
@@ -1113,7 +1130,10 @@ sign-in, read on another computer, a list begun with no relay, two
 beginnings, a relay that lacks entries, a relay that made a device up. Part
 `back` has somebody write who still takes a device that is back for logged
 out - words, a change, a file, to a group, over a link, from the owner's own
-other device - and to one that really is out, which gets none of it.
+other device - and to one that really is out, which gets none of it. Part
+`late` has them write by a list of devices that has moved on, in the same
+ways, and to a device that is not on it any more: a device linked before the
+message left has it once, and nothing from before it was linked.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local

@@ -330,7 +330,8 @@ void TestStoreSearch() {
             CHECK(UltraDb_Exec("store-search-raw", std::string("ALTER TABLE ") + column));
         for (const char* table : {"rosters", "prekeys", "peers", "sessions", "message_keys", "cloud_files"})
             CHECK(UltraDb_Exec("store-search-raw", std::string("DROP TABLE ") + table));
-        CHECK(UltraDb_Exec("store-search-raw", "ALTER TABLE outbox DROP COLUMN sent_ms"));
+        for (const char* column : {"sent_ms", "list_seq", "list_upto"})
+            CHECK(UltraDb_Exec("store-search-raw", std::string("ALTER TABLE outbox DROP COLUMN ") + column));
         CHECK(UltraDb_Exec("store-search-raw", "DELETE FROM ultradb_schema_version WHERE version >= 3"));
         UltraDb_CloseConnection("store-search-raw");
     }

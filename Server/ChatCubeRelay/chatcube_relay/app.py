@@ -1887,8 +1887,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                     "id": queued_id, "from": user_id, "message_id": m.message_id,
                     "conversation": m.conversation, "envelope": m.envelope,
                     "created_at": int(time.time())}})
-        # How far each recipient's device list is: a sender whose copy of it
-        # is older reads it again, and seals for the devices it missed.
+        # How far each recipient's device list was when the copies were taken:
+        # a sender whose copy of it is older reads it again, and seals the
+        # same message for the devices that came on it meanwhile.
         return {"accepted": accepted, "devices": {to: state.seq for to, state in lists.items()}}
 
     @app.get("/v1/messages")

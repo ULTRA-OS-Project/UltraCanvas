@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.15.2 - a message that left by an older list of its recipient's devices also goes to those that were
+//                  linked by then (NoteLeftBy, SendLate)
 // Version: 0.15.1 - a copy for a device that is logged out as far as is known is held back and the relay asked
 //                  (HoldBack, AskAboutWithheld): a device that is back before everybody knows misses nothing
 // Version: 0.15.0 - files larger than 64 MiB go through an online storage of the application's, encrypted before
@@ -398,6 +400,14 @@ public:
     // they are back, has not come yet.
     void AssumeSkipped(const std::string& userId, const std::set<std::string>& devices);
     bool BelievesLoggedOut(const std::string& userId, const std::string& deviceId) const { return IsSkipped(userId, deviceId); }
+    // As if `list` were all this device knows of somebody's devices - the
+    // owner too: what the relay has of it since has not reached it yet. With
+    // `adding`, the owner's next entry is on its way to the relay (GrantLink).
+    void AssumeDevices(const std::string& userId, const DeviceListState& list, bool adding = false);
+    // As if the relay's word that somebody's list changed did not come.
+    void AssumeNotTold(bool notTold) { notTold_ = notTold; }
+    // Reads somebody's list, as when that word comes.
+    void ReadDevicesOf(const std::string& userId) { RefreshDevices(userId, nullptr, true); }
 
 private:
     struct Attempt {
@@ -686,10 +696,26 @@ private:
     // (AskAboutWithheld, from the worker's pass): a device that is back gets
     // it, for one that is still out it is dropped.
     void HoldBack(const std::string& conversation, const std::vector<std::string>& skipped,
-                  const std::string& clientId, const std::string& bodyJson, int64_t timestampMs);
+                  const std::string& clientId, const std::string& bodyJson, int64_t timestampMs,
+                  int64_t listSeq = -1);        // OutboxEntry::listSeq
     void AskAboutWithheld(int64_t nowMs);
     void SettleWithheld(const std::string& userId, const RelayResponse& answer);
     void SendHeldBack(const OutboxEntry& copy);
+    // A message has left for one of `userId`'s devices when their list was at
+    // `listSeq` (-1: not said). When that is further than the list it was
+    // written by, there are devices that lack it: their list is read, and
+    // each device that came on it in between gets a copy (SendLate) - not
+    // those that were linked later. `exact`: Store::NoteLeft.
+    // True when there are such devices.
+    bool NoteLeftBy(const std::string& clientId, const std::string& userId, int64_t listSeq, bool exact);
+    void SendLate(const OutboxEntry& note);
+    // A device that is off a list: what was waiting for it goes to those that
+    // came on the list instead, a new main device above all. Before ForgetDevice.
+    void PassOnOutbox(const std::string& address, int64_t listSeq);
+    // A file's parts for `copy`'s recipient, cut from the file as it lies here.
+    void QueuePartsFor(const OutboxEntry& copy);
+    // The owner's list goes on with what the relay shows of it.
+    void TakeOwnEntries(const UltraCanvas::JSONValue& shown);
     // Whether this device is still let in: asked when its connection to the
     // relay ended or does not come back (TendSession), and signed in again
     // when its sign-in is what ended.
@@ -849,13 +875,16 @@ private:
 
     // ---- outgoing ---------------------------------------------------------------
     void QueueBody(const std::string& conversation, const std::vector<std::string>& recipients,
-                   const std::string& clientId, const std::string& bodyJson, int64_t timestampMs, bool wake = true);
+                   const std::string& clientId, const std::string& bodyJson, int64_t timestampMs, bool wake = true,
+                   int64_t listSeq = -1);       // of recipients that are addresses: OutboxEntry::listSeq
     // ---- the owner's other devices ---------------------------------------------
     // What the owner writes here goes to their other devices too, wrapped -
     // {"type": "own", "peer": whom it was for, "body": {...}} - so that each
     // files it as its owner's own message in that chat. `peer` is the other
     // person of a 1:1 chat, and empty in a group (the conversation says which).
     std::vector<std::string> OwnOtherDevices();
+    // Whether there is any, logged out or not - or one being linked right now.
+    bool HasOwnOthers();
     // `bodyJson` as it is, for each of them (one that is logged out: HoldBack).
     void QueueForOwnDevices(const std::string& conversation, const std::string& clientId, const std::string& bodyJson,
                             int64_t timestampMs);
@@ -940,6 +969,9 @@ private:
         int64_t notBeforeMs = 0;
     };
     std::map<std::string, WithheldAsk> withheldAsks_;
+    std::mutex lateMutex_;                      // one hand at a time on the notes of SendLate; taken before any other
+    std::atomic<bool> notTold_{false};          // AssumeNotTold
+    std::atomic<bool> addingDevice_{false};     // the entry for a new device is on its way to the relay (GrantLink)
     // Whether the relay offers to log a device out, and where it sends the
     // link that confirms it (accountMutex_). With an authenticator
     // registered for it, its code confirms a logout instead - that is among
