@@ -12,6 +12,7 @@
 // cached by (entry, device-pixel cell edge). Scrolling therefore only costs
 // the cells that newly come into view, and changing the size drops the cache
 // rather than showing stale sizes.
+// Version: 1.1.1 - the range picker lists the ranges by their label, in the person's language
 // Version: 1.1.0 - the information line, the empty state and an unnamed face read in the
 //          person's language (Tr / TrN / TrF): "1194 glyphs" stayed English in every one
 // Version: 1.0.0
@@ -299,7 +300,7 @@ namespace UltraCanvas {
         syncingControls = true;
         rangePicker->ClearItems();
         for (const FontCoverageRange& r : face.Ranges()) {
-            rangePicker->AddItem(r.name + "  (" + std::to_string(r.count) + ")");
+            rangePicker->AddItem(r.label + "  (" + std::to_string(r.count) + ")");
         }
         if (!face.Ranges().empty()) rangePicker->SetSelectedIndex(0, false);
         syncingControls = false;

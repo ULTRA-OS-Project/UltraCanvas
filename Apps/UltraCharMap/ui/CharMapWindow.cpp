@@ -1,5 +1,6 @@
 // Apps/UltraCharMap/ui/CharMapWindow.cpp
 // See CharMapWindow.h.
+// Version: 0.1.1 - the character's Unicode block reads in the person's language (the range's label)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CharMapWindow.h"
@@ -521,7 +522,7 @@ void CharMapWindow::UpdateDetails() {
         const std::string name = face.GlyphName(entry);
         std::string block;
         for (const FontCoverageRange& range : face.Ranges())
-            if (entry >= range.firstEntry && entry < range.firstEntry + range.count) block = range.name;
+            if (entry >= range.firstEntry && entry < range.firstEntry + range.count) block = range.label;
         if (cp != 0) {
             codePointLabel_->SetText(FormatCodePoint(cp));
             glyphNameLabel_->SetText(name.empty() ? std::string() : TrF("Glyph name: {0}", name));

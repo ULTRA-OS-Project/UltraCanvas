@@ -149,7 +149,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "Отменено; деньги не списаны, если только платёжный сервис не сообщит об обратном",
   "Cancelling…": "Отмена…",
   "cannot place {0}": "не удалось разместить {0}",
-  "Cannot read {0}": "Не удалось прочитать {0}",
   "cannot replace {0}: {1}": "не удалось заменить {0}: {1}",
   "Cannot write {0}": "Не удаётся записать {0}",
   "cannot write {0}": "не удалось записать {0}",

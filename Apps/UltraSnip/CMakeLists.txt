@@ -4,13 +4,21 @@
 # Pictures/Screenshots) or as a video (Videos/Screen Recordings, through
 # VideoFX's frame recorder). UltraDesktop's screenshot button and
 # Super+Shift+S start it; a second start hands its request to the running
-# one. Without VideoFX the pictures still work and a recording says why not.
+# one. VideoFX built without FFmpeg: the pictures still work and a recording
+# says why not. No VideoFX at all (ULTRACANVAS_USE_VIDEOFX=OFF): UltraSnip is
+# skipped, as the other applications skip what they cannot build.
+# Version: 0.1.2 - skipped, not a configure error, when VideoFX is not built
 # Version: 0.1.1 - the overlay is the framework's (UltraCanvasScreenAreaPicker), not built here
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)
     message(STATUS "  [−] UltraSnip - SKIPPED (framework not built)")
+    return()
+endif()
+# The recorder is VideoFX's frame recorder; its stub (no FFmpeg) is enough.
+if(NOT TARGET VideoFX)
+    message(STATUS "  [−] UltraSnip - SKIPPED (VideoFX not built: ULTRACANVAS_USE_VIDEOFX is OFF)")
     return()
 endif()
 
@@ -45,13 +53,9 @@ target_include_directories(UltraSnip PRIVATE
 
 target_link_libraries(UltraSnip PRIVATE
     ${ULTRACANVAS_LIBRARY})
-# The recorder needs the engine; without it the same API answers
+# The recorder needs the engine; without FFmpeg the same API answers
 # NotAvailable (VideoFX builds its stub then), so this always links.
-if(TARGET VideoFX)
-    target_link_libraries(UltraSnip PRIVATE VideoFX::VideoFX)
-else()
-    message(FATAL_ERROR "UltraSnip needs the VideoFX target (built with or without FFmpeg)")
-endif()
+target_link_libraries(UltraSnip PRIVATE VideoFX::VideoFX)
 if(TARGET fmt::fmt)
     target_link_libraries(UltraSnip PRIVATE fmt::fmt)
 endif()

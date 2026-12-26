@@ -146,7 +146,6 @@
   "Fit to window (Ctrl+0)": "התאמה לחלון (Ctrl+0)",
   "Flow": "זרימה",
   "From Layer Alpha": "מערוץ האלפא של השכבה",
-  "Gamma": "גאמה",
   "Gamma...": "גאמה...",
   "Gaussian Blur...": "טשטוש גאוסיאני...",
   "Grow by (pixels):": "הרחבה ב- (פיקסלים):",
@@ -377,7 +376,6 @@
   "Top right": "ימין למעלה",
   "Transparency %": "שקיפות %",
   "Type a password.": "יש להקליד סיסמה.",
-  "Type the password.": "יש להקליד את הסיסמה.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "הקלדת טקסט חדש: Escape, Ctrl+Enter או לחיצה בחוץ מסיימים; Ctrl+Z מבטל הקלדה",
   "UltraFeedback could not be started.": "לא ניתן היה להפעיל את UltraFeedback.",
   "UltraPaint - Fatal Error": "UltraPaint - שגיאה קריטית",
@@ -389,14 +387,11 @@
   "Unknown exception occurred": "אירעה חריגה לא ידועה",
   "Unsharp Mask...": "מסכת חידוד...",
   "Untitled {0}": "ללא שם {0}",
-  "Vector drawing": "שרטוט וקטורי",
   "Vector drawing, {0} at its natural size": "שרטוט וקטורי, {0} בגודלו הטבעי",
   "Width:": "רוחב:",
   "Window size:": "גודל החלון:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "בסרגל הכלים הקבוע הלחצן נשאר מודגש כל עוד כלי כלשהו מהקבוצה שלו בשימוש, והסרגל מסמן איזה מהם.",
   "Without a selection the whole layer moves": "ללא בחירה, השכבה כולה זזה",
-  "Zoom in (+)": "התקרבות (+)",
-  "Zoom out (-)": "התרחקות (-)",
   "{0}  [locked]": "{0}  [נעולה]",
   "{0} and one more file": "{0} וקובץ נוסף",
   "{0} and {n} more file": {
@@ -407,11 +402,5 @@
   },
   "{0} could not be applied": "לא ניתן היה להחיל את {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} שכבה",
-    "two": "{n} שכבות",
-    "many": "{n} שכבות",
-    "other": "{n} שכבות"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

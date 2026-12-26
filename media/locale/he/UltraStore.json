@@ -153,7 +153,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "בוטל; לא בוצע חיוב, אלא אם שירות התשלומים מציין אחרת",
   "Cancelling…": "מבטל…",
   "cannot place {0}": "לא ניתן למקם את {0}",
-  "Cannot read {0}": "לא ניתן לקרוא את {0}",
   "cannot replace {0}: {1}": "לא ניתן להחליף את {0}: {1}",
   "Cannot write {0}": "לא ניתן לכתוב את {0}",
   "cannot write {0}": "לא ניתן לכתוב את {0}",

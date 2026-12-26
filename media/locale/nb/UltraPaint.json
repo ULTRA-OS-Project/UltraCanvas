@@ -144,7 +144,6 @@
   "Fit to window (Ctrl+0)": "Tilpass til vindu (Ctrl+0)",
   "Flow": "Flyt",
   "From Layer Alpha": "Fra lagets alfa",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Gaussisk uskarphet...",
   "Grow by (pixels):": "Utvid med (piksler):",
@@ -373,7 +372,6 @@
   "Top right": "Øverst til høyre",
   "Transparency %": "Gjennomsiktighet %",
   "Type a password.": "Skriv inn et passord.",
-  "Type the password.": "Skriv inn passordet.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Skriver en ny tekst: Escape, Ctrl+Enter eller et klikk utenfor avslutter; Ctrl+Z angrer skriving",
   "UltraFeedback could not be started.": "UltraFeedback kunne ikke startes.",
   "UltraPaint - Fatal Error": "UltraPaint - Kritisk feil",
@@ -385,14 +383,11 @@
   "Unknown exception occurred": "Et ukjent unntak oppstod",
   "Unsharp Mask...": "Uskarp maske...",
   "Untitled {0}": "Uten navn {0}",
-  "Vector drawing": "Vektortegning",
   "Vector drawing, {0} at its natural size": "Vektortegning, {0} i naturlig størrelse",
   "Width:": "Bredde:",
   "Window size:": "Vindusstørrelse:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Med den statiske verktøylinjen forblir knappen uthevet mens et hvilket som helst verktøy i gruppen er i bruk, og linjen markerer hvilket.",
   "Without a selection the whole layer moves": "Uten utvalg flyttes hele laget",
-  "Zoom in (+)": "Zoom inn (+)",
-  "Zoom out (-)": "Zoom ut (-)",
   "{0}  [locked]": "{0}  [låst]",
   "{0} and one more file": "{0} og én fil til",
   "{0} and {n} more file": {
@@ -401,9 +396,5 @@
   },
   "{0} could not be applied": "{0} kunne ikke brukes",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} lag",
-    "other": "{n} lag"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }
