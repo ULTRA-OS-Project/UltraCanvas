@@ -1066,7 +1066,6 @@ void UltraDesktopWidgetBoard::SetDisplay(const std::string& id, const std::strin
 }
 
 void UltraDesktopWidgetBoard::RemoveWidget(const std::string& id) {
-    if (id == radioCard_) StopRadio();
     settings_.widgets.RemoveWidget(id);
     if (hooks_.save) hooks_.save();
     Sync();
@@ -1345,6 +1344,8 @@ void UltraDesktopWidgetBoard::Sync() {
         views_.clear();
         laidOut_ = false;
     }
+    // A radio ends with its card, whoever took it off the board.
+    if (!radioCard_.empty() && !settings_.widgets.FindWidget(radioCard_)) StopRadio();
     // The cards in the settings' order: kept where they exist, made where
     // they do not, and the ones removed dropped. The board is laid out again
     // only when that changed something - the system monitor's answers come

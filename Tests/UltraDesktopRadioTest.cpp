@@ -7,6 +7,7 @@
 //
 // `--check-radio [country]` does use the network: it asks the directory for
 // the country's stations and reads the first of them for a moment.
+// `--check-radio languages` asks for the stations in each language on offer.
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -413,7 +414,28 @@ void TestPlayer() {
     Check(is(RadioState::Stopped), "a station that sends nothing can be left");
 }
 
+// Whether the directory knows each language by the name it is asked with.
+int CheckLanguages() {
+    std::vector<std::string> tags = {"fil", "zh-Hans", "zh-Hant"};
+    for (char a = 'a'; a <= 'z'; ++a) {
+        for (char b = 'a'; b <= 'z'; ++b) tags.push_back({a, b});
+    }
+    size_t asked = 0, empty = 0;
+    for (const std::string& tag : tags) {
+        if (!IsRadioLanguage(tag)) continue;
+        ++asked;
+        const RadioStations list = FetchRadioStations({"", tag, ""});
+        const bool some = list.ok && !list.stations.empty();
+        empty += !some;
+        std::cout << (some ? "  [ OK ] " : "  [NONE] ") << tag << " | " << list.stations.size() << " | "
+                  << (some ? list.stations[0].name : list.error) << "\n";
+    }
+    std::cout << asked - empty << " of " << asked << " languages have stations\n";
+    return empty == 0 ? 0 : 1;
+}
+
 int CheckRadio(const std::string& country) {
+    if (country == "languages") return CheckLanguages();
     const RadioStations list = FetchRadioStations({country, "", ""});
     std::cout << country << ": " << (list.ok ? std::to_string(list.stations.size()) + " stations" : list.error) << "\n";
     size_t good = 0, asked = 0;

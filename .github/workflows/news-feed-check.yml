@@ -12,7 +12,11 @@ name: News feed check
 # a "403" or no answer in time is listed as "[ ?? ]", a reason to look, and
 # does not fail the job.
 #
-# Runs on a push that changes the list or this file (on any branch, as
+# The board's radio is tried too: Radio Browser, the directory its stations come
+# from, is asked for a few countries' stations and for each language on offer,
+# and the first stations are listened to (UltraDesktopRadioTest --check-radio).
+#
+# Runs on a push that changes the lists or this file (on any branch, as
 # sdk-website-check.yml: it needs no pull request and changes nothing), and
 # by hand from the Actions tab, for all feeds or for one country, language
 # or site.
@@ -22,6 +26,7 @@ on:
   push:
     paths:
       - 'Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp'
+      - 'Apps/UltraDesktop/ui/UltraDesktopRadio.cpp'
       - '.github/workflows/news-feed-check.yml'
   workflow_dispatch:
     inputs:
@@ -58,7 +63,7 @@ jobs:
 
       # Every BUILD_* option and every ULTRACANVAS_{PLUGIN,USE,ENABLE}_*
       # option off, read from the CMake files so a new app or module is off
-      # here too, then UltraNet and the tests on.
+      # here too, then UltraNet, the audio decoder and the tests on.
       - name: Configure the core and UltraNet
         run: |
           off=$(grep -h -oE '^option\((BUILD_[A-Z_]+|ULTRACANVAS_(PLUGIN|USE|ENABLE)_[A-Z_]+)' \
@@ -66,10 +71,10 @@ jobs:
                 sed 's/^option(/-D/; s/$/=OFF/' | sort -u)
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
                 -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ $off \
-                -DBUILD_TESTS=ON -DULTRACANVAS_ENABLE_NET=ON
+                -DBUILD_TESTS=ON -DULTRACANVAS_ENABLE_NET=ON -DULTRACANVAS_ENABLE_AUDIO=ON
 
-      - name: Build the reader
-        run: cmake --build build --target UltraDesktopWidgetFeedsTest
+      - name: Build the readers
+        run: cmake --build build --target UltraDesktopWidgetFeedsTest UltraDesktopRadioTest
 
       - name: Read the feeds
         env:
@@ -111,3 +116,14 @@ jobs:
                   href = re.search(r"href=[\"']?([^\"' >]+)", tag)
                   if href: print("    names " + urllib.parse.urljoin(final, href.group(1)))
           PY
+
+      - name: Ask the radio directory and listen to stations
+        if: always() && hashFiles('build/bin/UltraDesktopRadioTest') != ''
+        env:
+          LC_ALL: C.UTF-8
+        run: |
+          failed=0
+          for what in DE AT US BR JP languages; do
+            build/bin/UltraDesktopRadioTest --check-radio "$what" || failed=1
+          done
+          exit $failed
