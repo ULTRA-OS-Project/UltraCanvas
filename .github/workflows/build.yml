@@ -4027,7 +4027,16 @@ jobs:
               latest=false
               echo "$newest is out already and stays the latest release"
             fi
-            gh release create "$tag" --repo "$repo" --target "$TARGET" --latest="$latest" \
+            # changelog-fold.yml made the tag with the version's commit, when
+            # GitHub allows it (see "Tag the version" there). Without one -
+            # a number written by hand - the release makes it, which GitHub
+            # refuses (403) once no branch has this commit's workflow files.
+            if gh api "repos/$repo/git/ref/tags/$tag" > /dev/null 2>&1; then
+              from=(--verify-tag)
+            else
+              from=(--target "$TARGET")
+            fi
+            gh release create "$tag" --repo "$repo" "${from[@]}" --latest="$latest" \
               --title "UltraCanvas $VERSION" --notes-file "$notes"
           elif [ "$PICKED" != true ] &&
                gh release view "$tag" --repo "$repo" --json body --jq .body | grep -qF "$PARTIAL_MARK"; then

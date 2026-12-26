@@ -1036,6 +1036,10 @@ and never introduce a new literal copy of one:
   `.github/workflows/changelog-fold.yml` folds whatever is pending into each
   product's `CHANGELOG.md` under that product's next version once it lands —
   `scripts/fold_changelog.py` does the same locally if you want to see it.
+  It also tags its commit `v<version>` for the release: hours later, when the
+  build has ended, GitHub may refuse to (403, see *Tag the version* in the
+  workflow). So a tag without a release is a version whose build failed or is
+  still going; "released" is what has a GitHub release.
   The next version keeps each file's own habit: the component that changed
   between its two latest releases is bumped (UltraFiler 1.88.0 → 1.89.0,
   UltraPaint 0.2.28 → 0.2.29, Texter 1.69 → 1.70, the framework a patch).
