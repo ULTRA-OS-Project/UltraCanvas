@@ -24,7 +24,7 @@ Read it before adding cross-module code.
 | **VirtualFS** | archives, format detection, decompression, entry caching, passwords, RAM discs | [README](../Modules/VirtualFS/README.md) |
 | **UltraCloud** | cloud accounts and "upload this and give me a share link", providers as plug-ins | [README](../Modules/UltraCloud/README.md) |
 | **VideoFX** | video probing, frames, timelines of trimmed / filtered / joined segments, encoding (on FFmpeg) | [README](../Modules/VideoFX/README.md) |
-| **AudioFX** | effects on decoded sound (dynamics, filters, equalisers, noise reduction, echo, reverb, modulation, speed), loudness measurement, effect chains, waveform envelopes | [README](../Modules/AudioFX/README.md) |
+| **AudioFX** | effects on decoded sound (dynamics, filters, equalisers, noise reduction, echo, reverb, modulation, speed, time stretch), loudness measurement, effect chains, waveform envelopes | [README](../Modules/AudioFX/README.md) |
 | **PixelFX** | bitmap processing and analysis | [README](../Modules/PixelFX/README.md) |
 | **OCR** | text recognition in images and document pages | [README](../Modules/OCR/README.md) |
 | **Vectorizer** | raster images to vector drawings | [README](../Modules/Vectorizer/README.md) |

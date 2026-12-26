@@ -8,6 +8,8 @@
 - [Results](#results)
 - [The effects](#the-effects)
   - [Compressor, limiter, echo and reverb](#compressor-limiter-echo-and-reverb)
+  - [Gate](#gate)
+  - [Tempo and pitch](#tempo-and-pitch)
   - [Equalisers](#equalisers)
   - [Loudness](#loudness)
   - [Noise reduction](#noise-reduction)
@@ -23,21 +25,21 @@ AudioFX is the UltraCanvas module for effects on decoded sound: a buffer of
 float samples, one function per effect, a chain that runs several in a row, and
 the envelope a waveform display draws. It is part of the framework's library on
 every platform, so an application that links UltraCanvas has it already. The one
-piece of third-party code in it is KissFFT (BSD), which the noise reduction uses
-and which is compiled in: there is no library to install.
+piece of third-party code in it is KissFFT (BSD), which the noise reduction and
+the time stretch use and which is compiled in: there is no library to install.
 
 It works on whole buffers in memory: a clip, a recording, a track. It does not
 process sound while it plays or records, and it does not read a file in pieces.
 
 | | Built | Planned |
 |---|---|---|
-| Volume and dynamics | Gain, normalize, match loudness, compressor, limiter, fades | Gate, expander, automatic gain, limiting the peaks between the samples |
+| Volume and dynamics | Gain, normalize, match loudness, compressor, limiter, gate, fades | Expander, automatic gain, limiting the peaks between the samples |
 | Filters | Low-pass, high-pass, band-pass, low shelf, high shelf | De-esser |
 | Equalisers | Parametric (any number of bands), graphic (ten bands), the curve to draw | |
 | Delay and reverb | Echo, reverb | Convolution reverb |
 | Modulation | Tremolo, flanger, vibrato | Chorus, phaser |
 | Distortion | Saturation, bit crush | |
-| Time and pitch | Speed (tempo and pitch together), reverse | Time stretch, pitch shift |
+| Time and pitch | Speed (tempo and pitch together), tempo alone (time stretch), reverse | Pitch alone, as one function |
 | Measuring | Loudness (LUFS), loudness range, true peak, peak, waveform envelope | Spectrum, tempo (BPM), silence detection |
 | Clean-up | Noise reduction, for steady noise | Clicks and pops |
 | Editing | | Cut, join, mix, change of sample rate and channels |
@@ -45,7 +47,7 @@ process sound while it plays or records, and it does not read a file in pieces.
 | Processing | Whole buffers, effect chains | Streams in blocks, for long files and live sound |
 
 "Planned" means there is no code for it yet: the *Built* column is the whole
-module today, 24 effects with the measuring and the chains.
+module today, 26 effects with the measuring and the chains.
 
 ## A first example
 
@@ -117,6 +119,7 @@ Each one changes the buffer in place.
 | `AudioFX_NormalizeLoudness` | Brings the sound to a loudness as the ear hears it | `targetLufs` -70 to 0, normally -16; `maxPeakDb` -120 to 0, normally -1 |
 | `AudioFX_Compress` | Reduces what is above a threshold, all channels alike | `AudioFXCompressorParams` |
 | `AudioFX_Limit` | Turns the volume down around the peaks, so that nothing is above a ceiling | `AudioFXLimiterParams` |
+| `AudioFX_Gate` | Turns the pauses down, all channels alike | `AudioFXGateParams` |
 | `AudioFX_FadeIn`, `AudioFX_FadeOut` | A straight ramp from or to silence | `seconds` 0 or more |
 | `AudioFX_LowPass`, `AudioFX_HighPass` | Keeps what is below or above a frequency, 12 dB per octave | `cutoffHz` above 0, `q` 0.05 to 100 |
 | `AudioFX_BandPass` | Keeps the band around a frequency | `centreHz` above 0, `q` 0.05 to 100 |
@@ -132,6 +135,7 @@ Each one changes the buffer in place.
 | `AudioFX_Saturation` | Rounds the waveform off, from warm to distorted; the peak stays | `drive` above 0 to 100 |
 | `AudioFX_BitCrush` | Fewer bits and held samples, the sound of old samplers | `bits` 2 to 24, `downsample` 1 to 1000 |
 | `AudioFX_ChangeSpeed` | Faster or slower like a tape, the pitch moves along | `factor` 0.0625 to 16 |
+| `AudioFX_ChangeTempo` | Faster or slower, the pitch stays | `factor` 0.25 to 4 |
 | `AudioFX_Reverse` | Back to front | |
 
 A filter frequency above 49 % of the sample rate counts as 49 %: a 16 kHz
@@ -176,6 +180,60 @@ that made the sound louder. A sound that stays below the ceiling comes out bit
 for bit as it went in. The wave a player rebuilds *between* two samples can still
 rise a little above both; the ceiling of -1 dB leaves room for that, and
 `AudioFX_MeasureLoudness` says how far it does (`truePeakDb`).
+
+### Gate
+
+A gate closes when there is nothing to hear: the breath between two sentences,
+the hum of an amplifier between two notes, the room between two questions.
+
+```cpp
+AudioFX_Gate(buffer);                                               // below -45 dB is a pause
+AudioFX_Gate(buffer, { .thresholdDb = -35.0f, .reductionDb = 12.0f });   // quieter, not silent
+```
+
+| `AudioFXGateParams` | Meaning |
+|---|---|
+| `thresholdDb` (-45) | A sample louder than this opens the gate, -120 to 0 |
+| `reductionDb` (60) | How much quieter it is behind the closed gate, 0 to 120. 60 is silence for the ear; 10 to 20 leaves a little of the room, which sounds less cut |
+| `attackMs` (5) | How long before a sound the gate starts to open, 0 to 1000 |
+| `holdMs` (100) | How long it stays open after the sound, 0 to 10000. It bridges the short gaps inside a word |
+| `releaseMs` (200) | How long it takes to close then, 0 to 10000 |
+| `hysteresisDb` (6) | How far below the threshold counts as the end of the sound, 0 to 60, so that the gate does not flutter around it |
+
+Like the limiter it knows what is coming. The gate is open when a sound begins,
+so no word loses its beginning, and what is between two pauses comes out bit for
+bit as it went in. That is the difference to the noise reduction, which works on
+the noise under a voice too. To use both, reduce the noise first.
+
+### Tempo and pitch
+
+`AudioFX_ChangeSpeed` does what a tape does: twice as fast is an octave higher.
+`AudioFX_ChangeTempo` changes the time alone, by the same factor:
+
+```cpp
+AudioFX_ChangeTempo(buffer, 1.25f);   // a lecture in four fifths of the time, the same voice
+```
+
+The two together change the pitch alone, since one takes back the time the other
+needs:
+
+```cpp
+float up = std::pow(2.0f, 3.0f / 12.0f);   // three semitones
+AudioFX_ChangeTempo(buffer, 1.0f / up);    // longer, at the same pitch
+AudioFX_ChangeSpeed(buffer, up);           // as long as before, and higher
+```
+
+- What happens at a time `t` happens at `t / factor` afterwards, exact to the
+  sample, so subtitles and cut marks can be moved along.
+- Tones stay tones and beats stay beats: a click comes out as one click. All
+  channels are treated alike, so every instrument stays in its place.
+- The loudness stays, the peaks do not: the parts of the sound meet in another
+  way. A track mastered up to full scale can be five decibels above it
+  afterwards, so `AudioFX_Limit` belongs behind it before it is saved or played.
+- The closer the factor is to 1, the better it sounds. The work is done in
+  windows of 90 milliseconds, which is what it takes to tell the notes of a low
+  chord apart. Where a voice changes faster than that, or two drum beats are
+  closer together, a large change becomes audible as a slight echo.
 
 ### Equalisers
 
@@ -365,7 +423,7 @@ On a 2.1 GHz server processor, one minute of stereo at 44.1 kHz takes between
 0.01 seconds (gain) and 0.1 seconds (saturation, a speed of 1.5), the graphic
 equaliser 0.2. Slowing down takes longer because more sound comes out: 0.3
 seconds at a quarter of the speed. Measuring the loudness takes 0.1 seconds,
-noise reduction 0.25 with a learnt profile and 0.4 without.
+noise reduction 0.25 with a learnt profile and 0.4 without, another tempo 0.7.
 An application that works on long tracks calls the effects from a background
 thread.
 

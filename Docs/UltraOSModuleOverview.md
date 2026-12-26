@@ -32,7 +32,7 @@ each module uses are listed at the end of this document, in
 | [File-format plugins](#file-format-plugins) | Vector, document, 3D-model, video and text format readers and writers | ✅ |
 | [HTMLReader](#htmlreader) | HTML + CSS parsed and laid out as native elements | ✅ |
 | [PixelFX](#pixelfx) | Bitmap processing and analysis engine | ✅ |
-| [AudioFX](#audiofx) | Effects on sound: dynamics, loudness, filters, equalisers, noise reduction, echo, reverb, modulation, speed | 🟡 |
+| [AudioFX](#audiofx) | Effects on sound: dynamics, loudness, filters, equalisers, noise reduction, echo, reverb, modulation, speed, time stretch | 🟡 |
 | [VideoFX](#videofx) | Headless video editing and export on FFmpeg | ✅ |
 | [IODeviceManager](#iodevicemanager) | Printers, scanners and cameras behind one API | 🟡 |
 | [OCR](#ocr) | Text recognition in images and scanned pages | 🟡 |
@@ -199,18 +199,18 @@ decoding (EXIF and others). UltraPaint and UltraViewer use it.
 **Purpose:** effects on decoded sound, for every application: a buffer of
 float samples and one function per effect.
 
-**Capabilities:** 24 effects - gain, normalize, compressor, limiter, fades;
+**Capabilities:** 26 effects - gain, normalize, compressor, limiter, gate, fades;
 matching the loudness; reducing steady noise, learnt or found by itself;
 low-pass, high-pass, band-pass, bass and treble shelf; a parametric and a
 ten-band graphic equaliser; echo and reverb; tremolo, flanger and vibrato;
-saturation and bit crush; speed and reverse - effect chains, loudness in LUFS
+saturation and bit crush; speed, tempo at the same pitch (time stretch) and
+reverse - effect chains, loudness in LUFS
 with range and true peak (EBU R 128), the peak and the waveform envelope, and a bridge that loads, saves and plays
 through the framework's own sound. Part of the shared core on every platform,
 with KissFFT compiled in. The demo app's *Audio FX* page is a live playground
 on it: choose a track, apply an effect, hear and see the result.
 
-**Planned:** gate and expander, time stretch and pitch shift,
-spectrum and tempo, removing clicks, processing in blocks for long
+**Planned:** expander, pitch shift as one function, spectrum and tempo, removing clicks, processing in blocks for long
 files and live sound.
 
 **Docs:** `Docs/Modules/AudioFX/README.md`.

@@ -34,12 +34,12 @@
 
 <!-- Built -->
 <rect class="teal-fill" x="40" y="106" width="1200" height="240" rx="10" stroke-width="0.5"/>
-<text class="th teal-t" x="62" y="129" dominant-baseline="central">Built: 24 effects</text>
+<text class="th teal-t" x="62" y="129" dominant-baseline="central">Built: 26 effects</text>
 <rect class="teal-sub" x="60" y="146" width="184" height="94" rx="6" stroke-width="0.5"/>
 <text class="th teal-t" x="152" y="166" text-anchor="middle" dominant-baseline="central">Volume and dynamics</text>
 <text class="ts teal-s" x="152" y="188" text-anchor="middle" dominant-baseline="central">Gain, normalize, fades</text>
 <text class="ts teal-s" x="152" y="208" text-anchor="middle" dominant-baseline="central">Match loudness</text>
-<text class="ts teal-s" x="152" y="228" text-anchor="middle" dominant-baseline="central">Compressor, limiter</text>
+<text class="ts teal-s" x="152" y="228" text-anchor="middle" dominant-baseline="central">Compressor, limiter, gate</text>
 <rect class="teal-sub" x="255" y="146" width="184" height="94" rx="6" stroke-width="0.5"/>
 <text class="th teal-t" x="347" y="166" text-anchor="middle" dominant-baseline="central">Filters</text>
 <text class="ts teal-s" x="347" y="188" text-anchor="middle" dominant-baseline="central">Low-pass, high-pass</text>
@@ -62,7 +62,8 @@
 <rect class="teal-sub" x="1035" y="146" width="184" height="94" rx="6" stroke-width="0.5"/>
 <text class="th teal-t" x="1127" y="166" text-anchor="middle" dominant-baseline="central">Time</text>
 <text class="ts teal-s" x="1127" y="188" text-anchor="middle" dominant-baseline="central">Speed, pitch moving along</text>
-<text class="ts teal-s" x="1127" y="208" text-anchor="middle" dominant-baseline="central">Reverse</text>
+<text class="ts teal-s" x="1127" y="208" text-anchor="middle" dominant-baseline="central">Tempo at the same pitch</text>
+<text class="ts teal-s" x="1127" y="228" text-anchor="middle" dominant-baseline="central">Reverse</text>
 <rect class="teal-sub" x="60" y="252" width="281" height="74" rx="6" stroke-width="0.5"/>
 <text class="th teal-t" x="200.5" y="272" text-anchor="middle" dominant-baseline="central">Equalisers</text>
 <text class="ts teal-s" x="200.5" y="294" text-anchor="middle" dominant-baseline="central">Parametric, and its curve</text>
@@ -102,16 +103,16 @@
 <text class="th amber-t" x="62" y="525" dominant-baseline="central">Planned: no code yet</text>
 <rect class="plan" x="60" y="540" width="184" height="68" rx="6" stroke-width="1"/>
 <text class="th amber-t" x="152" y="556" text-anchor="middle" dominant-baseline="central">Dynamics</text>
-<text class="ts amber-s" x="152" y="575" text-anchor="middle" dominant-baseline="central">Gate, expander</text>
+<text class="ts amber-s" x="152" y="575" text-anchor="middle" dominant-baseline="central">Expander</text>
 <text class="ts amber-s" x="152" y="593" text-anchor="middle" dominant-baseline="central">De-esser</text>
 <rect class="plan" x="255" y="540" width="184" height="68" rx="6" stroke-width="1"/>
 <text class="th amber-t" x="347" y="556" text-anchor="middle" dominant-baseline="central">Room and motion</text>
 <text class="ts amber-s" x="347" y="575" text-anchor="middle" dominant-baseline="central">Convolution reverb</text>
 <text class="ts amber-s" x="347" y="593" text-anchor="middle" dominant-baseline="central">Chorus, phaser</text>
 <rect class="plan" x="450" y="540" width="184" height="68" rx="6" stroke-width="1"/>
-<text class="th amber-t" x="542" y="556" text-anchor="middle" dominant-baseline="central">Time and pitch</text>
-<text class="ts amber-s" x="542" y="575" text-anchor="middle" dominant-baseline="central">Time stretch</text>
-<text class="ts amber-s" x="542" y="593" text-anchor="middle" dominant-baseline="central">Pitch shift</text>
+<text class="th amber-t" x="542" y="556" text-anchor="middle" dominant-baseline="central">Pitch</text>
+<text class="ts amber-s" x="542" y="575" text-anchor="middle" dominant-baseline="central">Pitch shift as</text>
+<text class="ts amber-s" x="542" y="593" text-anchor="middle" dominant-baseline="central">one function</text>
 <rect class="plan" x="645" y="540" width="184" height="68" rx="6" stroke-width="1"/>
 <text class="th amber-t" x="737" y="556" text-anchor="middle" dominant-baseline="central">Analysis</text>
 <text class="ts amber-s" x="737" y="575" text-anchor="middle" dominant-baseline="central">Spectrum</text>

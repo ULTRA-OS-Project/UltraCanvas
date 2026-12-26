@@ -465,7 +465,7 @@ the assistant to use it, and tell the assistant to do the same.
 | Encryption, sealed envelopes, secure buffers | UltraCrypt | `UltraCrypt` | `Docs/Modules/UltraCrypt/` |
 | Secrets and API keys | UltraVault | with UltraCrypt | `Docs/Modules/UltraVault/` |
 | Virtual filesystem, archives, compression | VirtualFS | `VirtualFS::VirtualFS` | `Docs/Modules/VirtualFS/` |
-| Effects on sound: limiter, loudness, equalisers, filters, noise reduction, echo, reverb, speed | AudioFX | in the core | `Docs/Modules/AudioFX/` |
+| Effects on sound: limiter, gate, loudness, equalisers, filters, noise reduction, echo, reverb, speed, time stretch | AudioFX | in the core | `Docs/Modules/AudioFX/` |
 | Video probe, trim, effects, export | VideoFX | `VideoFX::VideoFX` | `Docs/Modules/VideoFX/` |
 | Notifications and the message centre | UltraMessage | `UltraMessage`, `UltraMessageCenter` | `Docs/Modules/UltraMessage/` |
 | JSON | UltraCanvasJSON (core) | core | `Docs/UltraCanvas/UltraCanvasJSON.md` |

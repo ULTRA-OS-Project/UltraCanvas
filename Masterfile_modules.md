@@ -3843,7 +3843,8 @@ also lists what is planned and has no code.
   `AudioFX_Compress` (`AudioFXCompressorParams`, presets `Vocal`, `Music`),
   `AudioFX_Limit` (`AudioFXLimiterParams`; looks ahead, nothing above the
   ceiling), `AudioFX_NormalizeLoudness` (to a loudness in LUFS, no true
-  peak above a limit), `AudioFX_FadeIn`, `AudioFX_FadeOut`
+  peak above a limit), `AudioFX_Gate` (`AudioFXGateParams`; turns the pauses
+  down, opens ahead of a sound), `AudioFX_FadeIn`, `AudioFX_FadeOut`
 - Filters: `AudioFX_LowPass`, `AudioFX_HighPass`, `AudioFX_BandPass`,
   `AudioFX_LowShelf`, `AudioFX_HighShelf`
 - Equalisers: `AudioFX_Equalize` (any number of `AudioFXEqualizerBand`: peak,
@@ -3858,7 +3859,7 @@ also lists what is planned and has no code.
 - Modulation: `AudioFX_Tremolo`, `AudioFX_Flanger`, `AudioFX_Vibrato`
 - Distortion: `AudioFX_Saturation`, `AudioFX_BitCrush`
 - Time: `AudioFX_ChangeSpeed` (tempo and pitch together, band-limited),
-  `AudioFX_Reverse`
+  `AudioFX_ChangeTempo` (time stretch: the pitch stays), `AudioFX_Reverse`
 - Measuring: `AudioFX_MeasureLoudness` (`AudioFXLoudness`: LUFS, range, true
   peak, as ITU-R BS.1770 and EBU R 128 say), `AudioFX_GetPeak`, `AudioFX_GetWaveform`
   (`AudioFXWaveformData`, taken by `UltraCanvasWaveformElement::SetFromAudioFX`)
