@@ -2,7 +2,9 @@
 
 UltraCanvas itself is distributed under the MIT License (see `LICENSE`).
 It additionally bundles the third-party components listed below. Each retains
-its own license; the full license texts ship alongside the respective files.
+its own license; the full license texts are alongside the respective files.
+This file comes with the finished packages too: the paths and links in it are
+those of the source repository, https://github.com/ULTRA-OS-Project/UltraCanvas.
 Every library the project uses - the ones it links from the system too - is in
 [`Docs/Dependencies.md`](Docs/Dependencies.md), with its homepage, source and
 licence; what the finished packages carry of those is under *Libraries the

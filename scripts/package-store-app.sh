@@ -54,6 +54,10 @@
 #            An app on macOS is always on its own: `open` passes no
 #            environment, so neither --runtime nor --on-runtime applies.
 #
+# THIRD_PARTY_LICENSES.md, the notices of the libraries and fonts carried, is
+# in every package: in <App>/, at the top of the runtime, in the Resources/ of
+# a macOS bundle.
+#
 # Companions: the programs the application starts by name that have to be
 # beside its executable - UltraFeedback, behind "Report a problem" - as
 # scripts/companion_programs.txt lists them, each with the libraries it loads.
@@ -104,6 +108,7 @@
 #   ARCH=<label>      the architecture label (default as the suite packagers
 #                     derive it: x86_64 or arm64)
 #
+# Version: 1.5.0 - THIRD_PARTY_LICENSES.md in every package
 # Version: 1.4.0 - Linux: the application's desktop entry, for the menu
 # Version: 1.3.0 - --installer: the Windows installer of the application on
 #                  its own, from the same folder as the archive
@@ -821,10 +826,21 @@ else
         fi
         echo "  Beside it: Contents/MacOS/$companion"
     done
+    # The notices are in the bundle, under its signature: package-macos.sh put
+    # them there.
+    if [ ! -f "$PKG/$APP.app/Contents/Resources/THIRD_PARTY_LICENSES.md" ]; then
+        echo "Error: $APP.app has no Contents/Resources/THIRD_PARTY_LICENSES.md - cut it again with ./package-macos.sh --store-app $APP" >&2
+        exit 1
+    fi
     MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$PKG/$APP.app/Contents/Info.plist" 2>/dev/null || true)
     ENTRY="$APP.app"
     RUN=("$PKG/$APP.app/Contents/MacOS/$APP")
     FORMAT="zip"
+fi
+
+# The third-party notices, on Linux and Windows at the top of the package.
+if [ "$OS" != "macos" ]; then
+    cp "$PROJECT_DIR/THIRD_PARTY_LICENSES.md" "$PKG/THIRD_PARTY_LICENSES.md"
 fi
 
 # ── An application that answers --version runs from inside the package ─────

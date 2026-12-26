@@ -67,6 +67,8 @@ IDENTITY="${APPLE_SIGN_ID:-Developer ID Application: ULTRA OS Devolopment GmbH (
 #     Texter.app, UltraFiler.app, ...   no Contents/Frameworks/ of their own
 #     ultramsg/bin/ultramsg       the command-line tool, loading from the
 #                                 same Frameworks/ (two levels up)
+#     THIRD_PARTY_LICENSES.md     the notices of what the suite carries; every
+#                                 .app has them in its Contents/Resources/ too
 #
 # Each .app used to carry its own copy of the ~90 Homebrew dylibs (95-131 MB);
 # with eight apps that was ~830 MB of the same libraries, and every new app
@@ -1180,6 +1182,11 @@ build_app_bundle() {
         echo "  Copied documentation"
     fi
 
+    # The third-party notices, in every bundle: the licences of the bundled
+    # code and fonts ask for them with every copy, and an app cut out of the
+    # suite (build_standalone_app) keeps them this way.
+    cp "$SCRIPT_DIR/THIRD_PARTY_LICENSES.md" "$contents_dir/Resources/THIRD_PARTY_LICENSES.md"
+
     # Copy demo example sources to Resources/DemoApp/ so the demo's
     # "View Source" can load them (paths registered in UltraCanvasDemo.cpp).
     # The demo's alone: no other app has a "View Source".
@@ -1735,6 +1742,9 @@ mkdir -p "$OUTPUT_DIR"
 SUITE_DIR="$OUTPUT_DIR/$SUITE_NAME"
 SHARED_FW="$SUITE_DIR/Frameworks"
 mkdir -p "$SHARED_FW"
+# The notices of the apps' and the shared Frameworks/' third-party code, where
+# a person sees them; each bundle has them in its Resources/ too.
+cp "$SCRIPT_DIR/THIRD_PARTY_LICENSES.md" "$SUITE_DIR/THIRD_PARTY_LICENSES.md"
 BUILT_APPS=()
 BUILT_TOOLS=()
 

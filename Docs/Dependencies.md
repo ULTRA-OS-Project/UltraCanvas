@@ -20,7 +20,8 @@ Source of truth: every `CMakeLists.txt`, the vendored folders
 plug-in, `media/fonts/`, `media/emoji/`), the package lists of CI
 (`.github/workflows/build.yml`, `MacOS/deps/vcpkg.json`) and the third-party
 `#include`s across the source tree. What is **bundled** also has an entry with
-its copyright line in [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md).
+its copyright line in [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md),
+which the SDK and the Linux, Windows and macOS packages carry.
 
 **Where the macOS libraries come from.** A local macOS build uses Homebrew's.
 The macOS apps CI publishes bundle the same libraries built with vcpkg for the

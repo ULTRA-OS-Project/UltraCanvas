@@ -535,6 +535,12 @@ cp -r media Docs $DIST_DIR/Resources
 # + the "DemoApp/..." paths registered in UltraCanvasDemo.cpp).
 cp -r Apps/DemoApp/*.cpp $DIST_DIR/Resources/DemoApp/
 
+# The third-party notices, beside the programs: the licences of the bundled
+# code and fonts ask for them with every copy. The ZIP, the installer and the
+# MSIX packages are all made of this folder.
+cp "$SCRIPT_DIR/THIRD_PARTY_LICENSES.md" "$DIST_DIR/THIRD_PARTY_LICENSES.md"
+echo "  Added THIRD_PARTY_LICENSES.md (the notices of what the package carries)"
+
 # Startup troubleshooting launcher. The shipped EXEs are GUI-subsystem
 # binaries, so a failure to start produces no console output — and through a
 # `start`-based launcher, no exit code either. uc-diagnose.bat runs one

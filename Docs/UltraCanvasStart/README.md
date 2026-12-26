@@ -30,6 +30,10 @@ https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/Ult
 | Windows | `UltraCanvasStart-Windows-<version>-<x86_64\|arm64>.zip` | `UltraCanvasStart.exe` with its DLLs, `cacert.pem`, `Resources/media`, the `uc-diagnose` launchers |
 | macOS | `UltraCanvasStart-MacOS-<version>-<x86_64\|arm64>.dmg` | `UltraCanvasStart.app` with its own `Frameworks/`, signed and notarized |
 
+`THIRD_PARTY_LICENSES.md`, the notices of the libraries and fonts inside, is at
+the top of the Linux and Windows archives and in the `Contents/Resources/` of
+the macOS app.
+
 `<version>` is the framework's, the same as the SDK's and the release tag's.
 The archives are cut out of the suite packages by
 `scripts/package-ultracanvasstart.sh` (Linux and Windows) and

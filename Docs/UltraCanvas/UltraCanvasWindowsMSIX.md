@@ -162,7 +162,7 @@ UltraStore:
   package (`--app UltraCanvasDemo`) has what its pages show: the complete
   `Resources/media/`, `Resources/Docs/` and `Resources/DemoApp/` (*View
   Source*) - `APP_RESOURCES` in the script;
-- `cacert.pem` and `UltraCanvas-Package.ini`.
+- `cacert.pem`, `UltraCanvas-Package.ini` and `THIRD_PARTY_LICENSES.md`.
 
 The other programs are not in it. An application that starts another program
 of the suite does not find it in a package of its own. Texter starts none.
