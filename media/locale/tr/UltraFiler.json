@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "“{0}” hâlâ sürücüden getiriliyor",
   "\"{0}\" removed from the list - the folder is unchanged": "“{0}” listeden kaldırıldı - klasörün kendisi değişmedi",
   "\"{0}\" was not copied: {1}": "\"{0}\" kopyalanmadı: {1}",
+  "(does not exist yet)": "(henüz yok)",
   "(stopped at {0})": "({0} sonuçta durduruldu)",
   "5 s clip": "5 sn klip",
   "A download is still running — quit anyway?": "Bir indirme işlemi hâlâ sürüyor — yine de çıkılsın mı?",

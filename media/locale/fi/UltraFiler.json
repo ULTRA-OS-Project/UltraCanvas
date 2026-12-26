@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "Kohdetta ”{0}” noudetaan vielä asemalta",
   "\"{0}\" removed from the list - the folder is unchanged": "”{0}” poistettiin luettelosta – kansio on ennallaan",
   "\"{0}\" was not copied: {1}": "Kohdetta ”{0}” ei kopioitu: {1}",
+  "(does not exist yet)": "(ei ole vielä olemassa)",
   "(stopped at {0})": "(pysäytettiin {0} tuloksen kohdalla)",
   "5 s clip": "5 s:n leike",
   "A download is still running — quit anyway?": "Lataus on yhä käynnissä — lopetetaanko silti?",

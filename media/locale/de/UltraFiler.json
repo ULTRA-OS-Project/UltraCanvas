@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "„{0}“ wird noch vom Laufwerk abgerufen",
   "\"{0}\" removed from the list - the folder is unchanged": "„{0}“ aus der Liste entfernt – der Ordner bleibt unverändert",
   "\"{0}\" was not copied: {1}": "„{0}“ wurde nicht kopiert: {1}",
+  "(does not exist yet)": "(existiert noch nicht)",
   "(stopped at {0})": "(bei {0} angehalten)",
   "5 s clip": "5-Sekunden-Clip",
   "A download is still running — quit anyway?": "Ein Download läuft noch – trotzdem beenden?",

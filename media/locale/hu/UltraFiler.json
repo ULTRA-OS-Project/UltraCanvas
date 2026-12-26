@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "A(z) „{0}” letöltése a meghajtóról még folyamatban van",
   "\"{0}\" removed from the list - the folder is unchanged": "„{0}” eltávolítva a listáról – a mappa nem változott",
   "\"{0}\" was not copied: {1}": "„{0}” nem lett átmásolva: {1}",
+  "(does not exist yet)": "(még nem létezik)",
   "(stopped at {0})": "({0} találatnál leállt)",
   "5 s clip": "5 mp-es klip",
   "A download is still running — quit anyway?": "Egy letöltés még folyamatban van — mégis kilép?",

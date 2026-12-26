@@ -66,6 +66,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.68.1 - Extras > Open location: the System heading and the hover of a folder that is
+//                  not there go through Tr
 // Version: 1.68.0 - Extras > Open location opens every location in a new tab; the active tab
 //                  stays on its folder (OpenLocation)
 // Version: 1.67.0 - a file handed over (command line, a later start) is selected in its folder
@@ -3054,7 +3056,8 @@ std::vector<MenuItemData> UltraFilerWindow::BuildOpenLocationItems() {
         if (i == 0 || location.group != locations[i - 1].group) {
             if (i > 0) items.push_back(MenuItemData::Separator());
             items.push_back(MenuItemData::Header(
-                    location.group == FilerLocationGroup::UltraCanvas ? "UltraCanvas" : "System"));
+                    location.group == FilerLocationGroup::UltraCanvas ? std::string("UltraCanvas")
+                                                                      : Tr("System")));
         }
         const std::string path = location.path;
         MenuItemData item = MenuItemData::Action(location.label,
@@ -3065,7 +3068,7 @@ std::vector<MenuItemData> UltraFilerWindow::BuildOpenLocationItems() {
         // is worth knowing before there are any.
         std::error_code ec;
         item.enabled = fs::is_directory(PathFromUtf8(path), ec) && !ec;
-        item.tooltip = item.enabled ? path : path + "\n(does not exist yet)";
+        item.tooltip = item.enabled ? path : path + "\n" + Tr("(does not exist yet)");
         items.push_back(std::move(item));
     }
 

@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "กำลังดึง “{0}” จากไดรฟ์อยู่",
   "\"{0}\" removed from the list - the folder is unchanged": "นำ “{0}” ออกจากรายการแล้ว - โฟลเดอร์ไม่มีการเปลี่ยนแปลง",
   "\"{0}\" was not copied: {1}": "ไม่ได้คัดลอก \"{0}\": {1}",
+  "(does not exist yet)": "(ยังไม่มีอยู่)",
   "(stopped at {0})": "(หยุดที่ {0})",
   "5 s clip": "คลิป 5 วินาที",
   "A download is still running — quit anyway?": "การดาวน์โหลดหนึ่งรายการยังทำงานอยู่ — ออกต่อไปหรือไม่",

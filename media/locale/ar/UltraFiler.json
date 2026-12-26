@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "لا يزال «{0}» قيد الجلب من المحرك",
   "\"{0}\" removed from the list - the folder is unchanged": "تمت إزالة «{0}» من القائمة - لم يتغير المجلد",
   "\"{0}\" was not copied: {1}": "لم يُنسخ \"{0}\": {1}",
+  "(does not exist yet)": "(غير موجود بعد)",
   "(stopped at {0})": "(توقف عند {0})",
   "5 s clip": "مقطع 5 ث",
   "A download is still running — quit anyway?": "عملية تنزيل لا تزال جارية — هل تريد الإنهاء على أي حال؟",

@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "„{0}“ se z jednotky stále stahuje",
   "\"{0}\" removed from the list - the folder is unchanged": "„{0}“ odebráno ze seznamu – složka zůstává beze změny",
   "\"{0}\" was not copied: {1}": "„{0}“ nebylo zkopírováno: {1}",
+  "(does not exist yet)": "(zatím neexistuje)",
   "(stopped at {0})": "(zastaveno na {0})",
   "5 s clip": "Klip 5 s",
   "A download is still running — quit anyway?": "Jedno stahování stále probíhá — přesto ukončit?",

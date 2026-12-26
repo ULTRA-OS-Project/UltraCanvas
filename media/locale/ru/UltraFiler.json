@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "«{0}» всё ещё загружается с диска",
   "\"{0}\" removed from the list - the folder is unchanged": "«{0}» убрано из списка — сама папка не изменилась",
   "\"{0}\" was not copied: {1}": "«{0}» не скопирован: {1}",
+  "(does not exist yet)": "(ещё не существует)",
   "(stopped at {0})": "(остановлено на {0})",
   "5 s clip": "Клип 5 с",
   "A download is still running — quit anyway?": "Скачивание ещё выполняется — всё равно выйти?",

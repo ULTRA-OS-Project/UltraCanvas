@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "„{0}” este încă în curs de preluare de pe unitate",
   "\"{0}\" removed from the list - the folder is unchanged": "„{0}” a fost eliminat din listă - folderul nu a fost modificat",
   "\"{0}\" was not copied: {1}": "„{0}” nu a fost copiat: {1}",
+  "(does not exist yet)": "(nu există încă)",
   "(stopped at {0})": "(căutare oprită la {0})",
   "5 s clip": "Clip de 5 s",
   "A download is still running — quit anyway?": "O descărcare este încă în curs — ieșiți oricum?",

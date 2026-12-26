@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "“{0}” vẫn đang được tải từ ổ đĩa",
   "\"{0}\" removed from the list - the folder is unchanged": "Đã xóa “{0}” khỏi danh sách - thư mục vẫn giữ nguyên",
   "\"{0}\" was not copied: {1}": "\"{0}\" chưa được sao chép: {1}",
+  "(does not exist yet)": "(chưa tồn tại)",
   "(stopped at {0})": "(dừng ở {0})",
   "5 s clip": "Đoạn 5 giây",
   "A download is still running — quit anyway?": "Một lượt tải xuống vẫn đang chạy — vẫn thoát?",

@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "”{0}” hämtas fortfarande från enheten",
   "\"{0}\" removed from the list - the folder is unchanged": "”{0}” har tagits bort från listan - mappen är oförändrad",
   "\"{0}\" was not copied: {1}": "\"{0}\" kopierades inte: {1}",
+  "(does not exist yet)": "(finns inte än)",
   "(stopped at {0})": "(stoppade vid {0})",
   "5 s clip": "5 s klipp",
   "A download is still running — quit anyway?": "En nedladdning pågår fortfarande — avsluta ändå?",

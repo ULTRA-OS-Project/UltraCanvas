@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "Το «{0}» ανακτάται ακόμη από τη μονάδα δίσκου",
   "\"{0}\" removed from the list - the folder is unchanged": "Το «{0}» αφαιρέθηκε από τη λίστα - ο φάκελος δεν άλλαξε",
   "\"{0}\" was not copied: {1}": "Το «{0}» δεν αντιγράφηκε: {1}",
+  "(does not exist yet)": "(δεν υπάρχει ακόμη)",
   "(stopped at {0})": "(διακόπηκε στα {0})",
   "5 s clip": "Απόσπασμα 5 s",
   "A download is still running — quit anyway?": "Μια λήψη εκτελείται ακόμη — έξοδος ούτως ή άλλως;",

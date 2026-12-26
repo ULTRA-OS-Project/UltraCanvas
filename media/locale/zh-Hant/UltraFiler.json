@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "仍在從磁碟機擷取「{0}」",
   "\"{0}\" removed from the list - the folder is unchanged": "已從清單中移除「{0}」- 資料夾本身未變更",
   "\"{0}\" was not copied: {1}": "「{0}」未複製：{1}",
+  "(does not exist yet)": "（尚不存在）",
   "(stopped at {0})": "（在 {0} 個時停止）",
   "5 s clip": "5 秒片段",
   "A download is still running — quit anyway?": "一項下載仍在進行。仍要結束嗎？",

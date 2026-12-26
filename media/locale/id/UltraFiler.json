@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "\"{0}\" masih diambil dari drive",
   "\"{0}\" removed from the list - the folder is unchanged": "\"{0}\" dihapus dari daftar - folder tidak berubah",
   "\"{0}\" was not copied: {1}": "\"{0}\" tidak disalin: {1}",
+  "(does not exist yet)": "(belum ada)",
   "(stopped at {0})": "(berhenti di {0})",
   "5 s clip": "Klip 5 dtk",
   "A download is still running — quit anyway?": "Sebuah unduhan masih berjalan — tetap keluar?",

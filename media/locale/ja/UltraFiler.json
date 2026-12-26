@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "「{0}」をドライブから取得中です",
   "\"{0}\" removed from the list - the folder is unchanged": "「{0}」を一覧から削除しました (フォルダーはそのままです)",
   "\"{0}\" was not copied: {1}": "「{0}」はコピーされませんでした: {1}",
+  "(does not exist yet)": "(まだ存在しません)",
   "(stopped at {0})": "({0} 件で打ち切り)",
   "5 s clip": "5 秒クリップ",
   "A download is still running — quit anyway?": "ダウンロード 1 件がまだ実行中です。それでも終了しますか？",

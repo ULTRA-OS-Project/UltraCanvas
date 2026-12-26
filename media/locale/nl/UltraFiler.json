@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "'{0}' wordt nog van het station opgehaald",
   "\"{0}\" removed from the list - the folder is unchanged": "'{0}' uit de lijst verwijderd - de map zelf is ongewijzigd",
   "\"{0}\" was not copied: {1}": "\"{0}\" is niet gekopieerd: {1}",
+  "(does not exist yet)": "(bestaat nog niet)",
   "(stopped at {0})": "(gestopt bij {0})",
   "5 s clip": "Clip van 5 s",
   "A download is still running — quit anyway?": "Een download is nog bezig — toch afsluiten?",

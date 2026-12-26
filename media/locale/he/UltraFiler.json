@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "\"{0}\" עדיין מובא מהכונן",
   "\"{0}\" removed from the list - the folder is unchanged": "\"{0}\" הוסר מהרשימה - התיקייה לא השתנתה",
   "\"{0}\" was not copied: {1}": "\"{0}\" לא הועתק: {1}",
+  "(does not exist yet)": "(עדיין אינה קיימת)",
   "(stopped at {0})": "(נעצר ב-{0})",
   "5 s clip": "קטע של 5 שניות",
   "A download is still running — quit anyway?": "הורדה אחת עדיין פועלת — לצאת בכל זאת?",

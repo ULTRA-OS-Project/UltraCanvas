@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "“{0}” अभी ड्राइव से प्राप्त किया जा रहा है",
   "\"{0}\" removed from the list - the folder is unchanged": "“{0}” सूची से हटाया गया - फ़ोल्डर अपरिवर्तित है",
   "\"{0}\" was not copied: {1}": "\"{0}\" कॉपी नहीं हुआ: {1}",
+  "(does not exist yet)": "(अभी मौजूद नहीं है)",
   "(stopped at {0})": "({0} पर रुका)",
   "5 s clip": "5 सेकंड की क्लिप",
   "A download is still running — quit anyway?": "एक डाउनलोड अभी भी चल रहा है — फिर भी बाहर निकलें?",

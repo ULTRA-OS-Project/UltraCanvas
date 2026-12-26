@@ -17,6 +17,7 @@
   "\"{0}\" is still being fetched from the drive": "드라이브에서 \"{0}\"을(를) 아직 가져오는 중입니다",
   "\"{0}\" removed from the list - the folder is unchanged": "\"{0}\"을(를) 목록에서 제거했습니다. 폴더는 그대로입니다",
   "\"{0}\" was not copied: {1}": "\"{0}\"이(가) 복사되지 않았습니다: {1}",
+  "(does not exist yet)": "(아직 없음)",
   "(stopped at {0})": "({0}개에서 중지됨)",
   "5 s clip": "5초 클립",
   "A download is still running — quit anyway?": "다운로드 1개가 아직 실행 중입니다. 그래도 종료하시겠습니까?",
