@@ -64767,6 +64767,8 @@ doc->SaveProject("work.ucraster", err);        // layers kept
 doc->SaveToFile("work.ucd", err);              // layers kept, as a UCD layered image
 doc->SetUCDPassword("tulip");                  // ... and from now on password-protected
 doc->SaveToFile("work.ucd", err);
+doc->ExportToFile("copy.png", err);            // a copy: the document's file is still work.ucd,
+                                               // and unsaved changes are still unsaved
 UCRasterDocument reopened;
 reopened.LoadUCD("work.ucd", err, "tulip");    // UCRasterDocument::IsPasswordProtected says it needs one
 ```
@@ -129525,6 +129527,16 @@ Listed so the next session does not rediscover them:
 - **Animation frames** (GIF / WebP animation as a frame timeline).
 - **Plugins.** A filter-plugin interface so third parties can add entries to
   `PaintFilterCatalogue()` without recompiling the app.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/export-writes-a-copy.md
+==============================================================================
+
+- ***Export with Options* writes a copy.** The exported file became the open
+  image's own: the next *Save* wrote over the export instead of the original,
+  and unsaved changes no longer counted as unsaved, so closing the image did
+  not ask. The image now keeps its file, its layers and its unsaved changes.
+  - A layered image's export is proposed as `work.png`, not as `work.ucd.png`.
 
 ==============================================================================
 FILE: Docs/ArtCreator/Scripting.md
