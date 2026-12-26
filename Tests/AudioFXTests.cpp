@@ -1423,13 +1423,19 @@ static void TestTempo() {
             Check(AudioFX_ChangeTempo(brief, 0.3f) && brief.IsValid(), "a sound of a few samples");
         }
     }
-    AudioFXBuffer broken = Tone(440.0, 4.0, 0.4f);
-    for (size_t i = Rate / 2; i < Rate; i += 3) broken.samples[i] = -std::numeric_limits<float>::max();
-    AudioFX_ChangeTempo(broken, 0.9f);
-    Check(std::all_of(broken.samples.begin(), broken.samples.end(), [](float value) { return std::isfinite(value); }),
-          "samples beyond all measure leave numbers");
-    broken.samples.erase(broken.samples.begin(), broken.samples.begin() + 2 * Rate);
-    CheckClose(AmplitudeAt(broken, 440.0), 0.4, 0.01, "and the sound after them as it is");
+    // Samples beyond all measure, ending at several places within a window.
+    // (Up and down at random, a window of them has no frequency that is a number.)
+    std::minstd_rand coin(1);
+    for (size_t end = Rate / 4; end < Rate / 4 + 1000; end += 50) {
+        AudioFXBuffer broken = Tone(440.0, 1.0, 0.4f);
+        for (size_t i = Rate / 8; i < end; ++i)
+            broken.samples[i] = (coin() % 1000 < 500 ? -1.0f : 1.0f) * std::numeric_limits<float>::max();
+        AudioFX_ChangeTempo(broken, 0.9f);
+        Check(std::all_of(broken.samples.begin(), broken.samples.end(), [](float value) { return std::isfinite(value); }),
+              "samples beyond all measure leave numbers");
+        broken.samples.erase(broken.samples.begin(), broken.samples.begin() + Rate / 2);
+        CheckClose(AmplitudeAt(broken, 440.0), 0.4, 0.01, "and the sound after them as it is");
+    }
 }
 
 static void TestWaveform() {
