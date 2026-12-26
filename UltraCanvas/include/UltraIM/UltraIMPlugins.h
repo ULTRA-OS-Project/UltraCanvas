@@ -1,7 +1,7 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
 // Version: 0.1.12 - a logout confirmed by an authenticator's code: LogOutDevice and AskBackIn take the code;
-//                   StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode
+//                   StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode (plug-in interface 22)
 // Version: 0.1.26 - ABI 21: a device removed, signed out or logged out, and the spare key (RemoveDevice,
 //                   LeaveDevice, LogOutDevice, LetDeviceBackIn, AskBackIn, GetDeviceSafety, MakeSpareKey,
 //                   GiveSpareKey, BecomeMainDevice, DeleteSpareKey)
@@ -734,9 +734,13 @@ protected:
 // LetDeviceBackIn, AskBackIn, MakeSpareKey, GiveSpareKey, BecomeMainDevice,
 // DeleteSpareKey; UltraIMDeviceSafety; UltraIMDevice::isLoggedOut,
 // loggedOutMs, keepsSpareKey; the AccountGone event).
+// Version 22 (2026-12): a logout confirmed by an authenticator's code
+// (LogOutDevice and AskBackIn take the code; StartLogOutCodeSetup,
+// FinishLogOutCodeSetup, RemoveLogOutCode; UltraIMDeviceSafety::
+// logOutByCode, canSetLogOutCode).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 21;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 22;
 
 struct UltraIMPluginHost {
     int abiVersion;
