@@ -1,3 +1,30 @@
+#### 2026-12-26 *0.9.774*
+- **`UCRasterDocument::ExportToFile`** writes the file `SaveToFile` would, flat
+  or layered, as a copy: the document keeps its own file (`GetFilePath`) and its
+  unsaved changes.
+
+#### 2026-12-26 *0.9.773*
+- **CI: "Build result" no longer re-runs the build of a commit that a push
+  has replaced.** A build job GitHub never started is repeated at once - but
+  "at once" is when the status job gets its machine, and by then a push can
+  have made another commit the pull request's head. The re-run then joined
+  the branch's build queue and cancelled the new head's build, which was
+  left with no build at all (#1643, 2026-12-24). The pull request's head is
+  now read first: a replaced commit's run is left alone. On `main`, where
+  there is no pull request to ask, a run that a newer build has followed is
+  not repeated either, and says so in red.
+- **UltraIM: a device logged out with an authenticator's code** (plug-in
+  interface 22). `UltraIM_LogOutDevice` and `UltraIM_AskBackIn` take a
+  `code`: where the owner has a logout confirmed by an authenticator
+  (`UltraIMDeviceSafety::logOutByCode`) it is what the authenticator shows,
+  and the device is logged out - or let back in - at once; `NeedsInput`
+  asks for it, `AuthFailed` says it was wrong. `UltraIM_StartLogOutCodeSetup`
+  (the `otpauth://` link of a new key, to show as a QR code),
+  `UltraIM_FinishLogOutCodeSetup` (the first code) and
+  `UltraIM_RemoveLogOutCode` choose it on the main device
+  (`canSetLogOutCode`). Modules built for interface 21 are skipped until
+  they are rebuilt.
+
 #### 2026-12-26 *0.9.772*
 - **The file display can keep entries whose drive is not connected.**
   `FilerEntry::unavailable` draws an entry of a file list greyed out; opening,
