@@ -277,7 +277,7 @@ if(IOS)
             "ChatCube connects straight to the people you chat with when they are on the same network."
             "$<TARGET_BUNDLE_DIR:ChatCube>/Info.plist"
         VERBATIM)
-    foreach(_cc_dir IN ITEMS media/fonts media/icons media/appicon media/locale)
+    foreach(_cc_dir IN ITEMS media/fonts media/icons media/appicon)
         if(EXISTS "${CMAKE_SOURCE_DIR}/${_cc_dir}")
             add_custom_command(TARGET ChatCube POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -287,6 +287,9 @@ if(IOS)
         endif()
     endforeach()
     unset(_cc_dir)
+    # Its own translations, not every application's (cmake/UltraCanvasLocale.cmake).
+    ultracanvas_bundle_locale(ChatCube
+        DESTINATION "$<TARGET_BUNDLE_DIR:ChatCube>/share/media/locale")
 endif()
 
 string(REPLACE ";" ", " _cc_linked_text "${_cc_linked_providers}")

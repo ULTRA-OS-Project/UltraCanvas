@@ -408,6 +408,19 @@ each:
 | A base set | `media/locale/de/base/Video.json` - under `base/`, so no application name can collide with one |
 | An application's set | `media/locale/de/UltraMail.json` - the name given to `Initialize("UltraMail")` |
 | A library's own set, if it has one | `media/locale/de/UltraCanvasCharts.json`, registered with `AddSet` |
+
+**What a package carries.** A suite that installs many applications side by
+side ships `media/locale/` whole, once. A package that carries one
+application - an iOS or Android app, a UltraStore package - carries only the
+files that application reads: the standard set, its own set, the base sets
+its catalogue names in `"@bases"`, and the sets it adds with `AddSet`
+(listed in `ADDED_SETS`). `scripts/locale_bundle.py` is that rule, in one
+place; build files use it through `ultracanvas_bundle_locale()`
+(`cmake/UltraCanvasLocale.cmake`), an Android `assets.txt` through the line
+`locale <App>`, and `scripts/package-store-app.sh` directly. A new `AddSet`
+in an application's `main.cpp` goes into `ADDED_SETS` too:
+`scripts/tests/test_locale_bundle.py` fails otherwise, and when a build file
+copies the whole folder into a bundle.
 | A regional variant | `media/locale/de-AT/Standard.json` - holds only what differs from `de` |
 | A translator's draft on their own machine | `~/.config/UltraCanvas/locale/de/UltraMail.json` |
 
