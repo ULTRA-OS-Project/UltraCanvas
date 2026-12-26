@@ -2458,6 +2458,29 @@ static void TestCorrectWord() {
     CHECK_EQ(tracked.BlockText(0).size(), size_t{10});
     CHECK(tracked.GetCaret() == RichDocPosition(0, 10));
 
+    // Two words that are formatted differently keep it, each its own, and one
+    // that is parted or put together keeps it letter by letter.
+    const auto corrected = [](const std::string& text, int boldFrom, int boldTo, const std::string& replacement, std::string& undone) {
+        UCRichDocumentEditor two(MakeDocument({text + " x"}));
+        two.SetSelection({0, boldFrom}, {0, boldTo});
+        two.ToggleBold();
+        two.SetCaret({0, static_cast<int>(text.size()) + 2});
+        two.onAutoCorrectionUndone = [&undone](const std::string& word, bool) { undone = word; };
+        two.CorrectWord(RichDocRange({0, 0}, {0, static_cast<int>(text.size())}), replacement, true);
+        const std::string runs = Runs(two, 0) + (two.GetCaret() == RichDocPosition(0, two.BlockTextLength(0)) ? "" : " caret");
+        two.Undo();
+        return two.BlockText(0) == text + " x" ? runs : "not undone";
+    };
+    std::string undone;
+    CHECK_EQ(corrected("mor eintelligent", 4, 16, "more intelligent", undone), std::string("[more {}][intelligent{b}][ x{}]"));
+    CHECK_EQ(undone, std::string("mor eintelligent"));
+    // The letter that goes over takes the look of the word it comes from.
+    CHECK_EQ(corrected("morei ntelligent", 0, 5, "more intelligent", undone), std::string("[more i{b}][ntelligent x{}]"));
+    CHECK_EQ(corrected("t he", 2, 4, "the", undone), std::string("[t{}][he{b}][ x{}]"));
+    CHECK_EQ(corrected("ofthe", 2, 5, "of the", undone), std::string("[of {}][the{b}][ x{}]"));
+    CHECK_EQ(undone, std::string("ofthe"));
+    CHECK_EQ(corrected("jou\u00E9 e", 5, 7, "jou\u00E9e", undone), std::string("[jou\u00E9{}][e{b}][ x{}]"));
+
     // Nothing to replace, or not inside one block.
     CHECK(!ed.CorrectWord(RichDocRange({0, 2}, {0, 2}), "x"));
     CHECK(!ed.CorrectWord(RichDocRange({0, 2}, {1, 2}), "x"));

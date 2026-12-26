@@ -36,6 +36,22 @@ its own license; the full license texts ship alongside the respective files.
 
 ---
 
+## FineWeb and FineWeb-2 (the most common words of 27 languages)
+
+- **Used by:** the spell checker (`UltraCanvas/core/SpellCheckCommonWords.cpp`),
+  which weighs a misplaced space with them: "mor eintelligent".
+- **Upstream:** https://huggingface.co/datasets/HuggingFaceFW/fineweb-2 and,
+  for English, https://huggingface.co/datasets/HuggingFaceFW/fineweb - text of
+  public web pages collected by Hugging Face from Common Crawl.
+- **Vendored:** none of the text. The 3000 words that stand most often in some
+  8000 pages of each language, in that order, as
+  `scripts/generate_common_words.py` counted them.
+- **License:** Open Data Commons Attribution License (ODC-BY) v1.0 -
+  https://opendatacommons.org/licenses/by/1-0/ ; the use of Common Crawl's data
+  is also subject to its terms of use, https://commoncrawl.org/terms-of-use .
+
+---
+
 ## Brotli (the .br copies of a site's files)
 
 - **Used by:** UltraSite (`UltraSite/core/UltraSiteAssets.cpp`), for the

@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailSpellCheck.cpp
+// Version: 0.2.1 - the menu offers a word together with its neighbour: "mor eintelligent"
 // Version: 0.2.0 - Correct Spelling as You Type, Replacement List
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -385,9 +386,9 @@ std::vector<MenuItemData> EditorMenuItems(const std::shared_ptr<Editor>& editor,
     // and applying a suggestion rebuilds the list the pointer is into.
     if (const SpellError* hit = editor->GetSpellErrorAtPosition(event.pointer.x, event.pointer.y)) {
         const SpellError error = *hit;
-        for (MenuItemData& item : UltraCanvasSpellChecker::BuildSuggestionMenuItems(error,
-                 [weak, error](const std::string& replacement) {
-                     if (auto e = weak.lock()) e->ApplySpellSuggestion(error, replacement);
+        for (MenuItemData& item : UltraCanvasSpellChecker::BuildCorrectionMenuItems(error,
+                 [weak](const SpellError& replaced, const std::string& replacement) {
+                     if (auto e = weak.lock()) e->ApplySpellSuggestion(replaced, replacement);
                  },
                  [weak]() { if (auto e = weak.lock()) e->RunSpellCheck(); }))
             items.push_back(std::move(item));

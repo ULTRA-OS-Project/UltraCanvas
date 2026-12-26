@@ -234,13 +234,16 @@ stays marked, for the user to choose. The correction must be
 - the first suggestion of the dictionary, or closer by far than that one;
 - no further away than `maximumDistance`, and at most 0.5 for a word of up to
   four letters, a capitalised word - a name, more often than not - and one that
-  may be two words run together.
+  may be two words run together - `itcomes` is not made into *incomes*;
+- or the words that a misplaced space would have made of it:
+  [see below](#a-space-in-the-wrong-place).
 
 | Typed | Becomes | |
 |---|---|---|
 | `teh`, `recieve` | `the`, `receive` | letters swapped |
 | `dont`; German `fuer` | `don't`; `für` | apostrophe, accent |
 | `adress`, `begining` | `address`, `beginning` | a doubled letter typed once |
+| `mor eintelligent`, `t he`, `ofthe` | `more intelligent`, `the`, `of the` | the space in the wrong place |
 | `wich` | stays, marked | *which*, *witch*, *wick*, … |
 | `Lenz`, `frontend` | stays, marked | a name; two words |
 | `HTTP`, `camelCase`, `abc123` | stays | skipped by the check as well |
@@ -262,6 +265,59 @@ spell.SetAutoCorrectOptions(correcting);
 after it brings back the word as typed, and that word is not corrected again
 until the program ends (`RejectAutoCorrection`, `ClearRejectedAutoCorrections`).
 It stays marked until it is ignored or added to the dictionary.
+
+### A space in the wrong place
+
+The thumb is a letter too early or too late, comes down inside a word, or
+misses. Once the second word is ended the two are corrected together:
+
+| Typed | Becomes | |
+|---|---|---|
+| `mor eintelligent`, `morei ntelligent` | `more intelligent` | the space a letter too early, too late |
+| `int he`, `lessp owerful` | `in the`, `less powerful` | also when one half, or both, happen to be words |
+| `t he`, `recei ve` | `the`, `receive` | a space inside a word |
+| `ofthe`, `alot` | `of the`, `a lot` | no space |
+| `Walloons and`, `base don` | stays | right as it stands, or may be |
+| `forhead` | stays, marked | *forehead* is as close as *for head* |
+
+A dictionary alone cannot tell: *sand* is a word, and so is almost anything two
+letters long. What was typed and what would stand there are weighed by how
+common the words are, and replaced only when the repair is a thousand times
+likelier, and clearly likelier than any other. Two words must become of one that
+is no word itself, both of them common ones.
+
+That takes a list of the 3000 most common words of the language, which 27
+languages have: Bulgarian, Catalan, Croatian, Czech, Danish, Dutch, English,
+Estonian, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian,
+Norwegian, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish,
+Swedish, Turkish, Ukrainian and Vietnamese. In any other language only the
+clearest case is put right: two halves that both are no words, and become words.
+
+How well it does, on web text the lists were not made from: 80 to 90 % of the
+moved spaces are put right (Danish and Hungarian over 70 %, Estonian 50 %), 60
+to 90 % of the words with a space inside, and up to 25 % of the missing spaces -
+most pairs are too rare to be sure, and those stay marked. Of 100 000 words, two to
+twenty places are changed, most of them slips the author left.
+
+- The first half has often been corrected by itself by the time the second is
+  there: `importantn` is `important` when `ews` follows. It is remembered as it
+  was typed, so both become `important news`.
+- Half a word may also look like the end of the one before it: `for th` becomes
+  `forth`, and with the `e` that follows `for the`. `error` then covers what
+  stands there, `forth e`.
+- One undo step takes both words back, and neither is touched again.
+- The words of the user - added, ignored, in the replacement list - stay as they
+  are. So do two English words in a text of another language ("such as").
+- Digits, hyphens, a comma or a line break between the two: nothing is done.
+- `correctSpaces = false` in `SpellAutoCorrectOptions` switches all of it off.
+
+The menu of a misspelled word offers these as well, whether or not correcting is
+on: *more intelligent* is the first entry at `mor` and at `eintelligent`, and
+replaces both.
+
+The lists are `UltraCanvas/core/SpellCheckCommonWords.cpp` (700 KB), written by
+`scripts/generate_common_words.py` from any large text of the language; the rules
+are `UltraCanvas/core/SpellCheckSpacing.cpp`.
 
 ### The replacement list
 
@@ -337,7 +393,8 @@ void NoteField::AfterTyping(size_t caretByte) {
 ```
 
 Replace the word as an undo step of its own that leaves the caret where it is,
-and call `RejectAutoCorrection(word)` when that step is undone.
+and call `RejectAutoCorrection(found.error.word)` when that step is undone. The
+"word" may be two with a space between them.
 
 ## Choosing a correction by keyboard
 
@@ -450,14 +507,14 @@ options.shouldSkipRange = [snapshot](size_t startByte, size_t byteLength) -> boo
 | `SpellCheckMode` | `Disabled`, `AsYouType`, `OnDemand`. No `None` — X11 defines it as a macro |
 | `SpellErrorKind` | `Misspelled`, `RepeatedWord`, `Capitalization` |
 | `SpellErrorMarkStyle` | `WavyUnderline`, `DottedUnderline`, `SolidUnderline`, `Highlight` |
-| `SpellError` | One flagged word: byte, codepoint **and** line/column offsets, plus `word`, `kind`, `suggestions` |
+| `SpellError` | One flagged word: byte, codepoint **and** line/column offsets, plus `word`, `kind`, `suggestions`, and the words that stand a single space before and behind it: `wordBefore`, `wordAfter` |
 | `SpellCheckOptions` | Skip rules, suggestion policy, and the `shouldSkipRange` veto hook |
 | `SpellCheckResult` | Async result: `contextId`, `jobId`, `languageCode`, `errors`, `checkedWordCount`, `misspelledCount`, and `suggestedLanguage` when automatic detection found a better dictionary |
 | `SpellLanguageDetectionOptions` | Automatic language detection: `enabled` (off by default), `triggerErrorRate` (0.70), `acceptErrorRate` (0.15), `minimumWords`, `maximumSampleWords` |
 | `SpellLanguageGuess` | What `DetectLanguage()` found: `languageCode`, `errorRate`, `sampledWords` |
 | `SpellCheckStyle` | Mark style, colours, wave geometry, stroke width |
-| `SpellAutoCorrectOptions` | Correcting as you type: `enabled` (off by default), `minimumWordLength` (3), `maximumDistance` (1.0) |
-| `SpellAutoCorrection` | What `QueueAutoCorrection()` hands back: `contextId`, `text`, `error` (the word as typed), `correction` |
+| `SpellAutoCorrectOptions` | Correcting as you type: `enabled` (off by default), `minimumWordLength` (3), `maximumDistance` (1.0), `correctSpaces` (on) |
+| `SpellAutoCorrection` | What `QueueAutoCorrection()` hands back: `contextId`, `text`, `error` (the word as typed; two with the space between them when that was in the wrong place), `correction` |
 | `SpellSuggestionShortcut` | The key that opens the suggestions: `key` (F7), `ctrl`, `shift`, `alt`, `meta`; `Matches(event)`, `ToText()` |
 | `SpellReplacement` | A pair of the replacement list: `typed`, `replacement` |
 | `SpellMenuOptions` | Labels and section toggles for `BuildSpellCheckMenu()` |
@@ -654,7 +711,16 @@ static std::vector<MenuItemData> BuildSuggestionMenuItems(
     const SpellError& error,
     std::function<void(const std::string&)> onApply,
     std::function<void()> onRecheck = nullptr);
+static std::vector<MenuItemData> BuildCorrectionMenuItems(
+    const SpellError& error,
+    std::function<void(const SpellError& replaced, const std::string& replacement)> onApply,
+    std::function<void()> onRecheck = nullptr);
 ```
+
+`BuildCorrectionMenuItems` is the one to use: it also offers what the word was
+meant to be [together with its neighbour](#a-space-in-the-wrong-place), and so
+tells `onApply` what to replace - `error`, or one that covers both words. The
+elements build their menus with it. `BuildSuggestionMenuItems` keeps to the word.
 
 ### Text utilities — `namespace SpellCheckText`
 ```cpp
@@ -732,10 +798,10 @@ textArea->onContextMenu = [this](const UCEvent& event) -> bool {
                                                                   event.pointer.y)) {
         // Copy it: applying a suggestion rebuilds the list `hit` points into.
         const SpellError error = *hit;
-        for (MenuItemData& item : UltraCanvasSpellChecker::BuildSuggestionMenuItems(
+        for (MenuItemData& item : UltraCanvasSpellChecker::BuildCorrectionMenuItems(
                  error,
-                 [this, error](const std::string& word) {
-                     textArea->ApplySpellSuggestion(error, word);
+                 [this](const SpellError& replaced, const std::string& replacement) {
+                     textArea->ApplySpellSuggestion(replaced, replacement);
                  })) {
             items.push_back(std::move(item));
         }
@@ -797,7 +863,7 @@ UltraCanvasSpellChecker::Instance().SetStyle(SpellCheckStyle::FromTheme(UltraCan
 
 | Test | What it covers |
 |---|---|
-| `Tests/SpellCheckerTest.cpp` | Tokenizer, skip rules, the order of the suggestions, which words are corrected and which are not, the replacement list and its file, the suggestion key, language names, dictionary, async queue, rebasing errors across an edit, language detection (against a word-list backend, so no dictionary is needed), shutdown. Framework-independent |
+| `Tests/SpellCheckerTest.cpp` | Tokenizer, skip rules, the order of the suggestions, which words are corrected and which are not, a space in the wrong place, the replacement list and its file, the suggestion key, language names, dictionary, async queue, rebasing errors across an edit, language detection (against a word-list backend, so no dictionary is needed), shutdown. Framework-independent |
 | `Tests/TextAreaSpellCheckTest.cpp` | The element: results reaching it, byte-offset → screen-rectangle mapping, applying a suggestion, words corrected while typing and taken back, the suggestions by keyboard. Needs a display; runs under Xvfb. `RichTextEditElementTest` (with the replacement list's window) and `SpreadsheetEntryWindowTest` do the same for those elements |
 | `Tests/TexterMarkdownSpellRangesTest.cpp` | UltraTexter's markdown skip scanner: what counts as code, a link target, math or front matter. No dictionary or display needed |
 

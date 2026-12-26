@@ -7,6 +7,7 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.32.1 - a correction of two words, the space between them having been in the wrong place
 // Version: 1.32.0 - the Spelling menu and the suggestions for a host's own (BuildSpellingMenuItems,
 //                   BuildSpellSuggestionItems, RequestSpellCheck); the words of the replacement list
 // Version: 1.31.0 - words corrected as they are typed (RequestAutoCorrection, ApplyAutoCorrection); the context
@@ -5452,6 +5453,20 @@ bool UltraCanvasRichTextEdit::ApplySpellSuggestion(const SpellError& error,
 
 // ----- Correcting the word just typed -----
 
+// Words, all of it: no code or formula, no field, nothing struck out.
+bool UltraCanvasRichTextEdit::IsProse(int blockIndex, size_t fromByte, size_t toByte) const {
+    const RichDocBlock& block = editor.GetBlock(blockIndex);
+    if (block.type == RichBlockType::CodeBlock || block.type == RichBlockType::MathBlock) return false;
+    size_t at = 0;
+    for (const RichTextRun& run : block.runs) {
+        const size_t from = at + (run.lineBreakBefore ? 1 : 0);
+        at = from + run.text.size();
+        if (from >= toByte || at <= fromByte) continue;
+        if (run.code || run.math || run.field != RichTextRun::Field::Plain || run.IsDeleted()) return false;
+    }
+    return true;
+}
+
 void UltraCanvasRichTextEdit::RequestAutoCorrection() {
     if (!spellCheckEnabled || !autoCorrectEnabled || readOnly || editor.HasSelection()) return;
     UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
@@ -5469,15 +5484,7 @@ void UltraCanvasRichTextEdit::RequestAutoCorrection() {
     SpellCheckText::WordSpan word;
     if (!service.FindWordToCorrect(blockText, completedAt, word)) return;
 
-    const RichBlockType type = editor.GetBlock(block).type;
-    if (type == RichBlockType::CodeBlock || type == RichBlockType::MathBlock) return;
-    size_t at = 0;
-    for (const RichTextRun& run : editor.GetBlock(block).runs) {
-        const size_t from = at + (run.lineBreakBefore ? 1 : 0);
-        at = from + run.text.size();
-        const bool inWord = from < word.startByte + word.byteLength && at > word.startByte;
-        if (inWord && (run.code || run.math || run.field != RichTextRun::Field::Plain)) return;
-    }
+    if (!IsProse(block, word.startByte, word.startByte + word.byteLength)) return;
 
     if (spellContextId == 0) spellContextId = reinterpret_cast<uint64_t>(this);
     std::vector<int> starts;
@@ -5516,6 +5523,9 @@ void UltraCanvasRichTextEdit::ApplyAutoCorrection(const SpellAutoCorrection& cor
     const RichDocPosition start = SpellBytePosition(starts, word.startByte);
     const RichDocPosition end = SpellBytePosition(starts, word.startByte + word.byteLength);
     if (start.blockIndex != end.blockIndex) return;
+    // Two words, where the space between them was in the wrong place: only one
+    // of them has been looked at.
+    if (!IsProse(start.blockIndex, static_cast<size_t>(start.byteOffset), static_cast<size_t>(end.byteOffset))) return;
 
     // The apostrophe the document would have got, had it been typed.
     std::string replacement = correction.correction;
@@ -5625,10 +5635,10 @@ std::vector<MenuItemData> UltraCanvasRichTextEdit::BuildSpellSuggestionItems(con
     auto withSelf = [weakSelf](const std::function<void(UltraCanvasRichTextEdit&)>& act) {
         if (auto self = std::static_pointer_cast<UltraCanvasRichTextEdit>(weakSelf.lock())) act(*self);
     };
-    return UltraCanvasSpellChecker::BuildSuggestionMenuItems(
+    return UltraCanvasSpellChecker::BuildCorrectionMenuItems(
         error,
-        [withSelf, error](const std::string& replacement) {
-            withSelf([&](UltraCanvasRichTextEdit& self) { self.ApplySpellSuggestion(error, replacement); });
+        [withSelf](const SpellError& replaced, const std::string& replacement) {
+            withSelf([&](UltraCanvasRichTextEdit& self) { self.ApplySpellSuggestion(replaced, replacement); });
         },
         [withSelf]() { withSelf([](UltraCanvasRichTextEdit& self) { self.RunSpellCheck(); }); });
 }

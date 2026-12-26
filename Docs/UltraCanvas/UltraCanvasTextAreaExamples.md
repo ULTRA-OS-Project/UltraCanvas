@@ -1217,7 +1217,7 @@ UltraCanvasTextArea* area = textArea.get();   // the area owns the hook: no shar
 textArea->onContextMenu = [area](const UCEvent& event) -> bool {
     const SpellError* hit = area->GetSpellErrorAtPosition(event.pointer.x,
                                                           event.pointer.y);
-    // ... build one menu: UltraCanvasSpellChecker::BuildSuggestionMenuItems(*hit, ...)
+    // ... build one menu: UltraCanvasSpellChecker::BuildCorrectionMenuItems(*hit, ...)
     //     first when hit is non-null, then Cut / Copy / Paste ...
     return true;
 };

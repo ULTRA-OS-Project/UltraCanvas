@@ -1898,6 +1898,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     `QueueAutoCorrection` for the elements, `RejectAutoCorrection` when one is
     undone. The key that opens the suggestions of a misspelled word, F7:
     `SetSuggestionShortcut` (`SpellSuggestionShortcut`), `IsSuggestionShortcut`.
+  - A space in the wrong place - "mor eintelligent", "t he", "ofthe" - is
+    corrected with it (`SpellAutoCorrectOptions::correctSpaces`) and offered in
+    the menu. The rules are internal (`SpellCheckSpacing.h`,
+    `core/SpellCheckSpacing.cpp`) and weigh by the 3000 most common words of 27
+    languages (`core/SpellCheckCommonWords.cpp`, written by
+    `scripts/generate_common_words.py`).
   - The user's own replacement list ("mfg" → "Mit freundlichen Grüßen"), applied
     by the same mechanism in every application: `SetReplacement` /
     `RemoveReplacement` / `GetReplacements` (`SpellReplacement`), kept in
@@ -1907,7 +1913,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - Menus: `BuildSpellCheckMenu` (a lambda-provided submenu that shows live
     state), `BuildSpellCheckMenuItems`, `BuildLanguageMenuItems` (radio group,
     with an optional handler so the application decides what picking a
-    dictionary does), `BuildSuggestionMenuItems` (right-click list),
+    dictionary does), `BuildCorrectionMenuItems` (right-click list, which
+    may replace the word together with its neighbour), `BuildSuggestionMenuItems`
+    (for the word alone),
     `BuildSpellingMenuItems` (`SpellingMenuTarget`: the Spelling menu of one
     element, which the spreadsheet and the rich text edit return as theirs).
   - `namespace SpellCheckText` — UTF-8 tokenizer and byte/codepoint mapping;

@@ -683,6 +683,8 @@ message(STATUS "  Building SpellCheckerTest...")
 add_executable(SpellCheckerTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpellCheckerTest.cpp
     ${ULTRACANVAS_CORE_DIR}/UltraCanvasSpellChecker.cpp
+    ${ULTRACANVAS_CORE_DIR}/SpellCheckSpacing.cpp
+    ${ULTRACANVAS_CORE_DIR}/SpellCheckCommonWords.cpp
     ${ULTRACANVAS_CORE_DIR}/SpellCheckLanguageNames.cpp
     ${ULTRACANVAS_CORE_DIR}/SpellCheckBackendHunspell.cpp
     ${ULTRACANVAS_ROOT}/UltraCanvas/OS/WASM/UltraCanvasSpellCheckSupport.cpp
