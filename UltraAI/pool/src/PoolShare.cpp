@@ -257,8 +257,13 @@ struct PoolShare::Impl {
             }
             if (used) BreakOffWait();
             if (running) running->Cancel();
+            // Quick while there is something to break off; otherwise a laptop
+            // that shares all day is not woken five times a second.
             std::unique_lock<std::mutex> lock(mutex);
-            if (wake.wait_for(lock, std::chrono::milliseconds(200), [this] { return stopping || leaveWatch; })) return;
+            const bool quick = answering != nullptr;
+            wake.wait_for(lock, std::chrono::milliseconds(quick ? 200 : 1000),
+                          [&] { return stopping || leaveWatch || (!quick && answering); });
+            if (stopping || leaveWatch) return;
         }
     }
 
@@ -550,6 +555,7 @@ struct PoolShare::Impl {
         {
             std::lock_guard<std::mutex> lock(mutex);
             answering = answer;             // Watch() breaks it off from here on
+            wake.notify_all();
             if (ollama) ollamaBusy = true;
         }
         AnswerJob(id, offer, llm, std::move(request), answer);

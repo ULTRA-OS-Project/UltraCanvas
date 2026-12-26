@@ -81,10 +81,12 @@ void UltraAIPoolSharing::ListSources(std::function<void(std::vector<PoolSource>)
     }).detach();
 }
 
-void UltraAIPoolSharing::Listen(int id, std::function<void()> changed) {
-    if (changed) listeners_[id] = std::move(changed);
-    else listeners_.erase(id);
+int UltraAIPoolSharing::Listen(std::function<void()> changed) {
+    listeners_[++lastListener_] = std::move(changed);
+    return lastListener_;
 }
+
+void UltraAIPoolSharing::Unlisten(int id) { listeners_.erase(id); }
 
 void UltraAIPoolSharing::Changed() {
     const auto copy = listeners_;       // a listener may take itself off

@@ -2966,6 +2966,29 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
     endif()
 
     message(STATUS "  UltraAI executable: UltraAIApp")
+
+    # Sharing with an Ultra AI Pool while UltraAI is closed, as the process it
+    # is. Linux only: elsewhere the startup list it is in is the account's own.
+    if(ULTRAAI_BUILD_TESTS AND TARGET UltraVault AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+        add_executable(ultraai_test_pool_background
+            UltraAI/tests/test_pool_background.cpp
+            Apps/UltraAIApp/UltraAIPoolWorker.cpp
+            Apps/UltraAIApp/UltraAIPoolBackground.cpp
+            Apps/UltraAIApp/UltraAIEndpoints.cpp
+            Apps/UltraAIApp/UltraAIAppSettings.cpp
+        )
+        target_include_directories(ultraai_test_pool_background PRIVATE
+            ${ULTRACANVAS_INCLUDE_DIRS}
+            ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraAIApp
+        )
+        target_link_libraries(ultraai_test_pool_background PRIVATE
+            ${ULTRACANVAS_LIBRARY} UltraAI_Core UltraAI_Pool)
+        target_compile_features(ultraai_test_pool_background PRIVATE cxx_std_20)
+        target_compile_definitions(ultraai_test_pool_background PRIVATE
+            ULTRAAI_APP_VERSION="${ULTRAAI_VERSION}")
+        add_test(NAME ultraai.pool_background COMMAND ultraai_test_pool_background)
+        set_tests_properties(ultraai.pool_background PROPERTIES TIMEOUT 300)
+    endif()
 endif()
 
 if (BUILD_CSSLAYOUT_TESTS)

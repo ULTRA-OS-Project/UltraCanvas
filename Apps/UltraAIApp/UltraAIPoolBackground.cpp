@@ -173,7 +173,7 @@ public:
         if (!WritePoolFile(kNewestFile, word_)) return Refuse("its settings folder cannot be written");
         while (lock_.Acquire(PoolFile(kPoolShareLock)) == InstanceLockResult::HeldElsewhere) {
             if (Ends()) return EXIT_SUCCESS;
-            Pause(200);
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
         }
         OpenCredentials();
         (void)vault_.Changed();
@@ -183,7 +183,7 @@ public:
         auto looked = Clock::now(), observed = looked, swept = looked;
         while (!Ends()) {
             Tell();
-            Pause(250);
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
             const auto now = Clock::now();
             if (now - looked >= std::chrono::milliseconds(1500)) {
                 looked = now;
@@ -228,9 +228,6 @@ private:
     bool Ends() const {
         return endAsked || session_.Ended() || ReadAll(PoolFile(kNewestFile)) != word_;
     }
-    void Pause(int ms) const {
-        for (; ms > 0 && !endAsked; ms -= 50) std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    }
 
     // The worker as the files say. A new one takes over from the old one.
     void Follow(bool first) {
@@ -241,7 +238,10 @@ private:
             worker_.reset();            // it would ask an AI service without its key
             ReopenCredentials();
         }
-        if ((ends || first) && !EndpointStore::Instance().Load()) endpoints_ = Watched(EndpointStore::ConfigPath());   // being written
+        if ((ends || first) && !EndpointStore::Instance().Load()) {
+            endpoints_ = Watched(EndpointStore::ConfigPath());      // being written: read again
+            if (!first) return;
+        }
         if (app || first) {
             UltraAIAppSettings::Instance().Load();
             UltraAIAppSettings::Instance().Apply();

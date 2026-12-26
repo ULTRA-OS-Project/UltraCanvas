@@ -68,6 +68,7 @@ private:
 
     std::shared_ptr<std::atomic<bool>> alive_;
     UltraCanvas::UltraCanvasWindowBase* parent_ = nullptr;
+    int                       listener_ = 0;        // with UltraAIPoolSharing
     bool                      busy_ = false;        // joining or leaving
     std::vector<PoolSource>   sources_;
     int64_t                   answersSeen_ = 0;     // of the worker, when the pool was asked last

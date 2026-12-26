@@ -77,8 +77,11 @@ public:
     bool Sharing() const { return settings.sharing; }
     const UltraAI::PoolShareStatus& GetStatus() const { return status_; }
 
-    // The status changed. One listener per id; removed with an empty one.
-    void Listen(int id, std::function<void()> changed);
+    // The status changed. The number takes the listener off again - its own
+    // only: a settings window opened anew listens before the one closed is
+    // gone.
+    int  Listen(std::function<void()> changed);
+    void Unlisten(int id);
 
 private:
     UltraAIPoolSharing() = default;
@@ -96,6 +99,7 @@ private:
     int                                 generation_ = 0;
     UltraCanvas::TimerId                timer_ = UltraCanvas::InvalidTimerId;
     std::map<int, std::function<void()>> listeners_;
+    int                                 lastListener_ = 0;
 
     int                                   starts_ = 0;  // of the background program, without success
     std::chrono::steady_clock::time_point started_{};

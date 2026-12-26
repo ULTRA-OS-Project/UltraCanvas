@@ -28,7 +28,6 @@ using namespace SettingsWidgets;
 namespace {
 
 constexpr int kButtonWidth = 150;
-constexpr int kListener    = 1;     // this page's, with UltraAIPoolSharing
 
 // Offers and those who use them, as the pool's own page draws them: told
 // apart by blue and orange and by the shape. On the map, which is light in
@@ -119,7 +118,7 @@ std::string StateText(const PoolShareStatus& s) {
 UltraAIPoolSharePage::UltraAIPoolSharePage(std::shared_ptr<std::atomic<bool>> alive) : alive_(std::move(alive)) {}
 
 UltraAIPoolSharePage::~UltraAIPoolSharePage() {
-    UltraAIPoolSharing::Instance().Listen(kListener, {});
+    UltraAIPoolSharing::Instance().Unlisten(listener_);
 }
 
 std::shared_ptr<UltraCanvasContainer> UltraAIPoolSharePage::Build(UltraCanvasWindowBase* parent) {
@@ -142,7 +141,7 @@ std::shared_ptr<UltraCanvasContainer> UltraAIPoolSharePage::Build(UltraCanvasWin
             Tr("Sharing goes on with this window closed. An answer that has begun is finished when you come back to the "
             "computer, but breaks off at once when you use an AI yourself."));
 
-    UltraAIPoolSharing::Instance().Listen(kListener, [this, alive = alive_] {
+    listener_ = UltraAIPoolSharing::Instance().Listen([this, alive = alive_] {
         if (!alive->load()) return;
         ShowState();
         // An answer given, or the first question after the approval.
@@ -394,6 +393,7 @@ void UltraAIPoolSharePage::RestoreDefaults() {
     sharing.settings.onlyWhenAway = true;
     sharing.settings.onlyOnMains  = true;
     sharing.SettingsChanged(false);
+    OnBackground(false);
 }
 
 void UltraAIPoolSharePage::OnDailyTokens() {
