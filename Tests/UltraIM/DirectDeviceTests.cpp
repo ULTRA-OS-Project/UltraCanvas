@@ -5,6 +5,8 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.12.2 - the e-mailed logout's steps wait for the other person's ChatCube to have heard of the change
+//                   (SkipsDevice), not for a moment to pass
 // Version: 0.12.1 - the parts in four goes ("go:devices", "go:links", "go:history", "go:files"): one run of all of
 //                   them takes longer than a test may on a build machine; a name that is no part is refused; steps
 //                   that asked too soon for a slow machine wait for what they need
@@ -2986,8 +2988,9 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
     // The owner got a notice of it.
     CHECK(OutboxLink(outbox, "logout-alice@example.org", 3).empty());      // (a notice has no link)
     // Nobody seals for it now: what Bob writes, and what she writes on the
-    // phone, waits for no main device.
-    Nap(500);
+    // phone, waits for no main device. (Once Bob's ChatCube has heard of it:
+    // what it writes a moment before is sealed for the device still.)
+    CHECK(WaitUntil([&]() { return bob.provider->SkipsDevice(alice.id, mainDevice); }));
     const std::string before = Waiting(base, alice.id, mainDevice);
     CHECK(Say(bob, alice.id, "while it is logged out"));
     CHECK(WaitUntil([&]() { return Has(phone, bob.id, "while it is logged out"); }));
@@ -3025,6 +3028,8 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
     }));
     CHECK(!alice.provider->GetDeviceSafety().isLoggedOutHere);
     CHECK(WaitUntil([&]() { return !DeviceOf(alice, mainDevice).isLoggedOut && !DeviceOf(phone, mainDevice).isLoggedOut; }));
+    // (And Bob's ChatCube has heard that it is back: before that it seals for the phone alone.)
+    CHECK(WaitUntil([&]() { return !bob.provider->SkipsDevice(alice.id, mainDevice); }));
     CHECK(Say(bob, alice.id, "the main device is back"));
     CHECK(WaitUntil([&]() { return Has(alice, bob.id, "the main device is back"); }));
 
@@ -3042,7 +3047,7 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
     CHECK(WaitUntil([&]() { return DeviceOf(alice, phoneDevice).isLoggedOut; }));
     // (Once Bob's ChatCube has heard of it too: what it sealed a moment
     // before waits at the relay, and is the phone's when it is let back in.)
-    Nap(800);
+    CHECK(WaitUntil([&]() { return bob.provider->SkipsDevice(alice.id, phoneDevice); }));
     CHECK(Say(bob, alice.id, "the phone misses this"));
     CHECK(WaitUntil([&]() { return Has(alice, bob.id, "the phone misses this"); }));
     phone.events.Clear();
@@ -3052,6 +3057,8 @@ void TestADeviceIsLoggedOutFromAnother(const std::string& relayUrl, const fs::pa
         return e.type == UltraIMEventType::ConnectionStateChange &&
                e.connectionState == UltraIMConnectionState::Connected;
     }));
+    // (Bob's ChatCube seals for the phone again once it has heard that it is back.)
+    CHECK(WaitUntil([&]() { return !bob.provider->SkipsDevice(alice.id, phoneDevice); }));
     CHECK(Say(bob, alice.id, "the phone is back"));
     CHECK(WaitUntil([&]() { return Has(phone, bob.id, "the phone is back"); }));
     CHECK(!Has(phone, bob.id, "the phone misses this"));
