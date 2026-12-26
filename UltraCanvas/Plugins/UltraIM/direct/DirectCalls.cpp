@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectCalls.cpp
 // ChatCube Direct - 1:1 voice and video calls
+// Version: 0.3.0 - a call is with one device of the other person (see DirectCalls.h)
 // Version: 0.2.3 - the callee's other ChatCubes stop ringing ("answered elsewhere" / "declined
 //                  elsewhere") once one of them answers or declines: a hangup naming that one
 // Version: 0.2.2 - a video call the callee cannot show video in becomes a voice call; early network
@@ -12,6 +13,8 @@
 // Author: UltraCanvas Framework
 
 #include "DirectCalls.h"
+
+#include "DirectDevices.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraIM/UltraIMCore.h"
@@ -141,6 +144,10 @@ bool CallManager::Signal(const std::string& to, const char* kind, const std::str
     return sendSignal && sendSignal(to, kind, session, data);
 }
 
+std::string CallManager::Target(const Call& call) {
+    return call.peerDevice.empty() ? call.peerId : DeviceAddress(call.peerId, call.peerDevice);
+}
+
 void CallManager::EmitState(const Call& call, const std::string& reason) {
     if (!emit) return;
     UltraIMEvent event;
@@ -181,7 +188,8 @@ void CallManager::Finish(const std::string& callId, UltraIMCallState state, cons
         copy = it->second;
         calls_.erase(it);
     }
-    if (signalKind) Signal(copy.peerId, signalKind, copy.id, signalData);
+    // (A call still ringing out is with nobody yet: every device of theirs hears that it is over.)
+    if (signalKind) Signal(Target(copy), signalKind, copy.id, signalData);
     // Closing the peer stops its microphone and speaker too.
     if (copy.peer != UltraRtcInvalidHandle) UltraRtc_ClosePeer(copy.peer);
     copy.state = state;
@@ -240,7 +248,7 @@ UltraIMResult CallManager::Accept(const std::string& callId, bool camera) {
         if (it == calls_.end()) return NoSuchCall();
         if (it->second.outgoing || it->second.state != UltraIMCallState::Ringing)
             return UltraIMResult::Error(UltraIMResultCode::InvalidState, "The call is not ringing here");
-        peerId = it->second.peerId;
+        peerId = Target(it->second);        // the device that invited
         canVideo = CanVideo();
         // A video call we cannot show video in (no VP8 codec here): taken as
         // a voice call, and the caller told so, rather than failing.
@@ -313,7 +321,7 @@ UltraIMResult CallManager::SetCamera(const std::string& callId, bool on) {
         it->second.cameraOn = on;
         // The screen goes out meanwhile: the camera's turn comes when it stops.
         if (it->second.sharing) return UltraIMResult::Ok();
-        peerId = it->second.peerId;
+        peerId = Target(it->second);
         videoTrack = it->second.videoTrack;
     }
     if (videoTrack != UltraRtcInvalidHandle) {
@@ -387,7 +395,7 @@ UltraIMResult CallManager::SetScreenShare(const std::string& callId, bool on, in
         wasSharing = call.sharing;
         call.sharing = on;
         if (on) call.shareConfig = shareConfig;
-        peerId = call.peerId;
+        peerId = Target(call);
         videoTrack = call.videoTrack;
         video = call.video;
         cameraOn = call.cameraOn;
@@ -578,7 +586,7 @@ void CallManager::OnPeerEvent(const std::string& callId, const UltraRtcPeerEvent
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = calls_.find(callId);
         if (it == calls_.end() || it->second.peer != event.peer) return;
-        peerId = it->second.peerId;
+        peerId = Target(it->second);
         track = it->second.track;
         videoTrack = it->second.videoTrack;
         useDevices = useDevices_;
@@ -637,7 +645,8 @@ void CallManager::OnPeerEvent(const std::string& callId, const UltraRtcPeerEvent
 // ============================================================================
 
 void CallManager::HandleSignal(const std::string& from, const std::string& kind,
-                               const std::string& session, const std::string& data) {
+                               const std::string& session, const std::string& data,
+                               const std::string& fromDevice) {
     UltraCanvas::JSONParseResult parsed;
     JSONValue payload = UltraCanvas::JSON::Parse(data.empty() ? "{}" : data, &parsed);
 
@@ -661,13 +670,15 @@ void CallManager::HandleSignal(const std::string& from, const std::string& kind,
         if (busy) {
             JSONValue reject = JSONValue::MakeObject();
             reject.Set("reason", JSONValue("busy"));
-            Signal(from, "call-reject", session, UltraCanvas::JSON::Serialize(reject));
+            Signal(fromDevice.empty() ? from : DeviceAddress(from, fromDevice), "call-reject", session,
+                   UltraCanvas::JSON::Serialize(reject));
             return;
         }
         if (!crossed.empty()) Finish(crossed, UltraIMCallState::Ended, "crossed");
         Call call;
         call.id = session;
         call.peerId = from;
+        call.peerDevice = fromDevice;       // the call is with the device that invites
         call.outgoing = false;
         call.video = payload["video"].GetBoolean(false);
         call.peerShows = payload["share"].GetBoolean(false);
@@ -699,6 +710,8 @@ void CallManager::HandleSignal(const std::string& from, const std::string& kind,
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = calls_.find(session);
         if (it == calls_.end() || it->second.peerId != from) return;   // not ours, or over
+        // The call is with one device of theirs: no other is heard in it.
+        if (!it->second.peerDevice.empty() && !fromDevice.empty() && it->second.peerDevice != fromDevice) return;
         call = it->second;
     }
 
@@ -708,6 +721,8 @@ void CallManager::HandleSignal(const std::string& from, const std::string& kind,
             std::lock_guard<std::mutex> lock(mutex_);
             auto it = calls_.find(session);
             if (it == calls_.end()) return;
+            // The first device to answer has the call.
+            it->second.peerDevice = fromDevice;
             it->second.peerShows = payload["share"].GetBoolean(false);
             // Answered as a voice call (its ChatCube cannot show video): no
             // video track on either side, or the descriptions would not match.

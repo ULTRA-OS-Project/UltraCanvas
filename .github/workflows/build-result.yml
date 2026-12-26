@@ -98,6 +98,26 @@ name: Build result
 # machine) and once an hour for a quiet time. The hourly timer alone would
 # not do: GitHub starts this repository's timers up to several hours late.
 #
+# The re-run "at once" is not for a commit that has been replaced. This job
+# waits for a machine like any other, so "at once" can be a quarter of an
+# hour after the run ended. On 2026-12-24 the Build run of pull request
+# #1643's commit 59226b1 ended at 21:06 with its macOS job dropped; a push
+# made 6c46392 the head at 21:17 and that commit's run began; this job, for
+# the old run, got its machine at 21:21:52 and re-ran it. The re-run joined
+# the branch's concurrency group (build.yml) and cancelled every job of the
+# new head's run two seconds later: the head was left with no Build run and
+# no "Build result", and the old commit's macOS job then built for nearly an
+# hour for nobody. So before the re-run, the pull requests are read - not
+# the run listing, which lags (2026-12-02, above): a run whose commit is no
+# longer the head of an open pull request is not re-run, and its status
+# stays as it is, as for any replaced commit. A run that is no pull
+# request's (main, a dispatch) has no such head to read; it is not re-run
+# when the listing shows a newer Build run of its branch that built
+# something and was not cancelled - on main a re-run cancels nothing that
+# runs, but it takes the waiting place of the newest commit's run - and it
+# is set red, since nothing will try it again. The later tries go by the
+# same rules (scripts/rerun_dropped_builds.py, decide()).
+#
 # Make "Build result" a required status check of main's branch protection
 # (Settings > Branches): then a pull request cannot be merged until a Build
 # run of its head commit has succeeded. A workflow_run workflow runs as it is
@@ -223,8 +243,8 @@ jobs:
                    | if length > 0 then . else $all end)
                 | max_by(.id) | .id // empty')
             if [ -z "$newest_id" ]; then return 0; fi
-            read -r attempt state conclusion url < <(gh api "repos/$REPO/actions/runs/$newest_id" \
-              --jq '"\(.run_attempt) \(.status) \(.conclusion // "-") \(.html_url)"')
+            read -r attempt state conclusion event branch url < <(gh api "repos/$REPO/actions/runs/$newest_id" \
+              --jq '"\(.run_attempt) \(.status) \(.conclusion // "-") \(.event // "-") \(.head_branch // "-") \(.html_url)"')
             if [ "$conclusion" = "-" ]; then conclusion=""; fi
           }
 
@@ -249,6 +269,36 @@ jobs:
               fi
             done
             return 1
+          }
+
+          # Whether the commit of the run read_newest read has been replaced
+          # since: sets replaced_why, or leaves it empty (see the head of this
+          # file, 2026-12-24). A pull request's head is read from the pull
+          # requests themselves - every open one, since a fork's branch is not
+          # in this repository - and a run of main or of a dispatch from the
+          # listing of its branch, which is all there is to ask.
+          replaced() {
+            replaced_why=""
+            if [ "$event" = "pull_request" ]; then
+              local heads
+              heads=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[].head.sha')
+              if ! grep -qx "$SHA" <<<"$heads"; then
+                replaced_why="its commit is no longer the head of an open pull request"
+              fi
+              return 0
+            fi
+            if [ "$branch" = "-" ]; then return 0; fi
+            local newer
+            newer=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?branch=$(jq -rn --arg b "$branch" '$b | @uri')&per_page=50" \
+                      --jq '.workflow_runs' | jq -r --argjson own "$newest_id" '
+                        [ .[] | select(.id > $own and .event != "schedule"
+                                       and ((.event == "workflow_dispatch"
+                                             and ((.display_title // "") | startswith("Build - "))) | not)
+                                       and .conclusion != "skipped" and .conclusion != "cancelled")
+                          | .id ] | max // empty')
+            if [ -n "$newer" ]; then
+              replaced_why="run $newer of $branch is newer"
+            fi
           }
 
           # Sets the status for the run read_newest read. Sets rerun_done when
@@ -299,6 +349,19 @@ jobs:
                   # scripts/rerun_dropped_builds.py reads this text (WAITING):
                   # the names last, where a long list is cut.
                   set_status pending "Attempt $attempt of $most got no machine - next try after $(date -u -d "+$wait minutes" +%H:%M) UTC: ${names//_/ }"
+                  return 0
+                fi
+                # Not for a commit that was replaced while this job waited
+                # for its machine: the re-run would cancel the build of the
+                # one that replaced it.
+                replaced
+                if [ -n "$replaced_why" ]; then
+                  if [ "$event" = "pull_request" ]; then
+                    echo "Run $newest_id is not re-run: $replaced_why. Status left as it is."
+                  else
+                    echo "Run $newest_id is not re-run: $replaced_why."
+                    set_status failure "GitHub never started ${names//_/ }, and a newer build followed - not tried again"
+                  fi
                   return 0
                 fi
                 if gh api -X POST "repos/$REPO/actions/runs/$newest_id/rerun-failed-jobs" > /dev/null; then

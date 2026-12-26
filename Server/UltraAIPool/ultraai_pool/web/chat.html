@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultra AI Pool</title>
+<link rel="stylesheet" href="/static/pool.css">
+<script type="module" src="/static/chat.js"></script>
+</head>
+<body>
+<header>
+  <span class="name">Ultra AI Pool</span>
+  <span class="soft small" id="who"></span>
+  <button id="new" class="noprint" data-t="new_talk" hidden>New conversation</button>
+  <button id="leave" class="noprint" data-t="sign_out" hidden>Sign out</button>
+  <select id="language" aria-label="Language"></select>
+</header>
+<main>
+  <section id="enter">
+    <h2 data-t="key_title">Your access key</h2>
+    <p class="soft" data-t="key_text"></p>
+    <form id="key-form">
+      <div class="fields"><label class="wide"><span data-t="key">Access key</span><input id="key" class="key" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="UAP-XXXX-XXXX-XXXX-XXXX" required></label></div>
+      <p><label><input type="checkbox" id="stay"><span data-t="stay">Remember it on this device (not on a shared computer)</span></label></p>
+      <p class="row"><button class="main" data-t="start">Start</button><span class="bad" id="key-error" role="alert"></span></p>
+    </form>
+  </section>
+  <div id="talk-page" hidden>
+    <p class="soft small" data-t="privacy"></p>
+    <div class="talk" id="talk" aria-live="polite"></div>
+    <form class="ask noprint" id="ask">
+      <p class="soft small" id="state" role="status"></p>
+      <textarea id="question" data-placeholder="your_question" maxlength="16000" required></textarea>
+      <p class="row"><button class="main" id="send" data-t="ask">Ask</button><button type="button" id="stop" data-t="stop" hidden>Stop</button><span class="soft small" id="left"></span></p>
+    </form>
+  </div>
+</main>
+</body>
+</html>

@@ -1,3 +1,88 @@
+#### 2026-12-26 *0.1.79*
+- **ChatCube is packaged for the Mac App Store.** `package-macos.sh --mas-app
+  ChatCube` makes `ChatCube-MacAppStore-<version>-arm64.pkg` in `dist-mas/`:
+  the bundle identifier is `eu.ultraos.chatcube`, exactly the identifier of
+  the App Store Connect record the iOS app already uses, and the bundle runs
+  in the App Sandbox with what ChatCube needs (network client and server,
+  files the person picks, printing, camera, microphone, location). The
+  version is ChatCube's own and the build number is the CI run's. Signal is
+  left out, because its signal-cli is a program the sandbox does not run, and
+  so is *Edit in UltraPaint*. The macOS arm64 row of the build makes the
+  package. It is signed for the store when the `MACOS_APPSTORE_*` secrets are
+  there, and a dispatch with **mac-app-store** uploads it to App Store
+  Connect. See `Apps/ChatCube/macos/README.md`.
+- ChatCube is now also in the macOS DMG's `UltraCanvas` folder, with its
+  provider modules and TDLib in `Contents/PlugIns/UltraIM`. Its Info.plist
+  gives the reasons for the camera and the microphone, and lists
+  `_chatcube._tcp` for finding ChatCube Direct on the local network.
+
+#### 2026-12-26 *0.1.78*
+- **Several devices: a call rings on all of them.** A call to you now rings
+  on every device your ID is on. Answer on one and the others stop ringing;
+  decline on one and they stop too; a call the caller gave up is missed on
+  each. You can call from a linked device as well - until now only the main
+  device called and was called. The call itself is between the two devices
+  that take it, and no other device, of either person, can end it.
+- **Several devices: groups from any of them.** A linked device now makes
+  a group, adds people, takes them out, and opens or closes it - until now
+  all of that was the main device's. It signs each change itself and shows
+  that it is one of your devices; the others in the group check that as
+  they check every change. Needs ChatCube relay 1.14: with an older relay a
+  linked device tells you to do it on the main device, which works as
+  before. The note under *Settings > Networks > Devices* says what a linked
+  device does now.
+- **Several devices: each device connects directly.** A direct connection
+  is now between two devices, not two people: a linked device has its own
+  with each device of the person you chat with, and a message goes straight
+  to every device of theirs that is online instead of through the relay.
+  Until now only main devices connected directly, and everything for or
+  from a linked device went through the relay. Setting a connection up is
+  the device's own doing - signed with its key and naming the device it is
+  for - so no other device, and no relay, can open one in its name. A
+  device that is switched off is not asked for a connection with every
+  message. Calls are still made between main devices, and your own devices
+  do not connect to each other directly yet.
+- **Several devices: at home, on the local network.** A linked device now
+  takes part on the local network like your main one - each device proves
+  itself with its own key and your ID's certificate for it - so it finds
+  the people near you, and they find it, with no relay. Your own devices
+  find each other there too and connect directly: what you write or do on
+  one is on the other without passing the relay. A device you have removed
+  is not let in, although it can still show its certificate. The form that
+  links a device has the box *Also find people on this network* for it.
+- **Several devices: logging a device out with an authenticator's code.**
+  Until now a lost or stolen device was logged out from another one by a
+  link e-mailed to you - little help when your e-mail can be read on the
+  very device that was taken. On the main device, *Settings > Networks >
+  Devices > Manage > Confirm device logouts with an authenticator* now sets
+  up an authenticator app for it: from then on *Log out now* asks for the
+  six digits it shows and logs the device out at once, and no link is
+  e-mailed. A main device that was logged out comes back the same way.
+  Needs ChatCube relay 1.14.
+- **Fixed:** the links for logging a device out were limited to five an
+  hour for the whole ChatCube ID, so a stolen device could use them up and
+  keep you from logging it out. Each device has its own five now.
+- **Several devices: what you do to a chat on one holds on the others.**
+  Read a chat on one device and it is read on your others - the count
+  beside it goes, and a message that reaches a device later comes in as
+  read. A message deleted for yourself, a chat with one person that you
+  delete, and somebody you block or let out of it are the same on all your
+  devices at once. It travels sealed between your own devices, and nobody
+  else is told; the person you chat with still sees once that you read
+  their message. A request from somebody you have not let in is not marked
+  read this way.
+
+#### 2026-12-26 *0.1.77*
+- **Add members by ticking them.** *Add members*, in a group's right-click
+  menu and in its editor, no longer asks only for pasted IDs: a small window
+  lists the people of your chats on the group's network who are not in it
+  yet, each with a box to tick, and keeps a field for anyone else's ID or
+  address. *Add* (or Enter) adds them all; Cancel or Escape closes it. When
+  the network refuses, the window says why and stays open to correct it.
+  From the editor, the window opens over the editor.
+- The new group's form and *Add members* share one tick list: five people
+  in sight and the rest scrolling, those of one network at a time.
+
 #### 2026-12-25 *0.1.76*
 - **The date stays in sight while you scroll.** When a day's own date line is
   scrolled out of the chat, its date floats at the top centre, over the

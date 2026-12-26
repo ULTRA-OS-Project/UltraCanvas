@@ -2897,6 +2897,8 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
         Apps/UltraAIApp/UltraAISettingsWidgets.cpp
         Apps/UltraAIApp/UltraAILocalModelsPage.cpp
         Apps/UltraAIApp/UltraAIColibriPage.cpp
+        Apps/UltraAIApp/UltraAIPoolSharing.cpp
+        Apps/UltraAIApp/UltraAIPoolPages.cpp
         Apps/UltraAIApp/UltraAILocalModelText.cpp
         Apps/UltraAIApp/UltraAIHuggingFaceDialog.cpp
         Apps/UltraAIApp/UltraAICatalogueSourcesDialog.cpp
@@ -2916,6 +2918,7 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
     target_link_libraries(UltraAIApp PRIVATE
         ${ULTRACANVAS_LIBRARY}
         UltraAI_Core
+        UltraAI_Pool
     )
     if(TARGET UltraAI_UI)
         target_link_libraries(UltraAIApp PRIVATE UltraAI_UI)
@@ -3654,7 +3657,8 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder UltraCharMap)
+            UltraDBAdmin FontFinder UltraCharMap UltraNewsAdmin UltraFeedback UltraFeedbackAdmin
+            UltraAccount UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
         endif()

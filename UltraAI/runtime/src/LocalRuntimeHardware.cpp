@@ -1,9 +1,10 @@
 // UltraAI/runtime/src/LocalRuntimeHardware.cpp
 // This machine as the runtime sees it, and the pure decisions made from it:
 // which bundle, how a model fits, what to put on the engine's command line.
+// Version: 0.3.0 - an integrated GPU's borrowed system memory; the NPUs
 // Version: 0.2.0 - whisper-server's command line
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-25
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"
@@ -113,6 +114,32 @@ uint64_t TotalMemoryFallback() {
 }
 
 } // namespace
+
+bool IsIntegratedGpuName(const std::string& vendor, const std::string& model) {
+    auto lower = [](std::string text) {
+        std::transform(text.begin(), text.end(), text.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return text;
+    };
+    const std::string v = lower(vendor), m = lower(model);
+    if (v.find("amd") == std::string::npos && v.find("advanced micro") == std::string::npos) return false;
+    // AMD names the graphics inside a processor "... Graphics" - "Radeon(TM)
+    // Graphics", "Radeon 780M Graphics", "Radeon 8060S Graphics" - and gives
+    // its cards a product line: RX, Pro, VII, Instinct.
+    if (m.find("graphics") == std::string::npos) return false;
+    for (const char* card : {" rx ", " pro ", " pro(", " wx ", "instinct", "firepro"}) {
+        if (m.find(card) != std::string::npos) return false;
+    }
+    return true;
+}
+
+uint64_t SharedGpuMemory(bool integrated, uint64_t reported, uint64_t systemMemory) {
+    if (!integrated) return 0;
+    // Half the memory is what Windows lends a GPU by default and about what
+    // Intel's Linux drivers do; neither says so where the inventory looks.
+    const uint64_t shared = reported ? reported : systemMemory / 2;
+    return systemMemory ? std::min(shared, systemMemory) : shared;
+}
 
 ModelFit ComputeFit(const LocalModelInfo& model, const HardwareProfile& hardware) {
     if (!model.sizeBytes && !model.memoryBytes && !model.gpuMemoryBytes) return ModelFit::Unknown;
@@ -242,7 +269,7 @@ std::string BundleFolderName(const EngineBundleInfo& bundle) {
 
 uint64_t HardwareProfile::LargestGpuMemoryBytes() const {
     uint64_t largest = 0;
-    for (const Gpu& g : gpus) largest = std::max(largest, g.videoMemoryBytes);
+    for (const Gpu& g : gpus) largest = std::max(largest, g.UsableMemoryBytes());
     return largest;
 }
 
@@ -294,7 +321,14 @@ HardwareProfile HardwareProfile::Detect() {
         gpu.model            = g.model;
         gpu.videoMemoryBytes = g.videoMemoryBytes;
         gpu.discrete         = g.kind == UltraCanvas::GPUKind::Discrete;
+        const bool integrated = g.kind == UltraCanvas::GPUKind::Integrated ||
+            (g.kind == UltraCanvas::GPUKind::Unknown && local_detail::IsIntegratedGpuName(g.vendor, g.model));
+        gpu.sharedMemoryBytes = local_detail::SharedGpuMemory(integrated, g.sharedMemoryBytes, hw.memoryBytes);
         hw.gpus.push_back(std::move(gpu));
+    }
+    for (const UltraCanvas::NPUInfo& n : UltraCanvas::UltraCanvasHardwareInfo::ListNPUs()) {
+        const std::string name = n.model.empty() ? n.vendor : n.model;
+        if (!name.empty()) hw.npus.push_back(name);
     }
 #endif
     if (!hw.logicalCores) {

@@ -3,12 +3,13 @@
 // sysfs - no daemon, no helper process, no extra library - so the probe works on
 // a minimal system and inside a container, and degrades to a warning wherever
 // the kernel keeps a value behind root (SMBIOS tables, SMART, ATA IDENTIFY).
+// Version: 0.4.0 - ReadNetworkTraffic: the adapters' totals, hardware being what has a device
 // Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, from /proc/meminfo
 // Version: 0.2.0 - ReadCPUTimes: the busy and all time of /proc/stat's "cpu" line
 // Version: 0.1.1 - pci.ids / usb.ids ids parsed from a named string: the end
 //                  pointer strtoul returned read a destroyed temporary
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -1745,6 +1746,21 @@ bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
         return total > 0;
     }
     return false;
+}
+
+void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out) {
+    for (const auto& name : ListDirectory("/sys/class/net")) {
+        const std::string sysPath = "/sys/class/net/" + name;
+        if (ClassifyInterface(name, sysPath) == NetworkLinkType::Loopback) continue;
+        NetworkAdapterTraffic adapter;
+        adapter.name = name;
+        // The PCI, USB or virtio device behind it; a tunnel, a bridge, a VLAN
+        // and a container's network have none.
+        adapter.hardware = PathExists(sysPath + "/device");
+        adapter.bytesReceived = ReadUnsigned(sysPath + "/statistics/rx_bytes", 0);
+        adapter.bytesSent = ReadUnsigned(sysPath + "/statistics/tx_bytes", 0);
+        out.push_back(std::move(adapter));
+    }
 }
 
 void RefreshSensors(HardwareSnapshot& snapshot) {

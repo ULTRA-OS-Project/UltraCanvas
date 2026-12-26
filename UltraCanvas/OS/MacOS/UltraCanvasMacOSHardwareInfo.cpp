@@ -4,10 +4,11 @@
 // Apple keeps thermal sensors behind private frameworks (SMC on Intel,
 // IOHIDEventSystem on Apple Silicon) and Wi-Fi association behind CoreWLAN, so
 // those values are reported as warnings rather than guessed at.
+// Version: 0.4.0 - ReadNetworkTraffic: the adapters' totals, hardware being the "en" ones
 // Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, as Activity Monitor divides it
 // Version: 0.2.0 - ReadCPUTimes: the host's CPU load ticks (HOST_CPU_LOAD_INFO)
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -815,6 +816,28 @@ bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
            load.cpu_ticks[CPU_STATE_NICE];
     total = busy + load.cpu_ticks[CPU_STATE_IDLE];
     return total > 0;
+}
+
+void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out) {
+    ifaddrs* interfaceList = nullptr;
+    if (::getifaddrs(&interfaceList) != 0) return;
+    for (ifaddrs* entry = interfaceList; entry; entry = entry->ifa_next) {
+        if (!entry->ifa_name || !entry->ifa_addr || entry->ifa_addr->sa_family != AF_LINK) continue;
+        if (!entry->ifa_data || (entry->ifa_flags & IFF_LOOPBACK) != 0) continue;
+        const auto* data = static_cast<const if_data*>(entry->ifa_data);
+        NetworkAdapterTraffic adapter;
+        adapter.name = entry->ifa_name;
+        // The driver family names every network card, Wi-Fi and USB adapter
+        // "en0", "en1", ...; a VPN is "utun0", a bridge "bridge0", a virtual
+        // machine's network "vmenet0" - and some of those say they are
+        // Ethernet, so the link type does not tell.
+        adapter.hardware = adapter.name.size() > 2 && adapter.name.compare(0, 2, "en") == 0 &&
+                           adapter.name.find_first_not_of("0123456789", 2) == std::string::npos;
+        adapter.bytesReceived = data->ifi_ibytes;
+        adapter.bytesSent = data->ifi_obytes;
+        out.push_back(std::move(adapter));
+    }
+    ::freeifaddrs(interfaceList);
 }
 
 void RefreshSensors(HardwareSnapshot& snapshot) {

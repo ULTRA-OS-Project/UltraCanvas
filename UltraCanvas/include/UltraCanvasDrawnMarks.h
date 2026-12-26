@@ -1,13 +1,14 @@
 // include/UltraCanvasDrawnMarks.h
-// Small marks drawn as shapes - a tick, a cross, a list bullet, a sort
-// triangle - for elements that would otherwise type a symbol character.
+// Small marks drawn as shapes - a tick, a cross, a list bullet, a checkbox, a
+// sort triangle - for elements that would otherwise type a symbol character.
 // The bundled UI font (Ubuntu) has no "✓", "✗", "◦", "▪", "▲" or "▼"; they
 // come from whatever fallback font the system has, and where it has none
 // (a stock Windows install, the bundled fonts alone) they show as hex boxes.
 // A drawn mark looks the same everywhere and takes the colour it is given.
+// Version: 1.2.0 - DrawCheckboxMark: the box of a task list item
 // Version: 1.1.0 - DrawBulletMark: `scale`, for a document's own (larger) bullets
 // Version: 1.0.0
-// Last Modified: 2026-10-11
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -110,6 +111,27 @@ namespace UltraCanvas {
         }
         ctx->PopState();
         return true;
+    }
+
+    // Draws a task list's checkbox: an outline, or when `checked` a box filled
+    // with `fill` and ticked in `tick`.
+    inline void DrawCheckboxMark(IRenderContext* ctx, const Rect2Dd& box, bool checked,
+                                 const Color& border, const Color& fill, const Color& tick) {
+        ctx->PushState();
+        ctx->DrawFilledRectangle(box, checked ? fill : Colors::Transparent, 1.0f, checked ? fill : border, 2.0f);
+        if (checked) {
+            const auto at = [&](double x, double y) {
+                return Point2Dd(box.x + box.width * x, box.y + box.height * y);
+            };
+            ctx->ClearPath();
+            ctx->MoveTo(at(0.23, 0.53).x, at(0.23, 0.53).y);
+            ctx->LineTo(at(0.42, 0.72).x, at(0.42, 0.72).y);
+            ctx->LineTo(at(0.78, 0.30).x, at(0.78, 0.30).y);
+            ctx->SetStrokePaint(tick);
+            ctx->SetStrokeWidth(std::max(1.5, box.width / 7.5));
+            ctx->Stroke();
+        }
+        ctx->PopState();
     }
 
 } // namespace UltraCanvas

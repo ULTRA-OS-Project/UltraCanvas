@@ -6,11 +6,17 @@
 // second copy at once - only at the next sign-in. A program inside an .app
 // bundle is started through `open -a <bundle>`, so it starts as an
 // application (Dock icon, menu bar) rather than as a bare process.
+// In the App Sandbox (a program from the Mac App Store) the application
+// itself is the system's login item instead (UltraCanvasMacOSLoginItem.mm):
+// the LaunchAgent would land in its container, where launchd never looks.
+// Version: 1.1.0 - in the macOS App Sandbox: SMAppService (UltraCanvasMacOSLoginItem)
 // Version: 1.0.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasLaunchAtLogin.h"
+#include "UltraCanvasMacOSLoginItem.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasUtils.h"           // RunsInMacAppSandbox
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <climits>
@@ -97,16 +103,27 @@ bool AgentStarts(const fs::path& file) {
 namespace LaunchAtLoginBackend {
 
 bool Available() {
+    if (RunsInMacAppSandbox()) return MacOSLoginItem::Available();
     return !AgentPath("x").empty();
 }
 
 bool IsEnabled(const std::string& id) {
+    if (RunsInMacAppSandbox()) return MacOSLoginItem::IsEnabled();
     const fs::path file = AgentPath(id);
     std::error_code ec;
     return !file.empty() && fs::is_regular_file(file, ec) && AgentStarts(file);
 }
 
 bool Set(const LaunchAtLoginEntry& entry, bool enabled, std::string& error) {
+    if (RunsInMacAppSandbox()) {
+        // The application itself and nothing else: the system's login item
+        // is the bundle, started without the entry's arguments.
+        if (!entry.executable.empty() && BundleOf(entry.executable) != BundleOf(ThisProgram())) {
+            error = Tr("This computer cannot start programs when you sign in.");
+            return false;
+        }
+        return MacOSLoginItem::Set(enabled, error);
+    }
     const fs::path file = AgentPath(entry.id);
     if (file.empty()) {
         error = Tr("This computer cannot start programs when you sign in.");
@@ -166,6 +183,7 @@ bool Set(const LaunchAtLoginEntry& entry, bool enabled, std::string& error) {
 }
 
 std::string Command(const LaunchAtLoginEntry& entry) {
+    if (RunsInMacAppSandbox()) return BundleOf(ThisProgram());
     std::string line;
     for (const std::string& arg : ProgramArguments(entry)) {
         if (!line.empty()) line += ' ';
