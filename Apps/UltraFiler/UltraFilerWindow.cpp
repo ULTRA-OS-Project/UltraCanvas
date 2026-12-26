@@ -65,6 +65,9 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.68.0 - Favorites: a selected file (or folder) shows in the preview pane, as in the
+//                  History (WirePagePreview, MakePageSplit); Refresh and unpinning keep the
+//                  scroll position and the selection
 // Version: 1.67.0 - a file handed over (command line, a later start) is selected in its folder
 // Version: 1.66.0 - right-click on a path bar (the window's, the split view's, a remote drive's):
 //                  Open folder, Open in new tab, Copy path (PathBarFolderMenu)
@@ -1705,6 +1708,8 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
         if (favoritesShown) {
             UltraCanvasFilerWidget* ff = ActiveFavoritesFiler();
             if (ff && ff->WantsEscapeKey()) return false;
+            if (previewShown && previewShowsFolder && folderPreview &&
+                folderPreview->WantsEscapeKey()) return false;
             SetFavoritesVisible(false);
             return true;
         }
@@ -8598,6 +8603,41 @@ void UltraFilerWindow::BuildSplitLayout() {
     window->AddChild(contentBox);
 }
 
+// ===== THE PAGES OF THE HISTORY AND FAVORITES VIEWS =====
+
+void UltraFilerWindow::WirePagePreview(UltraCanvasFilerWidget& page) {
+    // With the preview up, a delete of the previewed file moves on to the
+    // next entry, as in the folder display.
+    page.SetSelectNextAfterDelete(previewEnabled);
+    // The preview pane follows the page's selection by the folder display's
+    // rules (see WireFilerCallbacks): not a file gathered with Ctrl, and not
+    // while a selection rectangle is being drawn.
+    page.onSelectionChanged = [this, self = &page](const std::vector<FilerEntry>&) {
+        UpdateStatusBar();
+        if (self != PreviewSourceFiler()) return;   // a page that is not on screen
+        if (SelectionChangedWithCtrl() || self->IsDragInProgress()) return;
+        UpdatePreviewPane();
+    };
+    page.onFolderRefreshed = [this, self = &page]() {
+        UpdateStatusBar();
+        // The previewed file may have gone, or changed.
+        if (self == PreviewSourceFiler()) UpdatePreviewPane();
+    };
+}
+
+std::shared_ptr<UltraCanvasSplitPane> UltraFilerWindow::MakePageSplit(
+        const std::string& id, const std::shared_ptr<UltraCanvasTabbedContainer>& tabs) {
+    auto pageSplit = std::make_shared<UltraCanvasSplitPane>(id, SplitOrientation::Horizontal);
+    pageSplit->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
+                         .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    auto pages = pageSplit->AddPane(1.0);
+    pageSplit->SetPaneMinSize(0, kFilerMinWidth);
+    pages->layout.SetFlexColumn()
+                 .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    pages->AddChild(tabs);
+    return pageSplit;
+}
+
 // ===== HISTORY VIEW (Files | Folders | Apps) =====
 
 void UltraFilerWindow::BuildHistoryView() {
@@ -8650,23 +8690,7 @@ void UltraFilerWindow::BuildHistoryView() {
         histFiler->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                              .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
-        // With the preview up, a delete of the previewed file moves on to the
-        // next entry, as in the folder display.
-        histFiler->SetSelectNextAfterDelete(previewEnabled);
-        // The preview pane follows this page's selection by the folder
-        // display's rules (see WireFilerCallbacks): not a file gathered with
-        // Ctrl, and not while a selection rectangle is being drawn.
-        histFiler->onSelectionChanged = [this, self = histFiler.get()](const std::vector<FilerEntry>&) {
-            UpdateStatusBar();
-            if (!historyShown || self != ActiveHistoryFiler()) return;
-            if (SelectionChangedWithCtrl() || self->IsDragInProgress()) return;
-            UpdatePreviewPane();
-        };
-        histFiler->onFolderRefreshed = [this, self = histFiler.get()]() {
-            UpdateStatusBar();
-            // The previewed file may have gone, or changed.
-            if (historyShown && self == ActiveHistoryFiler()) UpdatePreviewPane();
-        };
+        WirePagePreview(*histFiler);
         histFiler->onFileActivated = [this](const FilerEntry& activated) {
             // A copy: recording it may show the page it came from anew.
             const FilerEntry entry = activated;
@@ -8716,15 +8740,7 @@ void UltraFilerWindow::BuildHistoryView() {
     }
     historyTabs->SetActiveTab(HistoryFiles);
 
-    historySplit = std::make_shared<UltraCanvasSplitPane>("ufl-history-split",
-                                                          SplitOrientation::Horizontal);
-    historySplit->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
-                            .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    auto pages = historySplit->AddPane(1.0);
-    historySplit->SetPaneMinSize(0, kFilerMinWidth);
-    pages->layout.SetFlexColumn()
-                 .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    pages->AddChild(historyTabs);
+    historySplit = MakePageSplit("ufl-history-split", historyTabs);
     historyPane->AddChild(historySplit);
     historyPane->SetVisible(false);   // the clock button turns it on
     contentBox->AddChild(historyPane);
@@ -9051,6 +9067,7 @@ void UltraFilerWindow::BuildFavoritesView() {
         UpdateStatusBar();
         SyncCommandBarToVisibleDisplay();   // each page has its own view
         FocusVisibleDisplay();   // the page left took the focus
+        if (favoritesShown) UpdatePreviewPane();   // and its own selection
     };
 
     for (int i = 0; i < HistoryTabCount; ++i) {
@@ -9080,10 +9097,7 @@ void UltraFilerWindow::BuildFavoritesView() {
         favFiler->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                             .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
-        favFiler->onSelectionChanged = [this](const std::vector<FilerEntry>&) {
-            UpdateStatusBar();
-        };
-        favFiler->onFolderRefreshed = [this]() { UpdateStatusBar(); };
+        WirePagePreview(*favFiler);
         // Opening a favorite is a real use, so it enters the History too.
         favFiler->onFileActivated = [this](const FilerEntry& entry) {
             RecordEntryInHistory(entry);
@@ -9130,7 +9144,8 @@ void UltraFilerWindow::BuildFavoritesView() {
     }
     favoritesTabs->SetActiveTab(HistoryFiles);
 
-    favoritesPane->AddChild(favoritesTabs);
+    favoritesSplit = MakePageSplit("ufl-favorites-split", favoritesTabs);
+    favoritesPane->AddChild(favoritesSplit);
     favoritesPane->SetVisible(false);   // the heart button turns it on
     contentBox->AddChild(favoritesPane);
 }
@@ -9139,11 +9154,12 @@ void UltraFilerWindow::SetFavoritesVisible(bool visible) {
     if (visible == favoritesShown || !favoritesPane || !split) return;
     // Only one of the History / Favorites views can replace the split.
     if (visible) SetHistoryVisible(false);
+    ClosePreviewPane();   // it belongs to the view being left, as in SetHistoryVisible
     favoritesShown = visible;
     StyleToggleButton(favoritesButton, favoritesShown);
 
     if (visible) {
-        RefreshFavoritesTabs();
+        RefreshFavoritesTabs(true);
         split->SetVisible(false);
         favoritesPane->SetVisible(true);
     } else {
@@ -9154,7 +9170,7 @@ void UltraFilerWindow::SetFavoritesVisible(bool visible) {
     UpdateStatusBar();
     UpdateWindowTitle();
     FocusVisibleDisplay();
-    if (!visible) QueuePreviewUpdate();
+    QueuePreviewUpdate();
 }
 
 void UltraFilerWindow::ShowBrowsingView() {
@@ -9164,11 +9180,18 @@ void UltraFilerWindow::ShowBrowsingView() {
     SetComputerPageVisible(false);
 }
 
-void UltraFilerWindow::RefreshFavoritesTabs() {
+void UltraFilerWindow::RefreshFavoritesTabs(bool fromTop) {
     static const FilerFavoriteKind kinds[HistoryTabCount] = {
         FilerFavoriteKind::File, FilerFavoriteKind::Folder, FilerFavoriteKind::App};
     for (int i = 0; i < HistoryTabCount; ++i) {
-        if (favoritesFilers[i]) favoritesFilers[i]->ShowFileList(favorites.Paths(kinds[i]));
+        if (!favoritesFilers[i]) continue;
+        std::vector<FilerEntry> entries;
+        for (const std::string& path : favorites.Paths(kinds[i])) {
+            FilerEntry entry;
+            if (UltraCanvasFilerWidget::StatEntryForPath(path, entry))
+                entries.push_back(std::move(entry));
+        }
+        favoritesFilers[i]->UpdateFileList(std::move(entries), fromTop);
     }
 }
 
@@ -11308,7 +11331,9 @@ void UltraFilerWindow::UpdateWindowTitle() {
 }
 
 UltraCanvasFilerWidget* UltraFilerWindow::PreviewSourceFiler() const {
-    return historyShown ? ActiveHistoryFiler() : filer.get();
+    if (favoritesShown) return ActiveFavoritesFiler();
+    if (historyShown) return ActiveHistoryFiler();
+    return filer.get();
 }
 
 const FilerEntry* UltraFilerWindow::SingleSelectedEntry() const {
@@ -11346,8 +11371,9 @@ void UltraFilerWindow::SetPreviewEnabled(bool enabled) {
 void UltraFilerWindow::ApplyPreviewSelectionPolicy() {
     for (FilerTabState* state : FolderDisplayStates())
         if (state->filer) state->filer->SetSelectNextAfterDelete(previewEnabled);
-    for (const auto& page : historyFilers)
-        if (page) page->SetSelectNextAfterDelete(previewEnabled);
+    for (const auto& pages : {&historyFilers, &favoritesFilers})
+        for (const auto& page : *pages)
+            if (page) page->SetSelectNextAfterDelete(previewEnabled);
 }
 
 void UltraFilerWindow::ArmFolderPreviewTimer(const std::string& folderPath) {
@@ -11731,9 +11757,11 @@ void UltraFilerWindow::FinishPendingShownFile() {
 
 UltraCanvasSplitPane* UltraFilerWindow::PreviewHostSplit() const {
     if (previewPane) {
-        for (UltraCanvasSplitPane* host : {historySplit.get(), rightSplit.get(), split.get()})
+        for (UltraCanvasSplitPane* host : {favoritesSplit.get(), historySplit.get(),
+                                           rightSplit.get(), split.get()})
             if (host && host->GetPaneIndex(previewPane.get()) >= 0) return host;
     }
+    if (favoritesShown && favoritesSplit) return favoritesSplit.get();
     if (historyShown && historySplit) return historySplit.get();
     if (splitViewShown && rightSplit) return rightSplit.get();
     return split.get();
@@ -11757,9 +11785,6 @@ void UltraFilerWindow::UpdatePreviewPane() {
     // A folder opened in the pane is moving the folder display: the pane is
     // brought up to date once, when that is done (OpenFolderFromPreview).
     if (previewStepInProgress) return;
-    // The Favorites view hides the pane with the split it is in: nothing is
-    // opened - or starts playing - behind it. Leaving it comes back here.
-    if (favoritesShown) return;
     // What the selection calls for: a single media file fills the pane with
     // the media viewer, a single folder with the folder preview filer
     // (showing that folder's content), anything else folds the pane away.
@@ -11771,8 +11796,9 @@ void UltraFilerWindow::UpdatePreviewPane() {
     bool mediaIsRemoteCopy = false;
     std::string previewNote;
     // The Computer page has no selection to preview: the pane folds away
-    // while it is shown (the History view may be up in front of it).
-    if (previewEnabled && (historyShown || !computerShown)) {
+    // while it is shown (the History or Favorites view may be up in front of
+    // it).
+    if (previewEnabled && (historyShown || favoritesShown || !computerShown)) {
         if (const FilerEntry* e = SingleSelectedEntry()) {
             if (e->isDirectory) folderPath = e->path;
             else if (CanShowInDetailView(*e))
@@ -12038,7 +12064,7 @@ void UltraFilerWindow::ClosePreviewPane() {
 }
 
 int UltraFilerWindow::FolderPaneMinWidth(const UltraCanvasContainer* pane) const {
-    if (!splitViewShown || historyShown) return kFilerMinWidth;
+    if (!splitViewShown || historyShown || favoritesShown) return kFilerMinWidth;
     int min = kSplitPaneMinWidth;
     const bool rightSide = pane == rightPane.get() || pane == rightDisplayPane.get();
     if (treeDockShown && (treeDockSide == SplitSide::Right ? rightSide : pane == filerPane.get()))

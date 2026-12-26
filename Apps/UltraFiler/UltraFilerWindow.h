@@ -81,6 +81,8 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.55.0 - WirePagePreview, MakePageSplit: the preview pane beside the Favorites view's
+//                  pages, as beside the History's; RefreshFavoritesTabs(fromTop)
 // Version: 1.54.0 - ShowFileSelected: a file handed over is selected in its folder
 // Version: 1.53.0 - PathBarFolderMenu: the right-click menu of the path bars
 // Version: 1.52.0 - ReadHistory, ShowHistoryPage: the History view's lists are read behind the
@@ -276,6 +278,11 @@ private:
     std::shared_ptr<UltraCanvasContainer> BuildCommandBar();
     void BuildFolderTree();
     void BuildTabbedContainer();
+    // What the pages of the History and Favorites views share: the preview
+    // pane follows the page's selection, and the split the pane joins.
+    void WirePagePreview(UltraCanvasFilerWidget& page);
+    std::shared_ptr<UltraCanvasSplitPane> MakePageSplit(
+            const std::string& id, const std::shared_ptr<UltraCanvasTabbedContainer>& tabs);
     // Settings > Display > Tab style: dress every tab strip the window shows
     // (its own, the History and Favorites views', the open Connection log
     // window's) in the chosen style - ApplyFilerTabStripStyle in
@@ -387,12 +394,12 @@ private:
     // Takes the preview pane down wherever it is - the folder display beside
     // it gets its width back - and lets go of the file it showed.
     void ClosePreviewPane();
-    // The display whose selection the preview pane shows: the History view's
-    // page while that view is up, else the folder display.
+    // The display whose selection the preview pane shows: the page on screen
+    // while the History or Favorites view is up, else the folder display.
     UltraCanvasFilerWidget* PreviewSourceFiler() const;
     // The split the preview pane is in - or, while it is down, the one it
-    // would join now: beside the History view's pages, under the split
-    // view's right-hand path bar, or the window's own.
+    // would join now: beside the History or Favorites view's pages, under
+    // the split view's right-hand path bar, or the window's own.
     UltraCanvasSplitPane* PreviewHostSplit() const;
     // UpdatePreviewPane on the next turn of the event loop: for a change of
     // view, which is often the first half of a navigation - the pane is
@@ -912,7 +919,9 @@ private:
     void ShowBrowsingView();
     // Re-reads the pinned paths into the three favorites filers (dropping the
     // ones that no longer exist).
-    void RefreshFavoritesTabs();
+    // `fromTop` is for the view being opened: scrolled to the top, nothing
+    // selected; otherwise both stay as they are.
+    void RefreshFavoritesTabs(bool fromTop = false);
     UltraCanvasFilerWidget* ActiveFavoritesFiler() const;
     // The filer the user is looking at: a Favorites / History page while one
     // of those views is shown, else the active tab's filer.
@@ -1347,7 +1356,7 @@ private:
     // drawings and 3D models only, because showing one means downloading
     // it first. A video or a document there is opened, not previewed.
     static bool IsRemotePreviewKind(const std::string& path);
-    // The single selected entry of the active tab's filer, or nullptr while
+    // The single selected entry of PreviewSourceFiler(), or nullptr while
     // the selection is empty or holds several entries. The pointer is into
     // the filer's entry vector — use it immediately, don't keep it.
     const FilerEntry* SingleSelectedEntry() const;
@@ -1571,11 +1580,12 @@ private:
     std::shared_ptr<UltraCanvasContainer>       historyPane;   // History view root
     // In it: the pages, which the preview pane joins while a file of theirs
     // is selected - the History view stands in for the split that holds the
-    // pane otherwise.
+    // pane otherwise. The same for the Favorites view below.
     std::shared_ptr<UltraCanvasSplitPane>       historySplit;
     std::shared_ptr<UltraCanvasTabbedContainer> historyTabs;   // Files / Folders / Apps
     std::shared_ptr<UltraCanvasFilerWidget>     historyFilers[HistoryTabCount];
     std::shared_ptr<UltraCanvasContainer>       favoritesPane; // Favorites view root
+    std::shared_ptr<UltraCanvasSplitPane>       favoritesSplit;
     std::shared_ptr<UltraCanvasTabbedContainer> favoritesTabs; // Files / Folders / Apps
     std::shared_ptr<UltraCanvasFilerWidget>     favoritesFilers[HistoryTabCount];
     // The Computer page (see BuildComputerPage): its root in the folder pane,
