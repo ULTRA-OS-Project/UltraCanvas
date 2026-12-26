@@ -1625,8 +1625,10 @@ For assistants:
    `scripts/rerun_dropped_builds.py` starts them when a Build run ends, or on
    an hourly timer). *Red* with "GitHub never started ... in 6 attempts" is
    the end of that: re-run the failed jobs by hand, or say that the row was
-   not built. A release build is not covered (GitHub sends no event for a run
-   the changelog fold dispatched) and is re-run by hand.
+   not built. A release build is repeated the same way, without a status on
+   its commit (GitHub sends no event for a run the changelog fold
+   dispatched): the newest one that lost only such jobs, until its version or
+   a newer one is out - see its attempts in the Actions list.
    Before re-running a cancelled Build run, look for a newer run of the
    same commit still going (`actions/workflows/build.yml/runs?head_sha=`,
    and the pull request's checks): a re-run joins the branch's concurrency

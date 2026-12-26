@@ -4016,7 +4016,18 @@ jobs:
           if ! gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
             notes=release-notes.md
             [ "$PICKED" = true ] && notes=release-notes-picked.md
-            gh release create "$tag" --repo "$repo" --target "$TARGET" \
+            # Say which release is GitHub's "Latest" instead of leaving it to
+            # GitHub, which goes by the date as well: a build repeated because
+            # it had no macOS machine (scripts/rerun_dropped_builds.py) can
+            # end after a newer version's.
+            newest=$(gh api "repos/$repo/releases?per_page=100" --jq '.[].tag_name' \
+                       | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+            latest=true
+            if [ -n "$newest" ] && [ "$(printf '%s\n' "$newest" "$tag" | sort -V | tail -n 1)" != "$tag" ]; then
+              latest=false
+              echo "$newest is out already and stays the latest release"
+            fi
+            gh release create "$tag" --repo "$repo" --target "$TARGET" --latest="$latest" \
               --title "UltraCanvas $VERSION" --notes-file "$notes"
           elif [ "$PICKED" != true ] &&
                gh release view "$tag" --repo "$repo" --json body --jq .body | grep -qF "$PARTIAL_MARK"; then

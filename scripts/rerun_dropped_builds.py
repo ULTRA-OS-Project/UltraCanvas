@@ -24,9 +24,23 @@ drop that has to wait it sets the commit's "Build result" to pending, "Attempt
 2 of 6 got no machine - next try after 18:30 UTC: build (macos-15, Release)".
 That status is the only record. This script looks for it on the commits of
 the failed Build runs, so it never touches a run build-result.yml did not
-judge: a job that ran and failed, a superseded run, or a release build
-(changelog-fold.yml dispatches it with GITHUB_TOKEN, for which GitHub sends
-no workflow_run event; re-running one publishes files).
+judge: a job that ran and failed, or a superseded run.
+
+A release build has no such status. changelog-fold.yml dispatches it with
+GITHUB_TOKEN, and GitHub sends no workflow_run event for it, so
+build-result.yml never sees it: until 2026-12-26 nothing repeated one, and of
+the 46 that had failed in the month before, 20 had only lost their macOS job
+that way - 0.9.749, 0.9.750, 0.9.752 and 0.9.753 on 2026-12-24 alone, none
+of which was ever released. This script finds those by itself
+(release_to_repeat), from the run listing and the jobs, and gives them the
+same waits. They get no status either: no event would ever replace it.
+
+A release build that is repeated publishes files. So only the newest dropped
+one is, and none once a later build of main has published: every version has
+the changes of those before it, and a push to main that brings no changelog
+entry publishes under the number of the fold before it - 0.9.748 came out
+that way after its own release build was dropped, and repeating that one
+would have put older files in place of the newer.
 
 A late re-run can do harm an immediate one could not. It joins the branch's
 concurrency group and cancels the Build running there, so a run is left
@@ -58,6 +72,9 @@ CONTEXT = "Build result"
 # because a status description is cut at 140 characters.
 WAITING = re.compile(r"^Attempt (?P<attempt>\d+) of \d+ got no machine - "
                      r"next try after \d\d:\d\d UTC: (?P<jobs>.+)$")
+
+# build.yml's publish-sdk job, by the start of its name.
+PUBLISH_JOB = "Publish the SDKs"
 
 # How long a pull request must have been left alone: the listing was 14
 # minutes behind at the worst seen.
@@ -94,6 +111,81 @@ def speaks_for_its_branch(run):
                 or (run["event"] == "workflow_dispatch"
                     and run["display_title"].startswith("Build - "))
                 or run["conclusion"] == "skipped")
+
+
+def is_release(run):
+    """Whether changelog-fold.yml dispatched the run to release a version. The
+    API does not give a run's inputs; a dispatch by hand has a person for its
+    actor (also after a re-run by hand, which changes triggering_actor), and
+    GitHub sends events for it."""
+    return (run["event"] == "workflow_dispatch" and run["head_branch"] == "main"
+            and (run.get("actor") or {}).get("login") == "github-actions[bot]"
+            and speaks_for_its_branch(run))
+
+
+def dropped_jobs(jobs):
+    """The names of the jobs GitHub never started when nothing else of the run
+    went wrong, else none: what build-result.yml's report() asks, too."""
+    bad = [j for j in jobs if j["conclusion"] not in ("success", "skipped", "neutral")]
+    dropped = [j["name"] for j in bad
+               if j["conclusion"] == "cancelled" and not j.get("runner_id") and not j.get("steps")]
+    return dropped if len(dropped) == len(bad) else []
+
+
+def published(jobs):
+    """Whether the run released its version. A green run need not have: the
+    gate skips the rows of a commit whose changelog entries are pending."""
+    return any(j["name"].startswith(PUBLISH_JOB) and j["conclusion"] == "success" for j in jobs)
+
+
+def release_to_repeat(runs, jobs_of, now):
+    """The release build to repeat, or None: (run, its dropped jobs, the id of
+    a push's build that is going and may release the same version, or None).
+
+    runs     the newest Build runs of main
+    jobs_of  gives the jobs of a run's latest attempt; asked only for runs
+             that ended, newest first, until the answer is known
+    """
+    push = None
+    for run in sorted(runs, key=lambda r: r["id"], reverse=True):
+        if not (is_release(run) or run["event"] == "push"):
+            continue
+        if run["status"] != "completed":
+            # One that is being repeated speaks for the older ones as well. A
+            # first attempt does not: it may be dropped like the others.
+            if is_release(run) and run["run_attempt"] > 1:
+                return None
+            push = None if is_release(run) else run["id"]
+            continue
+        if now - when(run["updated_at"]) > MAX_AGE:
+            return None
+        if run["conclusion"] not in ("success", "failure"):
+            continue
+        jobs = jobs_of(run)
+        if published(jobs):
+            return None
+        # One that really failed is passed over: the version before it can
+        # still come out. A push has a "Build result", and main() reads that.
+        if is_release(run):
+            if run["conclusion"] == "failure" and dropped_jobs(jobs):
+                return run, dropped_jobs(jobs), push
+            push = None     # the pushes so far have this release's number
+    return None
+
+
+def decide_release(run, push, waits, now):
+    """What to do with the run release_to_repeat chose: ("rerun" | "wait" |
+    "leave", why). It cancels nothing - a release build's concurrency group is
+    its own commit's (build.yml)."""
+    attempt, since = run["run_attempt"], when(run["updated_at"])
+    if attempt > len(waits):
+        return "leave", f"attempt {attempt} was the last - re-run it by hand"
+    if push:
+        return "wait", f"run {push} of main is going and may release the same version"
+    due = since + timedelta(minutes=waits[attempt - 1])
+    if now < due:
+        return "wait", f"its next try is after {due:%H:%M} UTC"
+    return "rerun", f"it has waited since {since:%H:%M} UTC"
 
 
 def decide(run, attempt, since, branch_runs, pulls, waits, now):
@@ -180,15 +272,29 @@ def main():
     now = datetime.now(timezone.utc)
     runs = f"repos/{args.repo}/actions/workflows/{args.workflow}/runs"
 
+    release = release_to_repeat(
+        read(f"{runs}?branch=main&per_page=100")["workflow_runs"],
+        lambda run: read(f"repos/{args.repo}/actions/runs/{run['id']}/attempts/"
+                         f"{run['run_attempt']}/jobs?per_page=100")["jobs"], now)
+    if release:
+        run, jobs, push = release
+        what, why = decide_release(run, push, waits, now)
+        print(f"Release build {run['id']} ({run['head_sha'][:9]}, attempt {run['run_attempt']} of {most}, "
+              f"GitHub never started {', '.join(jobs)}): {what} - {why}")
+        # A refusal means another job was faster.
+        if what == "rerun" and not args.dry_run:
+            gh("-X", "POST", f"repos/{args.repo}/actions/runs/{run['id']}/rerun-failed-jobs")
+
     found = []
     for run in read(f"{runs}?status=failure&per_page=100")["workflow_runs"]:
-        if now - when(run["updated_at"]) > MAX_AGE:
+        if now - when(run["updated_at"]) > MAX_AGE or is_release(run):
             continue
         mark = waiting(run, read(f"repos/{args.repo}/commits/{run['head_sha']}/status")["statuses"])
         if mark:
             found.append((run["id"], *mark))
     if not found:
-        print("No build is waiting to be tried again.")
+        print("No other build is waiting to be tried again." if release
+              else "No build is waiting to be tried again.")
         return 0
 
     pulls = open_pulls(args.repo)

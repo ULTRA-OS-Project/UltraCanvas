@@ -364,6 +364,9 @@ jobs:
         with:
           sparse-checkout: scripts/rerun_dropped_builds.py
           sparse-checkout-cone-mode: false
+      # The release builds among them have no event and no "Build result":
+      # changelog-fold.yml dispatches them with GITHUB_TOKEN. The script
+      # finds the ones GitHub had no machine for itself.
       - name: Re-run builds that have waited
         if: ${{ !cancelled() && github.event.action != 'requested' }}
         env:
