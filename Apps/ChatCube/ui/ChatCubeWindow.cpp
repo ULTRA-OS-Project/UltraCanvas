@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.64 - Translate in a message's menu, once Settings > Handling > Translation says so: on this
+//                   device, the translation under the words; a language is downloaded only after asking
 // Version: 0.3.63 - Copy on a message chooses messages the way Forward does - a box beside each, more ticked by
 //                   a click - and the bar in the field's place has Copy, which puts the words of them all on
 //                   the clipboard: several each with its time and who wrote it. Where Settings > Handling >
@@ -490,6 +492,13 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
     keptFolder_ = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "kept");
     profileWindow_->onSaved = [this](const std::string& text) { SetStatus(text); };
     messageWindow_->onOpenLink = [this](const std::string& url) { OpenLink(url); };
+    if (Translation::IsBuiltIn()) {
+        translation_ = std::make_unique<Translation>([this](std::function<void()> f) { OnUI(std::move(f)); });
+        translation_->onMessagesChanged = [this]() { if (messageList_) messageList_->RequestRedraw(); };
+        translation_->onLanguagesChanged = [this]() { if (settingsWindow_) settingsWindow_->RefreshLanguages(); };
+        translation_->onError = [this](const std::string& text) { SetStatus(text); };
+    }
+    if (settings_.translateMessages) translatedInto_ = Translation::Target(settings_.translateInto);
     // A click on a new message's notification: the window, at that chat.
     alerts_->onClicked = [this](const std::string& conversationId) {
         if (!window_) return;
@@ -529,6 +538,7 @@ ChatCubeWindow::~ChatCubeWindow() {
     *alive_ = false;
     sendQueue_.reset();
     previewQueue_.reset();
+    translation_.reset();
     if (themeHandler_) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
     // The tiles go with the window: no picture may be pushed into them after.
     screenShare_.reset();           // the capture thread ends first
@@ -1760,6 +1770,9 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         return conversations_->PictureOfContact(provider, m.senderId);
     };
     bubbles_ = std::make_shared<MessageBubbleDelegate>();
+    bubbles_->translationOf = [this](const UltraIMMessage& message) {
+        return translation_ ? translation_->Of(message) : nullptr;
+    };
     bubbles_->SetMarkdown(settings_.showMarkdown);
     // A bubble measured while painting came out another height than laid
     // out: lay the list out again once this frame is done.
@@ -8072,6 +8085,7 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
         }));
         ++entries;
     }
+    entries += AddTranslationItems(*messageMenu_, message);
     // Words cut short in their bubble, or written in Markdown: whole, in a
     // window; Markdown into a file of its own.
     const bool markdownWords = !message.text.empty() && LooksLikeMarkdown(message.text);
@@ -8146,6 +8160,100 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
     if (OpenAsSheet(*messageMenu_)) return;
     PopupElementSettings settings;
     messageMenu_->OpenMenu(Point2Di(windowX, windowY), *window_, settings);
+}
+
+int ChatCubeWindow::AddTranslationItems(UltraCanvasMenu& menu, const UltraIMMessage& message) {
+    if (!translation_ || !settings_.translateMessages || Translation::WordsOf(message).empty()) return 0;
+    const std::string id = message.clientMessageId;
+    if (translation_->IsWaiting(message)) {
+        menu.AddItem(MenuItemData::Action(Tr("Cancel the download"), MenuIconPath("translate"),
+                                          [this, message]() { translation_->StopWaiting(message); }));
+        return 1;
+    }
+    if (const MessageTranslation* shown = translation_->Of(message)) {
+        int entries = 2;
+        menu.AddItem(MenuItemData::Action(Tr("Hide the translation"), MenuIconPath("translate"),
+                                          [this, id]() { translation_->Hide(id); }));
+        if (!shown->text.empty()) {
+            menu.AddItem(MenuItemData::Action(Tr("Copy the translation"), MenuIconPath("copy"),
+                                              [this, text = shown->text]() {
+                if (SetClipboardText(text)) SetStatus(Tr("The translation is on the clipboard."));
+            }));
+            ++entries;
+        }
+        if (bubbles_->IsTranslationCut(id)) {
+            UltraIMMessage whole = message;
+            whole.text = shown->text;
+            menu.AddItem(MenuItemData::Action(Tr("Show the whole translation"), MenuIconPath("whole-message"),
+                                              [this, whole]() { ShowWholeMessage(whole); }));
+            ++entries;
+        }
+        menu.AddItem(MenuItemData::Submenu(Tr("It is written in"), MenuIconPath("translate"), LanguageItems(message)));
+        return entries;
+    }
+    // What else this person wrote here says which language an "ok, bis
+    // morgen" is in.
+    std::vector<std::string> others;
+    const auto& rows = messages_->Rows();
+    for (auto row = rows.rbegin(); row != rows.rend() && others.size() < 12; ++row) {
+        const UltraIMMessage& other = row->message;
+        if (row->kind != MessageRow::Kind::Message || other.clientMessageId == id || other.isOwn != message.isOwn ||
+            other.senderId != message.senderId)
+            continue;
+        const std::string words = Translation::WordsOf(other);
+        if (!words.empty()) others.push_back(words);
+    }
+    const std::string source = Translation::Guess(message, others);
+    if (source == Translation::Target(settings_.translateInto)) return 0;       // nothing to translate
+    const std::vector<std::string> languages = Translation::Languages();
+    if (std::find(languages.begin(), languages.end(), source) != languages.end()) {
+        menu.AddItem(MenuItemData::Action(Tr("Translate"), MenuIconPath("translate"),
+                                          [this, message, source]() { TranslateMessage(message, source); }));
+        return 1;
+    }
+    // Not clear, or one it has no models for: the reader knows.
+    menu.AddItem(MenuItemData::Submenu(Tr("Translate, it is written in"), MenuIconPath("translate"),
+                                       LanguageItems(message)));
+    return 1;
+}
+
+std::vector<MenuItemData> ChatCubeWindow::LanguageItems(const UltraIMMessage& message) {
+    std::vector<MenuItemData> items;
+    for (const std::string& language : Translation::Languages()) {
+        if (language == Translation::Target(settings_.translateInto)) continue;
+        items.push_back(MenuItemData::Action(Translation::NameOf(language), [this, message, language]() {
+            TranslateMessage(message, language);
+        }));
+    }
+    return items;
+}
+
+void ChatCubeWindow::TranslateMessage(const UltraIMMessage& message, const std::string& source) {
+    const std::string target = Translation::Target(settings_.translateInto);
+    int64_t bytes = 0;
+    std::string names;
+    std::vector<std::string> toFetch;
+    for (const std::string& language : translation_->Missing(source, target)) {
+        const Translation::Stage stage = translation_->StateOf(language).stage;
+        if (stage == Translation::Stage::Waiting || stage == Translation::Stage::Fetching) continue;
+        toFetch.push_back(language);
+        bytes += translation_->StateOf(language).bytes;
+        names += (names.empty() ? "" : ", ") + Translation::NameOf(language);
+    }
+    if (toFetch.empty()) return translation_->Translate(message, source, target);
+    // Nothing is downloaded that was not asked for.
+    UltraCanvasAlert::Confirm(
+        TrF("To translate this message, ChatCube first has to download: {0} ({1}, from {2}).\n\n"
+            "This is done once. The message is then translated on this device; its words are not sent anywhere.",
+            names, FormatSize(bytes), Translation::FetchHost()),
+        Tr("Translate"),
+        [this, alive = alive_, message, source, target, toFetch](bool yes) {
+            if (!yes || !*alive) return;
+            SetStatus(std::string());       // not what went wrong the last time
+            for (const std::string& language : toFetch) translation_->Fetch(language);
+            translation_->Translate(message, source, target);
+        },
+        window_.get());
 }
 
 bool ChatCubeWindow::PressMessageText(int row, const Point2Di& at, const UCEvent& event) {
@@ -9306,6 +9414,7 @@ void ChatCubeWindow::OpenSettings() {
         hooks.deleteSpareKey = [this, told](std::function<void(const std::string&)> done) {
             UltraIM_DeleteSpareKey(providerId_, told(done));
         };
+        hooks.translation = translation_.get();
         settingsWindow_ = std::make_unique<ChatCubeSettingsWindow>(settings_, version_, dataFolder_, std::move(hooks));
     }
     settingsWindow_->Show(window_.get());
@@ -9342,6 +9451,14 @@ void ChatCubeWindow::ApplySettings() {
         bubbles_->SetMarkdown(settings_.showMarkdown);
         if (messageList_) messageList_->RequestRedraw();
     }
+    // Handling > Translation: off, or into another language now - what is
+    // shown goes, and off the models leave the memory.
+    const std::string into = settings_.translateMessages ? Translation::Target(settings_.translateInto) : "";
+    if (translation_ && into != translatedInto_) {
+        translation_->HideAll();
+        if (into.empty()) translation_->Rest();
+    }
+    translatedInto_ = into;
     // Typing: nothing more goes out, and what was shown goes.
     if (!settings_.sendTyping && !activeConversation_.empty() && lastTypingSentMs_ != 0) {
         lastTypingSentMs_ = 0;

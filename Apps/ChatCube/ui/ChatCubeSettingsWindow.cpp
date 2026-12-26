@@ -15,13 +15,16 @@
 // an optimized copy without asking, after asking with both sizes shown, or
 // always as the original file), Handling > Video previews (a video without
 // a preview picture fetched in the background for one: never, up to 10 MB,
-// up to 50 MB or always), Networks > Accounts (each network's state,
+// up to 50 MB or always), Handling > Translation (messages translated on this
+// device, and the languages for it), Networks > Accounts (each network's state,
 // my ChatCube ID to copy, signing out of Matrix and Telegram), Networks >
 // Local network (whether the people found on this network are listed in the
 // sidebar), Networks > Relay (the relay server ChatCube Direct signs in
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.15.0 - Handling > Translation: Translate in a message's menu, off until turned on; the language
+//                   it translates into; the languages on this device, each downloaded or removed by a click
 // Version: 0.14.0 - Handling > Copy messages: whether Copy chooses several messages before it copies - from
 //                   the bar over a message, from its menu
 // Version: 0.13.0 - Networks > Devices: each device has a menu - rename, remove, sign out of this device, log
@@ -63,13 +66,14 @@
 // Version: 0.2.0 - Networks > Proxy: the proxy Matrix and the relay are
 //                  reached through, shared by every ULTRA OS application
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeFit.h"
 #include "ChatCubeTheme.h"
-#include "ChatCubeViews.h"      // GroupUserId
+#include "ChatCubeTranslation.h"
+#include "ChatCubeViews.h"      // GroupUserId, FormatSize
 
 #include "UltraCanvasAlert.h"
 #include "UltraCanvasButton.h"
@@ -93,6 +97,7 @@
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
 #include <cctype>
 #include <functional>
 #include <map>
@@ -152,6 +157,7 @@ constexpr const char* kPageHandling    = "handling";
 constexpr const char* kPageTransfer    = "handling/transfer-images";
 constexpr const char* kPageVideoPreviews = "handling/video-previews";
 constexpr const char* kPageCopyMessages = "handling/copy-messages";
+constexpr const char* kPageTranslation = "handling/translation";
 constexpr const char* kPageNetworks    = "networks";
 constexpr const char* kPageAccounts    = "networks/accounts";
 constexpr const char* kPageLocal       = "networks/local";
@@ -226,6 +232,17 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     std::shared_ptr<UltraCanvasSwitch> markdownSwitch;
     // Handling > Copy messages
     std::shared_ptr<UltraCanvasSwitch> copyBarSwitch, copyMenuSwitch;
+    // Handling > Translation: a row a language, brought up to date in place
+    // (FillLanguages) - a download reports four times a second, and a button
+    // built anew under the pointer would lose its click.
+    struct LanguageRow {
+        std::string                        language;
+        std::shared_ptr<UltraCanvasLabel>  state;
+        std::shared_ptr<UltraCanvasButton> button;
+    };
+    std::shared_ptr<UltraCanvasSwitch>   translateSwitch;
+    std::shared_ptr<UltraCanvasDropdown> translateInto;
+    std::vector<LanguageRow>             languageRows;
     // Messages > Last online: the relay's to say (FillLastSeen)
     std::shared_ptr<UltraCanvasSwitch> lastSeenSwitch;
     std::shared_ptr<UltraCanvasLabel>  lastSeenStatus;
@@ -957,6 +974,159 @@ std::shared_ptr<UltraCanvasContainer> BuildCopyMessagesPage(State* d) {
     AddNote(parts, "cc-set-copy-note3",
             Tr("Off, Copy copies that one message at once. Part of a message's words selected with the mouse is "
                "always copied at once, and a picture's Copy copies the picture."));
+    return parts.page;
+}
+
+// ===== HANDLING > TRANSLATION =====
+
+void FillLanguages(State* d) {
+    Translation* translation = d->hooks->translation;
+    if (!translation) return;
+    for (const State::LanguageRow& row : d->languageRows) {
+        const Translation::LanguageState now = translation->StateOf(row.language);
+        const std::string size = FormatSize(now.bytes);
+        switch (now.stage) {
+            case Translation::Stage::Here:
+                row.state->SetText(TrF("On this device, {0}", size));
+                row.button->SetText(Tr("Remove"));
+                break;
+            case Translation::Stage::Waiting:
+                row.state->SetText(Tr("Waiting for the other download"));
+                row.button->SetText(Tr("Cancel"));
+                break;
+            case Translation::Stage::Fetching:
+                row.state->SetText(TrF("Downloading: {0} of {1}", UltraLocalisation::FormatPercent(now.done, 0), size));
+                row.button->SetText(Tr("Cancel"));
+                break;
+            case Translation::Stage::Missing:
+                row.state->SetText(now.error.empty() ? TrF("Not on this device, {0}", size)
+                                                     : TrF("Not downloaded: {0}", now.error));
+                row.button->SetText(Tr("Download"));
+                break;
+        }
+    }
+    if (d->window) d->window->RequestRedraw();
+}
+
+// What a click on a language's button does is what it says at that moment.
+void PressLanguage(State* d, const std::string& language) {
+    Translation* translation = d->hooks->translation;
+    if (!translation) return;
+    switch (translation->StateOf(language).stage) {
+        case Translation::Stage::Here:
+            translation->Remove(language, [state = d->weak_from_this(), language](bool gone) {
+                const std::shared_ptr<State> d = state.lock();
+                if (gone || !d || d->closed) return;
+                UltraCanvasAlert::Error(TrF("{0} could not be removed.", Translation::NameOf(language)),
+                                        Tr("Translation"), nullptr, d->window.get());
+            });
+            break;
+        case Translation::Stage::Waiting:
+        case Translation::Stage::Fetching: translation->StopFetching(language); break;
+        case Translation::Stage::Missing:  translation->Fetch(language); break;
+    }
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildTranslationPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-translation", Tr("Translation"),
+                               Tr("Messages translated on this device, one at a time, when you ask for it:"));
+    // More than the window is tall where the words are longer than English,
+    // or an error stands beside a language: it scrolls then.
+    ContainerStyle scrolls = parts.page->GetContainerStyle();
+    scrolls.autoShowScrollbars = true;
+    scrolls.autoShowHorizontalScrollbar = false;
+    parts.page->SetContainerStyle(scrolls);
+    d->translateSwitch = MakeSwitch("cc-set-translate", Tr("Offer Translate in a message's menu"),
+                                    d->settings->translateMessages, [d](bool on) {
+        d->settings->translateMessages = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->translateSwitch);
+
+    auto into = std::make_shared<UltraCanvasContainer>("cc-set-translate-into-row");
+    into->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    into->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    into->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    into->SetPadding(4, 0, 4, 0);
+    auto intoWords = MakeText("cc-set-translate-into-words", Tr("Translate into"), 230);
+    intoWords->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    into->AddChild(intoWords);
+    d->translateInto = std::make_shared<UltraCanvasDropdown>("cc-set-translate-into", 0, 0, 180, kControlHeight);
+    d->translateInto->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    OnLook(d->translateInto, [](UltraCanvasDropdown& dd) {
+        DropdownStyle st = DropdownStyle::FromTheme(UltraCanvasTheme::Current(), dd.GetStyle());
+        st.fontSize = kTextFontSize;
+        st.cornerRadius = 6.0f;
+        dd.SetStyle(st);
+    });
+    const auto select = [d]() {
+        const std::vector<std::string> languages = Translation::Languages();
+        const auto it = std::find(languages.begin(), languages.end(), Translation::Target(d->settings->translateInto));
+        d->translateInto->SetSelectedIndex(static_cast<int>(it - languages.begin()), false);
+    };
+    for (const std::string& language : Translation::Languages())
+        d->translateInto->AddItem(Translation::NameOf(language), language);
+    select();
+    d->translateInto->onSelectionChanged = [d](int, const DropdownItem& item) {
+        d->settings->translateInto = item.value;
+        ApplyAndSave(d);
+    };
+    into->AddChild(d->translateInto);
+    parts.body->AddChild(into);
+
+    AddBodyCaption(parts, "cc-set-languages-caption", Tr("The languages, each downloaded once:"));
+    d->languageRows.clear();
+    auto rows = std::make_shared<UltraCanvasContainer>("cc-set-languages");
+    rows->layout.SetFlexColumn().SetFlexGap(3).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    rows->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    rows->SetMargin(0, 0, 10, 0);
+    for (const std::string& language : Translation::Languages()) {
+        if (language == "en") continue;         // in each of the others
+        const std::string id = "cc-set-language-" + language;
+        auto row = std::make_shared<UltraCanvasContainer>(id);
+        row->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->size.width = CSSLayout::Dimension::Px(kTextWidth);
+        // The name and how it stands, side by side; one over the other where
+        // the window is a phone's.
+        auto words = std::make_shared<UltraCanvasContainer>(id + "-words");
+        words->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(1, 10)
+            .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        words->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        words->size.width = CSSLayout::Dimension::Px(330);
+        auto name = MakeLabel(id + "-name", Translation::NameOf(language));
+        name->size.width = CSSLayout::Dimension::Px(120);
+        name->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        words->AddChild(name);
+        State::LanguageRow entry;
+        entry.language = language;
+        entry.state = MakeText(id + "-state", std::string(), 200, kNoteFontSize, &Look::inkMuted);
+        entry.state->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        words->AddChild(entry.state);
+        row->AddChild(words);
+        entry.button = MakeButton(id + "-button", Tr("Download"), 120, [d, language]() { PressLanguage(d, language); });
+        row->AddChild(entry.button);
+        d->languageRows.push_back(entry);
+        rows->AddChild(row);
+    }
+    parts.body->AddChild(rows);
+    FillLanguages(d);
+
+    d->resets[kPageTranslation] = [d, select]() {
+        d->settings->translateMessages = false;
+        d->settings->translateInto.clear();
+        d->translateSwitch->SetChecked(false);
+        select();
+    };
+    AddNote(parts, "cc-set-translation-note1",
+            Tr("A message's words never leave this device: only a language is downloaded, when you say so. After "
+               "that it works without the internet."));
+    AddNote(parts, "cc-set-translation-note2",
+            Tr("English comes with every language, and two others are translated through it. A machine makes "
+               "mistakes: the message itself always stays above its translation."));
+    AddNote(parts, "cc-set-translation-note3",
+            TrF("The languages are Mozilla's, as in Firefox (MPL 2.0). They come from {0}; the ULTRA OS applications "
+                "on this device share them.", Translation::FetchHost()));
     return parts.page;
 }
 
@@ -1960,6 +2130,7 @@ void ShowPage(State* d, const std::string& nodeId) {
     if (nodeId == kPageLastSeen) FillLastSeen(d);     // what the relay says now
     if (nodeId == kPageBlocked) FillBlocked(d);       // who is blocked now
     if (nodeId == kPageDevices) FillDevices(d);       // the ID's devices now
+    if (nodeId == kPageTranslation) FillLanguages(d); // the languages here now
     UpdateRestoreButton(d);
     ApplyNarrow(d);
     if (d->window) d->window->RequestRedraw();
@@ -2079,6 +2250,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, kPageHandling, kPageTransfer, Tr("Transfer images"));
     AddTreeNode(d, kPageHandling, kPageVideoPreviews, Tr("Video previews"));
     AddTreeNode(d, kPageHandling, kPageCopyMessages, Tr("Copy messages"));
+    if (d->hooks->translation) AddTreeNode(d, kPageHandling, kPageTranslation, Tr("Translation"));
     AddTreeNode(d, "settings", kPageNetworks, Tr("Networks"));
     AddTreeNode(d, kPageNetworks, kPageAccounts, Tr("Accounts"));
     AddTreeNode(d, kPageNetworks, kPageDevices, TrC("account", "Devices"));
@@ -2112,6 +2284,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageTransfer, BuildTransferPage(d));
     AddPage(d, kPageVideoPreviews, BuildVideoPreviewsPage(d));
     AddPage(d, kPageCopyMessages, BuildCopyMessagesPage(d));
+    if (d->hooks->translation) AddPage(d, kPageTranslation, BuildTranslationPage(d));
     AddPage(d, kPageAccounts, BuildAccountsPage(d));
     AddPage(d, kPageDevices, BuildDevicesPage(d));
     AddPage(d, kPageLocal, BuildLocalNetworkPage(d));
@@ -2221,6 +2394,11 @@ void ChatCubeSettingsWindow::Close() {
 void ChatCubeSettingsWindow::RefreshDevices() {
     if (!state_ || !state_->window || state_->closed) return;
     if (state_->shownPage == kPageDevices) FillDevices(state_.get());
+}
+
+void ChatCubeSettingsWindow::RefreshLanguages() {
+    if (!state_ || !state_->window || state_->closed) return;
+    if (state_->shownPage == kPageTranslation) FillLanguages(state_.get());
 }
 
 void ChatCubeSettingsWindow::DeviceLinkChanged(const UltraIMDeviceLink& link) {

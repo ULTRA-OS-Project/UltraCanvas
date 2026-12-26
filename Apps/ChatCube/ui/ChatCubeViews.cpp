@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.43 - a message's translation under its words (translationOf)
 // Version: 0.2.42 - the date of the messages at the top floats there while its own line is scrolled out,
 //                   pushed out by the next day's (DateAtTop, PaintFloatingDate)
 // Version: 0.2.41 - CopiedText
@@ -167,6 +168,10 @@ constexpr float kMoreFont = 9.5f;
 constexpr int   kMoreIcon = 13;
 constexpr int   kMoreGap = 6;          // between its icon and its words
 // A formatted heading's size, against the body's.
+// A translation under a message's words: a line across the bubble, what it
+// is, and its words.
+constexpr int   kTranslationLine = 8;     // over the line, and under it
+constexpr int   kTranslationCaption = 16;
 constexpr float kHeading1Scale = 1.4f;
 constexpr float kHeading2Scale = 1.2f;
 
@@ -1395,6 +1400,22 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         ctx->SetFontSize(bodyFont);
         ctx->SetFontWeight(FontWeight::Normal);
     }
+    // Its translation, when it has one: under the words.
+    const MessageTranslation* translation = translationOf ? translationOf(m) : nullptr;
+    Size2Di translationSize(0, 0);
+    int translationHeight = 0;
+    bool translationCut = false;
+    if (translation) {
+        ctx->SetFontSize(kMetaFont);
+        const int captionWidth = ctx->GetTextLineWidth(translation->caption);
+        ctx->SetFontSize(kBodyFont);
+        if (!translation->text.empty()) translationSize = ctx->GetTextDimensions(translation->text, Size2Di(maxText, 0));
+        translationCut = translationSize.height > kWordsCap;
+        if (translationCut) translationSize.height = kWordsCap;
+        translationHeight = 2 * kTranslationLine + 1 + kTranslationCaption + translationSize.height;
+        translationSize.width = std::min(maxText, std::max(translationSize.width, captionWidth));
+        ctx->SetFontSize(bodyFont);
+    }
     // The time, then for our own message its state: a word, or ticks drawn
     // after the time.
     const bool failed = m.isOwn && m.deliveryStatus == UltraIMDeliveryStatus::Failed;
@@ -1472,15 +1493,16 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
     const int reactionsHeight =
         reactionRows ? kReactionTop + reactionRows * kReactionHeight + (reactionRows - 1) * kReactionGap : 0;
     const int contentWidth = std::min(maxText + textInset,
-                                      std::max({textSize.width + textInset, moreWidth + textInset, metaWidth, senderWidth, pictureSize.width,
+                                      std::max({textSize.width + textInset, moreWidth + textInset, translationSize.width,
+                                                metaWidth, senderWidth, pictureSize.width,
                                                 std::min(quoteWidth, maxText + textInset), reactionsWidth}));
     // A file on its way gets room for its bar and its words.
     const int bubbleWidth = std::max(transferHeight ? 220 : kBubbleMinWidth, contentWidth + 2 * kBubblePadH);
     const int pictureHeight = picture ? pictureSize.height + (text.empty() ? 0 : kPictureGap) : 0;
     const int quoteHeight = quoted ? kQuoteHeight + kQuoteGap : 0;
     const int bodyHeight = std::max(textSize.height + moreHeight, voiceHeight);
-    const int bubbleHeight = 2 * kBubblePadV + quoteHeight + pictureHeight + bodyHeight + reactionsHeight +
-                             transferHeight + kMetaHeight + (showSender ? kSenderHeight : 0);
+    const int bubbleHeight = 2 * kBubblePadV + quoteHeight + pictureHeight + bodyHeight + translationHeight +
+                             reactionsHeight + transferHeight + kMetaHeight + (showSender ? kSenderHeight : 0);
     const int rowHeight = bubbleHeight + 2 * kRowPadV;
 
     MeasuredAs(r, showSender, rowHeight);
@@ -1752,6 +1774,33 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         }
     }
     y += bodyHeight;
+
+    if (translationCut) translationsCut_.insert(m.clientMessageId);
+    else translationsCut_.erase(m.clientMessageId);
+    if (translation) {
+        const Color bubbleFill = m.isOwn ? look.bubbleOwn : look.bubbleOther;
+        const Color ink = m.isOwn ? look.bubbleOwnInk : look.ink;
+        ctx->DrawFilledRectangle(Rect2Dd(x, y + kTranslationLine, contentWidth, 1), MixInk(bubbleFill, ink, 0.18));
+        double top = y + 2 * kTranslationLine + 1;
+        ctx->SetFontWeight(FontWeight::Normal);
+        ctx->SetTextAlignment(TextAlignment::Left);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
+        ctx->SetTextWrap(TextWrap::WrapNone);
+        ctx->SetFontSize(kMetaFont);
+        ctx->SetTextPaint(MixInk(bubbleFill, ink, 0.66));
+        ctx->DrawTextInRect(translation->caption, Rect2Dd(x, top, contentWidth, kTranslationCaption));
+        top += kTranslationCaption;
+        if (!translation->text.empty()) {
+            ctx->SetFontSize(kBodyFont);
+            ctx->SetTextWrap(TextWrap::WrapWordChar);
+            ctx->SetTextPaint(ink);
+            // A line of slack below unless it is cut, as for the words above.
+            ctx->DrawTextInRect(translation->text,
+                                Rect2Dd(x, top, maxText,
+                                        translationCut ? translationSize.height : translationSize.height + kBodyFont));
+        }
+        y += translationHeight;
+    }
 
     if (!pills.empty()) {
         // On a shade of the bubble, the emoji and its count; one we gave

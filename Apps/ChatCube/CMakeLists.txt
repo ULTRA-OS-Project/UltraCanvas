@@ -4,6 +4,7 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.19 - ChatCubeTranslation.cpp (messages translated on this device) and UltraAI's offline translator
 # Version: 0.1.18 - ChatCubeScreenShare.cpp (the screen shared in a call)
 # Version: 0.1.17 - ChatCubeMarkdown.cpp (a message written in Markdown, formatted) and
 #                   ChatCubeMessageWindow.cpp (a message whole, in a window of its own)
@@ -58,6 +59,7 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeUserWindow.cpp
     ui/ChatCubeForwardWindow.cpp
     ui/ChatCubeTheme.cpp
+    ui/ChatCubeTranslation.cpp
     ui/ChatCubeViews.cpp
     ui/ChatCubeWindow.cpp
 )
@@ -146,6 +148,19 @@ target_link_libraries(ChatCube PRIVATE ${ULTRACANVAS_LIBRARY} UltraIM UltraRTC U
 if(TARGET UltraMessage)
     target_link_libraries(ChatCube PRIVATE UltraMessage)
     target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAVE_ULTRAMESSAGE=1)
+endif()
+# Translate in a message's menu: UltraAI's offline translator, that one
+# adapter alone - it needs the module's headers, neither its registry nor
+# another provider. It is in the build whether or not ULTRAAI_ADAPTER_MARIAN
+# offers it to the other applications; it brings no language along and
+# fetches none by itself. Without UltraAI there is no Translate.
+if(TARGET UltraAI AND NOT TARGET UltraAI_AdapterMarian)
+    add_subdirectory("${CMAKE_SOURCE_DIR}/UltraAI/adapters/marian"
+                     "${CMAKE_CURRENT_BINARY_DIR}/translator" EXCLUDE_FROM_ALL)
+endif()
+if(TARGET UltraAI_AdapterMarian)
+    target_link_libraries(ChatCube PRIVATE UltraAI_AdapterMarian)
+    target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAS_TRANSLATION=1)
 endif()
 # The preview picture of a video sent comes from VideoFX; without it, videos
 # go without one.

@@ -448,6 +448,19 @@ instead.
    before. *Settings > Handling > Copy messages* has a switch for each of
    the two places: off, that Copy copies the one message at once.
 
+   **Translate** in a message's menu shows it in your language, under its own
+   words. It is off until you turn it on in *Settings > Handling >
+   Translation*. The message is translated on your device - by small
+   translation models, no AI chat model and no server - so its words are not
+   sent anywhere. What is downloaded is a language, once, and only after
+   ChatCube has asked: about 65 MB, Russian 76 MB. There are German, English,
+   French, Portuguese, Russian and Spanish. ChatCube finds out which language
+   a message is in; where that is not clear (a lone "Hallo"), or another one
+   is right, choose it in the menu. A message already in your language has no
+   *Translate*. A machine makes mistakes, most of all with slang:
+   [what it does well and what not](../../Docs/Modules/UltraAI/OfflineTranslation.md#what-it-does-well-and-what-not).
+   Not on iPhone and iPad yet.
+
    A message written in **Markdown** - pasted from a document, a note or an
    assistant's answer - shows formatted: headings, **bold**, *italic* and
    ~~struck~~ words, lists (with ☐ / ☑ for a task list), quotes with a bar
@@ -698,7 +711,9 @@ instead.
    (one whose size the network does not say counts as large). *Handling >
    Copy messages*: whether Copy chooses several messages before it copies -
    one switch for the Copy icon over a message, one for *Copy text* in its
-   menu (both on by default).
+   menu (both on by default). *Handling > Translation*: whether a message's
+   menu offers *Translate* (off by default), the language to translate into,
+   and the languages on this device, each to download or remove.
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
@@ -848,6 +863,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeMessageWindow.*` | a message whole, in a window of its own: formatted when it is Markdown, Copy, Save as Markdown |
 | `ui/ChatCubeScreenShare.*` | the screen shared in a call: an area captured about ten times a second on its own thread and sent |
 | `ui/ChatCubeMarkdown.*` | a message written in Markdown read into its words and their styles (the bubbles draw them) |
+| `ui/ChatCubeTranslation.*` | messages translated on this device with UltraAI's offline translator: the languages fetched and removed, what is shown under a message |
 | `ui/ChatCubeForwardWindow.*` | Forward: the network, then the chats to send the chosen messages to, and the words to go with them |
 | `ui/ChatCubeProfileWindow.*` | Edit profile: the name, e-mail and phone, and how signing in is protected (the UltraAuthenticator QR code) |
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |
