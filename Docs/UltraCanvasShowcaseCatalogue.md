@@ -284,12 +284,12 @@ Ready-made assemblies of elements for a whole task.
 
 The modules beside the UI framework, each shown at work on a page of its own.
 
-1. **Audio FX** (not in the browser build).
-2. **File Loader**
+1. **Audio FX**: AudioFX - volume and dynamics, filters and EQ, delay and reverb, time and pitch applied to a sound, played against the original (not in the browser build).
+2. **File Loader**: FileLoader - every format a program opens and saves, by kind, with its details; a file opened and saved through the same dialogs every application uses.
 3. **Localisation**: UltraLocalisation - Tr, TrC, TrN and TrF in a picked language, with the layer that answered each; the catalogue files of the three layers.
 4. **Theme**: UltraCanvasTheme - the roles of the current theme, what it follows and what the host said, the fonts by role, elements following it, Appearance.conf.
 5. **IODeviceManager support**: IODeviceManager - the printers, scanners and cameras on this computer, shown by the DeviceExplorer application's panel.
-6. **Pixel FX**
+6. **Pixel FX**: PixelFX - colour adjustments, blur and sharpen, edge detection, morphology and blend modes applied to a picture.
 7. **Smart Home module**: UltraCanvas Smart Home Module.
 8. **System dialogs**: ULTRA OS system dialogs — File Open, File Save, Select Folder, Print, messages and input, as ULTRA OS or native dialogs. Variants: File Open / Open multiple, File Save, Select folder, Print settings / test page, Messages and input.
 9. **Ultra AI**: Ultra AI Module.
