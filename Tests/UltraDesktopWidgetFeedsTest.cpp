@@ -345,18 +345,19 @@ void TestNews() {
 
 // Whether a feed that gave no headlines is gone, by what was wrong and what stands at its address. A publisher may
 // turn away the machine that asks - a data centre's, a country's - and still serve a reader's, and does it in many
-// ways: a refusal, a riddle, a word on cookies, a cut connection, no answer. So it takes proof: the server says that
-// it is gone, there is no such server, a website's own page has taken its place, it is more than is read, or it is
-// a feed with nothing in it.
-bool IsGone(const NewsFeed& feed, const std::string& page) {
-    for (const char* words : {"answered 404", "answered 410", "resolve host", "maxReceiveSize"}) {
-        if (!feed.ok && feed.error.find(words) != std::string::npos) return true;
-    }
-    for (const char* start : {"<rss", "<feed", "<rdf:RDF"}) {
-        if (feed.ok && page.find(start) != std::string::npos) return true;
-    }
-    // What a robot is sent is small.
-    return page.size() > 32768 && page.find("<html") != std::string::npos;
+// ways: a refusal, with a page or without, a riddle, a word on cookies, a cut connection, no answer. So it takes
+// proof: the server says that it is gone, there is no such server, it is more than is read, it is a feed with
+// nothing in it, or a website's own page is served in its place.
+bool IsGone(const NewsFeed& feed, std::string page) {
+    const auto wrong = [&feed](const char* words) { return !feed.ok && feed.error.find(words) != std::string::npos; };
+    if (wrong("answered 404") || wrong("answered 410") || wrong("resolve host") || wrong("maxReceiveSize")) return true;
+    // Any other refusal or trouble on the way says nothing of the feed, whatever page comes with it.
+    if (!feed.ok && !wrong("not a news feed")) return false;
+    for (char& c : page) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const auto has = [&page](const char* words) { return page.find(words) != std::string::npos; };
+    if (has("<rss") || has("<feed") || has("<rdf:rdf")) return feed.ok && !has("<item") && !has("<entry");
+    // What a robot is sent is small, or names its riddle.
+    return page.size() > 32768 && has("<html") && !has("captcha") && !has("challenge");
 }
 
 void TestNewsSources() {
@@ -456,12 +457,16 @@ void TestNewsSources() {
                               "Operation timed out after 15002 milliseconds with 0 bytes received",
                               "OpenSSL SSL_read: error:0A000126:SSL routines::unexpected eof while reading, errno 0",
                               "Recv failure: Connection reset by peer", "The server asks to wait: too many requests"}) {
-        open = open && !IsGone(answer(error), "");
+        open = open && !IsGone(answer(error), "") && !IsGone(answer(error), website);
     }
     for (const char* page : {"<html><head><meta http-equiv=\"refresh\" content=\"0;/.well-known/sgcaptcha/?r=%2Ffeed%2F\"></meta></head></html>",
                              "Please enable cookies in your browser and reload the main page.\r\n", ""}) {
         open = open && !IsGone(answer(noFeed), page) && !IsGone(answer(""), page);
     }
+    // The feed itself, once it is asked for again; a large page with a riddle.
+    const std::string feed = "<?xml version=\"1.0\"?><rss><channel><item><title>One</title></item></channel></rss>";
+    open = open && !IsGone(answer(noFeed), feed) && !IsGone(answer(""), feed) &&
+           !IsGone(answer(noFeed), website + "<!-- hCaptcha -->");
     Check(open, "--check-sources: a machine that is turned away proves nothing");
 }
 

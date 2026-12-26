@@ -9,10 +9,10 @@ name: News feed check
 # site names now.
 #
 # A publisher may refuse a data centre's address and still serve a reader's,
-# and one of GitHub's machines and not the next, in many ways: a "403", a
-# riddle for robots, a connection cut off, no answer in time. Whatever does
-# not prove that a feed is gone is listed as "[ ?? ]", a reason to look, and
-# does not fail the job.
+# and one of GitHub's machines and not the next, in many ways: a "403" with or
+# without a page, a riddle for robots, a connection cut off, no answer in
+# time. Whatever does not prove that a feed is gone (IsGone in the test) is
+# listed as "[ ?? ]", a reason to look, and does not fail the job.
 #
 # The board's radio is tried too: Radio Browser, the directory its stations come
 # from, is asked for a few countries' stations and for each language on offer,
