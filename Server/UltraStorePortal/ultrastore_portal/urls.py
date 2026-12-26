@@ -2,6 +2,7 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.13.0 - v1/storage/share, unshare, shared; operator storage/shared/
 Version: 0.12.0 - the cloud storage's files: v1/storage/list, folder, upload, finish, cancel, download, move, delete
 Version: 0.11.0 - v1/stripe/webhook
 Version: 0.10.0 - cloud storage: storage/, operator storage/, v1/storage, v1/storage/plans
@@ -214,6 +215,7 @@ operator_patterns = ([
     path("publish/", operator.publish, name="publish"),
     path("promote/", promote.operator_home, name="promote"),
     path("storage/", storage.operator_storage, name="storage"),
+    path("storage/shared/", storage.operator_shared, name="storage_shared"),
     path("audit/", operator.audit, name="audit"),
     path("news/", news.operator_news, name="news"),
     path("news/new/", news.operator_news_edit, name="news_new"),
@@ -255,6 +257,9 @@ api_patterns = ([
     path("storage/download", storage_api.download, name="storage_download"),
     path("storage/move", storage_api.move, name="storage_move"),
     path("storage/delete", storage_api.delete, name="storage_delete"),
+    path("storage/share", storage_api.share, name="storage_share"),
+    path("storage/unshare", storage_api.unshare, name="storage_unshare"),
+    path("storage/shared", storage_api.shared, name="storage_shared"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
     path("promote/decide", ads.decide, name="promote_decide"),
     path("promote/events", ads.events, name="promote_events"),

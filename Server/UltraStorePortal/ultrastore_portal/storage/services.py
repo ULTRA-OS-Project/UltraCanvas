@@ -17,10 +17,14 @@ more for whoever pays for an offer by the month or the year.
   its period ends.
 - **A limit that shrinks deletes nothing.** New files are refused until
   there is room for them (files.py).
+- **ChatCube's large files** go through the sender's storage (sharing.py);
+  how large one may be is a variable of the operator's too - one for the
+  accounts that pay for storage, one for those that do not.
 
 What an account keeps, and the limit made binding, is files.py; the storage
 behind it objects.py.
 
+Version: 0.3.0 - how large a file ChatCube sends through the cloud
 Version: 0.2.0 - nothing is offered while there is no storage behind it
 Version: 0.1.0
 """
@@ -50,7 +54,14 @@ log = logging.getLogger(__name__)
 DEFAULTS = {
     "free_gb": "5",      # what every account has without paying
     "currency": "EUR",   # of every offer
+    # The largest file ChatCube sends through its owner's storage, in
+    # megabytes (of 1024 kilobytes); 0: none does, and it sends what goes
+    # without a storage (64 MB). Paying for storage is what brings it
+    # (decided 2026-12-24); the free amount can bring it too.
+    "chatcube_paid_mb": "2048",
+    "chatcube_free_mb": "0",
 }
+MAX_CHAT_MEGABYTES = 4 * 1024   # an object of the storage has less than 5 GB
 LISTING_ID = "eu.ultraos.cloud-storage"
 PUBLISHER_SLUG = "ultraos-cloud"
 
@@ -77,6 +88,10 @@ def set_setting(name: str, value: str, actor) -> None:
         value = value.upper()
         if not re.fullmatch("[A-Z]{3}", value):
             raise Refused("A currency is its three letters, such as EUR.")
+    elif name in ("chatcube_paid_mb", "chatcube_free_mb"):
+        if not re.fullmatch("[0-9]{1,5}", value) or int(value) > MAX_CHAT_MEGABYTES:
+            raise Refused(f"The largest file in ChatCube is a whole number of megabytes from 0 (none) to {MAX_CHAT_MEGABYTES}.")
+        value = str(int(value))
     else:
         raise Refused(f"There is no setting {name}.")
     Setting.objects.update_or_create(key="storage." + name, defaults={"value": value})
@@ -137,6 +152,17 @@ def purchases(user) -> list[StoragePurchase]:
 def limit_gigabytes(paid: list[StoragePurchase]) -> Decimal:
     """An account's limit, from what it paid for (`purchases`)."""
     return max([free_gigabytes(), *(Decimal(p.gigabytes) for p in paid if p.lasts)])
+
+
+def chat_file_bytes(paid: list[StoragePurchase]) -> int:
+    """The largest file ChatCube may send through this account's storage,
+    from what the account paid for (`purchases`); 0: none. Paying never
+    gives less than the free amount does."""
+    return paid_chat_file_bytes() if any(p.lasts for p in paid) else int(setting("chatcube_free_mb")) * 1024 ** 2
+
+
+def paid_chat_file_bytes() -> int:
+    return max(int(setting("chatcube_free_mb")), int(setting("chatcube_paid_mb"))) * 1024 ** 2
 
 
 # ------------------------------------------------------------------ buying

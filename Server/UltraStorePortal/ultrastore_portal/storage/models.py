@@ -1,7 +1,9 @@
 """The storage offers, what a person bought of them, and what an account
 keeps: the folders and files as the person sees them (StoredItem), and the
-objects in the storage behind the files (StoredContent).
+objects in the storage behind the files (StoredContent), and the files that
+somebody without an account may fetch (SharedFile).
 
+Version: 0.3.0 - SharedFile
 Version: 0.2.0 - StoredItem, StoredContent
 Version: 0.1.0
 """
@@ -9,6 +11,7 @@ Version: 0.1.0
 from __future__ import annotations
 
 import hashlib
+import secrets
 from decimal import Decimal
 
 from django.conf import settings
@@ -145,3 +148,26 @@ class StoredItem(models.Model):
         names that differ only in case are two files, whatever a database
         thinks of them, and the top has no row a constraint could name."""
         return hashlib.sha256(f"{user_id}/{folder_id or 0}/{name}".encode()).hexdigest()
+
+
+def new_word() -> str:
+    return secrets.token_urlsafe(32)
+
+
+class SharedFile(models.Model):
+    """A file whoever says its word may fetch, without an account
+    (sharing.py). It goes with the file."""
+
+    word = models.CharField(max_length=43, unique=True, default=new_word, editable=False)
+    item = models.OneToOneField(StoredItem, on_delete=models.CASCADE, related_name="shared")
+    created = models.DateTimeField(default=timezone.now)
+    fetched = models.PositiveIntegerField(default=0, help_text="How often a link to it was handed out.")
+    last_fetched = models.DateTimeField(null=True)
+    stopped = models.DateTimeField(null=True, help_text="Since when the operator lets nobody fetch it.")
+    because = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self) -> str:   # not the word: whoever reads it has the file
+        return f"shared file {self.pk}"

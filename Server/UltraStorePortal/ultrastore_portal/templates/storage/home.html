@@ -41,6 +41,7 @@
       {% endfor %}
       </tbody>
     </table></div></div>
+    {% if chat_paid > chat_free %}<p class="mt-2 mb-0">With any of them <b>ChatCube</b> sends files up to {{ chat_paid|filesizeformat }}: encrypted on your computer, kept in your storage, and whoever receives one needs no account.</p>{% endif %}
     <p class="small text-secondary mt-2 mb-0">A subscription, until you cancel it: on this page, at any time, for the end of the time that is paid.</p>
   </section>
   {% endif %}
