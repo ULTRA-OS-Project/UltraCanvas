@@ -208,10 +208,11 @@ void Translation::Fetch(const std::string& language) {
             if (it == d->fetching.end() || it->second.stop != stop) return;
             d->fetching.erase(it);
             if (!error.IsOk() && error.code != UltraAI::ErrorCode::Cancelled) {
+                const std::string host = error.providerCode.empty() ? FetchHost() : error.providerCode;
                 d->errors[language] = error.code == UltraAI::ErrorCode::NetworkError
-                                          ? TrF("{0} could not be reached", FetchHost())
+                                          ? TrF("{0} could not be reached", host)
                                       : error.code == UltraAI::ErrorCode::RateLimited
-                                          ? TrF("{0} asks to wait a few minutes", FetchHost())
+                                          ? TrF("{0} asks to wait a few minutes", host)
                                           : error.message;
             }
             Fetched();

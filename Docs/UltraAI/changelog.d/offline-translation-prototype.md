@@ -18,4 +18,8 @@
     says that it is not clear; an empty `sourceLanguage` uses it.
   - `UltraAIMarianModels.h` lets an application fetch and remove a language:
     a cut-off download goes on where it stopped, and every file is checked.
+    It asks several addresses in turn, and waits when a server says "too many
+    requests".
+  - `scripts/fetch_translation_models.py --copy` makes the folder for a copy of
+    the models on a server of your own.
   - ChatCube is the first application with it.

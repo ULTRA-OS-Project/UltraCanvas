@@ -83,11 +83,19 @@ UltraAI::RemoveMarianLanguage(folder, "es");
 
 `InstallMarianLanguage` blocks, so call it off the UI thread. What had come of
 a download that was cancelled or cut off is kept, and the next call goes on
-from there. A file only gets its name once its SHA-256 is right. A server that
-asks to come back later is `ErrorCode::RateLimited`. It needs
-UltraNet and UltraCrypt in the build; without them
+from there. A file only gets its name once its SHA-256 is right.
+
+The files can lie at several addresses. When one does not give a file - it
+cannot be reached, does not have it, or answers "too many requests" - the next
+one is asked and goes on where the one before stopped. When none gives it and
+one asks to come back later, the download waits as long as that server says, a
+minute in all (`MarianInstallOptions::patienceSeconds`), and asks them again;
+only then it ends with `ErrorCode::RateLimited`. `Error::providerCode` is the
+host an error is from.
+
+It needs UltraNet and UltraCrypt in the build; without them
 `CanInstallMarianLanguages()` is false. `ULTRAAI_MARIAN_MODELS` names another
-folder and `ULTRAAI_MARIAN_MODEL_URL` another mirror.
+folder and `ULTRAAI_MARIAN_MODEL_URL` other addresses, separated by semicolons.
 
 ## Which language a message is in
 
@@ -172,12 +180,27 @@ languages; only the ten directions below were tried.
 
 A language and English both ways is 65 MB, Russian 76 MB, all five 335 MB. Two
 languages besides English need both of theirs: German and Spanish is 130 MB.
-`InstallMarianLanguage` and `scripts/fetch_translation_models.py` read them
-from a mirror on Hugging Face and check each file against the SHA-256 of the
-one Mozilla publishes; the one table of files is in `MarianModels.cpp`.
-Mozilla's own host serves Firefox and is not meant for other programs, so **an
-application that ships this needs a mirror of its own**, as FontFinder has for
-fonts.
+`InstallMarianLanguage` and `scripts/fetch_translation_models.py` check each
+file against the SHA-256 of the one Mozilla publishes; the one table of files,
+and the addresses they are read from (`kMirrors`), are in `MarianModels.cpp`.
+
+### A copy of your own
+
+Mozilla's own host serves Firefox and is not meant for other programs, and the
+address in the list so far is somebody else's copy on Hugging Face, which limits
+how often it answers. So **an application that ships this needs a copy of its
+own**, as FontFinder has for fonts:
+
+1. `python3 scripts/fetch_translation_models.py --copy <folder>` makes it: one
+   flat folder with the 20 files (335 MB) under the names the engine asks for,
+   `SHA256SUMS`, and a `README.txt` with the licence. `--from <folder>` takes
+   what the script has fetched before instead of downloading it.
+2. Put its contents where they can be read over HTTPS at `<address>/<file>`: a
+   folder of a web server, or the files of a release on GitHub. The server
+   should answer range requests, so that a cut-off download goes on.
+3. Try it: `ULTRAAI_MARIAN_MODEL_URL=<address>`, then download a language.
+4. Name the address first in `kMirrors`. The one there now stays behind it, for
+   the day yours cannot be reached.
 
 ## Speed and size
 

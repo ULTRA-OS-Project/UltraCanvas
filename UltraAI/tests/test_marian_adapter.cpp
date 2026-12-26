@@ -251,8 +251,9 @@ void TestInstall() {
     EXPECT_TRUE(!fs::exists(folder));           // English needs nothing
 
     MarianInstallOptions options;
-    options.baseUrl = "https://models.example/translation//";
-    EXPECT_TEXT(MarianDownloadHost(options), std::string("models.example"));
+    options.mirrors = {"https://models.example/translation//", "https://other.example"};
+    EXPECT_TEXT(MarianDownloadHost(options), std::string("models.example, other.example"));
+    EXPECT_TRUE(!MarianDownloadHost().empty());
     if (!CanInstallMarianLanguages()) {
         std::cout << "SKIP: fetching a language (no UltraNet or no UltraCrypt in this build)" << std::endl;
         return;
@@ -278,9 +279,16 @@ void TestInstall() {
         return error;
     };
     const auto failing = [](ErrorCode code) { Error e; e.code = code; return e; };
+    MirrorList mirrors;
+    mirrors.addresses = {"https://models.example"};
+    mirrors.fetch = fetch;
+    mirrors.patienceMs = 0;
+    int sleptMs = 0;
+    mirrors.sleep = [&](int ms) { sleptMs += ms; };
     const auto install = [&](bool goOn = true) {
         calls.clear();
-        return InstallModelFile(root, entry, "https://models.example", fetch, [goOn](uint64_t) { return goOn; });
+        sleptMs = 0;
+        return InstallModelFile(root, entry, mirrors, [goOn](uint64_t) { return goOn; });
     };
 
     // Whole in one go.
@@ -320,6 +328,58 @@ void TestInstall() {
     answers = {{"c", {}}};
     EXPECT_TRUE(install().IsOk() && calls[0].resume && fs::exists(target) && !fs::exists(part));
     fs::remove(target);
+
+    // Whole already, only not checked yet: nothing is asked for.
+    std::ofstream(part) << "abc";
+    answers = {};
+    EXPECT_TRUE(install().IsOk() && calls.empty() && fs::exists(target));
+    fs::remove(target);
+
+    // Several addresses: the next one goes on where the one before stopped, and
+    // the one that gave the file is asked first for the next.
+    mirrors.addresses = {"https://one.example/a", "https://two.example/b", "https://three.example"};
+    answers = {{"ab", failing(ErrorCode::NetworkError)}, {"no such file", failing(ErrorCode::ProviderError)}, {"c", {}}};
+    EXPECT_TRUE(install().IsOk() && calls.size() == 3 && sleptMs == 0 && fs::file_size(target) == 3);
+    EXPECT_TEXT(calls[0].url, std::string("https://one.example/a/deen/model.bin"));
+    EXPECT_TEXT(calls[1].url, std::string("https://two.example/b/deen/model.bin"));
+    EXPECT_TRUE(!calls[0].resume && calls[1].resume && calls[2].resume && mirrors.first == 2);
+    fs::remove(target);
+    answers = {{"abd", {}}, {"abc", {}}};
+    EXPECT_TRUE(install().IsOk() && calls[0].url == "https://three.example/deen/model.bin" && mirrors.first == 0);
+    fs::remove(target);
+
+    // None has it: the error that passes tells more than the one that stays,
+    // and says whose it is.
+    const auto later = [&](const char* seconds) { Error e = failing(ErrorCode::RateLimited); e.providerCode = seconds; return e; };
+    answers = {{"", failing(ErrorCode::ProviderError)}, {"", failing(ErrorCode::NetworkError)}, {"", failing(ErrorCode::ProviderError)}};
+    Error error = install();
+    EXPECT_TRUE(error.code == ErrorCode::NetworkError && calls.size() == 3 && sleptMs == 0);
+    EXPECT_TEXT(error.providerCode, std::string("two.example"));
+    answers = {{"", failing(ErrorCode::NetworkError)}, {"", failing(ErrorCode::NetworkError)}, {"", later("7")}};
+    error = install();
+    EXPECT_TRUE(error.code == ErrorCode::RateLimited && calls.size() == 3 && sleptMs == 0);
+    EXPECT_TEXT(error.providerCode, std::string("three.example"));
+
+    // "Too many requests": waits as long as the server that is ready first
+    // says, and asks them all again.
+    mirrors.patienceMs = 60000;
+    answers = {{"", later("9")}, {"", later("4")}, {"", failing(ErrorCode::NetworkError)}, {"abc", {}}};
+    EXPECT_TRUE(install().IsOk() && calls.size() == 4 && sleptMs == 4000 && mirrors.patienceMs == 56000);
+    fs::remove(target);
+    // Without a time, or with one that is none: longer each time, until the
+    // patience is at its end.
+    mirrors.addresses = {"https://one.example"};
+    mirrors.patienceMs = 60000;
+    answers = {{"", later("")}, {"", later("soon")}, {"", later("99999999")}, {"", later("-3")}, {"", later("")}};
+    error = install();
+    EXPECT_TRUE(error.code == ErrorCode::RateLimited && calls.size() == 5 && sleptMs == 45000);
+    EXPECT_TRUE(mirrors.patienceMs == 15000);
+    // Longer than that: told at once.
+    answers = {{"", later("3600")}};
+    EXPECT_TRUE(install().code == ErrorCode::RateLimited && calls.size() == 1 && sleptMs == 0);
+    // The wait can be cancelled too.
+    answers = {{"", later("5")}};
+    EXPECT_TRUE(install(false).code == ErrorCode::Cancelled && calls.size() == 1 && sleptMs == 0 && !fs::exists(part));
 
     // Deleting a language takes its files, and leaves what is not its own.
     for (const char* direction : {"de-en", "en-de", "fr-en"}) {

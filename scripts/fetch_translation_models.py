@@ -3,6 +3,7 @@
 
     python3 scripts/fetch_translation_models.py <folder> de ru
     python3 scripts/fetch_translation_models.py <folder> de-en
+    python3 scripts/fetch_translation_models.py --copy <folder>
 
 A language is both its directions, to and from English: de, es, fr, pt, ru.
 Any two of them are translated through English. One direction alone is written
@@ -10,19 +11,24 @@ source-target. Nothing is fetched that is not named. Each direction lands in
 <folder>/<direction>/ as model.bin and vocab.spm, the layout the adapter
 expects. A file already there with the right SHA-256 is kept.
 
-The models are Mozilla's Firefox Translations models (MPL-2.0). They are read
-from a byte-identical mirror pinned to one revision, and every file is checked
-against its SHA-256, which is that of the attachment Mozilla publishes. The
-list of them is the engine's own (UltraAI/adapters/marian/src/MarianModels.cpp).
+The models are Mozilla's Firefox Translations models (MPL-2.0). The list of
+them and the addresses they are read from, asked in turn, are the engine's own
+(UltraAI/adapters/marian/src/MarianModels.cpp). Every file is checked against
+its SHA-256, which is that of the attachment Mozilla publishes.
+
 Mozilla's own hosting is provisioned for Firefox, so a shipped application has
-to serve the files from a host of its own; --base-url names one with the
-mirror's layout.
+to serve the files from a host of its own. --copy makes the folder for one: every
+file under the name the engine asks for, SHA256SUMS and a README with the
+licence. Files --from names (a folder filled by this script) are taken from
+there and not downloaded. --base-url names an address to read from instead, to
+try a new copy.
 """
 
 import argparse
 import hashlib
 import os
 import re
+import shutil
 import sys
 import time
 import urllib.error
@@ -34,17 +40,21 @@ SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir,
 
 
 def read_models(path=SOURCE):
-    """The mirror's address and {direction: [(file here, file there, bytes, SHA-256)]}."""
+    """The addresses and {direction: [(file here, file there, bytes, SHA-256)]}."""
     with open(path, encoding="utf-8") as handle:
         text = handle.read()
     models = {}
     for direction, name, remote, size, sha256 in re.findall(
             r'\{"([a-z]+-[a-z]+)",\s*"([^"]+)",\s*"([^"]+)",\s*(\d+),\s*"([0-9a-f]{64})"\}', text):
         models.setdefault(direction, []).append((name, remote, int(size), sha256))
-    address = re.search(r'kDefaultBaseUrl =((?:\s*"[^"]*")+);', text)
-    if not models or not address:
+    listed = re.search(r'kMirrors\[\] = \{\n(.*?)\n\};', text, re.DOTALL)
+    # An address may be written in several pieces; a comma ends it.
+    lines = [line.strip() for line in (listed.group(1) if listed else "").splitlines()]
+    code = "".join(line for line in lines if not line.startswith("//"))
+    addresses = ["".join(pieces).replace('"', "") for pieces in re.findall(r'((?:"[^"]*"\s*)+)', code)]
+    if not models or not addresses:
         raise RuntimeError(f"no list of models in {path}")
-    return "".join(re.findall(r'"([^"]*)"', address.group(1))), models
+    return addresses, models
 
 
 def sha256_of(path):
@@ -82,14 +92,72 @@ def fetch(url, target, size, sha256):
     os.replace(part, target)
 
 
+def fetch_from_any(addresses, remote, target, size, sha256):
+    """Fetch from the first address that gives the file."""
+    for address in addresses:
+        try:
+            return fetch(f"{address.rstrip('/')}/{remote}", target, size, sha256)
+        except (OSError, RuntimeError) as error:
+            if address == addresses[-1]:
+                raise
+            print(f"{address}: {error}; asking the next", file=sys.stderr)
+
+
+def make_copy(folder, addresses, models, have=None):
+    """What a further address has to serve: a flat folder of every file."""
+    os.makedirs(folder, exist_ok=True)
+    sums, total = [], 0
+    for direction in sorted(models):
+        for name, remote, size, sha256 in models[direction]:
+            target = os.path.join(folder, remote)
+            if not (os.path.exists(target) and sha256_of(target) == sha256):
+                here = os.path.join(have, direction, name) if have else None
+                if here and os.path.exists(here) and sha256_of(here) == sha256:
+                    shutil.copyfile(here, target)
+                else:
+                    fetch_from_any(addresses, remote, target, size, sha256)
+            sums.append(f"{sha256}  {remote}\n")
+            total += size
+    with open(os.path.join(folder, "SHA256SUMS"), "w", encoding="utf-8", newline="\n") as out:
+        out.writelines(sums)
+    with open(os.path.join(folder, "README.txt"), "w", encoding="utf-8", newline="\n") as out:
+        out.write(COPY_README + "".join(
+            f"  {direction}  {name:<10} {remote}\n"
+            for direction in sorted(models) for name, remote, _, _ in models[direction]))
+    return len(sums), total
+
+
+COPY_README = """Translation models for UltraAI's offline translator (ChatCube).
+
+These are Mozilla's Firefox Translations models, unchanged. They are under the
+Mozilla Public License 2.0: https://www.mozilla.org/MPL/2.0/
+Their sources: https://github.com/mozilla/translations
+SHA256SUMS lists every file.
+
+"""
+
+
 def main():
-    base_url, models = read_models()
+    addresses, models = read_models()
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("folder")
-    parser.add_argument("wanted", nargs="+", metavar="language",
+    parser.add_argument("wanted", nargs="*", metavar="language",
                         help="a language (de) or one direction (de-en)")
-    parser.add_argument("--base-url", default=base_url)
+    parser.add_argument("--base-url", help="read from this address instead of the engine's")
+    parser.add_argument("--copy", action="store_true",
+                        help="make the folder a further address has to serve, with all languages")
+    parser.add_argument("--from", dest="have", metavar="folder",
+                        help="with --copy: a folder this script has filled before")
     args = parser.parse_args()
+    if args.base_url:
+        addresses = [args.base_url]
+    if args.copy == bool(args.wanted):
+        parser.error("name the languages, or --copy for all of them" if not args.copy
+                     else "--copy takes all languages, none is named")
+    if args.copy:
+        files, total = make_copy(args.folder, addresses, models, args.have)
+        print(f"{args.folder}: {files} files, {total / 1e6:.0f} MB")
+        return 0
 
     languages = sorted({code for direction in models for code in direction.split("-")} - {"en"})
     directions = []
@@ -108,7 +176,7 @@ def main():
             if os.path.exists(target) and sha256_of(target) == sha256:
                 print(f"{direction}/{name}: already there")
                 continue
-            fetch(f"{args.base_url}/{remote}", target, size, sha256)
+            fetch_from_any(addresses, remote, target, size, sha256)
             print(f"{direction}/{name}: {size / 1e6:.1f} MB")
     return 0
 

@@ -1,4 +1,5 @@
 // UltraAI/adapters/marian/src/MarianModels.cpp
+// Version: 0.2.0 - several addresses, tried in order; waits when a server asks to come back later
 // Version: 0.1.0
 // Last Modified: 2026-12-26
 // Author: UltraAI Module
@@ -15,7 +16,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <filesystem>
+#include <iterator>
+#include <sstream>
+#include <thread>
 #include <utility>
 
 namespace UltraAI {
@@ -92,11 +97,18 @@ constexpr ModelFileEntry kModelFiles[] = {
      952371, "de8af5f87e231ee4016cec4bb482e6b584cb1ca34dcb624fc7b8398f25bb35df"},
 };
 
-// A byte-identical mirror of Mozilla's files, pinned to one revision.
-// Mozilla's own host is there for Firefox, not for other programs.
-constexpr const char* kDefaultBaseUrl =
+// Where the files are, asked in this order: each address followed by "/" and
+// the third column above. scripts/fetch_translation_models.py reads this list
+// too, and its --copy makes the folder for a further address. Mozilla's own
+// host is there for Firefox, not for other programs.
+constexpr const char* kMirrors[] = {
+    // Somebody else's byte-identical copy, pinned to one revision.
     "https://huggingface.co/seungduk/bergamot-translation-models/resolve/"
-    "04f683efab044e5679099c73099dbef92e778dde/main-workspace/translations-models";
+    "04f683efab044e5679099c73099dbef92e778dde/main-workspace/translations-models",
+};
+
+constexpr int kSleepStepMs = 100;
+constexpr int kFirstWaitMs = 3000;      // when the server does not say how long
 
 Error MakeError(ErrorCode code, std::string message) {
     Error e;
@@ -131,12 +143,24 @@ bool IsThere(const std::string& root, const ModelFileEntry& entry) {
     return fs::is_regular_file(FileOf(root, entry), ec);
 }
 
-std::string BaseUrl(const MarianInstallOptions& options) {
-    std::string url = options.baseUrl;
-    if (url.empty()) url = UltraCanvas::GetEnvUtf8("ULTRAAI_MARIAN_MODEL_URL");
-    if (url.empty()) url = kDefaultBaseUrl;
-    while (!url.empty() && url.back() == '/') url.pop_back();
-    return url;
+std::vector<std::string> Mirrors(const MarianInstallOptions& options) {
+    std::vector<std::string> addresses = options.mirrors;
+    if (addresses.empty()) {
+        std::istringstream named(UltraCanvas::GetEnvUtf8("ULTRAAI_MARIAN_MODEL_URL"));
+        for (std::string address; std::getline(named, address, ';');)
+            if (!address.empty()) addresses.push_back(address);
+    }
+    if (addresses.empty()) addresses.assign(std::begin(kMirrors), std::end(kMirrors));
+    for (std::string& address : addresses)
+        while (!address.empty() && address.back() == '/') address.pop_back();
+    return addresses;
+}
+
+// "huggingface.co" of an address.
+std::string HostOf(std::string address) {
+    const size_t scheme = address.find("://");
+    if (scheme != std::string::npos) address.erase(0, scheme + 3);
+    return address.substr(0, address.find('/'));
 }
 
 #ifdef ULTRAAI_MARIAN_HAS_DOWNLOAD
@@ -162,8 +186,11 @@ Error DefaultFetch(const std::string& url, const std::string& destPathUtf8, bool
     const UltraNetResult result = UltraNet_HttpRequest(request, response);
     UltraNet_SetThreadAbortCheck(nullptr);
     if (stopped) return MakeError(ErrorCode::Cancelled, "cancelled");
-    if (response.statusCode == 429 || response.statusCode == 503)
-        return MakeError(ErrorCode::RateLimited, "HTTP " + std::to_string(response.statusCode));
+    if (response.statusCode == 429 || response.statusCode == 503) {
+        Error error = MakeError(ErrorCode::RateLimited, "HTTP " + std::to_string(response.statusCode));
+        error.providerCode = response.headers.Get("Retry-After");
+        return error;
+    }
     if (response.statusCode >= 400)
         return MakeError(ErrorCode::ProviderError, "HTTP " + std::to_string(response.statusCode));
     if (!result.success) return MakeError(ErrorCode::NetworkError, result.message);
@@ -186,8 +213,56 @@ Error DefaultFetch(const std::string&, const std::string&, bool, const std::func
 } // namespace
 
 #ifdef ULTRAAI_MARIAN_HAS_DOWNLOAD
-Error Marian::InstallModelFile(const std::string& root, const ModelFileEntry& entry, const std::string& baseUrl,
-                               const MarianFetchFn& fetch, const std::function<bool(uint64_t)>& onProgress) {
+namespace {
+
+// The wait a server asked for, in milliseconds; -1 when it named none. (It can
+// also name a date, which no server of files does.)
+int AskedWaitMs(const Error& error) {
+    const std::string& seconds = error.providerCode;
+    if (seconds.empty() || seconds.size() > 6 ||
+        !std::all_of(seconds.begin(), seconds.end(), [](unsigned char c) { return std::isdigit(c) != 0; }))
+        return -1;
+    return std::stoi(seconds) * 1000;
+}
+
+// One file from one address into `part`, checked. What was there before is kept
+// when the address gives no file, unless it was no beginning of this one.
+Error FetchFrom(const std::string& address, const ModelFileEntry& entry, const fs::path& part,
+                const MarianFetchFn& fetch, const std::function<bool(uint64_t)>& onProgress) {
+    std::error_code ec;
+    for (;;) {
+        uintmax_t before = fs::is_regular_file(part, ec) ? fs::file_size(part, ec) : 0;
+        // As long as the whole file, there is nothing left to ask for.
+        if (before < entry.bytes) {
+            const Error error = fetch(address + "/" + entry.remote, UltraCanvas::PathToUtf8(part), before > 0, onProgress);
+            if (!error.IsOk()) {
+                // The words of a refusal (404, 429) are no part of the file.
+                if (error.code == ErrorCode::ProviderError || error.code == ErrorCode::RateLimited) {
+                    if (before > 0) fs::resize_file(part, before, ec);
+                    else fs::remove(part, ec);
+                }
+                return error;
+            }
+        }
+        std::string sha256;
+        if (!Sha256Of(part, sha256)) return MakeError(ErrorCode::ProviderError, "the download cannot be checked");
+        if (sha256 == entry.sha256) return {};
+        fs::remove(part, ec);
+        // Gone on from what was left of an earlier try: once more, whole.
+        if (before == 0)
+            return MakeError(ErrorCode::ProviderError, "the file downloaded is not the one expected; it was deleted");
+    }
+}
+
+// Which of two failures tells more: one that passes before one that stays.
+int Weight(const Error& error) {
+    return error.code == ErrorCode::RateLimited ? 2 : error.code == ErrorCode::ProviderError ? 0 : 1;
+}
+
+} // namespace
+
+Error Marian::InstallModelFile(const std::string& root, const ModelFileEntry& entry, MirrorList& mirrors,
+                               const std::function<bool(uint64_t)>& onProgress) {
     const fs::path part = PartOf(root, entry);
     const fs::path target = FileOf(root, entry);
     std::error_code ec;
@@ -195,34 +270,43 @@ Error Marian::InstallModelFile(const std::string& root, const ModelFileEntry& en
     if (!ec) fs::create_directories(target.parent_path(), ec);
     if (ec) return MakeError(ErrorCode::ProviderError, ec.message());
 
-    const std::string url = baseUrl + "/" + entry.remote;
-    for (;;) {
-        const uintmax_t before = fs::is_regular_file(part, ec) ? fs::file_size(part, ec) : 0;
-        const bool resume = before > 0;
-        const Error error = fetch(url, UltraCanvas::PathToUtf8(part), resume, onProgress);
-        if (!error.IsOk()) {
-            // An answer that is no file (404) is nothing to go on from; one
-            // that asks to come back later leaves what was there before it.
-            if (error.code == ErrorCode::ProviderError || (error.code == ErrorCode::RateLimited && !resume))
-                fs::remove(part, ec);
-            else if (error.code == ErrorCode::RateLimited)
-                fs::resize_file(part, before, ec);
-            return error;
+    for (int waitMs = kFirstWaitMs;; waitMs *= 2) {
+        Error worst;
+        int askedMs = -1;
+        const size_t count = mirrors.addresses.size(), first = mirrors.first;
+        size_t tried = 0;
+        for (; tried < count; ++tried) {
+            const size_t which = (first + tried) % count;
+            Error error = FetchFrom(mirrors.addresses[which], entry, part, mirrors.fetch, onProgress);
+            if (error.IsOk()) { mirrors.first = which; break; }
+            if (error.code == ErrorCode::Cancelled) return error;
+            // The server that is ready first is the one to wait for.
+            if (error.code == ErrorCode::RateLimited) {
+                const int asked = AskedWaitMs(error);
+                if (asked >= 0) askedMs = askedMs < 0 ? asked : std::min(askedMs, asked);
+            }
+            error.providerCode = HostOf(mirrors.addresses[which]);
+            if (worst.IsOk() || Weight(error) > Weight(worst)) worst = std::move(error);
         }
-        std::string sha256;
-        if (!Sha256Of(part, sha256)) return MakeError(ErrorCode::ProviderError, "the download cannot be checked");
-        if (sha256 == entry.sha256) break;
-        fs::remove(part, ec);
-        // Gone on from what was left of an earlier try: once more, whole.
-        if (!resume)
-            return MakeError(ErrorCode::ProviderError, "the file downloaded is not the one expected; it was deleted");
+        if (tried < count) break;
+        if (count == 0) return MakeError(ErrorCode::InvalidRequest, "no address to fetch from");
+
+        const int wanted = std::max(askedMs >= 0 ? askedMs : waitMs, kSleepStepMs);
+        if (worst.code != ErrorCode::RateLimited || wanted > mirrors.patienceMs) return worst;
+        const uintmax_t there = fs::is_regular_file(part, ec) ? fs::file_size(part, ec) : 0;
+        for (int waited = 0; waited < wanted; waited += kSleepStepMs) {
+            if (onProgress && !onProgress(there)) return MakeError(ErrorCode::Cancelled, "cancelled");
+            if (mirrors.sleep) mirrors.sleep(kSleepStepMs);
+            else std::this_thread::sleep_for(std::chrono::milliseconds(kSleepStepMs));
+        }
+        mirrors.patienceMs -= wanted;
     }
     fs::rename(part, target, ec);
     if (ec) return MakeError(ErrorCode::ProviderError, ec.message());
     return {};
 }
 #else
-Error Marian::InstallModelFile(const std::string&, const ModelFileEntry&, const std::string&, const MarianFetchFn&,
+Error Marian::InstallModelFile(const std::string&, const ModelFileEntry&, MirrorList&,
                                const std::function<bool(uint64_t)>&) {
     return MakeError(ErrorCode::NetworkError, "this build cannot download (it has no UltraNet or no UltraCrypt)");
 }
@@ -267,10 +351,9 @@ bool CanInstallMarianLanguages() {
 }
 
 std::string MarianDownloadHost(const MarianInstallOptions& options) {
-    std::string url = BaseUrl(options);
-    const size_t scheme = url.find("://");
-    if (scheme != std::string::npos) url.erase(0, scheme + 3);
-    return url.substr(0, url.find('/'));
+    std::string hosts;
+    for (const std::string& address : Mirrors(options)) hosts += (hosts.empty() ? "" : ", ") + HostOf(address);
+    return hosts;
 }
 
 Error InstallMarianLanguage(const std::string& modelRoot, const std::string& language,
@@ -279,13 +362,15 @@ Error InstallMarianLanguage(const std::string& modelRoot, const std::string& lan
     if (language == kBridgeLanguage) return {};
     const std::vector<const ModelFileEntry*> files = FilesOf(language);
     if (files.empty()) return MakeError(ErrorCode::InvalidRequest, "no offline translation models for " + language);
-    const std::string baseUrl = BaseUrl(options);
-    const MarianFetchFn fetch = options.fetch ? options.fetch : MarianFetchFn(DefaultFetch);
+    Marian::MirrorList mirrors;
+    mirrors.addresses = Mirrors(options);
+    mirrors.fetch = options.fetch ? options.fetch : MarianFetchFn(DefaultFetch);
+    mirrors.patienceMs = std::clamp(options.patienceSeconds, 0, 3600) * 1000;
     const uint64_t total = MarianLanguageBytes(language);
     uint64_t before = 0;
     for (const ModelFileEntry* entry : files) {
         if (!IsThere(modelRoot, *entry)) {
-            const Error error = Marian::InstallModelFile(modelRoot, *entry, baseUrl, fetch, [&](uint64_t now) {
+            const Error error = Marian::InstallModelFile(modelRoot, *entry, mirrors, [&](uint64_t now) {
                 return !onProgress || onProgress(before + std::min(now, entry->bytes), total);
             });
             if (!error.IsOk()) return error;
