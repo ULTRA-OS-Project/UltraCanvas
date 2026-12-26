@@ -1,0 +1,250 @@
+AO|en|allAfrica - Angola|https://allafrica.com/tools/headlines/rdf/angola/headlines.rdf
+AO|pt|O País|https://opais.ao/feed/
+AO|pt|Maka Angola|https://www.makaangola.org/feed/
+AO|pt|Menos Fios|https://www.menosfios.com/feed/
+AO|pt|Folha 8|https://jornalf8.net/feed/
+AO|pt|Portal de Angola|https://www.portaldeangola.com/feed/
+AO|pt|Expansão|https://expansao.co.ao/
+AO|pt|PlatinaLine|https://platinaline.com/feed/
+AO|pt|e-Global - Angola|https://e-global.pt/noticias/lusofonia/angola/feed/
+AO|pt|Global Voices - Angola|https://pt.globalvoices.org/world/sub-saharan-africa/angola/feed/
+AO|pt|ANGOP|https://angop.ao/
+ZW|en|allAfrica - Zimbabwe|https://allafrica.com/tools/headlines/rdf/zimbabwe/headlines.rdf
+ZW|en|NewsDay|https://www.newsday.co.zw/feed
+ZW|en|Techzim|https://www.techzim.co.zw/feed/
+ZW|en|CITE|https://cite.org.zw/feed/
+ZW|en|iHarare|https://iharare.com/feed/
+ZW|en|263Chat|https://263chat.com/feed/
+ZW|en|Nehanda Radio|https://nehandaradio.com/feed/
+ZW|en|The Zimbabwean|https://www.thezimbabwean.co/feed/
+ZW|en|Bulawayo24|https://bulawayo24.com/rss
+ZW|en|The Zimbabwe Mail|https://www.thezimbabwemail.com/feed/
+ZW|en|Kubatana|https://kubatana.net/feed/
+CA|en|Global News|https://globalnews.ca/feed/
+CA|en|The Globe and Mail|https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/canada/
+CA|en|National Post|https://nationalpost.com/feed/
+CA|fr|La Presse|https://www.lapresse.ca/actualites/rss
+CA|fr|Le Devoir|https://www.ledevoir.com/rss/manchettes.xml
+AU|en|The Sydney Morning Herald|https://www.smh.com.au/rss/feed.xml
+AU|en|The Age|https://www.theage.com.au/rss/feed.xml
+AU|en|Crikey|https://www.crikey.com.au/feed/
+AU|en|The Conversation|https://theconversation.com/au/articles.atom
+CN|zh-Hans|36氪|https://36kr.com/feed
+CN|zh-Hans|爱范儿|https://www.ifanr.com/feed
+CN|zh-Hans|虎嗅|https://www.huxiu.com/rss/0.xml
+CN|zh-Hans|IT之家|https://www.ithome.com/rss/
+CN|zh-Hans|奇客Solidot|https://www.solidot.org/index.rss
+CN|zh-Hans|中国数字时代|https://chinadigitaltimes.net/chinese/feed/
+CN|zh-Hans|中国新闻网 - 国际|https://www.chinanews.com.cn/rss/world.xml
+CN|en|China Daily|https://www.chinadaily.com.cn/rss/china_rss.xml
+CN|en|CGTN|https://www.cgtn.com/subscribe/rss/section/china.xml
+CN|en|Sixth Tone|https://www.sixthtone.com/rss
+TH|th|ไทยรัฐ|https://www.thairath.co.th/rss/news
+TH|th|THE STANDARD|https://thestandard.co/feed/
+TH|th|เดลินิวส์|https://www.dailynews.co.th/feed/
+TH|th|ประชาชาติธุรกิจ|https://www.prachachat.net/feed
+TH|en|Khaosod English|https://www.khaosodenglish.com/feed/
+TH|en|The Nation|https://www.nationthailand.com/rss
+GH|en|GhanaWeb|https://www.ghanaweb.com/GhanaHomePage/rss
+GH|en|3News|https://3news.com/feed/
+GH|en|Modern Ghana|https://www.modernghana.com/rss
+GH|en|Ghana News Agency|https://gna.org.gh/feed/
+GH|en|B&FT|https://thebftonline.com/feed/
+GH|en|Adomonline|https://www.adomonline.com/feed/
+TD|fr|Le Pays|https://www.lepaystchad.com/feed/
+TD|fr|Tchad One|https://tchadone.com/feed/
+TD|fr|Le Tchadanthropus|https://www.letchadanthropus-tribune.com/feed/
+TD|fr|Ndjam Post|https://ndjampost.com/feed/
+TD|en|allAfrica - Chad|https://allafrica.com/tools/headlines/rdf/chad/headlines.rdf
+BI|fr|SOS Médias Burundi|https://www.sosmediasburundi.org/feed/
+BI|fr|Akeza|https://akeza.net/feed/
+BI|fr|Yaga|https://www.yaga-burundi.com/feed/
+BI|fr|ABP|https://abpinfo.bi/feed/
+BI|fr|Radio Isanganiro|https://isanganiro.org/feed/
+BI|en|allAfrica - Burundi|https://allafrica.com/tools/headlines/rdf/burundi/headlines.rdf
+AG|en|Antigua.news|https://antigua.news/feed/
+AG|en|ABS|https://abstvradio.com/feed/
+AG|en|WIC News|https://wicnews.com/feed/
+BS|en|ZNS|https://znsbahamas.com/feed/
+BS|en|Bahamas Press|https://www.bahamaspress.com/feed/
+BS|en|The Nassau Guardian|https://thenassauguardian.com/feed/
+BS|en|Magnetic Media|https://magneticmediatv.com/feed/
+BS|en|Bahamas Information Services|https://opm.gov.bs/feed/
+BN|en|The Bruneian|https://thebruneian.news/feed/
+BN|en|BruDirect|https://www.brudirect.com/
+BN|en|RTB News|https://www.rtbnews.gov.bn/
+GD|en|GBN|https://gbn.gd/feed/
+GD|en|MTV News Grenada|https://www.mtvgrenada.com/feed/
+GD|en|The Grenadian Voice|https://www.thegrenadianvoice.com/feed/
+GM|en|Kerr Fatou|https://www.kerrfatou.com/feed/
+GM|en|The Gambia Journal|https://gambiaj.com/feed/
+GM|en|Askanwi|https://askanwi.com/feed/
+GM|en|The Alkamba Times|https://alkambatimes.com/feed/
+GM|en|The Voice|https://www.voicegambia.com/feed/
+PG|en|Loop PNG|https://www.looppng.com/rss.xml
+PG|en|Inside PNG|https://insidepng.com/feed/
+PG|en|NBC PNG|https://www.nbc.com.pg/feed/
+PG|en|PNG Business News|https://www.pngbusinessnews.com/
+PG|en|PNG Haus Bung|https://pnghausbung.com/feed/
+WS|en|Newsline Samoa|https://newslinesamoa.com/feed/
+WS|en|Radio Polynesia|https://www.radiopolynesiasamoa.ws/feed/
+WS|en|Savali|https://savalinews.ws/feed/
+SC|en|SBC|https://www.sbc.sc/feed/
+SC|en|Seychelles Nation|https://www.nation.sc/rss
+SC|en|The Seychelles Independent|https://theseychellesindependent.com/feed/
+TT|en|Trinidad Express|https://trinidadexpress.com/search/?f=rss&t=article&l=25&s=start_time&sd=desc
+TT|en|TV6|https://www.tv6tnt.com/search/?f=rss&t=article&l=25&s=start_time&sd=desc
+TT|en|IzzSo|https://izzso.com/feed/
+TT|en|Newsday|https://newsday.co.tt/feed/
+FO|fo|Dimmalætting|https://www.dimma.fo/feed
+FO|fo|Portalurin|https://portalurin.fo/
+FO|fo|In.fo|https://www.in.fo/
+FO|en|Local.fo|https://local.fo/feed/
+GL|da|Sermitsiaq|https://www.sermitsiaq.ag/
+GL|da|KNR|https://knr.gl/da/rss
+BH|en|News of Bahrain|https://www.newsofbahrain.com/
+BH|ar|أخبار الخليج|https://www.akhbar-alkhaleej.com/
+BH|ar|الوطن|https://alwatannews.net/
+MA|en|Morocco World News|https://www.moroccoworldnews.com/feed/
+MA|fr|Médias24|https://medias24.com/feed/
+MA|fr|Yabiladi|https://www.yabiladi.com/
+MA|ar|هبة بريس|https://ar.hibapress.com/feed
+QA|en|The Peninsula|https://thepeninsulaqatar.com/rss
+QA|en|Gulf Times|https://www.gulf-times.com/
+QA|ar|الراية|https://www.raya.com/feed/
+ET|en|Addis Standard|https://addisstandard.com/feed/
+ET|en|The Reporter|https://www.thereporterethiopia.com/feed/
+ET|en|Borkena|https://borkena.com/feed/
+ET|am|ሪፖርተር|https://www.ethiopianreporter.com/feed/
+ET|am|ፋና|https://www.fanamc.com/feed/
+ET|om|BBC News Afaan Oromoo|https://feeds.bbci.co.uk/afaanoromoo/rss.xml
+ER|ti|ቢቢሲ ትግርኛ|https://feeds.bbci.co.uk/tigrinya/rss.xml
+NG|ha|BBC News Hausa|https://feeds.bbci.co.uk/hausa/rss.xml
+NG|ha|DW Hausa|https://rss.dw.com/rdf/rss-hau-all
+NG|yo|BBC News Yorùbá|https://feeds.bbci.co.uk/yoruba/rss.xml
+NG|ig|BBC News Ìgbò|https://feeds.bbci.co.uk/igbo/rss.xml
+NG|pcm|BBC News Pidgin|https://feeds.bbci.co.uk/pidgin/rss.xml
+RW|rw|BBC News Gahuza|https://feeds.bbci.co.uk/gahuza/rss.xml
+RW|rw|Umuseke|https://umuseke.rw/feed/
+RW|rw|Kigali Today|https://www.kigalitoday.com/spip.php?page=backend
+RW|en|IGIHE|https://en.igihe.com/spip.php?page=backend
+ZA|af|Maroela Media|https://maroelamedia.co.za/feed/
+ZA|af|Netwerk24|https://www.netwerk24.com/rss
+ZA|en|News24|https://feeds.24.com/articles/news24/TopStories/rss
+ZA|en|SABC News|https://www.sabcnews.com/sabcnews/feed/
+ES|eu|Berria|https://www.berria.eus/
+ES|eu|Argia|https://www.argia.eus/rss
+ES|eu|EITB|https://www.eitb.eus/eu/rss/albisteak/
+ES|gl|Nós Diario|https://www.nosdiario.gal/rss/
+ES|gl|Praza Pública|https://praza.gal/rss
+IN|ml|ഏഷ്യാനെറ്റ് ന്യൂസ്|https://www.asianetnews.com/rss
+IN|ml|റിപ്പോർട്ടർ|https://www.reporterlive.com/stories.rss
+IN|ml|ന്യൂസ്18 മലയാളം|https://malayalam.news18.com/commonfeeds/v1/mal/rss/kerala.xml
+IN|ml|മാതൃഭൂമി|https://www.mathrubhumi.com/rss
+IN|ml|മാധ്യമം|https://www.madhyamam.com/
+IN|te|News18 తెలుగు|https://telugu.news18.com/commonfeeds/v1/tel/rss/andhra-pradesh.xml
+IN|mr|लोकसत्ता|https://www.loksatta.com/feed/
+IN|mr|News18 लोकमत|https://news18marathi.com/commonfeeds/v1/lok/rss/maharashtra.xml
+IN|bn|আনন্দবাজার|https://www.anandabazar.com/
+IN|kn|ವಿಜಯ ಕರ್ನಾಟಕ|https://vijaykarnataka.com/rssfeedsdefault.cms
+LK|si|හිරු|https://www.hirunews.lk/rss/sinhala.xml
+LK|en|Ada Derana|https://www.adaderana.lk/rss.php
+LK|en|Colombo Gazette|https://colombogazette.com/feed/
+LK|ta|வீரகேசரி|https://www.virakesari.lk/
+LK|ta|தமிழ்மிரர்|https://www.tamilmirror.lk/rss/breaking-news/175
+BD|en|The Daily Star|https://www.thedailystar.net/frontpage/rss.xml
+BD|bn|বাংলা ট্রিবিউন|https://www.banglatribune.com/feed
+BD|bn|যুগান্তর|https://www.jugantor.com/feed/rss.xml
+MV|dv|މިހާރު|https://mihaaru.com/
+MV|dv|ސަން|https://sun.mv/feed
+KH|en|Khmer Times|https://www.khmertimeskh.com/feed/
+KH|en|Kiripost|https://kiripost.com/
+MO|zh-Hant|力報|https://www.exmoo.com/
+MO|en|Macau News|https://macaonews.org/feed/
+MO|en|Macau Business|https://www.macaubusiness.com/feed/
+EG|ar|اليوم السابع|https://www.youm7.com/rss/SectionRss?SectionID=203
+EG|ar|المصري اليوم|https://www.almasryalyoum.com/rss/rssfeed
+EG|ar|القاهرة 24|https://www.cairo24.com/
+EG|ar|الوطن|https://www.elwatannews.com/home/rssfeeds
+EG|en|Ahram Online|https://english.ahram.org.eg/
+JO|en|The Jordan Times|https://jordantimes.com/feed
+UG|en|Nile Post|https://nilepost.co.ug/feed/
+UG|en|ChimpReports|https://chimpreports.com/feed/
+UG|en|The Observer|https://observer.ug/feed/
+ZM|en|Zambia Monitor|https://www.zambiamonitor.com/feed/
+ZM|en|Mwebantu|https://www.mwebantu.com/feed/
+ZM|en|Zambian Observer|https://zambianobserver.com/feed/
+LR|en|Liberian Observer|https://www.liberianobserver.com/search/?f=rss&t=article&l=25&s=start_time&sd=desc
+LR|en|GNN Liberia|https://gnnliberia.com/feed/
+SL|en|Politico SL|https://www.politicosl.com/
+ML|fr|Maliweb|https://www.maliweb.net/feed
+ML|fr|Malijet|https://malijet.com/
+NE|fr|Niger Inter|https://nigerinter.com/feed/
+NE|fr|ActuNiger|https://www.actuniger.com/
+GN|fr|Guinéenews|https://guineenews.org/feed/
+GN|fr|Guinée360|https://www.guinee360.com/feed/
+CD|fr|Politico.cd|https://www.politico.cd/feed
+CD|fr|MediaCongo|https://www.mediacongo.net/
+BF|fr|Wakat Séra|https://www.wakatsera.com/feed/
+TG|fr|Global Actu|https://globalactu.com/feed/
+TG|fr|L'Alternative|https://lalternative.info/feed/
+MU|en|ION News|https://ionnews.mu/feed/
+MU|fr|L'Express|https://lexpress.mu/
+KM|fr|Al-Watwan|https://alwatwan.net/feed
+CV|pt|Inforpress|https://inforpress.cv/feed/
+ST|pt|RSTP|https://www.rstp.st/feed/
+BW|en|Sunday Standard|https://www.sundaystandard.info/feed/
+DO|es|Listín Diario|https://listindiario.com/rss/portada/
+DO|es|Acento|https://acento.com.do/feed
+UY|es|El Observador|https://www.elobservador.com.uy/rss/pages/home.xml
+UY|es|El País|https://www.elpais.com.uy/
+HN|es|La Tribuna|https://www.latribuna.hn/feed/
+HN|es|La Prensa|https://www.laprensa.hn/
+HN|es|Contracorriente|https://contracorriente.red/feed/
+NI|es|La Prensa|https://www.laprensani.com/feed/
+NI|es|Artículo 66|https://www.articulo66.com/feed/
+NI|es|100% Noticias|https://100noticias.com.ni/
+PY|es|Última Hora|https://www.ultimahora.com/
+PA|es|La Prensa|https://www.prensa.com/arc/outboundfeeds/rss/
+PR|es|Metro|https://www.metro.pr/arc/outboundfeeds/rss/?outputType=xml
+PR|en|News is My Business|https://newsismybusiness.com/feed/
+SV|es|El Faro|https://elfaro.net/es/rss
+SV|es|Diario El Mundo|https://diario.elmundo.sv/
+SV|es|Gato Encerrado|https://gatoencerrado.news/feed/
+CL|es|El Mostrador|https://www.elmostrador.cl/feed/
+VE|es|Tal Cual|https://talcualdigital.com/feed/
+ME|sr|CdM|https://www.cdm.me/feed/
+ME|sr|RTCG|https://rtcg.me/
+ME|sr|Antena M|https://www.antenam.net/
+JM|en|Radio Jamaica News|https://radiojamaicanewsonline.com/
+JM|en|Our Today|https://our.today/feed/
+BB|en|CBC Barbados|https://www.cbc.bb/feed/
+BB|en|Barbados Government Information Service|https://gisbarbados.gov.bb/feed/
+BZ|en|Channel 5|https://www.channel5belize.com/feed/
+BZ|en|Love FM|https://lovefm.com/feed/
+GY|en|Stabroek News|https://www.stabroeknews.com/feed/
+GY|en|News Room|https://newsroom.gy/feed/
+GY|en|Demerara Waves|https://demerarawaves.com/feed/
+KN|en|WINN FM|https://www.winnmediaskn.com/feed/
+LC|en|The St. Lucia Star|https://stluciastar.com/feed/
+FJ|en|The Fiji Times|https://www.fijitimes.com.fj/feed/
+FJ|en|Fiji Sun|https://fijisun.com.fj/feed/
+FJ|en|fijivillage|https://www.fijivillage.com/
+VU|en|Vanuatu Daily Post|https://www.dailypost.vu/search/?f=rss&t=article&l=25&s=start_time&sd=desc
+SM|it|Giornale.sm|https://giornalesm.com/feed/
+LI|de|Liechtensteiner Vaterland|https://www.vaterland.li/
+LI|de|Radio Liechtenstein|https://www.radio.li/
+MZ|pt|A Verdade|https://verdade.co.mz/feed/
+MT|mt|TVM News|https://tvmnews.mt/feed/
+SZ|en|Swaziland News|https://swazilandnews.co.za/feed/
+SR|nl|Waterkant|https://www.waterkant.net/feed/
+TM|en|Turkmen.news|https://en.turkmen.news/feed/
+AF|en|TOLOnews|https://tolonews.com/rss.xml
+AF|en|Ariana News|https://www.ariananews.af/feed/
+SG|zh-Hans|联合早报|https://www.zaobao.com.sg/
+SG|ms|Berita Harian|https://www.beritaharian.sg/
+XK|sq|Kallxo|https://kallxo.com/feed/
+AL|sq|Shqiptarja|https://shqiptarja.com/feed
+AL|sq|Gazeta Tema|https://www.gazetatema.net/feed
+PS|en|WAFA|https://english.wafa.ps/
+PS|en|The Palestine Chronicle|https://www.palestinechronicle.com/feed/
