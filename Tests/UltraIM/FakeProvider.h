@@ -1,5 +1,6 @@
 // Tests/UltraIM/FakeProvider.h
 // A provider that answers from memory, for the UltraIM tests
+// Version: 0.1.2 - `peerToPeer`, `outOfReach`: a network without a server for its chats, one that cannot connect
 // Version: 0.1.1 - `searchable`: SearchMessages by reading its history
 // Version: 0.1.0
 // Last Modified: 2026-11-11
@@ -22,7 +23,8 @@ public:
     std::string GetDisplayName() const override { return "Fake " + id_; }
     std::string GetVersion() const override { return "1.0"; }
     UltraIMCapabilityFlags GetCapabilities() const override {
-        const auto flags = UltraIMCapabilityFlags::TextMessages | UltraIMCapabilityFlags::VoiceCalls;
+        auto flags = UltraIMCapabilityFlags::TextMessages | UltraIMCapabilityFlags::VoiceCalls;
+        if (peerToPeer) flags = flags | UltraIMCapabilityFlags::PeerToPeer;
         return searchable ? flags | UltraIMCapabilityFlags::SearchMessages : flags;
     }
     UltraIMLoginType GetLoginType() const override { return UltraIMLoginType::KeyPair; }
@@ -41,6 +43,7 @@ public:
     }
     void SignOut() override { connected_ = false; }
     UltraIMConnectionState GetConnectionState() const override {
+        if (outOfReach) return UltraIMConnectionState::Error;
         return connected_ ? UltraIMConnectionState::Connected : UltraIMConnectionState::Disconnected;
     }
 
@@ -104,6 +107,8 @@ public:
     std::vector<UltraIMConversation> conversations;
     std::atomic<bool> shutDown{false};
     bool searchable = false;
+    bool peerToPeer = false;
+    std::atomic<bool> outOfReach{false};
     std::mutex mutex;
     std::string lastConversation, lastText, lastClientId;
 

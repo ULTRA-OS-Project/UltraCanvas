@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.10.1 - signing in again after the relay was not reached leaves the local network as it is and goes on
+//                   with the same relay client; what one that is replaced had under way is sent again
 // Version: 0.10.0 - a call rings on every device of the person called: a signal to a person names no device
 //                   ("*", for calls alone), a call is taken from any device of theirs, and a linked device
 //                   calls (SendSignal, TakeSignal, CanCall)
@@ -728,6 +730,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         event.authStep = UltraIMAuthStep::Idle;
         Emit(event);
     }
+    const std::string nameBefore = displayName_;
     displayName_ = !credentials.displayName.empty() ? credentials.displayName : start_.Get("display_name");
     if (displayName_.empty()) displayName_ = "ChatCube user";
     start_.Set("display_name", displayName_);
@@ -737,7 +740,10 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
 
     relayKnowsPrekeys_ = true;
     TendSessions(NowMs());      // the local network's first hello has our prekeys
-    if (lanOn_ && !StartLan(error)) {
+    // Running from a try before, when the relay was not reached: it stays as
+    // it is, with its connections - unless it says another name.
+    const bool lanStays = lan_.IsRunning() && displayName_ == nameBefore;
+    if (lanOn_ && !lanStays && !StartLan(error)) {
         // Without a relay that is the end of it; with one, the relay still works.
         if (relayUrl.empty()) {
             SetState(UltraIMConnectionState::Error, error);
@@ -753,14 +759,28 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     }
 
     auto relayOwner = std::make_shared<RelayClient>();
-    {
-        std::lock_guard<std::mutex> lock(relayMutex_);
-        relay_ = relayOwner;
+    relayOwner->SetBaseUrl(relayUrl);
+    std::shared_ptr<RelayClient> previous = Relay();
+    if (previous && !previous->HasToken() && !loggedOutHere_ && previous->GetBaseUrl() == relayOwner->GetBaseUrl()) {
+        // The same relay, which let nobody in so far: tried again with the
+        // same client, and what it has under way is answered.
+        relayOwner = previous;
+    } else {
+        {
+            std::lock_guard<std::mutex> lock(relayMutex_);
+            relay_ = relayOwner;
+        }
+        // The client before ends here, its callbacks done - not in one of
+        // them, should that hold it last (as SignOut does). What it had asked
+        // is not answered any more.
+        if (previous) {
+            previous->Stop();
+            checkingSession_ = false;
+        }
     }
     // The sign-in chain below runs inside this client's own callbacks, which
     // Stop() waits for, so a raw pointer is valid wherever it is used.
     RelayClient* relay = relayOwner.get();
-    relay->SetBaseUrl(relayUrl);
     relay->onFrame = [this](const JSONValue& frame) { OnFrame(frame); };
     relay->onSocketOpen = [this]() {
         // Reported even when already Connected: what the socket carries
@@ -3775,7 +3795,7 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
     if (sealed.empty()) return;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        for (const auto& copy : sealed) attempts_[AttemptKey(copy.clientId, copy.recipient)].relayInFlight = true;
+        for (const auto& copy : sealed) attempts_[AttemptKey(copy.clientId, copy.recipient)].postedBy = relay;
     }
     JSONValue body = JSONValue::MakeObject();
     body.Set("messages", list);
@@ -3801,12 +3821,12 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
                 const std::string key = AttemptKey(copy.clientId, copy.recipient);
                 if (splitTo != 0) {
                     Attempt& attempt = attempts_[key];
-                    attempt.relayInFlight = false;
+                    attempt.postedBy.reset();
                     attempt.relaySplit = std::max(attempt.relaySplit, splitTo);
                 } else if (r.Ok() || !retry) {
                     attempts_.erase(key);
                 } else {
-                    attempts_[key].relayInFlight = false;
+                    attempts_[key].postedBy.reset();
                 }
             }
         }
@@ -3916,7 +3936,7 @@ void DirectProvider::Pump() {
             std::lock_guard<std::mutex> lock(mutex_);
             attempt = attempts_[AttemptKey(entry.clientId, entry.recipient)];
         }
-        if (attempt.relayInFlight) continue;
+        if (relay && attempt.postedBy.lock() == relay) continue;
 
         if (IsGroupId(entry.conversation)) {
             const Sealing how = relay ? sealingFor(entry.recipient) : Sealing::Held;

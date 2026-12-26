@@ -130,6 +130,7 @@
   "ChatCube - the ULTRA OS messenger": "ChatCube - โปรแกรมส่งข้อความของ ULTRA OS",
   "ChatCube asks for the 6-digit code that UltraAuthenticator (or any authenticator app) shows, at every start - each code works once. It keeps someone at this computer out of ChatCube; the key itself is encrypted as without a password.": "ChatCube จะถามโค้ด 6 หลักที่ UltraAuthenticator (หรือแอปยืนยันตัวตนใดก็ได้) แสดง ทุกครั้งที่เริ่มโปรแกรม - แต่ละโค้ดใช้ได้ครั้งเดียว วิธีนี้ป้องกันไม่ให้ผู้อื่นที่อยู่หน้าคอมพิวเตอร์เครื่องนี้เข้าถึง ChatCube ส่วนคีย์นั้นถูกเข้ารหัสเหมือนกับกรณีที่ไม่มีรหัสผ่าน",
   "ChatCube ID": "ChatCube ID",
+  "ChatCube is not connected and tries again by itself: {0}": "ChatCube ไม่ได้เชื่อมต่อและจะลองใหม่เองโดยอัตโนมัติ: {0}",
   "ChatCube is not connected to its relay, which keeps this choice.": "ChatCube ไม่ได้เชื่อมต่อกับเซิร์ฟเวอร์รีเลย์ซึ่งเก็บตัวเลือกนี้ไว้",
   "ChatCube may not use the camera: allow it in the system's settings for ChatCube.": "ChatCube ไม่ได้รับอนุญาตให้ใช้กล้อง โปรดอนุญาตในการตั้งค่าระบบสำหรับ ChatCube",
   "ChatCube may not use the microphone: allow it in the system's settings for ChatCube.": "ChatCube ไม่ได้รับอนุญาตให้ใช้ไมโครโฟน โปรดอนุญาตในการตั้งค่าระบบสำหรับ ChatCube",

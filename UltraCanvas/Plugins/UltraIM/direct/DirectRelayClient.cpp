@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectRelayClient.cpp
 // ChatCube Direct - the relay's REST API and its WebSocket, over UltraNet
+// Version: 0.1.3 - HasToken
 // Version: 0.1.2 - ReconnectNow
 // Version: 0.1.1 - an address without a scheme is https://; a redirect is followed with its body
 // Last Modified: 2026-12-25
@@ -195,6 +196,11 @@ std::string RelayClient::GetBaseUrl() const {
 void RelayClient::SetToken(const std::string& token) {
     std::lock_guard<std::mutex> lock(shared_->mutex);
     shared_->token = token;
+}
+
+bool RelayClient::HasToken() const {
+    std::lock_guard<std::mutex> lock(shared_->mutex);
+    return !shared_->token.empty();
 }
 
 void RelayClient::SetPinnedPublicKey(const std::string& pin) {
