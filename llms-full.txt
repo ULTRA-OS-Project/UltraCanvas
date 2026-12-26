@@ -5371,7 +5371,7 @@ is the only place the whole framework is compiled for everyone:
 | Leg | Platform | What it also does |
 |---|---|---|
 | ubuntu-22.04, ubuntu-22.04-arm | Linux, x86_64 and arm64 (arm64 on main and with `ci:distro`), shared core | runs the unit tests, the multi-user database tests, installs the CMake package and builds `Tests/PackageConsumer` against it |
-| macos-15, macos-15-intel | Apple Silicon and Intel (Intel only with the `ci:macos-intel` label, or a dispatch with `intel` set; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
+| macos-15, macos-15-intel | Apple Silicon and Intel (Intel only with the `ci:macos-intel` label, or a dispatch with `intel` set, or with `macos-intel` for that row alone - with `release` too, the Intel archives added to a release made without them; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
 | windows-latest, windows-11-arm | MSYS2 CLANG64 and CLANGARM64 (ARM on release dispatches and with `ci:distro`) | packages the standalone zip and the installer (on ARM in release builds only) |
 | Android backend check | syntax check against the NDK | — |
 
@@ -127819,29 +127819,6 @@ It is one of the team's admin tools (the `admin` group of
 `.github/ci-apps.json`), so it is in no public package and not in the SDK.
 The Build workflow builds and tests it on a pull request labelled
 `ci:admin`; to run it, build it from the source.
-
-==============================================================================
-FILE: Docs/UltraNewsAdmin/changelog.d/team-tool-windows.md
-==============================================================================
-
-- **No longer in the public downloads.** It is the team's own tool, but unlike
-  the other admin tools it was built with the standard build and went out with
-  the Windows package and the SDK. It is now in the `admin` group: the Build
-  workflow builds and tests it on a pull request labelled `ci:admin`, and the
-  Windows packager leaves it out whatever the build tree holds. The team
-  builds it from the source.
-- **Windows: no console window beside it.** A release build started as a
-  console program, so a console window could open with it. `--help` and
-  `--version` still print at a prompt.
-
-==============================================================================
-FILE: Docs/UltraNewsAdmin/changelog.d/theme-change-keeps-post.md
-==============================================================================
-
-- **A change of theme emptied the editor.** Choosing *Light* or *Dark*, or the
-  desktop changing its look, put an empty new post in place of the open one,
-  and what was typed and not saved was lost. The post now stays open with
-  everything as it was typed, a time still being written too.
 
 ==============================================================================
 FILE: Docs/UltraPassword/README.md
