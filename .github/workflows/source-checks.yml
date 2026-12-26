@@ -206,6 +206,9 @@ jobs:
       - name: Element catalogue - every element is in it (check_element_catalogue.py)
         if: *ran
         run: python3 scripts/check_element_catalogue.py --strict
+      - name: Showcase catalogue - current with the DemoApp's pages (generate_showcase_catalogue.py)
+        if: *ran
+        run: python3 scripts/generate_showcase_catalogue.py --check
 
       # --- was notification-activators.yml ----------------------------------
       - name: Notification activators (check_notification_activators.py)
