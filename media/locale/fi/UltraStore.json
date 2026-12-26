@@ -145,7 +145,6 @@
   "Cancelled; nothing was charged unless the payment service says so": "Peruutettu; mitään ei veloitettu, ellei maksupalvelu toisin ilmoita",
   "Cancelling…": "Peruutetaan…",
   "cannot place {0}": "ei voi sijoittaa: {0}",
-  "Cannot read {0}": "Ei voi lukea: {0}",
   "cannot replace {0}: {1}": "ei voi korvata: {0}: {1}",
   "Cannot write {0}": "Kohteeseen {0} ei voi kirjoittaa",
   "cannot write {0}": "ei voi kirjoittaa: {0}",

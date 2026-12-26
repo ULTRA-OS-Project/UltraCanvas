@@ -42118,7 +42118,7 @@ coverage once, then rasterize from the face that is already open.
 UltraCanvas::UltraCanvasFontFace face;
 if (face.Open(path)) {
     for (const auto& range : face.Ranges())
-        std::cout << range.name << "  " << range.count << " glyphs\n";
+        std::cout << range.label << "  " << range.count << " glyphs\n";
 
     const size_t entry = face.FindCodepoint(U'A');
     if (entry < face.Glyphs().size()) {
@@ -42151,6 +42151,14 @@ it or not. The ranges are a **partition**: contiguous, non-empty, and together
 exactly the coverage. Runs the block table does not name are labelled by their
 codepoints (`U+2FF0-U+2FFB`), and an index-ordered face gets even slices
 (`Glyphs 256-511`) since that is the only structure it has.
+
+A range carries two names. `name` is the English one, for code: it is what a
+test or a saved setting compares (`"Basic Latin"`). `label` is the same for a
+person, in their language - `Kyrillisch` for `Cyrillic` where the language is
+German - and is what a picker shows. The block names are entries of the
+standard catalogue (`Unicode block|Cyrillic`), translated in every language;
+`UnicodeBlockName(codepoint)` and `UnicodeBlockLabel(codepoint)` give the two
+for any codepoint, empty outside the blocks the table names.
 
 ### Cell rendering
 
@@ -42612,7 +42620,7 @@ glyph. That is what makes a row read as text rather than as unrelated
 pictures: an `A` sits above the baseline and a `g` hangs below it.
 
 The **range picker** lists the runs of coverage the font actually has, named
-after their Unicode blocks. That is what makes a 20 000-glyph CJK font
+after their Unicode blocks in the person's language (each range's `label`). That is what makes a 20 000-glyph CJK font
 navigable — scrolling to Hiragana is one choice rather than a long drag. It
 also follows the grid: a wheel out of Basic Latin and into Latin Extended-A
 moves it, so it always names what you are looking at rather than the last
@@ -129275,14 +129283,12 @@ change is kept in the settings folder and shows at the next start.
 | `main.cpp` | The command line and the single instance |
 
 ==============================================================================
-FILE: Docs/UltraSnip/changelog.d/skip-without-videofx.md
+FILE: Docs/UltraSnip/changelog.d/fps-shared-text.md
 ==============================================================================
 
-- **A build with `ULTRACANVAS_USE_VIDEOFX=OFF` configures again.** UltraSnip
-  stopped the whole configure step with "UltraSnip needs the VideoFX target";
-  it is now skipped with a status line, as the other applications skip what
-  they cannot build. A default build (VideoFX on, with or without FFmpeg) is
-  unchanged.
+- **The frame-rate text "{0} fps" is a shared text now.** The media viewer
+  shows the same text, so it moved to the standard catalogue with each
+  language's translation; nothing changes on screen.
 
 ==============================================================================
 FILE: Docs/FontFinder/README.md
@@ -129599,6 +129605,14 @@ default); it needs nothing beyond the core. Its text half - code points
 written as UTF-8, UTF-16 and HTML, and the *Find* box's forms read back - is
 the `UltraCharMapCore` library, tested headless by
 `Tests/UltraCharMapTests.cpp` (`ctest -R UltraCharMapTests`).
+
+==============================================================================
+FILE: Docs/UltraCharMap/changelog.d/unicode-block-translated.md
+==============================================================================
+
+- **The range picker and a character's Unicode block read in your
+  language.** "Basic Latin", "Cyrillic", "Arrows" and the other 72 block
+  names were English everywhere; they are translated in all 30 languages.
 
 ==============================================================================
 FILE: Docs/UltraToDo/README.md

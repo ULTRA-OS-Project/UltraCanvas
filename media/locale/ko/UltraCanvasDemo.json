@@ -32,7 +32,6 @@
   "(unknown error)": "(알 수 없는 오류)",
   "(unknown parse error)": "(알 수 없는 구문 분석 오류)",
   "(unknown)": "(알 수 없음)",
-  "(unnamed)": "(이름 없음)",
   "(untitled)": "(제목 없음)",
   "({0} of {1})": "({1}개 중 {0})",
   "**Not demoed here**\n\nThe PixelFX API offers many more functions than this playground shows:\n\n* **Arithmetic** — per-pixel add / subtract / multiply / divide, pow, exp, log, trigonometry, comparisons, boolean ops, statistics (min / max / avg / deviation), complex numbers, if-then-else compositing\n* **Colour** — colour-space conversions (sRGB, Lab, LCh, XYZ, CMC, HSV, scRGB), ICC profile import / export / transform, histogram find / normalise / match / plot / entropy, band extract / join / fold, premultiply / flatten and alpha management\n* **Draw** — circle, rectangle, line, point, smudge, image insert, masked stamping (flood fill is demoed)\n* **Convolution** — custom user kernels, separable / integer convolution, Gaussian / LoG / sharpen kernel builders, correlation (Fastcor, Spcor)\n* **Conversion** — bit-depth casts, byte-swap, array join / grid / wrap, replicate, embed / gravity borders, band folding, image joins\n* **Resample** — reduce / shrink variants, thumbnail-to-size, arbitrary affine matrices, quadratic warp, EXIF auto-rotate, index-image warping (Mapim)\n* **Generate** — solid fills, zone / sines / eye test patterns, Gaussian noise, Perlin & Worley noise, identity LUTs, radial gradients, text rendering, frequency-domain masks\n* **Morphology** — generic rank filter, line counting, structuring-element builders (disk, ring, cross)\n* **Fourier** — forward / inverse FFT, frequency multiply, phase correlation (the power spectrum is demoed)\n* **Utility** — cache and concurrency tuning, version and operation introspection, image-info extraction\n": "**여기서 시연하지 않는 기능**\n\nPixelFX API는 이 플레이그라운드에서 보여 주는 것보다 훨씬 많은 함수를 제공합니다.\n\n* **산술** — 픽셀 단위 더하기 / 빼기 / 곱하기 / 나누기, pow, exp, log, 삼각 함수, 비교, 불 연산, 통계(최소 / 최대 / 평균 / 편차), 복소수, if-then-else 합성\n* **색** — 색 공간 변환(sRGB, Lab, LCh, XYZ, CMC, HSV, scRGB), ICC 프로필 가져오기 / 내보내기 / 변환, 히스토그램 찾기 / 정규화 / 일치 / 그리기 / 엔트로피, 밴드 추출 / 결합 / 접기, 미리 곱하기 / 평탄화 및 알파 관리\n* **그리기** — 원, 사각형, 선, 점, 문지르기, 이미지 삽입, 마스크 스탬프(채우기는 시연됨)\n* **컨볼루션** — 사용자 지정 커널, 분리형 / 정수 컨볼루션, 가우스 / LoG / 선명하게 커널 빌더, 상관(Fastcor, Spcor)\n* **변환** — 비트 깊이 캐스트, 바이트 스왑, 배열 결합 / 격자 / 줄 바꿈, 복제, 포함 / 중력 테두리, 밴드 접기, 이미지 결합\n* **리샘플** — 축소 / 줄이기 변형, 크기 맞춤 썸네일, 임의 아핀 행렬, 2차 워프, EXIF 자동 회전, 인덱스 이미지 워핑(Mapim)\n* **생성** — 단색 채우기, 존 / 사인 / 시력 검사 패턴, 가우스 노이즈, Perlin 및 Worley 노이즈, 항등 LUT, 방사형 그라데이션, 텍스트 렌더링, 주파수 영역 마스크\n* **형태학** — 일반 순위 필터, 선 세기, 구조 요소 빌더(원판, 고리, 십자)\n* **푸리에** — 순방향 / 역방향 FFT, 주파수 곱하기, 위상 상관(파워 스펙트럼은 시연됨)\n* **유틸리티** — 캐시 및 동시성 조정, 버전 및 연산 조회, 이미지 정보 추출\n",
@@ -464,7 +463,6 @@
   "Allow moves": "이동 허용",
   "Allow sample stacking": "샘플 쌓기 허용",
   "allowSuppress + SuppressColliding — crowded labels are dropped instead, and the largest bar's label has priority": "allowSuppress + SuppressColliding — 대신 붐비는 레이블을 생략하며, 가장 큰 막대의 레이블이 우선합니다",
-  "Alpha": "알파",
   "ALPHA CHANNEL": "알파 채널",
   "Alphanumeric, mod-43 check": "영숫자, mod-43 검사",
   "Alpine": "알파인",
@@ -516,7 +514,6 @@
   "Animate Growth": "성장 애니메이션",
   "Animated": "애니메이션",
   "ANIMATION": "애니메이션",
-  "Animation": "애니메이션",
   "Animation and transition effects": "애니메이션 및 전환 효과",
   "Animation effects": "애니메이션 효과",
   "Animation off — data changes land finished": "애니메이션 끔 — 데이터 변경이 완료된 상태로 나타남",
@@ -643,7 +640,6 @@
   "Austria": "오스트리아",
   "Authentication": "인증",
   "Authentication Service": "인증 서비스",
-  "Author": "작성자",
   "Auto (inside when they fit)": "자동(맞으면 안쪽)",
   "auto board = CreateTickerBoard(\"Prices\", 0, 0, 800, 44, TickerBoardFace::Text);\nboard->AddItem(MakeTickerQuote(\"UCNV\", 189.30, 1.25));   // value \"189.30\", change \"+1.25 (+0.66%)\", trend Up\nboard->AddItem(TickerItem(\"Platform 4\", \"12:45\"));      // a label and a value, no change\nboard->SetText(\"WELCOME\");                              // or one crawling message\nboard->onItemClick = [](size_t index) { /* open the quote */ };\nboard->UpdateItem(0, MakeTickerQuote(\"UCNV\", 190.05, 2.00)); // re-price in place while it rolls\n\nStyle: face (Text / DotMatrix), direction, pixelsPerSecond, pauseOnHover, the band and trend colours,\nfontFamily / fontSize / weights and gaps for Text, dotPitch / dotFill / offDotColor and column gaps for DotMatrix.": "auto board = CreateTickerBoard(\"Prices\", 0, 0, 800, 44, TickerBoardFace::Text);\nboard->AddItem(MakeTickerQuote(\"UCNV\", 189.30, 1.25));   // 값 \"189.30\", 변동 \"+1.25 (+0.66%)\", 추세 Up\nboard->AddItem(TickerItem(\"Platform 4\", \"12:45\"));      // 레이블과 값, 변동 없음\nboard->SetText(\"WELCOME\");                              // 또는 흘러가는 메시지 하나\nboard->onItemClick = [](size_t index) { /* 시세 열기 */ };\nboard->UpdateItem(0, MakeTickerQuote(\"UCNV\", 190.05, 2.00)); // 흐르는 동안 그 자리에서 가격 갱신\n\n스타일: 모양(Text / DotMatrix), 방향, pixelsPerSecond, pauseOnHover, 띠 및 추세 색,\nText용 fontFamily / fontSize / 굵기 및 간격, DotMatrix용 dotPitch / dotFill / offDotColor 및 열 간격.",
   "auto doc = DWGConverter().Import(\"plan.dwg\");": "auto doc = DWGConverter().Import(\"plan.dwg\");",
@@ -2167,7 +2163,6 @@
   "duplex:      {0}": "양면:      {0}",
   "Duplicate (Ctrl+D)": "복제(Ctrl+D)",
   "Duplicate on {0}": "{0}에서 복제",
-  "Duration": "기간",
   "Duration: 1.50 s": "길이: 1.50초",
   "Duration: {0} s": "길이: {0}초",
   "DWG / DXF Drawings": "DWG / DXF 도면",
@@ -2746,7 +2741,6 @@
   "Games played - pictogram bars from a repeated icon": "플레이한 게임 - 반복 아이콘으로 만든 그림 문자 막대",
   "Gamification": "게이미피케이션",
   "Gaming": "게임",
-  "Gamma": "감마",
   "Gantt Chart": "간트 차트",
   "Gantt Charts - Design Studio, Presets & Palettes": "간트 차트 - 디자인 스튜디오, 사전 설정 및 팔레트",
   "Gap Analysis & Sorting": "격차 분석 및 정렬",
@@ -4156,7 +4150,6 @@
   "Nigeria": "나이지리아",
   "Night owl": "올빼미형",
   "Nightly crawl reports 14 dead links": "야간 크롤에서 끊어진 링크 14개 보고",
-  "no": "아니요",
   "No (kept)": "아니요(유지됨)",
   "No (multi-page)": "아니요(다중 페이지)",
   "No .stl files found in {0}": "{0}에서 .stl 파일을 찾을 수 없습니다",
@@ -4548,7 +4541,6 @@
   "Paint-bucket fill around the picked point (Draw::MagicWandMask). The Fill mode chooses how the region grows: Gradient spreads while each pixel stays within Tolerance of its neighbour (magic wand — follows smooth shading); Global keeps pixels within Tolerance of the clicked colour; Exact takes only the connected patch of the identical colour. Raising Tolerance always enlarges the area. Choose the ink below, press “Set fill position” and click a spot in the image.": "선택한 지점 주변을 페인트 통으로 채웁니다(Draw::MagicWandMask). 채우기 모드는 영역이 커지는 방식을 결정합니다. 그라데이션은 각 픽셀이 이웃 픽셀과 허용 오차 안에 있는 동안 퍼지고(마술봉 — 부드러운 음영을 따름), 전역은 클릭한 색과 허용 오차 안에 있는 픽셀을 유지하며, 정확히는 동일한 색의 연결된 영역만 사용합니다. 허용 오차를 높이면 항상 영역이 넓어집니다. 아래에서 잉크를 선택하고 “채우기 위치 설정”을 누른 다음 이미지의 한 지점을 클릭하세요.",
   "Paired value comparison with connected dots - gender gaps, before/after studies and min/max ranges": "연결된 점을 이용한 쌍 값 비교 - 성별 격차, 전후 연구, 최소/최대 범위",
   "Palau": "팔라우",
-  "Palette": "팔레트",
   "Palette Gallery": "팔레트 갤러리",
   "Palette requested at ({0}, {1}) - {n} template available": {
     "other": "({0}, {1})에서 팔레트 요청됨 - 템플릿 {n}개 사용 가능"
@@ -5400,7 +5392,6 @@
   "Rotated 45": "45 회전",
   "Rotated 90": "90 회전",
   "Rotates around the centre with bicubic resampling (Resample::Rotate).": "바이큐빅 리샘플링으로 중심을 기준으로 회전합니다(Resample::Rotate).",
-  "Rotation": "회전",
   "Rotation (degrees):": "회전(도):",
   "Rotation and transformation": "회전 및 변환",
   "Rotation-optimised gradient kernels (Convolution::Scharr).": "회전에 최적화된 그라데이션 커널(Convolution::Scharr).",
@@ -5514,7 +5505,6 @@
   "Save Document As": "다른 이름으로 문서 저장",
   "Save failed — no .{0} encoder available in this build.": "저장 실패 — 이 빌드에는 .{0} 인코더가 없습니다.",
   "Save failed.": "저장하지 못했습니다.",
-  "Save failed: {0}": "저장 실패: {0}",
   "Save File": "파일 저장",
   "Save file": "파일 저장",
   "Save file: {0}": "파일 저장: {0}",
@@ -5551,7 +5541,6 @@
   "Saved {0} to {1}": "{0}을(를) {1}에 저장했습니다",
   "Saved {0} — the paragraph directions go with it": "{0}을(를) 저장했습니다 — 단락 방향도 함께 저장됩니다",
   "Saved {0}.": "{0}을(를) 저장했습니다.",
-  "Saved: {0}": "저장됨: {0}",
   "SaveState().ToString() is one line for the settings; RestoreState(ToolPanelStackState::FromString(...)) brings back the order, the open panels and the rail.": "SaveState().ToString()은 설정에 저장할 한 줄을 만들고, RestoreState(ToolPanelStackState::FromString(...))는 순서, 열린 패널, 레일 상태를 복원합니다.",
   "Scalability": "확장성",
   "Scalable vector graphics rendering": "확장 가능한 벡터 그래픽 렌더링",
@@ -5818,7 +5807,6 @@
   "Shared core library ships on every platform": "공유 핵심 라이브러리가 모든 플랫폼에 제공됨",
   "Sharing prompts": "공유 프롬프트",
   "Sharp": "선명하게",
-  "Sharpen": "선명하게",
   "Ship Item": "항목 배송",
   "Shipping": "배송",
   "Shipping the finding where the decision is made, not into a report nobody opens": "아무도 열지 않는 보고서가 아니라 결정이 내려지는 곳에 결과 전달",
@@ -7430,7 +7418,6 @@
   "YCbCr, Grayscale, CMYK": "YCbCr, 회색조, CMYK",
   "Year": "연도",
   "Yellow citrus fruit": "노란 감귤류 과일",
-  "yes": "예",
   "Yes (1-bit)": "예(1비트)",
   "Yes (10-bit)": "예(10비트)",
   "Yes (10/12-bit)": "예(10/12비트)",
@@ -7625,9 +7612,6 @@
   },
   "{n} inherited": {
     "other": "상속 {n}개"
-  },
-  "{n} layer": {
-    "other": "레이어 {n}개"
   },
   "{n} link": {
     "other": "링크 {n}개"
