@@ -9,6 +9,8 @@
 //                 choose an effect from the category tree in the middle, tune
 //                 its options on the right and hear / see the processed result
 //                 in the waveform + player on the left.
+// Version: 1.5.0 - noise reduction, loudness: matched to a target, and shown for
+//                  what is heard
 // Version: 1.4.0 - limiter, treble boost, equalizer and graphic equalizer
 // Version: 1.3.0 - the playground runs the AudioFX module (AudioFX/AudioFX.h)
 //                  instead of effects of its own
@@ -50,6 +52,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <random>
 #include <string>
 #include <vector>
 #include "UltraCanvasPathUtf8.h"
@@ -85,6 +88,21 @@ namespace {
         std::vector<Effect> effects;
     };
 
+    // The sample tracks have no noise of their own to take out: this adds some
+    // (white noise at a mean level of `hissDb`), learns it from a second of the
+    // same, as from a quiet moment of a recording, and takes it out.
+    AudioFXResult AddAndRemoveHiss(AudioFXBuffer& buffer, float hissDb, float reductionDb, float sensitivityDb) {
+        std::minstd_rand random(1);
+        std::normal_distribution<float> hiss(0.0f, std::pow(10.0f, hissDb / 20.0f));
+        AudioFXBuffer alone{ buffer.sampleRate, buffer.channels, {} };
+        alone.samples.resize(static_cast<size_t>(buffer.sampleRate) * static_cast<size_t>(buffer.channels));
+        for (float& sample : alone.samples) sample = hiss(random);
+        AudioFXNoiseProfile profile;
+        if (AudioFXResult learnt = AudioFX_LearnNoise(alone, 0.0f, 1.0f, profile); !learnt) return learnt;
+        for (float& sample : buffer.samples) sample += hiss(random);
+        return AudioFX_ReduceNoise(buffer, profile, { .reductionDb = reductionDb, .sensitivityDb = sensitivityDb });
+    }
+
     // The effects offered by the playground, grouped the same way as the
     // AudioFX operation families (Dynamics, Filters, Delay, Modulation, …).
     // Built once, on the first call (the playground keeps pointers into it),
@@ -107,6 +125,10 @@ namespace {
                     { Tr("Ceiling dB"), -24.0f, 0.0f, -1.0f, 0.5f },
                     { Tr("Release ms"), 1.0f, 1000.0f, 100.0f, 1.0f } },
                   [](AudioFXBuffer& b, const std::vector<float>& p) { return AudioFX_Limit(b, { .ceilingDb = p[1], .gainDb = p[0], .releaseMs = p[2] }); } },
+                { "loudness", Tr("Match loudness"), Tr("Brings the track to a loudness as the ear hears it, the way streaming services do (AudioFX_NormalizeLoudness)."),
+                  { { Tr("Target LUFS"), -40.0f, -6.0f, -16.0f, 0.5f },
+                    { Tr("Highest peak dB"), -12.0f, 0.0f, -1.0f, 0.5f } },
+                  [](AudioFXBuffer& b, const std::vector<float>& p) { return AudioFX_NormalizeLoudness(b, p[0], p[1]); } },
                 { "fadein", Tr("Fade in"), Tr("Ramps the volume up from silence at the start (AudioFX_FadeIn)."),
                   { { Tr("Seconds"), 0.5f, 15.0f, 4.0f, 0.5f } },
                   [](AudioFXBuffer& b, const std::vector<float>& p) { return AudioFX_FadeIn(b, p[0]); } },
@@ -151,6 +173,18 @@ namespace {
                       std::array<float, AudioFXGraphicBandsHz.size()> gains{};
                       std::copy(p.begin(), p.end(), gains.begin());
                       return AudioFX_GraphicEqualizer(b, gains); } },
+            } },
+            { "cleanup", Tr("Clean-up"), {
+                { "denoise", Tr("Noise reduction"), Tr("Finds steady noise in a recording, such as hiss or a fan, and makes it quieter; best for speech (AudioFX_ReduceNoise)."),
+                  { { Tr("Reduction dB"), 0.0f, 40.0f, 12.0f, 1.0f },
+                    { Tr("Sensitivity dB"), -10.0f, 10.0f, 0.0f, 0.5f } },
+                  [](AudioFXBuffer& b, const std::vector<float>& p) {
+                      return AudioFX_ReduceNoise(b, { .reductionDb = p[0], .sensitivityDb = p[1] }); } },
+                { "hiss", Tr("Hiss test"), Tr("Adds hiss to the track, learns how it sounds and takes it out again; with a reduction of 0 the hiss stays (AudioFX_LearnNoise)."),
+                  { { Tr("Added hiss dB"), -60.0f, -20.0f, -36.0f, 1.0f },
+                    { Tr("Reduction dB"), 0.0f, 40.0f, 18.0f, 1.0f },
+                    { Tr("Sensitivity dB"), -10.0f, 10.0f, 0.0f, 0.5f } },
+                  [](AudioFXBuffer& b, const std::vector<float>& p) { return AddAndRemoveHiss(b, p[0], p[1], p[2]); } },
             } },
             { "delay", Tr("Delay & reverb"), {
                 { "echo", Tr("Echo"), Tr("Repeats the signal after a delay with adjustable feedback (AudioFX_Delay)."),
@@ -209,6 +243,7 @@ namespace {
     struct PlaygroundState {
         std::string audioPath;
         AudioFXBuffer original;
+        std::string originalLoudness;   // DescribeLoudness of it
         const Effect* effect = nullptr;
         std::vector<float> params;
     };
@@ -222,6 +257,15 @@ namespace {
         // At most two places, the zeros dropped, the comma or point of the
         // person's language.
         return UltraLocalisation::FormatNumber(std::round(value * 100.0) / 100.0);
+    }
+
+    // How loud a sound is to the ear, in the units of an audio program.
+    std::string DescribeLoudness(const AudioFXBuffer& audio) {
+        AudioFXLoudness loudness;
+        AudioFX_MeasureLoudness(audio, loudness);
+        auto tenths = [](float value) { return UltraLocalisation::FormatNumber(value, 1); };
+        return TrF("Loudness {0} LUFS, range {1} LU, true peak {2} dB", tenths(loudness.integratedLufs),
+                   tenths(loudness.rangeLu), tenths(loudness.truePeakDb));
     }
 
     std::string FormatDuration(double seconds) {
@@ -472,7 +516,8 @@ namespace {
             if (!state->original.IsValid()) return;
             if (!state->effect) {
                 if (showAudio(state->original)) {
-                    setStatus(Tr("Original track — pick an effect from the tree to process it."));
+                    setStatus(Tr("Original track — pick an effect from the tree to process it.") + "\n" +
+                              state->originalLoudness);
                 }
                 return;
             }
@@ -492,7 +537,7 @@ namespace {
                 }
                 text += ")";
             }
-            setStatus(text + " — " + state->effect->description);
+            setStatus(text + " — " + state->effect->description + "\n" + DescribeLoudness(processed));
         };
 
         // Decode a source track, truncated to a length that keeps slider drags
@@ -518,6 +563,7 @@ namespace {
                                  FormatDuration(kMaxProcessingSeconds));
             }
             state->original = std::move(buffer);
+            state->originalLoudness = DescribeLoudness(state->original);
             state->audioPath = path;
 
             std::string name = PathToUtf8(PathFromUtf8(path).filename());
@@ -527,7 +573,8 @@ namespace {
             if (!state->effect) {
                 setStatus(TrF("{0} — {1}, {2} Hz, {3} ch{4}. Pick an effect from the tree.",
                               name, FormatDuration(state->original.GetDuration()),
-                              state->original.sampleRate, state->original.channels, note));
+                              state->original.sampleRate, state->original.channels, note) + "\n" +
+                          state->originalLoudness);
             }
         };
 
@@ -587,7 +634,8 @@ namespace {
                     if (!state->original.IsValid()) return;
                     if (showAudio(state->original)) {
                         setStatus(Tr("Original track (effect still selected — move a "
-                                     "slider or re-select it to process again)."));
+                                     "slider or re-select it to process again).") + "\n" +
+                                  state->originalLoudness);
                     }
                 };
                 optionsBox->AddChild(originalBtn);

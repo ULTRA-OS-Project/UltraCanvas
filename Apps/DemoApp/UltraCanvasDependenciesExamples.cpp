@@ -24,6 +24,7 @@
 // as an external executable (never linked).
 //
 // "(bundled)" = vendored in-tree, "(optional)" = built only when present.
+// Version: 5.6.2 - AudioFX compiles KissFFT in, for its noise reduction
 // Version: 5.6.1 - AudioFX is built, on no library of its own
 // Version: 5.6.0 - checked against the build: the translation models, UltraIM, UltraRTC, UltraSite,
 //                  the database drivers, fonts, applications, servers and online data sources are in;
@@ -768,7 +769,7 @@ namespace UltraCanvas {
 
         // ===== Additional ULTRA OS modules =====
         header(Tr("AudioFX module"));
-        same(Tr("Audio effects / decode"), "(core only)");
+        same(Tr("Audio effects / decode"), "KissFFT (BSD 3) (bundled)");
 
         header(Tr("FileLoader module"));
         dep(Tr("No additional third party"), "(core only)", "(core only)", "(core only)");
