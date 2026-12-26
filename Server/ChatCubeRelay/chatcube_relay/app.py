@@ -568,9 +568,12 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         # "devices": it keeps the list of an ID's devices (1.10).
         # "device_entries": a group's entry may be signed by a device (1.14).
         # "own_signals": signalling between the ID's own devices is passed on (1.15).
+        # "keeps_seconds": how long a message waits here for a device that is
+        # away (1.15) - one that was away for longer asks the ID's other
+        # devices for what it missed.
         return {"token": token, "expires_at": expires, "user_id": user.user_id, "device": body.device,
                 "display_name": user.display_name, "requests": True, "devices": True, "device_entries": True,
-                "own_signals": True}
+                "own_signals": True, "keeps_seconds": settings.queue_ttl_seconds}
 
     @app.post("/v1/logout")
     async def logout(authorization: str = Header(default=""), user_id: str = Depends(current_user)):

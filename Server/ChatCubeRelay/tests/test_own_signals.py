@@ -47,6 +47,16 @@ def test_the_relay_says_that_it_passes_signals_between_own_devices(client):
     assert r.status_code == 200 and r.json()["own_signals"] is True
 
 
+def test_the_relay_says_how_long_it_keeps_a_message(tmp_path):
+    """A device that was away for longer than that asks the ID's other devices for what it missed."""
+    with TestClient(create_app(Settings(database=str(tmp_path / "relay.sqlite3")))) as c:
+        r = Person(c, "Alice").join().try_login()
+        assert r.status_code == 200 and r.json()["keeps_seconds"] == 30 * 24 * 3600
+    with TestClient(create_app(Settings(database=str(tmp_path / "short.sqlite3"), queue_ttl_seconds=3600))) as c:
+        r = Person(c, "Bob").join().try_login()
+        assert r.status_code == 200 and r.json()["keeps_seconds"] == 3600
+
+
 def test_a_signal_to_ones_own_id_reaches_the_other_devices(client):
     alice, [(phone, as_phone), (tablet, as_tablet)] = owner_with(client, "Phone", "Tablet")
     bob = Person(client, "Bob").join(requests=True)
