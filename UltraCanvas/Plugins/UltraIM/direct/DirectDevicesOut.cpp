@@ -26,6 +26,9 @@
 // sessions go, and so do the chats when the entry said "erase". A relay
 // alone can lock a device out; it cannot make one forget anything.
 //
+// Version: 0.2.0 - a logout confirmed by an authenticator's code instead of the e-mailed link (relay 1.14): the
+//                  main device registers one (StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode);
+//                  LogOutDevice and AskBackIn take its code
 // Version: 0.1.0
 // Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
@@ -35,6 +38,8 @@
 #include "DirectSpareKey.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCrypt/OtpAuthUri.h"
+#include "UltraCrypt/UltraOtp.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -54,10 +59,30 @@ const char* const kLoggedOut =
     "This device was logged out from another of your devices. Your main device lets it back in - Settings > "
     "Networks > Devices there.";
 
+const char* const kTypeTheCode = "Type the code your authenticator shows for logging a ChatCube device out";
+
+void WipeText(std::string& text) {
+    if (!text.empty()) UltraCrypt_SecureZero(text.data(), text.size());
+    text.clear();
+}
+
+// Whether anything was typed. (The spaces some authenticators show a code
+// with are the relay's to drop.)
+bool Typed(const std::string& code) {
+    return code.find_first_not_of(" \t") != std::string::npos;
+}
+
 UltraIMResult LogoutError(const RelayResponse& r) {
     if (RelayLacksIt(r))
         return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
                                     "This relay cannot log a device out yet - it needs ChatCube relay 1.13.0 or later");
+    const std::string error = r.body["error"].GetString();
+    // The owner has it confirmed by an authenticator's code (relay 1.14).
+    if (error == "code_required") return UltraIMResult::Error(UltraIMResultCode::NeedsInput, kTypeTheCode);
+    if (error == "wrong_code")
+        return UltraIMResult::Error(UltraIMResultCode::AuthFailed,
+                                    "That is not the code your authenticator shows now - a code is good once, so "
+                                    "wait for the next one if you used this one already");
     if (r.body["error"].GetString() == "not_configured")
         return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
                                     "A device is logged out by a link e-mailed to you. Give your e-mail address in "
@@ -84,6 +109,8 @@ UltraIMDeviceSafety DirectProvider::GetDeviceSafety() const {
         if (safety.canLogOutDevices) safety.logOutAddress = logoutAddress_;
         copy = spareCopy_;
     }
+    safety.logOutByCode = start_.Get("logout_by_code") == "1";
+    safety.canSetLogOutCode = safety.isMainDevice && !safety.isLoggedOutHere && logoutCodeOffered_;
     // (A copy made for this device as it is now: one from before it was
     // linked anew is another device's, and opens nothing here.)
     SpareKeyNote note;
@@ -200,7 +227,8 @@ void DirectProvider::LeaveDevice(bool eraseHistory, UltraIMResultCallback onResu
 // LOGGED OUT, AT THE RELAY
 // ============================================================================
 
-void DirectProvider::LogOutDevice(const std::string& deviceId, UltraIMResultCallback onResult) {
+void DirectProvider::LogOutDevice(const std::string& deviceId, const std::string& code,
+                                  UltraIMResultCallback onResult) {
     auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay || !HasRelaySession())
@@ -208,10 +236,18 @@ void DirectProvider::LogOutDevice(const std::string& deviceId, UltraIMResultCall
     if (deviceId == GetDeviceId() || !GetOwnDevices().Has(deviceId))
         return finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
                                            "A device logs out another of the ChatCube ID's devices"));
-    // Asked for, not done: the relay mails the owner a link, and logs the
-    // device out when they confirmed there (a DevicesChange follows then).
-    relay->Request("POST", "/v1/devices/" + deviceId + "/logout", nullptr, [finish](const RelayResponse& r) {
-        finish(r.Ok() ? UltraIMResult::Ok() : LogoutError(r));
+    // Without a code it is asked for, not done: the relay mails the owner a
+    // link, and logs the device out when they confirmed there. With the code
+    // of the authenticator the owner registered for it, it is done at once.
+    // (A DevicesChange follows either.)
+    JSONValue body = JSONValue::MakeObject();
+    if (Typed(code)) body.Set("code", JSONValue(code));
+    relay->Request("POST", "/v1/devices/" + deviceId + "/logout", Typed(code) ? &body : nullptr,
+                   [this, finish](const RelayResponse& r) {
+        if (r.Ok()) return finish(UltraIMResult::Ok());
+        // What the relay wants is said by its answer, should this device not know yet.
+        if (r.body["error"].GetString() == "code_required") SetLogoutByCode(true);
+        finish(LogoutError(r));
     });
 }
 
@@ -232,8 +268,9 @@ void DirectProvider::LetDeviceBackIn(const std::string& deviceId, UltraIMResultC
 // it asks the relay, which asks the owner - by the link it e-mails them, as
 // for the logout. It has no sign-in; it shows that it is that device as it
 // does to sign in.
-void DirectProvider::AskBackIn(UltraIMResultCallback onResult) {
+void DirectProvider::AskBackIn(const std::string& code, UltraIMResultCallback onResult) {
     auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    const std::string typed = Typed(code) ? code : std::string();
     if (!loggedOutHere_)
         return finish(UltraIMResult::Error(UltraIMResultCode::InvalidState, "This device is not logged out"));
     if (IsLinkedDevice())
@@ -245,7 +282,7 @@ void DirectProvider::AskBackIn(UltraIMResultCallback onResult) {
     RelayClient* client = relay.get();      // its callbacks run before Stop() returns
     JSONValue challenge = JSONValue::MakeObject();
     challenge.Set("user_id", JSONValue(identity_.userId));
-    client->Request("POST", "/v1/login/challenge", &challenge, [this, client, finish](const RelayResponse& c) {
+    client->Request("POST", "/v1/login/challenge", &challenge, [this, client, finish, typed](const RelayResponse& c) {
         if (!c.Ok()) return finish(RelayError(c, UltraIMResultCode::NetworkError));
         const std::string nonce = c.body["nonce"].GetString();
         const std::string device = GetDeviceId();
@@ -254,16 +291,129 @@ void DirectProvider::AskBackIn(UltraIMResultCallback onResult) {
         ask.Set("device", JSONValue(device));
         ask.Set("nonce", JSONValue(nonce));
         ask.Set("signature", JSONValue(Sign(device_, LoginMessage(nonce, device))));
+        // (The authenticator's code, where the owner has it confirmed by one.)
+        if (!typed.empty()) ask.Set("code", JSONValue(typed));
         client->Request("POST", "/v1/devices/back-in", &ask, [this, finish](const RelayResponse& r) {
-            if (r.Ok()) return finish(UltraIMResult::Ok());
-            // Let back in meanwhile: the next look signs it in (TendSession).
-            if (r.status == 409) {
+            // Let back in - by the code just now (200), or meanwhile (409):
+            // the next look signs it in (TendSession). 202: a link was sent.
+            if (r.status == 200 || r.status == 409) {
                 sessionCheckedMs_ = 0;
                 Wake();
                 return finish(UltraIMResult::Ok());
             }
+            if (r.Ok()) return finish(UltraIMResult::Ok());
+            if (r.body["error"].GetString() == "code_required") SetLogoutByCode(true);
             finish(LogoutError(r));
         });
+    });
+}
+
+// ============================================================================
+// A LOGOUT CONFIRMED BY AN AUTHENTICATOR'S CODE
+// The link that confirms a logout goes to the owner's e-mail address - which
+// whoever took a device may read on that very device. An owner for whom that
+// is so has a logout confirmed by the code of an authenticator instead. The
+// relay has to check the code, so it is given the authenticator's key (and
+// keeps it sealed); it is not the authenticator that protects this device's
+// sign-in, whose key never leaves the device. Choosing is the main device's:
+// a linked device that could register an authenticator of its own would need
+// nothing else to log the others out.
+// ============================================================================
+
+void DirectProvider::SetLogoutByCode(bool byCode) {
+    const char* const value = byCode ? "1" : "0";
+    if (start_.Get("logout_by_code") != value) start_.Set("logout_by_code", value);
+}
+
+void DirectProvider::NoteLogoutOffer(const JSONValue& body) {
+    if (!body["logout_available"].IsBoolean()) return;      // a relay from before logouts says nothing of it
+    {
+        std::lock_guard<std::mutex> lock(accountMutex_);
+        logoutOffered_ = body["logout_available"].GetBoolean(false);
+        logoutAddress_ = body["logout_address"].GetString();
+    }
+    logoutCodeOffered_ = body["logout_code_available"].GetBoolean(false);
+    SetLogoutByCode(body["logout_by"].GetString() == "code");
+}
+
+UltraIMResult DirectProvider::StartLogOutCodeSetup(std::string& outOtpAuthUri) {
+    outOtpAuthUri.clear();
+    if (!identity_.IsKnown()) return UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in");
+    if (IsLinkedDevice()) return UltraIMResult::Error(UltraIMResultCode::PermissionDenied, kMainOnly);
+    if (!logoutCodeOffered_)
+        return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                    "This relay keeps no authenticator for logging a device out - it needs ChatCube "
+                                    "relay 1.14.0 or later, set up for account recovery");
+    namespace Otp = UltraCanvas::Otp;
+    UltraCryptSecureBuffer secret;
+    const Otp::Result made = Otp::NewTotpSecret(secret);
+    if (!made) return UltraIMResult::Error(UltraIMResultCode::PluginError, "No authenticator secret: " + made.message);
+    Otp::Parameters params;                 // TOTP, SHA-1, 6 digits, 30 s: what every authenticator reads
+    // Its own line in the authenticator, beside the one that protects sign-in.
+    params.issuer = "ChatCube logout";
+    params.accountName = AuthenticatorAccount();
+    const Otp::Result built = Otp::BuildOtpAuthUri(params, secret, outOtpAuthUri);
+    if (!built) return UltraIMResult::Error(UltraIMResultCode::PluginError, built.message);
+    // The key as the link carries it (Base32) is what the relay is given.
+    const size_t at = outOtpAuthUri.find("secret=");
+    const size_t end = at == std::string::npos ? at : outOtpAuthUri.find('&', at);
+    if (at == std::string::npos) return UltraIMResult::Error(UltraIMResultCode::PluginError, "No authenticator key");
+    std::lock_guard<std::mutex> lock(accountMutex_);
+    WipeText(pendingLogoutKey_);
+    pendingLogoutKey_ = outOtpAuthUri.substr(at + 7, end == std::string::npos ? std::string::npos : end - at - 7);
+    return UltraIMResult::Ok();
+}
+
+void DirectProvider::FinishLogOutCodeSetup(const std::string& code, UltraIMResultCallback onResult) {
+    auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    if (IsLinkedDevice()) return finish(UltraIMResult::Error(UltraIMResultCode::PermissionDenied, kMainOnly));
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!relay || !HasRelaySession())
+        return finish(UltraIMResult::Error(UltraIMResultCode::NotConnected, kNotConnected));
+    JSONValue body = JSONValue::MakeObject();
+    {
+        std::lock_guard<std::mutex> lock(accountMutex_);
+        if (pendingLogoutKey_.empty())
+            return finish(UltraIMResult::Error(UltraIMResultCode::InvalidState, "No authenticator is being set up"));
+        body.Set("secret", JSONValue(pendingLogoutKey_));
+    }
+    if (!Typed(code)) return finish(UltraIMResult::Error(UltraIMResultCode::NeedsInput, kTypeTheCode));
+    body.Set("code", JSONValue(code));
+    relay->Request("PUT", "/v1/profile/authenticator", &body, [this, finish](const RelayResponse& r) {
+        if (!r.Ok()) {
+            if (RelayLacksIt(r) || r.body["error"].GetString() == "not_configured")
+                return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                                   "This relay keeps no authenticator for logging a device out - it "
+                                                   "needs ChatCube relay 1.14.0 or later, set up for account recovery"));
+            if (r.body["error"].GetString() == "wrong_code")
+                return finish(UltraIMResult::Error(UltraIMResultCode::AuthFailed,
+                                                   "That is not the code your authenticator shows for it - type the "
+                                                   "one it shows now"));
+            return finish(RelayError(r, UltraIMResultCode::InvalidArgument));
+        }
+        {
+            std::lock_guard<std::mutex> lock(accountMutex_);
+            WipeText(pendingLogoutKey_);
+        }
+        NoteLogoutOffer(r.body);
+        TellDevices();
+        finish(UltraIMResult::Ok());
+    });
+}
+
+void DirectProvider::RemoveLogOutCode(UltraIMResultCallback onResult) {
+    auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    // (From a linked device the relay refuses it: that is its to decide.)
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!relay || !HasRelaySession())
+        return finish(UltraIMResult::Error(UltraIMResultCode::NotConnected, kNotConnected));
+    relay->Request("DELETE", "/v1/profile/authenticator", nullptr, [this, finish](const RelayResponse& r) {
+        // (None registered: that is what was asked for.)
+        if (!r.Ok() && r.status != 404) return finish(RelayError(r, UltraIMResultCode::InvalidArgument));
+        if (r.Ok()) NoteLogoutOffer(r.body);
+        else SetLogoutByCode(false);
+        TellDevices();
+        finish(UltraIMResult::Ok());
     });
 }
 
@@ -299,6 +449,8 @@ void DirectProvider::TellDevices(const std::string& note) {
 
 void DirectProvider::ForgetDevice(const std::string& address) {
     sessions_.ForgetPeer(address);
+    // And a link with it ends: it is its owner's device no more.
+    links_.Close(address);
 }
 
 // ============================================================================
