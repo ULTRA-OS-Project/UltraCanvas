@@ -3,17 +3,23 @@
 // question, answers it with ITextLLM::ChatStream and sends the words back
 // as they come, one question at a time.
 //
-// Two threads at most: the worker's own, which talks to the pool, and one
-// per question, which starts the model - loading one takes longer than the
-// pool waits for a sign of life, so the worker keeps giving signs meanwhile.
-// That second thread is not waited for when the worker stops: everything it
-// touches it holds itself (Answer).
+// Three threads at most: the worker's own, which talks to the pool; one that
+// watches whether the owner of the computer uses AI and then breaks off at
+// once what the worker does; and one per question, which starts the model -
+// loading one takes longer than the pool waits for a sign of life, so the
+// worker keeps giving signs meanwhile. That last one is not waited for when
+// the worker stops: everything it touches it holds itself (Answer).
+//
+// All of it runs inside an OwnUse::LentScope: what the worker asks its
+// models is the pool's use, not the owner's.
+// Version: 0.2.0 - the owner's own use of AI comes first
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "PoolInternal.h"
 
+#include "UltraAIOwnUse.h"
 #include "UltraCanvasPathUtf8.h"
 
 #include <algorithm>
@@ -84,6 +90,7 @@ struct Answer {
 };
 
 void RunModel(std::shared_ptr<ITextLLM> llm, ChatRequest request, std::shared_ptr<Answer> answer) {
+    const OwnUse::LentScope lent;
     auto onEvent = [answer](const StreamEvent& event) {
         {
             std::lock_guard<std::mutex> lock(answer->mutex);
@@ -134,6 +141,22 @@ struct PoolShare::Impl {
             options.makeLLM = [](const ProviderConfig& config, Error* error) { return CreateTextLLM(config, error); };
         }
         LoadUsage();
+        const std::string ollama = OllamaWatch::Address();
+        for (const PoolOffer& o : options.offers) {
+            if (OnThisPort(o.provider.baseUrl, ollama)) ollamaOffers.insert(o.id);
+        }
+    }
+
+    // Whether two addresses name the same server of this computer.
+    static bool OnThisPort(const std::string& url, const std::string& loopback) {
+        const std::string port = loopback.substr(loopback.rfind(':'));
+        for (const char* host : {"127.0.0.1", "localhost", "[::1]"}) {
+            const size_t at = url.find(host + port);
+            if (at == std::string::npos) continue;
+            const size_t end = at + std::string(host + port).size();
+            if (end == url.size() || url[end] == '/') return true;
+        }
+        return false;
     }
 
     PoolShareOptions options;
@@ -142,7 +165,12 @@ struct PoolShare::Impl {
     mutable std::mutex      mutex;          // everything up to `usage`
     std::condition_variable wake;
     bool                    stopping = false;
+    bool                    ownUse = false; // the owner uses AI
+    bool                    leaveWatch = false;     // the worker has ended by itself
     CancelFn                cancelWait;     // breaks off the request for a question
+    std::shared_ptr<Answer> answering;
+    bool                    ollamaBusy = false;     // `answering` is with an Ollama of this computer
+    Clock::time_point       ollamaLast{};           // when that began or ended last
     PoolShareStatus         status;
     std::map<std::string, int64_t> usage;   // tokens today, by offer
     int64_t                 usageDay = 0;
@@ -153,6 +181,7 @@ struct PoolShare::Impl {
     // The worker thread's own.
     std::string           session;
     std::set<std::string> connected;        // the offers the session was opened with
+    std::set<std::string> ollamaOffers;     // those that ask an Ollama of this computer
     double                pollSeconds = 25.0;
     double                heartbeatSeconds = 10.0;
     std::map<std::string, std::shared_ptr<ITextLLM>> models;
@@ -174,6 +203,7 @@ struct PoolShare::Impl {
             s.state  = state;
             s.detail = std::move(detail);
             s.final  = final;
+            s.ownUse = false;
             s.limitReached = false;
             s.model.clear();
         });
@@ -182,6 +212,11 @@ struct PoolShare::Impl {
         std::lock_guard<std::mutex> lock(mutex);
         return stopping;
     }
+    // Leave the pool now: the worker is to stop, or the owner uses AI.
+    bool Leaving() const {
+        std::lock_guard<std::mutex> lock(mutex);
+        return stopping || ownUse;
+    }
     std::chrono::milliseconds Scaled(double seconds) const {
         return std::chrono::milliseconds(static_cast<int64_t>(seconds * 1000.0 * options.secondsScale));
     }
@@ -189,6 +224,42 @@ struct PoolShare::Impl {
     bool Sleep(double seconds) {
         std::unique_lock<std::mutex> lock(mutex);
         return !wake.wait_for(lock, Scaled(seconds), [this] { return stopping; });
+    }
+
+    // ----- The owner's own use of AI -----
+
+    // On a thread of its own, for as long as the worker runs.
+    void Watch() {
+        const OwnUse::LentScope lent;
+        OllamaWatch ollama(options.transport, OllamaWatch::Address());
+        for (;;) {
+            bool used = false;
+            if (options.ownUse) {
+                used = options.ownUse();
+            } else {
+                bool ours = false;
+                {
+                    // What the worker's own answer changes shows up to a look
+                    // later, and Ollama is looked at every two seconds.
+                    std::lock_guard<std::mutex> lock(mutex);
+                    ours = ollamaBusy || (ollamaLast != Clock::time_point{} && Clock::now() - ollamaLast < std::chrono::seconds(5));
+                }
+                ollama.Look(Clock::now(), ours);
+                used = OwnUse::Blocks() || ollama.UsedWithin(Clock::now(), OwnUse::kQuietSeconds);
+            }
+            std::shared_ptr<Answer> running;
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                const bool begins = used && !ownUse;
+                ownUse = used;
+                if (begins) running = answering;
+                if (stopping) return;
+            }
+            if (used) BreakOffWait();
+            if (running) running->Cancel();
+            std::unique_lock<std::mutex> lock(mutex);
+            if (wake.wait_for(lock, std::chrono::milliseconds(200), [this] { return stopping || leaveWatch; })) return;
+        }
     }
 
     // ----- What each offer has given today -----
@@ -358,7 +429,7 @@ struct PoolShare::Impl {
                 reply->came.notify_all();
             };
         }
-        if (Stopping()) BreakOffWait();
+        if (Leaving()) BreakOffWait();
         Error error;
         std::string said;
         {
@@ -475,6 +546,24 @@ struct PoolShare::Impl {
         }
 
         auto answer = std::make_shared<Answer>();
+        const bool ollama = ollamaOffers.count(offer.id) > 0;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            answering = answer;             // Watch() breaks it off from here on
+            if (ollama) ollamaBusy = true;
+        }
+        AnswerJob(id, offer, llm, std::move(request), answer);
+        std::lock_guard<std::mutex> lock(mutex);
+        answering.reset();
+        if (ollama) {
+            ollamaBusy = false;
+            ollamaLast = Clock::now();
+        }
+    }
+
+    void AnswerJob(const std::string& id, const PoolOffer& offer, const std::shared_ptr<ITextLLM>& llm,
+                   ChatRequest request, const std::shared_ptr<Answer>& answer) {
+        Error error;
         std::thread(RunModel, llm, std::move(request), answer).detach();
 
         std::string unsent;
@@ -493,9 +582,11 @@ struct PoolShare::Impl {
                 over = answer->over;
             }
             const auto now = Clock::now();
-            if (Stopping() || now - begun > Scaled(kLongestAnswerSeconds)) {
+            if (Leaving() || now - begun > Scaled(kLongestAnswerSeconds)) {
                 answer->Cancel();
-                return;                     // the caller leaves the pool, which gives the question on
+                CountGiven(offer, *answer, sentBytes);
+                Disconnect();               // the pool gives the question to another computer
+                return;
             }
             // The words go out a few times a second, not one by one, and with
             // every sign of life that is due.
@@ -522,6 +613,13 @@ struct PoolShare::Impl {
             }
             if (due || !body.empty()) {
                 told = now;
+                // Broken off for the owner while this was read: said by
+                // leaving, above, and not as a failure of the model.
+                if (over && !error.IsOk() && Leaving()) {
+                    CountGiven(offer, *answer, sentBytes);
+                    Disconnect();
+                    return;
+                }
                 if (!Report(id, std::move(body)) && !over) {
                     answer->Cancel();       // nobody waits for it any more
                     over = true;
@@ -529,10 +627,7 @@ struct PoolShare::Impl {
             }
             if (!over) continue;
 
-            std::lock_guard<std::mutex> lock(answer->mutex);
-            int64_t tokens = static_cast<int64_t>(answer->usage.inputTokens) + answer->usage.outputTokens;
-            if (tokens <= 0 && sentBytes > 0) tokens = std::max<int64_t>(1, sentBytes / 4);
-            if (tokens > 0) AddGiven(offer.id, tokens);
+            const int64_t tokens = CountGiven(offer, *answer, sentBytes);
             Tell([&](PoolShareStatus& s) {
                 if (!error.IsOk()) {
                     s.lastFailure = error.message;
@@ -543,6 +638,19 @@ struct PoolShare::Impl {
             });
             return;
         }
+    }
+
+    // What an answer has cost, whole or broken off. An API that has not said
+    // it yet: from the words.
+    int64_t CountGiven(const PoolOffer& offer, Answer& answer, int64_t sentBytes) {
+        int64_t tokens = 0;
+        {
+            std::lock_guard<std::mutex> lock(answer.mutex);
+            tokens = static_cast<int64_t>(answer.usage.inputTokens) + answer.usage.outputTokens;
+        }
+        if (tokens <= 0 && sentBytes > 0) tokens = std::max<int64_t>(1, sentBytes / 4);
+        if (tokens > 0) AddGiven(offer.id, tokens);
+        return tokens;
     }
 
     // ----- The worker -----
@@ -564,17 +672,49 @@ struct PoolShare::Impl {
     }
 
     void Run() {
+        const OwnUse::LentScope lent;
         if (address.empty() || !options.transport || options.token.empty()) {
             Tell(PoolShareStatus::State::Trouble,
                  address.empty() ? "the pool's address is not a https address"
                                  : options.token.empty() ? "not joined" : "this build has no network", true);
             return;
         }
+        std::thread watch([this] { Watch(); });
+        Work();
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            leaveWatch = true;
+        }
+        wake.notify_all();
+        watch.join();
+        Disconnect();
+        Free();
+        // What it gave up over stays to be read.
+        Tell([](PoolShareStatus& s) {
+            if (s.final) return;
+            s.state = PoolShareStatus::State::Stopped;
+            s.detail.clear();
+            s.ownUse = false;
+            s.limitReached = false;
+            s.model.clear();
+        });
+    }
+
+    // The memory is somebody else's now.
+    void Free() {
+        models.clear();
+        if (options.onRest) options.onRest();
+    }
+
+    void Work() {
         int failures = 0;
         while (!Stopping()) {
             std::string why;
             bool limitReached = false;
-            const std::vector<const PoolOffer*> offers = Available(why, limitReached);
+            // Asked here too, so that nothing begins before Watch() has looked.
+            const bool own = options.ownUse ? options.ownUse() || Leaving() : OwnUse::Blocks() || Leaving();
+            std::vector<const PoolOffer*> offers;
+            if (!own) offers = Available(why, limitReached);
             std::set<std::string> ids;
             for (const PoolOffer* o : offers) ids.insert(o->id);
             if (!session.empty() && ids != connected) Disconnect();
@@ -582,10 +722,12 @@ struct PoolShare::Impl {
                 Tell([&](PoolShareStatus& s) {
                     s.state  = PoolShareStatus::State::Resting;
                     s.detail = why;
+                    s.ownUse = own;
                     s.limitReached = limitReached;
                     s.final  = false;
                     s.model.clear();
                 });
+                Free();
                 if (!Sleep(5.0)) break;
                 continue;
             }
@@ -603,6 +745,10 @@ struct PoolShare::Impl {
             json job;
             const Error error = Poll(job, httpStatus);
             if (Stopping()) break;
+            if (error.code == ErrorCode::Cancelled) {
+                Disconnect();                   // a question may have been on its way
+                continue;
+            }
             if (httpStatus == 409) {            // the pool has started again, or missed us
                 session.clear();
                 if (++failures > 1 && !Sleep(5.0)) break;
@@ -625,22 +771,12 @@ struct PoolShare::Impl {
             }
             // Somebody came back to the computer while it waited: the pool
             // gives the question to another one.
-            if (!MayWork(*it).empty()) {
+            if (Leaving() || !MayWork(*it).empty()) {
                 Disconnect();
                 continue;
             }
             RunJob(job, *it);
         }
-        Disconnect();
-        models.clear();
-        // What it gave up over stays to be read.
-        Tell([](PoolShareStatus& s) {
-            if (s.final) return;
-            s.state = PoolShareStatus::State::Stopped;
-            s.detail.clear();
-            s.limitReached = false;
-            s.model.clear();
-        });
     }
 };
 
@@ -659,7 +795,9 @@ void PoolShare::Start() {
     }
     {
         std::lock_guard<std::mutex> lock(impl_->mutex);
-        impl_->stopping = false;
+        impl_->stopping   = false;
+        impl_->leaveWatch = false;
+        impl_->ownUse     = false;
         impl_->status   = PoolShareStatus{};
         impl_->status.state = PoolShareStatus::State::Connecting;
     }

@@ -18,6 +18,7 @@ if(NOT EXISTS "${_ULTRAAI_POOL_NLOHMANN_DIR}/nlohmann/json.hpp")
 endif()
 
 add_library(UltraAI_Pool STATIC
+    src/OllamaWatch.cpp
     src/PoolClient.cpp
     src/PoolShare.cpp
 )

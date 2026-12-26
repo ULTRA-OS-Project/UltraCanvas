@@ -1,7 +1,8 @@
 // Apps/UltraAIApp/UltraAIPoolPages.cpp
 // See the header.
+// Version: 0.2.0 - sharing while UltraAI is closed; the user's own AI comes first
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAIPoolPages.h"
@@ -86,16 +87,26 @@ std::string StateText(const PoolShareStatus& s) {
                              : Tr("Sharing: waiting for a question.");
         case State::Answering:  return TrF("Sharing: {0} is answering a question.", s.model);
         case State::Trouble:
+            if (s.detail == PoolWorker::kElsewhere) {
+                return Tr("Another copy of UltraAI is sharing this computer. This one waits until it has ended.");
+            }
+            if (s.detail == UltraAIPoolSharing::kNoStart) {
+                return Tr("The program that shares while UltraAI is closed does not start. Try again with \"Start sharing\", "
+                          "or untick \"Share also while UltraAI is closed\".");
+            }
             return s.final ? TrF("Sharing stopped: {0}", s.detail)
                            : TrF("The pool cannot be reached; trying again. {0}", s.detail);
         case State::Resting:    break;
     }
+    if (s.ownUse) {
+        return Tr("Resting: your own AI comes first. Sharing goes on five minutes after you last used it.");
+    }
     if (s.limitReached) return Tr("Resting: everything offered here has given its tokens for today.");
-    if (s.detail == UltraAIPoolSharing::kInUse) {
+    if (s.detail == PoolWorker::kInUse) {
         return Tr("Resting: you are using the computer. Sharing starts after five minutes without a key or the mouse.");
     }
-    if (s.detail == UltraAIPoolSharing::kOnBattery) return Tr("Resting: the computer runs on its battery.");
-    if (s.detail == UltraAIPoolSharing::kCannotTell) {
+    if (s.detail == PoolWorker::kOnBattery) return Tr("Resting: the computer runs on its battery.");
+    if (s.detail == PoolWorker::kCannotTell) {
         return Tr("Resting: this system does not say when you are away. Untick \"Only while I am not using the computer\" to share.");
     }
     return Tr("Nothing is offered. Tick what may answer.");
@@ -128,8 +139,8 @@ std::shared_ptr<UltraCanvasContainer> UltraAIPoolSharePage::Build(UltraCanvasWin
             Tr("An AI service - an endpoint with an API key - may be offered only when its terms allow answering "
             "other people. Its key stays on this computer."));
     AddNote(parts, "uai-pool-note3",
-            Tr("Sharing works while UltraAI is open, also with this window closed. An answer that has begun is "
-            "finished when you come back."));
+            Tr("Sharing goes on with this window closed. An answer that has begun is finished when you come back to the "
+            "computer, but breaks off at once when you use an AI yourself."));
 
     UltraAIPoolSharing::Instance().Listen(kListener, [this, alive = alive_] {
         if (!alive->load()) return;
@@ -235,6 +246,10 @@ void UltraAIPoolSharePage::BuildShare(UltraCanvasContainer& body) {
     when->SetFontWeight(FontWeight::Bold);
     when->SetMargin(8, 0, 0, 0);
     shareBlock_->AddChild(when);
+    shareBlock_->AddChild(MakeText("uai-pool-own",
+                                   Tr("Never while an AI works for you, or in the five minutes after: your own use always "
+                                      "comes first."),
+                                   kTextWidth, kNoteFontSize, NoteTextColor()));
     awayBox_ = MakeCheckbox("uai-pool-away", Tr("Only while I am not using the computer"), kTextWidth,
                             sharing.settings.onlyWhenAway, [](bool on) {
                                 auto& s = UltraAIPoolSharing::Instance();
@@ -249,12 +264,18 @@ void UltraAIPoolSharePage::BuildShare(UltraCanvasContainer& body) {
                                  s.SettingsChanged(false);
                              });
     shareBlock_->AddChild(mainsBox_);
+    if (sharing.CanShareInBackground()) {
+        backgroundBox_ = MakeCheckbox("uai-pool-background", Tr("Share also while UltraAI is closed"), kTextWidth,
+                                      sharing.SharesInBackground(), [this](bool on) { OnBackground(on); });
+        shareBlock_->AddChild(backgroundBox_);
+    }
 
     auto buttons = MakeRow("uai-pool-buttons", 34);
     buttons->SetMargin(8, 0, 0, 0);
     startButton_ = MakeButton("uai-pool-start", Tr("Start sharing"), kButtonWidth, [this]() {
         UltraAIPoolSharing::Instance().Start();
         ShowState();
+        OfferBackground();
     });
     stopButton_ = MakeButton("uai-pool-stop", Tr("Stop sharing"), kButtonWidth, [this]() {
         UltraAIPoolSharing::Instance().Stop();
@@ -291,6 +312,9 @@ void UltraAIPoolSharePage::ShowState() {
     startButton_->SetDisabled(busy_ || (sharing.Sharing() && !sharing.GetStatus().final));
     stopButton_->SetDisabled(busy_ || !sharing.Sharing());
     leaveButton_->SetDisabled(busy_);
+    if (backgroundBox_ && backgroundBox_->IsChecked() != sharing.SharesInBackground()) {
+        backgroundBox_->SetChecked(sharing.SharesInBackground());
+    }
     std::string text = StateText(sharing.GetStatus());
     if (!sharing.GetStatus().lastFailure.empty()) {
         text += "\n" + TrF("A model here could not answer: {0}", sharing.GetStatus().lastFailure);
@@ -332,6 +356,7 @@ void UltraAIPoolSharePage::ShowSources() {
 
 void UltraAIPoolSharePage::Refresh() {
     UltraAIPoolSharing& sharing = UltraAIPoolSharing::Instance();
+    sharing.LookAtStartup();
     ShowState();
     if (!sharing.Joined()) return;
     sharing.ListSources([this, alive = alive_](std::vector<PoolSource> sources) {
@@ -379,6 +404,30 @@ void UltraAIPoolSharePage::OnDailyTokens() {
     if (tokens == sharing.settings.dailyTokens) return;
     sharing.settings.dailyTokens = tokens;
     sharing.SettingsChanged(true);
+}
+
+void UltraAIPoolSharePage::OnBackground(bool on) {
+    auto& sharing = UltraAIPoolSharing::Instance();
+    if (on == sharing.SharesInBackground()) return;     // ShowState() has set the box
+    sharing.settings.backgroundAsked = true;
+    sharing.Save();
+    std::string error;
+    if (!sharing.SetShareInBackground(on, error)) {
+        UltraCanvasDialogManager::ShowError(error, Tr("Share this computer"), nullptr, parent_);
+    }
+    ShowState();
+}
+
+void UltraAIPoolSharePage::OfferBackground() {
+    auto& sharing = UltraAIPoolSharing::Instance();
+    if (sharing.settings.backgroundAsked || !sharing.Sharing() || !sharing.CanShareInBackground() || sharing.SharesInBackground()) return;
+    sharing.settings.backgroundAsked = true;
+    sharing.Save();
+    UltraCanvasDialogManager::ShowConfirmation(
+        Tr("Go on sharing while UltraAI is closed? A small program without a window then shares this computer from when "
+           "you sign in until you sign out. Your own use of the computer and of AI comes first there too."),
+        Tr("Share also while UltraAI is closed"),
+        [this, alive = alive_](bool confirmed) { if (confirmed && alive->load()) OnBackground(true); }, parent_);
 }
 
 void UltraAIPoolSharePage::OnJoin() {

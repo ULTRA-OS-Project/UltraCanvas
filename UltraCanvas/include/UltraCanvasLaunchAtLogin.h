@@ -22,7 +22,9 @@
 //               MATE and UltraDesktop's session all start. An entry of the
 //               same name the system installs (/etc/xdg/autostart) is turned
 //               off by a Hidden=true one in the user's folder. Inside an
-//               AppImage the entry starts the AppImage ($APPIMAGE). Not
+//               AppImage the entry starts the AppImage ($APPIMAGE); in a
+//               package whose programs are started by a script beside bin/
+//               (package-linux.sh, UltraStore) that script. Not
 //               available in a Flatpak or a Snap, whose config folder is
 //               their own (the Background portal is what those would need).
 //   Windows     a value named <id> under
@@ -34,11 +36,16 @@
 //               manifest is what that would need).
 //   macOS       a LaunchAgent, ~/Library/LaunchAgents/<id>.plist, with
 //               RunAtLoad; a program inside an .app bundle is started
-//               through `open -a <bundle>`, so it starts as an application.
+//               through `open -a <bundle>`, so it starts as an application -
+//               one without a window (LaunchAtLoginEntry::background) as the
+//               bare program, which the Dock does not show. In the App
+//               Sandbox only the application itself can start.
 // Android, iOS and WebAssembly have none: LaunchAtLoginAvailable() is false
 // there and SetLaunchAtLogin fails, so a caller leaves the choice out.
+// Version: 1.1.0 - programs without a window (LaunchAtLoginEntry::background), what an entry
+//                  starts (LaunchAtLoginArguments); Linux: a package's launcher script
 // Version: 1.0.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -65,12 +72,19 @@ namespace UltraCanvas {
         std::string executable;
         // Its arguments ("--minimized").
         std::vector<std::string> arguments;
+        // It opens no window: a helper that works unseen beside the
+        // application. On macOS it is then no application to the system, so
+        // starting the application itself still starts the application.
+        bool background = false;
     };
 
     // Whether this platform - and this kind of install - can start a program
     // at sign-in. A particular entry can still fail (a folder that cannot be
     // written); SetLaunchAtLogin answers for that one.
     bool LaunchAtLoginAvailable();
+    // The same for this entry: false for one with `background` where only the
+    // application itself can start (the macOS App Sandbox).
+    bool LaunchAtLoginAvailable(const LaunchAtLoginEntry& entry);
 
     // Whether an entry named `id` is in the startup list and switched on.
     bool IsLaunchAtLoginEnabled(const std::string& id);
@@ -84,6 +98,10 @@ namespace UltraCanvas {
     // settings page to show ("/opt/ChatCube/ChatCube --minimized"). Empty
     // where LaunchAtLoginAvailable() is false.
     std::string LaunchAtLoginCommand(const LaunchAtLoginEntry& entry);
+    // The same as separate arguments, the program first: what
+    // LaunchDetachedProcess (UltraCanvasUtils.h) takes, to start now what
+    // will start at the next sign-in.
+    std::vector<std::string> LaunchAtLoginArguments(const LaunchAtLoginEntry& entry);
 
     // ===== BACKEND INTERFACE (implemented per platform under OS/<Platform>/) =====
     // Not part of the public surface: callers use the functions above, which
@@ -95,6 +113,7 @@ namespace UltraCanvas {
         bool IsEnabled(const std::string& id);
         bool Set(const LaunchAtLoginEntry& entry, bool enabled, std::string& error);
         std::string Command(const LaunchAtLoginEntry& entry);
+        std::vector<std::string> Arguments(const LaunchAtLoginEntry& entry);
     }
 
 } // namespace UltraCanvas

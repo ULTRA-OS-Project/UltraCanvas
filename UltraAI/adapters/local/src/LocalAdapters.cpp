@@ -2,16 +2,19 @@
 // The `local` provider: the runtime supplies an engine endpoint for the
 // model, the OpenAI adapter speaks to it. Resolution is lazy and per
 // model: a request naming another installed model gets its own engine.
+// Version: 0.4.0 - an engine that was ended meanwhile is started again; the owner's
+//                  requests end what was started for others (UltraAIOwnUse.h)
 // Version: 0.3.0 - speech to text on whisper-server
 // Version: 0.2.0 - providerOptions["topic"]: the model the user set for a topic
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAILocal.h"
 
 #include "UltraAILocalRuntime.h"
 #include "UltraAIOpenAI.h"
+#include "UltraAIOwnUse.h"
 #include "UltraAIStreamHandleBase.h"
 
 #include <future>
@@ -21,6 +24,7 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace UltraAI {
 
@@ -87,9 +91,16 @@ protected:
     Inner* DelegateFor(const std::string& modelId, Error* outError) const {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = delegates_.find(modelId);
-        if (it != delegates_.end()) {
+        if (it != delegates_.end() && runtime_->Runs(it->second.endpoint)) {
+            if (!OwnUse::Lent()) runtime_->StopLent(modelId);
             runtime_->Touch(it->second.endpoint);
             return it->second.inner.get();
+        }
+        if (it != delegates_.end()) {
+            // The engine was ended (idle, or its memory was needed). Kept: a
+            // request on another thread may still be on its way out of it.
+            ended_.push_back(std::move(it->second.inner));
+            delegates_.erase(it);
         }
         EngineEndpoint endpoint;
         Error error = runtime_->Ensure(modelId, endpoint, allowDownload_);
@@ -137,6 +148,7 @@ protected:
     };
     mutable std::mutex mutex_;
     mutable std::map<std::string, Entry> delegates_;
+    mutable std::vector<std::unique_ptr<Inner>> ended_;
 };
 
 // ---------------------------------------------------------------------

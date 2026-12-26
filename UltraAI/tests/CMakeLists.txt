@@ -37,6 +37,14 @@ target_link_libraries(ultraai_test_adapter_shared PRIVATE UltraAI_AdapterShared)
 target_compile_features(ultraai_test_adapter_shared PRIVATE cxx_std_20)
 add_test(NAME ultraai.adapter_shared COMMAND ultraai_test_adapter_shared)
 
+# Whether the user's own AI works, from one process to another.
+find_package(Threads REQUIRED)
+add_executable(ultraai_test_own_use test_own_use.cpp)
+target_link_libraries(ultraai_test_own_use PRIVATE UltraAI_AdapterShared Threads::Threads)
+target_include_directories(ultraai_test_own_use PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/include")
+target_compile_features(ultraai_test_own_use PRIVATE cxx_std_20)
+add_test(NAME ultraai.own_use COMMAND ultraai_test_own_use)
+
 if(TARGET UltraAI_Pool)
     # The pool worker against a pool played in the process.
     find_package(Threads REQUIRED)

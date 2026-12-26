@@ -3,8 +3,12 @@
 // UltraNet_SseStreamAsync). Only available when the UltraAI module is
 // built with ULTRAAI_USE_ULTRANET=ON and the UltraNet target is visible;
 // the header guards itself so including it unconditionally is safe.
+//
+// What an adapter sends through it is the user's own use of AI and is marked
+// as such (UltraAIOwnUse.h) for as long as the exchange runs.
+// Version: 0.4.0 - OwnUse is marked; UltraNetTransport(false) for exchanges that ask no AI
 // Version: 0.3.0
-// Last Modified: 2026-09-24
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 
@@ -16,6 +20,11 @@ namespace UltraAI {
 
 class UltraNetTransport : public ITransport {
 public:
+    // `asksAI` false: what goes through here is no question to an AI (a
+    // download, a health check, the pool's own protocol) and does not count
+    // as use. One made inside an OwnUse::LentScope does not count either.
+    explicit UltraNetTransport(bool asksAI = true);
+
     TransportResponse Request(const TransportRequest& request,
                               Error* outError) override;
 
@@ -42,6 +51,13 @@ public:
     CancelFn WebSocketStream(const TransportRequest& request,
                              WsMessageCallback onMessage,
                              WsCompleteCallback onComplete) override;
+
+private:
+    // The mark of an exchange: held by it, null when it does not count. A GET
+    // lists models or looks after a job, so only the others do.
+    std::shared_ptr<void> Mark(const std::string& method) const;
+
+    bool asksAI_;
 };
 
 } // namespace UltraAI

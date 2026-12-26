@@ -2,6 +2,7 @@
 // The facade: inventory, install jobs, engine supervision and the shared
 // record of running engines (runtime.json), composed from the parts in
 // LocalRuntimeInternal.h.
+// Version: 0.7.0 - engines started for others are marked and give way to the owner's use
 // Version: 0.5.0 - catalogue sources (RefreshCatalogueSources, the copies under catalogues/),
 //                  Hugging Face search, the accelerator per engine, ProbeModel, installed
 //                  models read back from their folders, no default gallery address
@@ -9,12 +10,13 @@
 // Version: 0.3.0 - signed galleries (RefreshGallery verifies, keys pinned)
 // Version: 0.2.0 - topics: topics.json, the topic preferences, new models
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAILocalRuntime.h"
 #include "LocalRuntimeInternal.h"
 
+#include "UltraAIOwnUse.h"
 #include "UltraAITransport.h"
 #ifdef ULTRAAI_HAS_ULTRANET
 #include "UltraAIUltraNetTransport.h"
@@ -76,6 +78,13 @@ Error MakeError(ErrorCode code, const std::string& message, const std::string& p
     return e;
 }
 
+// Asked for others, while the owner of this computer uses AI: the owner's
+// request is waiting for the lock and the memory this one would take.
+bool GivesWay() { return OwnUse::Lent() && OwnUse::Blocks(); }
+Error GaveWay() {
+    return MakeError(ErrorCode::Cancelled, "the owner of this computer is using AI", "own-use");
+}
+
 // Today as "2026-11-15" (UTC).
 std::string TodayText() {
     const std::time_t now = static_cast<std::time_t>(NowUnix());
@@ -128,6 +137,7 @@ struct RunningRecord {
     int64_t     startedUnix = 0;
     int64_t     lastUsedUnix = 0;
     int         failures = 0;       // consecutive failed starts of this model
+    bool        lent = false;       // started for others (an Ultra AI Pool), not used by the owner since
 };
 
 std::vector<RunningRecord> ParseRecords(const std::string& text) {
@@ -148,6 +158,7 @@ std::vector<RunningRecord> ParseRecords(const std::string& text) {
         r.startedUnix  = e.value("startedUnix", 0ll);
         r.lastUsedUnix = e.value("lastUsedUnix", 0ll);
         r.failures     = e.value("failures", 0);
+        r.lent         = e.value("lent", false);
         out.push_back(std::move(r));
     }
     return out;
@@ -166,6 +177,7 @@ std::string SerializeRecords(const std::vector<RunningRecord>& records) {
         e["startedUnix"]  = r.startedUnix;
         e["lastUsedUnix"] = r.lastUsedUnix;
         e["failures"]     = r.failures;
+        if (r.lent) e["lent"] = true;
         list.push_back(std::move(e));
     }
     json doc;
@@ -319,6 +331,8 @@ public:
                             RunningRecord& outRecord);
     void SweepRecords(std::vector<RunningRecord>& records, bool stopIdle);
     void StopRecord(const RunningRecord& record);
+    // Ends the engines nobody but others used. With the lock held.
+    static void StopLentLocked(std::vector<RunningRecord>& records, const std::string& exceptModelId);
 
     void LoadState();
     void SaveUserModels();
@@ -334,7 +348,7 @@ LocalRuntime::Impl::Impl(LocalRuntimeOptions options) : options_(std::move(optio
     if (hardware_.accelerators.empty()) hardware_.DeriveAccelerators();
     transport_ = options_.transport;
 #ifdef ULTRAAI_HAS_ULTRANET
-    if (!transport_) transport_ = std::make_shared<UltraNetTransport>();
+    if (!transport_) transport_ = std::make_shared<UltraNetTransport>(false);     // health, downloads: no use of AI
     fetch_ = options_.fetch ? options_.fetch : FetchFileFn(&UltraNetFetch);
 #else
     fetch_ = options_.fetch;
@@ -1157,6 +1171,15 @@ void LocalRuntime::Impl::StopRecord(const RunningRecord& record) {
     StopEngineProcess(record.pid, 3000);
 }
 
+void LocalRuntime::Impl::StopLentLocked(std::vector<RunningRecord>& records, const std::string& exceptModelId) {
+    for (auto it = records.begin(); it != records.end();) {
+        if (!it->pid || !it->lent || it->modelId == exceptModelId) { ++it; continue; }
+        // Nothing of the owner's is in it, and the owner waits for the memory.
+        StopEngineProcess(it->pid, 300);
+        it = records.erase(it);
+    }
+}
+
 void LocalRuntime::Impl::SweepRecords(std::vector<RunningRecord>& records, bool stopIdle) {
     const int64_t now = NowUnix();
     // 0 (or less) stops at the next sweep: what a settings page's "stop
@@ -1210,6 +1233,7 @@ Error LocalRuntime::Impl::StartEngineLocked(const EngineInfo& engine, const std:
     record.ownerPid     = ThisProcessId();
     record.startedUnix  = NowUnix();
     record.lastUsedUnix = record.startedUnix;
+    record.lent         = OwnUse::Lent();
 
     const int timeout = StartTimeoutSeconds(model, settings_);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(timeout);
@@ -1218,6 +1242,10 @@ Error LocalRuntime::Impl::StartEngineLocked(const EngineInfo& engine, const std:
             return MakeError(ErrorCode::ProviderError,
                              engine.id + " ended while starting " + model.displayName + ":\n" +
                                  TailOfFile(log, 12));
+        }
+        if (GivesWay()) {
+            StopEngineProcess(pid, 300);
+            return GaveWay();
         }
         if (Healthy(record.baseUrl, 2000)) {
             outRecord = record;
@@ -1338,6 +1366,7 @@ std::vector<RunningEngineInfo> LocalRuntime::ListRunning() const {
         info.startedUnix        = r.startedUnix;
         info.lastUsedUnix       = r.lastUsedUnix;
         info.ownedByThisProcess = r.ownerPid == me;
+        info.lent               = r.lent;
         out.push_back(std::move(info));
     }
     return out;
@@ -1628,6 +1657,11 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
     if (!impl_->storageError_.empty()) {
         return MakeError(ErrorCode::ProviderError, impl_->storageError_);
     }
+    // The owner's own use, from here on: whoever lends this computer lets go
+    // of the lock below and of the memory.
+    const std::shared_ptr<void> use = OwnUse::Begin();
+    const bool lent = OwnUse::Lent();
+    if (GivesWay()) return GaveWay();
     LocalModelInfo model;
     EngineInfo engine;
     DownloadPolicy policy;
@@ -1683,8 +1717,11 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
     }
     std::vector<RunningRecord> records = impl_->ReadRecords();
     impl_->SweepRecords(records, true);
+    if (GivesWay()) return GaveWay();
+    if (!lent) impl_->StopLentLocked(records, modelId);
     for (auto& r : records) {
         if (r.modelId != modelId || !r.pid) continue;
+        if (!lent) r.lent = false;          // lent so far, the owner's from now on
         if (impl_->Healthy(r.baseUrl, 3000)) {
             r.lastUsedUnix = NowUnix();
             impl_->WriteRecords(records);
@@ -1711,6 +1748,7 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
                     outEndpoint.processId  = r.pid;
                     return {};
                 }
+                if (GivesWay()) return GaveWay();
                 std::this_thread::sleep_for(std::chrono::milliseconds(250));
             }
         }
@@ -1744,11 +1782,15 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
     RunningRecord started;
     Error error = impl_->StartEngineLocked(engine, exe, accelerator, model, started);
     if (!error.IsOk()) {
-        RunningRecord marker;
-        marker.modelId  = modelId;
-        marker.engineId = engine.id;
-        marker.failures = failures + 1;
-        records.push_back(marker);
+        // Giving way is no failure of the model; an earlier one is remembered.
+        const bool gaveWay = error.code == ErrorCode::Cancelled;
+        if (!gaveWay || failures > 0) {
+            RunningRecord marker;
+            marker.modelId  = modelId;
+            marker.engineId = engine.id;
+            marker.failures = failures + (gaveWay ? 0 : 1);
+            records.push_back(marker);
+        }
         impl_->WriteRecords(records);
         return error;
     }
@@ -1776,6 +1818,26 @@ void LocalRuntime::Touch(const EngineEndpoint& endpoint) {
     for (auto& r : records) {
         if (r.baseUrl == endpoint.baseUrl) r.lastUsedUnix = now;
     }
+    impl_->WriteRecords(records);
+}
+
+bool LocalRuntime::Runs(const EngineEndpoint& endpoint) const {
+    return IsEngineProcessAlive(endpoint.processId);
+}
+
+void LocalRuntime::StopLent(const std::string& exceptModelId) {
+    // Asked before every request of the owner's: a look costs a short file,
+    // the lock is taken only when there is something to stop.
+    const auto lends = [&](const std::vector<RunningRecord>& records) {
+        return std::any_of(records.begin(), records.end(), [&](const RunningRecord& r) {
+            return r.pid && r.lent && r.modelId != exceptModelId;
+        });
+    };
+    if (!lends(impl_->ReadRecords())) return;
+    ScopedFileLock lock(impl_->paths_.runtimeLock, 5000);
+    if (!lock.Held()) return;
+    std::vector<RunningRecord> records = impl_->ReadRecords();
+    impl_->StopLentLocked(records, exceptModelId);
     impl_->WriteRecords(records);
 }
 

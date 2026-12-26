@@ -2897,6 +2897,8 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
         Apps/UltraAIApp/UltraAISettingsWidgets.cpp
         Apps/UltraAIApp/UltraAILocalModelsPage.cpp
         Apps/UltraAIApp/UltraAIColibriPage.cpp
+        Apps/UltraAIApp/UltraAIPoolWorker.cpp
+        Apps/UltraAIApp/UltraAIPoolBackground.cpp
         Apps/UltraAIApp/UltraAIPoolSharing.cpp
         Apps/UltraAIApp/UltraAIPoolPages.cpp
         Apps/UltraAIApp/UltraAILocalModelText.cpp

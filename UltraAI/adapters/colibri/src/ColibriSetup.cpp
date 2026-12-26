@@ -83,7 +83,7 @@ std::string JoinPath(const std::string& folder, const char* leaf) {
 
 std::shared_ptr<ITransport> ProductionTransport() {
 #ifdef ULTRAAI_HAS_ULTRANET
-    return std::make_shared<UltraNetTransport>();
+    return std::make_shared<UltraNetTransport>(false);     // asks whether the server is there
 #else
     return nullptr;
 #endif

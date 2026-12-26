@@ -2,11 +2,13 @@
 // llama.cpp IEmbeddings adapter: mean-pooled, L2-normalized sequence
 // embeddings from a local GGUF model. Encoder-only models (BERT family)
 // go through llama_encode, decoder models through llama_decode.
+// Version: 0.1.1 - marks the owner's use of AI (UltraAIOwnUse.h)
 // Version: 0.1.0
-// Last Modified: 2026-08-21
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAILlamaEmbeddings.h"
+#include "UltraAIOwnUse.h"
 
 #include <llama.h>
 
@@ -137,6 +139,7 @@ public:
             return out;
         }
 
+        const std::shared_ptr<void> use = OwnUse::Begin();
         std::lock_guard<std::mutex> lock(mutex_);
         const int32_t nEmbd = llama_model_n_embd_out(model_);
         int32_t dims = nEmbd;

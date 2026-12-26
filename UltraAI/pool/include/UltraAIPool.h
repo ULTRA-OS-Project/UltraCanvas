@@ -11,9 +11,15 @@
 //    the words as they come. One question at a time.
 //
 // What a donor gives stays in the donor's hands:
+//  - the donor's own use of AI comes first, always: while a program on this
+//    computer asks a model or an AI service for its owner, and for five
+//    minutes after that, nothing here works for the pool. An answer that is
+//    being given breaks off at once and the pool asks another computer. There
+//    is no switch for this. Noticed is every program that uses UltraAI
+//    (UltraAIOwnUse.h) and, by asking it every two seconds, Ollama;
 //  - only what is listed in PoolShareOptions::offers is offered, and only
 //    while `mayWork` allows it (nobody at the computer, on the mains, ...).
-//    A question that has started is finished;
+//    A question that has started is finished when only that changes;
 //  - an API's key never leaves the computer: the question comes here and
 //    this computer asks the API. An API is offered only once its owner has
 //    confirmed that its terms allow answering others (termsConfirmed), and
@@ -33,8 +39,9 @@
 //   UltraAI::PoolShare share(options);
 //   share.Start();
 //
+// Version: 0.2.0 - gives way to the owner's own use of AI (PoolShareStatus::ownUse), onRest
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 
@@ -176,7 +183,7 @@ private:
 struct PoolShareStatus {
     enum class State {
         Stopped,
-        Resting,        // nothing may work right now: `limitReached`, or `detail` is mayWork's reason
+        Resting,        // nothing may work right now: `ownUse`, `limitReached`, or `detail` is mayWork's reason
         Connecting,
         Waiting,        // connected, no question
         Answering,
@@ -184,6 +191,7 @@ struct PoolShareStatus {
     };
     State       state = State::Stopped;
     std::string detail;
+    bool        ownUse = false;         // the owner of this computer uses AI, or did minutes ago
     bool        limitReached = false;   // every offer has given its dailyTokens
     bool        final = false;      // the worker has given up (the token is not known, no address)
     bool        pending = false;    // connected, and the administrator has not approved the donor yet
@@ -205,6 +213,11 @@ struct PoolShareOptions {
     // worker's thread. Absent: always.
     std::function<std::string(const PoolOffer&)> mayWork;
 
+    // Every few seconds while nothing may work, and when the worker ends, on
+    // its thread: free what the offers hold (LocalRuntime::StopLent). The
+    // worker has let go of its models by then.
+    std::function<void()> onRest;
+
     // The tokens each offer has given today are kept in this file (UTF-8
     // path), so that a restart does not start the day again. "": in memory.
     std::string  usageFile;
@@ -219,6 +232,7 @@ struct PoolShareOptions {
     std::shared_ptr<ITransport> transport;
     std::function<std::unique_ptr<ITextLLM>(const ProviderConfig&, Error*)> makeLLM;
     double       secondsScale = 1.0;    // every wait of the worker, multiplied by this
+    std::function<bool()> ownUse;       // whether the owner's AI comes first now; empty: as said above
 };
 
 class PoolShare {

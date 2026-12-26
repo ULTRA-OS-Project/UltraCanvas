@@ -3,16 +3,18 @@
 // generation, streaming with cancellation, exact token counting, and
 // GBNF-constrained JSON output. One llama_context per adapter instance;
 // calls are serialized on an internal mutex.
+// Version: 0.1.2 - marks the owner's use of AI (UltraAIOwnUse.h)
 // Version: 0.1.1 - consecutive user turns (or assistant turns) are merged into
 //                  one message before the chat template sees them
 //                  (MergeSameRoleTurns): Gemma's, Llama 2's and Mistral's
 //                  templates refuse two in a row
 // Version: 0.1.0
-// Last Modified: 2026-11-12
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAILlamaTextLLM.h"
 #include "UltraAIMessageHistory.h"
+#include "UltraAIOwnUse.h"
 #include "UltraAIStreamHandleBase.h"
 
 #include <llama.h>
@@ -197,6 +199,7 @@ public:
 
     ChatResponse Chat(const ChatRequest& request) override {
         ChatResponse out;
+        const std::shared_ptr<void> use = OwnUse::Begin();
         std::lock_guard<std::mutex> lock(mutex_);
         std::atomic<bool> neverCancelled{false};
         Generate(request, neverCancelled,
@@ -217,7 +220,7 @@ public:
         auto cancelled = std::make_shared<std::atomic<bool>>(false);
         handle->SetCancelHook([cancelled] { cancelled->store(true); });
 
-        std::thread([this, request, onEvent, handle, cancelled] {
+        std::thread([this, request, onEvent, handle, cancelled, use = OwnUse::Begin()] {
             FinishReason finish = FinishReason::Unknown;
             TokenUsage usage;
             Error error;

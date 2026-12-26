@@ -14,8 +14,9 @@
 // The sharing itself is UltraAIPoolSharing.h's and goes on when this window
 // is closed. Every call to the pool is off the UI thread; a report that
 // comes after the window closed does nothing.
+// Version: 0.2.0 - sharing while UltraAI is closed; the user's own AI comes first
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 
@@ -61,6 +62,8 @@ private:
     void OnJoin();
     void OnLeave();
     void OnDailyTokens();
+    void OnBackground(bool on);
+    void OfferBackground();         // asked once, when sharing is first started
     void SetNote(const std::string& text);
 
     std::shared_ptr<std::atomic<bool>> alive_;
@@ -91,6 +94,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> dailyTokens_;
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>  awayBox_;
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>  mainsBox_;
+    std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>  backgroundBox_;     // null where it cannot be done
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    startButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    stopButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    leaveButton_;

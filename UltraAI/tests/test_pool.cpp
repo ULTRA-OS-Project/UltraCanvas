@@ -4,10 +4,13 @@
 // a computer tells about itself, answering a question in parts, a question
 // the pool withdraws, a model that fails (its message stays here), an API's
 // daily limit kept over a restart, resting while somebody uses the
-// computer, a pool that has started again, a token that is not known, and
+// computer, giving way at once to the owner's own use of AI - here, in
+// another program that uses UltraAI and in Ollama -, a pool that has started again, a token that is not known, and
 // stopping at any moment.
 // The same worker against the real server: Server/UltraAIPool/tests/test_share.py.
 
+#include "../pool/src/PoolInternal.h"
+#include "UltraAIOwnUse.h"
 #include "UltraAIPool.h"
 #include "UltraAIStreamHandleBase.h"
 #include "UltraCanvasPathUtf8.h"
@@ -61,8 +64,13 @@ public:
 
     TransportResponse Request(const TransportRequest& request, Error* outError) override {
         std::lock_guard<std::mutex> lock(mutex);
-        requests.push_back(request);
         TransportResponse r;
+        if (Ends(request.url, "/api/ps")) {     // Ollama's, not the pool's
+            r.statusCode = ollama.empty() ? 404 : 200;
+            r.body = ollama;
+            return r;
+        }
+        requests.push_back(request);
         const json body = json::parse(request.body.empty() ? "{}" : request.body);
         if (offline) {
             outError->code    = ErrorCode::NetworkError;
@@ -155,6 +163,7 @@ public:
     std::vector<json> events;
     json        hello;
     std::string session, status = "approved", token = "uapd_secret";
+    std::string ollama;             // what an Ollama of this computer says; empty: there is none
     int  connects = 0, disconnects = 0, loseReplies = 0;
     bool offline = false, withdrawn = false;
 
@@ -234,6 +243,7 @@ private:
 struct Bench {
     std::shared_ptr<PlayedPool> pool   = std::make_shared<PlayedPool>();
     std::shared_ptr<Script>     script = std::make_shared<Script>();
+    std::shared_ptr<std::atomic<bool>> ownUse = std::make_shared<std::atomic<bool>>(false);
     PoolShareOptions            options;
 
     Bench() {
@@ -251,6 +261,7 @@ struct Bench {
         options.offers = {offer};
         options.transport = pool;
         options.secondsScale = 0.02;
+        options.ownUse = [u = ownUse] { return u->load(); };
         options.makeLLM = [s = script](const ProviderConfig&, Error*) { return std::make_unique<PlayedModel>(s); };
     }
 };
@@ -479,6 +490,131 @@ void TestRestingWhileInUse() {
     EXPECT_TRUE(b.script->asked.empty());
 }
 
+// The owner's own AI: nothing is offered while it works, and an answer to
+// the pool breaks off for it - in every state the worker can be in.
+void TestOwnUseComesFirst() {
+    // While it waits for a question: it leaves the pool, and comes back.
+    Bench b;
+    auto rests = std::make_shared<std::atomic<int>>(0);
+    b.options.onRest = [rests] { ++*rests; };
+    {
+        PoolShare share(b.options);
+        share.Start();
+        EXPECT_TRUE(Within(2, [&] { return share.GetStatus().state == State::Waiting; }));
+        EXPECT_EQ(rests->load(), 0);
+        b.ownUse->store(true);
+        EXPECT_TRUE(Within(1, [&] { return share.GetStatus().state == State::Resting; }));
+        EXPECT_TRUE(share.GetStatus().ownUse && !share.GetStatus().limitReached);
+        EXPECT_TRUE(Within(1, [&] { return b.pool->Get(&PlayedPool::disconnects) == 1; }));
+        EXPECT_TRUE(Within(1, [&] { return rests->load() > 0; }));          // the memory is free
+        b.pool->Ask("early", "local", "Hello");
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        EXPECT_EQ(b.pool->Get(&PlayedPool::connects), 1);
+        b.ownUse->store(false);
+        EXPECT_TRUE(Within(2, [&] { return share.GetStatus().answers == 1; }));
+        EXPECT_TRUE(!share.GetStatus().ownUse);
+    }
+    // In the middle of an answer: it breaks off, the pool hears that this
+    // computer has left (and asks another), and no failure is told.
+    Bench speaking;
+    speaking.script->words.assign(5000, "word ");
+    {
+        PoolShare share(speaking.options);
+        share.Start();
+        speaking.pool->Ask("j1", "local", "Hello");
+        EXPECT_TRUE(Within(2, [&] { return !speaking.pool->Answered().empty(); }));
+        const auto begun = std::chrono::steady_clock::now();
+        speaking.ownUse->store(true);
+        EXPECT_TRUE(Within(1, [&] { return speaking.script->cancels.load() == 1; }));
+        EXPECT_TRUE(std::chrono::steady_clock::now() - begun < std::chrono::milliseconds(600));
+        EXPECT_TRUE(Within(1, [&] { return speaking.pool->Get(&PlayedPool::disconnects) == 1; }));
+        json end;
+        speaking.pool->Answered(&end);
+        EXPECT_TRUE(end.is_null());
+        EXPECT_TRUE(Within(1, [&] { return share.GetStatus().ownUse; }));
+        EXPECT_TRUE(share.GetStatus().lastFailure.empty());
+        EXPECT_EQ(share.GetStatus().answers, 0);
+        EXPECT_TRUE(share.TokensToday("local") > 0);        // given all the same
+    }
+    // While the model is being loaded.
+    Bench loading;
+    loading.script->loadMs = 700;
+    {
+        PoolShare share(loading.options);
+        share.Start();
+        loading.pool->Ask("j1", "local", "Hello");
+        EXPECT_TRUE(Within(2, [&] { return share.GetStatus().state == State::Answering; }));
+        loading.ownUse->store(true);
+        EXPECT_TRUE(Within(0.6, [&] { return share.GetStatus().ownUse; }));
+        EXPECT_TRUE(Within(2, [&] { return loading.script->cancels.load() == 1; }));
+    }
+    // From the first moment on, also for an AI service.
+    Bench atOnce;
+    atOnce.ownUse->store(true);
+    atOnce.options.offers[0].kind = PoolOffer::Kind::Api;
+    atOnce.options.offers[0].termsConfirmed = true;
+    PoolShare share(atOnce.options);
+    share.Start();
+    EXPECT_TRUE(Within(1, [&] { return share.GetStatus().ownUse; }));
+    EXPECT_EQ(atOnce.pool->Get(&PlayedPool::connects), 0);
+}
+
+// The rule as it is without a test's word for it: what UltraAI marks.
+void TestOwnUseIsNoticed() {
+    Bench b;
+    b.options.ownUse = nullptr;
+    // What the model is asked for the pool is the pool's: the worker marks
+    // nothing, wherever the asking happens.
+    auto marked = std::make_shared<std::atomic<bool>>(false);
+    b.options.makeLLM = [s = b.script, marked](const ProviderConfig&, Error*) {
+        struct Marks : PlayedModel {
+            Marks(std::shared_ptr<Script> s, std::shared_ptr<std::atomic<bool>> m) : PlayedModel(std::move(s)), marked(std::move(m)) {}
+            StreamHandle ChatStream(const ChatRequest& r, StreamCallback e) override {
+                if (OwnUse::Begin()) marked->store(true);
+                return PlayedModel::ChatStream(r, std::move(e));
+            }
+            std::shared_ptr<std::atomic<bool>> marked;
+        };
+        if (OwnUse::Begin()) marked->store(true);
+        return std::make_unique<Marks>(s, marked);
+    };
+    PoolShare share(b.options);
+    share.Start();
+    b.pool->Ask("j1", "local", "Hello");
+    EXPECT_TRUE(Within(2, [&] { return share.GetStatus().answers == 1; }));
+    EXPECT_TRUE(!marked->load());
+    EXPECT_TRUE(!OwnUse::Look().now && OwnUse::Look().secondsAgo < 0);
+    // The owner asks something; that it has ended already changes nothing.
+    { const auto use = OwnUse::Begin(); }
+    EXPECT_TRUE(Within(1, [&] { return share.GetStatus().ownUse; }));
+}
+
+void TestOllamaOfOthers() {
+    using pool_detail::OllamaWatch;
+    auto played = std::make_shared<PlayedPool>();
+    OllamaWatch watch(played, "http://127.0.0.1:11434");
+    auto now = OllamaWatch::Clock::now();
+    const auto look = [&](const char* says, bool ours = false) {
+        { std::lock_guard<std::mutex> lock(played->mutex); played->ollama = says; }
+        now += std::chrono::seconds(20);
+        watch.Look(now, ours);
+        return watch.UsedWithin(now, 1.0);
+    };
+    EXPECT_TRUE(!look(""));                                                     // no Ollama
+    const char* one = R"({"models":[{"name":"a","expires_at":"2026-12-26T10:05:00Z"}]})";
+    EXPECT_TRUE(!look(one));                                                    // loaded before: says nothing
+    EXPECT_TRUE(!look(one));
+    EXPECT_TRUE(look(R"({"models":[{"name":"a","expires_at":"2026-12-26T10:07:00Z"}]})"));      // an answer ended
+    EXPECT_TRUE(watch.UsedWithin(now + std::chrono::seconds(299), 300.0));
+    EXPECT_TRUE(!watch.UsedWithin(now + std::chrono::seconds(301), 300.0));
+    EXPECT_TRUE(look(R"({"models":[{"name":"a","expires_at":"2026-12-26T10:07:00Z"},{"name":"b","expires_at":"x"}]})"));
+    EXPECT_TRUE(!look(R"({"models":[]})"));                                     // unloaded: nobody's use
+    EXPECT_TRUE(!look(one, true));                                              // the pool's own question
+    EXPECT_TRUE(!look(one));
+    EXPECT_TRUE(!look("<html>"));                                               // something else listens there
+    EXPECT_TRUE(OllamaWatch::Address().rfind("http://127.0.0.1:", 0) == 0);
+}
+
 void TestTrouble() {
     Bench b;
     b.pool->status = "pending";
@@ -549,6 +685,10 @@ void TestStoppingAtOnce() {
 } // namespace
 
 int main() {
+    // Not this computer's own mark: a test is nobody's use of AI.
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() /
+        ("ultraai-test-pool-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    OwnUse::SetFolder(UltraCanvas::PathToUtf8(folder));
     TestAddresses();
     TestClient();
     TestAnswering();
@@ -556,8 +696,13 @@ int main() {
     TestFailureKeepsItsWordsHere();
     TestApiOffers();
     TestRestingWhileInUse();
+    TestOwnUseComesFirst();
+    TestOllamaOfOthers();
     TestTrouble();
     TestStoppingAtOnce();
+    TestOwnUseIsNoticed();          // last: what it marks stays
+    std::error_code ec;
+    std::filesystem::remove_all(folder, ec);
     std::cout << "pool: all checks passed" << std::endl;
     return 0;
 }
