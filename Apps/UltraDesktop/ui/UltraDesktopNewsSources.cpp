@@ -203,8 +203,7 @@ const std::vector<NewsCountry>& NewsCountries() {
                     {"en", "CBC Barbados", "https://www.cbc.bb/feed/"}}},
             {"BD", {
                     {"bn", "প্রথম আলো", "https://www.prothomalo.com/feed/"},
-                    {"bn", "বিবিসি বাংলা", "https://feeds.bbci.co.uk/bengali/rss.xml"},
-                    {"en", "Prothom Alo English", "https://en.prothomalo.com/feed/"}}},
+                    {"bn", "বিবিসি বাংলা", "https://feeds.bbci.co.uk/bengali/rss.xml"}}},
             {"BE", {
                     {"fr", "RTBF Info", "https://rss.rtbf.be/article/rss/highlight_rtbf_info.xml"},
                     {"fr", "Le Soir", "https://www.lesoir.be/rss/2/cible_principale"},
@@ -485,13 +484,11 @@ const std::vector<NewsCountry>& NewsCountries() {
                     {"el", "in.gr", "https://www.in.gr/feed/"},
                     {"en", "Greek Reporter", "https://greekreporter.com/feed/"}}},
             {"GT", {
-                    {"es", "Prensa Libre", "https://www.prensalibre.com/feed/"},
                     {"es", "La Hora", "https://lahora.gt/feed/"},
                     {"es", "Prensa Comunitaria", "https://prensacomunitaria.org/feed/"},
                     {"es", "República", "https://republica.gt/feed/"}}},
             {"GW", {
                     {"pt", "O Democrata", "https://www.odemocratagb.com/?feed=rss2"},
-                    {"pt", "Rádio Capital FM", "https://www.capitalnews.gw/feed.xml"},
                     {"en", "allAfrica - Guinea-Bissau", "https://allafrica.com/tools/headlines/rdf/guineabissau/headlines.rdf"}}},
             {"GY", {
                     {"en", "Kaieteur News", "https://www.kaieteurnewsonline.com/feed/"},
@@ -882,7 +879,6 @@ const std::vector<NewsCountry>& NewsCountries() {
                     {"fil", "Balita", "https://balita.mb.com.ph/rssFeed/0/"}}},
             {"PK", {
                     {"ur", "بی بی سی اردو", "https://feeds.bbci.co.uk/urdu/rss.xml"},
-                    {"ur", "ایکسپریس", "https://www.express.pk/feed/"},
                     {"en", "Dawn", "https://www.dawn.com/feeds/home"},
                     {"en", "The Express Tribune", "https://tribune.com.pk/feed/home"},
                     {"en", "Geo News", "https://www.geo.tv/rss/1/1"}}},
@@ -1108,7 +1104,6 @@ const std::vector<NewsCountry>& NewsCountries() {
                     {"en", "Ukrainska Pravda", "https://www.pravda.com.ua/eng/rss/"},
                     {"en", "Ukrinform", "https://www.ukrinform.net/rss/block-lastnews"}}},
             {"UG", {
-                    {"en", "Daily Monitor", "https://www.monitor.co.ug/uganda/rss.xml"},
                     {"en", "The Independent", "https://www.independent.co.ug/feed/"},
                     {"en", "Nile Post", "https://nilepost.co.ug/feed/"}}},
             {"US", {
