@@ -79,6 +79,11 @@ public:
     // support isn't compiled in. The null backend always returns null/false.
     virtual std::shared_ptr<UCAudio> DecodeFile(const std::string& path) = 0;
     virtual std::shared_ptr<UCAudio> DecodeMemory(const uint8_t* data, size_t size) = 0;
+    // A stream decoded as it comes in (UCAudioStreamDecoder::Open).
+    virtual std::unique_ptr<UCAudioStreamDecoder> OpenStreamDecoder(UCAudioStreamDecoder::ReadBytes /*read*/,
+                                                                    int /*sampleRate*/, int /*channels*/) {
+        return nullptr;
+    }
     virtual bool EncodeFile(const std::string& path, const UCAudio& audio,
                             AudioFormat format) = 0;
 

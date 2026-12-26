@@ -12,6 +12,8 @@
 // through OS/iOS/UltraCanvasiOSAudioSession, which sets the category the open
 // streams need and deactivates it after the last one, so an app does not stop
 // the user's music by merely starting. The microphone permission is iOS's.
+// Version: 0.4.0 - MP3 decoded as it comes in (OpenStreamDecoder)
+// Last Modified: 2026-12-26
 // Version: 0.3.0 - iOS: the audio session per stream, iOS's microphone permission
 // Last Modified: 2026-12-01
 // Version: 0.2.0
@@ -28,6 +30,7 @@
 #if defined(ULTRACANVAS_IOS)
 #include "../../OS/iOS/UltraCanvasiOSAudioSession.h"
 #endif
+#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -57,6 +60,91 @@ AudioSampleType FromMiniaudioFormat(ma_format f) {
         default: return AudioSampleType::PCM_F32;
     }
 }
+
+// ===== STREAM DECODER =====
+// miniaudio looks at a stream's start and goes back to it, which a stream
+// from the network cannot: its first bytes are kept for that. It is told that
+// there is no end to look for (tags stand there in a file).
+class MiniaudioStreamDecoder : public UCAudioStreamDecoder {
+public:
+    explicit MiniaudioStreamDecoder(ReadBytes source) : read(std::move(source)) {}
+    ~MiniaudioStreamDecoder() override {
+        if (opened) ma_decoder_uninit(&decoder);
+    }
+    MiniaudioStreamDecoder(const MiniaudioStreamDecoder&) = delete;
+    MiniaudioStreamDecoder& operator=(const MiniaudioStreamDecoder&) = delete;
+
+    bool Init(int sampleRate, int channels) {
+        ma_decoder_config config = ma_decoder_config_init(ma_format_f32, static_cast<ma_uint32>(channels),
+                                                          static_cast<ma_uint32>(sampleRate));
+        config.encodingFormat = ma_encoding_format_mp3;
+        opened = ma_decoder_init(&OnRead, &OnSeek, this, &config, &decoder) == MA_SUCCESS;
+        opening = false;
+        return opened;
+    }
+
+    size_t ReadFrames(float* out, size_t frames) override {
+        ma_uint64 done = 0;
+        ma_decoder_read_pcm_frames(&decoder, out, frames, &done);
+        return static_cast<size_t>(done);
+    }
+
+private:
+    // As many bytes as there are, but not one at a time: the decoder looks
+    // for a whole frame after every read.
+    static constexpr size_t kAtOnce = 2048;
+
+    size_t Read(uint8_t* out, size_t wanted) {
+        size_t got = 0;
+        if (at < head.size()) {
+            got = std::min(wanted, head.size() - at);
+            std::memcpy(out, head.data() + at, got);
+            at += got;
+        } else if (!opening) {
+            std::vector<uint8_t>().swap(head);   // nothing goes back any more
+            at = 0;
+        }
+        while (got < std::min(wanted, kAtOnce)) {
+            const size_t more = read(out + got, wanted - got);
+            if (more == 0) break;
+            if (opening) {
+                head.insert(head.end(), out + got, out + got + more);
+                at = head.size();
+            }
+            got += more;
+        }
+        return got;
+    }
+
+    static ma_result OnRead(ma_decoder* decoder, void* out, size_t wanted, size_t* got) {
+        *got = static_cast<MiniaudioStreamDecoder*>(decoder->pUserData)->Read(static_cast<uint8_t*>(out), wanted);
+        return *got > 0 ? MA_SUCCESS : MA_AT_END;
+    }
+
+    static ma_result OnSeek(ma_decoder* decoder, ma_int64 offset, ma_seek_origin origin) {
+        auto* self = static_cast<MiniaudioStreamDecoder*>(decoder->pUserData);
+        if (origin == ma_seek_origin_start && self->opening && offset >= 0 &&
+            static_cast<ma_uint64>(offset) <= self->head.size()) {
+            self->at = static_cast<size_t>(offset);
+            return MA_SUCCESS;
+        }
+        if (origin != ma_seek_origin_current || offset < 0) return MA_BAD_SEEK;
+        uint8_t over[1024];   // past the tag before the first sound
+        while (offset > 0) {
+            const size_t got = self->Read(over, static_cast<size_t>(std::min<ma_int64>(offset, sizeof(over))));
+            if (got == 0) return MA_AT_END;
+            offset -= static_cast<ma_int64>(got);
+        }
+        return MA_SUCCESS;
+    }
+
+    ReadBytes read;
+    std::vector<uint8_t> head;   // what was read while opening
+    size_t at = 0;               // where in it the next read starts
+    bool opening = true;
+    bool opened = false;
+    ma_decoder decoder{};
+};
 
 // ===== STREAM =====
 class MiniaudioStream : public IAudioStream {
@@ -300,6 +388,13 @@ public:
             return nullptr;
         }
         return DecodeViaDecoder(decoder);
+    }
+
+    std::unique_ptr<UCAudioStreamDecoder> OpenStreamDecoder(UCAudioStreamDecoder::ReadBytes read, int sampleRate,
+                                                            int channels) override {
+        auto decoder = std::make_unique<MiniaudioStreamDecoder>(std::move(read));
+        if (!decoder->Init(sampleRate, channels)) return nullptr;
+        return decoder;
     }
 
     std::string DescribeDecodeFailure(const std::string& path) override {

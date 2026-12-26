@@ -10341,6 +10341,24 @@ add_test(NAME AudioStreamingTest COMMAND AudioStreamingTest
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
 
+# ===== AUDIO STREAM DECODER TEST =====
+# MP3 decoded as it comes in (UCAudioStreamDecoder), as an internet radio
+# needs it. The audio backend is used, but no sound device is opened.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AudioStreamDecoderTest...")
+    add_executable(AudioStreamDecoderTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/AudioStreamDecoderTest.cpp
+    )
+    target_link_libraries(AudioStreamDecoderTest PRIVATE UltraCanvas)
+    target_compile_features(AudioStreamDecoderTest PRIVATE cxx_std_20)
+    set_target_properties(AudioStreamDecoderTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AudioStreamDecoderTest COMMAND AudioStreamDecoderTest
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+endif()
+
 # ===== MEDIA VIEWER TOOLS TEST =====
 # The viewer's second toolbar row offers only what the shown file takes: no
 # colour sliders or Curves for a drawing, a document, a 3D model, video or
